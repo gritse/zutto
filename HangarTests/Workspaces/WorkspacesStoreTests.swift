@@ -254,6 +254,27 @@ struct WorkspacesStoreTests {
         #expect(openWindows.runningProcessNames == ["vim"])
     }
 
+    // MARK: Renaming
+
+    @Test func renamingGoesIntoTheState() {
+        store.send(.windowAppeared)
+
+        store.send(.renameWorkspace(1, "Build server"))
+        store.send(.tabs(.renameTab(tabID(1, 1), "Deploy"), in: 1))
+
+        #expect(store.state.workspaces[0].displayName == "Build server")
+        #expect(store.state.workspaces[0].tabs[0].label == "Deploy")
+    }
+
+    @Test func focusingTheTerminalFocusesTheSelectedTabsSession() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+
+        store.send(.focusTerminal)
+
+        #expect(sessions.focused == [tabID(1, 2)])
+    }
+
     // MARK: Selection
 
     @Test func selectionPropertyReadsAndWritesTheState() {

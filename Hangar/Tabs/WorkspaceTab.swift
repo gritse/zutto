@@ -13,6 +13,15 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
 
     let id: ID
 
+    /// The name the person gave it, if they renamed it.
+    var name: String?
+
     /// The title its terminal reported, once it has reported one.
     var title: String?
+
+    /// What the tab is called on screen: the person's name, or else its terminal's title.
+    /// A tab with neither shows its position in the strip.
+    var label: String? {
+        name ?? title
+    }
 }

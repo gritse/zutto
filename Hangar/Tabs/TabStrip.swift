@@ -6,23 +6,29 @@
 import SwiftUI
 
 /// The row of a workspace's tabs, styled like the macOS window tab bar: equal-width
-/// tabs across the full width, numbered by position, with a button to add one at the end.
+/// tabs across the full width, with a button to add one at the end.
 struct TabStrip: View {
     let tabs: [WorkspaceTab]
     let selection: WorkspaceTab.ID?
     let send: (TabsAction) -> Void
+
+    /// The tab whose rename popover is open.
+    @State private var renaming: WorkspaceTab.ID?
 
     var body: some View {
         HStack(spacing: 6) {
             HStack(spacing: 2) {
                 ForEach(tabs.enumerated(), id: \.element.id) { index, tab in
                     TabStripItem(
-                        title: tab.title,
+                        tab: tab,
                         number: index + 1,
                         isSelected: tab.id == selection,
                         showsDivider: showsDivider(after: index),
+                        isRenaming: $renaming[is: tab.id],
                         select: { send(.selectTab(tab.id)) },
-                        close: { send(.requestCloseTab(tab.id)) }
+                        close: { send(.requestCloseTab(tab.id)) },
+                        rename: { send(.renameTab(tab.id, $0)) },
+                        renameEnded: { send(.focusTerminal) }
                     )
                 }
                 .reorderableWhereAvailable()

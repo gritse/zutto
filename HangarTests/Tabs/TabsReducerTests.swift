@@ -200,4 +200,95 @@ struct TabsReducerTests {
 
         #expect(workspace == before)
     }
+
+    // MARK: renameTab
+
+    @Test func renamingTabSetsItsName() {
+        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+
+        let effects = tabsReduce(workspace: &workspace, action: .renameTab(tabID(2), "Deploy"))
+
+        #expect(workspace.tabs.map(\.name) == [nil, "Deploy"])
+        #expect(effects.isEmpty)
+    }
+
+    @Test func renamingTabTrimsSpaceAroundTheName() {
+        var workspace = makeWorkspace(tabs: [1], selected: 1)
+
+        tabsReduce(workspace: &workspace, action: .renameTab(tabID(1), "  Deploy \n"))
+
+        #expect(workspace.tabs[0].name == "Deploy")
+    }
+
+    @Test func renamingTabToNothingMakesItUnnamedAgain() {
+        var workspace = makeWorkspace(tabs: [1], selected: 1)
+
+        tabsReduce(workspace: &workspace, action: .renameTab(tabID(1), "Deploy"))
+        tabsReduce(workspace: &workspace, action: .renameTab(tabID(1), "   "))
+
+        #expect(workspace.tabs[0].name == nil)
+    }
+
+    @Test func renamingUnknownTabChangesNothing() {
+        var workspace = makeWorkspace(tabs: [1], selected: 1)
+        let before = workspace
+
+        tabsReduce(workspace: &workspace, action: .renameTab(tabID(99), "Deploy"))
+
+        #expect(workspace == before)
+    }
+
+    @Test func namedTabKeepsItsNameWhenTabsCloseAndMove() {
+        var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 1)
+
+        tabsReduce(workspace: &workspace, action: .renameTab(tabID(3), "Deploy"))
+        tabsReduce(workspace: &workspace, action: .closeTab(tabID(1)))
+        tabsReduce(workspace: &workspace, action: .moveTabs([tabID(3)], before: tabID(2)))
+
+        #expect(workspace.tabs.map(\.name) == ["Deploy", nil])
+    }
+
+    // MARK: label
+
+    @Test func labelPrefersThePersonsNameOverTheTerminalsTitle() {
+        var workspace = makeWorkspace(tabs: [1], selected: 1)
+
+        tabsReduce(workspace: &workspace, action: .titleChanged(tabID(1), "vim"))
+        #expect(workspace.tabs[0].label == "vim")
+
+        tabsReduce(workspace: &workspace, action: .renameTab(tabID(1), "Deploy"))
+        #expect(workspace.tabs[0].label == "Deploy")
+
+        tabsReduce(workspace: &workspace, action: .titleChanged(tabID(1), "top"))
+        #expect(workspace.tabs[0].label == "Deploy")
+
+        tabsReduce(workspace: &workspace, action: .renameTab(tabID(1), ""))
+        #expect(workspace.tabs[0].label == "top")
+    }
+
+    @Test func tabWithNeitherNameNorTitleHasNoLabel() {
+        let workspace = makeWorkspace(tabs: [1], selected: 1)
+
+        #expect(workspace.tabs[0].label == nil)
+    }
+
+    // MARK: focusTerminal
+
+    @Test func focusingTheTerminalTargetsTheSelectedTab() {
+        var workspace = makeWorkspace(tabs: [1, 2], selected: 2)
+        let before = workspace
+
+        let effects = tabsReduce(workspace: &workspace, action: .focusTerminal)
+
+        #expect(workspace == before)
+        #expect(effects == [.focusTerminal(tabID(2))])
+    }
+
+    @Test func focusingTheTerminalWithoutTabsDoesNothing() {
+        var workspace = makeWorkspace(tabs: [], selected: nil)
+
+        let effects = tabsReduce(workspace: &workspace, action: .focusTerminal)
+
+        #expect(effects.isEmpty)
+    }
 }

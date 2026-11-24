@@ -232,6 +232,85 @@ struct WorkspacesReducerTests {
         #expect(state == before)
     }
 
+    // MARK: renameWorkspace
+
+    @Test func renamingWorkspaceSetsItsNameAndKeepsItsDefaultTitle() {
+        var state = makeState(ids: [1, 2], selection: 1)
+
+        let effects = workspacesReduce(state: &state, action: .renameWorkspace(2, "Build server"))
+
+        #expect(state.workspaces.map(\.displayName) == ["Workspace 1", "Build server"])
+        #expect(state.workspaces[1].title == "Workspace 2")
+        #expect(effects.isEmpty)
+    }
+
+    @Test func renamingWorkspaceTrimsSpaceAroundTheName() {
+        var state = makeState(ids: [1], selection: 1)
+
+        workspacesReduce(state: &state, action: .renameWorkspace(1, "  Build server \n"))
+
+        #expect(state.workspaces[0].name == "Build server")
+    }
+
+    @Test func renamingWorkspaceToNothingRestoresItsDefaultTitle() {
+        var state = makeState(ids: [1], selection: 1)
+
+        workspacesReduce(state: &state, action: .renameWorkspace(1, "Build server"))
+        workspacesReduce(state: &state, action: .renameWorkspace(1, "  "))
+
+        #expect(state.workspaces[0].name == nil)
+        #expect(state.workspaces[0].displayName == "Workspace 1")
+    }
+
+    @Test func renamingWorkspaceToItsDefaultTitleLeavesItUnnamed() {
+        var state = makeState(ids: [1], selection: 1)
+
+        workspacesReduce(state: &state, action: .renameWorkspace(1, "Workspace 1"))
+
+        #expect(state.workspaces[0].name == nil)
+    }
+
+    @Test func renamingUnknownWorkspaceChangesNothing() {
+        var state = makeState(ids: [1], selection: 1)
+        let before = state
+
+        workspacesReduce(state: &state, action: .renameWorkspace(99, "Build server"))
+
+        #expect(state == before)
+    }
+
+    @Test func namedWorkspaceKeepsItsNameWhenWorkspacesCloseAndMove() {
+        var state = makeState(ids: [1, 2, 3], selection: 1)
+
+        workspacesReduce(state: &state, action: .renameWorkspace(3, "Build server"))
+        workspacesReduce(state: &state, action: .closeWorkspace(1))
+        workspacesReduce(state: &state, action: .moveWorkspaces([3], before: 2))
+
+        #expect(state.workspaces.map(\.displayName) == ["Build server", "Workspace 2"])
+    }
+
+    // MARK: focusTerminal
+
+    @Test func focusingTheTerminalTargetsTheSelectedTabOfTheSelectedWorkspace() {
+        var state = makeState(ids: [1, 2], selection: 2)
+
+        workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
+        workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
+        workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
+
+        let effects = workspacesReduce(state: &state, action: .focusTerminal)
+
+        #expect(effects == [.tabs(.focusTerminal(tabID(2, 2)))])
+    }
+
+    @Test func focusingTheTerminalWithoutSelectedWorkspaceDoesNothing() {
+        var state = makeState(ids: [1], selection: nil)
+
+        let effects = workspacesReduce(state: &state, action: .focusTerminal)
+
+        #expect(effects.isEmpty)
+    }
+
     // MARK: tabs
 
     @Test func tabActionChangesOnlyTheNamedWorkspace() {

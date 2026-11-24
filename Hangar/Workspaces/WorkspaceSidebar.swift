@@ -9,17 +9,34 @@ import SwiftUI
 struct WorkspaceSidebar: View {
     @Bindable var store: WorkspacesStore
 
+    /// The workspace whose rename popover is open.
+    @State private var renaming: Workspace.ID?
+
     var body: some View {
         List(selection: $store.selection) {
             ForEach(store.state.workspaces) { workspace in
-                WorkspaceRow(workspace: workspace)
-                    .contextMenu {
-                        Button("Close Workspace") {
-                            store.send(.requestCloseWorkspace(workspace.id))
-                        }
-                    }
+                WorkspaceRow(
+                    workspace: workspace,
+                    isRenaming: $renaming[is: workspace.id],
+                    rename: { store.send(.renameWorkspace(workspace.id, $0)) },
+                    renameEnded: { store.send(.focusTerminal) }
+                )
             }
             .reorderableWhereAvailable()
+        }
+        .contextMenu(forSelectionType: Workspace.ID.self) { ids in
+            if let id = ids.first {
+                Button("Rename…") {
+                    renaming = id
+                }
+
+                Button("Close Workspace") {
+                    store.send(.requestCloseWorkspace(id))
+                }
+            }
+        } primaryAction: { ids in
+            // A double-click on a row.
+            renaming = ids.first
         }
         .reorderContainerWhereAvailable(for: Workspace.self) { ids, target in
             store.send(.moveWorkspaces(ids, before: target))

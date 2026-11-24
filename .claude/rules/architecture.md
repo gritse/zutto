@@ -77,6 +77,7 @@ A computed property in a view that needs more than one line belongs on the State
 
 - Folder layout and one-type-per-file are in `project-structure.md`.
 - About 150 lines per file is the soft limit.
+- Reducers are exempt from that limit. A reducer is the single place where a feature's state transitions live, so it grows with the feature, and splitting it to stay under a line count would scatter the logic. Split a reducer only along a real boundary, by giving a part of the state its own reducer that the parent calls, as `tabsReduce` is called from `workspacesReduce`.
 
 ## 6. Concurrency
 

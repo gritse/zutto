@@ -79,6 +79,33 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | T-14 | Open four tabs, select the last. Look at the strip in light and in dark mode. | Tabs share the full width equally. The selected tab is a lighter, raised capsule. A thin divider sits between two unselected neighbors and nowhere else. |
 | T-15 | Check the File menu.                                                   | It has "New Tab ⌘T", "Close Tab ⌘W" and "Close Window ⇧⌘W".                               |
 
+## Renaming
+
+A tab shows the name the person gave it, or else the title its terminal reports, or else
+its position number. A workspace shows the name the person gave it, or else "Workspace N".
+Renaming happens in a small popover with one text field.
+
+| ID   | Steps                                                                              | Expected                                                                                     |
+|------|------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
+| R-1  | Double-click a workspace in the sidebar.                                           | A popover opens next to the row, with a text field holding the current name. The field has keyboard focus. |
+| R-2  | Type `Build server`, press Return.                                                 | The popover closes. The row shows "Build server", and so does the window title while that workspace is selected. |
+| R-3  | After R-2, type `echo hi` without clicking anywhere.                               | The text goes into the terminal: the keyboard went back to it.                               |
+| R-4  | Right-click a workspace, choose "Rename…".                                         | The same popover opens next to that row.                                                     |
+| R-5  | Open a workspace's rename popover, change the text, press Escape.                  | The popover closes and the old name stays. The terminal has keyboard focus.                  |
+| R-6  | Open a workspace's rename popover, change the text, click into the terminal.       | The popover closes and the old name stays: only Return keeps a name.                         |
+| R-7  | Rename a workspace to nothing (delete all text, press Return).                     | It shows its default title, "Workspace N", again.                                            |
+| R-8  | Rename a workspace, then add, close and drag other workspaces.                     | The renamed workspace keeps its name.                                                        |
+| R-9  | Double-click a tab.                                                                | A popover opens below the tab with an empty text field that has keyboard focus. Its placeholder is what the tab showed. |
+| R-10 | Type `Deploy`, press Return.                                                       | The popover closes, the tab shows "Deploy", and the terminal has keyboard focus.             |
+| R-11 | Right-click a tab, choose "Rename…".                                               | The same popover opens below that tab.                                                       |
+| R-12 | In a tab named "Deploy", run `printf '\e]2;MT title\a'; sleep 5`.                  | The tab keeps showing "Deploy": the person's name outranks the terminal's title.             |
+| R-13 | Rename that tab to nothing.                                                        | It shows the terminal's title again, or its number if the terminal reported none.            |
+| R-14 | Open four tabs, name the third one, then close the first and drag the others around. | The named tab keeps its name. Unnamed tabs without a terminal title renumber by position.  |
+| R-15 | Click an unselected tab once.                                                      | It is selected at once, with no delay waiting for a second click.                            |
+| R-16 | Double-click an unselected tab.                                                    | It is selected and its rename popover opens.                                                 |
+| R-17 | Open a tab's rename popover, type something, press Escape.                         | The popover closes and the tab's label is unchanged.                                         |
+| R-18 | Open a rename popover for one tab, then right-click another tab and choose "Rename…". | Only one popover is open, for the second tab.                                             |
+
 ## Closing while something is running
 
 Closing a tab, a workspace or the window, or quitting the app, asks first when a shell
@@ -133,7 +160,7 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 
 - A window closed by something other than its red button, ⇧⌘W or ⌘W, such as "Close" in
   the Dock's window list, does not ask about running processes.
-- Workspaces are always titled "Workspace N". Only tabs take the terminal's title.
+- A workspace never takes a terminal's title. It shows the name you gave it, or "Workspace N".
 - Sessions do not survive quitting the app.
 
 ## Results

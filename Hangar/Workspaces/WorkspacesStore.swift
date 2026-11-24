@@ -90,6 +90,9 @@ final class WorkspacesStore {
         case .tabs(.checkRunningProcess(let tab)):
             checkRunningProcesses(.tab(tab), tabs: [tab])
 
+        case .tabs(.focusTerminal(let tab)):
+            sessions.focus(tab)
+
         case .checkRunningProcesses(let target, let tabs):
             checkRunningProcesses(target, tabs: tabs)
 

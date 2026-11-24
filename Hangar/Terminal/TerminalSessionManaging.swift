@@ -18,6 +18,9 @@ protocol TerminalSessionManaging: AnyObject {
     /// Restyles every running terminal.
     func apply(_ config: Config)
 
+    /// Gives keyboard focus to the tab's terminal, if it is on screen.
+    func focus(_ tab: WorkspaceTab.ID)
+
     /// The name of a process the tab's shell is running, or `nil` when the shell is idle.
     func runningProcess(in tab: WorkspaceTab.ID) -> String?
 

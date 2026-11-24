@@ -5,13 +5,13 @@
 
 import SwiftUI
 
-/// One tab in the strip, styled like a macOS window tab: a centered title, raised above
+/// One tab in the strip, styled like a macOS window tab: a centered label, raised above
 /// the bar when selected, with a close button at the leading edge while the pointer is over it.
+/// Renaming it happens in a popover below the tab.
 struct TabStripItem: View {
-    /// The title the tab's terminal reported. Until it reports one, the tab shows its number.
-    let title: String?
+    let tab: WorkspaceTab
 
-    /// The tab's position in the strip, counting from 1.
+    /// The tab's position in the strip, counting from 1. A tab without a label shows it.
     let number: Int
 
     let isSelected: Bool
@@ -19,18 +19,24 @@ struct TabStripItem: View {
     /// Whether to draw the thin line that separates this tab from the next one.
     let showsDivider: Bool
 
+    @Binding var isRenaming: Bool
+
     let select: () -> Void
     let close: () -> Void
+    let rename: (String) -> Void
+
+    /// Called when the rename popover has gone away, however it ended.
+    let renameEnded: () -> Void
 
     @State private var isHovered = false
 
     var body: some View {
         ZStack(alignment: .leading) {
-            Text(title ?? number.formatted())
+            Text(tab.label ?? number.formatted())
                 .lineLimit(1)
                 .foregroundStyle(isSelected || isHovered ? .primary : .secondary)
                 .frame(maxWidth: .infinity)
-                // Keeps the title clear of the close button, and centered.
+                // Keeps the label clear of the close button, and centered.
                 .padding(.horizontal, 20)
 
             TabCloseButton(action: close)
@@ -55,20 +61,50 @@ struct TabStripItem: View {
         }
         .contentShape(.capsule)
         .onTapGesture(perform: select)
+        // Alongside the single click, so that selecting does not wait for a second click.
+        .simultaneousGesture(TapGesture(count: 2).onEnded { isRenaming = true })
         .onMiddleClick(perform: close)
         .onHover { isHovered = $0 }
         .contextMenu {
+            Button("Rename…") {
+                isRenaming = true
+            }
+
             Button("Close Tab", action: close)
+        }
+        .popover(isPresented: $isRenaming, arrowEdge: .bottom) {
+            RenamePopover(
+                text: tab.name ?? "",
+                placeholder: tab.title ?? number.formatted(),
+                commit: rename
+            )
+            .onDisappear(perform: renameEnded)
         }
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }
 
 #Preview {
+    let tabs = [
+        WorkspaceTab(id: WorkspaceTab.ID(workspace: 1, number: 1)),
+        WorkspaceTab(id: WorkspaceTab.ID(workspace: 1, number: 2), title: "~/Projects"),
+        WorkspaceTab(id: WorkspaceTab.ID(workspace: 1, number: 3), name: "Deploy", title: "vim"),
+    ]
+
     HStack(spacing: 2) {
-        TabStripItem(title: nil, number: 1, isSelected: false, showsDivider: true, select: {}, close: {})
-        TabStripItem(title: "~/Projects", number: 2, isSelected: false, showsDivider: false, select: {}, close: {})
-        TabStripItem(title: "vim", number: 3, isSelected: true, showsDivider: false, select: {}, close: {})
+        ForEach(tabs.enumerated(), id: \.element.id) { index, tab in
+            TabStripItem(
+                tab: tab,
+                number: index + 1,
+                isSelected: index == 2,
+                showsDivider: index == 0,
+                isRenaming: .constant(false),
+                select: {},
+                close: {},
+                rename: { _ in },
+                renameEnded: {}
+            )
+        }
     }
     .padding(2)
     .background(.quinary, in: .capsule)

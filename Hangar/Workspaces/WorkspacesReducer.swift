@@ -65,6 +65,18 @@ nonisolated func workspacesReduce(
 
         return []
 
+    case .renameWorkspace(let id, let name):
+        guard let index = state.workspaces.firstIndex(where: { $0.id == id }) else {
+            return []
+        }
+
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isDefault = name.isEmpty || name == state.workspaces[index].title
+
+        state.workspaces[index].name = isDefault ? nil : name
+
+        return []
+
     case .tabs(let action, let id):
         guard let index = state.workspaces.firstIndex(where: { $0.id == id }) else {
             return []
@@ -83,6 +95,13 @@ nonisolated func workspacesReduce(
         }
 
         return workspacesReduce(state: &state, action: .tabs(.addTab, in: workspace.id))
+
+    case .focusTerminal:
+        guard let workspace = state.selectedWorkspace else {
+            return []
+        }
+
+        return workspacesReduce(state: &state, action: .tabs(.focusTerminal, in: workspace.id))
 
     case .closeTabOrWindow:
         guard let workspace = state.selectedWorkspace, let tab = workspace.selectedTab else {
@@ -146,7 +165,7 @@ private nonisolated func effect(for effect: TabsEffect) -> WorkspacesEffect {
     case .checkRunningProcess(let tab):
         .checkRunningProcesses(.tab(tab), tabs: [tab])
 
-    case .startSession, .endSession:
+    case .startSession, .endSession, .focusTerminal:
         .tabs(effect)
     }
 }

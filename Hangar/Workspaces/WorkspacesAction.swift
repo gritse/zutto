@@ -29,6 +29,10 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// Moves workspaces in front of another one, or to the end when `before` is `nil`.
     case moveWorkspaces([Workspace.ID], before: Workspace.ID?)
 
+    /// The person named the workspace. An empty name, or its default title, turns it
+    /// back into an unnamed workspace.
+    case renameWorkspace(Workspace.ID, String)
+
     // MARK: Tabs
 
     /// An action on the tabs of one workspace.
@@ -36,6 +40,10 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
 
     /// Adds a tab to the selected workspace. Without a selected workspace, adds a workspace.
     case newTab
+
+    /// Gives keyboard focus to the terminal of the selected tab in the selected workspace,
+    /// for example after a rename field went away.
+    case focusTerminal
 
     /// Asks to close the selected tab of the selected workspace, like its close button.
     /// When there is no tab to close, closes the window.

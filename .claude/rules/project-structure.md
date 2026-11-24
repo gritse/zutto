@@ -18,6 +18,7 @@ Hangar/
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, tab strip views
 ├── Terminal/       terminal sessions (protocol, live, fake), the terminal view and its SwiftUI host
 ├── Config/         terminal settings: the value, the loader protocol, file loader, fake
+├── Renaming/       the rename popover shared by workspaces and tabs
 └── MiddleClick/    middle-button click support for SwiftUI views
 ```
 

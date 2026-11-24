@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import Foundation
+
 /// Applies an action to the tabs of one workspace and returns the side effects it calls for.
 /// This is the only place the tabs change.
 @discardableResult
@@ -54,5 +56,23 @@ nonisolated func tabsReduce(workspace: inout Workspace, action: TabsAction) -> [
         workspace.tabs[index].title = title
 
         return []
+
+    case .renameTab(let id, let name):
+        guard let index = workspace.tabs.firstIndex(where: { $0.id == id }) else {
+            return []
+        }
+
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        workspace.tabs[index].name = name.isEmpty ? nil : name
+
+        return []
+
+    case .focusTerminal:
+        guard let tab = workspace.selectedTab else {
+            return []
+        }
+
+        return [.focusTerminal(tab)]
     }
 }

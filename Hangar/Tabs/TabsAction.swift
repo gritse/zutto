@@ -19,4 +19,10 @@ nonisolated enum TabsAction: Equatable, Sendable {
 
     /// The tab's terminal reported a new title.
     case titleChanged(WorkspaceTab.ID, String)
+
+    /// The person named the tab. An empty name turns it back into an unnamed tab.
+    case renameTab(WorkspaceTab.ID, String)
+
+    /// Gives keyboard focus to the terminal of the selected tab.
+    case focusTerminal
 }

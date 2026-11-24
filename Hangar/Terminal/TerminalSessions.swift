@@ -55,6 +55,14 @@ final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTer
         }
     }
 
+    func focus(_ tab: WorkspaceTab.ID) {
+        guard let terminal = terminals[tab] else {
+            return
+        }
+
+        terminal.window?.makeFirstResponder(terminal)
+    }
+
     func runningProcess(in tab: WorkspaceTab.ID) -> String? {
         guard let process = terminals[tab]?.process, process.running else {
             return nil

@@ -32,7 +32,7 @@ struct WorkspaceView: View {
                 ShellView(terminal: terminal, config: config)
             }
         }
-        .navigationTitle(workspace.title)
+        .navigationTitle(workspace.displayName)
     }
 }
 
