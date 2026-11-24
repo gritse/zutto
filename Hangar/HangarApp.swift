@@ -8,7 +8,7 @@ struct HangarApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ShellView()
+            WindowView()
         }
     }
 }

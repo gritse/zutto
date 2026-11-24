@@ -1,0 +1,41 @@
+//
+//  WorkspaceSidebar.swift
+//  Hangar
+//
+
+import SwiftUI
+
+/// The list of a window's workspaces, with a button to add one.
+struct WorkspaceSidebar: View {
+    @Bindable var store: WorkspacesStore
+
+    var body: some View {
+        List(selection: $store.selection) {
+            ForEach(store.state.workspaces) { workspace in
+                WorkspaceRow(workspace: workspace)
+                    .contextMenu {
+                        Button("Close Workspace") {
+                            store.send(.closeWorkspace(workspace.id))
+                        }
+                    }
+            }
+            .reorderableWhereAvailable()
+        }
+        .reorderContainerWhereAvailable(for: Workspace.self) { ids, target in
+            store.send(.moveWorkspaces(ids, before: target))
+        }
+        .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 320)
+        .toolbar {
+            ToolbarItem {
+                Button("New Workspace", systemImage: "plus") {
+                    store.send(.addWorkspace)
+                }
+            }
+        }
+    }
+}
+
+#Preview {
+    WorkspaceSidebar(store: WorkspacesStore())
+        .frame(width: 220, height: 300)
+}

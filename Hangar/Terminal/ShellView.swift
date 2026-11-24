@@ -24,8 +24,3 @@ struct ShellView: View {
             )
     }
 }
-
-#Preview {
-    ShellView()
-        .frame(width: 800, height: 400)
-}
