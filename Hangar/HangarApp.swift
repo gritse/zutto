@@ -2,9 +2,13 @@ import SwiftUI
 
 @main
 struct HangarApp: App {
+    init() {
+        HangarTerminalView.installOptionKeyMonitor()
+    }
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ShellView()
         }
     }
 }
