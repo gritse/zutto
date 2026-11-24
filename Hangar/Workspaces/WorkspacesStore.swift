@@ -41,6 +41,19 @@ final class WorkspacesStore {
         }
     }
 
+    /// Whether the window is asking to confirm closing something, as a property a view
+    /// can bind to with `$store.isConfirmingClose`. Dismissing the question cancels it.
+    var isConfirmingClose: Bool {
+        get {
+            state.closeConfirmation != nil
+        }
+        set {
+            if !newValue {
+                send(.cancelClose)
+            }
+        }
+    }
+
     /// The terminal of the selected tab, while its session is running.
     var selectedTerminal: HangarTerminalView? {
         guard let tab = state.selectedWorkspace?.selectedTab else {
@@ -48,6 +61,12 @@ final class WorkspacesStore {
         }
 
         return sessions.terminal(for: tab)
+    }
+
+    /// The names of the processes running anywhere in this window, for the app to ask
+    /// about before it quits.
+    var runningProcessNames: [String] {
+        runningProcessNames(in: state.allTabs.map(\.id))
     }
 
     /// Runs the reducer before returning, so the new state is readable right away,
@@ -68,6 +87,12 @@ final class WorkspacesStore {
         case .tabs(.endSession(let tab)):
             sessions.end(tab)
 
+        case .tabs(.checkRunningProcess(let tab)):
+            checkRunningProcesses(.tab(tab), tabs: [tab])
+
+        case .checkRunningProcesses(let target, let tabs):
+            checkRunningProcesses(target, tabs: tabs)
+
         case .closeWindow:
             closeWindow()
 
@@ -77,5 +102,13 @@ final class WorkspacesStore {
         case .applyConfig(let config):
             sessions.apply(config)
         }
+    }
+
+    private func checkRunningProcesses(_ target: CloseTarget, tabs: [WorkspaceTab.ID]) {
+        send(.runningProcessesChecked(target: target, processNames: runningProcessNames(in: tabs)))
+    }
+
+    private func runningProcessNames(in tabs: [WorkspaceTab.ID]) -> [String] {
+        tabs.compactMap { sessions.runningProcess(in: $0) }
     }
 }

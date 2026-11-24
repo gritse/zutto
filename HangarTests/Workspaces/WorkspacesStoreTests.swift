@@ -100,6 +100,162 @@ struct WorkspacesStoreTests {
         #expect(closed)
     }
 
+    // MARK: Asking before closing
+
+    @Test func askingToCloseAnIdleTabClosesIt() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+
+        store.send(.tabs(.requestCloseTab(tabID(1, 2)), in: 1))
+
+        #expect(store.state.workspaces[0].tabs.map(\.id) == [tabID(1, 1)])
+        #expect(sessions.running == [tabID(1, 1)])
+        #expect(!store.isConfirmingClose)
+    }
+
+    @Test func askingToCloseABusyTabAsksFirst() {
+        store.send(.windowAppeared)
+        sessions.runningProcesses[tabID(1, 1)] = "claude"
+
+        store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
+
+        #expect(store.state.workspaces[0].tabs.count == 1)
+        #expect(sessions.running == [tabID(1, 1)])
+        #expect(store.state.closeConfirmation == CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"]))
+    }
+
+    @Test func commandWOnABusyTabAsksFirst() {
+        store.send(.windowAppeared)
+        sessions.runningProcesses[tabID(1, 1)] = "claude"
+
+        store.send(.closeTabOrWindow)
+
+        #expect(store.state.workspaces[0].tabs.count == 1)
+        #expect(store.isConfirmingClose)
+    }
+
+    @Test func askingToCloseAnIdleWorkspaceClosesIt() {
+        store.send(.windowAppeared)
+        store.send(.addWorkspace)
+
+        store.send(.requestCloseWorkspace(1))
+
+        #expect(store.state.workspaces.map(\.id) == [2])
+        #expect(sessions.running == [tabID(2, 1)])
+    }
+
+    @Test func askingToCloseABusyWorkspaceNamesOnlyItsOwnProcesses() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+        store.send(.addWorkspace)
+        sessions.runningProcesses[tabID(1, 2)] = "claude"
+        sessions.runningProcesses[tabID(2, 1)] = "vim"
+
+        store.send(.requestCloseWorkspace(1))
+
+        #expect(store.state.workspaces.count == 2)
+        #expect(store.state.closeConfirmation == CloseConfirmation(target: .workspace(1), processNames: ["claude"]))
+    }
+
+    @Test func askingToCloseAnIdleWindowClosesIt() {
+        var closed = false
+
+        store.closeWindow = { closed = true }
+        store.send(.windowAppeared)
+
+        store.send(.requestCloseWindow)
+
+        #expect(closed)
+    }
+
+    @Test func askingToCloseABusyWindowNamesEveryProcessAndStaysOpen() {
+        var closed = false
+
+        store.closeWindow = { closed = true }
+        store.send(.windowAppeared)
+        store.send(.addWorkspace)
+        sessions.runningProcesses[tabID(1, 1)] = "claude"
+        sessions.runningProcesses[tabID(2, 1)] = "vim"
+
+        store.send(.requestCloseWindow)
+
+        #expect(!closed)
+        #expect(store.state.closeConfirmation == CloseConfirmation(target: .window, processNames: ["claude", "vim"]))
+    }
+
+    @Test func confirmingClosesTheBusyWindow() {
+        var closed = false
+
+        store.closeWindow = { closed = true }
+        store.send(.windowAppeared)
+        sessions.runningProcesses[tabID(1, 1)] = "claude"
+        store.send(.requestCloseWindow)
+
+        store.send(.confirmClose)
+
+        #expect(closed)
+        #expect(!store.isConfirmingClose)
+    }
+
+    @Test func confirmingClosesTheBusyTabAndEndsItsSession() {
+        store.send(.windowAppeared)
+        sessions.runningProcesses[tabID(1, 1)] = "claude"
+        store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
+
+        store.send(.confirmClose)
+
+        #expect(store.state.workspaces[0].tabs.isEmpty)
+        #expect(sessions.running.isEmpty)
+        #expect(!store.isConfirmingClose)
+    }
+
+    @Test func dismissingTheQuestionKeepsEverything() {
+        store.send(.windowAppeared)
+        sessions.runningProcesses[tabID(1, 1)] = "claude"
+        store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
+
+        // What the alert does when it is dismissed.
+        store.isConfirmingClose = false
+
+        #expect(store.state.workspaces[0].tabs.count == 1)
+        #expect(sessions.running == [tabID(1, 1)])
+        #expect(store.state.closeConfirmation == nil)
+    }
+
+    // MARK: What the app asks before quitting
+
+    @Test func runningProcessNamesCoverEveryTabInTheWindow() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+        store.send(.addWorkspace)
+        sessions.runningProcesses[tabID(1, 2)] = "claude"
+        sessions.runningProcesses[tabID(2, 1)] = "vim"
+
+        #expect(store.runningProcessNames == ["claude", "vim"])
+    }
+
+    @Test func openWindowsCollectProcessNamesFromEveryWindow() {
+        let otherSessions = FakeTerminalSessions()
+        let other = WorkspacesStore(sessions: otherSessions, configLoader: FixedConfigLoader())
+        let openWindows = OpenWindows()
+
+        store.send(.windowAppeared)
+        other.send(.windowAppeared)
+        sessions.runningProcesses[tabID(1, 1)] = "claude"
+        otherSessions.runningProcesses[tabID(1, 1)] = "vim"
+
+        openWindows.add(store)
+        openWindows.add(other)
+
+        #expect(openWindows.runningProcessNames == ["claude", "vim"])
+
+        openWindows.remove(store)
+
+        #expect(openWindows.runningProcessNames == ["vim"])
+    }
+
+    // MARK: Selection
+
     @Test func selectionPropertyReadsAndWritesTheState() {
         store.send(.windowAppeared)
         store.send(.addWorkspace)

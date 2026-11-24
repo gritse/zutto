@@ -37,7 +37,27 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// Adds a tab to the selected workspace. Without a selected workspace, adds a workspace.
     case newTab
 
-    /// Closes the selected tab of the selected workspace. When there is no tab to close,
-    /// closes the window.
+    /// Asks to close the selected tab of the selected workspace, like its close button.
+    /// When there is no tab to close, closes the window.
     case closeTabOrWindow
+
+    // MARK: Closing with something still running
+
+    /// The person asked to close the workspace. If one of its tabs is running a process,
+    /// that is confirmed first.
+    case requestCloseWorkspace(Workspace.ID)
+
+    /// The person asked to close the window. If one of its tabs is running a process,
+    /// that is confirmed first.
+    case requestCloseWindow
+
+    /// The answer to "what is still running in this?": the names of the processes, or
+    /// none when every shell in the target is idle.
+    case runningProcessesChecked(target: CloseTarget, processNames: [String])
+
+    /// The person confirmed closing what was asked about.
+    case confirmClose
+
+    /// The person decided to keep what was asked about.
+    case cancelClose
 }

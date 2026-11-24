@@ -2,13 +2,15 @@ import SwiftUI
 
 @main
 struct HangarApp: App {
+    @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
+
     init() {
         HangarTerminalView.installOptionKeyMonitor()
     }
 
     var body: some Scene {
         WindowGroup {
-            WindowView()
+            WindowView(openWindows: appDelegate.openWindows)
         }
         .commands {
             WorkspaceCommands()

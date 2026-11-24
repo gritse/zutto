@@ -10,6 +10,9 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
 
     case closeWindow
 
+    /// Find out which of these tabs' shells are running something, before closing the target.
+    case checkRunningProcesses(CloseTarget, tabs: [WorkspaceTab.ID])
+
     /// Read the settings for the light or the dark appearance.
     case loadConfig(isDark: Bool)
 

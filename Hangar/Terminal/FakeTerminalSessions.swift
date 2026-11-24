@@ -13,6 +13,9 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     private(set) var appliedConfigs: [Config] = []
 
+    /// What each tab's shell pretends to be running. A tab that is not listed is idle.
+    var runningProcesses: [WorkspaceTab.ID: String] = [:]
+
     func start(_ tab: WorkspaceTab.ID, config: Config) {
         running.append(tab)
     }
@@ -23,6 +26,10 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     func apply(_ config: Config) {
         appliedConfigs.append(config)
+    }
+
+    func runningProcess(in tab: WorkspaceTab.ID) -> String? {
+        runningProcesses[tab]
     }
 
     func terminal(for tab: WorkspaceTab.ID) -> HangarTerminalView? {

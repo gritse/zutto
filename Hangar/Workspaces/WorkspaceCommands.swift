@@ -27,9 +27,10 @@ struct WorkspaceCommands: Commands {
             .disabled(store == nil)
 
             Button("Close Window") {
-                NSApp.keyWindow?.performClose(nil)
+                store?.send(.requestCloseWindow)
             }
             .keyboardShortcut("w", modifiers: [.command, .shift])
+            .disabled(store == nil)
         }
     }
 }

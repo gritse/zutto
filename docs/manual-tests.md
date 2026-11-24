@@ -79,6 +79,35 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | T-14 | Open four tabs, select the last. Look at the strip in light and in dark mode. | Tabs share the full width equally. The selected tab is a lighter, raised capsule. A thin divider sits between two unselected neighbors and nowhere else. |
 | T-15 | Check the File menu.                                                   | It has "New Tab ⌘T", "Close Tab ⌘W" and "Close Window ⇧⌘W".                               |
 
+## Closing while something is running
+
+Closing a tab, a workspace or the window, or quitting the app, asks first when a shell
+in it is running a process. With every shell idle, it happens at once.
+
+| ID   | Steps                                                                              | Expected                                                                                     |
+|------|------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
+| K-1  | In a tab at an idle prompt, click the tab's "×".                                   | The tab closes at once, without a question.                                                  |
+| K-2  | Run `sleep 300` in a tab. Click the tab's "×".                                     | An alert asks "Close This Tab?" and names `sleep` as running in it. The tab stays open.      |
+| K-3  | In that alert, click "Cancel".                                                     | The alert goes away. The tab is still there and `sleep` is still running. The terminal has keyboard focus again. |
+| K-4  | Click the "×" again, then click "Close".                                           | The tab closes and the shell count goes down by 1.                                           |
+| K-5  | With `sleep 300` running, press ⌘W. Repeat with a middle click, and with the context menu's "Close Tab". | Each one shows the same alert.                                         |
+| K-6  | Run `claude` (or `top`, `vim`) in a tab, then press ⌘W.                            | The alert names that program.                                                                |
+| K-7  | Run `sleep 300 &` so the prompt returns, then press ⌘W.                            | The alert still asks and names `sleep`: a background job also ends with the tab.             |
+| K-8  | With the alert open for a tab running `sleep 5`, wait for the sleep to finish, then click "Close". | The tab closes.                                                                  |
+| K-9  | Run `sleep 3; exit` in a tab, press ⌘W at once, and leave the alert open.          | When the shell exits, the tab closes on its own and the alert goes away.                     |
+| K-10 | Type `exit` in a tab.                                                              | The tab closes without a question.                                                           |
+| K-11 | Right-click a workspace whose tabs are all idle, choose "Close Workspace".         | The workspace closes at once.                                                                |
+| K-12 | In workspace 1 run `sleep 300` in one tab and `top` in another. In workspace 2 run `vim`. Right-click workspace 1, choose "Close Workspace". | An alert asks "Close This Workspace?" and names `sleep` and `top`, but not `vim`. |
+| K-13 | In that alert click "Cancel", then repeat and click "Close".                       | Cancel keeps the workspace and its processes. Close removes it; the shell count drops by its number of tabs. |
+| K-14 | With every shell idle, click the window's red close button. Reopen and press ⇧⌘W.  | The window closes at once both times.                                                        |
+| K-15 | Run `sleep 300` in one tab. Click the window's red close button.                   | An alert asks "Close This Window?" and names `sleep`. The window stays open.                 |
+| K-16 | Repeat K-15 with ⇧⌘W instead of the red button.                                    | The same alert.                                                                              |
+| K-17 | In that alert click "Close".                                                       | The window closes and none of its shells is left running.                                    |
+| K-18 | With every shell idle, press ⌘Q.                                                   | The app quits at once.                                                                       |
+| K-19 | Open two windows. Run `sleep 300` in one and `top` in the other. Press ⌘Q.         | An alert asks "Quit Hangar?" and names both `sleep` and `top`. The app keeps running.        |
+| K-20 | In that alert click "Cancel", then press ⌘Q again and click "Quit".                | Cancel leaves both windows and their processes. Quit ends the app; no `zsh` of it remains.   |
+| K-21 | With `sleep 300` running, choose Quit from the app's Dock menu.                    | The same "Quit Hangar?" alert.                                                               |
+
 ## Config and appearance
 
 | ID  | Steps                                                                                         | Expected                                                                                     |
@@ -102,6 +131,8 @@ moment. It ends with the test run.
 
 Not failures of these cases, but behaviour that is missing on purpose for now:
 
+- A window closed by something other than its red button, ⇧⌘W or ⌘W, such as "Close" in
+  the Dock's window list, does not ask about running processes.
 - Workspaces are always titled "Workspace N". Only tabs take the terminal's title.
 - Sessions do not survive quitting the app.
 

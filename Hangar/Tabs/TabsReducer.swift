@@ -20,6 +20,13 @@ nonisolated func tabsReduce(workspace: inout Workspace, action: TabsAction) -> [
 
         return [.startSession(tab.id)]
 
+    case .requestCloseTab(let id):
+        guard workspace.tabs.contains(where: { $0.id == id }) else {
+            return []
+        }
+
+        return [.checkRunningProcess(id)]
+
     case .closeTab(let id):
         guard workspace.tabs.contains(where: { $0.id == id }) else {
             return []

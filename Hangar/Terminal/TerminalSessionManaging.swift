@@ -18,6 +18,9 @@ protocol TerminalSessionManaging: AnyObject {
     /// Restyles every running terminal.
     func apply(_ config: Config)
 
+    /// The name of a process the tab's shell is running, or `nil` when the shell is idle.
+    func runningProcess(in tab: WorkspaceTab.ID) -> String?
+
     /// The view showing the tab's terminal, while its session is running.
     func terminal(for tab: WorkspaceTab.ID) -> HangarTerminalView?
 }

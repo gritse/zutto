@@ -69,6 +69,26 @@ struct TabsReducerTests {
         #expect(workspace.tabs.first?.id == WorkspaceTab.ID(workspace: 7, number: 1))
     }
 
+    // MARK: requestCloseTab
+
+    @Test func requestingToCloseTabChecksForARunningProcessFirst() {
+        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        let before = workspace
+
+        let effects = tabsReduce(workspace: &workspace, action: .requestCloseTab(tabID(2)))
+
+        #expect(workspace == before)
+        #expect(effects == [.checkRunningProcess(tabID(2))])
+    }
+
+    @Test func requestingToCloseUnknownTabDoesNothing() {
+        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+
+        let effects = tabsReduce(workspace: &workspace, action: .requestCloseTab(tabID(99)))
+
+        #expect(effects.isEmpty)
+    }
+
     // MARK: closeTab
 
     @Test func closingSelectedTabSelectsTheOneThatTakesItsPlace() {

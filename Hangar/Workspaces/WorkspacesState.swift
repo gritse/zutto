@@ -15,6 +15,14 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// The terminal settings for the current appearance. Defaults until they are loaded.
     var config = Config()
 
+    /// Set while the window asks whether to close something that is still running a process.
+    var closeConfirmation: CloseConfirmation?
+
+    /// Every tab in the window, workspace by workspace.
+    var allTabs: [WorkspaceTab] {
+        workspaces.flatMap(\.tabs)
+    }
+
     /// Where the selected workspace sits in `workspaces`.
     var selectedIndex: Int? {
         workspaces.firstIndex { $0.id == selection }

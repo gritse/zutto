@@ -7,4 +7,7 @@
 nonisolated enum TabsEffect: Equatable, Sendable {
     case startSession(WorkspaceTab.ID)
     case endSession(WorkspaceTab.ID)
+
+    /// Find out whether the tab's shell is running something, before closing the tab.
+    case checkRunningProcess(WorkspaceTab.ID)
 }

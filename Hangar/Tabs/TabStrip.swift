@@ -22,7 +22,7 @@ struct TabStrip: View {
                         isSelected: tab.id == selection,
                         showsDivider: showsDivider(after: index),
                         select: { send(.selectTab(tab.id)) },
-                        close: { send(.closeTab(tab.id)) }
+                        close: { send(.requestCloseTab(tab.id)) }
                     )
                 }
                 .reorderableWhereAvailable()

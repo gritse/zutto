@@ -55,6 +55,14 @@ final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTer
         }
     }
 
+    func runningProcess(in tab: WorkspaceTab.ID) -> String? {
+        guard let process = terminals[tab]?.process, process.running else {
+            return nil
+        }
+
+        return ProcessInspector.runningProcess(shell: process.shellPid, descriptor: process.childfd)
+    }
+
     func terminal(for tab: WorkspaceTab.ID) -> HangarTerminalView? {
         terminals[tab]
     }

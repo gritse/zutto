@@ -12,8 +12,8 @@ Files that belong to one logical group live in a folder named after it, under `H
 
 ```
 Hangar/
-├── HangarApp.swift
-├── WindowView.swift
+├── App/            the app itself: entry point, app delegate, the list of open windows
+├── Window/         a window's root view and its close-button hook
 ├── Workspaces/     the window's state: model, state, action, effect, reducer, store, sidebar views
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, tab strip views
 ├── Terminal/       terminal sessions (protocol, live, fake), the terminal view and its SwiftUI host

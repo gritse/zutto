@@ -15,7 +15,7 @@ struct WorkspaceSidebar: View {
                 WorkspaceRow(workspace: workspace)
                     .contextMenu {
                         Button("Close Workspace") {
-                            store.send(.closeWorkspace(workspace.id))
+                            store.send(.requestCloseWorkspace(workspace.id))
                         }
                     }
             }
