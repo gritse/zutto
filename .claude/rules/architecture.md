@@ -1,0 +1,107 @@
+# Architecture
+
+Swift / SwiftUI macOS app with `MainActor` default isolation. Plain Apple stack plus SwiftTerm, no third-party architecture libraries.
+
+The rules below are adapted from two sibling projects: the reducer setup of `AppKitTable` (`../AppKitTable/AppKitTable/Store`) and the guidelines of `Todo` (`../Todo/docs/CODE_GUIDELINES.md`).
+
+## 1. Unidirectional data flow, Redux-style
+
+State flows down, actions flow up. Views never change shared state directly.
+
+```
+            state (read)   ┌─────────┐   send(action)
+          ┌────────────────│  Store  │◄──────────────┐
+          │                └────┬────┘               │
+          ▼                     │ runs               │
+       ┌──────┐           ┌─────▼─────┐          ┌──────┐
+       │ View │           │  Reducer  │          │ View │
+       └──────┘           └─────┬─────┘          └──────┘
+                                │ returns
+                          ┌─────▼─────┐   results come back
+                          │  Effects  │── as actions ──► Store
+                          └─────┬─────┘
+                                ▼
+                    shells, files, AppKit views
+```
+
+Each feature has these pieces, one per file:
+
+- **State** (`WorkspacesState`): a `nonisolated struct`, `Equatable`, made of value types only. It holds everything the feature's views render. No classes, no `NSView`, no closures.
+- **Action** (`WorkspacesAction`): a `nonisolated enum` listing everything that can change the state. That covers what the person does (`addWorkspace`) and what happens outside (a shell exited, a terminal changed its title).
+- **Reducer** (`workspacesReduce(state:action:)`): a `nonisolated` free function taking `inout` state and an action. It is the only place the state changes. It does no side effects: no I/O, no AppKit, no clock, no randomness. New ids come from a counter kept in the state, so the same state and action always give the same result.
+- **Effect** (`WorkspacesEffect`): an enum describing the side effects the reducer wants (start a shell, close the window). The reducer returns `[Effect]`; it never runs them.
+- **Store** (`WorkspacesStore`): an `@Observable final class` with no SwiftUI import. It exposes `private(set) var state` and `send(_:)`. `send` runs the reducer before it returns, so the new state is readable right away, and then executes the returned effects.
+
+A feature that has no side effects yet has no Effect type, and its reducer returns nothing. Add the Effect enum, and the return value, with the first side effect.
+
+Around these pieces:
+
+- **View** renders `store.state` and calls `store.send(…)`. Local, view-only `@State` is fine for text fields, focus, hover and sheet visibility: nothing another view or the store needs.
+- **Binding to state**: give the store a computed property whose getter reads the state and whose setter sends an action, then bind with `$store.property`. Do not build a `Binding(get:set:)` from closures.
+- **Effect handler**: an object that owns what cannot live in the state, such as terminal views and their processes. The store calls it to execute effects, and it reports results back by sending actions.
+- **Service**: talks to the outside world (files, processes). A protocol with one live implementation and one in-memory fake. It throws on failure and holds no UI state. Effect handlers call services; views and reducers never do.
+- **Model** (`Workspace`): plain `nonisolated` value types (`struct`/`enum`, `Sendable`) that cross layer boundaries.
+
+Dependencies point downward only. A view never spawns a process or reads a file.
+
+## 2. State
+
+- Represent an async lifecycle with one enum, not scattered flags:
+  ```swift
+  enum Phase { case idle, loading, loaded, failed(message: String) }
+  ```
+- Derived values (`selectedWorkspace`, `isEmpty`) are computed properties on the State struct, so views stay free of logic.
+- Prefer identity-based collections (`[Workspace]` keyed by `id`) and update by `id`.
+- A store is created once, at the root view of its feature, and passed down by `init` or `@Environment`. A child view receives either the store or plain models, never both.
+
+## 3. No logic in views
+
+A view body contains layout, modifiers, bindings and `store.send` calls. It does not contain:
+
+- data transformation, sorting, filtering, or formatting beyond built-in styles (`Text(date, style: .date)`)
+- conditionals that encode a rule (put the rule in the reducer or the State, expose a `Bool`)
+- `Task { }` bodies with more than one store call
+- `do`/`catch`, `try`, file access, process handling
+
+A computed property in a view that needs more than one line belongs on the State.
+
+## 4. Small, self-contained views
+
+- One view per file (see `project-structure.md`).
+- One responsibility per view. A `body` of around 40 lines is the smell threshold.
+- A subview is self-sustained: inputs arrive through `init` parameters, `@Binding` or `@Environment`. It does not reach into a parent's store or globals.
+- Leaf components (row, empty state, error banner) take plain models and closures, not stores, so they are reusable and easy to preview.
+- Every view has a `#Preview` that needs no system access: it starts no shell and reads no file. A view that hosts a real terminal gets its preview through a fake.
+
+## 5. Files
+
+- Folder layout and one-type-per-file are in `project-structure.md`.
+- About 150 lines per file is the soft limit.
+
+## 6. Concurrency
+
+- `async`/`await` only. Completion-handler and delegate APIs are wrapped inside the service or effect handler, never above it.
+- The project uses `MainActor` default isolation. Stores, effect handlers, services and views run on the main actor. State, actions, models and reducers are `nonisolated`, so tests and any other context can use them.
+- Events from a long-lived source (terminal delegate callbacks, file watching) become actions sent to the store.
+- No `DispatchQueue`, and no `Task.detached` without a written reason.
+
+## 7. Errors
+
+- Services throw typed errors (`enum ConfigError: Error`).
+- Effect handlers catch them and send a failure action; the reducer puts the failure into the state. Errors are never rethrown to views.
+- Views display what the state exposes. No `try` in a view.
+
+## 8. Misc
+
+- No force unwraps, `try!` or `as!` outside tests.
+- `Logger` (os) instead of `print`.
+- User-facing strings go through the string catalog.
+- Dead code is deleted, not commented out.
+- Prefer `let` and value types. Classes only for stores, effect handlers, services and AppKit subclasses.
+
+## 9. Tests
+
+- Tests use Swift Testing.
+- Every reducer gets unit tests: given a state, apply one action, assert the resulting state and the returned effects.
+- One action per test. Names describe behaviour: `closingSelectedWorkspaceSelectsItsNeighbor`.
+- Effect handlers are tested against fake services. No real shell in tests.
