@@ -1,0 +1,45 @@
+//
+//  Array+Identifiable.swift
+//  Hangar
+//
+
+// Operations shared by the ordered, selectable lists in the state: workspaces and tabs.
+
+nonisolated extension Array where Element: Identifiable {
+    /// Removes the element with `id` and returns what `selection` should be afterwards.
+    ///
+    /// The selection is unchanged unless it pointed at the removed element. In that case it
+    /// moves to the element that took the removed one's place, or to the last element.
+    mutating func remove(id: Element.ID, selection: Element.ID?) -> Element.ID? {
+        guard let index = firstIndex(where: { $0.id == id }) else {
+            return selection
+        }
+
+        remove(at: index)
+
+        guard selection == id else {
+            return selection
+        }
+
+        let neighbor = Swift.min(index, count - 1)
+
+        return indices.contains(neighbor) ? self[neighbor].id : nil
+    }
+
+    /// Moves the elements with `ids` in front of the element with id `target`, keeping
+    /// their relative order. They go to the end when `target` is `nil` or was itself moved.
+    mutating func move(ids: [Element.ID], before target: Element.ID?) {
+        let moving = Set(ids)
+        let moved = filter { moving.contains($0.id) }
+
+        guard !moved.isEmpty else {
+            return
+        }
+
+        removeAll { moving.contains($0.id) }
+
+        let index = firstIndex { $0.id == target } ?? endIndex
+
+        insert(contentsOf: moved, at: index)
+    }
+}

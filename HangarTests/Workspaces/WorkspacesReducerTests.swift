@@ -143,4 +143,87 @@ struct WorkspacesReducerTests {
 
         #expect(state == before)
     }
+
+    // MARK: tabs
+
+    @Test func addingWorkspaceGivesItOneSelectedTab() {
+        var state = WorkspacesState()
+
+        workspacesReduce(state: &state, action: .addWorkspace)
+
+        #expect(state.workspaces[0].tabs.count == 1)
+        #expect(state.workspaces[0].selectedTabNumber == 1)
+    }
+
+    @Test func tabActionChangesOnlyTheNamedWorkspace() {
+        var state = makeState(ids: [1, 2], selection: 1)
+
+        workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
+
+        #expect(state.workspaces[0].tabs.isEmpty)
+        #expect(state.workspaces[1].tabs.count == 1)
+    }
+
+    @Test func tabActionForUnknownWorkspaceChangesNothing() {
+        var state = makeState(ids: [1, 2], selection: 1)
+        let before = state
+
+        workspacesReduce(state: &state, action: .tabs(.addTab, in: 99))
+
+        #expect(state == before)
+    }
+
+    // MARK: newTab
+
+    @Test func newTabAddsATabToTheSelectedWorkspace() {
+        var state = makeState(ids: [1, 2], selection: 2)
+
+        let effects = workspacesReduce(state: &state, action: .newTab)
+
+        #expect(state.workspaces[0].tabs.isEmpty)
+        #expect(state.workspaces[1].tabs.count == 1)
+        #expect(effects.isEmpty)
+    }
+
+    @Test func newTabWithoutSelectedWorkspaceAddsAWorkspace() {
+        var state = makeState(ids: [1], selection: nil)
+
+        workspacesReduce(state: &state, action: .newTab)
+
+        #expect(state.workspaces.map(\.id) == [1, 2])
+        #expect(state.selection == 2)
+        #expect(state.workspaces[1].tabs.count == 1)
+    }
+
+    // MARK: closeTabOrWindow
+
+    @Test func closeTabOrWindowClosesTheSelectedTab() {
+        var state = makeState(ids: [1], selection: 1)
+
+        workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
+        workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
+
+        let effects = workspacesReduce(state: &state, action: .closeTabOrWindow)
+
+        #expect(state.workspaces[0].tabs.map(\.id.number) == [1])
+        #expect(effects.isEmpty)
+    }
+
+    @Test func closeTabOrWindowClosesTheWindowWhenTheWorkspaceHasNoTabs() {
+        var state = makeState(ids: [1], selection: 1)
+        let before = state
+
+        let effects = workspacesReduce(state: &state, action: .closeTabOrWindow)
+
+        #expect(effects == [.closeWindow])
+        #expect(state == before)
+    }
+
+    @Test func closeTabOrWindowClosesTheWindowWhenNoWorkspaceIsSelected() {
+        var state = makeState(ids: [1], selection: nil)
+
+        let effects = workspacesReduce(state: &state, action: .closeTabOrWindow)
+
+        #expect(effects == [.closeWindow])
+    }
 }

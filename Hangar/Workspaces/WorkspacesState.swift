@@ -12,7 +12,12 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// How many workspaces the window has created so far. New ids and titles are numbered from it.
     var createdCount = 0
 
+    /// Where the selected workspace sits in `workspaces`.
+    var selectedIndex: Int? {
+        workspaces.firstIndex { $0.id == selection }
+    }
+
     var selectedWorkspace: Workspace? {
-        workspaces.first { $0.id == selection }
+        selectedIndex.map { workspaces[$0] }
     }
 }

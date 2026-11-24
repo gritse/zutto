@@ -11,6 +11,9 @@ import Observation
 final class WorkspacesStore {
     private(set) var state = WorkspacesState()
 
+    /// Closes the window this store belongs to. Set by the window's root view.
+    @ObservationIgnored var closeWindow: () -> Void = {}
+
     /// A new window starts with one workspace.
     init() {
         send(.addWorkspace)
@@ -27,8 +30,20 @@ final class WorkspacesStore {
         }
     }
 
-    /// Runs the reducer before returning, so the new state is readable right away.
+    /// Runs the reducer before returning, so the new state is readable right away,
+    /// and then carries out the effects it returned.
     func send(_ action: WorkspacesAction) {
-        workspacesReduce(state: &state, action: action)
+        let effects = workspacesReduce(state: &state, action: action)
+
+        for effect in effects {
+            execute(effect)
+        }
+    }
+
+    private func execute(_ effect: WorkspacesEffect) {
+        switch effect {
+        case .closeWindow:
+            closeWindow()
+        }
     }
 }

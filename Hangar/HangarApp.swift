@@ -10,5 +10,8 @@ struct HangarApp: App {
         WindowGroup {
             WindowView()
         }
+        .commands {
+            WorkspaceCommands()
+        }
     }
 }

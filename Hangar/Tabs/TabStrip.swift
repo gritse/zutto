@@ -1,0 +1,64 @@
+//
+//  TabStrip.swift
+//  Hangar
+//
+
+import SwiftUI
+
+/// The row of a workspace's tabs, styled like the macOS window tab bar: equal-width
+/// tabs across the full width, numbered by position, with a button to add one at the end.
+struct TabStrip: View {
+    let tabs: [WorkspaceTab]
+    let selection: WorkspaceTab.ID?
+    let send: (TabsAction) -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            HStack(spacing: 2) {
+                ForEach(tabs.enumerated(), id: \.element.id) { index, tab in
+                    TabStripItem(
+                        number: index + 1,
+                        isSelected: tab.id == selection,
+                        showsDivider: showsDivider(after: index),
+                        select: { send(.selectTab(tab.id)) },
+                        close: { send(.closeTab(tab.id)) }
+                    )
+                }
+                .reorderableWhereAvailable()
+            }
+            .frame(maxWidth: .infinity)
+            .padding(2)
+            .background(.quinary.opacity(tabs.isEmpty ? 0 : 1), in: .capsule)
+            .reorderContainerWhereAvailable(for: WorkspaceTab.self) { ids, target in
+                send(.moveTabs(ids, before: target))
+            }
+
+            Button("New Tab", systemImage: "plus") {
+                send(.addTab)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .labelStyle(.iconOnly)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+    }
+
+    /// A divider separates two neighboring tabs only when neither of them is the selected one.
+    private func showsDivider(after index: Int) -> Bool {
+        let next = index + 1
+
+        guard tabs.indices.contains(next) else {
+            return false
+        }
+
+        return tabs[index].id != selection && tabs[next].id != selection
+    }
+}
+
+#Preview {
+    let tabs = (1...4).map { WorkspaceTab(id: WorkspaceTab.ID(workspace: 1, number: $0)) }
+
+    TabStrip(tabs: tabs, selection: tabs[3].id, send: { _ in })
+        .frame(width: 600)
+}

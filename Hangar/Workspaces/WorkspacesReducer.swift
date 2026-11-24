@@ -5,52 +5,58 @@
 
 import Foundation
 
-/// Applies an action to a window's workspaces. This is the only place the state changes.
-nonisolated func workspacesReduce(state: inout WorkspacesState, action: WorkspacesAction) {
+/// Applies an action to a window's workspaces and returns the side effects it calls for.
+/// This is the only place the state changes.
+@discardableResult
+nonisolated func workspacesReduce(
+    state: inout WorkspacesState,
+    action: WorkspacesAction
+) -> [WorkspacesEffect] {
     switch action {
     case .addWorkspace:
         state.createdCount += 1
 
-        let workspace = Workspace(
+        var workspace = Workspace(
             id: state.createdCount,
             title: String(localized: "Workspace \(state.createdCount)")
         )
+
+        // A new workspace starts with one tab.
+        tabsReduce(workspace: &workspace, action: .addTab)
 
         state.workspaces.append(workspace)
         state.selection = workspace.id
 
     case .closeWorkspace(let id):
-        guard let index = state.workspaces.firstIndex(where: { $0.id == id }) else {
-            return
-        }
-
-        state.workspaces.remove(at: index)
-
-        guard state.selection == id else {
-            return
-        }
-
-        // The selection moves to the workspace that took the closed one's place, or to the last one.
-        let neighbor = min(index, state.workspaces.count - 1)
-
-        state.selection = state.workspaces.indices.contains(neighbor) ? state.workspaces[neighbor].id : nil
+        state.selection = state.workspaces.remove(id: id, selection: state.selection)
 
     case .selectWorkspace(let id):
         state.selection = id
 
     case .moveWorkspaces(let ids, let target):
-        let moving = Set(ids)
-        let moved = state.workspaces.filter { moving.contains($0.id) }
+        state.workspaces.move(ids: ids, before: target)
 
-        guard !moved.isEmpty else {
-            return
+    case .tabs(let action, let id):
+        guard let index = state.workspaces.firstIndex(where: { $0.id == id }) else {
+            return []
         }
 
-        state.workspaces.removeAll { moving.contains($0.id) }
+        tabsReduce(workspace: &state.workspaces[index], action: action)
 
-        // Without a target, or when the target itself was moved, the workspaces go to the end.
-        let index = state.workspaces.firstIndex { $0.id == target } ?? state.workspaces.endIndex
+    case .newTab:
+        guard let index = state.selectedIndex else {
+            return workspacesReduce(state: &state, action: .addWorkspace)
+        }
 
-        state.workspaces.insert(contentsOf: moved, at: index)
+        tabsReduce(workspace: &state.workspaces[index], action: .addTab)
+
+    case .closeTabOrWindow:
+        guard let index = state.selectedIndex, let tab = state.workspaces[index].selectedTab else {
+            return [.closeWindow]
+        }
+
+        tabsReduce(workspace: &state.workspaces[index], action: .closeTab(tab))
     }
+
+    return []
 }
