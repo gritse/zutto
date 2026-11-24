@@ -13,7 +13,6 @@ struct WindowView: View {
     private let openWindows: OpenWindows?
 
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.dismiss) private var dismiss
 
     init(store: WorkspacesStore = WorkspacesStore(), openWindows: OpenWindows? = nil) {
         self.store = store
@@ -47,9 +46,12 @@ struct WindowView: View {
         )
         .onWindowCloseButton {
             store.send(.requestCloseWindow)
+        } windowChanged: { window in
+            store.closeWindow = { [weak window] in
+                window?.close()
+            }
         }
         .onAppear {
-            store.closeWindow = { dismiss() }
             openWindows?.add(store)
 
             // The settings come first, so the first terminal starts with them.
