@@ -5,8 +5,8 @@
 
 import Observation
 
-/// Holds the workspace state of one window. Views read `state` and send actions;
-/// only the reducer changes the state.
+/// Holds the state of one window. Views read `state` and send actions; only the reducer
+/// changes the state, and the store carries out the side effects the reducer returns.
 @Observable
 final class WorkspacesStore {
     private(set) var state = WorkspacesState()
@@ -14,9 +14,20 @@ final class WorkspacesStore {
     /// Closes the window this store belongs to. Set by the window's root view.
     @ObservationIgnored var closeWindow: () -> Void = {}
 
-    /// A new window starts with one workspace.
-    init() {
-        send(.addWorkspace)
+    private let sessions: any TerminalSessionManaging
+    private let configLoader: any ConfigLoading
+
+    /// Creating a store starts nothing: the window opens its first workspace when it appears.
+    init(
+        sessions: any TerminalSessionManaging = TerminalSessions(),
+        configLoader: any ConfigLoading = FileConfigLoader()
+    ) {
+        self.sessions = sessions
+        self.configLoader = configLoader
+
+        sessions.onAction = { [weak self] action in
+            self?.send(action)
+        }
     }
 
     /// The selected workspace as a property, so a view can bind to it with
@@ -28,6 +39,15 @@ final class WorkspacesStore {
         set {
             send(.selectWorkspace(newValue))
         }
+    }
+
+    /// The terminal of the selected tab, while its session is running.
+    var selectedTerminal: HangarTerminalView? {
+        guard let tab = state.selectedWorkspace?.selectedTab else {
+            return nil
+        }
+
+        return sessions.terminal(for: tab)
     }
 
     /// Runs the reducer before returning, so the new state is readable right away,
@@ -42,8 +62,20 @@ final class WorkspacesStore {
 
     private func execute(_ effect: WorkspacesEffect) {
         switch effect {
+        case .tabs(.startSession(let tab)):
+            sessions.start(tab, config: state.config)
+
+        case .tabs(.endSession(let tab)):
+            sessions.end(tab)
+
         case .closeWindow:
             closeWindow()
+
+        case .loadConfig(let isDark):
+            send(.configLoaded(configLoader.load(isDark: isDark)))
+
+        case .applyConfig(let config):
+            sessions.apply(config)
         }
     }
 }

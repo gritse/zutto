@@ -11,4 +11,7 @@ nonisolated enum TabsAction: Equatable, Sendable {
 
     /// Moves tabs in front of another one, or to the end when `before` is `nil`.
     case moveTabs([WorkspaceTab.ID], before: WorkspaceTab.ID?)
+
+    /// The tab's terminal reported a new title.
+    case titleChanged(WorkspaceTab.ID, String)
 }

@@ -9,6 +9,9 @@ import SwiftTerm
 /// The terminal view: takes keyboard focus as soon as it lands in a window and
 /// restyles itself whenever its config changes.
 final class HangarTerminalView: LocalProcessTerminalView {
+    /// The tab this terminal belongs to.
+    var tabID: WorkspaceTab.ID?
+
     var config: Config? {
         didSet {
             guard let config, config != oldValue else {
@@ -39,7 +42,6 @@ final class HangarTerminalView: LocalProcessTerminalView {
         super.viewDidMoveToWindow()
 
         window?.makeFirstResponder(self)
-        updateWindowBackground()
     }
 
     private func apply(_ config: Config) {
@@ -51,28 +53,9 @@ final class HangarTerminalView: LocalProcessTerminalView {
         installColors(config.palette)
         nativeBackgroundColor = config.background
         nativeForegroundColor = config.foreground
-
-        if config.backgroundOpacity < 1 {
-            backgroundOpacity = config.backgroundOpacity
-        }
-
         caretColor = config.cursorColor ?? config.foreground
         caretTextColor = config.cursorText ?? config.background
         selectedTextBackgroundColor = config.selectionBackground ?? .selectedTextBackgroundColor
         selectedTextForegroundColor = config.selectionForeground ?? config.foreground
-
-        updateWindowBackground()
-    }
-
-    /// A translucent terminal only shows through a window that is itself see-through.
-    private func updateWindowBackground() {
-        guard let window, let config else {
-            return
-        }
-
-        let translucent = config.backgroundOpacity < 1
-
-        window.isOpaque = !translucent
-        window.backgroundColor = translucent ? .clear : .windowBackgroundColor
     }
 }

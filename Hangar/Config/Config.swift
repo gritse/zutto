@@ -7,32 +7,19 @@ import AppKit
 import IOKit.hidsystem
 import SwiftTerm
 
-/// Settings from `~/.config/hangar/config`, in Ghostty's `key = value` format.
-///
-/// A `theme` setting names a file in `~/.config/hangar/themes` written in the same
-/// format; the config file overrides what the theme sets.
-struct Config: Equatable {
-    static let directory = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".config/hangar")
-
-    /// Every value given for a key, in file order: `palette` repeats, other keys use the last one.
+/// Terminal settings in Ghostty's `key = value` vocabulary, already read from wherever
+/// they are stored. A setting that was not given falls back to its default.
+nonisolated struct Config: Equatable, Sendable {
+    /// Every value given for a key, in order: `palette` repeats, other keys use the last one.
     private let values: [String: [String]]
 
-    init(dark: Bool) {
-        let main = Self.read(Self.directory.appending(path: "config"))
-
-        var themed: [String: [String]] = [:]
-
-        if let theme = main["theme"]?.last {
-            let name = Self.themeName(theme, dark: dark)
-
-            themed = Self.read(Self.directory.appending(path: "themes").appending(path: name))
-        }
-
-        values = themed.merging(main) { $0 + $1 }
+    init(values: [String: [String]] = [:]) {
+        self.values = values
     }
 
     // MARK: Settings
 
+    @MainActor
     var font: NSFont {
         let size = number("font-size") ?? NSFont.systemFontSize
 
@@ -48,7 +35,6 @@ struct Config: Equatable {
 
     var background: NSColor { color("background") ?? .textBackgroundColor }
     var foreground: NSColor { color("foreground") ?? .textColor }
-    var backgroundOpacity: CGFloat { number("background-opacity") ?? 1 }
 
     var cursorColor: NSColor? { color("cursor-color") }
     var cursorText: NSColor? { color("cursor-text") }
@@ -93,7 +79,7 @@ struct Config: Equatable {
         }
     }
 
-    // MARK: Parsing
+    // MARK: Reading values
 
     private func string(_ key: String) -> String? {
         guard let value = values[key]?.last, !value.isEmpty else {
@@ -129,44 +115,5 @@ struct Config: Equatable {
         let text = text.trimmingCharacters(in: .whitespaces)
 
         return Color.parse(text.hasPrefix("#") ? text : "#" + text)
-    }
-
-    /// Picks the name for the current appearance out of `light:Name,dark:Other`; a plain name is used as is.
-    private static func themeName(_ value: String, dark: Bool) -> String {
-        let prefix = dark ? "dark:" : "light:"
-
-        for part in value.split(separator: ",") {
-            let name = part.trimmingCharacters(in: .whitespaces)
-
-            if name.hasPrefix(prefix) {
-                return String(name.dropFirst(prefix.count))
-            }
-        }
-
-        return value
-    }
-
-    /// Reads `key = value` lines, skipping blank lines and `#` comments. A missing file reads as empty.
-    private static func read(_ file: URL) -> [String: [String]] {
-        guard let text = try? String(contentsOf: file, encoding: .utf8) else {
-            return [:]
-        }
-
-        var values: [String: [String]] = [:]
-
-        for line in text.split(whereSeparator: \.isNewline) {
-            let line = line.trimmingCharacters(in: .whitespaces)
-
-            guard !line.hasPrefix("#"), let separator = line.firstIndex(of: "=") else {
-                continue
-            }
-
-            let key = line[..<separator].trimmingCharacters(in: .whitespaces)
-            let value = line[line.index(after: separator)...].trimmingCharacters(in: .whitespaces)
-
-            values[key, default: []].append(value)
-        }
-
-        return values
     }
 }

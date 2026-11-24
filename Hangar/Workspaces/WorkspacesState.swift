@@ -3,7 +3,7 @@
 //  Hangar
 //
 
-/// The workspaces of one window and which of them is selected.
+/// The state of one window: its workspaces, which of them is selected, and the terminal settings.
 nonisolated struct WorkspacesState: Equatable, Sendable {
     var workspaces: [Workspace] = []
 
@@ -11,6 +11,9 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
 
     /// How many workspaces the window has created so far. New ids and titles are numbered from it.
     var createdCount = 0
+
+    /// The terminal settings for the current appearance. Defaults until they are loaded.
+    var config = Config()
 
     /// Where the selected workspace sits in `workspaces`.
     var selectedIndex: Int? {

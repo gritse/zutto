@@ -1,0 +1,10 @@
+//
+//  TabsEffect.swift
+//  Hangar
+//
+
+/// Side effects the tabs reducer asks for: every tab is backed by a terminal session.
+nonisolated enum TabsEffect: Equatable, Sendable {
+    case startSession(WorkspaceTab.ID)
+    case endSession(WorkspaceTab.ID)
+}

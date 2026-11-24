@@ -36,6 +36,6 @@ struct WorkspaceSidebar: View {
 }
 
 #Preview {
-    WorkspaceSidebar(store: WorkspacesStore())
+    WorkspaceSidebar(store: .preview())
         .frame(width: 220, height: 300)
 }

@@ -5,22 +5,27 @@
 
 import SwiftUI
 
-/// A terminal running the user's login shell, styled from the config file.
+/// The terminal area of a tab: the terminal on the configured background, with the
+/// configured padding around it. Without a terminal it shows just the background.
 struct ShellView: View {
-    @Environment(\.colorScheme) private var colorScheme
+    let terminal: HangarTerminalView?
+    let config: Config
 
     var body: some View {
-        let config = Config(dark: colorScheme == .dark)
-        let fill = Color(nsColor: config.background).opacity(config.backgroundOpacity)
-
-        TerminalHost(config: config)
-            .padding(.horizontal, config.paddingX)
-            .padding(.vertical, config.paddingY)
-            // The terminal paints its own background, so only the padding around it is filled:
-            // filling behind it too would double up a translucent background.
-            .background(
-                Border(x: config.paddingX, y: config.paddingY)
-                    .fill(fill, style: FillStyle(eoFill: true))
-            )
+        ZStack {
+            if let terminal {
+                TerminalHost(terminal: terminal)
+                    .id(ObjectIdentifier(terminal))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, config.paddingX)
+        .padding(.vertical, config.paddingY)
+        .background(Color(nsColor: config.background))
     }
+}
+
+#Preview {
+    ShellView(terminal: nil, config: Config(values: ["background": ["#1f1f24"], "window-padding-x": ["10"]]))
+        .frame(width: 500, height: 300)
 }

@@ -44,6 +44,14 @@ struct TabsReducerTests {
         #expect(workspace.selectedTab == tabID(3))
     }
 
+    @Test func addingTabStartsItsSession() {
+        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+
+        let effects = tabsReduce(workspace: &workspace, action: .addTab)
+
+        #expect(effects == [.startSession(tabID(3))])
+    }
+
     @Test func addingTabNeverReusesTheNumberOfAClosedOne() {
         var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
 
@@ -95,7 +103,24 @@ struct TabsReducerTests {
 
         #expect(workspace.tabs.isEmpty)
         #expect(workspace.selectedTab == nil)
-        #expect(workspace.selectedTabNumber == nil)
+    }
+
+    @Test func closingTabEndsItsSession() {
+        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+
+        let effects = tabsReduce(workspace: &workspace, action: .closeTab(tabID(2)))
+
+        #expect(effects == [.endSession(tabID(2))])
+    }
+
+    @Test func closingUnknownTabChangesNothing() {
+        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        let before = workspace
+
+        let effects = tabsReduce(workspace: &workspace, action: .closeTab(tabID(99)))
+
+        #expect(workspace == before)
+        #expect(effects.isEmpty)
     }
 
     // MARK: selectTab
@@ -103,10 +128,10 @@ struct TabsReducerTests {
     @Test func selectingTabUpdatesTheSelection() {
         var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 1)
 
-        tabsReduce(workspace: &workspace, action: .selectTab(tabID(3)))
+        let effects = tabsReduce(workspace: &workspace, action: .selectTab(tabID(3)))
 
         #expect(workspace.selectedTab == tabID(3))
-        #expect(workspace.selectedTabNumber == 3)
+        #expect(effects.isEmpty)
     }
 
     // MARK: moveTabs
@@ -127,12 +152,32 @@ struct TabsReducerTests {
         #expect(numbers(of: workspace) == [2, 3, 1])
     }
 
-    @Test func movingSelectedTabKeepsItSelectedAtItsNewPosition() {
+    @Test func movingSelectedTabKeepsItSelected() {
         var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 1)
 
-        tabsReduce(workspace: &workspace, action: .moveTabs([tabID(1)], before: nil))
+        let effects = tabsReduce(workspace: &workspace, action: .moveTabs([tabID(1)], before: nil))
 
         #expect(workspace.selectedTab == tabID(1))
-        #expect(workspace.selectedTabNumber == 3)
+        #expect(effects.isEmpty)
+    }
+
+    // MARK: titleChanged
+
+    @Test func titleChangeSetsTheTitleOfThatTab() {
+        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+
+        let effects = tabsReduce(workspace: &workspace, action: .titleChanged(tabID(2), "vim"))
+
+        #expect(workspace.tabs.map(\.title) == [nil, "vim"])
+        #expect(effects.isEmpty)
+    }
+
+    @Test func titleChangeForUnknownTabChangesNothing() {
+        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        let before = workspace
+
+        tabsReduce(workspace: &workspace, action: .titleChanged(tabID(99), "vim"))
+
+        #expect(workspace == before)
     }
 }

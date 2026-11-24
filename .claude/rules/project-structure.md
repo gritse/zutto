@@ -14,10 +14,14 @@ Files that belong to one logical group live in a folder named after it, under `H
 Hangar/
 ├── HangarApp.swift
 ├── WindowView.swift
-├── Config.swift
-├── Workspaces/     workspace list: model, state, action, reducer, store, views
-└── Terminal/       terminal view, its SwiftUI host and helpers
+├── Workspaces/     the window's state: model, state, action, effect, reducer, store, sidebar views
+├── Tabs/           a workspace's tabs: model, action, effect, reducer, tab strip views
+├── Terminal/       terminal sessions (protocol, live, fake), the terminal view and its SwiftUI host
+├── Config/         terminal settings: the value, the loader protocol, file loader, fake
+└── MiddleClick/    middle-button click support for SwiftUI views
 ```
+
+Tests mirror these folders under `HangarTests/`.
 
 The store pieces of a feature (see `architecture.md`) are named after the feature and each gets its own file:
 

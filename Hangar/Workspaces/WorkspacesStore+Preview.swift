@@ -1,0 +1,16 @@
+//
+//  WorkspacesStore+Preview.swift
+//  Hangar
+//
+
+extension WorkspacesStore {
+    /// A store for previews with one workspace open. It is wired to fakes, so it starts
+    /// no shell and reads no file.
+    static func preview() -> WorkspacesStore {
+        let store = WorkspacesStore(sessions: FakeTerminalSessions(), configLoader: FixedConfigLoader())
+
+        store.send(.windowAppeared)
+
+        return store
+    }
+}

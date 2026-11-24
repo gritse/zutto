@@ -1,0 +1,23 @@
+//
+//  TerminalSessionManaging.swift
+//  Hangar
+//
+
+/// Runs the terminals behind a window's tabs. A session is a terminal view and its shell;
+/// it lives here, not in the state and not in the views, so it survives tab switches.
+protocol TerminalSessionManaging: AnyObject {
+    /// Receives what happens inside the terminals, as actions: a new title, a shell that exited.
+    var onAction: (WorkspacesAction) -> Void { get set }
+
+    /// Starts a shell for the tab, styled with `config`.
+    func start(_ tab: WorkspaceTab.ID, config: Config)
+
+    /// Ends the tab's shell and releases its terminal.
+    func end(_ tab: WorkspaceTab.ID)
+
+    /// Restyles every running terminal.
+    func apply(_ config: Config)
+
+    /// The view showing the tab's terminal, while its session is running.
+    func terminal(for tab: WorkspaceTab.ID) -> HangarTerminalView?
+}

@@ -1,0 +1,11 @@
+//
+//  ConfigLoading.swift
+//  Hangar
+//
+
+/// Reads the terminal settings from wherever they are stored.
+protocol ConfigLoading {
+    /// The settings for the light or the dark appearance. Whatever cannot be read
+    /// comes back as defaults.
+    func load(isDark: Bool) -> Config
+}

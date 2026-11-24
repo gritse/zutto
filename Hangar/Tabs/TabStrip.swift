@@ -17,6 +17,7 @@ struct TabStrip: View {
             HStack(spacing: 2) {
                 ForEach(tabs.enumerated(), id: \.element.id) { index, tab in
                     TabStripItem(
+                        title: tab.title,
                         number: index + 1,
                         isSelected: tab.id == selection,
                         showsDivider: showsDivider(after: index),

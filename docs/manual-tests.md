@@ -1,0 +1,111 @@
+# Manual test cases
+
+Run these in the real app, launched from Xcode. They cover what unit tests cannot: what
+is on screen, keyboard and mouse behaviour, and real shell processes. Record each run in
+the table at the bottom.
+
+Conventions:
+
+- "Shell count" means the number of shells the app is running. Check it from another terminal:
+  ```bash
+  pgrep -lP "$(pgrep -nx Hangar)" zsh
+  ```
+  `pgrep -nx Hangar` picks the newest Hangar process, which skips Xcode's preview host.
+- Anything typed into a test terminal is harmless (`sleep`, `echo`, `top`). Nothing here
+  needs test data or cleanup, except C-3, which says how to undo it.
+- Drag-to-reorder cases need macOS 27. On earlier systems they do not apply.
+
+## Launch
+
+| ID  | Steps                          | Expected                                                                                              |
+|-----|--------------------------------|-------------------------------------------------------------------------------------------------------|
+| L-1 | Launch the app.                | One window: a sidebar with "Workspace 1" selected, a tab strip with one tab, and a terminal showing the shell prompt. |
+| L-2 | Type `echo hi` without clicking anywhere first. | The text goes into the terminal: it has keyboard focus from the start.                 |
+| L-3 | Check the shell count.         | Exactly 1.                                                                                            |
+| L-4 | Compare the terminal with `~/.config/hangar/config`. | Font family and size, theme colors, and padding around the terminal match the config. |
+
+## Sessions
+
+A session is a tab's terminal and its shell. It has to keep running while the tab is not on screen.
+
+| ID   | Steps                                                                                   | Expected                                                                                   |
+|------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| S-1  | In tab 1 run `top`. Open tab 2 (⌘T). Click tab 1.                                       | `top` is still running and updating. Nothing was restarted.                                |
+| S-2  | With `top` running in workspace 1, add a second workspace, then select workspace 1 again. | `top` is still running.                                                                  |
+| S-3  | In tab 1 run `sleep 5; echo done`. Switch to tab 2 at once, wait 10 seconds, switch back. | "done" is printed: output produced while the tab was hidden is there.                     |
+| S-4  | Scroll back in a tab with a long history, switch away and back.                         | The scrollback is intact.                                                                  |
+| S-5  | With two tabs open, type `exit` in the selected one.                                    | That tab closes. The neighboring tab is selected and has keyboard focus.                   |
+| S-6  | Type `exit` in the only tab of a workspace.                                             | The workspace stays in the sidebar and shows "No Tabs" with a "New Tab" button.            |
+| S-7  | Note the shell count. Close a tab with its "×".                                         | Shell count goes down by 1.                                                                |
+| S-8  | Open a workspace with three tabs. Close the workspace from its context menu.            | Shell count goes down by 3.                                                                |
+| S-9  | Open several tabs in several workspaces. Close the window (⇧⌘W or the red button).      | No shell of that window is left running.                                                   |
+| S-10 | Open several tabs. Quit the app (⌘Q).                                                   | `pgrep -x Hangar` finds no app process, and no orphaned `zsh` from it remains.             |
+| S-11 | Run `printf '\e]2;MT title\a'; sleep 5`.                                                | The tab shows "MT title" during the sleep. Before any title is reported, a tab shows its number. |
+| S-12 | Press ⌘T and type at once.                                                              | The text goes into the new tab's terminal.                                                 |
+| S-13 | Run `tput cols`, resize the window, run it again.                                       | The number changes with the window width.                                                  |
+| S-14 | Resize the window while tab 2 is selected, then switch to tab 1 and run `tput cols`.    | Tab 1 reports the new width, not the one it had when it was last on screen.                |
+
+## Workspaces
+
+| ID  | Steps                                                         | Expected                                                                                     |
+|-----|---------------------------------------------------------------|----------------------------------------------------------------------------------------------|
+| W-1 | Click "+" in the toolbar next to the sidebar toggle.          | A workspace with the next number is added at the end and selected. It has one tab with a running shell. |
+| W-2 | Click another workspace.                                      | The pane shows that workspace's tabs and terminal. The window title is the workspace's name. |
+| W-3 | Right-click the selected workspace, choose "Close Workspace". | It is removed. The workspace that took its place is selected, or the last one.               |
+| W-4 | Close an unselected workspace.                                | It is removed. The selection does not change.                                                |
+| W-5 | Close every workspace.                                        | The pane shows "No Workspace Selected". The window stays open.                               |
+| W-6 | Add workspaces after closing some.                            | Numbers are never reused: after closing "Workspace 2", the next new one is not "Workspace 2". |
+| W-7 | Drag a workspace to another position (macOS 27).              | It moves there. The selection stays on the same workspace.                                   |
+| W-8 | Click the sidebar toggle twice.                               | The sidebar hides, then shows. The terminal reflows to the new width each time.              |
+| W-9 | Press ⌘N.                                                     | A second window opens with its own "Workspace 1". Changes in one window do not show in the other. |
+
+## Tabs
+
+| ID   | Steps                                                                  | Expected                                                                                  |
+|------|------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| T-1  | Click the "+" at the end of the tab strip. Then press ⌘T.              | Each adds a tab at the end and selects it.                                                |
+| T-2  | Click an unselected tab.                                               | It becomes the selected tab and its terminal is shown.                                    |
+| T-3  | Move the pointer over a tab.                                           | A round "×" appears at its leading edge. An unselected tab's title turns darker.          |
+| T-4  | Move the pointer over the "×".                                         | It gets a round highlight.                                                                |
+| T-5  | Click inside the round highlight but not on the lines of the "×".      | The tab closes.                                                                           |
+| T-6  | Middle-click a tab.                                                    | The tab closes.                                                                           |
+| T-7  | Right-click a tab, choose "Close Tab".                                 | The tab closes.                                                                           |
+| T-8  | Press ⌘W with tabs open.                                               | The selected tab closes. The window stays open.                                           |
+| T-9  | Press ⌘W in a workspace with no tabs.                                  | The window closes.                                                                        |
+| T-10 | Press ⇧⌘W with tabs open.                                              | The window closes.                                                                        |
+| T-11 | Close every workspace, then press ⌘T.                                  | A new workspace with one tab is created.                                                  |
+| T-12 | Drag a tab to another position (macOS 27).                             | It moves there and the numbers follow the new order. The selection stays on the same tab. |
+| T-13 | Give workspace 1 three tabs and select the second. Switch to workspace 2 and back. | Workspace 1 still has its three tabs with the second selected.                |
+| T-14 | Open four tabs, select the last. Look at the strip in light and in dark mode. | Tabs share the full width equally. The selected tab is a lighter, raised capsule. A thin divider sits between two unselected neighbors and nowhere else. |
+| T-15 | Check the File menu.                                                   | It has "New Tab ⌘T", "Close Tab ⌘W" and "Close Window ⇧⌘W".                               |
+
+## Config and appearance
+
+| ID  | Steps                                                                                         | Expected                                                                                     |
+|-----|-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
+| C-1 | Open several tabs. Switch the system between light and dark appearance.                       | Every terminal takes the theme of the new appearance, including tabs that were not on screen. The padding color follows. |
+| C-2 | Change `font-size` in the config, then switch the system appearance.                          | Terminals use the new size. The config is read again only on an appearance change or in a new window. |
+| C-3 | Quit the app. Rename `~/.config/hangar` to `~/.config/hangar.off`, launch.                    | The app runs with default font and colors. Rename the folder back afterwards.                |
+| C-4 | Set `font-family` to a name that is not installed, switch the system appearance.              | Terminals fall back to the system monospaced font.                                           |
+| C-5 | With `macos-option-as-alt = left`: type some words, press left Option+B. Then press right Option+B. | Left Option+B moves the cursor back a word. Right Option+B types the character your keyboard layout gives. |
+
+## Unit tests
+
+| ID  | Steps                          | Expected    |
+|-----|--------------------------------|-------------|
+| U-1 | Run all tests (⌘U in Xcode).   | All green.  |
+
+Running the tests launches the real app as their host, so one real shell starts for a
+moment. It ends with the test run.
+
+## Known gaps
+
+Not failures of these cases, but behaviour that is missing on purpose for now:
+
+- Workspaces are always titled "Workspace N". Only tabs take the terminal's title.
+- Sessions do not survive quitting the app.
+
+## Results
+
+| Run date | Section | Passed | Failed IDs | Notes |
+|----------|---------|--------|------------|-------|
