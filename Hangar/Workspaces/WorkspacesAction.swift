@@ -7,11 +7,26 @@
 nonisolated enum WorkspacesAction: Equatable, Sendable {
     // MARK: Window
 
-    /// The window came on screen. A window with no workspaces gets its first one.
+    /// The window came on screen. The first time, it asks for the layout saved by the last launch.
     case windowAppeared
 
-    /// The window is gone, and everything running in it has to end.
-    case windowClosed
+    /// The app is about to quit. From here on nothing is saved, so that whatever
+    /// still closes on the way out is not forgotten.
+    case appWillQuit
+
+    // MARK: Saved layout
+
+    /// The saved layout was read. Its workspaces and tabs come back, each tab with a
+    /// fresh shell. With nothing saved, the window gets its first workspace.
+    case layoutLoaded(SavedLayout?)
+
+    /// The saved layout could not be read. The window starts with its first workspace.
+    case layoutLoadFailed(message: String)
+
+    /// A change to the layout could not be saved.
+    case layoutSaveFailed(message: String)
+
+    // MARK: Settings
 
     /// The system switched between the light and the dark appearance, or the window
     /// just learned which one is in use.
@@ -46,7 +61,7 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     case focusTerminal
 
     /// Asks to close the selected tab of the selected workspace, like its close button.
-    /// When there is no tab to close, closes the window.
+    /// When there is no tab to close, closes the window, which quits the app.
     case closeTabOrWindow
 
     // MARK: Closing with something still running
@@ -55,8 +70,8 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// that is confirmed first.
     case requestCloseWorkspace(Workspace.ID)
 
-    /// The person asked to close the window. If one of its tabs is running a process,
-    /// that is confirmed first.
+    /// The person asked to close the window. Closing it quits the app, and the app
+    /// asks about running processes before it quits.
     case requestCloseWindow
 
     /// The answer to "what is still running in this?": the names of the processes, or

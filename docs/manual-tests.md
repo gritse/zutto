@@ -13,16 +13,43 @@ Conventions:
   `pgrep -nx Hangar` picks the newest Hangar process, which skips Xcode's preview host.
 - Anything typed into a test terminal is harmless (`sleep`, `echo`, `top`). Nothing here
   needs test data or cleanup, except C-3, which says how to undo it.
+- The app brings back the workspaces and tabs of the last launch. They are kept in
+  `~/Library/Application Support/Hangar/layout.json`. Cases that start from "a fresh
+  launch" mean a launch without that file: quit the app and move the file away first.
+  Put it back afterwards if you want your own layout again.
 - Drag-to-reorder cases need macOS 27. On earlier systems they do not apply.
 
 ## Launch
 
 | ID  | Steps                          | Expected                                                                                              |
 |-----|--------------------------------|-------------------------------------------------------------------------------------------------------|
-| L-1 | Launch the app.                | One window: a sidebar with "Workspace 1" selected, a tab strip with one tab, and a terminal showing the shell prompt. |
+| L-1 | Do a fresh launch.             | One window: a sidebar with "Workspace 1" selected, a tab strip with one tab, and a terminal showing the shell prompt. |
 | L-2 | Type `echo hi` without clicking anywhere first. | The text goes into the terminal: it has keyboard focus from the start.                 |
 | L-3 | Check the shell count.         | Exactly 1.                                                                                            |
 | L-4 | Compare the terminal with `~/.config/hangar/config`. | Font family and size, theme colors, and padding around the terminal match the config. |
+
+## Restoring
+
+Quitting and launching again brings back the layout: the workspaces and their tabs. Each
+tab comes back with a new shell; what was running in it and what was on screen do not.
+
+| ID   | Steps                                                                                   | Expected                                                                                   |
+|------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| P-1  | Open three workspaces with two, one and three tabs. Quit with ⌘Q, launch.               | The same three workspaces in the same order, each with the same number of tabs. Every tab shows a fresh prompt. |
+| P-2  | Check the shell count after that launch.                                                | Exactly 6: one per restored tab, including the tabs that are not on screen.                |
+| P-3  | Rename a workspace and a tab (see Renaming). Quit, launch.                              | Both names are back. Unnamed workspaces still show "Workspace N" with their old numbers.   |
+| P-4  | Select the second workspace and, in it, a tab that is not the last. Quit, launch.       | That workspace and that tab are selected, and its terminal has keyboard focus.             |
+| P-5  | Drag a workspace and a tab to new positions (macOS 27). Quit, launch.                   | Both are where they were dragged to.                                                       |
+| P-6  | Close a tab and a workspace. Quit, launch.                                              | Neither comes back.                                                                        |
+| P-7  | With several tabs open, close the window with its red button instead of ⌘Q. Launch.     | Everything comes back, the same as after ⌘Q.                                               |
+| P-8  | Run `sleep 300` in two tabs. Press ⌘Q and click "Quit". Launch.                         | Both tabs come back, at a prompt. Quitting did not count as closing them.                  |
+| P-9  | Type `exit` in a tab. Quit, launch.                                                     | That tab does not come back: ending its shell closed it.                                   |
+| P-10 | With "Workspace 1" to "Workspace 3" open, close "Workspace 3". Quit, launch, click "+". | The new workspace is "Workspace 4": a number is not reused after a relaunch either.        |
+| P-11 | Open several tabs, then stop the app from Xcode (⌘.) instead of quitting. Launch.       | Everything comes back: the layout is saved as it changes, not only on quit.                |
+| P-12 | Select a restored tab that was not on screen at launch.                                 | It shows one clean prompt at the full width, with no stray characters above it.            |
+| P-13 | Close every workspace. Quit, launch.                                                    | One new workspace with one tab, numbered after the last one that existed.                  |
+| P-14 | Quit. Replace the contents of `layout.json` with `broken`, launch.                      | The app starts with "Workspace 1". The broken file is now `layout.unreadable.json` next to it. |
+| P-15 | Quit. Move `layout.json` elsewhere and put a symbolic link to it in its place. Launch, open a tab, quit. | The layout came back. `layout.json` is still a link, and the file it points to holds the new tab. |
 
 ## Sessions
 
@@ -38,7 +65,7 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | S-6  | Type `exit` in the only tab of a workspace.                                             | The workspace stays in the sidebar and shows "No Tabs" with a "New Tab" button.            |
 | S-7  | Note the shell count. Close a tab with its "×".                                         | Shell count goes down by 1.                                                                |
 | S-8  | Open a workspace with three tabs. Close the workspace from its context menu.            | Shell count goes down by 3.                                                                |
-| S-9  | Open several tabs in several workspaces. Close the window (⇧⌘W or the red button).      | No shell of that window is left running.                                                   |
+| S-9  | Open several tabs in several workspaces. Close the window (⇧⌘W or the red button).      | The app quits. No shell of it is left running.                                             |
 | S-10 | Open several tabs. Quit the app (⌘Q).                                                   | `pgrep -x Hangar` finds no app process, and no orphaned `zsh` from it remains.             |
 | S-11 | Run `printf '\e]2;MT title\a'; sleep 5`.                                                | The tab shows "MT title" during the sleep. Before any title is reported, a tab shows its number. |
 | S-12 | Press ⌘T and type at once.                                                              | The text goes into the new tab's terminal.                                                 |
@@ -57,7 +84,7 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | W-6 | Add workspaces after closing some.                            | Numbers are never reused: after closing "Workspace 2", the next new one is not "Workspace 2". |
 | W-7 | Drag a workspace to another position (macOS 27).              | It moves there. The selection stays on the same workspace.                                   |
 | W-8 | Click the sidebar toggle twice.                               | The sidebar hides, then shows. The terminal reflows to the new width each time.              |
-| W-9 | Press ⌘N.                                                     | A second window opens with its own "Workspace 1". Changes in one window do not show in the other. |
+| W-9 | Open the File menu, then press ⌘N.                            | There is no "New Window" item, and ⌘N opens nothing: the app has one window.                      |
 
 ## Tabs
 
@@ -71,8 +98,8 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | T-6  | Middle-click a tab.                                                    | The tab closes.                                                                           |
 | T-7  | Right-click a tab, choose "Close Tab".                                 | The tab closes.                                                                           |
 | T-8  | Press ⌘W with tabs open.                                               | The selected tab closes. The window stays open.                                           |
-| T-9  | Press ⌘W in a workspace with no tabs.                                  | The window closes.                                                                        |
-| T-10 | Press ⇧⌘W with tabs open.                                              | The window closes.                                                                        |
+| T-9  | Press ⌘W in a workspace with no tabs.                                  | The app quits.                                                                            |
+| T-10 | Press ⇧⌘W with tabs open and every shell idle.                         | The app quits.                                                                            |
 | T-11 | Close every workspace, then press ⌘T.                                  | A new workspace with one tab is created.                                                  |
 | T-12 | Drag a tab to another position (macOS 27).                             | It moves there and the numbers follow the new order. The selection stays on the same tab. |
 | T-13 | Give workspace 1 three tabs and select the second. Switch to workspace 2 and back. | Workspace 1 still has its three tabs with the second selected.                |
@@ -108,8 +135,9 @@ Renaming happens in a small popover with one text field.
 
 ## Closing while something is running
 
-Closing a tab, a workspace or the window, or quitting the app, asks first when a shell
-in it is running a process. With every shell idle, it happens at once.
+Closing a tab or a workspace, or quitting the app, asks first when a shell in it is
+running a process. With every shell idle, it happens at once. Closing the window quits
+the app, so it asks the same question as ⌘Q, once.
 
 | ID   | Steps                                                                              | Expected                                                                                     |
 |------|------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
@@ -126,13 +154,13 @@ in it is running a process. With every shell idle, it happens at once.
 | K-11 | Right-click a workspace whose tabs are all idle, choose "Close Workspace".         | The workspace closes at once.                                                                |
 | K-12 | In workspace 1 run `sleep 300` in one tab and `top` in another. In workspace 2 run `vim`. Right-click workspace 1, choose "Close Workspace". | An alert asks "Close This Workspace?" and names `sleep` and `top`, but not `vim`. |
 | K-13 | In that alert click "Cancel", then repeat and click "Close".                       | Cancel keeps the workspace and its processes. Close removes it; the shell count drops by its number of tabs. |
-| K-14 | With every shell idle, click the window's red close button. Reopen and press ⇧⌘W.  | The window closes at once both times.                                                        |
-| K-15 | Run `sleep 300` in one tab. Click the window's red close button.                   | An alert asks "Close This Window?" and names `sleep`. The window stays open.                 |
+| K-14 | With every shell idle, click the window's red close button. Launch again and press ⇧⌘W.| The app quits at once both times: closing the window quits it.                               |
+| K-15 | Run `sleep 300` in one tab. Click the window's red close button.                   | An alert asks "Quit Hangar?" and names `sleep`. The window stays open.                       |
 | K-16 | Repeat K-15 with ⇧⌘W instead of the red button.                                    | The same alert.                                                                              |
-| K-17 | In that alert click "Close".                                                       | The window closes and none of its shells is left running.                                    |
+| K-17 | In that alert click "Quit".                                                        | The app quits without a second question, and none of its shells is left running.             |
 | K-18 | With every shell idle, press ⌘Q.                                                   | The app quits at once.                                                                       |
-| K-19 | Open two windows. Run `sleep 300` in one and `top` in the other. Press ⌘Q.         | An alert asks "Quit Hangar?" and names both `sleep` and `top`. The app keeps running.        |
-| K-20 | In that alert click "Cancel", then press ⌘Q again and click "Quit".                | Cancel leaves both windows and their processes. Quit ends the app; no `zsh` of it remains.   |
+| K-19 | Run `sleep 300` in one workspace and `top` in another. Press ⌘Q.                   | An alert asks "Quit Hangar?" and names both `sleep` and `top`. The app keeps running.        |
+| K-20 | In that alert click "Cancel", then press ⌘Q again and click "Quit".                | Cancel leaves the window and its processes. Quit ends the app; no `zsh` of it remains.       |
 | K-21 | With `sleep 300` running, choose Quit from the app's Dock menu.                    | The same "Quit Hangar?" alert.                                                               |
 
 ## Config and appearance
@@ -140,7 +168,7 @@ in it is running a process. With every shell idle, it happens at once.
 | ID  | Steps                                                                                         | Expected                                                                                     |
 |-----|-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
 | C-1 | Open several tabs. Switch the system between light and dark appearance.                       | Every terminal takes the theme of the new appearance, including tabs that were not on screen. The padding color follows. |
-| C-2 | Change `font-size` in the config, then switch the system appearance.                          | Terminals use the new size. The config is read again only on an appearance change or in a new window. |
+| C-2 | Change `font-size` in the config, then switch the system appearance.                          | Terminals use the new size. The config is read again only on an appearance change or at launch.       |
 | C-3 | Quit the app. Rename `~/.config/hangar` to `~/.config/hangar.off`, launch.                    | The app runs with default font and colors. Rename the folder back afterwards.                |
 | C-4 | Set `font-family` to a name that is not installed, switch the system appearance.              | Terminals fall back to the system monospaced font.                                           |
 | C-5 | With `macos-option-as-alt = left`: type some words, press left Option+B. Then press right Option+B. | Left Option+B moves the cursor back a word. Right Option+B types the character your keyboard layout gives. |
@@ -152,16 +180,21 @@ in it is running a process. With every shell idle, it happens at once.
 | U-1 | Run all tests (⌘U in Xcode).   | All green.  |
 
 Running the tests launches the real app as their host, so one real shell starts for a
-moment. It ends with the test run.
+moment. It ends with the test run. That launch keeps its layout in memory: it does not
+bring back your workspaces and does not change `layout.json`.
 
 ## Known gaps
 
 Not failures of these cases, but behaviour that is missing on purpose for now:
 
 - A window closed by something other than its red button, ⇧⌘W or ⌘W, such as "Close" in
-  the Dock's window list, does not ask about running processes.
+  the Dock's window list, is gone before "Quit Hangar?" is asked. Cancel then leaves the
+  app running without its window.
 - A workspace never takes a terminal's title. It shows the name you gave it, or "Workspace N".
-- Sessions do not survive quitting the app.
+- Sessions do not survive quitting the app. The workspaces and tabs come back, each tab
+  with a new shell in the home directory; running programs and scrollback do not.
+- A layout that cannot be read is set aside without a message on screen. The reason is
+  in the log (Console, subsystem `com.secfolder.Hangar`).
 
 ## Results
 

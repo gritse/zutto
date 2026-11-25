@@ -7,21 +7,66 @@ import Foundation
 
 /// Applies an action to a window's state and returns the side effects it calls for.
 /// This is the only place the state changes.
+///
+/// Whatever the action changed in the layout is saved along with it, once the layout of
+/// the last launch has been brought back and until the app quits.
 @discardableResult
 nonisolated func workspacesReduce(
     state: inout WorkspacesState,
     action: WorkspacesAction
 ) -> [WorkspacesEffect] {
+    let wasSaving = state.layoutPhase.isSaving
+    let layout = state.layout
+
+    var effects = reduce(state: &state, action: action)
+
+    if wasSaving, state.layoutPhase.isSaving, state.layout != layout {
+        effects.append(.saveLayout(state.layout))
+    }
+
+    return effects
+}
+
+private nonisolated func reduce(state: inout WorkspacesState, action: WorkspacesAction) -> [WorkspacesEffect] {
     switch action {
     case .windowAppeared:
-        guard state.workspaces.isEmpty else {
+        guard state.layoutPhase == .idle else {
             return []
         }
 
-        return workspacesReduce(state: &state, action: .addWorkspace)
+        return [.loadLayout]
 
-    case .windowClosed:
-        return endSessions(of: state.workspaces)
+    case .appWillQuit:
+        state.layoutPhase = .closed
+
+        return []
+
+    case .layoutLoaded(let layout):
+        guard state.layoutPhase == .idle else {
+            return []
+        }
+
+        state.layoutPhase = .loaded
+
+        return restore(layout, in: &state)
+
+    case .layoutLoadFailed(let message):
+        guard state.layoutPhase == .idle else {
+            return []
+        }
+
+        state.layoutPhase = .failed(message: message)
+
+        return reduce(state: &state, action: .addWorkspace)
+
+    case .layoutSaveFailed(let message):
+        guard state.layoutPhase.isSaving else {
+            return []
+        }
+
+        state.layoutPhase = .failed(message: message)
+
+        return []
 
     case .appearanceChanged(let isDark):
         return [.loadConfig(isDark: isDark)]
@@ -34,10 +79,7 @@ nonisolated func workspacesReduce(
     case .addWorkspace:
         state.createdCount += 1
 
-        var workspace = Workspace(
-            id: state.createdCount,
-            title: String(localized: "Workspace \(state.createdCount)")
-        )
+        var workspace = Workspace(id: state.createdCount, title: Workspace.defaultTitle(for: state.createdCount))
 
         // A new workspace starts with one tab.
         let effects = tabsReduce(workspace: &workspace, action: .addTab)
@@ -91,24 +133,24 @@ nonisolated func workspacesReduce(
 
     case .newTab:
         guard let workspace = state.selectedWorkspace else {
-            return workspacesReduce(state: &state, action: .addWorkspace)
+            return reduce(state: &state, action: .addWorkspace)
         }
 
-        return workspacesReduce(state: &state, action: .tabs(.addTab, in: workspace.id))
+        return reduce(state: &state, action: .tabs(.addTab, in: workspace.id))
 
     case .focusTerminal:
         guard let workspace = state.selectedWorkspace else {
             return []
         }
 
-        return workspacesReduce(state: &state, action: .tabs(.focusTerminal, in: workspace.id))
+        return reduce(state: &state, action: .tabs(.focusTerminal, in: workspace.id))
 
     case .closeTabOrWindow:
         guard let workspace = state.selectedWorkspace, let tab = workspace.selectedTab else {
-            return [.closeWindow]
+            return [.quit]
         }
 
-        return workspacesReduce(state: &state, action: .tabs(.requestCloseTab(tab), in: workspace.id))
+        return reduce(state: &state, action: .tabs(.requestCloseTab(tab), in: workspace.id))
 
     case .requestCloseWorkspace(let id):
         guard let workspace = state.workspaces.first(where: { $0.id == id }) else {
@@ -118,7 +160,7 @@ nonisolated func workspacesReduce(
         return [.checkRunningProcesses(.workspace(id), tabs: workspace.tabs.map(\.id))]
 
     case .requestCloseWindow:
-        return [.checkRunningProcesses(.window, tabs: state.allTabs.map(\.id))]
+        return [.quit]
 
     case .runningProcessesChecked(let target, let processNames):
         guard !processNames.isEmpty else {
@@ -145,17 +187,35 @@ nonisolated func workspacesReduce(
     }
 }
 
+/// Brings back the saved workspaces and asks for a fresh shell for each of their tabs.
+/// With no workspace saved, the window gets its first one.
+private nonisolated func restore(_ layout: SavedLayout?, in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    state.createdCount = layout?.createdCount ?? 0
+
+    guard let layout, !layout.workspaces.isEmpty else {
+        return reduce(state: &state, action: .addWorkspace)
+    }
+
+    let workspaces = layout.workspaces.map(Workspace.init(saved:))
+    let selected = workspaces.first { $0.id == layout.selection } ?? workspaces.first
+
+    state.workspaces = workspaces
+    state.selection = selected?.id
+
+    // A counter that is behind an id in use would hand that id out a second time.
+    state.createdCount = max(state.createdCount, workspaces.map(\.id).max() ?? 0)
+
+    return state.allTabs.map { .tabs(.startSession($0.id)) }
+}
+
 /// Closes the target without asking.
 private nonisolated func close(_ target: CloseTarget, in state: inout WorkspacesState) -> [WorkspacesEffect] {
     switch target {
     case .tab(let tab):
-        workspacesReduce(state: &state, action: .tabs(.closeTab(tab), in: tab.workspace))
+        reduce(state: &state, action: .tabs(.closeTab(tab), in: tab.workspace))
 
     case .workspace(let id):
-        workspacesReduce(state: &state, action: .closeWorkspace(id))
-
-    case .window:
-        [.closeWindow]
+        reduce(state: &state, action: .closeWorkspace(id))
     }
 }
 

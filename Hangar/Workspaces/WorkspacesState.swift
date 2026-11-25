@@ -18,6 +18,9 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// Set while the window asks whether to close something that is still running a process.
     var closeConfirmation: CloseConfirmation?
 
+    /// Whether the layout saved by the last launch has been brought back yet.
+    var layoutPhase = LayoutPhase.idle
+
     /// Every tab in the window, workspace by workspace.
     var allTabs: [WorkspaceTab] {
         workspaces.flatMap(\.tabs)

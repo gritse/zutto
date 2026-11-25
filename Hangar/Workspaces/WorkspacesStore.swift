@@ -4,6 +4,7 @@
 //
 
 import Observation
+import os
 
 /// Holds the state of one window. Views read `state` and send actions; only the reducer
 /// changes the state, and the store carries out the side effects the reducer returns.
@@ -11,19 +12,26 @@ import Observation
 final class WorkspacesStore {
     private(set) var state = WorkspacesState()
 
-    /// Closes the window this store belongs to. Set by the window's root view.
-    @ObservationIgnored var closeWindow: () -> Void = {}
+    /// Quits the app. Set by the app delegate.
+    @ObservationIgnored var quit: () -> Void = {}
 
     private let sessions: any TerminalSessionManaging
     private let configLoader: any ConfigLoading
+    private let layoutStore: any LayoutStoring
+    private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Layout")
 
-    /// Creating a store starts nothing: the window opens its first workspace when it appears.
+    /// Creating a store starts nothing: the window brings its workspaces back when it appears.
+    ///
+    /// - Parameter layoutStore: Where the layout is kept between launches. It has no
+    ///   default, so that no test or preview reaches the person's real layout by accident.
     init(
         sessions: any TerminalSessionManaging = TerminalSessions(),
-        configLoader: any ConfigLoading = FileConfigLoader()
+        configLoader: any ConfigLoading = FileConfigLoader(),
+        layoutStore: any LayoutStoring
     ) {
         self.sessions = sessions
         self.configLoader = configLoader
+        self.layoutStore = layoutStore
 
         sessions.onAction = { [weak self] action in
             self?.send(action)
@@ -96,14 +104,41 @@ final class WorkspacesStore {
         case .checkRunningProcesses(let target, let tabs):
             checkRunningProcesses(target, tabs: tabs)
 
-        case .closeWindow:
-            closeWindow()
+        case .quit:
+            quit()
+
+        case .loadLayout:
+            loadLayout()
+
+        case .saveLayout(let layout):
+            save(layout)
 
         case .loadConfig(let isDark):
             send(.configLoaded(configLoader.load(isDark: isDark)))
 
         case .applyConfig(let config):
             sessions.apply(config)
+        }
+    }
+
+    private func loadLayout() {
+        do {
+            let layout = try layoutStore.load()
+
+            send(.layoutLoaded(layout))
+        } catch {
+            logger.error("\(error.message, privacy: .public)")
+
+            send(.layoutLoadFailed(message: error.message))
+        }
+    }
+
+    private func save(_ layout: SavedLayout) {
+        do {
+            try layoutStore.save(layout)
+        } catch {
+            logger.error("\(error.message, privacy: .public)")
+            send(.layoutSaveFailed(message: error.message))
         }
     }
 

@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import Foundation
+
 /// One entry in a window's sidebar, holding its own strip of tabs.
 nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     let id: Int
@@ -23,5 +25,10 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// What the workspace is called on screen: the person's name, or else the default title.
     var displayName: String {
         name ?? title
+    }
+
+    /// The title a workspace has until the person names it.
+    static func defaultTitle(for id: ID) -> String {
+        String(localized: "Workspace \(id)")
     }
 }

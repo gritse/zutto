@@ -1,0 +1,94 @@
+//
+//  FileLayoutStore.swift
+//  Hangar
+//
+
+import Foundation
+
+/// Keeps the layout in a JSON file.
+///
+/// The file may be a symbolic link, as it is when a dotfiles manager such as stow puts
+/// it in place. The link is followed, so the layout goes into the file it points to and
+/// the link stays a link.
+struct FileLayoutStore: LayoutStoring {
+    /// How many links in a row are followed before giving up, which also ends a loop of links.
+    private static let maxLinkDepth = 8
+
+    var file = URL.applicationSupportDirectory.appending(path: "Hangar/layout.json")
+
+    func load() throws(LayoutError) -> SavedLayout? {
+        let file = target
+
+        guard FileManager.default.fileExists(atPath: file.path) else {
+            return nil
+        }
+
+        do {
+            return try Self.read(file)
+        } catch {
+            Self.setAside(file)
+
+            throw error
+        }
+    }
+
+    func save(_ layout: SavedLayout) throws(LayoutError) {
+        let file = target
+        let encoder = JSONEncoder()
+
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+
+        do {
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+
+            // An atomic write replaces whatever is at the path, which is why it must not be a link.
+            try encoder.encode(layout).write(to: file, options: .atomic)
+        } catch {
+            throw .unwritable(reason: error.localizedDescription)
+        }
+    }
+
+    /// The file the layout is really kept in: `file`, or what it links to.
+    private var target: URL {
+        var url = file
+
+        for _ in 0..<Self.maxLinkDepth {
+            guard let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: url.path) else {
+                break
+            }
+
+            // A relative link is relative to the real folder the link is in.
+            let folder = url.deletingLastPathComponent().resolvingSymlinksInPath()
+            url = URL(fileURLWithPath: destination, relativeTo: folder).standardizedFileURL
+        }
+
+        return url
+    }
+
+    private static func read(_ file: URL) throws(LayoutError) -> SavedLayout {
+        let layout: SavedLayout
+
+        do {
+            layout = try JSONDecoder().decode(SavedLayout.self, from: Data(contentsOf: file))
+        } catch {
+            throw .unreadable(reason: error.localizedDescription)
+        }
+
+        guard layout.version <= SavedLayout.currentVersion else {
+            throw .unreadable(reason: "It was written by a newer version of Hangar.")
+        }
+
+        return layout
+    }
+
+    /// Moves a file that cannot be read out of the way, so the next save does not destroy it.
+    private static func setAside(_ file: URL) {
+        let aside = file.deletingPathExtension().appendingPathExtension("unreadable.json")
+
+        try? FileManager.default.removeItem(at: aside)
+        try? FileManager.default.moveItem(at: file, to: aside)
+    }
+}

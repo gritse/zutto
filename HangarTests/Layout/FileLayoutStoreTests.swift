@@ -1,0 +1,198 @@
+//
+//  FileLayoutStoreTests.swift
+//  HangarTests
+//
+
+import Foundation
+import Testing
+@testable import Hangar
+
+/// These tests read and write files, but only in a temporary folder each test creates and removes.
+@MainActor
+final class FileLayoutStoreTests {
+    private let directory: URL
+    private let file: URL
+    private let store: FileLayoutStore
+
+    private let layout = SavedLayout(
+        workspaces: [
+            SavedWorkspace(
+                id: 2,
+                name: "Build server",
+                tabs: [SavedTab(number: 1), SavedTab(number: 3, name: "Deploy")],
+                selectedTab: 3,
+                createdTabCount: 3
+            ),
+        ],
+        selection: 2,
+        createdCount: 4
+    )
+
+    init() throws {
+        directory = FileManager.default.temporaryDirectory.appending(path: "HangarTests-\(UUID().uuidString)")
+        file = directory.appending(path: "Hangar/layout.json")
+        store = FileLayoutStore(file: file)
+
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    /// Puts a folder named `path` into the temporary folder and returns it.
+    @discardableResult
+    private func makeFolder(_ path: String) throws -> URL {
+        let folder = directory.appending(path: path)
+
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        return folder
+    }
+
+    private func isSymbolicLink(_ url: URL) throws -> Bool {
+        try FileManager.default.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType == .typeSymbolicLink
+    }
+
+    private func exists(_ url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: url.path)
+    }
+
+    // MARK: Reading and writing
+
+    @Test func nothingSavedLoadsAsNothing() throws {
+        #expect(try store.load() == nil)
+    }
+
+    @Test func savedLayoutLoadsBackTheSame() throws {
+        try store.save(layout)
+
+        #expect(try store.load() == layout)
+    }
+
+    @Test func savingCreatesTheFolder() throws {
+        try store.save(layout)
+
+        #expect(exists(file))
+    }
+
+    @Test func savingReplacesWhatWasSaved() throws {
+        var changed = layout
+
+        changed.workspaces[0].name = nil
+        changed.selection = nil
+
+        try store.save(layout)
+        try store.save(changed)
+
+        #expect(try store.load() == changed)
+    }
+
+    // MARK: A file that cannot be read
+
+    @Test func damagedFileFailsToLoad() throws {
+        try makeFolder("Hangar")
+        try Data("not a layout".utf8).write(to: file)
+
+        #expect(throws: LayoutError.self) {
+            try self.store.load()
+        }
+    }
+
+    @Test func damagedFileIsSetAsideSoSavingDoesNotDestroyIt() throws {
+        let aside = directory.appending(path: "Hangar/layout.unreadable.json")
+
+        try makeFolder("Hangar")
+        try Data("not a layout".utf8).write(to: file)
+
+        _ = try? store.load()
+        try store.save(layout)
+
+        #expect(try String(contentsOf: aside, encoding: .utf8) == "not a layout")
+        #expect(try store.load() == layout)
+    }
+
+    @Test func fileFromANewerVersionFailsToLoad() throws {
+        var newer = layout
+
+        newer.version = SavedLayout.currentVersion + 1
+
+        try store.save(newer)
+
+        #expect(throws: LayoutError.self) {
+            try self.store.load()
+        }
+    }
+
+    // MARK: Symbolic links
+
+    @Test func savingThroughALinkedFileWritesToTheFileItPointsTo() throws {
+        let real = try makeFolder("dotfiles").appending(path: "layout.json")
+
+        try makeFolder("Hangar")
+        try Data("{}".utf8).write(to: real)
+        try FileManager.default.createSymbolicLink(atPath: file.path, withDestinationPath: "../dotfiles/layout.json")
+
+        try store.save(layout)
+
+        #expect(try isSymbolicLink(file))
+        #expect(try FileLayoutStore(file: real).load() == layout)
+        #expect(try store.load() == layout)
+    }
+
+    @Test func savingThroughALinkToAMissingFileCreatesThatFile() throws {
+        let real = try makeFolder("dotfiles").appending(path: "layout.json")
+
+        try makeFolder("Hangar")
+        try FileManager.default.createSymbolicLink(atPath: file.path, withDestinationPath: "../dotfiles/layout.json")
+
+        #expect(try store.load() == nil)
+
+        try store.save(layout)
+
+        #expect(try isSymbolicLink(file))
+        #expect(try FileLayoutStore(file: real).load() == layout)
+    }
+
+    @Test func savingThroughALinkToALinkFollowsBoth() throws {
+        let real = try makeFolder("dotfiles").appending(path: "layout.json")
+        let middle = directory.appending(path: "dotfiles/middle.json")
+
+        try makeFolder("Hangar")
+        try FileManager.default.createSymbolicLink(atPath: middle.path, withDestinationPath: real.path)
+        try FileManager.default.createSymbolicLink(atPath: file.path, withDestinationPath: "../dotfiles/middle.json")
+
+        try store.save(layout)
+
+        #expect(try isSymbolicLink(file))
+        #expect(try isSymbolicLink(middle))
+        #expect(try FileLayoutStore(file: real).load() == layout)
+    }
+
+    @Test func savingIntoALinkedFolderWritesIntoTheFolderItPointsTo() throws {
+        let real = try makeFolder("dotfiles/Hangar")
+
+        try FileManager.default.createSymbolicLink(
+            atPath: directory.appending(path: "Hangar").path,
+            withDestinationPath: "dotfiles/Hangar"
+        )
+
+        try store.save(layout)
+
+        #expect(try isSymbolicLink(directory.appending(path: "Hangar")))
+        #expect(try FileLayoutStore(file: real.appending(path: "layout.json")).load() == layout)
+    }
+
+    @Test func damagedLinkedFileIsSetAsideNextToTheFileItPointsTo() throws {
+        let dotfiles = try makeFolder("dotfiles")
+
+        try makeFolder("Hangar")
+        try Data("not a layout".utf8).write(to: dotfiles.appending(path: "layout.json"))
+        try FileManager.default.createSymbolicLink(atPath: file.path, withDestinationPath: "../dotfiles/layout.json")
+
+        _ = try? store.load()
+
+        #expect(exists(dotfiles.appending(path: "layout.unreadable.json")))
+        #expect(try isSymbolicLink(file))
+    }
+}

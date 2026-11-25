@@ -11,11 +11,16 @@ import Testing
 @MainActor
 struct WorkspacesStoreTests {
     private let sessions = FakeTerminalSessions()
+    private let layouts = InMemoryLayoutStore()
     private let config = Config(values: ["font-size": ["18"]])
     private let store: WorkspacesStore
 
     init() {
-        store = WorkspacesStore(sessions: sessions, configLoader: FixedConfigLoader(config: config))
+        store = WorkspacesStore(
+            sessions: sessions,
+            configLoader: FixedConfigLoader(config: config),
+            layoutStore: layouts
+        )
     }
 
     private func tabID(_ workspace: Int, _ number: Int) -> WorkspaceTab.ID {
@@ -56,15 +61,6 @@ struct WorkspacesStoreTests {
         #expect(sessions.running == [tabID(2, 1)])
     }
 
-    @Test func windowClosingEndsEverySession() {
-        store.send(.windowAppeared)
-        store.send(.newTab)
-        store.send(.addWorkspace)
-        store.send(.windowClosed)
-
-        #expect(sessions.running.isEmpty)
-    }
-
     @Test func shellExitingClosesItsTab() {
         store.send(.windowAppeared)
         store.send(.newTab)
@@ -91,13 +87,13 @@ struct WorkspacesStoreTests {
         #expect(sessions.appliedConfigs == [config])
     }
 
-    @Test func closeTabOrWindowWithoutTabsClosesTheWindow() {
-        var closed = false
+    @Test func closeTabOrWindowWithoutTabsQuits() {
+        var quit = false
 
-        store.closeWindow = { closed = true }
+        store.quit = { quit = true }
         store.send(.closeTabOrWindow)
 
-        #expect(closed)
+        #expect(quit)
     }
 
     // MARK: Asking before closing
@@ -157,44 +153,18 @@ struct WorkspacesStoreTests {
         #expect(store.state.closeConfirmation == CloseConfirmation(target: .workspace(1), processNames: ["claude"]))
     }
 
-    @Test func askingToCloseAnIdleWindowClosesIt() {
-        var closed = false
+    @Test func askingToCloseTheWindowQuitsWithoutAQuestionOfItsOwn() {
+        var quit = false
 
-        store.closeWindow = { closed = true }
-        store.send(.windowAppeared)
-
-        store.send(.requestCloseWindow)
-
-        #expect(closed)
-    }
-
-    @Test func askingToCloseABusyWindowNamesEveryProcessAndStaysOpen() {
-        var closed = false
-
-        store.closeWindow = { closed = true }
-        store.send(.windowAppeared)
-        store.send(.addWorkspace)
-        sessions.runningProcesses[tabID(1, 1)] = "claude"
-        sessions.runningProcesses[tabID(2, 1)] = "vim"
-
-        store.send(.requestCloseWindow)
-
-        #expect(!closed)
-        #expect(store.state.closeConfirmation == CloseConfirmation(target: .window, processNames: ["claude", "vim"]))
-    }
-
-    @Test func confirmingClosesTheBusyWindow() {
-        var closed = false
-
-        store.closeWindow = { closed = true }
+        store.quit = { quit = true }
         store.send(.windowAppeared)
         sessions.runningProcesses[tabID(1, 1)] = "claude"
+
         store.send(.requestCloseWindow)
 
-        store.send(.confirmClose)
-
-        #expect(closed)
-        #expect(!store.isConfirmingClose)
+        // The app asks about running processes once, when it is told to quit.
+        #expect(quit)
+        #expect(store.state.closeConfirmation == nil)
     }
 
     @Test func confirmingClosesTheBusyTabAndEndsItsSession() {
@@ -234,24 +204,106 @@ struct WorkspacesStoreTests {
         #expect(store.runningProcessNames == ["claude", "vim"])
     }
 
-    @Test func openWindowsCollectProcessNamesFromEveryWindow() {
-        let otherSessions = FakeTerminalSessions()
-        let other = WorkspacesStore(sessions: otherSessions, configLoader: FixedConfigLoader())
-        let openWindows = OpenWindows()
+    // MARK: Saved layout
+
+    @Test func windowAppearingBringsBackTheSavedLayoutAndStartsItsShells() {
+        layouts.layout = SavedLayout(
+            workspaces: [
+                SavedWorkspace(
+                    id: 2,
+                    name: "Build server",
+                    tabs: [SavedTab(number: 3)],
+                    selectedTab: 3,
+                    createdTabCount: 3
+                ),
+                SavedWorkspace(
+                    id: 5,
+                    tabs: [SavedTab(number: 1), SavedTab(number: 2, name: "Deploy")],
+                    selectedTab: 2,
+                    createdTabCount: 2
+                ),
+            ],
+            selection: 5,
+            createdCount: 5
+        )
 
         store.send(.windowAppeared)
-        other.send(.windowAppeared)
-        sessions.runningProcesses[tabID(1, 1)] = "claude"
-        otherSessions.runningProcesses[tabID(1, 1)] = "vim"
 
-        openWindows.add(store)
-        openWindows.add(other)
+        #expect(store.state.workspaces.map(\.displayName) == ["Build server", "Workspace 5"])
+        #expect(store.state.selection == 5)
+        #expect(store.state.selectedWorkspace?.selectedTab == tabID(5, 2))
+        #expect(sessions.running == [tabID(2, 3), tabID(5, 1), tabID(5, 2)])
+    }
 
-        #expect(openWindows.runningProcessNames == ["claude", "vim"])
+    @Test func changingTheLayoutSavesIt() {
+        store.send(.windowAppeared)
 
-        openWindows.remove(store)
+        store.send(.newTab)
 
-        #expect(openWindows.runningProcessNames == ["vim"])
+        #expect(layouts.layout == store.state.layout)
+        #expect(layouts.layout?.workspaces[0].tabs.count == 2)
+    }
+
+    @Test func terminalTitleIsNotSaved() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+
+        let saveCount = layouts.saveCount
+
+        sessions.onAction(.tabs(.titleChanged(tabID(1, 1), "vim"), in: 1))
+
+        #expect(layouts.saveCount == saveCount)
+    }
+
+    @Test func whatWasSavedComesBackInANewStore() {
+        store.send(.windowAppeared)
+        store.send(.addWorkspace)
+        store.send(.newTab)
+        store.send(.renameWorkspace(1, "Build server"))
+        store.send(.tabs(.renameTab(tabID(2, 2), "Deploy"), in: 2))
+        store.send(.tabs(.selectTab(tabID(2, 1)), in: 2))
+
+        let relaunched = WorkspacesStore(
+            sessions: FakeTerminalSessions(),
+            configLoader: FixedConfigLoader(),
+            layoutStore: layouts
+        )
+
+        relaunched.send(.windowAppeared)
+
+        #expect(relaunched.state.layout == store.state.layout)
+        #expect(relaunched.state.workspaces.map(\.displayName) == ["Build server", "Workspace 2"])
+    }
+
+    @Test func unreadableLayoutStartsWithTheFirstWorkspace() {
+        layouts.error = .unreadable(reason: "damaged")
+
+        store.send(.windowAppeared)
+
+        #expect(store.state.workspaces.map(\.id) == [1])
+        #expect(store.state.layoutPhase == .failed(message: LayoutError.unreadable(reason: "damaged").message))
+        #expect(sessions.running == [tabID(1, 1)])
+    }
+
+    @Test func failedSaveIsRecordedAndTheWindowCarriesOn() {
+        store.send(.windowAppeared)
+        layouts.error = .unwritable(reason: "disk full")
+
+        store.send(.newTab)
+
+        #expect(store.state.workspaces[0].tabs.count == 2)
+        #expect(store.state.layoutPhase == .failed(message: LayoutError.unwritable(reason: "disk full").message))
+    }
+
+    @Test func shellEndingWhileTheAppQuitsIsNotForgotten() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+        store.send(.appWillQuit)
+
+        // What the terminal reports when its shell exits.
+        sessions.onAction(.tabs(.closeTab(tabID(1, 1)), in: 1))
+
+        #expect(layouts.layout?.workspaces[0].tabs.map(\.number) == [1, 2])
     }
 
     // MARK: Renaming

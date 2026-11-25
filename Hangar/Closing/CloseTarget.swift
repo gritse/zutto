@@ -7,5 +7,4 @@
 nonisolated enum CloseTarget: Equatable, Sendable {
     case tab(WorkspaceTab.ID)
     case workspace(Workspace.ID)
-    case window
 }

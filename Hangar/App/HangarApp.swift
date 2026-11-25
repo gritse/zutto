@@ -9,8 +9,8 @@ struct HangarApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
-            WindowView(openWindows: appDelegate.openWindows)
+        Window("Hangar", id: "main") {
+            WindowView(store: appDelegate.store)
         }
         .commands {
             WorkspaceCommands()

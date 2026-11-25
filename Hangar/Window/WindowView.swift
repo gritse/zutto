@@ -5,18 +5,14 @@
 
 import SwiftUI
 
-/// The content of one window: a sidebar of workspaces and the selected workspace beside it.
+/// The content of the app's window: a sidebar of workspaces and the selected workspace beside it.
 struct WindowView: View {
-    @State private var store: WorkspacesStore
-
-    /// The app's list of open windows, which this window joins while it is on screen.
-    private let openWindows: OpenWindows?
+    @Bindable private var store: WorkspacesStore
 
     @Environment(\.colorScheme) private var colorScheme
 
-    init(store: WorkspacesStore = WorkspacesStore(), openWindows: OpenWindows? = nil) {
+    init(store: WorkspacesStore) {
         self.store = store
-        self.openWindows = openWindows
     }
 
     var body: some View {
@@ -46,24 +42,14 @@ struct WindowView: View {
         )
         .onWindowCloseButton {
             store.send(.requestCloseWindow)
-        } windowChanged: { window in
-            store.closeWindow = { [weak window] in
-                window?.close()
-            }
         }
         .onAppear {
-            openWindows?.add(store)
-
             // The settings come first, so the first terminal starts with them.
             store.send(.appearanceChanged(isDark: colorScheme == .dark))
             store.send(.windowAppeared)
         }
         .onChange(of: colorScheme) { _, colorScheme in
             store.send(.appearanceChanged(isDark: colorScheme == .dark))
-        }
-        .onDisappear {
-            openWindows?.remove(store)
-            store.send(.windowClosed)
         }
     }
 }

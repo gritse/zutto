@@ -12,12 +12,16 @@ Files that belong to one logical group live in a folder named after it, under `H
 
 ```
 Hangar/
-├── App/            the app itself: entry point, app delegate, the list of open windows
-├── Window/         a window's root view and its close-button hook
+├── App/            the app itself: entry point and app delegate
+├── Window/         the window's root view and its close-button hook
 ├── Workspaces/     the window's state: model, state, action, effect, reducer, store, sidebar views
+├── Closing/        asking before closing a tab or a workspace that is still running something
+├── Commands/       the menu commands and how they reach the window's store
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, tab strip views
 ├── Terminal/       terminal sessions (protocol, live, fake), the terminal view and its SwiftUI host
 ├── Config/         terminal settings: the value, the loader protocol, file loader, fake
+├── Layout/         what is kept between launches: the saved types and their mapping to the state,
+│                   the store protocol, file store, fake
 ├── Renaming/       the rename popover shared by workspaces and tabs
 └── MiddleClick/    middle-button click support for SwiftUI views
 ```

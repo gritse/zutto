@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// Asks before closing a tab, a workspace or the window while something is still running in it.
+/// Asks before closing a tab or a workspace while something is still running in it.
 struct CloseConfirmationAlert: ViewModifier {
     @Binding var isPresented: Bool
 
@@ -25,7 +25,6 @@ struct CloseConfirmationAlert: ViewModifier {
     private var title: LocalizedStringKey {
         switch confirmation?.target {
         case .workspace: "Close This Workspace?"
-        case .window: "Close This Window?"
         case .tab, nil: "Close This Tab?"
         }
     }
@@ -36,7 +35,6 @@ struct CloseConfirmationAlert: ViewModifier {
         return switch confirmation.target {
         case .tab: "Closing this tab will end what is running in it: \(processes)."
         case .workspace: "Closing this workspace will end what is running in it: \(processes)."
-        case .window: "Closing this window will end what is running in it: \(processes)."
         }
     }
 }
@@ -56,13 +54,13 @@ struct CloseConfirmationAlert: ViewModifier {
         )
 }
 
-#Preview("Window") {
+#Preview("Workspace") {
     Color.clear
         .frame(width: 400, height: 300)
         .modifier(
             CloseConfirmationAlert(
                 isPresented: .constant(true),
-                confirmation: CloseConfirmation(target: .window, processNames: ["claude", "vim", "sleep"]),
+                confirmation: CloseConfirmation(target: .workspace(1), processNames: ["claude", "vim", "sleep"]),
                 confirm: {}
             )
         )
