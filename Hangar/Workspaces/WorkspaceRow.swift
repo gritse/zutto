@@ -37,7 +37,7 @@ struct WorkspaceRow: View {
 
 #Preview("Renaming") {
     WorkspaceRow(
-        workspace: Workspace(id: 1, title: "Workspace 1"),
+        workspace: .sample(),
         isRenaming: .constant(true),
         rename: { _ in },
         renameEnded: {}

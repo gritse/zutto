@@ -17,6 +17,9 @@ Conventions:
   `~/Library/Application Support/Hangar/layout.json`. Cases that start from "a fresh
   launch" mean a launch without that file: quit the app and move the file away first.
   Put it back afterwards if you want your own layout again.
+- To keep your own layout and config out of a run altogether, run the "Hangar (scratch)"
+  scheme. It keeps everything in `/tmp/hangar-scratch` (see Scratch folder). There, "a
+  fresh launch" means: quit the app and remove that folder.
 - Drag-to-reorder cases need macOS 27. On earlier systems they do not apply.
 
 ## Launch
@@ -305,6 +308,30 @@ again. Remove the line afterwards.
 | C-4 | Set `font-family` to a name that is not installed, switch the system appearance.              | Terminals fall back to the system monospaced font.                                           |
 | C-5 | With `macos-option-as-alt = left`: type some words, press left Option+B. Then press right Option+B. | Left Option+B moves the cursor back a word. Right Option+B types the character your keyboard layout gives. |
 
+## Scratch folder
+
+With the environment variable `HANGAR_HOME` set to a folder, the app reads `config` and
+`themes/` from that folder and keeps `layout.json` in it, and leaves your own files
+alone. The "Hangar (scratch)" scheme sets it to `/tmp/hangar-scratch`; the "Hangar"
+scheme does not set it.
+
+Before H-1, quit the app, remove `/tmp/hangar-scratch` if it is there, and note what
+these print:
+
+```bash
+stat -f "%Sm  %N" "$HOME/Library/Application Support/Hangar/layout.json" "$HOME/.config/hangar/config"
+```
+
+| ID  | Steps                                                                                   | Expected                                                                                   |
+|-----|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| H-1 | Choose the "Hangar (scratch)" scheme and run.                                           | "Workspace 1" with one tab, in the default font and colors, whatever your own layout and config are. |
+| H-2 | Open two more tabs and a second workspace, rename the workspace, quit with ⌘Q.          | `/tmp/hangar-scratch/layout.json` exists and holds them.                                   |
+| H-3 | Run the `stat` line again.                                                              | Both dates are the ones noted before: nothing of yours was written.                        |
+| H-4 | Run the scratch scheme again.                                                           | The workspaces and tabs of H-2 are back.                                                   |
+| H-5 | Write `font-size = 20` into `/tmp/hangar-scratch/config`, press ⇧⌘,.                    | Every terminal takes size 20: the config is read from the scratch folder.                  |
+| H-6 | Look at the log of that launch (Console, subsystem `com.secfolder.Hangar`, category `App`). | One line says that `HANGAR_HOME` is set and names `/tmp/hangar-scratch`.               |
+| H-7 | Quit. Choose the "Hangar" scheme and run.                                               | Your own workspaces, tabs, font and colors are back, as you left them. The log has no `HANGAR_HOME` line. |
+
 ## Unit tests
 
 | ID  | Steps                          | Expected    |
@@ -346,3 +373,4 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 
 | Run date | Section | Passed | Failed IDs | Notes |
 |----------|---------|--------|------------|-------|
+| 2026-11-25 | Scratch folder (H-1 to H-7) | 7 of 7 | none | Run by `hangar-tester`; file checks done by hand. Quit through the menu, not ⌘Q. H-7 was look-only. |

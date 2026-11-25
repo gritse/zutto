@@ -13,8 +13,8 @@ import os
 struct FileConfigLoader: ConfigLoading {
     private static let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Config")
 
-    /// The folder holding `config` and `themes`.
-    var directory = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".config/hangar")
+    /// The folder holding `config` and `themes`. The app takes it from `StorageLocations`.
+    let directory: URL
 
     func load(isDark: Bool) -> Config {
         let main = Self.read(directory.appending(path: "config"))

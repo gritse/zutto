@@ -4,25 +4,43 @@
 //
 
 import AppKit
+import os
 
 /// Handles what only the application object is told about: the request to quit, and the
 /// window closing. It owns the store of the app's one window, so it can ask what is
 /// still running before the app quits.
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let store = WorkspacesStore(layoutStore: AppDelegate.makeLayoutStore())
+    private static let logger = Logger(subsystem: "com.secfolder.Hangar", category: "App")
 
+    let store: WorkspacesStore
+
+    /// Decides where the app keeps its files, once, and hands the places to the services.
+    /// Nothing above the services knows where they are.
     override init() {
+        let locations = StorageLocations(environment: ProcessInfo.processInfo.environment)
+
+        store = WorkspacesStore(
+            configLoader: FileConfigLoader(directory: locations.configDirectory),
+            layoutStore: AppDelegate.makeLayoutStore(file: locations.layoutFile)
+        )
+
         super.init()
 
         store.quit = {
             NSApp.terminate(nil)
         }
+
+        if locations != .standard {
+            let folder = locations.configDirectory.path
+
+            Self.logger.notice("HANGAR_HOME is set: the config and the layout are kept in \(folder, privacy: .public)")
+        }
     }
 
     /// Where the layout is kept between launches. Unit tests launch this app as their
     /// host, and that launch must neither bring back nor overwrite the person's layout.
-    private static func makeLayoutStore() -> any LayoutStoring {
-        ProcessInfo.processInfo.isRunningTests ? InMemoryLayoutStore() : FileLayoutStore()
+    private static func makeLayoutStore(file: URL) -> any LayoutStoring {
+        ProcessInfo.processInfo.isRunningTests ? InMemoryLayoutStore() : FileLayoutStore(file: file)
     }
 
     /// Hangar never runs without its window: closing the window quits the app.

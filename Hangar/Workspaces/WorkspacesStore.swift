@@ -22,11 +22,15 @@ final class WorkspacesStore {
 
     /// Creating a store starts nothing: the window brings its workspaces back when it appears.
     ///
-    /// - Parameter layoutStore: Where the layout is kept between launches. It has no
-    ///   default, so that no test or preview reaches the person's real layout by accident.
+    /// - Parameters:
+    ///   - configLoader: Where the settings are read from.
+    ///   - layoutStore: Where the layout is kept between launches.
+    ///
+    /// Neither of the two has a default, so that no test or preview reaches the person's
+    /// real config or layout by accident, and the app decides in one place where they are.
     init(
         sessions: any TerminalSessionManaging = TerminalSessions(),
-        configLoader: any ConfigLoading = FileConfigLoader(),
+        configLoader: any ConfigLoading,
         layoutStore: any LayoutStoring
     ) {
         self.sessions = sessions

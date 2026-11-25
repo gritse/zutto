@@ -10,6 +10,7 @@ import Testing
 /// These tests read and write files, but only in a temporary folder each test creates and removes.
 @MainActor
 final class FileLayoutStoreTests {
+    private let folder: TemporaryFolder
     private let directory: URL
     private let file: URL
     private let store: FileLayoutStore
@@ -29,15 +30,10 @@ final class FileLayoutStoreTests {
     )
 
     init() throws {
-        directory = FileManager.default.temporaryDirectory.appending(path: "HangarTests-\(UUID().uuidString)")
+        folder = try TemporaryFolder()
+        directory = folder.url
         file = directory.appending(path: "Hangar/layout.json")
         store = FileLayoutStore(file: file)
-
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: directory)
     }
 
     /// Puts a folder named `path` into the temporary folder and returns it.

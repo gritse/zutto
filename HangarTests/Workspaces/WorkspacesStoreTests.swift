@@ -23,10 +23,6 @@ struct WorkspacesStoreTests {
         )
     }
 
-    private func tabID(_ workspace: Int, _ number: Int) -> WorkspaceTab.ID {
-        WorkspaceTab.ID(workspace: workspace, number: number)
-    }
-
     @Test func creatingStoreStartsNothing() {
         #expect(store.state.workspaces.isEmpty)
         #expect(sessions.running.isEmpty)

@@ -78,8 +78,8 @@ struct TabStrip: View {
 }
 
 #Preview {
-    let tabs = (1...4).map { WorkspaceTab(id: WorkspaceTab.ID(workspace: 1, number: $0)) }
+    let workspace = Workspace.sample(tabs: [1, 2, 3, 4], selected: 4)
 
-    TabStrip(tabs: tabs, selection: tabs[3].id, send: { _ in })
+    TabStrip(tabs: workspace.tabs, selection: workspace.selectedTab, send: { _ in })
         .frame(width: 600)
 }

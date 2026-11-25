@@ -12,7 +12,7 @@ Files that belong to one logical group live in a folder named after it, under `H
 
 ```
 Hangar/
-├── App/            the app itself: entry point and app delegate
+├── App/            the app itself: entry point, app delegate, and where the app keeps its files
 ├── Window/         the window's root view and its close-button hook
 ├── Workspaces/     the window's state: model, state, action, effect, reducer, store, sidebar views
 ├── Closing/        asking before closing a tab or a workspace that is still running something
@@ -24,10 +24,25 @@ Hangar/
 ├── Layout/         what is kept between launches: the saved types and their mapping to the state,
 │                   the store protocol, file store, fake
 ├── Renaming/       the rename popover shared by workspaces and tabs
-└── MiddleClick/    middle-button click support for SwiftUI views
+└── Helpers/        what belongs to no feature: extensions of standard types, the debouncer,
+                    the drag-to-reorder wrappers, and MiddleClick/, middle-button clicks for SwiftUI views
 ```
 
 Tests mirror these folders under `HangarTests/`. Helpers that several test files share are in `HangarTests/Support/`.
+
+## Helpers
+
+A file that belongs to no feature goes to `Hangar/Helpers/`: an extension of a type Hangar does not own (`Array+Identifiable.swift`, `Optional+Is.swift`), or a tool that knows nothing about workspaces, tabs or terminals (`Debouncer.swift`). Helper files that belong together get a folder inside it, as `MiddleClick/` has. No Swift file stays at the root of `Hangar/`.
+
+An extension that is about one feature stays with that feature, even when the type is a standard one: `Bool+SidebarVisibility.swift` is in `Window/`.
+
+## Samples
+
+Ready-made values for previews and tests live beside the model, in `Type+Samples.swift`: `Workspace.sample(tabs:selected:)` is in `Workspaces/Workspace+Samples.swift`. A preview or a test that needs a workspace takes it from there and does not build one by hand. Like the fakes, a samples file is not wrapped in `#if DEBUG`: previews are compiled in release builds too.
+
+What only tests need is in `HangarTests/Support/`: `tabID`, `WorkspacesState.sample(ids:selection:)`, `TemporaryFolder` and `expect`.
+
+## Store pieces
 
 The store pieces of a feature (see `architecture.md`) are named after the feature and each gets its own file:
 
@@ -44,7 +59,7 @@ Workspaces/
 └── WorkspaceView.swift
 ```
 
-App-level files with no group of their own stay at the root of `Hangar/`. Give one a folder once a second related file appears.
+## New files
 
 Create a new file directly in the folder it belongs to. When a new feature starts, create its folder with the first file.
 

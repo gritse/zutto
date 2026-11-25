@@ -106,5 +106,7 @@ A computed property in a view that needs more than one line belongs on the State
 - Every reducer gets unit tests: given a state, apply one action, assert the resulting state and the returned effects.
 - A reducer test is about one action. Earlier actions may build the state it starts from; the assertions are about the last one. Names describe behaviour: `closingSelectedWorkspaceSelectsItsNeighbor`.
 - Prefer `expect(_:on:effects:)` from `HangarTests/Support`, which checks the whole state and every effect, so a change the test did not name fails it.
+- Start from the shared fixtures: `Workspace.sample`, `WorkspacesState.sample` and `tabID` (see "Samples" in `project-structure.md`). A private builder in a test file is for a starting point only that file needs.
+- A test that reads or writes files does it in a `TemporaryFolder` from `HangarTests/Support`.
 - A store test may send several actions, because it checks what a sequence does to the services. Compare the fake's whole `calls` log where the order or "nothing else happened" matters.
 - Effect handlers are tested against fake services. No real shell in tests.

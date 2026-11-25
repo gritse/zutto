@@ -8,10 +8,6 @@ import Testing
 
 /// How the workspaces reducer brings a saved layout back, and when it asks to save one.
 struct WorkspacesLayoutTests {
-    private func tabID(_ workspace: Int, _ number: Int) -> WorkspaceTab.ID {
-        WorkspaceTab.ID(workspace: workspace, number: number)
-    }
-
     /// Two workspaces, as a person might have left them: the second one selected, with
     /// its first tab selected, and with numbers missing where something was closed.
     private func makeLayout() -> SavedLayout {

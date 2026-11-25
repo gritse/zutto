@@ -7,20 +7,6 @@ import Testing
 @testable import Hangar
 
 struct WorkspacesReducerTests {
-    /// A state holding workspaces with the given ids, as if they had been created in that
-    /// order. They have no tabs, unless a test adds some.
-    private func makeState(ids: [Int], selection: Int?) -> WorkspacesState {
-        WorkspacesState(
-            workspaces: ids.map { Workspace(id: $0, title: "Workspace \($0)") },
-            selection: selection,
-            createdCount: ids.max() ?? 0
-        )
-    }
-
-    private func tabID(_ workspace: Int, _ number: Int) -> WorkspaceTab.ID {
-        WorkspaceTab.ID(workspace: workspace, number: number)
-    }
-
     // MARK: windowAppeared
 
     @Test func windowAppearingAsksForTheSavedLayout() {
@@ -33,7 +19,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func windowAppearingAgainChangesNothing() {
-        var state = makeState(ids: [1, 2], selection: 2)
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
 
         state.layoutPhase = .loaded
 
@@ -68,7 +54,7 @@ struct WorkspacesReducerTests {
     // MARK: addWorkspace
 
     @Test func addingWorkspaceAppendsItWithTheNextNumber() {
-        var state = makeState(ids: [1, 2], selection: 1)
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
 
         workspacesReduce(state: &state, action: .addWorkspace)
 
@@ -77,7 +63,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func addingWorkspaceSelectsIt() {
-        var state = makeState(ids: [1, 2], selection: 1)
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
 
         workspacesReduce(state: &state, action: .addWorkspace)
 
@@ -85,7 +71,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func addingWorkspaceNeverReusesTheIdOfAClosedOne() {
-        var state = makeState(ids: [1, 2, 3], selection: 1)
+        var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 1)
 
         workspacesReduce(state: &state, action: .closeWorkspace(3))
         workspacesReduce(state: &state, action: .addWorkspace)
@@ -94,7 +80,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func addingWorkspaceGivesItOneSelectedTabAndStartsItsSession() {
-        var state = makeState(ids: [1], selection: 1)
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
 
         let effects = workspacesReduce(state: &state, action: .addWorkspace)
 
@@ -106,7 +92,7 @@ struct WorkspacesReducerTests {
     // MARK: closeWorkspace
 
     @Test func closingSelectedWorkspaceSelectsTheOneThatTakesItsPlace() {
-        var state = makeState(ids: [1, 2, 3], selection: 2)
+        var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 2)
 
         expect(.closeWorkspace(2), on: &state) { state in
             state.workspaces.remove(at: 1)
@@ -115,7 +101,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func closingSelectedLastWorkspaceSelectsTheNewLast() {
-        var state = makeState(ids: [1, 2, 3], selection: 3)
+        var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 3)
 
         workspacesReduce(state: &state, action: .closeWorkspace(3))
 
@@ -123,7 +109,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func closingUnselectedWorkspaceKeepsTheSelection() {
-        var state = makeState(ids: [1, 2, 3], selection: 3)
+        var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 3)
 
         workspacesReduce(state: &state, action: .closeWorkspace(1))
 
@@ -132,7 +118,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func closingTheOnlyWorkspaceClearsTheSelection() {
-        var state = makeState(ids: [1], selection: 1)
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
 
         workspacesReduce(state: &state, action: .closeWorkspace(1))
 
@@ -141,7 +127,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func closingWorkspaceEndsTheSessionsOfItsTabsOnly() {
-        var state = makeState(ids: [1, 2], selection: 1)
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
 
         workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
         workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
@@ -155,7 +141,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func closingUnknownWorkspaceChangesNothing() {
-        var state = makeState(ids: [1, 2], selection: 1)
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
         let before = state
 
         let effects = workspacesReduce(state: &state, action: .closeWorkspace(99))
@@ -167,7 +153,7 @@ struct WorkspacesReducerTests {
     // MARK: selectWorkspace
 
     @Test func selectingWorkspaceUpdatesTheSelection() {
-        var state = makeState(ids: [1, 2], selection: 1)
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
 
         workspacesReduce(state: &state, action: .selectWorkspace(2))
 
@@ -178,7 +164,7 @@ struct WorkspacesReducerTests {
     // MARK: Selecting with the keyboard
 
     @Test func selectingTheNextWorkspaceMovesOneDown() {
-        var state = makeState(ids: [3, 5, 8], selection: 3)
+        var state = WorkspacesState.sample(ids: [3, 5, 8], selection: 3)
 
         let effects = workspacesReduce(state: &state, action: .selectNextWorkspace)
 
@@ -187,7 +173,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func selectingTheNextWorkspaceAtTheEndWrapsToTheFirst() {
-        var state = makeState(ids: [3, 5, 8], selection: 8)
+        var state = WorkspacesState.sample(ids: [3, 5, 8], selection: 8)
 
         workspacesReduce(state: &state, action: .selectNextWorkspace)
 
@@ -195,7 +181,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func selectingThePreviousWorkspaceMovesOneUp() {
-        var state = makeState(ids: [3, 5, 8], selection: 8)
+        var state = WorkspacesState.sample(ids: [3, 5, 8], selection: 8)
 
         workspacesReduce(state: &state, action: .selectPreviousWorkspace)
 
@@ -203,7 +189,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func selectingThePreviousWorkspaceAtTheStartWrapsToTheLast() {
-        var state = makeState(ids: [3, 5, 8], selection: 3)
+        var state = WorkspacesState.sample(ids: [3, 5, 8], selection: 3)
 
         workspacesReduce(state: &state, action: .selectPreviousWorkspace)
 
@@ -211,7 +197,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func steppingWithoutASelectionStartsAtTheNearEnd() {
-        var forward = makeState(ids: [3, 5, 8], selection: nil)
+        var forward = WorkspacesState.sample(ids: [3, 5, 8], selection: nil)
         var backward = forward
 
         workspacesReduce(state: &forward, action: .selectNextWorkspace)
@@ -232,7 +218,7 @@ struct WorkspacesReducerTests {
     // MARK: Sidebar
 
     @Test func togglingTheSidebarHidesIt() {
-        var state = makeState(ids: [1], selection: 1)
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
 
         let effects = workspacesReduce(state: &state, action: .toggleSidebar)
 
@@ -241,7 +227,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func togglingAHiddenSidebarShowsIt() {
-        var state = makeState(ids: [1], selection: 1)
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
 
         state.isSidebarHidden = true
 
@@ -251,7 +237,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func sidebarHiddenByThePersonGoesIntoTheState() {
-        var state = makeState(ids: [1], selection: 1)
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
 
         workspacesReduce(state: &state, action: .setSidebarHidden(true))
 
@@ -261,7 +247,7 @@ struct WorkspacesReducerTests {
     // MARK: tabsOfSelectedWorkspace
 
     @Test func tabActionWithoutAWorkspaceNamedGoesToTheSelectedOne() {
-        var state = makeState(ids: [1, 2], selection: 2)
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
 
         workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
         workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
@@ -274,7 +260,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func tabActionWithoutASelectedWorkspaceDoesNothing() {
-        var state = makeState(ids: [1], selection: nil)
+        var state = WorkspacesState.sample(ids: [1], selection: nil)
 
         workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
 
@@ -288,7 +274,7 @@ struct WorkspacesReducerTests {
     // MARK: moveWorkspaces
 
     @Test func movingWorkspaceBeforeAnotherPutsItInFront() {
-        var state = makeState(ids: [1, 2, 3], selection: 1)
+        var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 1)
 
         workspacesReduce(state: &state, action: .moveWorkspaces([3], before: 1))
 
@@ -296,7 +282,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func movingWorkspaceWithoutTargetPutsItAtTheEnd() {
-        var state = makeState(ids: [1, 2, 3], selection: 1)
+        var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 1)
 
         workspacesReduce(state: &state, action: .moveWorkspaces([1], before: nil))
 
@@ -304,7 +290,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func movingSeveralWorkspacesKeepsTheirRelativeOrder() {
-        var state = makeState(ids: [1, 2, 3, 4], selection: 1)
+        var state = WorkspacesState.sample(ids: [1, 2, 3, 4], selection: 1)
 
         workspacesReduce(state: &state, action: .moveWorkspaces([4, 2], before: 1))
 
@@ -312,7 +298,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func movingWorkspaceKeepsTheSelection() {
-        var state = makeState(ids: [1, 2, 3], selection: 2)
+        var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 2)
 
         workspacesReduce(state: &state, action: .moveWorkspaces([2], before: nil))
 
@@ -320,7 +306,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func movingUnknownWorkspaceChangesNothing() {
-        var state = makeState(ids: [1, 2], selection: 1)
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
         let before = state
 
         workspacesReduce(state: &state, action: .moveWorkspaces([99], before: 1))
@@ -331,7 +317,7 @@ struct WorkspacesReducerTests {
     // MARK: renameWorkspace
 
     @Test func renamingWorkspaceSetsItsNameAndKeepsItsDefaultTitle() {
-        var state = makeState(ids: [1, 2], selection: 1)
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
 
         let effects = workspacesReduce(state: &state, action: .renameWorkspace(2, "Build server"))
 
@@ -341,7 +327,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func renamingWorkspaceTrimsSpaceAroundTheName() {
-        var state = makeState(ids: [1], selection: 1)
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
 
         workspacesReduce(state: &state, action: .renameWorkspace(1, "  Build server \n"))
 
@@ -349,7 +335,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func renamingWorkspaceToNothingRestoresItsDefaultTitle() {
-        var state = makeState(ids: [1], selection: 1)
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
 
         workspacesReduce(state: &state, action: .renameWorkspace(1, "Build server"))
         workspacesReduce(state: &state, action: .renameWorkspace(1, "  "))
@@ -359,7 +345,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func renamingWorkspaceToItsDefaultTitleLeavesItUnnamed() {
-        var state = makeState(ids: [1], selection: 1)
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
 
         workspacesReduce(state: &state, action: .renameWorkspace(1, "Workspace 1"))
 
@@ -367,7 +353,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func renamingUnknownWorkspaceChangesNothing() {
-        var state = makeState(ids: [1], selection: 1)
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
         let before = state
 
         workspacesReduce(state: &state, action: .renameWorkspace(99, "Build server"))
@@ -376,7 +362,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func namedWorkspaceKeepsItsNameWhenWorkspacesCloseAndMove() {
-        var state = makeState(ids: [1, 2, 3], selection: 1)
+        var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 1)
 
         workspacesReduce(state: &state, action: .renameWorkspace(3, "Build server"))
         workspacesReduce(state: &state, action: .closeWorkspace(1))
@@ -388,7 +374,7 @@ struct WorkspacesReducerTests {
     // MARK: focusTerminal
 
     @Test func focusingTheTerminalTargetsTheSelectedTabOfTheSelectedWorkspace() {
-        var state = makeState(ids: [1, 2], selection: 2)
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
 
         workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
         workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
@@ -400,7 +386,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func focusingTheTerminalWithoutSelectedWorkspaceDoesNothing() {
-        var state = makeState(ids: [1], selection: nil)
+        var state = WorkspacesState.sample(ids: [1], selection: nil)
 
         let effects = workspacesReduce(state: &state, action: .focusTerminal)
 
@@ -410,7 +396,7 @@ struct WorkspacesReducerTests {
     // MARK: tabs
 
     @Test func tabActionChangesOnlyTheNamedWorkspace() {
-        var state = makeState(ids: [1, 2], selection: 1)
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
 
         let effects = workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
 
@@ -420,7 +406,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func tabActionForUnknownWorkspaceChangesNothing() {
-        var state = makeState(ids: [1, 2], selection: 1)
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
         let before = state
 
         let effects = workspacesReduce(state: &state, action: .tabs(.addTab, in: 99))
@@ -432,7 +418,7 @@ struct WorkspacesReducerTests {
     // MARK: newTab
 
     @Test func newTabInAWorkspaceWithoutTabsIsAddedAtOnce() {
-        var state = makeState(ids: [1, 2], selection: 2)
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
 
         let effects = workspacesReduce(state: &state, action: .newTab)
 
@@ -442,7 +428,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func newTabAsksWhereTheSelectedTabOfTheSelectedWorkspaceIs() {
-        var state = makeState(ids: [1, 2], selection: 2)
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
 
         workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
         workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
@@ -454,7 +440,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func newTabWithoutSelectedWorkspaceAddsAWorkspace() {
-        var state = makeState(ids: [1], selection: nil)
+        var state = WorkspacesState.sample(ids: [1], selection: nil)
 
         workspacesReduce(state: &state, action: .newTab)
 
@@ -466,7 +452,7 @@ struct WorkspacesReducerTests {
     // MARK: closeTabOrWindow
 
     @Test func closeTabOrWindowAsksToCloseTheSelectedTab() {
-        var state = makeState(ids: [1], selection: 1)
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
 
         workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
         workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
@@ -478,7 +464,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func closeTabOrWindowQuitsWhenTheWorkspaceHasNoTabs() {
-        var state = makeState(ids: [1], selection: 1)
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
         let before = state
 
         let effects = workspacesReduce(state: &state, action: .closeTabOrWindow)
@@ -488,7 +474,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func closeTabOrWindowQuitsWhenNoWorkspaceIsSelected() {
-        var state = makeState(ids: [1], selection: nil)
+        var state = WorkspacesState.sample(ids: [1], selection: nil)
 
         let effects = workspacesReduce(state: &state, action: .closeTabOrWindow)
 
@@ -499,7 +485,7 @@ struct WorkspacesReducerTests {
 
     /// Workspace 1 with two tabs, the second selected.
     private func makeStateWithTwoTabs() -> WorkspacesState {
-        var state = makeState(ids: [1], selection: 1)
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
 
         workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
         workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
@@ -548,7 +534,7 @@ struct WorkspacesReducerTests {
     }
 
     @Test func askingToCloseTheSelectedWorkspaceWithoutOneDoesNothing() {
-        var state = makeState(ids: [1], selection: nil)
+        var state = WorkspacesState.sample(ids: [1], selection: nil)
         let before = state
 
         let effects = workspacesReduce(state: &state, action: .requestCloseSelectedWorkspace)

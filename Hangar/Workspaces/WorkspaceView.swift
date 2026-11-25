@@ -43,16 +43,11 @@ struct WorkspaceView: View {
 }
 
 #Preview("With tabs") {
-    var workspace = Workspace(id: 1, title: "Workspace 1")
-
-    tabsReduce(workspace: &workspace, config: Config(), action: .addTab)
-    tabsReduce(workspace: &workspace, config: Config(), action: .addTab)
-
-    return WorkspaceView(workspace: workspace, terminal: nil, config: Config(), send: { _ in })
+    WorkspaceView(workspace: .sample(tabs: [1, 2], selected: 2), terminal: nil, config: Config(), send: { _ in })
         .frame(width: 500, height: 300)
 }
 
 #Preview("Empty") {
-    WorkspaceView(workspace: Workspace(id: 1, title: "Workspace 1"), terminal: nil, config: Config(), send: { _ in })
+    WorkspaceView(workspace: .sample(), terminal: nil, config: Config(), send: { _ in })
         .frame(width: 500, height: 300)
 }

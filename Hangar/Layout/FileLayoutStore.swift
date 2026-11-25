@@ -14,7 +14,8 @@ struct FileLayoutStore: LayoutStoring {
     /// How many links in a row are followed before giving up, which also ends a loop of links.
     private static let maxLinkDepth = 8
 
-    var file = URL.applicationSupportDirectory.appending(path: "Hangar/layout.json")
+    /// The file, or a link to it. The app takes it from `StorageLocations`.
+    let file: URL
 
     func load() throws(LayoutError) -> SavedLayout? {
         guard let file = target else {

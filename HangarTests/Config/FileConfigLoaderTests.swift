@@ -10,21 +10,19 @@ import Testing
 /// These tests read files, but only from a temporary folder each test creates and removes.
 @MainActor
 final class FileConfigLoaderTests {
+    private let folder: TemporaryFolder
     private let directory: URL
     private let loader: FileConfigLoader
 
     init() throws {
-        directory = FileManager.default.temporaryDirectory.appending(path: "HangarTests-\(UUID().uuidString)")
+        folder = try TemporaryFolder()
+        directory = folder.url
         loader = FileConfigLoader(directory: directory)
 
         try FileManager.default.createDirectory(
             at: directory.appending(path: "themes"),
             withIntermediateDirectories: true
         )
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: directory)
     }
 
     private func write(_ text: String, to path: String) throws {

@@ -9,10 +9,6 @@ import Testing
 /// What the settings of the config do to the workspaces reducer: keeping the layout,
 /// restoring and inheriting directories, and reading the config again.
 struct WorkspacesSettingsTests {
-    private func tabID(_ workspace: Int, _ number: Int) -> WorkspaceTab.ID {
-        WorkspaceTab.ID(workspace: workspace, number: number)
-    }
-
     private func config(_ key: String, _ value: String) -> Config {
         Config(values: [key: [value]])
     }

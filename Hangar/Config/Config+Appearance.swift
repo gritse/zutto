@@ -1,0 +1,104 @@
+//
+//  Config+Appearance.swift
+//  Hangar
+//
+
+import AppKit
+import IOKit.hidsystem
+import SwiftTerm
+
+// How the terminal looks and types: the settings whose values are AppKit and SwiftTerm
+// types. They are kept apart from `Config.swift`, so the state and the reducers, which
+// hold and read a `Config`, need neither framework.
+
+nonisolated extension Config {
+    // MARK: Font
+
+    @MainActor
+    var font: NSFont {
+        let size = number("font-size") ?? NSFont.systemFontSize
+
+        if let family = string("font-family"),
+           let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: size) {
+            return font
+        }
+
+        return .monospacedSystemFont(ofSize: size, weight: .regular)
+    }
+
+    var fontThicken: Bool { bool("font-thicken") }
+
+    // MARK: Colors
+
+    var background: NSColor { color("background") ?? .textBackgroundColor }
+    var foreground: NSColor { color("foreground") ?? .textColor }
+
+    var cursorColor: NSColor? { color("cursor-color") }
+    var cursorText: NSColor? { color("cursor-text") }
+    var selectionBackground: NSColor? { color("selection-background") }
+    var selectionForeground: NSColor? { color("selection-foreground") }
+
+    /// The 16 ANSI colors: SwiftTerm's defaults with each `palette = N=#rrggbb` applied.
+    var palette: [Color] {
+        var colors = Color.defaultInstalledColors
+
+        for entry in strings("palette") {
+            let parts = entry.split(separator: "=", maxSplits: 1)
+
+            guard parts.count == 2,
+                  let index = Int(parts[0].trimmingCharacters(in: .whitespaces)),
+                  colors.indices.contains(index),
+                  let color = Self.parseColor(String(parts[1]))
+            else {
+                continue
+            }
+
+            colors[index] = color
+        }
+
+        return colors
+    }
+
+    // MARK: Padding
+
+    var paddingX: CGFloat { number("window-padding-x") ?? 0 }
+    var paddingY: CGFloat { number("window-padding-y") ?? 0 }
+
+    // MARK: Keyboard
+
+    /// The Option keys that send Alt instead of typing special characters, as the
+    /// device-specific bits of `NSEvent.modifierFlags`.
+    var optionAsAltKeys: UInt {
+        let left = UInt(NX_DEVICELALTKEYMASK)
+        let right = UInt(NX_DEVICERALTKEYMASK)
+
+        return switch string("macos-option-as-alt") {
+        case "left": left
+        case "right": right
+        case "false": 0
+        default: left | right
+        }
+    }
+
+    // MARK: Reading colors
+
+    private func color(_ key: String) -> NSColor? {
+        guard let text = string(key), let color = Self.parseColor(text) else {
+            return nil
+        }
+
+        return NSColor(
+            srgbRed: CGFloat(color.red) / 65535,
+            green: CGFloat(color.green) / 65535,
+            blue: CGFloat(color.blue) / 65535,
+            alpha: 1
+        )
+    }
+
+    /// Parses `#rrggbb`, with or without the `#`.
+    private static func parseColor(_ text: String) -> Color? {
+        let text = text.trimmingCharacters(in: .whitespaces)
+
+        return Color.parse(text.hasPrefix("#") ? text : "#" + text)
+    }
+}

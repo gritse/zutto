@@ -58,10 +58,7 @@ struct AppCommandTests {
 
     /// A state with one selected workspace holding this many tabs, the first one selected.
     private func makeState(tabs count: Int) -> WorkspacesState {
-        var workspace = Workspace(id: 1, title: "Workspace 1")
-
-        workspace.tabs = (0..<count).map { WorkspaceTab(id: WorkspaceTab.ID(workspace: 1, number: $0 + 1)) }
-        workspace.selectedTab = workspace.tabs.first?.id
+        let workspace = Workspace.sample(tabs: Array(1..<count + 1), selected: count > 0 ? 1 : nil)
 
         return WorkspacesState(workspaces: [workspace], selection: 1)
     }
@@ -109,7 +106,7 @@ struct AppCommandTests {
     func steppingThroughWorkspacesNeedsTwoWorkspaces(command: AppCommand) {
         var two = makeState(tabs: 1)
 
-        two.workspaces.append(Workspace(id: 2, title: "Workspace 2"))
+        two.workspaces.append(.sample(id: 2))
 
         #expect(command.isEnabled(in: two))
         #expect(!command.isEnabled(in: makeState(tabs: 1)))
@@ -120,7 +117,7 @@ struct AppCommandTests {
         var state = makeState(tabs: 3)
 
         // A second, selected workspace without tabs.
-        state.workspaces.append(Workspace(id: 2, title: "Workspace 2"))
+        state.workspaces.append(.sample(id: 2))
         state.selection = 2
 
         #expect(!AppCommand.nextTab.isEnabled(in: state))

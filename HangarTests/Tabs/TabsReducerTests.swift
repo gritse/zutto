@@ -11,21 +11,6 @@ struct TabsReducerTests {
     /// The settings with nothing changed: new tabs inherit the selected tab's directory.
     private let config = Config()
 
-    private func tabID(_ number: Int) -> WorkspaceTab.ID {
-        WorkspaceTab.ID(workspace: 1, number: number)
-    }
-
-    /// Workspace 1 holding tabs with the given numbers, as if they had been created in that order.
-    private func makeWorkspace(tabs numbers: [Int], selected: Int?) -> Workspace {
-        Workspace(
-            id: 1,
-            title: "Workspace 1",
-            tabs: numbers.map { WorkspaceTab(id: tabID($0)) },
-            selectedTab: selected.map(tabID),
-            createdTabCount: numbers.max() ?? 0
-        )
-    }
-
     private func numbers(of workspace: Workspace) -> [Int] {
         workspace.tabs.map(\.id.number)
     }
@@ -33,7 +18,7 @@ struct TabsReducerTests {
     // MARK: addTab
 
     @Test func addingTabAppendsItWithTheNextNumber() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         tabsReduce(workspace: &workspace, config: config, action: .addTab)
 
@@ -41,7 +26,7 @@ struct TabsReducerTests {
     }
 
     @Test func addingTabSelectsIt() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         tabsReduce(workspace: &workspace, config: config, action: .addTab)
 
@@ -49,7 +34,7 @@ struct TabsReducerTests {
     }
 
     @Test func addingTabStartsItsSession() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .addTab)
 
@@ -57,7 +42,7 @@ struct TabsReducerTests {
     }
 
     @Test func addedTabHasNoDirectorySoItStartsAtHome() {
-        var workspace = makeWorkspace(tabs: [1], selected: 1)
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
 
         tabsReduce(workspace: &workspace, config: config, action: .addTab)
 
@@ -67,7 +52,7 @@ struct TabsReducerTests {
     // MARK: newTab
 
     @Test func newTabAsksWhereTheSelectedTabsShellIsAndAddsNothingYet() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 2)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 2)
         let before = workspace
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .newTab)
@@ -77,7 +62,7 @@ struct TabsReducerTests {
     }
 
     @Test func newTabWithoutASelectedTabIsAddedAtOnceAtHome() {
-        var workspace = makeWorkspace(tabs: [], selected: nil)
+        var workspace = Workspace.sample(tabs: [], selected: nil)
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .newTab)
 
@@ -87,7 +72,7 @@ struct TabsReducerTests {
     }
 
     @Test func newTabIsAddedAtOnceAtHomeWhenInheritingIsOff() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 2)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 2)
         let config = Config(values: ["tab-inherit-working-directory": ["false"]])
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .newTab)
@@ -98,7 +83,7 @@ struct TabsReducerTests {
     }
 
     @Test func newTabStartsInTheDirectoryThatWasFound() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .newTabDirectoryChecked("/Users/me/src"))
 
@@ -109,7 +94,7 @@ struct TabsReducerTests {
     }
 
     @Test func newTabStartsAtHomeWhenTheDirectoryIsNotKnown() {
-        var workspace = makeWorkspace(tabs: [1], selected: 1)
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .newTabDirectoryChecked(nil))
 
@@ -121,7 +106,7 @@ struct TabsReducerTests {
     // MARK: addTab, numbering
 
     @Test func addingTabNeverReusesTheNumberOfAClosedOne() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         tabsReduce(workspace: &workspace, config: config, action: .closeTab(tabID(2)))
         tabsReduce(workspace: &workspace, config: config, action: .addTab)
@@ -130,7 +115,7 @@ struct TabsReducerTests {
     }
 
     @Test func addingTabGivesItAnIdInsideItsWorkspace() {
-        var workspace = Workspace(id: 7, title: "Workspace 7")
+        var workspace = Workspace.sample(id: 7)
 
         tabsReduce(workspace: &workspace, config: config, action: .addTab)
 
@@ -140,7 +125,7 @@ struct TabsReducerTests {
     // MARK: requestCloseTab
 
     @Test func requestingToCloseTabChecksForARunningProcessFirst() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
         let before = workspace
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .requestCloseTab(tabID(2)))
@@ -150,7 +135,7 @@ struct TabsReducerTests {
     }
 
     @Test func requestingToCloseUnknownTabDoesNothing() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .requestCloseTab(tabID(99)))
 
@@ -160,7 +145,7 @@ struct TabsReducerTests {
     // MARK: closeTab
 
     @Test func closingSelectedTabSelectsTheOneThatTakesItsPlace() {
-        var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 2)
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 2)
 
         tabsReduce(workspace: &workspace, config: config, action: .closeTab(tabID(2)))
 
@@ -169,7 +154,7 @@ struct TabsReducerTests {
     }
 
     @Test func closingSelectedLastTabSelectsTheNewLast() {
-        var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 3)
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 3)
 
         tabsReduce(workspace: &workspace, config: config, action: .closeTab(tabID(3)))
 
@@ -177,7 +162,7 @@ struct TabsReducerTests {
     }
 
     @Test func closingUnselectedTabKeepsTheSelection() {
-        var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 3)
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 3)
 
         tabsReduce(workspace: &workspace, config: config, action: .closeTab(tabID(1)))
 
@@ -185,7 +170,7 @@ struct TabsReducerTests {
     }
 
     @Test func closingTheOnlyTabLeavesTheWorkspaceEmpty() {
-        var workspace = makeWorkspace(tabs: [1], selected: 1)
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
 
         tabsReduce(workspace: &workspace, config: config, action: .closeTab(tabID(1)))
 
@@ -194,7 +179,7 @@ struct TabsReducerTests {
     }
 
     @Test func closingTabEndsItsSession() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .closeTab(tabID(2)))
 
@@ -202,7 +187,7 @@ struct TabsReducerTests {
     }
 
     @Test func closingUnknownTabChangesNothing() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
         let before = workspace
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .closeTab(tabID(99)))
@@ -214,7 +199,7 @@ struct TabsReducerTests {
     // MARK: selectTab
 
     @Test func selectingTabUpdatesTheSelection() {
-        var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1)
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .selectTab(tabID(3)))
 
@@ -225,7 +210,7 @@ struct TabsReducerTests {
     // MARK: Selecting with the keyboard
 
     @Test func goingToATabSelectsTheOneAtThatPosition() {
-        var workspace = makeWorkspace(tabs: [4, 7, 9], selected: 4)
+        var workspace = Workspace.sample(tabs: [4, 7, 9], selected: 4)
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .goToTab(2))
 
@@ -236,7 +221,7 @@ struct TabsReducerTests {
 
     @Test(arguments: [0, 4, 8])
     func goingToAPositionWithoutATabChangesNothing(position: Int) {
-        var workspace = makeWorkspace(tabs: [4, 7, 9], selected: 4)
+        var workspace = Workspace.sample(tabs: [4, 7, 9], selected: 4)
         let before = workspace
 
         tabsReduce(workspace: &workspace, config: config, action: .goToTab(position))
@@ -245,7 +230,7 @@ struct TabsReducerTests {
     }
 
     @Test func selectingTheLastTabSelectsTheOneAtTheEnd() {
-        var workspace = makeWorkspace(tabs: [4, 7, 9], selected: 4)
+        var workspace = Workspace.sample(tabs: [4, 7, 9], selected: 4)
 
         tabsReduce(workspace: &workspace, config: config, action: .selectLastTab)
 
@@ -253,7 +238,7 @@ struct TabsReducerTests {
     }
 
     @Test func selectingTheNextTabMovesOneToTheRight() {
-        var workspace = makeWorkspace(tabs: [4, 7, 9], selected: 4)
+        var workspace = Workspace.sample(tabs: [4, 7, 9], selected: 4)
 
         tabsReduce(workspace: &workspace, config: config, action: .selectNextTab)
 
@@ -261,7 +246,7 @@ struct TabsReducerTests {
     }
 
     @Test func selectingTheNextTabAtTheEndWrapsToTheFirst() {
-        var workspace = makeWorkspace(tabs: [4, 7, 9], selected: 9)
+        var workspace = Workspace.sample(tabs: [4, 7, 9], selected: 9)
 
         tabsReduce(workspace: &workspace, config: config, action: .selectNextTab)
 
@@ -269,7 +254,7 @@ struct TabsReducerTests {
     }
 
     @Test func selectingThePreviousTabMovesOneToTheLeft() {
-        var workspace = makeWorkspace(tabs: [4, 7, 9], selected: 9)
+        var workspace = Workspace.sample(tabs: [4, 7, 9], selected: 9)
 
         tabsReduce(workspace: &workspace, config: config, action: .selectPreviousTab)
 
@@ -277,7 +262,7 @@ struct TabsReducerTests {
     }
 
     @Test func selectingThePreviousTabAtTheStartWrapsToTheLast() {
-        var workspace = makeWorkspace(tabs: [4, 7, 9], selected: 4)
+        var workspace = Workspace.sample(tabs: [4, 7, 9], selected: 4)
 
         tabsReduce(workspace: &workspace, config: config, action: .selectPreviousTab)
 
@@ -285,7 +270,7 @@ struct TabsReducerTests {
     }
 
     @Test func steppingWithOneTabKeepsItSelected() {
-        var workspace = makeWorkspace(tabs: [4], selected: 4)
+        var workspace = Workspace.sample(tabs: [4], selected: 4)
 
         tabsReduce(workspace: &workspace, config: config, action: .selectNextTab)
 
@@ -294,7 +279,7 @@ struct TabsReducerTests {
 
     @Test(arguments: [TabsAction.selectNextTab, .selectPreviousTab, .selectLastTab, .goToTab(1)])
     func selectingInAWorkspaceWithoutTabsChangesNothing(action: TabsAction) {
-        var workspace = makeWorkspace(tabs: [], selected: nil)
+        var workspace = Workspace.sample(tabs: [], selected: nil)
         let before = workspace
 
         tabsReduce(workspace: &workspace, config: config, action: action)
@@ -305,7 +290,7 @@ struct TabsReducerTests {
     // MARK: moveTabs
 
     @Test func movingTabBeforeAnotherPutsItInFront() {
-        var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1)
 
         tabsReduce(workspace: &workspace, config: config, action: .moveTabs([tabID(3)], before: tabID(1)))
 
@@ -313,7 +298,7 @@ struct TabsReducerTests {
     }
 
     @Test func movingTabWithoutTargetPutsItAtTheEnd() {
-        var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1)
 
         tabsReduce(workspace: &workspace, config: config, action: .moveTabs([tabID(1)], before: nil))
 
@@ -321,7 +306,7 @@ struct TabsReducerTests {
     }
 
     @Test func movingSelectedTabKeepsItSelected() {
-        var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1)
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .moveTabs([tabID(1)], before: nil))
 
@@ -332,7 +317,7 @@ struct TabsReducerTests {
     // MARK: titleChanged
 
     @Test func titleChangeSetsTheTitleOfThatTab() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .titleChanged("vim")))
 
@@ -341,7 +326,7 @@ struct TabsReducerTests {
     }
 
     @Test func titleChangeForUnknownTabChangesNothing() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
         let before = workspace
 
         tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(99), .titleChanged("vim")))
@@ -352,7 +337,7 @@ struct TabsReducerTests {
     // MARK: renameTab
 
     @Test func renamingTabSetsItsName() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .renameTab(tabID(2), "Deploy"))
 
@@ -361,7 +346,7 @@ struct TabsReducerTests {
     }
 
     @Test func renamingTabTrimsSpaceAroundTheName() {
-        var workspace = makeWorkspace(tabs: [1], selected: 1)
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
 
         tabsReduce(workspace: &workspace, config: config, action: .renameTab(tabID(1), "  Deploy \n"))
 
@@ -369,7 +354,7 @@ struct TabsReducerTests {
     }
 
     @Test func renamingTabToNothingMakesItUnnamedAgain() {
-        var workspace = makeWorkspace(tabs: [1], selected: 1)
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
 
         tabsReduce(workspace: &workspace, config: config, action: .renameTab(tabID(1), "Deploy"))
         tabsReduce(workspace: &workspace, config: config, action: .renameTab(tabID(1), "   "))
@@ -378,7 +363,7 @@ struct TabsReducerTests {
     }
 
     @Test func renamingUnknownTabChangesNothing() {
-        var workspace = makeWorkspace(tabs: [1], selected: 1)
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
         let before = workspace
 
         tabsReduce(workspace: &workspace, config: config, action: .renameTab(tabID(99), "Deploy"))
@@ -387,7 +372,7 @@ struct TabsReducerTests {
     }
 
     @Test func namedTabKeepsItsNameWhenTabsCloseAndMove() {
-        var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1)
 
         tabsReduce(workspace: &workspace, config: config, action: .renameTab(tabID(3), "Deploy"))
         tabsReduce(workspace: &workspace, config: config, action: .closeTab(tabID(1)))
@@ -399,7 +384,7 @@ struct TabsReducerTests {
     // MARK: label
 
     @Test func labelPrefersThePersonsNameOverTheTerminalsTitle() {
-        var workspace = makeWorkspace(tabs: [1], selected: 1)
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
 
         tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(1), .titleChanged("vim")))
         #expect(workspace.tabs[0].label == "vim")
@@ -415,7 +400,7 @@ struct TabsReducerTests {
     }
 
     @Test func tabWithNeitherNameNorTitleHasNoLabel() {
-        let workspace = makeWorkspace(tabs: [1], selected: 1)
+        let workspace = Workspace.sample(tabs: [1], selected: 1)
 
         #expect(workspace.tabs[0].label == nil)
     }
@@ -423,7 +408,7 @@ struct TabsReducerTests {
     // MARK: focusTerminal
 
     @Test func focusingTheTerminalTargetsTheSelectedTab() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 2)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 2)
         let before = workspace
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .focusTerminal)
@@ -435,7 +420,7 @@ struct TabsReducerTests {
     // MARK: What a terminal reports
 
     @Test func shellThatEndedClosesItsTab() {
-        var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 2)
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 2)
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .exited(code: 0, ranFor: .seconds(60))))
 
@@ -445,7 +430,7 @@ struct TabsReducerTests {
     }
 
     @Test func shellThatEndedWithAnErrorClosesItsTabToo() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .exited(code: 1, ranFor: .seconds(60))))
 
@@ -453,7 +438,7 @@ struct TabsReducerTests {
     }
 
     @Test func shellThatEndedRightAfterItStartedKeepsItsTabAndSaysSo() {
-        var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 2)
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 2)
 
         // Nothing about the tabs changes; the terminal is asked to show a message.
         expect(
@@ -464,7 +449,7 @@ struct TabsReducerTests {
     }
 
     @Test func shellEndedBySignalRightAfterItStartedKeepsItsTabToo() {
-        var workspace = makeWorkspace(tabs: [1], selected: 1)
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
 
         expect(
             .terminal(tabID(1), .exited(code: nil, ranFor: .milliseconds(900))),
@@ -474,7 +459,7 @@ struct TabsReducerTests {
     }
 
     @Test func shellThatRanForASecondClosesItsTab() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         expect(
             .terminal(tabID(2), .exited(code: 0, ranFor: .seconds(1))),
@@ -486,7 +471,7 @@ struct TabsReducerTests {
     }
 
     @Test func shellThatEndedAfterAnUnknownTimeClosesItsTab() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         expect(
             .terminal(tabID(2), .exited(code: 0, ranFor: nil)),
@@ -498,7 +483,7 @@ struct TabsReducerTests {
     }
 
     @Test func reportFromATerminalWhoseTabIsGoneChangesNothing() {
-        var workspace = makeWorkspace(tabs: [1], selected: 1)
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
         let before = workspace
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(9), .exited(code: nil, ranFor: .seconds(60))))
@@ -510,7 +495,7 @@ struct TabsReducerTests {
     // MARK: Directory and fallback label
 
     @Test func directoryFoundForATabIsRecorded() {
-        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .directoryChanged("/tmp")))
 
@@ -519,7 +504,7 @@ struct TabsReducerTests {
     }
 
     @Test func directoryFoundForAnUnknownTabChangesNothing() {
-        var workspace = makeWorkspace(tabs: [1], selected: 1)
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
         let before = workspace
 
         tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(9), .directoryChanged("/tmp")))
@@ -552,7 +537,7 @@ struct TabsReducerTests {
     }
 
     @Test func clearingTheScreenTargetsTheSelectedTabAndChangesNoState() {
-        var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 2)
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 2)
         let before = workspace
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .clearScreen)
@@ -562,7 +547,7 @@ struct TabsReducerTests {
     }
 
     @Test func clearingTheScreenWithoutTabsDoesNothing() {
-        var workspace = makeWorkspace(tabs: [], selected: nil)
+        var workspace = Workspace.sample(tabs: [], selected: nil)
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .clearScreen)
 
@@ -570,7 +555,7 @@ struct TabsReducerTests {
     }
 
     @Test func focusingTheTerminalWithoutTabsDoesNothing() {
-        var workspace = makeWorkspace(tabs: [], selected: nil)
+        var workspace = Workspace.sample(tabs: [], selected: nil)
 
         let effects = tabsReduce(workspace: &workspace, config: config, action: .focusTerminal)
 

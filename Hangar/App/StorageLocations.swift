@@ -1,0 +1,49 @@
+//
+//  StorageLocations.swift
+//  Hangar
+//
+
+import Foundation
+
+/// Where the app keeps its files: the settings it reads and the layout it saves.
+///
+/// They are the person's own places, unless the `HANGAR_HOME` environment variable
+/// names a folder. Then everything is read and written under that folder, so a launch
+/// for testing neither shows nor changes the person's config and layout.
+nonisolated struct StorageLocations: Equatable, Sendable {
+    /// The environment variable that names one folder to keep everything in.
+    static let homeVariable = "HANGAR_HOME"
+
+    /// The person's own places.
+    static let standard = StorageLocations(
+        configDirectory: FileManager.default.homeDirectoryForCurrentUser.appending(path: ".config/hangar"),
+        layoutFile: URL.applicationSupportDirectory.appending(path: "Hangar/layout.json")
+    )
+
+    /// The folder holding `config` and `themes`.
+    let configDirectory: URL
+
+    /// The file the layout is kept in between launches.
+    let layoutFile: URL
+}
+
+nonisolated extension StorageLocations {
+    /// Everything in one folder: `config` and `themes` at its top, `layout.json` beside them.
+    init(home: URL) {
+        self.init(configDirectory: home, layoutFile: home.appending(path: "layout.json"))
+    }
+
+    /// The places for a launch with this environment: the folder `HANGAR_HOME` names,
+    /// or else the person's own places. The folder may start with `~`.
+    init(environment: [String: String]) {
+        guard let home = environment[Self.homeVariable], !home.isEmpty else {
+            self = .standard
+
+            return
+        }
+
+        let path = (home as NSString).expandingTildeInPath
+
+        self = StorageLocations(home: URL(filePath: path, directoryHint: .isDirectory))
+    }
+}
