@@ -9,7 +9,7 @@ nonisolated extension WorkspacesState {
     /// hidden, and the counters new ids are numbered from.
     var layout: SavedLayout {
         SavedLayout(
-            workspaces: workspaces.map(\.saved),
+            workspaces: workspaces.map { $0.saved(withDirectories: config.restoresTabDirectories) },
             selection: selection,
             isSidebarHidden: isSidebarHidden ? true : nil,
             createdCount: createdCount

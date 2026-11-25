@@ -39,6 +39,9 @@ nonisolated enum TabsAction: Equatable, Sendable {
     /// The tab's terminal reported a new title.
     case titleChanged(WorkspaceTab.ID, String)
 
+    /// The tab's shell was found in this directory, shortly after a command was entered.
+    case directoryChanged(WorkspaceTab.ID, String)
+
     /// The person named the tab. An empty name turns it back into an unnamed tab.
     case renameTab(WorkspaceTab.ID, String)
 

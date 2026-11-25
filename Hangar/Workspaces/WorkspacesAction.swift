@@ -39,6 +39,9 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// The settings for the current appearance were read.
     case configLoaded(Config)
 
+    /// The person asked to read the settings again, after changing the config file.
+    case reloadConfig
+
     // MARK: Workspaces
 
     case addWorkspace

@@ -5,8 +5,8 @@
 
 import SwiftUI
 
-/// The app's menu commands for tabs, workspaces and the sidebar. Each one is an
-/// `AppCommand`, with a key that the config can change.
+/// The app's menu commands for tabs, workspaces, the sidebar and the config. Each one
+/// is an `AppCommand`, with a key that the config can change.
 ///
 /// The close commands replace the system "Close" item, so that ⌘W closes a tab, ⌥⌘W a
 /// workspace and ⇧⌘W the window.
@@ -14,6 +14,10 @@ struct WorkspaceCommands: Commands {
     @FocusedValue(\.workspacesStore) private var store
 
     var body: some Commands {
+        CommandGroup(after: .appSettings) {
+            CommandButton(.reloadConfig, store: store)
+        }
+
         CommandGroup(after: .newItem) {
             CommandButton(.newTab, store: store)
             CommandButton(.newWorkspace, store: store)

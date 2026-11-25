@@ -11,8 +11,9 @@ import SwiftUI
 struct TabStripItem: View {
     let tab: WorkspaceTab
 
-    /// The tab's position in the strip, counting from 1. A tab without a label shows it.
-    let number: Int
+    /// What the tab shows while it has neither a name nor a terminal title: its
+    /// position in the strip, or the directory its shell is in.
+    let fallbackLabel: String
 
     let isSelected: Bool
 
@@ -32,8 +33,10 @@ struct TabStripItem: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            Text(tab.label ?? number.formatted())
+            Text(tab.label ?? fallbackLabel)
                 .lineLimit(1)
+                // A directory is told apart by its end, a name by its start.
+                .truncationMode(tab.label == nil ? .head : .tail)
                 .foregroundStyle(isSelected || isHovered ? .primary : .secondary)
                 .frame(maxWidth: .infinity)
                 // Keeps the label clear of the close button, and centered.
@@ -75,7 +78,7 @@ struct TabStripItem: View {
         .popover(isPresented: $isRenaming, arrowEdge: .bottom) {
             RenamePopover(
                 text: tab.name ?? "",
-                placeholder: tab.title ?? number.formatted(),
+                placeholder: tab.title ?? fallbackLabel,
                 commit: rename
             )
             .onDisappear(perform: renameEnded)
@@ -95,7 +98,7 @@ struct TabStripItem: View {
         ForEach(tabs.enumerated(), id: \.element.id) { index, tab in
             TabStripItem(
                 tab: tab,
-                number: index + 1,
+                fallbackLabel: (index + 1).formatted(),
                 isSelected: index == 2,
                 showsDivider: index == 0,
                 isRenaming: .constant(false),

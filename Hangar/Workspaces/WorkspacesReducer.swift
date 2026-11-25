@@ -40,6 +40,12 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
             return []
         }
 
+        guard state.config.savesWindowState else {
+            state.layoutPhase = .off
+
+            return reduce(state: &state, action: .addWorkspace)
+        }
+
         return [.loadLayout]
 
     case .appWillQuit:
@@ -82,7 +88,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
     case .directoriesChecked(let directories):
         switch state.layoutPhase {
-        case .idle, .closed:
+        case .idle, .off, .closed:
             return []
 
         case .closing:
@@ -97,10 +103,16 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return [.saveLayout(state.layout)]
 
     case .appearanceChanged(let isDark):
+        state.isDark = isDark
+
         return [.loadConfig(isDark: isDark)]
+
+    case .reloadConfig:
+        return [.loadConfig(isDark: state.isDark)]
 
     case .configLoaded(let config):
         state.config = config
+        state.layoutPhase = layoutPhase(state.layoutPhase, keepingLayout: config.savesWindowState)
 
         return [.applyConfig(config)]
 
@@ -177,7 +189,11 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
             state.closeConfirmation = nil
         }
 
-        return tabsReduce(workspace: &state.workspaces[index], action: action).map(effect(for:))
+        // With inheriting off, a new tab does not ask where the selected one is.
+        let startsAtHome = action == .newTab && !state.config.newTabsInheritDirectory
+
+        return tabsReduce(workspace: &state.workspaces[index], action: startsAtHome ? .addTab : action)
+            .map(effect(for:))
 
     case .tabsOfSelectedWorkspace(let action):
         guard let workspace = state.selectedWorkspace else {
@@ -259,7 +275,9 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
         return reduce(state: &state, action: .addWorkspace)
     }
 
-    let workspaces = layout.workspaces.map(Workspace.init(saved:))
+    let workspaces = layout.workspaces.map {
+        Workspace(saved: $0, withDirectories: state.config.restoresTabDirectories)
+    }
     let selected = workspaces.first { $0.id == layout.selection } ?? workspaces.first
 
     state.workspaces = workspaces
@@ -269,6 +287,22 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     state.createdCount = max(state.createdCount, workspaces.map(\.id).max() ?? 0)
 
     return state.allTabs.map { .tabs(.startSession($0.id)) }
+}
+
+/// What a change of the "keep the layout" setting does while the app runs. Turning it
+/// off stops the saving; turning it on starts saving what is on screen. Before the
+/// window has appeared, and once the app is quitting, the setting changes nothing.
+private nonisolated func layoutPhase(_ phase: LayoutPhase, keepingLayout: Bool) -> LayoutPhase {
+    switch phase {
+    case .off where keepingLayout:
+        .loaded
+
+    case .loaded where !keepingLayout, .failed where !keepingLayout:
+        .off
+
+    default:
+        phase
+    }
 }
 
 /// Records where each shell is. A tab whose shell could not tell keeps the directory it had.

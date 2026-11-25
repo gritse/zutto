@@ -28,10 +28,11 @@ Every command is also a menu item. The keys that type into the shell are not.
 
 ## Window
 
-| Keys | What it does                          | Name in the config |
-| ---- | ------------------------------------- | ------------------ |
-| ⌘B   | Hide or show the sidebar              | `toggle_sidebar`   |
-| ⇧⌘W  | Close the window, which quits the app | `close_window`     |
+| Keys | What it does                            | Name in the config |
+| ---- | --------------------------------------- | ------------------ |
+| ⌘B   | Hide or show the sidebar                | `toggle_sidebar`   |
+| ⇧⌘W  | Close the window, which quits the app   | `close_window`     |
+| ⇧⌘,  | Read the config file again and apply it | `reload_config`    |
 
 ⌘Q quits the app as in every Mac app. It is not a Hangar command and cannot be moved here.
 
@@ -97,6 +98,7 @@ keybind = cmd+backspace=unbind
   in the layout that is active. Named keys, such as `backspace` and the arrows, do not
   depend on the layout.
 
-A change takes effect the next time the app is launched, or when the system switches
-between light and dark, which is when the config is read. A line that cannot be read is
+A change takes effect when the config is read again: with ⇧⌘, (Reload Configuration in
+the Hangar menu), at the next launch, or when the system switches between light and
+dark. A line that cannot be read is
 ignored, and named in the log (Console, subsystem `com.secfolder.Hangar`, category `Config`).

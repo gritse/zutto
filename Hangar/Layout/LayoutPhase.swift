@@ -9,6 +9,9 @@ nonisolated enum LayoutPhase: Equatable, Sendable {
     /// would replace the last launch's layout with an empty one.
     case idle
 
+    /// Keeping the layout is turned off in the config. Nothing is read and nothing is saved.
+    case off
+
     /// The saved layout is on screen, and every change to it is saved.
     case loaded
 
@@ -25,7 +28,7 @@ nonisolated enum LayoutPhase: Equatable, Sendable {
     var isSaving: Bool {
         switch self {
         case .loaded, .failed: true
-        case .idle, .closing, .closed: false
+        case .idle, .off, .closing, .closed: false
         }
     }
 }

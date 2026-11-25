@@ -82,6 +82,15 @@ nonisolated func tabsReduce(workspace: inout Workspace, action: TabsAction) -> [
 
         return []
 
+    case .directoryChanged(let id, let directory):
+        guard let index = workspace.tabs.firstIndex(where: { $0.id == id }) else {
+            return []
+        }
+
+        workspace.tabs[index].directory = directory
+
+        return []
+
     case .renameTab(let id, let name):
         guard let index = workspace.tabs.firstIndex(where: { $0.id == id }) else {
             return []

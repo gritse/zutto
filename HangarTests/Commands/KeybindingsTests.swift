@@ -29,6 +29,7 @@ struct KeybindingsTests {
         (.lastTab, "cmd+9"),
         (.nextWorkspace, "cmd+alt+down"),
         (.previousWorkspace, "cmd+alt+up"),
+        (.reloadConfig, "cmd+shift+,"),
     ])
     func commandHasItsDefaultKey(command: AppCommand, trigger: String) {
         #expect(Keybindings()[command] == stroke(trigger))
@@ -38,6 +39,7 @@ struct KeybindingsTests {
         let commands: [AppCommand] = [
             .newTab, .newWorkspace, .closeTab, .closeWorkspace, .closeWindow, .toggleSidebar,
             .clearScreen, .nextTab, .previousTab, .lastTab, .nextWorkspace, .previousWorkspace,
+            .reloadConfig,
         ] + AppCommand.tabPositions.map(AppCommand.goToTab)
 
         #expect(commands.allSatisfy { Keybindings()[$0] != nil })

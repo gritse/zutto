@@ -54,7 +54,8 @@ tab comes back with a new shell; what was running in it and what was on screen d
 ### Working directories
 
 A restored tab starts its shell in the directory its last shell was in. The app asks
-the system where each shell is whenever it saves the layout, and once more at quit.
+the system where a shell is shortly after Return is pressed in it, where every shell is
+whenever it saves the layout, and once more at quit.
 
 | ID   | Steps                                                                                   | Expected                                                                                   |
 |------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
@@ -67,7 +68,7 @@ the system where each shell is whenever it saves the layout, and once more at qu
 | D-7  | `cd` into a folder and run `ssh` to another machine. `cd` somewhere there. Quit, launch. | A local shell in the local folder `ssh` was started from. The remote folder is not known.  |
 | D-8  | `cd /tmp`, run `zsh` to start a shell inside the shell, `cd /usr` in it. Quit, launch.  | The tab is in `/private/tmp`: the directory of the tab's own shell, not of the inner one.  |
 | D-9  | `cd` into a folder, then open another tab (so the layout is saved). Stop the app from Xcode (⌘.). Launch. | The first tab is in that folder: the directory was saved with the layout. |
-| D-10 | `cd` into a folder and do nothing else. Stop the app from Xcode (⌘.). Launch.           | The tab is in the directory it had at the last save, not the new one. A `cd` alone saves nothing. |
+| D-10 | `cd` into a folder, press Return, and do nothing else for a second. Stop the app from Xcode (⌘.). Launch. | The tab is in that folder: the directory is checked shortly after Return and saved.        |
 | D-11 | `cd` into a folder on a network share. Quit, disconnect from the share's network, launch. | The window appears at once. Within about a second that tab shows a prompt in the home directory. |
 
 ### New tabs
@@ -255,6 +256,28 @@ the app, so it asks the same question as ⌘Q, once.
 | K-20 | In that alert click "Cancel", then press ⌘Q again and click "Quit".                | Cancel leaves the window and its processes. Quit ends the app; no `zsh` of it remains.       |
 | K-21 | With `sleep 300` running, choose Quit from the app's Dock menu.                    | The same "Quit Hangar?" alert.                                                               |
 
+## Settings
+
+Each case adds a line to `~/.config/hangar/config`. Press ⇧⌘, to apply it, or launch
+again. Remove the line afterwards.
+
+| ID   | Steps                                                                                   | Expected                                                                                   |
+|------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| G-1  | With no such lines in the config, check each behaviour below.                           | Tabs are numbered, the layout and the directories come back, and new tabs inherit the directory. |
+| G-2  | Add `tab-numbering = false`, press ⇧⌘,.                                                 | At once, every tab without a name shows the directory of its shell, with `~` for the home directory. Named tabs keep their names. |
+| G-3  | With that setting, `cd /tmp` and press Return.                                          | Within a second the tab reads `/private/tmp`.                                              |
+| G-4  | With that setting, `cd` into a deeply nested folder in a narrow window.                 | The label is cut at its start, so the last folders stay readable.                          |
+| G-5  | With that setting, rename a tab, then clear its name.                                   | The name shows while it is set; the directory shows again after it is cleared.             |
+| G-6  | Remove the line, press ⇧⌘,.                                                             | The tabs show their position numbers again.                                                |
+| G-7  | Add `tab-inherit-working-directory = false`, press ⇧⌘,. `cd /tmp`, press ⌘T.            | The new tab starts in the home directory.                                                  |
+| G-8  | Add `tab-restore-working-directory = false`, press ⇧⌘,. `cd /tmp` in a tab, quit, launch. | The tab comes back in the home directory, and `layout.json` has no `directory` entries.  |
+| G-9  | Arrange several workspaces and tabs. Add `window-save-state = never`, quit, launch.     | One window with "Workspace 1" and one tab. `layout.json` still holds the arrangement from before. |
+| G-10 | With that setting, add tabs and workspaces, quit, launch.                               | "Workspace 1" with one tab again: nothing was saved.                                       |
+| G-11 | Remove the line, quit, launch.                                                          | The arrangement from before G-9 is back.                                                   |
+| G-12 | Change `font-size` in the config and press ⇧⌘,.                                         | Every terminal takes the new size at once.                                                 |
+| G-13 | Add `keybind = cmd+j=toggle_sidebar`, press ⇧⌘,.                                        | ⌘J toggles the sidebar and the View menu shows ⌘J, without a relaunch.                     |
+| G-14 | Check the Hangar menu.                                                                  | It has "Reload Configuration ⇧⌘,".                                                         |
+
 ## Config and appearance
 
 | ID  | Steps                                                                                         | Expected                                                                                     |
@@ -285,14 +308,15 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 - A workspace never takes a terminal's title. It shows the name you gave it, or "Workspace N".
 - Sessions do not survive quitting the app. The workspaces and tabs come back, each tab
   with a new shell in the directory of its last one; running programs and scrollback do not.
-- A change to the keys in the config takes effect at the next launch, or when the system
-  switches between light and dark.
+- A change to the config takes effect when it is read again: with ⇧⌘,, at the next launch,
+  or when the system switches between light and dark. The file is not watched.
 - A `keybind` line moves a command to new keys; the command's old keys stop working.
   Key sequences, `global:` and the other prefixes, and key tables are not read.
 - A `keybind` line on a character key, such as `ctrl+k`, follows the keyboard layout that
   is active when the key is pressed.
-- A `cd` on its own does not save the layout. After a crash or a stop from Xcode, a tab
-  can come back in the directory it had at the last change to the layout.
+- A tab's directory is checked shortly after Return is pressed in it. A directory that
+  changes in another way, for example through a key bound in the shell, is picked up at
+  the next Return or the next change to the layout.
 - A tab remembers the directory of its own shell. A shell started inside it, a program
   that moves around such as `claude`, and a remote shell under `ssh` do not change it.
 - A layout that cannot be read is set aside without a message on screen. The reason is

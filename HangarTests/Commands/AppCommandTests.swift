@@ -23,6 +23,7 @@ struct AppCommandTests {
         ("last_tab", .lastTab),
         ("next_workspace", .nextWorkspace),
         ("previous_workspace", .previousWorkspace),
+        ("reload_config", .reloadConfig),
     ])
     func commandIsReadByItsConfigName(name: String, command: AppCommand) {
         #expect(AppCommand(configName: name) == command)
@@ -47,6 +48,7 @@ struct AppCommandTests {
         (.lastTab, .tabsOfSelectedWorkspace(.selectLastTab)),
         (.nextWorkspace, .selectNextWorkspace),
         (.previousWorkspace, .selectPreviousWorkspace),
+        (.reloadConfig, .reloadConfig),
     ])
     func commandSendsItsAction(command: AppCommand, action: WorkspacesAction) {
         #expect(command.action == action)

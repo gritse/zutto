@@ -6,12 +6,15 @@
 // Both directions between a workspace in the state and the one kept between launches.
 
 nonisolated extension Workspace {
-    /// The workspace as it is kept between launches.
-    var saved: SavedWorkspace {
+    /// The workspace as it is kept between launches. Without directories, the file
+    /// holds no paths and the tabs come back in the home directory.
+    func saved(withDirectories: Bool) -> SavedWorkspace {
         SavedWorkspace(
             id: id,
             name: name,
-            tabs: tabs.map { SavedTab(number: $0.id.number, name: $0.name, directory: $0.directory) },
+            tabs: tabs.map { tab in
+                SavedTab(number: tab.id.number, name: tab.name, directory: withDirectories ? tab.directory : nil)
+            },
             selectedTab: selectedTab?.number,
             createdTabCount: createdTabCount
         )
@@ -21,12 +24,14 @@ nonisolated extension Workspace {
     ///
     /// A selection that points at no tab moves to the first one, and a tab counter that
     /// is behind a number in use is raised to it, so that number is not handed out twice.
-    init(saved: SavedWorkspace) {
+    ///
+    /// - Parameter withDirectories: Whether the tabs get their saved directories back.
+    init(saved: SavedWorkspace, withDirectories: Bool = true) {
         let tabs = saved.tabs.map { tab in
             WorkspaceTab(
                 id: WorkspaceTab.ID(workspace: saved.id, number: tab.number),
                 name: tab.name,
-                directory: tab.directory
+                directory: withDirectories ? tab.directory : nil
             )
         }
 

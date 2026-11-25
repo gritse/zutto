@@ -39,6 +39,7 @@ nonisolated struct Keybindings: Equatable, Sendable {
         "cmd+9=last_tab",
         "cmd+alt+down=next_workspace",
         "cmd+alt+up=previous_workspace",
+        "cmd+shift+,=reload_config",
 
         // Editing the line in the shell, as Ghostty does it on the Mac: delete the
         // line, go to its start and end, and step back and forward by a word.

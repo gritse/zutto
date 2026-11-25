@@ -17,7 +17,12 @@ struct WorkspaceView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TabStrip(tabs: workspace.tabs, selection: workspace.selectedTab, send: send)
+            TabStrip(
+                tabs: workspace.tabs,
+                selection: workspace.selectedTab,
+                isNumbered: config.numbersTabs,
+                send: send
+            )
 
             if workspace.tabs.isEmpty {
                 ContentUnavailableView {

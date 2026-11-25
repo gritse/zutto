@@ -3,6 +3,7 @@
 //  HangarTests
 //
 
+import Foundation
 import Testing
 @testable import Hangar
 
@@ -415,6 +416,50 @@ struct TabsReducerTests {
 
         #expect(workspace == before)
         #expect(effects == [.focusTerminal(tabID(2))])
+    }
+
+    // MARK: Directory and fallback label
+
+    @Test func directoryFoundForATabIsRecorded() {
+        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+
+        let effects = tabsReduce(workspace: &workspace, action: .directoryChanged(tabID(2), "/tmp"))
+
+        #expect(workspace.tabs.map(\.directory) == [nil, "/tmp"])
+        #expect(effects.isEmpty)
+    }
+
+    @Test func directoryFoundForAnUnknownTabChangesNothing() {
+        var workspace = makeWorkspace(tabs: [1], selected: 1)
+        let before = workspace
+
+        tabsReduce(workspace: &workspace, action: .directoryChanged(tabID(9), "/tmp"))
+
+        #expect(workspace == before)
+    }
+
+    @Test func numberedTabFallsBackToItsPosition() {
+        let tab = WorkspaceTab(id: tabID(7), directory: "/tmp")
+
+        #expect(tab.fallbackLabel(position: 2, isNumbered: true) == "2")
+    }
+
+    @Test func unnumberedTabFallsBackToItsDirectory() {
+        let tab = WorkspaceTab(id: tabID(7), directory: "/private/tmp")
+
+        #expect(tab.fallbackLabel(position: 2, isNumbered: false) == "/private/tmp")
+    }
+
+    @Test func directoryUnderHomeIsShownWithATilde() {
+        let tab = WorkspaceTab(id: tabID(7), directory: NSHomeDirectory() + "/src/hangar")
+
+        #expect(tab.fallbackLabel(position: 2, isNumbered: false) == "~/src/hangar")
+    }
+
+    @Test func unnumberedTabWithoutAKnownDirectoryShowsHome() {
+        let tab = WorkspaceTab(id: tabID(7))
+
+        #expect(tab.fallbackLabel(position: 2, isNumbered: false) == "~")
     }
 
     @Test func clearingTheScreenTargetsTheSelectedTabAndChangesNoState() {

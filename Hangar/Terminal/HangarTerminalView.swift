@@ -12,6 +12,9 @@ final class HangarTerminalView: LocalProcessTerminalView {
     /// The tab this terminal belongs to.
     var tabID: WorkspaceTab.ID?
 
+    /// Called when Return is pressed in the terminal: a command may have been entered.
+    var returnPressed: () -> Void = {}
+
     var config: Config? {
         didSet {
             guard let config, config != oldValue else {
@@ -25,20 +28,27 @@ final class HangarTerminalView: LocalProcessTerminalView {
     /// Looks at every key press before the terminal with keyboard focus gets it. Call
     /// once at launch.
     ///
-    /// It does two things. A key that the config binds to text types that text into the
-    /// shell, and the terminal never sees the key. And it makes `macos-option-as-alt`
-    /// work per Option key: SwiftTerm has one switch for both Option keys and its key
-    /// handling cannot be overridden, so the switch is set as each key press arrives.
+    /// It does three things. A key that the config binds to text types that text into
+    /// the shell, and the terminal never sees the key. Return is reported, because a
+    /// command may have been entered. And it makes `macos-option-as-alt` work per Option
+    /// key: SwiftTerm has one switch for both Option keys and its key handling cannot
+    /// be overridden, so the switch is set as each key press arrives.
     static func installKeyMonitor() {
         _ = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard let terminal = event.window?.firstResponder as? HangarTerminalView, let config = terminal.config else {
                 return event
             }
 
-            if let stroke = KeyStroke(event: event), let text = config.keybindings.text(for: stroke) {
+            let stroke = KeyStroke(event: event)
+
+            if let stroke, let text = config.keybindings.text(for: stroke) {
                 terminal.send(txt: text)
 
                 return nil
+            }
+
+            if stroke?.key == .enter {
+                terminal.returnPressed()
             }
 
             let optionKeysDown = event.modifierFlags.rawValue & config.optionAsAltKeys

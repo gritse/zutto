@@ -471,6 +471,90 @@ struct WorkspacesStoreTests {
         #expect(sessions.focused == [tabID(1, 2)])
     }
 
+    // MARK: Settings
+
+    /// A store whose config holds one setting, already read as it is at launch.
+    private func makeStore(_ key: String, _ value: String) -> WorkspacesStore {
+        let store = WorkspacesStore(
+            sessions: sessions,
+            configLoader: FixedConfigLoader(config: Config(values: [key: [value]])),
+            layoutStore: layouts
+        )
+
+        store.send(.appearanceChanged(isDark: false))
+
+        return store
+    }
+
+    @Test func layoutIsNeitherReadNorSavedWhenKeepingItIsOff() {
+        let saved = SavedLayout(
+            workspaces: [
+                SavedWorkspace(id: 4, name: "Build server", tabs: [SavedTab(number: 2)], createdTabCount: 2),
+            ],
+            selection: 4,
+            createdCount: 4
+        )
+
+        layouts.layout = saved
+
+        let store = makeStore("window-save-state", "never")
+
+        store.send(.windowAppeared)
+        store.send(.newTab)
+        store.send(.appWillQuit)
+
+        #expect(store.state.workspaces.map(\.displayName) == ["Workspace 1"])
+        #expect(layouts.layout == saved)
+        #expect(layouts.saveCount == 0)
+    }
+
+    @Test func newTabStartsAtHomeWhenInheritingIsOff() {
+        let store = makeStore("tab-inherit-working-directory", "false")
+
+        store.send(.windowAppeared)
+        sessions.directories[tabID(1, 1)] = "/Users/me/src"
+
+        store.send(.newTab)
+
+        #expect(store.state.workspaces[0].tabs.count == 2)
+        #expect(sessions.startDirectories.isEmpty)
+    }
+
+    @Test func directoriesAreNotSavedWhenRestoringThemIsOff() {
+        let store = makeStore("tab-restore-working-directory", "false")
+
+        store.send(.windowAppeared)
+        sessions.directories[tabID(1, 1)] = "/Users/me/src"
+
+        store.send(.appWillQuit)
+
+        #expect(layouts.layout?.workspaces[0].tabs.map(\.directory) == [nil])
+    }
+
+    @Test func directoryFoundAfterACommandIsSaved() {
+        store.send(.windowAppeared)
+        sessions.directories[tabID(1, 1)] = "/tmp"
+
+        // What the terminal reports shortly after Return was pressed in it.
+        sessions.onAction(.tabs(.directoryChanged(tabID(1, 1), "/tmp"), in: 1))
+
+        #expect(layouts.layout?.workspaces[0].tabs.map(\.directory) == ["/tmp"])
+    }
+
+    @Test func reloadingReadsTheConfigAgainAndAppliesIt() {
+        let loader = ChangingConfigLoader()
+        let store = WorkspacesStore(sessions: sessions, configLoader: loader, layoutStore: layouts)
+
+        store.send(.appearanceChanged(isDark: true))
+        loader.config = Config(values: ["tab-numbering": ["false"]])
+
+        store.send(.reloadConfig)
+
+        #expect(!store.state.config.numbersTabs)
+        #expect(loader.loadedForDark == [true, true])
+        #expect(sessions.appliedConfigs.last == loader.config)
+    }
+
     // MARK: Sidebar
 
     @Test func sidebarPropertyReadsAndWritesTheState() {
@@ -520,5 +604,20 @@ struct WorkspacesStoreTests {
 
         #expect(store.state.selection == 1)
         #expect(store.selection == 1)
+    }
+}
+
+/// A config loader whose answer a test can change between loads, as editing the file does.
+@MainActor
+private final class ChangingConfigLoader: ConfigLoading {
+    var config = Config()
+
+    /// The appearance each load was asked for, in order.
+    private(set) var loadedForDark: [Bool] = []
+
+    func load(isDark: Bool) -> Config {
+        loadedForDark.append(isDark)
+
+        return config
     }
 }

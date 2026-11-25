@@ -85,6 +85,22 @@ nonisolated struct Config: Equatable, Sendable {
         }
     }
 
+    // MARK: Behaviour
+
+    /// Whether the layout of workspaces and tabs is kept between launches. Off with
+    /// `window-save-state = never`; Ghostty's other values, `always` and `default`, keep it.
+    var savesWindowState: Bool { string("window-save-state") != "never" }
+
+    /// Whether a restored tab starts in the directory its last shell was in.
+    var restoresTabDirectories: Bool { string("tab-restore-working-directory") != "false" }
+
+    /// Whether a new tab starts in the directory of the selected tab's shell.
+    var newTabsInheritDirectory: Bool { string("tab-inherit-working-directory") != "false" }
+
+    /// Whether a tab without a name or a terminal title shows its position in the strip.
+    /// With numbering off it shows the directory its shell is in.
+    var numbersTabs: Bool { string("tab-numbering") != "false" }
+
     // MARK: Reading values
 
     private func string(_ key: String) -> String? {

@@ -11,6 +11,10 @@ import SwiftTerm
 final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTerminalViewDelegate {
     var onAction: (WorkspacesAction) -> Void = { _ in }
 
+    /// How long after Return the shell is asked where it is: long enough for a `cd` to
+    /// have run.
+    private static let directoryCheckDelay = Duration.milliseconds(300)
+
     private var terminals: [WorkspaceTab.ID: HangarTerminalView] = [:]
 
     func start(_ tab: WorkspaceTab.ID, config: Config, directory: String?) {
@@ -23,6 +27,10 @@ final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTer
         terminal.tabID = tab
         terminal.config = config
         terminal.processDelegate = self
+
+        terminal.returnPressed = { [weak self] in
+            self?.reportDirectorySoon(of: tab)
+        }
 
         terminals[tab] = terminal
 
@@ -114,6 +122,20 @@ final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTer
         }
 
         return ProcessInspector.runningProcess(shell: process.shellPid, descriptor: process.childfd)
+    }
+
+    /// Reports where the tab's shell is, a moment from now. A command was just entered,
+    /// and it may have been a `cd`.
+    private func reportDirectorySoon(of tab: WorkspaceTab.ID) {
+        Task {
+            try? await Task.sleep(for: Self.directoryCheckDelay)
+
+            guard let directory = currentDirectory(in: tab) else {
+                return
+            }
+
+            onAction(.tabs(.directoryChanged(tab, directory), in: tab.workspace))
+        }
     }
 
     func currentDirectory(in tab: WorkspaceTab.ID) -> String? {

@@ -15,8 +15,12 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// How many workspaces the window has created so far. New ids and titles are numbered from it.
     var createdCount = 0
 
-    /// The terminal settings for the current appearance. Defaults until they are loaded.
+    /// The settings for the current appearance. Defaults until they are loaded.
     var config = Config()
+
+    /// Whether the system shows the dark appearance, which decides the theme the
+    /// settings are read for.
+    var isDark = false
 
     /// Set while the window asks whether to close something that is still running a process.
     var closeConfirmation: CloseConfirmation?

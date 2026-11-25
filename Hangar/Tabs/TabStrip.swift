@@ -10,6 +10,11 @@ import SwiftUI
 struct TabStrip: View {
     let tabs: [WorkspaceTab]
     let selection: WorkspaceTab.ID?
+
+    /// Whether a tab without a name or a title shows its position. Otherwise it shows
+    /// the directory its shell is in.
+    var isNumbered = true
+
     let send: (TabsAction) -> Void
 
     /// The tab whose rename popover is open.
@@ -21,7 +26,7 @@ struct TabStrip: View {
                 ForEach(tabs.enumerated(), id: \.element.id) { index, tab in
                     TabStripItem(
                         tab: tab,
-                        number: index + 1,
+                        fallbackLabel: tab.fallbackLabel(position: index + 1, isNumbered: isNumbered),
                         isSelected: tab.id == selection,
                         showsDivider: showsDivider(after: index),
                         isRenaming: $renaming[is: tab.id],

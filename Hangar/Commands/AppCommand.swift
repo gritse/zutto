@@ -25,6 +25,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
     case lastTab
     case nextWorkspace
     case previousWorkspace
+    case reloadConfig
 
     /// The positions that have a command of their own. The ninth key selects the last
     /// tab, as in other tabbed Mac apps.
@@ -63,6 +64,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "last_tab": .lastTab,
         "next_workspace": .nextWorkspace,
         "previous_workspace": .previousWorkspace,
+        "reload_config": .reloadConfig,
     ]
 
     /// What the menu item is called.
@@ -81,6 +83,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .lastTab: "Select Last Tab"
         case .nextWorkspace: "Select Next Workspace"
         case .previousWorkspace: "Select Previous Workspace"
+        case .reloadConfig: "Reload Configuration"
         }
     }
 
@@ -100,6 +103,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .lastTab: .tabsOfSelectedWorkspace(.selectLastTab)
         case .nextWorkspace: .selectNextWorkspace
         case .previousWorkspace: .selectPreviousWorkspace
+        case .reloadConfig: .reloadConfig
         }
     }
 }
