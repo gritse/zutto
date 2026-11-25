@@ -42,9 +42,20 @@ struct WorkspaceSidebar: View {
             store.send(.moveWorkspaces(ids, before: target))
         }
         .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 320)
+        // The button that adds a workspace is in the toolbar when the window has one, and
+        // at the bottom of the sidebar when it has none, which keeps the title bar slim.
         .toolbar {
-            ToolbarItem {
-                Button("New Workspace", systemImage: "plus") {
+            if store.state.config.showsToolbar {
+                ToolbarItem {
+                    Button("New Workspace", systemImage: "plus") {
+                        store.send(.addWorkspace)
+                    }
+                }
+            }
+        }
+        .safeAreaBar(edge: .bottom, alignment: .leading) {
+            if !store.state.config.showsToolbar {
+                SidebarNewWorkspaceButton {
                     store.send(.addWorkspace)
                 }
             }

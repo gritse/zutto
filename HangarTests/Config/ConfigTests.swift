@@ -3,7 +3,7 @@
 //  HangarTests
 //
 
-import Foundation
+import AppKit
 import Testing
 @testable import Hangar
 
@@ -47,6 +47,97 @@ struct ConfigTests {
         #expect(!Config(values: ["window-save-state": ["Never"]]).savesWindowState)
     }
 
+    // MARK: window-show-tab-bar
+
+    @Test func tabBarShowsOnlyWithSeveralTabsWithoutAConfig() {
+        #expect(Config().tabBarVisibility == .auto)
+    }
+
+    @Test(arguments: [
+        ("always", TabBarVisibility.always),
+        ("auto", .auto),
+        ("never", .never),
+        ("Auto", .auto),
+    ])
+    func tabBarVisibilityIsRead(value: String, expected: TabBarVisibility) {
+        #expect(Config(values: ["window-show-tab-bar": [value]]).tabBarVisibility == expected)
+    }
+
+    @Test(arguments: [
+        (TabBarVisibility.always, 0, true),
+        (.always, 1, true),
+        (.always, 2, true),
+        (.auto, 0, false),
+        (.auto, 1, false),
+        (.auto, 2, true),
+        (.never, 0, false),
+        (.never, 1, false),
+        (.never, 2, false),
+    ])
+    func tabBarShowsByTheNumberOfTabs(visibility: TabBarVisibility, tabCount: Int, expected: Bool) {
+        #expect(visibility.shows(tabCount: tabCount) == expected)
+    }
+
+    @Test func unknownTabBarVisibilityKeepsItsDefaultAndIsReported() {
+        let config = Config(values: ["window-show-tab-bar": ["sometimes"]])
+
+        #expect(config.tabBarVisibility == .auto)
+        #expect(config.unreadableSettings == ["window-show-tab-bar = sometimes"])
+    }
+
+    // MARK: macos-titlebar-style
+
+    @Test func titleBarIsTransparentWithoutAConfig() {
+        #expect(Config().titlebarStyle == .transparent)
+    }
+
+    @Test(arguments: [
+        ("transparent", TitlebarStyle.transparent),
+        ("native", .native),
+        ("Native", .native),
+    ])
+    func titlebarStyleIsRead(value: String, expected: TitlebarStyle) {
+        #expect(Config(values: ["macos-titlebar-style": [value]]).titlebarStyle == expected)
+    }
+
+    @Test(arguments: ["tabs", "hidden", "nativ"])
+    func titlebarStyleThatIsNotSupportedStaysTransparentAndIsReported(value: String) {
+        let config = Config(values: ["macos-titlebar-style": [value]])
+
+        #expect(config.titlebarStyle == .transparent)
+        #expect(config.unreadableSettings == ["macos-titlebar-style = \(value)"])
+    }
+
+    @Test func workspaceIsPaintedWithTheTerminalBackgroundUnderATransparentTitleBar() {
+        let config = Config(values: ["background": ["#1f1f24"]])
+
+        #expect(config.workspaceBackground == config.background)
+    }
+
+    @Test func workspaceIsNotPaintedUnderTheNativeTitleBar() {
+        let config = Config(values: ["background": ["#1f1f24"], "macos-titlebar-style": ["native"]])
+
+        #expect(config.workspaceBackground == .clear)
+    }
+
+    // MARK: window-show-toolbar
+
+    @Test func windowHasNoToolbarWithoutAConfig() {
+        #expect(!Config().showsToolbar)
+    }
+
+    @Test(arguments: [("true", true), ("True", true), ("false", false)])
+    func windowToolbarIsRead(value: String, expected: Bool) {
+        #expect(Config(values: ["window-show-toolbar": [value]]).showsToolbar == expected)
+    }
+
+    @Test func mistypedWindowToolbarStaysOffAndIsReported() {
+        let config = Config(values: ["window-show-toolbar": ["yes"]])
+
+        #expect(!config.showsToolbar)
+        #expect(config.unreadableSettings == ["window-show-toolbar = yes"])
+    }
+
     // MARK: Values that cannot be read
 
     @Test(arguments: ["flase", "no", "off", "0", "yes"])
@@ -62,6 +153,7 @@ struct ConfigTests {
         "tab-restore-working-directory",
         "tab-inherit-working-directory",
         "tab-numbering",
+        "window-show-toolbar",
     ])
     func everySwitchReportsAValueItCannotRead(key: String) {
         #expect(Config(values: [key: ["maybe"]]).unreadableSettings == ["\(key) = maybe"])
@@ -80,6 +172,9 @@ struct ConfigTests {
             "tab-numbering": ["True"],
             "tab-inherit-working-directory": ["false"],
             "window-save-state": ["default"],
+            "window-show-tab-bar": ["auto"],
+            "macos-titlebar-style": ["native"],
+            "window-show-toolbar": ["true"],
             "font-size": ["14"],
         ])
 

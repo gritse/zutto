@@ -176,6 +176,27 @@ struct WorkspacesSettingsTests {
         #expect(effects.isEmpty)
     }
 
+    // MARK: window-show-tab-bar
+
+    @Test(arguments: [
+        ("always", 1, true),
+        ("auto", 1, false),
+        ("auto", 2, true),
+        ("never", 2, false),
+    ])
+    func selectedWorkspaceShowsItsTabStripAsTheSettingSays(value: String, tabCount: Int, expected: Bool) {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.workspaces[0] = .sample(id: 1, tabs: Array(1...tabCount), selected: 1)
+        state.config = config("window-show-tab-bar", value)
+
+        #expect(state.showsTabStrip == expected)
+    }
+
+    @Test func tabStripDoesNotShowWithoutASelectedWorkspace() {
+        #expect(!WorkspacesState.sample(ids: [1], selection: nil).showsTabStrip)
+    }
+
     // MARK: Reading the config again
 
     @Test func appearanceChangeIsRemembered() {

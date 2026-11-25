@@ -18,12 +18,15 @@ struct WindowView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: $store.isSidebarHidden.sidebarVisibility) {
             WorkspaceSidebar(store: store)
+                // Without a toolbar the window's title bar stays slim, and ⌘B toggles the sidebar.
+                .toolbar(removing: store.state.config.showsToolbar ? nil : .sidebarToggle)
         } detail: {
             if let workspace = store.state.selectedWorkspace {
                 WorkspaceView(
                     workspace: workspace,
                     terminal: store.selectedTerminal,
-                    config: store.state.config
+                    config: store.state.config,
+                    showsTabStrip: store.state.showsTabStrip
                 ) { action in
                     store.send(.tabs(action, in: workspace.id))
                 }
@@ -31,6 +34,7 @@ struct WindowView: View {
                 ContentUnavailableView("No Workspace Selected", systemImage: "sidebar.left")
             }
         }
+        .toolbarBackgroundVisibility(store.state.config.titlebarStyle.backgroundVisibility, for: .windowToolbar)
         .focusedSceneValue(\.workspacesStore, store)
         .modifier(
             CloseConfirmationAlert(

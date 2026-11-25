@@ -27,6 +27,14 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
         name ?? title
     }
 
+    /// What the window is called while this workspace is selected: the name the person
+    /// gave the selected tab, or else what the workspace is called.
+    var windowTitle: String {
+        let tab = tabs.first { $0.id == selectedTab }
+
+        return tab?.name ?? displayName
+    }
+
     /// The title a workspace has until the person names it.
     static func defaultTitle(for id: ID) -> String {
         String(localized: "Workspace \(id)")

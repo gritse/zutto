@@ -13,17 +13,23 @@ struct WorkspaceView: View {
     let terminal: HangarTerminalView?
 
     let config: Config
+
+    /// Whether the tab strip shows. Without it the terminal starts right below the title bar.
+    var showsTabStrip = true
+
     let send: (TabsAction) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            TabStrip(
-                tabs: workspace.tabs,
-                selection: workspace.selectedTab,
-                isNumbered: config.numbersTabs,
-                keybindings: config.keybindings,
-                send: send
-            )
+            if showsTabStrip {
+                TabStrip(
+                    tabs: workspace.tabs,
+                    selection: workspace.selectedTab,
+                    isNumbered: config.numbersTabs,
+                    keybindings: config.keybindings,
+                    send: send
+                )
+            }
 
             if workspace.tabs.isEmpty {
                 ContentUnavailableView {
@@ -38,13 +44,26 @@ struct WorkspaceView: View {
                 ShellView(terminal: terminal, config: config)
             }
         }
-        .navigationTitle(workspace.displayName)
+        // Up into the room of the title bar, which shows it when it is see-through.
+        .background(Color(nsColor: config.workspaceBackground), ignoresSafeAreaEdges: .top)
+        .navigationTitle(workspace.windowTitle)
     }
 }
 
 #Preview("With tabs") {
     WorkspaceView(workspace: .sample(tabs: [1, 2], selected: 2), terminal: nil, config: Config(), send: { _ in })
         .frame(width: 500, height: 300)
+}
+
+#Preview("Without the tab strip") {
+    WorkspaceView(
+        workspace: .sample(tabs: [1], selected: 1),
+        terminal: nil,
+        config: Config(),
+        showsTabStrip: false,
+        send: { _ in }
+    )
+    .frame(width: 500, height: 300)
 }
 
 #Preview("Empty") {

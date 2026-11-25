@@ -26,7 +26,7 @@ Conventions:
 
 | ID  | Steps                          | Expected                                                                                              |
 |-----|--------------------------------|-------------------------------------------------------------------------------------------------------|
-| L-1 | Do a fresh launch.             | One window: a sidebar with "Workspace 1" selected, a tab strip with one tab, and a terminal showing the shell prompt. |
+| L-1 | Do a fresh launch.             | One window: a sidebar with "Workspace 1" selected and a terminal showing the shell prompt. With one tab there is no tab strip. |
 | L-2 | Type `echo hi` without clicking anywhere first. | The text goes into the terminal: it has keyboard focus from the start.                 |
 | L-3 | Check the shell count.         | Exactly 1.                                                                                            |
 | L-4 | Compare the terminal with `~/.config/hangar/config`. | Font family and size, theme colors, and padding around the terminal match the config. |
@@ -116,7 +116,7 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | ID  | Steps                                                         | Expected                                                                                     |
 |-----|---------------------------------------------------------------|----------------------------------------------------------------------------------------------|
 | W-1 | Click "+" in the toolbar next to the sidebar toggle.          | A workspace with the next number is added at the end and selected. It has one tab with a running shell. |
-| W-2 | Click another workspace.                                      | The pane shows that workspace's tabs and terminal. The window title is the workspace's name. |
+| W-2 | Click another workspace.                                      | The pane shows that workspace's tabs and terminal. The window title is the workspace's name, or the name of its selected tab if that tab was given one. |
 | W-3 | Right-click the selected workspace, choose "Close Workspace". | It is removed. The workspace that took its place is selected, or the last one.               |
 | W-4 | Close an unselected workspace.                                | It is removed. The selection does not change.                                                |
 | W-5 | Close every workspace.                                        | The pane shows "No Workspace Selected". The window stays open.                               |
@@ -234,6 +234,7 @@ Renaming happens in a small popover with one text field.
 | R-12 | In a tab named "Deploy", run `printf '\e]2;MT title\a'; sleep 5`.                  | The tab keeps showing "Deploy": the person's name outranks the terminal's title.             |
 | R-13 | Rename that tab to nothing.                                                        | It shows the terminal's title again, or its number if the terminal reported none.            |
 | R-14 | Open four tabs, name the third one, then close the first and drag the others around. | The named tab keeps its name. Unnamed tabs without a terminal title renumber by position.  |
+| R-15 | Rename the selected tab to `Deploy`, then select a tab without a name.              | The window title reads "Deploy" while that tab is selected, and the workspace's name again with the other tab. A terminal's own title never shows there. |
 | R-15 | Click an unselected tab once.                                                      | It is selected at once, with no delay waiting for a second click.                            |
 | R-16 | Double-click an unselected tab.                                                    | It is selected and its rename popover opens.                                                 |
 | R-17 | Open a tab's rename popover, type something, press Escape.                         | The popover closes and the tab's label is unchanged.                                         |
@@ -297,6 +298,16 @@ again. Remove the line afterwards.
 | G-14 | Check the Hangar menu.                                                                  | It has "Reload Configuration ⇧⌘,".                                                         |
 | G-15 | Add `tab-numbering = flase` (a typo), press ⇧⌘,.                                        | Tabs stay numbered. The log names the line (Console, subsystem `com.secfolder.Hangar`, category `Config`). |
 | G-16 | Add `tab-numbering = False`, press ⇧⌘,.                                                | Numbering turns off: `true` and `false` are read in any letter case.                        |
+| G-17 | With no `window-show-tab-bar` line, look at a workspace with one tab.                   | It has no tab strip and no "+" for a tab. The terminal starts right below the title bar.   |
+| G-18 | Press ⌘T, then close the second tab.                                                    | The tab strip shows with two tabs and goes away again with one.                             |
+| G-19 | Add `window-show-tab-bar = always`, press ⇧⌘,.                                          | Every workspace shows its tab strip, also with one tab or none.                             |
+| G-20 | Change the line to `window-show-tab-bar = never`, press ⇧⌘,.                            | No workspace shows a tab strip, however many tabs it has. ⌘T and the tab keys still work.   |
+| G-21 | With no `macos-titlebar-style` line, look at the title bar and the tab strip.           | Both have the terminal's background colour, so the window is one surface from its top edge down. |
+| G-22 | Add `macos-titlebar-style = native`, press ⇧⌘,.                                         | The title bar and the tab strip take the system's own background. The terminal keeps its colour. |
+| G-23 | Change the line to `macos-titlebar-style = hidden`, press ⇧⌘,.                          | The title bar is see-through again, and the log names the line: `hidden` and `tabs` are not supported. |
+| G-24 | With no `window-show-toolbar` line, look at the top of the window and the sidebar.     | The title bar is slim and has no buttons besides the window's own. The "+" that adds a workspace is at the bottom of the sidebar. |
+| G-25 | Add `window-show-toolbar = true`, press ⇧⌘,.                                            | The title bar grows into a toolbar with the sidebar toggle and a "+" that adds a workspace. The "+" at the bottom of the sidebar is gone. |
+| G-26 | Remove the line, press ⇧⌘,.                                                             | The toolbar and its buttons go away, the title bar is slim again, and the "+" is back at the bottom of the sidebar. |
 
 ## Config and appearance
 

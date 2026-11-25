@@ -33,6 +33,11 @@ nonisolated extension Config {
     var background: NSColor { color("background") ?? .textBackgroundColor }
     var foreground: NSColor { color("foreground") ?? .textColor }
 
+    /// What a workspace paints behind its tab strip and, above it, behind the window's
+    /// title bar: the terminal's background under a see-through title bar, and nothing
+    /// under the system's own.
+    var workspaceBackground: NSColor { titlebarStyle == .transparent ? background : .clear }
+
     var cursorColor: NSColor? { color("cursor-color") }
     var cursorText: NSColor? { color("cursor-text") }
     var selectionBackground: NSColor? { color("selection-background") }

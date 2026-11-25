@@ -40,6 +40,31 @@ nonisolated struct Config: Equatable, Sendable {
     /// With numbering off it shows the directory its shell is in.
     var numbersTabs: Bool { bool("tab-numbering") }
 
+    /// When a workspace shows its tab strip, from `window-show-tab-bar`: `always`, `auto` for
+    /// only with more than one tab, or `never`. Auto, when it is not given or cannot be read.
+    var tabBarVisibility: TabBarVisibility {
+        guard let value = string("window-show-tab-bar") else {
+            return .auto
+        }
+
+        return TabBarVisibility(rawValue: value.lowercased()) ?? .auto
+    }
+
+    /// How the window's title bar looks, from `macos-titlebar-style`: `transparent` or
+    /// `native`. Transparent, when it is not given or cannot be read.
+    var titlebarStyle: TitlebarStyle {
+        guard let value = string("macos-titlebar-style") else {
+            return .transparent
+        }
+
+        return TitlebarStyle(rawValue: value.lowercased()) ?? .transparent
+    }
+
+    /// Whether the window has a toolbar, holding the buttons that hide the sidebar and add
+    /// a workspace. It makes the title bar taller. Off unless `window-show-toolbar = true`:
+    /// the sidebar then has the button that adds a workspace at its bottom.
+    var showsToolbar: Bool { bool("window-show-toolbar", default: false) }
+
     // MARK: Values that could not be read
 
     /// The settings with a value this version does not understand, as `key = value`. Each
@@ -58,15 +83,25 @@ nonisolated struct Config: Equatable, Sendable {
             unreadable.append("window-save-state = \(value)")
         }
 
+        if let value = string("window-show-tab-bar"), TabBarVisibility(rawValue: value.lowercased()) == nil {
+            unreadable.append("window-show-tab-bar = \(value)")
+        }
+
+        if let value = string("macos-titlebar-style"), TitlebarStyle(rawValue: value.lowercased()) == nil {
+            unreadable.append("macos-titlebar-style = \(value)")
+        }
+
         return unreadable
     }
 
-    /// The settings that are on or off. All of them are on unless turned off.
+    /// The settings that are on or off. All of them are on unless turned off, except
+    /// `window-show-toolbar`, which is off unless turned on.
     private static let switches = [
         "font-thicken",
         "tab-restore-working-directory",
         "tab-inherit-working-directory",
         "tab-numbering",
+        "window-show-toolbar",
     ]
 
     private static let windowSaveStates = ["always", "default", "never"]
@@ -87,9 +122,10 @@ nonisolated struct Config: Equatable, Sendable {
         return value
     }
 
-    /// A setting that is on or off, and on when it is not given or cannot be read.
-    func bool(_ key: String) -> Bool {
-        string(key).flatMap(Self.bool) ?? true
+    /// A setting that is on or off. It has its default, which is on for most, when it is
+    /// not given or cannot be read.
+    func bool(_ key: String, default defaultValue: Bool = true) -> Bool {
+        string(key).flatMap(Self.bool) ?? defaultValue
     }
 
     /// Reads `true` or `false`, in any letter case. Anything else is not a value.
