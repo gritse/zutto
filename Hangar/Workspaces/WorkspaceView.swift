@@ -45,8 +45,8 @@ struct WorkspaceView: View {
 #Preview("With tabs") {
     var workspace = Workspace(id: 1, title: "Workspace 1")
 
-    tabsReduce(workspace: &workspace, action: .addTab)
-    tabsReduce(workspace: &workspace, action: .addTab)
+    tabsReduce(workspace: &workspace, config: Config(), action: .addTab)
+    tabsReduce(workspace: &workspace, config: Config(), action: .addTab)
 
     return WorkspaceView(workspace: workspace, terminal: nil, config: Config(), send: { _ in })
         .frame(width: 500, height: 300)

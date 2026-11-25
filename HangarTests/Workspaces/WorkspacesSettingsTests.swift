@@ -152,7 +152,7 @@ struct WorkspacesSettingsTests {
     @Test func directoryFoundAfterACommandGoesIntoTheStateAndStartsASave() {
         var state = makeState()
 
-        let effects = workspacesReduce(state: &state, action: .tabs(.directoryChanged(tabID(1, 1), "/tmp"), in: 1))
+        let effects = workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1, 1), .directoryChanged("/tmp")), in: 1))
 
         #expect(state.workspaces[0].tabs[0].directory == "/tmp")
         #expect(effects == [.checkDirectories([tabID(1, 1)])])
@@ -163,7 +163,7 @@ struct WorkspacesSettingsTests {
 
         let effects = workspacesReduce(
             state: &state,
-            action: .tabs(.directoryChanged(tabID(1, 1), "/Users/me/src"), in: 1)
+            action: .tabs(.terminal(tabID(1, 1), .directoryChanged("/Users/me/src")), in: 1)
         )
 
         #expect(effects.isEmpty)
@@ -174,7 +174,7 @@ struct WorkspacesSettingsTests {
 
         state.config = config("tab-restore-working-directory", "false")
 
-        let effects = workspacesReduce(state: &state, action: .tabs(.directoryChanged(tabID(1, 1), "/tmp"), in: 1))
+        let effects = workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1, 1), .directoryChanged("/tmp")), in: 1))
 
         #expect(state.workspaces[0].tabs[0].directory == "/tmp")
         #expect(effects.isEmpty)

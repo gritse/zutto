@@ -6,8 +6,8 @@
 /// Runs the terminals behind a window's tabs. A session is a terminal view and its shell;
 /// it lives here, not in the state and not in the views, so it survives tab switches.
 protocol TerminalSessionManaging: AnyObject {
-    /// Receives what happens inside the terminals, as actions: a new title, a shell that exited.
-    var onAction: (WorkspacesAction) -> Void { get set }
+    /// Receives what the terminal of a tab reports: a new title, a shell that exited.
+    var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void { get set }
 
     /// Starts a shell for the tab, styled with `config`.
     ///

@@ -138,7 +138,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         var workspace = Workspace(id: state.createdCount, title: Workspace.defaultTitle(for: state.createdCount))
 
         // A new workspace starts with one tab.
-        let effects = tabsReduce(workspace: &workspace, action: .addTab)
+        let effects = tabsReduce(workspace: &workspace, config: state.config, action: .addTab)
 
         state.workspaces.append(workspace)
         state.selection = workspace.id
@@ -149,7 +149,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         let closed = state.workspaces.filter { $0.id == id }
 
         state.selection = state.workspaces.remove(id: id, selection: state.selection)
-        withdrawQuestion(in: &state, aboutWorkspace: id)
+        withdrawQuestionAboutWhatIsGone(in: &state)
 
         return endSessions(of: closed)
 
@@ -200,16 +200,13 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
             return []
         }
 
-        // The tab may close on its own, when its shell exits, while a question about it is open.
-        if case .closeTab(let tab) = action, state.closeConfirmation?.target == .tab(tab) {
-            state.closeConfirmation = nil
-        }
+        let effects = tabsReduce(workspace: &state.workspaces[index], config: state.config, action: action)
 
-        // With inheriting off, a new tab does not ask where the selected one is.
-        let startsAtHome = action == .newTab && !state.config.newTabsInheritDirectory
+        // The tab may be gone now, for example because its shell ended, while a question
+        // about closing it is open.
+        withdrawQuestionAboutWhatIsGone(in: &state)
 
-        return tabsReduce(workspace: &state.workspaces[index], action: startsAtHome ? .addTab : action)
-            .map(effect(for:))
+        return effects.map(effect(for:))
 
     case .tabsOfSelectedWorkspace(let action):
         guard let workspace = state.selectedWorkspace else {
@@ -358,17 +355,25 @@ private nonisolated func effect(for effect: TabsEffect) -> WorkspacesEffect {
     }
 }
 
-/// Drops an open question about a workspace that is gone, or about one of its tabs.
-private nonisolated func withdrawQuestion(in state: inout WorkspacesState, aboutWorkspace id: Workspace.ID) {
+/// Drops an open question about closing a tab or a workspace that is no longer there.
+/// It can go away on its own while the question is open: a shell ends and takes its tab
+/// along, or the workspace around the tab is closed.
+private nonisolated func withdrawQuestionAboutWhatIsGone(in state: inout WorkspacesState) {
+    let isGone: Bool
+
     switch state.closeConfirmation?.target {
-    case .workspace(id):
-        state.closeConfirmation = nil
+    case .tab(let tab):
+        isGone = !state.allTabs.contains { $0.id == tab }
 
-    case .tab(let tab) where tab.workspace == id:
-        state.closeConfirmation = nil
+    case .workspace(let id):
+        isGone = !state.workspaces.contains { $0.id == id }
 
-    default:
-        break
+    case nil:
+        isGone = false
+    }
+
+    if isGone {
+        state.closeConfirmation = nil
     }
 }
 

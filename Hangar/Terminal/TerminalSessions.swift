@@ -9,7 +9,7 @@ import SwiftTerm
 /// Owns the live terminals of one window: one terminal view and login shell per tab.
 /// A terminal stays alive here while its tab is off screen.
 final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTerminalViewDelegate {
-    var onAction: (WorkspacesAction) -> Void = { _ in }
+    var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
 
     private var terminals: [WorkspaceTab.ID: HangarTerminalView] = [:]
 
@@ -134,7 +134,7 @@ final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTer
                 return
             }
 
-            onAction(.tabs(.directoryChanged(tab, directory), in: tab.workspace))
+            onEvent(tab, .directoryChanged(directory))
         }
     }
 
@@ -159,7 +159,7 @@ final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTer
             return
         }
 
-        onAction(.tabs(.titleChanged(tab, title), in: tab.workspace))
+        onEvent(tab, .titleChanged(title))
     }
 
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
@@ -170,6 +170,6 @@ final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTer
             return
         }
 
-        onAction(.tabs(.closeTab(tab), in: tab.workspace))
+        onEvent(tab, .exited(code: exitCode))
     }
 }

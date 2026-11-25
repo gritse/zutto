@@ -6,7 +6,7 @@
 /// Stands in for real terminals in previews and tests: it records what it was asked
 /// to do and starts no shell.
 final class FakeTerminalSessions: TerminalSessionManaging {
-    var onAction: (WorkspacesAction) -> Void = { _ in }
+    var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
 
     /// The tabs whose sessions are running, in the order they were started.
     private(set) var running: [WorkspaceTab.ID] = []

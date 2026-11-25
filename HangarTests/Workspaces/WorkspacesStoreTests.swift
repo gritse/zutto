@@ -66,7 +66,7 @@ struct WorkspacesStoreTests {
         store.send(.newTab)
 
         // What the terminal reports when its shell exits.
-        sessions.onAction(.tabs(.closeTab(tabID(1, 1)), in: 1))
+        sessions.onEvent(tabID(1, 1), .exited(code: 0))
 
         #expect(store.state.workspaces[0].tabs.map(\.id) == [tabID(1, 2)])
         #expect(sessions.running == [tabID(1, 2)])
@@ -75,7 +75,7 @@ struct WorkspacesStoreTests {
     @Test func terminalTitleBecomesTheTabTitle() {
         store.send(.windowAppeared)
 
-        sessions.onAction(.tabs(.titleChanged(tabID(1, 1), "vim"), in: 1))
+        sessions.onEvent(tabID(1, 1), .titleChanged("vim"))
 
         #expect(store.state.workspaces[0].tabs[0].title == "vim")
     }
@@ -272,7 +272,7 @@ struct WorkspacesStoreTests {
 
         let saveCount = layouts.saveCount
 
-        sessions.onAction(.tabs(.titleChanged(tabID(1, 1), "vim"), in: 1))
+        sessions.onEvent(tabID(1, 1), .titleChanged("vim"))
 
         #expect(layouts.saveCount == saveCount)
     }
@@ -359,7 +359,7 @@ struct WorkspacesStoreTests {
         store.send(.appWillQuit)
 
         // What the terminal reports when its shell exits.
-        sessions.onAction(.tabs(.closeTab(tabID(1, 1)), in: 1))
+        sessions.onEvent(tabID(1, 1), .exited(code: 0))
 
         #expect(layouts.layout?.workspaces[0].tabs.map(\.number) == [1, 2])
     }
@@ -572,7 +572,7 @@ struct WorkspacesStoreTests {
         sessions.directories[tabID(1, 1)] = "/tmp"
 
         // What the terminal reports shortly after Return was pressed in it.
-        sessions.onAction(.tabs(.directoryChanged(tabID(1, 1), "/tmp"), in: 1))
+        sessions.onEvent(tabID(1, 1), .directoryChanged("/tmp"))
 
         #expect(layouts.layout?.workspaces[0].tabs.map(\.directory) == ["/tmp"])
     }

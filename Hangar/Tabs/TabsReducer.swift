@@ -7,14 +7,17 @@ import Foundation
 
 /// Applies an action to the tabs of one workspace and returns the side effects it calls for.
 /// This is the only place the tabs change.
+///
+/// - Parameter config: The settings, which the reducer reads and never changes.
 @discardableResult
-nonisolated func tabsReduce(workspace: inout Workspace, action: TabsAction) -> [TabsEffect] {
+nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: TabsAction) -> [TabsEffect] {
     switch action {
     case .addTab:
         return addTab(to: &workspace, directory: nil)
 
     case .newTab:
-        guard let selected = workspace.selectedTab else {
+        // With inheriting off, or without a tab to inherit from, a new tab starts at home.
+        guard config.newTabsInheritDirectory, let selected = workspace.selectedTab else {
             return addTab(to: &workspace, directory: nil)
         }
 
@@ -31,13 +34,7 @@ nonisolated func tabsReduce(workspace: inout Workspace, action: TabsAction) -> [
         return [.checkRunningProcess(id)]
 
     case .closeTab(let id):
-        guard workspace.tabs.contains(where: { $0.id == id }) else {
-            return []
-        }
-
-        workspace.selectedTab = workspace.tabs.remove(id: id, selection: workspace.selectedTab)
-
-        return [.endSession(id)]
+        return closeTab(id, in: &workspace)
 
     case .selectTab(let id):
         workspace.selectedTab = id
@@ -73,23 +70,8 @@ nonisolated func tabsReduce(workspace: inout Workspace, action: TabsAction) -> [
 
         return []
 
-    case .titleChanged(let id, let title):
-        guard let index = workspace.tabs.firstIndex(where: { $0.id == id }) else {
-            return []
-        }
-
-        workspace.tabs[index].title = title
-
-        return []
-
-    case .directoryChanged(let id, let directory):
-        guard let index = workspace.tabs.firstIndex(where: { $0.id == id }) else {
-            return []
-        }
-
-        workspace.tabs[index].directory = directory
-
-        return []
+    case .terminal(let id, let event):
+        return apply(event, toTab: id, in: &workspace)
 
     case .renameTab(let id, let name):
         guard let index = workspace.tabs.firstIndex(where: { $0.id == id }) else {
@@ -132,4 +114,42 @@ private nonisolated func addTab(to workspace: inout Workspace, directory: String
     workspace.selectedTab = tab.id
 
     return [.startSession(tab.id)]
+}
+
+/// Removes a tab and asks for its shell to end. The selection moves on if it was on that tab.
+private nonisolated func closeTab(_ id: WorkspaceTab.ID, in workspace: inout Workspace) -> [TabsEffect] {
+    guard workspace.tabs.contains(where: { $0.id == id }) else {
+        return []
+    }
+
+    workspace.selectedTab = workspace.tabs.remove(id: id, selection: workspace.selectedTab)
+
+    return [.endSession(id)]
+}
+
+/// What a report from a tab's terminal means for the tab. A new title or directory is
+/// recorded; a shell that ended closes its tab.
+private nonisolated func apply(
+    _ event: TerminalEvent,
+    toTab id: WorkspaceTab.ID,
+    in workspace: inout Workspace
+) -> [TabsEffect] {
+    guard let index = workspace.tabs.firstIndex(where: { $0.id == id }) else {
+        return []
+    }
+
+    switch event {
+    case .titleChanged(let title):
+        workspace.tabs[index].title = title
+
+        return []
+
+    case .directoryChanged(let directory):
+        workspace.tabs[index].directory = directory
+
+        return []
+
+    case .exited:
+        return closeTab(id, in: &workspace)
+    }
 }

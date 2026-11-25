@@ -33,8 +33,8 @@ final class WorkspacesStore {
         self.configLoader = configLoader
         self.layoutStore = layoutStore
 
-        sessions.onAction = { [weak self] action in
-            self?.send(action)
+        sessions.onEvent = { [weak self] tab, event in
+            self?.send(.tabs(.terminal(tab, event), in: tab.workspace))
         }
     }
 

@@ -36,11 +36,9 @@ nonisolated enum TabsAction: Equatable, Sendable {
     /// Moves tabs in front of another one, or to the end when `before` is `nil`.
     case moveTabs([WorkspaceTab.ID], before: WorkspaceTab.ID?)
 
-    /// The tab's terminal reported a new title.
-    case titleChanged(WorkspaceTab.ID, String)
-
-    /// The tab's shell was found in this directory, shortly after a command was entered.
-    case directoryChanged(WorkspaceTab.ID, String)
+    /// The tab's terminal reported something: a new title, the shell's directory, or
+    /// that the shell ended. A shell that ends closes its tab.
+    case terminal(WorkspaceTab.ID, TerminalEvent)
 
     /// The person named the tab. An empty name turns it back into an unnamed tab.
     case renameTab(WorkspaceTab.ID, String)

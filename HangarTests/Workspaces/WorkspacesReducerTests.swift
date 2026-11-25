@@ -654,10 +654,33 @@ struct WorkspacesReducerTests {
 
         state.closeConfirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
 
-        // What arrives when the tab's shell exits while the question is open.
+        // The tab is closed another way while the question about it is open.
         workspacesReduce(state: &state, action: .tabs(.closeTab(tabID(1, 1)), in: 1))
 
         #expect(state.closeConfirmation == nil)
+    }
+
+    @Test func shellEndingWithdrawsTheQuestionAboutItsTab() {
+        var state = makeStateWithTwoTabs()
+
+        state.closeConfirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
+
+        let effects = workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1, 1), .exited(code: 0)), in: 1))
+
+        #expect(state.closeConfirmation == nil)
+        #expect(state.workspaces[0].tabs.map(\.id) == [tabID(1, 2)])
+        #expect(effects == [.tabs(.endSession(tabID(1, 1)))])
+    }
+
+    @Test func titleFromATerminalKeepsTheQuestionAboutItsTab() {
+        var state = makeStateWithTwoTabs()
+        let question = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
+
+        state.closeConfirmation = question
+
+        workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1, 1), .titleChanged("vim")), in: 1))
+
+        #expect(state.closeConfirmation == question)
     }
 
     @Test func closingAnotherTabKeepsTheQuestion() {

@@ -224,7 +224,7 @@ struct WorkspacesLayoutTests {
     }
 
     @Test(arguments: [
-        WorkspacesAction.tabs(.titleChanged(WorkspaceTab.ID(workspace: 5, number: 1), "vim"), in: 5),
+        WorkspacesAction.tabs(.terminal(WorkspaceTab.ID(workspace: 5, number: 1), .titleChanged("vim")), in: 5),
         .selectWorkspace(5),
         .setSidebarHidden(false),
         .tabsOfSelectedWorkspace(.goToTab(1)),
