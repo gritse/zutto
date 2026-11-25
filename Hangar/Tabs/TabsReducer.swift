@@ -11,16 +11,17 @@ import Foundation
 nonisolated func tabsReduce(workspace: inout Workspace, action: TabsAction) -> [TabsEffect] {
     switch action {
     case .addTab:
-        workspace.createdTabCount += 1
+        return addTab(to: &workspace, directory: nil)
 
-        let tab = WorkspaceTab(
-            id: WorkspaceTab.ID(workspace: workspace.id, number: workspace.createdTabCount)
-        )
+    case .newTab:
+        guard let selected = workspace.selectedTab else {
+            return addTab(to: &workspace, directory: nil)
+        }
 
-        workspace.tabs.append(tab)
-        workspace.selectedTab = tab.id
+        return [.checkDirectoryForNewTab(selected)]
 
-        return [.startSession(tab.id)]
+    case .newTabDirectoryChecked(let directory):
+        return addTab(to: &workspace, directory: directory)
 
     case .requestCloseTab(let id):
         guard workspace.tabs.contains(where: { $0.id == id }) else {
@@ -75,4 +76,20 @@ nonisolated func tabsReduce(workspace: inout Workspace, action: TabsAction) -> [
 
         return [.focusTerminal(tab)]
     }
+}
+
+/// Appends a tab, selects it and asks for its shell. The shell starts in `directory`,
+/// or in the home directory without one.
+private nonisolated func addTab(to workspace: inout Workspace, directory: String?) -> [TabsEffect] {
+    workspace.createdTabCount += 1
+
+    let tab = WorkspaceTab(
+        id: WorkspaceTab.ID(workspace: workspace.id, number: workspace.createdTabCount),
+        directory: directory
+    )
+
+    workspace.tabs.append(tab)
+    workspace.selectedTab = tab.id
+
+    return [.startSession(tab.id)]
 }

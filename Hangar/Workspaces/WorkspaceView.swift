@@ -24,7 +24,7 @@ struct WorkspaceView: View {
                     Label("No Tabs", systemImage: "rectangle.dashed")
                 } actions: {
                     Button("New Tab") {
-                        send(.addTab)
+                        send(.newTab)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

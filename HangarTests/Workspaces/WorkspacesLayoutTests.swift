@@ -198,8 +198,8 @@ struct WorkspacesLayoutTests {
         .selectWorkspace(2),
         .moveWorkspaces([5], before: 2),
         .renameWorkspace(5, "Notes"),
-        .newTab,
         .tabs(.addTab, in: 2),
+        .tabs(.newTabDirectoryChecked("/tmp"), in: 5),
         .tabs(.closeTab(WorkspaceTab.ID(workspace: 5, number: 1)), in: 5),
         .tabs(.selectTab(WorkspaceTab.ID(workspace: 5, number: 1)), in: 5),
         .tabs(
@@ -222,6 +222,7 @@ struct WorkspacesLayoutTests {
     @Test(arguments: [
         WorkspacesAction.tabs(.titleChanged(WorkspaceTab.ID(workspace: 5, number: 1), "vim"), in: 5),
         .selectWorkspace(5),
+        .newTab,
         .configLoaded(Config()),
         .focusTerminal,
         .requestCloseWorkspace(2),

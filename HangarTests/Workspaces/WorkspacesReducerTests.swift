@@ -319,7 +319,7 @@ struct WorkspacesReducerTests {
 
     // MARK: newTab
 
-    @Test func newTabAddsATabToTheSelectedWorkspace() {
+    @Test func newTabInAWorkspaceWithoutTabsIsAddedAtOnce() {
         var state = makeState(ids: [1, 2], selection: 2)
 
         let effects = workspacesReduce(state: &state, action: .newTab)
@@ -327,6 +327,18 @@ struct WorkspacesReducerTests {
         #expect(state.workspaces[0].tabs.isEmpty)
         #expect(state.workspaces[1].tabs.count == 1)
         #expect(effects == [.tabs(.startSession(tabID(2, 1)))])
+    }
+
+    @Test func newTabAsksWhereTheSelectedTabOfTheSelectedWorkspaceIs() {
+        var state = makeState(ids: [1, 2], selection: 2)
+
+        workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
+        workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
+
+        let effects = workspacesReduce(state: &state, action: .newTab)
+
+        #expect(state.workspaces[1].tabs.count == 1)
+        #expect(effects == [.tabs(.checkDirectoryForNewTab(tabID(2, 1)))])
     }
 
     @Test func newTabWithoutSelectedWorkspaceAddsAWorkspace() {

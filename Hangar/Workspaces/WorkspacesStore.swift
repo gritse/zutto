@@ -101,6 +101,9 @@ final class WorkspacesStore {
         case .tabs(.focusTerminal(let tab)):
             sessions.focus(tab)
 
+        case .tabs(.checkDirectoryForNewTab(let tab)):
+            send(.tabs(.newTabDirectoryChecked(sessions.currentDirectory(in: tab)), in: tab.workspace))
+
         case .checkRunningProcesses(let target, let tabs):
             checkRunningProcesses(target, tabs: tabs)
 

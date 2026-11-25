@@ -41,7 +41,7 @@ struct TabStrip: View {
             }
 
             Button("New Tab", systemImage: "plus") {
-                send(.addTab)
+                send(.newTab)
             }
             .buttonStyle(.bordered)
             .buttonBorderShape(.circle)

@@ -62,13 +62,28 @@ the system where each shell is whenever it saves the layout, and once more at qu
 | D-2  | `cd /tmp` in a tab. Quit, launch, run `pwd`.                                            | `/private/tmp`: the path comes back with its links resolved.                               |
 | D-3  | `cd` into a folder whose name has spaces and non-ASCII letters. Quit, launch.           | The tab is in that folder.                                                                 |
 | D-4  | `mkdir ~/hangar-gone && cd ~/hangar-gone`. Quit, remove the folder from another terminal, launch. | The tab starts in the home directory. Nothing else is different.                 |
-| D-5  | Open a new tab with ⌘T in a workspace whose tab is in `/tmp`.                           | The new tab starts in the home directory. (Starting it in `/tmp` is a later feature.)      |
+| D-5  | `cd /tmp` in a tab, open a new tab with ⌘T, then quit and launch.                      | Both tabs come back in `/private/tmp`: the new tab's directory is saved from the start.     |
 | D-6  | `cd` into a project folder and run `claude`. Ask it to work in a subfolder. Press ⌘Q and click "Quit". Launch. | The tab is in the folder `claude` was started in, not in the subfolder. |
 | D-7  | `cd` into a folder and run `ssh` to another machine. `cd` somewhere there. Quit, launch. | A local shell in the local folder `ssh` was started from. The remote folder is not known.  |
 | D-8  | `cd /tmp`, run `zsh` to start a shell inside the shell, `cd /usr` in it. Quit, launch.  | The tab is in `/private/tmp`: the directory of the tab's own shell, not of the inner one.  |
 | D-9  | `cd` into a folder, then open another tab (so the layout is saved). Stop the app from Xcode (⌘.). Launch. | The first tab is in that folder: the directory was saved with the layout. |
 | D-10 | `cd` into a folder and do nothing else. Stop the app from Xcode (⌘.). Launch.           | The tab is in the directory it had at the last save, not the new one. A `cd` alone saves nothing. |
 | D-11 | `cd` into a folder on a network share. Quit, disconnect from the share's network, launch. | The window appears at once. Within about a second that tab shows a prompt in the home directory. |
+
+### New tabs
+
+A new tab starts its shell where the shell of the workspace's selected tab is.
+
+| ID   | Steps                                                                                   | Expected                                                                                   |
+|------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| N-1  | `cd` into a folder. Press ⌘T.                                                           | The new tab's prompt is in that folder.                                                    |
+| N-2  | Repeat N-1 with the "+" in the tab strip, and with File > New Tab.                      | The same, each time.                                                                       |
+| N-3  | With two tabs in different folders, select the first one and press ⌘T.                  | The new tab is in the first tab's folder, not in the folder of the tab next to it.         |
+| N-4  | `cd` into a folder and press ⌘T at once, without doing anything else first.             | The new tab is in that folder: the directory is asked at that moment, not taken from the last save. |
+| N-5  | Click "+" in the toolbar to add a workspace while a tab is in some folder.              | The new workspace's tab starts in the home directory.                                      |
+| N-6  | Close every tab of a workspace, then click "New Tab" in the empty pane.                 | The tab starts in the home directory.                                                      |
+| N-7  | `cd` into a project folder, run `claude`, and press ⌘T while it runs.                   | The new tab is in the folder `claude` was started in.                                      |
+| N-8  | `mkdir ~/hangar-gone && cd ~/hangar-gone && rmdir ~/hangar-gone`, then press ⌘T.        | The new tab starts in the home directory.                                                  |
 
 ## Sessions
 

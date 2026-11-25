@@ -164,7 +164,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
             return reduce(state: &state, action: .addWorkspace)
         }
 
-        return reduce(state: &state, action: .tabs(.addTab, in: workspace.id))
+        return reduce(state: &state, action: .tabs(.newTab, in: workspace.id))
 
     case .focusTerminal:
         guard let workspace = state.selectedWorkspace else {
@@ -268,7 +268,7 @@ private nonisolated func effect(for effect: TabsEffect) -> WorkspacesEffect {
     case .checkRunningProcess(let tab):
         .checkRunningProcesses(.tab(tab), tabs: [tab])
 
-    case .startSession, .endSession, .focusTerminal:
+    case .startSession, .endSession, .focusTerminal, .checkDirectoryForNewTab:
         .tabs(effect)
     }
 }

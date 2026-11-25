@@ -313,10 +313,10 @@ struct WorkspacesStoreTests {
         sessions.directories[tabID(1, 1)] = "/Users/me/src"
 
         // Any change to the layout saves it, and with it the directories.
-        store.send(.newTab)
+        store.send(.renameWorkspace(1, "Notes"))
 
         #expect(store.state.directory(of: tabID(1, 1)) == "/Users/me/src")
-        #expect(layouts.layout?.workspaces[0].tabs.map(\.directory) == ["/Users/me/src", nil])
+        #expect(layouts.layout?.workspaces[0].tabs.map(\.directory) == ["/Users/me/src"])
     }
 
     @Test func quittingSavesWhereEveryShellIs() {
@@ -349,11 +349,53 @@ struct WorkspacesStoreTests {
         #expect(sessions.startDirectories == [tabID(1, 1): "/Users/me/src"])
     }
 
-    @Test func newTabStartsItsShellWithoutADirectory() {
+    @Test func newTabStartsItsShellWhereTheSelectedTabsShellIs() {
         store.send(.windowAppeared)
         sessions.directories[tabID(1, 1)] = "/Users/me/src"
 
         store.send(.newTab)
+
+        #expect(store.state.workspaces[0].tabs.map(\.id) == [tabID(1, 1), tabID(1, 2)])
+        #expect(sessions.startDirectories == [tabID(1, 2): "/Users/me/src"])
+        #expect(layouts.layout?.workspaces[0].tabs.map(\.directory) == ["/Users/me/src", "/Users/me/src"])
+    }
+
+    @Test func newTabFromTheTabStripStartsThereToo() {
+        store.send(.windowAppeared)
+        sessions.directories[tabID(1, 1)] = "/Users/me/src"
+
+        // What the "+" in the tab strip sends.
+        store.send(.tabs(.newTab, in: 1))
+
+        #expect(sessions.startDirectories == [tabID(1, 2): "/Users/me/src"])
+    }
+
+    @Test func newTabFollowsTheSelectedTabNotTheLastOne() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+        sessions.directories[tabID(1, 1)] = "/Users/me/src"
+        sessions.directories[tabID(1, 2)] = "/tmp"
+        store.send(.tabs(.selectTab(tabID(1, 1)), in: 1))
+
+        store.send(.newTab)
+
+        #expect(sessions.startDirectories[tabID(1, 3)] == "/Users/me/src")
+    }
+
+    @Test func newTabStartsAtHomeWhenTheSelectedTabsShellCannotTell() {
+        store.send(.windowAppeared)
+
+        store.send(.newTab)
+
+        #expect(store.state.workspaces[0].tabs.count == 2)
+        #expect(sessions.startDirectories.isEmpty)
+    }
+
+    @Test func newWorkspaceStartsAtHome() {
+        store.send(.windowAppeared)
+        sessions.directories[tabID(1, 1)] = "/Users/me/src"
+
+        store.send(.addWorkspace)
 
         #expect(sessions.startDirectories.isEmpty)
     }

@@ -57,7 +57,8 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// An action on the tabs of one workspace.
     case tabs(TabsAction, in: Workspace.ID)
 
-    /// Adds a tab to the selected workspace. Without a selected workspace, adds a workspace.
+    /// Adds a tab to the selected workspace, starting where its selected tab's shell is.
+    /// Without a selected workspace, adds a workspace.
     case newTab
 
     /// Gives keyboard focus to the terminal of the selected tab in the selected workspace,

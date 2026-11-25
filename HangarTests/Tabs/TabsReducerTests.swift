@@ -52,6 +52,59 @@ struct TabsReducerTests {
         #expect(effects == [.startSession(tabID(3))])
     }
 
+    @Test func addedTabHasNoDirectorySoItStartsAtHome() {
+        var workspace = makeWorkspace(tabs: [1], selected: 1)
+
+        tabsReduce(workspace: &workspace, action: .addTab)
+
+        #expect(workspace.tabs[1].directory == nil)
+    }
+
+    // MARK: newTab
+
+    @Test func newTabAsksWhereTheSelectedTabsShellIsAndAddsNothingYet() {
+        var workspace = makeWorkspace(tabs: [1, 2], selected: 2)
+        let before = workspace
+
+        let effects = tabsReduce(workspace: &workspace, action: .newTab)
+
+        #expect(workspace == before)
+        #expect(effects == [.checkDirectoryForNewTab(tabID(2))])
+    }
+
+    @Test func newTabWithoutASelectedTabIsAddedAtOnceAtHome() {
+        var workspace = makeWorkspace(tabs: [], selected: nil)
+
+        let effects = tabsReduce(workspace: &workspace, action: .newTab)
+
+        #expect(numbers(of: workspace) == [1])
+        #expect(workspace.tabs[0].directory == nil)
+        #expect(effects == [.startSession(tabID(1))])
+    }
+
+    @Test func newTabStartsInTheDirectoryThatWasFound() {
+        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+
+        let effects = tabsReduce(workspace: &workspace, action: .newTabDirectoryChecked("/Users/me/src"))
+
+        #expect(numbers(of: workspace) == [1, 2, 3])
+        #expect(workspace.tabs[2].directory == "/Users/me/src")
+        #expect(workspace.selectedTab == tabID(3))
+        #expect(effects == [.startSession(tabID(3))])
+    }
+
+    @Test func newTabStartsAtHomeWhenTheDirectoryIsNotKnown() {
+        var workspace = makeWorkspace(tabs: [1], selected: 1)
+
+        let effects = tabsReduce(workspace: &workspace, action: .newTabDirectoryChecked(nil))
+
+        #expect(numbers(of: workspace) == [1, 2])
+        #expect(workspace.tabs[1].directory == nil)
+        #expect(effects == [.startSession(tabID(2))])
+    }
+
+    // MARK: addTab, numbering
+
     @Test func addingTabNeverReusesTheNumberOfAClosedOne() {
         var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
 
