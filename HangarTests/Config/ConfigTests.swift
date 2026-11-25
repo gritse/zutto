@@ -141,6 +141,39 @@ struct ConfigTests {
         #expect(config.unreadableSettings == ["window-title = path"])
     }
 
+    // MARK: mouse-scroll-multiplier
+
+    @Test func scrollingFollowsGhosttyWithoutAConfig() {
+        #expect(Config().scrollMultiplier == ScrollMultiplier(precision: 1, discrete: 3))
+    }
+
+    @Test(arguments: [
+        ("2", ScrollMultiplier(precision: 2, discrete: 2)),
+        ("precision:0.5,discrete:5", ScrollMultiplier(precision: 0.5, discrete: 5)),
+        ("discrete: 6 , precision: 2", ScrollMultiplier(precision: 2, discrete: 6)),
+        ("Discrete:4", ScrollMultiplier(precision: 1, discrete: 4)),
+        ("precision:0.25", ScrollMultiplier(precision: 0.25, discrete: 3)),
+    ])
+    func scrollMultiplierIsRead(value: String, expected: ScrollMultiplier) {
+        #expect(Config(values: ["mouse-scroll-multiplier": [value]]).scrollMultiplier == expected)
+    }
+
+    @Test(arguments: [
+        ("0", ScrollMultiplier(precision: 0.01, discrete: 0.01)),
+        ("discrete:20000", ScrollMultiplier(precision: 1, discrete: 10_000)),
+    ])
+    func scrollMultiplierOutsideItsRangeIsMovedToTheNearestEnd(value: String, expected: ScrollMultiplier) {
+        #expect(Config(values: ["mouse-scroll-multiplier": [value]]).scrollMultiplier == expected)
+    }
+
+    @Test(arguments: ["fast", "discrete", "wheel:3", "discrete:many"])
+    func unreadableScrollMultiplierKeepsItsDefaultAndIsReported(value: String) {
+        let config = Config(values: ["mouse-scroll-multiplier": [value]])
+
+        #expect(config.scrollMultiplier == ScrollMultiplier())
+        #expect(config.unreadableSettings == ["mouse-scroll-multiplier = \(value)"])
+    }
+
     // MARK: window-show-toolbar
 
     @Test func windowHasNoToolbarWithoutAConfig() {

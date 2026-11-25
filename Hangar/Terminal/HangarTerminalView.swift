@@ -77,6 +77,14 @@ final class HangarTerminalView: LocalProcessTerminalView {
         font = config.font
         fontSmoothing = config.fontThicken
 
+        // Scrolling and the pointer work as in Ghostty. On a Retina display Ghostty's
+        // trackpad distance equals SwiftTerm's at the same multiplier: Ghostty doubles the
+        // trackpad's points but divides them by a cell height in pixels.
+        scrollSensitivity = config.scrollMultiplier.precision
+        discreteScrollMultiplier = config.scrollMultiplier.discrete
+        limitsWheelReports = false
+        pointsWithArrowWhileReportingMouse = true
+
         // Every color is set even when the config leaves it out, so nothing is
         // left over from the previous theme after a light/dark switch.
         installColors(config.palette)

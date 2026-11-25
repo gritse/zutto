@@ -77,6 +77,13 @@ nonisolated struct Config: Equatable, Sendable {
     /// the sidebar then has the button that adds a workspace at its bottom.
     var showsToolbar: Bool { bool("window-show-toolbar", default: false) }
 
+    /// How far the trackpad and the mouse wheel scroll, from `mouse-scroll-multiplier`.
+    /// Ghostty's defaults, 1 for precise devices and 3 lines a wheel notch, when it is not
+    /// given or cannot be read.
+    var scrollMultiplier: ScrollMultiplier {
+        string("mouse-scroll-multiplier").flatMap(ScrollMultiplier.init) ?? ScrollMultiplier()
+    }
+
     // MARK: Values that could not be read
 
     /// The settings with a value this version does not understand, as `key = value`. Each
@@ -105,6 +112,10 @@ nonisolated struct Config: Equatable, Sendable {
 
         if let value = string("window-title"), WindowTitle(rawValue: value.lowercased()) == nil {
             unreadable.append("window-title = \(value)")
+        }
+
+        if let value = string("mouse-scroll-multiplier"), ScrollMultiplier(value) == nil {
+            unreadable.append("mouse-scroll-multiplier = \(value)")
         }
 
         return unreadable
