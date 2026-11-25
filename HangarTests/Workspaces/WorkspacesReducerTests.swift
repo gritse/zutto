@@ -79,6 +79,44 @@ struct WorkspacesReducerTests {
         #expect(state.workspaces.map(\.id) == [1, 2, 4])
     }
 
+    @Test func addingWorkspaceTitlesItWithTheLowestNumberNoOpenWorkspaceHas() {
+        var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 1)
+
+        state.workspaces.remove(at: 1)
+
+        expect(.addWorkspace, on: &state, effects: [.tabs(.startSession(tabID(4, 1)))]) { state in
+            var workspace = Workspace.sample(id: 4, tabs: [1], selected: 1)
+
+            workspace.number = 2
+
+            state.workspaces.append(workspace)
+            state.selection = 4
+            state.createdCount = 4
+        }
+
+        #expect(state.workspaces.map(\.title) == ["Workspace 1", "Workspace 3", "Workspace 2"])
+    }
+
+    @Test func addingWorkspaceToAnEmptyWindowStartsTheTitlesOverAtOne() {
+        var state = WorkspacesState.sample(ids: [], selection: nil)
+
+        state.createdCount = 99
+
+        workspacesReduce(state: &state, action: .addWorkspace)
+
+        #expect(state.workspaces.map(\.id) == [100])
+        #expect(state.workspaces.map(\.title) == ["Workspace 1"])
+    }
+
+    @Test func addingWorkspaceSkipsTheNumberOfARenamedOne() {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        workspacesReduce(state: &state, action: .renameWorkspace(1, "Build server"))
+        workspacesReduce(state: &state, action: .addWorkspace)
+
+        #expect(state.workspaces.map(\.title) == ["Workspace 1", "Workspace 2"])
+    }
+
     @Test func addingWorkspaceGivesItOneSelectedTabAndStartsItsSession() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 

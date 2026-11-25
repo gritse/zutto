@@ -135,7 +135,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
     case .addWorkspace:
         state.createdCount += 1
 
-        var workspace = Workspace(id: state.createdCount, title: Workspace.defaultTitle(for: state.createdCount))
+        var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber)
 
         // A new workspace starts with one tab.
         let effects = tabsReduce(workspace: &workspace, config: state.config, action: .addTab)

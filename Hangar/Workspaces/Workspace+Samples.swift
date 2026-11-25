@@ -19,7 +19,7 @@ nonisolated extension Workspace {
     static func sample(id: ID = 1, tabs numbers: [Int] = [], selected: Int? = nil) -> Workspace {
         Workspace(
             id: id,
-            title: "Workspace \(id)",
+            number: id,
             tabs: numbers.map { WorkspaceTab(id: WorkspaceTab.ID(workspace: id, number: $0)) },
             selectedTab: selected.map { WorkspaceTab.ID(workspace: id, number: $0) },
             createdTabCount: numbers.max() ?? 0

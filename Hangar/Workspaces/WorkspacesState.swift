@@ -12,7 +12,7 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// Whether the sidebar is out of sight, leaving the whole window to the workspace.
     var isSidebarHidden = false
 
-    /// How many workspaces the window has created so far. New ids and titles are numbered from it.
+    /// How many workspaces the window has created so far. New ids are numbered from it.
     var createdCount = 0
 
     /// The settings for the current appearance. Defaults until they are loaded.
@@ -45,6 +45,15 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
 
     var selectedWorkspace: Workspace? {
         selectedIndex.map { workspaces[$0] }
+    }
+
+    /// The lowest number no open workspace has, which the next workspace's default title
+    /// takes. A renamed workspace keeps its number, so clearing its name never gives two
+    /// workspaces the same title.
+    var freeWorkspaceNumber: Int {
+        let taken = Set(workspaces.map(\.number))
+
+        return (1...).first { !taken.contains($0) } ?? 1
     }
 
     /// Whether the selected workspace shows its tab strip, which the settings can take

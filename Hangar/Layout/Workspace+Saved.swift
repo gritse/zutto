@@ -11,6 +11,7 @@ nonisolated extension Workspace {
     func saved(withDirectories: Bool) -> SavedWorkspace {
         SavedWorkspace(
             id: id,
+            number: number == id ? nil : number,
             name: name,
             tabs: tabs.map { tab in
                 SavedTab(number: tab.id.number, name: tab.name, directory: withDirectories ? tab.directory : nil)
@@ -39,7 +40,7 @@ nonisolated extension Workspace {
 
         self.init(
             id: saved.id,
-            title: Workspace.defaultTitle(for: saved.id),
+            number: saved.number ?? saved.id,
             name: saved.name,
             tabs: tabs,
             selectedTab: selected?.id,

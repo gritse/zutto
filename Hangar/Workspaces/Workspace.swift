@@ -9,8 +9,9 @@ import Foundation
 nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     let id: Int
 
-    /// The default title, "Workspace N".
-    var title: String
+    /// The N in its default title, "Workspace N". Unlike the id, a number is handed out
+    /// again once no open workspace has it.
+    var number: Int
 
     /// The name the person gave it, if they renamed it.
     var name: String?
@@ -21,6 +22,11 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
 
     /// How many tabs this workspace has created so far. New tab ids are numbered from it.
     var createdTabCount = 0
+
+    /// The title the workspace has until the person names it.
+    var title: String {
+        String(localized: "Workspace \(number)")
+    }
 
     /// What the workspace is called on screen: the person's name, or else the default title.
     var displayName: String {
@@ -42,10 +48,5 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
         let tab = tabs[index]
 
         return tab.label ?? tab.fallbackLabel(position: index + 1, isNumbered: numbersTabs)
-    }
-
-    /// The title a workspace has until the person names it.
-    static func defaultTitle(for id: ID) -> String {
-        String(localized: "Workspace \(id)")
     }
 }

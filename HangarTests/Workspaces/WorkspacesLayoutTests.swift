@@ -136,6 +136,38 @@ struct WorkspacesLayoutTests {
         #expect(state.workspaces[1].createdTabCount == 4)
     }
 
+    @Test func workspaceNumberedApartFromItsIdKeepsItsNumber() {
+        var state = WorkspacesState.sample(ids: [7], selection: 7)
+
+        state.workspaces[0].number = 2
+
+        #expect(state.layout.workspaces.map(\.number) == [2])
+
+        let layout = state.layout
+
+        state = WorkspacesState()
+
+        workspacesReduce(state: &state, action: .layoutLoaded(layout))
+
+        #expect(state.workspaces.map(\.title) == ["Workspace 2"])
+    }
+
+    @Test func workspaceSavedWithoutANumberIsNumberedAfterItsId() {
+        var state = WorkspacesState()
+
+        workspacesReduce(state: &state, action: .layoutLoaded(makeLayout()))
+
+        #expect(state.workspaces.map(\.number) == [2, 5])
+    }
+
+    @Test func newWorkspaceAfterRestoringTakesTheLowestFreeNumber() {
+        var state = makeRestoredState()
+
+        workspacesReduce(state: &state, action: .addWorkspace)
+
+        #expect(state.workspaces.map(\.title) == ["Workspace 2", "Workspace 5", "Workspace 1"])
+    }
+
     @Test func selectionThatPointsAtNothingMovesToTheFirst() {
         var layout = makeLayout()
         var state = WorkspacesState()

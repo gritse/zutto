@@ -45,7 +45,7 @@ struct WorkspaceRow: View {
 
 #Preview("Named") {
     WorkspaceRow(
-        workspace: Workspace(id: 1, title: "Workspace 1", name: "Build server"),
+        workspace: Workspace(id: 1, number: 1, name: "Build server"),
         isRenaming: .constant(false),
         rename: { _ in },
         renameEnded: {},
