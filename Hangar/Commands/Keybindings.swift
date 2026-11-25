@@ -76,6 +76,12 @@ nonisolated struct Keybindings: Equatable, Sendable {
         strokes[command]
     }
 
+    /// The keys that select the tab at a position in the strip, counted from 1: the keys
+    /// of "go to tab N", or for the last tab without them, the keys of "last tab".
+    func stroke(forTabAt position: Int, isLast: Bool) -> KeyStroke? {
+        strokes[.goToTab(position)] ?? (isLast ? strokes[.lastTab] : nil)
+    }
+
     /// The text a key press types into the shell, or `nil` when the keys are not bound to text.
     func text(for stroke: KeyStroke) -> String? {
         texts[stroke]

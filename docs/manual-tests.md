@@ -140,6 +140,12 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | T-13 | Give workspace 1 three tabs and select the second. Switch to workspace 2 and back. | Workspace 1 still has its three tabs with the second selected.                |
 | T-14 | Open four tabs, select the last. Look at the strip in light and in dark mode. | Tabs share the full width equally. The selected tab is a lighter, raised capsule. A thin divider sits between two unselected neighbors and nowhere else. |
 | T-15 | Check the File menu.                                                   | It has "New Tab ⌘T", "New Workspace ⌘N", "Close Tab ⌘W", "Close Workspace ⌥⌘W" and "Close Window ⇧⌘W".|
+| T-16 | Look at the "+" at the end of the tab strip, in light and in dark mode. | A glass circle as tall as the strip, like the "+" beside Finder's tab bar. It reacts when the pointer presses it. |
+| T-17 | Open four tabs and look at their trailing edges.                       | Each tab shows the keys that select it: ⌘1 to ⌘4. The hint is as bright as the tab's label. |
+| T-18 | Open ten tabs.                                                         | Tabs 1 to 8 show ⌘1 to ⌘8, the ninth shows nothing, and the last shows ⌘9.                 |
+| T-19 | Move the pointer over a tab with a hint.                               | The close button appears at the leading edge; the hint stays at the trailing edge.          |
+| T-20 | Add `keybind = ctrl+2=goto_tab:2` to the config and press ⇧⌘,.         | The second tab shows ⌃2. With `keybind = cmd+2=unbind` instead, it shows no hint.           |
+| T-21 | Make the window narrow with many tabs open.                            | Labels shorten; hints and labels do not overlap.                                            |
 
 ## Keyboard
 

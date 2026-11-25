@@ -21,6 +21,7 @@ struct WorkspaceView: View {
                 tabs: workspace.tabs,
                 selection: workspace.selectedTab,
                 isNumbered: config.numbersTabs,
+                keybindings: config.keybindings,
                 send: send
             )
 

@@ -15,7 +15,13 @@ struct TabStrip: View {
     /// the directory its shell is in.
     var isNumbered = true
 
+    /// Which keys select a tab, to show them at the tab's trailing edge.
+    var keybindings = Keybindings()
+
     let send: (TabsAction) -> Void
+
+    /// How tall the strip is: a tab and the space around it. The "+" is a circle of that size.
+    private static let height: CGFloat = 28
 
     /// The tab whose rename popover is open.
     @State private var renaming: WorkspaceTab.ID?
@@ -27,6 +33,7 @@ struct TabStrip: View {
                     TabStripItem(
                         tab: tab,
                         fallbackLabel: tab.fallbackLabel(position: index + 1, isNumbered: isNumbered),
+                        shortcutHint: shortcutHint(at: index),
                         isSelected: tab.id == selection,
                         showsDivider: showsDivider(after: index),
                         isRenaming: $renaming[is: tab.id],
@@ -45,15 +52,17 @@ struct TabStrip: View {
                 send(.moveTabs(ids, before: target))
             }
 
-            Button("New Tab", systemImage: "plus") {
+            NewTabButton(diameter: Self.height) {
                 send(.newTab)
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.circle)
-            .labelStyle(.iconOnly)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
+    }
+
+    /// The keys that select the tab at `index`, written out, or `nil` when no key does.
+    private func shortcutHint(at index: Int) -> String? {
+        keybindings.stroke(forTabAt: index + 1, isLast: index == tabs.indices.last)?.symbols
     }
 
     /// A divider separates two neighboring tabs only when neither of them is the selected one.

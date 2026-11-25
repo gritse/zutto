@@ -107,6 +107,40 @@ struct KeybindingsTests {
         #expect(keybindings[.toggleSidebar] == stroke("cmd+k"))
     }
 
+    // MARK: The keys that select a tab
+
+    @Test func tabIsSelectedByTheKeysOfItsPosition() {
+        let keybindings = Keybindings()
+
+        #expect(keybindings.stroke(forTabAt: 1, isLast: false) == stroke("cmd+1"))
+        #expect(keybindings.stroke(forTabAt: 8, isLast: false) == stroke("cmd+8"))
+    }
+
+    @Test func lastTabWithAPositionKeepsTheKeysOfItsPosition() {
+        #expect(Keybindings().stroke(forTabAt: 4, isLast: true) == stroke("cmd+4"))
+    }
+
+    @Test func lastTabPastTheNumberedOnesHasTheKeysOfLastTab() {
+        #expect(Keybindings().stroke(forTabAt: 12, isLast: true) == stroke("cmd+9"))
+    }
+
+    @Test func tabPastTheNumberedOnesThatIsNotLastHasNoKeys() {
+        #expect(Keybindings().stroke(forTabAt: 9, isLast: false) == nil)
+    }
+
+    @Test func movedKeysOfAPositionAreTheOnesShown() {
+        let keybindings = Keybindings(lines: ["ctrl+2=goto_tab:2"])
+
+        #expect(keybindings.stroke(forTabAt: 2, isLast: false) == stroke("ctrl+2"))
+    }
+
+    @Test func positionWithoutKeysFallsBackToLastTabOnlyWhenItIsLast() {
+        let keybindings = Keybindings(lines: ["cmd+2=unbind"])
+
+        #expect(keybindings.stroke(forTabAt: 2, isLast: false) == nil)
+        #expect(keybindings.stroke(forTabAt: 2, isLast: true) == stroke("cmd+9"))
+    }
+
     // MARK: Keys that type into the shell
 
     @Test(arguments: [

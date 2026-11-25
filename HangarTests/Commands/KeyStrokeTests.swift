@@ -77,6 +77,22 @@ struct KeyStrokeTests {
         #expect(KeyStroke(trigger: trigger)?.hasCommandModifier == expected)
     }
 
+    @Test(arguments: [
+        ("cmd+1", "⌘1"),
+        ("cmd+shift+]", "⇧⌘]"),
+        ("cmd+alt+down", "⌥⌘↓"),
+        ("ctrl+tab", "⌃⇥"),
+        ("cmd+shift+ctrl+alt+k", "⌃⌥⇧⌘K"),
+        ("cmd+backspace", "⌘⌫"),
+        ("shift+enter", "⇧↩"),
+        ("cmd+escape", "⌘⎋"),
+        ("ctrl+space", "⌃␣"),
+        ("cmd+left", "⌘←"),
+    ])
+    func strokeIsWrittenTheWayTheMacWritesIt(trigger: String, symbols: String) {
+        #expect(KeyStroke(trigger: trigger)?.symbols == symbols)
+    }
+
     @Test(arguments: ["", "cmd", "cmd+", "cmd+nosuchkey", "f5", "hyper+a", "cmd+a+b"])
     func whatIsNotAKeyStrokeIsRefused(trigger: String) {
         #expect(KeyStroke(trigger: trigger) == nil)
