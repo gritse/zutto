@@ -20,6 +20,7 @@ struct WindowView: View {
             WorkspaceSidebar(store: store)
                 // Without a toolbar the window's title bar stays slim, and ⌘B toggles the sidebar.
                 .toolbar(removing: store.state.config.showsToolbar ? nil : .sidebarToggle)
+                .sidebarStaysThroughWindowResizes()
         } detail: {
             if let workspace = store.state.selectedWorkspace {
                 WorkspaceView(
