@@ -47,10 +47,10 @@ tab comes back with a new shell; what was running in it and what was on screen d
 | P-7  | With several tabs open, close the window with its red button instead of ⌘Q. Launch.     | Everything comes back, the same as after ⌘Q.                                               |
 | P-8  | Run `sleep 300` in two tabs. Press ⌘Q and click "Quit". Launch.                         | Both tabs come back, at a prompt. Quitting did not count as closing them.                  |
 | P-9  | Type `exit` in a tab. Quit, launch.                                                     | That tab does not come back: ending its shell closed it.                                   |
-| P-10 | With "Workspace 1" to "Workspace 3" open, close "Workspace 3". Quit, launch, click "+". | The new workspace is "Workspace 4": a number is not reused after a relaunch either.        |
+| P-10 | With "Workspace 1" to "Workspace 3" open, close "Workspace 2". Quit, launch, click "+". | The new workspace is "Workspace 2": the lowest free number, after a relaunch too.         |
 | P-11 | Open several tabs, then stop the app from Xcode (⌘.) instead of quitting. Launch.       | Everything comes back: the layout is saved as it changes, not only on quit.                |
 | P-12 | Select a restored tab that was not on screen at launch.                                 | It shows one clean prompt at the full width, with no stray characters above it.            |
-| P-13 | Close every workspace. Quit, launch.                                                    | One new workspace with one tab, numbered after the last one that existed.                  |
+| P-13 | Close every workspace. Quit, launch.                                                    | One new workspace with one tab, called "Workspace 1".                                      |
 | P-14 | Quit. Replace the contents of `layout.json` with `broken`, launch.                      | The app starts with "Workspace 1". The broken file is now `layout.unreadable.json` next to it. |
 | P-16 | Quit. Change `"version" : 1` in `layout.json` to `99`, launch, add tabs, quit.           | The app starts with "Workspace 1" and saves nothing: `layout.json` is exactly as it was, and there is no `layout.unreadable.json`. Change the version back afterwards. |
 | P-15 | Quit. Move `layout.json` elsewhere and put a symbolic link to it in its place. Launch, open a tab, quit. | The layout came back. `layout.json` is still a link, and the file it points to holds the new tab. |
@@ -115,12 +115,13 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 
 | ID  | Steps                                                         | Expected                                                                                     |
 |-----|---------------------------------------------------------------|----------------------------------------------------------------------------------------------|
-| W-1 | Click "+" in the toolbar next to the sidebar toggle.          | A workspace with the next number is added at the end and selected. It has one tab with a running shell. |
+| W-1 | Click "+" in the toolbar next to the sidebar toggle.          | A workspace with the lowest number no open workspace has is added at the end and selected. It has one tab with a running shell. |
 | W-2 | Click another workspace.                                      | The pane shows that workspace's tabs and terminal. The window title reads what its selected tab shows. |
 | W-3 | Right-click the selected workspace, choose "Close Workspace". | It is removed. The workspace that took its place is selected, or the last one.               |
 | W-4 | Close an unselected workspace.                                | It is removed. The selection does not change.                                                |
 | W-5 | Close every workspace.                                        | The pane shows "No Workspace Selected". The window stays open.                               |
-| W-6 | Add workspaces after closing some.                            | Numbers are never reused: after closing "Workspace 2", the next new one is not "Workspace 2". |
+| W-6 | With "Workspace 1" to "Workspace 3", close "Workspace 2", then add two workspaces. | The first new one is "Workspace 2", the second "Workspace 4". After closing every workspace, the next one is "Workspace 1" again. |
+| W-10 | Rename "Workspace 1" to `Notes`, add a workspace, then clear the name of `Notes`.   | The new workspace is "Workspace 2", and the cleared one shows "Workspace 1": no two workspaces get the same title. |
 | W-7 | Drag a workspace to another position (macOS 27).              | It moves there. The selection stays on the same workspace.                                   |
 | W-8 | Click the sidebar toggle twice.                               | The sidebar hides, then shows. The terminal reflows to the new width each time.              |
 | W-9 | Open the File menu, then press ⌘N.                            | There is no "New Window" item, and ⌘N opens nothing: the app has one window.                      |
@@ -150,6 +151,28 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | T-19 | Move the pointer over a tab with a hint.                               | The close button appears at the leading edge; the hint stays at the trailing edge.          |
 | T-20 | Add `keybind = ctrl+2=goto_tab:2` to the config and press ⇧⌘,.         | The second tab shows ⌃2. With `keybind = cmd+2=unbind` instead, it shows no hint.           |
 | T-21 | Make the window narrow with many tabs open, and give one tab a long name. | A tab too narrow for its whole label and its hint shows the label alone. Hints and labels never overlap. |
+| T-22 | With three tabs, select the third. Click an unselected tab just above and just below its label, in the strip's grey bar, and at its corner. | Each click selects that tab: the whole of its slot in the bar takes clicks, not only the capsule drawn when selected. |
+| T-23 | Click in the thin gap between two unselected tabs.                     | One of the two is selected. No click on the bar is lost.                                  |
+
+## Title bar and window size
+
+These follow System Settings > Desktop & Dock > "Double-click a window's title bar to".
+The cases assume "Fill" or "Zoom"; with "Minimize" the window goes to the Dock instead,
+and with "Do Nothing" nothing happens.
+
+| ID  | Steps                                                                                   | Expected                                                                                   |
+|-----|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| Z-1 | With one tab (no tab strip), double-click an empty part of the title bar. Double-click it again. | The window fills the screen, then returns to its size before.                      |
+| Z-2 | Open a second tab so the tab strip shows. Repeat Z-1.                                   | The same.                                                                                  |
+| Z-3 | Add `window-show-tab-bar = always`, press ⇧⌘,, and repeat Z-1 with one tab.             | The same.                                                                                  |
+| Z-4 | Double-click exactly on the window title text.                                          | The same as on an empty part.                                                              |
+| Z-5 | Double-click the title bar above the sidebar, clear of the window buttons.              | The same.                                                                                  |
+| Z-6 | Drag the window by the title text, then by an empty part of the title bar.              | The window moves both times.                                                               |
+| Z-7 | Click the red, yellow and green buttons, and double-click a tab.                        | Each does its own thing: double-clicks there do not fill the window.                       |
+| Z-8 | Add `window-show-toolbar = true`, press ⇧⌘,. Double-click an empty part of the toolbar, then its sidebar toggle. | The empty part fills the window. The toggle hides the sidebar and does not fill the window. |
+| Z-9 | With the sidebar shown, choose Window > Fill. Then drag the window by its title bar down from the top of the screen. Repeat three times. | The sidebar stays shown every time. |
+| Z-10 | Fill the window and return it to its size with a title bar double-click, three times. | The sidebar stays shown every time.                                                        |
+| Z-11 | After Z-9, press ⌘B twice, then quit and launch.                                       | ⌘B hides and shows the sidebar, and it comes back shown.                                   |
 
 ## Keyboard
 
@@ -388,3 +411,4 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 | Run date | Section | Passed | Failed IDs | Notes |
 |----------|---------|--------|------------|-------|
 | 2026-11-25 | Scratch folder (H-1 to H-7) | 7 of 7 | none | Run by `hangar-tester`; file checks done by hand. Quit through the menu, not ⌘Q. H-7 was look-only. |
+| 2026-11-25 | T-22, T-23, Z-1, Z-2, Z-4, Z-5, Z-6, Z-9, B-6, R-16 | 10 of 10 | none | Run by Claude through computer use, scratch scheme, while fixing #33 to #37. Z-9 with three cycles. Numbering (P-10, P-13, W-6, W-10) covered by unit tests, not run on screen. |
