@@ -28,7 +28,8 @@ struct TabStrip: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            HStack(spacing: 2) {
+            // The tabs hold the gaps between them, so a click anywhere in the bar lands on one.
+            HStack(spacing: 0) {
                 ForEach(tabs.enumerated(), id: \.element.id) { index, tab in
                     TabStripItem(
                         tab: tab,
@@ -46,7 +47,7 @@ struct TabStrip: View {
                 .reorderableWhereAvailable()
             }
             .frame(maxWidth: .infinity)
-            .padding(2)
+            .padding(.horizontal, TabStripItem.gap / 2)
             .background(.quinary.opacity(tabs.isEmpty ? 0 : 1), in: .capsule)
             .reorderContainerWhereAvailable(for: WorkspaceTab.self) { ids, target in
                 send(.moveTabs(ids, before: target))

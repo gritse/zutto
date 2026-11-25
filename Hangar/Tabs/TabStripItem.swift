@@ -33,6 +33,9 @@ struct TabStripItem: View {
     /// Called when the rename popover has gone away, however it ended.
     let renameEnded: () -> Void
 
+    /// The space between two tabs, and between a tab and the edge of the bar.
+    static let gap: CGFloat = 2
+
     @State private var isHovered = false
 
     var body: some View {
@@ -58,15 +61,19 @@ struct TabStripItem: View {
                 .shadow(color: .black.opacity(0.2), radius: 1, y: 0.5)
                 .opacity(isSelected ? 1 : 0)
         }
+        // The gap around the capsule belongs to the tab, so the whole of its slot in the
+        // bar takes clicks, not only the capsule drawn inside it.
+        .padding(.horizontal, Self.gap / 2)
+        .padding(.vertical, Self.gap)
         .overlay(alignment: .trailing) {
             // Centered in the gap between this tab and the next.
             Rectangle()
                 .fill(.separator)
                 .frame(width: 1, height: 14)
-                .offset(x: 1.5)
+                .offset(x: 0.5)
                 .opacity(showsDivider ? 1 : 0)
         }
-        .contentShape(.capsule)
+        .contentShape(.rect)
         .onTapGesture(perform: select)
         // Alongside the single click, so that selecting does not wait for a second click.
         .simultaneousGesture(TapGesture(count: 2).onEnded { isRenaming = true })
@@ -98,7 +105,7 @@ struct TabStripItem: View {
         WorkspaceTab(id: WorkspaceTab.ID(workspace: 1, number: 3), name: "Deploy", title: "vim"),
     ]
 
-    HStack(spacing: 2) {
+    HStack(spacing: 0) {
         ForEach(tabs.enumerated(), id: \.element.id) { index, tab in
             TabStripItem(
                 tab: tab,
@@ -114,7 +121,7 @@ struct TabStripItem: View {
             )
         }
     }
-    .padding(2)
+    .padding(.horizontal, TabStripItem.gap / 2)
     .background(.quinary, in: .capsule)
     .padding()
     .frame(width: 400)
