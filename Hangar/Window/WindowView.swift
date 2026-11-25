@@ -47,6 +47,7 @@ struct WindowView: View {
         .onWindowCloseButton {
             store.send(.requestCloseWindow)
         }
+        .titlebarDoubleClickFollowsSystemSettings()
         .onAppear {
             // The settings come first, so the first terminal starts with them.
             store.send(.appearanceChanged(isDark: colorScheme == .dark))
