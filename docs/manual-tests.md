@@ -174,6 +174,21 @@ and with "Do Nothing" nothing happens.
 | Z-10 | Fill the window and return it to its size with a title bar double-click, three times. | The sidebar stays shown every time.                                                        |
 | Z-11 | After Z-9, press ⌘B twice, then quit and launch.                                       | ⌘B hides and shows the sidebar, and it comes back shown.                                   |
 
+## Mouse in programs that read it
+
+Programs such as `claude`, `vim` or Herdr can ask the terminal for the mouse ("mouse
+reporting"). The cases below turn it on by hand and show what the program receives with
+`cat -v`. Scrolling and the pointer follow Ghostty.
+
+| ID  | Steps                                                                                   | Expected                                                                                   |
+|-----|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| M-1 | Run `printf '\e[?1000h\e[?1006h'; cat -v`. Turn a mouse wheel one notch down, then up.   | Each notch prints three reports: `^[[<65;…M` down, `^[[<64;…M` up.                          |
+| M-2 | In the same `cat -v`, make one fast trackpad flick.                                     | A long run of reports at once, as many as the lines the flick travelled, not six or so.    |
+| M-3 | In the same `cat -v`, move the pointer over the terminal. Hold Shift, then let go.       | The pointer is an arrow, an I-beam while Shift is down, and an arrow again after.          |
+| M-4 | Press ⌃C, run `printf '\e[?1000l'`, move the pointer over the terminal.                | The pointer is the I-beam again.                                                           |
+| M-5 | Run `claude` in Hangar and in Ghostty with the same font size. Scroll its conversation with the wheel and with the trackpad. | Both scroll about as far for the same movement. |
+| M-6 | Scroll the scrollback of a plain shell with the wheel.                                  | Three lines a notch, as in Ghostty.                                                        |
+
 ## Keyboard
 
 Every command has a menu item and a key. Try each key with the keyboard focus in the
@@ -334,6 +349,9 @@ again. Remove the line afterwards.
 | G-28 | Add `window-title = workspace`, press ⇧⌘,. Select tabs and workspaces, and rename a tab. | The window title is always the name of the selected workspace, whatever the tab is called. |
 | G-29 | With no `window-title` line, add `tab-numbering = true`, press ⇧⌘,. | An unnamed tab without a terminal title gives the window its position number as the title. |
 | G-30 | With no `window-title` line, close every tab of a workspace. | The window title is the workspace's name while it has no tab. |
+| G-31 | Add `mouse-scroll-multiplier = discrete:1`, press ⇧⌘,, repeat M-1.                      | One report a notch.                                                                        |
+| G-32 | Change it to `mouse-scroll-multiplier = 2`, press ⇧⌘,, repeat M-1 and M-6.               | Two reports a notch, and two lines a notch in the scrollback. A trackpad scrolls twice as far as before. |
+| G-33 | Change it to `mouse-scroll-multiplier = fast`, press ⇧⌘,.                               | Scrolling is as with no line (three a notch), and the log names the line.                  |
 
 ## Config and appearance
 
@@ -405,10 +423,16 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
   message on screen.
 - A layout that cannot be read is set aside without a message on screen. The reason is
   in the log (Console, subsystem `com.secfolder.Hangar`).
+- A program cannot choose the pointer with OSC 22, as it can in Ghostty. The pointer is an
+  arrow while the program reads the mouse and the I-beam otherwise.
+- Trackpad scrolling matches Ghostty on a Retina display. On a display that is not
+  Retina, Ghostty scrolls twice as far for the same movement.
 
 ## Results
 
 | Run date | Section | Passed | Failed IDs | Notes |
 |----------|---------|--------|------------|-------|
 | 2026-11-25 | Scratch folder (H-1 to H-7) | 7 of 7 | none | Run by `hangar-tester`; file checks done by hand. Quit through the menu, not ⌘Q. H-7 was look-only. |
+| 2026-11-26 | Mouse in programs that read it | — | none | Checked by the user in daily use: scrolling in `claude` and the pointer work. Cases not run one by one. |
+| 2026-11-26 | M-1 (wheel down), M-3 (without Shift), M-4 | 3 of 3 | none | Run by Claude through computer use, scratch scheme. The pointer was read in the debugger, since screenshots do not show it. |
 | 2026-11-25 | T-22, T-23, Z-1, Z-2, Z-4, Z-5, Z-6, Z-9, B-6, R-16 | 10 of 10 | none | Run by Claude through computer use, scratch scheme, while fixing #33 to #37. Z-9 with three cycles. Numbering (P-10, P-13, W-6, W-10) covered by unit tests, not run on screen. |
