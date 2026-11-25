@@ -90,7 +90,7 @@ final class WorkspacesStore {
     private func execute(_ effect: WorkspacesEffect) {
         switch effect {
         case .tabs(.startSession(let tab)):
-            sessions.start(tab, config: state.config)
+            sessions.start(tab, config: state.config, directory: state.directory(of: tab))
 
         case .tabs(.endSession(let tab)):
             sessions.end(tab)
@@ -109,6 +109,9 @@ final class WorkspacesStore {
 
         case .loadLayout:
             loadLayout()
+
+        case .checkDirectories(let tabs):
+            send(.directoriesChecked(directories(of: tabs)))
 
         case .saveLayout(let layout):
             save(layout)
@@ -140,6 +143,17 @@ final class WorkspacesStore {
             logger.error("\(error.message, privacy: .public)")
             send(.layoutSaveFailed(message: error.message))
         }
+    }
+
+    /// Where the shell of each tab is, for the tabs whose shell can tell.
+    private func directories(of tabs: [WorkspaceTab.ID]) -> [WorkspaceTab.ID: String] {
+        var directories: [WorkspaceTab.ID: String] = [:]
+
+        for tab in tabs {
+            directories[tab] = sessions.currentDirectory(in: tab)
+        }
+
+        return directories
     }
 
     private func checkRunningProcesses(_ target: CloseTarget, tabs: [WorkspaceTab.ID]) {

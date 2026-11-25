@@ -49,7 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
     }
 
-    /// The layout is saved as it changes, so quitting only has to stop the saving.
+    /// The layout is saved as it changes. Quitting saves it once more, with the
+    /// directory every shell is in, and then stops the saving.
     func applicationWillTerminate(_ notification: Notification) {
         store.send(.appWillQuit)
     }

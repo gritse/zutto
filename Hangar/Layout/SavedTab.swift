@@ -11,4 +11,7 @@ nonisolated struct SavedTab: Codable, Equatable, Sendable {
 
     /// The name the person gave it, if they renamed it.
     var name: String?
+
+    /// The directory its shell was in, where the tab's next shell starts.
+    var directory: String?
 }

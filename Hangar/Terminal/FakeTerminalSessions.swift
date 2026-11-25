@@ -19,8 +19,15 @@ final class FakeTerminalSessions: TerminalSessionManaging {
     /// What each tab's shell pretends to be running. A tab that is not listed is idle.
     var runningProcesses: [WorkspaceTab.ID: String] = [:]
 
-    func start(_ tab: WorkspaceTab.ID, config: Config) {
+    /// The directory each tab's shell pretends to be in. A tab that is not listed is unknown.
+    var directories: [WorkspaceTab.ID: String] = [:]
+
+    /// The directory each session was asked to start in, for the tabs that were given one.
+    private(set) var startDirectories: [WorkspaceTab.ID: String] = [:]
+
+    func start(_ tab: WorkspaceTab.ID, config: Config, directory: String?) {
         running.append(tab)
+        startDirectories[tab] = directory
     }
 
     func end(_ tab: WorkspaceTab.ID) {
@@ -37,6 +44,10 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     func runningProcess(in tab: WorkspaceTab.ID) -> String? {
         runningProcesses[tab]
+    }
+
+    func currentDirectory(in tab: WorkspaceTab.ID) -> String? {
+        directories[tab]
     }
 
     func terminal(for tab: WorkspaceTab.ID) -> HangarTerminalView? {

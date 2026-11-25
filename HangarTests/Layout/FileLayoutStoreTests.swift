@@ -88,6 +88,36 @@ final class FileLayoutStoreTests {
         #expect(try store.load() == changed)
     }
 
+    @Test func tabDirectoriesAreSavedAndLoaded() throws {
+        var withDirectory = layout
+
+        withDirectory.workspaces[0].tabs[1].directory = "/Users/me/My Project"
+
+        try store.save(withDirectory)
+
+        #expect(try store.load()?.workspaces[0].tabs.map(\.directory) == [nil, "/Users/me/My Project"])
+    }
+
+    @Test func fileSavedBeforeDirectoriesExistedStillLoads() throws {
+        let older = """
+            {
+              "createdCount" : 1,
+              "selection" : 1,
+              "version" : 1,
+              "workspaces" : [
+                { "createdTabCount" : 1, "id" : 1, "selectedTab" : 1, "tabs" : [ { "number" : 1 } ] }
+              ]
+            }
+            """
+
+        try makeFolder("Hangar")
+        try Data(older.utf8).write(to: file)
+
+        let loaded = try store.load()
+
+        #expect(loaded?.workspaces[0].tabs == [SavedTab(number: 1)])
+    }
+
     // MARK: A file that cannot be read
 
     @Test func damagedFileFailsToLoad() throws {

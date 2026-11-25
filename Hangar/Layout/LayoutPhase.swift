@@ -15,6 +15,9 @@ nonisolated enum LayoutPhase: Equatable, Sendable {
     /// Reading or saving failed. The window carries on, and keeps saving its changes.
     case failed(message: String)
 
+    /// The app is quitting and has asked where every shell is, for one last save.
+    case closing
+
     /// The app is quitting. What is saved stays as it is, whatever still happens.
     case closed
 
@@ -22,7 +25,7 @@ nonisolated enum LayoutPhase: Equatable, Sendable {
     var isSaving: Bool {
         switch self {
         case .loaded, .failed: true
-        case .idle, .closed: false
+        case .idle, .closing, .closed: false
         }
     }
 }

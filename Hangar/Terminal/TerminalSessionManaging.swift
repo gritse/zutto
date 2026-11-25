@@ -10,7 +10,10 @@ protocol TerminalSessionManaging: AnyObject {
     var onAction: (WorkspacesAction) -> Void { get set }
 
     /// Starts a shell for the tab, styled with `config`.
-    func start(_ tab: WorkspaceTab.ID, config: Config)
+    ///
+    /// - Parameter directory: Where the shell starts. `nil`, or a directory that is
+    ///   gone, means the home directory.
+    func start(_ tab: WorkspaceTab.ID, config: Config, directory: String?)
 
     /// Ends the tab's shell and releases its terminal.
     func end(_ tab: WorkspaceTab.ID)
@@ -23,6 +26,10 @@ protocol TerminalSessionManaging: AnyObject {
 
     /// The name of a process the tab's shell is running, or `nil` when the shell is idle.
     func runningProcess(in tab: WorkspaceTab.ID) -> String?
+
+    /// The directory the tab's shell is in, or `nil` when that is not known, for
+    /// example because the shell has not started yet.
+    func currentDirectory(in tab: WorkspaceTab.ID) -> String?
 
     /// The view showing the tab's terminal, while its session is running.
     func terminal(for tab: WorkspaceTab.ID) -> HangarTerminalView?

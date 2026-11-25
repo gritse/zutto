@@ -11,7 +11,7 @@ nonisolated extension Workspace {
         SavedWorkspace(
             id: id,
             name: name,
-            tabs: tabs.map { SavedTab(number: $0.id.number, name: $0.name) },
+            tabs: tabs.map { SavedTab(number: $0.id.number, name: $0.name, directory: $0.directory) },
             selectedTab: selectedTab?.number,
             createdTabCount: createdTabCount
         )
@@ -23,7 +23,11 @@ nonisolated extension Workspace {
     /// is behind a number in use is raised to it, so that number is not handed out twice.
     init(saved: SavedWorkspace) {
         let tabs = saved.tabs.map { tab in
-            WorkspaceTab(id: WorkspaceTab.ID(workspace: saved.id, number: tab.number), name: tab.name)
+            WorkspaceTab(
+                id: WorkspaceTab.ID(workspace: saved.id, number: tab.number),
+                name: tab.name,
+                directory: tab.directory
+            )
         }
 
         let selected = tabs.first { $0.id.number == saved.selectedTab } ?? tabs.first

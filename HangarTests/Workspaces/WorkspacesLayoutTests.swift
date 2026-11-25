@@ -36,6 +36,10 @@ struct WorkspacesLayoutTests {
         )
     }
 
+    private func allTabs(of state: WorkspacesState) -> [WorkspaceTab.ID] {
+        state.allTabs.map(\.id)
+    }
+
     /// The state after `makeLayout()` was brought back.
     private func makeRestoredState() -> WorkspacesState {
         var state = WorkspacesState()
@@ -204,14 +208,15 @@ struct WorkspacesLayoutTests {
         ),
         .tabs(.renameTab(WorkspaceTab.ID(workspace: 5, number: 1), "Logs"), in: 5),
     ])
-    func changeToTheLayoutIsSaved(action: WorkspacesAction) {
+    func changeToTheLayoutStartsASave(action: WorkspacesAction) {
         var state = makeRestoredState()
         let before = state.layout
 
         let effects = workspacesReduce(state: &state, action: action)
 
+        // A save starts with the question where every shell is.
         #expect(state.layout != before)
-        #expect(effects.last == .saveLayout(state.layout))
+        #expect(effects.last == .checkDirectories(allTabs(of: state)))
     }
 
     @Test(arguments: [
@@ -222,7 +227,7 @@ struct WorkspacesLayoutTests {
         .requestCloseWorkspace(2),
         .runningProcessesChecked(target: .workspace(2), processNames: ["claude"]),
     ])
-    func whatLeavesTheLayoutAloneIsNotSaved(action: WorkspacesAction) {
+    func whatLeavesTheLayoutAloneStartsNoSave(action: WorkspacesAction) {
         var state = makeRestoredState()
         let before = state.layout
 
@@ -230,15 +235,16 @@ struct WorkspacesLayoutTests {
 
         #expect(state.layout == before)
         #expect(!effects.contains(.saveLayout(before)))
+        #expect(!effects.contains(.checkDirectories(allTabs(of: state))))
     }
 
-    @Test func changeIsSavedOnceEvenWhenItTakesSeveralSteps() {
+    @Test func changeStartsOneSaveEvenWhenItTakesSeveralSteps() {
         var state = makeRestoredState()
 
         // Adding a workspace also adds its first tab.
         let effects = workspacesReduce(state: &state, action: .addWorkspace)
 
-        #expect(effects == [.tabs(.startSession(tabID(8, 1))), .saveLayout(state.layout)])
+        #expect(effects == [.tabs(.startSession(tabID(8, 1))), .checkDirectories(allTabs(of: state))])
     }
 
     @Test func nothingIsSavedBeforeTheLayoutIsBroughtBack() {
@@ -257,8 +263,17 @@ struct WorkspacesLayoutTests {
         #expect(!effects.contains(.saveLayout(state.layout)))
     }
 
-    @Test func quittingStopsTheSaving() {
+    @Test func quittingAsksWhereEveryShellIsForOneLastSave() {
         var state = makeRestoredState()
+
+        let effects = workspacesReduce(state: &state, action: .appWillQuit)
+
+        #expect(state.layoutPhase == .closing)
+        #expect(effects == [.checkDirectories(allTabs(of: state))])
+    }
+
+    @Test func quittingBeforeTheLayoutWasBroughtBackSavesNothing() {
+        var state = WorkspacesState()
 
         let effects = workspacesReduce(state: &state, action: .appWillQuit)
 
@@ -292,7 +307,7 @@ struct WorkspacesLayoutTests {
 
         let effects = workspacesReduce(state: &state, action: .renameWorkspace(5, "Notes"))
 
-        #expect(effects == [.saveLayout(state.layout)])
+        #expect(effects == [.checkDirectories(allTabs(of: state))])
     }
 
     @Test func failedSaveWhileTheAppQuitsChangesNothing() {
@@ -303,5 +318,79 @@ struct WorkspacesLayoutTests {
         workspacesReduce(state: &state, action: .layoutSaveFailed(message: "disk full"))
 
         #expect(state.layoutPhase == .closed)
+    }
+
+    // MARK: Directories
+
+    @Test func savedDirectoriesComeBack() {
+        var layout = makeLayout()
+        var state = WorkspacesState()
+
+        layout.workspaces[1].tabs[0].directory = "/Users/me/src"
+
+        workspacesReduce(state: &state, action: .layoutLoaded(layout))
+
+        #expect(state.workspaces[1].tabs.map(\.directory) == ["/Users/me/src", nil])
+        #expect(state.directory(of: tabID(5, 4)) == "/Users/me/src")
+    }
+
+    @Test func checkedDirectoriesGoIntoTheStateAndAreSaved() {
+        var state = makeRestoredState()
+
+        let effects = workspacesReduce(
+            state: &state,
+            action: .directoriesChecked([tabID(2, 3): "/tmp", tabID(5, 1): "/Users/me/src"])
+        )
+
+        #expect(state.directory(of: tabID(2, 3)) == "/tmp")
+        #expect(state.directory(of: tabID(5, 1)) == "/Users/me/src")
+        #expect(state.layout.workspaces[1].tabs.map(\.directory) == [nil, "/Users/me/src"])
+        #expect(effects == [.saveLayout(state.layout)])
+    }
+
+    @Test func tabWhoseShellCouldNotTellKeepsItsDirectory() {
+        var layout = makeLayout()
+        var state = WorkspacesState()
+
+        layout.workspaces[0].tabs[0].directory = "/Users/me/src"
+        workspacesReduce(state: &state, action: .layoutLoaded(layout))
+
+        workspacesReduce(state: &state, action: .directoriesChecked([tabID(5, 4): "/tmp"]))
+
+        #expect(state.directory(of: tabID(2, 3)) == "/Users/me/src")
+    }
+
+    @Test func checkedDirectoriesAreSavedEvenWhenNoneChanged() {
+        var state = makeRestoredState()
+
+        // The check was asked for because something else in the layout changed.
+        let effects = workspacesReduce(state: &state, action: .directoriesChecked([:]))
+
+        #expect(effects == [.saveLayout(state.layout)])
+    }
+
+    @Test func lastCheckWhileQuittingIsSavedAndEndsTheSaving() {
+        var state = makeRestoredState()
+
+        state.layoutPhase = .closing
+
+        let effects = workspacesReduce(state: &state, action: .directoriesChecked([tabID(2, 3): "/tmp"]))
+
+        #expect(state.layoutPhase == .closed)
+        #expect(effects == [.saveLayout(state.layout)])
+        #expect(state.layout.workspaces[0].tabs[0].directory == "/tmp")
+    }
+
+    @Test(arguments: [LayoutPhase.idle, .closed])
+    func checkedDirectoriesAreIgnoredOutsideSaving(phase: LayoutPhase) {
+        var state = makeRestoredState()
+
+        state.layoutPhase = phase
+
+        let before = state
+        let effects = workspacesReduce(state: &state, action: .directoriesChecked([tabID(2, 3): "/tmp"]))
+
+        #expect(state == before)
+        #expect(effects.isEmpty)
     }
 }

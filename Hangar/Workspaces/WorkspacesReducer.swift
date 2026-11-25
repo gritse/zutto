@@ -9,7 +9,8 @@ import Foundation
 /// This is the only place the state changes.
 ///
 /// Whatever the action changed in the layout is saved along with it, once the layout of
-/// the last launch has been brought back and until the app quits.
+/// the last launch has been brought back and until the app quits. A save takes two steps:
+/// first the question where every shell is, then, with the answer, the save itself.
 @discardableResult
 nonisolated func workspacesReduce(
     state: inout WorkspacesState,
@@ -20,8 +21,13 @@ nonisolated func workspacesReduce(
 
     var effects = reduce(state: &state, action: action)
 
+    // The answer is saved by its own case, and must not ask the question again.
+    if case .directoriesChecked = action {
+        return effects
+    }
+
     if wasSaving, state.layoutPhase.isSaving, state.layout != layout {
-        effects.append(.saveLayout(state.layout))
+        effects.append(.checkDirectories(state.allTabs.map(\.id)))
     }
 
     return effects
@@ -37,9 +43,15 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return [.loadLayout]
 
     case .appWillQuit:
-        state.layoutPhase = .closed
+        guard state.layoutPhase.isSaving else {
+            state.layoutPhase = .closed
 
-        return []
+            return []
+        }
+
+        state.layoutPhase = .closing
+
+        return [.checkDirectories(state.allTabs.map(\.id))]
 
     case .layoutLoaded(let layout):
         guard state.layoutPhase == .idle else {
@@ -67,6 +79,22 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         state.layoutPhase = .failed(message: message)
 
         return []
+
+    case .directoriesChecked(let directories):
+        switch state.layoutPhase {
+        case .idle, .closed:
+            return []
+
+        case .closing:
+            state.layoutPhase = .closed
+
+        case .loaded, .failed:
+            break
+        }
+
+        setDirectories(directories, in: &state)
+
+        return [.saveLayout(state.layout)]
 
     case .appearanceChanged(let isDark):
         return [.loadConfig(isDark: isDark)]
@@ -206,6 +234,21 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     state.createdCount = max(state.createdCount, workspaces.map(\.id).max() ?? 0)
 
     return state.allTabs.map { .tabs(.startSession($0.id)) }
+}
+
+/// Records where each shell is. A tab whose shell could not tell keeps the directory it had.
+private nonisolated func setDirectories(_ directories: [WorkspaceTab.ID: String], in state: inout WorkspacesState) {
+    for workspace in state.workspaces.indices {
+        for tab in state.workspaces[workspace].tabs.indices {
+            let id = state.workspaces[workspace].tabs[tab].id
+
+            guard let directory = directories[id] else {
+                continue
+            }
+
+            state.workspaces[workspace].tabs[tab].directory = directory
+        }
+    }
 }
 
 /// Closes the target without asking.

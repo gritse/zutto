@@ -306,6 +306,75 @@ struct WorkspacesStoreTests {
         #expect(layouts.layout?.workspaces[0].tabs.map(\.number) == [1, 2])
     }
 
+    // MARK: Directories
+
+    @Test func savingRecordsWhereEveryShellIs() {
+        store.send(.windowAppeared)
+        sessions.directories[tabID(1, 1)] = "/Users/me/src"
+
+        // Any change to the layout saves it, and with it the directories.
+        store.send(.newTab)
+
+        #expect(store.state.directory(of: tabID(1, 1)) == "/Users/me/src")
+        #expect(layouts.layout?.workspaces[0].tabs.map(\.directory) == ["/Users/me/src", nil])
+    }
+
+    @Test func quittingSavesWhereEveryShellIs() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+        sessions.directories[tabID(1, 2)] = "/tmp"
+
+        store.send(.appWillQuit)
+
+        #expect(layouts.layout?.workspaces[0].tabs.map(\.directory) == [nil, "/tmp"])
+        #expect(store.state.layoutPhase == .closed)
+    }
+
+    @Test func restoredTabStartsItsShellInItsSavedDirectory() {
+        layouts.layout = SavedLayout(
+            workspaces: [
+                SavedWorkspace(
+                    id: 1,
+                    tabs: [SavedTab(number: 1, directory: "/Users/me/src"), SavedTab(number: 2)],
+                    selectedTab: 1,
+                    createdTabCount: 2
+                ),
+            ],
+            selection: 1,
+            createdCount: 1
+        )
+
+        store.send(.windowAppeared)
+
+        #expect(sessions.startDirectories == [tabID(1, 1): "/Users/me/src"])
+    }
+
+    @Test func newTabStartsItsShellWithoutADirectory() {
+        store.send(.windowAppeared)
+        sessions.directories[tabID(1, 1)] = "/Users/me/src"
+
+        store.send(.newTab)
+
+        #expect(sessions.startDirectories.isEmpty)
+    }
+
+    @Test func directoryComesBackInANewStore() {
+        store.send(.windowAppeared)
+        sessions.directories[tabID(1, 1)] = "/Users/me/src"
+        store.send(.appWillQuit)
+
+        let relaunchedSessions = FakeTerminalSessions()
+        let relaunched = WorkspacesStore(
+            sessions: relaunchedSessions,
+            configLoader: FixedConfigLoader(),
+            layoutStore: layouts
+        )
+
+        relaunched.send(.windowAppeared)
+
+        #expect(relaunchedSessions.startDirectories == [tabID(1, 1): "/Users/me/src"])
+    }
+
     // MARK: Renaming
 
     @Test func renamingGoesIntoTheState() {

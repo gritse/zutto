@@ -26,6 +26,11 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
         workspaces.flatMap(\.tabs)
     }
 
+    /// The directory the tab's shell was last known to be in.
+    func directory(of tab: WorkspaceTab.ID) -> String? {
+        allTabs.first { $0.id == tab }?.directory
+    }
+
     /// Where the selected workspace sits in `workspaces`.
     var selectedIndex: Int? {
         workspaces.firstIndex { $0.id == selection }

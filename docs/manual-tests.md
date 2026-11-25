@@ -51,6 +51,25 @@ tab comes back with a new shell; what was running in it and what was on screen d
 | P-14 | Quit. Replace the contents of `layout.json` with `broken`, launch.                      | The app starts with "Workspace 1". The broken file is now `layout.unreadable.json` next to it. |
 | P-15 | Quit. Move `layout.json` elsewhere and put a symbolic link to it in its place. Launch, open a tab, quit. | The layout came back. `layout.json` is still a link, and the file it points to holds the new tab. |
 
+### Working directories
+
+A restored tab starts its shell in the directory its last shell was in. The app asks
+the system where each shell is whenever it saves the layout, and once more at quit.
+
+| ID   | Steps                                                                                   | Expected                                                                                   |
+|------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| D-1  | In two tabs, `cd` into two different folders. Quit with ⌘Q, launch.                     | Each tab's prompt is in the folder it was left in (`pwd` shows it).                        |
+| D-2  | `cd /tmp` in a tab. Quit, launch, run `pwd`.                                            | `/private/tmp`: the path comes back with its links resolved.                               |
+| D-3  | `cd` into a folder whose name has spaces and non-ASCII letters. Quit, launch.           | The tab is in that folder.                                                                 |
+| D-4  | `mkdir ~/hangar-gone && cd ~/hangar-gone`. Quit, remove the folder from another terminal, launch. | The tab starts in the home directory. Nothing else is different.                 |
+| D-5  | Open a new tab with ⌘T in a workspace whose tab is in `/tmp`.                           | The new tab starts in the home directory. (Starting it in `/tmp` is a later feature.)      |
+| D-6  | `cd` into a project folder and run `claude`. Ask it to work in a subfolder. Press ⌘Q and click "Quit". Launch. | The tab is in the folder `claude` was started in, not in the subfolder. |
+| D-7  | `cd` into a folder and run `ssh` to another machine. `cd` somewhere there. Quit, launch. | A local shell in the local folder `ssh` was started from. The remote folder is not known.  |
+| D-8  | `cd /tmp`, run `zsh` to start a shell inside the shell, `cd /usr` in it. Quit, launch.  | The tab is in `/private/tmp`: the directory of the tab's own shell, not of the inner one.  |
+| D-9  | `cd` into a folder, then open another tab (so the layout is saved). Stop the app from Xcode (⌘.). Launch. | The first tab is in that folder: the directory was saved with the layout. |
+| D-10 | `cd` into a folder and do nothing else. Stop the app from Xcode (⌘.). Launch.           | The tab is in the directory it had at the last save, not the new one. A `cd` alone saves nothing. |
+| D-11 | `cd` into a folder on a network share. Quit, disconnect from the share's network, launch. | The window appears at once. Within about a second that tab shows a prompt in the home directory. |
+
 ## Sessions
 
 A session is a tab's terminal and its shell. It has to keep running while the tab is not on screen.
@@ -192,7 +211,11 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
   app running without its window.
 - A workspace never takes a terminal's title. It shows the name you gave it, or "Workspace N".
 - Sessions do not survive quitting the app. The workspaces and tabs come back, each tab
-  with a new shell in the home directory; running programs and scrollback do not.
+  with a new shell in the directory of its last one; running programs and scrollback do not.
+- A `cd` on its own does not save the layout. After a crash or a stop from Xcode, a tab
+  can come back in the directory it had at the last change to the layout.
+- A tab remembers the directory of its own shell. A shell started inside it, a program
+  that moves around such as `claude`, and a remote shell under `ssh` do not change it.
 - A layout that cannot be read is set aside without a message on screen. The reason is
   in the log (Console, subsystem `com.secfolder.Hangar`).
 

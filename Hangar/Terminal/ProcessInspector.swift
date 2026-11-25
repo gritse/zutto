@@ -32,6 +32,31 @@ nonisolated enum ProcessInspector {
         return firstChild(of: shell).map(name(of:))
     }
 
+    /// The directory the process is working in, or `nil` when the system will not say:
+    /// the process is gone, or it belongs to someone else.
+    ///
+    /// A shell starts as a copy of this app and only then moves to its directory and
+    /// becomes the shell. Until that has happened the answer is `nil` too, because the
+    /// directory would be the app's, not the shell's.
+    static func currentDirectory(of process: pid_t) -> String? {
+        guard process > 0, executablePath(of: process) != executablePath(of: getpid()) else {
+            return nil
+        }
+
+        var info = proc_vnodepathinfo()
+        let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)
+
+        guard proc_pidinfo(process, PROC_PIDVNODEPATHINFO, 0, &info, size) == size else {
+            return nil
+        }
+
+        let path = withUnsafeBytes(of: info.pvi_cdir.vip_path) { bytes in
+            String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+        }
+
+        return path.hasPrefix("/") ? path : nil
+    }
+
     private static func firstChild(of parent: pid_t) -> pid_t? {
         var children = [pid_t](repeating: 0, count: 16)
 
@@ -48,13 +73,22 @@ nonisolated enum ProcessInspector {
 
     /// The file name of the process's executable, or its process id when the system will not say.
     private static func name(of process: pid_t) -> String {
+        guard let path = executablePath(of: process) else {
+            return String(process)
+        }
+
+        return URL(fileURLWithPath: path).lastPathComponent
+    }
+
+    /// The full path of the process's executable, or `nil` when the system will not say.
+    private static func executablePath(of process: pid_t) -> String? {
         // PROC_PIDPATHINFO_MAXSIZE is 4 * MAXPATHLEN; Swift does not import that macro.
         var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
 
         guard proc_pidpath(process, &path, UInt32(path.count)) > 0 else {
-            return String(process)
+            return nil
         }
 
-        return URL(fileURLWithPath: String(cString: path)).lastPathComponent
+        return String(cString: path)
     }
 }

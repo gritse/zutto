@@ -10,8 +10,8 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// The window came on screen. The first time, it asks for the layout saved by the last launch.
     case windowAppeared
 
-    /// The app is about to quit. From here on nothing is saved, so that whatever
-    /// still closes on the way out is not forgotten.
+    /// The app is about to quit. The layout is saved one last time, and from then on
+    /// nothing is, so that whatever still closes on the way out is not forgotten.
     case appWillQuit
 
     // MARK: Saved layout
@@ -25,6 +25,10 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
 
     /// A change to the layout could not be saved.
     case layoutSaveFailed(message: String)
+
+    /// The answer to "where is every shell?", asked before each save: the directory of
+    /// each tab whose shell could tell. The layout is saved with them.
+    case directoriesChecked([WorkspaceTab.ID: String])
 
     // MARK: Settings
 

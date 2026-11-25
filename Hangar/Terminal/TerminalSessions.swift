@@ -13,7 +13,7 @@ final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTer
 
     private var terminals: [WorkspaceTab.ID: HangarTerminalView] = [:]
 
-    func start(_ tab: WorkspaceTab.ID, config: Config) {
+    func start(_ tab: WorkspaceTab.ID, config: Config, directory: String?) {
         guard terminals[tab] == nil else {
             return
         }
@@ -26,13 +26,36 @@ final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTer
 
         terminals[tab] = terminal
 
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+
+        guard let directory else {
+            startShell(in: terminal, directory: home)
+
+            return
+        }
+
+        // Whether a saved directory is still there can take a while to find out, on a
+        // volume that does not answer. The terminal is on screen meanwhile, without a shell.
+        Task {
+            let directory = await StartDirectory.resolve(directory, fallback: home)
+
+            // The tab may have closed while the check ran.
+            guard terminals[tab] === terminal else {
+                return
+            }
+
+            startShell(in: terminal, directory: directory)
+        }
+    }
+
+    private func startShell(in terminal: HangarTerminalView, directory: String) {
         let shell = getpwuid(getuid()).map { String(cString: $0.pointee.pw_shell) } ?? "/bin/zsh"
 
         // A leading dash in argv[0] makes the shell run as a login shell.
         terminal.startProcess(
             executable: shell,
             execName: "-" + (shell as NSString).lastPathComponent,
-            currentDirectory: FileManager.default.homeDirectoryForCurrentUser.path
+            currentDirectory: directory
         )
     }
 
@@ -69,6 +92,14 @@ final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTer
         }
 
         return ProcessInspector.runningProcess(shell: process.shellPid, descriptor: process.childfd)
+    }
+
+    func currentDirectory(in tab: WorkspaceTab.ID) -> String? {
+        guard let process = terminals[tab]?.process, process.running else {
+            return nil
+        }
+
+        return ProcessInspector.currentDirectory(of: process.shellPid)
     }
 
     func terminal(for tab: WorkspaceTab.ID) -> HangarTerminalView? {

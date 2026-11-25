@@ -19,6 +19,10 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
     /// The title its terminal reported, once it has reported one.
     var title: String?
 
+    /// The directory its shell was in when the app last asked. A tab that comes back
+    /// on the next launch starts its shell there.
+    var directory: String?
+
     /// What the tab is called on screen: the person's name, or else its terminal's title.
     /// A tab with neither shows its position in the strip.
     var label: String? {
