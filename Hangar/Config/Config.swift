@@ -7,14 +7,20 @@ import AppKit
 import IOKit.hidsystem
 import SwiftTerm
 
-/// Terminal settings in Ghostty's `key = value` vocabulary, already read from wherever
-/// they are stored. A setting that was not given falls back to its default.
+/// The settings in Ghostty's `key = value` vocabulary, already read from wherever they
+/// are stored: how the terminal looks, and which keys the commands are on. A setting
+/// that was not given falls back to its default.
 nonisolated struct Config: Equatable, Sendable {
-    /// Every value given for a key, in order: `palette` repeats, other keys use the last one.
+    /// Every value given for a key, in order: `palette` and `keybind` repeat, other keys
+    /// use the last one.
     private let values: [String: [String]]
+
+    /// Which key each command is on: the defaults with every `keybind` line applied.
+    let keybindings: Keybindings
 
     init(values: [String: [String]] = [:]) {
         self.values = values
+        keybindings = Keybindings(lines: values["keybind"] ?? [])
     }
 
     // MARK: Settings

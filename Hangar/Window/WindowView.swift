@@ -16,7 +16,7 @@ struct WindowView: View {
     }
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $store.isSidebarHidden.sidebarVisibility) {
             WorkspaceSidebar(store: store)
         } detail: {
             if let workspace = store.state.selectedWorkspace {

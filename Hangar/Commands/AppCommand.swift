@@ -1,0 +1,101 @@
+//
+//  AppCommand.swift
+//  Hangar
+//
+
+import Foundation
+
+/// Something the person can do from the menu bar or with a key. Every command has a
+/// menu item, a default key, and a name by which a `keybind` line in the config moves it
+/// to another key.
+nonisolated enum AppCommand: Hashable, Sendable {
+    case newTab
+    case newWorkspace
+    case closeTab
+    case closeWorkspace
+    case closeWindow
+    case toggleSidebar
+    case nextTab
+    case previousTab
+
+    /// Selects the tab at a position in the strip, counted from 1.
+    case goToTab(Int)
+
+    case lastTab
+    case nextWorkspace
+    case previousWorkspace
+
+    /// The positions that have a command of their own. The ninth key selects the last
+    /// tab, as in other tabbed Mac apps.
+    static let tabPositions = 1...8
+
+    /// Reads the part of a `keybind` line after the `=`. The names are Ghostty's where
+    /// Ghostty has the command, and Hangar's own for workspaces and the sidebar.
+    init?(configName name: String) {
+        if let command = Self.named[name] {
+            self = command
+
+            return
+        }
+
+        let parts = name.split(separator: ":", maxSplits: 1)
+
+        guard parts.count == 2, parts[0] == "goto_tab",
+              let position = Int(parts[1]), Self.tabPositions.contains(position)
+        else {
+            return nil
+        }
+
+        self = .goToTab(position)
+    }
+
+    private static let named: [String: AppCommand] = [
+        "new_tab": .newTab,
+        "new_workspace": .newWorkspace,
+        "close_tab": .closeTab,
+        "close_workspace": .closeWorkspace,
+        "close_window": .closeWindow,
+        "toggle_sidebar": .toggleSidebar,
+        "next_tab": .nextTab,
+        "previous_tab": .previousTab,
+        "last_tab": .lastTab,
+        "next_workspace": .nextWorkspace,
+        "previous_workspace": .previousWorkspace,
+    ]
+
+    /// What the menu item is called.
+    var title: LocalizedStringResource {
+        switch self {
+        case .newTab: "New Tab"
+        case .newWorkspace: "New Workspace"
+        case .closeTab: "Close Tab"
+        case .closeWorkspace: "Close Workspace"
+        case .closeWindow: "Close Window"
+        case .toggleSidebar: "Toggle Sidebar"
+        case .nextTab: "Select Next Tab"
+        case .previousTab: "Select Previous Tab"
+        case .goToTab(let position): "Select Tab \(position)"
+        case .lastTab: "Select Last Tab"
+        case .nextWorkspace: "Select Next Workspace"
+        case .previousWorkspace: "Select Previous Workspace"
+        }
+    }
+
+    /// What choosing the command sends to the window's store.
+    var action: WorkspacesAction {
+        switch self {
+        case .newTab: .newTab
+        case .newWorkspace: .addWorkspace
+        case .closeTab: .closeTabOrWindow
+        case .closeWorkspace: .requestCloseSelectedWorkspace
+        case .closeWindow: .requestCloseWindow
+        case .toggleSidebar: .toggleSidebar
+        case .nextTab: .tabsOfSelectedWorkspace(.selectNextTab)
+        case .previousTab: .tabsOfSelectedWorkspace(.selectPreviousTab)
+        case .goToTab(let position): .tabsOfSelectedWorkspace(.goToTab(position))
+        case .lastTab: .tabsOfSelectedWorkspace(.selectLastTab)
+        case .nextWorkspace: .selectNextWorkspace
+        case .previousWorkspace: .selectPreviousWorkspace
+        }
+    }
+}

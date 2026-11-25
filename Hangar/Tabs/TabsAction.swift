@@ -23,6 +23,16 @@ nonisolated enum TabsAction: Equatable, Sendable {
     case closeTab(WorkspaceTab.ID)
     case selectTab(WorkspaceTab.ID)
 
+    /// Selects the tab at a position in the strip, counted from 1. A position past the
+    /// last tab selects nothing.
+    case goToTab(Int)
+
+    case selectLastTab
+
+    /// Selects the tab after or before the selected one, wrapping around at the ends.
+    case selectNextTab
+    case selectPreviousTab
+
     /// Moves tabs in front of another one, or to the end when `before` is `nil`.
     case moveTabs([WorkspaceTab.ID], before: WorkspaceTab.ID?)
 

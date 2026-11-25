@@ -44,6 +44,30 @@ nonisolated func tabsReduce(workspace: inout Workspace, action: TabsAction) -> [
 
         return []
 
+    case .goToTab(let position):
+        guard workspace.tabs.indices.contains(position - 1) else {
+            return []
+        }
+
+        workspace.selectedTab = workspace.tabs[position - 1].id
+
+        return []
+
+    case .selectLastTab:
+        workspace.selectedTab = workspace.tabs.last?.id ?? workspace.selectedTab
+
+        return []
+
+    case .selectNextTab:
+        workspace.selectedTab = workspace.tabs.id(steppingFrom: workspace.selectedTab, by: 1)
+
+        return []
+
+    case .selectPreviousTab:
+        workspace.selectedTab = workspace.tabs.id(steppingFrom: workspace.selectedTab, by: -1)
+
+        return []
+
     case .moveTabs(let ids, let target):
         workspace.tabs.move(ids: ids, before: target)
 

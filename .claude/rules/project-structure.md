@@ -16,7 +16,7 @@ Hangar/
 ├── Window/         the window's root view and its close-button hook
 ├── Workspaces/     the window's state: model, state, action, effect, reducer, store, sidebar views
 ├── Closing/        asking before closing a tab or a workspace that is still running something
-├── Commands/       the menu commands and how they reach the window's store
+├── Commands/       the menu commands, the keys they are on, and how they reach the window's store
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, tab strip views
 ├── Terminal/       terminal sessions (protocol, live, fake), the terminal view and its SwiftUI host
 ├── Config/         terminal settings: the value, the loader protocol, file loader, fake

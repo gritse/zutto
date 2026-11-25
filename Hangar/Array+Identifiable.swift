@@ -42,4 +42,21 @@ nonisolated extension Array where Element: Identifiable {
 
         insert(contentsOf: moved, at: index)
     }
+
+    /// The id of the element `offset` places from the selected one, wrapping around at
+    /// both ends. Without a selection it is the first element going forward and the last
+    /// going back. An empty list has none.
+    func id(steppingFrom selection: Element.ID?, by offset: Int) -> Element.ID? {
+        guard !isEmpty else {
+            return nil
+        }
+
+        guard let index = firstIndex(where: { $0.id == selection }) else {
+            return offset < 0 ? last?.id : first?.id
+        }
+
+        let wrapped = ((index + offset) % count + count) % count
+
+        return self[wrapped].id
+    }
 }

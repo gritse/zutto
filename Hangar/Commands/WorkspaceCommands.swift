@@ -5,32 +5,46 @@
 
 import SwiftUI
 
-/// Menu commands for tabs: ⌘T opens one, ⌘W closes one. They replace the system "Close"
-/// item, so that ⇧⌘W closes the window, as in other tabbed Mac apps.
+/// The app's menu commands for tabs, workspaces and the sidebar. Each one is an
+/// `AppCommand`, with a key that the config can change.
+///
+/// The close commands replace the system "Close" item, so that ⌘W closes a tab, ⌥⌘W a
+/// workspace and ⇧⌘W the window.
 struct WorkspaceCommands: Commands {
     @FocusedValue(\.workspacesStore) private var store
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
-            Button("New Tab") {
-                store?.send(.newTab)
-            }
-            .keyboardShortcut("t")
-            .disabled(store == nil)
+            CommandButton(.newTab, store: store)
+            CommandButton(.newWorkspace, store: store)
         }
 
         CommandGroup(replacing: .saveItem) {
-            Button("Close Tab") {
-                store?.send(.closeTabOrWindow)
-            }
-            .keyboardShortcut("w")
-            .disabled(store == nil)
+            CommandButton(.closeTab, store: store)
+            CommandButton(.closeWorkspace, store: store)
+            CommandButton(.closeWindow, store: store)
+        }
 
-            Button("Close Window") {
-                store?.send(.requestCloseWindow)
+        CommandGroup(before: .sidebar) {
+            CommandButton(.toggleSidebar, store: store)
+        }
+
+        CommandGroup(before: .windowList) {
+            CommandButton(.nextTab, store: store)
+            CommandButton(.previousTab, store: store)
+
+            ForEach(AppCommand.tabPositions, id: \.self) { position in
+                CommandButton(.goToTab(position), store: store)
             }
-            .keyboardShortcut("w", modifiers: [.command, .shift])
-            .disabled(store == nil)
+
+            CommandButton(.lastTab, store: store)
+
+            Divider()
+
+            CommandButton(.nextWorkspace, store: store)
+            CommandButton(.previousWorkspace, store: store)
+
+            Divider()
         }
     }
 }

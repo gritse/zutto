@@ -207,6 +207,86 @@ struct TabsReducerTests {
         #expect(effects.isEmpty)
     }
 
+    // MARK: Selecting with the keyboard
+
+    @Test func goingToATabSelectsTheOneAtThatPosition() {
+        var workspace = makeWorkspace(tabs: [4, 7, 9], selected: 4)
+
+        let effects = tabsReduce(workspace: &workspace, action: .goToTab(2))
+
+        // The position counts along the strip from 1; it is not the tab's number.
+        #expect(workspace.selectedTab == tabID(7))
+        #expect(effects.isEmpty)
+    }
+
+    @Test(arguments: [0, 4, 8])
+    func goingToAPositionWithoutATabChangesNothing(position: Int) {
+        var workspace = makeWorkspace(tabs: [4, 7, 9], selected: 4)
+        let before = workspace
+
+        tabsReduce(workspace: &workspace, action: .goToTab(position))
+
+        #expect(workspace == before)
+    }
+
+    @Test func selectingTheLastTabSelectsTheOneAtTheEnd() {
+        var workspace = makeWorkspace(tabs: [4, 7, 9], selected: 4)
+
+        tabsReduce(workspace: &workspace, action: .selectLastTab)
+
+        #expect(workspace.selectedTab == tabID(9))
+    }
+
+    @Test func selectingTheNextTabMovesOneToTheRight() {
+        var workspace = makeWorkspace(tabs: [4, 7, 9], selected: 4)
+
+        tabsReduce(workspace: &workspace, action: .selectNextTab)
+
+        #expect(workspace.selectedTab == tabID(7))
+    }
+
+    @Test func selectingTheNextTabAtTheEndWrapsToTheFirst() {
+        var workspace = makeWorkspace(tabs: [4, 7, 9], selected: 9)
+
+        tabsReduce(workspace: &workspace, action: .selectNextTab)
+
+        #expect(workspace.selectedTab == tabID(4))
+    }
+
+    @Test func selectingThePreviousTabMovesOneToTheLeft() {
+        var workspace = makeWorkspace(tabs: [4, 7, 9], selected: 9)
+
+        tabsReduce(workspace: &workspace, action: .selectPreviousTab)
+
+        #expect(workspace.selectedTab == tabID(7))
+    }
+
+    @Test func selectingThePreviousTabAtTheStartWrapsToTheLast() {
+        var workspace = makeWorkspace(tabs: [4, 7, 9], selected: 4)
+
+        tabsReduce(workspace: &workspace, action: .selectPreviousTab)
+
+        #expect(workspace.selectedTab == tabID(9))
+    }
+
+    @Test func steppingWithOneTabKeepsItSelected() {
+        var workspace = makeWorkspace(tabs: [4], selected: 4)
+
+        tabsReduce(workspace: &workspace, action: .selectNextTab)
+
+        #expect(workspace.selectedTab == tabID(4))
+    }
+
+    @Test(arguments: [TabsAction.selectNextTab, .selectPreviousTab, .selectLastTab, .goToTab(1)])
+    func selectingInAWorkspaceWithoutTabsChangesNothing(action: TabsAction) {
+        var workspace = makeWorkspace(tabs: [], selected: nil)
+        let before = workspace
+
+        tabsReduce(workspace: &workspace, action: action)
+
+        #expect(workspace == before)
+    }
+
     // MARK: moveTabs
 
     @Test func movingTabBeforeAnotherPutsItInFront() {

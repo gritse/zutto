@@ -64,6 +64,22 @@ final class FileConfigLoaderTests {
         #expect(loader.load(isDark: false) == Config(values: ["palette": ["0=#000000", "1=#ff0000"]]))
     }
 
+    @Test func keybindLinesMoveCommandsToOtherKeys() throws {
+        try write(
+            """
+            keybind = cmd+k=toggle_sidebar
+            keybind = ctrl+tab=next_tab
+            """,
+            to: "config"
+        )
+
+        let keybindings = loader.load(isDark: false).keybindings
+
+        #expect(keybindings[.toggleSidebar] == KeyStroke(trigger: "cmd+k"))
+        #expect(keybindings[.nextTab] == KeyStroke(trigger: "ctrl+tab"))
+        #expect(keybindings[.newTab] == KeyStroke(trigger: "cmd+t"))
+    }
+
     @Test func themeIsChosenByAppearance() throws {
         try write("theme = light:Day,dark:Night", to: "config")
         try write("background = #ffffff", to: "themes/Day")

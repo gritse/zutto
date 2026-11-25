@@ -45,6 +45,10 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     case closeWorkspace(Workspace.ID)
     case selectWorkspace(Workspace.ID?)
 
+    /// Selects the workspace after or before the selected one, wrapping around at the ends.
+    case selectNextWorkspace
+    case selectPreviousWorkspace
+
     /// Moves workspaces in front of another one, or to the end when `before` is `nil`.
     case moveWorkspaces([Workspace.ID], before: Workspace.ID?)
 
@@ -52,10 +56,22 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// back into an unnamed workspace.
     case renameWorkspace(Workspace.ID, String)
 
+    // MARK: Sidebar
+
+    /// Hides the sidebar when it shows, and shows it when it is hidden.
+    case toggleSidebar
+
+    /// The sidebar was hidden or shown by the person, with the toolbar button or by dragging.
+    case setSidebarHidden(Bool)
+
     // MARK: Tabs
 
     /// An action on the tabs of one workspace.
     case tabs(TabsAction, in: Workspace.ID)
+
+    /// An action on the tabs of the selected workspace, for a command that does not
+    /// name one. Without a selected workspace it does nothing.
+    case tabsOfSelectedWorkspace(TabsAction)
 
     /// Adds a tab to the selected workspace, starting where its selected tab's shell is.
     /// Without a selected workspace, adds a workspace.
@@ -74,6 +90,10 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// The person asked to close the workspace. If one of its tabs is running a process,
     /// that is confirmed first.
     case requestCloseWorkspace(Workspace.ID)
+
+    /// The person asked to close the selected workspace, with a command that does not
+    /// name one. Without a selected workspace it does nothing.
+    case requestCloseSelectedWorkspace
 
     /// The person asked to close the window. Closing it quits the app, and the app
     /// asks about running processes before it quits.

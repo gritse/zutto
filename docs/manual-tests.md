@@ -138,7 +138,40 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | T-12 | Drag a tab to another position (macOS 27).                             | It moves there and the numbers follow the new order. The selection stays on the same tab. |
 | T-13 | Give workspace 1 three tabs and select the second. Switch to workspace 2 and back. | Workspace 1 still has its three tabs with the second selected.                |
 | T-14 | Open four tabs, select the last. Look at the strip in light and in dark mode. | Tabs share the full width equally. The selected tab is a lighter, raised capsule. A thin divider sits between two unselected neighbors and nowhere else. |
-| T-15 | Check the File menu.                                                   | It has "New Tab ⌘T", "Close Tab ⌘W" and "Close Window ⇧⌘W".                               |
+| T-15 | Check the File menu.                                                   | It has "New Tab ⌘T", "New Workspace ⌘N", "Close Tab ⌘W", "Close Workspace ⌥⌘W" and "Close Window ⇧⌘W".|
+
+## Keyboard
+
+Every command has a menu item and a key. Try each key with the keyboard focus in the
+terminal, which is where it usually is.
+
+| ID   | Steps                                                                                   | Expected                                                                                   |
+|------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| B-1  | Open four tabs. Press ⌘1, ⌘3, ⌘2.                                                       | The first, third and second tab become selected, each with keyboard focus in its terminal. |
+| B-2  | With four tabs, press ⌘9. Then press ⌘7.                                                | ⌘9 selects the last tab. ⌘7 does nothing: there is no seventh tab.                         |
+| B-3  | Press ⇧⌘] repeatedly, past the last tab. Then ⇧⌘[ past the first.                       | The selection moves one tab at a time and wraps around at both ends.                       |
+| B-4  | Open three workspaces. Press ⌥⌘↓ repeatedly, then ⌥⌘↑.                                  | The selection moves down and up the sidebar and wraps around at both ends. The terminal of the selected workspace has keyboard focus. |
+| B-5  | Press ⌘N.                                                                               | A new workspace is added and selected, like the "+" in the toolbar.                        |
+| B-6  | Press ⌘B twice.                                                                         | The sidebar hides, then shows. The terminal reflows each time and keeps keyboard focus.    |
+| B-7  | Hide the sidebar with ⌘B, quit, launch.                                                 | The sidebar is still hidden. ⌘B brings it back.                                            |
+| B-8  | Hide the sidebar with the toolbar button, then press ⌘B.                                | The sidebar shows: the key and the button are the same switch.                             |
+| B-9  | With the sidebar hidden, press ⌥⌘↓ and ⌘N.                                              | The workspace changes, and a new one is added, without the sidebar in view.                |
+| B-10 | Check the File, View and Window menus.                                                  | File has the items of T-15. View has "Toggle Sidebar ⌘B". Window has "Select Next Tab ⇧⌘]", "Select Previous Tab ⇧⌘[", "Select Tab 1" to "Select Tab 8" with ⌘1 to ⌘8, "Select Last Tab ⌘9", "Select Next Workspace ⌥⌘↓" and "Select Previous Workspace ⌥⌘↑". |
+| B-17 | With two workspaces and every shell idle, press ⌥⌘W. Then run `sleep 300` in the remaining one and press ⌥⌘W. | The first press closes the selected workspace at once. The second asks "Close This Workspace?" and names `sleep`. |
+| B-11 | Run `cat` in a tab and press ⌘1, ⇧⌘], ⌘B.                                               | Each key does its command. Nothing is typed into `cat`.                                    |
+
+### Keys from the config
+
+Each case adds lines to `~/.config/hangar/config` and needs a relaunch, because the
+config is read at launch. Remove the lines afterwards.
+
+| ID   | Steps                                                                                   | Expected                                                                                   |
+|------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| B-12 | Add `keybind = cmd+k=toggle_sidebar`. Launch.                                           | ⌘K toggles the sidebar, and the View menu shows ⌘K. ⌘B does nothing.                       |
+| B-13 | Add `keybind = ctrl+tab=next_tab` and `keybind = ctrl+shift+tab=previous_tab`. Launch.  | ⌃⇥ and ⌃⇧⇥ step through the tabs. ⇧⌘] and ⇧⌘[ do nothing.                                  |
+| B-14 | Add `keybind = cmd+b=new_tab`. Launch.                                                  | ⌘B opens a tab. "Toggle Sidebar" has no key in the menu, and ⌘T does nothing.              |
+| B-15 | Add `keybind = cmd+b=unbind`. Launch.                                                   | ⌘B does nothing. "Toggle Sidebar" is still in the View menu, without a key.                |
+| B-16 | Add `keybind = k=new_tab` and `keybind = cmd+k=fly`. Launch, type `k` in the terminal.  | `k` is typed as usual, and ⌘K does nothing. Both lines are ignored and named in the log (Console, subsystem `com.secfolder.Hangar`, category `Config`). |
 
 ## Renaming
 
@@ -227,6 +260,10 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 - A workspace never takes a terminal's title. It shows the name you gave it, or "Workspace N".
 - Sessions do not survive quitting the app. The workspaces and tabs come back, each tab
   with a new shell in the directory of its last one; running programs and scrollback do not.
+- A change to the keys in the config takes effect at the next launch, or when the system
+  switches between light and dark.
+- A `keybind` line moves a command to new keys; the command's old keys stop working.
+  Key sequences, `global:` and the other prefixes, and key tables are not read.
 - A `cd` on its own does not save the layout. After a crash or a stop from Xcode, a tab
   can come back in the directory it had at the last change to the layout.
 - A tab remembers the directory of its own shell. A shell started inside it, a program

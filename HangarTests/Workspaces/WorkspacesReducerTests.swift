@@ -173,6 +173,116 @@ struct WorkspacesReducerTests {
         #expect(state.selectedWorkspace?.id == 2)
     }
 
+    // MARK: Selecting with the keyboard
+
+    @Test func selectingTheNextWorkspaceMovesOneDown() {
+        var state = makeState(ids: [3, 5, 8], selection: 3)
+
+        let effects = workspacesReduce(state: &state, action: .selectNextWorkspace)
+
+        #expect(state.selection == 5)
+        #expect(effects.isEmpty)
+    }
+
+    @Test func selectingTheNextWorkspaceAtTheEndWrapsToTheFirst() {
+        var state = makeState(ids: [3, 5, 8], selection: 8)
+
+        workspacesReduce(state: &state, action: .selectNextWorkspace)
+
+        #expect(state.selection == 3)
+    }
+
+    @Test func selectingThePreviousWorkspaceMovesOneUp() {
+        var state = makeState(ids: [3, 5, 8], selection: 8)
+
+        workspacesReduce(state: &state, action: .selectPreviousWorkspace)
+
+        #expect(state.selection == 5)
+    }
+
+    @Test func selectingThePreviousWorkspaceAtTheStartWrapsToTheLast() {
+        var state = makeState(ids: [3, 5, 8], selection: 3)
+
+        workspacesReduce(state: &state, action: .selectPreviousWorkspace)
+
+        #expect(state.selection == 8)
+    }
+
+    @Test func steppingWithoutASelectionStartsAtTheNearEnd() {
+        var forward = makeState(ids: [3, 5, 8], selection: nil)
+        var backward = forward
+
+        workspacesReduce(state: &forward, action: .selectNextWorkspace)
+        workspacesReduce(state: &backward, action: .selectPreviousWorkspace)
+
+        #expect(forward.selection == 3)
+        #expect(backward.selection == 8)
+    }
+
+    @Test func steppingWithoutWorkspacesChangesNothing() {
+        var state = WorkspacesState()
+
+        workspacesReduce(state: &state, action: .selectNextWorkspace)
+
+        #expect(state == WorkspacesState())
+    }
+
+    // MARK: Sidebar
+
+    @Test func togglingTheSidebarHidesIt() {
+        var state = makeState(ids: [1], selection: 1)
+
+        let effects = workspacesReduce(state: &state, action: .toggleSidebar)
+
+        #expect(state.isSidebarHidden)
+        #expect(effects.isEmpty)
+    }
+
+    @Test func togglingAHiddenSidebarShowsIt() {
+        var state = makeState(ids: [1], selection: 1)
+
+        state.isSidebarHidden = true
+
+        workspacesReduce(state: &state, action: .toggleSidebar)
+
+        #expect(!state.isSidebarHidden)
+    }
+
+    @Test func sidebarHiddenByThePersonGoesIntoTheState() {
+        var state = makeState(ids: [1], selection: 1)
+
+        workspacesReduce(state: &state, action: .setSidebarHidden(true))
+
+        #expect(state.isSidebarHidden)
+    }
+
+    // MARK: tabsOfSelectedWorkspace
+
+    @Test func tabActionWithoutAWorkspaceNamedGoesToTheSelectedOne() {
+        var state = makeState(ids: [1, 2], selection: 2)
+
+        workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
+        workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
+        workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
+
+        workspacesReduce(state: &state, action: .tabsOfSelectedWorkspace(.goToTab(1)))
+
+        #expect(state.workspaces[1].selectedTab == tabID(2, 1))
+        #expect(state.workspaces[0].selectedTab == tabID(1, 1))
+    }
+
+    @Test func tabActionWithoutASelectedWorkspaceDoesNothing() {
+        var state = makeState(ids: [1], selection: nil)
+
+        workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
+
+        let before = state
+        let effects = workspacesReduce(state: &state, action: .tabsOfSelectedWorkspace(.selectLastTab))
+
+        #expect(state == before)
+        #expect(effects.isEmpty)
+    }
+
     // MARK: moveWorkspaces
 
     @Test func movingWorkspaceBeforeAnotherPutsItInFront() {
@@ -420,6 +530,28 @@ struct WorkspacesReducerTests {
 
         let effects = workspacesReduce(state: &state, action: .requestCloseWorkspace(99))
 
+        #expect(effects.isEmpty)
+    }
+
+    @Test func askingToCloseTheSelectedWorkspaceChecksAllItsTabs() {
+        var state = makeStateWithTwoTabs()
+
+        workspacesReduce(state: &state, action: .addWorkspace)
+        workspacesReduce(state: &state, action: .selectWorkspace(1))
+
+        let effects = workspacesReduce(state: &state, action: .requestCloseSelectedWorkspace)
+
+        #expect(state.workspaces.count == 2)
+        #expect(effects == [.checkRunningProcesses(.workspace(1), tabs: [tabID(1, 1), tabID(1, 2)])])
+    }
+
+    @Test func askingToCloseTheSelectedWorkspaceWithoutOneDoesNothing() {
+        var state = makeState(ids: [1], selection: nil)
+        let before = state
+
+        let effects = workspacesReduce(state: &state, action: .requestCloseSelectedWorkspace)
+
+        #expect(state == before)
         #expect(effects.isEmpty)
     }
 

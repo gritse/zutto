@@ -153,6 +153,28 @@ struct WorkspacesStoreTests {
         #expect(store.state.closeConfirmation == CloseConfirmation(target: .workspace(1), processNames: ["claude"]))
     }
 
+    @Test func closeWorkspaceCommandClosesTheSelectedIdleWorkspace() {
+        store.send(.windowAppeared)
+        store.send(.addWorkspace)
+
+        // What ⌥⌘W sends.
+        store.send(AppCommand.closeWorkspace.action)
+
+        #expect(store.state.workspaces.map(\.id) == [1])
+        #expect(sessions.running == [tabID(1, 1)])
+    }
+
+    @Test func closeWorkspaceCommandAsksFirstWhenSomethingIsRunning() {
+        store.send(.windowAppeared)
+        store.send(.addWorkspace)
+        sessions.runningProcesses[tabID(2, 1)] = "claude"
+
+        store.send(AppCommand.closeWorkspace.action)
+
+        #expect(store.state.workspaces.count == 2)
+        #expect(store.state.closeConfirmation == CloseConfirmation(target: .workspace(2), processNames: ["claude"]))
+    }
+
     @Test func askingToCloseTheWindowQuitsWithoutAQuestionOfItsOwn() {
         var quit = false
 
@@ -436,6 +458,45 @@ struct WorkspacesStoreTests {
         store.send(.focusTerminal)
 
         #expect(sessions.focused == [tabID(1, 2)])
+    }
+
+    // MARK: Sidebar
+
+    @Test func sidebarPropertyReadsAndWritesTheState() {
+        store.send(.windowAppeared)
+
+        // What the split view does when the person hides the sidebar.
+        store.isSidebarHidden = true
+
+        #expect(store.state.isSidebarHidden)
+        #expect(store.isSidebarHidden)
+        #expect(layouts.layout?.isSidebarHidden == true)
+    }
+
+    @Test func togglingTheSidebarIsSavedAndComesBack() {
+        store.send(.windowAppeared)
+        store.send(.toggleSidebar)
+
+        let relaunched = WorkspacesStore(
+            sessions: FakeTerminalSessions(),
+            configLoader: FixedConfigLoader(),
+            layoutStore: layouts
+        )
+
+        relaunched.send(.windowAppeared)
+
+        #expect(relaunched.state.isSidebarHidden)
+    }
+
+    @Test func commandFromTheMenuSelectsATabOfTheSelectedWorkspace() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+        store.send(.newTab)
+
+        // What ⌘1 sends.
+        store.send(AppCommand.goToTab(1).action)
+
+        #expect(store.state.selectedWorkspace?.selectedTab == tabID(1, 1))
     }
 
     // MARK: Selection

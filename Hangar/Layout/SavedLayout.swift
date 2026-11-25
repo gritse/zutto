@@ -16,6 +16,9 @@ nonisolated struct SavedLayout: Codable, Equatable, Sendable {
 
     var selection: Workspace.ID?
 
+    /// Whether the sidebar is hidden. Left out while it shows, which is the usual case.
+    var isSidebarHidden: Bool?
+
     /// How many workspaces have been created so far, so a number is never handed out twice.
     var createdCount = 0
 }

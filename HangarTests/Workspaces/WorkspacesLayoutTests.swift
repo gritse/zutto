@@ -198,6 +198,10 @@ struct WorkspacesLayoutTests {
         .selectWorkspace(2),
         .moveWorkspaces([5], before: 2),
         .renameWorkspace(5, "Notes"),
+        .selectPreviousWorkspace,
+        .toggleSidebar,
+        .setSidebarHidden(true),
+        .tabsOfSelectedWorkspace(.selectNextTab),
         .tabs(.addTab, in: 2),
         .tabs(.newTabDirectoryChecked("/tmp"), in: 5),
         .tabs(.closeTab(WorkspaceTab.ID(workspace: 5, number: 1)), in: 5),
@@ -222,6 +226,8 @@ struct WorkspacesLayoutTests {
     @Test(arguments: [
         WorkspacesAction.tabs(.titleChanged(WorkspaceTab.ID(workspace: 5, number: 1), "vim"), in: 5),
         .selectWorkspace(5),
+        .setSidebarHidden(false),
+        .tabsOfSelectedWorkspace(.goToTab(1)),
         .newTab,
         .configLoaded(Config()),
         .focusTerminal,
@@ -319,6 +325,38 @@ struct WorkspacesLayoutTests {
         workspacesReduce(state: &state, action: .layoutSaveFailed(message: "disk full"))
 
         #expect(state.layoutPhase == .closed)
+    }
+
+    // MARK: Sidebar
+
+    @Test func hiddenSidebarIsSavedAndAShownOneIsLeftOut() {
+        var state = makeRestoredState()
+
+        #expect(state.layout.isSidebarHidden == nil)
+
+        state.isSidebarHidden = true
+
+        #expect(state.layout.isSidebarHidden == true)
+    }
+
+    @Test func hiddenSidebarComesBackHidden() {
+        var layout = makeLayout()
+        var state = WorkspacesState()
+
+        layout.isSidebarHidden = true
+
+        workspacesReduce(state: &state, action: .layoutLoaded(layout))
+
+        #expect(state.isSidebarHidden)
+        #expect(state.layout == layout)
+    }
+
+    @Test func layoutSavedBeforeTheSidebarWasKeptComesBackWithItShowing() {
+        var state = WorkspacesState()
+
+        workspacesReduce(state: &state, action: .layoutLoaded(makeLayout()))
+
+        #expect(!state.isSidebarHidden)
     }
 
     // MARK: Directories

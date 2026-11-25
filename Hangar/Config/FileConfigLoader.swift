@@ -4,12 +4,15 @@
 //
 
 import Foundation
+import os
 
 /// Loads settings from a `config` file in Ghostty's `key = value` format.
 ///
 /// A `theme` setting names a file in the `themes` folder next to it, written in the
 /// same format. The config file overrides what the theme sets.
 struct FileConfigLoader: ConfigLoading {
+    private static let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Config")
+
     /// The folder holding `config` and `themes`.
     var directory = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".config/hangar")
 
@@ -24,7 +27,13 @@ struct FileConfigLoader: ConfigLoading {
             themed = Self.read(directory.appending(path: "themes").appending(path: name))
         }
 
-        return Config(values: themed.merging(main) { $0 + $1 })
+        let config = Config(values: themed.merging(main) { $0 + $1 })
+
+        for line in config.keybindings.unreadable {
+            Self.logger.warning("Ignored a keybind line that could not be read: \(line, privacy: .public)")
+        }
+
+        return config
     }
 
     /// Picks the name for the appearance out of `light:Name,dark:Other`; a plain name is used as is.

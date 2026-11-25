@@ -9,6 +9,9 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
 
     var selection: Workspace.ID?
 
+    /// Whether the sidebar is out of sight, leaving the whole window to the workspace.
+    var isSidebarHidden = false
+
     /// How many workspaces the window has created so far. New ids and titles are numbered from it.
     var createdCount = 0
 

@@ -38,30 +38,6 @@ final class WorkspacesStore {
         }
     }
 
-    /// The selected workspace as a property, so a view can bind to it with
-    /// `$store.selection`. Writing it sends an action.
-    var selection: Workspace.ID? {
-        get {
-            state.selection
-        }
-        set {
-            send(.selectWorkspace(newValue))
-        }
-    }
-
-    /// Whether the window is asking to confirm closing something, as a property a view
-    /// can bind to with `$store.isConfirmingClose`. Dismissing the question cancels it.
-    var isConfirmingClose: Bool {
-        get {
-            state.closeConfirmation != nil
-        }
-        set {
-            if !newValue {
-                send(.cancelClose)
-            }
-        }
-    }
-
     /// The terminal of the selected tab, while its session is running.
     var selectedTerminal: HangarTerminalView? {
         guard let tab = state.selectedWorkspace?.selectedTab else {

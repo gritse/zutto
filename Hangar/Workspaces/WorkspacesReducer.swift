@@ -130,6 +130,26 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         return []
 
+    case .selectNextWorkspace:
+        state.selection = state.workspaces.id(steppingFrom: state.selection, by: 1)
+
+        return []
+
+    case .selectPreviousWorkspace:
+        state.selection = state.workspaces.id(steppingFrom: state.selection, by: -1)
+
+        return []
+
+    case .toggleSidebar:
+        state.isSidebarHidden.toggle()
+
+        return []
+
+    case .setSidebarHidden(let isHidden):
+        state.isSidebarHidden = isHidden
+
+        return []
+
     case .moveWorkspaces(let ids, let target):
         state.workspaces.move(ids: ids, before: target)
 
@@ -159,6 +179,13 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         return tabsReduce(workspace: &state.workspaces[index], action: action).map(effect(for:))
 
+    case .tabsOfSelectedWorkspace(let action):
+        guard let workspace = state.selectedWorkspace else {
+            return []
+        }
+
+        return reduce(state: &state, action: .tabs(action, in: workspace.id))
+
     case .newTab:
         guard let workspace = state.selectedWorkspace else {
             return reduce(state: &state, action: .addWorkspace)
@@ -186,6 +213,13 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         }
 
         return [.checkRunningProcesses(.workspace(id), tabs: workspace.tabs.map(\.id))]
+
+    case .requestCloseSelectedWorkspace:
+        guard let workspace = state.selectedWorkspace else {
+            return []
+        }
+
+        return reduce(state: &state, action: .requestCloseWorkspace(workspace.id))
 
     case .requestCloseWindow:
         return [.quit]
@@ -219,6 +253,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 /// With no workspace saved, the window gets its first one.
 private nonisolated func restore(_ layout: SavedLayout?, in state: inout WorkspacesState) -> [WorkspacesEffect] {
     state.createdCount = layout?.createdCount ?? 0
+    state.isSidebarHidden = layout?.isSidebarHidden ?? false
 
     guard let layout, !layout.workspaces.isEmpty else {
         return reduce(state: &state, action: .addWorkspace)
