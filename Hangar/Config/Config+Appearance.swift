@@ -61,8 +61,12 @@ nonisolated extension Config {
 
     // MARK: Padding
 
-    var paddingX: CGFloat { number("window-padding-x") ?? 0 }
-    var paddingY: CGFloat { number("window-padding-y") ?? 0 }
+    /// The space between the terminal's text and the edge of its pane when the config
+    /// gives none, in points. It is Ghostty's default.
+    private static let defaultPadding: CGFloat = 2
+
+    var paddingX: CGFloat { number("window-padding-x") ?? Self.defaultPadding }
+    var paddingY: CGFloat { number("window-padding-y") ?? Self.defaultPadding }
 
     // MARK: Keyboard
 

@@ -304,7 +304,7 @@ again. Remove the line afterwards.
 |-----|-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
 | C-1 | Open several tabs. Switch the system between light and dark appearance.                       | Every terminal takes the theme of the new appearance, including tabs that were not on screen. The padding color follows. |
 | C-2 | Change `font-size` in the config, then switch the system appearance.                          | Terminals use the new size. The config is read again only on an appearance change or at launch.       |
-| C-3 | Quit the app. Rename `~/.config/hangar` to `~/.config/hangar.off`, launch.                    | The app runs with default font and colors. Rename the folder back afterwards.                |
+| C-3 | Quit the app. Rename `~/.config/hangar` to `~/.config/hangar.off`, launch.                    | The app runs with default font and colors, and 2 points of space around the terminal's text. Rename the folder back afterwards. |
 | C-4 | Set `font-family` to a name that is not installed, switch the system appearance.              | Terminals fall back to the system monospaced font.                                           |
 | C-5 | With `macos-option-as-alt = left`: type some words, press left Option+B. Then press right Option+B. | Left Option+B moves the cursor back a word. Right Option+B types the character your keyboard layout gives. |
 

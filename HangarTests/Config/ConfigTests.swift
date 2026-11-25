@@ -3,10 +3,11 @@
 //  HangarTests
 //
 
+import Foundation
 import Testing
 @testable import Hangar
 
-/// The settings that turn a behaviour on or off.
+/// The settings that turn a behaviour on or off, and the padding around the terminal.
 struct ConfigTests {
     @Test func everyBehaviourIsOnWithoutAConfig() {
         let config = Config()
@@ -91,5 +92,26 @@ struct ConfigTests {
 
     @Test func lastValueOfARepeatedSettingWins() {
         #expect(!Config(values: ["tab-numbering": ["true", "false"]]).numbersTabs)
+    }
+
+    // MARK: Padding
+
+    @Test func paddingIsTwoPointsWithoutAConfig() {
+        #expect(Config().paddingX == 2)
+        #expect(Config().paddingY == 2)
+    }
+
+    @Test func paddingFromTheConfigReplacesTheDefaultOnItsAxisOnly() {
+        let config = Config(values: ["window-padding-x": ["10"]])
+
+        #expect(config.paddingX == 10)
+        #expect(config.paddingY == 2)
+    }
+
+    @Test func paddingCanBeTurnedOff() {
+        let config = Config(values: ["window-padding-x": ["0"], "window-padding-y": ["0"]])
+
+        #expect(config.paddingX == 0)
+        #expect(config.paddingY == 0)
     }
 }
