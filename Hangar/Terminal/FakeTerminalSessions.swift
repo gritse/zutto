@@ -6,18 +6,21 @@
 /// Stands in for real terminals in previews and tests: it records what it was asked
 /// to do and starts no shell.
 final class FakeTerminalSessions: TerminalSessionManaging {
+    /// One thing the fake was asked to do.
+    enum Call: Equatable {
+        case start(WorkspaceTab.ID, directory: String?)
+        case end(WorkspaceTab.ID)
+        case apply(Config)
+        case focus(WorkspaceTab.ID)
+        case clear(WorkspaceTab.ID)
+        case showExitMessage(WorkspaceTab.ID, code: Int32?)
+    }
+
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
 
-    /// The tabs whose sessions are running, in the order they were started.
-    private(set) var running: [WorkspaceTab.ID] = []
-
-    private(set) var appliedConfigs: [Config] = []
-
-    /// The tabs whose terminals were given keyboard focus, in order.
-    private(set) var focused: [WorkspaceTab.ID] = []
-
-    /// The tabs whose terminals were cleared, in order.
-    private(set) var cleared: [WorkspaceTab.ID] = []
+    /// Everything the fake was asked to do, in order. A test that compares the whole
+    /// list also says that nothing else happened.
+    private(set) var calls: [Call] = []
 
     /// What each tab's shell pretends to be running. A tab that is not listed is idle.
     var runningProcesses: [WorkspaceTab.ID: String] = [:]
@@ -25,28 +28,28 @@ final class FakeTerminalSessions: TerminalSessionManaging {
     /// The directory each tab's shell pretends to be in. A tab that is not listed is unknown.
     var directories: [WorkspaceTab.ID: String] = [:]
 
-    /// The directory each session was asked to start in, for the tabs that were given one.
-    private(set) var startDirectories: [WorkspaceTab.ID: String] = [:]
-
     func start(_ tab: WorkspaceTab.ID, config: Config, directory: String?) {
-        running.append(tab)
-        startDirectories[tab] = directory
+        calls.append(.start(tab, directory: directory))
     }
 
     func end(_ tab: WorkspaceTab.ID) {
-        running.removeAll { $0 == tab }
+        calls.append(.end(tab))
     }
 
     func apply(_ config: Config) {
-        appliedConfigs.append(config)
+        calls.append(.apply(config))
     }
 
     func focus(_ tab: WorkspaceTab.ID) {
-        focused.append(tab)
+        calls.append(.focus(tab))
     }
 
     func clear(_ tab: WorkspaceTab.ID) {
-        cleared.append(tab)
+        calls.append(.clear(tab))
+    }
+
+    func showExitMessage(in tab: WorkspaceTab.ID, code: Int32?) {
+        calls.append(.showExitMessage(tab, code: code))
     }
 
     func runningProcess(in tab: WorkspaceTab.ID) -> String? {

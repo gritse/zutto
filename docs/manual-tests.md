@@ -167,6 +167,9 @@ terminal, which is where it usually is.
 | B-10 | Check the File, View and Window menus.                                                  | File has the items of T-15. View has "Toggle Sidebar ⌘B". Window has "Select Next Tab ⇧⌘]", "Select Previous Tab ⇧⌘[", "Select Tab 1" to "Select Tab 8" with ⌘1 to ⌘8, "Select Last Tab ⌘9", "Select Next Workspace ⌥⌘↓" and "Select Previous Workspace ⌥⌘↑". |
 | B-17 | With two workspaces and every shell idle, press ⌥⌘W. Then run `sleep 300` in the remaining one and press ⌥⌘W. | The first press closes the selected workspace at once. The second asks "Close This Workspace?" and names `sleep`. |
 | B-11 | Run `cat` in a tab and press ⌘1, ⇧⌘], ⌘B.                                               | Each key does its command. Nothing is typed into `cat`.                                    |
+| B-18 | With one tab in the workspace, open the Window menu. Then open a second tab and look again. | With one tab, "Select Next Tab", "Select Previous Tab" and "Select Tab 2" to "Select Tab 8" are greyed out. With two, the first three of those are available. |
+| B-19 | Close every workspace and open the File, View and Window menus.                          | "Close Workspace", "Clear Screen" and every "Select…" item are greyed out. "New Tab", "New Workspace" and "Toggle Sidebar" are available. |
+| B-20 | With two tabs, run `cat` in one and press ⌘5.                                            | Nothing happens and nothing is typed into `cat`: the key of a greyed-out command does nothing. |
 
 ### Keys that type into the shell
 
@@ -239,6 +242,9 @@ Closing a tab or a workspace, or quitting the app, asks first when a shell in it
 running a process. With every shell idle, it happens at once. Closing the window quits
 the app, so it asks the same question as ⌘Q, once.
 
+A shell that ends closes its tab, unless it ended within a second of starting: that tab
+stays open with a message, so that a broken shell does not make tabs vanish.
+
 | ID   | Steps                                                                              | Expected                                                                                     |
 |------|------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
 | K-1  | In a tab at an idle prompt, click the tab's "×".                                   | The tab closes at once, without a question.                                                  |
@@ -251,6 +257,8 @@ the app, so it asks the same question as ⌘Q, once.
 | K-8  | With the alert open for a tab running `sleep 5`, wait for the sleep to finish, then click "Close". | The tab closes.                                                                  |
 | K-9  | Run `sleep 3; exit` in a tab, press ⌘W at once, and leave the alert open.          | When the shell exits, the tab closes on its own and the alert goes away.                     |
 | K-10 | Type `exit` in a tab.                                                              | The tab closes without a question.                                                           |
+| K-22 | Make new shells end at once, only inside Hangar: add `[[ "$(ps -o comm= -p $PPID)" == *Hangar* ]] && exit 3` as the first line of `~/.zshenv`. Press ⌘T. Remove the line afterwards. | The new tab stays open and reads "The shell ended right after it started, with exit code 3." and that the tab stays open to be read. ⌘W closes it without a question. |
+| K-23 | With that line still in place, quit and launch.                                    | Every restored tab is there, each with the same message. None has vanished.                  |
 | K-11 | Right-click a workspace whose tabs are all idle, choose "Close Workspace".         | The workspace closes at once.                                                                |
 | K-12 | In workspace 1 run `sleep 300` in one tab and `top` in another. In workspace 2 run `vim`. Right-click workspace 1, choose "Close Workspace". | An alert asks "Close This Workspace?" and names `sleep` and `top`, but not `vim`. |
 | K-13 | In that alert click "Cancel", then repeat and click "Close".                       | Cancel keeps the workspace and its processes. Close removes it; the shell count drops by its number of tabs. |

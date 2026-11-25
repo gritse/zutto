@@ -15,6 +15,9 @@ final class HangarTerminalView: LocalProcessTerminalView {
     /// Called when Return is pressed in the terminal: a command may have been entered.
     var returnPressed: () -> Void = {}
 
+    /// When the terminal's shell was started, to tell how long it ran when it ends.
+    var shellStartedAt: ContinuousClock.Instant?
+
     var config: Config? {
         didSet {
             guard let config, config != oldValue else {

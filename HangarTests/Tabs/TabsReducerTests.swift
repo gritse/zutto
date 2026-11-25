@@ -437,7 +437,7 @@ struct TabsReducerTests {
     @Test func shellThatEndedClosesItsTab() {
         var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 2)
 
-        let effects = tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .exited(code: 0)))
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .exited(code: 0, ranFor: .seconds(60))))
 
         #expect(numbers(of: workspace) == [1, 3])
         #expect(workspace.selectedTab == tabID(3))
@@ -447,16 +447,61 @@ struct TabsReducerTests {
     @Test func shellThatEndedWithAnErrorClosesItsTabToo() {
         var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
 
-        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .exited(code: 1)))
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .exited(code: 1, ranFor: .seconds(60))))
 
         #expect(numbers(of: workspace) == [1])
+    }
+
+    @Test func shellThatEndedRightAfterItStartedKeepsItsTabAndSaysSo() {
+        var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 2)
+
+        // Nothing about the tabs changes; the terminal is asked to show a message.
+        expect(
+            .terminal(tabID(2), .exited(code: 127, ranFor: .milliseconds(40))),
+            on: &workspace,
+            effects: [.showExitMessage(tabID(2), code: 127)]
+        )
+    }
+
+    @Test func shellEndedBySignalRightAfterItStartedKeepsItsTabToo() {
+        var workspace = makeWorkspace(tabs: [1], selected: 1)
+
+        expect(
+            .terminal(tabID(1), .exited(code: nil, ranFor: .milliseconds(900))),
+            on: &workspace,
+            effects: [.showExitMessage(tabID(1), code: nil)]
+        )
+    }
+
+    @Test func shellThatRanForASecondClosesItsTab() {
+        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+
+        expect(
+            .terminal(tabID(2), .exited(code: 0, ranFor: .seconds(1))),
+            on: &workspace,
+            effects: [.endSession(tabID(2))]
+        ) { workspace in
+            workspace.tabs.removeLast()
+        }
+    }
+
+    @Test func shellThatEndedAfterAnUnknownTimeClosesItsTab() {
+        var workspace = makeWorkspace(tabs: [1, 2], selected: 1)
+
+        expect(
+            .terminal(tabID(2), .exited(code: 0, ranFor: nil)),
+            on: &workspace,
+            effects: [.endSession(tabID(2))]
+        ) { workspace in
+            workspace.tabs.removeLast()
+        }
     }
 
     @Test func reportFromATerminalWhoseTabIsGoneChangesNothing() {
         var workspace = makeWorkspace(tabs: [1], selected: 1)
         let before = workspace
 
-        let effects = tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(9), .exited(code: nil)))
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(9), .exited(code: nil, ranFor: .seconds(60))))
 
         #expect(workspace == before)
         #expect(effects.isEmpty)

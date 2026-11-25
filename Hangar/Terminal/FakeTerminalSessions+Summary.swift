@@ -1,0 +1,71 @@
+//
+//  FakeTerminalSessions+Summary.swift
+//  Hangar
+//
+
+// Parts of the call log by kind, for tests that look at one thing only.
+
+extension FakeTerminalSessions {
+    /// The tabs whose sessions are running, in the order they were started.
+    var running: [WorkspaceTab.ID] {
+        var running: [WorkspaceTab.ID] = []
+
+        for call in calls {
+            switch call {
+            case .start(let tab, _):
+                running.append(tab)
+
+            case .end(let tab):
+                running.removeAll { $0 == tab }
+
+            default:
+                break
+            }
+        }
+
+        return running
+    }
+
+    /// The directory each session was asked to start in, for the tabs that were given one.
+    var startDirectories: [WorkspaceTab.ID: String] {
+        var directories: [WorkspaceTab.ID: String] = [:]
+
+        for case .start(let tab, let directory) in calls {
+            directories[tab] = directory
+        }
+
+        return directories
+    }
+
+    var appliedConfigs: [Config] {
+        calls.compactMap { call in
+            guard case .apply(let config) = call else {
+                return nil
+            }
+
+            return config
+        }
+    }
+
+    /// The tabs whose terminals were given keyboard focus, in order.
+    var focused: [WorkspaceTab.ID] {
+        calls.compactMap { call in
+            guard case .focus(let tab) = call else {
+                return nil
+            }
+
+            return tab
+        }
+    }
+
+    /// The tabs whose terminals were cleared, in order.
+    var cleared: [WorkspaceTab.ID] {
+        calls.compactMap { call in
+            guard case .clear(let tab) = call else {
+                return nil
+            }
+
+            return tab
+        }
+    }
+}

@@ -108,10 +108,10 @@ struct WorkspacesReducerTests {
     @Test func closingSelectedWorkspaceSelectsTheOneThatTakesItsPlace() {
         var state = makeState(ids: [1, 2, 3], selection: 2)
 
-        workspacesReduce(state: &state, action: .closeWorkspace(2))
-
-        #expect(state.workspaces.map(\.id) == [1, 3])
-        #expect(state.selection == 3)
+        expect(.closeWorkspace(2), on: &state) { state in
+            state.workspaces.remove(at: 1)
+            state.selection = 3
+        }
     }
 
     @Test func closingSelectedLastWorkspaceSelectsTheNewLast() {
@@ -147,9 +147,11 @@ struct WorkspacesReducerTests {
         workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
         workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
 
-        let effects = workspacesReduce(state: &state, action: .closeWorkspace(2))
+        let ended: [WorkspacesEffect] = [.tabs(.endSession(tabID(2, 1))), .tabs(.endSession(tabID(2, 2)))]
 
-        #expect(effects == [.tabs(.endSession(tabID(2, 1))), .tabs(.endSession(tabID(2, 2)))])
+        expect(.closeWorkspace(2), on: &state, effects: ended) { state in
+            state.workspaces.removeLast()
+        }
     }
 
     @Test func closingUnknownWorkspaceChangesNothing() {
@@ -665,11 +667,23 @@ struct WorkspacesReducerTests {
 
         state.closeConfirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
 
-        let effects = workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1, 1), .exited(code: 0)), in: 1))
+        let effects = workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1, 1), .exited(code: 0, ranFor: .seconds(60))), in: 1))
 
         #expect(state.closeConfirmation == nil)
         #expect(state.workspaces[0].tabs.map(\.id) == [tabID(1, 2)])
         #expect(effects == [.tabs(.endSession(tabID(1, 1)))])
+    }
+
+    @Test func shellEndingRightAfterItStartedKeepsTheTabAndAQuestionAboutIt() {
+        var state = makeStateWithTwoTabs()
+
+        state.closeConfirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
+
+        expect(
+            .tabs(.terminal(tabID(1, 1), .exited(code: 1, ranFor: .milliseconds(50))), in: 1),
+            on: &state,
+            effects: [.tabs(.showExitMessage(tabID(1, 1), code: 1))]
+        )
     }
 
     @Test func titleFromATerminalKeepsTheQuestionAboutItsTab() {

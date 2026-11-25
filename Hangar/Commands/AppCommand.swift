@@ -106,4 +106,20 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .reloadConfig: .reloadConfig
         }
     }
+
+    /// Whether choosing the command would do something in this state. A command that
+    /// would do nothing is greyed out in the menu, and its key is left to the terminal.
+    func isEnabled(in state: WorkspacesState) -> Bool {
+        let tabs = state.selectedWorkspace?.tabs ?? []
+
+        return switch self {
+        case .newTab, .newWorkspace, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig: true
+        case .closeWorkspace: state.selectedWorkspace != nil
+        case .clearScreen: state.selectedWorkspace?.selectedTab != nil
+        case .nextTab, .previousTab: tabs.count > 1
+        case .goToTab(let position): tabs.count >= position
+        case .lastTab: !tabs.isEmpty
+        case .nextWorkspace, .previousWorkspace: state.workspaces.count > 1
+        }
+    }
 }

@@ -61,12 +61,48 @@ struct WorkspacesStoreTests {
         #expect(sessions.running == [tabID(2, 1)])
     }
 
+    @Test func openingAndClosingAsksTheTerminalsForExactlyThis() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+        store.send(.addWorkspace)
+        store.send(.closeWorkspace(1))
+
+        // The whole list: nothing else was started, ended, focused or cleared.
+        #expect(sessions.calls == [
+            .start(tabID(1, 1), directory: nil),
+            .start(tabID(1, 2), directory: nil),
+            .start(tabID(2, 1), directory: nil),
+            .end(tabID(1, 1)),
+            .end(tabID(1, 2)),
+        ])
+    }
+
+    @Test func shellThatEndsRightAfterItStartsKeepsItsTabAndShowsAMessage() {
+        store.send(.windowAppeared)
+
+        // What the terminal reports when its shell dies at startup.
+        sessions.onEvent(tabID(1, 1), .exited(code: 127, ranFor: .milliseconds(30)))
+
+        #expect(store.state.workspaces[0].tabs.map(\.id) == [tabID(1, 1)])
+        #expect(sessions.calls == [
+            .start(tabID(1, 1), directory: nil),
+            .showExitMessage(tabID(1, 1), code: 127),
+        ])
+    }
+
+    @Test func layoutStoreIsAskedForExactlyThis() {
+        store.send(.windowAppeared)
+        store.send(.renameWorkspace(1, "Notes"))
+
+        #expect(layouts.calls == [.load, .save(store.state.layout)])
+    }
+
     @Test func shellExitingClosesItsTab() {
         store.send(.windowAppeared)
         store.send(.newTab)
 
         // What the terminal reports when its shell exits.
-        sessions.onEvent(tabID(1, 1), .exited(code: 0))
+        sessions.onEvent(tabID(1, 1), .exited(code: 0, ranFor: .seconds(60)))
 
         #expect(store.state.workspaces[0].tabs.map(\.id) == [tabID(1, 2)])
         #expect(sessions.running == [tabID(1, 2)])
@@ -359,7 +395,7 @@ struct WorkspacesStoreTests {
         store.send(.appWillQuit)
 
         // What the terminal reports when its shell exits.
-        sessions.onEvent(tabID(1, 1), .exited(code: 0))
+        sessions.onEvent(tabID(1, 1), .exited(code: 0, ranFor: .seconds(60)))
 
         #expect(layouts.layout?.workspaces[0].tabs.map(\.number) == [1, 2])
     }

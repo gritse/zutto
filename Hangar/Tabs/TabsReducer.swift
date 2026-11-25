@@ -127,8 +127,14 @@ private nonisolated func closeTab(_ id: WorkspaceTab.ID, in workspace: inout Wor
     return [.endSession(id)]
 }
 
+/// A shell that ends sooner than this after it started did not end because the person
+/// was done with it: something is wrong with the shell or its startup files.
+private nonisolated let earlyExit = Duration.seconds(1)
+
 /// What a report from a tab's terminal means for the tab. A new title or directory is
-/// recorded; a shell that ended closes its tab.
+/// recorded. A shell that ended closes its tab, unless it ended right after it started:
+/// that tab stays open with a message, or a broken shell would make tabs vanish without
+/// a word.
 private nonisolated func apply(
     _ event: TerminalEvent,
     toTab id: WorkspaceTab.ID,
@@ -149,7 +155,11 @@ private nonisolated func apply(
 
         return []
 
-    case .exited:
-        return closeTab(id, in: &workspace)
+    case .exited(let code, let ranFor):
+        guard let ranFor, ranFor < earlyExit else {
+            return closeTab(id, in: &workspace)
+        }
+
+        return [.showExitMessage(id, code: code)]
     }
 }

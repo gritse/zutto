@@ -6,7 +6,8 @@
 import SwiftUI
 
 /// The menu item of one command. It shows the command's title, carries the key the
-/// config gives it, and sends the command's action to the window's store.
+/// config gives it, and sends the command's action to the window's store. It is greyed
+/// out while the command would do nothing.
 struct CommandButton: View {
     let command: AppCommand
 
@@ -25,7 +26,11 @@ struct CommandButton: View {
             Text(command.title)
         }
         .keyboardShortcut(store?.state.config.keybindings[command]?.keyboardShortcut)
-        .disabled(store == nil)
+        .disabled(!isEnabled)
+    }
+
+    private var isEnabled: Bool {
+        store.map { command.isEnabled(in: $0.state) } ?? false
     }
 }
 

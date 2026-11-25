@@ -80,6 +80,9 @@ final class WorkspacesStore {
         case .tabs(.clearScreen(let tab)):
             sessions.clear(tab)
 
+        case .tabs(.showExitMessage(let tab, let code)):
+            sessions.showExitMessage(in: tab, code: code)
+
         case .tabs(.checkDirectoryForNewTab(let tab)):
             send(.tabs(.newTabDirectoryChecked(sessions.currentDirectory(in: tab)), in: tab.workspace))
 

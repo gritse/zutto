@@ -28,6 +28,10 @@ protocol TerminalSessionManaging: AnyObject {
     /// at its prompt draws the prompt again; a full-screen program is left as it is.
     func clear(_ tab: WorkspaceTab.ID)
 
+    /// Says in the tab's terminal that its shell ended right after it started. The
+    /// terminal stays, with what the shell printed above the message.
+    func showExitMessage(in tab: WorkspaceTab.ID, code: Int32?)
+
     /// The name of a process the tab's shell is running, or `nil` when the shell is idle.
     func runningProcess(in tab: WorkspaceTab.ID) -> String?
 

@@ -27,7 +27,7 @@ Hangar/
 └── MiddleClick/    middle-button click support for SwiftUI views
 ```
 
-Tests mirror these folders under `HangarTests/`.
+Tests mirror these folders under `HangarTests/`. Helpers that several test files share are in `HangarTests/Support/`.
 
 The store pieces of a feature (see `architecture.md`) are named after the feature and each gets its own file:
 

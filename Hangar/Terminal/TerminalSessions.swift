@@ -8,7 +8,7 @@ import SwiftTerm
 
 /// Owns the live terminals of one window: one terminal view and login shell per tab.
 /// A terminal stays alive here while its tab is off screen.
-final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTerminalViewDelegate {
+final class TerminalSessions: NSObject, TerminalSessionManaging {
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
 
     private var terminals: [WorkspaceTab.ID: HangarTerminalView] = [:]
@@ -59,6 +59,8 @@ final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTer
 
     private func startShell(in terminal: HangarTerminalView, directory: String) {
         let shell = getpwuid(getuid()).map { String(cString: $0.pointee.pw_shell) } ?? "/bin/zsh"
+
+        terminal.shellStartedAt = .now
 
         // A leading dash in argv[0] makes the shell run as a login shell.
         terminal.startProcess(
@@ -118,6 +120,22 @@ final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTer
         }
     }
 
+    func showExitMessage(in tab: WorkspaceTab.ID, code: Int32?) {
+        guard let terminal = terminals[tab] else {
+            return
+        }
+
+        var message = String(localized: "The shell ended right after it started.")
+
+        if let code {
+            message = String(localized: "The shell ended right after it started, with exit code \(code).")
+        }
+
+        let advice = String(localized: "This tab stays open so that you can read what it printed. Close it when you are done.")
+
+        terminal.feed(text: "\r\n\(message)\r\n\(advice)\r\n")
+    }
+
     func runningProcess(in tab: WorkspaceTab.ID) -> String? {
         guard let process = terminals[tab]?.process, process.running else {
             return nil
@@ -148,28 +166,5 @@ final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTer
 
     func terminal(for tab: WorkspaceTab.ID) -> HangarTerminalView? {
         terminals[tab]
-    }
-
-    // MARK: LocalProcessTerminalViewDelegate
-
-    func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
-
-    func setTerminalTitle(source: LocalProcessTerminalView, title: String) {
-        guard let tab = (source as? HangarTerminalView)?.tabID else {
-            return
-        }
-
-        onEvent(tab, .titleChanged(title))
-    }
-
-    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
-
-    /// A shell that exits closes its tab.
-    func processTerminated(source: TerminalView, exitCode: Int32?) {
-        guard let tab = (source as? HangarTerminalView)?.tabID else {
-            return
-        }
-
-        onEvent(tab, .exited(code: exitCode))
     }
 }

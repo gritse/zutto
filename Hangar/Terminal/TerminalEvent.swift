@@ -12,6 +12,10 @@ nonisolated enum TerminalEvent: Equatable, Sendable {
     /// The shell was found in this directory, shortly after a command was entered.
     case directoryChanged(String)
 
-    /// The shell ended, with this exit code when the system gave one.
-    case exited(code: Int32?)
+    /// The shell ended.
+    ///
+    /// - Parameters:
+    ///   - code: Its exit code, or `nil` when it was ended by a signal.
+    ///   - ranFor: How long it had been running, or `nil` when that is not known.
+    case exited(code: Int32?, ranFor: Duration?)
 }
