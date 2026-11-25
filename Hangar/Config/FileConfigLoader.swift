@@ -33,6 +33,10 @@ struct FileConfigLoader: ConfigLoading {
             Self.logger.warning("Ignored a keybind line that could not be read: \(line, privacy: .public)")
         }
 
+        for setting in config.unreadableSettings {
+            Self.logger.warning("Ignored a setting whose value could not be read: \(setting, privacy: .public)")
+        }
+
         return config
     }
 

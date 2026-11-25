@@ -37,6 +37,58 @@ struct ConfigTests {
         #expect(Config(values: ["tab-numbering": [value]]).numbersTabs == expected)
     }
 
+    @Test(arguments: [("True", true), ("TRUE", true), ("False", false), ("FALSE", false)])
+    func onAndOffAreReadInAnyLetterCase(value: String, expected: Bool) {
+        #expect(Config(values: ["tab-numbering": [value]]).numbersTabs == expected)
+    }
+
+    @Test func neverIsReadInAnyLetterCase() {
+        #expect(!Config(values: ["window-save-state": ["Never"]]).savesWindowState)
+    }
+
+    // MARK: Values that cannot be read
+
+    @Test(arguments: ["flase", "no", "off", "0", "yes"])
+    func mistypedSwitchKeepsItsDefaultAndIsReported(value: String) {
+        let config = Config(values: ["tab-numbering": [value]])
+
+        #expect(config.numbersTabs)
+        #expect(config.unreadableSettings == ["tab-numbering = \(value)"])
+    }
+
+    @Test(arguments: [
+        "font-thicken",
+        "tab-restore-working-directory",
+        "tab-inherit-working-directory",
+        "tab-numbering",
+    ])
+    func everySwitchReportsAValueItCannotRead(key: String) {
+        #expect(Config(values: [key: ["maybe"]]).unreadableSettings == ["\(key) = maybe"])
+    }
+
+    @Test func unknownWindowSaveStateKeepsSavingAndIsReported() {
+        let config = Config(values: ["window-save-state": ["nver"]])
+
+        #expect(config.savesWindowState)
+        #expect(config.unreadableSettings == ["window-save-state = nver"])
+    }
+
+    @Test func readableValuesAreNotReported() {
+        let config = Config(values: [
+            "font-thicken": ["false"],
+            "tab-numbering": ["True"],
+            "tab-inherit-working-directory": ["false"],
+            "window-save-state": ["default"],
+            "font-size": ["14"],
+        ])
+
+        #expect(config.unreadableSettings.isEmpty)
+    }
+
+    @Test func configWithoutSettingsReportsNothing() {
+        #expect(Config().unreadableSettings.isEmpty)
+    }
+
     @Test func lastValueOfARepeatedSettingWins() {
         #expect(!Config(values: ["tab-numbering": ["true", "false"]]).numbersTabs)
     }

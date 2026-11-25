@@ -292,6 +292,8 @@ again. Remove the line afterwards.
 | G-12 | Change `font-size` in the config and press ⇧⌘,.                                         | Every terminal takes the new size at once.                                                 |
 | G-13 | Add `keybind = cmd+j=toggle_sidebar`, press ⇧⌘,.                                        | ⌘J toggles the sidebar and the View menu shows ⌘J, without a relaunch.                     |
 | G-14 | Check the Hangar menu.                                                                  | It has "Reload Configuration ⇧⌘,".                                                         |
+| G-15 | Add `tab-numbering = flase` (a typo), press ⇧⌘,.                                        | Tabs stay numbered. The log names the line (Console, subsystem `com.secfolder.Hangar`, category `Config`). |
+| G-16 | Add `tab-numbering = False`, press ⇧⌘,.                                                | Numbering turns off: `true` and `false` are read in any letter case.                        |
 
 ## Config and appearance
 

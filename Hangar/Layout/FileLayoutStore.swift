@@ -17,7 +17,9 @@ struct FileLayoutStore: LayoutStoring {
     var file = URL.applicationSupportDirectory.appending(path: "Hangar/layout.json")
 
     func load() throws(LayoutError) -> SavedLayout? {
-        let file = target
+        guard let file = target else {
+            throw .inaccessible(reason: Self.endlessLinks)
+        }
 
         guard FileManager.default.fileExists(atPath: file.path) else {
             return nil
@@ -37,7 +39,10 @@ struct FileLayoutStore: LayoutStoring {
     }
 
     func save(_ layout: SavedLayout) throws(LayoutError) {
-        let file = target
+        guard let file = target else {
+            throw .unwritable(reason: Self.endlessLinks)
+        }
+
         let encoder = JSONEncoder()
 
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -55,13 +60,17 @@ struct FileLayoutStore: LayoutStoring {
         }
     }
 
-    /// The file the layout is really kept in: `file`, or what it links to.
-    private var target: URL {
+    private static let endlessLinks = "Its links lead in a circle, or there are too many of them to follow."
+
+    /// The file the layout is really kept in: `file`, or what it links to. `nil` when
+    /// the links do not end in a file within the depth that is followed. Writing then
+    /// would replace a link with a file, so nothing is read and nothing is written.
+    private var target: URL? {
         var url = file
 
-        for _ in 0..<Self.maxLinkDepth {
+        for _ in 0...Self.maxLinkDepth {
             guard let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: url.path) else {
-                break
+                return url
             }
 
             // A relative link is relative to the real folder the link is in.
@@ -69,7 +78,7 @@ struct FileLayoutStore: LayoutStoring {
             url = URL(fileURLWithPath: destination, relativeTo: folder).standardizedFileURL
         }
 
-        return url
+        return nil
     }
 
     private static func read(_ file: URL) throws(LayoutError) -> SavedLayout {

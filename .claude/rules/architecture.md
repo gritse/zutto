@@ -52,7 +52,7 @@ Dependencies point downward only. A view never spawns a process or reads a file.
   ```
 - Derived values (`selectedWorkspace`, `isEmpty`) are computed properties on the State struct, so views stay free of logic.
 - Prefer identity-based collections (`[Workspace]` keyed by `id`) and update by `id`.
-- A store is created once, at the root view of its feature, and passed down by `init` or `@Environment`. A child view receives either the store or plain models, never both.
+- A store is created once, by whoever its feature lives as long as, and passed down by `init` or `@Environment`. That is the root view of the feature, or the app delegate when the app itself needs the store: the window's store is created there, because quitting has to ask it what is still running. A child view receives either the store or plain models, never both.
 
 ## 3. No logic in views
 
@@ -104,5 +104,7 @@ A computed property in a view that needs more than one line belongs on the State
 
 - Tests use Swift Testing.
 - Every reducer gets unit tests: given a state, apply one action, assert the resulting state and the returned effects.
-- One action per test. Names describe behaviour: `closingSelectedWorkspaceSelectsItsNeighbor`.
+- A reducer test is about one action. Earlier actions may build the state it starts from; the assertions are about the last one. Names describe behaviour: `closingSelectedWorkspaceSelectsItsNeighbor`.
+- Prefer `expect(_:on:effects:)` from `HangarTests/Support`, which checks the whole state and every effect, so a change the test did not name fails it.
+- A store test may send several actions, because it checks what a sequence does to the services. Compare the fake's whole `calls` log where the order or "nothing else happened" matters.
 - Effect handlers are tested against fake services. No real shell in tests.

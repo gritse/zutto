@@ -37,7 +37,7 @@ nonisolated struct Config: Equatable, Sendable {
         return .monospacedSystemFont(ofSize: size, weight: .regular)
     }
 
-    var fontThicken: Bool { string("font-thicken") != "false" }
+    var fontThicken: Bool { bool("font-thicken") }
 
     var background: NSColor { color("background") ?? .textBackgroundColor }
     var foreground: NSColor { color("foreground") ?? .textColor }
@@ -89,17 +89,48 @@ nonisolated struct Config: Equatable, Sendable {
 
     /// Whether the layout of workspaces and tabs is kept between launches. Off with
     /// `window-save-state = never`; Ghostty's other values, `always` and `default`, keep it.
-    var savesWindowState: Bool { string("window-save-state") != "never" }
+    var savesWindowState: Bool { string("window-save-state")?.lowercased() != "never" }
 
     /// Whether a restored tab starts in the directory its last shell was in.
-    var restoresTabDirectories: Bool { string("tab-restore-working-directory") != "false" }
+    var restoresTabDirectories: Bool { bool("tab-restore-working-directory") }
 
     /// Whether a new tab starts in the directory of the selected tab's shell.
-    var newTabsInheritDirectory: Bool { string("tab-inherit-working-directory") != "false" }
+    var newTabsInheritDirectory: Bool { bool("tab-inherit-working-directory") }
 
     /// Whether a tab without a name or a terminal title shows its position in the strip.
     /// With numbering off it shows the directory its shell is in.
-    var numbersTabs: Bool { string("tab-numbering") != "false" }
+    var numbersTabs: Bool { bool("tab-numbering") }
+
+    // MARK: Values that could not be read
+
+    /// The settings with a value this version does not understand, as `key = value`. Each
+    /// of them keeps its default, and the loader names them in the log, so that a typo
+    /// such as `tab-numbering = flase` does not pass unnoticed.
+    var unreadableSettings: [String] {
+        var unreadable: [String] = []
+
+        for key in Self.switches {
+            if let value = string(key), Self.bool(value) == nil {
+                unreadable.append("\(key) = \(value)")
+            }
+        }
+
+        if let value = string("window-save-state"), !Self.windowSaveStates.contains(value.lowercased()) {
+            unreadable.append("window-save-state = \(value)")
+        }
+
+        return unreadable
+    }
+
+    /// The settings that are on or off. All of them are on unless turned off.
+    private static let switches = [
+        "font-thicken",
+        "tab-restore-working-directory",
+        "tab-inherit-working-directory",
+        "tab-numbering",
+    ]
+
+    private static let windowSaveStates = ["always", "default", "never"]
 
     // MARK: Reading values
 
@@ -109,6 +140,20 @@ nonisolated struct Config: Equatable, Sendable {
         }
 
         return value
+    }
+
+    /// A setting that is on or off, and on when it is not given or cannot be read.
+    private func bool(_ key: String) -> Bool {
+        string(key).flatMap(Self.bool) ?? true
+    }
+
+    /// Reads `true` or `false`, in any letter case. Anything else is not a value.
+    private static func bool(_ text: String) -> Bool? {
+        switch text.lowercased() {
+        case "true": true
+        case "false": false
+        default: nil
+        }
     }
 
     private func number(_ key: String) -> CGFloat? {

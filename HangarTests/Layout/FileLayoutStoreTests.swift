@@ -269,6 +269,82 @@ final class FileLayoutStoreTests {
         #expect(try FileLayoutStore(file: real).load() == layout)
     }
 
+    @Test func linksThatLeadInACircleAreNeitherReadNorWrittenOver() throws {
+        let other = directory.appending(path: "Hangar/other.json")
+
+        try makeFolder("Hangar")
+        try FileManager.default.createSymbolicLink(atPath: file.path, withDestinationPath: "other.json")
+        try FileManager.default.createSymbolicLink(atPath: other.path, withDestinationPath: "layout.json")
+
+        #expect(throws: LayoutError.self) {
+            try self.store.load()
+        }
+
+        #expect(throws: LayoutError.self) {
+            try self.store.save(self.layout)
+        }
+
+        // Before, the write replaced one of the links with a file.
+        #expect(try isSymbolicLink(file))
+        #expect(try isSymbolicLink(other))
+    }
+
+    @Test func linksThatLeadInACircleAreLeftAloneNotSetAside() throws {
+        let other = directory.appending(path: "Hangar/other.json")
+
+        try makeFolder("Hangar")
+        try FileManager.default.createSymbolicLink(atPath: file.path, withDestinationPath: "other.json")
+        try FileManager.default.createSymbolicLink(atPath: other.path, withDestinationPath: "layout.json")
+
+        do {
+            _ = try store.load()
+
+            Issue.record("Links that lead in a circle loaded without an error.")
+        } catch {
+            guard case .inaccessible = error else {
+                Issue.record("Expected an inaccessible layout, got \(error).")
+
+                return
+            }
+        }
+
+        #expect(!exists(directory.appending(path: "Hangar/layout.unreadable.json")))
+    }
+
+    @Test func chainOfEightLinksIsFollowedAndANinthIsRefused() throws {
+        let folder = try makeFolder("Hangar")
+        let real = folder.appending(path: "real.json")
+
+        // layout.json -> link1.json -> ... -> link7.json -> real.json: eight links.
+        var destination = "real.json"
+
+        for number in (1...7).reversed() {
+            let link = folder.appending(path: "link\(number).json")
+
+            try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: destination)
+
+            destination = "link\(number).json"
+        }
+
+        try FileManager.default.createSymbolicLink(atPath: file.path, withDestinationPath: destination)
+
+        try store.save(layout)
+
+        #expect(try FileLayoutStore(file: real).load() == layout)
+
+        // One more link in front makes nine.
+        let longer = FileLayoutStore(file: folder.appending(path: "ninth.json"))
+
+        try FileManager.default.createSymbolicLink(
+            atPath: folder.appending(path: "ninth.json").path,
+            withDestinationPath: "layout.json"
+        )
+
+        #expect(throws: LayoutError.self) {
+            try longer.load()
+        }
+    }
+
     @Test func savingIntoALinkedFolderWritesIntoTheFolderItPointsTo() throws {
         let real = try makeFolder("dotfiles/Hangar")
 
