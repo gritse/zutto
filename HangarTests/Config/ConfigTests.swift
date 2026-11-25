@@ -15,7 +15,10 @@ struct ConfigTests {
         #expect(config.savesWindowState)
         #expect(config.restoresTabDirectories)
         #expect(config.newTabsInheritDirectory)
-        #expect(config.numbersTabs)
+    }
+
+    @Test func tabsAreNotNumberedWithoutAConfig() {
+        #expect(!Config().numbersTabs)
     }
 
     @Test(arguments: [("always", true), ("default", true), ("never", false), ("nonsense", true)])
@@ -120,6 +123,24 @@ struct ConfigTests {
         #expect(config.workspaceBackground == .clear)
     }
 
+    // MARK: window-title
+
+    @Test func windowIsCalledAfterTheSelectedTabWithoutAConfig() {
+        #expect(Config().windowTitle == .tab)
+    }
+
+    @Test(arguments: [("tab", WindowTitle.tab), ("workspace", .workspace), ("Tab", .tab)])
+    func windowTitleIsRead(value: String, expected: WindowTitle) {
+        #expect(Config(values: ["window-title": [value]]).windowTitle == expected)
+    }
+
+    @Test func unknownWindowTitleKeepsItsDefaultAndIsReported() {
+        let config = Config(values: ["window-title": ["path"]])
+
+        #expect(config.windowTitle == .tab)
+        #expect(config.unreadableSettings == ["window-title = path"])
+    }
+
     // MARK: window-show-toolbar
 
     @Test func windowHasNoToolbarWithoutAConfig() {
@@ -144,7 +165,7 @@ struct ConfigTests {
     func mistypedSwitchKeepsItsDefaultAndIsReported(value: String) {
         let config = Config(values: ["tab-numbering": [value]])
 
-        #expect(config.numbersTabs)
+        #expect(!config.numbersTabs)
         #expect(config.unreadableSettings == ["tab-numbering = \(value)"])
     }
 
@@ -175,6 +196,7 @@ struct ConfigTests {
             "window-show-tab-bar": ["auto"],
             "macos-titlebar-style": ["native"],
             "window-show-toolbar": ["true"],
+            "window-title": ["tab"],
             "font-size": ["14"],
         ])
 
@@ -186,7 +208,7 @@ struct ConfigTests {
     }
 
     @Test func lastValueOfARepeatedSettingWins() {
-        #expect(!Config(values: ["tab-numbering": ["true", "false"]]).numbersTabs)
+        #expect(Config(values: ["tab-numbering": ["false", "true"]]).numbersTabs)
     }
 
     // MARK: Padding

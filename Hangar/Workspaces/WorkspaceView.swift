@@ -46,7 +46,7 @@ struct WorkspaceView: View {
         }
         // Up into the room of the title bar, which shows it when it is see-through.
         .background(Color(nsColor: config.workspaceBackground), ignoresSafeAreaEdges: .top)
-        .navigationTitle(workspace.windowTitle)
+        .navigationTitle(workspace.windowTitle(config.windowTitle, numbersTabs: config.numbersTabs))
     }
 }
 

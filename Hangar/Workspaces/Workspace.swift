@@ -27,12 +27,21 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
         name ?? title
     }
 
-    /// What the window is called while this workspace is selected: the name the person
-    /// gave the selected tab, or else what the workspace is called.
-    var windowTitle: String {
-        let tab = tabs.first { $0.id == selectedTab }
+    /// What the window is called while this workspace is selected.
+    ///
+    /// - Parameters:
+    ///   - content: Whether the window is called after the workspace or after its selected
+    ///     tab. Without a selected tab it is called after the workspace.
+    ///   - numbersTabs: Whether a tab without a name or a terminal title shows its position
+    ///     in the strip. Otherwise it shows the directory its shell is in.
+    func windowTitle(_ content: WindowTitle, numbersTabs: Bool) -> String {
+        guard content == .tab, let index = tabs.firstIndex(where: { $0.id == selectedTab }) else {
+            return displayName
+        }
 
-        return tab?.name ?? displayName
+        let tab = tabs[index]
+
+        return tab.label ?? tab.fallbackLabel(position: index + 1, isNumbered: numbersTabs)
     }
 
     /// The title a workspace has until the person names it.

@@ -37,8 +37,9 @@ nonisolated struct Config: Equatable, Sendable {
     var newTabsInheritDirectory: Bool { bool("tab-inherit-working-directory") }
 
     /// Whether a tab without a name or a terminal title shows its position in the strip.
-    /// With numbering off it shows the directory its shell is in.
-    var numbersTabs: Bool { bool("tab-numbering") }
+    /// With numbering off it shows the directory its shell is in. Off unless
+    /// `tab-numbering = true`.
+    var numbersTabs: Bool { bool("tab-numbering", default: false) }
 
     /// When a workspace shows its tab strip, from `window-show-tab-bar`: `always`, `auto` for
     /// only with more than one tab, or `never`. Auto, when it is not given or cannot be read.
@@ -60,6 +61,17 @@ nonisolated struct Config: Equatable, Sendable {
         return TitlebarStyle(rawValue: value.lowercased()) ?? .transparent
     }
 
+    /// What the window's title bar reads, from `window-title`: `tab` for what the selected
+    /// tab shows in the tab strip, or `workspace` for the name of the selected workspace.
+    /// The tab, when it is not given or cannot be read.
+    var windowTitle: WindowTitle {
+        guard let value = string("window-title") else {
+            return .tab
+        }
+
+        return WindowTitle(rawValue: value.lowercased()) ?? .tab
+    }
+
     /// Whether the window has a toolbar, holding the buttons that hide the sidebar and add
     /// a workspace. It makes the title bar taller. Off unless `window-show-toolbar = true`:
     /// the sidebar then has the button that adds a workspace at its bottom.
@@ -69,7 +81,7 @@ nonisolated struct Config: Equatable, Sendable {
 
     /// The settings with a value this version does not understand, as `key = value`. Each
     /// of them keeps its default, and the loader names them in the log, so that a typo
-    /// such as `tab-numbering = flase` does not pass unnoticed.
+    /// such as `font-thicken = flase` does not pass unnoticed.
     var unreadableSettings: [String] {
         var unreadable: [String] = []
 
@@ -91,11 +103,15 @@ nonisolated struct Config: Equatable, Sendable {
             unreadable.append("macos-titlebar-style = \(value)")
         }
 
+        if let value = string("window-title"), WindowTitle(rawValue: value.lowercased()) == nil {
+            unreadable.append("window-title = \(value)")
+        }
+
         return unreadable
     }
 
     /// The settings that are on or off. All of them are on unless turned off, except
-    /// `window-show-toolbar`, which is off unless turned on.
+    /// `tab-numbering` and `window-show-toolbar`, which are off unless turned on.
     private static let switches = [
         "font-thicken",
         "tab-restore-working-directory",

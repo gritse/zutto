@@ -614,11 +614,11 @@ struct WorkspacesStoreTests {
         let store = WorkspacesStore(sessions: sessions, configLoader: loader, layoutStore: layouts)
 
         store.send(.appearanceChanged(isDark: true))
-        loader.config = Config(values: ["tab-numbering": ["false"]])
+        loader.config = Config(values: ["tab-numbering": ["true"]])
 
         store.send(.reloadConfig)
 
-        #expect(!store.state.config.numbersTabs)
+        #expect(store.state.config.numbersTabs)
         #expect(loader.loadedForDark == [true, true])
         #expect(sessions.appliedConfigs.last == loader.config)
     }

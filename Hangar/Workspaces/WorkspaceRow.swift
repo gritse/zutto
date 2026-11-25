@@ -5,7 +5,9 @@
 
 import SwiftUI
 
-/// One workspace in the sidebar. Renaming it happens in a popover next to the row.
+/// One workspace in the sidebar, with a close button at its trailing edge while the pointer
+/// is over the row. A middle click on the row closes it too. Renaming it happens in a
+/// popover next to the row.
 struct WorkspaceRow: View {
     let workspace: Workspace
 
@@ -16,12 +18,28 @@ struct WorkspaceRow: View {
     /// Called when the rename popover has gone away, however it ended.
     let renameEnded: () -> Void
 
+    let close: () -> Void
+
+    @State private var isHovered = false
+
+    /// How much taller the row is than a plain sidebar row, to make it an easier target.
+    private static let extraHeight: CGFloat = 6
+
     var body: some View {
-        Label(workspace.displayName, systemImage: "terminal")
-            .popover(isPresented: $isRenaming, arrowEdge: .trailing) {
-                RenamePopover(text: workspace.displayName, placeholder: workspace.title, commit: rename)
-                    .onDisappear(perform: renameEnded)
-            }
+        HStack(spacing: 4) {
+            Label(workspace.displayName, systemImage: "terminal")
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            WorkspaceCloseButton(action: close)
+                .opacity(isHovered ? 1 : 0)
+        }
+        .padding(.vertical, Self.extraHeight / 2)
+        // Anywhere on the row's highlight, not only over what the row shows.
+        .onRowPointer(hover: { isHovered = $0 }, middleClick: close)
+        .popover(isPresented: $isRenaming, arrowEdge: .trailing) {
+            RenamePopover(text: workspace.displayName, placeholder: workspace.title, commit: rename)
+                .onDisappear(perform: renameEnded)
+        }
     }
 }
 
@@ -30,9 +48,11 @@ struct WorkspaceRow: View {
         workspace: Workspace(id: 1, title: "Workspace 1", name: "Build server"),
         isRenaming: .constant(false),
         rename: { _ in },
-        renameEnded: {}
+        renameEnded: {},
+        close: {}
     )
     .padding()
+    .frame(width: 220)
 }
 
 #Preview("Renaming") {
@@ -40,7 +60,8 @@ struct WorkspaceRow: View {
         workspace: .sample(),
         isRenaming: .constant(true),
         rename: { _ in },
-        renameEnded: {}
+        renameEnded: {},
+        close: {}
     )
     .padding()
     .frame(width: 220, height: 120, alignment: .top)

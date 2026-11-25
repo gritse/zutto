@@ -106,7 +106,7 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | S-8  | Open a workspace with three tabs. Close the workspace from its context menu.            | Shell count goes down by 3.                                                                |
 | S-9  | Open several tabs in several workspaces. Close the window (⇧⌘W or the red button).      | The app quits. No shell of it is left running.                                             |
 | S-10 | Open several tabs. Quit the app (⌘Q).                                                   | `pgrep -x Hangar` finds no app process, and no orphaned `zsh` from it remains.             |
-| S-11 | Run `printf '\e]2;MT title\a'; sleep 5`.                                                | The tab shows "MT title" during the sleep. Before any title is reported, a tab shows its number. |
+| S-11 | Run `printf '\e]2;MT title\a'; sleep 5`.                                                | The tab shows "MT title" during the sleep. Before any title is reported, a tab shows the directory of its shell. |
 | S-12 | Press ⌘T and type at once.                                                              | The text goes into the new tab's terminal.                                                 |
 | S-13 | Run `tput cols`, resize the window, run it again.                                       | The number changes with the window width.                                                  |
 | S-14 | Resize the window while tab 2 is selected, then switch to tab 1 and run `tput cols`.    | Tab 1 reports the new width, not the one it had when it was last on screen.                |
@@ -116,7 +116,7 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | ID  | Steps                                                         | Expected                                                                                     |
 |-----|---------------------------------------------------------------|----------------------------------------------------------------------------------------------|
 | W-1 | Click "+" in the toolbar next to the sidebar toggle.          | A workspace with the next number is added at the end and selected. It has one tab with a running shell. |
-| W-2 | Click another workspace.                                      | The pane shows that workspace's tabs and terminal. The window title is the workspace's name, or the name of its selected tab if that tab was given one. |
+| W-2 | Click another workspace.                                      | The pane shows that workspace's tabs and terminal. The window title reads what its selected tab shows. |
 | W-3 | Right-click the selected workspace, choose "Close Workspace". | It is removed. The workspace that took its place is selected, or the last one.               |
 | W-4 | Close an unselected workspace.                                | It is removed. The selection does not change.                                                |
 | W-5 | Close every workspace.                                        | The pane shows "No Workspace Selected". The window stays open.                               |
@@ -140,7 +140,7 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | T-9  | Press ⌘W in a workspace with no tabs.                                  | The app quits.                                                                            |
 | T-10 | Press ⇧⌘W with tabs open and every shell idle.                         | The app quits.                                                                            |
 | T-11 | Close every workspace, then press ⌘T.                                  | A new workspace with one tab is created.                                                  |
-| T-12 | Drag a tab to another position (macOS 27).                             | It moves there and the numbers follow the new order. The selection stays on the same tab. |
+| T-12 | Drag a tab to another position (macOS 27).                             | It moves there. With `tab-numbering = true`, the numbers follow the new order. The selection stays on the same tab. |
 | T-13 | Give workspace 1 three tabs and select the second. Switch to workspace 2 and back. | Workspace 1 still has its three tabs with the second selected.                |
 | T-14 | Open four tabs, select the last. Look at the strip in light and in dark mode. | Tabs share the full width equally. The selected tab is a lighter, raised capsule. A thin divider sits between two unselected neighbors and nowhere else. |
 | T-15 | Check the File menu.                                                   | It has "New Tab ⌘T", "New Workspace ⌘N", "Close Tab ⌘W", "Close Workspace ⌥⌘W" and "Close Window ⇧⌘W".|
@@ -215,13 +215,13 @@ config is read at launch. Remove the lines afterwards.
 ## Renaming
 
 A tab shows the name the person gave it, or else the title its terminal reports, or else
-its position number. A workspace shows the name the person gave it, or else "Workspace N".
+the directory its shell is in (its position number with `tab-numbering = true`). A workspace shows the name the person gave it, or else "Workspace N".
 Renaming happens in a small popover with one text field.
 
 | ID   | Steps                                                                              | Expected                                                                                     |
 |------|------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
 | R-1  | Double-click a workspace in the sidebar.                                           | A popover opens next to the row, with a text field holding the current name. The field has keyboard focus. |
-| R-2  | Type `Build server`, press Return.                                                 | The popover closes. The row shows "Build server", and so does the window title while that workspace is selected. |
+| R-2  | Type `Build server`, press Return.                                                 | The popover closes. The row shows "Build server". With `window-title = workspace`, so does the window title while that workspace is selected. |
 | R-3  | After R-2, type `echo hi` without clicking anywhere.                               | The text goes into the terminal: the keyboard went back to it.                               |
 | R-4  | Right-click a workspace, choose "Rename…".                                         | The same popover opens next to that row.                                                     |
 | R-5  | Open a workspace's rename popover, change the text, press Escape.                  | The popover closes and the old name stays. The terminal has keyboard focus.                  |
@@ -232,9 +232,8 @@ Renaming happens in a small popover with one text field.
 | R-10 | Type `Deploy`, press Return.                                                       | The popover closes, the tab shows "Deploy", and the terminal has keyboard focus.             |
 | R-11 | Right-click a tab, choose "Rename…".                                               | The same popover opens below that tab.                                                       |
 | R-12 | In a tab named "Deploy", run `printf '\e]2;MT title\a'; sleep 5`.                  | The tab keeps showing "Deploy": the person's name outranks the terminal's title.             |
-| R-13 | Rename that tab to nothing.                                                        | It shows the terminal's title again, or its number if the terminal reported none.            |
-| R-14 | Open four tabs, name the third one, then close the first and drag the others around. | The named tab keeps its name. Unnamed tabs without a terminal title renumber by position.  |
-| R-15 | Rename the selected tab to `Deploy`, then select a tab without a name.              | The window title reads "Deploy" while that tab is selected, and the workspace's name again with the other tab. A terminal's own title never shows there. |
+| R-13 | Rename that tab to nothing.                                                        | It shows the terminal's title again, or its shell's directory if the terminal reported none.            |
+| R-14 | Open four tabs, name the third one, then close the first and drag the others around. | The named tab keeps its name. With `tab-numbering = true`, unnamed tabs without a terminal title renumber by position.  |
 | R-15 | Click an unselected tab once.                                                      | It is selected at once, with no delay waiting for a second click.                            |
 | R-16 | Double-click an unselected tab.                                                    | It is selected and its rename popover opens.                                                 |
 | R-17 | Open a tab's rename popover, type something, press Escape.                         | The popover closes and the tab's label is unchanged.                                         |
@@ -282,12 +281,12 @@ again. Remove the line afterwards.
 
 | ID   | Steps                                                                                   | Expected                                                                                   |
 |------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| G-1  | With no such lines in the config, check each behaviour below.                           | Tabs are numbered, the layout and the directories come back, and new tabs inherit the directory. |
-| G-2  | Add `tab-numbering = false`, press ⇧⌘,.                                                 | At once, every tab without a name shows the directory of its shell, with `~` for the home directory. Named tabs keep their names. |
-| G-3  | With that setting, `cd /tmp` and press Return.                                          | Within a second the tab reads `/private/tmp`.                                              |
-| G-4  | With that setting, `cd` into a deeply nested folder in a narrow window.                 | The label is cut at its start, so the last folders stay readable.                          |
-| G-5  | With that setting, rename a tab, then clear its name.                                   | The name shows while it is set; the directory shows again after it is cleared.             |
-| G-6  | Remove the line, press ⇧⌘,.                                                             | The tabs show their position numbers again.                                                |
+| G-1 | With no such lines in the config, check each behaviour below. | Tabs show the directory of their shell, the layout and the directories come back, and new tabs inherit the directory. |
+| G-2 | With no `tab-numbering` line, look at the tabs of a workspace with several. | Every tab without a name shows the directory of its shell, with `~` for the home directory. Named tabs keep their names. |
+| G-3 | `cd /tmp` and press Return. | Within a second the tab reads `/private/tmp`. |
+| G-4 | `cd` into a deeply nested folder in a narrow window. | The label is cut at its start, so the last folders stay readable. |
+| G-5 | Rename a tab, then clear its name. | The name shows while it is set; the directory shows again after it is cleared. |
+| G-6 | Add `tab-numbering = true`, press ⇧⌘,. Then remove the line and press ⇧⌘, again. | At once, the tabs without a name show their position numbers. Without the line they show directories again. |
 | G-7  | Add `tab-inherit-working-directory = false`, press ⇧⌘,. `cd /tmp`, press ⌘T.            | The new tab starts in the home directory.                                                  |
 | G-8  | Add `tab-restore-working-directory = false`, press ⇧⌘,. `cd /tmp` in a tab, quit, launch. | The tab comes back in the home directory, and `layout.json` has no `directory` entries.  |
 | G-9  | Arrange several workspaces and tabs. Add `window-save-state = never`, quit, launch.     | One window with "Workspace 1" and one tab. `layout.json` still holds the arrangement from before. |
@@ -296,8 +295,8 @@ again. Remove the line afterwards.
 | G-12 | Change `font-size` in the config and press ⇧⌘,.                                         | Every terminal takes the new size at once.                                                 |
 | G-13 | Add `keybind = cmd+j=toggle_sidebar`, press ⇧⌘,.                                        | ⌘J toggles the sidebar and the View menu shows ⌘J, without a relaunch.                     |
 | G-14 | Check the Hangar menu.                                                                  | It has "Reload Configuration ⇧⌘,".                                                         |
-| G-15 | Add `tab-numbering = flase` (a typo), press ⇧⌘,.                                        | Tabs stay numbered. The log names the line (Console, subsystem `com.secfolder.Hangar`, category `Config`). |
-| G-16 | Add `tab-numbering = False`, press ⇧⌘,.                                                | Numbering turns off: `true` and `false` are read in any letter case.                        |
+| G-15 | Add `tab-numbering = ture` (a typo), press ⇧⌘,. | Tabs keep showing directories. The log names the line (Console, subsystem `com.secfolder.Hangar`, category `Config`). |
+| G-16 | Add `tab-numbering = True`, press ⇧⌘,. | Numbering turns on: `true` and `false` are read in any letter case. |
 | G-17 | With no `window-show-tab-bar` line, look at a workspace with one tab.                   | It has no tab strip and no "+" for a tab. The terminal starts right below the title bar.   |
 | G-18 | Press ⌘T, then close the second tab.                                                    | The tab strip shows with two tabs and goes away again with one.                             |
 | G-19 | Add `window-show-tab-bar = always`, press ⇧⌘,.                                          | Every workspace shows its tab strip, also with one tab or none.                             |
@@ -308,6 +307,10 @@ again. Remove the line afterwards.
 | G-24 | With no `window-show-toolbar` line, look at the top of the window and the sidebar.     | The title bar is slim and has no buttons besides the window's own. The "+" that adds a workspace is at the bottom of the sidebar. |
 | G-25 | Add `window-show-toolbar = true`, press ⇧⌘,.                                            | The title bar grows into a toolbar with the sidebar toggle and a "+" that adds a workspace. The "+" at the bottom of the sidebar is gone. |
 | G-26 | Remove the line, press ⇧⌘,.                                                             | The toolbar and its buttons go away, the title bar is slim again, and the "+" is back at the bottom of the sidebar. |
+| G-27 | With no `window-title` line, select tabs, rename one, run `vim` in another. | The window title always reads what the selected tab shows in the tab strip: its name, or else its terminal's title, or else the directory of its shell. |
+| G-28 | Add `window-title = workspace`, press ⇧⌘,. Select tabs and workspaces, and rename a tab. | The window title is always the name of the selected workspace, whatever the tab is called. |
+| G-29 | With no `window-title` line, add `tab-numbering = true`, press ⇧⌘,. | An unnamed tab without a terminal title gives the window its position number as the title. |
+| G-30 | With no `window-title` line, close every tab of a workspace. | The window title is the workspace's name while it has no tab. |
 
 ## Config and appearance
 

@@ -19,7 +19,8 @@ struct WorkspaceSidebar: View {
                     workspace: workspace,
                     isRenaming: $renaming[is: workspace.id],
                     rename: { store.send(.renameWorkspace(workspace.id, $0)) },
-                    renameEnded: { store.send(.focusTerminal) }
+                    renameEnded: { store.send(.focusTerminal) },
+                    close: { store.send(.requestCloseWorkspace(workspace.id)) }
                 )
             }
             .reorderableWhereAvailable()
