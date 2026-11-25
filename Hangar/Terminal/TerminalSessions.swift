@@ -86,6 +86,28 @@ final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTer
         terminal.window?.makeFirstResponder(terminal)
     }
 
+    func clear(_ tab: WorkspaceTab.ID) {
+        guard let terminal = terminals[tab], let process = terminal.process, process.running else {
+            return
+        }
+
+        // A full-screen program, such as an editor, draws on a screen of its own and does
+        // not know when it is wiped. Clearing it would leave a blank window.
+        guard terminal.terminalInputStateSnapshot()?.isAlternateBuffer == false else {
+            return
+        }
+
+        // Erase the screen, erase the scrollback, and put the cursor at the top.
+        terminal.feed(text: "\u{1B}[2J\u{1B}[3J\u{1B}[H")
+
+        // The prompt was erased with the rest. An idle shell draws it again when it is
+        // sent a form feed, which is Ctrl+L. A running program would get the form feed
+        // as input, so it is sent nothing.
+        if runningProcess(in: tab) == nil {
+            terminal.send(txt: "\u{0C}")
+        }
+    }
+
     func runningProcess(in tab: WorkspaceTab.ID) -> String? {
         guard let process = terminals[tab]?.process, process.running else {
             return nil

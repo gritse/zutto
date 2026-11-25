@@ -99,6 +99,13 @@ nonisolated func tabsReduce(workspace: inout Workspace, action: TabsAction) -> [
         }
 
         return [.focusTerminal(tab)]
+
+    case .clearScreen:
+        guard let tab = workspace.selectedTab else {
+            return []
+        }
+
+        return [.clearScreen(tab)]
     }
 }
 

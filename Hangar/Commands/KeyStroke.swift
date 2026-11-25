@@ -5,7 +5,7 @@
 
 import Foundation
 
-/// A key pressed together with modifier keys: what a command is bound to.
+/// A key pressed together with modifier keys: what a `keybind` line binds.
 nonisolated struct KeyStroke: Hashable, Sendable {
     nonisolated struct Modifiers: OptionSet, Hashable, Sendable {
         let rawValue: Int
@@ -39,11 +39,28 @@ nonisolated struct KeyStroke: Hashable, Sendable {
         self.modifiers = modifiers
     }
 
+    /// Whether Command, Control or Option is part of it. A command needs one of them
+    /// on its key, as menu items do.
+    var hasCommandModifier: Bool {
+        !modifiers.isDisjoint(with: [.command, .control, .option])
+    }
+
+    /// Whether pressing it is plain typing: a key with no modifier, or a character with
+    /// only Shift. Such a stroke cannot be bound, or the shell would never get the key.
+    var isTyping: Bool {
+        if modifiers.isEmpty {
+            return true
+        }
+
+        guard case .character = key else {
+            return false
+        }
+
+        return modifiers == .shift
+    }
+
     /// Reads the part of a `keybind` line before the `=`, such as `cmd+shift+]`:
     /// modifiers and one key, joined by `+`, in any letter case.
-    ///
-    /// A stroke needs Command, Control or Option. Without one of them it would take a
-    /// key away that the person types into the shell.
     init?(trigger: String) {
         let trigger = trigger.trimmingCharacters(in: .whitespaces).lowercased()
 
@@ -66,10 +83,6 @@ nonisolated struct KeyStroke: Hashable, Sendable {
             }
 
             modifiers.insert(modifier)
-        }
-
-        guard !modifiers.isDisjoint(with: [.command, .control, .option]) else {
-            return nil
         }
 
         self.init(key, modifiers: modifiers)

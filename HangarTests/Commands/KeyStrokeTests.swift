@@ -57,13 +57,27 @@ struct KeyStrokeTests {
         #expect(KeyStroke(trigger: "cmd+shift++") == KeyStroke(.character("+"), modifiers: [.command, .shift]))
     }
 
-    @Test(arguments: ["a", "shift+a", "f5", "up"])
-    func keysThatWouldBeTakenFromTheShellAreRefused(trigger: String) {
-        // Without Command, Control or Option the key is one the person types.
-        #expect(KeyStroke(trigger: trigger) == nil)
+    @Test func keyWithoutModifiersIsRead() {
+        #expect(KeyStroke(trigger: "enter") == KeyStroke(.enter, modifiers: []))
     }
 
-    @Test(arguments: ["", "cmd", "cmd+", "cmd+nosuchkey", "hyper+a", "cmd+a+b"])
+    @Test(arguments: ["a", "shift+a", "enter", "up", "space"])
+    func plainTypingIsRecognised(trigger: String) {
+        // A key alone, or a character with only Shift, is what the person types.
+        #expect(KeyStroke(trigger: trigger)?.isTyping == true)
+    }
+
+    @Test(arguments: ["shift+enter", "shift+tab", "cmd+a", "ctrl+a", "alt+left", "cmd+shift+a"])
+    func keyWithAModifierThatDoesNotTypeIsNotTyping(trigger: String) {
+        #expect(KeyStroke(trigger: trigger)?.isTyping == false)
+    }
+
+    @Test(arguments: [("cmd+a", true), ("ctrl+a", true), ("alt+a", true), ("shift+enter", false), ("enter", false)])
+    func commandModifierIsCommandControlOrOption(trigger: String, expected: Bool) {
+        #expect(KeyStroke(trigger: trigger)?.hasCommandModifier == expected)
+    }
+
+    @Test(arguments: ["", "cmd", "cmd+", "cmd+nosuchkey", "f5", "hyper+a", "cmd+a+b"])
     func whatIsNotAKeyStrokeIsRefused(trigger: String) {
         #expect(KeyStroke(trigger: trigger) == nil)
     }

@@ -160,6 +160,31 @@ terminal, which is where it usually is.
 | B-17 | With two workspaces and every shell idle, press ⌥⌘W. Then run `sleep 300` in the remaining one and press ⌥⌘W. | The first press closes the selected workspace at once. The second asks "Close This Workspace?" and names `sleep`. |
 | B-11 | Run `cat` in a tab and press ⌘1, ⇧⌘], ⌘B.                                               | Each key does its command. Nothing is typed into `cat`.                                    |
 
+### Keys that type into the shell
+
+| ID   | Steps                                                                                   | Expected                                                                                   |
+|------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| E-1  | Type `echo one two three` without pressing Return. Press ⌘⌫.                            | The line is empty.                                                                         |
+| E-2  | Type the same again. Press ⌘←, type `X`. Press ⌘→, type `Y`.                            | The line reads `Xecho one two threeY`.                                                     |
+| E-3  | Type the same again. Press ⌥← twice, type `X`. Press ⌥→, type `Y`.                      | `X` is in front of `two`, and `Y` right after `two`.                                       |
+| E-4  | Hold ⌘⌫ on an empty line, then on a long line.                                          | Nothing odd is typed or beeps; the long line is emptied.                                   |
+| E-5  | Open a rename popover, type a name, press ⌘⌫ and ⌘←.                                    | The text field behaves as any Mac text field: the keys are not sent to the shell.          |
+| E-6  | Run `cat -v` and press ⌘⌫, ⌘←, ⌘→, ⌥←, ⌥→.                                              | It shows `^U`, `^A`, `^E`, `^[b`, `^[f`.                                                   |
+| E-7  | Add `keybind = shift+enter=text:\n` to the config, launch, run `cat -v`, press ⇧↩.      | The cursor moves to a new line: a line feed was sent, where a plain Return sends `^M`.     |
+| E-8  | Add `keybind = cmd+backspace=unbind`, launch, type a word, press ⌘⌫.                    | Nothing happens.                                                                           |
+| E-9  | Add `keybind = cmd+b=text:hello`, launch, press ⌘B.                                     | `hello` is typed into the shell. "Toggle Sidebar" has no key in the View menu.             |
+
+### Clearing the screen
+
+| ID   | Steps                                                                                   | Expected                                                                                   |
+|------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| E-10 | Run `seq 1 500` so the screen and the scrollback are full. Press ⌘K.                    | The terminal shows only a prompt, at the top. Scrolling up shows nothing.                  |
+| E-11 | Type half a command without pressing Return, then press ⌘K.                             | The screen is cleared and the prompt is back at the top, with the half command still on it. |
+| E-12 | Run `seq 1 100; sleep 30` and press ⌘K while the sleep runs.                            | The screen and the scrollback are cleared. Nothing is typed, and the prompt appears when the sleep ends. |
+| E-13 | Open `vim` (or `less` on a long file) and press ⌘K.                                     | Nothing changes: a full-screen program keeps its screen.                                   |
+| E-14 | With two tabs, fill both with output. Press ⌘K in one, then look at the other.          | Only the tab that had keyboard focus was cleared.                                          |
+| E-15 | Check the View menu.                                                                    | It has "Clear Screen ⌘K" above "Toggle Sidebar ⌘B".                                        |
+
 ### Keys from the config
 
 Each case adds lines to `~/.config/hangar/config` and needs a relaunch, because the
@@ -167,11 +192,11 @@ config is read at launch. Remove the lines afterwards.
 
 | ID   | Steps                                                                                   | Expected                                                                                   |
 |------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| B-12 | Add `keybind = cmd+k=toggle_sidebar`. Launch.                                           | ⌘K toggles the sidebar, and the View menu shows ⌘K. ⌘B does nothing.                       |
+| B-12 | Add `keybind = cmd+j=toggle_sidebar`. Launch.                                           | ⌘J toggles the sidebar, and the View menu shows ⌘J. ⌘B does nothing.                       |
 | B-13 | Add `keybind = ctrl+tab=next_tab` and `keybind = ctrl+shift+tab=previous_tab`. Launch.  | ⌃⇥ and ⌃⇧⇥ step through the tabs. ⇧⌘] and ⇧⌘[ do nothing.                                  |
 | B-14 | Add `keybind = cmd+b=new_tab`. Launch.                                                  | ⌘B opens a tab. "Toggle Sidebar" has no key in the menu, and ⌘T does nothing.              |
 | B-15 | Add `keybind = cmd+b=unbind`. Launch.                                                   | ⌘B does nothing. "Toggle Sidebar" is still in the View menu, without a key.                |
-| B-16 | Add `keybind = k=new_tab` and `keybind = cmd+k=fly`. Launch, type `k` in the terminal.  | `k` is typed as usual, and ⌘K does nothing. Both lines are ignored and named in the log (Console, subsystem `com.secfolder.Hangar`, category `Config`). |
+| B-16 | Add `keybind = k=new_tab` and `keybind = cmd+j=fly`. Launch, type `k` in the terminal.  | `k` is typed as usual, and ⌘J does nothing. Both lines are ignored and named in the log (Console, subsystem `com.secfolder.Hangar`, category `Config`). |
 
 ## Renaming
 
@@ -264,6 +289,8 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
   switches between light and dark.
 - A `keybind` line moves a command to new keys; the command's old keys stop working.
   Key sequences, `global:` and the other prefixes, and key tables are not read.
+- A `keybind` line on a character key, such as `ctrl+k`, follows the keyboard layout that
+  is active when the key is pressed.
 - A `cd` on its own does not save the layout. After a crash or a stop from Xcode, a tab
   can come back in the directory it had at the last change to the layout.
 - A tab remembers the directory of its own shell. A shell started inside it, a program

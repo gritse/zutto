@@ -16,6 +16,9 @@ final class FakeTerminalSessions: TerminalSessionManaging {
     /// The tabs whose terminals were given keyboard focus, in order.
     private(set) var focused: [WorkspaceTab.ID] = []
 
+    /// The tabs whose terminals were cleared, in order.
+    private(set) var cleared: [WorkspaceTab.ID] = []
+
     /// What each tab's shell pretends to be running. A tab that is not listed is idle.
     var runningProcesses: [WorkspaceTab.ID: String] = [:]
 
@@ -40,6 +43,10 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     func focus(_ tab: WorkspaceTab.ID) {
         focused.append(tab)
+    }
+
+    func clear(_ tab: WorkspaceTab.ID) {
+        cleared.append(tab)
     }
 
     func runningProcess(in tab: WorkspaceTab.ID) -> String? {

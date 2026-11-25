@@ -22,17 +22,28 @@ final class HangarTerminalView: LocalProcessTerminalView {
         }
     }
 
-    /// Makes `macos-option-as-alt` work per Option key. Call once at launch.
+    /// Looks at every key press before the terminal with keyboard focus gets it. Call
+    /// once at launch.
     ///
-    /// SwiftTerm has one switch for both Option keys and its key handling cannot be
-    /// overridden, so the switch is set as each key press arrives.
-    static func installOptionKeyMonitor() {
+    /// It does two things. A key that the config binds to text types that text into the
+    /// shell, and the terminal never sees the key. And it makes `macos-option-as-alt`
+    /// work per Option key: SwiftTerm has one switch for both Option keys and its key
+    /// handling cannot be overridden, so the switch is set as each key press arrives.
+    static func installKeyMonitor() {
         _ = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            if let terminal = event.window?.firstResponder as? HangarTerminalView, let config = terminal.config {
-                let optionKeysDown = event.modifierFlags.rawValue & config.optionAsAltKeys
-
-                terminal.optionAsMetaKey = optionKeysDown != 0
+            guard let terminal = event.window?.firstResponder as? HangarTerminalView, let config = terminal.config else {
+                return event
             }
+
+            if let stroke = KeyStroke(event: event), let text = config.keybindings.text(for: stroke) {
+                terminal.send(txt: text)
+
+                return nil
+            }
+
+            let optionKeysDown = event.modifierFlags.rawValue & config.optionAsAltKeys
+
+            terminal.optionAsMetaKey = optionKeysDown != 0
 
             return event
         }

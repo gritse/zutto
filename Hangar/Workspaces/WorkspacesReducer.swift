@@ -303,7 +303,7 @@ private nonisolated func effect(for effect: TabsEffect) -> WorkspacesEffect {
     case .checkRunningProcess(let tab):
         .checkRunningProcesses(.tab(tab), tabs: [tab])
 
-    case .startSession, .endSession, .focusTerminal, .checkDirectoryForNewTab:
+    case .startSession, .endSession, .focusTerminal, .clearScreen, .checkDirectoryForNewTab:
         .tabs(effect)
     }
 }

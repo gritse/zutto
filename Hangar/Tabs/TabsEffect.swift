@@ -16,4 +16,7 @@ nonisolated enum TabsEffect: Equatable, Sendable {
 
     /// Give keyboard focus to the tab's terminal.
     case focusTerminal(WorkspaceTab.ID)
+
+    /// Clear the screen and the scrollback of the tab's terminal.
+    case clearScreen(WorkspaceTab.ID)
 }

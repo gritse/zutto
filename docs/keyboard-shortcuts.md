@@ -1,18 +1,21 @@
 # Keyboard shortcuts
 
-The default keys of every Hangar command. Each one is also a menu item, and each can be
-moved to other keys in `~/.config/hangar/config`.
+The default keys of Hangar: the ones that run a command, and the ones that type into
+the shell. All of them can be changed in `~/.config/hangar/config`.
+
+Every command is also a menu item. The keys that type into the shell are not.
 
 ## Tabs
 
-| Keys     | What it does                                           | Name in the config           |
-| -------- | ------------------------------------------------------ | ---------------------------- |
-| ⌘T       | New tab, in the directory of the selected tab          | `new_tab`                    |
-| ⌘W       | Close the selected tab. With no tab left, quit the app | `close_tab`                  |
-| ⌘1 to ⌘8 | Select the tab at that position in the strip           | `goto_tab:1` to `goto_tab:8` |
-| ⌘9       | Select the last tab                                    | `last_tab`                   |
-| ⇧⌘]      | Select the next tab, wrapping around at the end        | `next_tab`                   |
-| ⇧⌘[      | Select the previous tab, wrapping around at the start  | `previous_tab`               |
+| Keys     | What it does                                            | Name in the config           |
+| -------- | ------------------------------------------------------- | ---------------------------- |
+| ⌘T       | New tab, in the directory of the selected tab           | `new_tab`                    |
+| ⌘W       | Close the selected tab. With no tab left, quit the app  | `close_tab`                  |
+| ⌘1 to ⌘8 | Select the tab at that position in the strip            | `goto_tab:1` to `goto_tab:8` |
+| ⌘9       | Select the last tab                                     | `last_tab`                   |
+| ⇧⌘]      | Select the next tab, wrapping around at the end         | `next_tab`                   |
+| ⇧⌘[      | Select the previous tab, wrapping around at the start   | `previous_tab`               |
+| ⌘K       | Clear the screen and the scrollback of the selected tab | `clear_screen`               |
 
 ## Workspaces
 
@@ -32,13 +35,29 @@ moved to other keys in `~/.config/hangar/config`.
 
 ⌘Q quits the app as in every Mac app. It is not a Hangar command and cannot be moved here.
 
+## Editing the line in the shell
+
+These keys type into the shell of the tab that has keyboard focus. They are the same as
+Ghostty's on the Mac.
+
+| Keys | What it does                    | What it sends      | Line in the config          |
+| ---- | ------------------------------- | ------------------ | --------------------------- |
+| ⌘⌫   | Delete the line                 | Ctrl+U             | `cmd+backspace=text:\x15`   |
+| ⌘←   | Go to the start of the line     | Ctrl+A             | `cmd+left=text:\x01`        |
+| ⌘→   | Go to the end of the line       | Ctrl+E             | `cmd+right=text:\x05`       |
+| ⌥←   | Go back one word                | Esc, then `b`      | `alt+left=esc:b`            |
+| ⌥→   | Go forward one word             | Esc, then `f`      | `alt+right=esc:f`           |
+
+What each one does is up to the shell. The effects above are those of zsh and bash with
+their usual key bindings.
+
 ## Changing a key
 
 Add one `keybind` line per command to `~/.config/hangar/config`, in the form
 `keys=command`. The form is the one Ghostty uses.
 
 ```
-keybind = cmd+k=toggle_sidebar
+keybind = cmd+j=toggle_sidebar
 keybind = ctrl+tab=next_tab
 keybind = ctrl+shift+tab=previous_tab
 keybind = cmd+b=unbind
@@ -48,12 +67,35 @@ keybind = cmd+b=unbind
   `command` mean `cmd`, `control` means `ctrl`, and `opt` and `option` mean `alt`.
 - **Keys:** a single character such as `k`, `1` or `]`, or a name: `up`, `down`, `left`,
   `right`, `tab`, `enter`, `escape`, `space`, `backspace`.
-- **A key needs `cmd`, `ctrl` or `alt`.** A line without one of them is ignored, so that
-  the config cannot take a key away that is typed into the shell.
+- **A command's key needs `cmd`, `ctrl` or `alt`.** A line without one of them is ignored,
+  so that the config cannot take a key away that is typed into the shell.
 - **A command has one key at a time.** Moving a command frees its old keys.
-- **A key does one thing.** Giving a key to a command takes it from the command that had
-  it, which is then left without a key until it gets another.
+- **A key does one thing.** Giving a key to a command takes it from whatever had it. A
+  command that loses its key is left without one until it gets another.
 - **`unbind`** in place of a command takes the key away without giving it to anything.
+
+## Making a key type into the shell
+
+In place of a command, a `keybind` line can name text to send:
+
+```
+keybind = shift+enter=text:\n
+keybind = ctrl+backspace=text:\x15
+keybind = alt+backspace=esc:\x7f
+keybind = cmd+backspace=unbind
+```
+
+- **`text:`** sends what follows it. **`esc:`** sends Esc first, and **`csi:`** sends Esc
+  and `[` first.
+- **Escapes:** `\n`, `\r`, `\t`, `\\`, `\'`, `\"`, `\xNN` for a byte in hex, and `\u{N}`
+  for any character by its code.
+- **Several keys can send the same text**, unlike commands.
+- **Which keys:** any key with `cmd`, `ctrl` or `alt`, or a named key with `shift`, such
+  as `shift+enter`. A character alone or with only `shift`, and any key with no modifier,
+  is refused: the shell would never get that key.
+- **A character key follows the keyboard layout.** `ctrl+k` means the key that types `k`
+  in the layout that is active. Named keys, such as `backspace` and the arrows, do not
+  depend on the layout.
 
 A change takes effect the next time the app is launched, or when the system switches
 between light and dark, which is when the config is read. A line that cannot be read is

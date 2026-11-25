@@ -5,13 +5,19 @@
 
 import Foundation
 
-/// Which key each command is on: the defaults, changed by the `keybind` lines of the config.
+/// What the keys do: the defaults, changed by the `keybind` lines of the config.
 ///
-/// A line has Ghostty's form, `keys=command`, for example `cmd+shift+n=new_workspace`.
-/// It moves the command to those keys, so a command has one key at a time, the one its
-/// menu item shows. `keys=unbind` takes the keys away from whatever command had them.
+/// A line has Ghostty's form, `keys=action`. The action is one of three things:
+///
+/// - A command, as in `cmd+shift+n=new_workspace`. The line moves the command to those
+///   keys, so a command has one key at a time, the one its menu item shows.
+/// - Text to type into the shell, as in `cmd+backspace=text:\x15`. Several keys can
+///   send the same text.
+/// - `unbind`, which takes the keys away from whatever had them.
+///
+/// A key does one thing: giving it to an action takes it from the one that had it.
 nonisolated struct Keybindings: Equatable, Sendable {
-    /// The keys of every command, written the way the config writes them.
+    /// What every key does before the config changes it, written the way the config writes it.
     private static let defaults = [
         "cmd+t=new_tab",
         "cmd+n=new_workspace",
@@ -19,6 +25,7 @@ nonisolated struct Keybindings: Equatable, Sendable {
         "cmd+alt+w=close_workspace",
         "cmd+shift+w=close_window",
         "cmd+b=toggle_sidebar",
+        "cmd+k=clear_screen",
         "cmd+shift+]=next_tab",
         "cmd+shift+[=previous_tab",
         "cmd+1=goto_tab:1",
@@ -32,9 +39,18 @@ nonisolated struct Keybindings: Equatable, Sendable {
         "cmd+9=last_tab",
         "cmd+alt+down=next_workspace",
         "cmd+alt+up=previous_workspace",
+
+        // Editing the line in the shell, as Ghostty does it on the Mac: delete the
+        // line, go to its start and end, and step back and forward by a word.
+        "cmd+backspace=text:\\x15",
+        "cmd+left=text:\\x01",
+        "cmd+right=text:\\x05",
+        "alt+left=esc:b",
+        "alt+right=esc:f",
     ]
 
     private var strokes: [AppCommand: KeyStroke] = [:]
+    private var texts: [KeyStroke: String] = [:]
 
     /// The lines that could not be read. They change nothing.
     private(set) var unreadable: [String] = []
@@ -59,6 +75,11 @@ nonisolated struct Keybindings: Equatable, Sendable {
         strokes[command]
     }
 
+    /// The text a key press types into the shell, or `nil` when the keys are not bound to text.
+    func text(for stroke: KeyStroke) -> String? {
+        texts[stroke]
+    }
+
     /// Applies one line and says whether it could be read.
     @discardableResult
     private mutating func apply(_ line: String) -> Bool {
@@ -71,17 +92,37 @@ nonisolated struct Keybindings: Equatable, Sendable {
 
         let name = line[line.index(after: separator)...].trimmingCharacters(in: .whitespaces)
 
-        guard name == "unbind" || AppCommand(configName: name) != nil else {
+        guard let action = KeyAction(configName: name) else {
             return false
         }
 
-        // A key does one thing: whatever command had these keys loses them.
-        strokes = strokes.filter { $0.value != stroke }
+        switch action {
+        case .command(let command):
+            guard stroke.hasCommandModifier else {
+                return false
+            }
 
-        if let command = AppCommand(configName: name) {
+            release(stroke)
             strokes[command] = stroke
+
+        case .text(let text):
+            guard !stroke.isTyping else {
+                return false
+            }
+
+            release(stroke)
+            texts[stroke] = text
+
+        case .unbind:
+            release(stroke)
         }
 
         return true
+    }
+
+    /// A key does one thing: whatever had these keys loses them.
+    private mutating func release(_ stroke: KeyStroke) {
+        strokes = strokes.filter { $0.value != stroke }
+        texts[stroke] = nil
     }
 }

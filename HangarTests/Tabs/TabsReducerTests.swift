@@ -417,6 +417,24 @@ struct TabsReducerTests {
         #expect(effects == [.focusTerminal(tabID(2))])
     }
 
+    @Test func clearingTheScreenTargetsTheSelectedTabAndChangesNoState() {
+        var workspace = makeWorkspace(tabs: [1, 2, 3], selected: 2)
+        let before = workspace
+
+        let effects = tabsReduce(workspace: &workspace, action: .clearScreen)
+
+        #expect(workspace == before)
+        #expect(effects == [.clearScreen(tabID(2))])
+    }
+
+    @Test func clearingTheScreenWithoutTabsDoesNothing() {
+        var workspace = makeWorkspace(tabs: [], selected: nil)
+
+        let effects = tabsReduce(workspace: &workspace, action: .clearScreen)
+
+        #expect(effects.isEmpty)
+    }
+
     @Test func focusingTheTerminalWithoutTabsDoesNothing() {
         var workspace = makeWorkspace(tabs: [], selected: nil)
 

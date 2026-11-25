@@ -24,6 +24,10 @@ protocol TerminalSessionManaging: AnyObject {
     /// Gives keyboard focus to the tab's terminal, if it is on screen.
     func focus(_ tab: WorkspaceTab.ID)
 
+    /// Clears the screen and the scrollback of the tab's terminal. A shell that sits idle
+    /// at its prompt draws the prompt again; a full-screen program is left as it is.
+    func clear(_ tab: WorkspaceTab.ID)
+
     /// The name of a process the tab's shell is running, or `nil` when the shell is idle.
     func runningProcess(in tab: WorkspaceTab.ID) -> String?
 

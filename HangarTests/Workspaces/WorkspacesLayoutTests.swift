@@ -228,6 +228,7 @@ struct WorkspacesLayoutTests {
         .selectWorkspace(5),
         .setSidebarHidden(false),
         .tabsOfSelectedWorkspace(.goToTab(1)),
+        .tabsOfSelectedWorkspace(.clearScreen),
         .newTab,
         .configLoaded(Config()),
         .focusTerminal,

@@ -451,6 +451,17 @@ struct WorkspacesStoreTests {
         #expect(store.state.workspaces[0].tabs[0].label == "Deploy")
     }
 
+    @Test func clearScreenCommandClearsTheSelectedTabsTerminal() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+        store.send(.tabs(.selectTab(tabID(1, 1)), in: 1))
+
+        // What ⌘K sends.
+        store.send(AppCommand.clearScreen.action)
+
+        #expect(sessions.cleared == [tabID(1, 1)])
+    }
+
     @Test func focusingTheTerminalFocusesTheSelectedTabsSession() {
         store.send(.windowAppeared)
         store.send(.newTab)

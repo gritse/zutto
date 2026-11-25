@@ -77,6 +77,9 @@ final class WorkspacesStore {
         case .tabs(.focusTerminal(let tab)):
             sessions.focus(tab)
 
+        case .tabs(.clearScreen(let tab)):
+            sessions.clear(tab)
+
         case .tabs(.checkDirectoryForNewTab(let tab)):
             send(.tabs(.newTabDirectoryChecked(sessions.currentDirectory(in: tab)), in: tab.workspace))
 

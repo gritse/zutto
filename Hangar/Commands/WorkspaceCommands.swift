@@ -26,6 +26,7 @@ struct WorkspaceCommands: Commands {
         }
 
         CommandGroup(before: .sidebar) {
+            CommandButton(.clearScreen, store: store)
             CommandButton(.toggleSidebar, store: store)
         }
 

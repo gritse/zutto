@@ -21,6 +21,7 @@ struct KeybindingsTests {
         (.closeWorkspace, "cmd+alt+w"),
         (.closeWindow, "cmd+shift+w"),
         (.toggleSidebar, "cmd+b"),
+        (.clearScreen, "cmd+k"),
         (.nextTab, "cmd+shift+]"),
         (.previousTab, "cmd+shift+["),
         (.goToTab(1), "cmd+1"),
@@ -36,7 +37,7 @@ struct KeybindingsTests {
     @Test func everyCommandHasADefaultKey() {
         let commands: [AppCommand] = [
             .newTab, .newWorkspace, .closeTab, .closeWorkspace, .closeWindow, .toggleSidebar,
-            .nextTab, .previousTab, .lastTab, .nextWorkspace, .previousWorkspace,
+            .clearScreen, .nextTab, .previousTab, .lastTab, .nextWorkspace, .previousWorkspace,
         ] + AppCommand.tabPositions.map(AppCommand.goToTab)
 
         #expect(commands.allSatisfy { Keybindings()[$0] != nil })
@@ -83,7 +84,7 @@ struct KeybindingsTests {
     }
 
     @Test func unbindingAKeyNoCommandHasChangesNothing() {
-        #expect(Keybindings(lines: ["cmd+k=unbind"]) == Keybindings())
+        #expect(Keybindings(lines: ["cmd+j=unbind"]) == Keybindings())
     }
 
     @Test func numberedTabCanBeMoved() {
@@ -104,6 +105,69 @@ struct KeybindingsTests {
         #expect(keybindings[.toggleSidebar] == stroke("cmd+k"))
     }
 
+    // MARK: Keys that type into the shell
+
+    @Test(arguments: [
+        ("cmd+backspace", "\u{15}"),
+        ("cmd+left", "\u{01}"),
+        ("cmd+right", "\u{05}"),
+        ("alt+left", "\u{1B}b"),
+        ("alt+right", "\u{1B}f"),
+    ])
+    func keyTypesItsDefaultText(trigger: String, text: String) throws {
+        let stroke = try #require(stroke(trigger))
+
+        #expect(Keybindings().text(for: stroke) == text)
+    }
+
+    @Test func keyWithoutTextTypesNothing() throws {
+        let stroke = try #require(stroke("cmd+t"))
+
+        #expect(Keybindings().text(for: stroke) == nil)
+    }
+
+    @Test func lineMakesAKeyTypeText() throws {
+        let keybindings = Keybindings(lines: ["shift+enter=text:\\n"])
+        let stroke = try #require(stroke("shift+enter"))
+
+        #expect(keybindings.text(for: stroke) == "\n")
+        #expect(keybindings.unreadable.isEmpty)
+    }
+
+    @Test func severalKeysCanTypeTheSameText() throws {
+        let keybindings = Keybindings(lines: ["ctrl+backspace=text:\\x15"])
+
+        #expect(keybindings.text(for: try #require(stroke("ctrl+backspace"))) == "\u{15}")
+        #expect(keybindings.text(for: try #require(stroke("cmd+backspace"))) == "\u{15}")
+    }
+
+    @Test func keyGivenToTextIsTakenFromItsCommand() throws {
+        let keybindings = Keybindings(lines: ["cmd+b=text:hello"])
+
+        #expect(keybindings.text(for: try #require(stroke("cmd+b"))) == "hello")
+        #expect(keybindings[.toggleSidebar] == nil)
+    }
+
+    @Test func keyGivenToACommandNoLongerTypesItsText() throws {
+        let keybindings = Keybindings(lines: ["cmd+backspace=close_tab"])
+
+        #expect(keybindings[.closeTab] == stroke("cmd+backspace"))
+        #expect(keybindings.text(for: try #require(stroke("cmd+backspace"))) == nil)
+    }
+
+    @Test func unbindStopsAKeyFromTypingText() throws {
+        let keybindings = Keybindings(lines: ["cmd+backspace=unbind"])
+
+        #expect(keybindings.text(for: try #require(stroke("cmd+backspace"))) == nil)
+        #expect(keybindings.unreadable.isEmpty)
+    }
+
+    @Test(arguments: ["k=text:x", "shift+k=text:x", "enter=text:x", "up=esc:x"])
+    func plainTypingCannotBeBoundToText(line: String) {
+        // The shell would never get the key.
+        #expect(Keybindings(lines: [line]).unreadable == [line])
+    }
+
     // MARK: Lines that cannot be read
 
     @Test(arguments: [
@@ -112,6 +176,9 @@ struct KeybindingsTests {
         "cmd+k=no_such_command",
         "nosuchkey=new_tab",
         "k=new_tab",
+        "shift+enter=new_tab",
+        "cmd+k=text:",
+        "cmd+k=text:\\q",
         "cmd+k=goto_tab:9",
         "cmd+k=goto_tab:zero",
     ])

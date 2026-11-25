@@ -15,6 +15,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
     case closeWorkspace
     case closeWindow
     case toggleSidebar
+    case clearScreen
     case nextTab
     case previousTab
 
@@ -56,6 +57,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "close_workspace": .closeWorkspace,
         "close_window": .closeWindow,
         "toggle_sidebar": .toggleSidebar,
+        "clear_screen": .clearScreen,
         "next_tab": .nextTab,
         "previous_tab": .previousTab,
         "last_tab": .lastTab,
@@ -72,6 +74,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .closeWorkspace: "Close Workspace"
         case .closeWindow: "Close Window"
         case .toggleSidebar: "Toggle Sidebar"
+        case .clearScreen: "Clear Screen"
         case .nextTab: "Select Next Tab"
         case .previousTab: "Select Previous Tab"
         case .goToTab(let position): "Select Tab \(position)"
@@ -90,6 +93,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .closeWorkspace: .requestCloseSelectedWorkspace
         case .closeWindow: .requestCloseWindow
         case .toggleSidebar: .toggleSidebar
+        case .clearScreen: .tabsOfSelectedWorkspace(.clearScreen)
         case .nextTab: .tabsOfSelectedWorkspace(.selectNextTab)
         case .previousTab: .tabsOfSelectedWorkspace(.selectPreviousTab)
         case .goToTab(let position): .tabsOfSelectedWorkspace(.goToTab(position))

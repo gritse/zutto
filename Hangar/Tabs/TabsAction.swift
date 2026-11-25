@@ -44,4 +44,7 @@ nonisolated enum TabsAction: Equatable, Sendable {
 
     /// Gives keyboard focus to the terminal of the selected tab.
     case focusTerminal
+
+    /// Clears the screen and the scrollback of the selected tab's terminal.
+    case clearScreen
 }
