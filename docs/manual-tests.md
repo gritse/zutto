@@ -49,6 +49,7 @@ tab comes back with a new shell; what was running in it and what was on screen d
 | P-12 | Select a restored tab that was not on screen at launch.                                 | It shows one clean prompt at the full width, with no stray characters above it.            |
 | P-13 | Close every workspace. Quit, launch.                                                    | One new workspace with one tab, numbered after the last one that existed.                  |
 | P-14 | Quit. Replace the contents of `layout.json` with `broken`, launch.                      | The app starts with "Workspace 1". The broken file is now `layout.unreadable.json` next to it. |
+| P-16 | Quit. Change `"version" : 1` in `layout.json` to `99`, launch, add tabs, quit.           | The app starts with "Workspace 1" and saves nothing: `layout.json` is exactly as it was, and there is no `layout.unreadable.json`. Change the version back afterwards. |
 | P-15 | Quit. Move `layout.json` elsewhere and put a symbolic link to it in its place. Launch, open a tab, quit. | The layout came back. `layout.json` is still a link, and the file it points to holds the new tab. |
 
 ### Working directories
@@ -145,7 +146,7 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | T-18 | Open ten tabs.                                                         | Tabs 1 to 8 show ⌘1 to ⌘8, the ninth shows nothing, and the last shows ⌘9.                 |
 | T-19 | Move the pointer over a tab with a hint.                               | The close button appears at the leading edge; the hint stays at the trailing edge.          |
 | T-20 | Add `keybind = ctrl+2=goto_tab:2` to the config and press ⇧⌘,.         | The second tab shows ⌃2. With `keybind = cmd+2=unbind` instead, it shows no hint.           |
-| T-21 | Make the window narrow with many tabs open.                            | Labels shorten; hints and labels do not overlap.                                            |
+| T-21 | Make the window narrow with many tabs open, and give one tab a long name. | A tab too narrow for its whole label and its hint shows the label alone. Hints and labels never overlap. |
 
 ## Keyboard
 
@@ -325,6 +326,9 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
   the next Return or the next change to the layout.
 - A tab remembers the directory of its own shell. A shell started inside it, a program
   that moves around such as `claude`, and a remote shell under `ssh` do not change it.
+- A layout written by a newer version of the app, or one that cannot be opened, is left
+  alone: the app starts with "Workspace 1" and saves nothing for that launch, without a
+  message on screen.
 - A layout that cannot be read is set aside without a message on screen. The reason is
   in the log (Console, subsystem `com.secfolder.Hangar`).
 

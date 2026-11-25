@@ -26,7 +26,11 @@ struct FileLayoutStore: LayoutStoring {
         do {
             return try Self.read(file)
         } catch {
-            Self.setAside(file)
+            // Only a damaged file is moved out of the way. One from a newer version, or
+            // one that cannot be opened right now, is still good and stays where it is.
+            if case .unreadable = error {
+                Self.setAside(file)
+            }
 
             throw error
         }
@@ -69,19 +73,30 @@ struct FileLayoutStore: LayoutStoring {
     }
 
     private static func read(_ file: URL) throws(LayoutError) -> SavedLayout {
-        let layout: SavedLayout
+        let data: Data
 
         do {
-            layout = try JSONDecoder().decode(SavedLayout.self, from: Data(contentsOf: file))
+            data = try Data(contentsOf: file)
+        } catch {
+            throw .inaccessible(reason: error.localizedDescription)
+        }
+
+        // The version is read on its own first: a newer layout may not decode as this one.
+        if let version = try? JSONDecoder().decode(VersionOnly.self, from: data).version,
+           version > SavedLayout.currentVersion {
+            throw .inaccessible(reason: "It was written by a newer version of Hangar.")
+        }
+
+        do {
+            return try JSONDecoder().decode(SavedLayout.self, from: data)
         } catch {
             throw .unreadable(reason: error.localizedDescription)
         }
+    }
 
-        guard layout.version <= SavedLayout.currentVersion else {
-            throw .unreadable(reason: "It was written by a newer version of Hangar.")
-        }
-
-        return layout
+    /// The one key of a saved layout that every version can read.
+    private struct VersionOnly: Decodable {
+        let version: Int
     }
 
     /// Moves a file that cannot be read out of the way, so the next save does not destroy it.

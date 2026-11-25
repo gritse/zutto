@@ -15,8 +15,14 @@ nonisolated enum LayoutPhase: Equatable, Sendable {
     /// The saved layout is on screen, and every change to it is saved.
     case loaded
 
-    /// Reading or saving failed. The window carries on, and keeps saving its changes.
+    /// Reading or saving failed. The window carries on, and keeps saving its changes;
+    /// the next save that works puts the phase back to `loaded`.
     case failed(message: String)
+
+    /// There is a saved layout that this launch must leave alone, because a newer version
+    /// wrote it or it cannot be opened right now. Nothing is saved, so it is still there
+    /// the next time.
+    case suspended(message: String)
 
     /// The app is quitting and has asked where every shell is, for one last save.
     case closing
@@ -28,7 +34,7 @@ nonisolated enum LayoutPhase: Equatable, Sendable {
     var isSaving: Bool {
         switch self {
         case .loaded, .failed: true
-        case .idle, .off, .closing, .closed: false
+        case .idle, .off, .suspended, .closing, .closed: false
         }
     }
 }

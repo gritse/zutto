@@ -23,8 +23,15 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// The saved layout could not be read. The window starts with its first workspace.
     case layoutLoadFailed(message: String)
 
+    /// There is a saved layout that this launch must leave alone. The window starts with
+    /// its first workspace and saves nothing, so the layout is still there the next time.
+    case layoutLeftAlone(message: String)
+
     /// A change to the layout could not be saved.
     case layoutSaveFailed(message: String)
+
+    /// The layout was saved. A failure before it is over.
+    case layoutSaved
 
     /// The answer to "where is every shell?", asked before each save: the directory of
     /// each tab whose shell could tell. The layout is saved with them.

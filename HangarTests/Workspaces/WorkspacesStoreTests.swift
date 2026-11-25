@@ -317,6 +317,42 @@ struct WorkspacesStoreTests {
         #expect(store.state.layoutPhase == .failed(message: LayoutError.unwritable(reason: "disk full").message))
     }
 
+    @Test func layoutThatMustBeLeftAloneIsNeverSavedOver() {
+        let newer = SavedLayout(
+            workspaces: [SavedWorkspace(id: 7, tabs: [SavedTab(number: 1)], createdTabCount: 1)],
+            selection: 7,
+            createdCount: 7
+        )
+
+        layouts.layout = newer
+        layouts.error = .inaccessible(reason: "newer")
+
+        store.send(.windowAppeared)
+
+        // The file can be written again, but this launch must not write it.
+        layouts.error = nil
+        store.send(.newTab)
+        store.send(.renameWorkspace(1, "Notes"))
+        store.send(.reloadConfig)
+        store.send(.appWillQuit)
+
+        #expect(store.state.workspaces.map(\.id) == [1])
+        #expect(layouts.layout == newer)
+        #expect(layouts.saveCount == 0)
+    }
+
+    @Test func failureIsOverOnceASaveWorksAgain() {
+        store.send(.windowAppeared)
+        layouts.error = .unwritable(reason: "disk full")
+        store.send(.newTab)
+
+        layouts.error = nil
+        store.send(.renameWorkspace(1, "Notes"))
+
+        #expect(store.state.layoutPhase == .loaded)
+        #expect(layouts.layout == store.state.layout)
+    }
+
     @Test func shellEndingWhileTheAppQuitsIsNotForgotten() {
         store.send(.windowAppeared)
         store.send(.newTab)

@@ -11,11 +11,12 @@ import SwiftTerm
 final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTerminalViewDelegate {
     var onAction: (WorkspacesAction) -> Void = { _ in }
 
-    /// How long after Return the shell is asked where it is: long enough for a `cd` to
-    /// have run.
-    private static let directoryCheckDelay = Duration.milliseconds(300)
-
     private var terminals: [WorkspaceTab.ID: HangarTerminalView] = [:]
+
+    /// Asks where a tab's shell is, 300 milliseconds after Return was pressed in it: long
+    /// enough for a `cd` to have run. One question waits per tab, so holding Return down
+    /// asks once.
+    private let directoryChecks = Debouncer<WorkspaceTab.ID>(delay: .milliseconds(300))
 
     func start(_ tab: WorkspaceTab.ID, config: Config, directory: String?) {
         guard terminals[tab] == nil else {
@@ -74,6 +75,7 @@ final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTer
 
         // The tab is already gone from the state, so its terminal must not report back.
         terminal.processDelegate = nil
+        directoryChecks.cancel(tab)
 
         terminal.terminate()
         terminal.updateUiClosed()
@@ -127,10 +129,8 @@ final class TerminalSessions: NSObject, TerminalSessionManaging, LocalProcessTer
     /// Reports where the tab's shell is, a moment from now. A command was just entered,
     /// and it may have been a `cd`.
     private func reportDirectorySoon(of tab: WorkspaceTab.ID) {
-        Task {
-            try? await Task.sleep(for: Self.directoryCheckDelay)
-
-            guard let directory = currentDirectory(in: tab) else {
+        directoryChecks.schedule(tab) { [weak self] in
+            guard let self, let directory = currentDirectory(in: tab) else {
                 return
             }
 

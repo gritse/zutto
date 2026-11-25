@@ -53,16 +53,13 @@ nonisolated struct Keybindings: Equatable, Sendable {
     private var strokes: [AppCommand: KeyStroke] = [:]
     private var texts: [KeyStroke: String] = [:]
 
-    /// The lines that could not be read. They change nothing.
+    /// The lines that could not be read. They change nothing. A default that is
+    /// mistyped ends up here too, where a test looks for it.
     private(set) var unreadable: [String] = []
 
     /// The defaults with `lines` applied in order, so a later line wins over an earlier one.
     init(lines: [String] = []) {
-        for line in Self.defaults {
-            apply(line)
-        }
-
-        for line in lines {
+        for line in Self.defaults + lines {
             let wasRead = apply(line)
 
             if !wasRead {
@@ -90,16 +87,7 @@ nonisolated struct Keybindings: Equatable, Sendable {
     /// Applies one line and says whether it could be read.
     @discardableResult
     private mutating func apply(_ line: String) -> Bool {
-        // The keys can hold a `=` themselves, as in `cmd+==…`. A command name cannot.
-        guard let separator = line.lastIndex(of: "="),
-              let stroke = KeyStroke(trigger: String(line[..<separator]))
-        else {
-            return false
-        }
-
-        let name = line[line.index(after: separator)...].trimmingCharacters(in: .whitespaces)
-
-        guard let action = KeyAction(configName: name) else {
+        guard let (stroke, name) = Self.parts(of: line), let action = KeyAction(configName: name) else {
             return false
         }
 
@@ -125,6 +113,25 @@ nonisolated struct Keybindings: Equatable, Sendable {
         }
 
         return true
+    }
+
+    /// Splits a line into its keys and the name of its action, at the `=` between them:
+    /// the first `=` that has readable keys in front of it.
+    ///
+    /// Both sides can hold a `=` of their own. The keys end in one in `cmd+==new_tab`,
+    /// and text to type has one in `cmd+e=text:a=b`.
+    private static func parts(of line: String) -> (stroke: KeyStroke, action: String)? {
+        for index in line.indices where line[index] == "=" {
+            guard let stroke = KeyStroke(trigger: String(line[..<index])) else {
+                continue
+            }
+
+            let action = line[line.index(after: index)...].trimmingCharacters(in: .whitespaces)
+
+            return (stroke, action)
+        }
+
+        return nil
     }
 
     /// A key does one thing: whatever had these keys loses them.

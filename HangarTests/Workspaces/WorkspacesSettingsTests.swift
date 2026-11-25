@@ -96,7 +96,7 @@ struct WorkspacesSettingsTests {
         #expect(state.layoutPhase == .loaded)
     }
 
-    @Test(arguments: [LayoutPhase.idle, .closing, .closed])
+    @Test(arguments: [LayoutPhase.idle, .suspended(message: "newer"), .closing, .closed])
     func settingChangesNothingBeforeTheWindowAppearsOrWhileQuitting(phase: LayoutPhase) {
         var state = makeState()
 

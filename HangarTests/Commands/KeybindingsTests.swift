@@ -101,6 +101,12 @@ struct KeybindingsTests {
         #expect(keybindings[.newTab] == stroke("cmd+="))
     }
 
+    @Test func plusSignCanBeTheKey() {
+        let keybindings = Keybindings(lines: ["cmd++=new_tab"])
+
+        #expect(keybindings[.newTab] == stroke("cmd++"))
+    }
+
     @Test func spaceAroundTheCommandNameIsIgnored() {
         let keybindings = Keybindings(lines: ["cmd+k= toggle_sidebar "])
 
@@ -167,6 +173,21 @@ struct KeybindingsTests {
         let stroke = try #require(stroke("shift+enter"))
 
         #expect(keybindings.text(for: stroke) == "\n")
+        #expect(keybindings.unreadable.isEmpty)
+    }
+
+    @Test(arguments: [
+        ("cmd+e=text:a=b", "cmd+e", "a=b"),
+        ("cmd+e=text:export FOO=bar\\n", "cmd+e", "export FOO=bar\n"),
+        ("cmd+e=text:git log --format=%h", "cmd+e", "git log --format=%h"),
+        ("cmd+==text:a=b", "cmd+=", "a=b"),
+        ("cmd+==text:=", "cmd+=", "="),
+        ("cmd++=text:1+1=2", "cmd++", "1+1=2"),
+    ])
+    func textToTypeCanHoldAnEqualsSign(line: String, trigger: String, text: String) throws {
+        let keybindings = Keybindings(lines: [line])
+
+        #expect(keybindings.text(for: try #require(stroke(trigger))) == text)
         #expect(keybindings.unreadable.isEmpty)
     }
 

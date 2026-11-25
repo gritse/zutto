@@ -114,13 +114,21 @@ final class WorkspacesStore {
         } catch {
             logger.error("\(error.message, privacy: .public)")
 
-            send(.layoutLoadFailed(message: error.message))
+            // A layout that must be left alone stops the saving. A damaged one was
+            // moved out of the way, so the window starts a new one and saves it.
+            if case .inaccessible = error {
+                send(.layoutLeftAlone(message: error.message))
+            } else {
+                send(.layoutLoadFailed(message: error.message))
+            }
         }
     }
 
     private func save(_ layout: SavedLayout) {
         do {
             try layoutStore.save(layout)
+
+            send(.layoutSaved)
         } catch {
             logger.error("\(error.message, privacy: .public)")
             send(.layoutSaveFailed(message: error.message))

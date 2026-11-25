@@ -328,6 +328,73 @@ struct WorkspacesLayoutTests {
         #expect(state.layoutPhase == .closed)
     }
 
+    // MARK: A layout that must be left alone
+
+    @Test func layoutLeftAloneOpensTheFirstWorkspaceAndStopsTheSaving() {
+        var state = WorkspacesState()
+
+        let effects = workspacesReduce(state: &state, action: .layoutLeftAlone(message: "newer"))
+
+        #expect(state.workspaces.map(\.id) == [1])
+        #expect(state.layoutPhase == .suspended(message: "newer"))
+        #expect(effects == [.tabs(.startSession(tabID(1, 1)))])
+    }
+
+    @Test func changeIsNotSavedWhileTheLayoutIsLeftAlone() {
+        var state = makeRestoredState()
+
+        state.layoutPhase = .suspended(message: "newer")
+
+        let effects = workspacesReduce(state: &state, action: .renameWorkspace(5, "Notes"))
+
+        #expect(effects.isEmpty)
+    }
+
+    @Test func quittingWhileTheLayoutIsLeftAloneSavesNothing() {
+        var state = makeRestoredState()
+
+        state.layoutPhase = .suspended(message: "newer")
+
+        let effects = workspacesReduce(state: &state, action: .appWillQuit)
+
+        #expect(state.layoutPhase == .closed)
+        #expect(effects.isEmpty)
+    }
+
+    @Test func readingTheConfigAgainDoesNotStartSavingOverALayoutLeftAlone() {
+        var state = makeRestoredState()
+
+        state.layoutPhase = .suspended(message: "newer")
+
+        workspacesReduce(state: &state, action: .configLoaded(Config()))
+
+        #expect(state.layoutPhase == .suspended(message: "newer"))
+    }
+
+    // MARK: After a failed save
+
+    @Test func saveThatWorksEndsAFailure() {
+        var state = makeRestoredState()
+
+        state.layoutPhase = .failed(message: "disk full")
+
+        let effects = workspacesReduce(state: &state, action: .layoutSaved)
+
+        #expect(state.layoutPhase == .loaded)
+        #expect(effects.isEmpty)
+    }
+
+    @Test(arguments: [LayoutPhase.loaded, .off, .suspended(message: "newer"), .closing, .closed])
+    func saveThatWorksChangesNoOtherPhase(phase: LayoutPhase) {
+        var state = makeRestoredState()
+
+        state.layoutPhase = phase
+
+        workspacesReduce(state: &state, action: .layoutSaved)
+
+        #expect(state.layoutPhase == phase)
+    }
+
     // MARK: Sidebar
 
     @Test func hiddenSidebarIsSavedAndAShownOneIsLeftOut() {

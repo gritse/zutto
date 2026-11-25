@@ -37,24 +37,16 @@ struct TabStripItem: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            Text(tab.label ?? fallbackLabel)
-                .lineLimit(1)
-                // A directory is told apart by its end, a name by its start.
-                .truncationMode(tab.label == nil ? .head : .tail)
-                .frame(maxWidth: .infinity)
-                // Keeps the label clear of the close button and the key hint, and centered.
-                .padding(.horizontal, shortcutHint == nil ? 20 : 36)
+            // A fallback label can be a directory, which is told apart by its end; a
+            // name or a title is told apart by its start.
+            TabLabel(
+                text: tab.label ?? fallbackLabel,
+                truncatesAtStart: tab.label == nil,
+                shortcutHint: shortcutHint
+            )
 
             TabCloseButton(action: close)
                 .opacity(isHovered ? 1 : 0)
-
-            if let shortcutHint {
-                Text(shortcutHint)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.trailing, 6)
-                    .accessibilityHidden(true)
-            }
         }
         .foregroundStyle(isSelected || isHovered ? .primary : .secondary)
         .padding(.horizontal, 4)

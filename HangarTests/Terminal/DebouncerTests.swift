@@ -1,0 +1,78 @@
+//
+//  DebouncerTests.swift
+//  HangarTests
+//
+
+import Testing
+@testable import Hangar
+
+/// These tests wait for real time to pass, a few milliseconds at a time. They assert what
+/// ran, not how long it took, and wait far longer than the delay before they look.
+@MainActor
+struct DebouncerTests {
+    private static let delay = Duration.milliseconds(20)
+    private static let longEnough = Duration.milliseconds(300)
+
+    @Test func workRunsAfterTheDelay() async throws {
+        let debouncer = Debouncer<String>(delay: Self.delay)
+        var runs = 0
+
+        debouncer.schedule("a") { runs += 1 }
+
+        #expect(runs == 0)
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(runs == 1)
+    }
+
+    @Test func burstForOneKeyEndsInOneRunOfTheLastRequest() async throws {
+        let debouncer = Debouncer<String>(delay: Self.delay)
+        var ran: [Int] = []
+
+        for request in 1...5 {
+            debouncer.schedule("a") { ran.append(request) }
+        }
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(ran == [5])
+    }
+
+    @Test func keysDoNotReplaceEachOther() async throws {
+        let debouncer = Debouncer<String>(delay: Self.delay)
+        var ran: Set<String> = []
+
+        debouncer.schedule("a") { ran.insert("a") }
+        debouncer.schedule("b") { ran.insert("b") }
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(ran == ["a", "b"])
+    }
+
+    @Test func cancelledWorkDoesNotRun() async throws {
+        let debouncer = Debouncer<String>(delay: Self.delay)
+        var runs = 0
+
+        debouncer.schedule("a") { runs += 1 }
+        debouncer.cancel("a")
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(runs == 0)
+    }
+
+    @Test func keyCanBeScheduledAgainAfterItRan() async throws {
+        let debouncer = Debouncer<String>(delay: Self.delay)
+        var runs = 0
+
+        debouncer.schedule("a") { runs += 1 }
+        try await Task.sleep(for: Self.longEnough)
+
+        debouncer.schedule("a") { runs += 1 }
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(runs == 2)
+    }
+}

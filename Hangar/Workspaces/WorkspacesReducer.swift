@@ -77,6 +77,22 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         return reduce(state: &state, action: .addWorkspace)
 
+    case .layoutLeftAlone(let message):
+        guard state.layoutPhase == .idle else {
+            return []
+        }
+
+        state.layoutPhase = .suspended(message: message)
+
+        return reduce(state: &state, action: .addWorkspace)
+
+    case .layoutSaved:
+        if case .failed = state.layoutPhase {
+            state.layoutPhase = .loaded
+        }
+
+        return []
+
     case .layoutSaveFailed(let message):
         guard state.layoutPhase.isSaving else {
             return []
@@ -88,7 +104,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
     case .directoriesChecked(let directories):
         switch state.layoutPhase {
-        case .idle, .off, .closed:
+        case .idle, .off, .suspended, .closed:
             return []
 
         case .closing:

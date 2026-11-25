@@ -142,6 +142,25 @@ final class FileLayoutStoreTests {
         #expect(try store.load() == layout)
     }
 
+    @Test func damagedFileIsReportedAsUnreadable() throws {
+        try makeFolder("Hangar")
+        try Data("not a layout".utf8).write(to: file)
+
+        do {
+            _ = try store.load()
+
+            Issue.record("A damaged file loaded without an error.")
+        } catch {
+            guard case .unreadable = error else {
+                Issue.record("Expected an unreadable layout, got \(error).")
+
+                return
+            }
+        }
+    }
+
+    // MARK: A file that must be left alone
+
     @Test func fileFromANewerVersionFailsToLoad() throws {
         var newer = layout
 
@@ -149,9 +168,60 @@ final class FileLayoutStoreTests {
 
         try store.save(newer)
 
-        #expect(throws: LayoutError.self) {
+        #expect(throws: LayoutError.inaccessible(reason: "It was written by a newer version of Hangar.")) {
             try self.store.load()
         }
+    }
+
+    @Test func fileFromANewerVersionStaysWhereItIs() throws {
+        var newer = layout
+
+        newer.version = SavedLayout.currentVersion + 1
+
+        try store.save(newer)
+
+        let before = try Data(contentsOf: file)
+
+        _ = try? store.load()
+
+        #expect(try Data(contentsOf: file) == before)
+        #expect(!exists(directory.appending(path: "Hangar/layout.unreadable.json")))
+    }
+
+    @Test func newerFileThatThisVersionCannotDecodeStillCountsAsNewer() throws {
+        // A later format may change what the other keys hold.
+        try makeFolder("Hangar")
+        try Data(#"{ "version" : 99, "workspaces" : "something else" }"#.utf8).write(to: file)
+
+        #expect(throws: LayoutError.inaccessible(reason: "It was written by a newer version of Hangar.")) {
+            try self.store.load()
+        }
+
+        #expect(exists(file))
+    }
+
+    @Test func fileThatCannotBeOpenedStaysWhereItIs() throws {
+        try store.save(layout)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        }
+
+        do {
+            _ = try store.load()
+
+            Issue.record("A file that cannot be opened loaded without an error.")
+        } catch {
+            guard case .inaccessible = error else {
+                Issue.record("Expected an inaccessible layout, got \(error).")
+
+                return
+            }
+        }
+
+        #expect(exists(file))
+        #expect(!exists(directory.appending(path: "Hangar/layout.unreadable.json")))
     }
 
     // MARK: Symbolic links

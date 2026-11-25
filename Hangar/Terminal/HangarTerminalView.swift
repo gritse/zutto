@@ -44,6 +44,11 @@ final class HangarTerminalView: LocalProcessTerminalView {
             if let stroke, let text = config.keybindings.text(for: stroke) {
                 terminal.send(txt: text)
 
+                // Bound text can enter a command by itself, as `text:cd ~/src\r` does.
+                if text.contains(where: \.isNewline) {
+                    terminal.returnPressed()
+                }
+
                 return nil
             }
 

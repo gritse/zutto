@@ -82,6 +82,7 @@ In place of a command, a `keybind` line can name text to send:
 ```
 keybind = shift+enter=text:\n
 keybind = ctrl+backspace=text:\x15
+keybind = cmd+e=text:export FOO=bar\n
 keybind = alt+backspace=esc:\x7f
 keybind = cmd+backspace=unbind
 ```
