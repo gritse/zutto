@@ -9,6 +9,20 @@ import Testing
 
 /// What a workspace derives from its own values.
 struct WorkspaceTests {
+    // MARK: isRunningClaudeCode
+
+    @Test func workspaceRunsClaudeCodeWhenOneOfItsTabsDoes() {
+        let workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1, claudeCode: [3])
+
+        #expect(workspace.isRunningClaudeCode)
+    }
+
+    @Test func workspaceWithoutClaudeCodeInAnyTabDoesNotRunIt() {
+        let workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        #expect(!workspace.isRunningClaudeCode)
+    }
+
     // MARK: windowTitle, after the workspace
 
     @Test func windowIsCalledAfterTheWorkspace() {

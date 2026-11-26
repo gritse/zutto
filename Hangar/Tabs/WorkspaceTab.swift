@@ -24,6 +24,18 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
     /// on the next launch starts its shell there.
     var directory: String?
 
+    /// The program that reports its status in the tab's terminal, under the name it
+    /// gives itself, such as `claude-code`. Nil while no program reports one.
+    var program: String?
+
+    /// The name Claude Code reports itself under.
+    private static let claudeCode = "claude-code"
+
+    /// Whether Claude Code is running in the tab's terminal.
+    var isRunningClaudeCode: Bool {
+        program == Self.claudeCode
+    }
+
     /// What the tab is called on screen: the person's name, or else its terminal's title.
     /// A tab with neither shows its position in the strip.
     var label: String? {

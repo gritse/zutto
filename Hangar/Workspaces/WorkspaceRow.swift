@@ -7,7 +7,8 @@ import SwiftUI
 
 /// One workspace in the sidebar, with a close button at its trailing edge while the pointer
 /// is over the row. A middle click on the row closes it too. Renaming it happens in a
-/// popover next to the row.
+/// popover next to the row. A workspace with Claude Code running in one of its tabs has
+/// its mark in front of the close button.
 struct WorkspaceRow: View {
     let workspace: Workspace
 
@@ -30,6 +31,10 @@ struct WorkspaceRow: View {
             Label(workspace.displayName, systemImage: "terminal")
                 .frame(maxWidth: .infinity, alignment: .leading)
 
+            if workspace.isRunningClaudeCode {
+                ClaudeCodeMark()
+            }
+
             WorkspaceCloseButton(action: close)
                 .opacity(isHovered ? 1 : 0)
         }
@@ -46,6 +51,18 @@ struct WorkspaceRow: View {
 #Preview("Named") {
     WorkspaceRow(
         workspace: Workspace(id: 1, number: 1, name: "Build server"),
+        isRenaming: .constant(false),
+        rename: { _ in },
+        renameEnded: {},
+        close: {}
+    )
+    .padding()
+    .frame(width: 220)
+}
+
+#Preview("Running Claude Code") {
+    WorkspaceRow(
+        workspace: .sample(tabs: [1, 2], selected: 1, claudeCode: [2]),
         isRenaming: .constant(false),
         rename: { _ in },
         renameEnded: {},

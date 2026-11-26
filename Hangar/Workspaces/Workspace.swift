@@ -33,6 +33,11 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
         name ?? title
     }
 
+    /// Whether Claude Code is running in one of the workspace's tabs.
+    var isRunningClaudeCode: Bool {
+        tabs.contains(where: \.isRunningClaudeCode)
+    }
+
     /// What the window is called while this workspace is selected.
     ///
     /// - Parameters:

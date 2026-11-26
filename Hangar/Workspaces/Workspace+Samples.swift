@@ -16,11 +16,22 @@ nonisolated extension Workspace {
     ///   - id: Which workspace it is. Its tabs take their ids from it.
     ///   - numbers: The numbers of its tabs, in the order they are in the strip.
     ///   - selected: The number of the selected tab.
-    static func sample(id: ID = 1, tabs numbers: [Int] = [], selected: Int? = nil) -> Workspace {
+    ///   - claudeCode: The numbers of the tabs that have Claude Code running in them.
+    static func sample(
+        id: ID = 1,
+        tabs numbers: [Int] = [],
+        selected: Int? = nil,
+        claudeCode: Set<Int> = []
+    ) -> Workspace {
         Workspace(
             id: id,
             number: id,
-            tabs: numbers.map { WorkspaceTab(id: WorkspaceTab.ID(workspace: id, number: $0)) },
+            tabs: numbers.map { number in
+                WorkspaceTab(
+                    id: WorkspaceTab.ID(workspace: id, number: number),
+                    program: claudeCode.contains(number) ? "claude-code" : nil
+                )
+            },
             selectedTab: selected.map { WorkspaceTab.ID(workspace: id, number: $0) },
             createdTabCount: numbers.max() ?? 0
         )

@@ -7,9 +7,13 @@ import SwiftUI
 
 /// The text of a tab: its label in the middle and the keys that select the tab at the
 /// trailing edge. The keys are shown only while the whole label fits beside them; in a
-/// narrower tab the label has the space to itself.
+/// narrower tab the label has the space to itself. A tab that runs Claude Code has its
+/// mark in front of the label.
 struct TabLabel: View {
     let text: String
+
+    /// Whether the tab is marked as running Claude Code.
+    var showsClaudeCodeMark = false
 
     /// Whether a text that does not fit loses its start, as a directory should, and not its end.
     let truncatesAtStart: Bool
@@ -41,9 +45,15 @@ struct TabLabel: View {
     }
 
     private var label: some View {
-        Text(text)
-            .truncationMode(truncatesAtStart ? .head : .tail)
-            .frame(maxWidth: .infinity)
+        HStack(spacing: 4) {
+            if showsClaudeCodeMark {
+                ClaudeCodeMark()
+            }
+
+            Text(text)
+                .truncationMode(truncatesAtStart ? .head : .tail)
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -52,6 +62,7 @@ struct TabLabel: View {
         TabLabel(text: "Deploy", truncatesAtStart: false, shortcutHint: "⌘1")
         TabLabel(text: "~/Documents/XCode Apps/Hangar", truncatesAtStart: true, shortcutHint: "⌃⌥⇧⌘1")
         TabLabel(text: "No keys", truncatesAtStart: false, shortcutHint: nil)
+        TabLabel(text: "Fix the build", showsClaudeCodeMark: true, truncatesAtStart: false, shortcutHint: "⌘3")
     }
     .frame(width: 320)
     .padding()
@@ -61,6 +72,7 @@ struct TabLabel: View {
     VStack {
         TabLabel(text: "a rather long name for a single tab", truncatesAtStart: false, shortcutHint: "⌃⌥⇧⌘1")
         TabLabel(text: "~/Documents/XCode Apps/Hangar", truncatesAtStart: true, shortcutHint: "⌘2")
+        TabLabel(text: "a long name for a session", showsClaudeCodeMark: true, truncatesAtStart: false, shortcutHint: "⌘3")
     }
     .frame(width: 150)
     .padding()

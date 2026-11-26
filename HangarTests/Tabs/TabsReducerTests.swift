@@ -353,6 +353,44 @@ struct TabsReducerTests {
         #expect(workspace == before)
     }
 
+    // MARK: programChanged
+
+    @Test func programThatReportsItselfIsRecordedOnThatTab() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        expect(.terminal(tabID(2), .programChanged("claude-code")), on: &workspace) {
+            $0.tabs[1].program = "claude-code"
+        }
+    }
+
+    @Test func programThatIsGoneIsForgotten() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1, claudeCode: [2])
+
+        expect(.terminal(tabID(2), .programChanged(nil)), on: &workspace) {
+            $0.tabs[1].program = nil
+        }
+    }
+
+    @Test func programOfUnknownTabChangesNothing() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        expect(.terminal(tabID(99), .programChanged("claude-code")), on: &workspace)
+    }
+
+    @Test func tabThatReportsClaudeCodeIsRunningIt() {
+        let workspace = Workspace.sample(tabs: [1, 2], selected: 1, claudeCode: [2])
+
+        #expect(workspace.tabs.map(\.isRunningClaudeCode) == [false, true])
+    }
+
+    @Test func tabThatReportsAnotherProgramIsNotRunningClaudeCode() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        workspace.tabs[0].program = "codex"
+
+        #expect(!workspace.tabs[0].isRunningClaudeCode)
+    }
+
     // MARK: renameTab
 
     @Test func renamingTabSetsItsName() {

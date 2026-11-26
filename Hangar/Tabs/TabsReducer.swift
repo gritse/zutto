@@ -131,11 +131,10 @@ private nonisolated func closeTab(_ id: WorkspaceTab.ID, in workspace: inout Wor
 /// was done with it: something is wrong with the shell or its startup files.
 private nonisolated let earlyExit = Duration.seconds(1)
 
-/// What a report from a tab's terminal means for the tab. A new title or directory is
-/// recorded, and an empty title clears the one before it. A shell that ended closes its
-/// tab, unless it ended right after it started:
-/// that tab stays open with a message, or a broken shell would make tabs vanish without
-/// a word.
+/// What a report from a tab's terminal means for the tab. A new title, directory or
+/// program is recorded, and an empty title clears the one before it. A shell that ended
+/// closes its tab, unless it ended right after it started: that tab stays open with a
+/// message, or a broken shell would make tabs vanish without a word.
 private nonisolated func apply(
     _ event: TerminalEvent,
     toTab id: WorkspaceTab.ID,
@@ -156,6 +155,11 @@ private nonisolated func apply(
 
     case .directoryChanged(let directory):
         workspace.tabs[index].directory = directory
+
+        return []
+
+    case .programChanged(let program):
+        workspace.tabs[index].program = program
 
         return []
 

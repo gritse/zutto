@@ -21,6 +21,20 @@ extension TerminalSessions: LocalProcessTerminalViewDelegate {
 
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
 
+    /// A program that speaks the status protocol, OSC 7501, reported its status or
+    /// withdrew it. Claude Code does this once the terminal says it understands the
+    /// protocol, which SwiftTerm answers by itself.
+    func programStatusChanged(source: TerminalView, records: [TerminalProgramStatus]) {
+        guard let tab = (source as? HangarTerminalView)?.tabID else {
+            return
+        }
+
+        // The record without an id is the program itself. The others are tasks it started.
+        let program = records.first { $0.id.isEmpty }
+
+        onEvent(tab, .programChanged(program?.app))
+    }
+
     func processTerminated(source: TerminalView, exitCode: Int32?) {
         guard let terminal = source as? HangarTerminalView, let tab = terminal.tabID else {
             return

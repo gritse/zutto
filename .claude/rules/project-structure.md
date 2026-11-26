@@ -15,6 +15,7 @@ Hangar/
 ├── App/            the app itself: entry point, app delegate, and where the app keeps its files
 ├── Window/         the window's root view and its close-button hook
 ├── Workspaces/     the window's state: model, state, action, effect, reducer, store, sidebar views
+├── ClaudeCode/     what Hangar shows about Claude Code: the mark on a tab or a workspace it runs in
 ├── Closing/        asking before closing a tab or a workspace that is still running something
 ├── Commands/       the menu commands, the keys they are on, and how they reach the window's store
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, tab strip views

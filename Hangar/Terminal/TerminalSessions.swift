@@ -15,7 +15,7 @@ final class TerminalSessions: NSObject, TerminalSessionManaging {
 
     /// Asks where a tab's shell is, 300 milliseconds after Return was pressed in it: long
     /// enough for a `cd` to have run. One question waits per tab, so holding Return down
-    /// asks once.
+    /// asks once. The same moment is used to forget a program that is gone.
     private let directoryChecks = Debouncer<WorkspaceTab.ID>(delay: .milliseconds(300))
 
     func start(_ tab: WorkspaceTab.ID, config: Config, directory: String?) {
@@ -198,12 +198,34 @@ final class TerminalSessions: NSObject, TerminalSessionManaging {
     /// and it may have been a `cd`.
     private func reportDirectorySoon(of tab: WorkspaceTab.ID) {
         directoryChecks.schedule(tab) { [weak self] in
-            guard let self, let directory = currentDirectory(in: tab) else {
+            guard let self else {
+                return
+            }
+
+            forgetProgramThatIsGone(in: tab)
+
+            guard let directory = currentDirectory(in: tab) else {
                 return
             }
 
             onEvent(tab, .directoryChanged(directory))
         }
+    }
+
+    /// Drops what a program reported about itself, once the shell is idle again.
+    ///
+    /// A program that exits withdraws its status itself. One that was killed says nothing
+    /// more, and its last report would mark the tab for as long as the tab is open.
+    private func forgetProgramThatIsGone(in tab: WorkspaceTab.ID) {
+        guard let terminal = terminals[tab], !terminal.programStatusRecords.isEmpty else {
+            return
+        }
+
+        guard runningProcess(in: tab) == nil else {
+            return
+        }
+
+        terminal.clearProgramStatus()
     }
 
     func currentDirectory(in tab: WorkspaceTab.ID) -> String? {
