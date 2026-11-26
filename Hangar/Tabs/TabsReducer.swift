@@ -132,7 +132,8 @@ private nonisolated func closeTab(_ id: WorkspaceTab.ID, in workspace: inout Wor
 private nonisolated let earlyExit = Duration.seconds(1)
 
 /// What a report from a tab's terminal means for the tab. A new title or directory is
-/// recorded. A shell that ended closes its tab, unless it ended right after it started:
+/// recorded, and an empty title clears the one before it. A shell that ended closes its
+/// tab, unless it ended right after it started:
 /// that tab stays open with a message, or a broken shell would make tabs vanish without
 /// a word.
 private nonisolated func apply(
@@ -146,7 +147,10 @@ private nonisolated func apply(
 
     switch event {
     case .titleChanged(let title):
-        workspace.tabs[index].title = title
+        // A program clears the title it set by sending an empty one, as Claude Code does
+        // when it exits. The tab then shows its fallback again instead of nothing.
+        let isBlank = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        workspace.tabs[index].title = isBlank ? nil : title
 
         return []
 

@@ -325,6 +325,25 @@ struct TabsReducerTests {
         #expect(effects.isEmpty)
     }
 
+    @Test(arguments: ["", " ", "\t\n"])
+    func emptyTitleClearsTheTitleThatWasSet(empty: String) {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .titleChanged("Claude Code")))
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .titleChanged(empty)))
+
+        #expect(workspace.tabs.map(\.title) == [nil, nil])
+        #expect(effects.isEmpty)
+    }
+
+    @Test func titleIsKeptAsTheTerminalReportedIt() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(1), .titleChanged(" vim ")))
+
+        #expect(workspace.tabs[0].title == " vim ")
+    }
+
     @Test func titleChangeForUnknownTabChangesNothing() {
         var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
         let before = workspace
@@ -397,6 +416,18 @@ struct TabsReducerTests {
 
         tabsReduce(workspace: &workspace, config: config, action: .renameTab(tabID(1), ""))
         #expect(workspace.tabs[0].label == "top")
+    }
+
+    @Test func clearedTitleLeavesTheTabToItsFallbackUnlessItIsNamed() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        tabsReduce(workspace: &workspace, config: config, action: .renameTab(tabID(2), "Deploy"))
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(1), .titleChanged("Claude Code")))
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .titleChanged("Claude Code")))
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(1), .titleChanged("")))
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .titleChanged("")))
+
+        #expect(workspace.tabs.map(\.label) == [nil, "Deploy"])
     }
 
     @Test func tabWithNeitherNameNorTitleHasNoLabel() {
