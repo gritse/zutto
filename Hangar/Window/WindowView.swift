@@ -10,6 +10,7 @@ struct WindowView: View {
     @Bindable private var store: WorkspacesStore
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.controlActiveState) private var controlActiveState
 
     init(store: WorkspacesStore) {
         self.store = store
@@ -56,6 +57,9 @@ struct WindowView: View {
         }
         .onChange(of: colorScheme) { _, colorScheme in
             store.send(.appearanceChanged(isDark: colorScheme == .dark))
+        }
+        .onChange(of: controlActiveState, initial: true) { _, controlActiveState in
+            store.send(.windowActivityChanged(isActive: controlActiveState.isWindowActive))
         }
     }
 }

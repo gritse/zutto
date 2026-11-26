@@ -1,0 +1,12 @@
+The attention sounds in this folder come from herdr, https://github.com/herdrdev/herdr,
+which is licensed under the Apache License 2.0. A copy of that license is in
+attention-sounds-LICENSE.txt.
+
+  attention-finished.mp3      herdr's assets/sounds/done.mp3
+  attention-needs-input.mp3   herdr's assets/sounds/request.mp3
+
+Both files are unchanged apart from their names. They were copied on 2026-11-26 from
+herdr at commit ee5bfb50.
+
+They are here for now. Where herdr got them is not recorded in its repository, so they
+are to be replaced.

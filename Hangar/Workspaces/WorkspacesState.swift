@@ -22,6 +22,10 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// settings are read for.
     var isDark = false
 
+    /// Whether the person is working in the window: it is in front, and so is the app.
+    /// A tab that is on screen in a window they are not working in is not being looked at.
+    var isWindowActive = true
+
     /// Set while the window asks whether to close something that is still running a process.
     var closeConfirmation: CloseConfirmation?
 
@@ -31,6 +35,28 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// Every tab in the window, workspace by workspace.
     var allTabs: [WorkspaceTab] {
         workspaces.flatMap(\.tabs)
+    }
+
+    /// The tab the person is looking at: the selected tab of the selected workspace, while
+    /// they are working in the window. In a window that is behind another, or of an app
+    /// that is not in front, no tab is being looked at.
+    var tabInFront: WorkspaceTab.ID? {
+        guard isWindowActive else {
+            return nil
+        }
+
+        return selectedWorkspace?.selectedTab
+    }
+
+    /// Why each tab that asks for attention does so. A tab that asks for nothing is not in it.
+    var attentionByTab: [WorkspaceTab.ID: Attention] {
+        var attentions: [WorkspaceTab.ID: Attention] = [:]
+
+        for tab in allTabs {
+            attentions[tab.id] = tab.attention
+        }
+
+        return attentions
     }
 
     /// The directory the tab's shell was last known to be in.

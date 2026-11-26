@@ -10,7 +10,8 @@ extension WorkspacesStore {
         let store = WorkspacesStore(
             sessions: FakeTerminalSessions(),
             configLoader: FixedConfigLoader(),
-            layoutStore: InMemoryLayoutStore()
+            layoutStore: InMemoryLayoutStore(),
+            sounds: FakeSoundPlayer()
         )
 
         store.send(.windowAppeared)

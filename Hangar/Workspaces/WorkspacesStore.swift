@@ -18,24 +18,37 @@ final class WorkspacesStore {
     private let sessions: any TerminalSessionManaging
     private let configLoader: any ConfigLoading
     private let layoutStore: any LayoutStoring
+    private let sounds: any SoundPlaying
     private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Layout")
+    private let soundLogger = Logger(subsystem: "com.secfolder.Hangar", category: "Sound")
+
+    /// How long a tab that was just heard stays quiet. What a terminal prints decides when
+    /// a tab asks, so output that asks over and over, such as a log printed again, must
+    /// not turn into a stream of sounds.
+    private static let quietTimeAfterSound = Duration.seconds(2)
+
+    @ObservationIgnored private var soundThrottle = Throttle<WorkspaceTab.ID>(interval: quietTimeAfterSound)
 
     /// Creating a store starts nothing: the window brings its workspaces back when it appears.
     ///
     /// - Parameters:
     ///   - configLoader: Where the settings are read from.
     ///   - layoutStore: Where the layout is kept between launches.
+    ///   - sounds: What plays the sound of a tab that asks for attention.
     ///
-    /// Neither of the two has a default, so that no test or preview reaches the person's
-    /// real config or layout by accident, and the app decides in one place where they are.
+    /// None of the three has a default, so that no test or preview reaches the person's
+    /// real config or layout, or makes a sound, by accident, and the app decides in one
+    /// place what they are.
     init(
         sessions: any TerminalSessionManaging = TerminalSessions(),
         configLoader: any ConfigLoading,
-        layoutStore: any LayoutStoring
+        layoutStore: any LayoutStoring,
+        sounds: any SoundPlaying
     ) {
         self.sessions = sessions
         self.configLoader = configLoader
         self.layoutStore = layoutStore
+        self.sounds = sounds
 
         sessions.onEvent = { [weak self] tab, event in
             self?.send(.tabs(.terminal(tab, event), in: tab.workspace))
@@ -74,6 +87,7 @@ final class WorkspacesStore {
 
         case .tabs(.endSession(let tab)):
             sessions.end(tab)
+            soundThrottle.forget(tab)
 
         case .tabs(.checkRunningProcess(let tab)):
             checkRunningProcesses(.tab(tab), tabs: [tab])
@@ -110,6 +124,23 @@ final class WorkspacesStore {
 
         case .applyConfig(let config):
             sessions.apply(config)
+
+        case .playSound(let sound, let tab):
+            play(sound, for: tab)
+        }
+    }
+
+    /// Plays the sound of a tab, unless the tab was heard a moment ago. A sound that
+    /// cannot be found is named in the log, and nothing is heard.
+    private func play(_ sound: AttentionSound, for tab: WorkspaceTab.ID) {
+        guard soundThrottle.allows(tab) else {
+            return
+        }
+
+        do {
+            try sounds.play(sound)
+        } catch {
+            soundLogger.error("\(error.message, privacy: .public)")
         }
     }
 

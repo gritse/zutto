@@ -10,6 +10,10 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// The window came on screen. The first time, it asks for the layout saved by the last launch.
     case windowAppeared
 
+    /// The person started or stopped working in the window: it, or the app, came to
+    /// the front or went behind another.
+    case windowActivityChanged(isActive: Bool)
+
     /// The app is about to quit. The layout is saved one last time, and from then on
     /// nothing is, so that whatever still closes on the way out is not forgotten.
     case appWillQuit

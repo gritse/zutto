@@ -29,7 +29,7 @@ nonisolated extension Workspace {
             tabs: numbers.map { number in
                 WorkspaceTab(
                     id: WorkspaceTab.ID(workspace: id, number: number),
-                    program: claudeCode.contains(number) ? "claude-code" : nil
+                    status: claudeCode.contains(number) ? .claudeCode() : nil
                 )
             },
             selectedTab: selected.map { WorkspaceTab.ID(workspace: id, number: $0) },

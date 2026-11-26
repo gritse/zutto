@@ -29,10 +29,7 @@ extension TerminalSessions: LocalProcessTerminalViewDelegate {
             return
         }
 
-        // The record without an id is the program itself. The others are tasks it started.
-        let program = records.first { $0.id.isEmpty }
-
-        onEvent(tab, .programChanged(program?.app))
+        onEvent(tab, .programStatusChanged(ProgramStatus(records)))
     }
 
     func processTerminated(source: TerminalView, exitCode: Int32?) {

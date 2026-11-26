@@ -49,6 +49,14 @@ struct ProcessInspectorTests {
         #expect(ProcessInspector.currentDirectory(of: 1) == nil)
     }
 
+    @Test func noShellIsNotInTheForeground() {
+        #expect(!ProcessInspector.isShellInForeground(shell: 0, descriptor: -1))
+    }
+
+    @Test func shellWithoutATerminalIsNotInTheForeground() {
+        #expect(!ProcessInspector.isShellInForeground(shell: getpid(), descriptor: -1))
+    }
+
     @Test func noProcessHasNoDirectory() {
         #expect(ProcessInspector.currentDirectory(of: 0) == nil)
     }

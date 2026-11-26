@@ -212,16 +212,23 @@ final class TerminalSessions: NSObject, TerminalSessionManaging {
         }
     }
 
-    /// Drops what a program reported about itself, once the shell is idle again.
+    /// Drops what a program reported about itself, once the shell is back at its prompt.
     ///
     /// A program that exits withdraws its status itself. One that was killed says nothing
     /// more, and its last report would mark the tab for as long as the tab is open.
+    ///
+    /// Only the terminal's foreground counts. A job the shell runs in the background is
+    /// not the program that reported, so it must not keep the marks.
     private func forgetProgramThatIsGone(in tab: WorkspaceTab.ID) {
         guard let terminal = terminals[tab], !terminal.programStatusRecords.isEmpty else {
             return
         }
 
-        guard runningProcess(in: tab) == nil else {
+        guard let process = terminal.process, process.running else {
+            return
+        }
+
+        guard ProcessInspector.isShellInForeground(shell: process.shellPid, descriptor: process.childfd) else {
             return
         }
 

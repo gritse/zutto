@@ -32,6 +32,16 @@ nonisolated enum ProcessInspector {
         return firstChild(of: shell).map(name(of:))
     }
 
+    /// Whether the shell has the terminal's foreground: it sits at its prompt and takes
+    /// what is typed. A job it runs in the background does not change that.
+    ///
+    /// - Parameters:
+    ///   - shell: The process id of the shell.
+    ///   - descriptor: The file descriptor of the shell's terminal.
+    static func isShellInForeground(shell: pid_t, descriptor: Int32) -> Bool {
+        shell > 0 && tcgetpgrp(descriptor) == shell
+    }
+
     /// The directory the process is working in, or `nil` when the system will not say:
     /// the process is gone, or it belongs to someone else.
     ///

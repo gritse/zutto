@@ -12,6 +12,7 @@ import Testing
 struct WorkspacesStoreTests {
     private let sessions = FakeTerminalSessions()
     private let layouts = InMemoryLayoutStore()
+    private let sounds = FakeSoundPlayer()
     private let config = Config(values: ["font-size": ["18"]])
     private let store: WorkspacesStore
 
@@ -19,9 +20,74 @@ struct WorkspacesStoreTests {
         store = WorkspacesStore(
             sessions: sessions,
             configLoader: FixedConfigLoader(config: config),
-            layoutStore: layouts
+            layoutStore: layouts,
+            sounds: sounds
         )
     }
+
+    // MARK: Attention
+
+    @Test func tabInTheBackgroundThatAsksForAttentionIsHeard() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.blocked)))
+
+        #expect(sounds.played == [.bundled("attention-needs-input")])
+    }
+
+    @Test func tabInFrontWhoseProgramFinishesIsNotHeard() {
+        store.send(.windowAppeared)
+
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.done)))
+
+        #expect(sounds.played.isEmpty)
+    }
+
+    @Test func tabInFrontWhoseProgramNeedsInputIsHeard() {
+        store.send(.windowAppeared)
+
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.blocked)))
+
+        #expect(sounds.played == [.bundled("attention-needs-input")])
+    }
+
+    @Test func tabThatAsksAgainRightAwayIsHeardOnce() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.blocked)))
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.working)))
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.blocked)))
+
+        #expect(sounds.played == [.bundled("attention-needs-input")])
+        #expect(store.state.workspaces[0].tabs[0].attention == .needsInput)
+    }
+
+    @Test func twoTabsThatAskRightAfterEachOtherAreBothHeard() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+        store.send(.newTab)
+
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.blocked)))
+        sessions.onEvent(tabID(1, 2), .programStatusChanged(.claudeCode(.done)))
+
+        #expect(sounds.played == [.bundled("attention-needs-input"), .bundled("attention-finished")])
+    }
+
+    @Test func soundThatCannotBeFoundLeavesTheMarkAndPlaysNothing() {
+        sounds.missing = [.bundled("attention-needs-input")]
+
+        store.send(.windowAppeared)
+        store.send(.newTab)
+
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.blocked)))
+
+        #expect(sounds.played.isEmpty)
+        #expect(store.state.workspaces[0].tabs[0].attention == .needsInput)
+    }
+
+    // MARK: Sessions
 
     @Test func creatingStoreStartsNothing() {
         #expect(store.state.workspaces.isEmpty)
@@ -320,7 +386,8 @@ struct WorkspacesStoreTests {
         let relaunched = WorkspacesStore(
             sessions: FakeTerminalSessions(),
             configLoader: FixedConfigLoader(),
-            layoutStore: layouts
+            layoutStore: layouts,
+            sounds: FakeSoundPlayer()
         )
 
         relaunched.send(.windowAppeared)
@@ -499,7 +566,8 @@ struct WorkspacesStoreTests {
         let relaunched = WorkspacesStore(
             sessions: relaunchedSessions,
             configLoader: FixedConfigLoader(),
-            layoutStore: layouts
+            layoutStore: layouts,
+            sounds: FakeSoundPlayer()
         )
 
         relaunched.send(.windowAppeared)
@@ -546,7 +614,8 @@ struct WorkspacesStoreTests {
         let store = WorkspacesStore(
             sessions: sessions,
             configLoader: FixedConfigLoader(config: Config(values: [key: [value]])),
-            layoutStore: layouts
+            layoutStore: layouts,
+            sounds: FakeSoundPlayer()
         )
 
         store.send(.appearanceChanged(isDark: false))
@@ -611,7 +680,7 @@ struct WorkspacesStoreTests {
 
     @Test func reloadingReadsTheConfigAgainAndAppliesIt() {
         let loader = ChangingConfigLoader()
-        let store = WorkspacesStore(sessions: sessions, configLoader: loader, layoutStore: layouts)
+        let store = WorkspacesStore(sessions: sessions, configLoader: loader, layoutStore: layouts, sounds: FakeSoundPlayer())
 
         store.send(.appearanceChanged(isDark: true))
         loader.config = Config(values: ["tab-numbering": ["true"]])
@@ -643,7 +712,8 @@ struct WorkspacesStoreTests {
         let relaunched = WorkspacesStore(
             sessions: FakeTerminalSessions(),
             configLoader: FixedConfigLoader(),
-            layoutStore: layouts
+            layoutStore: layouts,
+            sounds: FakeSoundPlayer()
         )
 
         relaunched.send(.windowAppeared)

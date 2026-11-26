@@ -21,7 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         store = WorkspacesStore(
             configLoader: FileConfigLoader(directory: locations.configDirectory),
-            layoutStore: AppDelegate.makeLayoutStore(file: locations.layoutFile)
+            layoutStore: AppDelegate.makeLayoutStore(file: locations.layoutFile),
+            sounds: SystemSoundPlayer()
         )
 
         super.init()

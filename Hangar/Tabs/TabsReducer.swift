@@ -132,9 +132,11 @@ private nonisolated func closeTab(_ id: WorkspaceTab.ID, in workspace: inout Wor
 private nonisolated let earlyExit = Duration.seconds(1)
 
 /// What a report from a tab's terminal means for the tab. A new title, directory or
-/// program is recorded, and an empty title clears the one before it. A shell that ended
-/// closes its tab, unless it ended right after it started: that tab stays open with a
-/// message, or a broken shell would make tabs vanish without a word.
+/// program status is recorded, and an empty title clears the one before it. A program
+/// that gets blocked, finishes or fails makes the tab ask for attention, and one that
+/// goes on stops it asking. A shell that ended closes its tab, unless it ended right
+/// after it started: that tab stays open with a message, or a broken shell would make
+/// tabs vanish without a word.
 private nonisolated func apply(
     _ event: TerminalEvent,
     toTab id: WorkspaceTab.ID,
@@ -158,8 +160,18 @@ private nonisolated func apply(
 
         return []
 
-    case .programChanged(let program):
-        workspace.tabs[index].program = program
+    case .programStatusChanged(let status):
+        let activityBefore = workspace.tabs[index].status?.activity
+
+        workspace.tabs[index].status = status
+
+        // A report that repeats the activity, with a new message for example, asks for
+        // nothing new: a mark the person has already seen must not come back.
+        guard status?.activity != activityBefore else {
+            return []
+        }
+
+        workspace.tabs[index].attention = status.flatMap { Attention($0.activity) }
 
         return []
 

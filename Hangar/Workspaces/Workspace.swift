@@ -38,6 +38,17 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
         tabs.contains(where: \.isRunningClaudeCode)
     }
 
+    /// Whether Claude Code is at work in one of the workspace's tabs.
+    var isClaudeCodeWorking: Bool {
+        tabs.contains(where: \.isClaudeCodeWorking)
+    }
+
+    /// Why the workspace asks for attention: the most urgent reason among its tabs. Nil
+    /// while none of them asks.
+    var attention: Attention? {
+        tabs.compactMap(\.attention).max()
+    }
+
     /// What the window is called while this workspace is selected.
     ///
     /// - Parameters:

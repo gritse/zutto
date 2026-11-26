@@ -8,12 +8,18 @@ import SwiftUI
 /// The text of a tab: its label in the middle and the keys that select the tab at the
 /// trailing edge. The keys are shown only while the whole label fits beside them; in a
 /// narrower tab the label has the space to itself. A tab that runs Claude Code has its
-/// mark in front of the label.
+/// mark in front of the label, and a tab that asks for attention has that mark after it.
 struct TabLabel: View {
     let text: String
 
     /// Whether the tab is marked as running Claude Code.
     var showsClaudeCodeMark = false
+
+    /// Whether Claude Code is at work in the tab.
+    var isClaudeCodeWorking = false
+
+    /// Why the tab asks for attention, or `nil` when it does not.
+    var attention: Attention?
 
     /// Whether a text that does not fit loses its start, as a directory should, and not its end.
     let truncatesAtStart: Bool
@@ -47,11 +53,15 @@ struct TabLabel: View {
     private var label: some View {
         HStack(spacing: 4) {
             if showsClaudeCodeMark {
-                ClaudeCodeMark()
+                ClaudeCodeMark(isWorking: isClaudeCodeWorking)
             }
 
             Text(text)
                 .truncationMode(truncatesAtStart ? .head : .tail)
+
+            if let attention {
+                AttentionMark(attention: attention)
+            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -63,6 +73,15 @@ struct TabLabel: View {
         TabLabel(text: "~/Documents/XCode Apps/Hangar", truncatesAtStart: true, shortcutHint: "⌃⌥⇧⌘1")
         TabLabel(text: "No keys", truncatesAtStart: false, shortcutHint: nil)
         TabLabel(text: "Fix the build", showsClaudeCodeMark: true, truncatesAtStart: false, shortcutHint: "⌘3")
+
+        TabLabel(
+            text: "Review the pull request",
+            showsClaudeCodeMark: true,
+            isClaudeCodeWorking: true,
+            attention: .needsInput,
+            truncatesAtStart: false,
+            shortcutHint: "⌘4"
+        )
     }
     .frame(width: 320)
     .padding()

@@ -84,6 +84,30 @@ nonisolated struct Config: Equatable, Sendable {
         string("mouse-scroll-multiplier").flatMap(ScrollMultiplier.init) ?? ScrollMultiplier()
     }
 
+    /// The sound for a tab that starts asking for attention, or `nil` for none.
+    ///
+    /// `attention-sound` sets it for every reason, and `attention-sound-needs-input`,
+    /// `attention-sound-finished` and `attention-sound-failed` for one of them. A value
+    /// is the name of a system sound such as `Glass`, the path of a sound file, `none`,
+    /// or `default` for the sound the reason has when no setting covers it.
+    func attentionSound(for attention: Attention) -> AttentionSound? {
+        guard let value = string(attention.soundSetting) ?? string("attention-sound") else {
+            return attention.defaultSound
+        }
+
+        guard value.lowercased() != "default" else {
+            return attention.defaultSound
+        }
+
+        return AttentionSound(value)
+    }
+
+    /// Whether a program that needs input is heard in the tab the person is looking at,
+    /// where its question may still go unnoticed. On unless
+    /// `attention-sound-in-focused-tab = false`. Finishing and failing make no sound
+    /// there in any case, because that tab does not ask for attention then.
+    var soundsInFocusedTab: Bool { bool("attention-sound-in-focused-tab") }
+
     // MARK: Values that could not be read
 
     /// The settings with a value this version does not understand, as `key = value`. Each
@@ -124,6 +148,7 @@ nonisolated struct Config: Equatable, Sendable {
     /// The settings that are on or off. All of them are on unless turned off, except
     /// `tab-numbering` and `window-show-toolbar`, which are off unless turned on.
     private static let switches = [
+        "attention-sound-in-focused-tab",
         "font-thicken",
         "tab-restore-working-directory",
         "tab-inherit-working-directory",

@@ -8,6 +8,10 @@ import Foundation
 /// Applies an action to a window's state and returns the side effects it calls for.
 /// This is the only place the state changes.
 ///
+/// Whatever the action did, the tab the person is looking at afterwards no longer asks
+/// for attention because its program finished or failed, and a tab that starts asking
+/// is heard, if the settings give it a sound.
+///
 /// Whatever the action changed in the layout is saved along with it, once the layout of
 /// the last launch has been brought back and until the app quits. A save takes two steps:
 /// first the question where every shell is, then, with the answer, the save itself.
@@ -18,8 +22,15 @@ nonisolated func workspacesReduce(
 ) -> [WorkspacesEffect] {
     let wasSaving = state.layoutPhase.isSaving
     let layout = state.layout
+    let askingBefore = state.attentionByTab
 
     var effects = reduce(state: &state, action: action)
+
+    attendToTabInFront(in: &state)
+
+    if let sound = soundOfTabThatStartedAsking(in: state, askingBefore: askingBefore) {
+        effects.append(sound)
+    }
 
     // The answer is saved by its own case, and must not ask the question again.
     if case .directoriesChecked = action {
@@ -31,6 +42,64 @@ nonisolated func workspacesReduce(
     }
 
     return effects
+}
+
+/// Takes the attention mark off the tab the person is looking at, when seeing the tab
+/// answers it: its program finished or failed. A program that needs input keeps its
+/// mark there, because it goes on waiting.
+///
+/// It runs after every action, so it does not matter how the tab came in front, by
+/// being selected or because another tab or workspace closed, nor whether it was in
+/// front already when its program asked.
+private nonisolated func attendToTabInFront(in state: inout WorkspacesState) {
+    guard let inFront = state.tabInFront, let workspace = state.selectedIndex else {
+        return
+    }
+
+    guard let tab = state.workspaces[workspace].tabs.firstIndex(where: { $0.id == inFront }) else {
+        return
+    }
+
+    guard state.workspaces[workspace].tabs[tab].attention?.endsWhenSeen == true else {
+        return
+    }
+
+    state.workspaces[workspace].tabs[tab].attention = nil
+}
+
+/// The sound for the tab that asks for attention now and did not before the action, or
+/// asked for another reason. Of several such tabs the one with the most urgent reason
+/// is heard, for all of them. `nil` when no tab started asking, or the settings give
+/// that reason no sound.
+///
+/// The tab the person is looking at is heard too, unless the settings keep it quiet.
+private nonisolated func soundOfTabThatStartedAsking(
+    in state: WorkspacesState,
+    askingBefore: [WorkspaceTab.ID: Attention]
+) -> WorkspacesEffect? {
+    var loudest: (tab: WorkspaceTab.ID, attention: Attention)?
+
+    for tab in state.allTabs {
+        guard let attention = tab.attention, askingBefore[tab.id] != attention else {
+            continue
+        }
+
+        guard state.config.soundsInFocusedTab || tab.id != state.tabInFront else {
+            continue
+        }
+
+        if let loudest, loudest.attention >= attention {
+            continue
+        }
+
+        loudest = (tab.id, attention)
+    }
+
+    guard let loudest, let sound = state.config.attentionSound(for: loudest.attention) else {
+        return nil
+    }
+
+    return .playSound(sound, for: loudest.tab)
 }
 
 private nonisolated func reduce(state: inout WorkspacesState, action: WorkspacesAction) -> [WorkspacesEffect] {
@@ -117,6 +186,11 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         setDirectories(directories, in: &state)
 
         return [.saveLayout(state.layout)]
+
+    case .windowActivityChanged(let isActive):
+        state.isWindowActive = isActive
+
+        return []
 
     case .appearanceChanged(let isDark):
         state.isDark = isDark

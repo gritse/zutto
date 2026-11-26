@@ -28,4 +28,8 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
 
     /// Restyle every running terminal.
     case applyConfig(Config)
+
+    /// Play the sound of a tab that started asking for attention. A tab that was heard
+    /// a moment ago is not heard again so soon.
+    case playSound(AttentionSound, for: WorkspaceTab.ID)
 }

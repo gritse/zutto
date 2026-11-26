@@ -353,28 +353,68 @@ struct TabsReducerTests {
         #expect(workspace == before)
     }
 
-    // MARK: programChanged
+    // MARK: programStatusChanged
 
-    @Test func programThatReportsItselfIsRecordedOnThatTab() {
+    @Test func statusThatAProgramReportsIsRecordedOnThatTab() {
         var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
-        expect(.terminal(tabID(2), .programChanged("claude-code")), on: &workspace) {
-            $0.tabs[1].program = "claude-code"
+        expect(.terminal(tabID(2), .programStatusChanged(.claudeCode(.working))), on: &workspace) {
+            $0.tabs[1].status = .claudeCode(.working)
         }
     }
 
-    @Test func programThatIsGoneIsForgotten() {
+    @Test(arguments: [
+        (ProgramActivity.blocked, Attention.needsInput),
+        (.done, .finished),
+        (.failed, .failed),
+    ])
+    func programThatStopsMakesItsTabAskForAttention(activity: ProgramActivity, attention: Attention) {
         var workspace = Workspace.sample(tabs: [1, 2], selected: 1, claudeCode: [2])
 
-        expect(.terminal(tabID(2), .programChanged(nil)), on: &workspace) {
-            $0.tabs[1].program = nil
+        workspace.tabs[1].status = .claudeCode(.working)
+
+        expect(.terminal(tabID(2), .programStatusChanged(.claudeCode(activity))), on: &workspace) {
+            $0.tabs[1].status = .claudeCode(activity)
+            $0.tabs[1].attention = attention
         }
     }
 
-    @Test func programOfUnknownTabChangesNothing() {
+    @Test func programThatGoesOnStopsItsTabAsking() {
         var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
-        expect(.terminal(tabID(99), .programChanged("claude-code")), on: &workspace)
+        workspace.tabs[1].status = .claudeCode(.blocked)
+        workspace.tabs[1].attention = .needsInput
+
+        expect(.terminal(tabID(2), .programStatusChanged(.claudeCode(.working))), on: &workspace) {
+            $0.tabs[1].status = .claudeCode(.working)
+            $0.tabs[1].attention = nil
+        }
+    }
+
+    @Test func reportThatRepeatsTheActivityDoesNotBringBackAMarkThatWasSeen() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        workspace.tabs[1].status = .claudeCode(.done)
+
+        expect(.terminal(tabID(2), .programStatusChanged(.claudeCode(.done))), on: &workspace)
+    }
+
+    @Test func programThatIsGoneIsForgottenWithWhatItAskedFor() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        workspace.tabs[1].status = .claudeCode(.done)
+        workspace.tabs[1].attention = .finished
+
+        expect(.terminal(tabID(2), .programStatusChanged(nil)), on: &workspace) {
+            $0.tabs[1].status = nil
+            $0.tabs[1].attention = nil
+        }
+    }
+
+    @Test func statusOfUnknownTabChangesNothing() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        expect(.terminal(tabID(99), .programStatusChanged(.claudeCode())), on: &workspace)
     }
 
     @Test func tabThatReportsClaudeCodeIsRunningIt() {
@@ -386,9 +426,25 @@ struct TabsReducerTests {
     @Test func tabThatReportsAnotherProgramIsNotRunningClaudeCode() {
         var workspace = Workspace.sample(tabs: [1], selected: 1)
 
-        workspace.tabs[0].program = "codex"
+        workspace.tabs[0].status = ProgramStatus(program: "codex", activity: .working)
 
         #expect(!workspace.tabs[0].isRunningClaudeCode)
+        #expect(!workspace.tabs[0].isClaudeCodeWorking)
+    }
+
+    @Test(arguments: [
+        (ProgramActivity.working, true),
+        (.idle, false),
+        (.blocked, false),
+        (.done, false),
+    ])
+    func claudeCodeIsAtWorkOnlyWhileItReportsWorking(activity: ProgramActivity, expected: Bool) {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        workspace.tabs[0].status = .claudeCode(activity)
+
+        #expect(workspace.tabs[0].isClaudeCodeWorking == expected)
+        #expect(workspace.isClaudeCodeWorking == expected)
     }
 
     // MARK: renameTab

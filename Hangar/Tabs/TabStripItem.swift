@@ -45,6 +45,8 @@ struct TabStripItem: View {
             TabLabel(
                 text: tab.label ?? fallbackLabel,
                 showsClaudeCodeMark: tab.isRunningClaudeCode,
+                isClaudeCodeWorking: tab.isClaudeCodeWorking,
+                attention: tab.attention,
                 truncatesAtStart: tab.label == nil,
                 shortcutHint: shortcutHint
             )
@@ -102,7 +104,12 @@ struct TabStripItem: View {
 #Preview {
     let tabs = [
         WorkspaceTab(id: WorkspaceTab.ID(workspace: 1, number: 1)),
-        WorkspaceTab(id: WorkspaceTab.ID(workspace: 1, number: 2), title: "Fix the build", program: "claude-code"),
+        WorkspaceTab(
+            id: WorkspaceTab.ID(workspace: 1, number: 2),
+            title: "Fix the build",
+            status: .claudeCode(.done),
+            attention: .finished
+        ),
         WorkspaceTab(id: WorkspaceTab.ID(workspace: 1, number: 3), name: "Deploy", title: "vim"),
     ]
 

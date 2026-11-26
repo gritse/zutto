@@ -12,10 +12,9 @@ nonisolated enum TerminalEvent: Equatable, Sendable {
     /// The shell was found in this directory, shortly after a command was entered.
     case directoryChanged(String)
 
-    /// The program that reports its status in the terminal changed. It comes under the
-    /// name the program gives itself, such as `claude-code`, and is `nil` once no
-    /// program reports one any more.
-    case programChanged(String?)
+    /// A program reported its status in the terminal: who it is and what it is doing.
+    /// `nil` once no program reports one any more.
+    case programStatusChanged(ProgramStatus?)
 
     /// The shell ended.
     ///
