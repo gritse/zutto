@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let locations = StorageLocations(environment: ProcessInfo.processInfo.environment)
 
         store = WorkspacesStore(
+            sessions: TerminalSessions(),
             configLoader: FileConfigLoader(directory: locations.configDirectory),
             layoutStore: AppDelegate.makeLayoutStore(file: locations.layoutFile),
             sounds: SystemSoundPlayer(),

@@ -17,16 +17,16 @@ nonisolated extension WorkspaceTab {
             WorkspaceTab(id: id, title: title, status: .claudeCode(.idle))
 
         case .finished:
-            WorkspaceTab(id: id, title: title, status: .claudeCode(.done), attention: .finished)
+            WorkspaceTab(id: id, title: title, status: .claudeCode(.done))
 
         case .working:
             WorkspaceTab(id: id, title: title, status: .claudeCode(.working))
 
         case .failed:
-            WorkspaceTab(id: id, title: title, status: .claudeCode(.failed), attention: .failed)
+            WorkspaceTab(id: id, title: title, status: .claudeCode(.failed))
 
         case .needsInput:
-            WorkspaceTab(id: id, title: title, status: .claudeCode(.blocked), attention: .needsInput)
+            WorkspaceTab(id: id, title: title, status: .claudeCode(.blocked))
         }
     }
 }

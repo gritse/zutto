@@ -73,7 +73,6 @@ struct ClaudeSessionTests {
             effects: [.findClaudeSession(tabID(2), known: Self.session)]
         ) {
             $0.tabs[1].status = .claudeCode(activity)
-            $0.tabs[1].attention = Attention(activity)
         }
     }
 
@@ -110,7 +109,6 @@ struct ClaudeSessionTests {
             effects: [.findClaudeSession(tabID(2), known: nil)]
         ) {
             $0.tabs[1].status = .claudeCode(activity)
-            $0.tabs[1].attention = Attention(activity)
         }
     }
 

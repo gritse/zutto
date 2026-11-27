@@ -175,6 +175,9 @@ struct WorkspacesSettingsTests {
             on: &state
         ) {
             $0.workspaces[0].tabs[0].status = .claudeCode(activity)
+
+            // The tab is the one in front, so that its program finished is seen at once.
+            $0.workspaces[0].tabs[0].outcomeWasSeen = activity == .done
         }
     }
 

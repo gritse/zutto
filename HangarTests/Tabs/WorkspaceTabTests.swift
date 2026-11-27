@@ -8,6 +8,45 @@ import Testing
 
 /// What a tab derives from its own values.
 struct WorkspaceTabTests {
+    // MARK: attention
+
+    @Test func tabWithoutAProgramThatReportsAsksForNothing() {
+        #expect(WorkspaceTab(id: tabID(1)).attention == nil)
+        #expect(WorkspaceTab(id: tabID(1), outcomeWasSeen: true).attention == nil)
+    }
+
+    @Test(arguments: [
+        (ProgramActivity.blocked, Attention.needsInput),
+        (.done, .finished),
+        (.failed, .failed),
+    ])
+    func tabWhoseProgramStoppedAsksForAttention(activity: ProgramActivity, attention: Attention) {
+        let tab = WorkspaceTab(id: tabID(1), status: .claudeCode(activity))
+
+        #expect(tab.attention == attention)
+    }
+
+    @Test(arguments: [ProgramActivity.idle, .working])
+    func tabWhoseProgramGoesOnAsksForNothing(activity: ProgramActivity) {
+        let tab = WorkspaceTab(id: tabID(1), status: .claudeCode(activity))
+
+        #expect(tab.attention == nil)
+    }
+
+    @Test(arguments: [ProgramActivity.done, .failed])
+    func tabWhoseProgramEndedStopsAskingOnceItWasSeen(activity: ProgramActivity) {
+        let tab = WorkspaceTab(id: tabID(1), status: .claudeCode(activity), outcomeWasSeen: true)
+
+        #expect(tab.attention == nil)
+    }
+
+    /// The program goes on waiting, whether or not the person looked at the tab.
+    @Test func tabWhoseProgramNeedsInputGoesOnAskingAfterItWasSeen() {
+        let tab = WorkspaceTab(id: tabID(1), status: .claudeCode(.blocked), outcomeWasSeen: true)
+
+        #expect(tab.attention == .needsInput)
+    }
+
     // MARK: signal
 
     @Test func tabWithoutAProgramThatReportsHasNoSignal() {
@@ -17,12 +56,12 @@ struct WorkspaceTabTests {
     }
 
     @Test(arguments: [
-        (Attention.finished, TabSignal.finished),
+        (ProgramActivity.done, TabSignal.finished),
         (.failed, .failed),
-        (.needsInput, .needsInput),
+        (.blocked, .needsInput),
     ])
-    func tabThatAsksForAttentionShowsWhy(attention: Attention, expected: TabSignal) {
-        let tab = WorkspaceTab(id: tabID(1), status: .claudeCode(), attention: attention)
+    func tabThatAsksForAttentionShowsWhy(activity: ProgramActivity, expected: TabSignal) {
+        let tab = WorkspaceTab(id: tabID(1), status: .claudeCode(activity))
 
         #expect(tab.signal == expected)
     }
@@ -39,11 +78,11 @@ struct WorkspaceTabTests {
         #expect(tab.signal == .idle)
     }
 
-    /// Without the attention, which seeing the tab took off, what the program finished
-    /// or failed at is no news any more.
+    /// Once the person has seen the tab, what the program finished or failed at is no
+    /// news any more.
     @Test(arguments: [ProgramActivity.done, .failed])
     func tabWhoseProgramEndedShowsIdleOnceItWasSeen(activity: ProgramActivity) {
-        let tab = WorkspaceTab(id: tabID(1), status: .claudeCode(activity))
+        let tab = WorkspaceTab(id: tabID(1), status: .claudeCode(activity), outcomeWasSeen: true)
 
         #expect(tab.signal == .idle)
     }

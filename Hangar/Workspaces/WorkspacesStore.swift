@@ -25,6 +25,7 @@ final class WorkspacesStore {
     /// Creating a store starts nothing: the window brings its workspaces back when it appears.
     ///
     /// - Parameters:
+    ///   - sessions: What runs the terminals behind the tabs.
     ///   - configLoader: Where the settings are read from.
     ///   - layoutStore: Where the layout is kept between launches.
     ///   - sounds: What plays the sound of a tab that asks for attention.
@@ -32,11 +33,11 @@ final class WorkspacesStore {
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
     ///
-    /// None of the four has a default, so that no test or preview reaches the person's
-    /// real config or layout, makes a sound, or runs Claude Code by accident, and the app
-    /// decides in one place what they are.
+    /// None of the five has a default, so that no test or preview starts a shell, reaches
+    /// the person's real config or layout, makes a sound, or runs Claude Code by
+    /// accident, and the app decides in one place what they are.
     init(
-        sessions: any TerminalSessionManaging = TerminalSessions(),
+        sessions: any TerminalSessionManaging,
         configLoader: any ConfigLoading,
         layoutStore: any LayoutStoring,
         sounds: any SoundPlaying,

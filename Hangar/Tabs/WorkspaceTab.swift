@@ -28,10 +28,10 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
     /// program reports a status.
     var status: ProgramStatus?
 
-    /// Why the tab asks for attention. A program that finished or failed asks until the
-    /// person has the tab in front of them, and one that needs input for as long as it
-    /// waits. Nil while the tab asks for nothing.
-    var attention: Attention?
+    /// Whether the person has had the tab in front of them since its program finished
+    /// or failed. That news is told then, and the tab stops asking for attention. It
+    /// starts over each time the program takes up something else.
+    var outcomeWasSeen = false
 
     /// The Claude Code session that runs in the tab. It is kept between launches, so
     /// that the session can be brought back. Nil while Claude Code does not run in the
@@ -42,6 +42,22 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
     /// there reports about itself.
     var isRunningClaudeCode: Bool {
         status?.reportsAsClaudeCode ?? false
+    }
+
+    /// Why the tab asks for attention, going by what its program last reported. A
+    /// program that finished or failed asks until the person has the tab in front of
+    /// them, and one that needs input for as long as it waits. Nil while the tab asks
+    /// for nothing.
+    var attention: Attention? {
+        guard let status, let attention = Attention(status.activity) else {
+            return nil
+        }
+
+        if attention.endsWhenSeen, outcomeWasSeen {
+            return nil
+        }
+
+        return attention
     }
 
     /// What the tab's dot says: why the tab asks for attention, or else whether its

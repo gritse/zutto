@@ -383,15 +383,15 @@ struct TabsReducerTests {
             effects: [.findClaudeSession(tabID(2), known: nil)]
         ) {
             $0.tabs[1].status = .claudeCode(activity)
-            $0.tabs[1].attention = attention
         }
+
+        #expect(workspace.tabs[1].attention == attention)
     }
 
     @Test func programThatGoesOnStopsItsTabAsking() {
         var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         workspace.tabs[1].status = .claudeCode(.blocked)
-        workspace.tabs[1].attention = .needsInput
 
         expect(
             .terminal(tabID(2), .programStatusChanged(.claudeCode(.working))),
@@ -399,32 +399,53 @@ struct TabsReducerTests {
             effects: [.findClaudeSession(tabID(2), known: nil)]
         ) {
             $0.tabs[1].status = .claudeCode(.working)
-            $0.tabs[1].attention = nil
         }
+
+        #expect(workspace.tabs[1].attention == nil)
     }
 
     @Test func reportThatRepeatsTheActivityDoesNotBringBackAMarkThatWasSeen() {
         var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         workspace.tabs[1].status = .claudeCode(.done)
+        workspace.tabs[1].outcomeWasSeen = true
 
         expect(
             .terminal(tabID(2), .programStatusChanged(.claudeCode(.done))),
             on: &workspace,
             effects: [.findClaudeSession(tabID(2), known: nil)]
         )
+
+        #expect(workspace.tabs[1].attention == nil)
+    }
+
+    /// The person saw that the program had finished. What it finishes next is news again.
+    @Test func whatAProgramTakesUpNextHasNotBeenSeenYet() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        workspace.tabs[1].status = .claudeCode(.done)
+        workspace.tabs[1].outcomeWasSeen = true
+
+        expect(
+            .terminal(tabID(2), .programStatusChanged(.claudeCode(.working))),
+            on: &workspace,
+            effects: [.findClaudeSession(tabID(2), known: nil)]
+        ) {
+            $0.tabs[1].status = .claudeCode(.working)
+            $0.tabs[1].outcomeWasSeen = false
+        }
     }
 
     @Test func programThatIsGoneIsForgottenWithWhatItAskedFor() {
         var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         workspace.tabs[1].status = .claudeCode(.done)
-        workspace.tabs[1].attention = .finished
 
         expect(.terminal(tabID(2), .programStatusChanged(nil)), on: &workspace) {
             $0.tabs[1].status = nil
-            $0.tabs[1].attention = nil
         }
+
+        #expect(workspace.tabs[1].attention == nil)
     }
 
     @Test func statusOfUnknownTabChangesNothing() {

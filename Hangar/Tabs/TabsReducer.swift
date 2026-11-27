@@ -164,14 +164,9 @@ private nonisolated let earlyExit = Duration.seconds(1)
 /// that ended closes its tab, unless it ended right after it started: that tab stays
 /// open with a message, or a broken shell would make tabs vanish without a word.
 ///
-/// A report from Claude Code asks which session it is in when the session may be new:
-/// the tab has none yet, the activity changed, or Claude Code is idle, as it is after
-/// `/clear`, which starts a new session without changing the activity. A report that
-/// only repeats that it is at work, with a new message, asks nothing: Claude Code sends
-/// many of those. The session is forgotten once Claude Code is gone from the tab:
-/// another program reports, none does, or a command is entered at the shell while none
-/// does. With the setting that brings sessions back turned off, no session is asked for
-/// or kept.
+/// The Claude Code session of the tab follows what is reported: see
+/// `followClaudeSession`. It is forgotten, too, when a command is entered at the shell
+/// while no program reports.
 private nonisolated func apply(
     _ event: TerminalEvent,
     toTab id: WorkspaceTab.ID,
@@ -206,27 +201,11 @@ private nonisolated func apply(
         return []
 
     case .programStatusChanged(let status):
-        let activityBefore = workspace.tabs[index].status?.activity
+        let isNewActivity = status?.activity != workspace.tabs[index].status?.activity
 
-        workspace.tabs[index].status = status
+        record(status, onTabAt: index, in: &workspace, isNewActivity: isNewActivity)
 
-        // A report that repeats the activity, with a new message for example, asks for
-        // nothing new: a mark the person has already seen must not come back.
-        if status?.activity != activityBefore {
-            workspace.tabs[index].attention = status.flatMap { Attention($0.activity) }
-        }
-
-        guard config.restoresClaudeSessions, workspace.tabs[index].isRunningClaudeCode else {
-            workspace.tabs[index].claudeSession = nil
-
-            return []
-        }
-
-        let mayBeNew = workspace.tabs[index].claudeSession == nil
-            || status?.activity != activityBefore
-            || status?.activity == .idle
-
-        return mayBeNew ? [.findClaudeSession(id, known: workspace.tabs[index].claudeSession)] : []
+        return followClaudeSession(ofTabAt: index, in: &workspace, config: config, isNewActivity: isNewActivity)
 
     case .exited(let code, let ranFor):
         guard let ranFor, ranFor < earlyExit else {
@@ -235,4 +214,51 @@ private nonisolated func apply(
 
         return [.showExitMessage(id, code: code)]
     }
+}
+
+/// Records what the program in a tab reported about itself.
+///
+/// What a program takes up next is news the person has not seen yet. So a program that
+/// gets blocked, finishes or fails makes the tab ask for attention, and one that goes
+/// on stops it asking. A report that repeats the activity, with a new message for
+/// example, is no news: a mark the person has already seen must not come back.
+private nonisolated func record(
+    _ status: ProgramStatus?,
+    onTabAt index: Int,
+    in workspace: inout Workspace,
+    isNewActivity: Bool
+) {
+    workspace.tabs[index].status = status
+
+    if isNewActivity {
+        workspace.tabs[index].outcomeWasSeen = false
+    }
+}
+
+/// What the report a tab just recorded means for its Claude Code session.
+///
+/// A report from Claude Code asks which session it is in when the session may be new:
+/// the tab has none yet, the activity changed, or Claude Code is idle, as it is after
+/// `/clear`, which starts a new session without changing the activity. A report that
+/// only repeats that it is at work, with a new message, asks nothing: Claude Code sends
+/// many of those. The session is forgotten once Claude Code is gone from the tab:
+/// another program reports, or none does. With the setting that brings sessions back
+/// turned off, no session is asked for or kept.
+private nonisolated func followClaudeSession(
+    ofTabAt index: Int,
+    in workspace: inout Workspace,
+    config: Config,
+    isNewActivity: Bool
+) -> [TabsEffect] {
+    let tab = workspace.tabs[index]
+
+    guard config.restoresClaudeSessions, tab.isRunningClaudeCode else {
+        workspace.tabs[index].claudeSession = nil
+
+        return []
+    }
+
+    let mayBeNew = tab.claudeSession == nil || isNewActivity || tab.status?.activity == .idle
+
+    return mayBeNew ? [.findClaudeSession(tab.id, known: tab.claudeSession)] : []
 }

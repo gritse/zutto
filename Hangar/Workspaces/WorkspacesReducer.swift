@@ -64,7 +64,7 @@ private nonisolated func attendToTabInFront(in state: inout WorkspacesState) {
         return
     }
 
-    state.workspaces[workspace].tabs[tab].attention = nil
+    state.workspaces[workspace].tabs[tab].outcomeWasSeen = true
 }
 
 /// The sound for the tab that asks for attention now and did not before the action, or

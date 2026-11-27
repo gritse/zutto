@@ -90,8 +90,9 @@ struct AttentionTests {
             effects: [findsSession(in: tabID(1, 2)), .playSound(.bundled("attention-needs-input"), for: tabID(1, 2))]
         ) {
             $0.workspaces[0].tabs[1].status = .claudeCode(.blocked)
-            $0.workspaces[0].tabs[1].attention = .needsInput
         }
+
+        #expect(state.workspaces[0].tabs[1].attention == .needsInput)
     }
 
     @Test(arguments: [ProgramActivity.done, .failed])
@@ -100,7 +101,10 @@ struct AttentionTests {
 
         expect(report(activity, from: tabID(1, 1)), on: &state, effects: [findsSession(in: tabID(1, 1))]) {
             $0.workspaces[0].tabs[0].status = .claudeCode(activity)
+            $0.workspaces[0].tabs[0].outcomeWasSeen = true
         }
+
+        #expect(state.workspaces[0].tabs[0].attention == nil)
     }
 
     @Test func tabInFrontAsksAndIsHeardWhenItsProgramNeedsInput() {
@@ -112,8 +116,9 @@ struct AttentionTests {
             effects: [findsSession(in: tabID(1, 1)), .playSound(.bundled("attention-needs-input"), for: tabID(1, 1))]
         ) {
             $0.workspaces[0].tabs[0].status = .claudeCode(.blocked)
-            $0.workspaces[0].tabs[0].attention = .needsInput
         }
+
+        #expect(state.workspaces[0].tabs[0].attention == .needsInput)
     }
 
     @Test func tabInFrontThatNeedsInputAsksInSilenceWhenTheSettingSaysSo() {
@@ -123,8 +128,9 @@ struct AttentionTests {
 
         expect(report(.blocked, from: tabID(1, 1)), on: &state, effects: [findsSession(in: tabID(1, 1))]) {
             $0.workspaces[0].tabs[0].status = .claudeCode(.blocked)
-            $0.workspaces[0].tabs[0].attention = .needsInput
         }
+
+        #expect(state.workspaces[0].tabs[0].attention == .needsInput)
     }
 
     @Test func settingForTheTabInFrontLeavesTheOtherTabsTheirSound() {
@@ -138,7 +144,6 @@ struct AttentionTests {
             effects: [findsSession(in: tabID(1, 2)), .playSound(.bundled("attention-needs-input"), for: tabID(1, 2))]
         ) {
             $0.workspaces[0].tabs[1].status = .claudeCode(.blocked)
-            $0.workspaces[0].tabs[1].attention = .needsInput
         }
     }
 
@@ -154,7 +159,6 @@ struct AttentionTests {
             effects: [findsSession(in: tabID(1, 1)), .playSound(.bundled("attention-needs-input"), for: tabID(1, 1))]
         ) {
             $0.workspaces[0].tabs[0].status = .claudeCode(.blocked)
-            $0.workspaces[0].tabs[0].attention = .needsInput
         }
     }
 
@@ -167,8 +171,9 @@ struct AttentionTests {
             effects: [findsSession(in: tabID(2, 1)), .playSound(.bundled("attention-finished"), for: tabID(2, 1))]
         ) {
             $0.workspaces[1].tabs[0].status = .claudeCode(.done)
-            $0.workspaces[1].tabs[0].attention = .finished
         }
+
+        #expect(state.workspaces[1].tabs[0].attention == .finished)
     }
 
     // MARK: A window the person is not working in
@@ -184,8 +189,9 @@ struct AttentionTests {
             effects: [findsSession(in: tabID(1, 1)), .playSound(.bundled("attention-finished"), for: tabID(1, 1))]
         ) {
             $0.workspaces[0].tabs[0].status = .claudeCode(.done)
-            $0.workspaces[0].tabs[0].attention = .finished
         }
+
+        #expect(state.workspaces[0].tabs[0].attention == .finished)
     }
 
     @Test func comingBackToTheWindowTakesTheMarkOffTheTabOnScreen() {
@@ -197,8 +203,10 @@ struct AttentionTests {
 
         expect(.windowActivityChanged(isActive: true), on: &state) {
             $0.isWindowActive = true
-            $0.workspaces[0].tabs[0].attention = nil
+            $0.workspaces[0].tabs[0].outcomeWasSeen = true
         }
+
+        #expect(state.workspaces[0].tabs.map(\.attention) == [nil, .finished])
     }
 
     @Test func leavingTheWindowChangesNoMark() {
@@ -227,7 +235,6 @@ struct AttentionTests {
             effects: [findsSession(in: tabID(1, 2)), .playSound(sound, for: tabID(1, 2))]
         ) {
             $0.workspaces[0].tabs[1].status = .claudeCode(activity)
-            $0.workspaces[0].tabs[1].attention = Attention(activity)
         }
     }
 
@@ -249,7 +256,6 @@ struct AttentionTests {
 
         expect(report(.blocked, from: tabID(1, 2)), on: &state, effects: [findsSession(in: tabID(1, 2))]) {
             $0.workspaces[0].tabs[1].status = .claudeCode(.blocked)
-            $0.workspaces[0].tabs[1].attention = .needsInput
         }
     }
 
@@ -272,7 +278,6 @@ struct AttentionTests {
             effects: [findsSession(in: tabID(1, 2)), .playSound(.bundled("attention-finished"), for: tabID(1, 2))]
         ) {
             $0.workspaces[0].tabs[1].status = .claudeCode(.done)
-            $0.workspaces[0].tabs[1].attention = .finished
         }
     }
 
@@ -283,7 +288,6 @@ struct AttentionTests {
 
         expect(report(.working, from: tabID(1, 2)), on: &state, effects: [findsSession(in: tabID(1, 2))]) {
             $0.workspaces[0].tabs[1].status = .claudeCode(.working)
-            $0.workspaces[0].tabs[1].attention = nil
         }
     }
 
@@ -334,8 +338,10 @@ struct AttentionTests {
 
         expect(.tabs(.selectTab(tabID(1, 2)), in: 1), on: &state) {
             $0.workspaces[0].selectedTab = tabID(1, 2)
-            $0.workspaces[0].tabs[1].attention = nil
+            $0.workspaces[0].tabs[1].outcomeWasSeen = true
         }
+
+        #expect(state.workspaces[0].tabs[1].attention == nil)
     }
 
     @Test func selectingATabThatNeedsInputKeepsItsMark() {
@@ -346,6 +352,8 @@ struct AttentionTests {
         expect(.tabs(.selectTab(tabID(1, 2)), in: 1), on: &state) {
             $0.workspaces[0].selectedTab = tabID(1, 2)
         }
+
+        #expect(state.workspaces[0].tabs[1].attention == .needsInput)
     }
 
     @Test func tabThatNeededInputStopsAskingOnceItsProgramGoesOn() {
@@ -355,7 +363,6 @@ struct AttentionTests {
 
         expect(report(.working, from: tabID(1, 1)), on: &state, effects: [findsSession(in: tabID(1, 1))]) {
             $0.workspaces[0].tabs[0].status = .claudeCode(.working)
-            $0.workspaces[0].tabs[0].attention = nil
         }
     }
 
@@ -367,8 +374,10 @@ struct AttentionTests {
 
         expect(.selectWorkspace(2), on: &state) {
             $0.selection = 2
-            $0.workspaces[1].tabs[0].attention = nil
+            $0.workspaces[1].tabs[0].outcomeWasSeen = true
         }
+
+        #expect(state.workspaces[1].tabs.map(\.attention) == [nil, .needsInput])
     }
 
     @Test func closingTheTabOnScreenTakesTheMarkOffTheOneThatTakesItsPlace() {
@@ -379,7 +388,9 @@ struct AttentionTests {
         expect(.tabs(.closeTab(tabID(1, 1)), in: 1), on: &state, effects: [.tabs(.endSession(tabID(1, 1)))]) {
             $0.workspaces[0].tabs.removeFirst()
             $0.workspaces[0].selectedTab = tabID(1, 2)
-            $0.workspaces[0].tabs[0].attention = nil
+            $0.workspaces[0].tabs[0].outcomeWasSeen = true
         }
+
+        #expect(state.workspaces[0].tabs[0].attention == nil)
     }
 }
