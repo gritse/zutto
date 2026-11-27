@@ -44,8 +44,14 @@ struct WorkspaceView: View {
                 ShellView(terminal: terminal, config: config)
             }
         }
-        // Up into the room of the title bar, which shows it when it is see-through.
-        .background(Color(nsColor: config.workspaceBackground), ignoresSafeAreaEdges: .top)
+        // Up into the room of the title bar, which shows it when it is see-through. It takes
+        // no clicks: SwiftUI tells AppKit that a press on a background that does must not
+        // move the window, and the title above it could then not be dragged.
+        .background {
+            Color(nsColor: config.workspaceBackground)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+        }
         .navigationTitle(workspace.windowTitle(config.windowTitle, numbersTabs: config.numbersTabs))
     }
 }
