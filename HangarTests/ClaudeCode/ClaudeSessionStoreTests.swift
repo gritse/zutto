@@ -140,7 +140,7 @@ struct ClaudeSessionStoreTests {
         try await Task.sleep(for: Self.longEnough)
 
         #expect(sessionOfFirstTab == newSession)
-        #expect(layouts.layout?.workspaces[0].tabs[0].claudeSession == newSession)
+        #expect(layouts.layout?.workspaces[0].tabs[0].claude?.id == newSession)
     }
 
     /// Claude Code says that it is at work again with every new message. The session
@@ -224,7 +224,7 @@ struct ClaudeSessionStoreTests {
 
         try await Task.sleep(for: Self.longEnough)
 
-        #expect(layouts.layout?.workspaces[0].tabs[0].claudeSession == Self.session)
+        #expect(layouts.layout?.workspaces[0].tabs[0].claude?.id == Self.session)
     }
 
     @Test func sessionComesBackInANewStoreAndIsResumedInItsTab() async throws {
@@ -280,7 +280,7 @@ struct ClaudeSessionStoreTests {
 
         try await Task.sleep(for: Self.longEnough)
 
-        #expect(layouts.layout?.workspaces[0].tabs[0].claudeConfigFolder == "/Users/me/.claude-work")
+        #expect(layouts.layout?.workspaces[0].tabs[0].claude?.configFolder == "/Users/me/.claude-work")
 
         store.send(.appWillQuit)
 

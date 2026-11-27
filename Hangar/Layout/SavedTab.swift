@@ -15,11 +15,7 @@ nonisolated struct SavedTab: Codable, Equatable, Sendable {
     /// The directory its shell was in, where the tab's next shell starts.
     var directory: String?
 
-    /// The id of the Claude Code session that was running in it, which the tab's next
-    /// shell is asked to resume. Left out when none was.
-    var claudeSession: String?
-
-    /// The folder that Claude Code was told to keep its files in. Left out when it was
-    /// told nothing, which is the usual case.
-    var claudeConfigFolder: String?
+    /// The Claude Code session that was running in it, which the tab's next shell is
+    /// asked to resume. Left out when none was.
+    var claude: SavedClaudeSession?
 }

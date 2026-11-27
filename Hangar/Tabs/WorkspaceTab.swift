@@ -38,9 +38,10 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
     /// tab, and until its session has been found.
     var claudeSession: ClaudeSession?
 
-    /// Whether Claude Code is running in the tab's terminal.
+    /// Whether Claude Code is running in the tab's terminal, going by what the program
+    /// there reports about itself.
     var isRunningClaudeCode: Bool {
-        status?.isClaudeCode ?? false
+        status?.reportsAsClaudeCode ?? false
     }
 
     /// What the tab's dot says: why the tab asks for attention, or else whether its

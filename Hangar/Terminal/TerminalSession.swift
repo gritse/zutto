@@ -30,10 +30,10 @@ final class TerminalSession {
     /// The wait for the shell's first prompt, which a command for the shell is entered at.
     let firstPrompt = FirstPromptWait()
 
-    /// Asks where the shell is, 300 milliseconds after Return was pressed: long enough
-    /// for a `cd` to have run. One question waits, so holding Return down asks once. The
-    /// same moment is used to forget a program that is gone.
-    let directoryCheck = Debouncer<WorkspaceTab.ID>(delay: .milliseconds(300))
+    /// What follows 300 milliseconds after Return was pressed: long enough for a `cd`
+    /// to have run. The command is reported with where the shell is then, and a program
+    /// that is gone is forgotten. One report waits, so holding Return down makes one.
+    let afterReturn = Debouncer<WorkspaceTab.ID>(delay: .milliseconds(300))
 
     private var hasEnded = false
 
@@ -49,7 +49,7 @@ final class TerminalSession {
         }
 
         terminal.returnPressed = { [weak self] in
-            self?.reportDirectorySoon()
+            self?.reportCommandSoon()
         }
     }
 
@@ -101,7 +101,7 @@ final class TerminalSession {
         terminal.processDelegate = nil
         terminal.setProcessOutputHandler(nil)
         firstPrompt.cancel()
-        directoryCheck.cancel(tab)
+        afterReturn.cancel(tab)
 
         let window = terminal.window
         let hadFocus = window?.firstResponder === terminal

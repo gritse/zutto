@@ -6,17 +6,10 @@
 /// What a program reports about itself through the terminal's status protocol, OSC 7501.
 /// Claude Code is such a program.
 nonisolated struct ProgramStatus: Equatable, Sendable {
-    /// The name Claude Code reports itself under.
-    static let claudeCodeName = "claude-code"
-
     /// The name the program gives itself, such as `claude-code`, if it gives one.
     var program: String?
 
     var activity: ProgramActivity
-
-    var isClaudeCode: Bool {
-        program == Self.claudeCodeName
-    }
 
     init(program: String?, activity: ProgramActivity) {
         self.program = program

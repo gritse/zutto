@@ -114,6 +114,53 @@ final class FileLayoutStoreTests {
         #expect(loaded?.workspaces[0].tabs == [SavedTab(number: 1)])
     }
 
+    @Test func claudeSessionsAreSavedAndLoaded() throws {
+        var withSessions = layout
+
+        withSessions.workspaces[0].tabs[0].claude = SavedClaudeSession(id: "b7300cd9-e472-49ee-bd42-1f06a7111317")
+        withSessions.workspaces[0].tabs[1].claude = SavedClaudeSession(
+            id: "f0fea11f-eece-4685-973c-0e069bb8134f",
+            configFolder: "/Users/me/.claude-work"
+        )
+
+        try store.save(withSessions)
+
+        #expect(try store.load() == withSessions)
+    }
+
+    /// Between 0.1 and 0.2 a session was kept as two values beside the tab's others.
+    /// Such a file is not damaged: it loads, and its tabs come back without a session.
+    @Test func fileSavedWithASessionInTheOlderShapeLoadsWithoutTheSession() throws {
+        let older = """
+            {
+              "createdCount" : 1,
+              "selection" : 1,
+              "version" : 1,
+              "workspaces" : [
+                {
+                  "createdTabCount" : 1,
+                  "id" : 1,
+                  "selectedTab" : 1,
+                  "tabs" : [
+                    {
+                      "claudeConfigFolder" : "/Users/me/.claude-work",
+                      "claudeSession" : "b7300cd9-e472-49ee-bd42-1f06a7111317",
+                      "number" : 1
+                    }
+                  ]
+                }
+              ]
+            }
+            """
+
+        try makeFolder("Hangar")
+        try Data(older.utf8).write(to: file)
+
+        let loaded = try store.load()
+
+        #expect(loaded?.workspaces[0].tabs == [SavedTab(number: 1)])
+    }
+
     // MARK: A file that cannot be read
 
     @Test func damagedFileFailsToLoad() throws {

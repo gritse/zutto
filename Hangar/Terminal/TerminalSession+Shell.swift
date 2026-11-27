@@ -37,6 +37,11 @@ extension TerminalSession {
         return ProcessInspector.currentDirectory(of: process.shellPid)
     }
 
+    /// Whether the shell was started and has not ended.
+    private var isShellRunning: Bool {
+        terminal.process?.running ?? false
+    }
+
     /// Whether the shell runs and has the terminal's foreground: it sits at its prompt
     /// and takes what is typed.
     private var isShellAtPrompt: Bool {
@@ -117,21 +122,20 @@ extension TerminalSession {
         terminal.feed(text: "\r\n\(message)\r\n\(advice)\r\n")
     }
 
-    /// Reports where the shell is, a moment from now. A command was just entered, and
-    /// it may have been a `cd`.
-    func reportDirectorySoon() {
-        directoryCheck.schedule(tab) { [weak self] in
-            guard let self else {
+    /// Reports that a command was entered, a moment from now, with where the shell is
+    /// by then: the command may have been a `cd`. A shell that cannot tell where it is
+    /// is reported all the same, without a directory.
+    ///
+    /// Return in a terminal whose shell has ended enters nothing, and is not reported.
+    func reportCommandSoon() {
+        afterReturn.schedule(tab) { [weak self] in
+            guard let self, isShellRunning else {
                 return
             }
 
             forgetProgramThatIsGone()
 
-            guard let directory = currentDirectory else {
-                return
-            }
-
-            onEvent(tab, .directoryChanged(directory))
+            onEvent(tab, .commandEntered(directory: currentDirectory))
         }
     }
 

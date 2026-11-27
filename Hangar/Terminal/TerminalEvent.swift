@@ -9,8 +9,12 @@ nonisolated enum TerminalEvent: Equatable, Sendable {
     /// The terminal has a new title.
     case titleChanged(String)
 
-    /// The shell was found in this directory, shortly after a command was entered.
-    case directoryChanged(String)
+    /// Return was pressed in the terminal a moment ago, while its shell was running: a
+    /// command may have been entered. Whether that was at the shell or inside a program
+    /// is for the reducer to tell.
+    ///
+    /// - Parameter directory: Where the shell is now, or `nil` when it cannot tell.
+    case commandEntered(directory: String?)
 
     /// A program reported its status in the terminal: who it is and what it is doing.
     /// `nil` once no program reports one any more.

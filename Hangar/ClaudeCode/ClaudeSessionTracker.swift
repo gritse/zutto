@@ -110,7 +110,7 @@ final class ClaudeSessionTracker {
         for _ in 0..<Self.attempts {
             // Only Claude Code's own executable is run. Over `ssh`, for example, the
             // status comes from another machine and the program here is `ssh`.
-            guard !Task.isCancelled, let program = foregroundProgram(tab), program.isClaudeCode else {
+            guard !Task.isCancelled, let program = foregroundProgram(tab), program.isClaudeCodeExecutable else {
                 return
             }
 

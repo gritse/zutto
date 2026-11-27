@@ -134,7 +134,7 @@ struct WorkspacesSettingsTests {
 
         state.config = config
 
-        let tab = SavedTab(number: 1, claudeSession: Self.session.id, claudeConfigFolder: Self.session.configFolder)
+        let tab = SavedTab(number: 1, claude: Self.session.saved)
         let layout = SavedLayout(
             workspaces: [SavedWorkspace(id: 1, tabs: [tab], selectedTab: 1, createdTabCount: 1)],
             selection: 1,
@@ -156,13 +156,13 @@ struct WorkspacesSettingsTests {
     @Test func layoutHoldsNoSessionWhenBringingSessionsBackIsOff() {
         var state = restoreSession(config: Config()).state
 
-        #expect(state.layout.workspaces[0].tabs[0].claudeSession == Self.session.id)
-        #expect(state.layout.workspaces[0].tabs[0].claudeConfigFolder == "/Users/me/.claude-work")
+        let saved = SavedClaudeSession(id: Self.session.id, configFolder: "/Users/me/.claude-work")
+
+        #expect(state.layout.workspaces[0].tabs[0].claude == saved)
 
         state.config = config("tab-restore-claude-code-session", "false")
 
-        #expect(state.layout.workspaces[0].tabs[0].claudeSession == nil)
-        #expect(state.layout.workspaces[0].tabs[0].claudeConfigFolder == nil)
+        #expect(state.layout.workspaces[0].tabs[0].claude == nil)
     }
 
     /// With the setting off Claude Code is never run to ask for its sessions.
@@ -230,7 +230,7 @@ struct WorkspacesSettingsTests {
     @Test func directoryFoundAfterACommandGoesIntoTheStateAndStartsASave() {
         var state = makeState()
 
-        let effects = workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1, 1), .directoryChanged("/tmp")), in: 1))
+        let effects = workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1, 1), .commandEntered(directory: "/tmp")), in: 1))
 
         #expect(state.workspaces[0].tabs[0].directory == "/tmp")
         #expect(effects == [.checkDirectories([tabID(1, 1)])])
@@ -241,7 +241,7 @@ struct WorkspacesSettingsTests {
 
         let effects = workspacesReduce(
             state: &state,
-            action: .tabs(.terminal(tabID(1, 1), .directoryChanged("/Users/me/src")), in: 1)
+            action: .tabs(.terminal(tabID(1, 1), .commandEntered(directory: "/Users/me/src")), in: 1)
         )
 
         #expect(effects.isEmpty)
@@ -252,7 +252,7 @@ struct WorkspacesSettingsTests {
 
         state.config = config("tab-restore-working-directory", "false")
 
-        let effects = workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1, 1), .directoryChanged("/tmp")), in: 1))
+        let effects = workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1, 1), .commandEntered(directory: "/tmp")), in: 1))
 
         #expect(state.workspaces[0].tabs[0].directory == "/tmp")
         #expect(effects.isEmpty)

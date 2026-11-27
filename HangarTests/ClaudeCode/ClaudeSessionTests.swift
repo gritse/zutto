@@ -27,7 +27,7 @@ struct ClaudeSessionTests {
     /// A window whose layout was brought back: one workspace with two tabs, the first
     /// saved with the given session.
     private func restored(session: ClaudeSession?) -> (state: WorkspacesState, effects: [WorkspacesEffect]) {
-        let tab = SavedTab(number: 1, claudeSession: session?.id, claudeConfigFolder: session?.configFolder)
+        let tab = SavedTab(number: 1, claude: session?.saved)
 
         let layout = SavedLayout(
             workspaces: [
@@ -179,8 +179,21 @@ struct ClaudeSessionTests {
 
         workspace.tabs[1].claudeSession = Self.session
 
-        expect(.terminal(tabID(2), .directoryChanged("/tmp")), on: &workspace) {
+        expect(.terminal(tabID(2), .commandEntered(directory: "/tmp")), on: &workspace) {
             $0.tabs[1].directory = "/tmp"
+            $0.tabs[1].claudeSession = nil
+        }
+    }
+
+    /// Before, a shell that could not tell where it was reported nothing, and the tab
+    /// kept its session.
+    @Test func sessionIsForgottenEvenWhenTheShellCannotTellWhereItIs() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        workspace.tabs[1].directory = "/tmp"
+        workspace.tabs[1].claudeSession = Self.session
+
+        expect(.terminal(tabID(2), .commandEntered(directory: nil)), on: &workspace) {
             $0.tabs[1].claudeSession = nil
         }
     }
@@ -188,7 +201,7 @@ struct ClaudeSessionTests {
     @Test func sessionIsKeptWhenReturnIsPressedInsideClaudeCode() {
         var workspace = workspace(session: Self.session)
 
-        expect(.terminal(tabID(2), .directoryChanged("/tmp")), on: &workspace) {
+        expect(.terminal(tabID(2), .commandEntered(directory: "/tmp")), on: &workspace) {
             $0.tabs[1].directory = "/tmp"
         }
     }
@@ -199,15 +212,13 @@ struct ClaudeSessionTests {
     func sessionIsSavedWithItsTabWhetherOrNotDirectoriesAre(withDirectories: Bool) {
         let saved = workspace(session: Self.session).saved(withDirectories: withDirectories)
 
-        #expect(saved.tabs.map(\.claudeSession) == [nil, Self.session.id])
-        #expect(saved.tabs.map(\.claudeConfigFolder) == [nil, nil])
+        #expect(saved.tabs.map(\.claude) == [nil, SavedClaudeSession(id: Self.session.id)])
     }
 
     @Test func configFolderIsSavedWithTheSession() {
         let saved = workspace(session: Self.sessionElsewhere).saved(withDirectories: true)
 
-        #expect(saved.tabs[1].claudeSession == Self.session.id)
-        #expect(saved.tabs[1].claudeConfigFolder == "/Users/me/.claude-work")
+        #expect(saved.tabs[1].claude == SavedClaudeSession(id: Self.session.id, configFolder: "/Users/me/.claude-work"))
     }
 
     @Test func sessionThatWasFoundStartsASave() {

@@ -157,12 +157,12 @@ private nonisolated func closeTab(_ id: WorkspaceTab.ID, in workspace: inout Wor
 /// was done with it: something is wrong with the shell or its startup files.
 private nonisolated let earlyExit = Duration.seconds(1)
 
-/// What a report from a tab's terminal means for the tab. A new title, directory or
-/// program status is recorded, and an empty title clears the one before it. A program
-/// that gets blocked, finishes or fails makes the tab ask for attention, and one that
-/// goes on stops it asking. A shell that ended closes its tab, unless it ended right
-/// after it started: that tab stays open with a message, or a broken shell would make
-/// tabs vanish without a word.
+/// What a report from a tab's terminal means for the tab. A new title or program status
+/// is recorded, and an empty title clears the one before it. A command that was entered
+/// brings the directory the shell is in now. A program that gets blocked, finishes or
+/// fails makes the tab ask for attention, and one that goes on stops it asking. A shell
+/// that ended closes its tab, unless it ended right after it started: that tab stays
+/// open with a message, or a broken shell would make tabs vanish without a word.
 ///
 /// A report from Claude Code asks which session it is in when the session may be new:
 /// the tab has none yet, the activity changed, or Claude Code is idle, as it is after
@@ -191,12 +191,14 @@ private nonisolated func apply(
 
         return []
 
-    case .directoryChanged(let directory):
-        workspace.tabs[index].directory = directory
+    case .commandEntered(let directory):
+        // A shell that cannot tell where it is leaves the tab the directory it had.
+        if let directory {
+            workspace.tabs[index].directory = directory
+        }
 
-        // A directory is reported after a command was entered. With no program
-        // reporting, that was at the shell: a session that was brought back, or could
-        // not be, is not what the tab is for any more.
+        // With no program reporting, the command was entered at the shell: a session
+        // that was brought back, or could not be, is not what the tab is for any more.
         if workspace.tabs[index].status == nil {
             workspace.tabs[index].claudeSession = nil
         }

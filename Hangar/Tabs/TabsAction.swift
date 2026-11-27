@@ -36,10 +36,10 @@ nonisolated enum TabsAction: Equatable, Sendable {
     /// Moves tabs in front of another one, or to the end when `before` is `nil`.
     case moveTabs([WorkspaceTab.ID], before: WorkspaceTab.ID?)
 
-    /// The tab's terminal reported something: a new title, the shell's directory, the
-    /// program running in it, or that the shell ended. A shell that ends closes its tab,
-    /// unless it ended right after it started: then the tab stays, so that what the shell
-    /// printed can be read.
+    /// The tab's terminal reported something: a new title, a command that was entered
+    /// and where the shell is after it, the program running in it, or that the shell
+    /// ended. A shell that ends closes its tab, unless it ended right after it started:
+    /// then the tab stays, so that what the shell printed can be read.
     case terminal(WorkspaceTab.ID, TerminalEvent)
 
     /// The answer to "which Claude Code session runs in the tab?". It is kept with the

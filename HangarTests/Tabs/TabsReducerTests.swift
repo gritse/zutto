@@ -622,17 +622,25 @@ struct TabsReducerTests {
     @Test func directoryFoundForATabIsRecorded() {
         var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
-        let effects = tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .directoryChanged("/tmp")))
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .commandEntered(directory: "/tmp")))
 
         #expect(workspace.tabs.map(\.directory) == [nil, "/tmp"])
         #expect(effects.isEmpty)
+    }
+
+    @Test func commandEnteredWhereTheShellCannotTellLeavesTheDirectoryAsItWas() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        workspace.tabs[1].directory = "/tmp"
+
+        expect(.terminal(tabID(2), .commandEntered(directory: nil)), on: &workspace)
     }
 
     @Test func directoryFoundForAnUnknownTabChangesNothing() {
         var workspace = Workspace.sample(tabs: [1], selected: 1)
         let before = workspace
 
-        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(9), .directoryChanged("/tmp")))
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(9), .commandEntered(directory: "/tmp")))
 
         #expect(workspace == before)
     }

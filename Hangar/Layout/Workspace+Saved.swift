@@ -20,8 +20,7 @@ nonisolated extension Workspace {
                     number: tab.id.number,
                     name: tab.name,
                     directory: withDirectories ? tab.directory : nil,
-                    claudeSession: withClaudeSessions ? tab.claudeSession?.id : nil,
-                    claudeConfigFolder: withClaudeSessions ? tab.claudeSession?.configFolder : nil
+                    claude: withClaudeSessions ? tab.claudeSession?.saved : nil
                 )
             },
             selectedTab: selectedTab?.number,
@@ -43,7 +42,7 @@ nonisolated extension Workspace {
                 id: WorkspaceTab.ID(workspace: saved.id, number: tab.number),
                 name: tab.name,
                 directory: withDirectories ? tab.directory : nil,
-                claudeSession: withClaudeSessions ? Self.session(of: tab) : nil
+                claudeSession: withClaudeSessions ? tab.claude.map(ClaudeSession.init(saved:)) : nil
             )
         }
 
@@ -57,14 +56,5 @@ nonisolated extension Workspace {
             selectedTab: selected?.id,
             createdTabCount: max(saved.createdTabCount, tabs.map(\.id.number).max() ?? 0)
         )
-    }
-
-    /// The Claude Code session a tab was saved with, or `nil` when it was saved with none.
-    private static func session(of tab: SavedTab) -> ClaudeSession? {
-        guard let id = tab.claudeSession else {
-            return nil
-        }
-
-        return ClaudeSession(id: id, configFolder: tab.claudeConfigFolder)
     }
 }

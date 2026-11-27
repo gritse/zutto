@@ -14,7 +14,7 @@ nonisolated extension RunningProgram {
     /// is. That a terminal reports Claude Code's status is not enough: over `ssh` the
     /// status comes from another machine, and the program in the foreground here is `ssh`.
     /// Claude Code run by `node`, as an npm install does, is not recognized either.
-    var isClaudeCode: Bool {
+    var isClaudeCodeExecutable: Bool {
         let file = URL(fileURLWithPath: executable)
 
         if file.lastPathComponent == "claude" {

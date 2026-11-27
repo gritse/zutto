@@ -14,7 +14,7 @@ struct RunningProgramTests {
         "/opt/homebrew/bin/claude",
     ])
     func executableNamedClaudeOrKeptInAFolderOfThatNameIsClaudeCode(executable: String) {
-        #expect(RunningProgram(pid: 1, executable: executable).isClaudeCode)
+        #expect(RunningProgram(pid: 1, executable: executable).isClaudeCodeExecutable)
     }
 
     @Test(arguments: [
@@ -30,7 +30,7 @@ struct RunningProgramTests {
         "/Users/me/.local/share/claude/2.1.330",
     ])
     func otherExecutableIsNotClaudeCode(executable: String) {
-        #expect(!RunningProgram(pid: 1, executable: executable).isClaudeCode)
+        #expect(!RunningProgram(pid: 1, executable: executable).isClaudeCodeExecutable)
     }
 
     // MARK: Config folder

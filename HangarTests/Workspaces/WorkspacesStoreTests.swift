@@ -677,7 +677,7 @@ struct WorkspacesStoreTests {
         sessions.directories[tabID(1, 1)] = "/tmp"
 
         // What the terminal reports shortly after Return was pressed in it.
-        sessions.onEvent(tabID(1, 1), .directoryChanged("/tmp"))
+        sessions.onEvent(tabID(1, 1), .commandEntered(directory: "/tmp"))
 
         #expect(layouts.layout?.workspaces[0].tabs.map(\.directory) == ["/tmp"])
     }
