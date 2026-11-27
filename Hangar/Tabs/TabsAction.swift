@@ -42,6 +42,14 @@ nonisolated enum TabsAction: Equatable, Sendable {
     /// printed can be read.
     case terminal(WorkspaceTab.ID, TerminalEvent)
 
+    /// The answer to "which Claude Code session runs in the tab?". It is kept with the
+    /// tab while Claude Code still runs there.
+    case claudeSessionFound(WorkspaceTab.ID, ClaudeSession)
+
+    /// The answer to "can the session this tab came back with be resumed?". A session
+    /// that holds no conversation cannot, and Claude Code is started anew in its place.
+    case claudeSessionChecked(WorkspaceTab.ID, canResume: Bool)
+
     /// The person named the tab. An empty name turns it back into an unnamed tab.
     case renameTab(WorkspaceTab.ID, String)
 

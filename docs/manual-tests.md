@@ -35,6 +35,7 @@ Conventions:
 
 Quitting and launching again brings back the layout: the workspaces and their tabs. Each
 tab comes back with a new shell; what was running in it and what was on screen do not.
+The exception is a Claude Code session, which is resumed in its tab (A-42 to A-52).
 
 | ID   | Steps                                                                                   | Expected                                                                                   |
 |------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
@@ -389,6 +390,33 @@ Before you start:
 | A-20 | Click the Hangar window.                                                                | The green dot turns into the gray ring as Hangar comes to the front.                       |
 | A-21 | Open a tab's rename popover and leave it open while Claude finishes a slow task in the tab on screen. | The dot goes from blue to the gray ring, never green, and no sound plays: a popover of the window does not count as leaving it. |
 
+### Sessions after a relaunch
+
+A tab that runs Claude Code is kept with the id of its session, in `layout.json`. After a
+relaunch the tab's new shell has `claude --resume <id>` entered in it, once it shows its
+first prompt. A session that never got a prompt has no conversation to go back to, so
+plain `claude` is entered for it. The id is read from `claude agents --json` about a
+second and a half after Claude Code reported a new activity, or that it is idle, so
+"wait a few seconds" below means: give it that time before you quit.
+
+A Claude Code that was started with `CLAUDE_CONFIG_DIR` keeps its sessions in that folder.
+Hangar reads the variable from the running process, asks for the session with it, saves
+it beside the id, and sets it in front of the command it enters.
+
+| ID   | Steps                                                                                   | Expected                                                                                   |
+|------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| A-42 | In a tab run `claude` and give it a prompt, such as `say hi`. Wait a few seconds after the answer. Quit with ⌘Q and click "Quit". Launch. | The tab comes back with one prompt, and `claude --resume` with an id is entered at it by itself, once. Claude Code opens with the conversation as it was. Within a second the tab has its dot and the workspace its Claude logo. |
+| A-43 | After A-42 quit again and read `layout.json`.                                           | The tab has a `claudeSession` with the id from A-42. Tabs that do not run Claude Code have none. |
+| A-44 | Give Claude a prompt in three tabs of two workspaces, one of them a tab that is not selected. Wait a few seconds. Quit, launch, and visit every tab. | Each tab has its own conversation back, also the tabs that were not on screen at launch. |
+| A-45 | In a session that has a conversation, type `/clear`, then give a new prompt. Wait a few seconds. Quit, launch. | The session that comes back holds the new prompt only: the one after `/clear`. |
+| A-46 | Give Claude a prompt, then type `/exit`. Quit, launch.                                  | The tab comes back as a plain shell, with nothing entered: a session that ended is not brought back. |
+| A-47 | Give Claude a prompt, wait a few seconds, then stop the app from Xcode (⌘.) instead of quitting. Launch. | The session comes back: its id is saved when it is found, not only on quit. |
+| A-48 | Close a tab that runs Claude Code and confirm. Quit, launch.                            | The tab is gone, and its session is entered nowhere.                                        |
+| A-49 | Run `claude` and give it no prompt. Wait a few seconds. Quit, launch.                   | Plain `claude` is entered, and Claude Code opens with nothing in it. No "No conversation found" line. |
+| A-50 | Needs a second sign-in. Run `CLAUDE_CONFIG_DIR=$HOME/.claude-test claude`, go through its first-run setup, and give it a prompt. Wait a few seconds. Quit, launch. Afterwards remove `~/.claude-test`. | `CLAUDE_CONFIG_DIR='…/.claude-test' claude --resume` with the id is entered, and the conversation is back. In `layout.json` the tab has a `claudeConfigFolder` beside its `claudeSession`. |
+| A-52 | After A-42, with the session resumed, press ⌃C twice to end Claude Code without `/exit`, then press Return at the shell prompt. Quit, launch. | The tab comes back as a plain shell, with nothing entered: Claude Code is gone from it. |
+| A-51 | Start Claude with `claude --model` and a model that is not your default, and give it a prompt. Wait a few seconds. Quit, launch. | Claude Code comes back on that model, which it keeps itself. The flag is not entered again: only `claude --resume` and the id are. |
+
 ### Sound
 
 | ID   | Steps                                                                                   | Expected                                                                                   |
@@ -424,6 +452,7 @@ again. Remove the line afterwards.
 | G-6 | Add `tab-numbering = true`, press ⇧⌘,. Then remove the line and press ⇧⌘, again. | At once, the tabs without a name show their position numbers. Without the line they show directories again. |
 | G-7  | Add `tab-inherit-working-directory = false`, press ⇧⌘,. `cd /tmp`, press ⌘T.            | The new tab starts in the home directory.                                                  |
 | G-8  | Add `tab-restore-working-directory = false`, press ⇧⌘,. `cd /tmp` in a tab, quit, launch. | The tab comes back in the home directory, and `layout.json` has no `directory` entries.  |
+| G-34 | Add `tab-restore-claude-code-session = false`, press ⇧⌘,. Run `claude` in a tab, give it a prompt, wait a few seconds, quit, launch. Then remove the line. | The tab comes back as a plain shell, with nothing entered, and `layout.json` has no `claudeSession` entries. The tab still has its dot and the workspace its Claude logo while Claude Code runs. |
 | G-9  | Arrange several workspaces and tabs. Add `window-save-state = never`, quit, launch.     | One window with "Workspace 1" and one tab. `layout.json` still holds the arrangement from before. |
 | G-10 | With that setting, add tabs and workspaces, quit, launch.                               | "Workspace 1" with one tab again: nothing was saved.                                       |
 | G-11 | Remove the line, quit, launch.                                                          | The arrangement from before G-9 is back.                                                   |
@@ -504,6 +533,37 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 - A workspace never takes a terminal's title. It shows the name you gave it, or "Workspace N".
 - Sessions do not survive quitting the app. The workspaces and tabs come back, each tab
   with a new shell in the directory of its last one; running programs and scrollback do not.
+  A Claude Code session is the exception: it is resumed, as a new process.
+- Whether a session has a conversation is read from Claude Code's own files: a transcript
+  named after the session id, in a folder under `projects` in its config folder. Without
+  that `projects` folder Hangar cannot tell, enters `claude --resume` anyway, and Claude
+  Code may answer "No conversation found with session ID".
+- Resuming enters `claude --resume` and the id, with `CLAUDE_CONFIG_DIR` in front when
+  Claude Code was started with one, and nothing else. Flags given by hand, such as
+  `--add-dir`, are not repeated. An alias or a shell function named `claude` applies,
+  since the shell reads the command. Setting the variable in front of the command is
+  tried in zsh and bash, not in fish.
+- The config folder is the one Claude Code was started with. The system does not give
+  the environment of every process, so if it cannot be read Hangar takes the folder to be
+  `~/.claude`.
+- A session is asked for about a second and a half after Claude Code reported a new
+  activity, or that it is idle, and once more when the answer changed nothing. Quitting
+  sooner brings back the session known before that, or none. A session that changed
+  without either report is found at the next one.
+- A session is found only for Claude Code's own executable running as the program in the
+  terminal's foreground: a file named `claude`, or one right inside a `claude/versions`
+  folder. Claude Code installed with npm, which runs under `node`, one started by a
+  wrapper script, and one on another machine over `ssh` are not asked for their session,
+  and their tabs come back as plain shells.
+- Resuming applies to Claude Code only. `tab-restore-claude-code-session = false` turns
+  it off (G-34).
+- The command that resumes a session is entered once the shell has printed something and
+  then nothing for 0.4 seconds, or after five seconds. A shell that pauses longer while it
+  starts gets the command before its prompt, and may show it twice.
+- The command is not entered when a key was pressed in the tab before that moment, or
+  when a program the shell started has the terminal. The tab keeps its session, and the
+  next launch tries again. A question the shell's own startup asks, such as an update
+  prompt, cannot be told from a prompt, and gets the command as its answer.
 - A change to the config takes effect when it is read again: with ⇧⌘,, at the next launch,
   or when the system switches between light and dark. The file is not watched.
 - A `keybind` line moves a command to new keys; the command's old keys stop working.

@@ -33,6 +33,11 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
     /// waits. Nil while the tab asks for nothing.
     var attention: Attention?
 
+    /// The Claude Code session that runs in the tab. It is kept between launches, so
+    /// that the session can be brought back. Nil while Claude Code does not run in the
+    /// tab, and until its session has been found.
+    var claudeSession: ClaudeSession?
+
     /// Whether Claude Code is running in the tab's terminal.
     var isRunningClaudeCode: Bool {
         status?.isClaudeCode ?? false

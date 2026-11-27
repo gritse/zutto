@@ -15,6 +15,10 @@ final class HangarTerminalView: LocalProcessTerminalView {
     /// Called when Return is pressed in the terminal: a command may have been entered.
     var returnPressed: () -> Void = {}
 
+    /// Whether a key was pressed in the terminal since it was created. A command the
+    /// app means to enter for the person is not entered on top of what they typed.
+    var keyWasPressed = false
+
     /// When the terminal's shell was started, to tell how long it ran when it ends.
     var shellStartedAt: ContinuousClock.Instant?
 
@@ -40,6 +44,11 @@ final class HangarTerminalView: LocalProcessTerminalView {
         _ = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard let terminal = event.window?.firstResponder as? HangarTerminalView, let config = terminal.config else {
                 return event
+            }
+
+            // A key with Command is a menu command, not something typed.
+            if !event.modifierFlags.contains(.command) {
+                terminal.keyWasPressed = true
             }
 
             let stroke = KeyStroke(event: event)

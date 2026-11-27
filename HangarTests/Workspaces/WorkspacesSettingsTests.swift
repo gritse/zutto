@@ -123,6 +123,88 @@ struct WorkspacesSettingsTests {
         #expect(state.layout.workspaces[0].tabs[0].directory == nil)
     }
 
+    // MARK: tab-restore-claude-code-session
+
+    private static let session = ClaudeSession(id: "b7300cd9-e472-49ee-bd42-1f06a7111317", configFolder: "/Users/me/.claude-work")
+
+    /// A layout whose one tab was saved with a Claude Code session, brought back with
+    /// the given config.
+    private func restoreSession(config: Config) -> (state: WorkspacesState, effects: [WorkspacesEffect]) {
+        var state = WorkspacesState()
+
+        state.config = config
+
+        let tab = SavedTab(number: 1, claudeSession: Self.session.id, claudeConfigFolder: Self.session.configFolder)
+        let layout = SavedLayout(
+            workspaces: [SavedWorkspace(id: 1, tabs: [tab], selectedTab: 1, createdTabCount: 1)],
+            selection: 1,
+            createdCount: 1
+        )
+
+        let effects = workspacesReduce(state: &state, action: .layoutLoaded(layout))
+
+        return (state, effects)
+    }
+
+    @Test func savedSessionIsLeftOutAndNotResumedWhenBringingSessionsBackIsOff() {
+        let restored = restoreSession(config: config("tab-restore-claude-code-session", "false"))
+
+        #expect(restored.state.workspaces[0].tabs[0].claudeSession == nil)
+        #expect(restored.effects == [.tabs(.startSession(tabID(1, 1)))])
+    }
+
+    @Test func layoutHoldsNoSessionWhenBringingSessionsBackIsOff() {
+        var state = restoreSession(config: Config()).state
+
+        #expect(state.layout.workspaces[0].tabs[0].claudeSession == Self.session.id)
+        #expect(state.layout.workspaces[0].tabs[0].claudeConfigFolder == "/Users/me/.claude-work")
+
+        state.config = config("tab-restore-claude-code-session", "false")
+
+        #expect(state.layout.workspaces[0].tabs[0].claudeSession == nil)
+        #expect(state.layout.workspaces[0].tabs[0].claudeConfigFolder == nil)
+    }
+
+    /// With the setting off Claude Code is never run to ask for its sessions.
+    @Test(arguments: [ProgramActivity.idle, .working, .done])
+    func noSessionIsAskedForWhenBringingSessionsBackIsOff(activity: ProgramActivity) {
+        var state = makeState(config: config("tab-restore-claude-code-session", "false"))
+
+        expect(
+            .tabs(.terminal(tabID(1, 1), .programStatusChanged(.claudeCode(activity))), in: 1),
+            on: &state
+        ) {
+            $0.workspaces[0].tabs[0].status = .claudeCode(activity)
+        }
+    }
+
+    @Test func sessionFoundAfterTheSettingWasTurnedOffIsNotKept() {
+        var state = makeState(config: config("tab-restore-claude-code-session", "false"))
+
+        state.workspaces[0].tabs[0].status = .claudeCode()
+
+        expect(.tabs(.claudeSessionFound(tabID(1, 1), Self.session), in: 1), on: &state)
+    }
+
+    @Test func turningTheSettingOffForgetsTheSessionAtTheNextReport() {
+        var state = restoreSession(config: Config()).state
+
+        state.config = config("tab-restore-claude-code-session", "false")
+
+        expect(.tabs(.terminal(tabID(1, 1), .programStatusChanged(.claudeCode())), in: 1), on: &state) {
+            $0.workspaces[0].tabs[0].status = .claudeCode()
+            $0.workspaces[0].tabs[0].claudeSession = nil
+        }
+    }
+
+    @Test func answerAboutASessionEntersNothingAfterTheSettingWasTurnedOff() {
+        var state = restoreSession(config: Config()).state
+
+        state.config = config("tab-restore-claude-code-session", "false")
+
+        expect(.tabs(.claudeSessionChecked(tabID(1, 1), canResume: true), in: 1), on: &state)
+    }
+
     // MARK: tab-inherit-working-directory
 
     @Test func newTabStartsAtHomeAtOnceWhenInheritingIsOff() {

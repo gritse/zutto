@@ -19,7 +19,10 @@ Hangar/
 │                   system player, fake, and Sounds/, the sound files that come with the app
 ├── Signals/        what the dot on a tab or a workspace says about the program in it: the value,
 │                   how each signal looks, the dot
-├── ClaudeCode/     what Hangar shows of Claude Code itself: its logo, and where the logo comes from
+├── ClaudeCode/     what is about Claude Code itself: its logo and where that comes from, and
+│                   the session a tab runs: the value with the command that brings it back,
+│                   the listing protocol, the listing that asks `claude agents --json` and
+│                   looks for the session's transcript, fake
 ├── Closing/        asking before closing a tab or a workspace that is still running something
 ├── Commands/       the menu commands, the keys they are on, and how they reach the window's store
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, tab strip views

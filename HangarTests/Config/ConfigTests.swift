@@ -14,6 +14,7 @@ struct ConfigTests {
 
         #expect(config.savesWindowState)
         #expect(config.restoresTabDirectories)
+        #expect(config.restoresClaudeSessions)
         #expect(config.newTabsInheritDirectory)
     }
 
@@ -29,6 +30,11 @@ struct ConfigTests {
     @Test(arguments: [("true", true), ("false", false)])
     func tabRestoreWorkingDirectoryIsRead(value: String, expected: Bool) {
         #expect(Config(values: ["tab-restore-working-directory": [value]]).restoresTabDirectories == expected)
+    }
+
+    @Test(arguments: [("true", true), ("false", false)])
+    func tabRestoreClaudeCodeSessionIsRead(value: String, expected: Bool) {
+        #expect(Config(values: ["tab-restore-claude-code-session": [value]]).restoresClaudeSessions == expected)
     }
 
     @Test(arguments: [("true", true), ("false", false)])
@@ -204,6 +210,7 @@ struct ConfigTests {
 
     @Test(arguments: [
         "font-thicken",
+        "tab-restore-claude-code-session",
         "tab-restore-working-directory",
         "tab-inherit-working-directory",
         "tab-numbering",

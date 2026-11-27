@@ -33,6 +33,11 @@ nonisolated struct Config: Equatable, Sendable {
     /// Whether a restored tab starts in the directory its last shell was in.
     var restoresTabDirectories: Bool { bool("tab-restore-working-directory") }
 
+    /// Whether a Claude Code session that runs in a tab is brought back in that tab after
+    /// a relaunch. On unless `tab-restore-claude-code-session = false`. With it off, no
+    /// session is asked for, kept or resumed, and Claude Code is never run to ask.
+    var restoresClaudeSessions: Bool { bool("tab-restore-claude-code-session") }
+
     /// Whether a new tab starts in the directory of the selected tab's shell.
     var newTabsInheritDirectory: Bool { bool("tab-inherit-working-directory") }
 
@@ -150,6 +155,7 @@ nonisolated struct Config: Equatable, Sendable {
     private static let switches = [
         "attention-sound-in-focused-tab",
         "font-thicken",
+        "tab-restore-claude-code-session",
         "tab-restore-working-directory",
         "tab-inherit-working-directory",
         "tab-numbering",

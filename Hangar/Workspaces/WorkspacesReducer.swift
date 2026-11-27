@@ -353,7 +353,9 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 }
 
 /// Brings back the saved workspaces and asks for a fresh shell for each of their tabs.
-/// With no workspace saved, the window gets its first one.
+/// A tab that had a Claude Code session running gets it back in that shell, once it is
+/// known whether the session can be resumed. With no workspace saved, the window gets
+/// its first one.
 private nonisolated func restore(_ layout: SavedLayout?, in state: inout WorkspacesState) -> [WorkspacesEffect] {
     state.createdCount = layout?.createdCount ?? 0
     state.isSidebarHidden = layout?.isSidebarHidden ?? false
@@ -363,7 +365,11 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     }
 
     let workspaces = layout.workspaces.map {
-        Workspace(saved: $0, withDirectories: state.config.restoresTabDirectories)
+        Workspace(
+            saved: $0,
+            withDirectories: state.config.restoresTabDirectories,
+            withClaudeSessions: state.config.restoresClaudeSessions
+        )
     }
     let selected = workspaces.first { $0.id == layout.selection } ?? workspaces.first
 
@@ -373,7 +379,13 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     // A counter that is behind an id in use would hand that id out a second time.
     state.createdCount = max(state.createdCount, workspaces.map(\.id).max() ?? 0)
 
-    return state.allTabs.map { .tabs(.startSession($0.id)) }
+    return state.allTabs.flatMap { tab -> [WorkspacesEffect] in
+        guard let session = tab.claudeSession else {
+            return [.tabs(.startSession(tab.id))]
+        }
+
+        return [.tabs(.startSession(tab.id)), .tabs(.checkClaudeSession(tab.id, session))]
+    }
 }
 
 /// What a change of the "keep the layout" setting does while the app runs. Turning it
@@ -424,7 +436,8 @@ private nonisolated func effect(for effect: TabsEffect) -> WorkspacesEffect {
     case .checkRunningProcess(let tab):
         .checkRunningProcesses(.tab(tab), tabs: [tab])
 
-    case .startSession, .endSession, .focusTerminal, .clearScreen, .showExitMessage, .checkDirectoryForNewTab:
+    case .startSession, .endSession, .focusTerminal, .clearScreen, .showExitMessage, .checkDirectoryForNewTab,
+         .findClaudeSession, .checkClaudeSession, .enterCommand:
         .tabs(effect)
     }
 }

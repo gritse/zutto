@@ -1,0 +1,23 @@
+//
+//  ClaudeSessionListing.swift
+//  Hangar
+//
+
+/// Tells which Claude Code session a process runs, and whether a session holds a
+/// conversation to go back to.
+protocol ClaudeSessionListing: AnyObject {
+    /// The session that runs in the program, or `nil` when Claude Code lists none for
+    /// it, which is so for about a second after it starts.
+    ///
+    /// - Parameter program: A running Claude Code. Its executable is run to ask, with
+    ///   the config folder the program itself has.
+    func session(of program: RunningProgram) async throws(ClaudeSessionError) -> ClaudeSession?
+
+    /// Whether the session can be resumed. A session that never got a prompt cannot:
+    /// Claude Code keeps no conversation for it.
+    ///
+    /// The answer is `false` only when that is certain. When it cannot be told, or not
+    /// soon enough, the answer is `true`, and Claude Code says for itself whether it
+    /// finds the session.
+    func canResume(_ session: ClaudeSession) async -> Bool
+}

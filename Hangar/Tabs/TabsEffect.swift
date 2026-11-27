@@ -14,6 +14,17 @@ nonisolated enum TabsEffect: Equatable, Sendable {
     /// Find out which directory the tab's shell is in, to start a new tab there.
     case checkDirectoryForNewTab(WorkspaceTab.ID)
 
+    /// Find out which Claude Code session runs in the tab, a moment from now: Claude
+    /// Code lists a session about a second after it starts or changes.
+    case findClaudeSession(WorkspaceTab.ID)
+
+    /// Find out whether the session the tab came back with can be resumed, before
+    /// entering the command that brings it back.
+    case checkClaudeSession(WorkspaceTab.ID, ClaudeSession)
+
+    /// Enter a command in the tab's shell, once the shell shows its first prompt.
+    case enterCommand(WorkspaceTab.ID, String)
+
     /// Give keyboard focus to the tab's terminal.
     case focusTerminal(WorkspaceTab.ID)
 

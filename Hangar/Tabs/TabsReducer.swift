@@ -71,7 +71,33 @@ nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: 
         return []
 
     case .terminal(let id, let event):
-        return apply(event, toTab: id, in: &workspace)
+        return apply(event, toTab: id, in: &workspace, config: config)
+
+    case .claudeSessionFound(let id, let session):
+        guard let index = workspace.tabs.firstIndex(where: { $0.id == id }) else {
+            return []
+        }
+
+        // The answer can come after Claude Code is gone from the tab, or after the
+        // setting that keeps sessions was turned off.
+        guard config.restoresClaudeSessions, workspace.tabs[index].isRunningClaudeCode else {
+            return []
+        }
+
+        workspace.tabs[index].claudeSession = session
+
+        return []
+
+    case .claudeSessionChecked(let id, let canResume):
+        guard config.restoresClaudeSessions, let tab = workspace.tabs.first(where: { $0.id == id }) else {
+            return []
+        }
+
+        guard let command = tab.claudeSession?.command(resuming: canResume) else {
+            return []
+        }
+
+        return [.enterCommand(id, command)]
 
     case .renameTab(let id, let name):
         guard let index = workspace.tabs.firstIndex(where: { $0.id == id }) else {
@@ -137,10 +163,20 @@ private nonisolated let earlyExit = Duration.seconds(1)
 /// goes on stops it asking. A shell that ended closes its tab, unless it ended right
 /// after it started: that tab stays open with a message, or a broken shell would make
 /// tabs vanish without a word.
+///
+/// A report from Claude Code asks which session it is in when the session may be new:
+/// the tab has none yet, the activity changed, or Claude Code is idle, as it is after
+/// `/clear`, which starts a new session without changing the activity. A report that
+/// only repeats that it is at work, with a new message, asks nothing: Claude Code sends
+/// many of those. The session is forgotten once Claude Code is gone from the tab:
+/// another program reports, none does, or a command is entered at the shell while none
+/// does. With the setting that brings sessions back turned off, no session is asked for
+/// or kept.
 private nonisolated func apply(
     _ event: TerminalEvent,
     toTab id: WorkspaceTab.ID,
-    in workspace: inout Workspace
+    in workspace: inout Workspace,
+    config: Config
 ) -> [TabsEffect] {
     guard let index = workspace.tabs.firstIndex(where: { $0.id == id }) else {
         return []
@@ -158,6 +194,13 @@ private nonisolated func apply(
     case .directoryChanged(let directory):
         workspace.tabs[index].directory = directory
 
+        // A directory is reported after a command was entered. With no program
+        // reporting, that was at the shell: a session that was brought back, or could
+        // not be, is not what the tab is for any more.
+        if workspace.tabs[index].status == nil {
+            workspace.tabs[index].claudeSession = nil
+        }
+
         return []
 
     case .programStatusChanged(let status):
@@ -167,13 +210,21 @@ private nonisolated func apply(
 
         // A report that repeats the activity, with a new message for example, asks for
         // nothing new: a mark the person has already seen must not come back.
-        guard status?.activity != activityBefore else {
+        if status?.activity != activityBefore {
+            workspace.tabs[index].attention = status.flatMap { Attention($0.activity) }
+        }
+
+        guard config.restoresClaudeSessions, workspace.tabs[index].isRunningClaudeCode else {
+            workspace.tabs[index].claudeSession = nil
+
             return []
         }
 
-        workspace.tabs[index].attention = status.flatMap { Attention($0.activity) }
+        let mayBeNew = workspace.tabs[index].claudeSession == nil
+            || status?.activity != activityBefore
+            || status?.activity == .idle
 
-        return []
+        return mayBeNew ? [.findClaudeSession(id)] : []
 
     case .exited(let code, let ranFor):
         guard let ranFor, ranFor < earlyExit else {

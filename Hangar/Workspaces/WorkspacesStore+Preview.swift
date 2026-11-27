@@ -11,7 +11,8 @@ extension WorkspacesStore {
             sessions: FakeTerminalSessions(),
             configLoader: FixedConfigLoader(),
             layoutStore: InMemoryLayoutStore(),
-            sounds: FakeSoundPlayer()
+            sounds: FakeSoundPlayer(),
+            claudeSessions: FakeClaudeSessionListing()
         )
 
         store.send(.windowAppeared)

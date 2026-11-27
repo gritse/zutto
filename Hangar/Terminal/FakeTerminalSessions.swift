@@ -13,6 +13,7 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         case apply(Config)
         case focus(WorkspaceTab.ID)
         case clear(WorkspaceTab.ID)
+        case enter(WorkspaceTab.ID, command: String)
         case showExitMessage(WorkspaceTab.ID, code: Int32?)
     }
 
@@ -24,6 +25,10 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     /// What each tab's shell pretends to be running. A tab that is not listed is idle.
     var runningProcesses: [WorkspaceTab.ID: String] = [:]
+
+    /// The program each tab's terminal pretends to have in its foreground. A tab that is
+    /// not listed has its shell there.
+    var foregroundPrograms: [WorkspaceTab.ID: RunningProgram] = [:]
 
     /// The directory each tab's shell pretends to be in. A tab that is not listed is unknown.
     var directories: [WorkspaceTab.ID: String] = [:]
@@ -48,12 +53,20 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         calls.append(.clear(tab))
     }
 
+    func enter(_ command: String, in tab: WorkspaceTab.ID) {
+        calls.append(.enter(tab, command: command))
+    }
+
     func showExitMessage(in tab: WorkspaceTab.ID, code: Int32?) {
         calls.append(.showExitMessage(tab, code: code))
     }
 
     func runningProcess(in tab: WorkspaceTab.ID) -> String? {
         runningProcesses[tab]
+    }
+
+    func foregroundProgram(in tab: WorkspaceTab.ID) -> RunningProgram? {
+        foregroundPrograms[tab]
     }
 
     func currentDirectory(in tab: WorkspaceTab.ID) -> String? {

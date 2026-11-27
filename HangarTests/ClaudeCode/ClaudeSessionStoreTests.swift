@@ -1,0 +1,306 @@
+//
+//  ClaudeSessionStoreTests.swift
+//  HangarTests
+//
+
+import Testing
+@testable import Hangar
+
+/// How the store finds the Claude Code session of a tab and brings it back. It runs
+/// against fakes, so no shell is started and Claude Code is never run.
+///
+/// The store asks a moment after Claude Code's report. These tests wait for real time
+/// to pass, far longer than that moment, and assert what happened, not how long it took.
+@MainActor
+struct ClaudeSessionStoreTests {
+    private static let delay = Duration.milliseconds(20)
+    private static let longEnough = Duration.milliseconds(500)
+
+    private static let session = "b7300cd9-e472-49ee-bd42-1f06a7111317"
+    private static let claude = RunningProgram(pid: 42, executable: "/Users/me/.local/share/claude/versions/2.1.330")
+
+    private let sessions = FakeTerminalSessions()
+    private let listing = FakeClaudeSessionListing()
+    private let layouts = InMemoryLayoutStore()
+    private let store: WorkspacesStore
+
+    init() {
+        store = WorkspacesStore(
+            sessions: sessions,
+            configLoader: FixedConfigLoader(),
+            layoutStore: layouts,
+            sounds: FakeSoundPlayer(),
+            claudeSessions: listing,
+            claudeSessionDelay: Self.delay
+        )
+    }
+
+    /// Claude Code runs in the first tab and reports that it is idle.
+    private func startClaudeCode() {
+        store.send(.windowAppeared)
+
+        sessions.foregroundPrograms[tabID(1, 1)] = Self.claude
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode()))
+    }
+
+    private var sessionOfFirstTab: String? {
+        store.state.workspaces[0].tabs[0].claudeSession?.id
+    }
+
+    /// A store that starts from what this one saved, with terminals of its own. It is
+    /// given the time to find out whether its sessions can be resumed.
+    private func relaunch(_ sessions: FakeTerminalSessions) async throws -> WorkspacesStore {
+        let relaunched = WorkspacesStore(
+            sessions: sessions,
+            configLoader: FixedConfigLoader(),
+            layoutStore: layouts,
+            sounds: FakeSoundPlayer(),
+            claudeSessions: listing
+        )
+
+        relaunched.send(.windowAppeared)
+
+        try await Task.sleep(for: Self.longEnough)
+
+        return relaunched
+    }
+
+    // MARK: Finding
+
+    @Test func tabThatRunsClaudeCodeGetsItsSession() async throws {
+        listing.sessions[42] = Self.session
+
+        startClaudeCode()
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(sessionOfFirstTab == Self.session)
+        #expect(listing.asked == [Self.claude])
+    }
+
+    @Test func sessionIsNotAskedForRightAway() {
+        listing.sessions[42] = Self.session
+
+        startClaudeCode()
+
+        #expect(listing.asked.isEmpty)
+        #expect(sessionOfFirstTab == nil)
+    }
+
+    @Test func reportsThatFollowEachOtherEndInOneQuestion() async throws {
+        listing.sessions[42] = Self.session
+
+        startClaudeCode()
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.working)))
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.done)))
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(listing.asked == [Self.claude])
+    }
+
+    @Test func sessionThatIsNotListedIsAskedForAFewTimesAndThenLeft() async throws {
+        startClaudeCode()
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(listing.asked == [Self.claude, Self.claude, Self.claude])
+        #expect(sessionOfFirstTab == nil)
+    }
+
+    /// Claude Code goes on listing the old session for a moment after `/clear`, so an
+    /// answer that changes nothing is asked for once more, and no more than that.
+    @Test func sessionThatIsListedAsBeforeIsAskedForOnceMore() async throws {
+        listing.sessions[42] = Self.session
+
+        startClaudeCode()
+
+        try await Task.sleep(for: Self.longEnough)
+
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.idle)))
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(listing.asked == [Self.claude, Self.claude, Self.claude])
+        #expect(sessionOfFirstTab == Self.session)
+    }
+
+    @Test func sessionThatChangedIsTakenFromTheLaterAnswer() async throws {
+        let newSession = "f0fea11f-eece-4685-973c-0e069bb8134f"
+
+        listing.sessions[42] = Self.session
+
+        startClaudeCode()
+
+        try await Task.sleep(for: Self.longEnough)
+
+        listing.sessions[42] = newSession
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.idle)))
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(sessionOfFirstTab == newSession)
+        #expect(layouts.layout?.workspaces[0].tabs[0].claudeSession == newSession)
+    }
+
+    /// Claude Code says that it is at work again with every new message. The session
+    /// cannot have changed, so Claude Code is not run for those.
+    @Test func reportsThatRepeatThatClaudeCodeIsAtWorkAskNothing() async throws {
+        listing.sessions[42] = Self.session
+
+        startClaudeCode()
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.working)))
+
+        try await Task.sleep(for: Self.longEnough)
+
+        let askedBefore = listing.asked.count
+
+        for _ in 1...5 {
+            sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.working)))
+        }
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(listing.asked.count == askedBefore)
+    }
+
+    /// Over `ssh` the status comes from another machine. What runs here must not be
+    /// run as if it were Claude Code.
+    @Test func programThatIsNotClaudeCodeIsNeverRun() async throws {
+        store.send(.windowAppeared)
+
+        sessions.foregroundPrograms[tabID(1, 1)] = RunningProgram(pid: 42, executable: "/usr/bin/ssh")
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode()))
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(listing.asked.isEmpty)
+        #expect(sessionOfFirstTab == nil)
+    }
+
+    @Test func shellBackAtItsPromptIsNotAskedAbout() async throws {
+        store.send(.windowAppeared)
+
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode()))
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(listing.asked.isEmpty)
+    }
+
+    @Test func questionThatFailsIsAskedOnceAndLeavesTheTabAsItWas() async throws {
+        listing.error = .unreadable
+
+        startClaudeCode()
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(listing.asked == [Self.claude])
+        #expect(sessionOfFirstTab == nil)
+    }
+
+    @Test func tabThatClosedIsNotAskedAbout() async throws {
+        listing.sessions[42] = Self.session
+
+        store.send(.windowAppeared)
+        store.send(.newTab)
+
+        sessions.foregroundPrograms[tabID(1, 2)] = Self.claude
+        sessions.onEvent(tabID(1, 2), .programStatusChanged(.claudeCode()))
+
+        store.send(.tabs(.closeTab(tabID(1, 2)), in: 1))
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(listing.asked.isEmpty)
+    }
+
+    // MARK: Saving and bringing back
+
+    @Test func sessionThatWasFoundIsSaved() async throws {
+        listing.sessions[42] = Self.session
+
+        startClaudeCode()
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(layouts.layout?.workspaces[0].tabs[0].claudeSession == Self.session)
+    }
+
+    @Test func sessionComesBackInANewStoreAndIsResumedInItsTab() async throws {
+        listing.sessions[42] = Self.session
+
+        startClaudeCode()
+
+        try await Task.sleep(for: Self.longEnough)
+
+        store.send(.appWillQuit)
+
+        let relaunchedSessions = FakeTerminalSessions()
+        let relaunched = try await relaunch(relaunchedSessions)
+
+        #expect(relaunchedSessions.calls == [
+            .start(tabID(1, 1), directory: nil),
+            .enter(tabID(1, 1), command: "claude --resume \(Self.session)"),
+        ])
+        #expect(relaunched.state.workspaces[0].tabs[0].claudeSession == ClaudeSession(id: Self.session))
+    }
+
+    /// A session that never got a prompt cannot be resumed.
+    @Test func sessionWithoutAConversationComesBackAsANewClaudeCode() async throws {
+        listing.sessions[42] = Self.session
+        listing.emptySessions = [Self.session]
+
+        startClaudeCode()
+
+        try await Task.sleep(for: Self.longEnough)
+
+        store.send(.appWillQuit)
+
+        let relaunchedSessions = FakeTerminalSessions()
+
+        _ = try await relaunch(relaunchedSessions)
+
+        #expect(relaunchedSessions.enteredCommands == [tabID(1, 1): "claude"])
+    }
+
+    @Test func claudeCodeWithItsOwnFolderIsFoundSavedAndResumedWithIt() async throws {
+        let claude = RunningProgram(
+            pid: 42,
+            executable: Self.claude.executable,
+            environment: ["CLAUDE_CONFIG_DIR": "/Users/me/.claude-work", "HOME": "/Users/me"]
+        )
+
+        listing.sessions[42] = Self.session
+
+        store.send(.windowAppeared)
+
+        sessions.foregroundPrograms[tabID(1, 1)] = claude
+        sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode()))
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(layouts.layout?.workspaces[0].tabs[0].claudeConfigFolder == "/Users/me/.claude-work")
+
+        store.send(.appWillQuit)
+
+        let relaunchedSessions = FakeTerminalSessions()
+
+        _ = try await relaunch(relaunchedSessions)
+
+        #expect(relaunchedSessions.enteredCommands == [
+            tabID(1, 1): "CLAUDE_CONFIG_DIR='/Users/me/.claude-work' claude --resume \(Self.session)",
+        ])
+    }
+
+    @Test func tabWithoutASessionComesBackAsAPlainShell() async throws {
+        store.send(.windowAppeared)
+        store.send(.appWillQuit)
+
+        let relaunchedSessions = FakeTerminalSessions()
+
+        _ = try await relaunch(relaunchedSessions)
+
+        #expect(relaunchedSessions.enteredCommands.isEmpty)
+    }
+}

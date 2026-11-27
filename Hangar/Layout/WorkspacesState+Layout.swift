@@ -5,11 +5,16 @@
 
 nonisolated extension WorkspacesState {
     /// The part of the state that is kept between launches: the workspaces and their tabs
-    /// in order, their names and directories, what is selected, whether the sidebar is
-    /// hidden, and the counters new ids are numbered from.
+    /// in order, their names, directories and Claude Code sessions, what is selected,
+    /// whether the sidebar is hidden, and the counters new ids are numbered from.
     var layout: SavedLayout {
         SavedLayout(
-            workspaces: workspaces.map { $0.saved(withDirectories: config.restoresTabDirectories) },
+            workspaces: workspaces.map { workspace in
+                workspace.saved(
+                    withDirectories: config.restoresTabDirectories,
+                    withClaudeSessions: config.restoresClaudeSessions
+                )
+            },
             selection: selection,
             isSidebarHidden: isSidebarHidden ? true : nil,
             createdCount: createdCount

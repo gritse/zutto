@@ -37,6 +37,17 @@ extension FakeTerminalSessions {
         return directories
     }
 
+    /// The command each tab's shell was asked to enter, for the tabs that were given one.
+    var enteredCommands: [WorkspaceTab.ID: String] {
+        var commands: [WorkspaceTab.ID: String] = [:]
+
+        for case .enter(let tab, let command) in calls {
+            commands[tab] = command
+        }
+
+        return commands
+    }
+
     var appliedConfigs: [Config] {
         calls.compactMap { call in
             guard case .apply(let config) = call else {

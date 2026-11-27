@@ -18,6 +18,16 @@ final class TerminalSessions: NSObject, TerminalSessionManaging {
     /// asks once. The same moment is used to forget a program that is gone.
     private let directoryChecks = Debouncer<WorkspaceTab.ID>(delay: .milliseconds(300))
 
+    /// The command each tab's shell gets once it is ready for it.
+    private var commandsToEnter: [WorkspaceTab.ID: String] = [:]
+
+    /// A shell is taken to be at its first prompt when it has printed something and
+    /// then nothing more for this long: the prompt is the last thing it prints.
+    private let promptWaits = Debouncer<WorkspaceTab.ID>(delay: .milliseconds(400))
+
+    /// A shell that prints nothing at all gets its command after this long anyway.
+    private let lastChances = Debouncer<WorkspaceTab.ID>(delay: .seconds(5))
+
     func start(_ tab: WorkspaceTab.ID, config: Config, directory: String?) {
         guard terminals[tab] == nil else {
             return
@@ -76,7 +86,11 @@ final class TerminalSessions: NSObject, TerminalSessionManaging {
 
         // The tab is already gone from the state, so its terminal must not report back.
         terminal.processDelegate = nil
+        terminal.setProcessOutputHandler(nil)
         directoryChecks.cancel(tab)
+        promptWaits.cancel(tab)
+        lastChances.cancel(tab)
+        commandsToEnter[tab] = nil
 
         let window = terminal.window
         let hadFocus = window?.firstResponder === terminal
@@ -170,6 +184,65 @@ final class TerminalSessions: NSObject, TerminalSessionManaging {
         }
     }
 
+    func enter(_ command: String, in tab: WorkspaceTab.ID) {
+        guard let terminal = terminals[tab] else {
+            return
+        }
+
+        commandsToEnter[tab] = command
+
+        // SwiftTerm calls this on the thread that reads the shell's output.
+        terminal.setProcessOutputHandler { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.shellPrinted(in: tab)
+            }
+        }
+
+        lastChances.schedule(tab) { [weak self] in
+            self?.enterWaitingCommand(in: tab)
+        }
+    }
+
+    /// The shell printed something. Each time pushes the moment back at which it is
+    /// taken to have gone quiet.
+    private func shellPrinted(in tab: WorkspaceTab.ID) {
+        guard commandsToEnter[tab] != nil else {
+            return
+        }
+
+        promptWaits.schedule(tab) { [weak self] in
+            self?.enterWaitingCommand(in: tab)
+        }
+    }
+
+    /// Types the command that waits for the tab's shell, and Return. Return is not
+    /// reported as pressed: nobody entered a command at the shell by hand.
+    ///
+    /// The command is dropped when the person has typed in the tab, because it would
+    /// be joined to what they typed, and when a program the shell started has the
+    /// terminal, because it would go to that program. What the command was for is still
+    /// with the tab, and is tried again at the next launch.
+    private func enterWaitingCommand(in tab: WorkspaceTab.ID) {
+        promptWaits.cancel(tab)
+        lastChances.cancel(tab)
+
+        guard let command = commandsToEnter.removeValue(forKey: tab), let terminal = terminals[tab] else {
+            return
+        }
+
+        terminal.setProcessOutputHandler(nil)
+
+        guard !terminal.keyWasPressed, let process = terminal.process, process.running else {
+            return
+        }
+
+        guard ProcessInspector.isShellInForeground(shell: process.shellPid, descriptor: process.childfd) else {
+            return
+        }
+
+        terminal.send(txt: command + "\r")
+    }
+
     func showExitMessage(in tab: WorkspaceTab.ID, code: Int32?) {
         guard let terminal = terminals[tab] else {
             return
@@ -192,6 +265,14 @@ final class TerminalSessions: NSObject, TerminalSessionManaging {
         }
 
         return ProcessInspector.runningProcess(shell: process.shellPid, descriptor: process.childfd)
+    }
+
+    func foregroundProgram(in tab: WorkspaceTab.ID) -> RunningProgram? {
+        guard let process = terminals[tab]?.process, process.running else {
+            return nil
+        }
+
+        return ProcessInspector.foregroundProgram(shell: process.shellPid, descriptor: process.childfd)
     }
 
     /// Reports where the tab's shell is, a moment from now. A command was just entered,

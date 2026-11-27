@@ -28,12 +28,21 @@ protocol TerminalSessionManaging: AnyObject {
     /// at its prompt draws the prompt again; a full-screen program is left as it is.
     func clear(_ tab: WorkspaceTab.ID)
 
+    /// Enters a command in the tab's shell, as if it had been typed and Return pressed.
+    /// It waits until the shell shows its first prompt, so that the command is not
+    /// printed twice: once as it arrives and once when the shell reads it.
+    func enter(_ command: String, in tab: WorkspaceTab.ID)
+
     /// Says in the tab's terminal that its shell ended right after it started. The
     /// terminal stays, with what the shell printed above the message.
     func showExitMessage(in tab: WorkspaceTab.ID, code: Int32?)
 
     /// The name of a process the tab's shell is running, or `nil` when the shell is idle.
     func runningProcess(in tab: WorkspaceTab.ID) -> String?
+
+    /// The program in the foreground of the tab's terminal, or `nil` when the shell
+    /// sits at its prompt.
+    func foregroundProgram(in tab: WorkspaceTab.ID) -> RunningProgram?
 
     /// The directory the tab's shell is in, or `nil` when that is not known, for
     /// example because the shell has not started yet.

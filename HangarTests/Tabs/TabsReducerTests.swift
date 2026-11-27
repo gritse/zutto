@@ -358,7 +358,11 @@ struct TabsReducerTests {
     @Test func statusThatAProgramReportsIsRecordedOnThatTab() {
         var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
-        expect(.terminal(tabID(2), .programStatusChanged(.claudeCode(.working))), on: &workspace) {
+        expect(
+            .terminal(tabID(2), .programStatusChanged(.claudeCode(.working))),
+            on: &workspace,
+            effects: [.findClaudeSession(tabID(2))]
+        ) {
             $0.tabs[1].status = .claudeCode(.working)
         }
     }
@@ -373,7 +377,11 @@ struct TabsReducerTests {
 
         workspace.tabs[1].status = .claudeCode(.working)
 
-        expect(.terminal(tabID(2), .programStatusChanged(.claudeCode(activity))), on: &workspace) {
+        expect(
+            .terminal(tabID(2), .programStatusChanged(.claudeCode(activity))),
+            on: &workspace,
+            effects: [.findClaudeSession(tabID(2))]
+        ) {
             $0.tabs[1].status = .claudeCode(activity)
             $0.tabs[1].attention = attention
         }
@@ -385,7 +393,11 @@ struct TabsReducerTests {
         workspace.tabs[1].status = .claudeCode(.blocked)
         workspace.tabs[1].attention = .needsInput
 
-        expect(.terminal(tabID(2), .programStatusChanged(.claudeCode(.working))), on: &workspace) {
+        expect(
+            .terminal(tabID(2), .programStatusChanged(.claudeCode(.working))),
+            on: &workspace,
+            effects: [.findClaudeSession(tabID(2))]
+        ) {
             $0.tabs[1].status = .claudeCode(.working)
             $0.tabs[1].attention = nil
         }
@@ -396,7 +408,11 @@ struct TabsReducerTests {
 
         workspace.tabs[1].status = .claudeCode(.done)
 
-        expect(.terminal(tabID(2), .programStatusChanged(.claudeCode(.done))), on: &workspace)
+        expect(
+            .terminal(tabID(2), .programStatusChanged(.claudeCode(.done))),
+            on: &workspace,
+            effects: [.findClaudeSession(tabID(2))]
+        )
     }
 
     @Test func programThatIsGoneIsForgottenWithWhatItAskedFor() {

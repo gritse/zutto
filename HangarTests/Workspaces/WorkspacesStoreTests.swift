@@ -21,7 +21,8 @@ struct WorkspacesStoreTests {
             sessions: sessions,
             configLoader: FixedConfigLoader(config: config),
             layoutStore: layouts,
-            sounds: sounds
+            sounds: sounds,
+            claudeSessions: FakeClaudeSessionListing()
         )
     }
 
@@ -387,7 +388,8 @@ struct WorkspacesStoreTests {
             sessions: FakeTerminalSessions(),
             configLoader: FixedConfigLoader(),
             layoutStore: layouts,
-            sounds: FakeSoundPlayer()
+            sounds: FakeSoundPlayer(),
+            claudeSessions: FakeClaudeSessionListing()
         )
 
         relaunched.send(.windowAppeared)
@@ -567,7 +569,8 @@ struct WorkspacesStoreTests {
             sessions: relaunchedSessions,
             configLoader: FixedConfigLoader(),
             layoutStore: layouts,
-            sounds: FakeSoundPlayer()
+            sounds: FakeSoundPlayer(),
+            claudeSessions: FakeClaudeSessionListing()
         )
 
         relaunched.send(.windowAppeared)
@@ -615,7 +618,8 @@ struct WorkspacesStoreTests {
             sessions: sessions,
             configLoader: FixedConfigLoader(config: Config(values: [key: [value]])),
             layoutStore: layouts,
-            sounds: FakeSoundPlayer()
+            sounds: FakeSoundPlayer(),
+            claudeSessions: FakeClaudeSessionListing()
         )
 
         store.send(.appearanceChanged(isDark: false))
@@ -680,7 +684,13 @@ struct WorkspacesStoreTests {
 
     @Test func reloadingReadsTheConfigAgainAndAppliesIt() {
         let loader = ChangingConfigLoader()
-        let store = WorkspacesStore(sessions: sessions, configLoader: loader, layoutStore: layouts, sounds: FakeSoundPlayer())
+        let store = WorkspacesStore(
+            sessions: sessions,
+            configLoader: loader,
+            layoutStore: layouts,
+            sounds: FakeSoundPlayer(),
+            claudeSessions: FakeClaudeSessionListing()
+        )
 
         store.send(.appearanceChanged(isDark: true))
         loader.config = Config(values: ["tab-numbering": ["true"]])
@@ -713,7 +723,8 @@ struct WorkspacesStoreTests {
             sessions: FakeTerminalSessions(),
             configLoader: FixedConfigLoader(),
             layoutStore: layouts,
-            sounds: FakeSoundPlayer()
+            sounds: FakeSoundPlayer(),
+            claudeSessions: FakeClaudeSessionListing()
         )
 
         relaunched.send(.windowAppeared)

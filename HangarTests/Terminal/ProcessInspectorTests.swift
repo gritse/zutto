@@ -60,4 +60,55 @@ struct ProcessInspectorTests {
     @Test func noProcessHasNoDirectory() {
         #expect(ProcessInspector.currentDirectory(of: 0) == nil)
     }
+
+    // MARK: Environment
+
+    /// The process asked about is this one. The system keeps the environment of its own
+    /// programs, such as `/bin/sleep`, to itself, so one of those cannot stand in.
+    @Test func environmentOfAProcessIsTheOneItWasStartedWith() throws {
+        let environment = ProcessInspector.environment(of: getpid())
+        let home = try #require(ProcessInfo.processInfo.environment["HOME"])
+
+        #expect(environment["HOME"] == home)
+        #expect(environment["PATH"] == ProcessInfo.processInfo.environment["PATH"])
+    }
+
+    @Test func processThatIsNotThereHasNoEnvironment() {
+        #expect(ProcessInspector.environment(of: 0).isEmpty)
+        #expect(ProcessInspector.environment(of: -1).isEmpty)
+    }
+
+    /// What the system keeps of a process's start, as bytes: the number of arguments,
+    /// the executable's path with padding, the arguments, the variables.
+    private func arguments(count: Int32, _ parts: String...) -> ArraySlice<UInt8> {
+        var bytes = withUnsafeBytes(of: count.littleEndian, Array.init)
+
+        for part in parts {
+            bytes += Array(part.utf8) + [0]
+        }
+
+        return bytes[...]
+    }
+
+    @Test func variablesFollowTheArguments() {
+        let bytes = arguments(count: 2, "/bin/claude", "", "", "claude", "--resume", "A=1", "B=two words")
+
+        #expect(ProcessInspector.environment(inArguments: bytes) == ["A": "1", "B": "two words"])
+    }
+
+    /// An argument can be empty, and can look like a variable.
+    @Test func argumentsAreCountedNotGuessed() {
+        let bytes = arguments(count: 3, "/bin/claude", "claude", "", "X=not a variable", "A=1")
+
+        #expect(ProcessInspector.environment(inArguments: bytes) == ["A": "1"])
+    }
+
+    @Test func processWithoutVariablesHasNone() {
+        #expect(ProcessInspector.environment(inArguments: arguments(count: 1, "/bin/claude", "claude")).isEmpty)
+    }
+
+    @Test(arguments: [[], [1], [1, 0, 0, 0]] as [[UInt8]])
+    func whatIsTooShortToHoldAnythingHasNoVariables(bytes: [UInt8]) {
+        #expect(ProcessInspector.environment(inArguments: bytes[...]).isEmpty)
+    }
 }

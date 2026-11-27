@@ -25,6 +25,12 @@ struct AttentionTests {
         .tabs(.terminal(tab, .programStatusChanged(.claudeCode(activity))), in: tab.workspace)
     }
 
+    /// What every report from Claude Code asks for, beside what these tests are about:
+    /// which session it is in.
+    private func findsSession(in tab: WorkspaceTab.ID) -> WorkspacesEffect {
+        .tabs(.findClaudeSession(tab))
+    }
+
     // MARK: What a program asks for
 
     @Test(arguments: [
@@ -81,7 +87,7 @@ struct AttentionTests {
         expect(
             report(.blocked, from: tabID(1, 2)),
             on: &state,
-            effects: [.playSound(.bundled("attention-needs-input"), for: tabID(1, 2))]
+            effects: [findsSession(in: tabID(1, 2)), .playSound(.bundled("attention-needs-input"), for: tabID(1, 2))]
         ) {
             $0.workspaces[0].tabs[1].status = .claudeCode(.blocked)
             $0.workspaces[0].tabs[1].attention = .needsInput
@@ -92,7 +98,7 @@ struct AttentionTests {
     func tabInFrontDoesNotAskWhenItsProgramStopsForGood(activity: ProgramActivity) {
         var state = window()
 
-        expect(report(activity, from: tabID(1, 1)), on: &state) {
+        expect(report(activity, from: tabID(1, 1)), on: &state, effects: [findsSession(in: tabID(1, 1))]) {
             $0.workspaces[0].tabs[0].status = .claudeCode(activity)
         }
     }
@@ -103,7 +109,7 @@ struct AttentionTests {
         expect(
             report(.blocked, from: tabID(1, 1)),
             on: &state,
-            effects: [.playSound(.bundled("attention-needs-input"), for: tabID(1, 1))]
+            effects: [findsSession(in: tabID(1, 1)), .playSound(.bundled("attention-needs-input"), for: tabID(1, 1))]
         ) {
             $0.workspaces[0].tabs[0].status = .claudeCode(.blocked)
             $0.workspaces[0].tabs[0].attention = .needsInput
@@ -115,7 +121,7 @@ struct AttentionTests {
 
         state.config = Config(values: ["attention-sound-in-focused-tab": ["false"]])
 
-        expect(report(.blocked, from: tabID(1, 1)), on: &state) {
+        expect(report(.blocked, from: tabID(1, 1)), on: &state, effects: [findsSession(in: tabID(1, 1))]) {
             $0.workspaces[0].tabs[0].status = .claudeCode(.blocked)
             $0.workspaces[0].tabs[0].attention = .needsInput
         }
@@ -129,7 +135,7 @@ struct AttentionTests {
         expect(
             report(.blocked, from: tabID(1, 2)),
             on: &state,
-            effects: [.playSound(.bundled("attention-needs-input"), for: tabID(1, 2))]
+            effects: [findsSession(in: tabID(1, 2)), .playSound(.bundled("attention-needs-input"), for: tabID(1, 2))]
         ) {
             $0.workspaces[0].tabs[1].status = .claudeCode(.blocked)
             $0.workspaces[0].tabs[1].attention = .needsInput
@@ -145,7 +151,7 @@ struct AttentionTests {
         expect(
             report(.blocked, from: tabID(1, 1)),
             on: &state,
-            effects: [.playSound(.bundled("attention-needs-input"), for: tabID(1, 1))]
+            effects: [findsSession(in: tabID(1, 1)), .playSound(.bundled("attention-needs-input"), for: tabID(1, 1))]
         ) {
             $0.workspaces[0].tabs[0].status = .claudeCode(.blocked)
             $0.workspaces[0].tabs[0].attention = .needsInput
@@ -158,7 +164,7 @@ struct AttentionTests {
         expect(
             report(.done, from: tabID(2, 1)),
             on: &state,
-            effects: [.playSound(.bundled("attention-finished"), for: tabID(2, 1))]
+            effects: [findsSession(in: tabID(2, 1)), .playSound(.bundled("attention-finished"), for: tabID(2, 1))]
         ) {
             $0.workspaces[1].tabs[0].status = .claudeCode(.done)
             $0.workspaces[1].tabs[0].attention = .finished
@@ -175,7 +181,7 @@ struct AttentionTests {
         expect(
             report(.done, from: tabID(1, 1)),
             on: &state,
-            effects: [.playSound(.bundled("attention-finished"), for: tabID(1, 1))]
+            effects: [findsSession(in: tabID(1, 1)), .playSound(.bundled("attention-finished"), for: tabID(1, 1))]
         ) {
             $0.workspaces[0].tabs[0].status = .claudeCode(.done)
             $0.workspaces[0].tabs[0].attention = .finished
@@ -218,7 +224,7 @@ struct AttentionTests {
         expect(
             report(activity, from: tabID(1, 2)),
             on: &state,
-            effects: [.playSound(sound, for: tabID(1, 2))]
+            effects: [findsSession(in: tabID(1, 2)), .playSound(sound, for: tabID(1, 2))]
         ) {
             $0.workspaces[0].tabs[1].status = .claudeCode(activity)
             $0.workspaces[0].tabs[1].attention = Attention(activity)
@@ -241,7 +247,7 @@ struct AttentionTests {
 
         state.config = Config(values: ["attention-sound": ["none"]])
 
-        expect(report(.blocked, from: tabID(1, 2)), on: &state) {
+        expect(report(.blocked, from: tabID(1, 2)), on: &state, effects: [findsSession(in: tabID(1, 2))]) {
             $0.workspaces[0].tabs[1].status = .claudeCode(.blocked)
             $0.workspaces[0].tabs[1].attention = .needsInput
         }
@@ -252,7 +258,7 @@ struct AttentionTests {
 
         workspacesReduce(state: &state, action: report(.blocked, from: tabID(1, 2)))
 
-        expect(report(.blocked, from: tabID(1, 2)), on: &state)
+        expect(report(.blocked, from: tabID(1, 2)), on: &state, effects: [findsSession(in: tabID(1, 2))])
     }
 
     @Test func tabThatAsksForAnotherReasonIsHeardAgain() {
@@ -263,7 +269,7 @@ struct AttentionTests {
         expect(
             report(.done, from: tabID(1, 2)),
             on: &state,
-            effects: [.playSound(.bundled("attention-finished"), for: tabID(1, 2))]
+            effects: [findsSession(in: tabID(1, 2)), .playSound(.bundled("attention-finished"), for: tabID(1, 2))]
         ) {
             $0.workspaces[0].tabs[1].status = .claudeCode(.done)
             $0.workspaces[0].tabs[1].attention = .finished
@@ -275,7 +281,7 @@ struct AttentionTests {
 
         workspacesReduce(state: &state, action: report(.blocked, from: tabID(1, 2)))
 
-        expect(report(.working, from: tabID(1, 2)), on: &state) {
+        expect(report(.working, from: tabID(1, 2)), on: &state, effects: [findsSession(in: tabID(1, 2))]) {
             $0.workspaces[0].tabs[1].status = .claudeCode(.working)
             $0.workspaces[0].tabs[1].attention = nil
         }
@@ -347,7 +353,7 @@ struct AttentionTests {
 
         workspacesReduce(state: &state, action: report(.blocked, from: tabID(1, 1)))
 
-        expect(report(.working, from: tabID(1, 1)), on: &state) {
+        expect(report(.working, from: tabID(1, 1)), on: &state, effects: [findsSession(in: tabID(1, 1))]) {
             $0.workspaces[0].tabs[0].status = .claudeCode(.working)
             $0.workspaces[0].tabs[0].attention = nil
         }
