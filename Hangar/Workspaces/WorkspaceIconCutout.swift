@@ -35,7 +35,7 @@ struct WorkspaceIconCutout: Shape {
 }
 
 #Preview {
-    Image(systemName: "c.square")
+    Image(systemName: "terminal")
         .font(.largeTitle)
         .clipShape(WorkspaceIconCutout(diameter: 22, overhang: 8), style: FillStyle(eoFill: true))
         .padding()

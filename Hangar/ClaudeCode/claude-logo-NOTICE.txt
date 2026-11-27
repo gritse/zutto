@@ -1,0 +1,4 @@
+The Claude logo in Assets.xcassets/ClaudeLogo.imageset is a mark of Anthropic. Hangar
+shows it on a workspace that runs Claude Code, to say which program that is.
+
+  claude-logo.svg   theSVG's public/icons/claude/mono.svg

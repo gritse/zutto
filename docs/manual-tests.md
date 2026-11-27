@@ -325,8 +325,8 @@ A tab whose program reports what it is doing has a dot in front of its label:
 | Green                     | finished, and you have not seen it yet        |
 | Red                       | failed, and you have not seen it yet          |
 
-In the sidebar, a workspace's icon is a "C" in a square while Claude Code runs in one of
-its tabs, and a terminal otherwise. The most urgent dot among its tabs is on the icon's
+In the sidebar, a workspace's icon is the Claude logo while Claude Code runs in one of
+its tabs, and a terminal otherwise. The logo has the color and the size of the terminal icon. The most urgent dot among its tabs is on the icon's
 corner, in this order: orange, red, blue, green, gray ring. The number of its tabs that
 need an answer is at the trailing edge of its row.
 
@@ -352,14 +352,14 @@ Before you start:
 
 | ID   | Steps                                                                                   | Expected                                                                                   |
 |------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| A-1  | In a tab, run `claude`.                                                                 | Within a second the tab has a gray ring in front of its label, centered together with it. The workspace's icon in the sidebar turns from a terminal into a "C" in a square, with the same ring on its corner. |
+| A-1  | In a tab, run `claude`.                                                                 | Within a second the tab has a gray ring in front of its label, centered together with it. The workspace's icon in the sidebar turns from a terminal into the Claude logo, with the same ring on its corner. |
 | A-2  | Type `/exit` in Claude.                                                                 | The ring goes away and the workspace's icon is a terminal again, as the shell prompt comes back. |
-| A-3  | Run `claude` in two tabs of one workspace, then exit one of them.                       | That tab loses its dot. The workspace's row keeps the "C" icon and its dot until the second one exits too. |
-| A-4  | Run `claude` in a tab of "Workspace 2", then select "Workspace 1".                      | The row of "Workspace 2" has the "C" icon with a dot. The row of "Workspace 1" has the terminal icon without a dot. |
+| A-3  | Run `claude` in two tabs of one workspace, then exit one of them.                       | That tab loses its dot. The workspace's row keeps the Claude logo and its dot until the second one exits too. |
+| A-4  | Run `claude` in a tab of "Workspace 2", then select "Workspace 1".                      | The row of "Workspace 2" has the Claude logo with a dot. The row of "Workspace 1" has the terminal icon without a dot. |
 | A-5  | Run `top`, then `vim`, in a tab.                                                        | No dot on the tab. Its workspace keeps the terminal icon, without a dot.                   |
 | A-6  | Run `claude`, rename its tab by hand, then use `/rename` inside Claude.                 | The dot stays in front of the label, whatever the label reads.                             |
 | A-7  | Give Claude a slow task and watch its tab and its workspace's row.                      | The dot on the tab and the one on the workspace's icon are blue and pulse slowly while Claude works. Both are a gray ring again when it is done. |
-| A-8  | `cd /tmp` and run `claude` there. From another terminal, kill it without letting it say goodbye: `kill -9 "$(claude agents --json \| jq '.[] \| select(.cwd == "/private/tmp") \| .pid')"`. | The shell prompt is back, and the dot and the "C" icon are still there: a killed program reports nothing. |
+| A-8  | `cd /tmp` and run `claude` there. From another terminal, kill it without letting it say goodbye: `kill -9 "$(claude agents --json \| jq '.[] \| select(.cwd == "/private/tmp") \| .pid')"`. | The shell prompt is back, and the dot and the Claude logo are still there: a killed program reports nothing. |
 | A-9  | Press Return at that prompt.                                                            | Within a second the dot goes away and the icon is a terminal again.                        |
 | A-36 | Run `sleep 600 &` in a tab, then repeat A-8 and A-9 in it. Afterwards end the job with `kill %1`. | They go away at the Return, as in A-9: a job in the background does not keep them. |
 | A-39 | Turn on System Settings > Accessibility > Motion > Reduce Motion, then repeat A-7. Turn it off afterwards. | The dots are blue while Claude works and do not pulse. |
@@ -407,7 +407,7 @@ Before you start:
 | A-34 | With that line still in place, give Claude a task that asks in the tab on screen and switch to another app before it asks. | The sound plays: with Hangar behind another app, no tab counts as the one in front. |
 | A-35 | Change the line to `attention-sound-in-focused-tab = flase` (a typo), press ⇧⌘,. Repeat A-32. | The sound plays, as with no line. The log names the line (Console, subsystem `com.secfolder.Hangar`, category `Config`). |
 | A-37 | Remove the line. In tab 1 run `sleep 3; for i in {1..20}; do printf '\e]7501;state=blocked:app=test\a'; sleep 0.1; printf '\e]7501;state=working:app=test\a'; sleep 0.1; done; printf '\e]7501;state=clear\a'` and select tab 2 at once. | For four seconds tab 1 flips between asking and not asking. Its sound plays two or three times, not twenty: a tab is heard once in two seconds. |
-| A-38 | In tab 1 run `sleep 3; printf '\e]7501;state=error:app=claude-code\a'` and select tab 2 at once. Afterwards press Return in tab 1. | Tab 1 gets a red dot, the workspace's icon turns into the "C" with a red dot on its corner, and the system sound "Basso" plays. Selecting tab 1 turns both dots into gray rings, and the Return takes them off and brings the terminal icon back. |
+| A-38 | In tab 1 run `sleep 3; printf '\e]7501;state=error:app=claude-code\a'` and select tab 2 at once. Afterwards press Return in tab 1. | Tab 1 gets a red dot, the workspace's icon turns into the Claude logo with a red dot on its corner, and the system sound "Basso" plays. Selecting tab 1 turns both dots into gray rings, and the Return takes them off and brings the terminal icon back. |
 
 ## Settings
 
@@ -537,6 +537,8 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
   halo can be told apart by shape, and VoiceOver reads every dot in words.
 - The sidebar icon names Claude Code only. Another program that reports its status gets
   the dots, on a tab and on the terminal icon, but no icon of its own.
+- The Claude logo is Anthropic's mark and is in the app for now: its guidelines have not
+  been read yet (`Hangar/ClaudeCode/claude-logo-NOTICE.txt`).
 - A program cannot choose the pointer with OSC 22, as it can in Ghostty. The pointer is an
   arrow while the program reads the mouse and the I-beam otherwise.
 - Trackpad scrolling matches Ghostty on a Retina display. On a display that is not

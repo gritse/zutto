@@ -5,9 +5,9 @@
 
 import SwiftUI
 
-/// The icon of a workspace in the sidebar: a terminal, or a "C" while Claude Code runs in
-/// one of its tabs. The most urgent signal among its tabs is a dot on the icon's corner,
-/// the way a contact's picture shows whether they are online.
+/// The icon of a workspace in the sidebar: a terminal, or the Claude logo while Claude
+/// Code runs in one of its tabs. The most urgent signal among its tabs is a dot on the
+/// icon's corner, the way a contact's picture shows whether they are online.
 struct WorkspaceIcon: View {
     let isRunningClaudeCode: Bool
 
@@ -21,10 +21,7 @@ struct WorkspaceIcon: View {
     private static let cutout: CGFloat = 11
 
     var body: some View {
-        Image(systemName: isRunningClaudeCode ? "c.square" : "terminal")
-            // The terminal is decoration. Only the "C" says something.
-            .accessibilityLabel(Text("Running Claude Code"))
-            .accessibilityHidden(!isRunningClaudeCode)
+        icon
             // Cuts the icon away around the dot, on whatever the row is drawn over. A clip,
             // and not a blend in a compositing group, which the sidebar draws as nothing.
             .clipShape(
@@ -37,6 +34,16 @@ struct WorkspaceIcon: View {
                         .offset(x: Self.overhang, y: Self.overhang)
                 }
             }
+    }
+
+    @ViewBuilder private var icon: some View {
+        if isRunningClaudeCode {
+            ClaudeLogo()
+        } else {
+            // Decoration: a terminal says nothing a workspace's name does not.
+            Image(systemName: "terminal")
+                .accessibilityHidden(true)
+        }
     }
 }
 
