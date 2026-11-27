@@ -38,15 +38,18 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
         tabs.contains(where: \.isRunningClaudeCode)
     }
 
-    /// Whether Claude Code is at work in one of the workspace's tabs.
-    var isClaudeCodeWorking: Bool {
-        tabs.contains(where: \.isClaudeCodeWorking)
+    /// What the dot on the workspace's icon says: the most urgent signal among its tabs.
+    /// Nil while none of them has one.
+    var signal: TabSignal? {
+        tabs.compactMap(\.signal).max()
     }
 
-    /// Why the workspace asks for attention: the most urgent reason among its tabs. Nil
-    /// while none of them asks.
-    var attention: Attention? {
-        tabs.compactMap(\.attention).max()
+    /// How many of the workspace's tabs need the person. Nil when none does, so that the
+    /// sidebar shows no count and not a zero.
+    var needsInputCount: Int? {
+        let count = tabs.count { $0.attention == .needsInput }
+
+        return count > 0 ? count : nil
     }
 
     /// What the window is called while this workspace is selected.

@@ -429,22 +429,6 @@ struct TabsReducerTests {
         workspace.tabs[0].status = ProgramStatus(program: "codex", activity: .working)
 
         #expect(!workspace.tabs[0].isRunningClaudeCode)
-        #expect(!workspace.tabs[0].isClaudeCodeWorking)
-    }
-
-    @Test(arguments: [
-        (ProgramActivity.working, true),
-        (.idle, false),
-        (.blocked, false),
-        (.done, false),
-    ])
-    func claudeCodeIsAtWorkOnlyWhileItReportsWorking(activity: ProgramActivity, expected: Bool) {
-        var workspace = Workspace.sample(tabs: [1], selected: 1)
-
-        workspace.tabs[0].status = .claudeCode(activity)
-
-        #expect(workspace.tabs[0].isClaudeCodeWorking == expected)
-        #expect(workspace.isClaudeCodeWorking == expected)
     }
 
     // MARK: renameTab

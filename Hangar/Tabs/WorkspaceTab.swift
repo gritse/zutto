@@ -38,9 +38,19 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
         status?.isClaudeCode ?? false
     }
 
-    /// Whether Claude Code is running in the tab's terminal and is at work.
-    var isClaudeCodeWorking: Bool {
-        isRunningClaudeCode && status?.activity == .working
+    /// What the tab's dot says: why the tab asks for attention, or else whether its
+    /// program is at work. A program that finished or failed is idle again once the
+    /// person has seen the tab. Nil while no program reports a status.
+    var signal: TabSignal? {
+        if let attention {
+            return TabSignal(attention)
+        }
+
+        guard let status else {
+            return nil
+        }
+
+        return status.activity == .working ? .working : .idle
     }
 
     /// What the tab is called on screen: the person's name, or else its terminal's title.

@@ -15,10 +15,10 @@ Hangar/
 ├── App/            the app itself: entry point, app delegate, and where the app keeps its files
 ├── Window/         the window's root view and its close-button hook
 ├── Workspaces/     the window's state: model, state, action, effect, reducer, store, sidebar views
-├── Attention/      why a tab asks for attention, the mark that says so on a tab or a workspace,
-│                   and its sound: the value, the player protocol, system player, fake,
-│                   and Sounds/, the sound files that come with the app
-├── ClaudeCode/     what Hangar shows about Claude Code: the mark on a tab or a workspace it runs in
+├── Attention/      why a tab asks for attention, and its sound: the value, the player protocol,
+│                   system player, fake, and Sounds/, the sound files that come with the app
+├── Signals/        what the dot on a tab or a workspace says about the program in it: the value,
+│                   how each signal looks, the dot
 ├── Closing/        asking before closing a tab or a workspace that is still running something
 ├── Commands/       the menu commands, the keys they are on, and how they reach the window's store
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, tab strip views
@@ -29,7 +29,8 @@ Hangar/
 │                   the store protocol, file store, fake
 ├── Renaming/       the rename popover shared by workspaces and tabs
 └── Helpers/        what belongs to no feature: extensions of standard types, the debouncer, the throttle,
-                    the drag-to-reorder wrappers, and MiddleClick/, middle-button clicks for SwiftUI views
+                    the drag-to-reorder wrappers, MiddleClick/, middle-button clicks for SwiftUI views,
+                    and RowPointer/, middle-button clicks anywhere on a list row
 ```
 
 Tests mirror these folders under `HangarTests/`. Helpers that several test files share are in `HangarTests/Support/`.

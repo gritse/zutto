@@ -36,4 +36,18 @@ nonisolated extension Workspace {
             createdTabCount: numbers.max() ?? 0
         )
     }
+
+    /// A workspace under its default title, with one tab running Claude Code for each
+    /// of `signals`, in that order. Its first tab is the selected one.
+    static func sample(id: ID = 1, showing signals: [TabSignal]) -> Workspace {
+        Workspace(
+            id: id,
+            number: id,
+            tabs: signals.enumerated().map { index, signal in
+                WorkspaceTab.sample(id: WorkspaceTab.ID(workspace: id, number: index + 1), showing: signal)
+            },
+            selectedTab: signals.isEmpty ? nil : WorkspaceTab.ID(workspace: id, number: 1),
+            createdTabCount: signals.count
+        )
+    }
 }

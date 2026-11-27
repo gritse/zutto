@@ -376,21 +376,4 @@ struct AttentionTests {
             $0.workspaces[0].tabs[0].attention = nil
         }
     }
-
-    // MARK: The workspace
-
-    @Test func workspaceAsksForTheMostUrgentReasonAmongItsTabs() {
-        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1)
-
-        workspace.tabs[1].attention = .finished
-        workspace.tabs[2].attention = .needsInput
-
-        #expect(workspace.attention == .needsInput)
-    }
-
-    @Test func workspaceWithoutATabThatAsksDoesNotAsk() {
-        let workspace = Workspace.sample(tabs: [1, 2], selected: 1)
-
-        #expect(workspace.attention == nil)
-    }
 }

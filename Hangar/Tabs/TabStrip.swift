@@ -78,6 +78,13 @@ struct TabStrip: View {
     }
 }
 
+#Preview("Signals") {
+    let workspace = Workspace.sample(showing: [.working, .needsInput, .finished, .failed, .idle])
+
+    TabStrip(tabs: workspace.tabs, selection: workspace.selectedTab, send: { _ in })
+        .frame(width: 700)
+}
+
 #Preview {
     let workspace = Workspace.sample(tabs: [1, 2, 3, 4], selected: 4)
 

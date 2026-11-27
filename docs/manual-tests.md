@@ -125,6 +125,7 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | W-7 | Drag a workspace to another position (macOS 27).              | It moves there. The selection stays on the same workspace.                                   |
 | W-8 | Choose View > Toggle Sidebar twice. With `window-show-toolbar = true`, also click the sidebar toggle in the toolbar twice. | The sidebar hides, then shows. The terminal reflows to the new width each time.              |
 | W-9 | Open the File menu.                                           | There is no "New Window" item: the app has one window. ⌘N adds a workspace instead (B-5).    |
+| W-11 | Move the pointer over a workspace's row. Then middle-click the row, once on its name and once at the edge of its highlight. | No "×" appears on the row. Each middle click closes a workspace, as "Close Workspace" in the context menu does. |
 
 ## Tabs
 
@@ -314,10 +315,25 @@ stays open with a message, so that a broken shell does not make tabs vanish.
 
 ## Claude Code and attention
 
-A tab that runs Claude Code is marked, and so is its workspace in the sidebar. A tab whose
-Claude Code stops asks for attention with a second mark and a sound. When Claude finished
-or failed, it asks until you have the tab in front of you. When Claude needs an answer, it
-asks for as long as Claude waits, also in the tab you are looking at.
+A tab whose program reports what it is doing has a dot in front of its label:
+
+| Dot                       | The program                                   |
+|---------------------------|-----------------------------------------------|
+| Gray ring                 | waits for you, with nothing new to tell       |
+| Blue, pulsing slowly      | is at work                                    |
+| Orange with a halo, still | needs an answer                               |
+| Green                     | finished, and you have not seen it yet        |
+| Red                       | failed, and you have not seen it yet          |
+
+In the sidebar, a workspace's icon is a "C" in a square while Claude Code runs in one of
+its tabs, and a terminal otherwise. The most urgent dot among its tabs is on the icon's
+corner, in this order: orange, red, blue, green, gray ring. The number of its tabs that
+need an answer is at the trailing edge of its row.
+
+A tab whose Claude Code stops also asks for attention with a sound. When Claude finished
+or failed, the tab shows it until you have the tab in front of you; after that its dot is
+the gray ring. When Claude needs an answer, the dot is orange for as long as Claude waits,
+also in the tab you are looking at.
 
 Before you start:
 
@@ -332,63 +348,66 @@ Before you start:
 - The sound cases need the Mac's sound on. Each settings case adds a line to
   `~/.config/hangar/config`; press ⇧⌘, to apply it and remove the line afterwards.
 
-### Marking tabs that run Claude Code
+### Tabs that run Claude Code
 
 | ID   | Steps                                                                                   | Expected                                                                                   |
 |------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| A-1  | In a tab, run `claude`.                                                                 | Within a second the tab has the Claude mark, an orange sparkle, in front of its label. The workspace's row in the sidebar has the same mark at its trailing edge. |
-| A-2  | Type `/exit` in Claude.                                                                 | Both marks go away as the shell prompt comes back.                                         |
-| A-3  | Run `claude` in two tabs of one workspace, then exit one of them.                       | That tab loses its mark. The workspace's row keeps its mark until the second one exits too. |
-| A-4  | Run `claude` in a tab of "Workspace 2", then select "Workspace 1".                      | The row of "Workspace 2" has the mark. The row of "Workspace 1" has none.                  |
-| A-5  | Run `top`, then `vim`, in a tab.                                                        | No mark on the tab or its workspace.                                                       |
-| A-6  | Run `claude`, rename its tab by hand, then use `/rename` inside Claude.                 | The mark stays in front of the label, whatever the label reads.                            |
-| A-7  | Give Claude a slow task and watch its tab and its workspace's row.                      | Both Claude marks pulse while Claude works and stand still again when it is done.          |
-| A-8  | `cd /tmp` and run `claude` there. From another terminal, kill it without letting it say goodbye: `kill -9 "$(claude agents --json \| jq '.[] \| select(.cwd == "/private/tmp") \| .pid')"`. | The shell prompt is back, and the marks are still there: a killed program reports nothing. |
-| A-9  | Press Return at that prompt.                                                            | Within a second the marks go away.                                                         |
-| A-36 | Run `sleep 600 &` in a tab, then repeat A-8 and A-9 in it. Afterwards end the job with `kill %1`. | The marks go away at the Return, as in A-9: a job in the background does not keep them. |
+| A-1  | In a tab, run `claude`.                                                                 | Within a second the tab has a gray ring in front of its label, centered together with it. The workspace's icon in the sidebar turns from a terminal into a "C" in a square, with the same ring on its corner. |
+| A-2  | Type `/exit` in Claude.                                                                 | The ring goes away and the workspace's icon is a terminal again, as the shell prompt comes back. |
+| A-3  | Run `claude` in two tabs of one workspace, then exit one of them.                       | That tab loses its dot. The workspace's row keeps the "C" icon and its dot until the second one exits too. |
+| A-4  | Run `claude` in a tab of "Workspace 2", then select "Workspace 1".                      | The row of "Workspace 2" has the "C" icon with a dot. The row of "Workspace 1" has the terminal icon without a dot. |
+| A-5  | Run `top`, then `vim`, in a tab.                                                        | No dot on the tab. Its workspace keeps the terminal icon, without a dot.                   |
+| A-6  | Run `claude`, rename its tab by hand, then use `/rename` inside Claude.                 | The dot stays in front of the label, whatever the label reads.                             |
+| A-7  | Give Claude a slow task and watch its tab and its workspace's row.                      | The dot on the tab and the one on the workspace's icon are blue and pulse slowly while Claude works. Both are a gray ring again when it is done. |
+| A-8  | `cd /tmp` and run `claude` there. From another terminal, kill it without letting it say goodbye: `kill -9 "$(claude agents --json \| jq '.[] \| select(.cwd == "/private/tmp") \| .pid')"`. | The shell prompt is back, and the dot and the "C" icon are still there: a killed program reports nothing. |
+| A-9  | Press Return at that prompt.                                                            | Within a second the dot goes away and the icon is a terminal again.                        |
+| A-36 | Run `sleep 600 &` in a tab, then repeat A-8 and A-9 in it. Afterwards end the job with `kill %1`. | They go away at the Return, as in A-9: a job in the background does not keep them. |
+| A-39 | Turn on System Settings > Accessibility > Motion > Reduce Motion, then repeat A-7. Turn it off afterwards. | The dots are blue while Claude works and do not pulse. |
 
 ### Asking for attention
 
 | ID   | Steps                                                                                   | Expected                                                                                   |
 |------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| A-10 | In tab 1 give Claude a task that asks, and select tab 2 before it asks.                 | When Claude asks, tab 1 gets an orange exclamation mark after its label, and the workspace's row gets the same mark in front of its Claude mark. |
-| A-11 | Select tab 1, then tab 2, then tab 1 again, without answering Claude.                   | The exclamation marks stay all the while, on the tab and on the workspace's row: Claude is still waiting. No sound plays again. |
-| A-12 | Allow the command, and select tab 2 while Claude is still working.                      | The exclamation marks go away as soon as the command is allowed. When Claude is done, tab 1 and the workspace's row get a green check mark. |
-| A-13 | Select tab 1, then tab 2 again.                                                         | The check marks go away and do not come back.                                              |
-| A-14 | Give Claude a slow task and stay on its tab, with Hangar in front, until it is done.    | No attention mark appears, and no sound plays.                                             |
-| A-32 | Give Claude a task that asks and stay on its tab, with Hangar in front.                 | When Claude asks, the tab in front gets the orange exclamation mark, and so does the workspace's row. The "needs input" sound plays once. |
-| A-15 | Give Claude a slow task in the selected tab of "Workspace 2", then select "Workspace 1". | When Claude is done, the row of "Workspace 2" gets the green check mark.                  |
-| A-16 | Select "Workspace 2".                                                                   | The check mark goes away.                                                                  |
-| A-17 | In two tabs of "Workspace 2" let one Claude finish a slow task and another ask, while "Workspace 1" is selected. | The row of "Workspace 2" shows the orange exclamation mark: the more urgent of the two. With the workspace selected, the tab that asks keeps its mark, also while it is in front. The other tab loses its check mark once it is in front. |
-| A-18 | With a check mark on tab 2 in the background, close tab 1, so tab 2 comes on screen.    | The check mark goes away.                                                                  |
+| A-10 | In tab 1 give Claude a task that asks, and select tab 2 before it asks.                 | When Claude asks, the dot of tab 1 turns orange, with a halo, and does not pulse. The dot on the workspace's icon does the same, and the row has a gray, bold "1" at its trailing edge. |
+| A-11 | Select tab 1, then tab 2, then tab 1 again, without answering Claude.                   | The orange dots and the "1" stay all the while, on the tab and on the workspace's row: Claude is still waiting. No sound plays again. |
+| A-12 | Allow the command, and select tab 2 while Claude is still working.                      | The dots turn blue and the "1" goes away as soon as the command is allowed. When Claude is done, the dot of tab 1 and the one on the workspace's icon turn green. |
+| A-13 | Select tab 1, then tab 2 again.                                                         | The green dots turn into gray rings and do not turn green again.                           |
+| A-14 | Give Claude a slow task and stay on its tab, with Hangar in front, until it is done.    | The dot goes from blue to the gray ring. It never turns green, and no sound plays.         |
+| A-32 | Give Claude a task that asks and stay on its tab, with Hangar in front.                 | When Claude asks, the dot of the tab in front turns orange, and so does the one on the workspace's icon. The "needs input" sound plays once. |
+| A-15 | Give Claude a slow task in the selected tab of "Workspace 2", then select "Workspace 1". | When Claude is done, the dot on the icon of "Workspace 2" turns green.                    |
+| A-16 | Select "Workspace 2".                                                                   | The dot turns into the gray ring.                                                          |
+| A-17 | In two tabs of "Workspace 2" let one Claude finish a slow task and another ask, while "Workspace 1" is selected. | The dot on the icon of "Workspace 2" is orange: the more urgent of the two. Its row shows "1". With the workspace selected, the tab that asks keeps its orange dot, also while it is in front. The other tab's green dot turns into the gray ring once it is in front. |
+| A-18 | With a green dot on tab 2 in the background, close tab 1, so tab 2 comes on screen.     | The dot turns into the gray ring.                                                          |
+| A-40 | In two tabs of "Workspace 2" give Claude a slow task, the second a few seconds after the first, and select "Workspace 1" at once. | When the first is done, the dot on the icon of "Workspace 2" stays blue: work in progress comes before what finished. It turns green when the second is done too. |
+| A-41 | Let Claude ask in two tabs of one workspace. Move the pointer over the workspace's row. Then answer one Claude, and then the other. | The row shows "2", also with the pointer over it, then "1", then no number. |
 
 ### While Hangar is not in front
 
 | ID   | Steps                                                                                   | Expected                                                                                   |
 |------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| A-19 | Give Claude a slow task in the tab on screen, then switch to another app with ⌘Tab, keeping the Hangar window in view. | When Claude is done, the sound plays and the tab on screen gets the green check mark, although it is the selected tab. |
-| A-20 | Click the Hangar window.                                                                | The check mark goes away as Hangar comes to the front.                                     |
-| A-21 | Open a tab's rename popover and leave it open while Claude finishes a slow task in the tab on screen. | No mark and no sound: a popover of the window does not count as leaving it.     |
+| A-19 | Give Claude a slow task in the tab on screen, then switch to another app with ⌘Tab, keeping the Hangar window in view. | When Claude is done, the sound plays and the dot of the tab on screen turns green, although it is the selected tab. |
+| A-20 | Click the Hangar window.                                                                | The green dot turns into the gray ring as Hangar comes to the front.                       |
+| A-21 | Open a tab's rename popover and leave it open while Claude finishes a slow task in the tab on screen. | The dot goes from blue to the gray ring, never green, and no sound plays: a popover of the window does not count as leaving it. |
 
 ### Sound
 
 | ID   | Steps                                                                                   | Expected                                                                                   |
 |------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| A-22 | With no `attention-sound` lines in the config, repeat A-10.                             | The app's own "needs input" sound plays once as the exclamation mark appears. |
-| A-23 | Repeat A-12.                                                                            | The app's own "finished" sound plays once as the check mark appears. It is not the same as the one in A-22. |
+| A-22 | With no `attention-sound` lines in the config, repeat A-10.                             | The app's own "needs input" sound plays once as the dot turns orange. |
+| A-23 | Repeat A-12.                                                                            | The app's own "finished" sound plays once as the dot turns green. It is not the same as the one in A-22. |
 | A-24 | Let two background tabs finish slow tasks a few seconds apart.                          | The "finished" sound plays twice, once for each tab.                                       |
-| A-25 | Add `attention-sound = none`, press ⇧⌘,. Repeat A-10 and A-12.                          | The marks appear as before. No sound plays.                                                |
+| A-25 | Add `attention-sound = none`, press ⇧⌘,. Repeat A-10 and A-12.                          | The dots change as before. No sound plays.                                                 |
 | A-26 | Change the line to `attention-sound = Funk`, press ⇧⌘,. Repeat A-10 and A-12.           | "Funk" plays for both.                                                                     |
 | A-27 | Set `attention-sound = none` and add `attention-sound-needs-input = Hero`, press ⇧⌘,. Repeat A-10 and A-12. | "Hero" plays when Claude asks. Nothing plays when it is done.          |
 | A-28 | Replace both lines with `attention-sound-finished = none`, press ⇧⌘,. Repeat A-10 and A-12. | The app's "needs input" sound plays when Claude asks. Nothing plays when it is done.                          |
 | A-29 | Set `attention-sound = /System/Library/Sounds/Submarine.aiff`, press ⇧⌘,. Repeat A-12.  | That file plays. A path that starts with `~` works too.                                    |
-| A-30 | Set `attention-sound = Nope`, press ⇧⌘,. Repeat A-12.                                   | The check mark appears and nothing plays. The log names the sound (Console, subsystem `com.secfolder.Hangar`, category `Sound`). |
+| A-30 | Set `attention-sound = Nope`, press ⇧⌘,. Repeat A-12.                                   | The dot turns green and nothing plays. The log names the sound (Console, subsystem `com.secfolder.Hangar`, category `Sound`). |
 | A-31 | Set `attention-sound = Funk` and add `attention-sound-finished = default`, press ⇧⌘,. Repeat A-10 and A-12. | "Funk" plays when Claude asks. The app's own "finished" sound plays when it is done. |
-| A-33 | Add `attention-sound-in-focused-tab = false`, press ⇧⌘,. Repeat A-32, then A-10.        | In the tab in front the exclamation mark appears without a sound. The tab in the background still plays its sound. |
+| A-33 | Add `attention-sound-in-focused-tab = false`, press ⇧⌘,. Repeat A-32, then A-10.        | In the tab in front the dot turns orange without a sound. The tab in the background still plays its sound. |
 | A-34 | With that line still in place, give Claude a task that asks in the tab on screen and switch to another app before it asks. | The sound plays: with Hangar behind another app, no tab counts as the one in front. |
 | A-35 | Change the line to `attention-sound-in-focused-tab = flase` (a typo), press ⇧⌘,. Repeat A-32. | The sound plays, as with no line. The log names the line (Console, subsystem `com.secfolder.Hangar`, category `Config`). |
 | A-37 | Remove the line. In tab 1 run `sleep 3; for i in {1..20}; do printf '\e]7501;state=blocked:app=test\a'; sleep 0.1; printf '\e]7501;state=working:app=test\a'; sleep 0.1; done; printf '\e]7501;state=clear\a'` and select tab 2 at once. | For four seconds tab 1 flips between asking and not asking. Its sound plays two or three times, not twenty: a tab is heard once in two seconds. |
-| A-38 | In tab 1 run `sleep 3; printf '\e]7501;state=error:app=claude-code\a'` and select tab 2 at once. Afterwards press Return in tab 1. | Tab 1 gets the Claude mark and a red cross, the workspace's row gets both too, and the system sound "Basso" plays. Selecting tab 1 takes the red cross off, and the Return takes the Claude mark off. |
+| A-38 | In tab 1 run `sleep 3; printf '\e]7501;state=error:app=claude-code\a'` and select tab 2 at once. Afterwards press Return in tab 1. | Tab 1 gets a red dot, the workspace's icon turns into the "C" with a red dot on its corner, and the system sound "Basso" plays. Selecting tab 1 turns both dots into gray rings, and the Return takes them off and brings the terminal icon back. |
 
 ## Settings
 
@@ -501,19 +520,23 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
   message on screen.
 - A layout that cannot be read is set aside without a message on screen. The reason is
   in the log (Console, subsystem `com.secfolder.Hangar`).
-- A tab is marked, and asks for attention, only for a program that reports its status
+- A tab has a dot, and asks for attention, only for a program that reports its status
   to the terminal (OSC 7501), as Claude Code 2.1.295 and newer does. The terminal bell and
   the notifications a program sends (OSC 9, OSC 777) do nothing yet.
-- Claude Code reports no status inside `tmux`, so a tab running it there has no mark.
+- Claude Code reports no status inside `tmux`, so a tab running it there has no dot.
 - A tab that asks for attention posts no system notification and puts no badge on the
   Dock icon. With Hangar out of view, the sound is the only sign.
-- There is no handy way to make Claude Code fail on purpose, so the red cross and its
+- There is no handy way to make Claude Code fail on purpose, so the red dot and its
   sound are tried with a status typed by hand (A-38), not with Claude Code itself.
 - A task that Claude Code started and that waits for an answer, while Claude Code itself
   goes on, should mark the tab as needing input. This is covered by unit tests only.
 - The app's two attention sounds are borrowed from herdr and are to be replaced (#50).
-- A program that was killed keeps its marks until Return is pressed at the shell prompt
+- A program that was killed keeps its dot until Return is pressed at the shell prompt
   of its tab (A-8, A-9).
+- The blue, green and red dots differ in color only. The gray ring and the orange dot's
+  halo can be told apart by shape, and VoiceOver reads every dot in words.
+- The sidebar icon names Claude Code only. Another program that reports its status gets
+  the dots, on a tab and on the terminal icon, but no icon of its own.
 - A program cannot choose the pointer with OSC 22, as it can in Ghostty. The pointer is an
   arrow while the program reads the mouse and the I-beam otherwise.
 - Trackpad scrolling matches Ghostty on a Retina display. On a display that is not

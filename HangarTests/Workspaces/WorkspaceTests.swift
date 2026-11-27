@@ -23,6 +23,47 @@ struct WorkspaceTests {
         #expect(!workspace.isRunningClaudeCode)
     }
 
+    // MARK: signal
+
+    @Test(arguments: [
+        ([TabSignal.idle, .finished], TabSignal.finished),
+        ([.finished, .working], .working),
+        ([.working, .failed], .failed),
+        ([.failed, .needsInput], .needsInput),
+        ([.needsInput, .idle, .finished, .working, .failed], .needsInput),
+    ])
+    func workspaceShowsTheMostUrgentSignalAmongItsTabs(signals: [TabSignal], expected: TabSignal) {
+        let workspace = Workspace.sample(showing: signals)
+
+        #expect(workspace.signal == expected)
+    }
+
+    @Test func workspaceWithoutAProgramThatReportsHasNoSignal() {
+        let workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        #expect(workspace.signal == nil)
+    }
+
+    // MARK: needsInputCount
+
+    @Test func workspaceCountsItsTabsThatNeedThePerson() {
+        let workspace = Workspace.sample(showing: [.needsInput, .working, .needsInput, .finished])
+
+        #expect(workspace.needsInputCount == 2)
+    }
+
+    @Test func workspaceCountsASingleTabThatNeedsThePerson() {
+        let workspace = Workspace.sample(showing: [.idle, .needsInput])
+
+        #expect(workspace.needsInputCount == 1)
+    }
+
+    @Test func workspaceWithoutATabThatNeedsThePersonHasNoCount() {
+        let workspace = Workspace.sample(showing: [.working, .finished, .failed, .idle])
+
+        #expect(workspace.needsInputCount == nil)
+    }
+
     // MARK: windowTitle, after the workspace
 
     @Test func windowIsCalledAfterTheWorkspace() {

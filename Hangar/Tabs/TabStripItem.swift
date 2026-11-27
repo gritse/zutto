@@ -44,9 +44,7 @@ struct TabStripItem: View {
             // name or a title is told apart by its start.
             TabLabel(
                 text: tab.label ?? fallbackLabel,
-                showsClaudeCodeMark: tab.isRunningClaudeCode,
-                isClaudeCodeWorking: tab.isClaudeCodeWorking,
-                attention: tab.attention,
+                signal: tab.signal,
                 truncatesAtStart: tab.label == nil,
                 shortcutHint: shortcutHint
             )
@@ -104,12 +102,7 @@ struct TabStripItem: View {
 #Preview {
     let tabs = [
         WorkspaceTab(id: WorkspaceTab.ID(workspace: 1, number: 1)),
-        WorkspaceTab(
-            id: WorkspaceTab.ID(workspace: 1, number: 2),
-            title: "Fix the build",
-            status: .claudeCode(.done),
-            attention: .finished
-        ),
+        WorkspaceTab.sample(id: WorkspaceTab.ID(workspace: 1, number: 2), title: "Fix the build", showing: .finished),
         WorkspaceTab(id: WorkspaceTab.ID(workspace: 1, number: 3), name: "Deploy", title: "vim"),
     ]
 

@@ -6,15 +6,11 @@
 import AppKit
 
 /// An invisible view that follows the pointer over the list row it sits in: all of the
-/// row, out to the edges of its highlight, where SwiftUI's `onHover` and an overlay only
+/// row, out to the edges of its highlight, where a SwiftUI gesture and an overlay only
 /// cover what the row shows.
 ///
-/// It tells when the pointer comes over the row and when it leaves, and when the row is
-/// clicked with the middle mouse button.
+/// It tells when the row is clicked with the middle mouse button.
 final class RowPointerView: NSView {
-    /// Gets `true` when the pointer comes over the row and `false` when it leaves.
-    var hover: (Bool) -> Void = { _ in }
-
     var middleClick: () -> Void = {}
 
     private weak var trackedRow: NSTableRowView?
@@ -50,12 +46,10 @@ final class RowPointerView: NSView {
     }
 
     override func mouseEntered(with event: NSEvent) {
-        hover(true)
         watchForMiddleClicks()
     }
 
     override func mouseExited(with event: NSEvent) {
-        hover(false)
         stopWatchingForMiddleClicks()
     }
 

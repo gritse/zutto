@@ -5,10 +5,10 @@
 
 import SwiftUI
 
-/// One workspace in the sidebar, with a close button at its trailing edge while the pointer
-/// is over the row. A middle click on the row closes it too. Renaming it happens in a
-/// popover next to the row. In front of the close button, a workspace has the mark of a
-/// tab that asks for attention and the mark of Claude Code running in one of its tabs.
+/// One workspace in the sidebar. A middle click on the row closes it. Renaming it happens
+/// in a popover next to the row. Its icon says whether Claude Code runs in it, with the
+/// most urgent signal among its tabs as a dot on the corner. The number of its tabs that
+/// need the person is at the trailing edge, where Mail has its count of unread messages.
 struct WorkspaceRow: View {
     let workspace: Workspace
 
@@ -21,30 +21,21 @@ struct WorkspaceRow: View {
 
     let close: () -> Void
 
-    @State private var isHovered = false
-
     /// How much taller the row is than a plain sidebar row, to make it an easier target.
     private static let extraHeight: CGFloat = 6
 
     var body: some View {
-        HStack(spacing: 4) {
-            Label(workspace.displayName, systemImage: "terminal")
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            if let attention = workspace.attention {
-                AttentionMark(attention: attention)
-            }
-
-            if workspace.isRunningClaudeCode {
-                ClaudeCodeMark(isWorking: workspace.isClaudeCodeWorking)
-            }
-
-            WorkspaceCloseButton(action: close)
-                .opacity(isHovered ? 1 : 0)
+        Label {
+            Text(workspace.displayName)
+        } icon: {
+            WorkspaceIcon(isRunningClaudeCode: workspace.isRunningClaudeCode, signal: workspace.signal)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, Self.extraHeight / 2)
+        // The system's own count for a row, gray, in the bold Mail has its unread count in.
+        .badge(workspace.needsInputCount.map { Text($0, format: .number).bold() })
         // Anywhere on the row's highlight, not only over what the row shows.
-        .onRowPointer(hover: { isHovered = $0 }, middleClick: close)
+        .onRowMiddleClick(perform: close)
         .popover(isPresented: $isRenaming, arrowEdge: .trailing) {
             RenamePopover(text: workspace.displayName, placeholder: workspace.title, commit: rename)
                 .onDisappear(perform: renameEnded)
@@ -64,16 +55,29 @@ struct WorkspaceRow: View {
     .frame(width: 220)
 }
 
-#Preview("Running Claude Code") {
-    WorkspaceRow(
-        workspace: .sample(tabs: [1, 2], selected: 1, claudeCode: [2]),
-        isRenaming: .constant(false),
-        rename: { _ in },
-        renameEnded: {},
-        close: {}
-    )
-    .padding()
-    .frame(width: 220)
+#Preview("Signals") {
+    let workspaces = [
+        Workspace.sample(id: 1, showing: [.working, .finished]),
+        Workspace.sample(id: 2, showing: [.needsInput, .needsInput, .working]),
+        Workspace.sample(id: 3, showing: [.finished, .idle]),
+        Workspace.sample(id: 4, showing: [.failed]),
+        Workspace.sample(id: 5, showing: [.idle]),
+        Workspace.sample(id: 6, tabs: [1], selected: 1),
+    ]
+
+    List(selection: .constant(Workspace.ID?.some(1))) {
+        ForEach(workspaces) { workspace in
+            WorkspaceRow(
+                workspace: workspace,
+                isRenaming: .constant(false),
+                rename: { _ in },
+                renameEnded: {},
+                close: {}
+            )
+        }
+    }
+    .listStyle(.sidebar)
+    .frame(width: 220, height: 280)
 }
 
 #Preview("Renaming") {
