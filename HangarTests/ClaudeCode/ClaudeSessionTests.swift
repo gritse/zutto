@@ -59,7 +59,7 @@ struct ClaudeSessionTests {
         expect(
             .terminal(tabID(2), .programStatusChanged(.claudeCode(activity))),
             on: &workspace,
-            effects: [.findClaudeSession(tabID(2))]
+            effects: [.findClaudeSession(tabID(2), known: nil)]
         )
     }
 
@@ -70,7 +70,7 @@ struct ClaudeSessionTests {
         expect(
             .terminal(tabID(2), .programStatusChanged(.claudeCode(activity))),
             on: &workspace,
-            effects: [.findClaudeSession(tabID(2))]
+            effects: [.findClaudeSession(tabID(2), known: Self.session)]
         ) {
             $0.tabs[1].status = .claudeCode(activity)
             $0.tabs[1].attention = Attention(activity)
@@ -84,7 +84,7 @@ struct ClaudeSessionTests {
         expect(
             .terminal(tabID(2), .programStatusChanged(.claudeCode(.idle))),
             on: &workspace,
-            effects: [.findClaudeSession(tabID(2))]
+            effects: [.findClaudeSession(tabID(2), known: Self.session)]
         )
     }
 
@@ -107,7 +107,7 @@ struct ClaudeSessionTests {
         expect(
             .terminal(tabID(2), .programStatusChanged(.claudeCode(activity))),
             on: &workspace,
-            effects: [.findClaudeSession(tabID(2))]
+            effects: [.findClaudeSession(tabID(2), known: nil)]
         ) {
             $0.tabs[1].status = .claudeCode(activity)
             $0.tabs[1].attention = Attention(activity)

@@ -224,7 +224,7 @@ private nonisolated func apply(
             || status?.activity != activityBefore
             || status?.activity == .idle
 
-        return mayBeNew ? [.findClaudeSession(id)] : []
+        return mayBeNew ? [.findClaudeSession(id, known: workspace.tabs[index].claudeSession)] : []
 
     case .exited(let code, let ranFor):
         guard let ranFor, ranFor < earlyExit else {

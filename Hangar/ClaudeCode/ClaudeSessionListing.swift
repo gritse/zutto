@@ -9,6 +9,8 @@ protocol ClaudeSessionListing: AnyObject {
     /// The session that runs in the program, or `nil` when Claude Code lists none for
     /// it, which is so for about a second after it starts.
     ///
+    /// Cancelling the task that asks ends the question, which then fails.
+    ///
     /// - Parameter program: A running Claude Code. Its executable is run to ask, with
     ///   the config folder the program itself has.
     func session(of program: RunningProgram) async throws(ClaudeSessionError) -> ClaudeSession?

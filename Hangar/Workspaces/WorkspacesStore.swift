@@ -18,34 +18,9 @@ final class WorkspacesStore {
     private let sessions: any TerminalSessionManaging
     private let configLoader: any ConfigLoading
     private let layoutStore: any LayoutStoring
-    private let sounds: any SoundPlaying
-    private let claudeSessions: any ClaudeSessionListing
+    private let sounds: AttentionSounds
+    private let claudeSessions: ClaudeSessionTracker
     private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Layout")
-    private let soundLogger = Logger(subsystem: "com.secfolder.Hangar", category: "Sound")
-    private let claudeLogger = Logger(subsystem: "com.secfolder.Hangar", category: "ClaudeCode")
-
-    /// How long after Claude Code's last report its session is asked for. Claude Code
-    /// lists a session, or its new id after `/clear`, up to about a second after it
-    /// reports, and reports that follow each other end in one question.
-    @ObservationIgnored private let sessionQuestions: Debouncer<WorkspaceTab.ID>
-
-    /// How long to wait before asking again for a session Claude Code did not list yet.
-    private let sessionQuestionDelay: Duration
-
-    /// How many times a session that is not listed is asked for before giving up.
-    private static let sessionQuestionAttempts = 3
-
-    /// The question about each tab's session that is on its way. A tab has one at a
-    /// time: a newer report ends the one before it, so that an old answer cannot come
-    /// in after a new one.
-    @ObservationIgnored private var sessionLookups: [WorkspaceTab.ID: Task<Void, Never>] = [:]
-
-    /// How long a tab that was just heard stays quiet. What a terminal prints decides when
-    /// a tab asks, so output that asks over and over, such as a log printed again, must
-    /// not turn into a stream of sounds.
-    private static let quietTimeAfterSound = Duration.seconds(2)
-
-    @ObservationIgnored private var soundThrottle = Throttle<WorkspaceTab.ID>(interval: quietTimeAfterSound)
 
     /// Creating a store starts nothing: the window brings its workspaces back when it appears.
     ///
@@ -66,18 +41,25 @@ final class WorkspacesStore {
         layoutStore: any LayoutStoring,
         sounds: any SoundPlaying,
         claudeSessions: any ClaudeSessionListing,
-        claudeSessionDelay: Duration = .milliseconds(1500)
+        claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay
     ) {
         self.sessions = sessions
         self.configLoader = configLoader
         self.layoutStore = layoutStore
-        self.sounds = sounds
-        self.claudeSessions = claudeSessions
-        self.sessionQuestions = Debouncer(delay: claudeSessionDelay)
-        self.sessionQuestionDelay = claudeSessionDelay
+        self.sounds = AttentionSounds(player: sounds)
+
+        self.claudeSessions = ClaudeSessionTracker(
+            listing: claudeSessions,
+            foregroundProgram: sessions.foregroundProgram(in:),
+            delay: claudeSessionDelay
+        )
 
         sessions.onEvent = { [weak self] tab, event in
             self?.send(.tabs(.terminal(tab, event), in: tab.workspace))
+        }
+
+        self.claudeSessions.onAnswer = { [weak self] tab, action in
+            self?.send(.tabs(action, in: tab.workspace))
         }
     }
 
@@ -113,15 +95,14 @@ final class WorkspacesStore {
 
         case .tabs(.endSession(let tab)):
             sessions.end(tab)
-            soundThrottle.forget(tab)
-            sessionQuestions.cancel(tab)
-            sessionLookups.removeValue(forKey: tab)?.cancel()
+            sounds.forget(tab)
+            claudeSessions.forget(tab)
 
-        case .tabs(.findClaudeSession(let tab)):
-            findClaudeSessionSoon(in: tab)
+        case .tabs(.findClaudeSession(let tab, let known)):
+            claudeSessions.find(in: tab, known: known)
 
         case .tabs(.checkClaudeSession(let tab, let session)):
-            checkClaudeSession(session, of: tab)
+            claudeSessions.check(session, of: tab)
 
         case .tabs(.enterCommand(let tab, let command)):
             sessions.enter(command, in: tab)
@@ -163,97 +144,7 @@ final class WorkspacesStore {
             sessions.apply(config)
 
         case .playSound(let sound, let tab):
-            play(sound, for: tab)
-        }
-    }
-
-    /// Plays the sound of a tab, unless the tab was heard a moment ago. A sound that
-    /// cannot be found is named in the log, and nothing is heard.
-    private func play(_ sound: AttentionSound, for tab: WorkspaceTab.ID) {
-        guard soundThrottle.allows(tab) else {
-            return
-        }
-
-        do {
-            try sounds.play(sound)
-        } catch {
-            soundLogger.error("\(error.message, privacy: .public)")
-        }
-    }
-
-    /// Finds out whether the session a tab came back with can be resumed, and reports
-    /// the answer. The look goes through files, so it is not waited for here.
-    private func checkClaudeSession(_ session: ClaudeSession, of tab: WorkspaceTab.ID) {
-        Task {
-            let canResume = await claudeSessions.canResume(session)
-
-            send(.tabs(.claudeSessionChecked(tab, canResume: canResume), in: tab.workspace))
-        }
-    }
-
-    /// Asks which Claude Code session runs in the tab, a moment from now. A question
-    /// that is already on its way is ended: this report is newer than what it will hear.
-    private func findClaudeSessionSoon(in tab: WorkspaceTab.ID) {
-        sessionLookups.removeValue(forKey: tab)?.cancel()
-
-        sessionQuestions.schedule(tab) { [weak self] in
-            guard let self else {
-                return
-            }
-
-            sessionLookups[tab] = Task { [weak self] in
-                await self?.findClaudeSession(in: tab)
-            }
-        }
-    }
-
-    /// Asks Claude Code which session the program in the tab's foreground runs, and
-    /// reports a session the tab does not have yet.
-    ///
-    /// Claude Code can be behind: it lists a session a moment after it starts, and
-    /// goes on listing the old one a moment after `/clear`. So a session that is not
-    /// listed is asked for a few times, and an answer that changes nothing is asked for
-    /// once more. A failure is named in the log, and the tab keeps what it had.
-    private func findClaudeSession(in tab: WorkspaceTab.ID) async {
-        var heardNothingNew = false
-
-        for _ in 0..<Self.sessionQuestionAttempts {
-            // Only Claude Code's own executable is run. Over `ssh`, for example, the
-            // status comes from another machine and the program here is `ssh`.
-            guard !Task.isCancelled, let program = sessions.foregroundProgram(in: tab), program.isClaudeCode else {
-                return
-            }
-
-            let found: ClaudeSession?
-
-            do {
-                found = try await claudeSessions.session(of: program)
-            } catch {
-                claudeLogger.error("\(error.message, privacy: .public)")
-
-                return
-            }
-
-            // A newer report took this question's place while it was being answered.
-            guard !Task.isCancelled else {
-                return
-            }
-
-            if let found {
-                guard found == state.allTabs.first(where: { $0.id == tab })?.claudeSession else {
-                    send(.tabs(.claudeSessionFound(tab, found), in: tab.workspace))
-
-                    return
-                }
-
-                guard !heardNothingNew else {
-                    return
-                }
-
-                heardNothingNew = true
-            }
-
-            try? await Task.sleep(for: sessionQuestionDelay)
+            sounds.play(sound, for: tab)
         }
     }
 

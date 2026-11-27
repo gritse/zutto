@@ -16,7 +16,10 @@ nonisolated enum TabsEffect: Equatable, Sendable {
 
     /// Find out which Claude Code session runs in the tab, a moment from now: Claude
     /// Code lists a session about a second after it starts or changes.
-    case findClaudeSession(WorkspaceTab.ID)
+    ///
+    /// - Parameter known: The session the tab has now, so that only another one is
+    ///   reported back.
+    case findClaudeSession(WorkspaceTab.ID, known: ClaudeSession?)
 
     /// Find out whether the session the tab came back with can be resumed, before
     /// entering the command that brings it back.

@@ -16,13 +16,15 @@ Hangar/
 ├── Window/         the window's root view and its close-button hook
 ├── Workspaces/     the window's state: model, state, action, effect, reducer, store, sidebar views
 ├── Attention/      why a tab asks for attention, and its sound: the value, the player protocol,
-│                   system player, fake, and Sounds/, the sound files that come with the app
+│                   system player, fake, what keeps a tab that was just heard quiet, and Sounds/,
+│                   the sound files that come with the app
 ├── Signals/        what the dot on a tab or a workspace says about the program in it: the value,
 │                   how each signal looks, the dot
 ├── ClaudeCode/     what is about Claude Code itself: its logo and where that comes from, and
 │                   the session a tab runs: the value with the command that brings it back,
 │                   the listing protocol, the listing that asks `claude agents --json` and
-│                   looks for the session's transcript, fake
+│                   looks for the session's transcript, fake, and the tracker that decides
+│                   when a tab's session is asked for
 ├── Closing/        asking before closing a tab or a workspace that is still running something
 ├── Commands/       the menu commands, the keys they are on, and how they reach the window's store
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, tab strip views
@@ -34,7 +36,8 @@ Hangar/
 ├── Renaming/       the rename popover shared by workspaces and tabs
 └── Helpers/        what belongs to no feature: extensions of standard types, the debouncer, the throttle,
                     the drag-to-reorder wrappers, MiddleClick/, middle-button clicks for SwiftUI views,
-                    and RowPointer/, middle-button clicks anywhere on a list row
+                    RowPointer/, middle-button clicks anywhere on a list row, and ProcessRunner/,
+                    running a program for what it prints
 ```
 
 Tests mirror these folders under `HangarTests/`. Helpers that several test files share are in `HangarTests/Support/`.

@@ -19,7 +19,8 @@ import Foundation
 /// `projects` in the config folder.
 ///
 /// Neither question can hold the app up: Claude Code is ended when it does not answer
-/// in time, and a folder that does not answer in time counts as one that tells nothing.
+/// in time, or when the task that asks is cancelled, and a folder that does not answer
+/// in time counts as one that tells nothing.
 final class ClaudeAgentsListing: ClaudeSessionListing {
     /// How long Claude Code has to answer. It takes a fraction of a second.
     private static let timeout = Duration.seconds(5)
@@ -88,76 +89,24 @@ final class ClaudeAgentsListing: ClaudeSessionListing {
 
     /// Runs the listing and returns what it printed.
     ///
-    /// The listing prints into a file, not a pipe. A pipe has to be read while the
-    /// program runs, and that reading ends only when every process holding the pipe
-    /// has let go of it, which a helper the program leaves behind may never do. With a
-    /// file, the end of the program itself is the end, and a kill always brings it.
-    ///
     /// - Parameter configFolder: The config folder to list the sessions of, or `nil`
     ///   for the one Claude Code has when it is told nothing.
     private func run(_ executable: String, configFolder: String?) async throws(ClaudeSessionError) -> Data {
-        let file = FileManager.default.temporaryDirectory.appending(path: "hangar-claude-sessions-\(UUID().uuidString).json")
-        let onlyThePerson: [FileAttributeKey: Any] = [.posixPermissions: 0o600]
-
-        guard
-            FileManager.default.createFile(atPath: file.path, contents: nil, attributes: onlyThePerson),
-            let output = try? FileHandle(forWritingTo: file)
-        else {
-            throw .couldNotRun(reason: "There was nowhere to keep its answer.")
-        }
-
-        defer {
-            try? output.close()
-            try? FileManager.default.removeItem(at: file)
-        }
-
-        let process = Process()
-        let (exits, exited) = AsyncStream.makeStream(of: Void.self)
-
         // The folder is the program's, not the app's: the app may have been started
         // with one of its own.
         var environment = ProcessInfo.processInfo.environment
 
         environment[ClaudeSession.configFolderVariable] = configFolder
 
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = ["agents", "--json"]
-        process.environment = environment
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-
-        process.terminationHandler = { _ in
-            exited.finish()
-        }
-
         do {
-            try process.run()
+            return try await ProcessRunner.output(
+                of: executable,
+                arguments: ["agents", "--json"],
+                environment: environment,
+                timeout: Self.timeout
+            )
         } catch {
-            throw .couldNotRun(reason: error.localizedDescription)
-        }
-
-        // A listing that does not end is killed, which no program can ignore.
-        let deadline = Task {
-            try await Task.sleep(for: Self.timeout)
-
-            kill(process.processIdentifier, SIGKILL)
-        }
-
-        defer {
-            deadline.cancel()
-        }
-
-        for await _ in exits {}
-
-        guard process.terminationReason == .exit else {
-            throw .couldNotRun(reason: "It did not answer in time and was ended.")
-        }
-
-        do {
-            return try Data(contentsOf: file)
-        } catch {
-            throw .couldNotRun(reason: error.localizedDescription)
+            throw .couldNotRun(reason: error.message)
         }
     }
 }

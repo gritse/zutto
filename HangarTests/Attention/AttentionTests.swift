@@ -28,7 +28,7 @@ struct AttentionTests {
     /// What every report from Claude Code asks for, beside what these tests are about:
     /// which session it is in.
     private func findsSession(in tab: WorkspaceTab.ID) -> WorkspacesEffect {
-        .tabs(.findClaudeSession(tab))
+        .tabs(.findClaudeSession(tab, known: nil))
     }
 
     // MARK: What a program asks for
