@@ -9,18 +9,12 @@ import SwiftTerm
 /// The terminal view: takes keyboard focus as soon as it lands in a window and
 /// restyles itself whenever its config changes.
 final class HangarTerminalView: LocalProcessTerminalView {
-    /// The tab this terminal belongs to.
-    var tabID: WorkspaceTab.ID?
+    /// Called when a key is pressed in the terminal that types something. A key with
+    /// Command is a menu command, and is not reported.
+    var keyPressed: () -> Void = {}
 
     /// Called when Return is pressed in the terminal: a command may have been entered.
     var returnPressed: () -> Void = {}
-
-    /// Whether a key was pressed in the terminal since it was created. A command the
-    /// app means to enter for the person is not entered on top of what they typed.
-    var keyWasPressed = false
-
-    /// When the terminal's shell was started, to tell how long it ran when it ends.
-    var shellStartedAt: ContinuousClock.Instant?
 
     var config: Config? {
         didSet {
@@ -35,11 +29,12 @@ final class HangarTerminalView: LocalProcessTerminalView {
     /// Looks at every key press before the terminal with keyboard focus gets it. Call
     /// once at launch.
     ///
-    /// It does three things. A key that the config binds to text types that text into
-    /// the shell, and the terminal never sees the key. Return is reported, because a
-    /// command may have been entered. And it makes `macos-option-as-alt` work per Option
-    /// key: SwiftTerm has one switch for both Option keys and its key handling cannot
-    /// be overridden, so the switch is set as each key press arrives.
+    /// It does four things. A key that types something is reported. A key that the
+    /// config binds to text types that text into the shell, and the terminal never sees
+    /// the key. Return is reported, because a command may have been entered. And it
+    /// makes `macos-option-as-alt` work per Option key: SwiftTerm has one switch for
+    /// both Option keys and its key handling cannot be overridden, so the switch is set
+    /// as each key press arrives.
     static func installKeyMonitor() {
         _ = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard let terminal = event.window?.firstResponder as? HangarTerminalView, let config = terminal.config else {
@@ -48,7 +43,7 @@ final class HangarTerminalView: LocalProcessTerminalView {
 
             // A key with Command is a menu command, not something typed.
             if !event.modifierFlags.contains(.command) {
-                terminal.keyWasPressed = true
+                terminal.keyPressed()
             }
 
             let stroke = KeyStroke(event: event)

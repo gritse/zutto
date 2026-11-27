@@ -28,8 +28,9 @@ Hangar/
 ├── Closing/        asking before closing a tab or a workspace that is still running something
 ├── Commands/       the menu commands, the keys they are on, and how they reach the window's store
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, tab strip views
-├── Terminal/       terminal sessions (protocol, live, fake), the events a terminal reports,
-│                   the status a program reports in it, the terminal view and its SwiftUI host
+├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the wait for
+│                   a shell's first prompt, the events a terminal reports, the status a program
+│                   reports in it, the terminal view and its SwiftUI host
 ├── Config/         terminal settings: the value, the loader protocol, file loader, fake
 ├── Layout/         what is kept between launches: the saved types and their mapping to the state,
 │                   the store protocol, file store, fake

@@ -1,21 +1,17 @@
 //
-//  TerminalSessions+Delegate.swift
+//  TerminalSession+Delegate.swift
 //  Hangar
 //
 
 import SwiftTerm
 
-// What SwiftTerm tells about a terminal, passed on as events. What an event means is
+// What SwiftTerm tells about the terminal, passed on as events. What an event means is
 // decided by the tabs reducer, not here.
 
-extension TerminalSessions: LocalProcessTerminalViewDelegate {
+extension TerminalSession: LocalProcessTerminalViewDelegate {
     func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
 
     func setTerminalTitle(source: LocalProcessTerminalView, title: String) {
-        guard let tab = (source as? HangarTerminalView)?.tabID else {
-            return
-        }
-
         onEvent(tab, .titleChanged(title))
     }
 
@@ -25,19 +21,11 @@ extension TerminalSessions: LocalProcessTerminalViewDelegate {
     /// withdrew it. Claude Code does this once the terminal says it understands the
     /// protocol, which SwiftTerm answers by itself.
     func programStatusChanged(source: TerminalView, records: [TerminalProgramStatus]) {
-        guard let tab = (source as? HangarTerminalView)?.tabID else {
-            return
-        }
-
         onEvent(tab, .programStatusChanged(ProgramStatus(records)))
     }
 
     func processTerminated(source: TerminalView, exitCode: Int32?) {
-        guard let terminal = source as? HangarTerminalView, let tab = terminal.tabID else {
-            return
-        }
-
-        let ranFor = terminal.shellStartedAt.map { ContinuousClock.now - $0 }
+        let ranFor = shellStartedAt.map { ContinuousClock.now - $0 }
 
         onEvent(tab, .exited(code: exitCode, ranFor: ranFor))
     }
