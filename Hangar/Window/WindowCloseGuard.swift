@@ -18,6 +18,12 @@ final class WindowCloseGuard: NSObject, NSWindowDelegate {
     var shouldClose: () -> Bool = { true }
 
     /// The delegate the window had before, which still gets everything else.
+    ///
+    /// `nonisolated(unsafe)`, because `responds(to:)` and `forwardingTarget(for:)`
+    /// override methods of `NSObject` that belong to no actor, and so cannot read a
+    /// property of the main actor. It is safe as long as both hold: it is written in
+    /// `install` only, on the main actor, and AppKit asks a window's delegate what it
+    /// responds to on the main thread.
     private nonisolated(unsafe) weak var original: (any NSWindowDelegate)?
 
     /// Takes the place of the window's delegate. Does nothing when it already has it.

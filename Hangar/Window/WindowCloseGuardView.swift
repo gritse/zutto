@@ -21,6 +21,9 @@ final class WindowCloseGuardView: NSView {
     private let closeGuard = WindowCloseGuard()
 
     /// Tells when SwiftUI gives the window a delegate again, which would drop the guard.
+    ///
+    /// AppKit does not promise that `delegate` can be observed. It can, because the
+    /// delegate is set through its setter: `WindowCloseGuardTests` fails the day it cannot.
     private var delegateObservation: NSKeyValueObservation?
 
     override func viewDidMoveToWindow() {
