@@ -105,10 +105,18 @@ nonisolated enum TabsAction: Equatable, Sendable {
 
     /// Whether the action is the person asking to close something, which is ignored
     /// while a close question is open.
+    ///
+    /// Every action is named, so that a new one has to say which it is.
     var isCloseRequest: Bool {
         switch self {
-        case .requestCloseTab, .requestCloseOtherTabs, .requestCloseTabsToTheRight: true
-        default: false
+        case .requestCloseTab, .requestCloseOtherTabs, .requestCloseTabsToTheRight:
+            true
+
+        case .addTab, .newTab, .newTabDirectoryChecked, .closeTab, .closeTabs, .selectTab, .goToTab, .selectLastTab,
+             .selectNextTab, .selectPreviousTab, .moveTabs, .terminal, .claudeSessionFound, .claudeSessionChecked,
+             .renameTab, .focusTerminal, .clearScreen, .startSearch, .endSearch, .searchTextChanged, .navigateSearch,
+             .searchSelection, .selectionRead, .searchMatched:
+            false
         }
     }
 }
