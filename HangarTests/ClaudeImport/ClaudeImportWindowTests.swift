@@ -68,16 +68,16 @@ struct ClaudeImportWindowTests {
     @Test func sheetWaitsWhileGhosttysSettingsAreAskedAbout() {
         var state = makeStateWithSheet()
 
-        #expect(state.showsClaudeImport)
+        #expect(state.claudeImportSheet == state.claudeImport)
 
         state.ghosttyImport = .offered
 
-        #expect(!state.showsClaudeImport)
+        #expect(state.claudeImportSheet == nil)
 
         state.ghosttyImport = .idle
 
-        #expect(state.showsClaudeImport)
-        #expect(!makeState().showsClaudeImport)
+        #expect(state.claudeImportSheet == state.claudeImport)
+        #expect(makeState().claudeImportSheet == nil)
     }
 
     @Test func importThatStillAsksOnTheFirstLaunchShowsNoSheet() {
@@ -85,7 +85,7 @@ struct ClaudeImportWindowTests {
 
         state.claudeImport = ClaudeImport(phase: .probing)
 
-        #expect(!state.showsClaudeImport)
+        #expect(state.claudeImportSheet == nil)
     }
 
     // MARK: Importing

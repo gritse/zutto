@@ -322,7 +322,7 @@ struct ClaudeSessionStoreTests {
         try await Task.sleep(for: Self.longEnough)
 
         #expect(store.state.claudeImport == ClaudeImport(phase: .loaded, sessions: [Self.elsewhere]))
-        #expect(store.isImportingClaudeSessions)
+        #expect(store.claudeImportSheet == store.state.claudeImport)
     }
 
     @Test func firstLaunchWithoutSessionsOffersNothing() async throws {
@@ -386,7 +386,7 @@ struct ClaudeSessionStoreTests {
             .enter(tabID(2, 1), command: "claude --resume \(Self.elsewhere.id)"),
         ])
         #expect(store.state.selection == 2)
-        #expect(!store.isImportingClaudeSessions)
+        #expect(store.claudeImportSheet == nil)
     }
 
     @Test func sessionThatNeverGotAPromptIsListedAsOneWithoutAConversation() async throws {
@@ -438,7 +438,7 @@ struct ClaudeSessionStoreTests {
         store.send(.claudeImport(.setTicked(Self.elsewhere.id, true)))
 
         // What the sheet does when it is dismissed.
-        store.isImportingClaudeSessions = false
+        store.claudeImportSheet = nil
 
         #expect(store.state.workspaces.map(\.id) == [1])
         #expect(store.state.claudeImport == nil)

@@ -54,10 +54,15 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
         return closeConfirmation?.target == .app ? .later : .cancel
     }
 
-    /// Whether the import sheet is on screen. On a first launch that also offers Ghostty's
+    /// The import whose sheet is on screen. On a first launch that also offers Ghostty's
     /// settings, the settings are asked about first, and the sheet waits for the answer.
-    var showsClaudeImport: Bool {
-        claudeImport?.hasSheet == true && ghosttyImport != .offered
+    /// An import that still asks whether there is anything to offer has no sheet.
+    var claudeImportSheet: ClaudeImport? {
+        guard let claudeImport, claudeImport.hasSheet, ghosttyImport != .offered else {
+            return nil
+        }
+
+        return claudeImport
     }
 
     /// Every tab in the window, workspace by workspace.
