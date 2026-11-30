@@ -561,7 +561,7 @@ struct WorkspacesStoreTests {
 
         store.send(.windowAppeared)
 
-        #expect(store.state.workspaces.map(\.displayName) == ["Build server", "Workspace 5"])
+        #expect(store.state.workspaces.map(\.name) == ["Build server", nil])
         #expect(store.state.selection == 5)
         #expect(store.state.selectedWorkspace?.selectedTab == tabID(5, 2))
         #expect(sessions.running == [tabID(2, 3), tabID(5, 1), tabID(5, 2)])
@@ -608,7 +608,7 @@ struct WorkspacesStoreTests {
         relaunched.send(.windowAppeared)
 
         #expect(relaunched.state.layout == store.state.layout)
-        #expect(relaunched.state.workspaces.map(\.displayName) == ["Build server", "Workspace 2"])
+        #expect(relaunched.state.workspaces.map(\.name) == ["Build server", nil])
     }
 
     @Test func unreadableLayoutStartsWithTheFirstWorkspace() {
@@ -890,7 +890,7 @@ struct WorkspacesStoreTests {
         store.send(.renameWorkspace(1, "Build server"))
         store.send(.tabs(.renameTab(tabID(1, 1), "Deploy"), in: 1))
 
-        #expect(store.state.workspaces[0].displayName == "Build server")
+        #expect(store.state.workspaces[0].displayName(following: .tab) == "Build server")
         #expect(store.state.workspaces[0].tabs[0].label == "Deploy")
     }
 
@@ -950,7 +950,7 @@ struct WorkspacesStoreTests {
         store.send(.newTab)
         store.send(.appWillQuit)
 
-        #expect(store.state.workspaces.map(\.displayName) == ["Workspace 1"])
+        #expect(store.state.workspaces.map(\.title) == ["Workspace 1"])
         #expect(layouts.layout == saved)
         #expect(layouts.saveCount == 0)
     }

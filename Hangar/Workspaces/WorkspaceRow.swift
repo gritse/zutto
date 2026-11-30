@@ -12,6 +12,15 @@ import SwiftUI
 struct WorkspaceRow: View {
     let workspace: Workspace
 
+    /// What the workspace is called: the person's name for it, or else its automatic name.
+    let name: String
+
+    /// What it is called while the person has not named it, shown in the empty rename field.
+    let automaticName: String
+
+    /// Whether a name that does not fit loses its start, as a directory should, and not its end.
+    var truncatesAtStart = false
+
     @Binding var isRenaming: Bool
 
     let rename: (String) -> Void
@@ -26,7 +35,9 @@ struct WorkspaceRow: View {
 
     var body: some View {
         Label {
-            Text(workspace.displayName)
+            Text(name)
+                .lineLimit(1)
+                .truncationMode(truncatesAtStart ? .head : .tail)
         } icon: {
             WorkspaceIcon(isRunningClaudeCode: workspace.isRunningClaudeCode, signal: workspace.signal)
         }
@@ -37,7 +48,7 @@ struct WorkspaceRow: View {
         // Anywhere on the row's highlight, not only over what the row shows.
         .onRowMiddleClick(perform: close)
         .popover(isPresented: $isRenaming, arrowEdge: .trailing) {
-            RenamePopover(text: workspace.displayName, placeholder: workspace.title, commit: rename)
+            RenamePopover(text: workspace.name ?? "", placeholder: automaticName, commit: rename)
                 .onDisappear(perform: renameEnded)
         }
     }
@@ -46,6 +57,8 @@ struct WorkspaceRow: View {
 #Preview("Named") {
     WorkspaceRow(
         workspace: Workspace(id: 1, number: 1, name: "Build server"),
+        name: "Build server",
+        automaticName: "Workspace 1",
         isRenaming: .constant(false),
         rename: { _ in },
         renameEnded: {},
@@ -69,6 +82,8 @@ struct WorkspaceRow: View {
         ForEach(workspaces) { workspace in
             WorkspaceRow(
                 workspace: workspace,
+                name: workspace.displayName(following: .tab),
+                automaticName: workspace.automaticName(following: .tab),
                 isRenaming: .constant(false),
                 rename: { _ in },
                 renameEnded: {},
@@ -83,6 +98,8 @@ struct WorkspaceRow: View {
 #Preview("Renaming") {
     WorkspaceRow(
         workspace: .sample(),
+        name: "Workspace 1",
+        automaticName: "Workspace 1",
         isRenaming: .constant(true),
         rename: { _ in },
         renameEnded: {},

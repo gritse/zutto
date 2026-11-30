@@ -77,8 +77,8 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// Moves workspaces in front of another one, or to the end when `before` is `nil`.
     case moveWorkspaces([Workspace.ID], before: Workspace.ID?)
 
-    /// The person named the workspace. An empty name, or its default title, turns it
-    /// back into an unnamed workspace.
+    /// The person named the workspace. An empty name turns it back into an unnamed
+    /// workspace, which is called after its first tab.
     case renameWorkspace(Workspace.ID, String)
 
     // MARK: Sidebar

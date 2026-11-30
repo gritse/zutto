@@ -359,7 +359,7 @@ struct WorkspacesReducerTests {
 
         let effects = workspacesReduce(state: &state, action: .renameWorkspace(2, "Build server"))
 
-        #expect(state.workspaces.map(\.displayName) == ["Workspace 1", "Build server"])
+        #expect(state.workspaces.map { $0.displayName(following: .tab) } == ["Workspace 1", "Build server"])
         #expect(state.workspaces[1].title == "Workspace 2")
         #expect(effects.isEmpty)
     }
@@ -379,15 +379,67 @@ struct WorkspacesReducerTests {
         workspacesReduce(state: &state, action: .renameWorkspace(1, "  "))
 
         #expect(state.workspaces[0].name == nil)
-        #expect(state.workspaces[0].displayName == "Workspace 1")
+        #expect(state.workspaces[0].displayName(following: .tab) == "Workspace 1")
     }
 
-    @Test func renamingWorkspaceToItsDefaultTitleLeavesItUnnamed() {
+    @Test func renamingWorkspaceToWhatItIsCalledAnywayKeepsThatName() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
         workspacesReduce(state: &state, action: .renameWorkspace(1, "Workspace 1"))
+        workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
+
+        // The name is the person's now, and no longer follows the first tab.
+        #expect(state.workspaces[0].name == "Workspace 1")
+        #expect(state.displayName(of: state.workspaces[0]) == "Workspace 1")
+    }
+
+    @Test func renamedWorkspaceKeepsItsNameWhateverItsFirstTabIsCalled() {
+        var state = WorkspacesState(workspaces: [.sample(tabs: [1, 2], selected: 1)], selection: 1, createdCount: 1)
+
+        workspacesReduce(state: &state, action: .renameWorkspace(1, "Build server"))
+        workspacesReduce(state: &state, action: .tabs(.renameTab(tabID(1), "Deploy"), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.moveTabs([tabID(2)], before: tabID(1)), in: 1))
+
+        #expect(state.displayName(of: state.workspaces[0]) == "Build server")
+    }
+
+    @Test func renamingWorkspaceToNothingGivesItBackTheNameOfItsFirstTab() {
+        var state = WorkspacesState(workspaces: [.sample(tabs: [1], selected: 1)], selection: 1, createdCount: 1)
+
+        state.workspaces[0].tabs[0].name = "Deploy"
+
+        workspacesReduce(state: &state, action: .renameWorkspace(1, "Build server"))
+        workspacesReduce(state: &state, action: .renameWorkspace(1, ""))
 
         #expect(state.workspaces[0].name == nil)
+        #expect(state.displayName(of: state.workspaces[0]) == "Deploy")
+    }
+
+    @Test func movingATabToTheFrontRenamesAWorkspaceThatWasNotNamed() {
+        var state = WorkspacesState(workspaces: [.sample(tabs: [1, 2], selected: 1)], selection: 1, createdCount: 1)
+
+        state.workspaces[0].tabs[0].name = "Deploy"
+        state.workspaces[0].tabs[1].name = "Logs"
+
+        #expect(state.displayName(of: state.workspaces[0]) == "Deploy")
+
+        workspacesReduce(state: &state, action: .tabs(.moveTabs([tabID(2)], before: tabID(1)), in: 1))
+
+        #expect(state.displayName(of: state.workspaces[0]) == "Logs")
+    }
+
+    @Test func nameOfAWorkspaceFollowsTheSettingForIt() {
+        var state = WorkspacesState(workspaces: [.sample(tabs: [1], selected: 1)], selection: 1, createdCount: 1)
+
+        state.workspaces[0].tabs[0].title = "vim"
+        state.workspaces[0].tabs[0].directory = "/Users/me/MyProjects/hangar"
+
+        #expect(state.displayName(of: state.workspaces[0]) == "vim")
+        #expect(state.automaticName(of: state.workspaces[0]) == "vim")
+
+        state.config = Config(values: ["workspace-title": ["directory"]])
+
+        #expect(state.displayName(of: state.workspaces[0]) == "hangar")
     }
 
     @Test func renamingUnknownWorkspaceChangesNothing() {
@@ -406,7 +458,7 @@ struct WorkspacesReducerTests {
         workspacesReduce(state: &state, action: .closeWorkspace(1))
         workspacesReduce(state: &state, action: .moveWorkspaces([3], before: 2))
 
-        #expect(state.workspaces.map(\.displayName) == ["Build server", "Workspace 2"])
+        #expect(state.workspaces.map { $0.displayName(following: .tab) } == ["Build server", "Workspace 2"])
     }
 
     // MARK: focusTerminal

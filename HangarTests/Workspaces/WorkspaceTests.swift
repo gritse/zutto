@@ -64,12 +64,104 @@ struct WorkspaceTests {
         #expect(workspace.needsInputCount == nil)
     }
 
+    // MARK: Name
+
+    @Test func workspaceWithoutTabsIsCalledByItsNumber() {
+        #expect(Workspace.sample(id: 3).automaticName(following: .tab) == "Workspace 3")
+        #expect(Workspace.sample(id: 3).automaticName(following: .directory) == "Workspace 3")
+        #expect(Workspace.sample(id: 3).displayName(following: .tab) == "Workspace 3")
+    }
+
+    @Test func workspaceIsCalledAfterTheNameOfItsFirstTab() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 2)
+
+        workspace.tabs[0].name = "Deploy"
+        workspace.tabs[0].title = "vim"
+        workspace.tabs[1].name = "Logs"
+
+        #expect(workspace.displayName(following: .tab) == "Deploy")
+    }
+
+    @Test func workspaceIsCalledAfterTheTerminalTitleOfAFirstTabWithoutAName() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        workspace.tabs[0].title = "vim"
+
+        #expect(workspace.displayName(following: .tab) == "vim")
+    }
+
+    @Test func workspaceIsCalledAfterTheDirectoryOfAFirstTabWithNeitherNameNorTitle() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        workspace.tabs[0].directory = "/tmp/build"
+
+        // The whole directory, as the tab strip shows it: never the tab's position.
+        #expect(workspace.displayName(following: .tab) == "/tmp/build")
+    }
+
+    @Test func workspaceWhoseFirstTabHasNotBeenAskedYetIsCalledAfterTheHomeDirectory() {
+        let workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        #expect(workspace.displayName(following: .tab) == "~")
+        #expect(workspace.displayName(following: .directory) == "~")
+    }
+
+    @Test func workspaceThatFollowsTheDirectoryIsCalledAfterItsLastPart() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        workspace.tabs[0].name = "Deploy"
+        workspace.tabs[0].title = "vim"
+        workspace.tabs[0].directory = "/Users/me/MyProjects/hangar/Hangar/Tabs"
+
+        #expect(workspace.displayName(following: .directory) == "Tabs")
+    }
+
+    @Test func workspaceThatFollowsTheDirectoryIsCalledTildeAtHome() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        workspace.tabs[0].directory = NSHomeDirectory()
+
+        #expect(workspace.displayName(following: .directory) == "~")
+    }
+
+    @Test func nameThePersonGaveWinsOverTheFirstTab() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        workspace.name = "Build server"
+        workspace.tabs[0].name = "Deploy"
+
+        #expect(workspace.displayName(following: .tab) == "Build server")
+        #expect(workspace.displayName(following: .directory) == "Build server")
+        #expect(workspace.automaticName(following: .tab) == "Deploy")
+    }
+
+    @Test func onlyAnUnnamedWorkspaceThatShowsItsFirstTabsDirectoryIsCalledAfterAPath() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        #expect(workspace.isCalledAfterPath(following: .tab))
+        #expect(!workspace.isCalledAfterPath(following: .directory))
+        #expect(!Workspace.sample().isCalledAfterPath(following: .tab))
+
+        workspace.tabs[0].title = "vim"
+
+        #expect(!workspace.isCalledAfterPath(following: .tab))
+
+        workspace.tabs[0].title = nil
+        workspace.name = "Build server"
+
+        #expect(!workspace.isCalledAfterPath(following: .tab))
+    }
+
     // MARK: windowTitle, after the workspace
 
     @Test func windowIsCalledAfterTheWorkspace() {
-        let workspace = Workspace.sample(tabs: [1, 2], selected: 2)
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 2)
 
-        #expect(workspace.windowTitle(.workspace, numbersTabs: true) == "Workspace 1")
+        workspace.tabs[0].name = "Deploy"
+        workspace.tabs[1].name = "Logs"
+
+        // The workspace's name, which is its first tab's, not the selected tab's.
+        #expect(workspace.windowTitle(.workspace, numbersTabs: true, workspaceTitle: .tab) == "Deploy")
     }
 
     @Test func windowIsCalledAfterTheNameOfTheWorkspace() {
@@ -77,15 +169,16 @@ struct WorkspaceTests {
 
         workspace.name = "Build server"
 
-        #expect(workspace.windowTitle(.workspace, numbersTabs: true) == "Build server")
+        #expect(workspace.windowTitle(.workspace, numbersTabs: true, workspaceTitle: .tab) == "Build server")
     }
 
-    @Test func nameOfTheSelectedTabDoesNotNameAWindowCalledAfterItsWorkspace() {
+    @Test func windowCalledAfterItsWorkspaceFollowsTheSettingForTheWorkspace() {
         var workspace = Workspace.sample(tabs: [1], selected: 1)
 
         workspace.tabs[0].name = "Deploy"
+        workspace.tabs[0].directory = "/tmp/build"
 
-        #expect(workspace.windowTitle(.workspace, numbersTabs: true) == "Workspace 1")
+        #expect(workspace.windowTitle(.workspace, numbersTabs: true, workspaceTitle: .directory) == "build")
     }
 
     // MARK: windowTitle, after the selected tab
@@ -96,7 +189,7 @@ struct WorkspaceTests {
         workspace.tabs[1].name = "Deploy"
         workspace.tabs[1].title = "vim"
 
-        #expect(workspace.windowTitle(.tab, numbersTabs: true) == "Deploy")
+        #expect(workspace.windowTitle(.tab, numbersTabs: true, workspaceTitle: .tab) == "Deploy")
     }
 
     @Test func windowIsCalledAfterTheTerminalTitleOfATabWithoutAName() {
@@ -104,14 +197,14 @@ struct WorkspaceTests {
 
         workspace.tabs[1].title = "vim"
 
-        #expect(workspace.windowTitle(.tab, numbersTabs: true) == "vim")
+        #expect(workspace.windowTitle(.tab, numbersTabs: true, workspaceTitle: .tab) == "vim")
     }
 
     @Test func windowIsCalledAfterThePositionOfATabWithNeitherNameNorTitle() {
         // The tab's place in the strip, not the number in its id.
         let workspace = Workspace.sample(tabs: [4, 7], selected: 7)
 
-        #expect(workspace.windowTitle(.tab, numbersTabs: true) == "2")
+        #expect(workspace.windowTitle(.tab, numbersTabs: true, workspaceTitle: .tab) == "2")
     }
 
     @Test func windowIsCalledAfterTheDirectoryOfSuchATabWhenTabsAreNotNumbered() {
@@ -119,7 +212,7 @@ struct WorkspaceTests {
 
         workspace.tabs[0].directory = "/tmp"
 
-        #expect(workspace.windowTitle(.tab, numbersTabs: false) == "/tmp")
+        #expect(workspace.windowTitle(.tab, numbersTabs: false, workspaceTitle: .tab) == "/tmp")
     }
 
     @Test func nameOfATabThatIsNotSelectedDoesNotNameTheWindow() {
@@ -127,10 +220,10 @@ struct WorkspaceTests {
 
         workspace.tabs[0].name = "Deploy"
 
-        #expect(workspace.windowTitle(.tab, numbersTabs: true) == "2")
+        #expect(workspace.windowTitle(.tab, numbersTabs: true, workspaceTitle: .tab) == "2")
     }
 
     @Test func windowIsCalledAfterTheWorkspaceWhileItHasNoTabs() {
-        #expect(Workspace.sample().windowTitle(.tab, numbersTabs: true) == "Workspace 1")
+        #expect(Workspace.sample().windowTitle(.tab, numbersTabs: true, workspaceTitle: .tab) == "Workspace 1")
     }
 }

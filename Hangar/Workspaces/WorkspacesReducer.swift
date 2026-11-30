@@ -286,9 +286,8 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         }
 
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let isDefault = name.isEmpty || name == state.workspaces[index].title
 
-        state.workspaces[index].name = isDefault ? nil : name
+        state.workspaces[index].name = name.isEmpty ? nil : name
 
         return []
 

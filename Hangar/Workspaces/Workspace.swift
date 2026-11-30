@@ -23,14 +23,46 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// How many tabs this workspace has created so far. New tab ids are numbered from it.
     var createdTabCount = 0
 
-    /// The title the workspace has until the person names it.
+    /// What the workspace is called while it has no tabs and no name: "Workspace N".
     var title: String {
         String(localized: "Workspace \(number)")
     }
 
-    /// What the workspace is called on screen: the person's name, or else the default title.
-    var displayName: String {
-        name ?? title
+    /// What the workspace is called on screen: the person's name, or else its automatic name.
+    func displayName(following source: WorkspaceTitle) -> String {
+        name ?? automaticName(following: source)
+    }
+
+    /// What the workspace is called until the person names it. The name follows the
+    /// workspace's first tab, so it changes when that tab's label or directory does, and
+    /// when another tab is moved to the front. Two workspaces may end up with the same one.
+    ///
+    /// - Parameter source: Whether it is what the first tab shows in the tab strip, or
+    ///   the name of the directory its shell is in. A tab shows its name, or else its
+    ///   terminal's title, or else its directory: never its position, which says
+    ///   nothing about the workspace.
+    ///
+    /// Without tabs it is "Workspace N".
+    func automaticName(following source: WorkspaceTitle) -> String {
+        guard let first = tabs.first else {
+            return title
+        }
+
+        switch source {
+        case .tab: return first.label ?? first.directoryLabel
+        case .directory: return first.directoryName
+        }
+    }
+
+    /// Whether what the workspace is called is a directory with the path to it, which is
+    /// told apart by its end: the person has not named the workspace, and its first tab
+    /// has neither a name nor a terminal title to show.
+    func isCalledAfterPath(following source: WorkspaceTitle) -> Bool {
+        guard name == nil, source == .tab, let first = tabs.first else {
+            return false
+        }
+
+        return first.label == nil
     }
 
     /// Whether Claude Code is running in one of the workspace's tabs.
@@ -59,9 +91,10 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     ///     tab. Without a selected tab it is called after the workspace.
     ///   - numbersTabs: Whether a tab without a name or a terminal title shows its position
     ///     in the strip. Otherwise it shows the directory its shell is in.
-    func windowTitle(_ content: WindowTitle, numbersTabs: Bool) -> String {
+    ///   - workspaceTitle: What the workspace is called while the person has not named it.
+    func windowTitle(_ content: WindowTitle, numbersTabs: Bool, workspaceTitle: WorkspaceTitle) -> String {
         guard content == .tab, let index = tabs.firstIndex(where: { $0.id == selectedTab }) else {
-            return displayName
+            return displayName(following: workspaceTitle)
         }
 
         let tab = tabs[index]

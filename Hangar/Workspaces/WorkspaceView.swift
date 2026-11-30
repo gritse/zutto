@@ -52,7 +52,13 @@ struct WorkspaceView: View {
                 .ignoresSafeArea(edges: .top)
                 .allowsHitTesting(false)
         }
-        .navigationTitle(workspace.windowTitle(config.windowTitle, numbersTabs: config.numbersTabs))
+        .navigationTitle(
+            workspace.windowTitle(
+                config.windowTitle,
+                numbersTabs: config.numbersTabs,
+                workspaceTitle: config.workspaceTitle
+            )
+        )
     }
 }
 

@@ -17,6 +17,9 @@ struct WorkspaceSidebar: View {
             ForEach(store.state.workspaces) { workspace in
                 WorkspaceRow(
                     workspace: workspace,
+                    name: store.state.displayName(of: workspace),
+                    automaticName: store.state.automaticName(of: workspace),
+                    truncatesAtStart: store.state.isCalledAfterPath(workspace),
                     isRenaming: $renaming[is: workspace.id],
                     rename: { store.send(.renameWorkspace(workspace.id, $0)) },
                     renameEnded: { store.send(.focusTerminal) },

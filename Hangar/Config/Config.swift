@@ -82,6 +82,17 @@ nonisolated struct Config: Equatable, Sendable {
         return WindowTitle(rawValue: value.lowercased()) ?? .tab
     }
 
+    /// What a workspace the person has not named is called, from `workspace-title`: `tab`
+    /// for what its first tab shows in the tab strip, or `directory` for the name of the
+    /// directory that tab's shell is in. The tab, when it is not given or cannot be read.
+    var workspaceTitle: WorkspaceTitle {
+        guard let value = string("workspace-title") else {
+            return .tab
+        }
+
+        return WorkspaceTitle(rawValue: value.lowercased()) ?? .tab
+    }
+
     /// Whether the window has a toolbar, holding the buttons that hide the sidebar and add
     /// a workspace. It makes the title bar taller. Off unless `window-show-toolbar = true`:
     /// the sidebar then has the button that adds a workspace at its bottom.
@@ -146,6 +157,10 @@ nonisolated struct Config: Equatable, Sendable {
 
         if let value = string("window-title"), WindowTitle(rawValue: value.lowercased()) == nil {
             unreadable.append("window-title = \(value)")
+        }
+
+        if let value = string("workspace-title"), WorkspaceTitle(rawValue: value.lowercased()) == nil {
+            unreadable.append("workspace-title = \(value)")
         }
 
         if let value = string("mouse-scroll-multiplier"), ScrollMultiplier(value) == nil {

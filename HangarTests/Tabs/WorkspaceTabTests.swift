@@ -3,6 +3,7 @@
 //  HangarTests
 //
 
+import Foundation
 import Testing
 @testable import Hangar
 
@@ -91,5 +92,22 @@ struct WorkspaceTabTests {
         let tab = WorkspaceTab(id: tabID(1), status: ProgramStatus(program: "codex", activity: .working))
 
         #expect(tab.signal == .working)
+    }
+
+    // MARK: Directory name
+
+    @Test func directoryNameIsTheLastPartOfTheDirectory() {
+        let tab = WorkspaceTab(id: tabID(1), directory: "/Users/me/MyProjects/hangar/Hangar/Tabs")
+
+        #expect(tab.directoryName == "Tabs")
+    }
+
+    @Test func directoryNameOfTheHomeDirectoryIsATilde() {
+        #expect(WorkspaceTab(id: tabID(1), directory: NSHomeDirectory()).directoryName == "~")
+        #expect(WorkspaceTab(id: tabID(1)).directoryName == "~")
+    }
+
+    @Test func directoryNameOfTheRootIsASlash() {
+        #expect(WorkspaceTab(id: tabID(1), directory: "/").directoryName == "/")
     }
 }

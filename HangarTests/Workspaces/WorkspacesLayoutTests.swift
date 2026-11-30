@@ -65,7 +65,7 @@ struct WorkspacesLayoutTests {
 
         #expect(state.workspaces.map(\.id) == [2, 5])
         #expect(state.workspaces.map(\.name) == ["Build server", nil])
-        #expect(state.workspaces.map(\.displayName) == ["Build server", "Workspace 5"])
+        #expect(state.workspaces.map { $0.displayName(following: .tab) } == ["Build server", "Deploy"])
     }
 
     @Test func savedTabsComeBackInOrderWithTheirNames() {
