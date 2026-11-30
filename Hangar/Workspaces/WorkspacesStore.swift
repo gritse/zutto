@@ -28,7 +28,8 @@ final class WorkspacesStore {
     private let ghosttyImporter: any GhosttyConfigImporting
     private let claudeSessions: ClaudeSessionTracker
     private let claudeImports: ClaudeImportLister
-    private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Layout")
+    private let layoutLogger = Logger(subsystem: "com.secfolder.Hangar", category: "Layout")
+    private let ghosttyImportLogger = Logger(subsystem: "com.secfolder.Hangar", category: "GhosttyImport")
 
     /// Creating a store starts nothing: the window brings its workspaces back when it appears.
     ///
@@ -231,7 +232,7 @@ final class WorkspacesStore {
 
             send(.layoutLoaded(layout))
         } catch {
-            logger.error("\(error.message, privacy: .public)")
+            layoutLogger.error("\(error.message, privacy: .public)")
 
             // A layout that must be left alone stops the saving. A damaged one was
             // moved out of the way, so the window starts a new one and saves it.
@@ -249,7 +250,7 @@ final class WorkspacesStore {
 
             send(.layoutSaved)
         } catch {
-            logger.error("\(error.message, privacy: .public)")
+            layoutLogger.error("\(error.message, privacy: .public)")
             send(.layoutSaveFailed(message: error.message))
         }
     }
@@ -260,7 +261,7 @@ final class WorkspacesStore {
 
             send(.ghosttyImport(.copied))
         } catch {
-            logger.error("\(error.message, privacy: .public)")
+            ghosttyImportLogger.error("\(error.message, privacy: .public)")
             send(.ghosttyImport(.failed(message: error.message)))
         }
     }
