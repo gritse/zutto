@@ -61,6 +61,12 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
         }
     }
 
+    /// The search that is open in the selected tab, with its find bar. Nil while that tab
+    /// has none, and without a selected tab.
+    var selectedSearch: TabSearch? {
+        tabs.first { $0.id == selectedTab }?.search
+    }
+
     /// Whether what the workspace is called is a directory with the path to it, which is
     /// told apart by its end: the person has not named the workspace, and its first tab
     /// has neither a name nor a terminal title to show.

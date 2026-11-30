@@ -38,6 +38,19 @@ Every command is also a menu item. The keys that type into the shell are not.
 
 ⌘Q quits the app as in every Mac app. It is not a Hangar command and cannot be moved here.
 
+## Finding text
+
+| Keys | What it does                                                      | Name in the config         |
+| ---- | ----------------------------------------------------------------- | -------------------------- |
+| ⌘F   | Show the find bar of the selected tab, or go back to its field    | `start_search`             |
+| ⌘G   | Go to the next match, starting over at the top after the last     | `navigate_search:next`     |
+| ⇧⌘G  | Go to the previous match                                          | `navigate_search:previous` |
+| ⌘E   | Search for the text that is selected in the terminal              | `search_selection`         |
+| ⇧⌘F  | Hide the find bar                                                 | `end_search`               |
+
+In the find bar's field, Return goes to the next match, ⇧Return to the previous one, and
+Esc hides the bar. Those three belong to the field and are not commands.
+
 ## Editing the line in the shell
 
 These keys type into the shell of the tab that has keyboard focus. They are the same as

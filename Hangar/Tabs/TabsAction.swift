@@ -73,6 +73,36 @@ nonisolated enum TabsAction: Equatable, Sendable {
     /// Clears the screen and the scrollback of the selected tab's terminal.
     case clearScreen
 
+    // MARK: Search
+
+    /// Opens the find bar of the selected tab, or gives it the keyboard again when it
+    /// is open already.
+    case startSearch
+
+    /// Closes the find bar of the selected tab, clears the match and gives the keyboard
+    /// back to the terminal.
+    case endSearch
+
+    /// The person changed the text in the tab's find bar. The terminal is searched as
+    /// they type.
+    case searchTextChanged(WorkspaceTab.ID, String)
+
+    /// Goes to the next or the previous match in the selected tab. Without a search
+    /// text it does nothing.
+    case navigateSearch(SearchDirection)
+
+    /// Searches the selected tab for the text that is selected in its terminal.
+    case searchSelection
+
+    /// The answer to "what is selected in the terminal?". With a selection, it becomes
+    /// the tab's search text, and the find bar opens if it was closed. Without one,
+    /// nothing happens.
+    case selectionRead(WorkspaceTab.ID, String?)
+
+    /// The terminal searched for `text` and says where the match it went to is among
+    /// all matches.
+    case searchMatched(WorkspaceTab.ID, text: String, SearchMatches)
+
     /// Whether the action is the person asking to close something, which is ignored
     /// while a close question is open.
     var isCloseRequest: Bool {

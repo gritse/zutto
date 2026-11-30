@@ -27,12 +27,17 @@ struct AppCommandTests {
         ("next_workspace", .nextWorkspace),
         ("previous_workspace", .previousWorkspace),
         ("reload_config", .reloadConfig),
+        ("start_search", .startSearch),
+        ("end_search", .endSearch),
+        ("search_selection", .searchSelection),
+        ("navigate_search:next", .navigateSearch(.next)),
+        ("navigate_search:previous", .navigateSearch(.previous)),
     ])
     func commandIsReadByItsConfigName(name: String, command: AppCommand) {
         #expect(AppCommand(configName: name) == command)
     }
 
-    @Test(arguments: ["", "newtab", "goto_tab", "goto_tab:", "goto_tab:0", "goto_tab:9", "goto_tab:two", "quit", "close_tab:", "close_tab:left", "close_tab:all"])
+    @Test(arguments: ["", "newtab", "goto_tab", "goto_tab:", "goto_tab:0", "goto_tab:9", "goto_tab:two", "quit", "close_tab:", "close_tab:left", "close_tab:all", "navigate_search", "navigate_search:latest", "search"])
     func unknownNameIsNoCommand(name: String) {
         #expect(AppCommand(configName: name) == nil)
     }
@@ -54,6 +59,11 @@ struct AppCommandTests {
         (.nextWorkspace, .selectNextWorkspace),
         (.previousWorkspace, .selectPreviousWorkspace),
         (.reloadConfig, .reloadConfig),
+        (.startSearch, .tabsOfSelectedWorkspace(.startSearch)),
+        (.endSearch, .tabsOfSelectedWorkspace(.endSearch)),
+        (.searchSelection, .tabsOfSelectedWorkspace(.searchSelection)),
+        (.navigateSearch(.next), .tabsOfSelectedWorkspace(.navigateSearch(.next))),
+        (.navigateSearch(.previous), .tabsOfSelectedWorkspace(.navigateSearch(.previous))),
     ])
     func commandSendsItsAction(command: AppCommand, action: WorkspacesAction) {
         #expect(command.action == action)
@@ -117,6 +127,36 @@ struct AppCommandTests {
         #expect(!AppCommand.closeTabsToTheRight.isEnabled(in: lastSelected))
         #expect(!AppCommand.closeTabsToTheRight.isEnabled(in: makeState(tabs: 1)))
         #expect(!AppCommand.closeTabsToTheRight.isEnabled(in: makeState(tabs: 0)))
+    }
+
+    @Test(arguments: [AppCommand.startSearch, .searchSelection])
+    func startingASearchNeedsASelectedTab(command: AppCommand) {
+        #expect(command.isEnabled(in: makeState(tabs: 1)))
+        #expect(!command.isEnabled(in: makeState(tabs: 0)))
+    }
+
+    @Test func hidingTheFindBarNeedsOneThatIsOpen() {
+        var searching = makeState(tabs: 1)
+
+        searching.workspaces[0].tabs[0].search = TabSearch()
+
+        #expect(AppCommand.endSearch.isEnabled(in: searching))
+        #expect(!AppCommand.endSearch.isEnabled(in: makeState(tabs: 1)))
+    }
+
+    @Test(arguments: [AppCommand.navigateSearch(.next), .navigateSearch(.previous)])
+    func goingThroughMatchesNeedsASearchText(command: AppCommand) {
+        var searching = makeState(tabs: 1)
+
+        searching.workspaces[0].tabs[0].search = TabSearch(text: "error")
+
+        var empty = makeState(tabs: 1)
+
+        empty.workspaces[0].tabs[0].search = TabSearch()
+
+        #expect(command.isEnabled(in: searching))
+        #expect(!command.isEnabled(in: empty))
+        #expect(!command.isEnabled(in: makeState(tabs: 1)))
     }
 
     @Test func lastTabNeedsATab() {

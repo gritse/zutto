@@ -38,6 +38,10 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
     /// tab, and until its session has been found.
     var claudeSession: ClaudeSession?
 
+    /// The search that is open in the tab, with its find bar. Nil while the tab has none.
+    /// It is not kept between launches.
+    var search: TabSearch?
+
     /// Whether Claude Code is running in the tab's terminal, going by what the program
     /// there reports about itself.
     var isRunningClaudeCode: Bool {

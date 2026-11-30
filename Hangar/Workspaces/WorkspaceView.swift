@@ -5,7 +5,8 @@
 
 import SwiftUI
 
-/// The content of one workspace: its tab strip and the terminal of the selected tab below it.
+/// The content of one workspace: its tab strip, the find bar of the selected tab while a
+/// search is open in it, and that tab's terminal below.
 struct WorkspaceView: View {
     let workspace: Workspace
 
@@ -29,6 +30,17 @@ struct WorkspaceView: View {
                     keybindings: config.keybindings,
                     send: send
                 )
+            }
+
+            if let tab = workspace.selectedTab, let search = workspace.selectedSearch {
+                FindBar(
+                    search: search,
+                    changeText: { send(.searchTextChanged(tab, $0)) },
+                    navigate: { send(.navigateSearch($0)) },
+                    end: { send(.endSearch) }
+                )
+                // A bar of its own for each tab, so that one tab's text is not typed into another's.
+                .id(tab)
             }
 
             if workspace.tabs.isEmpty {

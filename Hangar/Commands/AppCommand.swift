@@ -34,6 +34,18 @@ nonisolated enum AppCommand: Hashable, Sendable {
     case previousWorkspace
     case reloadConfig
 
+    /// Opens the find bar of the selected tab.
+    case startSearch
+
+    /// Closes it.
+    case endSearch
+
+    /// Searches for the text that is selected in the terminal.
+    case searchSelection
+
+    /// Goes to the next or the previous match.
+    case navigateSearch(SearchDirection)
+
     /// The positions that have a command of their own. The ninth key selects the last
     /// tab, as in other tabbed Mac apps.
     static let tabPositions = 1...8
@@ -78,6 +90,11 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "next_workspace": .nextWorkspace,
         "previous_workspace": .previousWorkspace,
         "reload_config": .reloadConfig,
+        "start_search": .startSearch,
+        "end_search": .endSearch,
+        "search_selection": .searchSelection,
+        "navigate_search:next": .navigateSearch(.next),
+        "navigate_search:previous": .navigateSearch(.previous),
     ]
 
     /// What the menu item is called.
@@ -99,6 +116,11 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .nextWorkspace: "Select Next Workspace"
         case .previousWorkspace: "Select Previous Workspace"
         case .reloadConfig: "Reload Configuration"
+        case .startSearch: "Find…"
+        case .endSearch: "Hide Find Bar"
+        case .searchSelection: "Use Selection for Find"
+        case .navigateSearch(.previous): "Find Previous"
+        case .navigateSearch: "Find Next"
         }
     }
 
@@ -121,6 +143,10 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .nextWorkspace: .selectNextWorkspace
         case .previousWorkspace: .selectPreviousWorkspace
         case .reloadConfig: .reloadConfig
+        case .startSearch: .tabsOfSelectedWorkspace(.startSearch)
+        case .endSearch: .tabsOfSelectedWorkspace(.endSearch)
+        case .searchSelection: .tabsOfSelectedWorkspace(.searchSelection)
+        case .navigateSearch(let direction): .tabsOfSelectedWorkspace(.navigateSearch(direction))
         }
     }
 
@@ -140,6 +166,9 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .goToTab(let position): tabs.count >= position
         case .lastTab: !tabs.isEmpty
         case .nextWorkspace, .previousWorkspace: state.workspaces.count > 1
+        case .startSearch, .searchSelection: selected != nil
+        case .endSearch: state.selectedWorkspace?.selectedSearch != nil
+        case .navigateSearch: state.selectedWorkspace?.selectedSearch?.text.isEmpty == false
         }
     }
 }

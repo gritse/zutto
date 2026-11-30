@@ -32,6 +32,16 @@ nonisolated enum TabsEffect: Equatable, Sendable {
     /// Enter a command in the tab's shell, once the shell shows its first prompt.
     case enterCommand(WorkspaceTab.ID, String)
 
+    /// Search the tab's terminal for the text and go to a match: select it and scroll
+    /// it into view. The answer comes back as `searchMatched`.
+    case search(WorkspaceTab.ID, text: String, isCaseSensitive: Bool, SearchDirection)
+
+    /// Forget the search in the tab's terminal and take the selection off its match.
+    case clearSearch(WorkspaceTab.ID)
+
+    /// Find out what is selected in the tab's terminal, to search for it.
+    case readSelection(WorkspaceTab.ID)
+
     /// Give keyboard focus to the tab's terminal.
     case focusTerminal(WorkspaceTab.ID)
 

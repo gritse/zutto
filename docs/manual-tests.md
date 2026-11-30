@@ -321,6 +321,26 @@ Renaming happens in a small popover with one text field.
 | R-17 | Open a tab's rename popover, type something, press Escape.                         | The popover closes and the tab's label is unchanged.                                         |
 | R-18 | Open a rename popover for one tab, then right-click another tab and choose "Rename…". | Only one popover is open, for the second tab.                                             |
 
+## Finding text
+
+⌘F finds text in the selected tab's terminal, on screen and in the scrollback. For these
+cases, fill a tab first: `for i in $(seq 1 120); do echo line $i apple; done; echo Apple pie; echo banana`.
+
+| ID   | Steps                                                                 | Expected                                                                                      |
+|------|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| F-1  | Press ⌘F.                                                             | A find bar appears along the top of the terminal, like the system's: a field with a magnifying glass, two arrows and "Done". The field has the keyboard. |
+| F-2  | Type `apple`.                                                         | The search runs as you type. The newest match, in "Apple pie", is selected in the terminal, and the field reads "123 of 123". No other match is marked. |
+| F-3  | Press Return, then ⇧Return. Then ⌘G and ⇧⌘G.                          | Return and ⌘G go to the next match: from the last one to the first, at the top of the scrollback, which scrolls into view ("1 of 123"). ⇧Return and ⇧⌘G go back. The arrows in the bar do the same. |
+| F-4  | Replace the text with `Apple`.                                        | "2 of 2": with a capital letter the search tells upper and lower case apart. `apple` ignored case. |
+| F-5  | Replace the text with `zebra`.                                        | "Not found", and nothing is selected in the terminal.                                         |
+| F-6  | Press Esc in the field. Open the bar again and click "Done". Open it again and press ⇧⌘F. | Each one hides the bar, takes the selection off the match, and gives the keyboard back to the terminal: what you type next goes to the shell. |
+| F-7  | Double-click `banana` in the terminal and press ⌘E.                   | The bar opens with `banana` as its text and "2 of 2". With nothing selected, ⌘E does nothing. |
+| F-8  | With the bar open and a text in it, press ⌘T. Then go back to the first tab. | The new tab has no find bar. The first tab still has its bar and its text.              |
+| F-9  | With the bar open, click in the terminal and press ⌘F.                | The field has the keyboard again, and the text is still there.                                |
+| F-10 | Open the Edit menu.                                                   | It has a "Find" submenu: "Find… ⌘F", "Find Next ⌘G", "Find Previous ⇧⌘G", "Use Selection for Find ⌘E" and "Hide Find Bar ⇧⌘F". Items that would do nothing are greyed out. |
+| F-11 | Add `keybind = cmd+alt+f=start_search` to the config and press ⇧⌘,.   | ⌥⌘F opens the bar, the menu shows it, and ⌘F goes to the program in the terminal.             |
+| F-12 | With a search open, run a command that prints more matches.           | The counter keeps its number until the next keystroke in the field or the next ⌘G.            |
+
 ## Closing while something is running
 
 Closing a tab or a workspace, or quitting the app, asks first when a shell in it is
@@ -694,3 +714,4 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 | 2026-11-30 | T-12, T-14, T-30 to T-34 | 7 of 7 | none | Run by Claude through computer use in the VM (macOS 27.2), scratch scheme, while doing #30. T-30 with 14 and with 30 tabs in a window 1100 points wide. T-31 with the wheel sideways. T-32 with ⌘1, ⌘5, ⌘8, ⌘9 and ⇧⌘]. T-12 and the drag of T-34 with five tabs: tab 2 dropped behind tab 3, read back from `layout.json`; the same drag was made on the strip before the change, with the same result. A drag of the selected tab over several places did not move it in either version when made by the tool. T-35 was not run. |
 | 2026-11-30 | T-36, T-37 | 2 of 2 | none | Run by Claude through computer use in the VM, scratch scheme, while fixing #46. T-36 with three tabs in `/private/tmp/hangar-demo/build`: before the fix, in a window 984 points wide, tab 1 showed ⌘1 and tabs 2 and 3 showed nothing; after it none of the three shows a hint at that width, and all three do at 1024 points. The cause was the font: "⌘1" is 17.8 points wide and "⌘2" to "⌘9" are 19.2 to 20.2. T-37 with 14 tabs in a window of 984 points, the widest this screen has: tabs 1 to 8 showed their hints. |
 | 2026-11-30 | W-24 to W-29 | 6 of 6 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #51. W-29 with an orange hammer: `layout.json` held `"icon" : "hammer"` and `"color" : "orange"`, and the row had both after a relaunch. W-30 was not run on screen; which icon a workspace shows while Claude Code runs has unit tests. |
+| 2026-11-30 | Finding text (F-1 to F-8, F-10) | 9 of 9 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #52. F-3 with Return, ⇧Return, ⌘G and ⇧⌘G, and with `line 7`: 11 of 11, then 1 of 11 at the top of the scrollback, then 11 and 10. F-6 with "Done" and ⇧⌘F; Esc was not pressed, because the tool's Escape did not reach the app in an earlier run. F-10 read from the menu bar through accessibility. F-9, F-11 and F-12 were not run on screen. |

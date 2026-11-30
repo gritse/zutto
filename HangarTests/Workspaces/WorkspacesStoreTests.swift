@@ -882,6 +882,94 @@ struct WorkspacesStoreTests {
         #expect(relaunchedSessions.startDirectories == [tabID(1, 1): "/Users/me/src"])
     }
 
+    // MARK: Search
+
+    @Test func typingInTheFindBarSearchesTheTerminalAndShowsWhereTheMatchIs() {
+        store.send(.windowAppeared)
+        sessions.searchMatches = SearchMatches(index: 2, total: 14)
+
+        store.send(AppCommand.startSearch.action)
+        store.send(.tabs(.searchTextChanged(tabID(1, 1), "Error"), in: 1))
+
+        #expect(sessions.calls.last == .search(tabID(1, 1), text: "Error", isCaseSensitive: true, .latest))
+        #expect(store.state.workspaces[0].tabs[0].search == TabSearch(text: "Error", matches: SearchMatches(index: 2, total: 14)))
+    }
+
+    @Test func findNextAndPreviousAskTheTerminalAndUpdateTheCounter() {
+        store.send(.windowAppeared)
+        store.send(AppCommand.startSearch.action)
+        store.send(.tabs(.searchTextChanged(tabID(1, 1), "error"), in: 1))
+
+        sessions.searchMatches = SearchMatches(index: 3, total: 14)
+        store.send(AppCommand.navigateSearch(.next).action)
+
+        #expect(sessions.calls.last == .search(tabID(1, 1), text: "error", isCaseSensitive: false, .next))
+        #expect(store.state.workspaces[0].tabs[0].search?.matches == SearchMatches(index: 3, total: 14))
+
+        sessions.searchMatches = SearchMatches(index: 2, total: 14)
+        store.send(AppCommand.navigateSearch(.previous).action)
+
+        #expect(sessions.calls.last == .search(tabID(1, 1), text: "error", isCaseSensitive: false, .previous))
+        #expect(store.state.workspaces[0].tabs[0].search?.matches == SearchMatches(index: 2, total: 14))
+    }
+
+    @Test func hidingTheFindBarClearsTheTerminalsSearchAndGivesItTheKeyboard() {
+        store.send(.windowAppeared)
+        store.send(AppCommand.startSearch.action)
+        store.send(.tabs(.searchTextChanged(tabID(1, 1), "error"), in: 1))
+
+        store.send(AppCommand.endSearch.action)
+
+        #expect(sessions.calls.suffix(2) == [.clearSearch(tabID(1, 1)), .focus(tabID(1, 1))])
+        #expect(store.state.workspaces[0].tabs[0].search == nil)
+    }
+
+    @Test func usingTheSelectionSearchesForWhatIsSelectedInTheTerminal() {
+        store.send(.windowAppeared)
+        sessions.selections[tabID(1, 1)] = "banana"
+        sessions.searchMatches = SearchMatches(index: 1, total: 2)
+
+        store.send(AppCommand.searchSelection.action)
+
+        #expect(sessions.calls.last == .search(tabID(1, 1), text: "banana", isCaseSensitive: false, .latest))
+        #expect(store.state.workspaces[0].tabs[0].search == TabSearch(text: "banana", matches: SearchMatches(index: 1, total: 2)))
+    }
+
+    @Test func usingTheSelectionWithoutOneDoesNothing() {
+        store.send(.windowAppeared)
+
+        let before = sessions.calls
+
+        store.send(AppCommand.searchSelection.action)
+
+        #expect(sessions.calls == before)
+        #expect(store.state.workspaces[0].tabs[0].search == nil)
+    }
+
+    @Test func searchStaysWithTheTabItWasOpenedIn() {
+        store.send(.windowAppeared)
+        store.send(AppCommand.startSearch.action)
+        store.send(.tabs(.searchTextChanged(tabID(1, 1), "error"), in: 1))
+        store.send(.newTab)
+
+        #expect(store.state.workspaces[0].selectedSearch == nil)
+
+        store.send(.tabs(.selectTab(tabID(1, 1)), in: 1))
+
+        #expect(store.state.workspaces[0].selectedSearch?.text == "error")
+    }
+
+    @Test func searchingSchedulesNoSaveOfTheLayout() {
+        store.send(.windowAppeared)
+        layoutSaves.holdsSaves = true
+
+        store.send(AppCommand.startSearch.action)
+        store.send(.tabs(.searchTextChanged(tabID(1, 1), "error"), in: 1))
+        store.send(AppCommand.endSearch.action)
+
+        #expect(!layoutSaves.isPending)
+    }
+
     // MARK: Renaming
 
     @Test func renamingGoesIntoTheState() {

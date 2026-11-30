@@ -15,6 +15,8 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         case clear(WorkspaceTab.ID)
         case enter(WorkspaceTab.ID, command: String)
         case showExitMessage(WorkspaceTab.ID, code: Int32?)
+        case search(WorkspaceTab.ID, text: String, isCaseSensitive: Bool, SearchDirection)
+        case clearSearch(WorkspaceTab.ID)
     }
 
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
@@ -32,6 +34,13 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     /// The directory each tab's shell pretends to be in. A tab that is not listed is unknown.
     var directories: [WorkspaceTab.ID: String] = [:]
+
+    /// What a search in any tab pretends to find.
+    var searchMatches = SearchMatches(index: 0, total: 0)
+
+    /// The text each tab's terminal pretends to have selected. A tab that is not listed
+    /// has no selection.
+    var selections: [WorkspaceTab.ID: String] = [:]
 
     func start(_ tab: WorkspaceTab.ID, config: Config, directory: String?) {
         calls.append(.start(tab, directory: directory))
@@ -55,6 +64,25 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     func enter(_ command: String, in tab: WorkspaceTab.ID) {
         calls.append(.enter(tab, command: command))
+    }
+
+    func search(
+        for text: String,
+        isCaseSensitive: Bool,
+        _ direction: SearchDirection,
+        in tab: WorkspaceTab.ID
+    ) -> SearchMatches {
+        calls.append(.search(tab, text: text, isCaseSensitive: isCaseSensitive, direction))
+
+        return searchMatches
+    }
+
+    func clearSearch(in tab: WorkspaceTab.ID) {
+        calls.append(.clearSearch(tab))
+    }
+
+    func selectedText(in tab: WorkspaceTab.ID) -> String? {
+        selections[tab]
     }
 
     func showExitMessage(in tab: WorkspaceTab.ID, code: Int32?) {

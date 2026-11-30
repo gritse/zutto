@@ -44,6 +44,23 @@ final class TerminalSessions: TerminalSessionManaging {
         sessions[tab]?.clear()
     }
 
+    func search(
+        for text: String,
+        isCaseSensitive: Bool,
+        _ direction: SearchDirection,
+        in tab: WorkspaceTab.ID
+    ) -> SearchMatches {
+        sessions[tab]?.search(for: text, isCaseSensitive: isCaseSensitive, direction) ?? SearchMatches(index: 0, total: 0)
+    }
+
+    func clearSearch(in tab: WorkspaceTab.ID) {
+        sessions[tab]?.clearSearch()
+    }
+
+    func selectedText(in tab: WorkspaceTab.ID) -> String? {
+        sessions[tab]?.selectedText
+    }
+
     func enter(_ command: String, in tab: WorkspaceTab.ID) {
         sessions[tab]?.enter(command)
     }

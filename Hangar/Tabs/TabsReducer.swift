@@ -132,6 +132,10 @@ nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: 
 
         return [.focusTerminal(tab)]
 
+    case .startSearch, .endSearch, .searchTextChanged, .navigateSearch, .searchSelection, .selectionRead,
+         .searchMatched:
+        return searchReduce(workspace: &workspace, action: action)
+
     case .clearScreen:
         guard let tab = workspace.selectedTab else {
             return []

@@ -550,7 +550,7 @@ private nonisolated func effect(for effect: TabsEffect) -> WorkspacesEffect {
         .checkRunningProcesses(.tabs(tabs, keeping: kept), tabs: tabs)
 
     case .startSession, .endSession, .focusTerminal, .clearScreen, .showExitMessage, .checkDirectoryForNewTab,
-         .findClaudeSession, .checkClaudeSession, .enterCommand:
+         .findClaudeSession, .checkClaudeSession, .enterCommand, .search, .clearSearch, .readSelection:
         .tabs(effect)
     }
 }

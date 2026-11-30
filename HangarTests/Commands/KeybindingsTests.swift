@@ -278,4 +278,23 @@ struct KeybindingsTests {
         #expect(Keybindings()[.closeOtherTabs] == nil)
         #expect(Keybindings()[.closeTabsToTheRight] == nil)
     }
+
+    @Test func searchIsOnTheSystemsFindKeys() {
+        let keybindings = Keybindings()
+
+        #expect(keybindings[.startSearch] == KeyStroke(trigger: "cmd+f"))
+        #expect(keybindings[.endSearch] == KeyStroke(trigger: "cmd+shift+f"))
+        #expect(keybindings[.searchSelection] == KeyStroke(trigger: "cmd+e"))
+        #expect(keybindings[.navigateSearch(.next)] == KeyStroke(trigger: "cmd+g"))
+        #expect(keybindings[.navigateSearch(.previous)] == KeyStroke(trigger: "cmd+shift+g"))
+        #expect(keybindings.unreadable.isEmpty)
+    }
+
+    @Test func searchCommandsCanBeMovedToOtherKeys() {
+        let keybindings = Keybindings(lines: ["cmd+alt+f=start_search", "cmd+]=navigate_search:next"])
+
+        #expect(keybindings[.startSearch] == KeyStroke(trigger: "cmd+alt+f"))
+        #expect(keybindings[.navigateSearch(.next)] == KeyStroke(trigger: "cmd+]"))
+        #expect(keybindings[.navigateSearch(.previous)] == KeyStroke(trigger: "cmd+shift+g"))
+    }
 }
