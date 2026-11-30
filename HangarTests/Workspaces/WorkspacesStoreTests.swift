@@ -957,6 +957,33 @@ struct WorkspacesStoreTests {
         #expect(store.state.workspaces[0].tabs[0].search == TabSearch(text: "Error", matches: SearchMatches(index: 2, total: 14)))
     }
 
+    @Test func searchTextPropertyReadsAndWritesTheSearchOfItsTab() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+        store.send(.tabs(.search(.start, in: tabID(1, 1)), in: 1))
+
+        store[searchTextOf: tabID(1, 1)] = "error"
+
+        #expect(sessions.calls.last == .search(tabID(1, 1), text: "error", isCaseSensitive: false, .latest))
+        #expect(store[searchTextOf: tabID(1, 1)] == "error")
+
+        // The other tab has no find bar, and no tab has no text.
+        #expect(store[searchTextOf: tabID(1, 2)] == "")
+        #expect(store[searchTextOf: nil] == "")
+    }
+
+    @Test func searchTextWrittenForATabWithoutAFindBarChangesNothing() {
+        store.send(.windowAppeared)
+
+        let before = (store.state, sessions.calls)
+
+        store[searchTextOf: tabID(1, 1)] = "error"
+        store[searchTextOf: nil] = "error"
+
+        #expect(store.state == before.0)
+        #expect(sessions.calls == before.1)
+    }
+
     @Test func findNextAndPreviousAskTheTerminalAndUpdateTheCounter() {
         store.send(.windowAppeared)
         store.send(AppCommand.startSearch.action)

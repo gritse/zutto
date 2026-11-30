@@ -91,6 +91,11 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
         allTabs.first { $0.id == tab }?.directory
     }
 
+    /// The text in the find bar of a tab. Empty while the tab has no find bar.
+    func searchText(of tab: WorkspaceTab.ID) -> String {
+        workspaces[id: tab.workspace]?.tabs[id: tab]?.search?.text ?? ""
+    }
+
     /// Where the selected workspace sits in `workspaces`.
     var selectedIndex: Int? {
         workspaces.firstIndex { $0.id == selection }

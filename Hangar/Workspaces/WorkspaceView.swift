@@ -18,6 +18,9 @@ struct WorkspaceView: View {
     /// Whether the tab strip shows. Without it the terminal starts right below the title bar.
     var showsTabStrip = true
 
+    /// The text in the find bar of the selected tab, where the store keeps it.
+    @Binding var searchText: String
+
     let send: (TabsAction) -> Void
 
     var body: some View {
@@ -35,7 +38,7 @@ struct WorkspaceView: View {
             if let tab = workspace.selectedTab, let search = workspace.selectedSearch {
                 FindBar(
                     search: search,
-                    changeText: { send(.search(.textChanged($0), in: tab)) },
+                    text: $searchText,
                     navigate: { send(.search(.navigate($0), in: tab)) },
                     end: { send(.search(.end, in: tab)) }
                 )
@@ -75,8 +78,14 @@ struct WorkspaceView: View {
 }
 
 #Preview("With tabs") {
-    WorkspaceView(workspace: .sample(tabs: [1, 2], selected: 2), terminal: nil, config: Config(), send: { _ in })
-        .frame(width: 500, height: 300)
+    WorkspaceView(
+        workspace: .sample(tabs: [1, 2], selected: 2),
+        terminal: nil,
+        config: Config(),
+        searchText: .constant(""),
+        send: { _ in }
+    )
+    .frame(width: 500, height: 300)
 }
 
 #Preview("Without the tab strip") {
@@ -85,12 +94,13 @@ struct WorkspaceView: View {
         terminal: nil,
         config: Config(),
         showsTabStrip: false,
+        searchText: .constant(""),
         send: { _ in }
     )
     .frame(width: 500, height: 300)
 }
 
 #Preview("Empty") {
-    WorkspaceView(workspace: .sample(), terminal: nil, config: Config(), send: { _ in })
+    WorkspaceView(workspace: .sample(), terminal: nil, config: Config(), searchText: .constant(""), send: { _ in })
         .frame(width: 500, height: 300)
 }

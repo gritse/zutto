@@ -28,7 +28,8 @@ struct WindowView: View {
                     workspace: workspace,
                     terminal: store.selectedTerminal,
                     config: store.state.config,
-                    showsTabStrip: store.state.showsTabStrip
+                    showsTabStrip: store.state.showsTabStrip,
+                    searchText: $store[searchTextOf: workspace.selectedTab]
                 ) { action in
                     store.send(.tabs(action, in: workspace.id))
                 }

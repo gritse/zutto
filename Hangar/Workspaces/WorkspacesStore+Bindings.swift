@@ -27,6 +27,19 @@ extension WorkspacesStore {
         }
     }
 
+    /// The text in the find bar of a tab. Writing it searches the tab's terminal. For a
+    /// tab without a find bar, and for no tab, it is empty and writing it does nothing.
+    subscript(searchTextOf tab: WorkspaceTab.ID?) -> String {
+        get {
+            tab.map(state.searchText(of:)) ?? ""
+        }
+        set {
+            if let tab {
+                send(.tabs(.search(.textChanged(newValue), in: tab), in: tab.workspace))
+            }
+        }
+    }
+
     /// Whether the window is asking whether to copy the person's Ghostty settings.
     /// Dismissing the question declines.
     var isOfferingGhosttyImport: Bool {

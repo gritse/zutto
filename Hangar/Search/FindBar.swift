@@ -14,28 +14,14 @@ struct FindBar: View {
     /// The search of the tab, which the reducer keeps.
     let search: TabSearch
 
-    let changeText: (String) -> Void
+    /// The tab's search text, where the store keeps it. Typing changes it there, and it
+    /// can change without typing, when the selection is taken as the search text.
+    @Binding var text: String
+
     let navigate: (SearchDirection) -> Void
     let end: () -> Void
 
-    /// What the field shows. It follows the tab's search text, which can change without
-    /// typing, when the selection is taken as the search text.
-    @State private var text: String
-
     @FocusState private var isFocused: Bool
-
-    init(
-        search: TabSearch,
-        changeText: @escaping (String) -> Void,
-        navigate: @escaping (SearchDirection) -> Void,
-        end: @escaping () -> Void
-    ) {
-        self.search = search
-        self.changeText = changeText
-        self.navigate = navigate
-        self.end = end
-        text = search.text
-    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -66,12 +52,6 @@ struct FindBar: View {
         .overlay(alignment: .bottom) {
             Divider()
         }
-        .onChange(of: text) {
-            changeText(text)
-        }
-        .onChange(of: search.text) {
-            text = search.text
-        }
         .onChange(of: search.focusRequests, initial: true) {
             isFocused = true
         }
@@ -81,7 +61,7 @@ struct FindBar: View {
 #Preview("Found") {
     FindBar(
         search: TabSearch(text: "error", matches: SearchMatches(index: 2, total: 14)),
-        changeText: { _ in },
+        text: .constant("error"),
         navigate: { _ in },
         end: {}
     )
@@ -91,7 +71,7 @@ struct FindBar: View {
 #Preview("Not found") {
     FindBar(
         search: TabSearch(text: "zebra", matches: SearchMatches(index: 0, total: 0)),
-        changeText: { _ in },
+        text: .constant("zebra"),
         navigate: { _ in },
         end: {}
     )
@@ -99,6 +79,6 @@ struct FindBar: View {
 }
 
 #Preview("Empty") {
-    FindBar(search: TabSearch(), changeText: { _ in }, navigate: { _ in }, end: {})
+    FindBar(search: TabSearch(), text: .constant(""), navigate: { _ in }, end: {})
         .frame(width: 520)
 }
