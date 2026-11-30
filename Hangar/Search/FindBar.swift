@@ -55,7 +55,7 @@ struct FindBar: View {
                 }
                 .onExitCommand(perform: end)
 
-            FindNavigationButtons(isEnabled: !search.text.isEmpty, navigate: navigate)
+            FindNavigationButtons(isEnabled: search.canNavigate, navigate: navigate)
 
             Button("Done", action: end)
         }

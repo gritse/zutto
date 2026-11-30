@@ -175,7 +175,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .nextWorkspace, .previousWorkspace: state.workspaces.count > 1
         case .startSearch, .searchSelection: selected != nil
         case .endSearch: state.selectedWorkspace?.selectedSearch != nil
-        case .navigateSearch: state.selectedWorkspace?.selectedSearch?.text.isEmpty == false
+        case .navigateSearch: state.selectedWorkspace?.selectedSearch?.canNavigate == true
         }
     }
 }

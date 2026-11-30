@@ -109,6 +109,11 @@ struct SearchReducerTests {
         expect(.navigate(.next), on: &search)
     }
 
+    @Test func thereIsSomethingToGoToOnlyWithASearchText() {
+        #expect(TabSearch(text: "error").canNavigate)
+        #expect(!TabSearch().canNavigate)
+    }
+
     // MARK: The counter
 
     @Test func answerFromTheTerminalSetsTheCounter() {

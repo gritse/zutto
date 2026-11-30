@@ -39,7 +39,7 @@ nonisolated func searchReduce(search: inout TabSearch?, action: SearchAction) ->
         return find(text, in: &search)
 
     case .navigate(let direction):
-        guard let search, !search.text.isEmpty else {
+        guard let search, search.canNavigate else {
             return []
         }
 
