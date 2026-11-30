@@ -12,6 +12,7 @@ extension WorkspacesStore {
             configLoader: FixedConfigLoader(),
             layoutStore: InMemoryLayoutStore(),
             sounds: FakeSoundPlayer(),
+            closeQuestions: FakeCloseQuestions(),
             claudeSessions: FakeClaudeSessionListing()
         )
 

@@ -13,6 +13,7 @@ struct WorkspacesStoreTests {
     private let sessions = FakeTerminalSessions()
     private let layouts = InMemoryLayoutStore()
     private let sounds = FakeSoundPlayer()
+    private let questions = FakeCloseQuestions()
     private let config = Config(values: ["font-size": ["18"]])
     private let store: WorkspacesStore
 
@@ -22,6 +23,7 @@ struct WorkspacesStoreTests {
             configLoader: FixedConfigLoader(config: config),
             layoutStore: layouts,
             sounds: sounds,
+            closeQuestions: questions,
             claudeSessions: FakeClaudeSessionListing()
         )
     }
@@ -205,7 +207,8 @@ struct WorkspacesStoreTests {
 
         #expect(store.state.workspaces[0].tabs.map(\.id) == [tabID(1, 1)])
         #expect(sessions.running == [tabID(1, 1)])
-        #expect(!store.isConfirmingClose)
+        #expect(store.state.closeConfirmation == nil)
+        #expect(questions.calls.isEmpty)
     }
 
     @Test func askingToCloseABusyTabAsksFirst() {
@@ -215,8 +218,11 @@ struct WorkspacesStoreTests {
         store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
 
         #expect(store.state.workspaces[0].tabs.count == 1)
+        let question = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
+
         #expect(sessions.running == [tabID(1, 1)])
-        #expect(store.state.closeConfirmation == CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"]))
+        #expect(store.state.closeConfirmation == question)
+        #expect(questions.calls == [.ask(question)])
     }
 
     @Test func commandWOnABusyTabAsksFirst() {
@@ -226,7 +232,7 @@ struct WorkspacesStoreTests {
         store.send(.closeTabOrWindow)
 
         #expect(store.state.workspaces[0].tabs.count == 1)
-        #expect(store.isConfirmingClose)
+        #expect(store.state.closeConfirmation?.target == .tab(tabID(1, 1)))
     }
 
     @Test func askingToCloseAnIdleWorkspaceClosesIt() {
@@ -274,7 +280,7 @@ struct WorkspacesStoreTests {
         #expect(store.state.closeConfirmation == CloseConfirmation(target: .workspace(2), processNames: ["claude"]))
     }
 
-    @Test func askingToCloseTheWindowQuitsWithoutAQuestionOfItsOwn() {
+    @Test func askingToCloseTheWindowAsksTheAppToQuit() {
         var quit = false
 
         store.quit = { quit = true }
@@ -283,7 +289,7 @@ struct WorkspacesStoreTests {
 
         store.send(.requestCloseWindow)
 
-        // The app asks about running processes once, when it is told to quit.
+        // The question follows when the app passes the request back as `quitRequested`.
         #expect(quit)
         #expect(store.state.closeConfirmation == nil)
     }
@@ -293,36 +299,132 @@ struct WorkspacesStoreTests {
         sessions.runningProcesses[tabID(1, 1)] = "claude"
         store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
 
-        store.send(.confirmClose)
+        questions.answer(true)
 
         #expect(store.state.workspaces[0].tabs.isEmpty)
         #expect(sessions.running.isEmpty)
-        #expect(!store.isConfirmingClose)
+        #expect(store.state.closeConfirmation == nil)
     }
 
-    @Test func dismissingTheQuestionKeepsEverything() {
+    @Test func answeringNoKeepsEverything() {
         store.send(.windowAppeared)
         sessions.runningProcesses[tabID(1, 1)] = "claude"
         store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
 
-        // What the alert does when it is dismissed.
-        store.isConfirmingClose = false
+        questions.answer(false)
 
         #expect(store.state.workspaces[0].tabs.count == 1)
         #expect(sessions.running == [tabID(1, 1)])
         #expect(store.state.closeConfirmation == nil)
     }
 
-    // MARK: What the app asks before quitting
+    @Test func secondCloseRequestWhileAQuestionIsOpenAsksNothingAndClosesNothing() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+        store.send(.addWorkspace)
+        sessions.runningProcesses[tabID(1, 1)] = "claude"
+        store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
 
-    @Test func runningProcessNamesCoverEveryTabInTheWindow() {
+        // ⌘W on the idle tab of workspace 2, ⌥⌘W and ⇧⌘W.
+        store.send(AppCommand.closeTab.action)
+        store.send(AppCommand.closeWorkspace.action)
+        store.send(AppCommand.closeWindow.action)
+
+        let question = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
+
+        #expect(questions.calls == [.ask(question)])
+        #expect(store.state.closeConfirmation == question)
+        #expect(sessions.running == [tabID(1, 1), tabID(1, 2), tabID(2, 1)])
+    }
+
+    @Test func tabThatClosesOnItsOwnTakesItsQuestionOffTheScreen() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+        sessions.runningProcesses[tabID(1, 1)] = "sleep"
+        store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
+
+        sessions.onEvent(tabID(1, 1), .exited(code: 0, ranFor: .seconds(60)))
+
+        let question = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["sleep"])
+
+        #expect(questions.calls == [.ask(question), .withdraw])
+        #expect(store.state.closeConfirmation == nil)
+    }
+
+    // MARK: Quitting
+
+    @Test func quittingWithNothingRunningQuitsAtOnce() {
+        store.send(.windowAppeared)
+
+        store.send(.quitRequested(isSystemShutdown: false))
+
+        #expect(store.state.quitReply == .now)
+        #expect(questions.calls.isEmpty)
+    }
+
+    @Test func quittingWithSomethingRunningAsksAboutEveryTabInTheWindow() {
         store.send(.windowAppeared)
         store.send(.newTab)
         store.send(.addWorkspace)
         sessions.runningProcesses[tabID(1, 2)] = "claude"
         sessions.runningProcesses[tabID(2, 1)] = "vim"
 
-        #expect(store.runningProcessNames == ["claude", "vim"])
+        store.send(.quitRequested(isSystemShutdown: false))
+
+        #expect(store.state.quitReply == .later)
+        #expect(questions.calls == [.ask(CloseConfirmation(target: .app, processNames: ["claude", "vim"]))])
+    }
+
+    @Test func answerToTheQuitQuestionReachesTheApp() {
+        var answers: [Bool] = []
+
+        store.answerQuit = { answers.append($0) }
+        store.send(.windowAppeared)
+        sessions.runningProcesses[tabID(1, 1)] = "claude"
+
+        store.send(.quitRequested(isSystemShutdown: false))
+        questions.answer(false)
+
+        #expect(answers == [false])
+        #expect(store.state.quitReply == .cancel)
+
+        store.send(.quitRequested(isSystemShutdown: false))
+        questions.answer(true)
+
+        #expect(answers == [false, true])
+        #expect(store.state.quitReply == .now)
+    }
+
+    @Test func quittingWithNothingRunningDoesNotAnswerAnAppThatIsNotWaiting() {
+        var answers: [Bool] = []
+
+        store.answerQuit = { answers.append($0) }
+        store.send(.windowAppeared)
+
+        store.send(.quitRequested(isSystemShutdown: false))
+
+        #expect(answers.isEmpty)
+    }
+
+    @Test func systemShutdownQuitsWithoutAskingWhateverIsRunning() {
+        store.send(.windowAppeared)
+        sessions.runningProcesses[tabID(1, 1)] = "claude"
+
+        store.send(.quitRequested(isSystemShutdown: true))
+
+        #expect(store.state.quitReply == .now)
+        #expect(questions.calls.isEmpty)
+    }
+
+    @Test func quittingWhileAnotherQuestionIsOpenIsIgnored() {
+        store.send(.windowAppeared)
+        sessions.runningProcesses[tabID(1, 1)] = "claude"
+        store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
+
+        store.send(.quitRequested(isSystemShutdown: false))
+
+        #expect(store.state.quitReply == .cancel)
+        #expect(questions.calls == [.ask(CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"]))])
     }
 
     // MARK: Saved layout
@@ -389,6 +491,7 @@ struct WorkspacesStoreTests {
             configLoader: FixedConfigLoader(),
             layoutStore: layouts,
             sounds: FakeSoundPlayer(),
+            closeQuestions: FakeCloseQuestions(),
             claudeSessions: FakeClaudeSessionListing()
         )
 
@@ -570,6 +673,7 @@ struct WorkspacesStoreTests {
             configLoader: FixedConfigLoader(),
             layoutStore: layouts,
             sounds: FakeSoundPlayer(),
+            closeQuestions: FakeCloseQuestions(),
             claudeSessions: FakeClaudeSessionListing()
         )
 
@@ -619,6 +723,7 @@ struct WorkspacesStoreTests {
             configLoader: FixedConfigLoader(config: Config(values: [key: [value]])),
             layoutStore: layouts,
             sounds: FakeSoundPlayer(),
+            closeQuestions: FakeCloseQuestions(),
             claudeSessions: FakeClaudeSessionListing()
         )
 
@@ -689,6 +794,7 @@ struct WorkspacesStoreTests {
             configLoader: loader,
             layoutStore: layouts,
             sounds: FakeSoundPlayer(),
+            closeQuestions: FakeCloseQuestions(),
             claudeSessions: FakeClaudeSessionListing()
         )
 
@@ -724,6 +830,7 @@ struct WorkspacesStoreTests {
             configLoader: FixedConfigLoader(),
             layoutStore: layouts,
             sounds: FakeSoundPlayer(),
+            closeQuestions: FakeCloseQuestions(),
             claudeSessions: FakeClaudeSessionListing()
         )
 

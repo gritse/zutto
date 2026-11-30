@@ -581,7 +581,7 @@ struct WorkspacesReducerTests {
         #expect(effects.isEmpty)
     }
 
-    @Test func askingToCloseTheWindowQuitsAndLeavesTheAskingToTheApp() {
+    @Test func askingToCloseTheWindowAsksTheAppToQuit() {
         var state = makeStateWithTwoTabs()
         let before = state
 
@@ -624,9 +624,11 @@ struct WorkspacesReducerTests {
             action: .runningProcessesChecked(target: .workspace(1), processNames: ["claude", "vim"])
         )
 
+        let question = CloseConfirmation(target: .workspace(1), processNames: ["claude", "vim"])
+
         #expect(state.workspaces[0].tabs.count == 2)
-        #expect(state.closeConfirmation == CloseConfirmation(target: .workspace(1), processNames: ["claude", "vim"]))
-        #expect(effects.isEmpty)
+        #expect(state.closeConfirmation == question)
+        #expect(effects == [.askToClose(question)])
     }
 
     @Test func confirmingClosesTheTabInQuestion() {
@@ -695,7 +697,7 @@ struct WorkspacesReducerTests {
 
         #expect(state.closeConfirmation == nil)
         #expect(state.workspaces[0].tabs.map(\.id) == [tabID(1, 2)])
-        #expect(effects == [.tabs(.endSession(tabID(1, 1)))])
+        #expect(effects == [.tabs(.endSession(tabID(1, 1))), .withdrawCloseQuestion])
     }
 
     @Test func shellEndingRightAfterItStartedKeepsTheTabAndAQuestionAboutIt() {
@@ -740,5 +742,159 @@ struct WorkspacesReducerTests {
         workspacesReduce(state: &state, action: .closeWorkspace(1))
 
         #expect(state.closeConfirmation == nil)
+    }
+
+    // MARK: One question at a time
+
+    /// The state of `makeStateWithTwoTabs` with a second workspace, and a question open
+    /// about the first tab of the first.
+    private func makeStateWithAnOpenQuestion() -> WorkspacesState {
+        var state = makeStateWithTwoTabs()
+
+        workspacesReduce(state: &state, action: .addWorkspace)
+
+        state.closeConfirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
+
+        return state
+    }
+
+    @Test func askingToCloseATabWhileAQuestionIsOpenIsIgnored() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.tabs(.requestCloseTab(tabID(1, 2)), in: 1), on: &state)
+    }
+
+    @Test func closeTabCommandWhileAQuestionIsOpenIsIgnored() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.closeTabOrWindow, on: &state)
+    }
+
+    @Test func askingToCloseAWorkspaceWhileAQuestionIsOpenIsIgnored() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.requestCloseWorkspace(2), on: &state)
+        expect(.requestCloseSelectedWorkspace, on: &state)
+    }
+
+    @Test func askingToCloseTheWindowWhileAQuestionIsOpenIsIgnored() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.requestCloseWindow, on: &state)
+    }
+
+    @Test func answerAboutWhatIsRunningWhileAQuestionIsOpenIsIgnored() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.runningProcessesChecked(target: .workspace(2), processNames: []), on: &state)
+        expect(.runningProcessesChecked(target: .workspace(2), processNames: ["vim"]), on: &state)
+    }
+
+    // MARK: Quitting
+
+    @Test func requestToQuitChecksEveryTabInTheWindow() {
+        var state = makeStateWithTwoTabs()
+
+        workspacesReduce(state: &state, action: .addWorkspace)
+
+        expect(
+            .quitRequested(isSystemShutdown: false),
+            on: &state,
+            effects: [.checkRunningProcesses(.app, tabs: [tabID(1, 1), tabID(1, 2), tabID(2, 1)])]
+        )
+    }
+
+    @Test func appWithNothingRunningQuitsWithoutAsking() {
+        var state = makeStateWithTwoTabs()
+
+        expect(.runningProcessesChecked(target: .app, processNames: []), on: &state) {
+            $0.isQuitting = true
+        }
+
+        #expect(state.quitReply == .now)
+    }
+
+    @Test func appWithSomethingRunningAsksAndAnswersLater() {
+        var state = makeStateWithTwoTabs()
+        let question = CloseConfirmation(target: .app, processNames: ["claude", "vim"])
+
+        expect(
+            .runningProcessesChecked(target: .app, processNames: ["claude", "vim"]),
+            on: &state,
+            effects: [.askToClose(question)]
+        ) {
+            $0.closeConfirmation = question
+        }
+
+        #expect(state.quitReply == .later)
+    }
+
+    @Test func confirmingTheQuitQuestionQuitsAndTellsTheApp() {
+        var state = makeStateWithTwoTabs()
+
+        state.closeConfirmation = CloseConfirmation(target: .app, processNames: ["claude"])
+
+        expect(.confirmClose, on: &state, effects: [.answerQuit(true)]) {
+            $0.closeConfirmation = nil
+            $0.isQuitting = true
+        }
+    }
+
+    @Test func cancellingTheQuitQuestionKeepsTheAppAndTellsIt() {
+        var state = makeStateWithTwoTabs()
+
+        state.closeConfirmation = CloseConfirmation(target: .app, processNames: ["claude"])
+
+        expect(.cancelClose, on: &state, effects: [.answerQuit(false)]) {
+            $0.closeConfirmation = nil
+        }
+
+        #expect(state.quitReply == .cancel)
+    }
+
+    @Test func cancellingAQuestionAboutATabTellsTheAppNothing() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.cancelClose, on: &state) {
+            $0.closeConfirmation = nil
+        }
+    }
+
+    @Test func requestToQuitWhileAQuestionIsOpenIsIgnored() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.quitRequested(isSystemShutdown: false), on: &state)
+
+        #expect(state.quitReply == .cancel)
+    }
+
+    @Test func systemShutdownQuitsWithoutChecking() {
+        var state = makeStateWithTwoTabs()
+
+        expect(.quitRequested(isSystemShutdown: true), on: &state) {
+            $0.isQuitting = true
+        }
+
+        #expect(state.quitReply == .now)
+    }
+
+    @Test func systemShutdownTakesAnOpenQuestionOffTheScreen() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.quitRequested(isSystemShutdown: true), on: &state, effects: [.withdrawCloseQuestion]) {
+            $0.closeConfirmation = nil
+            $0.isQuitting = true
+        }
+    }
+
+    @Test func tabsShellEndingLeavesTheQuitQuestionOpen() {
+        var state = makeStateWithTwoTabs()
+        let question = CloseConfirmation(target: .app, processNames: ["sleep"])
+
+        state.closeConfirmation = question
+
+        workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1, 1), .exited(code: 0, ranFor: .seconds(60))), in: 1))
+
+        #expect(state.closeConfirmation == question)
     }
 }

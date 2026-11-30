@@ -38,14 +38,6 @@ struct WindowView: View {
         }
         .toolbarBackgroundVisibility(store.state.config.titlebarStyle.backgroundVisibility, for: .windowToolbar)
         .focusedSceneValue(\.workspacesStore, store)
-        .modifier(
-            CloseConfirmationAlert(
-                isPresented: $store.isConfirmingClose,
-                confirmation: store.state.closeConfirmation
-            ) {
-                store.send(.confirmClose)
-            }
-        )
         .onWindowCloseButton {
             store.send(.requestCloseWindow)
         }

@@ -7,8 +7,8 @@ import AppKit
 import os
 
 /// Handles what only the application object is told about: the request to quit, and the
-/// window closing. It owns the store of the app's one window, so it can ask what is
-/// still running before the app quits.
+/// window closing. It owns the store of the app's one window, which decides whether the
+/// app quits at once or asks first.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let logger = Logger(subsystem: "com.secfolder.Hangar", category: "App")
 
@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             configLoader: FileConfigLoader(directory: locations.configDirectory),
             layoutStore: AppDelegate.makeLayoutStore(file: locations.layoutFile),
             sounds: SystemSoundPlayer(),
+            closeQuestions: CloseQuestionAlert(window: { AppDelegate.window }),
             claudeSessions: ClaudeAgentsListing()
         )
 
@@ -33,11 +34,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
         }
 
+        store.answerQuit = { shouldQuit in
+            NSApp.reply(toApplicationShouldTerminate: shouldQuit)
+        }
+
         if locations != .standard {
             let folder = locations.configDirectory.path
 
             Self.logger.notice("HANGAR_HOME is set: the config and the layout are kept in \(folder, privacy: .public)")
         }
+    }
+
+    /// The app's one window, while it has one: what a close question is a sheet on.
+    private static var window: NSWindow? {
+        NSApp.windows.first { $0.canBecomeMain && !($0 is NSPanel) }
     }
 
     /// Where the layout is kept between launches. Unit tests launch this app as their
@@ -51,23 +61,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         true
     }
 
-    /// Asks before quitting while something is still running in any tab.
+    /// Passes the request to quit on to the store and answers what the store decided: the
+    /// app quits, or it waits for the person's answer to "Quit Hangar?", or it carries on.
+    /// `send` runs the reducer before it returns, so the decision is in the state right after.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        let processNames = store.runningProcessNames
+        store.send(.quitRequested(isSystemShutdown: NSAppleEventManager.shared().isHandlingSystemShutdown))
 
-        guard !processNames.isEmpty else {
-            return .terminateNow
+        switch store.state.quitReply {
+        case .now: return .terminateNow
+        case .later: return .terminateLater
+        case .cancel: return .terminateCancel
         }
-
-        let processes = processNames.formatted(.list(type: .and))
-        let alert = NSAlert()
-
-        alert.messageText = String(localized: "Quit Hangar?")
-        alert.informativeText = String(localized: "Quitting will end what is running: \(processes).")
-        alert.addButton(withTitle: String(localized: "Quit"))
-        alert.addButton(withTitle: String(localized: "Cancel"))
-
-        return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
     }
 
     /// The layout is saved as it changes. Quitting saves it once more, with the

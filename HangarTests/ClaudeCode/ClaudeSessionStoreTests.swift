@@ -30,6 +30,7 @@ struct ClaudeSessionStoreTests {
             configLoader: FixedConfigLoader(),
             layoutStore: layouts,
             sounds: FakeSoundPlayer(),
+            closeQuestions: FakeCloseQuestions(),
             claudeSessions: listing,
             claudeSessionDelay: Self.delay
         )
@@ -55,6 +56,7 @@ struct ClaudeSessionStoreTests {
             configLoader: FixedConfigLoader(),
             layoutStore: layouts,
             sounds: FakeSoundPlayer(),
+            closeQuestions: FakeCloseQuestions(),
             claudeSessions: listing
         )
 

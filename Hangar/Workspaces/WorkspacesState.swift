@@ -29,8 +29,23 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// Set while the window asks whether to close something that is still running a process.
     var closeConfirmation: CloseConfirmation?
 
+    /// Whether the app is on its way out: nothing was running when it was asked to quit,
+    /// the person said yes, or the Mac is shutting down.
+    var isQuitting = false
+
     /// Whether the layout saved by the last launch has been brought back yet.
     var layoutPhase = LayoutPhase.idle
+
+    /// What the app answers to a request to quit, read right after the request was sent:
+    /// it quits, it is asking the person first, or it carries on because another
+    /// question is open.
+    var quitReply: QuitReply {
+        if isQuitting {
+            return .now
+        }
+
+        return closeConfirmation?.target == .app ? .later : .cancel
+    }
 
     /// Every tab in the window, workspace by workspace.
     var allTabs: [WorkspaceTab] {

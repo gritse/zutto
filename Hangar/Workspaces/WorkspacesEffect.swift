@@ -8,8 +8,18 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
     /// An effect on the terminal session of a tab.
     case tabs(TabsEffect)
 
-    /// Quit the app. The app asks first if something is still running.
+    /// Ask the app to quit. The request comes back as `quitRequested`, which asks first
+    /// if something is still running.
     case quit
+
+    /// Put the question in front of the person: close this although something is running?
+    case askToClose(CloseConfirmation)
+
+    /// Take the open question away: what it was about is gone, or no longer matters.
+    case withdrawCloseQuestion
+
+    /// Tell the app, which is waiting for the person's answer, whether it quits.
+    case answerQuit(Bool)
 
     /// Find out which of these tabs' shells are running something, before closing the target.
     case checkRunningProcesses(CloseTarget, tabs: [WorkspaceTab.ID])

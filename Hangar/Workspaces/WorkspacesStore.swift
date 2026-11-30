@@ -12,13 +12,18 @@ import os
 final class WorkspacesStore {
     private(set) var state = WorkspacesState()
 
-    /// Quits the app. Set by the app delegate.
+    /// Asks the app to quit. Set by the app delegate.
     @ObservationIgnored var quit: () -> Void = {}
+
+    /// Tells the app, which is waiting for the person's answer to "Quit Hangar?",
+    /// whether it quits. Set by the app delegate.
+    @ObservationIgnored var answerQuit: (Bool) -> Void = { _ in }
 
     private let sessions: any TerminalSessionManaging
     private let configLoader: any ConfigLoading
     private let layoutStore: any LayoutStoring
     private let sounds: AttentionSounds
+    private let closeQuestions: any CloseQuestionAsking
     private let claudeSessions: ClaudeSessionTracker
     private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Layout")
 
@@ -29,18 +34,21 @@ final class WorkspacesStore {
     ///   - configLoader: Where the settings are read from.
     ///   - layoutStore: Where the layout is kept between launches.
     ///   - sounds: What plays the sound of a tab that asks for attention.
+    ///   - closeQuestions: What asks the person before something that is still running
+    ///     is closed.
     ///   - claudeSessions: What tells which Claude Code session runs in a tab.
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
     ///
-    /// None of the five has a default, so that no test or preview starts a shell, reaches
-    /// the person's real config or layout, makes a sound, or runs Claude Code by
-    /// accident, and the app decides in one place what they are.
+    /// None of the six has a default, so that no test or preview starts a shell, reaches
+    /// the person's real config or layout, makes a sound, shows an alert, or runs Claude
+    /// Code by accident, and the app decides in one place what they are.
     init(
         sessions: any TerminalSessionManaging,
         configLoader: any ConfigLoading,
         layoutStore: any LayoutStoring,
         sounds: any SoundPlaying,
+        closeQuestions: any CloseQuestionAsking,
         claudeSessions: any ClaudeSessionListing,
         claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay
     ) {
@@ -48,6 +56,7 @@ final class WorkspacesStore {
         self.configLoader = configLoader
         self.layoutStore = layoutStore
         self.sounds = AttentionSounds(player: sounds)
+        self.closeQuestions = closeQuestions
 
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,
@@ -57,6 +66,10 @@ final class WorkspacesStore {
 
         sessions.onEvent = { [weak self] tab, event in
             self?.send(.tabs(.terminal(tab, event), in: tab.workspace))
+        }
+
+        closeQuestions.onAnswer = { [weak self] shouldClose in
+            self?.send(shouldClose ? .confirmClose : .cancelClose)
         }
 
         self.claudeSessions.onAnswer = { [weak self] tab, action in
@@ -71,12 +84,6 @@ final class WorkspacesStore {
         }
 
         return sessions.terminal(for: tab)
-    }
-
-    /// The names of the processes running anywhere in this window, for the app to ask
-    /// about before it quits.
-    var runningProcessNames: [String] {
-        runningProcessNames(in: state.allTabs.map(\.id))
     }
 
     /// Runs the reducer before returning, so the new state is readable right away,
@@ -128,6 +135,15 @@ final class WorkspacesStore {
 
         case .quit:
             quit()
+
+        case .askToClose(let confirmation):
+            closeQuestions.ask(confirmation)
+
+        case .withdrawCloseQuestion:
+            closeQuestions.withdraw()
+
+        case .answerQuit(let shouldQuit):
+            answerQuit(shouldQuit)
 
         case .loadLayout:
             loadLayout()
@@ -190,10 +206,8 @@ final class WorkspacesStore {
     }
 
     private func checkRunningProcesses(_ target: CloseTarget, tabs: [WorkspaceTab.ID]) {
-        send(.runningProcessesChecked(target: target, processNames: runningProcessNames(in: tabs)))
-    }
+        let processNames = tabs.compactMap { sessions.runningProcess(in: $0) }
 
-    private func runningProcessNames(in tabs: [WorkspaceTab.ID]) -> [String] {
-        tabs.compactMap { sessions.runningProcess(in: $0) }
+        send(.runningProcessesChecked(target: target, processNames: processNames))
     }
 }

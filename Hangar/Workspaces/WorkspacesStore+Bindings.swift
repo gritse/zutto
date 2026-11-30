@@ -17,19 +17,6 @@ extension WorkspacesStore {
         }
     }
 
-    /// Whether the window is asking to confirm closing something. Dismissing the
-    /// question cancels it.
-    var isConfirmingClose: Bool {
-        get {
-            state.closeConfirmation != nil
-        }
-        set {
-            if !newValue {
-                send(.cancelClose)
-            }
-        }
-    }
-
     /// Whether the sidebar is hidden.
     var isSidebarHidden: Bool {
         get {

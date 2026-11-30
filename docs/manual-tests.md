@@ -287,6 +287,11 @@ Closing a tab or a workspace, or quitting the app, asks first when a shell in it
 running a process. With every shell idle, it happens at once. Closing the window quits
 the app, so it asks the same question as ⌘Q, once.
 
+The three ask in one way: an alert on the window, a sheet, or an alert of its own while
+the window is minimised. Return answers it with its default button, which closes or
+quits. One question is open at a time, and a request to close something else is ignored
+meanwhile. Logging out, restarting and shutting down the Mac ask nothing.
+
 A shell that ends closes its tab, unless it ended within a second of starting: that tab
 stays open with a message, so that a broken shell does not make tabs vanish.
 
@@ -314,6 +319,10 @@ stays open with a message, so that a broken shell does not make tabs vanish.
 | K-18 | With every shell idle, press ⌘Q.                                                   | The app quits at once.                                                                       |
 | K-19 | Run `sleep 300` in one workspace and `top` in another. Press ⌘Q.                   | An alert asks "Quit Hangar?" and names both `sleep` and `top`. The app keeps running.        |
 | K-20 | In that alert click "Cancel", then press ⌘Q again and click "Quit".                | Cancel leaves the window and its processes. Quit ends the app; no `zsh` of it remains.       |
+| K-24 | Run `sleep 300` in a tab and press ⌘W. In the alert press Return.                  | The tab closes: Return answers with "Close". The same for a workspace (⌥⌘W) and for quitting (⌘Q, "Quit"). |
+| K-25 | Open a second tab and a second workspace, both idle. Run `sleep 300` in the first tab and press ⌘W. With the alert open, press ⌘W, ⌥⌘W, ⇧⌘W and ⌘Q. | The alert stays "Close This Tab?" and names `sleep`. Nothing closes and the app keeps running. |
+| K-26 | Run `sleep 300`, minimise the window (⌘M) and press ⌘Q.                            | "Quit Hangar?" shows as an alert of its own, with the app's icon. "Cancel" keeps the app running; "Quit" ends it. |
+| K-27 | Run `sleep 300` in a tab. Log out (Apple menu), and log in again.                  | Hangar does not hold the logout up with a question. Its layout is there at the next launch. |
 | K-21 | With `sleep 300` running, choose Quit from the app's Dock menu.                    | The same "Quit Hangar?" alert.                                                               |
 
 ## Claude Code and attention
@@ -628,3 +637,4 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 | 2026-11-27 | Z-4, Z-6 | 2 of 2 | none | Run by Claude through computer use, scratch scheme, while fixing #55. Z-6 with one tab and with two, by a short title and by a title of 84 letters without a space, pressed at its start, middle and end. Also with `macos-titlebar-style = native`, with `window-show-toolbar = true` and with `window-show-tab-bar = never`; the config was put back afterwards. Before the fix the same drag by the title text left the window in place whenever the tab strip showed. A drag is a press, several pointer moves and a release sent together: the tool's one-step drag moves no window, even by an empty part of the title bar. |
 | 2026-11-27 | K-6, K-19 (alert text, seen while testing) | — | — | Finding, not a pass or fail. The close and quit alerts name a Claude Code tab by its version, "what is running in it: 2.1.330", not by `claude`. K-6 says the alert names the program; for Claude Code it names the executable's file name inside `claude/versions`. |
 | 2026-11-30 | S-15 | 1 of 1 | none | Run by Claude in the VM, scratch scheme, while fixing #63. The environment was read from the tab's shell with `ps eww`: 56 variables, `SHELL=/bin/zsh`, `TERM_PROGRAM=Hangar`, `TERM_PROGRAM_VERSION=0.2`, the app's `PATH`, `TMPDIR` and `SSH_AUTH_SOCK`. S-16 was not run. |
+| 2026-11-30 | K-2, K-3, K-15, K-16, K-19, K-20, K-24 to K-27 | 10 of 10 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #27. K-24 with Return for a tab and for quit. K-25 with ⌘W, ⌥⌘W and ⇧⌘W; the alert kept its target. K-26: Return and a click on "Cancel" answered the alert. Escape sent by the computer-use tool did not reach it, while Escape sent through System Events did; that is the tool, not the app. K-27 was not a real logout, which would have ended the test session: a script sent the app the quit Apple event with the reason `kAEReallyLogOut`, and the app quit with `sleep` running and no question; the same event without a reason asked "Quit Hangar?". |
