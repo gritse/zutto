@@ -58,7 +58,7 @@ private nonisolated func attendToTabInFront(in state: inout WorkspacesState) {
         return
     }
 
-    guard let tab = state.workspaces[workspace].tabs.firstIndex(where: { $0.id == inFront }) else {
+    guard let tab = state.workspaces[workspace].tabs.firstIndex(id: inFront) else {
         return
     }
 
@@ -295,46 +295,30 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return []
 
     case .renameWorkspace(let id, let name):
-        guard let index = state.workspaces.firstIndex(where: { $0.id == id }) else {
-            return []
-        }
-
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        state.workspaces[index].name = name.isEmpty ? nil : name
+        state.workspaces[id: id]?.name = name.isEmpty ? nil : name
 
         return []
 
     case .setWorkspaceIcon(let id, let icon):
-        guard let index = state.workspaces.firstIndex(where: { $0.id == id }) else {
-            return []
-        }
-
-        state.workspaces[index].icon = icon
+        state.workspaces[id: id]?.icon = icon
 
         return []
 
     case .setWorkspaceColor(let id, let color):
-        guard let index = state.workspaces.firstIndex(where: { $0.id == id }) else {
-            return []
-        }
-
-        state.workspaces[index].color = color
+        state.workspaces[id: id]?.color = color
 
         return []
 
     case .resetWorkspaceIcon(let id):
-        guard let index = state.workspaces.firstIndex(where: { $0.id == id }) else {
-            return []
-        }
-
-        state.workspaces[index].icon = nil
-        state.workspaces[index].color = nil
+        state.workspaces[id: id]?.icon = nil
+        state.workspaces[id: id]?.color = nil
 
         return []
 
     case .tabs(let action, let id):
-        guard let index = state.workspaces.firstIndex(where: { $0.id == id }) else {
+        guard let index = state.workspaces.firstIndex(id: id) else {
             return []
         }
 
@@ -408,7 +392,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return reduce(state: &state, action: .tabs(.requestCloseTabsToTheRight(tab), in: workspace.id))
 
     case .requestCloseWorkspace(let id):
-        guard state.closeConfirmation == nil, let workspace = state.workspaces.first(where: { $0.id == id }) else {
+        guard state.closeConfirmation == nil, let workspace = state.workspaces[id: id] else {
             return []
         }
 
@@ -593,7 +577,7 @@ private nonisolated func withdrawQuestionAboutWhatIsGone(in state: inout Workspa
         isGone = !state.allTabs.contains { tabs.contains($0.id) }
 
     case .workspace(let id):
-        isGone = !state.workspaces.contains { $0.id == id }
+        isGone = state.workspaces[id: id] == nil
 
     case .app, nil:
         isGone = false

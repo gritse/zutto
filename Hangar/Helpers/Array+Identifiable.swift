@@ -6,12 +6,36 @@
 // Operations shared by the ordered, selectable lists in the state: workspaces and tabs.
 
 nonisolated extension Array where Element: Identifiable {
+    /// Where the element with `id` is, or `nil` when the list has none.
+    func firstIndex(id: Element.ID) -> Int? {
+        firstIndex { $0.id == id }
+    }
+
+    /// The element with `id`, or `nil` when the list has none.
+    ///
+    /// Setting it replaces that element where it is, so that one of its properties can
+    /// be changed with `list[id: id]?.name = name`. A list without the element stays as
+    /// it is, and so does one whose element is set to `nil`: `remove(id:selection:)`
+    /// takes an element out.
+    subscript(id id: Element.ID) -> Element? {
+        get {
+            first { $0.id == id }
+        }
+        set {
+            guard let newValue, let index = firstIndex(id: id) else {
+                return
+            }
+
+            self[index] = newValue
+        }
+    }
+
     /// Removes the element with `id` and returns what `selection` should be afterwards.
     ///
     /// The selection is unchanged unless it pointed at the removed element. In that case it
     /// moves to the element that took the removed one's place, or to the last element.
     mutating func remove(id: Element.ID, selection: Element.ID?) -> Element.ID? {
-        guard let index = firstIndex(where: { $0.id == id }) else {
+        guard let index = firstIndex(id: id) else {
             return selection
         }
 
@@ -46,7 +70,7 @@ nonisolated extension Array where Element: Identifiable {
     /// The ids of every element but the one with `id`, in order. None when `id` is not
     /// in the list.
     func ids(otherThan id: Element.ID) -> [Element.ID] {
-        guard contains(where: { $0.id == id }) else {
+        guard self[id: id] != nil else {
             return []
         }
 
@@ -56,7 +80,7 @@ nonisolated extension Array where Element: Identifiable {
     /// The ids of the elements after the one with `id`, in order. None when it is the
     /// last one, or not in the list.
     func ids(after id: Element.ID) -> [Element.ID] {
-        guard let index = firstIndex(where: { $0.id == id }) else {
+        guard let index = firstIndex(id: id) else {
             return []
         }
 

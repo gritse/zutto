@@ -27,7 +27,7 @@ nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: 
         return addTab(to: &workspace, directory: directory)
 
     case .requestCloseTab(let id):
-        guard workspace.tabs.contains(where: { $0.id == id }) else {
+        guard workspace.tabs[id: id] != nil else {
             return []
         }
 
@@ -45,7 +45,7 @@ nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: 
     case .closeTabs(let ids, let kept):
         let effects = ids.flatMap { closeTab($0, in: &workspace) }
 
-        if workspace.tabs.contains(where: { $0.id == kept }) {
+        if workspace.tabs[id: kept] != nil {
             workspace.selectedTab = kept
         }
 
@@ -89,22 +89,18 @@ nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: 
         return apply(event, toTab: id, in: &workspace, config: config)
 
     case .claudeSessionFound(let id, let session):
-        guard let index = workspace.tabs.firstIndex(where: { $0.id == id }) else {
-            return []
-        }
-
         // The answer can come after Claude Code is gone from the tab, or after the
         // setting that keeps sessions was turned off.
-        guard config.restoresClaudeSessions, workspace.tabs[index].isRunningClaudeCode else {
+        guard config.restoresClaudeSessions, workspace.tabs[id: id]?.isRunningClaudeCode == true else {
             return []
         }
 
-        workspace.tabs[index].claudeSession = session
+        workspace.tabs[id: id]?.claudeSession = session
 
         return []
 
     case .claudeSessionChecked(let id, let canResume):
-        guard config.restoresClaudeSessions, let tab = workspace.tabs.first(where: { $0.id == id }) else {
+        guard config.restoresClaudeSessions, let tab = workspace.tabs[id: id] else {
             return []
         }
 
@@ -115,13 +111,9 @@ nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: 
         return [.enterCommand(id, command)]
 
     case .renameTab(let id, let name):
-        guard let index = workspace.tabs.firstIndex(where: { $0.id == id }) else {
-            return []
-        }
-
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        workspace.tabs[index].name = name.isEmpty ? nil : name
+        workspace.tabs[id: id]?.name = name.isEmpty ? nil : name
 
         return []
 
@@ -173,7 +165,7 @@ private nonisolated func addTab(to workspace: inout Workspace, directory: String
 
 /// Removes a tab and asks for its shell to end. The selection moves on if it was on that tab.
 private nonisolated func closeTab(_ id: WorkspaceTab.ID, in workspace: inout Workspace) -> [TabsEffect] {
-    guard workspace.tabs.contains(where: { $0.id == id }) else {
+    guard workspace.tabs[id: id] != nil else {
         return []
     }
 
@@ -202,7 +194,7 @@ private nonisolated func apply(
     in workspace: inout Workspace,
     config: Config
 ) -> [TabsEffect] {
-    guard let index = workspace.tabs.firstIndex(where: { $0.id == id }) else {
+    guard let index = workspace.tabs.firstIndex(id: id) else {
         return []
     }
 
