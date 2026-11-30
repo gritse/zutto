@@ -323,6 +323,9 @@ stays open with a message, so that a broken shell does not make tabs vanish.
 | K-25 | Open a second tab and a second workspace, both idle. Run `sleep 300` in the first tab and press ⌘W. With the alert open, press ⌘W, ⌥⌘W, ⇧⌘W and ⌘Q. | The alert stays "Close This Tab?" and names `sleep`. Nothing closes and the app keeps running. |
 | K-26 | Run `sleep 300`, minimise the window (⌘M) and press ⌘Q.                            | "Quit Hangar?" shows as an alert of its own, with the app's icon. "Cancel" keeps the app running; "Quit" ends it. |
 | K-27 | Run `sleep 300` in a tab. Log out (Apple menu), and log in again.                  | Hangar does not hold the logout up with a question. Its layout is there at the next launch. |
+| K-28 | Run `sleep 300` in a tab. Close the window without its red button: press the button through accessibility (`osascript -e 'tell application "System Events" to tell process "Hangar" to click (first button of window 1 whose subrole is "AXCloseButton")'`), or use a window-manager tool's "close window". | "Quit Hangar?" is asked on the window, which stays open. "Cancel" keeps the window and `sleep`. |
+| K-29 | With `sleep 300` running, attach the debugger and call `performClose:` on the window (`expr -l objc -- (void)[[[NSApplication sharedApplication] windows][0] performSelectorOnMainThread:@selector(performClose:) withObject:nil waitUntilDone:NO]`). | The same question, and the window stays. With every shell idle, the app quits at once. |
+| K-30 | After K-28, add a tab and a workspace, resize the window, minimise and restore it, and enter and leave full screen. | The window follows as before: its title, the sidebar and the terminal size are right. The guard that asks before closing has not cut SwiftUI off from its window. |
 | K-21 | With `sleep 300` running, choose Quit from the app's Dock menu.                    | The same "Quit Hangar?" alert.                                                               |
 
 ## Claude Code and attention
@@ -538,9 +541,10 @@ bring back your workspaces and does not change `layout.json`.
 
 Not failures of these cases, but behaviour that is missing on purpose for now:
 
-- A window closed by something other than its red button, ⇧⌘W or ⌘W, such as "Close" in
-  the Dock's window list, is gone before "Quit Hangar?" is asked. Cancel then leaves the
-  app running without its window.
+- A window that is closed without being asked, by code that calls `close` on it, cannot
+  be kept. "Quit Hangar?" then comes as an alert of its own, after the window is gone.
+  Every way of closing that asks first (the red button, ⇧⌘W, ⌘W, a script or another
+  app pressing the button or sending "close") gets the question before the window closes.
 - A workspace never takes a terminal's title. It shows the name you gave it, or "Workspace N".
 - Sessions do not survive quitting the app. The workspaces and tabs come back, each tab
   with a new shell in the directory of its last one; running programs and scrollback do not.
@@ -638,3 +642,4 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 | 2026-11-27 | K-6, K-19 (alert text, seen while testing) | — | — | Finding, not a pass or fail. The close and quit alerts name a Claude Code tab by its version, "what is running in it: 2.1.330", not by `claude`. K-6 says the alert names the program; for Claude Code it names the executable's file name inside `claude/versions`. |
 | 2026-11-30 | S-15 | 1 of 1 | none | Run by Claude in the VM, scratch scheme, while fixing #63. The environment was read from the tab's shell with `ps eww`: 56 variables, `SHELL=/bin/zsh`, `TERM_PROGRAM=Hangar`, `TERM_PROGRAM_VERSION=0.2`, the app's `PATH`, `TMPDIR` and `SSH_AUTH_SOCK`. S-16 was not run. |
 | 2026-11-30 | K-2, K-3, K-15, K-16, K-19, K-20, K-24 to K-27 | 10 of 10 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #27. K-24 with Return for a tab and for quit. K-25 with ⌘W, ⌥⌘W and ⇧⌘W; the alert kept its target. K-26: Return and a click on "Cancel" answered the alert. Escape sent by the computer-use tool did not reach it, while Escape sent through System Events did; that is the tool, not the app. K-27 was not a real logout, which would have ended the test session: a script sent the app the quit Apple event with the reason `kAEReallyLogOut`, and the app quit with `sleep` running and no question; the same event without a reason asked "Quit Hangar?". |
+| 2026-11-30 | K-14, K-28, K-29, K-30 | 4 of 4 | none | Run by Claude in the VM, scratch scheme, while fixing #65. K-28 through System Events. K-29 from `lldb`, twice: before and after K-30. K-30 driven through accessibility (⌘T, ⌘N, a resize, minimise, full screen), then looked at in a screenshot. Finding: `tell application "Hangar" to close window 1` does not reach the window at all, before or after this change; it ends in "AppleEvent timed out", and the window stays without a question. No window-manager tool (Raycast, Rectangle) is installed in the VM, and the Dock offers no "Close" for a window here. |

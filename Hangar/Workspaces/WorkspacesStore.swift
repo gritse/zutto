@@ -86,6 +86,19 @@ final class WorkspacesStore {
         return sessions.terminal(for: tab)
     }
 
+    /// Answers the window, which is about to close: it may, once the app is quitting.
+    /// Until then the request to close it becomes a request to quit, which asks first
+    /// when something is still running, and the window stays.
+    func windowShouldClose() -> Bool {
+        guard !state.isQuitting else {
+            return true
+        }
+
+        send(.requestCloseWindow)
+
+        return false
+    }
+
     /// Runs the reducer before returning, so the new state is readable right away,
     /// and then carries out the effects it returned.
     func send(_ action: WorkspacesAction) {

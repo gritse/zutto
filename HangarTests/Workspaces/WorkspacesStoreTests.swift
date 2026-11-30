@@ -351,6 +351,39 @@ struct WorkspacesStoreTests {
         #expect(store.state.closeConfirmation == nil)
     }
 
+    @Test func windowThatIsAboutToCloseStaysAndAsksTheAppToQuit() {
+        var quitRequests = 0
+
+        store.quit = { quitRequests += 1 }
+        store.send(.windowAppeared)
+
+        #expect(!store.windowShouldClose())
+        #expect(quitRequests == 1)
+    }
+
+    @Test func windowThatIsAboutToCloseWhileAQuestionIsOpenStaysAndAsksNothing() {
+        var quitRequests = 0
+
+        store.quit = { quitRequests += 1 }
+        store.send(.windowAppeared)
+        sessions.runningProcesses[tabID(1, 1)] = "claude"
+        store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
+
+        #expect(!store.windowShouldClose())
+        #expect(quitRequests == 0)
+    }
+
+    @Test func windowMayCloseOnceTheAppIsQuitting() {
+        var quitRequests = 0
+
+        store.quit = { quitRequests += 1 }
+        store.send(.windowAppeared)
+        store.send(.quitRequested(isSystemShutdown: false))
+
+        #expect(store.windowShouldClose())
+        #expect(quitRequests == 0)
+    }
+
     // MARK: Quitting
 
     @Test func quittingWithNothingRunningQuitsAtOnce() {

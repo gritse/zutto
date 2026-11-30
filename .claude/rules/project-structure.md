@@ -13,7 +13,7 @@ Files that belong to one logical group live in a folder named after it, under `H
 ```
 Hangar/
 ├── App/            the app itself: entry point, app delegate, and where the app keeps its files
-├── Window/         the window's root view and its close-button hook
+├── Window/         the window's root view and the guard that asks before the window closes
 ├── Workspaces/     the window's state: model, state, action, effect, reducer, store, sidebar views
 ├── Attention/      why a tab asks for attention, and its sound: the value, the player protocol,
 │                   system player, fake, what keeps a tab that was just heard quiet, and Sounds/,

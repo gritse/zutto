@@ -38,8 +38,8 @@ struct WindowView: View {
         }
         .toolbarBackgroundVisibility(store.state.config.titlebarStyle.backgroundVisibility, for: .windowToolbar)
         .focusedSceneValue(\.workspacesStore, store)
-        .onWindowCloseButton {
-            store.send(.requestCloseWindow)
+        .onWindowShouldClose {
+            store.windowShouldClose()
         }
         .titlebarDoubleClickFollowsSystemSettings()
         .onAppear {
