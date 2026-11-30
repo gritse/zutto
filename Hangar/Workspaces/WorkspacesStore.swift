@@ -27,7 +27,7 @@ final class WorkspacesStore {
     private let closeQuestions: any CloseQuestionAsking
     private let ghosttyImporter: any GhosttyConfigImporting
     private let claudeSessions: ClaudeSessionTracker
-    private let claudeListing: any ClaudeSessionListing
+    private let claudeImports: ClaudeImportLister
     private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Layout")
 
     /// Creating a store starts nothing: the window brings its workspaces back when it appears.
@@ -41,7 +41,8 @@ final class WorkspacesStore {
     ///   - closeQuestions: What asks the person before something that is still running
     ///     is closed.
     ///   - ghosttyImporter: What copies the person's Ghostty settings into Hangar's.
-    ///   - claudeSessions: What tells which Claude Code session runs in a tab.
+    ///   - claudeSessions: What tells which Claude Code session runs in a tab, and
+    ///     which sessions run on the Mac.
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
     ///
@@ -67,13 +68,13 @@ final class WorkspacesStore {
         self.closeQuestions = closeQuestions
         self.ghosttyImporter = ghosttyImporter
 
-        claudeListing = claudeSessions
-
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,
             foregroundProgram: sessions.foregroundProgram(in:),
             delay: claudeSessionDelay
         )
+
+        claudeImports = ClaudeImportLister(listing: claudeSessions, foregroundProgram: sessions.foregroundProgram(in:))
 
         sessions.onEvent = { [weak self] tab, event in
             self?.send(.tabs(.terminal(tab, event), in: tab.workspace))
@@ -85,6 +86,10 @@ final class WorkspacesStore {
 
         self.claudeSessions.onAnswer = { [weak self] tab, action in
             self?.send(.tabs(action, in: tab.workspace))
+        }
+
+        claudeImports.onAnswer = { [weak self] action in
+            self?.send(.claudeImport(action))
         }
     }
 
@@ -203,8 +208,11 @@ final class WorkspacesStore {
         case .ghosttyImport(.copy):
             copyGhosttySettings()
 
-        case .claudeImport(.list):
-            listClaudeSessions()
+        case .listClaudeSessions(let ownTabs):
+            claudeImports.list(ownTabs: ownTabs)
+
+        case .cancelClaudeSessionListing:
+            claudeImports.cancel()
 
         case .loadConfig(let isDark):
             send(.configLoaded(configLoader.load(isDark: isDark)))
@@ -254,28 +262,6 @@ final class WorkspacesStore {
         } catch {
             logger.error("\(error.message, privacy: .public)")
             send(.ghosttyImport(.failed(message: error.message)))
-        }
-    }
-
-    /// Asks Claude Code which sessions run on the Mac and reports them with the processes
-    /// of Hangar's own tabs, so that what is in Hangar already can be told apart.
-    private func listClaudeSessions() {
-        Task {
-            do throws(ClaudeSessionError) {
-                var running = try await claudeListing.runningSessions()
-
-                // A session that never got a prompt cannot be resumed.
-                for index in running.indices {
-                    running[index].hasConversation = await claudeListing.canResume(ClaudeSession(id: running[index].id))
-                }
-
-                let ownProcesses = Set(state.allTabs.compactMap { sessions.foregroundProgram(in: $0.id)?.pid })
-
-                send(.claudeImport(.listed(running, ownProcesses: ownProcesses)))
-            } catch {
-                logger.error("\(error.message, privacy: .public)")
-                send(.claudeImport(.listFailed(message: error.message)))
-            }
         }
     }
 

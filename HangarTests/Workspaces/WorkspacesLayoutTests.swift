@@ -58,7 +58,7 @@ struct WorkspacesLayoutTests {
 
         // With nothing saved it is the first launch, which looks for sessions to import
         // before it has a sheet for them.
-        #expect(effects == [.tabs(.startSession(tabID(1, 1))), .claudeImport(.list)])
+        #expect(effects == [.tabs(.startSession(tabID(1, 1))), .listClaudeSessions(ownTabs: [tabID(1, 1)])])
         #expect(state.claudeImport == ClaudeImport(phase: .probing))
     }
 

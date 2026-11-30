@@ -30,11 +30,27 @@ struct ClaudeImportWindowTests {
 
     // MARK: The sheet
 
-    @Test func askingForTheImportOpensTheSheetAndAsksClaudeCode() {
+    @Test func askingForTheImportAsksClaudeCodeAndWhatRunsInTheWindowsOwnTabs() {
         var state = makeState()
 
-        expect(.claudeImport(.requested), on: &state, effects: [.claudeImport(.list)]) {
+        state.workspaces.append(.sample(id: 2, tabs: [1, 2], selected: 1))
+
+        expect(
+            .claudeImport(.requested),
+            on: &state,
+            effects: [.listClaudeSessions(ownTabs: [tabID(1, 1), tabID(2, 1), tabID(2, 2)])]
+        ) {
             $0.claudeImport = ClaudeImport()
+        }
+    }
+
+    @Test func closingTheSheetWhileClaudeCodeIsAskedEndsTheQuestion() {
+        var state = makeState()
+
+        state.claudeImport = ClaudeImport()
+
+        expect(.claudeImport(.cancelled), on: &state, effects: [.cancelClaudeSessionListing]) {
+            $0.claudeImport = nil
         }
     }
 

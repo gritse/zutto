@@ -83,8 +83,11 @@ nonisolated func claudeImportReduce(
         return []
 
     case .confirmed, .cancelled:
+        let wasAsking = claudeImport?.isAsking == true
+
         claudeImport = nil
 
-        return []
+        // Nobody waits for the answer of an import that is over.
+        return wasAsking ? [.cancelListing] : []
     }
 }

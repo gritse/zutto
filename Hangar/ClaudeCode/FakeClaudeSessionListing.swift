@@ -20,6 +20,17 @@ final class FakeClaudeSessionListing: ClaudeSessionListing {
     /// When set, every question fails with it.
     var error: ClaudeSessionError?
 
+    /// While set, a question for the running sessions gets no answer until
+    /// `answerHeldQuestions()` is called. The answer is what ran when it was asked.
+    var holdsAnswers = false
+
+    /// How many questions for the running sessions wait for their answer.
+    var heldQuestions: Int {
+        held.count
+    }
+
+    private var held: [CheckedContinuation<Void, Never>] = []
+
     /// Every program the fake was asked about, in order.
     private(set) var asked: [RunningProgram] = []
 
@@ -34,11 +45,32 @@ final class FakeClaudeSessionListing: ClaudeSessionListing {
     }
 
     func runningSessions() async throws(ClaudeSessionError) -> [RunningClaudeSession] {
+        var running = running
+
+        for index in running.indices where emptySessions.contains(running[index].id) {
+            running[index].hasConversation = false
+        }
+
+        if holdsAnswers {
+            await withCheckedContinuation { held.append($0) }
+        }
+
         if let error {
             throw error
         }
 
         return running
+    }
+
+    /// Answers the questions that were held, in the order they were asked.
+    func answerHeldQuestions() {
+        let waiting = held
+
+        held = []
+
+        for question in waiting {
+            question.resume()
+        }
     }
 
     func canResume(_ session: ClaudeSession) async -> Bool {

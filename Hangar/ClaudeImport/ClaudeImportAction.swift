@@ -34,6 +34,7 @@ nonisolated enum ClaudeImportAction: Equatable, Sendable {
     /// selected.
     case confirmed
 
-    /// The person closed the sheet without importing.
+    /// The person closed the sheet without importing. If Claude Code is still being
+    /// asked, the question is ended.
     case cancelled
 }

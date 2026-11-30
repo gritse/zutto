@@ -133,7 +133,7 @@ struct ClaudeImportReducerTests {
         }
     }
 
-    @Test func askingForTheImportWhileTheFirstLaunchStillAsksOpensTheSheet() {
+    @Test func askingForTheImportWhileTheFirstLaunchStillAsksOpensTheSheetAndAsksAnew() {
         var claudeImport: ClaudeImport? = ClaudeImport(phase: .probing)
 
         expect(.requested, on: &claudeImport, effects: [.list]) {
@@ -197,5 +197,29 @@ struct ClaudeImportReducerTests {
         expect(.cancelled, on: &claudeImport) {
             $0 = nil
         }
+    }
+
+    @Test(arguments: [ClaudeImportAction.cancelled, .confirmed])
+    func closingTheSheetWhileClaudeCodeIsAskedEndsTheQuestion(action: ClaudeImportAction) {
+        var claudeImport: ClaudeImport? = ClaudeImport()
+
+        expect(action, on: &claudeImport, effects: [.cancelListing]) {
+            $0 = nil
+        }
+    }
+
+    @Test func closingASheetThatSaysWhyClaudeCodeCouldNotBeAskedEndsNothing() {
+        var claudeImport: ClaudeImport? = ClaudeImport(phase: .failed(message: "Claude Code was not found on this Mac."))
+
+        expect(.cancelled, on: &claudeImport) {
+            $0 = nil
+        }
+    }
+
+    @Test func closingWithoutAnImportUnderWayDoesNothing() {
+        var claudeImport: ClaudeImport?
+
+        expect(.cancelled, on: &claudeImport)
+        expect(.confirmed, on: &claudeImport)
     }
 }

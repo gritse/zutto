@@ -16,7 +16,10 @@ protocol ClaudeSessionListing: AnyObject {
     func session(of program: RunningProgram) async throws(ClaudeSessionError) -> ClaudeSession?
 
     /// Every Claude Code session that runs in a terminal on this Mac, in Hangar or
-    /// elsewhere, with the config folder Claude Code has when it is told nothing.
+    /// elsewhere, with the config folder Claude Code has when it is told nothing. Each
+    /// says whether it holds a conversation to resume, as `canResume` tells.
+    ///
+    /// Cancelling the task that asks ends the question, which then fails.
     func runningSessions() async throws(ClaudeSessionError) -> [RunningClaudeSession]
 
     /// Whether the session can be resumed. A session that never got a prompt cannot:

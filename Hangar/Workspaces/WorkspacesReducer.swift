@@ -251,7 +251,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
             action: action
         )
 
-        return effects.map(WorkspacesEffect.claudeImport) + addWorkspaces(resuming: imported, in: &state)
+        return effects.map { effect(for: $0, in: state) } + addWorkspaces(resuming: imported, in: &state)
 
     case .addWorkspace:
         return addWorkspace(startingIn: nil, in: &state)
@@ -491,6 +491,15 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
         }
 
         return [.tabs(.startSession(tab.id)), .tabs(.checkClaudeSession(tab.id, session))]
+    }
+}
+
+/// What the import of Claude Code sessions asks for, as the window carries it out:
+/// Claude Code is asked together with what runs in the window's own tabs.
+private nonisolated func effect(for effect: ClaudeImportEffect, in state: WorkspacesState) -> WorkspacesEffect {
+    switch effect {
+    case .list: .listClaudeSessions(ownTabs: state.allTabs.map(\.id))
+    case .cancelListing: .cancelClaudeSessionListing
     }
 }
 

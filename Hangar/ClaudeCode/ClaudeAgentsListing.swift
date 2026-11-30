@@ -61,7 +61,14 @@ final class ClaudeAgentsListing: ClaudeSessionListing {
             throw .couldNotRun(reason: String(localized: "It printed nothing."))
         }
 
-        return try ClaudeAgentsOutput.runningSessions(in: output)
+        var sessions = try ClaudeAgentsOutput.runningSessions(in: output)
+
+        // A session that never got a prompt cannot be resumed.
+        for index in sessions.indices {
+            sessions[index].hasConversation = await canResume(ClaudeSession(id: sessions[index].id))
+        }
+
+        return sessions
     }
 
     func canResume(_ session: ClaudeSession) async -> Bool {

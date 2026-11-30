@@ -26,6 +26,11 @@ nonisolated struct ClaudeImport: Equatable, Sendable {
         phase != .probing
     }
 
+    /// Whether Claude Code is being asked right now, with or without a sheet.
+    var isAsking: Bool {
+        phase == .probing || phase == .loading
+    }
+
     /// Whether there is anything to import.
     var canImport: Bool {
         !tickedSessions.isEmpty

@@ -401,6 +401,33 @@ struct ClaudeSessionStoreTests {
         #expect(store.state.claudeImport?.sessions.map(\.hasConversation) == [true, false])
     }
 
+    @Test func sheetThatWasClosedAndOpenedAgainShowsTheAnswerToItsOwnQuestion() async throws {
+        store.send(.windowAppeared)
+
+        // The question of the first launch is answered before the person asks.
+        try await Task.sleep(for: Self.longEnough)
+
+        listing.holdsAnswers = true
+        listing.running = [Self.elsewhere]
+        store.send(AppCommand.importClaudeSessions.action)
+
+        await waitUntil { listing.heldQuestions == 1 }
+
+        // The sheet is closed while Claude Code is still being asked, and opened again
+        // when another session runs.
+        store.send(.claudeImport(.cancelled))
+        listing.running = [.sample(8)]
+        store.send(AppCommand.importClaudeSessions.action)
+
+        await waitUntil { listing.heldQuestions == 2 }
+
+        listing.answerHeldQuestions()
+
+        await waitUntil { store.state.claudeImport?.phase == .loaded }
+
+        #expect(store.state.claudeImport?.sessions == [.sample(8)])
+    }
+
     @Test func dismissingTheSheetImportsNothing() async throws {
         store.send(.windowAppeared)
         listing.running = [Self.elsewhere]
