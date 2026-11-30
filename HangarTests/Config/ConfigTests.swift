@@ -198,6 +198,14 @@ struct ConfigTests {
         #expect(config.unreadableSettings == ["window-show-toolbar = yes"])
     }
 
+    // MARK: Closing a workspace with its last tab
+
+    @Test func workspaceClosesWithItsLastTabUnlessToldNotTo() {
+        #expect(Config().closesWorkspaceWithLastTab)
+        #expect(Config(values: ["workspace-close-on-last-tab": ["true"]]).closesWorkspaceWithLastTab)
+        #expect(!Config(values: ["workspace-close-on-last-tab": ["false"]]).closesWorkspaceWithLastTab)
+    }
+
     // MARK: Values that cannot be read
 
     @Test(arguments: ["flase", "no", "off", "0", "yes"])
@@ -215,6 +223,7 @@ struct ConfigTests {
         "tab-inherit-working-directory",
         "tab-numbering",
         "window-show-toolbar",
+        "workspace-close-on-last-tab",
     ])
     func everySwitchReportsAValueItCannotRead(key: String) {
         #expect(Config(values: [key: ["maybe"]]).unreadableSettings == ["\(key) = maybe"])

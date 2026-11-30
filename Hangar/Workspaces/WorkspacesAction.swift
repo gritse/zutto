@@ -103,7 +103,8 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     case focusTerminal
 
     /// Asks to close the selected tab of the selected workspace, like its close button.
-    /// When there is no tab to close, closes the window, which quits the app.
+    /// In a workspace with no tabs, closes that workspace. When it is the only workspace,
+    /// or none is selected, closes the window, which quits the app.
     case closeTabOrWindow
 
     /// Asks to close every tab of the selected workspace but its selected one, or the

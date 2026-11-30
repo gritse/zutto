@@ -46,6 +46,11 @@ nonisolated struct Config: Equatable, Sendable {
     /// `tab-numbering = true`.
     var numbersTabs: Bool { bool("tab-numbering", default: false) }
 
+    /// Whether a workspace closes together with its last tab, however the tab goes away.
+    /// On unless `workspace-close-on-last-tab = false`: then the workspace stays in the
+    /// sidebar with no tabs. The window's only workspace stays either way.
+    var closesWorkspaceWithLastTab: Bool { bool("workspace-close-on-last-tab") }
+
     /// When a workspace shows its tab strip, from `window-show-tab-bar`: `always`, `auto` for
     /// only with more than one tab, or `never`. Auto, when it is not given or cannot be read.
     var tabBarVisibility: TabBarVisibility {
@@ -160,6 +165,7 @@ nonisolated struct Config: Equatable, Sendable {
         "tab-inherit-working-directory",
         "tab-numbering",
         "window-show-toolbar",
+        "workspace-close-on-last-tab",
     ]
 
     private static let windowSaveStates = ["always", "default", "never"]

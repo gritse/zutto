@@ -292,11 +292,20 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
             return []
         }
 
-        let effects = tabsReduce(workspace: &state.workspaces[index], config: state.config, action: action)
+        let hadTabs = !state.workspaces[index].tabs.isEmpty
+
+        var effects = tabsReduce(workspace: &state.workspaces[index], config: state.config, action: action)
+            .map(effect(for:))
+
+        // The one place a workspace follows its last tab out, so that every way a tab
+        // goes away comes through it: closed by the person, or left by its shell.
+        if hadTabs, state.workspaces[index].tabs.isEmpty, closesWhenEmpty(in: state) {
+            effects += reduce(state: &state, action: .closeWorkspace(id))
+        }
 
         // The tab may be gone now, for example because its shell ended, while a question
         // about closing it is open.
-        return effects.map(effect(for:)) + withdrawQuestionAboutWhatIsGone(in: &state)
+        return effects + withdrawQuestionAboutWhatIsGone(in: &state)
 
     case .tabsOfSelectedWorkspace(let action):
         guard let workspace = state.selectedWorkspace else {
@@ -320,8 +329,15 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return reduce(state: &state, action: .tabs(.focusTerminal, in: workspace.id))
 
     case .closeTabOrWindow:
-        guard let workspace = state.selectedWorkspace, let tab = workspace.selectedTab else {
+        guard let workspace = state.selectedWorkspace else {
             return reduce(state: &state, action: .requestCloseWindow)
+        }
+
+        guard let tab = workspace.selectedTab else {
+            // A workspace with no tabs closes itself. The only one takes the window along.
+            let isOnlyWorkspace = state.workspaces.count == 1
+
+            return reduce(state: &state, action: isOnlyWorkspace ? .requestCloseWindow : .requestCloseWorkspace(workspace.id))
         }
 
         return reduce(state: &state, action: .tabs(.requestCloseTab(tab), in: workspace.id))
@@ -460,6 +476,12 @@ private nonisolated func setDirectories(_ directories: [WorkspaceTab.ID: String]
             state.workspaces[workspace].tabs[tab].directory = directory
         }
     }
+}
+
+/// Whether a workspace that just lost its last tab closes with it: the setting is on,
+/// and it is not the window's only workspace, which stays so that the window does.
+private nonisolated func closesWhenEmpty(in state: WorkspacesState) -> Bool {
+    state.config.closesWorkspaceWithLastTab && state.workspaces.count > 1
 }
 
 /// Closes the target without asking.

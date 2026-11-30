@@ -51,6 +51,9 @@ nonisolated enum TabsAction: Equatable, Sendable {
     /// and where the shell is after it, the program running in it, or that the shell
     /// ended. A shell that ends closes its tab, unless it ended right after it started:
     /// then the tab stays, so that what the shell printed can be read.
+    ///
+    /// A workspace whose last tab goes away closes with it, if the settings say so:
+    /// the workspaces reducer sees to that.
     case terminal(WorkspaceTab.ID, TerminalEvent)
 
     /// The answer to "which Claude Code session runs in the tab?". It is kept with the

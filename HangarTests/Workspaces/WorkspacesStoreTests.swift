@@ -197,6 +197,45 @@ struct WorkspacesStoreTests {
         #expect(quit)
     }
 
+    @Test func closeTabCommandInAnEmptyWorkspaceAmongOthersClosesThatWorkspace() {
+        var quit = false
+
+        store.quit = { quit = true }
+        store.send(.configLoaded(Config(values: ["workspace-close-on-last-tab": ["false"]])))
+        store.send(.windowAppeared)
+        store.send(.addWorkspace)
+        store.send(.tabs(.closeTab(tabID(2, 1)), in: 2))
+
+        // What ⌘W sends.
+        store.send(AppCommand.closeTab.action)
+
+        #expect(store.state.workspaces.map(\.id) == [1])
+        #expect(!quit)
+    }
+
+    @Test func exitInTheLastTabClosesItsWorkspace() {
+        store.send(.windowAppeared)
+        store.send(.addWorkspace)
+
+        sessions.onEvent(tabID(2, 1), .exited(code: 0, ranFor: .seconds(60)))
+
+        #expect(store.state.workspaces.map(\.id) == [1])
+        #expect(store.state.selection == 1)
+        #expect(sessions.running == [tabID(1, 1)])
+    }
+
+    @Test func closeTabCommandOnABusyLastTabAsksOnceAndClosesTheWorkspaceWithIt() {
+        store.send(.windowAppeared)
+        store.send(.addWorkspace)
+        sessions.runningProcesses[tabID(2, 1)] = "claude"
+
+        store.send(AppCommand.closeTab.action)
+        questions.answer(true)
+
+        #expect(questions.calls == [.ask(CloseConfirmation(target: .tab(tabID(2, 1)), processNames: ["claude"]))])
+        #expect(store.state.workspaces.map(\.id) == [1])
+    }
+
     // MARK: Asking before closing
 
     @Test func askingToCloseAnIdleTabClosesIt() {

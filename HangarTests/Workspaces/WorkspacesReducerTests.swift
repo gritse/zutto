@@ -511,6 +511,20 @@ struct WorkspacesReducerTests {
         #expect(state == before)
     }
 
+    @Test func closeTabOrWindowInAnEmptyWorkspaceAmongOthersAsksToCloseThatWorkspace() {
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
+
+        expect(.closeTabOrWindow, on: &state, effects: [.checkRunningProcesses(.workspace(2), tabs: [])])
+    }
+
+    @Test func closeTabOrWindowInAnEmptyWorkspaceClosesItWhateverTheSetting() {
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
+
+        state.config = Config(values: ["workspace-close-on-last-tab": ["false"]])
+
+        expect(.closeTabOrWindow, on: &state, effects: [.checkRunningProcesses(.workspace(2), tabs: [])])
+    }
+
     @Test func closeTabOrWindowQuitsWhenNoWorkspaceIsSelected() {
         var state = WorkspacesState.sample(ids: [1], selection: nil)
 
@@ -742,6 +756,120 @@ struct WorkspacesReducerTests {
         workspacesReduce(state: &state, action: .closeWorkspace(1))
 
         #expect(state.closeConfirmation == nil)
+    }
+
+    // MARK: Closing a workspace with its last tab
+
+    /// Two workspaces with one tab each, the second selected.
+    private func makeStateWithTwoWorkspaces(closingWithLastTab: Bool = true) -> WorkspacesState {
+        var state = WorkspacesState(
+            workspaces: [.sample(id: 1, tabs: [1], selected: 1), .sample(id: 2, tabs: [1], selected: 1)],
+            selection: 2,
+            createdCount: 2
+        )
+
+        state.config = Config(values: ["workspace-close-on-last-tab": [closingWithLastTab ? "true" : "false"]])
+
+        return state
+    }
+
+    @Test func closingTheLastTabClosesItsWorkspaceAndSelectsTheNeighbor() {
+        var state = makeStateWithTwoWorkspaces()
+
+        expect(.tabs(.closeTab(tabID(2, 1)), in: 2), on: &state, effects: [.tabs(.endSession(tabID(2, 1)))]) {
+            $0.workspaces.removeLast()
+            $0.selection = 1
+        }
+    }
+
+    @Test func closingTheLastTabOfAnUnselectedWorkspaceKeepsTheSelection() {
+        var state = makeStateWithTwoWorkspaces()
+
+        expect(.tabs(.closeTab(tabID(1, 1)), in: 1), on: &state, effects: [.tabs(.endSession(tabID(1, 1)))]) {
+            $0.workspaces.removeFirst()
+        }
+    }
+
+    @Test func closingTheLastTabWithTheSettingOffKeepsTheWorkspaceEmpty() {
+        var state = makeStateWithTwoWorkspaces(closingWithLastTab: false)
+
+        expect(.tabs(.closeTab(tabID(2, 1)), in: 2), on: &state, effects: [.tabs(.endSession(tabID(2, 1)))]) {
+            $0.workspaces[1].tabs = []
+            $0.workspaces[1].selectedTab = nil
+        }
+    }
+
+    @Test func closingTheLastTabOfTheOnlyWorkspaceKeepsItEmpty() {
+        var state = WorkspacesState(workspaces: [.sample(tabs: [1], selected: 1)], selection: 1, createdCount: 1)
+
+        expect(.tabs(.closeTab(tabID(1)), in: 1), on: &state, effects: [.tabs(.endSession(tabID(1)))]) {
+            $0.workspaces[0].tabs = []
+            $0.workspaces[0].selectedTab = nil
+        }
+    }
+
+    @Test func closingATabThatIsNotTheLastKeepsTheWorkspace() {
+        var state = makeStateWithTwoWorkspaces()
+
+        workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
+        workspacesReduce(state: &state, action: .tabs(.closeTab(tabID(2, 2)), in: 2))
+
+        #expect(state.workspaces.map(\.id) == [1, 2])
+    }
+
+    @Test func shellEndingInTheLastTabClosesItsWorkspace() {
+        var state = makeStateWithTwoWorkspaces()
+
+        expect(
+            .tabs(.terminal(tabID(2, 1), .exited(code: 0, ranFor: .seconds(60))), in: 2),
+            on: &state,
+            effects: [.tabs(.endSession(tabID(2, 1)))]
+        ) {
+            $0.workspaces.removeLast()
+            $0.selection = 1
+        }
+    }
+
+    @Test func shellEndingRightAfterItStartedKeepsTheTabAndItsWorkspace() {
+        var state = makeStateWithTwoWorkspaces()
+
+        expect(
+            .tabs(.terminal(tabID(2, 1), .exited(code: 1, ranFor: .milliseconds(50))), in: 2),
+            on: &state,
+            effects: [.tabs(.showExitMessage(tabID(2, 1), code: 1))]
+        )
+    }
+
+    @Test func idleLastTabClosesWithItsWorkspaceWithoutAQuestion() {
+        var state = makeStateWithTwoWorkspaces()
+
+        expect(
+            .runningProcessesChecked(target: .tab(tabID(2, 1)), processNames: []),
+            on: &state,
+            effects: [.tabs(.endSession(tabID(2, 1)))]
+        ) {
+            $0.workspaces.removeLast()
+            $0.selection = 1
+        }
+    }
+
+    @Test func confirmingTheQuestionAboutTheLastTabClosesItsWorkspaceWithoutASecondQuestion() {
+        var state = makeStateWithTwoWorkspaces()
+
+        state.closeConfirmation = CloseConfirmation(target: .tab(tabID(2, 1)), processNames: ["claude"])
+
+        expect(.confirmClose, on: &state, effects: [.tabs(.endSession(tabID(2, 1)))]) {
+            $0.closeConfirmation = nil
+            $0.workspaces.removeLast()
+            $0.selection = 1
+        }
+    }
+
+    @Test func workspaceThatIsAlreadyEmptyIsLeftAloneByItsTabsActions() {
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
+
+        expect(.tabs(.closeTab(tabID(2, 1)), in: 2), on: &state)
+        expect(.tabs(.focusTerminal, in: 2), on: &state)
     }
 
     // MARK: Closing several tabs
