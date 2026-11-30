@@ -710,6 +710,24 @@ struct WorkspacesReducerTests {
         #expect(state == before)
     }
 
+    @Test func windowStaysWhileTheAppIsNotQuitting() {
+        var state = makeStateWithTwoTabs()
+
+        expect(.requestCloseWindow, on: &state, effects: [.quit])
+
+        #expect(!state.windowMayClose)
+    }
+
+    @Test func windowMayCloseOnceTheAppIsQuittingAndNothingIsAsked() {
+        var state = makeStateWithTwoTabs()
+
+        state.isQuitting = true
+
+        expect(.requestCloseWindow, on: &state)
+
+        #expect(state.windowMayClose)
+    }
+
     @Test func tabWithNothingRunningClosesWithoutAsking() {
         var state = makeStateWithTwoTabs()
 

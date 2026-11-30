@@ -435,7 +435,9 @@ struct WorkspacesStoreTests {
         store.quit = { quitRequests += 1 }
         store.send(.windowAppeared)
 
-        #expect(!store.windowShouldClose())
+        store.send(.requestCloseWindow)
+
+        #expect(!store.state.windowMayClose)
         #expect(quitRequests == 1)
     }
 
@@ -447,7 +449,9 @@ struct WorkspacesStoreTests {
         sessions.runningProcesses[tabID(1, 1)] = "claude"
         store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
 
-        #expect(!store.windowShouldClose())
+        store.send(.requestCloseWindow)
+
+        #expect(!store.state.windowMayClose)
         #expect(quitRequests == 0)
     }
 
@@ -458,7 +462,9 @@ struct WorkspacesStoreTests {
         store.send(.windowAppeared)
         store.send(.quitRequested(isSystemShutdown: false))
 
-        #expect(store.windowShouldClose())
+        store.send(.requestCloseWindow)
+
+        #expect(store.state.windowMayClose)
         #expect(quitRequests == 0)
     }
 

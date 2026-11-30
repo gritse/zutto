@@ -53,7 +53,10 @@ struct WindowView: View {
             )
         }
         .onWindowShouldClose {
-            store.windowShouldClose()
+            // `send` runs the reducer before it returns, so the answer is in the state right after.
+            store.send(.requestCloseWindow)
+
+            return store.state.windowMayClose
         }
         .titlebarDoubleClickFollowsSystemSettings()
         .onAppear {

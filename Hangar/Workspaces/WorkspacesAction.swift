@@ -147,8 +147,11 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// name one. Without a selected workspace it does nothing.
     case requestCloseSelectedWorkspace
 
-    /// The person asked to close the window. Closing it quits the app, which asks about
-    /// running processes as it does for any request to quit.
+    /// The person asked to close the window, or the window is about to close. Closing
+    /// it quits the app, which asks about running processes as it does for any request
+    /// to quit. Once the app is quitting, there is nothing left to ask.
+    ///
+    /// What the window is answered is in the state right after: `windowMayClose`.
     case requestCloseWindow
 
     /// The answer to "what is still running in this?": the names of the processes, or

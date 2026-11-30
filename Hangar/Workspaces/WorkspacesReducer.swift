@@ -405,7 +405,8 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return reduce(state: &state, action: .requestCloseWorkspace(workspace.id))
 
     case .requestCloseWindow:
-        guard state.closeConfirmation == nil else {
+        // Once the app is quitting, the window closes with it and nothing is left to ask.
+        guard state.closeConfirmation == nil, !state.isQuitting else {
             return []
         }
 
