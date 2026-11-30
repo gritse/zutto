@@ -29,14 +29,14 @@ struct GhosttyConfigImporter: GhosttyConfigImporting {
     /// Where the question is remembered as asked.
     let defaults: UserDefaults
 
-    private var hangarConfig: URL { hangarDirectory.appending(path: "config") }
+    private var hangar: ConfigFolder { ConfigFolder(url: hangarDirectory) }
 
     var isAvailable: Bool {
         guard !defaults.bool(forKey: Self.offeredKey) else {
             return false
         }
 
-        guard !FileManager.default.fileExists(atPath: hangarConfig.path) else {
+        guard !FileManager.default.fileExists(atPath: hangar.config.path) else {
             return false
         }
 
@@ -48,7 +48,7 @@ struct GhosttyConfigImporter: GhosttyConfigImporting {
     }
 
     func copy() throws(GhosttyImportError) {
-        guard !FileManager.default.fileExists(atPath: hangarConfig.path) else {
+        guard !FileManager.default.fileExists(atPath: hangar.config.path) else {
             throw .hangarConfigExists
         }
 
@@ -59,8 +59,8 @@ struct GhosttyConfigImporter: GhosttyConfigImporting {
         }
 
         do {
-            try FileManager.default.createDirectory(at: hangarDirectory, withIntermediateDirectories: true)
-            try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: hangarConfig, options: .withoutOverwriting)
+            try FileManager.default.createDirectory(at: hangar.url, withIntermediateDirectories: true)
+            try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: hangar.config, options: .withoutOverwriting)
         } catch {
             throw .unwritable(reason: error.localizedDescription)
         }
@@ -116,13 +116,13 @@ struct GhosttyConfigImporter: GhosttyConfigImporting {
         var included: [URL] = []
 
         for line in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
-            guard let path = value(of: "config-file", in: String(line)) else {
+            guard let setting = ConfigLine(line), setting.key == "config-file" else {
                 lines.append(String(line))
 
                 continue
             }
 
-            if let url = includedFile(path, from: file) {
+            if let url = includedFile(setting.value, from: file) {
                 included.append(url)
             }
         }
@@ -148,49 +148,20 @@ struct GhosttyConfigImporter: GhosttyConfigImporting {
         return URL(fileURLWithPath: expanded, relativeTo: file.deletingLastPathComponent()).standardizedFileURL
     }
 
-    /// The value of `key = value` in a line, without quotes around it, or `nil` when the
-    /// line sets another key, is a comment or is blank.
-    private static func value(of key: String, in line: String) -> String? {
-        let line = line.trimmingCharacters(in: .whitespaces)
-
-        guard !line.hasPrefix("#"), let separator = line.firstIndex(of: "=") else {
-            return nil
-        }
-
-        guard line[..<separator].trimmingCharacters(in: .whitespaces) == key else {
-            return nil
-        }
-
-        return line[line.index(after: separator)...].trimmingCharacters(in: .whitespaces).withoutSurroundingQuotes
-    }
-
     /// Whether any of the lines sets something. A file of comments is nothing to copy.
     private static func hasSettings(_ lines: [String]) -> Bool {
-        lines.contains { line in
-            let line = line.trimmingCharacters(in: .whitespaces)
-
-            return !line.isEmpty && !line.hasPrefix("#") && line.contains("=")
-        }
+        lines.contains { ConfigLine($0) != nil }
     }
 
     // MARK: Themes
 
-    /// The themes the config names with its last `theme` line: one name, or one each for
-    /// the light and the dark appearance, as in `light:Name,dark:Other`.
+    /// The themes the config names with its last `theme` line.
     private static func themeNames(in lines: [String]) -> [String] {
-        guard let theme = lines.compactMap({ value(of: "theme", in: $0) }).last else {
+        guard let theme = lines.compactMap(ConfigLine.init).last(where: { $0.key == "theme" }) else {
             return []
         }
 
-        return theme.split(separator: ",").map { part in
-            let name = part.trimmingCharacters(in: .whitespaces)
-
-            for prefix in ["light:", "dark:"] where name.hasPrefix(prefix) {
-                return String(name.dropFirst(prefix.count))
-            }
-
-            return name
-        }
+        return ThemeSetting(value: theme.value).names
     }
 
     /// Copies the named themes that are files in Ghostty's own themes folder into
@@ -198,7 +169,7 @@ struct GhosttyConfigImporter: GhosttyConfigImporting {
     /// comes with the same collection. A theme Hangar already has is left as it is, and
     /// one that cannot be copied is named in the log.
     private func copyThemes(named names: [String]) {
-        let themes = hangarDirectory.appending(path: "themes")
+        let themes = hangar.themes
 
         for name in names where !name.isEmpty && !name.contains("/") {
             let source = ghostty.themes.appending(path: name)

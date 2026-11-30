@@ -21,13 +21,15 @@ struct FileConfigLoader: ConfigLoading {
     /// A theme in the person's own `themes` folder wins over one of the same name here.
     var bundledThemes: URL?
 
+    private var folder: ConfigFolder { ConfigFolder(url: directory) }
+
     func load(isDark: Bool) -> Config {
-        let main = Self.read(directory.appending(path: "config"))
+        let main = Self.read(folder.config)
 
         var themed: [String: [String]] = [:]
 
         if let theme = main["theme"]?.last {
-            let name = Self.themeName(theme, isDark: isDark)
+            let name = ThemeSetting(value: theme).name(isDark: isDark)
 
             themed = Self.read(themeFile(named: name))
         }
@@ -48,7 +50,7 @@ struct FileConfigLoader: ConfigLoading {
     /// The file of a theme: the person's own, or else the one that comes with the app.
     /// A name with a path in it is looked for in the person's folder only.
     private func themeFile(named name: String) -> URL {
-        let own = directory.appending(path: "themes").appending(path: name)
+        let own = folder.themes.appending(path: name)
 
         guard let bundledThemes, !name.contains("/"), !FileManager.default.fileExists(atPath: own.path) else {
             return own
@@ -57,24 +59,8 @@ struct FileConfigLoader: ConfigLoading {
         return bundledThemes.appending(path: name)
     }
 
-    /// Picks the name for the appearance out of `light:Name,dark:Other`; a plain name is used as is.
-    private static func themeName(_ value: String, isDark: Bool) -> String {
-        let prefix = isDark ? "dark:" : "light:"
-
-        for part in value.split(separator: ",") {
-            let name = part.trimmingCharacters(in: .whitespaces)
-
-            if name.hasPrefix(prefix) {
-                return String(name.dropFirst(prefix.count))
-            }
-        }
-
-        return value
-    }
-
-    /// Reads `key = value` lines, skipping blank lines and `#` comments. A value may be in
-    /// double quotes, as in `theme = "Xcode Dark hc"`: Ghostty takes the quotes off, and
-    /// so does this. A missing file reads as empty.
+    /// Reads the lines that set something, and gathers the values each key is given, in
+    /// the order they are written. A missing file reads as empty.
     private static func read(_ file: URL) -> [String: [String]] {
         guard let text = try? String(contentsOf: file, encoding: .utf8) else {
             return [:]
@@ -83,16 +69,11 @@ struct FileConfigLoader: ConfigLoading {
         var values: [String: [String]] = [:]
 
         for line in text.split(whereSeparator: \.isNewline) {
-            let line = line.trimmingCharacters(in: .whitespaces)
-
-            guard !line.hasPrefix("#"), let separator = line.firstIndex(of: "=") else {
+            guard let line = ConfigLine(line) else {
                 continue
             }
 
-            let key = line[..<separator].trimmingCharacters(in: .whitespaces)
-            let value = line[line.index(after: separator)...].trimmingCharacters(in: .whitespaces)
-
-            values[key, default: []].append(value.withoutSurroundingQuotes)
+            values[line.key, default: []].append(line.value)
         }
 
         return values
