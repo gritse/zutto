@@ -33,8 +33,23 @@ nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: 
 
         return [.checkRunningProcess(id)]
 
+    case .requestCloseOtherTabs(let id):
+        return requestClose(workspace.tabs.ids(otherThan: id), keeping: id)
+
+    case .requestCloseTabsToTheRight(let id):
+        return requestClose(workspace.tabs.ids(after: id), keeping: id)
+
     case .closeTab(let id):
         return closeTab(id, in: &workspace)
+
+    case .closeTabs(let ids, let kept):
+        let effects = ids.flatMap { closeTab($0, in: &workspace) }
+
+        if workspace.tabs.contains(where: { $0.id == kept }) {
+            workspace.selectedTab = kept
+        }
+
+        return effects
 
     case .selectTab(let id):
         workspace.selectedTab = id
@@ -124,6 +139,16 @@ nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: 
 
         return [.clearScreen(tab)]
     }
+}
+
+/// Asks what is running in the tabs before they are closed. With no tab to close,
+/// nothing is asked.
+private nonisolated func requestClose(_ tabs: [WorkspaceTab.ID], keeping kept: WorkspaceTab.ID) -> [TabsEffect] {
+    guard !tabs.isEmpty else {
+        return []
+    }
+
+    return [.checkRunningProcesses(tabs, keeping: kept)]
 }
 
 /// Appends a tab, selects it and asks for its shell. The shell starts in `directory`,

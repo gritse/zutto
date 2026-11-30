@@ -106,6 +106,12 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// When there is no tab to close, closes the window, which quits the app.
     case closeTabOrWindow
 
+    /// Asks to close every tab of the selected workspace but its selected one, or the
+    /// tabs after its selected one, for a command that names no tab. Without a selected
+    /// tab they do nothing.
+    case requestCloseTabsOtherThanSelected
+    case requestCloseTabsAfterSelected
+
     // MARK: Closing with something still running
 
     // One question is open at a time. While it is, a request to close anything, or to

@@ -351,6 +351,41 @@ struct WorkspacesStoreTests {
         #expect(store.state.closeConfirmation == nil)
     }
 
+    @Test func closingOtherTabsAsksOnceNamingWhatRunsInAllOfThem() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+        store.send(.newTab)
+        sessions.runningProcesses[tabID(1, 1)] = "claude"
+        sessions.runningProcesses[tabID(1, 2)] = "vim"
+        sessions.runningProcesses[tabID(1, 3)] = "top"
+
+        store.send(.tabs(.requestCloseOtherTabs(tabID(1, 2)), in: 1))
+
+        let others = [tabID(1, 1), tabID(1, 3)]
+
+        #expect(questions.calls == [
+            .ask(CloseConfirmation(target: .tabs(others, keeping: tabID(1, 2)), processNames: ["claude", "top"])),
+        ])
+        #expect(sessions.running == [tabID(1, 1), tabID(1, 2), tabID(1, 3)])
+
+        questions.answer(true)
+
+        #expect(sessions.running == [tabID(1, 2)])
+        #expect(store.state.workspaces[0].selectedTab == tabID(1, 2))
+    }
+
+    @Test func closingIdleTabsToTheRightClosesThemAtOnce() {
+        store.send(.windowAppeared)
+        store.send(.newTab)
+        store.send(.newTab)
+
+        store.send(.tabs(.requestCloseTabsToTheRight(tabID(1, 1)), in: 1))
+
+        #expect(questions.calls.isEmpty)
+        #expect(sessions.running == [tabID(1, 1)])
+        #expect(store.state.workspaces[0].selectedTab == tabID(1, 1))
+    }
+
     @Test func windowThatIsAboutToCloseStaysAndAsksTheAppToQuit() {
         var quitRequests = 0
 

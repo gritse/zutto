@@ -142,6 +142,80 @@ struct TabsReducerTests {
         #expect(effects.isEmpty)
     }
 
+    // MARK: Closing several tabs
+
+    @Test func askingToCloseOtherTabsChecksEveryTabButThatOne() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3, 4], selected: 1)
+
+        expect(
+            .requestCloseOtherTabs(tabID(2)),
+            on: &workspace,
+            effects: [.checkRunningProcesses([tabID(1), tabID(3), tabID(4)], keeping: tabID(2))]
+        )
+    }
+
+    @Test func askingToCloseOtherTabsOfTheOnlyTabDoesNothing() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        expect(.requestCloseOtherTabs(tabID(1)), on: &workspace)
+    }
+
+    @Test func askingToCloseOtherTabsOfAnUnknownTabDoesNothing() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        expect(.requestCloseOtherTabs(tabID(9)), on: &workspace)
+    }
+
+    @Test func askingToCloseTabsToTheRightChecksTheTabsAfterThatOne() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3, 4], selected: 1)
+
+        expect(
+            .requestCloseTabsToTheRight(tabID(2)),
+            on: &workspace,
+            effects: [.checkRunningProcesses([tabID(3), tabID(4)], keeping: tabID(2))]
+        )
+    }
+
+    @Test func askingToCloseTabsToTheRightOfTheLastTabDoesNothing() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1)
+
+        expect(.requestCloseTabsToTheRight(tabID(3)), on: &workspace)
+    }
+
+    @Test func closingOtherTabsLeavesTheKeptTabSelected() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 3)
+
+        expect(
+            .closeTabs([tabID(1), tabID(3)], keeping: tabID(2)),
+            on: &workspace,
+            effects: [.endSession(tabID(1)), .endSession(tabID(3))]
+        ) {
+            $0.tabs = [WorkspaceTab(id: tabID(2))]
+            $0.selectedTab = tabID(2)
+        }
+    }
+
+    @Test func closingTabsToTheRightSelectsTheKeptTabEvenWhenTheSelectedOneStays() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3, 4], selected: 1)
+
+        expect(
+            .closeTabs([tabID(3), tabID(4)], keeping: tabID(2)),
+            on: &workspace,
+            effects: [.endSession(tabID(3)), .endSession(tabID(4))]
+        ) {
+            $0.tabs = [WorkspaceTab(id: tabID(1)), WorkspaceTab(id: tabID(2))]
+            $0.selectedTab = tabID(2)
+        }
+    }
+
+    @Test func closingTabsSkipsOneThatIsAlreadyGone() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        expect(.closeTabs([tabID(2), tabID(7)], keeping: tabID(1)), on: &workspace, effects: [.endSession(tabID(2))]) {
+            $0.tabs = [WorkspaceTab(id: tabID(1))]
+        }
+    }
+
     // MARK: closeTab
 
     @Test func closingSelectedTabSelectsTheOneThatTakesItsPlace() {

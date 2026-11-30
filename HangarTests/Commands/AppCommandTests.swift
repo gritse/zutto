@@ -12,6 +12,9 @@ struct AppCommandTests {
         ("new_tab", AppCommand.newTab),
         ("new_workspace", .newWorkspace),
         ("close_tab", .closeTab),
+        ("close_tab:this", .closeTab),
+        ("close_tab:other", .closeOtherTabs),
+        ("close_tab:right", .closeTabsToTheRight),
         ("close_workspace", .closeWorkspace),
         ("close_window", .closeWindow),
         ("toggle_sidebar", .toggleSidebar),
@@ -29,7 +32,7 @@ struct AppCommandTests {
         #expect(AppCommand(configName: name) == command)
     }
 
-    @Test(arguments: ["", "newtab", "goto_tab", "goto_tab:", "goto_tab:0", "goto_tab:9", "goto_tab:two", "quit"])
+    @Test(arguments: ["", "newtab", "goto_tab", "goto_tab:", "goto_tab:0", "goto_tab:9", "goto_tab:two", "quit", "close_tab:", "close_tab:left", "close_tab:all"])
     func unknownNameIsNoCommand(name: String) {
         #expect(AppCommand(configName: name) == nil)
     }
@@ -38,6 +41,8 @@ struct AppCommandTests {
         (AppCommand.newTab, WorkspacesAction.newTab),
         (.newWorkspace, .addWorkspace),
         (.closeTab, .closeTabOrWindow),
+        (.closeOtherTabs, .requestCloseTabsOtherThanSelected),
+        (.closeTabsToTheRight, .requestCloseTabsAfterSelected),
         (.closeWorkspace, .requestCloseSelectedWorkspace),
         (.closeWindow, .requestCloseWindow),
         (.toggleSidebar, .toggleSidebar),
@@ -95,6 +100,23 @@ struct AppCommandTests {
         #expect(AppCommand.goToTab(3).isEnabled(in: makeState(tabs: 3)))
         #expect(!AppCommand.goToTab(3).isEnabled(in: makeState(tabs: 2)))
         #expect(AppCommand.goToTab(1).isEnabled(in: makeState(tabs: 1)))
+    }
+
+    @Test func closingOtherTabsNeedsAnotherTab() {
+        #expect(AppCommand.closeOtherTabs.isEnabled(in: makeState(tabs: 2)))
+        #expect(!AppCommand.closeOtherTabs.isEnabled(in: makeState(tabs: 1)))
+        #expect(!AppCommand.closeOtherTabs.isEnabled(in: makeState(tabs: 0)))
+    }
+
+    @Test func closingTabsToTheRightNeedsATabAfterTheSelectedOne() {
+        var lastSelected = makeState(tabs: 3)
+
+        lastSelected.workspaces[0].selectedTab = tabID(3)
+
+        #expect(AppCommand.closeTabsToTheRight.isEnabled(in: makeState(tabs: 3)))
+        #expect(!AppCommand.closeTabsToTheRight.isEnabled(in: lastSelected))
+        #expect(!AppCommand.closeTabsToTheRight.isEnabled(in: makeState(tabs: 1)))
+        #expect(!AppCommand.closeTabsToTheRight.isEnabled(in: makeState(tabs: 0)))
     }
 
     @Test func lastTabNeedsATab() {

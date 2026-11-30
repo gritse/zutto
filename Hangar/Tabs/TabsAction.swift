@@ -19,8 +19,19 @@ nonisolated enum TabsAction: Equatable, Sendable {
     /// The person asked to close the tab. A tab with a running process is confirmed first.
     case requestCloseTab(WorkspaceTab.ID)
 
+    /// The person asked to close every tab but this one. If one of them is running a
+    /// process, that is confirmed first, once for all of them.
+    case requestCloseOtherTabs(WorkspaceTab.ID)
+
+    /// The person asked to close the tabs after this one in the strip, confirmed the
+    /// same way.
+    case requestCloseTabsToTheRight(WorkspaceTab.ID)
+
     /// Closes the tab without asking.
     case closeTab(WorkspaceTab.ID)
+
+    /// Closes several tabs without asking, and selects the one they were closed around.
+    case closeTabs([WorkspaceTab.ID], keeping: WorkspaceTab.ID)
     case selectTab(WorkspaceTab.ID)
 
     /// Selects the tab at a position in the strip, counted from 1. A position past the
@@ -58,4 +69,13 @@ nonisolated enum TabsAction: Equatable, Sendable {
 
     /// Clears the screen and the scrollback of the selected tab's terminal.
     case clearScreen
+
+    /// Whether the action is the person asking to close something, which is ignored
+    /// while a close question is open.
+    var isCloseRequest: Bool {
+        switch self {
+        case .requestCloseTab, .requestCloseOtherTabs, .requestCloseTabsToTheRight: true
+        default: false
+        }
+    }
 }

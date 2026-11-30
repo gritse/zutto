@@ -15,6 +15,21 @@ struct CloseConfirmationTests {
         #expect(question.confirmTitle == "Close")
     }
 
+    @Test func questionAboutSeveralTabsNamesWhatRunsInAllOfThem() {
+        let question = CloseConfirmation(target: .tabs([tabID(1), tabID(3)], keeping: tabID(2)), processNames: ["sleep", "top"])
+
+        #expect(question.title == "Close These Tabs?")
+        #expect(question.message == "Closing these tabs will end what is running in them: sleep and top.")
+        #expect(question.confirmTitle == "Close")
+    }
+
+    @Test func questionAboutASetOfOneTabReadsAsTheQuestionAboutATab() {
+        let question = CloseConfirmation(target: .tabs([tabID(3)], keeping: tabID(2)), processNames: ["sleep"])
+
+        #expect(question.title == "Close This Tab?")
+        #expect(question.message == "Closing this tab will end what is running in it: sleep.")
+    }
+
     @Test func workspaceQuestionNamesEverythingThatRunsInIt() {
         let question = CloseConfirmation(target: .workspace(1), processNames: ["sleep", "top"])
 

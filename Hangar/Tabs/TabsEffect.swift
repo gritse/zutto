@@ -11,6 +11,10 @@ nonisolated enum TabsEffect: Equatable, Sendable {
     /// Find out whether the tab's shell is running something, before closing the tab.
     case checkRunningProcess(WorkspaceTab.ID)
 
+    /// Find out whether any of these tabs' shells is running something, before closing
+    /// all of them around the tab that is kept.
+    case checkRunningProcesses([WorkspaceTab.ID], keeping: WorkspaceTab.ID)
+
     /// Find out which directory the tab's shell is in, to start a new tab there.
     case checkDirectoryForNewTab(WorkspaceTab.ID)
 

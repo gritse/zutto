@@ -28,6 +28,13 @@ struct TabStripItem: View {
 
     let select: () -> Void
     let close: () -> Void
+
+    /// Closes every other tab, or `nil` when there is none.
+    var closeOthers: (() -> Void)?
+
+    /// Closes the tabs after this one, or `nil` when there is none.
+    var closeToTheRight: (() -> Void)?
+
     let rename: (String) -> Void
 
     /// Called when the rename popover has gone away, however it ended.
@@ -86,6 +93,16 @@ struct TabStripItem: View {
             }
 
             Button("Close Tab", action: close)
+
+            Button("Close Other Tabs") {
+                closeOthers?()
+            }
+            .disabled(closeOthers == nil)
+
+            Button("Close Tabs to the Right") {
+                closeToTheRight?()
+            }
+            .disabled(closeToTheRight == nil)
         }
         .popover(isPresented: $isRenaming, arrowEdge: .bottom) {
             RenamePopover(
@@ -117,6 +134,8 @@ struct TabStripItem: View {
                 isRenaming: .constant(false),
                 select: {},
                 close: {},
+                closeOthers: {},
+                closeToTheRight: index == 2 ? nil : {},
                 rename: { _ in },
                 renameEnded: {}
             )

@@ -25,6 +25,8 @@ struct WorkspaceCommands: Commands {
 
         CommandGroup(replacing: .saveItem) {
             CommandButton(.closeTab, store: store)
+            CommandButton(.closeOtherTabs, store: store)
+            CommandButton(.closeTabsToTheRight, store: store)
             CommandButton(.closeWorkspace, store: store)
             CommandButton(.closeWindow, store: store)
         }

@@ -11,6 +11,8 @@ Every command is also a menu item. The keys that type into the shell are not.
 | -------- | ------------------------------------------------------- | ---------------------------- |
 | ⌘T       | New tab, in the directory of the selected tab           | `new_tab`                    |
 | ⌘W       | Close the selected tab. With no tab left, quit the app  | `close_tab`                  |
+| none     | Close every tab of the workspace but the selected one   | `close_tab:other`            |
+| none     | Close the tabs after the selected one in the strip      | `close_tab:right`            |
 | ⌘1 to ⌘8 | Select the tab at that position in the strip            | `goto_tab:1` to `goto_tab:8` |
 | ⌘9       | Select the last tab                                     | `last_tab`                   |
 | ⇧⌘]      | Select the next tab, wrapping around at the end         | `next_tab`                   |

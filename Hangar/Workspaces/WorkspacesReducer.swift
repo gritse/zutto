@@ -287,8 +287,8 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
             return []
         }
 
-        // One question at a time: while one is open, a request to close a tab is ignored.
-        if case .requestCloseTab = action, state.closeConfirmation != nil {
+        // One question at a time: while one is open, a request to close tabs is ignored.
+        if action.isCloseRequest, state.closeConfirmation != nil {
             return []
         }
 
@@ -325,6 +325,20 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         }
 
         return reduce(state: &state, action: .tabs(.requestCloseTab(tab), in: workspace.id))
+
+    case .requestCloseTabsOtherThanSelected:
+        guard let workspace = state.selectedWorkspace, let tab = workspace.selectedTab else {
+            return []
+        }
+
+        return reduce(state: &state, action: .tabs(.requestCloseOtherTabs(tab), in: workspace.id))
+
+    case .requestCloseTabsAfterSelected:
+        guard let workspace = state.selectedWorkspace, let tab = workspace.selectedTab else {
+            return []
+        }
+
+        return reduce(state: &state, action: .tabs(.requestCloseTabsToTheRight(tab), in: workspace.id))
 
     case .requestCloseWorkspace(let id):
         guard state.closeConfirmation == nil, let workspace = state.workspaces.first(where: { $0.id == id }) else {
@@ -454,6 +468,9 @@ private nonisolated func close(_ target: CloseTarget, in state: inout Workspaces
     case .tab(let tab):
         return reduce(state: &state, action: .tabs(.closeTab(tab), in: tab.workspace))
 
+    case .tabs(let tabs, let kept):
+        return reduce(state: &state, action: .tabs(.closeTabs(tabs, keeping: kept), in: kept.workspace))
+
     case .workspace(let id):
         return reduce(state: &state, action: .closeWorkspace(id))
 
@@ -470,13 +487,16 @@ private nonisolated func effect(for effect: TabsEffect) -> WorkspacesEffect {
     case .checkRunningProcess(let tab):
         .checkRunningProcesses(.tab(tab), tabs: [tab])
 
+    case .checkRunningProcesses(let tabs, let kept):
+        .checkRunningProcesses(.tabs(tabs, keeping: kept), tabs: tabs)
+
     case .startSession, .endSession, .focusTerminal, .clearScreen, .showExitMessage, .checkDirectoryForNewTab,
          .findClaudeSession, .checkClaudeSession, .enterCommand:
         .tabs(effect)
     }
 }
 
-/// Drops an open question about closing a tab or a workspace that is no longer there,
+/// Drops an open question about closing a tab, tabs or a workspace that is no longer there,
 /// and takes it off the screen. It can go away on its own while the question is open: a
 /// shell ends and takes its tab along, or the workspace around the tab is closed.
 private nonisolated func withdrawQuestionAboutWhatIsGone(in state: inout WorkspacesState) -> [WorkspacesEffect] {
@@ -485,6 +505,10 @@ private nonisolated func withdrawQuestionAboutWhatIsGone(in state: inout Workspa
     switch state.closeConfirmation?.target {
     case .tab(let tab):
         isGone = !state.allTabs.contains { $0.id == tab }
+
+    case .tabs(let tabs, _):
+        // Tabs that went away on their own leave the question about the others open.
+        isGone = !state.allTabs.contains { tabs.contains($0.id) }
 
     case .workspace(let id):
         isGone = !state.workspaces.contains { $0.id == id }

@@ -744,6 +744,145 @@ struct WorkspacesReducerTests {
         #expect(state.closeConfirmation == nil)
     }
 
+    // MARK: Closing several tabs
+
+    /// Workspace 1 with four tabs, the first selected.
+    private func makeStateWithFourTabs() -> WorkspacesState {
+        WorkspacesState(workspaces: [.sample(tabs: [1, 2, 3, 4], selected: 1)], selection: 1, createdCount: 1)
+    }
+
+    @Test func askingToCloseOtherTabsChecksThemAsOneSet() {
+        var state = makeStateWithFourTabs()
+        let others = [tabID(1), tabID(3), tabID(4)]
+
+        expect(
+            .tabs(.requestCloseOtherTabs(tabID(2)), in: 1),
+            on: &state,
+            effects: [.checkRunningProcesses(.tabs(others, keeping: tabID(2)), tabs: others)]
+        )
+    }
+
+    @Test func closeOtherTabsCommandActsOnTheSelectedTab() {
+        var state = makeStateWithFourTabs()
+        let others = [tabID(2), tabID(3), tabID(4)]
+
+        expect(
+            .requestCloseTabsOtherThanSelected,
+            on: &state,
+            effects: [.checkRunningProcesses(.tabs(others, keeping: tabID(1)), tabs: others)]
+        )
+    }
+
+    @Test func closeTabsToTheRightCommandActsOnTheSelectedTab() {
+        var state = makeStateWithFourTabs()
+
+        state.workspaces[0].selectedTab = tabID(3)
+
+        expect(
+            .requestCloseTabsAfterSelected,
+            on: &state,
+            effects: [.checkRunningProcesses(.tabs([tabID(4)], keeping: tabID(3)), tabs: [tabID(4)])]
+        )
+    }
+
+    @Test func commandsForSeveralTabsDoNothingWithoutASelectedTab() {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        expect(.requestCloseTabsOtherThanSelected, on: &state)
+        expect(.requestCloseTabsAfterSelected, on: &state)
+    }
+
+    @Test func tabsWithNothingRunningCloseWithoutAskingAndTheClickedTabIsSelected() {
+        var state = makeStateWithFourTabs()
+        let toTheRight = [tabID(3), tabID(4)]
+
+        expect(
+            .runningProcessesChecked(target: .tabs(toTheRight, keeping: tabID(2)), processNames: []),
+            on: &state,
+            effects: [.tabs(.endSession(tabID(3))), .tabs(.endSession(tabID(4)))]
+        ) {
+            $0.workspaces[0].tabs.removeLast(2)
+            $0.workspaces[0].selectedTab = tabID(2)
+        }
+    }
+
+    @Test func somethingRunningInTheTabsAsksOnceForAllOfThem() {
+        var state = makeStateWithFourTabs()
+        let others = [tabID(1), tabID(3), tabID(4)]
+        let question = CloseConfirmation(target: .tabs(others, keeping: tabID(2)), processNames: ["claude", "vim"])
+
+        expect(
+            .runningProcessesChecked(target: .tabs(others, keeping: tabID(2)), processNames: ["claude", "vim"]),
+            on: &state,
+            effects: [.askToClose(question)]
+        ) {
+            $0.closeConfirmation = question
+        }
+    }
+
+    @Test func confirmingClosesAllTheTabsInQuestion() {
+        var state = makeStateWithFourTabs()
+        let others = [tabID(1), tabID(3), tabID(4)]
+
+        state.closeConfirmation = CloseConfirmation(target: .tabs(others, keeping: tabID(2)), processNames: ["claude"])
+
+        expect(
+            .confirmClose,
+            on: &state,
+            effects: others.map { .tabs(.endSession($0)) }
+        ) {
+            $0.closeConfirmation = nil
+            $0.workspaces[0].tabs = [WorkspaceTab(id: tabID(2))]
+            $0.workspaces[0].selectedTab = tabID(2)
+        }
+    }
+
+    @Test func cancellingClosesNoneOfTheTabsAndKeepsTheSelection() {
+        var state = makeStateWithFourTabs()
+
+        state.closeConfirmation = CloseConfirmation(
+            target: .tabs([tabID(3), tabID(4)], keeping: tabID(2)),
+            processNames: ["claude"]
+        )
+
+        expect(.cancelClose, on: &state) {
+            $0.closeConfirmation = nil
+        }
+    }
+
+    @Test func oneOfTheTabsClosingOnItsOwnLeavesTheQuestionAboutTheOthers() {
+        var state = makeStateWithFourTabs()
+        let question = CloseConfirmation(target: .tabs([tabID(3), tabID(4)], keeping: tabID(2)), processNames: ["claude"])
+
+        state.closeConfirmation = question
+
+        workspacesReduce(state: &state, action: .tabs(.closeTab(tabID(3)), in: 1))
+
+        #expect(state.closeConfirmation == question)
+    }
+
+    @Test func allOfTheTabsClosingOnTheirOwnWithdrawsTheQuestion() {
+        var state = makeStateWithFourTabs()
+
+        state.closeConfirmation = CloseConfirmation(target: .tabs([tabID(4)], keeping: tabID(2)), processNames: ["claude"])
+
+        expect(
+            .tabs(.closeTab(tabID(4)), in: 1),
+            on: &state,
+            effects: [.tabs(.endSession(tabID(4))), .withdrawCloseQuestion]
+        ) {
+            $0.closeConfirmation = nil
+            $0.workspaces[0].tabs.removeLast()
+        }
+    }
+
+    @Test func askingToCloseSeveralTabsWhileAQuestionIsOpenIsIgnored() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.tabs(.requestCloseOtherTabs(tabID(1, 2)), in: 1), on: &state)
+        expect(.tabs(.requestCloseTabsToTheRight(tabID(1, 1)), in: 1), on: &state)
+    }
+
     // MARK: One question at a time
 
     /// The state of `makeStateWithTwoTabs` with a second workspace, and a question open

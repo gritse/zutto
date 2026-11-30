@@ -265,4 +265,17 @@ struct KeybindingsTests {
     @Test func configWithoutKeybindLinesHasTheDefaults() {
         #expect(Config().keybindings == Keybindings())
     }
+
+    @Test func commandNamedWithAParameterCanBeBound() {
+        let keybindings = Keybindings(lines: ["cmd+shift+o=close_tab:other", "cmd+shift+r=close_tab:right"])
+
+        #expect(keybindings[.closeOtherTabs] == KeyStroke(trigger: "cmd+shift+o"))
+        #expect(keybindings[.closeTabsToTheRight] == KeyStroke(trigger: "cmd+shift+r"))
+        #expect(keybindings.unreadable.isEmpty)
+    }
+
+    @Test func closingSeveralTabsHasNoKeyByDefault() {
+        #expect(Keybindings()[.closeOtherTabs] == nil)
+        #expect(Keybindings()[.closeTabsToTheRight] == nil)
+    }
 }

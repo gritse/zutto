@@ -40,6 +40,8 @@ struct TabStrip: View {
                         isRenaming: $renaming[is: tab.id],
                         select: { send(.selectTab(tab.id)) },
                         close: { send(.requestCloseTab(tab.id)) },
+                        closeOthers: closeOthers(than: tab.id),
+                        closeToTheRight: closeToTheRight(of: tab.id),
                         rename: { send(.renameTab(tab.id, $0)) },
                         renameEnded: { send(.focusTerminal) }
                     )
@@ -64,6 +66,16 @@ struct TabStrip: View {
     /// The keys that select the tab at `index`, written out, or `nil` when no key does.
     private func shortcutHint(at index: Int) -> String? {
         keybindings.stroke(forTabAt: index + 1, isLast: index == tabs.indices.last)?.symbols
+    }
+
+    /// What closes every tab but this one, or `nil` when it is the only tab.
+    private func closeOthers(than tab: WorkspaceTab.ID) -> (() -> Void)? {
+        tabs.ids(otherThan: tab).isEmpty ? nil : { send(.requestCloseOtherTabs(tab)) }
+    }
+
+    /// What closes the tabs after this one, or `nil` when it is the last tab.
+    private func closeToTheRight(of tab: WorkspaceTab.ID) -> (() -> Void)? {
+        tabs.ids(after: tab).isEmpty ? nil : { send(.requestCloseTabsToTheRight(tab)) }
     }
 
     /// A divider separates two neighboring tabs only when neither of them is the selected one.
