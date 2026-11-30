@@ -38,6 +38,11 @@ struct WindowView: View {
         }
         .toolbarBackgroundVisibility(store.state.config.titlebarStyle.backgroundVisibility, for: .windowToolbar)
         .focusedSceneValue(\.workspacesStore, store)
+        .modifier(
+            GhosttyImportAlerts(isOffered: $store.isOfferingGhosttyImport, failure: $store.ghosttyImportFailure) {
+                store.send(.ghosttyImport(.accepted))
+            }
+        )
         .onWindowShouldClose {
             store.windowShouldClose()
         }

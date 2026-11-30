@@ -32,6 +32,7 @@ struct ClaudeSessionStoreTests {
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
+            ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: listing,
             claudeSessionDelay: Self.delay
         )
@@ -59,6 +60,7 @@ struct ClaudeSessionStoreTests {
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
+            ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: listing
         )
 

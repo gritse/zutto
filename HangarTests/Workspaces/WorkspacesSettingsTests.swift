@@ -48,7 +48,7 @@ struct WorkspacesSettingsTests {
 
         #expect(state.layoutPhase == .off)
         #expect(state.workspaces.map(\.id) == [1])
-        #expect(effects == [.tabs(.startSession(tabID(1, 1)))])
+        #expect(effects == [.tabs(.startSession(tabID(1, 1))), .ghosttyImport(.check)])
     }
 
     @Test func changeIsNotSavedWhileLayoutKeepingIsOff() {

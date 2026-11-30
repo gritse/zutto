@@ -31,7 +31,11 @@ Hangar/
 ├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the wait for
 │                   a shell's first prompt, the events a terminal reports, the status a program
 │                   reports in it, the terminal view and its SwiftUI host
-├── Config/         terminal settings: the value, the loader protocol, file loader, fake
+├── Config/         terminal settings: the value, the loader protocol, file loader, fake, and
+│                   Themes/, the themes that come with the app
+├── GhosttyImport/  the offer, made once, to copy the person's Ghostty settings: phase, action,
+│                   effect, reducer, the importer protocol, file importer, fake, the alerts
+├── Search/         finding text in a tab's terminal: the search of a tab, its reducer, the find bar
 ├── Layout/         what is kept between launches: the saved types and their mapping to the state,
 │                   the store protocol, file store, fake
 ├── Renaming/       the rename popover shared by workspaces and tabs

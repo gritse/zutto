@@ -64,6 +64,10 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// The person asked to read the settings again, after changing the config file.
     case reloadConfig
 
+    /// Something happened to the offer to copy the person's Ghostty settings, which is
+    /// made once, when the window first appears.
+    case ghosttyImport(GhosttyImportAction)
+
     // MARK: Workspaces
 
     case addWorkspace

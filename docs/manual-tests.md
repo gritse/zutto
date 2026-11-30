@@ -565,6 +565,30 @@ again. Remove the line afterwards.
 | C-4 | Set `font-family` to a name that is not installed, switch the system appearance.              | Terminals fall back to the system monospaced font.                                           |
 | C-5 | With `macos-option-as-alt = left`: type some words, press left Option+B. Then press right Option+B. | Left Option+B moves the cursor back a word. Right Option+B types the character your keyboard layout gives. |
 
+## Ghostty settings and themes
+
+On the first launch that finds Ghostty settings and no Hangar config, Hangar offers to
+copy them, once. Hangar also comes with Ghostty's collection of themes.
+
+For these cases Ghostty need not be installed. Its config is a text file: put a few lines
+into `~/.config/ghostty/config`, for example `font-size = 18` and
+`theme = light:My Light,dark:Xcode Dark hc`, and a file `~/.config/ghostty/themes/My Light`
+with `background = #fdf6e3`. The question is remembered as asked in the app's defaults:
+`defaults delete com.secfolder.Hangar.debug ghosttyImportWasOffered` (without `.debug` for
+a release build) makes Hangar ask again.
+
+| ID   | Steps                                                                 | Expected                                                                                      |
+|------|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| Y-1  | With that Ghostty config, no Hangar config and the question not yet asked, launch. | The window asks "Use your Ghostty settings?", with "Copy Settings" and "Not Now".  |
+| Y-2  | Click "Copy Settings".                                                | The terminal takes the settings at once: the font size and the theme. Hangar's `config` holds Ghostty's lines under a comment naming the file they came from, also the ones Hangar does not understand. `themes/My Light` is there. Ghostty's own files are unchanged. |
+| Y-3  | Switch the system between light and dark.                             | Dark shows "Xcode Dark hc", although Hangar's `themes` folder has no such file: the theme comes with the app. |
+| Y-4  | Quit, launch.                                                         | No question. Change Ghostty's config: nothing changes in Hangar.                              |
+| Y-5  | Remove Hangar's config, make Hangar ask again (see above), launch and click "Not Now". Quit, launch. | Nothing is written. The second launch does not ask, although Hangar still has no config. |
+| Y-6  | With a Hangar config in place and the question not yet asked, launch.  | No question.                                                                                  |
+| Y-7  | With no Ghostty config but the template Ghostty writes on its first launch (all comments), launch. | No question: there is no setting to copy.                              |
+| Y-8  | Put `theme = Dracula` into Hangar's config with no `themes` folder, press ⇧⌘,. Then add a file `themes/Dracula` with another background and press ⇧⌘, again. | First the theme that comes with the app, then your own file of the same name. |
+| Y-9  | Give Ghostty a config in both places, `~/.config/ghostty/config` and `~/Library/Application Support/com.mitchellh.ghostty/config`, one of them with a `config-file` line. Copy. | Hangar's config has the lines of both, in that order, and those of the included file after the file that names it. No `config-file` line is left. |
+
 ## Scratch folder
 
 With the environment variable `HANGAR_HOME` set to a folder, the app reads `config` and
@@ -715,3 +739,4 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 | 2026-11-30 | T-36, T-37 | 2 of 2 | none | Run by Claude through computer use in the VM, scratch scheme, while fixing #46. T-36 with three tabs in `/private/tmp/hangar-demo/build`: before the fix, in a window 984 points wide, tab 1 showed ⌘1 and tabs 2 and 3 showed nothing; after it none of the three shows a hint at that width, and all three do at 1024 points. The cause was the font: "⌘1" is 17.8 points wide and "⌘2" to "⌘9" are 19.2 to 20.2. T-37 with 14 tabs in a window of 984 points, the widest this screen has: tabs 1 to 8 showed their hints. |
 | 2026-11-30 | W-24 to W-29 | 6 of 6 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #51. W-29 with an orange hammer: `layout.json` held `"icon" : "hammer"` and `"color" : "orange"`, and the row had both after a relaunch. W-30 was not run on screen; which icon a workspace shows while Claude Code runs has unit tests. |
 | 2026-11-30 | Finding text (F-1 to F-8, F-10) | 9 of 9 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #52. F-3 with Return, ⇧Return, ⌘G and ⇧⌘G, and with `line 7`: 11 of 11, then 1 of 11 at the top of the scrollback, then 11 and 10. F-6 with "Done" and ⇧⌘F; Esc was not pressed, because the tool's Escape did not reach the app in an earlier run. F-10 read from the menu bar through accessibility. F-9, F-11 and F-12 were not run on screen. |
+| 2026-11-30 | Ghostty settings and themes (Y-1 to Y-5, Y-7) | 6 of 6 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #48, with Ghostty 1.4.0 installed and a config written by hand. Y-2: font size 18, the padding and `My Light` showed at once. Y-3 with the system switched by AppleScript and back. Y-5: the app was also stopped once with the question still open; the next launch did not ask either. Y-7 with the template Ghostty had written in Application Support: it was no reason to ask, and is left out of a copy. Y-6, Y-8 and Y-9 were not run on screen; they have unit tests. |

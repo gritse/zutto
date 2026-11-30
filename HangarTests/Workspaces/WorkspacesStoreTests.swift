@@ -15,6 +15,7 @@ struct WorkspacesStoreTests {
     private let layoutSaves = FakeLayoutSaveSchedule()
     private let sounds = FakeSoundPlayer()
     private let questions = FakeCloseQuestions()
+    private let ghostty = FakeGhosttyConfigImporter()
     private let config = Config(values: ["font-size": ["18"]])
     private let store: WorkspacesStore
 
@@ -26,6 +27,7 @@ struct WorkspacesStoreTests {
             layoutSaves: layoutSaves,
             sounds: sounds,
             closeQuestions: questions,
+            ghosttyImporter: ghostty,
             claudeSessions: FakeClaudeSessionListing()
         )
     }
@@ -602,6 +604,7 @@ struct WorkspacesStoreTests {
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
+            ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing()
         )
 
@@ -874,12 +877,71 @@ struct WorkspacesStoreTests {
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
+            ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing()
         )
 
         relaunched.send(.windowAppeared)
 
         #expect(relaunchedSessions.startDirectories == [tabID(1, 1): "/Users/me/src"])
+    }
+
+    // MARK: Ghostty settings
+
+    @Test func firstLaunchWithGhosttySettingsOffersToCopyThemOnce() {
+        ghostty.hasSettingsToCopy = true
+
+        store.send(.windowAppeared)
+
+        #expect(store.isOfferingGhosttyImport)
+        #expect(ghostty.calls == [.rememberOffer])
+        #expect(!ghostty.isAvailable)
+    }
+
+    @Test func launchWithNothingToCopyAsksNothing() {
+        store.send(.windowAppeared)
+
+        #expect(!store.isOfferingGhosttyImport)
+        #expect(ghostty.calls.isEmpty)
+    }
+
+    @Test func copyingTheSettingsReadsThemAtOnce() {
+        ghostty.hasSettingsToCopy = true
+        store.send(.windowAppeared)
+
+        let appliedBefore = sessions.calls.count { $0 == .apply(config) }
+
+        store.send(.ghosttyImport(.accepted))
+
+        #expect(ghostty.calls == [.rememberOffer, .copy])
+        #expect(!store.isOfferingGhosttyImport)
+        #expect(sessions.calls.count { $0 == .apply(config) } == appliedBefore + 1)
+    }
+
+    @Test func notNowCopiesNothingAndIsNotAskedAgain() {
+        ghostty.hasSettingsToCopy = true
+        store.send(.windowAppeared)
+
+        // What the alert does when it is dismissed.
+        store.isOfferingGhosttyImport = false
+
+        #expect(ghostty.calls == [.rememberOffer])
+        #expect(!store.isOfferingGhosttyImport)
+        #expect(!ghostty.isAvailable)
+    }
+
+    @Test func failedCopyIsShownUntilItIsDismissed() {
+        ghostty.hasSettingsToCopy = true
+        ghostty.error = .unwritable(reason: "disk full")
+        store.send(.windowAppeared)
+
+        store.send(.ghosttyImport(.accepted))
+
+        #expect(store.ghosttyImportFailure == "The settings could not be written: disk full")
+
+        store.ghosttyImportFailure = nil
+
+        #expect(store.state.ghosttyImport == .idle)
     }
 
     // MARK: Search
@@ -1013,6 +1075,7 @@ struct WorkspacesStoreTests {
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
+            ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing()
         )
 
@@ -1085,6 +1148,7 @@ struct WorkspacesStoreTests {
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
+            ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing()
         )
 
@@ -1122,6 +1186,7 @@ struct WorkspacesStoreTests {
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
+            ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing()
         )
 

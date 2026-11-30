@@ -21,11 +21,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         store = WorkspacesStore(
             sessions: TerminalSessions(),
-            configLoader: FileConfigLoader(directory: locations.configDirectory),
+            configLoader: FileConfigLoader(
+                directory: locations.configDirectory,
+                bundledThemes: Bundle.main.url(forResource: "GhosttyThemes", withExtension: "bundle")
+            ),
             layoutStore: AppDelegate.makeLayoutStore(file: locations.layoutFile),
             layoutSaves: DelayedLayoutSave(),
             sounds: SystemSoundPlayer(),
             closeQuestions: CloseQuestionAlert(window: { AppDelegate.window }),
+            ghosttyImporter: AppDelegate.makeGhosttyImporter(configDirectory: locations.configDirectory),
             claudeSessions: ClaudeAgentsListing()
         )
 
@@ -55,6 +59,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// host, and that launch must neither bring back nor overwrite the person's layout.
     private static func makeLayoutStore(file: URL) -> any LayoutStoring {
         ProcessInfo.processInfo.isRunningTests ? InMemoryLayoutStore() : FileLayoutStore(file: file)
+    }
+
+    /// What copies the person's Ghostty settings. A launch that hosts the unit tests must
+    /// neither ask about them nor copy them.
+    private static func makeGhosttyImporter(configDirectory: URL) -> any GhosttyConfigImporting {
+        guard !ProcessInfo.processInfo.isRunningTests else {
+            return FakeGhosttyConfigImporter()
+        }
+
+        return GhosttyConfigImporter(
+            hangarDirectory: configDirectory,
+            ghostty: GhosttyConfigFiles(home: FileManager.default.homeDirectoryForCurrentUser),
+            defaults: .standard
+        )
     }
 
     /// Hangar never runs without its window: closing the window quits the app.

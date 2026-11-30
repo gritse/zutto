@@ -40,6 +40,9 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
     /// Save the layout, replacing what was saved before.
     case saveLayout(SavedLayout)
 
+    /// A side effect of the offer to copy the person's Ghostty settings.
+    case ghosttyImport(GhosttyImportEffect)
+
     /// Read the settings for the light or the dark appearance.
     case loadConfig(isDark: Bool)
 

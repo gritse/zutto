@@ -33,6 +33,9 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// the person said yes, or the Mac is shutting down.
     var isQuitting = false
 
+    /// Where the window is with the offer to copy the person's Ghostty settings.
+    var ghosttyImport = GhosttyImportPhase.idle
+
     /// Whether the layout saved by the last launch has been brought back yet.
     var layoutPhase = LayoutPhase.idle
 

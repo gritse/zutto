@@ -26,4 +26,34 @@ extension WorkspacesStore {
             send(.setSidebarHidden(newValue))
         }
     }
+
+    /// Whether the window is asking whether to copy the person's Ghostty settings.
+    /// Dismissing the question declines.
+    var isOfferingGhosttyImport: Bool {
+        get {
+            state.ghosttyImport == .offered
+        }
+        set {
+            if !newValue {
+                send(.ghosttyImport(.declined))
+            }
+        }
+    }
+
+    /// Why copying the Ghostty settings failed, while the window says so. Clearing it
+    /// puts the failure away.
+    var ghosttyImportFailure: String? {
+        get {
+            guard case .failed(let message) = state.ghosttyImport else {
+                return nil
+            }
+
+            return message
+        }
+        set {
+            if newValue == nil {
+                send(.ghosttyImport(.failureDismissed))
+            }
+        }
+    }
 }

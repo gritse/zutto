@@ -25,6 +25,7 @@ final class WorkspacesStore {
     private let layoutSaves: any LayoutSaveScheduling
     private let sounds: AttentionSounds
     private let closeQuestions: any CloseQuestionAsking
+    private let ghosttyImporter: any GhosttyConfigImporting
     private let claudeSessions: ClaudeSessionTracker
     private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Layout")
 
@@ -38,13 +39,14 @@ final class WorkspacesStore {
     ///   - sounds: What plays the sound of a tab that asks for attention.
     ///   - closeQuestions: What asks the person before something that is still running
     ///     is closed.
+    ///   - ghosttyImporter: What copies the person's Ghostty settings into Hangar's.
     ///   - claudeSessions: What tells which Claude Code session runs in a tab.
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
     ///
-    /// None of the seven has a default, so that no test or preview starts a shell, reaches
-    /// the person's real config or layout, makes a sound, shows an alert, or runs Claude
-    /// Code by accident, and the app decides in one place what they are.
+    /// None of the eight has a default, so that no test or preview starts a shell, reaches
+    /// the person's real config or layout, makes a sound, shows an alert, copies settings, or
+    /// runs Claude Code by accident, and the app decides in one place what they are.
     init(
         sessions: any TerminalSessionManaging,
         configLoader: any ConfigLoading,
@@ -52,6 +54,7 @@ final class WorkspacesStore {
         layoutSaves: any LayoutSaveScheduling,
         sounds: any SoundPlaying,
         closeQuestions: any CloseQuestionAsking,
+        ghosttyImporter: any GhosttyConfigImporting,
         claudeSessions: any ClaudeSessionListing,
         claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay
     ) {
@@ -61,6 +64,7 @@ final class WorkspacesStore {
         self.layoutSaves = layoutSaves
         self.sounds = AttentionSounds(player: sounds)
         self.closeQuestions = closeQuestions
+        self.ghosttyImporter = ghosttyImporter
 
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,
@@ -193,6 +197,15 @@ final class WorkspacesStore {
         case .saveLayout(let layout):
             save(layout)
 
+        case .ghosttyImport(.check):
+            send(.ghosttyImport(.checked(isAvailable: ghosttyImporter.isAvailable)))
+
+        case .ghosttyImport(.rememberOffer):
+            ghosttyImporter.rememberOffer()
+
+        case .ghosttyImport(.copy):
+            copyGhosttySettings()
+
         case .loadConfig(let isDark):
             send(.configLoaded(configLoader.load(isDark: isDark)))
 
@@ -230,6 +243,17 @@ final class WorkspacesStore {
         } catch {
             logger.error("\(error.message, privacy: .public)")
             send(.layoutSaveFailed(message: error.message))
+        }
+    }
+
+    private func copyGhosttySettings() {
+        do {
+            try ghosttyImporter.copy()
+
+            send(.ghosttyImport(.copied))
+        } catch {
+            logger.error("\(error.message, privacy: .public)")
+            send(.ghosttyImport(.failed(message: error.message)))
         }
     }
 

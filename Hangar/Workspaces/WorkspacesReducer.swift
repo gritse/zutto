@@ -111,13 +111,14 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
             return []
         }
 
+        // Once the window has its content, it finds out whether to offer Ghostty's settings.
         guard state.config.savesWindowState else {
             state.layoutPhase = .off
 
-            return reduce(state: &state, action: .addWorkspace)
+            return reduce(state: &state, action: .addWorkspace) + [.ghosttyImport(.check)]
         }
 
-        return [.loadLayout]
+        return [.loadLayout, .ghosttyImport(.check)]
 
     case .quitRequested(let isSystemShutdown):
         // Logging out, restarting and shutting down are not held up by a question.
@@ -229,6 +230,16 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         state.layoutPhase = layoutPhase(state.layoutPhase, keepingLayout: config.savesWindowState)
 
         return [.applyConfig(config)]
+
+    case .ghosttyImport(let action):
+        var effects = ghosttyImportReduce(phase: &state.ghosttyImport, action: action).map(WorkspacesEffect.ghosttyImport)
+
+        // The settings that were just copied are read at once.
+        if action == .copied {
+            effects.append(.loadConfig(isDark: state.isDark))
+        }
+
+        return effects
 
     case .addWorkspace:
         state.createdCount += 1
