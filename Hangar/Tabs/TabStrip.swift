@@ -7,6 +7,10 @@ import SwiftUI
 
 /// The row of a workspace's tabs, styled like the macOS window tab bar: equal-width
 /// tabs across the full width, with a button to add one at the end.
+///
+/// A tab is never narrower than `TabStripLayout.minimumTabWidth`. When the tabs do not
+/// fit at that width, the strip scrolls sideways, and it follows the selected tab so
+/// that it is always in view.
 struct TabStrip: View {
     let tabs: [WorkspaceTab]
     let selection: WorkspaceTab.ID?
@@ -28,32 +32,27 @@ struct TabStrip: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            // The tabs hold the gaps between them, so a click anywhere in the bar lands on one.
-            HStack(spacing: 0) {
-                ForEach(tabs.enumerated(), id: \.element.id) { index, tab in
-                    TabStripItem(
-                        tab: tab,
-                        fallbackLabel: tab.fallbackLabel(position: index + 1, isNumbered: isNumbered),
-                        shortcutHint: shortcutHint(at: index),
-                        isSelected: tab.id == selection,
-                        showsDivider: showsDivider(after: index),
-                        isRenaming: $renaming[is: tab.id],
-                        select: { send(.selectTab(tab.id)) },
-                        close: { send(.requestCloseTab(tab.id)) },
-                        closeOthers: closeOthers(than: tab.id),
-                        closeToTheRight: closeToTheRight(of: tab.id),
-                        rename: { send(.renameTab(tab.id, $0)) },
-                        renameEnded: { send(.focusTerminal) }
-                    )
+            GeometryReader { bar in
+                ScrollViewReader { scroll in
+                    ScrollView(.horizontal) {
+                        row(in: bar.size.width)
+                    }
+                    .scrollIndicators(.hidden)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .onChange(of: selection, initial: true) {
+                        withAnimation(.snappy) {
+                            showSelection(with: scroll)
+                        }
+                    }
+                    // A narrower window can push the selected tab out of view.
+                    .onChange(of: bar.size.width) {
+                        showSelection(with: scroll)
+                    }
                 }
-                .reorderableWhereAvailable()
             }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, TabStripItem.gap / 2)
+            .frame(height: Self.height)
             .background(.quinary.opacity(tabs.isEmpty ? 0 : 1), in: .capsule)
-            .reorderContainerWhereAvailable(for: WorkspaceTab.self) { ids, target in
-                send(.moveTabs(ids, before: target))
-            }
+            .clipShape(.capsule)
 
             NewTabButton(diameter: Self.height) {
                 send(.newTab)
@@ -61,6 +60,44 @@ struct TabStrip: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
+    }
+
+    /// Scrolls no further than it takes to bring the whole selected tab into view.
+    private func showSelection(with scroll: ScrollViewProxy) {
+        guard let selection else {
+            return
+        }
+
+        scroll.scrollTo(selection)
+    }
+
+    /// The tabs side by side, each as wide as its share of a bar `width` points wide.
+    /// The tabs hold the gaps between them, so a click anywhere in the bar lands on one.
+    private func row(in width: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            ForEach(tabs.enumerated(), id: \.element.id) { index, tab in
+                TabStripItem(
+                    tab: tab,
+                    fallbackLabel: tab.fallbackLabel(position: index + 1, isNumbered: isNumbered),
+                    shortcutHint: shortcutHint(at: index),
+                    isSelected: tab.id == selection,
+                    showsDivider: showsDivider(after: index),
+                    isRenaming: $renaming[is: tab.id],
+                    select: { send(.selectTab(tab.id)) },
+                    close: { send(.requestCloseTab(tab.id)) },
+                    closeOthers: closeOthers(than: tab.id),
+                    closeToTheRight: closeToTheRight(of: tab.id),
+                    rename: { send(.renameTab(tab.id, $0)) },
+                    renameEnded: { send(.focusTerminal) }
+                )
+                .frame(width: TabStripLayout.tabWidth(sharing: width - TabStripItem.gap, among: tabs.count))
+            }
+            .reorderableWhereAvailable()
+        }
+        .padding(.horizontal, TabStripItem.gap / 2)
+        .reorderContainerWhereAvailable(for: WorkspaceTab.self) { ids, target in
+            send(.moveTabs(ids, before: target))
+        }
     }
 
     /// The keys that select the tab at `index`, written out, or `nil` when no key does.
@@ -99,6 +136,13 @@ struct TabStrip: View {
 
 #Preview {
     let workspace = Workspace.sample(tabs: [1, 2, 3, 4], selected: 4)
+
+    TabStrip(tabs: workspace.tabs, selection: workspace.selectedTab, send: { _ in })
+        .frame(width: 600)
+}
+
+#Preview("Scrolling") {
+    let workspace = Workspace.sample(tabs: Array(1...30), selected: 17)
 
     TabStrip(tabs: workspace.tabs, selection: workspace.selectedTab, send: { _ in })
         .frame(width: 600)
