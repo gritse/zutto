@@ -251,13 +251,17 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         // The sheet is gone once the import is confirmed, and its ticks with it.
         let imported = action == .confirmed ? state.claudeImport?.tickedSessions ?? [] : []
 
-        let effects = claudeImportReduce(
+        let asked = claudeImportReduce(
             claudeImport: &state.claudeImport,
             sessionsInHangar: Set(state.allTabs.compactMap(\.claudeSession?.id)),
             action: action
         )
 
-        return effects.map { effect(for: $0, in: state) } + addWorkspaces(resuming: imported, in: &state)
+        // What the import asks for is asked about the tabs the window has now, before
+        // the import adds any.
+        let effects = asked.map { effect(for: $0, in: state) }
+
+        return effects + addWorkspaces(resuming: imported, in: &state)
 
     case .addWorkspace:
         return addWorkspace(startingIn: nil, in: &state)
