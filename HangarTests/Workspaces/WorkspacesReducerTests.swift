@@ -1160,6 +1160,46 @@ struct WorkspacesReducerTests {
         expect(.requestCloseFrontmost, on: &state)
     }
 
+    @Test func closeTabsCommandsWhileAQuestionIsOpenAreIgnored() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.requestCloseTabsOtherThanSelected, on: &state)
+        expect(.requestCloseTabsAfterSelected, on: &state)
+        expect(.tabsOfSelectedWorkspace(.requestCloseOtherTabs(tabID(1, 1))), on: &state)
+    }
+
+    @Test(arguments: [
+        WorkspacesAction.quitRequested(isSystemShutdown: false),
+        .tabs(.requestCloseTab(tabID(1, 1)), in: 1),
+        .tabs(.requestCloseOtherTabs(tabID(1, 1)), in: 1),
+        .tabsOfSelectedWorkspace(.requestCloseTabsToTheRight(tabID(1, 1))),
+        .requestCloseFrontmost,
+        .requestCloseTabsOtherThanSelected,
+        .requestCloseTabsAfterSelected,
+        .requestCloseWorkspace(1),
+        .requestCloseSelectedWorkspace,
+        .requestCloseWindow,
+    ])
+    func askingToCloseSomethingOrToQuitIsACloseRequest(action: WorkspacesAction) {
+        #expect(action.isCloseRequest)
+    }
+
+    @Test(arguments: [
+        // A Mac that shuts down asks nothing.
+        WorkspacesAction.quitRequested(isSystemShutdown: true),
+
+        // Closing without asking, and the answers to a question, are not requests.
+        .closeWorkspace(1),
+        .tabs(.closeTab(tabID(1, 1)), in: 1),
+        .runningProcessesChecked(target: .app, processNames: []),
+        .confirmClose,
+        .cancelClose,
+        .newTab,
+    ])
+    func whatAsksNothingIsNoCloseRequest(action: WorkspacesAction) {
+        #expect(!action.isCloseRequest)
+    }
+
     @Test func askingToCloseAWorkspaceWhileAQuestionIsOpenIsIgnored() {
         var state = makeStateWithAnOpenQuestion()
 

@@ -105,6 +105,12 @@ private nonisolated func soundOfTabThatStartedAsking(
 }
 
 private nonisolated func reduce(state: inout WorkspacesState, action: WorkspacesAction) -> [WorkspacesEffect] {
+    // One question at a time: while one is open, a request to close anything, or to
+    // quit, is ignored.
+    if action.isCloseRequest, state.closeConfirmation != nil {
+        return []
+    }
+
     switch action {
     case .windowAppeared:
         guard state.layoutPhase == .idle else {
@@ -128,7 +134,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
             return withdrawQuestion(in: &state)
         }
 
-        guard state.closeConfirmation == nil, !state.isQuitting else {
+        guard !state.isQuitting else {
             return []
         }
 
@@ -321,11 +327,6 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
             return []
         }
 
-        // One question at a time: while one is open, a request to close tabs is ignored.
-        if action.isCloseRequest, state.closeConfirmation != nil {
-            return []
-        }
-
         let hadTabs = !state.workspaces[index].tabs.isEmpty
 
         var effects = tabsReduce(workspace: &state.workspaces[index], config: state.config, action: action)
@@ -391,7 +392,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return reduce(state: &state, action: .tabs(.requestCloseTabsToTheRight(tab), in: workspace.id))
 
     case .requestCloseWorkspace(let id):
-        guard state.closeConfirmation == nil, let workspace = state.workspaces[id: id] else {
+        guard let workspace = state.workspaces[id: id] else {
             return []
         }
 
@@ -406,13 +407,14 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
     case .requestCloseWindow:
         // Once the app is quitting, the window closes with it and nothing is left to ask.
-        guard state.closeConfirmation == nil, !state.isQuitting else {
+        guard !state.isQuitting else {
             return []
         }
 
         return [.quit]
 
     case .runningProcessesChecked(let target, let processNames):
+        // An answer that comes while another question is open is dropped with its request.
         guard state.closeConfirmation == nil else {
             return []
         }
