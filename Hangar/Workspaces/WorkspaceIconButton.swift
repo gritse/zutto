@@ -20,7 +20,7 @@ struct WorkspaceIconButton: View {
         Button(action: action) {
             Image(systemName: icon.symbol)
                 .font(.title3)
-                .foregroundStyle(color?.color ?? Color.accentColor)
+                .foregroundStyle(WorkspaceColor.iconStyle(color))
                 .frame(width: 30, height: 30)
                 .background(Color.primary.opacity(isSelected ? 0.15 : 0), in: .rect(cornerRadius: 6))
                 .contentShape(.rect)

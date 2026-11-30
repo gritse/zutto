@@ -50,7 +50,7 @@ struct WorkspaceIcon: View {
         case .symbol(let name):
             // Decoration: the symbol says nothing a workspace's name does not.
             Image(systemName: name)
-                .foregroundStyle(color.map { AnyShapeStyle($0.color) } ?? AnyShapeStyle(.tint))
+                .foregroundStyle(WorkspaceColor.iconStyle(color))
                 .accessibilityHidden(true)
         }
     }

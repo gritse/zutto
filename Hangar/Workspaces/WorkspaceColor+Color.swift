@@ -8,6 +8,16 @@ import SwiftUI
 // How each workspace colour looks and what it is called.
 
 extension WorkspaceColor {
+    /// What a workspace's icon is drawn in: the colour the person chose for it, or
+    /// without one the sidebar's own, which is the tint.
+    static func iconStyle(_ color: WorkspaceColor?) -> AnyShapeStyle {
+        guard let color else {
+            return AnyShapeStyle(.tint)
+        }
+
+        return AnyShapeStyle(color.color)
+    }
+
     /// The system colour of that name, which follows the light and the dark appearance.
     var color: Color {
         switch self {
