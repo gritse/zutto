@@ -21,8 +21,8 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// What the app answers is in the state right after: `quitReply`.
     case quitRequested(isSystemShutdown: Bool)
 
-    /// The app is about to quit. The layout is saved one last time, and from then on
-    /// nothing is, so that whatever still closes on the way out is not forgotten.
+    /// The app is about to quit. The layout is saved one last time, at once, and from
+    /// then on nothing is, so that whatever still closes on the way out is not forgotten.
     case appWillQuit
 
     // MARK: Saved layout
@@ -43,6 +43,10 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
 
     /// The layout was saved. A failure before it is over.
     case layoutSaved
+
+    /// The wait after the last change to the layout is over: it is time to save. The
+    /// save starts with the question where every shell is.
+    case layoutSaveDue
 
     /// The answer to "where is every shell?", asked before each save: the directory of
     /// each tab whose shell could tell. The layout is saved with them.

@@ -246,9 +246,8 @@ struct WorkspacesLayoutTests {
 
         let effects = workspacesReduce(state: &state, action: action)
 
-        // A save starts with the question where every shell is.
         #expect(state.layout != before)
-        #expect(effects.last == .checkDirectories(allTabs(of: state)))
+        #expect(effects.last == .scheduleLayoutSave)
     }
 
     @Test(arguments: [
@@ -271,7 +270,7 @@ struct WorkspacesLayoutTests {
 
         #expect(state.layout == before)
         #expect(!effects.contains(.saveLayout(before)))
-        #expect(!effects.contains(.checkDirectories(allTabs(of: state))))
+        #expect(!effects.contains(.scheduleLayoutSave))
     }
 
     @Test func changeStartsOneSaveEvenWhenItTakesSeveralSteps() {
@@ -280,7 +279,7 @@ struct WorkspacesLayoutTests {
         // Adding a workspace also adds its first tab.
         let effects = workspacesReduce(state: &state, action: .addWorkspace)
 
-        #expect(effects == [.tabs(.startSession(tabID(8, 1))), .checkDirectories(allTabs(of: state))])
+        #expect(effects == [.tabs(.startSession(tabID(8, 1))), .scheduleLayoutSave])
     }
 
     @Test func nothingIsSavedBeforeTheLayoutIsBroughtBack() {
@@ -299,13 +298,28 @@ struct WorkspacesLayoutTests {
         #expect(!effects.contains(.saveLayout(state.layout)))
     }
 
-    @Test func quittingAsksWhereEveryShellIsForOneLastSave() {
+    @Test func saveThatIsDueAsksWhereEveryShellIs() {
+        var state = makeRestoredState()
+
+        expect(.layoutSaveDue, on: &state, effects: [.checkDirectories(allTabs(of: state))])
+    }
+
+    @Test(arguments: [LayoutPhase.idle, .off, .suspended(message: "newer"), .closing, .closed])
+    func saveThatIsDueWhileNothingIsSavedDoesNothing(phase: LayoutPhase) {
+        var state = makeRestoredState()
+
+        state.layoutPhase = phase
+
+        expect(.layoutSaveDue, on: &state)
+    }
+
+    @Test func quittingDropsTheWaitingSaveAndAsksWhereEveryShellIsForOneLastSave() {
         var state = makeRestoredState()
 
         let effects = workspacesReduce(state: &state, action: .appWillQuit)
 
         #expect(state.layoutPhase == .closing)
-        #expect(effects == [.checkDirectories(allTabs(of: state))])
+        #expect(effects == [.cancelLayoutSave, .checkDirectories(allTabs(of: state))])
     }
 
     @Test func quittingBeforeTheLayoutWasBroughtBackSavesNothing() {
@@ -343,7 +357,7 @@ struct WorkspacesLayoutTests {
 
         let effects = workspacesReduce(state: &state, action: .renameWorkspace(5, "Notes"))
 
-        #expect(effects == [.checkDirectories(allTabs(of: state))])
+        #expect(effects == [.scheduleLayoutSave])
     }
 
     @Test func failedSaveWhileTheAppQuitsChangesNothing() {

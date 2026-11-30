@@ -27,6 +27,13 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
     /// Read the layout saved by the last launch.
     case loadLayout
 
+    /// The layout changed: save it a moment from now, together with whatever changes
+    /// until then. The save comes back as `layoutSaveDue`.
+    case scheduleLayoutSave
+
+    /// Drop the save that is waiting, because the layout is being saved right now.
+    case cancelLayoutSave
+
     /// Find out which directory the shell of each of these tabs is in, before the layout is saved.
     case checkDirectories([WorkspaceTab.ID])
 

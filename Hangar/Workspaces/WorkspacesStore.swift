@@ -22,6 +22,7 @@ final class WorkspacesStore {
     private let sessions: any TerminalSessionManaging
     private let configLoader: any ConfigLoading
     private let layoutStore: any LayoutStoring
+    private let layoutSaves: any LayoutSaveScheduling
     private let sounds: AttentionSounds
     private let closeQuestions: any CloseQuestionAsking
     private let claudeSessions: ClaudeSessionTracker
@@ -33,6 +34,7 @@ final class WorkspacesStore {
     ///   - sessions: What runs the terminals behind the tabs.
     ///   - configLoader: Where the settings are read from.
     ///   - layoutStore: Where the layout is kept between launches.
+    ///   - layoutSaves: What decides when a layout that changed is saved.
     ///   - sounds: What plays the sound of a tab that asks for attention.
     ///   - closeQuestions: What asks the person before something that is still running
     ///     is closed.
@@ -40,13 +42,14 @@ final class WorkspacesStore {
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
     ///
-    /// None of the six has a default, so that no test or preview starts a shell, reaches
+    /// None of the seven has a default, so that no test or preview starts a shell, reaches
     /// the person's real config or layout, makes a sound, shows an alert, or runs Claude
     /// Code by accident, and the app decides in one place what they are.
     init(
         sessions: any TerminalSessionManaging,
         configLoader: any ConfigLoading,
         layoutStore: any LayoutStoring,
+        layoutSaves: any LayoutSaveScheduling,
         sounds: any SoundPlaying,
         closeQuestions: any CloseQuestionAsking,
         claudeSessions: any ClaudeSessionListing,
@@ -55,6 +58,7 @@ final class WorkspacesStore {
         self.sessions = sessions
         self.configLoader = configLoader
         self.layoutStore = layoutStore
+        self.layoutSaves = layoutSaves
         self.sounds = AttentionSounds(player: sounds)
         self.closeQuestions = closeQuestions
 
@@ -163,6 +167,14 @@ final class WorkspacesStore {
 
         case .loadLayout:
             loadLayout()
+
+        case .scheduleLayoutSave:
+            layoutSaves.schedule { [weak self] in
+                self?.send(.layoutSaveDue)
+            }
+
+        case .cancelLayoutSave:
+            layoutSaves.cancel()
 
         case .checkDirectories(let tabs):
             send(.directoriesChecked(directories(of: tabs)))

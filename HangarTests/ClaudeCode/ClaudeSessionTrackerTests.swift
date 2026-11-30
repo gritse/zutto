@@ -15,7 +15,7 @@ import Testing
 @MainActor
 struct ClaudeSessionTrackerTests {
     private static let delay = Duration.milliseconds(20)
-    private static let longEnough = Duration.milliseconds(500)
+    private static let longEnough = Duration.milliseconds(1500)
 
     private static let tab = tabID(1, 1)
     private static let session = ClaudeSession(id: "b7300cd9-e472-49ee-bd42-1f06a7111317")

@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             sessions: TerminalSessions(),
             configLoader: FileConfigLoader(directory: locations.configDirectory),
             layoutStore: AppDelegate.makeLayoutStore(file: locations.layoutFile),
+            layoutSaves: DelayedLayoutSave(),
             sounds: SystemSoundPlayer(),
             closeQuestions: CloseQuestionAlert(window: { AppDelegate.window }),
             claudeSessions: ClaudeAgentsListing()
@@ -74,8 +75,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// The layout is saved as it changes. Quitting saves it once more, with the
-    /// directory every shell is in, and then stops the saving.
+    /// The layout is saved a moment after it changes. Quitting saves it once more, at
+    /// once, with the directory every shell is in, and then stops the saving.
     func applicationWillTerminate(_ notification: Notification) {
         store.send(.appWillQuit)
     }

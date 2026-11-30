@@ -227,7 +227,7 @@ struct ClaudeSessionTests {
         expect(
             .tabs(.claudeSessionFound(tabID(1, 1), Self.session), in: 1),
             on: &state,
-            effects: [.checkDirectories([tabID(1, 1), tabID(1, 2)])]
+            effects: [.scheduleLayoutSave]
         ) {
             $0.workspaces[0].tabs[0].claudeSession = Self.session
         }

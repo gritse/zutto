@@ -11,6 +11,7 @@ extension WorkspacesStore {
             sessions: FakeTerminalSessions(),
             configLoader: FixedConfigLoader(),
             layoutStore: InMemoryLayoutStore(),
+            layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
             claudeSessions: FakeClaudeSessionListing()

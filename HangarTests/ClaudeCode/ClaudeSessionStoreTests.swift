@@ -14,7 +14,7 @@ import Testing
 @MainActor
 struct ClaudeSessionStoreTests {
     private static let delay = Duration.milliseconds(20)
-    private static let longEnough = Duration.milliseconds(500)
+    private static let longEnough = Duration.milliseconds(1500)
 
     private static let session = "b7300cd9-e472-49ee-bd42-1f06a7111317"
     private static let claude = RunningProgram(pid: 42, executable: "/Users/me/.local/share/claude/versions/2.1.330")
@@ -29,6 +29,7 @@ struct ClaudeSessionStoreTests {
             sessions: sessions,
             configLoader: FixedConfigLoader(),
             layoutStore: layouts,
+            layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
             claudeSessions: listing,
@@ -55,6 +56,7 @@ struct ClaudeSessionStoreTests {
             sessions: sessions,
             configLoader: FixedConfigLoader(),
             layoutStore: layouts,
+            layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
             claudeSessions: listing

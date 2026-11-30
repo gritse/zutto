@@ -6,29 +6,45 @@
 /// Runs a piece of work a moment after it was asked for, once per key. Asking again for
 /// the same key before the moment is over starts the wait anew, so a burst of requests
 /// ends in one run.
+///
+/// With a longest wait, a burst that does not end still gets its run: the work runs no
+/// later than that long after the first request that has not run yet.
 final class Debouncer<Key: Hashable> {
     private let delay: Duration
+    private let maxDelay: Duration?
 
     /// The waits that are still running, by key.
     private var pending: [Key: Task<Void, Never>] = [:]
 
-    init(delay: Duration) {
+    /// When the first request that has not run yet was made, by key.
+    private var firstRequest: [Key: ContinuousClock.Instant] = [:]
+
+    /// - Parameters:
+    ///   - delay: How long after the last request the work runs.
+    ///   - maxDelay: How long after the first request it runs at the latest, however
+    ///     many requests follow. Without one, requests can push the run back for ever.
+    init(delay: Duration, maxDelay: Duration? = nil) {
         self.delay = delay
+        self.maxDelay = maxDelay
     }
 
     /// Runs `work` after the delay, unless the key is scheduled again or cancelled first.
+    /// Scheduled again, the newer work takes its place.
     func schedule(_ key: Key, _ work: @escaping () -> Void) {
         pending[key]?.cancel()
 
+        let wait = wait(for: key)
+
         pending[key] = Task {
             do {
-                try await Task.sleep(for: delay)
+                try await Task.sleep(for: wait)
             } catch {
                 // Cancelled: a newer request took this one's place, or the key is gone.
                 return
             }
 
             pending[key] = nil
+            firstRequest[key] = nil
 
             work()
         }
@@ -37,5 +53,21 @@ final class Debouncer<Key: Hashable> {
     /// Drops what is waiting for the key, without running it.
     func cancel(_ key: Key) {
         pending.removeValue(forKey: key)?.cancel()
+        firstRequest[key] = nil
+    }
+
+    /// How long a request made now waits: the delay, cut short where the longest wait
+    /// since the first request ends sooner.
+    private func wait(for key: Key) -> Duration {
+        guard let maxDelay else {
+            return delay
+        }
+
+        let now = ContinuousClock.now
+        let first = firstRequest[key, default: now]
+
+        firstRequest[key] = first
+
+        return min(delay, max(.zero, maxDelay - (now - first)))
     }
 }

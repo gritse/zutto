@@ -12,9 +12,11 @@ import Foundation
 /// for attention because its program finished or failed, and a tab that starts asking
 /// is heard, if the settings give it a sound.
 ///
-/// Whatever the action changed in the layout is saved along with it, once the layout of
-/// the last launch has been brought back and until the app quits. A save takes two steps:
-/// first the question where every shell is, then, with the answer, the save itself.
+/// Whatever the action changed in the layout is saved a moment later, once the layout of
+/// the last launch has been brought back and until the app quits: the action asks for a
+/// save to be scheduled, and several changes in quick succession end in one save. When
+/// the save is due it takes two steps: first the question where every shell is, then,
+/// with the answer, the save itself. Quitting saves at once.
 @discardableResult
 nonisolated func workspacesReduce(
     state: inout WorkspacesState,
@@ -32,13 +34,13 @@ nonisolated func workspacesReduce(
         effects.append(sound)
     }
 
-    // The answer is saved by its own case, and must not ask the question again.
+    // The answer is saved by its own case, and must not schedule another save.
     if case .directoriesChecked = action {
         return effects
     }
 
     if wasSaving, state.layoutPhase.isSaving, state.layout != layout {
-        effects.append(.checkDirectories(state.allTabs.map(\.id)))
+        effects.append(.scheduleLayoutSave)
     }
 
     return effects
@@ -139,6 +141,14 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         }
 
         state.layoutPhase = .closing
+
+        // The last save is made now, and a save that was waiting is not made after it.
+        return [.cancelLayoutSave, .checkDirectories(state.allTabs.map(\.id))]
+
+    case .layoutSaveDue:
+        guard state.layoutPhase.isSaving else {
+            return []
+        }
 
         return [.checkDirectories(state.allTabs.map(\.id))]
 

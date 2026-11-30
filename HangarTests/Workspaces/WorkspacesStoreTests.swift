@@ -12,6 +12,7 @@ import Testing
 struct WorkspacesStoreTests {
     private let sessions = FakeTerminalSessions()
     private let layouts = InMemoryLayoutStore()
+    private let layoutSaves = FakeLayoutSaveSchedule()
     private let sounds = FakeSoundPlayer()
     private let questions = FakeCloseQuestions()
     private let config = Config(values: ["font-size": ["18"]])
@@ -22,6 +23,7 @@ struct WorkspacesStoreTests {
             sessions: sessions,
             configLoader: FixedConfigLoader(config: config),
             layoutStore: layouts,
+            layoutSaves: layoutSaves,
             sounds: sounds,
             closeQuestions: questions,
             claudeSessions: FakeClaudeSessionListing()
@@ -597,6 +599,7 @@ struct WorkspacesStoreTests {
             sessions: FakeTerminalSessions(),
             configLoader: FixedConfigLoader(),
             layoutStore: layouts,
+            layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
             claudeSessions: FakeClaudeSessionListing()
@@ -673,6 +676,95 @@ struct WorkspacesStoreTests {
         sessions.onEvent(tabID(1, 1), .exited(code: 0, ranFor: .seconds(60)))
 
         #expect(layouts.layout?.workspaces[0].tabs.map(\.number) == [1, 2])
+    }
+
+    // MARK: Saving once for several changes
+
+    @Test func severalChangesEndInOneSaveOfTheLastState() {
+        store.send(.windowAppeared)
+        layoutSaves.holdsSaves = true
+
+        store.send(.newTab)
+        store.send(.addWorkspace)
+        store.send(.renameWorkspace(2, "Notes"))
+        store.send(.tabs(.selectTab(tabID(1, 1)), in: 1))
+
+        #expect(layouts.saveCount == 0)
+        #expect(layoutSaves.isPending)
+
+        layoutSaves.fire()
+
+        #expect(layouts.calls == [.load, .save(store.state.layout)])
+    }
+
+    @Test func shellsAreAskedWhereTheyAreWhenTheSaveIsDueNotWhenTheLayoutChanges() {
+        store.send(.windowAppeared)
+        layoutSaves.holdsSaves = true
+
+        store.send(.newTab)
+
+        // The shell moves after the change, while the save is waiting.
+        sessions.directories[tabID(1, 1)] = "/tmp"
+
+        #expect(store.state.workspaces[0].tabs[0].directory == nil)
+
+        layoutSaves.fire()
+
+        #expect(store.state.workspaces[0].tabs[0].directory == "/tmp")
+        #expect(layouts.layout?.workspaces[0].tabs[0].directory == "/tmp")
+    }
+
+    @Test func saveWithTheDirectoriesItFoundSchedulesNoSecondSave() {
+        store.send(.windowAppeared)
+        layoutSaves.holdsSaves = true
+        sessions.directories[tabID(1, 1)] = "/tmp"
+
+        store.send(.newTab)
+
+        let scheduled = layoutSaves.scheduleCount
+
+        layoutSaves.fire()
+
+        #expect(layoutSaves.scheduleCount == scheduled)
+        #expect(!layoutSaves.isPending)
+        #expect(layouts.saveCount == 1)
+    }
+
+    @Test func quittingSavesAtOnceAndDropsTheSaveThatWasWaiting() {
+        store.send(.windowAppeared)
+        layoutSaves.holdsSaves = true
+
+        store.send(.newTab)
+        store.send(.appWillQuit)
+
+        #expect(layouts.calls == [.load, .save(store.state.layout)])
+        #expect(!layoutSaves.isPending)
+
+        layoutSaves.fire()
+
+        #expect(layouts.saveCount == 1)
+    }
+
+    @Test func saveThatComesDueAfterSavingWasTurnedOffSavesNothing() {
+        store.send(.windowAppeared)
+        layoutSaves.holdsSaves = true
+
+        store.send(.newTab)
+        store.send(.configLoaded(Config(values: ["window-save-state": ["never"]])))
+
+        layoutSaves.fire()
+
+        #expect(layouts.saveCount == 0)
+    }
+
+    @Test func changeThatLeavesTheLayoutAloneSchedulesNoSave() {
+        store.send(.windowAppeared)
+        layoutSaves.holdsSaves = true
+
+        store.send(.focusTerminal)
+        sessions.onEvent(tabID(1, 1), .titleChanged("vim"))
+
+        #expect(!layoutSaves.isPending)
     }
 
     // MARK: Directories
@@ -779,6 +871,7 @@ struct WorkspacesStoreTests {
             sessions: relaunchedSessions,
             configLoader: FixedConfigLoader(),
             layoutStore: layouts,
+            layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
             claudeSessions: FakeClaudeSessionListing()
@@ -829,6 +922,7 @@ struct WorkspacesStoreTests {
             sessions: sessions,
             configLoader: FixedConfigLoader(config: Config(values: [key: [value]])),
             layoutStore: layouts,
+            layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
             claudeSessions: FakeClaudeSessionListing()
@@ -900,6 +994,7 @@ struct WorkspacesStoreTests {
             sessions: sessions,
             configLoader: loader,
             layoutStore: layouts,
+            layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
             claudeSessions: FakeClaudeSessionListing()
@@ -936,6 +1031,7 @@ struct WorkspacesStoreTests {
             sessions: FakeTerminalSessions(),
             configLoader: FixedConfigLoader(),
             layoutStore: layouts,
+            layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
             claudeSessions: FakeClaudeSessionListing()
