@@ -46,7 +46,7 @@ struct AppCommandTests {
     @Test(arguments: [
         (AppCommand.newTab, WorkspacesAction.newTab),
         (.newWorkspace, .addWorkspace),
-        (.closeTab, .closeTabOrWindow),
+        (.closeTab, .requestCloseFrontmost),
         (.closeOtherTabs, .requestCloseTabsOtherThanSelected),
         (.closeTabsToTheRight, .requestCloseTabsAfterSelected),
         (.closeWorkspace, .requestCloseSelectedWorkspace),

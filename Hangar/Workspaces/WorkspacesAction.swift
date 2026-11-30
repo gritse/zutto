@@ -123,10 +123,11 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// for example after a rename field went away.
     case focusTerminal
 
-    /// Asks to close the selected tab of the selected workspace, like its close button.
-    /// In a workspace with no tabs, closes that workspace. When it is the only workspace,
-    /// or none is selected, closes the window, which quits the app.
-    case closeTabOrWindow
+    /// Asks to close what is in front, the innermost first: the selected tab of the
+    /// selected workspace, like its close button. In a workspace with no tabs, that
+    /// workspace. When it is the only workspace, or none is selected, the window, which
+    /// quits the app.
+    case requestCloseFrontmost
 
     /// Asks to close every tab of the selected workspace but its selected one, or the
     /// tabs after its selected one, for a command that names no tab. Without a selected

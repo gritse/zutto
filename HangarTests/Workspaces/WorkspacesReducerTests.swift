@@ -592,48 +592,48 @@ struct WorkspacesReducerTests {
         #expect(state.workspaces[1].tabs.count == 1)
     }
 
-    // MARK: closeTabOrWindow
+    // MARK: requestCloseFrontmost
 
-    @Test func closeTabOrWindowAsksToCloseTheSelectedTab() {
+    @Test func closeCommandAsksToCloseTheSelectedTab() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
         workspacesReduce(state: &state, action: .tabs(.addTab(), in: 1))
         workspacesReduce(state: &state, action: .tabs(.addTab(), in: 1))
 
-        let effects = workspacesReduce(state: &state, action: .closeTabOrWindow)
+        let effects = workspacesReduce(state: &state, action: .requestCloseFrontmost)
 
         #expect(state.workspaces[0].tabs.count == 2)
         #expect(effects == [.tabs(.checkRunningProcesses(.tab(tabID(1, 2)), tabs: [tabID(1, 2)]))])
     }
 
-    @Test func closeTabOrWindowQuitsWhenTheWorkspaceHasNoTabs() {
+    @Test func closeCommandQuitsWhenTheWorkspaceHasNoTabs() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
         let before = state
 
-        let effects = workspacesReduce(state: &state, action: .closeTabOrWindow)
+        let effects = workspacesReduce(state: &state, action: .requestCloseFrontmost)
 
         #expect(effects == [.quit])
         #expect(state == before)
     }
 
-    @Test func closeTabOrWindowInAnEmptyWorkspaceAmongOthersAsksToCloseThatWorkspace() {
+    @Test func closeCommandInAnEmptyWorkspaceAmongOthersAsksToCloseThatWorkspace() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
 
-        expect(.closeTabOrWindow, on: &state, effects: [.checkRunningProcesses(.workspace(2), tabs: [])])
+        expect(.requestCloseFrontmost, on: &state, effects: [.checkRunningProcesses(.workspace(2), tabs: [])])
     }
 
-    @Test func closeTabOrWindowInAnEmptyWorkspaceClosesItWhateverTheSetting() {
+    @Test func closeCommandInAnEmptyWorkspaceClosesItWhateverTheSetting() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
 
         state.config = Config(values: ["workspace-close-on-last-tab": ["false"]])
 
-        expect(.closeTabOrWindow, on: &state, effects: [.checkRunningProcesses(.workspace(2), tabs: [])])
+        expect(.requestCloseFrontmost, on: &state, effects: [.checkRunningProcesses(.workspace(2), tabs: [])])
     }
 
-    @Test func closeTabOrWindowQuitsWhenNoWorkspaceIsSelected() {
+    @Test func closeCommandQuitsWhenNoWorkspaceIsSelected() {
         var state = WorkspacesState.sample(ids: [1], selection: nil)
 
-        let effects = workspacesReduce(state: &state, action: .closeTabOrWindow)
+        let effects = workspacesReduce(state: &state, action: .requestCloseFrontmost)
 
         #expect(effects == [.quit])
     }
@@ -1157,7 +1157,7 @@ struct WorkspacesReducerTests {
     @Test func closeTabCommandWhileAQuestionIsOpenIsIgnored() {
         var state = makeStateWithAnOpenQuestion()
 
-        expect(.closeTabOrWindow, on: &state)
+        expect(.requestCloseFrontmost, on: &state)
     }
 
     @Test func askingToCloseAWorkspaceWhileAQuestionIsOpenIsIgnored() {

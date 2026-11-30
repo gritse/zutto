@@ -134,7 +134,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         switch self {
         case .newTab: .newTab
         case .newWorkspace: .addWorkspace
-        case .closeTab: .closeTabOrWindow
+        case .closeTab: .requestCloseFrontmost
         case .closeOtherTabs: .requestCloseTabsOtherThanSelected
         case .closeTabsToTheRight: .requestCloseTabsAfterSelected
         case .closeWorkspace: .requestCloseSelectedWorkspace

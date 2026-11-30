@@ -192,11 +192,11 @@ struct WorkspacesStoreTests {
         #expect(sessions.appliedConfigs == [config])
     }
 
-    @Test func closeTabOrWindowWithoutTabsQuits() {
+    @Test func closeCommandWithoutTabsQuits() {
         var quit = false
 
         store.quit = { quit = true }
-        store.send(.closeTabOrWindow)
+        store.send(.requestCloseFrontmost)
 
         #expect(quit)
     }
@@ -272,7 +272,7 @@ struct WorkspacesStoreTests {
         store.send(.windowAppeared)
         sessions.runningProcesses[tabID(1, 1)] = "claude"
 
-        store.send(.closeTabOrWindow)
+        store.send(.requestCloseFrontmost)
 
         #expect(store.state.workspaces[0].tabs.count == 1)
         #expect(store.state.closeConfirmation?.target == .tab(tabID(1, 1)))

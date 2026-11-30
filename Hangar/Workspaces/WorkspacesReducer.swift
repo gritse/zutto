@@ -362,7 +362,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         return reduce(state: &state, action: .tabs(.focusTerminal, in: workspace.id))
 
-    case .closeTabOrWindow:
+    case .requestCloseFrontmost:
         guard let workspace = state.selectedWorkspace else {
             return reduce(state: &state, action: .requestCloseWindow)
         }
