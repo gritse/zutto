@@ -20,18 +20,12 @@ struct WorkspaceSidebar: View {
             ForEach(store.state.workspaces) { workspace in
                 WorkspaceRow(
                     workspace: workspace,
-                    name: store.state.displayName(of: workspace),
-                    automaticName: store.state.automaticName(of: workspace),
-                    truncatesAtStart: store.state.isCalledAfterPath(workspace),
+                    workspaceTitle: store.state.config.workspaceTitle,
                     isRenaming: $renaming[is: workspace.id],
-                    isChoosingIcon: $choosingIcon[is: workspace.id],
-                    chooseIcon: { store.send(.setWorkspaceIcon(workspace.id, $0)) },
-                    chooseColor: { store.send(.setWorkspaceColor(workspace.id, $0)) },
-                    resetIcon: { store.send(.resetWorkspaceIcon(workspace.id)) },
-                    rename: { store.send(.renameWorkspace(workspace.id, $0)) },
-                    renameEnded: { store.send(.focusTerminal) },
-                    close: { store.send(.requestCloseWorkspace(workspace.id)) }
-                )
+                    isChoosingIcon: $choosingIcon[is: workspace.id]
+                ) { action in
+                    store.send(action)
+                }
             }
             .reorderableWhereAvailable()
         }

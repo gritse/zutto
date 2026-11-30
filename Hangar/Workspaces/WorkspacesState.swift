@@ -118,24 +118,6 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
         selectedIndex.map { workspaces[$0] }
     }
 
-    /// What a workspace is called in the sidebar and, with `window-title = workspace`, in
-    /// the title bar: the person's name for it, or else the name that follows its first
-    /// tab the way the settings say.
-    func displayName(of workspace: Workspace) -> String {
-        workspace.displayName(following: config.workspaceTitle)
-    }
-
-    /// Whether that name is a directory with its path, which loses its start, not its
-    /// end, where it does not fit.
-    func isCalledAfterPath(_ workspace: Workspace) -> Bool {
-        workspace.isCalledAfterPath(following: config.workspaceTitle)
-    }
-
-    /// What a workspace is called while the person has not named it.
-    func automaticName(of workspace: Workspace) -> String {
-        workspace.automaticName(following: config.workspaceTitle)
-    }
-
     /// The lowest number no open workspace has, which the next workspace takes: the N it
     /// is called by, "Workspace N", while it has no tabs and no name. A renamed workspace
     /// keeps its number, so two workspaces never share one.

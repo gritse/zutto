@@ -382,6 +382,11 @@ struct WorkspacesReducerTests {
         #expect(state.workspaces[0].displayName(following: .tab) == "Workspace 1")
     }
 
+    /// What the sidebar calls the first workspace, with the settings the state has.
+    private func displayName(ofFirstWorkspaceIn state: WorkspacesState) -> String {
+        state.workspaces[0].displayName(following: state.config.workspaceTitle)
+    }
+
     @Test func renamingWorkspaceToWhatItIsCalledAnywayKeepsThatName() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
@@ -390,7 +395,7 @@ struct WorkspacesReducerTests {
 
         // The name is the person's now, and no longer follows the first tab.
         #expect(state.workspaces[0].name == "Workspace 1")
-        #expect(state.displayName(of: state.workspaces[0]) == "Workspace 1")
+        #expect(displayName(ofFirstWorkspaceIn: state) == "Workspace 1")
     }
 
     @Test func renamedWorkspaceKeepsItsNameWhateverItsFirstTabIsCalled() {
@@ -400,7 +405,7 @@ struct WorkspacesReducerTests {
         workspacesReduce(state: &state, action: .tabs(.renameTab(tabID(1), "Deploy"), in: 1))
         workspacesReduce(state: &state, action: .tabs(.moveTabs([tabID(2)], before: tabID(1)), in: 1))
 
-        #expect(state.displayName(of: state.workspaces[0]) == "Build server")
+        #expect(displayName(ofFirstWorkspaceIn: state) == "Build server")
     }
 
     @Test func renamingWorkspaceToNothingGivesItBackTheNameOfItsFirstTab() {
@@ -412,7 +417,7 @@ struct WorkspacesReducerTests {
         workspacesReduce(state: &state, action: .renameWorkspace(1, ""))
 
         #expect(state.workspaces[0].name == nil)
-        #expect(state.displayName(of: state.workspaces[0]) == "Deploy")
+        #expect(displayName(ofFirstWorkspaceIn: state) == "Deploy")
     }
 
     @Test func movingATabToTheFrontRenamesAWorkspaceThatWasNotNamed() {
@@ -421,11 +426,11 @@ struct WorkspacesReducerTests {
         state.workspaces[0].tabs[0].name = "Deploy"
         state.workspaces[0].tabs[1].name = "Logs"
 
-        #expect(state.displayName(of: state.workspaces[0]) == "Deploy")
+        #expect(displayName(ofFirstWorkspaceIn: state) == "Deploy")
 
         workspacesReduce(state: &state, action: .tabs(.moveTabs([tabID(2)], before: tabID(1)), in: 1))
 
-        #expect(state.displayName(of: state.workspaces[0]) == "Logs")
+        #expect(displayName(ofFirstWorkspaceIn: state) == "Logs")
     }
 
     @Test func nameOfAWorkspaceFollowsTheSettingForIt() {
@@ -434,12 +439,12 @@ struct WorkspacesReducerTests {
         state.workspaces[0].tabs[0].title = "vim"
         state.workspaces[0].tabs[0].directory = "/Users/me/MyProjects/hangar"
 
-        #expect(state.displayName(of: state.workspaces[0]) == "vim")
-        #expect(state.automaticName(of: state.workspaces[0]) == "vim")
+        #expect(displayName(ofFirstWorkspaceIn: state) == "vim")
+        #expect(state.workspaces[0].automaticName(following: state.config.workspaceTitle) == "vim")
 
         state.config = Config(values: ["workspace-title": ["directory"]])
 
-        #expect(state.displayName(of: state.workspaces[0]) == "hangar")
+        #expect(displayName(ofFirstWorkspaceIn: state) == "hangar")
     }
 
     @Test func renamingUnknownWorkspaceChangesNothing() {
