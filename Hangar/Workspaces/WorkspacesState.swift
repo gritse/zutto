@@ -36,7 +36,8 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// Where the window is with the offer to copy the person's Ghostty settings.
     var ghosttyImport = GhosttyImportPhase.idle
 
-    /// The sheet that imports Claude Code sessions running elsewhere, while it is open.
+    /// The import of Claude Code sessions running elsewhere, while it is under way: its
+    /// sheet is open, or the first launch asks whether there is anything to offer.
     var claudeImport: ClaudeImport?
 
     /// Whether the layout saved by the last launch has been brought back yet.
@@ -56,7 +57,7 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// Whether the import sheet is on screen. On a first launch that also offers Ghostty's
     /// settings, the settings are asked about first, and the sheet waits for the answer.
     var showsClaudeImport: Bool {
-        claudeImport != nil && ghosttyImport != .offered
+        claudeImport?.hasSheet == true && ghosttyImport != .offered
     }
 
     /// Every tab in the window, workspace by workspace.

@@ -12,8 +12,8 @@ import Foundation
 @discardableResult
 nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: TabsAction) -> [TabsEffect] {
     switch action {
-    case .addTab:
-        return addTab(to: &workspace, directory: nil)
+    case .addTab(let directory):
+        return addTab(to: &workspace, directory: directory)
 
     case .newTab:
         // With inheriting off, or without a tab to inherit from, a new tab starts at home.

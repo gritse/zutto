@@ -5,8 +5,8 @@
 
 /// Everything that can change the tabs of one workspace.
 nonisolated enum TabsAction: Equatable, Sendable {
-    /// Adds a tab whose shell starts in the home directory.
-    case addTab
+    /// Adds a tab whose shell starts in `directory`, or in the home directory without one.
+    case addTab(directory: String? = nil)
 
     /// The person asked for a new tab. It starts where the shell of the selected tab
     /// is, which is asked first. Without a selected tab it starts in the home directory.

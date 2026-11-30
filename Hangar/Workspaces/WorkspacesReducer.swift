@@ -242,20 +242,19 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return effects
 
     case .claudeImport(let action):
-        return claudeImportReduce(state: &state, action: action)
+        // The sheet is gone once the import is confirmed, and its ticks with it.
+        let imported = action == .confirmed ? state.claudeImport?.tickedSessions ?? [] : []
+
+        let effects = claudeImportReduce(
+            claudeImport: &state.claudeImport,
+            sessionsInHangar: Set(state.allTabs.compactMap(\.claudeSession?.id)),
+            action: action
+        )
+
+        return effects.map(WorkspacesEffect.claudeImport) + addWorkspaces(resuming: imported, in: &state)
 
     case .addWorkspace:
-        state.createdCount += 1
-
-        var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber)
-
-        // A new workspace starts with one tab.
-        let effects = tabsReduce(workspace: &workspace, config: state.config, action: .addTab)
-
-        state.workspaces.append(workspace)
-        state.selection = workspace.id
-
-        return effects.map(WorkspacesEffect.tabs)
+        return addWorkspace(startingIn: nil, in: &state)
 
     case .closeWorkspace(let id):
         let closed = state.workspaces.filter { $0.id == id }
@@ -458,9 +457,13 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     // Claude Code sessions that run elsewhere. With the setting that brings sessions
     // back turned off, Claude Code is never run to ask, and so not for this either.
     guard let layout else {
-        let offer: [WorkspacesEffect] = state.config.restoresClaudeSessions ? [.claudeImport(.listForFirstLaunch)] : []
+        let effects = reduce(state: &state, action: .addWorkspace)
 
-        return reduce(state: &state, action: .addWorkspace) + offer
+        guard state.config.restoresClaudeSessions else {
+            return effects
+        }
+
+        return effects + reduce(state: &state, action: .claudeImport(.firstLaunch))
     }
 
     guard !layout.workspaces.isEmpty else {
@@ -489,6 +492,61 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
 
         return [.tabs(.startSession(tab.id)), .tabs(.checkClaudeSession(tab.id, session))]
     }
+}
+
+/// Appends a workspace and selects it. It starts with one tab, whose shell starts in
+/// `directory`, or in the home directory without one.
+private nonisolated func addWorkspace(
+    startingIn directory: String?,
+    in state: inout WorkspacesState
+) -> [WorkspacesEffect] {
+    state.createdCount += 1
+
+    var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber)
+
+    let effects = tabsReduce(workspace: &workspace, config: state.config, action: .addTab(directory: directory))
+
+    state.workspaces.append(workspace)
+    state.selection = workspace.id
+
+    return effects.map(WorkspacesEffect.tabs)
+}
+
+/// Gives each Claude Code session that is imported a workspace of its own, after the
+/// existing ones, and selects the first of them. The workspace's one tab starts in the
+/// session's folder and enters the command that resumes the session, or starts Claude
+/// Code anew when the session holds no conversation yet. A session whose id is not one
+/// Claude Code would give is skipped.
+///
+/// The sessions keep running where they are: Hangar ends nothing.
+private nonisolated func addWorkspaces(
+    resuming sessions: [RunningClaudeSession],
+    in state: inout WorkspacesState
+) -> [WorkspacesEffect] {
+    var effects: [WorkspacesEffect] = []
+    var first: Workspace.ID?
+
+    for session in sessions {
+        guard let command = ClaudeSession(id: session.id).command(resuming: session.hasConversation) else {
+            continue
+        }
+
+        effects += addWorkspace(startingIn: session.folder, in: &state)
+
+        // The workspace that was just added is the selected one, and has its one tab selected.
+        guard let workspace = state.selectedWorkspace, let tab = workspace.selectedTab else {
+            continue
+        }
+
+        first = first ?? workspace.id
+        effects.append(.tabs(.enterCommand(tab, command)))
+    }
+
+    if let first {
+        state.selection = first
+    }
+
+    return effects
 }
 
 /// What a change of the "keep the layout" setting does while the app runs. Turning it

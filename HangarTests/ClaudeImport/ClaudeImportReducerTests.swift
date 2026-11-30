@@ -3,260 +3,199 @@
 //  HangarTests
 //
 
-import Foundation
 import Testing
 @testable import Hangar
 
-/// The sheet that brings over Claude Code sessions running elsewhere, and what "Import"
-/// does to the window.
+/// The import of Claude Code sessions running elsewhere: its list, and the ticks in its sheet.
 struct ClaudeImportReducerTests {
     private let build = RunningClaudeSession.sample(1, folder: "/Users/me/src", name: "fix the build")
     private let notes = RunningClaudeSession.sample(2, folder: "/tmp/notes", isBusy: true)
     private let docs = RunningClaudeSession.sample(3, folder: "/Users/me/docs")
 
-    /// One workspace with one tab, as after a launch.
-    private func makeState() -> WorkspacesState {
-        WorkspacesState(workspaces: [.sample(tabs: [1], selected: 1)], selection: 1, createdCount: 1)
-    }
-
-    /// That state with the sheet open on three sessions.
-    private func makeStateWithSheet(ticked: Set<String> = []) -> WorkspacesState {
-        var state = makeState()
-
-        state.claudeImport = ClaudeImport(phase: .loaded, sessions: [build, notes, docs], ticked: ticked)
-
-        return state
+    /// The sheet open on three sessions.
+    private func makeSheet(ticked: Set<String> = []) -> ClaudeImport? {
+        ClaudeImport(phase: .loaded, sessions: [build, notes, docs], ticked: ticked)
     }
 
     // MARK: Opening the sheet
 
     @Test func askingForTheImportOpensTheSheetAndAsksClaudeCode() {
-        var state = makeState()
+        var claudeImport: ClaudeImport?
 
-        expect(.claudeImport(.requested), on: &state, effects: [.claudeImport(.list)]) {
-            $0.claudeImport = ClaudeImport()
+        expect(.requested, on: &claudeImport, effects: [.list]) {
+            $0 = ClaudeImport()
         }
     }
 
     @Test func askingAgainWhileTheSheetIsOpenDoesNothing() {
-        var state = makeStateWithSheet()
+        var claudeImport = makeSheet()
 
-        expect(.claudeImport(.requested), on: &state)
+        expect(.requested, on: &claudeImport)
     }
 
     @Test func listFillsTheSheetWithNothingTicked() {
-        var state = makeState()
+        var claudeImport: ClaudeImport? = ClaudeImport()
 
-        state.claudeImport = ClaudeImport()
-
-        expect(.claudeImport(.listed([build, notes], ownProcesses: [])), on: &state) {
-            $0.claudeImport = ClaudeImport(phase: .loaded, sessions: [build, notes])
+        expect(.listed([build, notes], ownProcesses: []), on: &claudeImport) {
+            $0 = ClaudeImport(phase: .loaded, sessions: [build, notes])
         }
     }
 
     @Test func sessionThatRunsInOneOfHangarsTabsIsLeftOut() {
-        var state = makeState()
-
-        state.claudeImport = ClaudeImport()
+        var claudeImport: ClaudeImport? = ClaudeImport()
 
         // Process 2 is in the foreground of one of Hangar's own tabs.
-        expect(.claudeImport(.listed([build, notes, docs], ownProcesses: [2])), on: &state) {
-            $0.claudeImport = ClaudeImport(phase: .loaded, sessions: [build, docs])
+        expect(.listed([build, notes, docs], ownProcesses: [2]), on: &claudeImport) {
+            $0 = ClaudeImport(phase: .loaded, sessions: [build, docs])
         }
     }
 
     @Test func sessionATabIsKnownToHaveIsLeftOut() {
-        var state = makeState()
+        var claudeImport: ClaudeImport? = ClaudeImport()
 
-        state.workspaces[0].tabs[0].claudeSession = ClaudeSession(id: build.id)
-        state.claudeImport = ClaudeImport()
-
-        expect(.claudeImport(.listed([build, notes], ownProcesses: [])), on: &state) {
-            $0.claudeImport = ClaudeImport(phase: .loaded, sessions: [notes])
+        expect(.listed([build, notes], ownProcesses: []), on: &claudeImport, sessionsInHangar: [build.id]) {
+            $0 = ClaudeImport(phase: .loaded, sessions: [notes])
         }
     }
 
     @Test func listWithNoSessionLeavesTheSheetOpenToSaySo() {
-        var state = makeState()
+        var claudeImport: ClaudeImport? = ClaudeImport()
 
-        state.claudeImport = ClaudeImport()
-
-        expect(.claudeImport(.listed([], ownProcesses: [])), on: &state) {
-            $0.claudeImport = ClaudeImport(phase: .loaded)
+        expect(.listed([], ownProcesses: []), on: &claudeImport) {
+            $0 = ClaudeImport(phase: .loaded)
         }
 
-        #expect(state.claudeImport?.isEmpty == true)
+        #expect(claudeImport?.isEmpty == true)
     }
 
     @Test func failureToAskIsShownInTheSheet() {
-        var state = makeState()
+        var claudeImport: ClaudeImport? = ClaudeImport()
 
-        state.claudeImport = ClaudeImport()
-
-        expect(.claudeImport(.listFailed(message: "Claude Code was not found on this Mac.")), on: &state) {
-            $0.claudeImport?.phase = .failed(message: "Claude Code was not found on this Mac.")
+        expect(.listFailed(message: "Claude Code was not found on this Mac."), on: &claudeImport) {
+            $0?.phase = .failed(message: "Claude Code was not found on this Mac.")
         }
     }
 
     @Test func answerForASheetThatWasClosedIsDropped() {
-        var state = makeState()
+        var claudeImport: ClaudeImport?
 
-        expect(.claudeImport(.listed([build], ownProcesses: [])), on: &state)
-        expect(.claudeImport(.listFailed(message: "late")), on: &state)
+        expect(.listed([build], ownProcesses: []), on: &claudeImport)
+        expect(.listFailed(message: "late"), on: &claudeImport)
+    }
+
+    @Test func answerForASheetThatHasItsListIsDropped() {
+        var claudeImport = makeSheet(ticked: [build.id])
+
+        expect(.listed([notes], ownProcesses: []), on: &claudeImport)
+        expect(.listFailed(message: "late"), on: &claudeImport)
     }
 
     // MARK: First launch
 
-    @Test func firstLaunchWithASessionElsewhereOpensTheSheet() {
-        var state = makeState()
+    @Test func firstLaunchAsksClaudeCodeWithoutASheet() {
+        var claudeImport: ClaudeImport?
 
-        expect(.claudeImport(.firstLaunchListed([build, notes], ownProcesses: [])), on: &state) {
-            $0.claudeImport = ClaudeImport(phase: .loaded, sessions: [build, notes])
+        expect(.firstLaunch, on: &claudeImport, effects: [.list]) {
+            $0 = ClaudeImport(phase: .probing)
         }
+
+        #expect(claudeImport?.hasSheet == false)
+    }
+
+    @Test func firstLaunchWithASessionElsewhereOpensTheSheet() {
+        var claudeImport: ClaudeImport? = ClaudeImport(phase: .probing)
+
+        expect(.listed([build, notes], ownProcesses: []), on: &claudeImport) {
+            $0 = ClaudeImport(phase: .loaded, sessions: [build, notes])
+        }
+
+        #expect(claudeImport?.hasSheet == true)
     }
 
     @Test func firstLaunchWithoutASessionElsewhereOpensNothing() {
-        var state = makeState()
+        var nothingRuns: ClaudeImport? = ClaudeImport(phase: .probing)
+        var onlyHangarsOwn: ClaudeImport? = ClaudeImport(phase: .probing)
 
-        expect(.claudeImport(.firstLaunchListed([], ownProcesses: [])), on: &state)
-        expect(.claudeImport(.firstLaunchListed([notes], ownProcesses: [2])), on: &state)
+        expect(.listed([], ownProcesses: []), on: &nothingRuns) {
+            $0 = nil
+        }
+
+        expect(.listed([notes], ownProcesses: [2]), on: &onlyHangarsOwn) {
+            $0 = nil
+        }
     }
 
-    @Test func sheetWaitsWhileGhosttysSettingsAreAskedAbout() {
-        var state = makeStateWithSheet()
+    @Test func failureToAskOnTheFirstLaunchIsNotShown() {
+        var claudeImport: ClaudeImport? = ClaudeImport(phase: .probing)
 
-        #expect(state.showsClaudeImport)
+        expect(.listFailed(message: "Claude Code was not found on this Mac."), on: &claudeImport) {
+            $0 = nil
+        }
+    }
 
-        state.ghosttyImport = .offered
+    @Test func askingForTheImportWhileTheFirstLaunchStillAsksOpensTheSheet() {
+        var claudeImport: ClaudeImport? = ClaudeImport(phase: .probing)
 
-        #expect(!state.showsClaudeImport)
+        expect(.requested, on: &claudeImport, effects: [.list]) {
+            $0 = ClaudeImport()
+        }
+    }
 
-        state.ghosttyImport = .idle
+    @Test func firstLaunchWithAnImportUnderWayAsksNothing() {
+        var claudeImport = makeSheet()
 
-        #expect(state.showsClaudeImport)
-        #expect(!makeState().showsClaudeImport)
+        expect(.firstLaunch, on: &claudeImport)
     }
 
     // MARK: Ticking
 
     @Test func tickingASessionTicksThatOne() {
-        var state = makeStateWithSheet()
+        var claudeImport = makeSheet()
 
-        expect(.claudeImport(.setTicked(notes.id, true)), on: &state) {
-            $0.claudeImport?.ticked = [notes.id]
+        expect(.setTicked(notes.id, true), on: &claudeImport) {
+            $0?.ticked = [notes.id]
         }
 
-        #expect(state.claudeImport?.canImport == true)
+        #expect(claudeImport?.canImport == true)
     }
 
     @Test func takingTheTickAwayUnticksIt() {
-        var state = makeStateWithSheet(ticked: [build.id, notes.id])
+        var claudeImport = makeSheet(ticked: [build.id, notes.id])
 
-        expect(.claudeImport(.setTicked(build.id, false)), on: &state) {
-            $0.claudeImport?.ticked = [notes.id]
+        expect(.setTicked(build.id, false), on: &claudeImport) {
+            $0?.ticked = [notes.id]
         }
     }
 
     @Test func tickingASessionThatIsNotInTheListDoesNothing() {
-        var state = makeStateWithSheet()
+        var claudeImport = makeSheet()
 
-        expect(.claudeImport(.setTicked("no-such-session", true)), on: &state)
+        expect(.setTicked("no-such-session", true), on: &claudeImport)
     }
 
     @Test func nothingTickedMeansNothingToImport() {
-        #expect(makeStateWithSheet().claudeImport?.canImport == false)
+        #expect(makeSheet()?.canImport == false)
     }
 
-    // MARK: Importing
+    @Test func tickedSessionsAreInTheOrderOfTheList() {
+        #expect(makeSheet(ticked: [docs.id, build.id])?.tickedSessions == [build, docs])
+    }
 
-    @Test func importGivesEachTickedSessionAWorkspaceThatResumesItInItsFolder() {
-        var state = makeStateWithSheet(ticked: [docs.id, build.id])
+    // MARK: Closing the sheet
 
-        expect(
-            .claudeImport(.confirmed),
-            on: &state,
-            effects: [
-                .tabs(.startSession(tabID(2, 1))),
-                .tabs(.enterCommand(tabID(2, 1), "claude --resume \(build.id)")),
-                .tabs(.startSession(tabID(3, 1))),
-                .tabs(.enterCommand(tabID(3, 1), "claude --resume \(docs.id)")),
-            ]
-        ) {
-            $0.claudeImport = nil
-            $0.createdCount = 3
+    @Test func importClosesTheSheet() {
+        var claudeImport = makeSheet(ticked: [build.id])
 
-            // In the order of the list, after the workspaces that were there.
-            $0.workspaces += [
-                Workspace(
-                    id: 2,
-                    number: 2,
-                    tabs: [WorkspaceTab(id: tabID(2, 1), directory: "/Users/me/src")],
-                    selectedTab: tabID(2, 1),
-                    createdTabCount: 1
-                ),
-                Workspace(
-                    id: 3,
-                    number: 3,
-                    tabs: [WorkspaceTab(id: tabID(3, 1), directory: "/Users/me/docs")],
-                    selectedTab: tabID(3, 1),
-                    createdTabCount: 1
-                ),
-            ]
-
-            // The first imported workspace is selected.
-            $0.selection = 2
+        expect(.confirmed, on: &claudeImport) {
+            $0 = nil
         }
     }
 
-    @Test func sessionWithoutAConversationIsStartedAnewInItsFolder() {
-        var fresh = notes
+    @Test func cancelClosesTheSheet() {
+        var claudeImport = makeSheet(ticked: [build.id])
 
-        fresh.hasConversation = false
-
-        var state = makeState()
-
-        state.claudeImport = ClaudeImport(phase: .loaded, sessions: [fresh], ticked: [fresh.id])
-
-        let effects = workspacesReduce(state: &state, action: .claudeImport(.confirmed))
-
-        #expect(effects == [.tabs(.startSession(tabID(2, 1))), .tabs(.enterCommand(tabID(2, 1), "claude"))])
-        #expect(state.workspaces[1].tabs[0].directory == "/tmp/notes")
-    }
-
-    @Test func importWithNothingTickedOnlyClosesTheSheet() {
-        var state = makeStateWithSheet()
-
-        expect(.claudeImport(.confirmed), on: &state) {
-            $0.claudeImport = nil
+        expect(.cancelled, on: &claudeImport) {
+            $0 = nil
         }
-    }
-
-    @Test func cancelChangesNothingButTheSheet() {
-        var state = makeStateWithSheet(ticked: [build.id])
-
-        expect(.claudeImport(.cancelled), on: &state) {
-            $0.claudeImport = nil
-        }
-    }
-
-    @Test func sessionWhoseIdIsNotOneOfClaudeCodesIsNotImported() {
-        var state = makeState()
-        let odd = RunningClaudeSession(id: "$(rm -rf ~)", pid: 9, folder: "/tmp", name: nil, isBusy: false, startedAt: .distantPast)
-
-        state.claudeImport = ClaudeImport(phase: .loaded, sessions: [odd], ticked: [odd.id])
-
-        expect(.claudeImport(.confirmed), on: &state) {
-            $0.claudeImport = nil
-        }
-    }
-
-    @Test func importedWorkspacesAreSavedWithTheLayout() {
-        var state = makeStateWithSheet(ticked: [build.id])
-
-        state.layoutPhase = .loaded
-
-        let effects = workspacesReduce(state: &state, action: .claudeImport(.confirmed))
-
-        #expect(effects.last == .scheduleLayoutSave)
     }
 }

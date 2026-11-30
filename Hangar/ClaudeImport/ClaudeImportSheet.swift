@@ -39,7 +39,7 @@ struct ClaudeImportSheet: View {
 
     @ViewBuilder private var content: some View {
         switch claudeImport.phase {
-        case .loading:
+        case .probing, .loading:
             ProgressView()
 
         case .failed(let message):

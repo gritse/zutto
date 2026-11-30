@@ -56,8 +56,10 @@ struct WorkspacesLayoutTests {
         #expect(state.selection == 1)
         #expect(state.layoutPhase == .loaded)
 
-        // With nothing saved it is the first launch, which looks for sessions to import.
-        #expect(effects == [.tabs(.startSession(tabID(1, 1))), .claudeImport(.listForFirstLaunch)])
+        // With nothing saved it is the first launch, which looks for sessions to import
+        // before it has a sheet for them.
+        #expect(effects == [.tabs(.startSession(tabID(1, 1))), .claudeImport(.list)])
+        #expect(state.claudeImport == ClaudeImport(phase: .probing))
     }
 
     @Test func firstLaunchDoesNotAskClaudeCodeWhenItsSessionsAreTurnedOff() {
@@ -68,6 +70,7 @@ struct WorkspacesLayoutTests {
         let effects = workspacesReduce(state: &state, action: .layoutLoaded(nil))
 
         #expect(effects == [.tabs(.startSession(tabID(1, 1)))])
+        #expect(state.claudeImport == nil)
     }
 
     @Test func savedLayoutWithoutWorkspacesIsNotAFirstLaunch() {
@@ -138,7 +141,7 @@ struct WorkspacesLayoutTests {
     @Test func newTabAfterRestoringNeverReusesANumber() {
         var state = makeRestoredState()
 
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 5))
+        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 5))
 
         #expect(state.workspaces[1].tabs.map(\.id.number) == [4, 1, 7])
     }
@@ -250,7 +253,7 @@ struct WorkspacesLayoutTests {
         .toggleSidebar,
         .setSidebarHidden(true),
         .tabsOfSelectedWorkspace(.selectNextTab),
-        .tabs(.addTab, in: 2),
+        .tabs(.addTab(), in: 2),
         .tabs(.newTabDirectoryChecked("/tmp"), in: 5),
         .tabs(.closeTab(WorkspaceTab.ID(workspace: 5, number: 1)), in: 5),
         .tabs(.selectTab(WorkspaceTab.ID(workspace: 5, number: 1)), in: 5),

@@ -168,6 +168,11 @@ struct AppCommandTests {
 
         #expect(AppCommand.importClaudeSessions.isEnabled(in: WorkspacesState()))
         #expect(!AppCommand.importClaudeSessions.isEnabled(in: importing))
+
+        // While the first launch still asks whether there is anything to offer, there is no sheet.
+        importing.claudeImport = ClaudeImport(phase: .probing)
+
+        #expect(AppCommand.importClaudeSessions.isEnabled(in: importing))
         #expect(Keybindings()[.importClaudeSessions] == nil)
     }
 

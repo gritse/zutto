@@ -204,10 +204,7 @@ final class WorkspacesStore {
             copyGhosttySettings()
 
         case .claudeImport(.list):
-            listClaudeSessions(isFirstLaunch: false)
-
-        case .claudeImport(.listForFirstLaunch):
-            listClaudeSessions(isFirstLaunch: true)
+            listClaudeSessions()
 
         case .loadConfig(let isDark):
             send(.configLoaded(configLoader.load(isDark: isDark)))
@@ -261,9 +258,8 @@ final class WorkspacesStore {
     }
 
     /// Asks Claude Code which sessions run on the Mac and reports them with the processes
-    /// of Hangar's own tabs, so that what is in Hangar already can be told apart. On the
-    /// first launch nobody asked for the list, so a failure is logged and not shown.
-    private func listClaudeSessions(isFirstLaunch: Bool) {
+    /// of Hangar's own tabs, so that what is in Hangar already can be told apart.
+    private func listClaudeSessions() {
         Task {
             do throws(ClaudeSessionError) {
                 var running = try await claudeListing.runningSessions()
@@ -275,15 +271,10 @@ final class WorkspacesStore {
 
                 let ownProcesses = Set(state.allTabs.compactMap { sessions.foregroundProgram(in: $0.id)?.pid })
 
-                send(.claudeImport(isFirstLaunch
-                    ? .firstLaunchListed(running, ownProcesses: ownProcesses)
-                    : .listed(running, ownProcesses: ownProcesses)))
+                send(.claudeImport(.listed(running, ownProcesses: ownProcesses)))
             } catch {
                 logger.error("\(error.message, privacy: .public)")
-
-                if !isFirstLaunch {
-                    send(.claudeImport(.listFailed(message: error.message)))
-                }
+                send(.claudeImport(.listFailed(message: error.message)))
             }
         }
     }

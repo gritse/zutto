@@ -164,7 +164,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
 
         return switch self {
         case .newTab, .newWorkspace, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig: true
-        case .importClaudeSessions: state.claudeImport == nil
+        case .importClaudeSessions: state.claudeImport?.hasSheet != true
         case .closeOtherTabs: selected.map { !tabs.ids(otherThan: $0).isEmpty } ?? false
         case .closeTabsToTheRight: selected.map { !tabs.ids(after: $0).isEmpty } ?? false
         case .closeWorkspace: state.selectedWorkspace != nil

@@ -3,8 +3,9 @@
 //  Hangar
 //
 
-/// What the sheet "Import Claude Code Sessions" shows: the Claude Code sessions that run
-/// outside Hangar, and which of them the person has ticked.
+/// The import of Claude Code sessions that run outside Hangar, and what its sheet,
+/// "Import Claude Code Sessions", shows: the sessions to choose from, and which of them
+/// the person has ticked.
 nonisolated struct ClaudeImport: Equatable, Sendable {
     var phase = ClaudeImportPhase.loading
 
@@ -17,6 +18,12 @@ nonisolated struct ClaudeImport: Equatable, Sendable {
     /// The ticked sessions, in the order of the list.
     var tickedSessions: [RunningClaudeSession] {
         sessions.filter { ticked.contains($0.id) }
+    }
+
+    /// Whether the import has a sheet. It has none only while the first launch still
+    /// asks whether there is a session to offer.
+    var hasSheet: Bool {
+        phase != .probing
     }
 
     /// Whether there is anything to import.
