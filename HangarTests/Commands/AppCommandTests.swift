@@ -61,11 +61,11 @@ struct AppCommandTests {
         (.previousWorkspace, .selectPreviousWorkspace),
         (.reloadConfig, .reloadConfig),
         (.importClaudeSessions, .claudeImport(.requested)),
-        (.startSearch, .tabsOfSelectedWorkspace(.startSearch)),
-        (.endSearch, .tabsOfSelectedWorkspace(.endSearch)),
-        (.searchSelection, .tabsOfSelectedWorkspace(.searchSelection)),
-        (.navigateSearch(.next), .tabsOfSelectedWorkspace(.navigateSearch(.next))),
-        (.navigateSearch(.previous), .tabsOfSelectedWorkspace(.navigateSearch(.previous))),
+        (.startSearch, .tabsOfSelectedWorkspace(.searchInSelectedTab(.start))),
+        (.endSearch, .tabsOfSelectedWorkspace(.searchInSelectedTab(.end))),
+        (.searchSelection, .tabsOfSelectedWorkspace(.searchInSelectedTab(.useSelection))),
+        (.navigateSearch(.next), .tabsOfSelectedWorkspace(.searchInSelectedTab(.navigate(.next)))),
+        (.navigateSearch(.previous), .tabsOfSelectedWorkspace(.searchInSelectedTab(.navigate(.previous)))),
     ])
     func commandSendsItsAction(command: AppCommand, action: WorkspacesAction) {
         #expect(command.action == action)

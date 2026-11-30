@@ -149,10 +149,10 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .previousWorkspace: .selectPreviousWorkspace
         case .reloadConfig: .reloadConfig
         case .importClaudeSessions: .claudeImport(.requested)
-        case .startSearch: .tabsOfSelectedWorkspace(.startSearch)
-        case .endSearch: .tabsOfSelectedWorkspace(.endSearch)
-        case .searchSelection: .tabsOfSelectedWorkspace(.searchSelection)
-        case .navigateSearch(let direction): .tabsOfSelectedWorkspace(.navigateSearch(direction))
+        case .startSearch: .tabsOfSelectedWorkspace(.searchInSelectedTab(.start))
+        case .endSearch: .tabsOfSelectedWorkspace(.searchInSelectedTab(.end))
+        case .searchSelection: .tabsOfSelectedWorkspace(.searchInSelectedTab(.useSelection))
+        case .navigateSearch(let direction): .tabsOfSelectedWorkspace(.searchInSelectedTab(.navigate(direction)))
         }
     }
 

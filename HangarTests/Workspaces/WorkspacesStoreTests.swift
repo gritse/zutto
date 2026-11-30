@@ -951,7 +951,7 @@ struct WorkspacesStoreTests {
         sessions.searchMatches = SearchMatches(index: 2, total: 14)
 
         store.send(AppCommand.startSearch.action)
-        store.send(.tabs(.searchTextChanged(tabID(1, 1), "Error"), in: 1))
+        store.send(.tabs(.search(.textChanged("Error"), in: tabID(1, 1)), in: 1))
 
         #expect(sessions.calls.last == .search(tabID(1, 1), text: "Error", isCaseSensitive: true, .latest))
         #expect(store.state.workspaces[0].tabs[0].search == TabSearch(text: "Error", matches: SearchMatches(index: 2, total: 14)))
@@ -960,7 +960,7 @@ struct WorkspacesStoreTests {
     @Test func findNextAndPreviousAskTheTerminalAndUpdateTheCounter() {
         store.send(.windowAppeared)
         store.send(AppCommand.startSearch.action)
-        store.send(.tabs(.searchTextChanged(tabID(1, 1), "error"), in: 1))
+        store.send(.tabs(.search(.textChanged("error"), in: tabID(1, 1)), in: 1))
 
         sessions.searchMatches = SearchMatches(index: 3, total: 14)
         store.send(AppCommand.navigateSearch(.next).action)
@@ -978,7 +978,7 @@ struct WorkspacesStoreTests {
     @Test func hidingTheFindBarClearsTheTerminalsSearchAndGivesItTheKeyboard() {
         store.send(.windowAppeared)
         store.send(AppCommand.startSearch.action)
-        store.send(.tabs(.searchTextChanged(tabID(1, 1), "error"), in: 1))
+        store.send(.tabs(.search(.textChanged("error"), in: tabID(1, 1)), in: 1))
 
         store.send(AppCommand.endSearch.action)
 
@@ -1011,7 +1011,7 @@ struct WorkspacesStoreTests {
     @Test func searchStaysWithTheTabItWasOpenedIn() {
         store.send(.windowAppeared)
         store.send(AppCommand.startSearch.action)
-        store.send(.tabs(.searchTextChanged(tabID(1, 1), "error"), in: 1))
+        store.send(.tabs(.search(.textChanged("error"), in: tabID(1, 1)), in: 1))
         store.send(.newTab)
 
         #expect(store.state.workspaces[0].selectedSearch == nil)
@@ -1026,7 +1026,7 @@ struct WorkspacesStoreTests {
         layoutSaves.holdsSaves = true
 
         store.send(AppCommand.startSearch.action)
-        store.send(.tabs(.searchTextChanged(tabID(1, 1), "error"), in: 1))
+        store.send(.tabs(.search(.textChanged("error"), in: tabID(1, 1)), in: 1))
         store.send(AppCommand.endSearch.action)
 
         #expect(!layoutSaves.isPending)

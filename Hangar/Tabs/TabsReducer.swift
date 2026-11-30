@@ -124,9 +124,15 @@ nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: 
 
         return [.focusTerminal(tab)]
 
-    case .startSearch, .endSearch, .searchTextChanged, .navigateSearch, .searchSelection, .selectionRead,
-         .searchMatched:
-        return searchReduce(workspace: &workspace, action: action)
+    case .search(let action, let id):
+        return search(action, inTab: id, of: &workspace)
+
+    case .searchInSelectedTab(let action):
+        guard let tab = workspace.selectedTab else {
+            return []
+        }
+
+        return search(action, inTab: tab, of: &workspace)
 
     case .clearScreen:
         guard let tab = workspace.selectedTab else {
@@ -145,6 +151,29 @@ private nonisolated func requestClose(_ tabs: [WorkspaceTab.ID], keeping kept: W
     }
 
     return [.checkRunningProcesses(.tabs(tabs, keeping: kept), tabs: tabs)]
+}
+
+/// Hands a search action on to the search of one tab, and passes on what it asks of that
+/// tab's terminal. A find bar that closed gives the keyboard back to the terminal.
+private nonisolated func search(
+    _ action: SearchAction,
+    inTab id: WorkspaceTab.ID,
+    of workspace: inout Workspace
+) -> [TabsEffect] {
+    guard let index = workspace.tabs.firstIndex(id: id) else {
+        return []
+    }
+
+    let wasOpen = workspace.tabs[index].search != nil
+
+    var effects = searchReduce(search: &workspace.tabs[index].search, action: action)
+        .map { TabsEffect.search($0, in: id) }
+
+    if wasOpen, workspace.tabs[index].search == nil {
+        effects.append(.focusTerminal(id))
+    }
+
+    return effects
 }
 
 /// Appends a tab, selects it and asks for its shell. The shell starts in `directory`,

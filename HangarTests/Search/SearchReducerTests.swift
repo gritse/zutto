@@ -6,216 +6,164 @@
 import Testing
 @testable import Hangar
 
-/// What the find bar of a tab does to the tab, and what it asks of the terminal.
+/// What the find bar of a tab does to the tab's search, and what it asks of the terminal.
 struct SearchReducerTests {
-    /// Workspace 1 with two tabs, the first selected, and a search open in it.
-    private func makeWorkspace(searching text: String? = nil) -> Workspace {
-        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
-
-        if let text {
-            workspace.tabs[0].search = TabSearch(text: text)
-        }
-
-        return workspace
-    }
-
     // MARK: Opening and closing
 
-    @Test func startingASearchOpensTheFindBarOfTheSelectedTab() {
-        var workspace = makeWorkspace()
+    @Test func startingASearchOpensTheFindBar() {
+        var search: TabSearch?
 
-        expect(.startSearch, on: &workspace) {
-            $0.tabs[0].search = TabSearch()
+        expect(.start, on: &search) {
+            $0 = TabSearch()
         }
     }
 
     @Test func startingASearchThatIsOpenAsksForTheKeyboardAgainAndKeepsTheText() {
-        var workspace = makeWorkspace(searching: "error")
+        var search: TabSearch? = TabSearch(text: "error")
 
-        expect(.startSearch, on: &workspace) {
-            $0.tabs[0].search?.focusRequests = 2
+        expect(.start, on: &search) {
+            $0?.focusRequests = 2
         }
     }
 
-    @Test func startingASearchWithoutASelectedTabDoesNothing() {
-        var workspace = Workspace.sample()
+    @Test func endingTheSearchClosesTheBarAndClearsTheMatch() {
+        var search: TabSearch? = TabSearch(text: "error")
 
-        expect(.startSearch, on: &workspace)
-    }
-
-    @Test func endingTheSearchClosesTheBarClearsTheMatchAndGivesTheTerminalTheKeyboard() {
-        var workspace = makeWorkspace(searching: "error")
-
-        expect(.endSearch, on: &workspace, effects: [.clearSearch(tabID(1)), .focusTerminal(tabID(1))]) {
-            $0.tabs[0].search = nil
+        expect(.end, on: &search, effects: [.clear]) {
+            $0 = nil
         }
     }
 
     @Test func endingASearchThatIsNotOpenDoesNothing() {
-        var workspace = makeWorkspace()
+        var search: TabSearch?
 
-        expect(.endSearch, on: &workspace)
+        expect(.end, on: &search)
     }
 
     // MARK: Typing
 
     @Test func typingSearchesForTheNewestMatch() {
-        var workspace = makeWorkspace(searching: "")
+        var search: TabSearch? = TabSearch()
 
-        expect(
-            .searchTextChanged(tabID(1), "error"),
-            on: &workspace,
-            effects: [.search(tabID(1), text: "error", isCaseSensitive: false, .latest)]
-        ) {
-            $0.tabs[0].search?.text = "error"
+        expect(.textChanged("error"), on: &search, effects: [.find(text: "error", isCaseSensitive: false, .latest)]) {
+            $0?.text = "error"
         }
     }
 
     @Test func typingACapitalLetterMakesTheSearchCaseSensitive() {
-        var workspace = makeWorkspace(searching: "err")
+        var search: TabSearch? = TabSearch(text: "err")
 
-        expect(
-            .searchTextChanged(tabID(1), "Error"),
-            on: &workspace,
-            effects: [.search(tabID(1), text: "Error", isCaseSensitive: true, .latest)]
-        ) {
-            $0.tabs[0].search?.text = "Error"
+        expect(.textChanged("Error"), on: &search, effects: [.find(text: "Error", isCaseSensitive: true, .latest)]) {
+            $0?.text = "Error"
         }
     }
 
     @Test func typingForgetsWhereTheLastTextMatched() {
-        var workspace = makeWorkspace(searching: "err")
+        var search: TabSearch? = TabSearch(text: "err", matches: SearchMatches(index: 2, total: 14))
 
-        workspace.tabs[0].search?.matches = SearchMatches(index: 2, total: 14)
-
-        expect(
-            .searchTextChanged(tabID(1), "erro"),
-            on: &workspace,
-            effects: [.search(tabID(1), text: "erro", isCaseSensitive: false, .latest)]
-        ) {
-            $0.tabs[0].search?.text = "erro"
-            $0.tabs[0].search?.matches = nil
+        expect(.textChanged("erro"), on: &search, effects: [.find(text: "erro", isCaseSensitive: false, .latest)]) {
+            $0?.text = "erro"
+            $0?.matches = nil
         }
     }
 
     @Test func emptyingTheTextSearchesForNothingAndClearsTheMatch() {
-        var workspace = makeWorkspace(searching: "e")
+        var search: TabSearch? = TabSearch(text: "e", matches: SearchMatches(index: 1, total: 3))
 
-        workspace.tabs[0].search?.matches = SearchMatches(index: 1, total: 3)
-
-        expect(.searchTextChanged(tabID(1), ""), on: &workspace, effects: [.clearSearch(tabID(1))]) {
-            $0.tabs[0].search?.text = ""
-            $0.tabs[0].search?.matches = nil
+        expect(.textChanged(""), on: &search, effects: [.clear]) {
+            $0?.text = ""
+            $0?.matches = nil
         }
     }
 
     @Test func sameTextAgainSearchesNothing() {
-        var workspace = makeWorkspace(searching: "error")
+        var search: TabSearch? = TabSearch(text: "error")
 
-        expect(.searchTextChanged(tabID(1), "error"), on: &workspace)
+        expect(.textChanged("error"), on: &search)
     }
 
-    @Test func textForATabWithoutAFindBarIsIgnored() {
-        var workspace = makeWorkspace()
+    @Test func textWithoutAFindBarIsIgnored() {
+        var search: TabSearch?
 
-        expect(.searchTextChanged(tabID(2), "error"), on: &workspace)
-        expect(.searchTextChanged(tabID(9), "error"), on: &workspace)
+        expect(.textChanged("error"), on: &search)
     }
 
     // MARK: Going through the matches
 
     @Test(arguments: [SearchDirection.next, .previous])
     func navigatingGoesToTheNextOrThePreviousMatch(direction: SearchDirection) {
-        var workspace = makeWorkspace(searching: "Error")
+        var search: TabSearch? = TabSearch(text: "Error")
 
-        expect(
-            .navigateSearch(direction),
-            on: &workspace,
-            effects: [.search(tabID(1), text: "Error", isCaseSensitive: true, direction)]
-        )
+        expect(.navigate(direction), on: &search, effects: [.find(text: "Error", isCaseSensitive: true, direction)])
     }
 
     @Test func navigatingWithoutATextDoesNothing() {
-        var workspace = makeWorkspace(searching: "")
+        var search: TabSearch? = TabSearch()
 
-        expect(.navigateSearch(.next), on: &workspace)
+        expect(.navigate(.next), on: &search)
     }
 
     @Test func navigatingWithoutAFindBarDoesNothing() {
-        var workspace = makeWorkspace()
+        var search: TabSearch?
 
-        expect(.navigateSearch(.next), on: &workspace)
-    }
-
-    @Test func navigatingActsOnTheSelectedTabOnly() {
-        var workspace = makeWorkspace(searching: "error")
-
-        workspace.selectedTab = tabID(2)
-
-        expect(.navigateSearch(.next), on: &workspace)
+        expect(.navigate(.next), on: &search)
     }
 
     // MARK: The counter
 
     @Test func answerFromTheTerminalSetsTheCounter() {
-        var workspace = makeWorkspace(searching: "error")
+        var search: TabSearch? = TabSearch(text: "error")
 
-        expect(.searchMatched(tabID(1), text: "error", SearchMatches(index: 2, total: 14)), on: &workspace) {
-            $0.tabs[0].search?.matches = SearchMatches(index: 2, total: 14)
+        expect(.matched(text: "error", SearchMatches(index: 2, total: 14)), on: &search) {
+            $0?.matches = SearchMatches(index: 2, total: 14)
         }
     }
 
     @Test func answerForATextThePersonHasTypedPastIsDropped() {
-        var workspace = makeWorkspace(searching: "error")
+        var search: TabSearch? = TabSearch(text: "error")
 
-        expect(.searchMatched(tabID(1), text: "err", SearchMatches(index: 5, total: 20)), on: &workspace)
+        expect(.matched(text: "err", SearchMatches(index: 5, total: 20)), on: &search)
     }
 
     @Test func answerForABarThatHasClosedIsDropped() {
-        var workspace = makeWorkspace()
+        var search: TabSearch?
 
-        expect(.searchMatched(tabID(1), text: "error", SearchMatches(index: 1, total: 1)), on: &workspace)
+        expect(.matched(text: "error", SearchMatches(index: 1, total: 1)), on: &search)
     }
 
     // MARK: Searching for the selection
 
     @Test func searchingForTheSelectionAsksTheTerminalWhatIsSelected() {
-        var workspace = makeWorkspace()
+        var search: TabSearch?
 
-        expect(.searchSelection, on: &workspace, effects: [.readSelection(tabID(1))])
+        expect(.useSelection, on: &search, effects: [.readSelection])
     }
 
     @Test func selectionBecomesTheSearchTextAndOpensTheBar() {
-        var workspace = makeWorkspace()
+        var search: TabSearch?
 
         expect(
-            .selectionRead(tabID(1), "Build failed"),
-            on: &workspace,
-            effects: [.search(tabID(1), text: "Build failed", isCaseSensitive: true, .latest)]
+            .selectionRead("Build failed"),
+            on: &search,
+            effects: [.find(text: "Build failed", isCaseSensitive: true, .latest)]
         ) {
-            $0.tabs[0].search = TabSearch(text: "Build failed")
+            $0 = TabSearch(text: "Build failed")
         }
     }
 
     @Test func selectionReplacesTheTextOfAnOpenSearch() {
-        var workspace = makeWorkspace(searching: "error")
+        var search: TabSearch? = TabSearch(text: "error", matches: SearchMatches(index: 1, total: 2))
 
-        workspace.tabs[0].search?.matches = SearchMatches(index: 1, total: 2)
-
-        expect(
-            .selectionRead(tabID(1), "warning"),
-            on: &workspace,
-            effects: [.search(tabID(1), text: "warning", isCaseSensitive: false, .latest)]
-        ) {
-            $0.tabs[0].search = TabSearch(text: "warning", matches: nil, focusRequests: 2)
+        expect(.selectionRead("warning"), on: &search, effects: [.find(text: "warning", isCaseSensitive: false, .latest)]) {
+            $0 = TabSearch(text: "warning", matches: nil, focusRequests: 2)
         }
     }
 
     @Test(arguments: [String?.none, ""])
     func withoutASelectionNothingHappens(selection: String?) {
-        var workspace = makeWorkspace()
+        var search: TabSearch?
 
-        expect(.selectionRead(tabID(1), selection), on: &workspace)
+        expect(.selectionRead(selection), on: &search)
     }
 
     // MARK: Smart case
@@ -237,14 +185,5 @@ struct SearchReducerTests {
 
     @Test func counterWithoutACurrentMatchSaysHowManyThereAre() {
         #expect(SearchMatches(index: 0, total: 3).summary == "3 found")
-    }
-
-    // MARK: Not kept between launches
-
-    @Test func openSearchIsNotPartOfTheSavedLayout() {
-        let plain = WorkspacesState(workspaces: [makeWorkspace()], selection: 1)
-        let searching = WorkspacesState(workspaces: [makeWorkspace(searching: "error")], selection: 1)
-
-        #expect(plain.layout == searching.layout)
     }
 }

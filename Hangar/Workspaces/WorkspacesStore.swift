@@ -145,16 +145,16 @@ final class WorkspacesStore {
         case .tabs(.clearScreen(let tab)):
             sessions.clear(tab)
 
-        case .tabs(.search(let tab, let text, let isCaseSensitive, let direction)):
+        case .tabs(.search(.find(let text, let isCaseSensitive, let direction), let tab)):
             let matches = sessions.search(for: text, isCaseSensitive: isCaseSensitive, direction, in: tab)
 
-            send(.tabs(.searchMatched(tab, text: text, matches), in: tab.workspace))
+            send(.tabs(.search(.matched(text: text, matches), in: tab), in: tab.workspace))
 
-        case .tabs(.clearSearch(let tab)):
+        case .tabs(.search(.clear, let tab)):
             sessions.clearSearch(in: tab)
 
-        case .tabs(.readSelection(let tab)):
-            send(.tabs(.selectionRead(tab, sessions.selectedText(in: tab)), in: tab.workspace))
+        case .tabs(.search(.readSelection, let tab)):
+            send(.tabs(.search(.selectionRead(sessions.selectedText(in: tab)), in: tab), in: tab.workspace))
 
         case .tabs(.showExitMessage(let tab, let code)):
             sessions.showExitMessage(in: tab, code: code)

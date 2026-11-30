@@ -35,9 +35,9 @@ struct WorkspaceView: View {
             if let tab = workspace.selectedTab, let search = workspace.selectedSearch {
                 FindBar(
                     search: search,
-                    changeText: { send(.searchTextChanged(tab, $0)) },
-                    navigate: { send(.navigateSearch($0)) },
-                    end: { send(.endSearch) }
+                    changeText: { send(.search(.textChanged($0), in: tab)) },
+                    navigate: { send(.search(.navigate($0), in: tab)) },
+                    end: { send(.search(.end, in: tab)) }
                 )
                 // A bar of its own for each tab, so that one tab's text is not typed into another's.
                 .id(tab)

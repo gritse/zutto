@@ -32,6 +32,29 @@ func expect(
     #expect(effects == expected, sourceLocation: sourceLocation)
 }
 
+/// Applies one action to the search of a tab and checks everything it did.
+///
+/// - Parameters:
+///   - effects: Every effect the action must return, in order.
+///   - changes: Turns the search before the action into the one expected after it.
+///     Left out, the action must change nothing.
+func expect(
+    _ action: SearchAction,
+    on search: inout TabSearch?,
+    effects expected: [SearchEffect] = [],
+    sourceLocation: SourceLocation = #_sourceLocation,
+    changes: (inout TabSearch?) -> Void = { _ in }
+) {
+    var expectedSearch = search
+
+    changes(&expectedSearch)
+
+    let effects = searchReduce(search: &search, action: action)
+
+    #expect(search == expectedSearch, sourceLocation: sourceLocation)
+    #expect(effects == expected, sourceLocation: sourceLocation)
+}
+
 /// Applies one action to the tabs of a workspace and checks everything it did.
 ///
 /// - Parameters:
