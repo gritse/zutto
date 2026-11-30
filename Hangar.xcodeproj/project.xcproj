@@ -60,10 +60,12 @@
         "ENABLE_HARDENED_RUNTIME[config=Debug]": "NO",
         "ENABLE_HARDENED_RUNTIME[config=Release]": "YES",
         "ENABLE_PREVIEWS": "YES",
+        "ENABLE_RESOURCE_ACCESS_AUDIO_INPUT": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_KEY_CFBundleDisplayName": "Hangar",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.developer-tools",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "",
+        "INFOPLIST_KEY_NSMicrophoneUsageDescription": "A program running in Hangar would like to use your microphone.",
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",
           "@executable_path/../Frameworks",
