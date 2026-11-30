@@ -12,8 +12,8 @@ import SwiftUI
 /// fit at that width, the strip scrolls sideways, and it follows the selected tab so
 /// that it is always in view.
 struct TabStrip: View {
-    let tabs: [WorkspaceTab]
-    let selection: WorkspaceTab.ID?
+    /// The workspace whose tabs these are.
+    let workspace: Workspace
 
     /// Whether a tab without a name or a title shows its position. Otherwise it shows
     /// the directory its shell is in.
@@ -29,6 +29,9 @@ struct TabStrip: View {
 
     /// The tab whose rename popover is open.
     @State private var renaming: WorkspaceTab.ID?
+
+    private var tabs: [WorkspaceTab] { workspace.tabs }
+    private var selection: WorkspaceTab.ID? { workspace.selectedTab }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -107,12 +110,12 @@ struct TabStrip: View {
 
     /// What closes every tab but this one, or `nil` when it is the only tab.
     private func closeOthers(than tab: WorkspaceTab.ID) -> (() -> Void)? {
-        tabs.ids(otherThan: tab).isEmpty ? nil : { send(.requestCloseOtherTabs(tab)) }
+        workspace.canCloseTabs(otherThan: tab) ? { send(.requestCloseOtherTabs(tab)) } : nil
     }
 
     /// What closes the tabs after this one, or `nil` when it is the last tab.
     private func closeToTheRight(of tab: WorkspaceTab.ID) -> (() -> Void)? {
-        tabs.ids(after: tab).isEmpty ? nil : { send(.requestCloseTabsToTheRight(tab)) }
+        workspace.canCloseTabs(after: tab) ? { send(.requestCloseTabsToTheRight(tab)) } : nil
     }
 
     /// A divider separates two neighboring tabs only when neither of them is the selected one.
@@ -128,22 +131,16 @@ struct TabStrip: View {
 }
 
 #Preview("Signals") {
-    let workspace = Workspace.sample(showing: [.working, .needsInput, .finished, .failed, .idle])
-
-    TabStrip(tabs: workspace.tabs, selection: workspace.selectedTab, send: { _ in })
+    TabStrip(workspace: .sample(showing: [.working, .needsInput, .finished, .failed, .idle]), send: { _ in })
         .frame(width: 700)
 }
 
 #Preview {
-    let workspace = Workspace.sample(tabs: [1, 2, 3, 4], selected: 4)
-
-    TabStrip(tabs: workspace.tabs, selection: workspace.selectedTab, send: { _ in })
+    TabStrip(workspace: .sample(tabs: [1, 2, 3, 4], selected: 4), send: { _ in })
         .frame(width: 600)
 }
 
 #Preview("Scrolling") {
-    let workspace = Workspace.sample(tabs: Array(1...30), selected: 17)
-
-    TabStrip(tabs: workspace.tabs, selection: workspace.selectedTab, send: { _ in })
+    TabStrip(workspace: .sample(tabs: Array(1...30), selected: 17), send: { _ in })
         .frame(width: 600)
 }

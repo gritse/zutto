@@ -27,8 +27,7 @@ struct WorkspaceView: View {
         VStack(spacing: 0) {
             if showsTabStrip {
                 TabStrip(
-                    tabs: workspace.tabs,
-                    selection: workspace.selectedTab,
+                    workspace: workspace,
                     isNumbered: config.numbersTabs,
                     keybindings: config.keybindings,
                     send: send

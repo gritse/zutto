@@ -165,8 +165,8 @@ nonisolated enum AppCommand: Hashable, Sendable {
         return switch self {
         case .newTab, .newWorkspace, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig: true
         case .importClaudeSessions: state.claudeImport?.hasSheet != true
-        case .closeOtherTabs: selected.map { !tabs.ids(otherThan: $0).isEmpty } ?? false
-        case .closeTabsToTheRight: selected.map { !tabs.ids(after: $0).isEmpty } ?? false
+        case .closeOtherTabs: state.selectedWorkspace?.canCloseOtherTabs ?? false
+        case .closeTabsToTheRight: state.selectedWorkspace?.canCloseTabsToTheRight ?? false
         case .closeWorkspace: state.selectedWorkspace != nil
         case .clearScreen: state.selectedWorkspace?.selectedTab != nil
         case .nextTab, .previousTab: tabs.count > 1

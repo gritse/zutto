@@ -67,6 +67,23 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
         tabs.first { $0.id == selectedTab }?.search
     }
 
+    /// Whether "Close Other Tabs" on a tab would close anything: the workspace has that
+    /// tab, and another one.
+    func canCloseTabs(otherThan tab: WorkspaceTab.ID) -> Bool {
+        !tabs.ids(otherThan: tab).isEmpty
+    }
+
+    /// Whether "Close Tabs to the Right" on a tab would close anything: a tab comes
+    /// after it in the strip.
+    func canCloseTabs(after tab: WorkspaceTab.ID) -> Bool {
+        !tabs.ids(after: tab).isEmpty
+    }
+
+    /// Whether the commands that close the tabs around the selected one would close
+    /// anything. Without a selected tab they would not.
+    var canCloseOtherTabs: Bool { selectedTab.map(canCloseTabs(otherThan:)) ?? false }
+    var canCloseTabsToTheRight: Bool { selectedTab.map(canCloseTabs(after:)) ?? false }
+
     /// Whether what the workspace is called is a directory with the path to it, which is
     /// told apart by its end: the person has not named the workspace, and its first tab
     /// has neither a name nor a terminal title to show.

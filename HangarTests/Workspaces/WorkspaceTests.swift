@@ -264,4 +264,35 @@ struct WorkspaceTests {
     @Test func windowIsCalledAfterTheWorkspaceWhileItHasNoTabs() {
         #expect(Workspace.sample().windowTitle(.tab, numbersTabs: true, workspaceTitle: .tab) == "Workspace 1")
     }
+
+    // MARK: Closing the tabs around one
+
+    @Test func otherTabsCanBeClosedWhenThereAreAny() {
+        let workspace = Workspace.sample(tabs: [1, 2, 3], selected: 2)
+
+        #expect(workspace.canCloseTabs(otherThan: tabID(3)))
+        #expect(!Workspace.sample(tabs: [1], selected: 1).canCloseTabs(otherThan: tabID(1)))
+        #expect(!workspace.canCloseTabs(otherThan: tabID(9)))
+    }
+
+    @Test func tabsToTheRightCanBeClosedUnlessTheTabIsTheLast() {
+        let workspace = Workspace.sample(tabs: [1, 2, 3], selected: 2)
+
+        #expect(workspace.canCloseTabs(after: tabID(1)))
+        #expect(!workspace.canCloseTabs(after: tabID(3)))
+        #expect(!workspace.canCloseTabs(after: tabID(9)))
+    }
+
+    @Test func commandsThatCloseTabsAroundTheSelectedOneGoByTheSelectedTab() {
+        let middle = Workspace.sample(tabs: [1, 2, 3], selected: 2)
+        let last = Workspace.sample(tabs: [1, 2, 3], selected: 3)
+        let none = Workspace.sample(tabs: [1, 2, 3])
+
+        #expect(middle.canCloseOtherTabs)
+        #expect(middle.canCloseTabsToTheRight)
+        #expect(last.canCloseOtherTabs)
+        #expect(!last.canCloseTabsToTheRight)
+        #expect(!none.canCloseOtherTabs)
+        #expect(!none.canCloseTabsToTheRight)
+    }
 }
