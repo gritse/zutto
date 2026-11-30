@@ -64,6 +64,44 @@ struct WorkspaceTests {
         #expect(workspace.needsInputCount == nil)
     }
 
+    // MARK: Icon
+
+    @Test func workspaceHasTheTerminalIconUntilThePersonChoosesOne() {
+        #expect(Workspace.sample(tabs: [1], selected: 1).iconKind == .symbol("terminal"))
+    }
+
+    @Test func workspaceWithTheDefaultIconShowsTheClaudeLogoWhileClaudeCodeRunsInIt() {
+        #expect(Workspace.sample(tabs: [1, 2], selected: 1, claudeCode: [2]).iconKind == .claudeLogo)
+    }
+
+    @Test func chosenIconStaysWhileClaudeCodeRunsInTheWorkspace() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1, claudeCode: [2])
+
+        workspace.icon = WorkspaceIconChoice(symbol: "hammer")
+
+        #expect(workspace.iconKind == .symbol("hammer"))
+    }
+
+    @Test func colorAloneKeepsTheDefaultIconAndItsClaudeLogo() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        workspace.color = .green
+
+        #expect(workspace.iconKind == .symbol("terminal"))
+
+        workspace.tabs[0].status = .claudeCode()
+
+        #expect(workspace.iconKind == .claudeLogo)
+    }
+
+    @Test func terminalChosenAsAnIconStaysATerminalWhileClaudeCodeRuns() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1, claudeCode: [1])
+
+        workspace.icon = WorkspaceIconChoice(symbol: "terminal")
+
+        #expect(workspace.iconKind == .symbol("terminal"))
+    }
+
     // MARK: Name
 
     @Test func workspaceWithoutTabsIsCalledByItsNumber() {

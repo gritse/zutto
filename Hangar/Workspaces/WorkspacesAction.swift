@@ -81,6 +81,16 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// workspace, which is called after its first tab.
     case renameWorkspace(Workspace.ID, String)
 
+    /// The person chose an icon for the workspace.
+    case setWorkspaceIcon(Workspace.ID, WorkspaceIconChoice)
+
+    /// The person chose a colour for the workspace's icon, or with `nil` the sidebar's own.
+    case setWorkspaceColor(Workspace.ID, WorkspaceColor?)
+
+    /// The person gave the workspace back its default icon: the terminal, in the
+    /// sidebar's own colour.
+    case resetWorkspaceIcon(Workspace.ID)
+
     // MARK: Sidebar
 
     /// Hides the sidebar when it shows, and shows it when it is hidden.

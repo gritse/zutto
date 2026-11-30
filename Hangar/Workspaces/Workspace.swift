@@ -16,6 +16,13 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// The name the person gave it, if they renamed it.
     var name: String?
 
+    /// The icon the person gave it. Nil for the default: the terminal, or the Claude logo
+    /// while Claude Code runs in it.
+    var icon: WorkspaceIconChoice?
+
+    /// The colour the person gave its icon. Nil for the sidebar's own colour.
+    var color: WorkspaceColor?
+
     var tabs: [WorkspaceTab] = []
 
     var selectedTab: WorkspaceTab.ID?
@@ -68,6 +75,17 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// Whether Claude Code is running in one of the workspace's tabs.
     var isRunningClaudeCode: Bool {
         tabs.contains(where: \.isRunningClaudeCode)
+    }
+
+    /// What the workspace's icon is drawn with. An icon the person chose stays whatever
+    /// runs in the workspace. With the default icon, the Claude logo takes the terminal's
+    /// place while Claude Code runs in one of the tabs.
+    var iconKind: WorkspaceIconKind {
+        if let icon {
+            return .symbol(icon.symbol)
+        }
+
+        return isRunningClaudeCode ? .claudeLogo : .symbol(WorkspaceIconChoice.defaultSymbol)
     }
 
     /// What the dot on the workspace's icon says: the most urgent signal among its tabs.

@@ -5,8 +5,9 @@
 
 import SwiftUI
 
-/// One workspace in the sidebar. A middle click on the row closes it. Renaming it happens
-/// in a popover next to the row. Its icon says whether Claude Code runs in it, with the
+/// One workspace in the sidebar. A middle click on the row closes it. Renaming it and
+/// changing its icon happen in popovers next to the row. Its icon is the one the person
+/// chose, or else says whether Claude Code runs in it, with the
 /// most urgent signal among its tabs as a dot on the corner. The number of its tabs that
 /// need the person is at the trailing edge, where Mail has its count of unread messages.
 struct WorkspaceRow: View {
@@ -22,6 +23,15 @@ struct WorkspaceRow: View {
     var truncatesAtStart = false
 
     @Binding var isRenaming: Bool
+
+    /// Whether the popover that changes the icon is open.
+    @Binding var isChoosingIcon: Bool
+
+    let chooseIcon: (WorkspaceIconChoice) -> Void
+    let chooseColor: (WorkspaceColor?) -> Void
+
+    /// Gives the workspace back its default icon.
+    let resetIcon: () -> Void
 
     let rename: (String) -> Void
 
@@ -39,7 +49,16 @@ struct WorkspaceRow: View {
                 .lineLimit(1)
                 .truncationMode(truncatesAtStart ? .head : .tail)
         } icon: {
-            WorkspaceIcon(isRunningClaudeCode: workspace.isRunningClaudeCode, signal: workspace.signal)
+            WorkspaceIcon(kind: workspace.iconKind, color: workspace.color, signal: workspace.signal)
+                .popover(isPresented: $isChoosingIcon, arrowEdge: .trailing) {
+                    WorkspaceIconPopover(
+                        icon: workspace.icon,
+                        color: workspace.color,
+                        chooseIcon: chooseIcon,
+                        chooseColor: chooseColor,
+                        reset: resetIcon
+                    )
+                }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, Self.extraHeight / 2)
@@ -60,6 +79,10 @@ struct WorkspaceRow: View {
         name: "Build server",
         automaticName: "Workspace 1",
         isRenaming: .constant(false),
+        isChoosingIcon: .constant(false),
+        chooseIcon: { _ in },
+        chooseColor: { _ in },
+        resetIcon: {},
         rename: { _ in },
         renameEnded: {},
         close: {}
@@ -85,6 +108,10 @@ struct WorkspaceRow: View {
                 name: workspace.displayName(following: .tab),
                 automaticName: workspace.automaticName(following: .tab),
                 isRenaming: .constant(false),
+                isChoosingIcon: .constant(false),
+                chooseIcon: { _ in },
+                chooseColor: { _ in },
+                resetIcon: {},
                 rename: { _ in },
                 renameEnded: {},
                 close: {}
@@ -95,12 +122,39 @@ struct WorkspaceRow: View {
     .frame(width: 220, height: 280)
 }
 
+#Preview("Choosing an icon") {
+    var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+    workspace.icon = WorkspaceIconChoice(symbol: "hammer")
+    workspace.color = .orange
+
+    return WorkspaceRow(
+        workspace: workspace,
+        name: "Build server",
+        automaticName: "~",
+        isRenaming: .constant(false),
+        isChoosingIcon: .constant(true),
+        chooseIcon: { _ in },
+        chooseColor: { _ in },
+        resetIcon: {},
+        rename: { _ in },
+        renameEnded: {},
+        close: {}
+    )
+    .padding()
+    .frame(width: 220, height: 320, alignment: .top)
+}
+
 #Preview("Renaming") {
     WorkspaceRow(
         workspace: .sample(),
         name: "Workspace 1",
         automaticName: "Workspace 1",
         isRenaming: .constant(true),
+        isChoosingIcon: .constant(false),
+        chooseIcon: { _ in },
+        chooseColor: { _ in },
+        resetIcon: {},
         rename: { _ in },
         renameEnded: {},
         close: {}

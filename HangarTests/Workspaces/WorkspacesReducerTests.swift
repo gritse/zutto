@@ -461,6 +461,59 @@ struct WorkspacesReducerTests {
         #expect(state.workspaces.map { $0.displayName(following: .tab) } == ["Build server", "Workspace 2"])
     }
 
+    // MARK: Icon and colour
+
+    @Test func choosingAnIconSetsItOnThatWorkspaceOnly() throws {
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
+        let hammer = try #require(WorkspaceIconChoice(symbol: "hammer"))
+
+        expect(.setWorkspaceIcon(2, hammer), on: &state) {
+            $0.workspaces[1].icon = hammer
+        }
+    }
+
+    @Test func choosingAColorSetsItAndKeepsTheIcon() throws {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.workspaces[0].icon = try #require(WorkspaceIconChoice(symbol: "hammer"))
+
+        expect(.setWorkspaceColor(1, .purple), on: &state) {
+            $0.workspaces[0].color = .purple
+        }
+    }
+
+    @Test func choosingTheSidebarsColorTakesTheColorAwayAndKeepsTheIcon() throws {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.workspaces[0].icon = try #require(WorkspaceIconChoice(symbol: "hammer"))
+        state.workspaces[0].color = .purple
+
+        expect(.setWorkspaceColor(1, nil), on: &state) {
+            $0.workspaces[0].color = nil
+        }
+    }
+
+    @Test func resettingGivesBackTheDefaultIconInTheSidebarsColor() throws {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.workspaces[0].icon = try #require(WorkspaceIconChoice(symbol: "hammer"))
+        state.workspaces[0].color = .purple
+
+        expect(.resetWorkspaceIcon(1), on: &state) {
+            $0.workspaces[0].icon = nil
+            $0.workspaces[0].color = nil
+        }
+    }
+
+    @Test func iconOfAnUnknownWorkspaceChangesNothing() throws {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+        let hammer = try #require(WorkspaceIconChoice(symbol: "hammer"))
+
+        expect(.setWorkspaceIcon(9, hammer), on: &state)
+        expect(.setWorkspaceColor(9, .red), on: &state)
+        expect(.resetWorkspaceIcon(9), on: &state)
+    }
+
     // MARK: focusTerminal
 
     @Test func focusingTheTerminalTargetsTheSelectedTabOfTheSelectedWorkspace() {

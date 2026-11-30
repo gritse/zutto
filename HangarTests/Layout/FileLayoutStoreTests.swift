@@ -161,6 +161,26 @@ final class FileLayoutStoreTests {
         #expect(loaded?.workspaces[0].tabs == [SavedTab(number: 1)])
     }
 
+    @Test func iconAndColorOfAWorkspaceAreWrittenAndReadBack() throws {
+        var layout = layout
+
+        layout.workspaces[0].icon = "hammer"
+        layout.workspaces[0].color = "orange"
+
+        try store.save(layout)
+
+        #expect(try store.load() == layout)
+    }
+
+    @Test func workspaceWithTheDefaultIconIsWrittenWithoutIconOrColor() throws {
+        try store.save(layout)
+
+        let text = try String(contentsOf: file, encoding: .utf8)
+
+        #expect(!text.contains("\"icon\""))
+        #expect(!text.contains("\"color\""))
+    }
+
     // MARK: A file that cannot be read
 
     @Test func damagedFileFailsToLoad() throws {

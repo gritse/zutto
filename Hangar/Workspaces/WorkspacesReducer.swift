@@ -291,6 +291,34 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         return []
 
+    case .setWorkspaceIcon(let id, let icon):
+        guard let index = state.workspaces.firstIndex(where: { $0.id == id }) else {
+            return []
+        }
+
+        state.workspaces[index].icon = icon
+
+        return []
+
+    case .setWorkspaceColor(let id, let color):
+        guard let index = state.workspaces.firstIndex(where: { $0.id == id }) else {
+            return []
+        }
+
+        state.workspaces[index].color = color
+
+        return []
+
+    case .resetWorkspaceIcon(let id):
+        guard let index = state.workspaces.firstIndex(where: { $0.id == id }) else {
+            return []
+        }
+
+        state.workspaces[index].icon = nil
+        state.workspaces[index].color = nil
+
+        return []
+
     case .tabs(let action, let id):
         guard let index = state.workspaces.firstIndex(where: { $0.id == id }) else {
             return []

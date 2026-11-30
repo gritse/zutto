@@ -5,7 +5,7 @@
 
 nonisolated extension WorkspacesState {
     /// The part of the state that is kept between launches: the workspaces and their tabs
-    /// in order, their names, directories and Claude Code sessions, what is selected,
+    /// in order, their names, icons, directories and Claude Code sessions, what is selected,
     /// whether the sidebar is hidden, and the counters new ids are numbered from.
     var layout: SavedLayout {
         SavedLayout(

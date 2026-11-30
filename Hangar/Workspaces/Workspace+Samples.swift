@@ -26,6 +26,7 @@ nonisolated extension Workspace {
         Workspace(
             id: id,
             number: id,
+            name: nil,
             tabs: numbers.map { number in
                 WorkspaceTab(
                     id: WorkspaceTab.ID(workspace: id, number: number),

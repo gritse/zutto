@@ -542,4 +542,58 @@ struct WorkspacesLayoutTests {
         #expect(state == before)
         #expect(effects.isEmpty)
     }
+
+    // MARK: Icon and colour
+
+    @Test func iconAndColorComeBackWithTheWorkspace() {
+        var layout = makeLayout()
+
+        layout.workspaces[0].icon = "hammer"
+        layout.workspaces[0].color = "orange"
+
+        var state = WorkspacesState()
+
+        workspacesReduce(state: &state, action: .layoutLoaded(layout))
+
+        #expect(state.workspaces.map(\.icon?.symbol) == ["hammer", nil])
+        #expect(state.workspaces.map(\.color) == [.orange, nil])
+        #expect(state.layout == layout)
+    }
+
+    @Test func iconOrColorThisVersionDoesNotHaveComesBackAsTheDefault() {
+        var layout = makeLayout()
+
+        layout.workspaces[0].icon = "no.such.symbol"
+        layout.workspaces[0].color = "ultraviolet"
+
+        var state = WorkspacesState()
+
+        workspacesReduce(state: &state, action: .layoutLoaded(layout))
+
+        #expect(state.workspaces[0].icon == nil)
+        #expect(state.workspaces[0].color == nil)
+    }
+
+    @Test(arguments: [
+        WorkspacesAction.setWorkspaceColor(5, .red),
+        .resetWorkspaceIcon(2),
+    ])
+    func changeToAnIconOrColorSchedulesASave(action: WorkspacesAction) {
+        var state = makeRestoredState()
+
+        state.workspaces[0].color = .blue
+
+        let effects = workspacesReduce(state: &state, action: action)
+
+        #expect(effects == [.scheduleLayoutSave])
+    }
+
+    @Test func choosingAnIconSchedulesASave() throws {
+        var state = makeRestoredState()
+        let hammer = try #require(WorkspaceIconChoice(symbol: "hammer"))
+
+        let effects = workspacesReduce(state: &state, action: .setWorkspaceIcon(5, hammer))
+
+        #expect(effects == [.scheduleLayoutSave])
+    }
 }

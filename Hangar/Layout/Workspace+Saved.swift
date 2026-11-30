@@ -15,6 +15,8 @@ nonisolated extension Workspace {
             id: id,
             number: number == id ? nil : number,
             name: name,
+            icon: icon?.symbol,
+            color: color?.rawValue,
             tabs: tabs.map { tab in
                 SavedTab(
                     number: tab.id.number,
@@ -32,6 +34,7 @@ nonisolated extension Workspace {
     ///
     /// A selection that points at no tab moves to the first one, and a tab counter that
     /// is behind a number in use is raised to it, so that number is not handed out twice.
+    /// An icon or a colour this version does not have comes back as the default.
     ///
     /// - Parameters:
     ///   - withDirectories: Whether the tabs get their saved directories back.
@@ -52,6 +55,8 @@ nonisolated extension Workspace {
             id: saved.id,
             number: saved.number ?? saved.id,
             name: saved.name,
+            icon: saved.icon.flatMap(WorkspaceIconChoice.init(symbol:)),
+            color: saved.color.flatMap(WorkspaceColor.init(rawValue:)),
             tabs: tabs,
             selectedTab: selected?.id,
             createdTabCount: max(saved.createdTabCount, tabs.map(\.id.number).max() ?? 0)

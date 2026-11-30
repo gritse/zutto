@@ -12,6 +12,9 @@ struct WorkspaceSidebar: View {
     /// The workspace whose rename popover is open.
     @State private var renaming: Workspace.ID?
 
+    /// The workspace whose icon popover is open.
+    @State private var choosingIcon: Workspace.ID?
+
     var body: some View {
         List(selection: $store.selection) {
             ForEach(store.state.workspaces) { workspace in
@@ -21,6 +24,10 @@ struct WorkspaceSidebar: View {
                     automaticName: store.state.automaticName(of: workspace),
                     truncatesAtStart: store.state.isCalledAfterPath(workspace),
                     isRenaming: $renaming[is: workspace.id],
+                    isChoosingIcon: $choosingIcon[is: workspace.id],
+                    chooseIcon: { store.send(.setWorkspaceIcon(workspace.id, $0)) },
+                    chooseColor: { store.send(.setWorkspaceColor(workspace.id, $0)) },
+                    resetIcon: { store.send(.resetWorkspaceIcon(workspace.id)) },
                     rename: { store.send(.renameWorkspace(workspace.id, $0)) },
                     renameEnded: { store.send(.focusTerminal) },
                     close: { store.send(.requestCloseWorkspace(workspace.id)) }
@@ -32,6 +39,10 @@ struct WorkspaceSidebar: View {
             if let id = ids.first {
                 Button("Rename…") {
                     renaming = id
+                }
+
+                Button("Change Icon…") {
+                    choosingIcon = id
                 }
 
                 Button("Close Workspace") {
