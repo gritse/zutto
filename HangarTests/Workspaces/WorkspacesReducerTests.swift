@@ -603,7 +603,7 @@ struct WorkspacesReducerTests {
         let effects = workspacesReduce(state: &state, action: .closeTabOrWindow)
 
         #expect(state.workspaces[0].tabs.count == 2)
-        #expect(effects == [.checkRunningProcesses(.tab(tabID(1, 2)), tabs: [tabID(1, 2)])])
+        #expect(effects == [.tabs(.checkRunningProcesses(.tab(tabID(1, 2)), tabs: [tabID(1, 2)]))])
     }
 
     @Test func closeTabOrWindowQuitsWhenTheWorkspaceHasNoTabs() {
@@ -657,7 +657,7 @@ struct WorkspacesReducerTests {
         let effects = workspacesReduce(state: &state, action: .tabs(.requestCloseTab(tabID(1, 2)), in: 1))
 
         #expect(state == before)
-        #expect(effects == [.checkRunningProcesses(.tab(tabID(1, 2)), tabs: [tabID(1, 2)])])
+        #expect(effects == [.tabs(.checkRunningProcesses(.tab(tabID(1, 2)), tabs: [tabID(1, 2)]))])
     }
 
     @Test func askingToCloseWorkspaceChecksAllItsTabs() {
@@ -991,7 +991,7 @@ struct WorkspacesReducerTests {
         expect(
             .tabs(.requestCloseOtherTabs(tabID(2)), in: 1),
             on: &state,
-            effects: [.checkRunningProcesses(.tabs(others, keeping: tabID(2)), tabs: others)]
+            effects: [.tabs(.checkRunningProcesses(.tabs(others, keeping: tabID(2)), tabs: others))]
         )
     }
 
@@ -1002,7 +1002,7 @@ struct WorkspacesReducerTests {
         expect(
             .requestCloseTabsOtherThanSelected,
             on: &state,
-            effects: [.checkRunningProcesses(.tabs(others, keeping: tabID(1)), tabs: others)]
+            effects: [.tabs(.checkRunningProcesses(.tabs(others, keeping: tabID(1)), tabs: others))]
         )
     }
 
@@ -1014,7 +1014,7 @@ struct WorkspacesReducerTests {
         expect(
             .requestCloseTabsAfterSelected,
             on: &state,
-            effects: [.checkRunningProcesses(.tabs([tabID(4)], keeping: tabID(3)), tabs: [tabID(4)])]
+            effects: [.tabs(.checkRunningProcesses(.tabs([tabID(4)], keeping: tabID(3)), tabs: [tabID(4)]))]
         )
     }
 

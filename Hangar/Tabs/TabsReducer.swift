@@ -31,7 +31,7 @@ nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: 
             return []
         }
 
-        return [.checkRunningProcess(id)]
+        return [.checkRunningProcesses(.tab(id), tabs: [id])]
 
     case .requestCloseOtherTabs(let id):
         return requestClose(workspace.tabs.ids(otherThan: id), keeping: id)
@@ -144,7 +144,7 @@ private nonisolated func requestClose(_ tabs: [WorkspaceTab.ID], keeping kept: W
         return []
     }
 
-    return [.checkRunningProcesses(tabs, keeping: kept)]
+    return [.checkRunningProcesses(.tabs(tabs, keeping: kept), tabs: tabs)]
 }
 
 /// Appends a tab, selects it and asks for its shell. The shell starts in `directory`,

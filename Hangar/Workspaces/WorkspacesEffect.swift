@@ -5,7 +5,7 @@
 
 /// Side effects the workspaces reducer asks the store to carry out.
 nonisolated enum WorkspacesEffect: Equatable, Sendable {
-    /// An effect on the terminal session of a tab.
+    /// An effect the tabs of a workspace ask for.
     case tabs(TabsEffect)
 
     /// Ask the app to quit. The request comes back as `quitRequested`, which asks first
@@ -21,7 +21,8 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
     /// Tell the app, which is waiting for the person's answer, whether it quits.
     case answerQuit(Bool)
 
-    /// Find out which of these tabs' shells are running something, before closing the target.
+    /// Find out which of these tabs' shells are running something, before closing the
+    /// target: a workspace, or the app. For a tab or several, the tabs ask.
     case checkRunningProcesses(CloseTarget, tabs: [WorkspaceTab.ID])
 
     /// Read the layout saved by the last launch.

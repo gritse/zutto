@@ -131,7 +131,7 @@ struct TabsReducerTests {
         let effects = tabsReduce(workspace: &workspace, config: config, action: .requestCloseTab(tabID(2)))
 
         #expect(workspace == before)
-        #expect(effects == [.checkRunningProcess(tabID(2))])
+        #expect(effects == [.checkRunningProcesses(.tab(tabID(2)), tabs: [tabID(2)])])
     }
 
     @Test func requestingToCloseUnknownTabDoesNothing() {
@@ -150,7 +150,12 @@ struct TabsReducerTests {
         expect(
             .requestCloseOtherTabs(tabID(2)),
             on: &workspace,
-            effects: [.checkRunningProcesses([tabID(1), tabID(3), tabID(4)], keeping: tabID(2))]
+            effects: [
+                .checkRunningProcesses(
+                    .tabs([tabID(1), tabID(3), tabID(4)], keeping: tabID(2)),
+                    tabs: [tabID(1), tabID(3), tabID(4)]
+                ),
+            ]
         )
     }
 
@@ -172,7 +177,7 @@ struct TabsReducerTests {
         expect(
             .requestCloseTabsToTheRight(tabID(2)),
             on: &workspace,
-            effects: [.checkRunningProcesses([tabID(3), tabID(4)], keeping: tabID(2))]
+            effects: [.checkRunningProcesses(.tabs([tabID(3), tabID(4)], keeping: tabID(2)), tabs: [tabID(3), tabID(4)])]
         )
     }
 

@@ -330,7 +330,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         let hadTabs = !state.workspaces[index].tabs.isEmpty
 
         var effects = tabsReduce(workspace: &state.workspaces[index], config: state.config, action: action)
-            .map(effect(for:))
+            .map(WorkspacesEffect.tabs)
 
         // The one place a workspace follows its last tab out, so that every way a tab
         // goes away comes through it: closed by the person, or left by its shell.
@@ -544,21 +544,6 @@ private nonisolated func close(_ target: CloseTarget, in state: inout Workspaces
         state.isQuitting = true
 
         return []
-    }
-}
-
-/// A tab's wish to know what it is running becomes the window's check for closing that tab.
-private nonisolated func effect(for effect: TabsEffect) -> WorkspacesEffect {
-    switch effect {
-    case .checkRunningProcess(let tab):
-        .checkRunningProcesses(.tab(tab), tabs: [tab])
-
-    case .checkRunningProcesses(let tabs, let kept):
-        .checkRunningProcesses(.tabs(tabs, keeping: kept), tabs: tabs)
-
-    case .startSession, .endSession, .focusTerminal, .clearScreen, .showExitMessage, .checkDirectoryForNewTab,
-         .findClaudeSession, .checkClaudeSession, .enterCommand, .search, .clearSearch, .readSelection:
-        .tabs(effect)
     }
 }
 
