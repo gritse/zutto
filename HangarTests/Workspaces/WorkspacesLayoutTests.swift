@@ -55,6 +55,26 @@ struct WorkspacesLayoutTests {
         #expect(state.workspaces.map(\.id) == [1])
         #expect(state.selection == 1)
         #expect(state.layoutPhase == .loaded)
+
+        // With nothing saved it is the first launch, which looks for sessions to import.
+        #expect(effects == [.tabs(.startSession(tabID(1, 1))), .claudeImport(.listForFirstLaunch)])
+    }
+
+    @Test func firstLaunchDoesNotAskClaudeCodeWhenItsSessionsAreTurnedOff() {
+        var state = WorkspacesState()
+
+        state.config = Config(values: ["tab-restore-claude-code-session": ["false"]])
+
+        let effects = workspacesReduce(state: &state, action: .layoutLoaded(nil))
+
+        #expect(effects == [.tabs(.startSession(tabID(1, 1)))])
+    }
+
+    @Test func savedLayoutWithoutWorkspacesIsNotAFirstLaunch() {
+        var state = WorkspacesState()
+
+        let effects = workspacesReduce(state: &state, action: .layoutLoaded(SavedLayout()))
+
         #expect(effects == [.tabs(.startSession(tabID(1, 1)))])
     }
 

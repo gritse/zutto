@@ -28,6 +28,12 @@ Every command is also a menu item. The keys that type into the shell are not.
 | ⌥⌘↓  | Select the next workspace, wrapping around at the end              | `next_workspace`     |
 | ⌥⌘↑  | Select the previous workspace, wrapping around at the start        | `previous_workspace` |
 
+## Claude Code
+
+| Keys | What it does                                                        | Name in the config       |
+| ---- | ------------------------------------------------------------------- | ------------------------ |
+| none | Show the Claude Code sessions that run elsewhere, to bring them over | `import_claude_sessions` |
+
 ## Window
 
 | Keys | What it does                            | Name in the config |

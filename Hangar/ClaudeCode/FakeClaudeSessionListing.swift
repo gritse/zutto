@@ -14,6 +14,9 @@ final class FakeClaudeSessionListing: ClaudeSessionListing {
     /// session can be resumed.
     var emptySessions: Set<String> = []
 
+    /// The sessions that pretend to run on the Mac.
+    var running: [RunningClaudeSession] = []
+
     /// When set, every question fails with it.
     var error: ClaudeSessionError?
 
@@ -28,6 +31,14 @@ final class FakeClaudeSessionListing: ClaudeSessionListing {
         }
 
         return sessions[program.pid].map { ClaudeSession(id: $0, configFolder: program.claudeConfigFolder) }
+    }
+
+    func runningSessions() async throws(ClaudeSessionError) -> [RunningClaudeSession] {
+        if let error {
+            throw error
+        }
+
+        return running
     }
 
     func canResume(_ session: ClaudeSession) async -> Bool {

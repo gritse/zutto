@@ -241,6 +241,9 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         return effects
 
+    case .claudeImport(let action):
+        return claudeImportReduce(state: &state, action: action)
+
     case .addWorkspace:
         state.createdCount += 1
 
@@ -467,7 +470,16 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     state.createdCount = layout?.createdCount ?? 0
     state.isSidebarHidden = layout?.isSidebarHidden ?? false
 
-    guard let layout, !layout.workspaces.isEmpty else {
+    // With nothing saved yet this is the first launch, which offers to bring over the
+    // Claude Code sessions that run elsewhere. With the setting that brings sessions
+    // back turned off, Claude Code is never run to ask, and so not for this either.
+    guard let layout else {
+        let offer: [WorkspacesEffect] = state.config.restoresClaudeSessions ? [.claudeImport(.listForFirstLaunch)] : []
+
+        return reduce(state: &state, action: .addWorkspace) + offer
+    }
+
+    guard !layout.workspaces.isEmpty else {
         return reduce(state: &state, action: .addWorkspace)
     }
 

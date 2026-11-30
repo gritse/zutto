@@ -34,6 +34,9 @@ nonisolated enum AppCommand: Hashable, Sendable {
     case previousWorkspace
     case reloadConfig
 
+    /// Opens the sheet that imports Claude Code sessions running elsewhere.
+    case importClaudeSessions
+
     /// Opens the find bar of the selected tab.
     case startSearch
 
@@ -90,6 +93,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "next_workspace": .nextWorkspace,
         "previous_workspace": .previousWorkspace,
         "reload_config": .reloadConfig,
+        "import_claude_sessions": .importClaudeSessions,
         "start_search": .startSearch,
         "end_search": .endSearch,
         "search_selection": .searchSelection,
@@ -116,6 +120,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .nextWorkspace: "Select Next Workspace"
         case .previousWorkspace: "Select Previous Workspace"
         case .reloadConfig: "Reload Configuration"
+        case .importClaudeSessions: "Import Claude Code Sessions…"
         case .startSearch: "Find…"
         case .endSearch: "Hide Find Bar"
         case .searchSelection: "Use Selection for Find"
@@ -143,6 +148,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .nextWorkspace: .selectNextWorkspace
         case .previousWorkspace: .selectPreviousWorkspace
         case .reloadConfig: .reloadConfig
+        case .importClaudeSessions: .claudeImport(.requested)
         case .startSearch: .tabsOfSelectedWorkspace(.startSearch)
         case .endSearch: .tabsOfSelectedWorkspace(.endSearch)
         case .searchSelection: .tabsOfSelectedWorkspace(.searchSelection)
@@ -158,6 +164,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
 
         return switch self {
         case .newTab, .newWorkspace, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig: true
+        case .importClaudeSessions: state.claudeImport == nil
         case .closeOtherTabs: selected.map { !tabs.ids(otherThan: $0).isEmpty } ?? false
         case .closeTabsToTheRight: selected.map { !tabs.ids(after: $0).isEmpty } ?? false
         case .closeWorkspace: state.selectedWorkspace != nil

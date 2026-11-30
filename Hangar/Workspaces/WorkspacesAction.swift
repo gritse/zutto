@@ -68,6 +68,9 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// made once, when the window first appears.
     case ghosttyImport(GhosttyImportAction)
 
+    /// Something happened to the import of Claude Code sessions that run elsewhere.
+    case claudeImport(ClaudeImportAction)
+
     // MARK: Workspaces
 
     case addWorkspace

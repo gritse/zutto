@@ -43,6 +43,16 @@ struct WindowView: View {
                 store.send(.ghosttyImport(.accepted))
             }
         )
+        .sheet(isPresented: $store.isImportingClaudeSessions) {
+            if let claudeImport = store.state.claudeImport {
+                ClaudeImportSheet(
+                    claudeImport: claudeImport,
+                    setTicked: { store.send(.claudeImport(.setTicked($0, $1))) },
+                    confirm: { store.send(.claudeImport(.confirmed)) },
+                    cancel: { store.send(.claudeImport(.cancelled)) }
+                )
+            }
+        }
         .onWindowShouldClose {
             store.windowShouldClose()
         }

@@ -27,6 +27,7 @@ final class WorkspacesStore {
     private let closeQuestions: any CloseQuestionAsking
     private let ghosttyImporter: any GhosttyConfigImporting
     private let claudeSessions: ClaudeSessionTracker
+    private let claudeListing: any ClaudeSessionListing
     private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Layout")
 
     /// Creating a store starts nothing: the window brings its workspaces back when it appears.
@@ -65,6 +66,8 @@ final class WorkspacesStore {
         self.sounds = AttentionSounds(player: sounds)
         self.closeQuestions = closeQuestions
         self.ghosttyImporter = ghosttyImporter
+
+        claudeListing = claudeSessions
 
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,
@@ -206,6 +209,12 @@ final class WorkspacesStore {
         case .ghosttyImport(.copy):
             copyGhosttySettings()
 
+        case .claudeImport(.list):
+            listClaudeSessions(isFirstLaunch: false)
+
+        case .claudeImport(.listForFirstLaunch):
+            listClaudeSessions(isFirstLaunch: true)
+
         case .loadConfig(let isDark):
             send(.configLoaded(configLoader.load(isDark: isDark)))
 
@@ -254,6 +263,34 @@ final class WorkspacesStore {
         } catch {
             logger.error("\(error.message, privacy: .public)")
             send(.ghosttyImport(.failed(message: error.message)))
+        }
+    }
+
+    /// Asks Claude Code which sessions run on the Mac and reports them with the processes
+    /// of Hangar's own tabs, so that what is in Hangar already can be told apart. On the
+    /// first launch nobody asked for the list, so a failure is logged and not shown.
+    private func listClaudeSessions(isFirstLaunch: Bool) {
+        Task {
+            do throws(ClaudeSessionError) {
+                var running = try await claudeListing.runningSessions()
+
+                // A session that never got a prompt cannot be resumed.
+                for index in running.indices {
+                    running[index].hasConversation = await claudeListing.canResume(ClaudeSession(id: running[index].id))
+                }
+
+                let ownProcesses = Set(state.allTabs.compactMap { sessions.foregroundProgram(in: $0.id)?.pid })
+
+                send(.claudeImport(isFirstLaunch
+                    ? .firstLaunchListed(running, ownProcesses: ownProcesses)
+                    : .listed(running, ownProcesses: ownProcesses)))
+            } catch {
+                logger.error("\(error.message, privacy: .public)")
+
+                if !isFirstLaunch {
+                    send(.claudeImport(.listFailed(message: error.message)))
+                }
+            }
         }
     }
 

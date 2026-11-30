@@ -309,4 +309,111 @@ struct ClaudeSessionStoreTests {
 
         #expect(relaunchedSessions.enteredCommands.isEmpty)
     }
+
+    // MARK: Importing sessions that run elsewhere
+
+    private static let elsewhere = RunningClaudeSession.sample(7, folder: "/Users/me/src", name: "fix the build")
+
+    @Test func firstLaunchWithASessionElsewhereOffersTheImport() async throws {
+        listing.running = [Self.elsewhere]
+
+        store.send(.windowAppeared)
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(store.state.claudeImport == ClaudeImport(phase: .loaded, sessions: [Self.elsewhere]))
+        #expect(store.isImportingClaudeSessions)
+    }
+
+    @Test func firstLaunchWithoutSessionsOffersNothing() async throws {
+        store.send(.windowAppeared)
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(store.state.claudeImport == nil)
+    }
+
+    @Test func launchWithASavedLayoutOffersNothing() async throws {
+        layouts.layout = SavedLayout(workspaces: [SavedWorkspace(id: 1, tabs: [SavedTab(number: 1)])], createdCount: 1)
+        listing.running = [Self.elsewhere]
+
+        store.send(.windowAppeared)
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(store.state.claudeImport == nil)
+    }
+
+    @Test func menuCommandListsTheSessionsThatAreNotInHangar() async throws {
+        store.send(.windowAppeared)
+
+        // Claude Code runs in Hangar's own tab as process 42, and elsewhere as process 7.
+        sessions.foregroundPrograms[tabID(1, 1)] = Self.claude
+        listing.running = [.sample(42), Self.elsewhere]
+
+        store.send(AppCommand.importClaudeSessions.action)
+
+        #expect(store.state.claudeImport == ClaudeImport())
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(store.state.claudeImport == ClaudeImport(phase: .loaded, sessions: [Self.elsewhere]))
+    }
+
+    @Test func menuCommandSaysWhenClaudeCodeCannotBeAsked() async throws {
+        store.send(.windowAppeared)
+        listing.error = .notInstalled
+
+        store.send(AppCommand.importClaudeSessions.action)
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(store.state.claudeImport?.phase == .failed(message: "Claude Code was not found on this Mac."))
+    }
+
+    @Test func importStartsAShellInTheSessionsFolderAndEntersTheResumeCommand() async throws {
+        store.send(.windowAppeared)
+        listing.running = [Self.elsewhere]
+        store.send(AppCommand.importClaudeSessions.action)
+
+        try await Task.sleep(for: Self.longEnough)
+
+        store.send(.claudeImport(.setTicked(Self.elsewhere.id, true)))
+        store.send(.claudeImport(.confirmed))
+
+        #expect(sessions.calls.suffix(2) == [
+            .start(tabID(2, 1), directory: "/Users/me/src"),
+            .enter(tabID(2, 1), command: "claude --resume \(Self.elsewhere.id)"),
+        ])
+        #expect(store.state.selection == 2)
+        #expect(!store.isImportingClaudeSessions)
+    }
+
+    @Test func sessionThatNeverGotAPromptIsListedAsOneWithoutAConversation() async throws {
+        store.send(.windowAppeared)
+        listing.running = [Self.elsewhere, .sample(8)]
+        listing.emptySessions = [RunningClaudeSession.sampleID(8)]
+
+        store.send(AppCommand.importClaudeSessions.action)
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(store.state.claudeImport?.sessions.map(\.hasConversation) == [true, false])
+    }
+
+    @Test func dismissingTheSheetImportsNothing() async throws {
+        store.send(.windowAppeared)
+        listing.running = [Self.elsewhere]
+        store.send(AppCommand.importClaudeSessions.action)
+
+        try await Task.sleep(for: Self.longEnough)
+
+        store.send(.claudeImport(.setTicked(Self.elsewhere.id, true)))
+
+        // What the sheet does when it is dismissed.
+        store.isImportingClaudeSessions = false
+
+        #expect(store.state.workspaces.map(\.id) == [1])
+        #expect(store.state.claudeImport == nil)
+    }
 }

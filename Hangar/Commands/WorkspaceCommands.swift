@@ -21,6 +21,7 @@ struct WorkspaceCommands: Commands {
         CommandGroup(after: .newItem) {
             CommandButton(.newTab, store: store)
             CommandButton(.newWorkspace, store: store)
+            CommandButton(.importClaudeSessions, store: store)
         }
 
         CommandGroup(replacing: .saveItem) {

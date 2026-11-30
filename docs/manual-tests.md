@@ -565,6 +565,23 @@ again. Remove the line afterwards.
 | C-4 | Set `font-family` to a name that is not installed, switch the system appearance.              | Terminals fall back to the system monospaced font.                                           |
 | C-5 | With `macos-option-as-alt = left`: type some words, press left Option+B. Then press right Option+B. | Left Option+B moves the cursor back a word. Right Option+B types the character your keyboard layout gives. |
 
+## Importing Claude Code sessions
+
+Hangar can bring over the Claude Code sessions that run in other terminals. For these
+cases, start `claude` in a folder in another terminal and give it a prompt, so that the
+session has a conversation.
+
+| ID   | Steps                                                                 | Expected                                                                                      |
+|------|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| I-1  | With that session running, do a fresh launch.                         | A sheet "Import Claude Code Sessions" lists every Claude Code session that runs in a terminal: its name, its folder with `~`, "Idle" or "Busy", and how long ago it started. Nothing is ticked and "Import" is greyed out. A warning says the sessions keep running where they are. |
+| I-2  | Tick the session and click "Import".                                  | A workspace is added after the existing ones and selected. Its one tab starts in the session's folder and enters `claude --resume` with the session's id; the conversation is back. The original keeps running in the other terminal. |
+| I-3  | Choose File ▸ Import Claude Code Sessions….                           | The sheet opens again. The session that now runs in Hangar is not in the list, neither as Hangar's process nor as the original elsewhere. |
+| I-4  | Click "Cancel", or press Esc.                                         | The sheet closes and nothing changes.                                                         |
+| I-5  | Quit every Claude Code session outside Hangar and choose the menu command. | The sheet says "No Claude Code sessions are running." in place of a list.                |
+| I-6  | Quit, launch.                                                         | No sheet: it is offered on the first launch only, the one with no saved layout.               |
+| I-7  | Tick two sessions and import.                                         | One workspace each, in the order of the list. The first is selected.                          |
+| I-8  | Do a fresh launch with a Ghostty config to copy and a session running elsewhere (see Y-1). | "Use your Ghostty settings?" comes first. The import sheet opens once that is answered. |
+
 ## Ghostty settings and themes
 
 On the first launch that finds Ghostty settings and no Hangar config, Hangar offers to
@@ -740,3 +757,4 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 | 2026-11-30 | W-24 to W-29 | 6 of 6 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #51. W-29 with an orange hammer: `layout.json` held `"icon" : "hammer"` and `"color" : "orange"`, and the row had both after a relaunch. W-30 was not run on screen; which icon a workspace shows while Claude Code runs has unit tests. |
 | 2026-11-30 | Finding text (F-1 to F-8, F-10) | 9 of 9 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #52. F-3 with Return, ⇧Return, ⌘G and ⇧⌘G, and with `line 7`: 11 of 11, then 1 of 11 at the top of the scrollback, then 11 and 10. F-6 with "Done" and ⇧⌘F; Esc was not pressed, because the tool's Escape did not reach the app in an earlier run. F-10 read from the menu bar through accessibility. F-9, F-11 and F-12 were not run on screen. |
 | 2026-11-30 | Ghostty settings and themes (Y-1 to Y-5, Y-7) | 6 of 6 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #48, with Ghostty 1.4.0 installed and a config written by hand. Y-2: font size 18, the padding and `My Light` showed at once. Y-3 with the system switched by AppleScript and back. Y-5: the app was also stopped once with the question still open; the next launch did not ask either. Y-7 with the template Ghostty had written in Application Support: it was no reason to ask, and is left out of a copy. Y-6, Y-8 and Y-9 were not run on screen; they have unit tests. |
+| 2026-11-30 | Importing Claude Code sessions (I-1 to I-4) | 4 of 4 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #64, with Claude Code 2.1.332 started in Ghostty 1.4.0 in `/tmp/hangar-demo/build` and given one prompt. The sheet listed that session ("build-cb", idle) and the session that ran the test itself ("hangar-28", busy), which was left unticked. I-2: the workspace took Claude Code's title as its name, and the earlier answer was on screen again. I-3: only "hangar-28" was listed. Ghostty and Hangar had to be started with a clean environment: started from a Claude Code session they inherit its variables, and Claude Code then runs as a child session that is not listed. I-5 to I-8 were not run on screen; they have unit tests. |

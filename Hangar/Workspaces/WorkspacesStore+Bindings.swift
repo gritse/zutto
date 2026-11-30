@@ -56,4 +56,17 @@ extension WorkspacesStore {
             }
         }
     }
+
+    /// Whether the sheet that imports Claude Code sessions is on screen. Dismissing it
+    /// cancels the import.
+    var isImportingClaudeSessions: Bool {
+        get {
+            state.showsClaudeImport
+        }
+        set {
+            if !newValue {
+                send(.claudeImport(.cancelled))
+            }
+        }
+    }
 }

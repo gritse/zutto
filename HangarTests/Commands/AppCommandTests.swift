@@ -27,6 +27,7 @@ struct AppCommandTests {
         ("next_workspace", .nextWorkspace),
         ("previous_workspace", .previousWorkspace),
         ("reload_config", .reloadConfig),
+        ("import_claude_sessions", .importClaudeSessions),
         ("start_search", .startSearch),
         ("end_search", .endSearch),
         ("search_selection", .searchSelection),
@@ -59,6 +60,7 @@ struct AppCommandTests {
         (.nextWorkspace, .selectNextWorkspace),
         (.previousWorkspace, .selectPreviousWorkspace),
         (.reloadConfig, .reloadConfig),
+        (.importClaudeSessions, .claudeImport(.requested)),
         (.startSearch, .tabsOfSelectedWorkspace(.startSearch)),
         (.endSearch, .tabsOfSelectedWorkspace(.endSearch)),
         (.searchSelection, .tabsOfSelectedWorkspace(.searchSelection)),
@@ -157,6 +159,16 @@ struct AppCommandTests {
         #expect(command.isEnabled(in: searching))
         #expect(!command.isEnabled(in: empty))
         #expect(!command.isEnabled(in: makeState(tabs: 1)))
+    }
+
+    @Test func importingClaudeSessionsIsOfferedUnlessTheSheetIsOpen() {
+        var importing = makeState(tabs: 1)
+
+        importing.claudeImport = ClaudeImport()
+
+        #expect(AppCommand.importClaudeSessions.isEnabled(in: WorkspacesState()))
+        #expect(!AppCommand.importClaudeSessions.isEnabled(in: importing))
+        #expect(Keybindings()[.importClaudeSessions] == nil)
     }
 
     @Test func lastTabNeedsATab() {

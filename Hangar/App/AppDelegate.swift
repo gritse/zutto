@@ -30,7 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             sounds: SystemSoundPlayer(),
             closeQuestions: CloseQuestionAlert(window: { AppDelegate.window }),
             ghosttyImporter: AppDelegate.makeGhosttyImporter(configDirectory: locations.configDirectory),
-            claudeSessions: ClaudeAgentsListing()
+            claudeSessions: AppDelegate.makeClaudeSessionListing()
         )
 
         super.init()
@@ -73,6 +73,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ghostty: GhosttyConfigFiles(home: FileManager.default.homeDirectoryForCurrentUser),
             defaults: .standard
         )
+    }
+
+    /// What asks Claude Code for its sessions. A launch that hosts the unit tests starts
+    /// without a saved layout every time, and must not run Claude Code to offer an import.
+    private static func makeClaudeSessionListing() -> any ClaudeSessionListing {
+        ProcessInfo.processInfo.isRunningTests ? FakeClaudeSessionListing() : ClaudeAgentsListing()
     }
 
     /// Hangar never runs without its window: closing the window quits the app.

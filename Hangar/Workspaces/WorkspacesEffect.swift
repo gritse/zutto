@@ -43,6 +43,9 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
     /// A side effect of the offer to copy the person's Ghostty settings.
     case ghosttyImport(GhosttyImportEffect)
 
+    /// A side effect of the import of Claude Code sessions.
+    case claudeImport(ClaudeImportEffect)
+
     /// Read the settings for the light or the dark appearance.
     case loadConfig(isDark: Bool)
 

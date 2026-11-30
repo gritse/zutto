@@ -22,9 +22,12 @@ Hangar/
 │                   how each signal looks, the dot
 ├── ClaudeCode/     what is about Claude Code itself: its logo and where that comes from, and
 │                   the session a tab runs: the value with the command that brings it back,
+│                   a session that runs anywhere on the Mac, where `claude` is found,
 │                   the listing protocol, the listing that asks `claude agents --json` and
 │                   looks for the session's transcript, fake, and the tracker that decides
 │                   when a tab's session is asked for
+├── ClaudeImport/   bringing over the Claude Code sessions that run elsewhere: the sheet's state,
+│                   action, effect, reducer and views
 ├── Closing/        asking before closing a tab or a workspace that is still running something
 ├── Commands/       the menu commands, the keys they are on, and how they reach the window's store
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, tab strip views
