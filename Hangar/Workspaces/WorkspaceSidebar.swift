@@ -16,15 +16,21 @@ struct WorkspaceSidebar: View {
     @State private var choosingIcon: Workspace.ID?
 
     /// How many times a row has come on screen. The body reads it, so that the list is
-    /// updated once more after each row appears: see `body`.
+    /// updated once more after each row appears, which a row's drop target needs: see
+    /// `body` and `TabDropTargetModifier`.
     @State private var rowsShown = 0
 
     var body: some View {
-        // On macOS 27.2 the list tells its table that a row takes dragged tabs only when
-        // the list updates after the row was drawn. Without such an update, a tab dropped
-        // on a workspace right after launch, or right after the workspace was added, does
-        // nothing until something else changes the list. Each row that appears updates the
-        // list once. Doing it when the sidebar appears, or at once in a task, is too early.
+        // For the rows' drop targets (`TabDropTargetModifier`), which rest on behaviour that
+        // is not documented, observed with lldb on macOS 27.2: the list's table takes over
+        // the drag for a row whose content has a drop destination, and registers the type
+        // only on a list update after the row has rendered. Without such an update, a tab
+        // dropped on a workspace right after launch, or right after the workspace was
+        // added, does nothing until something else changes the list. Each row that appears
+        // updates the list once. Doing it when the sidebar appears, or at once in a task,
+        // is too early. Should a later SwiftUI change this, the drop itself stops working,
+        // not only the highlight: re-run the manual cases T-39, T-58 and T-59 after every
+        // macOS update.
         let _ = rowsShown
 
         List(selection: $store.selection) {
