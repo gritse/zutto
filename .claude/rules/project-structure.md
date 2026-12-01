@@ -27,7 +27,7 @@ Hangar/
 │                   looks for the session's transcript, fake, and the tracker that decides
 │                   when a tab's session is asked for
 ├── ClaudeImport/   bringing over the Claude Code sessions that run elsewhere: the sheet's state,
-│                   action, effect, reducer and views
+│                   action, effect, reducer, what the sheet is presented from, and the views
 ├── Closing/        asking before closing a tab or a workspace that is still running something
 ├── Commands/       the menu commands, the keys they are on, and how they reach the window's store
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, tab strip views

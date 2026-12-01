@@ -322,7 +322,7 @@ struct ClaudeSessionStoreTests {
         try await Task.sleep(for: Self.longEnough)
 
         #expect(store.state.claudeImport == ClaudeImport(phase: .loaded, sessions: [Self.elsewhere]))
-        #expect(store.claudeImportSheet == store.state.claudeImport)
+        #expect(store.claudeImportSheet?.claudeImport == store.state.claudeImport)
     }
 
     @Test func firstLaunchWithoutSessionsOffersNothing() async throws {

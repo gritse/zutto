@@ -70,11 +70,11 @@ extension WorkspacesStore {
         }
     }
 
-    /// The import of Claude Code sessions whose sheet is on screen. Dismissing the sheet
-    /// cancels the import.
-    var claudeImportSheet: ClaudeImport? {
+    /// What the sheet of the import of Claude Code sessions is presented from, while it
+    /// is on screen. Dismissing the sheet cancels the import.
+    var claudeImportSheet: ClaudeImportSheetItem? {
         get {
-            state.claudeImportSheet
+            state.claudeImportSheet.map(ClaudeImportSheetItem.init)
         }
         set {
             if newValue == nil {

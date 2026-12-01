@@ -6,11 +6,7 @@
 /// The import of Claude Code sessions that run outside Hangar, and what its sheet,
 /// "Import Claude Code Sessions", shows: the sessions to choose from, and which of them
 /// the person has ticked.
-nonisolated struct ClaudeImport: Identifiable, Equatable, Sendable {
-    /// There is one import at a time, so to its sheet every import is the same one: the
-    /// sheet stays open while the list comes in and the ticks change.
-    var id: Int { 0 }
-
+nonisolated struct ClaudeImport: Equatable, Sendable {
     var phase = ClaudeImportPhase.loading
 
     /// The sessions to choose from, in the order Claude Code lists them.
