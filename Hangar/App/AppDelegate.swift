@@ -14,10 +14,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     let store: WorkspacesStore
 
+    /// What quits the app for the store, and tells the app what the store answered.
+    private let termination: AppTermination
+
     /// Decides where the app keeps its files, once, and hands the places to the services.
     /// Nothing above the services knows where they are.
     override init() {
         let locations = StorageLocations(environment: ProcessInfo.processInfo.environment)
+        let termination = AppTermination()
+
+        self.termination = termination
 
         store = WorkspacesStore(
             sessions: TerminalSessions(),
@@ -29,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             layoutSaves: DelayedLayoutSave(),
             sounds: SystemSoundPlayer(),
             closeQuestions: CloseQuestionAlert(window: { AppDelegate.window }),
-            app: AppTermination(),
+            app: termination,
             ghosttyImporter: AppDelegate.makeGhosttyImporter(configDirectory: locations.configDirectory),
             claudeSessions: AppDelegate.makeClaudeSessionListing()
         )
@@ -79,16 +85,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         true
     }
 
-    /// Passes the request to quit on to the store and answers what the store decided: the
-    /// app quits, or it waits for the person's answer to "Quit Hangar?", or it carries on.
-    /// `send` runs the reducer before it returns, so the decision is in the state right after.
+    /// Passes the request to quit on to the store. The store's answer reaches the app
+    /// through `termination`: the app quits, or it carries on, or it waits for the
+    /// person's answer to "Quit Hangar?". The state is not read for it.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        store.send(.closing(.quitRequested(isSystemShutdown: NSAppleEventManager.shared().isHandlingSystemShutdown)))
+        let isSystemShutdown = NSAppleEventManager.shared().isHandlingSystemShutdown
 
-        switch store.state.closing.quitReply {
-        case .now: return .terminateNow
-        case .later: return .terminateLater
-        case .cancel: return .terminateCancel
+        return termination.shouldTerminate {
+            store.send(.closing(.quitRequested(isSystemShutdown: isSystemShutdown)))
         }
     }
 

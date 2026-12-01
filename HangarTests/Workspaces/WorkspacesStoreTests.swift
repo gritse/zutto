@@ -448,18 +448,20 @@ struct WorkspacesStoreTests {
 
         store.send(.closing(.windowCloseRequested))
 
+        // The app was told that it quits, and is not asked to quit a second time.
         #expect(store.state.closing.windowMayClose)
-        #expect(app.calls.isEmpty)
+        #expect(app.calls == [.answer(true)])
     }
 
     // MARK: Quitting
 
-    @Test func quittingWithNothingRunningQuitsAtOnce() {
+    @Test func quittingWithNothingRunningTellsTheAppAtOnceThatItQuits() {
         store.send(.windowAppeared)
 
         store.send(.closing(.quitRequested(isSystemShutdown: false)))
 
-        #expect(store.state.closing.quitReply == .now)
+        #expect(app.calls == [.answer(true)])
+        #expect(store.state.closing.isQuitting)
         #expect(questions.calls.isEmpty)
     }
 
@@ -472,7 +474,8 @@ struct WorkspacesStoreTests {
 
         store.send(.closing(.quitRequested(isSystemShutdown: false)))
 
-        #expect(store.state.closing.quitReply == .later)
+        // The app has no answer yet: it comes with the person's.
+        #expect(app.calls.isEmpty)
         #expect(questions.calls == [.ask(CloseConfirmation(target: .app, processNames: ["claude", "vim"]))])
     }
 
@@ -484,21 +487,13 @@ struct WorkspacesStoreTests {
         questions.answer(false)
 
         #expect(app.calls == [.answer(false)])
-        #expect(store.state.closing.quitReply == .cancel)
+        #expect(!store.state.closing.isQuitting)
 
         store.send(.closing(.quitRequested(isSystemShutdown: false)))
         questions.answer(true)
 
         #expect(app.calls == [.answer(false), .answer(true)])
-        #expect(store.state.closing.quitReply == .now)
-    }
-
-    @Test func quittingWithNothingRunningDoesNotAnswerAnAppThatIsNotWaiting() {
-        store.send(.windowAppeared)
-
-        store.send(.closing(.quitRequested(isSystemShutdown: false)))
-
-        #expect(app.calls.isEmpty)
+        #expect(store.state.closing.isQuitting)
     }
 
     @Test func systemShutdownQuitsWithoutAskingWhateverIsRunning() {
@@ -507,18 +502,18 @@ struct WorkspacesStoreTests {
 
         store.send(.closing(.quitRequested(isSystemShutdown: true)))
 
-        #expect(store.state.closing.quitReply == .now)
+        #expect(app.calls == [.answer(true)])
         #expect(questions.calls.isEmpty)
     }
 
-    @Test func quittingWhileAnotherQuestionIsOpenIsIgnored() {
+    @Test func quittingWhileAnotherQuestionIsOpenIsIgnoredAndTheAppIsToldToCarryOn() {
         store.send(.windowAppeared)
         sessions.runningProcesses[tabID(1, 1)] = "claude"
         store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
 
         store.send(.closing(.quitRequested(isSystemShutdown: false)))
 
-        #expect(store.state.closing.quitReply == .cancel)
+        #expect(app.calls == [.answer(false)])
         #expect(questions.calls == [.ask(CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"]))])
     }
 

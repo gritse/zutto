@@ -40,7 +40,7 @@ struct ClosingReducerTests {
     @Test func systemShutdownQuitsWithoutAQuestionAndTakesAnOpenOneAway() {
         var closing = ClosingState(confirmation: question)
 
-        expect(.quitRequested(isSystemShutdown: true), on: &closing, effects: [.withdrawQuestion]) {
+        expect(.quitRequested(isSystemShutdown: true), on: &closing, effects: [.withdrawQuestion, .answerQuit(true)]) {
             $0 = ClosingState(isQuitting: true)
         }
     }
@@ -53,11 +53,28 @@ struct ClosingReducerTests {
 
     // MARK: One question at a time
 
-    @Test(arguments: [ClosingAction.windowCloseRequested, .quitRequested(isSystemShutdown: false)])
-    func requestWhileAQuestionIsOpenIsIgnored(action: ClosingAction) {
+    @Test func requestToCloseTheWindowWhileAQuestionIsOpenIsIgnored() {
         var closing = ClosingState(confirmation: question)
 
-        expect(action, on: &closing, tabs: [tabID(1)])
+        expect(.windowCloseRequested, on: &closing, tabs: [tabID(1)])
+    }
+
+    @Test func requestToQuitWhileAnotherQuestionIsOpenIsIgnoredAndTheAppCarriesOn() {
+        var closing = ClosingState(confirmation: question)
+
+        expect(.quitRequested(isSystemShutdown: false), on: &closing, tabs: [tabID(1)], effects: [.answerQuit(false)])
+    }
+
+    @Test func requestToQuitWhileThePersonIsAskedAboutQuittingWaitsForThatAnswer() {
+        var closing = ClosingState(confirmation: quitQuestion)
+
+        expect(.quitRequested(isSystemShutdown: false), on: &closing, tabs: [tabID(1)])
+    }
+
+    @Test func requestToQuitOnceTheAppIsQuittingIsAnsweredYes() {
+        var closing = ClosingState(isQuitting: true)
+
+        expect(.quitRequested(isSystemShutdown: false), on: &closing, effects: [.answerQuit(true)])
     }
 
     @Test func requestToCloseATargetWhileAQuestionIsOpenIsIgnored() {
@@ -70,6 +87,12 @@ struct ClosingReducerTests {
         var closing = ClosingState(confirmation: question)
 
         expect(.runningProcessesChecked(target: .workspace(2), processNames: []), on: &closing)
+    }
+
+    @Test func answerAboutTheAppThatIsDroppedStillTellsTheAppToCarryOn() {
+        var closing = ClosingState(confirmation: question)
+
+        expect(.runningProcessesChecked(target: .app, processNames: []), on: &closing, effects: [.answerQuit(false)])
     }
 
     // MARK: The answer about what runs
@@ -92,10 +115,11 @@ struct ClosingReducerTests {
         }
     }
 
-    @Test func appWithNothingRunningIsOnItsWayOutAndNothingIsHandedBack() {
+    @Test func appWithNothingRunningIsOnItsWayOutAndIsToldSo() {
         var closing = ClosingState()
 
-        expect(.runningProcessesChecked(target: .app, processNames: []), on: &closing) {
+        // Nothing is handed back: the app quits itself.
+        expect(.runningProcessesChecked(target: .app, processNames: []), on: &closing, effects: [.answerQuit(true)]) {
             $0.isQuitting = true
         }
     }

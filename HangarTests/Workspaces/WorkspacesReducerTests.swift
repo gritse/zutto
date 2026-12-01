@@ -1178,15 +1178,14 @@ struct WorkspacesReducerTests {
     }
 
     @Test(arguments: [
-        WorkspacesAction.closing(.quitRequested(isSystemShutdown: false)),
-        .tabs(.tab(tabID(1, 1), .closeRequested), in: 1),
+        WorkspacesAction.tabs(.tab(tabID(1, 1), .closeRequested), in: 1),
         .tabs(.tab(tabID(1, 1), .closeOthersRequested), in: 1),
         .tabs(.tab(tabID(1, 1), .closeToTheRightRequested), in: 1),
         .workspace(1, .closeRequested),
         .workspace(2, .closeRequested),
         .closing(.windowCloseRequested),
     ])
-    func everyRequestToCloseOrToQuitWhileAQuestionIsOpenIsIgnored(action: WorkspacesAction) {
+    func everyRequestToCloseWhileAQuestionIsOpenIsIgnored(action: WorkspacesAction) {
         var state = makeStateWithAnOpenQuestion()
 
         expect(action, on: &state)
@@ -1243,14 +1242,16 @@ struct WorkspacesReducerTests {
         )
     }
 
-    @Test func appWithNothingRunningQuitsWithoutAsking() {
+    @Test func appWithNothingRunningQuitsWithoutAskingAndIsToldSo() {
         var state = makeStateWithTwoTabs()
 
-        expect(.closing(.runningProcessesChecked(target: .app, processNames: [])), on: &state) {
+        expect(
+            .closing(.runningProcessesChecked(target: .app, processNames: [])),
+            on: &state,
+            effects: [.closing(.answerQuit(true))]
+        ) {
             $0.closing.isQuitting = true
         }
-
-        #expect(state.closing.quitReply == .now)
     }
 
     @Test func appWithSomethingRunningAsksAndAnswersLater() {
@@ -1264,8 +1265,6 @@ struct WorkspacesReducerTests {
         ) {
             $0.closing.confirmation = question
         }
-
-        #expect(state.closing.quitReply == .later)
     }
 
     @Test func confirmingTheQuitQuestionQuitsAndTellsTheApp() {
@@ -1287,8 +1286,6 @@ struct WorkspacesReducerTests {
         expect(.closing(.cancelled), on: &state, effects: [.closing(.answerQuit(false))]) {
             $0.closing.confirmation = nil
         }
-
-        #expect(state.closing.quitReply == .cancel)
     }
 
     @Test func cancellingAQuestionAboutATabTellsTheAppNothing() {
@@ -1299,28 +1296,54 @@ struct WorkspacesReducerTests {
         }
     }
 
-    @Test func requestToQuitWhileAQuestionIsOpenIsIgnored() {
+    @Test func requestToQuitWhileAQuestionAboutSomethingElseIsOpenIsIgnoredAndTheAppCarriesOn() {
         var state = makeStateWithAnOpenQuestion()
 
-        expect(.closing(.quitRequested(isSystemShutdown: false)), on: &state)
+        expect(.closing(.quitRequested(isSystemShutdown: false)), on: &state, effects: [.closing(.answerQuit(false))])
+    }
 
-        #expect(state.closing.quitReply == .cancel)
+    @Test func requestToQuitWhileThePersonIsAskedAboutQuittingWaitsForThatAnswer() {
+        var state = makeStateWithTwoTabs()
+
+        state.closing.confirmation = CloseConfirmation(target: .app, processNames: ["claude"])
+
+        expect(.closing(.quitRequested(isSystemShutdown: false)), on: &state)
+    }
+
+    @Test func requestToQuitOnceTheAppIsQuittingIsAnsweredYes() {
+        var state = makeStateWithTwoTabs()
+
+        state.closing.isQuitting = true
+
+        expect(.closing(.quitRequested(isSystemShutdown: false)), on: &state, effects: [.closing(.answerQuit(true))])
+    }
+
+    @Test func answerAboutTheAppThatComesWhileAnotherQuestionIsOpenTellsTheAppToCarryOn() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(
+            .closing(.runningProcessesChecked(target: .app, processNames: [])),
+            on: &state,
+            effects: [.closing(.answerQuit(false))]
+        )
     }
 
     @Test func systemShutdownQuitsWithoutChecking() {
         var state = makeStateWithTwoTabs()
 
-        expect(.closing(.quitRequested(isSystemShutdown: true)), on: &state) {
+        expect(.closing(.quitRequested(isSystemShutdown: true)), on: &state, effects: [.closing(.answerQuit(true))]) {
             $0.closing.isQuitting = true
         }
-
-        #expect(state.closing.quitReply == .now)
     }
 
     @Test func systemShutdownTakesAnOpenQuestionOffTheScreen() {
         var state = makeStateWithAnOpenQuestion()
 
-        expect(.closing(.quitRequested(isSystemShutdown: true)), on: &state, effects: [.closing(.withdrawQuestion)]) {
+        expect(
+            .closing(.quitRequested(isSystemShutdown: true)),
+            on: &state,
+            effects: [.closing(.withdrawQuestion), .closing(.answerQuit(true))]
+        ) {
             $0.closing.confirmation = nil
             $0.closing.isQuitting = true
         }

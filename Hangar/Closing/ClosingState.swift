@@ -13,20 +13,9 @@ nonisolated struct ClosingState: Equatable, Sendable {
     /// the person said yes, or the Mac is shutting down.
     var isQuitting = false
 
-    /// What the app answers to a request to quit, read right after the request was sent:
-    /// it quits, it is asking the person first, or it carries on because another
-    /// question is open.
-    var quitReply: QuitReply {
-        if isQuitting {
-            return .now
-        }
-
-        return confirmation?.target == .app ? .later : .cancel
-    }
-
-    /// Whether the window may close, read right after a request to close it was sent:
-    /// it may once the app is quitting. Until then the request is a request to quit,
-    /// which asks first when something is still running, and the window stays.
+    /// Whether the window may close: it may once the app is quitting. Until then a
+    /// request to close it is a request to quit, which asks first when something is
+    /// still running, and the window stays.
     var windowMayClose: Bool {
         isQuitting
     }

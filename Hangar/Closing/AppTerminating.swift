@@ -10,7 +10,8 @@ protocol AppTerminating: AnyObject {
     /// window's store as a request to quit.
     func quit()
 
-    /// Tells the app, which is waiting for the person's answer to "Quit Hangar?",
-    /// whether it quits.
+    /// Tells the app, which asked whether it may quit, whether it does. Every such
+    /// question gets one answer: at once when nothing is running, and after the person
+    /// answered "Quit Hangar?" otherwise.
     func answer(_ shouldQuit: Bool)
 }

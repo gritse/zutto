@@ -17,14 +17,16 @@ nonisolated enum ClosingAction: Equatable, Sendable {
     /// it quits the app, which asks about running processes as it does for any request
     /// to quit. Once the app is quitting, there is nothing left to ask.
     ///
-    /// What the window is answered is in the state right after: `windowMayClose`.
+    /// The window does not wait for what comes of it: whether it may close is in the
+    /// state before the request, as `windowMayClose`.
     case windowCloseRequested
 
     /// The app was asked to quit, by the person or by the system. With something still
     /// running, the person is asked first, unless the Mac is shutting down, restarting or
     /// logging the person out: then the app quits without a question.
     ///
-    /// What the app answers is in the state right after: `quitReply`.
+    /// The app is waiting for an answer, and every request gets one, as the effect
+    /// `answerQuit`: at once, or when the person has answered the question.
     case quitRequested(isSystemShutdown: Bool)
 
     // MARK: Answers

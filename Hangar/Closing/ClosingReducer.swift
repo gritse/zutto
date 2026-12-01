@@ -42,29 +42,17 @@ private nonisolated func reduce(
         return [.quit]
 
     case .quitRequested(let isSystemShutdown):
-        // Logging out, restarting and shutting down are not held up by a question.
-        guard !isSystemShutdown else {
-            closing.isQuitting = true
-
-            return withdrawQuestion(closing: &closing)
-        }
-
-        guard !closing.isQuitting else {
-            return []
-        }
-
-        return askBeforeClosing(.app, tabs: tabs, closing: closing)
+        return requestQuit(isSystemShutdown: isSystemShutdown, tabs: tabs, closing: &closing)
 
     case .runningProcessesChecked(let target, let processNames):
-        // An answer that comes while another question is open is dropped with its request.
+        // An answer that comes while another question is open is dropped with its
+        // request. The app is waiting for one all the same, and is told to carry on.
         guard closing.confirmation == nil else {
-            return []
+            return target == .app ? [.answerQuit(false)] : []
         }
 
         guard !processNames.isEmpty else {
-            close(target, closing: &closing, toClose: &toClose)
-
-            return []
+            return close(target, closing: &closing, toClose: &toClose)
         }
 
         let confirmation = CloseConfirmation(target: target, processNames: processNames)
@@ -80,17 +68,47 @@ private nonisolated func reduce(
 
         closing.confirmation = nil
 
-        close(target, closing: &closing, toClose: &toClose)
-
-        // The app is waiting for the answer to its own question, and only for that one.
-        return target == .app ? [.answerQuit(true)] : []
+        return close(target, closing: &closing, toClose: &toClose)
 
     case .cancelled:
         let target = closing.confirmation?.target
 
         closing.confirmation = nil
 
+        // The app is waiting for the answer to its own question, and only for that one.
         return target == .app ? [.answerQuit(false)] : []
+    }
+}
+
+/// Takes the app's request to quit. The app waits for an answer to every request, and
+/// gets it here unless the person is asked first: then the answer follows theirs.
+private nonisolated func requestQuit(
+    isSystemShutdown: Bool,
+    tabs: [WorkspaceTab.ID],
+    closing: inout ClosingState
+) -> [ClosingEffect] {
+    // Logging out, restarting and shutting down are not held up by a question.
+    guard !isSystemShutdown else {
+        closing.isQuitting = true
+
+        return withdrawQuestion(closing: &closing) + [.answerQuit(true)]
+    }
+
+    guard !closing.isQuitting else {
+        return [.answerQuit(true)]
+    }
+
+    switch closing.confirmation?.target {
+    case .app:
+        // The person is being asked already. Their answer is the answer to this request too.
+        return []
+
+    case .tab, .tabs, .workspace:
+        // Another question is open, so the request is ignored, and the app carries on.
+        return [.answerQuit(false)]
+
+    case nil:
+        return askBeforeClosing(.app, tabs: tabs, closing: closing)
     }
 }
 
@@ -141,15 +159,23 @@ nonisolated func withdrawQuestion(
 }
 
 /// Closes the target without asking: nothing runs in it, or the person said to close
-/// it anyway. The app is marked as on its way out. Anything else is the window's to
-/// close, and is handed back.
-private nonisolated func close(_ target: CloseTarget, closing: inout ClosingState, toClose: inout CloseTarget?) {
+/// it anyway. The app is on its way out from here on, and is told that it quits.
+/// Anything else is the window's to close, and is handed back.
+private nonisolated func close(
+    _ target: CloseTarget,
+    closing: inout ClosingState,
+    toClose: inout CloseTarget?
+) -> [ClosingEffect] {
     switch target {
     case .app:
         closing.isQuitting = true
 
+        return [.answerQuit(true)]
+
     case .tab, .tabs, .workspace:
         toClose = target
+
+        return []
     }
 }
 

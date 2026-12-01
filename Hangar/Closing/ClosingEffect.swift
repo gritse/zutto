@@ -21,6 +21,6 @@ nonisolated enum ClosingEffect: Equatable, Sendable {
     /// if something is still running.
     case quit
 
-    /// Tell the app, which is waiting for the person's answer, whether it quits.
+    /// Tell the app, which asked whether it may quit and is waiting, whether it does.
     case answerQuit(Bool)
 }
