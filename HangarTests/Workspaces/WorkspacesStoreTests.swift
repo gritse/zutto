@@ -531,9 +531,11 @@ struct WorkspacesStoreTests {
     @Test func movedTabKeepsItsShellRunning() {
         openTwoWorkspaces()
 
+        let before = sessions.calls
+
         store.send(.workspace(2, .tabsDropped([tabID(1, 2)])))
 
-        #expect(sessions.calls.last == .move(tabID(1, 2), to: tabID(2, 2)))
+        #expect(sessions.calls == before + [.move(tabID(1, 2), to: tabID(2, 2))])
         #expect(sessions.running == [tabID(1, 1), tabID(2, 2), tabID(2, 1)])
         #expect(store.state.workspaces.map { $0.tabs.map(\.id) } == [[tabID(1, 1)], [tabID(2, 1), tabID(2, 2)]])
     }
@@ -561,6 +563,37 @@ struct WorkspacesStoreTests {
         store.send(.tabs(.tab(tabID(2, 2), .closeRequested), in: 2))
 
         #expect(store.state.closing.confirmation == CloseConfirmation(target: .tab(tabID(2, 2)), processNames: ["vim"]))
+    }
+
+    @Test func searchThatWaitsForTheTypingInAMovedTabIsDropped() async throws {
+        let store = WorkspacesStore(
+            sessions: sessions,
+            configLoader: FixedConfigLoader(),
+            layoutStore: InMemoryLayoutStore(),
+            layoutSaves: FakeLayoutSaveSchedule(),
+            sounds: FakeSoundPlayer(),
+            closeQuestions: FakeCloseQuestions(),
+            app: FakeAppTermination(),
+            ghosttyImporter: FakeGhosttyConfigImporter(),
+            claudeSessions: FakeClaudeSessionListing(),
+            searchDelay: .milliseconds(20)
+        )
+
+        store.send(.windowAppeared)
+        store.perform(.newTab)
+        store.send(.addWorkspace)
+        store.send(.selectWorkspace(1))
+        store.send(.tabs(.search(.start, in: tabID(1, 2)), in: 1))
+        store.send(.tabs(.search(.textChanged("err"), in: tabID(1, 2)), in: 1))
+
+        let before = sessions.calls
+
+        store.send(.workspace(2, .tabsDropped([tabID(1, 2)])))
+
+        try await Task.sleep(for: .milliseconds(300))
+
+        // The find bar closed before the move, and no search ran afterwards.
+        #expect(sessions.calls == before + [.clearSearch(tabID(1, 2)), .move(tabID(1, 2), to: tabID(2, 2))])
     }
 
     @Test func whatWasSavedAfterAMoveComesBackInANewStore() {

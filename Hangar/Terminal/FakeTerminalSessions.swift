@@ -51,9 +51,17 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         calls.append(.end(tab))
     }
 
-    /// Records the move, and hands what the tab's shell pretends to its new id.
+    /// Records the move, and hands what the tab's shell pretends to its new id. As with
+    /// real sessions, nothing moves when the tab has no session running, or the new id
+    /// has one already.
     func move(_ tab: WorkspaceTab.ID, to newTab: WorkspaceTab.ID) {
+        let running = running
+
         calls.append(.move(tab, to: newTab))
+
+        guard running.contains(tab), !running.contains(newTab) else {
+            return
+        }
 
         runningProcesses[newTab] = runningProcesses.removeValue(forKey: tab)
         foregroundPrograms[newTab] = foregroundPrograms.removeValue(forKey: tab)

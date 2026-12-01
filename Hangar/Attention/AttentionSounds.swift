@@ -36,7 +36,8 @@ final class AttentionSounds {
         }
     }
 
-    /// Forgets a tab that closed, so that nothing is kept about it.
+    /// Forgets a tab that closed, or the old id of one that moved to another workspace,
+    /// so that nothing is kept about it.
     func forget(_ tab: WorkspaceTab.ID) {
         throttle.forget(tab)
     }

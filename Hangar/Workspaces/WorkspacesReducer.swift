@@ -10,7 +10,8 @@ import Foundation
 ///
 /// Whatever the action did, the tab the person is looking at afterwards no longer asks
 /// for attention because its program finished or failed, and a tab that starts asking
-/// is heard, if the settings give it a sound.
+/// is heard, if the settings give it a sound. A tab that moved to another workspace is
+/// not heard again for what it asked before the move: see `followingMoves(_:in:)`.
 ///
 /// Whatever the action changed in the layout is saved a moment later, once the layout of
 /// the last launch has been brought back and until the app quits: the action asks for a
@@ -22,18 +23,15 @@ nonisolated func workspacesReduce(
 ) -> [WorkspacesEffect] {
     let wasSaving = state.layoutPhase.isSaving
     let layout = state.layout
-    var askingBefore = state.attentionByTab
+    let askingBefore = state.attentionByTab
 
     var effects = reduce(state: &state, action: action)
 
-    // A tab that moved to another workspace asks under its new id what it asked before.
-    for case .tabs(.moveSession(let old, let new)) in effects {
-        askingBefore[new] = askingBefore.removeValue(forKey: old)
-    }
-
     attendToTabInFront(in: &state)
 
-    if let sound = soundOfTabThatStartedAsking(in: state, askingBefore: askingBefore) {
+    let asked = followingMoves(askingBefore, in: effects)
+
+    if let sound = soundOfTabThatStartedAsking(in: state, askingBefore: asked) {
         effects.append(sound)
     }
 
@@ -110,6 +108,22 @@ private nonisolated func soundOfTabThatStartedAsking(
     }
 
     return .playSound(sound, for: loudest.tab)
+}
+
+/// What each tab asked for before the action, under the id it has after it. A tab that
+/// moved to another workspace got a new id there, which the action's `moveSession`
+/// effects tell: without them, the moved tab would look as if it had just started asking.
+private nonisolated func followingMoves(
+    _ attentions: [WorkspaceTab.ID: Attention],
+    in effects: [WorkspacesEffect]
+) -> [WorkspaceTab.ID: Attention] {
+    var attentions = attentions
+
+    for case .tabs(.moveSession(let old, let new)) in effects {
+        attentions[new] = attentions.removeValue(forKey: old)
+    }
+
+    return attentions
 }
 
 private nonisolated func reduce(state: inout WorkspacesState, action: WorkspacesAction) -> [WorkspacesEffect] {
@@ -293,7 +307,8 @@ private nonisolated func moveTabs(
     }
 
     let moving = Set(ids).filter { $0.workspace != target }
-    let sources = state.workspaces.map(\.id).filter { source in moving.contains { $0.workspace == source } }
+    let sourceIDs = Set(moving.map(\.workspace))
+    let sources = state.workspaces.map(\.id).filter(sourceIDs.contains)
 
     var taken: [WorkspaceTab] = []
     var effects: [WorkspacesEffect] = []
@@ -485,7 +500,8 @@ private nonisolated func closesWhenEmpty(in state: WorkspacesState) -> Bool {
 /// A workspace that is gone is left alone.
 ///
 /// This is the one place a workspace follows its last tab out, so that every way a tab
-/// goes away comes through it: closed by the person, or left by its shell. And a tab
+/// goes away comes through it: closed by the person, left by its shell, or moved to
+/// another workspace. And a tab
 /// that went away while a question about closing it is open takes the question along.
 ///
 /// - Parameter change: Changes the workspace, with the settings to read, and returns

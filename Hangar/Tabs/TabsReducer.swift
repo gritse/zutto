@@ -254,7 +254,9 @@ nonisolated func takeTabs(
     var effects: [TabsEffect] = []
 
     for var tab in workspace.tabs where ids.contains(tab.id) {
-        effects += searchReduce(search: &tab.search, action: .end).map { TabsEffect.search($0, in: tab.id) }
+        let searchEffects = searchReduce(search: &tab.search, action: .end)
+
+        effects += searchEffects.map { TabsEffect.search($0, in: tab.id) }
 
         workspace.selectedTab = workspace.tabs.remove(id: tab.id, selection: workspace.selectedTab)
         taken.append(tab)

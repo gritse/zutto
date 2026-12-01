@@ -22,6 +22,15 @@ struct WorkspacesMovingTabsTests {
 
     private static let session = ClaudeSession(id: "b7300cd9-e472-49ee-bd42-1f06a7111317")
 
+    /// What dropping tab 3 of workspace 1 on workspace 2 does to the state of
+    /// `makeState()`: the tab, as it is, goes to the end of workspace 2 under number 3.
+    private func moveTab3(in state: inout WorkspacesState) {
+        let tab = state.workspaces[0].tabs.removeLast()
+
+        state.workspaces[1].tabs.append(tab.moved(to: tabID(2, 3)))
+        state.workspaces[1].createdTabCount = 3
+    }
+
     // MARK: Drop targets
 
     @Test func tabsCanBeDroppedOnEveryWorkspaceButTheSelectedOne() {
@@ -32,6 +41,7 @@ struct WorkspacesMovingTabsTests {
 
     // MARK: Moving
 
+    /// The target keeps its selected tab, and the window the workspace it shows.
     @Test func droppedTabMovesToTheEndOfTheWorkspaceUnderItsNextNumber() {
         var state = makeState()
 
@@ -77,35 +87,74 @@ struct WorkspacesMovingTabsTests {
     @Test func movingTheSelectedTabSelectsTheTabThatTakesItsPlace() {
         var state = makeState()
 
-        workspacesReduce(state: &state, action: .workspace(2, .tabsDropped([tabID(1, 2)])))
+        expect(
+            .workspace(2, .tabsDropped([tabID(1, 2)])),
+            on: &state,
+            effects: [.tabs(.moveSession(tabID(1, 2), to: tabID(2, 3)))]
+        ) { state in
+            state.workspaces[0].tabs.remove(at: 1)
+            state.workspaces[0].selectedTab = tabID(1, 3)
+            state.workspaces[1].tabs.append(WorkspaceTab(id: tabID(2, 3)))
+            state.workspaces[1].createdTabCount = 3
+        }
+    }
 
-        #expect(state.workspaces[0].tabs.map(\.id) == [tabID(1, 1), tabID(1, 3)])
-        #expect(state.workspaces[0].selectedTab == tabID(1, 3))
+    @Test func movingTheSelectedTabAtTheEndOfTheStripSelectsTheTabBeforeIt() {
+        var state = makeState()
+
+        state.workspaces[0].selectedTab = tabID(1, 3)
+
+        expect(
+            .workspace(2, .tabsDropped([tabID(1, 3)])),
+            on: &state,
+            effects: [.tabs(.moveSession(tabID(1, 3), to: tabID(2, 3)))]
+        ) { state in
+            moveTab3(in: &state)
+            state.workspaces[0].selectedTab = tabID(1, 2)
+        }
     }
 
     @Test func movingATabThatIsNotSelectedKeepsTheSourceSelection() {
         var state = makeState()
 
-        workspacesReduce(state: &state, action: .workspace(2, .tabsDropped([tabID(1, 1)])))
-
-        #expect(state.workspaces[0].tabs.map(\.id) == [tabID(1, 2), tabID(1, 3)])
-        #expect(state.workspaces[0].selectedTab == tabID(1, 2))
+        expect(
+            .workspace(2, .tabsDropped([tabID(1, 1)])),
+            on: &state,
+            effects: [.tabs(.moveSession(tabID(1, 1), to: tabID(2, 3)))]
+        ) { state in
+            state.workspaces[0].tabs.removeFirst()
+            state.workspaces[1].tabs.append(WorkspaceTab(id: tabID(2, 3)))
+            state.workspaces[1].createdTabCount = 3
+        }
     }
 
-    @Test func targetKeepsItsSelectedTab() {
+    /// The reducer does not keep tabs off the workspace the window shows; the sidebar
+    /// does, as its tab strip shows only that workspace's tabs.
+    @Test func tabOfAnotherWorkspaceDroppedOnTheShownOneMovesIn() {
         var state = makeState()
 
-        workspacesReduce(state: &state, action: .workspace(2, .tabsDropped([tabID(1, 2)])))
-
-        #expect(state.workspaces[1].selectedTab == tabID(2, 1))
+        expect(
+            .workspace(1, .tabsDropped([tabID(2, 1)])),
+            on: &state,
+            effects: [.tabs(.moveSession(tabID(2, 1), to: tabID(1, 4)))]
+        ) { state in
+            state.workspaces[1].tabs.removeFirst()
+            state.workspaces[1].selectedTab = tabID(2, 2)
+            state.workspaces[0].tabs.append(WorkspaceTab(id: tabID(1, 4)))
+            state.workspaces[0].createdTabCount = 4
+        }
     }
 
-    @Test func windowStaysOnTheWorkspaceItShows() {
+    @Test func tabsOfTheTargetAmongTheDroppedOnesStayWhereTheyAre() {
         var state = makeState()
 
-        workspacesReduce(state: &state, action: .workspace(2, .tabsDropped([tabID(1, 2)])))
-
-        #expect(state.selection == 1)
+        expect(
+            .workspace(2, .tabsDropped([tabID(2, 1), tabID(1, 3)])),
+            on: &state,
+            effects: [.tabs(.moveSession(tabID(1, 3), to: tabID(2, 3)))]
+        ) { state in
+            moveTab3(in: &state)
+        }
     }
 
     @Test func workspaceWithoutTabsSelectsTheTabThatMovesIn() {
@@ -169,6 +218,25 @@ struct WorkspacesMovingTabsTests {
             state.workspaces[0].tabs.append(WorkspaceTab(id: tabID(2, 3)))
             state.workspaces[0].createdTabCount = 3
             state.selection = 2
+        }
+    }
+
+    /// The window shows what takes the closed workspace's place, as when it is closed,
+    /// and not the workspace the tab went to.
+    @Test func movingTheLastTabOfTheShownWorkspaceShowsTheOneThatTakesItsPlace() {
+        var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 2)
+
+        state.workspaces = [1, 2, 3].map { Workspace.sample(id: $0, tabs: [1], selected: 1) }
+
+        expect(
+            .workspace(1, .tabsDropped([tabID(2, 1)])),
+            on: &state,
+            effects: [.tabs(.moveSession(tabID(2, 1), to: tabID(1, 2)))]
+        ) { state in
+            state.workspaces.remove(at: 1)
+            state.workspaces[0].tabs.append(WorkspaceTab(id: tabID(1, 2)))
+            state.workspaces[0].createdTabCount = 2
+            state.selection = 3
         }
     }
 
@@ -260,12 +328,15 @@ struct WorkspacesMovingTabsTests {
 
         state.workspaces[0].tabs[2].status = .claudeCode()
 
-        let effects = workspacesReduce(state: &state, action: .workspace(2, .tabsDropped([tabID(1, 3)])))
-
-        #expect(effects == [
-            .tabs(.moveSession(tabID(1, 3), to: tabID(2, 3))),
-            .tabs(.findClaudeSession(tabID(2, 3), known: nil)),
-        ])
+        expect(
+            .workspace(2, .tabsDropped([tabID(1, 3)])),
+            on: &state,
+            effects: [
+                .tabs(.moveSession(tabID(1, 3), to: tabID(2, 3))),
+                .tabs(.findClaudeSession(tabID(2, 3), known: nil)),
+            ],
+            changes: moveTab3
+        )
     }
 
     @Test func movedTabRunningClaudeCodeIsNotAskedForItsSessionWhenSessionsAreNotKept() {
@@ -274,9 +345,12 @@ struct WorkspacesMovingTabsTests {
         state.config = Config(values: ["tab-restore-claude-code-session": ["false"]])
         state.workspaces[0].tabs[2].status = .claudeCode()
 
-        let effects = workspacesReduce(state: &state, action: .workspace(2, .tabsDropped([tabID(1, 3)])))
-
-        #expect(effects == [.tabs(.moveSession(tabID(1, 3), to: tabID(2, 3)))])
+        expect(
+            .workspace(2, .tabsDropped([tabID(1, 3)])),
+            on: &state,
+            effects: [.tabs(.moveSession(tabID(1, 3), to: tabID(2, 3)))],
+            changes: moveTab3
+        )
     }
 
     @Test func movedTabThatNeedsInputIsNotHeardAgain() {
@@ -284,15 +358,17 @@ struct WorkspacesMovingTabsTests {
 
         state.workspaces[0].tabs[2].status = .claudeCode(.blocked)
 
-        let effects = workspacesReduce(state: &state, action: .workspace(2, .tabsDropped([tabID(1, 3)])))
+        // No sound: the tab asked before it moved.
+        expect(
+            .workspace(2, .tabsDropped([tabID(1, 3)])),
+            on: &state,
+            effects: [
+                .tabs(.moveSession(tabID(1, 3), to: tabID(2, 3))),
+                .tabs(.findClaudeSession(tabID(2, 3), known: nil)),
+            ],
+            changes: moveTab3
+        )
 
-        #expect(!effects.contains { effect in
-            if case .playSound = effect {
-                return true
-            }
-
-            return false
-        })
         #expect(state.workspaces[1].tabs[2].attention == .needsInput)
     }
 
@@ -301,17 +377,32 @@ struct WorkspacesMovingTabsTests {
 
         state.layoutPhase = .loaded
 
-        let effects = workspacesReduce(state: &state, action: .workspace(2, .tabsDropped([tabID(1, 3)])))
-
-        #expect(effects == [.tabs(.moveSession(tabID(1, 3), to: tabID(2, 3))), .layout(.scheduleSave)])
+        expect(
+            .workspace(2, .tabsDropped([tabID(1, 3)])),
+            on: &state,
+            effects: [.tabs(.moveSession(tabID(1, 3), to: tabID(2, 3))), .layout(.scheduleSave)],
+            changes: moveTab3
+        )
     }
 
-    @Test func reportForTheOldIDChangesNothing() {
+    /// What was on its way for the tab before it moved comes back under its old id, and
+    /// finds no tab there.
+    @Test func lateAnswersForTheOldIDChangeNothing() {
         var state = makeState()
 
-        workspacesReduce(state: &state, action: .workspace(2, .tabsDropped([tabID(1, 3)])))
+        state.workspaces[0].tabs[2].status = .claudeCode()
+        state.workspaces[0].tabs[2].claudeSession = Self.session
 
-        expect(.tabs(.terminal(tabID(1, 3), .exited(code: 0, ranFor: .seconds(60))), in: 1), on: &state)
-        expect(.tabs(.terminal(tabID(1, 3), .titleChanged("vim")), in: 1), on: &state)
+        workspacesReduce(state: &state, action: .workspace(2, .tabsDropped([tabID(1, 3)])))
+        workspacesReduce(state: &state, action: .tabs(.search(.start, in: tabID(2, 3)), in: 2))
+
+        let old = tabID(1, 3)
+        let other = ClaudeSession(id: "c1f0f7a2-1d4e-4c2b-9b8a-2f7e3d5a6b7c")
+
+        expect(.tabs(.terminal(old, .exited(code: 0, ranFor: .seconds(60))), in: 1), on: &state)
+        expect(.tabs(.terminal(old, .titleChanged("vim")), in: 1), on: &state)
+        expect(.tabs(.claudeSessionFound(old, other), in: 1), on: &state)
+        expect(.tabs(.claudeSessionChecked(old, canResume: true), in: 1), on: &state)
+        expect(.tabs(.search(.matched(text: "error", SearchMatches(index: 1, total: 2)), in: old), in: 1), on: &state)
     }
 }

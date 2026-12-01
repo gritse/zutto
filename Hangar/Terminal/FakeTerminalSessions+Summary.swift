@@ -7,7 +7,8 @@
 
 extension FakeTerminalSessions {
     /// The tabs whose sessions are running, in the order they were started. A session
-    /// that moved to a new id is listed under it, where it was.
+    /// that moved to a new id is listed under it, where it was. A move of a tab without a
+    /// session, or onto an id that has one, moved nothing.
     var running: [WorkspaceTab.ID] {
         var running: [WorkspaceTab.ID] = []
 
@@ -20,6 +21,10 @@ extension FakeTerminalSessions {
                 running.removeAll { $0 == tab }
 
             case .move(let tab, let newTab):
+                guard !running.contains(newTab) else {
+                    break
+                }
+
                 running = running.map { $0 == tab ? newTab : $0 }
 
             default:

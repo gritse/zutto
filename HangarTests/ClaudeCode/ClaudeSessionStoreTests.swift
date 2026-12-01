@@ -242,6 +242,51 @@ struct ClaudeSessionStoreTests {
         #expect(listing.asked == [Self.claude])
     }
 
+    @Test func questionForTheOldIDOfAMovedTabIsDropped() async throws {
+        listing.sessions[42] = Self.session
+
+        store.send(.windowAppeared)
+        store.perform(.newTab)
+        store.send(.addWorkspace)
+
+        sessions.foregroundPrograms[tabID(1, 2)] = Self.claude
+        sessions.onEvent(tabID(1, 2), .programStatusChanged(.claudeCode()))
+
+        store.send(.workspace(2, .tabsDropped([tabID(1, 2)])))
+
+        // Were the question for the old id still waiting, it would find Claude Code there.
+        sessions.foregroundPrograms[tabID(1, 2)] = Self.claude
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(listing.asked == [Self.claude])
+    }
+
+    /// A tab that came back with a session, and is moved before the check whether the
+    /// session can be resumed has answered.
+    @Test func sessionCheckedAfterAMoveIsResumedInTheMovedTab() async throws {
+        layouts.layout = SavedLayout(
+            workspaces: [
+                SavedWorkspace(
+                    id: 1,
+                    tabs: [SavedTab(number: 1), SavedTab(number: 2, claude: SavedClaudeSession(id: Self.session))],
+                    selectedTab: 1,
+                    createdTabCount: 2
+                ),
+                SavedWorkspace(id: 2, tabs: [SavedTab(number: 1)], selectedTab: 1, createdTabCount: 1),
+            ],
+            selection: 1,
+            createdCount: 2
+        )
+
+        store.send(.windowAppeared)
+        store.send(.workspace(2, .tabsDropped([tabID(1, 2)])))
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(sessions.enteredCommands == [tabID(2, 2): "claude --resume \(Self.session)"])
+    }
+
     // MARK: Saving and bringing back
 
     @Test func sessionThatWasFoundIsSaved() async throws {

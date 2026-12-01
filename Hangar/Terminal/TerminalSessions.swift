@@ -3,9 +3,13 @@
 //  Hangar
 //
 
+import os
+
 /// Owns the live terminals of one window: one session per tab, each with a terminal view
 /// and a login shell. A session stays alive here while its tab is off screen.
 final class TerminalSessions: TerminalSessionManaging {
+    private static let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Terminal")
+
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
 
     private var sessions: [WorkspaceTab.ID: TerminalSession] = [:]
@@ -32,6 +36,11 @@ final class TerminalSessions: TerminalSessionManaging {
 
     func move(_ tab: WorkspaceTab.ID, to newTab: WorkspaceTab.ID) {
         guard sessions[newTab] == nil, let session = sessions.removeValue(forKey: tab) else {
+            let from = String(describing: tab)
+            let to = String(describing: newTab)
+
+            Self.logger.error("No session moved from \(from, privacy: .public) to \(to, privacy: .public)")
+
             return
         }
 

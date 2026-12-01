@@ -40,6 +40,14 @@ final class ClaudeSessionTracker {
     /// in after a new one.
     private var lookups: [WorkspaceTab.ID: Task<Void, Never>] = [:]
 
+    /// The tab each check of a session that came back answers for, by the check's number.
+    /// A tab that moves to another workspace while its check is on its way is answered
+    /// under its new id.
+    private var checks: [Int: WorkspaceTab.ID] = [:]
+
+    /// How many checks have been asked for so far. Each check is numbered from it.
+    private var checkCount = 0
+
     /// - Parameters:
     ///   - listing: What tells which session a running Claude Code is in.
     ///   - foregroundProgram: The program in the foreground of a tab's terminal, or
@@ -71,17 +79,40 @@ final class ClaudeSessionTracker {
     /// Finds out whether the session a tab came back with can be resumed, and reports
     /// the answer. The look goes through files, so it is not waited for here.
     func check(_ session: ClaudeSession, of tab: WorkspaceTab.ID) {
+        checkCount += 1
+
+        let check = checkCount
+
+        checks[check] = tab
+
         Task {
             let canResume = await listing.canResume(session)
+
+            guard let tab = checks.removeValue(forKey: check) else {
+                return
+            }
 
             onAnswer(tab, .claudeSessionChecked(tab, canResume: canResume))
         }
     }
 
-    /// Ends what is on its way for a tab that closed.
+    /// Ends the questions about a tab's session that are on their way, for a tab that
+    /// closed, or for the old id of one that moved to another workspace.
     func forget(_ tab: WorkspaceTab.ID) {
         waits.cancel(tab)
         lookups.removeValue(forKey: tab)?.cancel()
+    }
+
+    /// Follows a tab that moved to another workspace, under a new id. The question about
+    /// its running session is ended, as for a tab that closed: the tabs reducer asks it
+    /// again under the new id. A check of the session the tab came back with answers under
+    /// the new id, so that the session is still brought back.
+    func move(_ tab: WorkspaceTab.ID, to newTab: WorkspaceTab.ID) {
+        forget(tab)
+
+        for (check, checked) in checks where checked == tab {
+            checks[check] = newTab
+        }
     }
 
     private func startLookup(in tab: WorkspaceTab.ID, known: ClaudeSession?) {

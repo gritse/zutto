@@ -104,3 +104,5 @@ Workspaces/
 Create a new file directly in the folder it belongs to. When a new feature starts, create its folder with the first file.
 
 The Xcode project uses a folder-synced group, so adding, moving or deleting files on disk is enough; the project file needs no edit.
+
+One file in `Hangar/` is the exception: `Hangar/Info.plist`. It holds only what the generated Info.plist cannot, the exported type of a dragged tab (`com.secfolder.Hangar.tab`, see `Tabs/UTType+HangarTab.swift`). The `INFOPLIST_FILE` build setting points to it, and the `Hangar` folder entry in `project.xcproj` excludes it from the target's membership with `membership-exceptions`, so that it is not also copied in as a resource.
