@@ -74,7 +74,6 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     // MARK: Workspaces
 
     case addWorkspace
-    case closeWorkspace(Workspace.ID)
     case selectWorkspace(Workspace.ID?)
 
     /// Selects the workspace after or before the selected one, wrapping around at the ends.

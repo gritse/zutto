@@ -32,9 +32,6 @@ private nonisolated func reduce(
     closeRequest: inout TabsCloseRequest?
 ) -> [TabsEffect] {
     switch action {
-    case .addTab(let directory):
-        return addTab(to: &workspace, directory: directory)
-
     case .newTab:
         // With inheriting off, or without a tab to inherit from, a new tab starts at home.
         guard config.newTabsInheritDirectory, let selected = workspace.selectedTab else {
@@ -48,18 +45,6 @@ private nonisolated func reduce(
 
     case .tab(let id, let action):
         return apply(action, toTab: id, in: &workspace, closeRequest: &closeRequest)
-
-    case .closeTab(let id):
-        return closeTab(id, in: &workspace)
-
-    case .closeTabs(let ids, let kept):
-        let effects = ids.flatMap { closeTab($0, in: &workspace) }
-
-        if workspace.tabs[id: kept] != nil {
-            workspace.selectedTab = kept
-        }
-
-        return effects
 
     case .goToTab(let position):
         guard workspace.tabs.indices.contains(position - 1) else {
@@ -214,7 +199,10 @@ private nonisolated func search(
 
 /// Appends a tab, selects it and asks for its shell. The shell starts in `directory`,
 /// or in the home directory without one.
-private nonisolated func addTab(to workspace: inout Workspace, directory: String?) -> [TabsEffect] {
+///
+/// No action does only this, so it is not private: the workspaces reducer gives a new
+/// workspace its first tab with it.
+nonisolated func addTab(to workspace: inout Workspace, directory: String?) -> [TabsEffect] {
     workspace.createdTabCount += 1
 
     let tab = WorkspaceTab(
@@ -226,6 +214,27 @@ private nonisolated func addTab(to workspace: inout Workspace, directory: String
     workspace.selectedTab = tab.id
 
     return [.startSession(tab.id)]
+}
+
+/// Closes tabs without asking, and asks for their shells to end. The selection moves on
+/// if it was on one of them, or to `kept`, the tab they were closed around, when one is
+/// given and still there.
+///
+/// No action does this, so that no view can close a tab without the question being
+/// asked: the workspaces reducer calls it once nothing runs in the tabs, or the person
+/// said to close them anyway.
+nonisolated func closeTabs(
+    _ ids: [WorkspaceTab.ID],
+    keeping kept: WorkspaceTab.ID?,
+    in workspace: inout Workspace
+) -> [TabsEffect] {
+    let effects = ids.flatMap { closeTab($0, in: &workspace) }
+
+    if let kept, workspace.tabs[id: kept] != nil {
+        workspace.selectedTab = kept
+    }
+
+    return effects
 }
 
 /// Removes a tab and asks for its shell to end. The selection moves on if it was on that tab.

@@ -73,7 +73,7 @@ struct WorkspacesReducerTests {
     @Test func addingWorkspaceNeverReusesTheIdOfAClosedOne() {
         var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 1)
 
-        workspacesReduce(state: &state, action: .closeWorkspace(3))
+        workspacesReduce(state: &state, action: .runningProcessesChecked(target: .workspace(3), processNames: []))
         workspacesReduce(state: &state, action: .addWorkspace)
 
         #expect(state.workspaces.map(\.id) == [1, 2, 4])
@@ -127,12 +127,12 @@ struct WorkspacesReducerTests {
         #expect(effects == [.tabs(.startSession(tabID(2, 1)))])
     }
 
-    // MARK: closeWorkspace
+    // MARK: Closing a workspace
 
     @Test func closingSelectedWorkspaceSelectsTheOneThatTakesItsPlace() {
         var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 2)
 
-        expect(.closeWorkspace(2), on: &state) { state in
+        expect(.runningProcessesChecked(target: .workspace(2), processNames: []), on: &state) { state in
             state.workspaces.remove(at: 1)
             state.selection = 3
         }
@@ -141,7 +141,7 @@ struct WorkspacesReducerTests {
     @Test func closingSelectedLastWorkspaceSelectsTheNewLast() {
         var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 3)
 
-        workspacesReduce(state: &state, action: .closeWorkspace(3))
+        workspacesReduce(state: &state, action: .runningProcessesChecked(target: .workspace(3), processNames: []))
 
         #expect(state.selection == 2)
     }
@@ -149,7 +149,7 @@ struct WorkspacesReducerTests {
     @Test func closingUnselectedWorkspaceKeepsTheSelection() {
         var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 3)
 
-        workspacesReduce(state: &state, action: .closeWorkspace(1))
+        workspacesReduce(state: &state, action: .runningProcessesChecked(target: .workspace(1), processNames: []))
 
         #expect(state.workspaces.map(\.id) == [2, 3])
         #expect(state.selection == 3)
@@ -158,7 +158,7 @@ struct WorkspacesReducerTests {
     @Test func closingTheOnlyWorkspaceClearsTheSelection() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        workspacesReduce(state: &state, action: .closeWorkspace(1))
+        workspacesReduce(state: &state, action: .runningProcessesChecked(target: .workspace(1), processNames: []))
 
         #expect(state.workspaces.isEmpty)
         #expect(state.selection == nil)
@@ -167,13 +167,13 @@ struct WorkspacesReducerTests {
     @Test func closingWorkspaceEndsTheSessionsOfItsTabsOnly() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
 
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 1))
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 2))
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 2))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
 
         let ended: [WorkspacesEffect] = [.tabs(.endSession(tabID(2, 1))), .tabs(.endSession(tabID(2, 2)))]
 
-        expect(.closeWorkspace(2), on: &state, effects: ended) { state in
+        expect(.runningProcessesChecked(target: .workspace(2), processNames: []), on: &state, effects: ended) { state in
             state.workspaces.removeLast()
         }
     }
@@ -182,7 +182,7 @@ struct WorkspacesReducerTests {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
         let before = state
 
-        let effects = workspacesReduce(state: &state, action: .closeWorkspace(99))
+        let effects = workspacesReduce(state: &state, action: .runningProcessesChecked(target: .workspace(99), processNames: []))
 
         #expect(state == before)
         #expect(effects.isEmpty)
@@ -287,9 +287,9 @@ struct WorkspacesReducerTests {
     @Test func tabActionWithoutAWorkspaceNamedGoesToTheSelectedOne() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
 
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 1))
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 2))
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 2))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
 
         workspacesReduce(state: &state, command: .goToTab(1))
 
@@ -300,7 +300,7 @@ struct WorkspacesReducerTests {
     @Test func tabActionWithoutASelectedWorkspaceDoesNothing() {
         var state = WorkspacesState.sample(ids: [1], selection: nil)
 
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
 
         let before = state
         let effects = workspacesReduce(state: &state, command: .lastTab)
@@ -352,7 +352,7 @@ struct WorkspacesReducerTests {
         #expect(state == before)
     }
 
-    // MARK: renameWorkspace
+    // MARK: Renaming a workspace
 
     @Test func renamingWorkspaceSetsItsNameAndKeepsItsDefaultTitle() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
@@ -391,7 +391,7 @@ struct WorkspacesReducerTests {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
         workspacesReduce(state: &state, action: .workspace(1, .rename("Workspace 1")))
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
 
         // The name is the person's now, and no longer follows the first tab.
         #expect(state.workspaces[0].name == "Workspace 1")
@@ -460,7 +460,7 @@ struct WorkspacesReducerTests {
         var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 1)
 
         workspacesReduce(state: &state, action: .workspace(3, .rename("Build server")))
-        workspacesReduce(state: &state, action: .closeWorkspace(1))
+        workspacesReduce(state: &state, action: .runningProcessesChecked(target: .workspace(1), processNames: []))
         workspacesReduce(state: &state, action: .moveWorkspaces([3], before: 2))
 
         #expect(state.workspaces.map { $0.displayName(following: .tab) } == ["Build server", "Workspace 2"])
@@ -524,9 +524,9 @@ struct WorkspacesReducerTests {
     @Test func focusingTheTerminalTargetsTheSelectedTabOfTheWorkspace() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
 
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 1))
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 2))
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 2))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
 
         let effects = workspacesReduce(state: &state, action: .tabs(.focusTerminal, in: 2))
 
@@ -555,7 +555,7 @@ struct WorkspacesReducerTests {
     @Test func tabActionChangesOnlyTheNamedWorkspace() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
 
-        let effects = workspacesReduce(state: &state, action: .tabs(.addTab(), in: 2))
+        let effects = workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
 
         #expect(state.workspaces[0].tabs.isEmpty)
         #expect(state.workspaces[1].tabs.count == 1)
@@ -566,13 +566,13 @@ struct WorkspacesReducerTests {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
         let before = state
 
-        let effects = workspacesReduce(state: &state, action: .tabs(.addTab(), in: 99))
+        let effects = workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 99))
 
         #expect(state == before)
         #expect(effects.isEmpty)
     }
 
-    // MARK: newTab
+    // MARK: The New Tab command
 
     @Test func newTabInAWorkspaceWithoutTabsIsAddedAtOnce() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
@@ -587,8 +587,8 @@ struct WorkspacesReducerTests {
     @Test func newTabAsksWhereTheSelectedTabOfTheSelectedWorkspaceIs() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
 
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 1))
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 2))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
 
         let effects = workspacesReduce(state: &state, command: .newTab)
 
@@ -611,8 +611,8 @@ struct WorkspacesReducerTests {
     @Test func closeCommandAsksToCloseTheSelectedTab() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 1))
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
 
         let effects = workspacesReduce(state: &state, command: .closeTab)
 
@@ -658,8 +658,8 @@ struct WorkspacesReducerTests {
     private func makeStateWithTwoTabs() -> WorkspacesState {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 1))
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
 
         return state
     }
@@ -828,17 +828,6 @@ struct WorkspacesReducerTests {
         #expect(effects.isEmpty)
     }
 
-    @Test func tabClosingOnItsOwnWithdrawsTheQuestionAboutIt() {
-        var state = makeStateWithTwoTabs()
-
-        state.closeConfirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
-
-        // The tab is closed another way while the question about it is open.
-        workspacesReduce(state: &state, action: .tabs(.closeTab(tabID(1, 1)), in: 1))
-
-        #expect(state.closeConfirmation == nil)
-    }
-
     @Test func shellEndingWithdrawsTheQuestionAboutItsTab() {
         var state = makeStateWithTwoTabs()
 
@@ -880,19 +869,26 @@ struct WorkspacesReducerTests {
 
         state.closeConfirmation = confirmation
 
-        workspacesReduce(state: &state, action: .tabs(.closeTab(tabID(1, 2)), in: 1))
+        workspacesReduce(state: &state, action: .runningProcessesChecked(target: .tab(tabID(1, 2)), processNames: []))
 
         #expect(state.closeConfirmation == confirmation)
     }
 
-    @Test func closingTheWorkspaceWithdrawsTheQuestionAboutItsTab() {
-        var state = makeStateWithTwoTabs()
+    @Test func workspaceThatGoesWithItsLastTabWithdrawsTheQuestionAboutIt() {
+        var state = makeStateWithTwoWorkspaces()
 
-        state.closeConfirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
+        state.closeConfirmation = CloseConfirmation(target: .workspace(2), processNames: ["claude"])
 
-        workspacesReduce(state: &state, action: .closeWorkspace(1))
-
-        #expect(state.closeConfirmation == nil)
+        // The shell of its only tab ends while the question about the workspace is open.
+        expect(
+            .tabs(.terminal(tabID(2, 1), .exited(code: 0, ranFor: .seconds(60))), in: 2),
+            on: &state,
+            effects: [.tabs(.endSession(tabID(2, 1))), .withdrawCloseQuestion]
+        ) {
+            $0.closeConfirmation = nil
+            $0.workspaces.removeLast()
+            $0.selection = 1
+        }
     }
 
     // MARK: Closing a workspace with its last tab
@@ -913,7 +909,7 @@ struct WorkspacesReducerTests {
     @Test func closingTheLastTabClosesItsWorkspaceAndSelectsTheNeighbor() {
         var state = makeStateWithTwoWorkspaces()
 
-        expect(.tabs(.closeTab(tabID(2, 1)), in: 2), on: &state, effects: [.tabs(.endSession(tabID(2, 1)))]) {
+        expect(.runningProcessesChecked(target: .tab(tabID(2, 1)), processNames: []), on: &state, effects: [.tabs(.endSession(tabID(2, 1)))]) {
             $0.workspaces.removeLast()
             $0.selection = 1
         }
@@ -922,7 +918,7 @@ struct WorkspacesReducerTests {
     @Test func closingTheLastTabOfAnUnselectedWorkspaceKeepsTheSelection() {
         var state = makeStateWithTwoWorkspaces()
 
-        expect(.tabs(.closeTab(tabID(1, 1)), in: 1), on: &state, effects: [.tabs(.endSession(tabID(1, 1)))]) {
+        expect(.runningProcessesChecked(target: .tab(tabID(1, 1)), processNames: []), on: &state, effects: [.tabs(.endSession(tabID(1, 1)))]) {
             $0.workspaces.removeFirst()
         }
     }
@@ -930,7 +926,7 @@ struct WorkspacesReducerTests {
     @Test func closingTheLastTabWithTheSettingOffKeepsTheWorkspaceEmpty() {
         var state = makeStateWithTwoWorkspaces(closingWithLastTab: false)
 
-        expect(.tabs(.closeTab(tabID(2, 1)), in: 2), on: &state, effects: [.tabs(.endSession(tabID(2, 1)))]) {
+        expect(.runningProcessesChecked(target: .tab(tabID(2, 1)), processNames: []), on: &state, effects: [.tabs(.endSession(tabID(2, 1)))]) {
             $0.workspaces[1].tabs = []
             $0.workspaces[1].selectedTab = nil
         }
@@ -939,7 +935,7 @@ struct WorkspacesReducerTests {
     @Test func closingTheLastTabOfTheOnlyWorkspaceKeepsItEmpty() {
         var state = WorkspacesState(workspaces: [.sample(tabs: [1], selected: 1)], selection: 1, createdCount: 1)
 
-        expect(.tabs(.closeTab(tabID(1)), in: 1), on: &state, effects: [.tabs(.endSession(tabID(1)))]) {
+        expect(.runningProcessesChecked(target: .tab(tabID(1)), processNames: []), on: &state, effects: [.tabs(.endSession(tabID(1)))]) {
             $0.workspaces[0].tabs = []
             $0.workspaces[0].selectedTab = nil
         }
@@ -948,8 +944,8 @@ struct WorkspacesReducerTests {
     @Test func closingATabThatIsNotTheLastKeepsTheWorkspace() {
         var state = makeStateWithTwoWorkspaces()
 
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 2))
-        workspacesReduce(state: &state, action: .tabs(.closeTab(tabID(2, 2)), in: 2))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
+        workspacesReduce(state: &state, action: .runningProcessesChecked(target: .tab(tabID(2, 2)), processNames: []))
 
         #expect(state.workspaces.map(\.id) == [1, 2])
     }
@@ -1005,7 +1001,7 @@ struct WorkspacesReducerTests {
     @Test func workspaceThatIsAlreadyEmptyIsLeftAloneByItsTabsActions() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
 
-        expect(.tabs(.closeTab(tabID(2, 1)), in: 2), on: &state)
+        expect(.runningProcessesChecked(target: .tab(tabID(2, 1)), processNames: []), on: &state)
         expect(.tabs(.focusTerminal, in: 2), on: &state)
     }
 
@@ -1121,7 +1117,7 @@ struct WorkspacesReducerTests {
 
         state.closeConfirmation = question
 
-        workspacesReduce(state: &state, action: .tabs(.closeTab(tabID(3)), in: 1))
+        workspacesReduce(state: &state, action: .runningProcessesChecked(target: .tab(tabID(3)), processNames: []))
 
         #expect(state.closeConfirmation == question)
     }
@@ -1132,7 +1128,7 @@ struct WorkspacesReducerTests {
         state.closeConfirmation = CloseConfirmation(target: .tabs([tabID(4)], keeping: tabID(2)), processNames: ["claude"])
 
         expect(
-            .tabs(.closeTab(tabID(4)), in: 1),
+            .tabs(.terminal(tabID(4), .exited(code: 0, ranFor: .seconds(60))), in: 1),
             on: &state,
             effects: [.tabs(.endSession(tabID(4))), .withdrawCloseQuestion]
         ) {

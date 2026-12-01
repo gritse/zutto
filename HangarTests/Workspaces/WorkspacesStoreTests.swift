@@ -117,7 +117,7 @@ struct WorkspacesStoreTests {
     @Test func closingTabEndsItsSession() {
         store.send(.windowAppeared)
         store.perform(.newTab)
-        store.send(.tabs(.closeTab(tabID(1, 1)), in: 1))
+        store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
 
         #expect(sessions.running == [tabID(1, 2)])
     }
@@ -125,7 +125,7 @@ struct WorkspacesStoreTests {
     @Test func closingWorkspaceEndsTheSessionsOfItsTabs() {
         store.send(.windowAppeared)
         store.send(.addWorkspace)
-        store.send(.closeWorkspace(1))
+        store.send(.workspace(1, .closeRequested))
 
         #expect(sessions.running == [tabID(2, 1)])
     }
@@ -134,7 +134,7 @@ struct WorkspacesStoreTests {
         store.send(.windowAppeared)
         store.perform(.newTab)
         store.send(.addWorkspace)
-        store.send(.closeWorkspace(1))
+        store.send(.workspace(1, .closeRequested))
 
         // The whole list: nothing else was started, ended, focused or cleared.
         #expect(sessions.calls == [
@@ -208,7 +208,7 @@ struct WorkspacesStoreTests {
         store.send(.configLoaded(Config(values: ["workspace-close-on-last-tab": ["false"]])))
         store.send(.windowAppeared)
         store.send(.addWorkspace)
-        store.send(.tabs(.closeTab(tabID(2, 1)), in: 2))
+        store.send(.tabs(.tab(tabID(2, 1), .closeRequested), in: 2))
 
         // What ⌘W sends.
         store.perform(.closeTab)

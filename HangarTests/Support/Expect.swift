@@ -114,6 +114,32 @@ func expect(
     #expect(effects == expected, sourceLocation: sourceLocation)
 }
 
+/// Closes tabs of a workspace without asking, as the window does once it has asked,
+/// and checks everything that did.
+///
+/// - Parameters:
+///   - kept: The tab the others were closed around, which is selected afterwards.
+///   - effects: Every effect the closing must return, in order.
+///   - changes: Turns the workspace before into the one expected after. Left out, the
+///     closing must change nothing.
+func expectClosing(
+    _ tabs: [WorkspaceTab.ID],
+    keeping kept: WorkspaceTab.ID? = nil,
+    on workspace: inout Workspace,
+    effects expected: [TabsEffect] = [],
+    sourceLocation: SourceLocation = #_sourceLocation,
+    changes: (inout Workspace) -> Void = { _ in }
+) {
+    var expectedWorkspace = workspace
+
+    changes(&expectedWorkspace)
+
+    let effects = closeTabs(tabs, keeping: kept, in: &workspace)
+
+    #expect(workspace == expectedWorkspace, sourceLocation: sourceLocation)
+    #expect(effects == expected, sourceLocation: sourceLocation)
+}
+
 /// Applies one action to the tabs of a workspace and checks everything it did.
 ///
 /// - Parameters:

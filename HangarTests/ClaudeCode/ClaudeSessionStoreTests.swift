@@ -214,7 +214,7 @@ struct ClaudeSessionStoreTests {
         sessions.foregroundPrograms[tabID(1, 2)] = Self.claude
         sessions.onEvent(tabID(1, 2), .programStatusChanged(.claudeCode()))
 
-        store.send(.tabs(.closeTab(tabID(1, 2)), in: 1))
+        store.send(.tabs(.tab(tabID(1, 2), .closeRequested), in: 1))
 
         try await Task.sleep(for: Self.longEnough)
 

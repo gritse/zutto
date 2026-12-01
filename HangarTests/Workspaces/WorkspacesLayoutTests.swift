@@ -141,7 +141,7 @@ struct WorkspacesLayoutTests {
     @Test func newTabAfterRestoringNeverReusesANumber() {
         var state = makeRestoredState()
 
-        workspacesReduce(state: &state, action: .tabs(.addTab(), in: 5))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 5))
 
         #expect(state.workspaces[1].tabs.map(\.id.number) == [4, 1, 7])
     }
@@ -245,7 +245,7 @@ struct WorkspacesLayoutTests {
 
     @Test(arguments: [
         WorkspacesAction.addWorkspace,
-        .closeWorkspace(2),
+        .runningProcessesChecked(target: .workspace(2), processNames: []),
         .selectWorkspace(2),
         .moveWorkspaces([5], before: 2),
         .workspace(5, .rename("Notes")),
@@ -253,9 +253,9 @@ struct WorkspacesLayoutTests {
         .toggleSidebar,
         .setSidebarHidden(true),
         .tabs(.selectNextTab, in: 5),
-        .tabs(.addTab(), in: 2),
+        .tabs(.newTabDirectoryChecked(nil), in: 2),
         .tabs(.newTabDirectoryChecked("/tmp"), in: 5),
-        .tabs(.closeTab(WorkspaceTab.ID(workspace: 5, number: 1)), in: 5),
+        .runningProcessesChecked(target: .tab(WorkspaceTab.ID(workspace: 5, number: 1)), processNames: []),
         .tabs(.tab(WorkspaceTab.ID(workspace: 5, number: 1), .select), in: 5),
         .tabs(
             .moveTabs([WorkspaceTab.ID(workspace: 5, number: 1)], before: WorkspaceTab.ID(workspace: 5, number: 4)),
@@ -359,7 +359,7 @@ struct WorkspacesLayoutTests {
 
         state.layoutPhase = .closed
 
-        let effects = workspacesReduce(state: &state, action: .tabs(.closeTab(tabID(5, 1)), in: 5))
+        let effects = workspacesReduce(state: &state, action: .runningProcessesChecked(target: .tab(tabID(5, 1)), processNames: []))
 
         #expect(effects == [.tabs(.endSession(tabID(5, 1)))])
     }

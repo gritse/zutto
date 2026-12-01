@@ -250,13 +250,6 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
     case .addWorkspace:
         return addWorkspace(startingIn: nil, in: &state).effects
 
-    case .closeWorkspace(let id):
-        let closed = state.workspaces.filter { $0.id == id }
-
-        state.selection = state.workspaces.remove(id: id, selection: state.selection)
-
-        return endSessions(of: closed) + withdrawQuestionAboutWhatIsGone(in: &state)
-
     case .selectWorkspace(let id):
         state.selection = id
 
@@ -291,29 +284,22 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return apply(action, toWorkspace: id, in: &state)
 
     case .tabs(let action, let id):
-        guard let index = state.workspaces.firstIndex(id: id) else {
-            return []
+        var closeRequest: TabsCloseRequest?
+
+        var effects = changeTabs(ofWorkspace: id, in: &state) { workspace, config in
+            let result = tabsReduce(workspace: &workspace, config: config, action: action)
+
+            closeRequest = result.closeRequest
+
+            return result.effects
         }
-
-        let hadTabs = !state.workspaces[index].tabs.isEmpty
-        let result = tabsReduce(workspace: &state.workspaces[index], config: state.config, action: action)
-
-        var effects = result.effects.map(WorkspacesEffect.tabs)
 
         // The tabs close nothing on a request: the window asks first.
-        if let request = result.closeRequest {
-            effects += askBeforeClosing(CloseTarget(request), tabs: request.tabs, in: state)
+        if let closeRequest {
+            effects += askBeforeClosing(CloseTarget(closeRequest), tabs: closeRequest.tabs, in: state)
         }
 
-        // The one place a workspace follows its last tab out, so that every way a tab
-        // goes away comes through it: closed by the person, or left by its shell.
-        if hadTabs, state.workspaces[index].tabs.isEmpty, closesWhenEmpty(in: state) {
-            effects += reduce(state: &state, action: .closeWorkspace(id))
-        }
-
-        // The tab may be gone now, for example because its shell ended, while a question
-        // about closing it is open.
-        return effects + withdrawQuestionAboutWhatIsGone(in: &state)
+        return effects
 
     case .requestCloseWindow:
         // Once the app is quitting, the window closes with it and nothing is left to ask.
@@ -490,7 +476,7 @@ private nonisolated func addWorkspace(
 
     var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber)
 
-    let effects = tabsReduce(workspace: &workspace, config: state.config, action: .addTab(directory: directory)).effects
+    let effects = addTab(to: &workspace, directory: directory)
 
     state.workspaces.append(workspace)
     state.selection = workspace.id
@@ -572,23 +558,67 @@ private nonisolated func closesWhenEmpty(in state: WorkspacesState) -> Bool {
     state.config.closesWorkspaceWithLastTab && state.workspaces.count > 1
 }
 
-/// Closes the target without asking.
+/// Changes the tabs of one workspace, and sees to what the change means for the window.
+/// A workspace that is gone is left alone.
+///
+/// This is the one place a workspace follows its last tab out, so that every way a tab
+/// goes away comes through it: closed by the person, or left by its shell. And a tab
+/// that went away while a question about closing it is open takes the question along.
+///
+/// - Parameter change: Changes the workspace, with the settings to read, and returns
+///   the tabs' effects.
+private nonisolated func changeTabs(
+    ofWorkspace id: Workspace.ID,
+    in state: inout WorkspacesState,
+    _ change: (inout Workspace, Config) -> [TabsEffect]
+) -> [WorkspacesEffect] {
+    guard let index = state.workspaces.firstIndex(id: id) else {
+        return []
+    }
+
+    let hadTabs = !state.workspaces[index].tabs.isEmpty
+
+    var effects = change(&state.workspaces[index], state.config).map(WorkspacesEffect.tabs)
+
+    if hadTabs, state.workspaces[index].tabs.isEmpty, closesWhenEmpty(in: state) {
+        effects += closeWorkspace(id, in: &state)
+    }
+
+    return effects + withdrawQuestionAboutWhatIsGone(in: &state)
+}
+
+/// Closes the target without asking: nothing runs in it, or the person said to close
+/// it anyway. No action does this, so that nothing closes without the question.
 private nonisolated func close(_ target: CloseTarget, in state: inout WorkspacesState) -> [WorkspacesEffect] {
     switch target {
     case .tab(let tab):
-        return reduce(state: &state, action: .tabs(.closeTab(tab), in: tab.workspace))
+        return changeTabs(ofWorkspace: tab.workspace, in: &state) { workspace, _ in
+            closeTabs([tab], keeping: nil, in: &workspace)
+        }
 
     case .tabs(let tabs, let kept):
-        return reduce(state: &state, action: .tabs(.closeTabs(tabs, keeping: kept), in: kept.workspace))
+        return changeTabs(ofWorkspace: kept.workspace, in: &state) { workspace, _ in
+            closeTabs(tabs, keeping: kept, in: &workspace)
+        }
 
     case .workspace(let id):
-        return reduce(state: &state, action: .closeWorkspace(id))
+        return closeWorkspace(id, in: &state)
 
     case .app:
         state.isQuitting = true
 
         return []
     }
+}
+
+/// Takes a workspace out of the window and ends the shells of its tabs. The selection
+/// moves on if it was on that workspace.
+private nonisolated func closeWorkspace(_ id: Workspace.ID, in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    let closed = state.workspaces.filter { $0.id == id }
+
+    state.selection = state.workspaces.remove(id: id, selection: state.selection)
+
+    return endSessions(of: closed) + withdrawQuestionAboutWhatIsGone(in: &state)
 }
 
 /// Drops an open question about closing a tab, tabs or a workspace that is no longer there,

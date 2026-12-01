@@ -5,9 +5,6 @@
 
 /// Everything that can change the tabs of one workspace.
 nonisolated enum TabsAction: Equatable, Sendable {
-    /// Adds a tab whose shell starts in `directory`, or in the home directory without one.
-    case addTab(directory: String? = nil)
-
     /// The person asked for a new tab. It starts where the shell of the selected tab
     /// is, which is asked first. Without a selected tab it starts in the home directory.
     case newTab
@@ -19,12 +16,6 @@ nonisolated enum TabsAction: Equatable, Sendable {
     /// The person did something to one tab, in the tab strip: selected it, named it,
     /// or asked to close it or the tabs around it.
     case tab(WorkspaceTab.ID, TabAction)
-
-    /// Closes the tab without asking.
-    case closeTab(WorkspaceTab.ID)
-
-    /// Closes several tabs without asking, and selects the one they were closed around.
-    case closeTabs([WorkspaceTab.ID], keeping: WorkspaceTab.ID)
 
     /// Selects the tab at a position in the strip, counted from 1. A position past the
     /// last tab selects nothing.

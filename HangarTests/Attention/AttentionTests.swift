@@ -385,7 +385,7 @@ struct AttentionTests {
 
         workspacesReduce(state: &state, action: report(.failed, from: tabID(1, 2)))
 
-        expect(.tabs(.closeTab(tabID(1, 1)), in: 1), on: &state, effects: [.tabs(.endSession(tabID(1, 1)))]) {
+        expect(.runningProcessesChecked(target: .tab(tabID(1, 1)), processNames: []), on: &state, effects: [.tabs(.endSession(tabID(1, 1)))]) {
             $0.workspaces[0].tabs.removeFirst()
             $0.workspaces[0].selectedTab = tabID(1, 2)
             $0.workspaces[0].tabs[0].outcomeWasSeen = true
