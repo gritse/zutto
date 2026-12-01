@@ -34,7 +34,8 @@ Hangar/
 │                   what is closed, the question and its text, the asking protocol, the alert,
 │                   fake, what the app answers to a request to quit, and which of the
 │                   window's actions are requests to close
-├── Commands/       the menu commands, the keys they are on, and how they reach the window's store
+├── Commands/       the menu commands, what each sends in the window as it is, the keys they are
+│                   on, and how they reach the window's store
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, tab strip views
 ├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the wait for
 │                   a shell's first prompt, the events a terminal reports, the status a program

@@ -76,13 +76,9 @@ nonisolated enum TabsAction: Equatable, Sendable {
     // MARK: Search
 
     /// Something happened to the search of one tab: the person typed in its find bar,
-    /// or its terminal answered. A find bar that closes gives the keyboard back to the
-    /// tab's terminal.
+    /// chose a find command, or its terminal answered. A find bar that closes gives the
+    /// keyboard back to the tab's terminal.
     case search(SearchAction, in: WorkspaceTab.ID)
-
-    /// A search action on the selected tab, for a command that names no tab. Without
-    /// a selected tab it does nothing.
-    case searchInSelectedTab(SearchAction)
 
     /// Whether the action is the person asking to close something, which is ignored
     /// while a close question is open.
@@ -95,7 +91,7 @@ nonisolated enum TabsAction: Equatable, Sendable {
 
         case .addTab, .newTab, .newTabDirectoryChecked, .closeTab, .closeTabs, .selectTab, .goToTab, .selectLastTab,
              .selectNextTab, .selectPreviousTab, .moveTabs, .terminal, .claudeSessionFound, .claudeSessionChecked,
-             .renameTab, .focusTerminal, .clearScreen, .search, .searchInSelectedTab:
+             .renameTab, .focusTerminal, .clearScreen, .search:
             false
         }
     }

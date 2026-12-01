@@ -47,37 +47,18 @@ struct TabsSearchTests {
         expect(.search(.textChanged("error"), in: tabID(9)), on: &workspace)
     }
 
-    @Test func commandThatNamesNoTabActsOnTheSelectedTab() {
-        var workspace = makeWorkspace()
-
-        expect(.searchInSelectedTab(.start), on: &workspace) {
-            $0.tabs[0].search = TabSearch()
-        }
-
-        expect(.searchInSelectedTab(.useSelection), on: &workspace, effects: [.search(.readSelection, in: tabID(1))])
-    }
-
-    @Test func commandThatNamesNoTabLeavesTheSearchOfAnotherTabAlone() {
+    @Test func searchActionOnOneTabLeavesTheSearchOfAnotherTabAlone() {
         var workspace = makeWorkspace(searching: "error")
 
-        workspace.selectedTab = tabID(2)
-
-        expect(.searchInSelectedTab(.navigate(.next)), on: &workspace)
-        expect(.searchInSelectedTab(.end), on: &workspace)
-    }
-
-    @Test func commandWithoutASelectedTabDoesNothing() {
-        var workspace = Workspace.sample()
-
-        expect(.searchInSelectedTab(.start), on: &workspace)
-        expect(.searchInSelectedTab(.useSelection), on: &workspace)
+        expect(.search(.navigate(.next), in: tabID(2)), on: &workspace)
+        expect(.search(.end, in: tabID(2)), on: &workspace)
     }
 
     @Test func findBarThatClosesGivesTheKeyboardBackToItsTerminal() {
         var workspace = makeWorkspace(searching: "error")
 
         expect(
-            .searchInSelectedTab(.end),
+            .search(.end, in: tabID(1)),
             on: &workspace,
             effects: [.search(.clear, in: tabID(1)), .focusTerminal(tabID(1))]
         ) {
@@ -88,7 +69,7 @@ struct TabsSearchTests {
     @Test func endingASearchThatIsNotOpenLeavesTheKeyboardWhereItIs() {
         var workspace = makeWorkspace()
 
-        expect(.searchInSelectedTab(.end), on: &workspace)
+        expect(.search(.end, in: tabID(1)), on: &workspace)
     }
 
     @Test func openSearchIsNotPartOfTheSavedLayout() {

@@ -213,7 +213,7 @@ struct WorkspacesSettingsTests {
     @Test func newTabStartsAtHomeAtOnceWhenInheritingIsOff() {
         var state = makeState(config: config("tab-inherit-working-directory", "false"))
 
-        let effects = workspacesReduce(state: &state, action: .newTab)
+        let effects = workspacesReduce(state: &state, command: .newTab)
 
         #expect(state.workspaces[0].tabs.map(\.id) == [tabID(1, 1), tabID(1, 2)])
         #expect(state.workspaces[0].tabs[1].directory == nil)
@@ -223,7 +223,7 @@ struct WorkspacesSettingsTests {
     @Test func newTabAsksForTheDirectoryWhenInheritingIsOn() {
         var state = makeState()
 
-        let effects = workspacesReduce(state: &state, action: .newTab)
+        let effects = workspacesReduce(state: &state, command: .newTab)
 
         #expect(effects == [.tabs(.checkDirectoryForNewTab(tabID(1, 1)))])
     }

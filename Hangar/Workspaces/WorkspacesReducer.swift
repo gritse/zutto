@@ -316,58 +316,6 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         // about closing it is open.
         return effects + withdrawQuestionAboutWhatIsGone(in: &state)
 
-    case .tabsOfSelectedWorkspace(let action):
-        guard let workspace = state.selectedWorkspace else {
-            return []
-        }
-
-        return reduce(state: &state, action: .tabs(action, in: workspace.id))
-
-    case .newTab:
-        guard let workspace = state.selectedWorkspace else {
-            return addWorkspace(startingIn: nil, in: &state).effects
-        }
-
-        return reduce(state: &state, action: .tabs(.newTab, in: workspace.id))
-
-    case .focusTerminal:
-        return focusTerminalInFront(in: state)
-
-    case .requestCloseFrontmost:
-        guard let workspace = state.selectedWorkspace else {
-            return reduce(state: &state, action: .requestCloseWindow)
-        }
-
-        guard let tab = workspace.selectedTab else {
-            // A workspace with no tabs closes itself. The only one takes the window along.
-            let isOnlyWorkspace = state.workspaces.count == 1
-
-            return reduce(state: &state, action: isOnlyWorkspace ? .requestCloseWindow : .workspace(workspace.id, .closeRequested))
-        }
-
-        return reduce(state: &state, action: .tabs(.requestCloseTab(tab), in: workspace.id))
-
-    case .requestCloseTabsOtherThanSelected:
-        guard let workspace = state.selectedWorkspace, let tab = workspace.selectedTab else {
-            return []
-        }
-
-        return reduce(state: &state, action: .tabs(.requestCloseOtherTabs(tab), in: workspace.id))
-
-    case .requestCloseTabsAfterSelected:
-        guard let workspace = state.selectedWorkspace, let tab = workspace.selectedTab else {
-            return []
-        }
-
-        return reduce(state: &state, action: .tabs(.requestCloseTabsToTheRight(tab), in: workspace.id))
-
-    case .requestCloseSelectedWorkspace:
-        guard let workspace = state.selectedWorkspace else {
-            return []
-        }
-
-        return apply(.closeRequested, toWorkspace: workspace.id, in: &state)
-
     case .requestCloseWindow:
         // Once the app is quitting, the window closes with it and nothing is left to ask.
         guard !state.isQuitting else {

@@ -14,14 +14,13 @@ nonisolated extension WorkspacesAction {
         case .quitRequested(let isSystemShutdown):
             !isSystemShutdown
 
-        case .tabs(let action, _), .tabsOfSelectedWorkspace(let action):
+        case .tabs(let action, _):
             action.isCloseRequest
 
         case .workspace(_, let action):
             action == .closeRequested
 
-        case .requestCloseFrontmost, .requestCloseTabsOtherThanSelected, .requestCloseTabsAfterSelected,
-             .requestCloseSelectedWorkspace, .requestCloseWindow:
+        case .requestCloseWindow:
             true
 
         case .windowAppeared, .windowActivityChanged, .appWillQuit, .layoutLoaded, .layoutLoadFailed,
@@ -29,7 +28,7 @@ nonisolated extension WorkspacesAction {
              .appearanceChanged, .configLoaded, .reloadConfig, .ghosttyImport, .claudeImport, .addWorkspace,
              .closeWorkspace, .selectWorkspace, .selectNextWorkspace, .selectPreviousWorkspace, .moveWorkspaces,
              .toggleSidebar,
-             .setSidebarHidden, .newTab, .focusTerminal, .runningProcessesChecked, .confirmClose, .cancelClose:
+             .setSidebarHidden, .runningProcessesChecked, .confirmClose, .cancelClose:
             false
         }
     }

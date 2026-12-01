@@ -101,38 +101,10 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// An action on the tabs of one workspace.
     case tabs(TabsAction, in: Workspace.ID)
 
-    /// An action on the tabs of the selected workspace, for a command that does not
-    /// name one. Without a selected workspace it does nothing.
-    case tabsOfSelectedWorkspace(TabsAction)
-
-    /// Adds a tab to the selected workspace, starting where its selected tab's shell is.
-    /// Without a selected workspace, adds a workspace.
-    case newTab
-
-    /// Gives keyboard focus to the terminal of the selected tab in the selected workspace,
-    /// for example after a rename field went away.
-    case focusTerminal
-
-    /// Asks to close what is in front, the innermost first: the selected tab of the
-    /// selected workspace, like its close button. In a workspace with no tabs, that
-    /// workspace. When it is the only workspace, or none is selected, the window, which
-    /// quits the app.
-    case requestCloseFrontmost
-
-    /// Asks to close every tab of the selected workspace but its selected one, or the
-    /// tabs after its selected one, for a command that names no tab. Without a selected
-    /// tab they do nothing.
-    case requestCloseTabsOtherThanSelected
-    case requestCloseTabsAfterSelected
-
     // MARK: Closing with something still running
 
     // One question is open at a time. While it is, a request to close anything, or to
     // quit, is ignored.
-
-    /// The person asked to close the selected workspace, with a command that does not
-    /// name one. Without a selected workspace it does nothing.
-    case requestCloseSelectedWorkspace
 
     /// The person asked to close the window, or the window is about to close. Closing
     /// it quits the app, which asks about running processes as it does for any request

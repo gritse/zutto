@@ -127,13 +127,6 @@ nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: 
     case .search(let action, let id):
         return search(action, inTab: id, of: &workspace)
 
-    case .searchInSelectedTab(let action):
-        guard let tab = workspace.selectedTab else {
-            return []
-        }
-
-        return search(action, inTab: tab, of: &workspace)
-
     case .clearScreen:
         guard let tab = workspace.selectedTab else {
             return []

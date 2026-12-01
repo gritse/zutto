@@ -6,7 +6,7 @@
 import SwiftUI
 
 /// The menu item of one command. It shows the command's title, carries the key the
-/// config gives it, and sends the command's action to the window's store. It is greyed
+/// config gives it, and has the window's store do what the command says. It is greyed
 /// out while the command would do nothing.
 struct CommandButton: View {
     let command: AppCommand
@@ -21,7 +21,7 @@ struct CommandButton: View {
 
     var body: some View {
         Button {
-            store?.send(command.action)
+            store?.perform(command)
         } label: {
             Text(command.title)
         }

@@ -209,7 +209,7 @@ struct ClaudeSessionStoreTests {
         listing.sessions[42] = Self.session
 
         store.send(.windowAppeared)
-        store.send(.newTab)
+        store.perform(.newTab)
 
         sessions.foregroundPrograms[tabID(1, 2)] = Self.claude
         sessions.onEvent(tabID(1, 2), .programStatusChanged(.claudeCode()))
@@ -351,7 +351,7 @@ struct ClaudeSessionStoreTests {
         sessions.foregroundPrograms[tabID(1, 1)] = Self.claude
         listing.running = [.sample(42), Self.elsewhere]
 
-        store.send(AppCommand.importClaudeSessions.action)
+        store.perform(.importClaudeSessions)
 
         #expect(store.state.claudeImport == ClaudeImport())
 
@@ -364,7 +364,7 @@ struct ClaudeSessionStoreTests {
         store.send(.windowAppeared)
         listing.error = .notInstalled
 
-        store.send(AppCommand.importClaudeSessions.action)
+        store.perform(.importClaudeSessions)
 
         try await Task.sleep(for: Self.longEnough)
 
@@ -374,7 +374,7 @@ struct ClaudeSessionStoreTests {
     @Test func importStartsAShellInTheSessionsFolderAndEntersTheResumeCommand() async throws {
         store.send(.windowAppeared)
         listing.running = [Self.elsewhere]
-        store.send(AppCommand.importClaudeSessions.action)
+        store.perform(.importClaudeSessions)
 
         try await Task.sleep(for: Self.longEnough)
 
@@ -394,7 +394,7 @@ struct ClaudeSessionStoreTests {
         listing.running = [Self.elsewhere, .sample(8)]
         listing.emptySessions = [RunningClaudeSession.sampleID(8)]
 
-        store.send(AppCommand.importClaudeSessions.action)
+        store.perform(.importClaudeSessions)
 
         try await Task.sleep(for: Self.longEnough)
 
@@ -409,7 +409,7 @@ struct ClaudeSessionStoreTests {
 
         listing.holdsAnswers = true
         listing.running = [Self.elsewhere]
-        store.send(AppCommand.importClaudeSessions.action)
+        store.perform(.importClaudeSessions)
 
         await waitUntil { listing.heldQuestions == 1 }
 
@@ -417,7 +417,7 @@ struct ClaudeSessionStoreTests {
         // when another session runs.
         store.send(.claudeImport(.cancelled))
         listing.running = [.sample(8)]
-        store.send(AppCommand.importClaudeSessions.action)
+        store.perform(.importClaudeSessions)
 
         await waitUntil { listing.heldQuestions == 2 }
 
@@ -431,7 +431,7 @@ struct ClaudeSessionStoreTests {
     @Test func dismissingTheSheetImportsNothing() async throws {
         store.send(.windowAppeared)
         listing.running = [Self.elsewhere]
-        store.send(AppCommand.importClaudeSessions.action)
+        store.perform(.importClaudeSessions)
 
         try await Task.sleep(for: Self.longEnough)
 

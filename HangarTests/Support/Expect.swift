@@ -32,6 +32,36 @@ func expect(
     #expect(effects == expected, sourceLocation: sourceLocation)
 }
 
+/// Applies what choosing a command sends in this state, as its menu item does, and
+/// checks everything it did. A command that would do nothing must change nothing.
+func expect(
+    command: AppCommand,
+    on state: inout WorkspacesState,
+    effects expected: [WorkspacesEffect] = [],
+    sourceLocation: SourceLocation = #_sourceLocation,
+    changes: (inout WorkspacesState) -> Void = { _ in }
+) {
+    var expectedState = state
+
+    changes(&expectedState)
+
+    let effects = workspacesReduce(state: &state, command: command)
+
+    #expect(state == expectedState, sourceLocation: sourceLocation)
+    #expect(effects == expected, sourceLocation: sourceLocation)
+}
+
+/// Applies what choosing a command sends in this state. A command that would do
+/// nothing there sends nothing.
+@discardableResult
+func workspacesReduce(state: inout WorkspacesState, command: AppCommand) -> [WorkspacesEffect] {
+    guard let action = command.action(in: state) else {
+        return []
+    }
+
+    return workspacesReduce(state: &state, action: action)
+}
+
 /// Applies one action to the import of Claude Code sessions and checks everything it did.
 ///
 /// - Parameters:
