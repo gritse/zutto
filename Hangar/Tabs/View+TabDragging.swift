@@ -12,12 +12,18 @@ import SwiftUI
 extension View {
     /// Lets the tabs of a `reorderContainerWhereAvailable` strip be dragged out of it, as
     /// `DraggedTab`s, besides into a new order inside it.
+    ///
+    /// The drag cannot leave Hangar. A drag on macOS goes through the system's drag
+    /// pasteboard, whatever visibility the representation asks for, and the Finder makes a
+    /// file of any data it finds there. So the drag allows no operation outside the app,
+    /// and another app refuses the drop.
     @ViewBuilder
     func tabDragContainerWhereAvailable() -> some View {
         if #available(macOS 27, *) {
             dragContainer(for: DraggedTab.self) { ids in
                 ids.map { DraggedTab(id: $0) }
             }
+            .dragConfiguration(DragConfiguration(operationsOutsideApp: .init(allowCopy: false)))
         } else {
             self
         }
