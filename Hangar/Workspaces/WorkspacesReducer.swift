@@ -137,14 +137,11 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return effects.map(WorkspacesEffect.config)
 
     case .ghosttyImport(let action):
-        var effects = ghosttyImportReduce(phase: &state.ghosttyImport, action: action).map(WorkspacesEffect.ghosttyImport)
+        let result = ghosttyImportReduce(phase: &state.ghosttyImport, action: action)
+        let effects = result.effects.map(WorkspacesEffect.ghosttyImport)
 
         // The settings that were just copied are read at once.
-        if action == .copied {
-            effects.append(.config(.load(isDark: state.isDark)))
-        }
-
-        return effects
+        return result.didCopy ? effects + [.config(.load(isDark: state.isDark))] : effects
 
     case .claudeImport(let action):
         // The import is told about the tabs the window has now, before "Import" adds any.

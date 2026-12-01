@@ -10,9 +10,18 @@ struct GhosttyImportReducerTests {
     /// Applies one action to a phase and returns the phase after it with the effects.
     private func reduce(_ phase: GhosttyImportPhase, _ action: GhosttyImportAction) -> (GhosttyImportPhase, [GhosttyImportEffect]) {
         var phase = phase
-        let effects = ghosttyImportReduce(phase: &phase, action: action)
+        let effects = ghosttyImportReduce(phase: &phase, action: action).effects
 
         return (phase, effects)
+    }
+
+    @Test func onlyTheAnswerThatTheSettingsWereCopiedSaysSo() {
+        var phase = GhosttyImportPhase.idle
+
+        #expect(ghosttyImportReduce(phase: &phase, action: .copied).didCopy)
+        #expect(!ghosttyImportReduce(phase: &phase, action: .checked(isAvailable: true)).didCopy)
+        #expect(!ghosttyImportReduce(phase: &phase, action: .accepted).didCopy)
+        #expect(!ghosttyImportReduce(phase: &phase, action: .failed(message: "no")).didCopy)
     }
 
     @Test func settingsToCopyAreOfferedAndTheOfferIsRememberedAtOnce() {
