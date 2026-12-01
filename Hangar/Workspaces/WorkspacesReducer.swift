@@ -293,28 +293,8 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         return []
 
-    case .renameWorkspace(let id, let name):
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        state.workspaces[id: id]?.name = name.isEmpty ? nil : name
-
-        return []
-
-    case .setWorkspaceIcon(let id, let icon):
-        state.workspaces[id: id]?.icon = icon
-
-        return []
-
-    case .setWorkspaceColor(let id, let color):
-        state.workspaces[id: id]?.color = color
-
-        return []
-
-    case .resetWorkspaceIcon(let id):
-        state.workspaces[id: id]?.icon = nil
-        state.workspaces[id: id]?.color = nil
-
-        return []
+    case .workspace(let id, let action):
+        return apply(action, toWorkspace: id, in: &state)
 
     case .tabs(let action, let id):
         guard let index = state.workspaces.firstIndex(id: id) else {
@@ -351,11 +331,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return reduce(state: &state, action: .tabs(.newTab, in: workspace.id))
 
     case .focusTerminal:
-        guard let workspace = state.selectedWorkspace else {
-            return []
-        }
-
-        return reduce(state: &state, action: .tabs(.focusTerminal, in: workspace.id))
+        return focusTerminalInFront(in: state)
 
     case .requestCloseFrontmost:
         guard let workspace = state.selectedWorkspace else {
@@ -366,7 +342,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
             // A workspace with no tabs closes itself. The only one takes the window along.
             let isOnlyWorkspace = state.workspaces.count == 1
 
-            return reduce(state: &state, action: isOnlyWorkspace ? .requestCloseWindow : .requestCloseWorkspace(workspace.id))
+            return reduce(state: &state, action: isOnlyWorkspace ? .requestCloseWindow : .workspace(workspace.id, .closeRequested))
         }
 
         return reduce(state: &state, action: .tabs(.requestCloseTab(tab), in: workspace.id))
@@ -385,19 +361,12 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         return reduce(state: &state, action: .tabs(.requestCloseTabsToTheRight(tab), in: workspace.id))
 
-    case .requestCloseWorkspace(let id):
-        guard let workspace = state.workspaces[id: id] else {
-            return []
-        }
-
-        return [.checkRunningProcesses(.workspace(id), tabs: workspace.tabs.map(\.id))]
-
     case .requestCloseSelectedWorkspace:
         guard let workspace = state.selectedWorkspace else {
             return []
         }
 
-        return reduce(state: &state, action: .requestCloseWorkspace(workspace.id))
+        return apply(.closeRequested, toWorkspace: workspace.id, in: &state)
 
     case .requestCloseWindow:
         // Once the app is quitting, the window closes with it and nothing is left to ask.
@@ -440,6 +409,59 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         return target == .app ? [.answerQuit(false)] : []
     }
+}
+
+/// What the person did to one workspace, in its row of the sidebar. A workspace that is
+/// gone by then is left alone.
+private nonisolated func apply(
+    _ action: WorkspaceAction,
+    toWorkspace id: Workspace.ID,
+    in state: inout WorkspacesState
+) -> [WorkspacesEffect] {
+    switch action {
+    case .rename(let name):
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        state.workspaces[id: id]?.name = name.isEmpty ? nil : name
+
+        return []
+
+    case .renameEnded:
+        return focusTerminalInFront(in: state)
+
+    case .iconPicked(let icon):
+        state.workspaces[id: id]?.icon = icon
+
+        return []
+
+    case .colorPicked(let color):
+        state.workspaces[id: id]?.color = color
+
+        return []
+
+    case .iconReset:
+        state.workspaces[id: id]?.icon = nil
+        state.workspaces[id: id]?.color = nil
+
+        return []
+
+    case .closeRequested:
+        guard let workspace = state.workspaces[id: id] else {
+            return []
+        }
+
+        return [.checkRunningProcesses(.workspace(id), tabs: workspace.tabs.map(\.id))]
+    }
+}
+
+/// Gives the keyboard to the terminal of the selected tab in the selected workspace,
+/// for example after a rename field went away.
+private nonisolated func focusTerminalInFront(in state: WorkspacesState) -> [WorkspacesEffect] {
+    guard let tab = state.selectedWorkspace?.selectedTab else {
+        return []
+    }
+
+    return [.tabs(.focusTerminal(tab))]
 }
 
 /// Brings back the saved workspaces and asks for a fresh shell for each of their tabs.

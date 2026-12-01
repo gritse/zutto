@@ -24,7 +24,7 @@ struct WorkspaceSidebar: View {
                     isRenaming: $renaming[is: workspace.id],
                     isChoosingIcon: $choosingIcon[is: workspace.id]
                 ) { action in
-                    store.send(action)
+                    store.send(.workspace(workspace.id, action))
                 }
             }
             .reorderableWhereAvailable()
@@ -40,7 +40,7 @@ struct WorkspaceSidebar: View {
                 }
 
                 Button("Close Workspace") {
-                    store.send(.requestCloseWorkspace(id))
+                    store.send(.workspace(id, .closeRequested))
                 }
             }
         } primaryAction: { ids in

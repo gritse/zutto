@@ -17,15 +17,18 @@ nonisolated extension WorkspacesAction {
         case .tabs(let action, _), .tabsOfSelectedWorkspace(let action):
             action.isCloseRequest
 
+        case .workspace(_, let action):
+            action == .closeRequested
+
         case .requestCloseFrontmost, .requestCloseTabsOtherThanSelected, .requestCloseTabsAfterSelected,
-             .requestCloseWorkspace, .requestCloseSelectedWorkspace, .requestCloseWindow:
+             .requestCloseSelectedWorkspace, .requestCloseWindow:
             true
 
         case .windowAppeared, .windowActivityChanged, .appWillQuit, .layoutLoaded, .layoutLoadFailed,
              .layoutLeftAlone, .layoutSaveFailed, .layoutSaved, .layoutSaveDue, .directoriesChecked,
              .appearanceChanged, .configLoaded, .reloadConfig, .ghosttyImport, .claudeImport, .addWorkspace,
              .closeWorkspace, .selectWorkspace, .selectNextWorkspace, .selectPreviousWorkspace, .moveWorkspaces,
-             .renameWorkspace, .setWorkspaceIcon, .setWorkspaceColor, .resetWorkspaceIcon, .toggleSidebar,
+             .toggleSidebar,
              .setSidebarHidden, .newTab, .focusTerminal, .runningProcessesChecked, .confirmClose, .cancelClose:
             false
         }

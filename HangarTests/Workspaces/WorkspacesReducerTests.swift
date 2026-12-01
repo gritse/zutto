@@ -111,7 +111,7 @@ struct WorkspacesReducerTests {
     @Test func addingWorkspaceSkipsTheNumberOfARenamedOne() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        workspacesReduce(state: &state, action: .renameWorkspace(1, "Build server"))
+        workspacesReduce(state: &state, action: .workspace(1, .rename("Build server")))
         workspacesReduce(state: &state, action: .addWorkspace)
 
         #expect(state.workspaces.map(\.title) == ["Workspace 1", "Workspace 2"])
@@ -357,7 +357,7 @@ struct WorkspacesReducerTests {
     @Test func renamingWorkspaceSetsItsNameAndKeepsItsDefaultTitle() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
 
-        let effects = workspacesReduce(state: &state, action: .renameWorkspace(2, "Build server"))
+        let effects = workspacesReduce(state: &state, action: .workspace(2, .rename("Build server")))
 
         #expect(state.workspaces.map { $0.displayName(following: .tab) } == ["Workspace 1", "Build server"])
         #expect(state.workspaces[1].title == "Workspace 2")
@@ -367,7 +367,7 @@ struct WorkspacesReducerTests {
     @Test func renamingWorkspaceTrimsSpaceAroundTheName() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        workspacesReduce(state: &state, action: .renameWorkspace(1, "  Build server \n"))
+        workspacesReduce(state: &state, action: .workspace(1, .rename("  Build server \n")))
 
         #expect(state.workspaces[0].name == "Build server")
     }
@@ -375,8 +375,8 @@ struct WorkspacesReducerTests {
     @Test func renamingWorkspaceToNothingRestoresItsDefaultTitle() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        workspacesReduce(state: &state, action: .renameWorkspace(1, "Build server"))
-        workspacesReduce(state: &state, action: .renameWorkspace(1, "  "))
+        workspacesReduce(state: &state, action: .workspace(1, .rename("Build server")))
+        workspacesReduce(state: &state, action: .workspace(1, .rename("  ")))
 
         #expect(state.workspaces[0].name == nil)
         #expect(state.workspaces[0].displayName(following: .tab) == "Workspace 1")
@@ -390,7 +390,7 @@ struct WorkspacesReducerTests {
     @Test func renamingWorkspaceToWhatItIsCalledAnywayKeepsThatName() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        workspacesReduce(state: &state, action: .renameWorkspace(1, "Workspace 1"))
+        workspacesReduce(state: &state, action: .workspace(1, .rename("Workspace 1")))
         workspacesReduce(state: &state, action: .tabs(.addTab(), in: 1))
 
         // The name is the person's now, and no longer follows the first tab.
@@ -401,7 +401,7 @@ struct WorkspacesReducerTests {
     @Test func renamedWorkspaceKeepsItsNameWhateverItsFirstTabIsCalled() {
         var state = WorkspacesState(workspaces: [.sample(tabs: [1, 2], selected: 1)], selection: 1, createdCount: 1)
 
-        workspacesReduce(state: &state, action: .renameWorkspace(1, "Build server"))
+        workspacesReduce(state: &state, action: .workspace(1, .rename("Build server")))
         workspacesReduce(state: &state, action: .tabs(.renameTab(tabID(1), "Deploy"), in: 1))
         workspacesReduce(state: &state, action: .tabs(.moveTabs([tabID(2)], before: tabID(1)), in: 1))
 
@@ -413,8 +413,8 @@ struct WorkspacesReducerTests {
 
         state.workspaces[0].tabs[0].name = "Deploy"
 
-        workspacesReduce(state: &state, action: .renameWorkspace(1, "Build server"))
-        workspacesReduce(state: &state, action: .renameWorkspace(1, ""))
+        workspacesReduce(state: &state, action: .workspace(1, .rename("Build server")))
+        workspacesReduce(state: &state, action: .workspace(1, .rename("")))
 
         #expect(state.workspaces[0].name == nil)
         #expect(displayName(ofFirstWorkspaceIn: state) == "Deploy")
@@ -451,7 +451,7 @@ struct WorkspacesReducerTests {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
         let before = state
 
-        workspacesReduce(state: &state, action: .renameWorkspace(99, "Build server"))
+        workspacesReduce(state: &state, action: .workspace(99, .rename("Build server")))
 
         #expect(state == before)
     }
@@ -459,7 +459,7 @@ struct WorkspacesReducerTests {
     @Test func namedWorkspaceKeepsItsNameWhenWorkspacesCloseAndMove() {
         var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 1)
 
-        workspacesReduce(state: &state, action: .renameWorkspace(3, "Build server"))
+        workspacesReduce(state: &state, action: .workspace(3, .rename("Build server")))
         workspacesReduce(state: &state, action: .closeWorkspace(1))
         workspacesReduce(state: &state, action: .moveWorkspaces([3], before: 2))
 
@@ -472,7 +472,7 @@ struct WorkspacesReducerTests {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
         let hammer = try #require(WorkspaceIconChoice(symbol: "hammer"))
 
-        expect(.setWorkspaceIcon(2, hammer), on: &state) {
+        expect(.workspace(2, .iconPicked(hammer)), on: &state) {
             $0.workspaces[1].icon = hammer
         }
     }
@@ -482,7 +482,7 @@ struct WorkspacesReducerTests {
 
         state.workspaces[0].icon = try #require(WorkspaceIconChoice(symbol: "hammer"))
 
-        expect(.setWorkspaceColor(1, .purple), on: &state) {
+        expect(.workspace(1, .colorPicked(.purple)), on: &state) {
             $0.workspaces[0].color = .purple
         }
     }
@@ -493,7 +493,7 @@ struct WorkspacesReducerTests {
         state.workspaces[0].icon = try #require(WorkspaceIconChoice(symbol: "hammer"))
         state.workspaces[0].color = .purple
 
-        expect(.setWorkspaceColor(1, nil), on: &state) {
+        expect(.workspace(1, .colorPicked(nil)), on: &state) {
             $0.workspaces[0].color = nil
         }
     }
@@ -504,7 +504,7 @@ struct WorkspacesReducerTests {
         state.workspaces[0].icon = try #require(WorkspaceIconChoice(symbol: "hammer"))
         state.workspaces[0].color = .purple
 
-        expect(.resetWorkspaceIcon(1), on: &state) {
+        expect(.workspace(1, .iconReset), on: &state) {
             $0.workspaces[0].icon = nil
             $0.workspaces[0].color = nil
         }
@@ -514,9 +514,9 @@ struct WorkspacesReducerTests {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
         let hammer = try #require(WorkspaceIconChoice(symbol: "hammer"))
 
-        expect(.setWorkspaceIcon(9, hammer), on: &state)
-        expect(.setWorkspaceColor(9, .red), on: &state)
-        expect(.resetWorkspaceIcon(9), on: &state)
+        expect(.workspace(9, .iconPicked(hammer)), on: &state)
+        expect(.workspace(9, .colorPicked(.red)), on: &state)
+        expect(.workspace(9, .iconReset), on: &state)
     }
 
     // MARK: focusTerminal
@@ -539,6 +539,23 @@ struct WorkspacesReducerTests {
         let effects = workspacesReduce(state: &state, action: .focusTerminal)
 
         #expect(effects.isEmpty)
+    }
+
+    @Test func endOfRenamingAWorkspaceGivesTheKeyboardToTheTerminalInFront() {
+        var state = WorkspacesState(
+            workspaces: [.sample(id: 1, tabs: [1], selected: 1), .sample(id: 2, tabs: [1, 2], selected: 2)],
+            selection: 2,
+            createdCount: 2
+        )
+
+        // The workspace that was renamed is not the one in front.
+        expect(.workspace(1, .renameEnded), on: &state, effects: [.tabs(.focusTerminal(tabID(2, 2)))])
+    }
+
+    @Test func endOfRenamingWithoutATabInFrontDoesNothing() {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        expect(.workspace(1, .renameEnded), on: &state)
     }
 
     // MARK: tabs
@@ -669,7 +686,7 @@ struct WorkspacesReducerTests {
         var state = makeStateWithTwoTabs()
         let before = state
 
-        let effects = workspacesReduce(state: &state, action: .requestCloseWorkspace(1))
+        let effects = workspacesReduce(state: &state, action: .workspace(1, .closeRequested))
 
         #expect(state == before)
         #expect(effects == [.checkRunningProcesses(.workspace(1), tabs: [tabID(1, 1), tabID(1, 2)])])
@@ -678,7 +695,7 @@ struct WorkspacesReducerTests {
     @Test func askingToCloseUnknownWorkspaceDoesNothing() {
         var state = makeStateWithTwoTabs()
 
-        let effects = workspacesReduce(state: &state, action: .requestCloseWorkspace(99))
+        let effects = workspacesReduce(state: &state, action: .workspace(99, .closeRequested))
 
         #expect(effects.isEmpty)
     }
@@ -1181,7 +1198,7 @@ struct WorkspacesReducerTests {
         .requestCloseFrontmost,
         .requestCloseTabsOtherThanSelected,
         .requestCloseTabsAfterSelected,
-        .requestCloseWorkspace(1),
+        .workspace(1, .closeRequested),
         .requestCloseSelectedWorkspace,
         .requestCloseWindow,
     ])
@@ -1208,7 +1225,7 @@ struct WorkspacesReducerTests {
     @Test func askingToCloseAWorkspaceWhileAQuestionIsOpenIsIgnored() {
         var state = makeStateWithAnOpenQuestion()
 
-        expect(.requestCloseWorkspace(2), on: &state)
+        expect(.workspace(2, .closeRequested), on: &state)
         expect(.requestCloseSelectedWorkspace, on: &state)
     }
 

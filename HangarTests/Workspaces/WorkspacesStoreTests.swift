@@ -161,7 +161,7 @@ struct WorkspacesStoreTests {
 
     @Test func layoutStoreIsAskedForExactlyThis() {
         store.send(.windowAppeared)
-        store.send(.renameWorkspace(1, "Notes"))
+        store.send(.workspace(1, .rename("Notes")))
 
         #expect(layouts.calls == [.load, .save(store.state.layout)])
     }
@@ -282,7 +282,7 @@ struct WorkspacesStoreTests {
         store.send(.windowAppeared)
         store.send(.addWorkspace)
 
-        store.send(.requestCloseWorkspace(1))
+        store.send(.workspace(1, .closeRequested))
 
         #expect(store.state.workspaces.map(\.id) == [2])
         #expect(sessions.running == [tabID(2, 1)])
@@ -295,7 +295,7 @@ struct WorkspacesStoreTests {
         sessions.runningProcesses[tabID(1, 2)] = "claude"
         sessions.runningProcesses[tabID(2, 1)] = "vim"
 
-        store.send(.requestCloseWorkspace(1))
+        store.send(.workspace(1, .closeRequested))
 
         #expect(store.state.workspaces.count == 2)
         #expect(store.state.closeConfirmation == CloseConfirmation(target: .workspace(1), processNames: ["claude"]))
@@ -599,7 +599,7 @@ struct WorkspacesStoreTests {
         store.send(.windowAppeared)
         store.send(.addWorkspace)
         store.send(.newTab)
-        store.send(.renameWorkspace(1, "Build server"))
+        store.send(.workspace(1, .rename("Build server")))
         store.send(.tabs(.renameTab(tabID(2, 2), "Deploy"), in: 2))
         store.send(.tabs(.selectTab(tabID(2, 1)), in: 2))
 
@@ -655,7 +655,7 @@ struct WorkspacesStoreTests {
         // The file can be written again, but this launch must not write it.
         layouts.error = nil
         store.send(.newTab)
-        store.send(.renameWorkspace(1, "Notes"))
+        store.send(.workspace(1, .rename("Notes")))
         store.send(.reloadConfig)
         store.send(.appWillQuit)
 
@@ -670,7 +670,7 @@ struct WorkspacesStoreTests {
         store.send(.newTab)
 
         layouts.error = nil
-        store.send(.renameWorkspace(1, "Notes"))
+        store.send(.workspace(1, .rename("Notes")))
 
         #expect(store.state.layoutPhase == .loaded)
         #expect(layouts.layout == store.state.layout)
@@ -695,7 +695,7 @@ struct WorkspacesStoreTests {
 
         store.send(.newTab)
         store.send(.addWorkspace)
-        store.send(.renameWorkspace(2, "Notes"))
+        store.send(.workspace(2, .rename("Notes")))
         store.send(.tabs(.selectTab(tabID(1, 1)), in: 1))
 
         #expect(layouts.saveCount == 0)
@@ -783,7 +783,7 @@ struct WorkspacesStoreTests {
         sessions.directories[tabID(1, 1)] = "/Users/me/src"
 
         // Any change to the layout saves it, and with it the directories.
-        store.send(.renameWorkspace(1, "Notes"))
+        store.send(.workspace(1, .rename("Notes")))
 
         #expect(store.state.directory(of: tabID(1, 1)) == "/Users/me/src")
         #expect(layouts.layout?.workspaces[0].tabs.map(\.directory) == ["/Users/me/src"])
@@ -1070,7 +1070,7 @@ struct WorkspacesStoreTests {
     @Test func renamingGoesIntoTheState() {
         store.send(.windowAppeared)
 
-        store.send(.renameWorkspace(1, "Build server"))
+        store.send(.workspace(1, .rename("Build server")))
         store.send(.tabs(.renameTab(tabID(1, 1), "Deploy"), in: 1))
 
         #expect(store.state.workspaces[0].displayName(following: .tab) == "Build server")

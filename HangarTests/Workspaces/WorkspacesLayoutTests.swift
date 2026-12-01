@@ -248,7 +248,7 @@ struct WorkspacesLayoutTests {
         .closeWorkspace(2),
         .selectWorkspace(2),
         .moveWorkspaces([5], before: 2),
-        .renameWorkspace(5, "Notes"),
+        .workspace(5, .rename("Notes")),
         .selectPreviousWorkspace,
         .toggleSidebar,
         .setSidebarHidden(true),
@@ -282,7 +282,7 @@ struct WorkspacesLayoutTests {
         .newTab,
         .configLoaded(Config()),
         .focusTerminal,
-        .requestCloseWorkspace(2),
+        .workspace(2, .closeRequested),
         .runningProcessesChecked(target: .workspace(2), processNames: ["claude"]),
     ])
     func whatLeavesTheLayoutAloneStartsNoSave(action: WorkspacesAction) {
@@ -378,7 +378,7 @@ struct WorkspacesLayoutTests {
 
         state.layoutPhase = .failed(message: "disk full")
 
-        let effects = workspacesReduce(state: &state, action: .renameWorkspace(5, "Notes"))
+        let effects = workspacesReduce(state: &state, action: .workspace(5, .rename("Notes")))
 
         #expect(effects == [.scheduleLayoutSave])
     }
@@ -410,7 +410,7 @@ struct WorkspacesLayoutTests {
 
         state.layoutPhase = .suspended(message: "newer")
 
-        let effects = workspacesReduce(state: &state, action: .renameWorkspace(5, "Notes"))
+        let effects = workspacesReduce(state: &state, action: .workspace(5, .rename("Notes")))
 
         #expect(effects.isEmpty)
     }
@@ -598,8 +598,8 @@ struct WorkspacesLayoutTests {
     }
 
     @Test(arguments: [
-        WorkspacesAction.setWorkspaceColor(5, .red),
-        .resetWorkspaceIcon(2),
+        WorkspacesAction.workspace(5, .colorPicked(.red)),
+        .workspace(2, .iconReset),
     ])
     func changeToAnIconOrColorSchedulesASave(action: WorkspacesAction) {
         var state = makeRestoredState()
@@ -615,7 +615,7 @@ struct WorkspacesLayoutTests {
         var state = makeRestoredState()
         let hammer = try #require(WorkspaceIconChoice(symbol: "hammer"))
 
-        let effects = workspacesReduce(state: &state, action: .setWorkspaceIcon(5, hammer))
+        let effects = workspacesReduce(state: &state, action: .workspace(5, .iconPicked(hammer)))
 
         #expect(effects == [.scheduleLayoutSave])
     }

@@ -71,6 +71,8 @@ A computed property in a view that needs more than one line belongs on the State
 - One responsibility per view. A `body` of around 40 lines is the smell threshold.
 - A subview is self-sustained: inputs arrive through `init` parameters, `@Binding` or `@Environment`. It does not reach into a parent's store or globals.
 - Leaf components (row, empty state, error banner) take plain models and closures, not stores, so they are reusable and easy to preview.
+- A leaf that reports one or two things takes a closure for each (`RenamePopover(commit:)`). A leaf that reports more takes one `send` closure for an action type of its own, scoped to what it shows: `WorkspaceRow` takes `(WorkspaceAction) -> Void`. It never takes the window's action, with which it could send what is not about its row. The view that holds the store wraps it: `store.send(.workspace(workspace.id, $0))`.
+- A leaf says what happened (`.renameEnded`), and the reducer decides what follows from it (the keyboard goes back to the terminal).
 - Every view has a `#Preview` that needs no system access: it starts no shell and reads no file. A view that hosts a real terminal gets its preview through a fake.
 
 ## 5. Files

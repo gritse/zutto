@@ -84,19 +84,9 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// Moves workspaces in front of another one, or to the end when `before` is `nil`.
     case moveWorkspaces([Workspace.ID], before: Workspace.ID?)
 
-    /// The person named the workspace. An empty name turns it back into an unnamed
-    /// workspace, which is called after its first tab.
-    case renameWorkspace(Workspace.ID, String)
-
-    /// The person chose an icon for the workspace.
-    case setWorkspaceIcon(Workspace.ID, WorkspaceIconChoice)
-
-    /// The person chose a colour for the workspace's icon, or with `nil` the sidebar's own.
-    case setWorkspaceColor(Workspace.ID, WorkspaceColor?)
-
-    /// The person gave the workspace back its default icon: the terminal, in the
-    /// sidebar's own colour.
-    case resetWorkspaceIcon(Workspace.ID)
+    /// The person did something to one workspace, in its row of the sidebar: named it,
+    /// gave it an icon or a colour, or asked to close it.
+    case workspace(Workspace.ID, WorkspaceAction)
 
     // MARK: Sidebar
 
@@ -139,10 +129,6 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
 
     // One question is open at a time. While it is, a request to close anything, or to
     // quit, is ignored.
-
-    /// The person asked to close the workspace. If one of its tabs is running a process,
-    /// that is confirmed first.
-    case requestCloseWorkspace(Workspace.ID)
 
     /// The person asked to close the selected workspace, with a command that does not
     /// name one. Without a selected workspace it does nothing.

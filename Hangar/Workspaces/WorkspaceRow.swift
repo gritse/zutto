@@ -24,7 +24,7 @@ struct WorkspaceRow: View {
 
     /// Takes what the person does to the workspace: a new name, an icon, a colour, a
     /// request to close it.
-    let send: (WorkspacesAction) -> Void
+    let send: (WorkspaceAction) -> Void
 
     /// How much taller the row is than a plain sidebar row, to make it an easier target.
     private static let extraHeight: CGFloat = 6
@@ -41,9 +41,9 @@ struct WorkspaceRow: View {
                     WorkspaceIconPopover(
                         icon: workspace.icon,
                         color: workspace.color,
-                        chooseIcon: { send(.setWorkspaceIcon(workspace.id, $0)) },
-                        chooseColor: { send(.setWorkspaceColor(workspace.id, $0)) },
-                        reset: { send(.resetWorkspaceIcon(workspace.id)) }
+                        chooseIcon: { send(.iconPicked($0)) },
+                        chooseColor: { send(.colorPicked($0)) },
+                        reset: { send(.iconReset) }
                     )
                 }
         }
@@ -53,18 +53,17 @@ struct WorkspaceRow: View {
         .badge(workspace.needsInputCount.map { Text($0, format: .number).bold() })
         // Anywhere on the row's highlight, not only over what the row shows.
         .onRowMiddleClick {
-            send(.requestCloseWorkspace(workspace.id))
+            send(.closeRequested)
         }
         .popover(isPresented: $isRenaming, arrowEdge: .trailing) {
             RenamePopover(
                 text: workspace.name ?? "",
                 placeholder: workspace.automaticName(following: workspaceTitle)
             ) {
-                send(.renameWorkspace(workspace.id, $0))
+                send(.rename($0))
             }
-            // The keyboard goes back to the terminal, however the renaming ended.
             .onDisappear {
-                send(.focusTerminal)
+                send(.renameEnded)
             }
         }
     }

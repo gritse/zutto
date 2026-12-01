@@ -56,7 +56,7 @@ struct WorkspacesSettingsTests {
 
         state.layoutPhase = .off
 
-        let effects = workspacesReduce(state: &state, action: .renameWorkspace(1, "Notes"))
+        let effects = workspacesReduce(state: &state, action: .workspace(1, .rename("Notes")))
 
         #expect(effects.isEmpty)
     }
