@@ -32,7 +32,7 @@ struct WorkspacesSettingsTests {
             createdCount: 1
         )
 
-        workspacesReduce(state: &state, action: .layoutLoaded(layout))
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
 
         return state
     }
@@ -141,7 +141,7 @@ struct WorkspacesSettingsTests {
             createdCount: 1
         )
 
-        let effects = workspacesReduce(state: &state, action: .layoutLoaded(layout))
+        let effects = workspacesReduce(state: &state, action: .layout(.loaded(layout)))
 
         return (state, effects)
     }
@@ -236,7 +236,7 @@ struct WorkspacesSettingsTests {
         let effects = workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1, 1), .commandEntered(directory: "/tmp")), in: 1))
 
         #expect(state.workspaces[0].tabs[0].directory == "/tmp")
-        #expect(effects == [.scheduleLayoutSave])
+        #expect(effects == [.layout(.scheduleSave)])
     }
 
     @Test func sameDirectoryAfterACommandStartsNoSave() {

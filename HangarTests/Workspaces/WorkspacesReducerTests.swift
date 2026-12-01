@@ -15,7 +15,7 @@ struct WorkspacesReducerTests {
         let effects = workspacesReduce(state: &state, action: .windowAppeared)
 
         #expect(state == WorkspacesState())
-        #expect(effects == [.loadLayout, .ghosttyImport(.check)])
+        #expect(effects == [.layout(.load), .ghosttyImport(.check)])
     }
 
     @Test func windowAppearingAgainChangesNothing() {

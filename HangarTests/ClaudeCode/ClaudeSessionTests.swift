@@ -43,7 +43,7 @@ struct ClaudeSessionTests {
         )
 
         var state = WorkspacesState()
-        let effects = workspacesReduce(state: &state, action: .layoutLoaded(layout))
+        let effects = workspacesReduce(state: &state, action: .layout(.loaded(layout)))
 
         return (state, effects)
     }
@@ -227,7 +227,7 @@ struct ClaudeSessionTests {
         expect(
             .tabs(.claudeSessionFound(tabID(1, 1), Self.session), in: 1),
             on: &state,
-            effects: [.scheduleLayoutSave]
+            effects: [.layout(.scheduleSave)]
         ) {
             $0.workspaces[0].tabs[0].claudeSession = Self.session
         }

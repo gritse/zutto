@@ -190,6 +190,6 @@ struct ClaudeImportWindowTests {
 
         let effects = workspacesReduce(state: &state, action: .claudeImport(.confirmed))
 
-        #expect(effects.last == .scheduleLayoutSave)
+        #expect(effects.last == .layout(.scheduleSave))
     }
 }

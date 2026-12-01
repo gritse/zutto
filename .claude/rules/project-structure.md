@@ -50,8 +50,10 @@ Hangar/
 │                   effect, reducer, the importer protocol, file importer, fake, the alerts
 ├── Search/         finding text in a tab's terminal: the search of a tab, its reducer, the find bar
 ├── Layout/         what is kept between launches: the saved types and their mapping to the state,
-│                   the store protocol, file store, fake, and what decides when a layout
-│                   that changed is saved: the protocol, the delayed save, fake
+│                   where the window is with reading and saving (phase, action, effect,
+│                   reducer, what it hands the window to do), the handler that carries the
+│                   effects out, the store protocol, file store, fake, and what decides
+│                   when a layout that changed is saved: the protocol, the delayed save, fake
 ├── Renaming/       the rename popover shared by workspaces and tabs
 └── Helpers/        what belongs to no feature: extensions of standard types, the debouncer, the throttle,
                     the drag-to-reorder wrappers, MiddleClick/, middle-button clicks for SwiftUI views,

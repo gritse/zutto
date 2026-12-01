@@ -20,14 +20,12 @@ final class WorkspacesStore {
 
     private let sessions: any TerminalSessionManaging
     private let configLoader: any ConfigLoading
-    private let layoutStore: any LayoutStoring
-    private let layoutSaves: any LayoutSaveScheduling
+    private let layout: LayoutHandler
     private let sounds: AttentionSounds
     private let closing: ClosingHandler
     private let ghosttyImporter: any GhosttyConfigImporting
     private let claudeSessions: ClaudeSessionTracker
     private let claudeImports: ClaudeImportLister
-    private let layoutLogger = Logger(subsystem: "com.secfolder.Hangar", category: "Layout")
     private let ghosttyImportLogger = Logger(subsystem: "com.secfolder.Hangar", category: "GhosttyImport")
 
     /// Creating a store starts nothing: the window brings its workspaces back when it appears.
@@ -65,8 +63,7 @@ final class WorkspacesStore {
     ) {
         self.sessions = sessions
         self.configLoader = configLoader
-        self.layoutStore = layoutStore
-        self.layoutSaves = layoutSaves
+        layout = LayoutHandler(store: layoutStore, saves: layoutSaves, currentDirectory: sessions.currentDirectory(in:))
         self.sounds = AttentionSounds(player: sounds)
         closing = ClosingHandler(questions: closeQuestions, app: app, runningProcess: sessions.runningProcess(in:))
         self.ghosttyImporter = ghosttyImporter
@@ -85,6 +82,10 @@ final class WorkspacesStore {
 
         closing.onAction = { [weak self] action in
             self?.send(.closing(action))
+        }
+
+        layout.onAction = { [weak self] action in
+            self?.send(.layout(action))
         }
 
         self.claudeSessions.onAnswer = { [weak self] tab, action in
@@ -197,22 +198,8 @@ final class WorkspacesStore {
         case .closing(let effect):
             closing.execute(effect)
 
-        case .loadLayout:
-            loadLayout()
-
-        case .scheduleLayoutSave:
-            layoutSaves.schedule { [weak self] in
-                self?.send(.layoutSaveDue)
-            }
-
-        case .cancelLayoutSave:
-            layoutSaves.cancel()
-
-        case .checkDirectories(let tabs):
-            send(.directoriesChecked(directories(of: tabs)))
-
-        case .saveLayout(let layout):
-            save(layout)
+        case .layout(let effect):
+            layout.execute(effect)
 
         case .ghosttyImport(.check):
             send(.ghosttyImport(.checked(isAvailable: ghosttyImporter.isAvailable)))
@@ -240,35 +227,6 @@ final class WorkspacesStore {
         }
     }
 
-    private func loadLayout() {
-        do {
-            let layout = try layoutStore.load()
-
-            send(.layoutLoaded(layout))
-        } catch {
-            layoutLogger.error("\(error.message, privacy: .public)")
-
-            // A layout that must be left alone stops the saving. A damaged one was
-            // moved out of the way, so the window starts a new one and saves it.
-            if case .inaccessible = error {
-                send(.layoutLeftAlone(message: error.message))
-            } else {
-                send(.layoutLoadFailed(message: error.message))
-            }
-        }
-    }
-
-    private func save(_ layout: SavedLayout) {
-        do {
-            try layoutStore.save(layout)
-
-            send(.layoutSaved)
-        } catch {
-            layoutLogger.error("\(error.message, privacy: .public)")
-            send(.layoutSaveFailed(message: error.message))
-        }
-    }
-
     private func copyGhosttySettings() {
         do {
             try ghosttyImporter.copy()
@@ -278,16 +236,5 @@ final class WorkspacesStore {
             ghosttyImportLogger.error("\(error.message, privacy: .public)")
             send(.ghosttyImport(.failed(message: error.message)))
         }
-    }
-
-    /// Where the shell of each tab is, for the tabs whose shell can tell.
-    private func directories(of tabs: [WorkspaceTab.ID]) -> [WorkspaceTab.ID: String] {
-        var directories: [WorkspaceTab.ID: String] = [:]
-
-        for tab in tabs {
-            directories[tab] = sessions.currentDirectory(in: tab)
-        }
-
-        return directories
     }
 }

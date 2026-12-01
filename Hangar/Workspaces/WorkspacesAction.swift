@@ -20,30 +20,9 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
 
     // MARK: Saved layout
 
-    /// The saved layout was read. Its workspaces and tabs come back, each tab with a
-    /// fresh shell. With nothing saved, the window gets its first workspace.
-    case layoutLoaded(SavedLayout?)
-
-    /// The saved layout could not be read. The window starts with its first workspace.
-    case layoutLoadFailed(message: String)
-
-    /// There is a saved layout that this launch must leave alone. The window starts with
-    /// its first workspace and saves nothing, so the layout is still there the next time.
-    case layoutLeftAlone(message: String)
-
-    /// A change to the layout could not be saved.
-    case layoutSaveFailed(message: String)
-
-    /// The layout was saved. A failure before it is over.
-    case layoutSaved
-
-    /// The wait after the last change to the layout is over: it is time to save. The
-    /// save starts with the question where every shell is.
-    case layoutSaveDue
-
-    /// The answer to "where is every shell?", asked before each save: the directory of
-    /// each tab whose shell could tell. The layout is saved with them.
-    case directoriesChecked([WorkspaceTab.ID: String])
+    /// Something happened to the layout that is kept between launches: it was read, a
+    /// save is due, or a save was made.
+    case layout(LayoutAction)
 
     // MARK: Settings
 

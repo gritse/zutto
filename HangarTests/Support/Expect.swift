@@ -91,6 +91,33 @@ func expect(
     #expect(result.toClose == expectedTarget, sourceLocation: sourceLocation)
 }
 
+/// Applies one action to where the window is with its saved layout, and checks
+/// everything it did.
+///
+/// - Parameters:
+///   - tabs: Every tab of the window.
+///   - effects: Every effect the action must return, in order.
+///   - step: What the action must hand to the window to do. Left out, it must hand
+///     over nothing.
+///   - phase: The phase expected after the action. Left out, the action must leave
+///     the phase as it is.
+func expect(
+    _ action: LayoutAction,
+    on phase: inout LayoutPhase,
+    tabs: [WorkspaceTab.ID] = [],
+    effects expected: [LayoutEffect] = [],
+    step expectedStep: LayoutStep? = nil,
+    phase expectedPhase: LayoutPhase? = nil,
+    sourceLocation: SourceLocation = #_sourceLocation
+) {
+    let phaseBefore = phase
+    let result = layoutReduce(phase: &phase, tabs: tabs, action: action)
+
+    #expect(phase == expectedPhase ?? phaseBefore, sourceLocation: sourceLocation)
+    #expect(result.effects == expected, sourceLocation: sourceLocation)
+    #expect(result.step == expectedStep, sourceLocation: sourceLocation)
+}
+
 /// Applies one action to the import of Claude Code sessions and checks everything it did.
 ///
 /// - Parameters:

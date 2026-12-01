@@ -14,9 +14,7 @@ import Foundation
 ///
 /// Whatever the action changed in the layout is saved a moment later, once the layout of
 /// the last launch has been brought back and until the app quits: the action asks for a
-/// save to be scheduled, and several changes in quick succession end in one save. When
-/// the save is due it takes two steps: first the question where every shell is, then,
-/// with the answer, the save itself. Quitting saves at once.
+/// save to be scheduled. What a save takes is the layout's own: see `layoutReduce`.
 @discardableResult
 nonisolated func workspacesReduce(
     state: inout WorkspacesState,
@@ -35,12 +33,12 @@ nonisolated func workspacesReduce(
     }
 
     // The answer is saved by its own case, and must not schedule another save.
-    if case .directoriesChecked = action {
+    if case .layout(.directoriesChecked) = action {
         return effects
     }
 
     if wasSaving, state.layoutPhase.isSaving, state.layout != layout {
-        effects.append(.scheduleLayoutSave)
+        effects.append(.layout(.scheduleSave))
     }
 
     return effects
@@ -107,96 +105,23 @@ private nonisolated func soundOfTabThatStartedAsking(
 private nonisolated func reduce(state: inout WorkspacesState, action: WorkspacesAction) -> [WorkspacesEffect] {
     switch action {
     case .windowAppeared:
+        // Only the first time. Once the window has its content, it finds out whether to
+        // offer Ghostty's settings.
         guard state.layoutPhase == .idle else {
             return []
         }
 
-        // Once the window has its content, it finds out whether to offer Ghostty's settings.
-        guard state.config.savesWindowState else {
-            state.layoutPhase = .off
+        let result = beginLayout(phase: &state.layoutPhase, keepingLayout: state.config.savesWindowState)
 
-            return addWorkspace(startingIn: nil, in: &state).effects + [.ghosttyImport(.check)]
-        }
-
-        return [.loadLayout, .ghosttyImport(.check)]
+        return follow(result, in: &state) + [.ghosttyImport(.check)]
 
     case .appWillQuit:
-        guard state.layoutPhase.isSaving else {
-            state.layoutPhase = .closed
+        return endLayout(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id)).map(WorkspacesEffect.layout)
 
-            return []
-        }
+    case .layout(let action):
+        let result = layoutReduce(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id), action: action)
 
-        state.layoutPhase = .closing
-
-        // The last save is made now, and a save that was waiting is not made after it.
-        return [.cancelLayoutSave, .checkDirectories(state.allTabs.map(\.id))]
-
-    case .layoutSaveDue:
-        guard state.layoutPhase.isSaving else {
-            return []
-        }
-
-        return [.checkDirectories(state.allTabs.map(\.id))]
-
-    case .layoutLoaded(let layout):
-        guard state.layoutPhase == .idle else {
-            return []
-        }
-
-        state.layoutPhase = .loaded
-
-        return restore(layout, in: &state)
-
-    case .layoutLoadFailed(let message):
-        guard state.layoutPhase == .idle else {
-            return []
-        }
-
-        state.layoutPhase = .failed(message: message)
-
-        return addWorkspace(startingIn: nil, in: &state).effects
-
-    case .layoutLeftAlone(let message):
-        guard state.layoutPhase == .idle else {
-            return []
-        }
-
-        state.layoutPhase = .suspended(message: message)
-
-        return addWorkspace(startingIn: nil, in: &state).effects
-
-    case .layoutSaved:
-        if case .failed = state.layoutPhase {
-            state.layoutPhase = .loaded
-        }
-
-        return []
-
-    case .layoutSaveFailed(let message):
-        guard state.layoutPhase.isSaving else {
-            return []
-        }
-
-        state.layoutPhase = .failed(message: message)
-
-        return []
-
-    case .directoriesChecked(let directories):
-        switch state.layoutPhase {
-        case .idle, .off, .suspended, .closed:
-            return []
-
-        case .closing:
-            state.layoutPhase = .closed
-
-        case .loaded, .failed:
-            break
-        }
-
-        setDirectories(directories, in: &state)
-
-        return [.saveLayout(state.layout)]
+        return follow(result, in: &state)
 
     case .windowActivityChanged(let isActive):
         state.isWindowActive = isActive
@@ -356,6 +281,32 @@ private nonisolated func focusTerminalInFront(in state: WorkspacesState) -> [Wor
     return [.tabs(.focusTerminal(tab))]
 }
 
+/// Carries the layout's effects, and does to the workspaces what the layout's reducer
+/// handed back: it knows where the window is with reading and saving, and the
+/// workspaces are the window's.
+private nonisolated func follow(
+    _ result: (effects: [LayoutEffect], step: LayoutStep?),
+    in state: inout WorkspacesState
+) -> [WorkspacesEffect] {
+    let effects = result.effects.map(WorkspacesEffect.layout)
+
+    switch result.step {
+    case .restore(let layout):
+        return effects + restore(layout, in: &state)
+
+    case .startEmpty:
+        return effects + addWorkspace(startingIn: nil, in: &state).effects
+
+    case .save(let directories):
+        setDirectories(directories, in: &state)
+
+        return effects + [.layout(.save(state.layout))]
+
+    case nil:
+        return effects
+    }
+}
+
 /// Brings back the saved workspaces and asks for a fresh shell for each of their tabs.
 /// A tab that had a Claude Code session running gets it back in that shell, once it is
 /// known whether the session can be resumed. With no workspace saved, the window gets
@@ -374,7 +325,9 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
             return effects
         }
 
-        return effects + reduce(state: &state, action: .claudeImport(.firstLaunch))
+        let asked = claudeImportReduce(claudeImport: &state.claudeImport, ownTabs: state.allTabs, action: .firstLaunch)
+
+        return effects + asked.effects.map(WorkspacesEffect.claudeImport)
     }
 
     guard !layout.workspaces.isEmpty else {
@@ -460,22 +413,6 @@ private nonisolated func addWorkspaces(
     }
 
     return effects
-}
-
-/// What a change of the "keep the layout" setting does while the app runs. Turning it
-/// off stops the saving; turning it on starts saving what is on screen. Before the
-/// window has appeared, and once the app is quitting, the setting changes nothing.
-private nonisolated func layoutPhase(_ phase: LayoutPhase, keepingLayout: Bool) -> LayoutPhase {
-    switch phase {
-    case .off where keepingLayout:
-        .loaded
-
-    case .loaded where !keepingLayout, .failed where !keepingLayout:
-        .off
-
-    default:
-        phase
-    }
 }
 
 /// Records where each shell is. A tab whose shell could not tell keeps the directory it had.
