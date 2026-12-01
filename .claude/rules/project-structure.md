@@ -30,10 +30,12 @@ Hangar/
 ├── ClaudeImport/   bringing over the Claude Code sessions that run elsewhere: the sheet's state,
 │                   action, effect, reducer, the lister that asks Claude Code and can be
 │                   stopped, what the sheet is presented from, and the views
-├── Closing/        asking before closing a tab or a workspace that is still running something:
-│                   what is closed, the question and its text, the asking protocol, the alert,
-│                   fake, what the app answers to a request to quit, and what quits the
-│                   app: the protocol, the one that asks `NSApplication`, fake
+├── Closing/        asking before closing a tab or a workspace that is still running something,
+│                   and quitting: state, action, effect, reducer, the handler that carries
+│                   the effects out, what is closed, the question and its text, the asking
+│                   protocol, the alert, fake, what the app answers to a request to quit,
+│                   and what quits the app: the protocol, the one that asks
+│                   `NSApplication`, fake
 ├── Commands/       the menu commands, what each sends in the window as it is, the keys they are
 │                   on, and how they reach the window's store
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, what the person does to

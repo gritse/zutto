@@ -62,6 +62,35 @@ func workspacesReduce(state: inout WorkspacesState, command: AppCommand) -> [Wor
     return workspacesReduce(state: &state, action: action)
 }
 
+/// Applies one action to the closing of the window and checks everything it did.
+///
+/// - Parameters:
+///   - tabs: Every tab of the window.
+///   - effects: Every effect the action must return, in order.
+///   - toClose: What the action must hand to the window to close. Left out, it must
+///     hand over nothing.
+///   - changes: Turns the closing before the action into the one expected after it.
+///     Left out, the action must change nothing.
+func expect(
+    _ action: ClosingAction,
+    on closing: inout ClosingState,
+    tabs: [WorkspaceTab.ID] = [],
+    effects expected: [ClosingEffect] = [],
+    toClose expectedTarget: CloseTarget? = nil,
+    sourceLocation: SourceLocation = #_sourceLocation,
+    changes: (inout ClosingState) -> Void = { _ in }
+) {
+    var expectedClosing = closing
+
+    changes(&expectedClosing)
+
+    let result = closingReduce(closing: &closing, tabs: tabs, action: action)
+
+    #expect(closing == expectedClosing, sourceLocation: sourceLocation)
+    #expect(result.effects == expected, sourceLocation: sourceLocation)
+    #expect(result.toClose == expectedTarget, sourceLocation: sourceLocation)
+}
+
 /// Applies one action to the import of Claude Code sessions and checks everything it did.
 ///
 /// - Parameters:

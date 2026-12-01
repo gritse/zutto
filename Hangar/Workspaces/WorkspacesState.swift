@@ -26,12 +26,9 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// A tab that is on screen in a window they are not working in is not being looked at.
     var isWindowActive = true
 
-    /// Set while the window asks whether to close something that is still running a process.
-    var closeConfirmation: CloseConfirmation?
-
-    /// Whether the app is on its way out: nothing was running when it was asked to quit,
-    /// the person said yes, or the Mac is shutting down.
-    var isQuitting = false
+    /// Where the window is with closing: the question that is open, and whether the app
+    /// is on its way out.
+    var closing = ClosingState()
 
     /// Where the window is with the offer to copy the person's Ghostty settings.
     var ghosttyImport = GhosttyImportPhase.idle
@@ -42,24 +39,6 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
 
     /// Whether the layout saved by the last launch has been brought back yet.
     var layoutPhase = LayoutPhase.idle
-
-    /// What the app answers to a request to quit, read right after the request was sent:
-    /// it quits, it is asking the person first, or it carries on because another
-    /// question is open.
-    var quitReply: QuitReply {
-        if isQuitting {
-            return .now
-        }
-
-        return closeConfirmation?.target == .app ? .later : .cancel
-    }
-
-    /// Whether the window may close, read right after a request to close it was sent:
-    /// it may once the app is quitting. Until then the request is a request to quit,
-    /// which asks first when something is still running, and the window stays.
-    var windowMayClose: Bool {
-        isQuitting
-    }
 
     /// The import whose sheet is on screen. On a first launch that also offers Ghostty's
     /// settings, the settings are asked about first, and the sheet waits for the answer.

@@ -245,7 +245,7 @@ struct WorkspacesLayoutTests {
 
     @Test(arguments: [
         WorkspacesAction.addWorkspace,
-        .runningProcessesChecked(target: .workspace(2), processNames: []),
+        .closing(.runningProcessesChecked(target: .workspace(2), processNames: [])),
         .selectWorkspace(2),
         .moveWorkspaces([5], before: 2),
         .workspace(5, .rename("Notes")),
@@ -255,7 +255,7 @@ struct WorkspacesLayoutTests {
         .tabs(.selectNextTab, in: 5),
         .tabs(.newTabDirectoryChecked(nil), in: 2),
         .tabs(.newTabDirectoryChecked("/tmp"), in: 5),
-        .runningProcessesChecked(target: .tab(WorkspaceTab.ID(workspace: 5, number: 1)), processNames: []),
+        .closing(.runningProcessesChecked(target: .tab(WorkspaceTab.ID(workspace: 5, number: 1)), processNames: [])),
         .tabs(.tab(WorkspaceTab.ID(workspace: 5, number: 1), .select), in: 5),
         .tabs(
             .moveTabs([WorkspaceTab.ID(workspace: 5, number: 1)], before: WorkspaceTab.ID(workspace: 5, number: 4)),
@@ -283,7 +283,7 @@ struct WorkspacesLayoutTests {
         .configLoaded(Config()),
         .tabs(.focusTerminal, in: 5),
         .workspace(2, .closeRequested),
-        .runningProcessesChecked(target: .workspace(2), processNames: ["claude"]),
+        .closing(.runningProcessesChecked(target: .workspace(2), processNames: ["claude"])),
     ])
     func whatLeavesTheLayoutAloneStartsNoSave(action: WorkspacesAction) {
         var state = makeRestoredState()
@@ -359,7 +359,7 @@ struct WorkspacesLayoutTests {
 
         state.layoutPhase = .closed
 
-        let effects = workspacesReduce(state: &state, action: .runningProcessesChecked(target: .tab(tabID(5, 1)), processNames: []))
+        let effects = workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: .tab(tabID(5, 1)), processNames: [])))
 
         #expect(effects == [.tabs(.endSession(tabID(5, 1)))])
     }

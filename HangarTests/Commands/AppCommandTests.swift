@@ -62,7 +62,7 @@ struct AppCommandTests {
         (.closeOtherTabs, .tabs(.tab(tabID(2, 2), .closeOthersRequested), in: 2)),
         (.closeTabsToTheRight, .tabs(.tab(tabID(2, 2), .closeToTheRightRequested), in: 2)),
         (.closeWorkspace, .workspace(2, .closeRequested)),
-        (.closeWindow, .requestCloseWindow),
+        (.closeWindow, .closing(.windowCloseRequested)),
         (.toggleSidebar, .toggleSidebar),
         (.clearScreen, .tabs(.clearScreen, in: 2)),
         (.nextTab, .tabs(.selectNextTab, in: 2)),
@@ -102,7 +102,7 @@ struct AppCommandTests {
     @Test func closeTabInTheOnlyWorkspaceWithoutTabsAsksToCloseTheWindow() {
         let window = WorkspacesState(workspaces: [.sample(id: 1)], selection: 1)
 
-        #expect(AppCommand.closeTab.action(in: window) == .requestCloseWindow)
+        #expect(AppCommand.closeTab.action(in: window) == .closing(.windowCloseRequested))
     }
 
     @Test func closeTabWithoutASelectedWorkspaceAsksToCloseTheWindow() {
@@ -110,7 +110,7 @@ struct AppCommandTests {
 
         window.selection = nil
 
-        #expect(AppCommand.closeTab.action(in: window) == .requestCloseWindow)
+        #expect(AppCommand.closeTab.action(in: window) == .closing(.windowCloseRequested))
     }
 
     @Test(arguments: [

@@ -1,0 +1,26 @@
+//
+//  ClosingEffect.swift
+//  Hangar
+//
+
+/// Side effects of closing and quitting.
+nonisolated enum ClosingEffect: Equatable, Sendable {
+    /// Find out which of these tabs' shells are running something, before closing the
+    /// target: a tab or several, a workspace, or the app. The answer comes back as
+    /// `runningProcessesChecked`.
+    case checkRunningProcesses(CloseTarget, tabs: [WorkspaceTab.ID])
+
+    /// Put the question in front of the person: close this although something is
+    /// running? The answer comes back as `confirmed` or `cancelled`.
+    case ask(CloseConfirmation)
+
+    /// Take the open question away: what it was about is gone, or no longer matters.
+    case withdrawQuestion
+
+    /// Ask the app to quit. The request comes back as `quitRequested`, which asks first
+    /// if something is still running.
+    case quit
+
+    /// Tell the app, which is waiting for the person's answer, whether it quits.
+    case answerQuit(Bool)
+}

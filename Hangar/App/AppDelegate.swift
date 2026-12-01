@@ -83,9 +83,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// app quits, or it waits for the person's answer to "Quit Hangar?", or it carries on.
     /// `send` runs the reducer before it returns, so the decision is in the state right after.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        store.send(.quitRequested(isSystemShutdown: NSAppleEventManager.shared().isHandlingSystemShutdown))
+        store.send(.closing(.quitRequested(isSystemShutdown: NSAppleEventManager.shared().isHandlingSystemShutdown)))
 
-        switch store.state.quitReply {
+        switch store.state.closing.quitReply {
         case .now: return .terminateNow
         case .later: return .terminateLater
         case .cancel: return .terminateCancel

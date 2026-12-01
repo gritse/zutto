@@ -120,20 +120,6 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         return [.loadLayout, .ghosttyImport(.check)]
 
-    case .quitRequested(let isSystemShutdown):
-        // Logging out, restarting and shutting down are not held up by a question.
-        guard !isSystemShutdown else {
-            state.isQuitting = true
-
-            return withdrawQuestion(in: &state)
-        }
-
-        guard !state.isQuitting else {
-            return []
-        }
-
-        return askBeforeClosing(.app, tabs: state.allTabs.map(\.id), in: state)
-
     case .appWillQuit:
         guard state.layoutPhase.isSaving else {
             state.layoutPhase = .closed
@@ -296,52 +282,23 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         // The tabs close nothing on a request: the window asks first.
         if let closeRequest {
-            effects += askBeforeClosing(CloseTarget(closeRequest), tabs: closeRequest.tabs, in: state)
+            effects += askBeforeClosing(CloseTarget(closeRequest), tabs: closeRequest.tabs, closing: state.closing)
+                .map(WorkspacesEffect.closing)
         }
 
         return effects
 
-    case .requestCloseWindow:
-        // Once the app is quitting, the window closes with it and nothing is left to ask.
-        // While a question is open, the request is ignored, as every request to close is.
-        guard !state.isQuitting, state.closeConfirmation == nil else {
-            return []
+    case .closing(let action):
+        let result = closingReduce(closing: &state.closing, tabs: state.allTabs.map(\.id), action: action)
+
+        var effects = result.effects.map(WorkspacesEffect.closing)
+
+        // Nothing runs in it, or the person said to close it anyway.
+        if let target = result.toClose {
+            effects += close(target, in: &state)
         }
 
-        return [.quit]
-
-    case .runningProcessesChecked(let target, let processNames):
-        // An answer that comes while another question is open is dropped with its request.
-        guard state.closeConfirmation == nil else {
-            return []
-        }
-
-        guard !processNames.isEmpty else {
-            return close(target, in: &state)
-        }
-
-        let confirmation = CloseConfirmation(target: target, processNames: processNames)
-
-        state.closeConfirmation = confirmation
-
-        return [.askToClose(confirmation)]
-
-    case .confirmClose:
-        guard let target = state.closeConfirmation?.target else {
-            return []
-        }
-
-        state.closeConfirmation = nil
-
-        // The app is waiting for the answer to its own question, and only for that one.
-        return close(target, in: &state) + (target == .app ? [.answerQuit(true)] : [])
-
-    case .cancelClose:
-        let target = state.closeConfirmation?.target
-
-        state.closeConfirmation = nil
-
-        return target == .app ? [.answerQuit(false)] : []
+        return effects
     }
 }
 
@@ -384,25 +341,9 @@ private nonisolated func apply(
             return []
         }
 
-        return askBeforeClosing(.workspace(id), tabs: workspace.tabs.map(\.id), in: state)
+        return askBeforeClosing(.workspace(id), tabs: workspace.tabs.map(\.id), closing: state.closing)
+            .map(WorkspacesEffect.closing)
     }
-}
-
-/// Takes a request to close the target, or to quit: finds out what still runs in it,
-/// so that the person is asked first when something does.
-///
-/// Every request comes through here, whoever made it, and this is where the rule of
-/// one question at a time is kept: while a question is open, a request is ignored.
-private nonisolated func askBeforeClosing(
-    _ target: CloseTarget,
-    tabs: [WorkspaceTab.ID],
-    in state: WorkspacesState
-) -> [WorkspacesEffect] {
-    guard state.closeConfirmation == nil else {
-        return []
-    }
-
-    return [.checkRunningProcesses(target, tabs: tabs)]
 }
 
 /// Gives the keyboard to the terminal of the selected tab in the selected workspace,
@@ -589,6 +530,7 @@ private nonisolated func changeTabs(
 
 /// Closes the target without asking: nothing runs in it, or the person said to close
 /// it anyway. No action does this, so that nothing closes without the question.
+/// Quitting closes nothing here: the app quits itself.
 private nonisolated func close(_ target: CloseTarget, in state: inout WorkspacesState) -> [WorkspacesEffect] {
     switch target {
     case .tab(let tab):
@@ -605,8 +547,6 @@ private nonisolated func close(_ target: CloseTarget, in state: inout Workspaces
         return closeWorkspace(id, in: &state)
 
     case .app:
-        state.isQuitting = true
-
         return []
     }
 }
@@ -621,39 +561,9 @@ private nonisolated func closeWorkspace(_ id: Workspace.ID, in state: inout Work
     return endSessions(of: closed) + withdrawQuestionAboutWhatIsGone(in: &state)
 }
 
-/// Drops an open question about closing a tab, tabs or a workspace that is no longer there,
-/// and takes it off the screen. It can go away on its own while the question is open: a
-/// shell ends and takes its tab along, or the workspace around the tab is closed.
+/// Drops an open question about closing what is no longer in the window.
 private nonisolated func withdrawQuestionAboutWhatIsGone(in state: inout WorkspacesState) -> [WorkspacesEffect] {
-    let isGone: Bool
-
-    switch state.closeConfirmation?.target {
-    case .tab(let tab):
-        isGone = !state.allTabs.contains { $0.id == tab }
-
-    case .tabs(let tabs, _):
-        // Tabs that went away on their own leave the question about the others open.
-        isGone = !state.allTabs.contains { tabs.contains($0.id) }
-
-    case .workspace(let id):
-        isGone = state.workspaces[id: id] == nil
-
-    case .app, nil:
-        isGone = false
-    }
-
-    return isGone ? withdrawQuestion(in: &state) : []
-}
-
-/// Drops the open question, if there is one, and takes it off the screen.
-private nonisolated func withdrawQuestion(in state: inout WorkspacesState) -> [WorkspacesEffect] {
-    guard state.closeConfirmation != nil else {
-        return []
-    }
-
-    state.closeConfirmation = nil
-
-    return [.withdrawCloseQuestion]
+    withdrawQuestion(aboutWhatIsGoneFrom: state.workspaces, closing: &state.closing).map(WorkspacesEffect.closing)
 }
 
 /// The effects that end the session of every tab in the given workspaces.

@@ -27,7 +27,7 @@ nonisolated extension AppCommand {
         case .closeOtherTabs: return tab.map { .tabs(.tab($0, .closeOthersRequested), in: $0.workspace) }
         case .closeTabsToTheRight: return tab.map { .tabs(.tab($0, .closeToTheRightRequested), in: $0.workspace) }
         case .closeWorkspace: return workspace.map { .workspace($0.id, .closeRequested) }
-        case .closeWindow: return .requestCloseWindow
+        case .closeWindow: return .closing(.windowCloseRequested)
         case .toggleSidebar: return .toggleSidebar
         case .clearScreen: return workspace.map { .tabs(.clearScreen, in: $0.id) }
         case .nextTab: return workspace.map { .tabs(.selectNextTab, in: $0.id) }
@@ -56,11 +56,11 @@ nonisolated extension AppCommand {
     /// the window, which quits the app.
     private static func closeFrontmost(in state: WorkspacesState) -> WorkspacesAction {
         guard let workspace = state.selectedWorkspace else {
-            return .requestCloseWindow
+            return .closing(.windowCloseRequested)
         }
 
         guard let tab = workspace.selectedTab else {
-            return state.workspaces.count == 1 ? .requestCloseWindow : .workspace(workspace.id, .closeRequested)
+            return state.workspaces.count == 1 ? .closing(.windowCloseRequested) : .workspace(workspace.id, .closeRequested)
         }
 
         return .tabs(.tab(tab, .closeRequested), in: workspace.id)

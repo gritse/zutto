@@ -17,8 +17,7 @@ final class WorkspacesStore {
     private let layoutStore: any LayoutStoring
     private let layoutSaves: any LayoutSaveScheduling
     private let sounds: AttentionSounds
-    private let closeQuestions: any CloseQuestionAsking
-    private let app: any AppTerminating
+    private let closing: ClosingHandler
     private let ghosttyImporter: any GhosttyConfigImporting
     private let claudeSessions: ClaudeSessionTracker
     private let claudeImports: ClaudeImportLister
@@ -63,8 +62,7 @@ final class WorkspacesStore {
         self.layoutStore = layoutStore
         self.layoutSaves = layoutSaves
         self.sounds = AttentionSounds(player: sounds)
-        self.closeQuestions = closeQuestions
-        self.app = app
+        closing = ClosingHandler(questions: closeQuestions, app: app, runningProcess: sessions.runningProcess(in:))
         self.ghosttyImporter = ghosttyImporter
 
         self.claudeSessions = ClaudeSessionTracker(
@@ -79,8 +77,8 @@ final class WorkspacesStore {
             self?.send(.tabs(.terminal(tab, event), in: tab.workspace))
         }
 
-        closeQuestions.onAnswer = { [weak self] shouldClose in
-            self?.send(shouldClose ? .confirmClose : .cancelClose)
+        closing.onAction = { [weak self] action in
+            self?.send(.closing(action))
         }
 
         self.claudeSessions.onAnswer = { [weak self] tab, action in
@@ -163,20 +161,8 @@ final class WorkspacesStore {
         case .tabs(.checkDirectoryForNewTab(let tab)):
             send(.tabs(.newTabDirectoryChecked(sessions.currentDirectory(in: tab)), in: tab.workspace))
 
-        case .checkRunningProcesses(let target, let tabs):
-            checkRunningProcesses(target, tabs: tabs)
-
-        case .quit:
-            app.quit()
-
-        case .askToClose(let confirmation):
-            closeQuestions.ask(confirmation)
-
-        case .withdrawCloseQuestion:
-            closeQuestions.withdraw()
-
-        case .answerQuit(let shouldQuit):
-            app.answer(shouldQuit)
+        case .closing(let effect):
+            closing.execute(effect)
 
         case .loadLayout:
             loadLayout()
@@ -270,11 +256,5 @@ final class WorkspacesStore {
         }
 
         return directories
-    }
-
-    private func checkRunningProcesses(_ target: CloseTarget, tabs: [WorkspaceTab.ID]) {
-        let processNames = tabs.compactMap { sessions.runningProcess(in: $0) }
-
-        send(.runningProcessesChecked(target: target, processNames: processNames))
     }
 }

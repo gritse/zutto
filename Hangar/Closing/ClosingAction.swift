@@ -1,0 +1,42 @@
+//
+//  ClosingAction.swift
+//  Hangar
+//
+
+/// Everything that can happen to the closing of the window and what is in it, and to
+/// quitting.
+///
+/// A request to close a tab or a workspace is not here: it comes from the tab strip or
+/// the sidebar, as a `TabAction` or a `WorkspaceAction`, and the workspaces reducer
+/// brings it to `askBeforeClosing`. One question is open at a time. While it is, a
+/// request to close anything, or to quit, is ignored.
+nonisolated enum ClosingAction: Equatable, Sendable {
+    // MARK: Requests
+
+    /// The person asked to close the window, or the window is about to close. Closing
+    /// it quits the app, which asks about running processes as it does for any request
+    /// to quit. Once the app is quitting, there is nothing left to ask.
+    ///
+    /// What the window is answered is in the state right after: `windowMayClose`.
+    case windowCloseRequested
+
+    /// The app was asked to quit, by the person or by the system. With something still
+    /// running, the person is asked first, unless the Mac is shutting down, restarting or
+    /// logging the person out: then the app quits without a question.
+    ///
+    /// What the app answers is in the state right after: `quitReply`.
+    case quitRequested(isSystemShutdown: Bool)
+
+    // MARK: Answers
+
+    /// The answer to "what is still running in this?": the names of the processes, or
+    /// none when every shell in the target is idle. With none, the target closes; with
+    /// some, the person is asked. Only the effect that asked sends it.
+    case runningProcessesChecked(target: CloseTarget, processNames: [String])
+
+    /// The person confirmed closing what was asked about.
+    case confirmed
+
+    /// The person decided to keep what was asked about.
+    case cancelled
+}

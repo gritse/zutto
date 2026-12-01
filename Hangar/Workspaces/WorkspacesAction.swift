@@ -14,13 +14,6 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// the front or went behind another.
     case windowActivityChanged(isActive: Bool)
 
-    /// The app was asked to quit, by the person or by the system. With something still
-    /// running, the person is asked first, unless the Mac is shutting down, restarting or
-    /// logging the person out: then the app quits without a question.
-    ///
-    /// What the app answers is in the state right after: `quitReply`.
-    case quitRequested(isSystemShutdown: Bool)
-
     /// The app is about to quit. The layout is saved one last time, at once, and from
     /// then on nothing is, so that whatever still closes on the way out is not forgotten.
     case appWillQuit
@@ -102,24 +95,7 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
 
     // MARK: Closing with something still running
 
-    // One question is open at a time. While it is, a request to close anything, or to
-    // quit, is ignored.
-
-    /// The person asked to close the window, or the window is about to close. Closing
-    /// it quits the app, which asks about running processes as it does for any request
-    /// to quit. Once the app is quitting, there is nothing left to ask.
-    ///
-    /// What the window is answered is in the state right after: `windowMayClose`.
-    case requestCloseWindow
-
-    /// The answer to "what is still running in this?": the names of the processes, or
-    /// none when every shell in the target is idle. With none, the target closes; with
-    /// some, the person is asked.
-    case runningProcessesChecked(target: CloseTarget, processNames: [String])
-
-    /// The person confirmed closing what was asked about.
-    case confirmClose
-
-    /// The person decided to keep what was asked about.
-    case cancelClose
+    /// Something happened to the closing of the window, or to quitting: a request, the
+    /// answer about what still runs, or the person's answer to the question.
+    case closing(ClosingAction)
 }

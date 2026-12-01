@@ -42,7 +42,7 @@ Around these pieces:
 
 - **View** renders `store.state` and calls `store.send(…)`. Local, view-only `@State` is fine for text fields, focus, hover and sheet visibility: nothing another view or the store needs.
 - **Binding to state**: give the store a computed property whose getter reads the state and whose setter sends an action, then bind with `$store.property`. Do not build a `Binding(get:set:)` from closures.
-- **Effect handler**: an object that owns what cannot live in the state, such as terminal views and their processes. The store calls it to execute effects, and it reports results back by sending actions.
+- **Effect handler**: an object that owns what cannot live in the state, such as terminal views and their processes. The store calls it to execute effects, and it reports results back by sending actions. A part of a feature that has effects of its own has a handler of its own, which takes them whole (`closing.execute(effect)`) and reports through one closure that takes the part's action. The store routes, and decides nothing.
 - **Service**: talks to the outside world (files, processes). A protocol with one live implementation and one in-memory fake. It throws on failure and holds no UI state. Effect handlers call services; views and reducers never do.
 - **Model** (`Workspace`): plain `nonisolated` value types (`struct`/`enum`, `Sendable`) that cross layer boundaries.
 
