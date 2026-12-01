@@ -4,13 +4,14 @@
 //
 
 // Parts of the state as properties, so a view can bind to them with `$store.property`.
-// Reading one reads the state; writing one sends an action.
+// Reading one reads its part of the state, and is observed on its own; writing one
+// sends an action.
 
 extension WorkspacesStore {
     /// The selected workspace.
     var selection: Workspace.ID? {
         get {
-            state.selection
+            observed(\.selection, as: \.selection)
         }
         set {
             send(.selectWorkspace(newValue))
@@ -20,18 +21,23 @@ extension WorkspacesStore {
     /// Whether the sidebar is hidden.
     var isSidebarHidden: Bool {
         get {
-            state.isSidebarHidden
+            observed(\.isSidebarHidden, as: \.isSidebarHidden)
         }
         set {
             send(.setSidebarHidden(newValue))
         }
     }
 
-    /// The text in the find bar of a tab. Writing it searches the tab's terminal. For a
-    /// tab without a find bar, and for no tab, it is empty and writing it does nothing.
+    /// The text in the find bar of a tab of the selected workspace, which is the one
+    /// whose find bar is on screen. Writing it searches the tab's terminal. For a tab
+    /// without a find bar, and for no tab, it is empty and writing it does nothing.
     subscript(searchTextOf tab: WorkspaceTab.ID?) -> String {
         get {
-            tab.map(state.searchText(of:)) ?? ""
+            guard let tab else {
+                return ""
+            }
+
+            return selectedWorkspace?.tabs[id: tab]?.search?.text ?? ""
         }
         set {
             if let tab {
@@ -44,7 +50,7 @@ extension WorkspacesStore {
     /// Dismissing the question declines.
     var isOfferingGhosttyImport: Bool {
         get {
-            state.ghosttyImport == .offered
+            observed(\.ghosttyImport, as: \.isOfferingGhosttyImport) == .offered
         }
         set {
             if !newValue {
@@ -57,7 +63,7 @@ extension WorkspacesStore {
     /// puts the failure away.
     var ghosttyImportFailure: String? {
         get {
-            guard case .failed(let message) = state.ghosttyImport else {
+            guard case .failed(let message) = observed(\.ghosttyImport, as: \.ghosttyImportFailure) else {
                 return nil
             }
 
@@ -74,7 +80,7 @@ extension WorkspacesStore {
     /// is on screen. Dismissing the sheet cancels the import.
     var claudeImportSheet: ClaudeImportSheetItem? {
         get {
-            state.claudeImportSheet.map(ClaudeImportSheetItem.init)
+            observed(\.claudeImportSheet, as: \.claudeImportSheet).map(ClaudeImportSheetItem.init)
         }
         set {
             if newValue == nil {

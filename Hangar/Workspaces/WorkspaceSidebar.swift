@@ -17,10 +17,10 @@ struct WorkspaceSidebar: View {
 
     var body: some View {
         List(selection: $store.selection) {
-            ForEach(store.state.workspaces) { workspace in
+            ForEach(store.workspaces) { workspace in
                 WorkspaceRow(
                     workspace: workspace,
-                    workspaceTitle: store.state.config.workspaceTitle,
+                    workspaceTitle: store.config.workspaceTitle,
                     isRenaming: $renaming[is: workspace.id],
                     isChoosingIcon: $choosingIcon[is: workspace.id]
                 ) { action in
@@ -54,7 +54,7 @@ struct WorkspaceSidebar: View {
         // The button that adds a workspace is in the toolbar when the window has one, and
         // at the bottom of the sidebar when it has none, which keeps the title bar slim.
         .toolbar {
-            if store.state.config.showsToolbar {
+            if store.config.showsToolbar {
                 ToolbarItem {
                     Button("New Workspace", systemImage: "plus") {
                         store.send(.addWorkspace)
@@ -63,7 +63,7 @@ struct WorkspaceSidebar: View {
             }
         }
         .safeAreaBar(edge: .bottom, alignment: .leading) {
-            if !store.state.config.showsToolbar {
+            if !store.config.showsToolbar {
                 SidebarNewWorkspaceButton {
                     store.send(.addWorkspace)
                 }

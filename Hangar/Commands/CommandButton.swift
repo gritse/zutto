@@ -25,12 +25,8 @@ struct CommandButton: View {
         } label: {
             Text(command.title)
         }
-        .keyboardShortcut(store?.state.config.keybindings[command]?.keyboardShortcut)
-        .disabled(!isEnabled)
-    }
-
-    private var isEnabled: Bool {
-        store.map { command.isEnabled(in: $0.state) } ?? false
+        .keyboardShortcut(store?.config.keybindings[command]?.keyboardShortcut)
+        .disabled(store?.enabledCommands.contains(command) != true)
     }
 }
 

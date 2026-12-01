@@ -20,15 +20,15 @@ struct WindowView: View {
         NavigationSplitView(columnVisibility: $store.isSidebarHidden.sidebarVisibility) {
             WorkspaceSidebar(store: store)
                 // Without a toolbar the window's title bar stays slim, and ⌘B toggles the sidebar.
-                .toolbar(removing: store.state.config.showsToolbar ? nil : .sidebarToggle)
+                .toolbar(removing: store.config.showsToolbar ? nil : .sidebarToggle)
                 .sidebarStaysThroughWindowResizes()
         } detail: {
-            if let workspace = store.state.selectedWorkspace {
+            if let workspace = store.selectedWorkspace {
                 WorkspaceView(
                     workspace: workspace,
                     terminal: store.selectedTerminal,
-                    config: store.state.config,
-                    showsTabStrip: store.state.showsTabStrip,
+                    config: store.config,
+                    showsTabStrip: store.showsTabStrip,
                     searchText: $store[searchTextOf: workspace.selectedTab]
                 ) { action in
                     store.send(.tabs(action, in: workspace.id))
@@ -37,7 +37,7 @@ struct WindowView: View {
                 ContentUnavailableView("No Workspace Selected", systemImage: "sidebar.left")
             }
         }
-        .toolbarBackgroundVisibility(store.state.config.titlebarStyle.backgroundVisibility, for: .windowToolbar)
+        .toolbarBackgroundVisibility(store.config.titlebarStyle.backgroundVisibility, for: .windowToolbar)
         .focusedSceneValue(\.workspacesStore, store)
         .modifier(
             GhosttyImportAlerts(isOffered: $store.isOfferingGhosttyImport, failure: $store.ghosttyImportFailure) {

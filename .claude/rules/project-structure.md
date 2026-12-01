@@ -14,8 +14,9 @@ Files that belong to one logical group live in a folder named after it, under `H
 Hangar/
 ├── App/            the app itself: entry point, app delegate, and where the app keeps its files
 ├── Window/         the window's root view and the guard that asks before the window closes
-├── Workspaces/     the window's state: model, state, action, effect, reducer, store, what the
-│                   person does to one workspace, sidebar views
+├── Workspaces/     the window's state: model, state, action, effect, reducer, store, the parts
+│                   of the state the views read and bind to, what the person does to one
+│                   workspace, sidebar views
 ├── Attention/      why a tab asks for attention, and its sound: the value, the player protocol,
 │                   system player, fake, what keeps a tab that was just heard quiet, and Sounds/,
 │                   the sound files that come with the app
@@ -35,8 +36,9 @@ Hangar/
 │                   the effects out, what is closed, the question and its text, the asking
 │                   protocol, the alert, fake, and what quits the app and takes the
 │                   window's answer to it: the protocol, the one for `NSApplication`, fake
-├── Commands/       the menu commands, what each sends in the window as it is, the keys they are
-│                   on, and how they reach the window's store
+├── Commands/       the menu commands, what each sends in the window as it is and which of
+│                   them do something there, the keys they are on, and how they reach the
+│                   window's store
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, what the person does to
 │                   one tab, the tabs they asked to close, tab strip views
 ├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the wait for

@@ -6,11 +6,30 @@
 import Observation
 import os
 
-/// Holds the state of one window. Views read `state` and send actions; only the reducer
+/// Holds the state of one window. Views read it and send actions; only the reducer
 /// changes the state, and the store carries out the side effects the reducer returns.
+///
+/// A view reads the part of the state it shows through a property that is observed on
+/// its own, such as `workspaces`, `selectedWorkspace` or `config`: it draws again when
+/// that part changes, and not when another does. Those properties are in the extensions
+/// of the store, each made with `observed(_:as:)`.
 @Observable
 final class WorkspacesStore {
-    private(set) var state = WorkspacesState()
+    /// The state of the window as a whole, for whoever is not a view: a test, the app
+    /// delegate, the closure of a button. A view that read it in its body would draw
+    /// again on every change to any of it.
+    var state: WorkspacesState {
+        access(keyPath: \.state)
+
+        return current
+    }
+
+    /// The state itself. It is read through `state`, or part by part through `observed`.
+    @ObservationIgnored private var current = WorkspacesState()
+
+    /// For every part of the state a property is observed for: tells whoever read the
+    /// property, when the part differs between the state before and after an action.
+    @ObservationIgnored private var tellers: [[AnyKeyPath]: (WorkspacesState, WorkspacesState) -> Void] = [:]
 
     /// The actions that were sent while another one was being taken, in the order they came.
     @ObservationIgnored private var waiting: [WorkspacesAction] = []
@@ -99,11 +118,37 @@ final class WorkspacesStore {
 
     /// The terminal of the selected tab, while its session is running.
     var selectedTerminal: HangarTerminalView? {
-        guard let tab = state.selectedWorkspace?.selectedTab else {
+        guard let tab = selectedWorkspace?.selectedTab else {
             return nil
         }
 
         return sessions.terminal(for: tab)
+    }
+
+    /// Reads a part of the state for a property that is observed on its own. Whoever
+    /// reads the property, as a view does in its body, is told when that part changes,
+    /// and is not told when anything else in the state does.
+    ///
+    /// - Parameters:
+    ///   - part: The part of the state the property is made of.
+    ///   - property: The property that is being read, which is what the reader is
+    ///     told about.
+    func observed<Part: Equatable, Property>(
+        _ part: KeyPath<WorkspacesState, Part>,
+        as property: KeyPath<WorkspacesStore, Property>
+    ) -> Part {
+        // Remembered on the first read, so that no property can be left out of the telling.
+        if tellers[[property, part]] == nil {
+            tellers[[property, part]] = { [unowned self] old, new in
+                if old[keyPath: part] != new[keyPath: part] {
+                    withMutation(keyPath: property) {}
+                }
+            }
+        }
+
+        access(keyPath: property)
+
+        return current[keyPath: part]
     }
 
     /// Takes an action: runs the reducer, then carries out the effects it returned.
@@ -137,15 +182,23 @@ final class WorkspacesStore {
     /// Runs the reducer for one action and carries out its effects.
     ///
     /// The reducer works on a copy, and the state is replaced only when the action
-    /// changed it. Changing the state in place would tell every view that reads it to
-    /// draw again, even after an action that changed nothing, such as a report from a
-    /// terminal that repeats the last one.
+    /// changed it, so that an action that changed nothing, such as a report from a
+    /// terminal that repeats the last one, tells nobody. After one that did, whoever
+    /// read the state as a whole is told, and of the properties that are observed on
+    /// their own, the readers of those whose part of the state changed.
     private func take(_ action: WorkspacesAction) {
-        var reduced = state
+        let old = current
+        var reduced = old
         let effects = workspacesReduce(state: &reduced, action: action)
 
-        if reduced != state {
-            state = reduced
+        if reduced != old {
+            withMutation(keyPath: \.state) {
+                current = reduced
+            }
+
+            for tell in tellers.values {
+                tell(old, reduced)
+            }
         }
 
         for effect in effects {

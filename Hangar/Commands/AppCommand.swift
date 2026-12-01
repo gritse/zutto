@@ -101,6 +101,10 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "navigate_search:previous": .navigateSearch(.previous),
     ]
 
+    /// Every command there is: the ones with a name of their own, and one for each tab
+    /// position.
+    static let all = Set(named.values).union(tabPositions.map(AppCommand.goToTab))
+
     /// What the menu item is called.
     var title: LocalizedStringResource {
         switch self {

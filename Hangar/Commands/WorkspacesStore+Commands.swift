@@ -4,6 +4,12 @@
 //
 
 extension WorkspacesStore {
+    /// The commands that would do something in the window as it is. A menu item reads
+    /// this, and is drawn again when the set changes, not on every change to the window.
+    var enabledCommands: Set<AppCommand> {
+        observed(\.enabledCommands, as: \.enabledCommands)
+    }
+
     /// Does what the command says in the window as it is now, as choosing its menu item
     /// does. A command that would do nothing there sends nothing.
     func perform(_ command: AppCommand) {

@@ -30,7 +30,7 @@ Each feature has these pieces, one per file:
 - **Action** (`WorkspacesAction`): a `nonisolated enum` listing everything that can change the state. That covers what the person does (`addWorkspace`) and what happens outside (a shell exited, a terminal changed its title).
 - **Reducer** (`workspacesReduce(state:action:)`): a `nonisolated` free function taking `inout` state and an action. It is the only place the state changes. It does no side effects: no I/O, no AppKit, no clock, no randomness. New ids come from a counter kept in the state, so the same state and action always give the same result.
 - **Effect** (`WorkspacesEffect`): an enum describing the side effects the reducer wants (start a shell, close the window). The reducer returns `[Effect]`; it never runs them.
-- **Store** (`WorkspacesStore`): an `@Observable final class` with no SwiftUI import. It exposes `private(set) var state` and `send(_:)`. `send` takes one action at a time: it runs the reducer, then executes the returned effects. An action that one of those effects sends does not start in the middle of them: it waits, and is taken when they are done. All of them are taken before the outermost `send` returns, so the new state is readable right away, with everything the effects answered at once.
+- **Store** (`WorkspacesStore`): an `@Observable final class` with no SwiftUI import. It exposes the state, read-only, and `send(_:)`. `send` takes one action at a time: it runs the reducer, then executes the returned effects. An action that one of those effects sends does not start in the middle of them: it waits, and is taken when they are done. All of them are taken before the outermost `send` returns, so the new state is readable right away, with everything the effects answered at once.
 
 A feature that has no side effects yet has no Effect type, and its reducer returns nothing. Add the Effect enum, and the return value, with the first side effect.
 
@@ -40,8 +40,9 @@ No action is a command from the reducer to itself. What one case of a reducer sh
 
 Around these pieces:
 
-- **View** renders `store.state` and calls `store.send(…)`. Local, view-only `@State` is fine for text fields, focus, hover and sheet visibility: nothing another view or the store needs.
-- **Binding to state**: give the store a computed property whose getter reads the state and whose setter sends an action, then bind with `$store.property`. Do not build a `Binding(get:set:)` from closures.
+- **View** renders what the store shows and calls `store.send(…)`. Local, view-only `@State` is fine for text fields, focus, hover and sheet visibility: nothing another view or the store needs.
+- **What a view reads**: not `store.state`. The store is observed property by property, and `state` is one property: a view that reads any of it in `body` draws again on every change to all of it, such as each title a terminal in another workspace reports. The store gives each part the views show as a property of its own (`store.workspaces`, `store.selectedWorkspace`, `store.config`, `store.enabledCommands`), made with `observed(_:as:)` in an extension of the store, and a view reads those. `store.state` is for what is not a view body: tests, the app delegate, the closure of a button.
+- **Binding to state**: give the store a computed property whose getter reads its part of the state with `observed(_:as:)` and whose setter sends an action, then bind with `$store.property`. Do not build a `Binding(get:set:)` from closures.
 - **Effect handler**: an object that owns what cannot live in the state, such as terminal views and their processes. The store calls it to execute effects, and it reports results back by sending actions. A part of a feature that has effects of its own has a handler of its own, which takes them whole (`closing.execute(effect)`) and reports through one closure that takes the part's action. The store routes, and decides nothing.
 - **Service**: talks to the outside world (files, processes). A protocol with one live implementation and one in-memory fake. It throws on failure and holds no UI state. Effect handlers call services; views and reducers never do.
 - **Model** (`Workspace`): plain `nonisolated` value types (`struct`/`enum`, `Sendable`) that cross layer boundaries.
@@ -54,7 +55,7 @@ Dependencies point downward only. A view never spawns a process or reads a file.
   ```swift
   enum Phase { case idle, loading, loaded, failed(message: String) }
   ```
-- Derived values (`selectedWorkspace`, `isEmpty`) are computed properties on the State struct, so views stay free of logic.
+- Derived values (`selectedWorkspace`, `isEmpty`) are computed properties on the State struct, so views stay free of logic. The store's property for one reads it from there (`observed(\.selectedWorkspace, as: \.selectedWorkspace)`).
 - Prefer identity-based collections (`[Workspace]` keyed by `id`) and update by `id`.
 - A store is created once, by whoever its feature lives as long as, and passed down by `init` or `@Environment`. That is the root view of the feature, or the app delegate when the app itself needs the store: the window's store is created there, because quitting has to ask it what is still running. A child view receives either the store or plain models, never both.
 

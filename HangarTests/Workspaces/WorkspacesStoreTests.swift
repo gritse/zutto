@@ -1295,6 +1295,102 @@ struct WorkspacesStoreTests {
         #expect(!wasTold)
     }
 
+    @Test func reportFromATabInAnotherWorkspaceTellsTheSidebarAndNotTheWorkspaceInFront() {
+        store.send(.windowAppeared)
+        store.send(.addWorkspace)
+
+        let toldSelectedWorkspace = isToldOfChange(to: store.selectedWorkspace) {
+            sessions.onEvent(tabID(1, 1), .titleChanged("vim"))
+        }
+
+        let toldWorkspaces = isToldOfChange(to: store.workspaces) {
+            sessions.onEvent(tabID(1, 1), .titleChanged("emacs"))
+        }
+
+        #expect(!toldSelectedWorkspace)
+        #expect(toldWorkspaces)
+    }
+
+    @Test func reportFromATabInTheWorkspaceInFrontTellsWhoReadsThatWorkspace() {
+        store.send(.windowAppeared)
+
+        let wasTold = isToldOfChange(to: store.selectedWorkspace) {
+            sessions.onEvent(tabID(1, 1), .titleChanged("vim"))
+        }
+
+        #expect(wasTold)
+        #expect(store.selectedWorkspace?.tabs[0].title == "vim")
+    }
+
+    @Test func reportFromATabTellsNeitherTheMenuNorWhoReadsTheSettings() {
+        store.send(.windowAppeared)
+
+        let toldMenu = isToldOfChange(to: store.enabledCommands) {
+            sessions.onEvent(tabID(1, 1), .titleChanged("vim"))
+        }
+
+        let toldSettings = isToldOfChange(to: store.config) {
+            sessions.onEvent(tabID(1, 1), .titleChanged("emacs"))
+        }
+
+        #expect(!toldMenu)
+        #expect(!toldSettings)
+    }
+
+    @Test func menuIsToldWhenACommandStartsToDoSomething() {
+        store.send(.windowAppeared)
+
+        #expect(!store.enabledCommands.contains(.nextTab))
+
+        // With a second tab there is a next tab to select.
+        let wasTold = isToldOfChange(to: store.enabledCommands) {
+            store.perform(.newTab)
+        }
+
+        #expect(wasTold)
+        #expect(store.enabledCommands.contains(.nextTab))
+    }
+
+    @Test func eachPartTheViewsReadIsToldOfItsOwnChange() {
+        store.send(.windowAppeared)
+        store.send(.addWorkspace)
+
+        let toldSelection = isToldOfChange(to: store.selection) {
+            store.send(.selectWorkspace(1))
+        }
+
+        let toldSidebar = isToldOfChange(to: store.isSidebarHidden) {
+            store.send(.toggleSidebar)
+        }
+
+        let toldSettings = isToldOfChange(to: store.config) {
+            store.send(.config(.loaded(Config(values: ["font-size": ["20"]]))))
+        }
+
+        let toldTabStrip = isToldOfChange(to: store.showsTabStrip) {
+            store.send(.config(.loaded(Config(values: ["window-show-tab-bar": ["always"]]))))
+        }
+
+        #expect(toldSelection)
+        #expect(toldSidebar)
+        #expect(toldSettings)
+        #expect(toldTabStrip)
+    }
+
+    @Test func partsTheViewsReadAreWhatTheStateSays() {
+        store.send(.windowAppeared)
+        store.send(.addWorkspace)
+        store.perform(.newTab)
+
+        #expect(store.workspaces == store.state.workspaces)
+        #expect(store.selectedWorkspace == store.state.selectedWorkspace)
+        #expect(store.config == store.state.config)
+        #expect(store.showsTabStrip == store.state.showsTabStrip)
+        #expect(store.enabledCommands == store.state.enabledCommands)
+        #expect(store.selection == store.state.selection)
+        #expect(store.isSidebarHidden == store.state.isSidebarHidden)
+    }
+
     // MARK: Selection
 
     @Test func selectionPropertyReadsAndWritesTheState() {

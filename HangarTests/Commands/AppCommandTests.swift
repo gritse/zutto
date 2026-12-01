@@ -138,6 +138,27 @@ struct AppCommandTests {
 
     // MARK: Enabled or greyed out
 
+    @Test func everyCommandThereIsIsCounted() {
+        let named: Set<AppCommand> = [
+            .newTab, .newWorkspace, .closeTab, .closeOtherTabs, .closeTabsToTheRight, .closeWorkspace, .closeWindow,
+            .toggleSidebar, .clearScreen, .nextTab, .previousTab, .lastTab, .nextWorkspace, .previousWorkspace,
+            .reloadConfig, .importClaudeSessions, .startSearch, .endSearch, .searchSelection,
+            .navigateSearch(.next), .navigateSearch(.previous),
+        ]
+
+        #expect(AppCommand.all == named.union(AppCommand.tabPositions.map(AppCommand.goToTab)))
+    }
+
+    @Test func enabledCommandsAreTheOnesThatWouldDoSomething() {
+        let state = makeState(tabs: 2)
+
+        #expect(state.enabledCommands == AppCommand.all.filter { $0.isEnabled(in: state) })
+        #expect(state.enabledCommands.contains(.nextTab))
+        #expect(state.enabledCommands.contains(.goToTab(2)))
+        #expect(!state.enabledCommands.contains(.goToTab(3)))
+        #expect(!state.enabledCommands.contains(.endSearch))
+    }
+
     /// A state with one selected workspace holding this many tabs, the first one selected.
     private func makeState(tabs count: Int) -> WorkspacesState {
         let workspace = Workspace.sample(tabs: Array(1..<count + 1), selected: count > 0 ? 1 : nil)
