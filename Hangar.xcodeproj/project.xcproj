@@ -23,9 +23,16 @@
     {
       "kind": "folder",
       "path": "Hangar",
-      "target-membership": [ "Hangar" ],
+      "target-membership": [
+        "Hangar",
+      ],
       "membership-exceptions": [
-        { "target": "Hangar", "exclusions": [ "Info.plist" ] },
+        {
+          "target": "Hangar",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
       ],
     },
     { "kind": "folder", "path": "HangarTests", "target-membership": [ "HangarTests" ] },
