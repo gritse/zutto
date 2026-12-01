@@ -42,7 +42,8 @@ Hangar/
 ├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the wait for
 │                   a shell's first prompt, the events a terminal reports, the status a program
 │                   reports in it, the terminal view and its SwiftUI host
-├── Config/         terminal settings: the value, the loader protocol, file loader, fake, how
+├── Config/         terminal settings: the value, action, effect and reducer for reading
+│                   them, the loader protocol, file loader, fake, how
 │                   a line of the config and a `theme` setting are read, where the config
 │                   and the themes are in Hangar's folder, and Themes/, the themes that
 │                   come with the app

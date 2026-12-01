@@ -188,7 +188,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func appearanceChangeLoadsTheConfigAndAppliesItToTheTerminals() {
-        store.send(.appearanceChanged(isDark: true))
+        store.send(.config(.appearanceChanged(isDark: true)))
 
         #expect(store.state.config == config)
         #expect(sessions.appliedConfigs == [config])
@@ -201,7 +201,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func closeTabCommandInAnEmptyWorkspaceAmongOthersClosesThatWorkspace() {
-        store.send(.configLoaded(Config(values: ["workspace-close-on-last-tab": ["false"]])))
+        store.send(.config(.loaded(Config(values: ["workspace-close-on-last-tab": ["false"]]))))
         store.send(.windowAppeared)
         store.send(.addWorkspace)
         store.send(.tabs(.tab(tabID(2, 1), .closeRequested), in: 2))
@@ -630,7 +630,7 @@ struct WorkspacesStoreTests {
         layouts.error = nil
         store.perform(.newTab)
         store.send(.workspace(1, .rename("Notes")))
-        store.send(.reloadConfig)
+        store.send(.config(.reloadRequested))
         store.send(.appWillQuit)
 
         #expect(store.state.workspaces.map(\.id) == [1])
@@ -733,7 +733,7 @@ struct WorkspacesStoreTests {
         layoutSaves.holdsSaves = true
 
         store.perform(.newTab)
-        store.send(.configLoaded(Config(values: ["window-save-state": ["never"]])))
+        store.send(.config(.loaded(Config(values: ["window-save-state": ["never"]]))))
 
         layoutSaves.fire()
 
@@ -1088,7 +1088,7 @@ struct WorkspacesStoreTests {
             claudeSessions: FakeClaudeSessionListing()
         )
 
-        store.send(.appearanceChanged(isDark: false))
+        store.send(.config(.appearanceChanged(isDark: false)))
 
         return store
     }
@@ -1162,10 +1162,10 @@ struct WorkspacesStoreTests {
             claudeSessions: FakeClaudeSessionListing()
         )
 
-        store.send(.appearanceChanged(isDark: true))
+        store.send(.config(.appearanceChanged(isDark: true)))
         loader.config = Config(values: ["tab-numbering": ["true"]])
 
-        store.send(.reloadConfig)
+        store.send(.config(.reloadRequested))
 
         #expect(store.state.config.numbersTabs)
         #expect(loader.loadedForDark == [true, true])

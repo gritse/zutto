@@ -76,10 +76,10 @@ struct WorkspacesSettingsTests {
         var state = makeState()
         let never = config("window-save-state", "never")
 
-        let effects = workspacesReduce(state: &state, action: .configLoaded(never))
+        let effects = workspacesReduce(state: &state, action: .config(.loaded(never)))
 
         #expect(state.layoutPhase == .off)
-        #expect(effects == [.applyConfig(never)])
+        #expect(effects == [.config(.apply(never))])
     }
 
     @Test func turningLayoutKeepingOnStartsTheSaving() {
@@ -87,7 +87,7 @@ struct WorkspacesSettingsTests {
 
         state.layoutPhase = .off
 
-        workspacesReduce(state: &state, action: .configLoaded(Config()))
+        workspacesReduce(state: &state, action: .config(.loaded(Config())))
 
         #expect(state.layoutPhase == .loaded)
     }
@@ -98,7 +98,7 @@ struct WorkspacesSettingsTests {
 
         state.layoutPhase = phase
 
-        workspacesReduce(state: &state, action: .configLoaded(config("window-save-state", "never")))
+        workspacesReduce(state: &state, action: .config(.loaded(config("window-save-state", "never"))))
 
         #expect(state.layoutPhase == phase)
     }
@@ -287,7 +287,7 @@ struct WorkspacesSettingsTests {
     @Test func appearanceChangeIsRemembered() {
         var state = WorkspacesState()
 
-        workspacesReduce(state: &state, action: .appearanceChanged(isDark: true))
+        workspacesReduce(state: &state, action: .config(.appearanceChanged(isDark: true)))
 
         #expect(state.isDark)
     }
@@ -299,9 +299,9 @@ struct WorkspacesSettingsTests {
         state.isDark = isDark
 
         let before = state
-        let effects = workspacesReduce(state: &state, action: .reloadConfig)
+        let effects = workspacesReduce(state: &state, action: .config(.reloadRequested))
 
         #expect(state == before)
-        #expect(effects == [.loadConfig(isDark: isDark)])
+        #expect(effects == [.config(.load(isDark: isDark))])
     }
 }

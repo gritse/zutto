@@ -216,10 +216,10 @@ final class WorkspacesStore {
         case .claudeImport(.cancelListing):
             claudeImports.cancel()
 
-        case .loadConfig(let isDark):
-            send(.configLoaded(configLoader.load(isDark: isDark)))
+        case .config(.load(let isDark)):
+            send(.config(.loaded(configLoader.load(isDark: isDark))))
 
-        case .applyConfig(let config):
+        case .config(.apply(let config)):
             sessions.apply(config)
 
         case .playSound(let sound, let tab):

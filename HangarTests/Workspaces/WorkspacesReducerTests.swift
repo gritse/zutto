@@ -36,19 +36,19 @@ struct WorkspacesReducerTests {
     @Test func appearanceChangeAsksForTheSettingsOfThatAppearance() {
         var state = WorkspacesState()
 
-        let effects = workspacesReduce(state: &state, action: .appearanceChanged(isDark: true))
+        let effects = workspacesReduce(state: &state, action: .config(.appearanceChanged(isDark: true)))
 
-        #expect(effects == [.loadConfig(isDark: true)])
+        #expect(effects == [.config(.load(isDark: true))])
     }
 
     @Test func loadedConfigIsStoredAndAppliedToTheTerminals() {
         var state = WorkspacesState()
         let config = Config(values: ["font-size": ["18"]])
 
-        let effects = workspacesReduce(state: &state, action: .configLoaded(config))
+        let effects = workspacesReduce(state: &state, action: .config(.loaded(config)))
 
         #expect(state.config == config)
-        #expect(effects == [.applyConfig(config)])
+        #expect(effects == [.config(.apply(config))])
     }
 
     // MARK: addWorkspace

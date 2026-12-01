@@ -280,7 +280,7 @@ struct WorkspacesLayoutTests {
         .tabs(.goToTab(1), in: 5),
         .tabs(.clearScreen, in: 5),
         .tabs(.newTab, in: 5),
-        .configLoaded(Config()),
+        .config(.loaded(Config())),
         .tabs(.focusTerminal, in: 5),
         .workspace(2, .closeRequested),
         .closing(.runningProcessesChecked(target: .workspace(2), processNames: ["claude"])),
@@ -431,7 +431,7 @@ struct WorkspacesLayoutTests {
 
         state.layoutPhase = .suspended(message: "newer")
 
-        workspacesReduce(state: &state, action: .configLoaded(Config()))
+        workspacesReduce(state: &state, action: .config(.loaded(Config())))
 
         #expect(state.layoutPhase == .suspended(message: "newer"))
     }

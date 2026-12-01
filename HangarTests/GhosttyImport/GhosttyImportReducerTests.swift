@@ -70,7 +70,7 @@ struct GhosttyImportReducerTests {
 
         state.isDark = true
 
-        expect(.ghosttyImport(.copied), on: &state, effects: [.loadConfig(isDark: true)])
+        expect(.ghosttyImport(.copied), on: &state, effects: [.config(.load(isDark: true))])
     }
 
     @Test func windowAsksOnlyOnceItAppearsWhetherThereIsAnythingToOffer() {

@@ -26,15 +26,9 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
 
     // MARK: Settings
 
-    /// The system switched between the light and the dark appearance, or the window
-    /// just learned which one is in use.
-    case appearanceChanged(isDark: Bool)
-
-    /// The settings for the current appearance were read.
-    case configLoaded(Config)
-
-    /// The person asked to read the settings again, after changing the config file.
-    case reloadConfig
+    /// Something happened to the settings: the appearance changed, the person asked to
+    /// read them again, or they were read.
+    case config(ConfigAction)
 
     /// Something happened to the offer to copy the person's Ghostty settings, which is
     /// made once, when the window first appears.

@@ -63,11 +63,11 @@ struct WindowView: View {
         .titlebarDoubleClickFollowsSystemSettings()
         .onAppear {
             // The settings come first, so the first terminal starts with them.
-            store.send(.appearanceChanged(isDark: colorScheme == .dark))
+            store.send(.config(.appearanceChanged(isDark: colorScheme == .dark)))
             store.send(.windowAppeared)
         }
         .onChange(of: colorScheme) { _, colorScheme in
-            store.send(.appearanceChanged(isDark: colorScheme == .dark))
+            store.send(.config(.appearanceChanged(isDark: colorScheme == .dark)))
         }
         .onChange(of: controlActiveState, initial: true) { _, controlActiveState in
             store.send(.windowActivityChanged(isActive: controlActiveState.isWindowActive))

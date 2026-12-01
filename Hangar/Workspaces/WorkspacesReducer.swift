@@ -128,26 +128,20 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         return []
 
-    case .appearanceChanged(let isDark):
-        state.isDark = isDark
+    case .config(let action):
+        let effects = configReduce(config: &state.config, isDark: &state.isDark, action: action)
 
-        return [.loadConfig(isDark: isDark)]
+        // The layout is saved for as long as the settings say so.
+        state.layoutPhase = layoutPhase(state.layoutPhase, keepingLayout: state.config.savesWindowState)
 
-    case .reloadConfig:
-        return [.loadConfig(isDark: state.isDark)]
-
-    case .configLoaded(let config):
-        state.config = config
-        state.layoutPhase = layoutPhase(state.layoutPhase, keepingLayout: config.savesWindowState)
-
-        return [.applyConfig(config)]
+        return effects.map(WorkspacesEffect.config)
 
     case .ghosttyImport(let action):
         var effects = ghosttyImportReduce(phase: &state.ghosttyImport, action: action).map(WorkspacesEffect.ghosttyImport)
 
         // The settings that were just copied are read at once.
         if action == .copied {
-            effects.append(.loadConfig(isDark: state.isDark))
+            effects.append(.config(.load(isDark: state.isDark)))
         }
 
         return effects
