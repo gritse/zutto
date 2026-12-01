@@ -52,7 +52,8 @@ Hangar/
 │                   come with the app
 ├── GhosttyImport/  the offer, made once, to copy the person's Ghostty settings: phase, action,
 │                   effect, reducer, the importer protocol, file importer, fake, the alerts
-├── Search/         finding text in a tab's terminal: the search of a tab, its reducer, the find bar
+├── Search/         finding text in a tab's terminal: the search of a tab, its action, effect and
+│                   reducer, the handler that searches once the typing pauses, the find bar
 ├── Layout/         what is kept between launches: the saved types and their mapping to the state,
 │                   where the window is with reading and saving (phase, action, effect,
 │                   reducer, what it hands the window to do), the handler that carries the

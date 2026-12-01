@@ -40,6 +40,7 @@ final class WorkspacesStore {
     private let sessions: any TerminalSessionManaging
     private let configLoader: any ConfigLoading
     private let layout: LayoutHandler
+    private let search: SearchHandler
     private let sounds: AttentionSounds
     private let closing: ClosingHandler
     private let ghosttyImporter: any GhosttyConfigImporting
@@ -63,6 +64,8 @@ final class WorkspacesStore {
     ///     which sessions run on the Mac.
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
+    ///   - searchDelay: How long after the last keystroke in a find bar the terminal is
+    ///     searched. With `nil` it is searched at once, as tests want it.
     ///
     /// None of the nine has a default, so that no test or preview starts a shell, reaches
     /// the person's real config or layout, makes a sound, shows an alert, quits the app,
@@ -78,11 +81,13 @@ final class WorkspacesStore {
         app: any AppTerminating,
         ghosttyImporter: any GhosttyConfigImporting,
         claudeSessions: any ClaudeSessionListing,
-        claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay
+        claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay,
+        searchDelay: Duration? = SearchHandler.usualDelay
     ) {
         self.sessions = sessions
         self.configLoader = configLoader
         layout = LayoutHandler(store: layoutStore, saves: layoutSaves, currentDirectory: sessions.currentDirectory(in:))
+        search = SearchHandler(sessions: sessions, delay: searchDelay)
         self.sounds = AttentionSounds(player: sounds)
         closing = ClosingHandler(questions: closeQuestions, app: app, runningProcess: sessions.runningProcess(in:))
         self.ghosttyImporter = ghosttyImporter
@@ -105,6 +110,10 @@ final class WorkspacesStore {
 
         layout.onAction = { [weak self] action in
             self?.send(.layout(action))
+        }
+
+        search.onAction = { [weak self] action, tab in
+            self?.send(.tabs(.search(action, in: tab), in: tab.workspace))
         }
 
         self.claudeSessions.onAnswer = { [weak self] tab, action in
@@ -231,16 +240,8 @@ final class WorkspacesStore {
         case .tabs(.clearScreen(let tab)):
             sessions.clear(tab)
 
-        case .tabs(.search(.find(let text, let isCaseSensitive, let direction), let tab)):
-            let matches = sessions.search(for: text, isCaseSensitive: isCaseSensitive, direction, in: tab)
-
-            send(.tabs(.search(.matched(text: text, matches), in: tab), in: tab.workspace))
-
-        case .tabs(.search(.clear, let tab)):
-            sessions.clearSearch(in: tab)
-
-        case .tabs(.search(.readSelection, let tab)):
-            send(.tabs(.search(.selectionRead(sessions.selectedText(in: tab)), in: tab), in: tab.workspace))
+        case .tabs(.search(let effect, let tab)):
+            search.execute(effect, in: tab)
 
         case .tabs(.showExitMessage(let tab, let code)):
             sessions.showExitMessage(in: tab, code: code)

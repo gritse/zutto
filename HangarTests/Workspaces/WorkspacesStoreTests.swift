@@ -30,7 +30,8 @@ struct WorkspacesStoreTests {
             closeQuestions: questions,
             app: app,
             ghosttyImporter: ghostty,
-            claudeSessions: FakeClaudeSessionListing()
+            claudeSessions: FakeClaudeSessionListing(),
+            searchDelay: nil
         )
     }
 
@@ -585,7 +586,8 @@ struct WorkspacesStoreTests {
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
-            claudeSessions: FakeClaudeSessionListing()
+            claudeSessions: FakeClaudeSessionListing(),
+            searchDelay: nil
         )
 
         relaunched.send(.windowAppeared)
@@ -859,7 +861,8 @@ struct WorkspacesStoreTests {
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
-            claudeSessions: FakeClaudeSessionListing()
+            claudeSessions: FakeClaudeSessionListing(),
+            searchDelay: nil
         )
 
         relaunched.send(.windowAppeared)
@@ -1085,7 +1088,8 @@ struct WorkspacesStoreTests {
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
-            claudeSessions: FakeClaudeSessionListing()
+            claudeSessions: FakeClaudeSessionListing(),
+            searchDelay: nil
         )
 
         store.send(.config(.appearanceChanged(isDark: false)))
@@ -1159,7 +1163,8 @@ struct WorkspacesStoreTests {
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
-            claudeSessions: FakeClaudeSessionListing()
+            claudeSessions: FakeClaudeSessionListing(),
+            searchDelay: nil
         )
 
         store.send(.config(.appearanceChanged(isDark: true)))
@@ -1198,7 +1203,8 @@ struct WorkspacesStoreTests {
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
-            claudeSessions: FakeClaudeSessionListing()
+            claudeSessions: FakeClaudeSessionListing(),
+            searchDelay: nil
         )
 
         relaunched.send(.windowAppeared)
@@ -1255,7 +1261,8 @@ struct WorkspacesStoreTests {
             closeQuestions: questions,
             app: app,
             ghosttyImporter: probe,
-            claudeSessions: FakeClaudeSessionListing()
+            claudeSessions: FakeClaudeSessionListing(),
+            searchDelay: nil
         )
 
         probe.whenAsked = {

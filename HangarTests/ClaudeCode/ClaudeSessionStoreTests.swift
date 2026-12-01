@@ -63,7 +63,8 @@ struct ClaudeSessionStoreTests {
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
-            claudeSessions: listing
+            claudeSessions: listing,
+            searchDelay: nil
         )
 
         relaunched.send(.windowAppeared)

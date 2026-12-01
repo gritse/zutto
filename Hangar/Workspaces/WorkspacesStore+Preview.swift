@@ -16,7 +16,8 @@ extension WorkspacesStore {
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
-            claudeSessions: FakeClaudeSessionListing()
+            claudeSessions: FakeClaudeSessionListing(),
+            searchDelay: nil
         )
 
         store.send(.windowAppeared)
