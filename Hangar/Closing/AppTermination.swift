@@ -29,6 +29,9 @@ final class AppTermination: AppTerminating {
 
     private var phase = Phase.idle
 
+    /// Whether the app is about to be asked to quit, from the run loop.
+    private var isQuitPending = false
+
     private let terminate: () -> Void
     private let reply: (Bool) -> Void
 
@@ -43,8 +46,26 @@ final class AppTermination: AppTerminating {
         self.reply = reply
     }
 
+    /// Asks the app to quit, from the run loop, once the action that asked for it is over.
+    ///
+    /// `terminate` does not return while the person is asked whether to quit, and the
+    /// store that sent this takes its next action only when its effects have returned:
+    /// called from here, the person's answer would never be taken. It must not start
+    /// from a task either: that would run it inside a job of the main queue, and
+    /// nothing else on that queue would run while the person is asked.
     func quit() {
-        terminate()
+        guard !isQuitPending else {
+            return
+        }
+
+        isQuitPending = true
+
+        RunLoop.main.perform(inModes: [.common]) { [weak self] in
+            MainActor.assumeIsolated {
+                self?.isQuitPending = false
+                self?.terminate()
+            }
+        }
     }
 
     /// Asks whether the app may quit, for `applicationShouldTerminate`.

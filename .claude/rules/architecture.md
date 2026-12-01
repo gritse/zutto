@@ -30,7 +30,7 @@ Each feature has these pieces, one per file:
 - **Action** (`WorkspacesAction`): a `nonisolated enum` listing everything that can change the state. That covers what the person does (`addWorkspace`) and what happens outside (a shell exited, a terminal changed its title).
 - **Reducer** (`workspacesReduce(state:action:)`): a `nonisolated` free function taking `inout` state and an action. It is the only place the state changes. It does no side effects: no I/O, no AppKit, no clock, no randomness. New ids come from a counter kept in the state, so the same state and action always give the same result.
 - **Effect** (`WorkspacesEffect`): an enum describing the side effects the reducer wants (start a shell, close the window). The reducer returns `[Effect]`; it never runs them.
-- **Store** (`WorkspacesStore`): an `@Observable final class` with no SwiftUI import. It exposes `private(set) var state` and `send(_:)`. `send` runs the reducer before it returns, so the new state is readable right away, and then executes the returned effects.
+- **Store** (`WorkspacesStore`): an `@Observable final class` with no SwiftUI import. It exposes `private(set) var state` and `send(_:)`. `send` takes one action at a time: it runs the reducer, then executes the returned effects. An action that one of those effects sends does not start in the middle of them: it waits, and is taken when they are done. All of them are taken before the outermost `send` returns, so the new state is readable right away, with everything the effects answered at once.
 
 A feature that has no side effects yet has no Effect type, and its reducer returns nothing. Add the Effect enum, and the return value, with the first side effect.
 
@@ -90,6 +90,8 @@ A computed property in a view that needs more than one line belongs on the State
 - `async`/`await` only. Completion-handler and delegate APIs are wrapped inside the service or effect handler, never above it.
 - The project uses `MainActor` default isolation. Stores, effect handlers, services and views run on the main actor. State, actions, models and reducers are `nonisolated`, so tests and any other context can use them.
 - Events from a long-lived source (terminal delegate callbacks, file watching) become actions sent to the store.
+- An effect returns without waiting for an action: the store takes the next action only when the effects of the one before have returned. What blocks until the person answers, such as `NSApp.terminate` or a modal alert, starts from the run loop (`RunLoop.main.perform`), not from the effect and not from a task.
+- Nobody sends an action and then reads the state for an answer that an effect has yet to give. An answer travels as an action or an effect: the app learns whether it may quit from the `answerQuit` effect, not from the state after `send`.
 - No `DispatchQueue`, and no `Task.detached` without a written reason.
 
 ## 7. Errors

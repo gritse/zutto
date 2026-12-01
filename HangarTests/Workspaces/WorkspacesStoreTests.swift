@@ -1217,6 +1217,60 @@ struct WorkspacesStoreTests {
         #expect(store.state.selectedWorkspace?.selectedTab == tabID(1, 1))
     }
 
+    // MARK: One action at a time
+
+    @Test func everythingAnActionSetsOffIsDoneWhenSendReturns() {
+        ghostty.hasSettingsToCopy = true
+
+        // One action, whose effects send three more: the layout that was read, the first
+        // workspace's shell, and whether Ghostty has settings to offer.
+        store.send(.windowAppeared)
+
+        #expect(store.state.layoutPhase == .loaded)
+        #expect(sessions.running == [tabID(1, 1)])
+        #expect(store.state.ghosttyImport == .offered)
+    }
+
+    @Test func quittingHasSavedTheLayoutWhenSendReturns() {
+        store.send(.windowAppeared)
+        store.perform(.newTab)
+
+        // The app is gone right after this returns: asking where the shells are, the
+        // answer and the save all have to be done by then.
+        store.send(.appWillQuit)
+
+        #expect(layouts.layout == store.state.layout)
+        #expect(store.state.layoutPhase == .closed)
+    }
+
+    @Test func actionAnEffectSendsIsTakenAfterTheEffectsItIsOneOf() {
+        let probe = ProbingGhosttyImporter()
+
+        let store = WorkspacesStore(
+            sessions: sessions,
+            configLoader: FixedConfigLoader(config: config),
+            layoutStore: layouts,
+            layoutSaves: layoutSaves,
+            sounds: sounds,
+            closeQuestions: questions,
+            app: app,
+            ghosttyImporter: probe,
+            claudeSessions: FakeClaudeSessionListing()
+        )
+
+        probe.whenAsked = {
+            store.state.workspaces.count
+        }
+
+        // The window asks for two things: the layout, whose answer adds the first
+        // workspace, and then whether Ghostty has settings.
+        store.send(.windowAppeared)
+
+        // When Ghostty was asked, the answer about the layout had not been taken yet.
+        #expect(probe.workspacesWhenAsked == [0])
+        #expect(store.state.workspaces.count == 1)
+    }
+
     // MARK: Telling the views
 
     @Test func actionThatChangesTheStateTellsWhoReadsIt() {
@@ -1267,4 +1321,24 @@ private final class ChangingConfigLoader: ConfigLoading {
 
         return config
     }
+}
+
+/// A Ghostty importer that tells what the window looked like at the moment it was asked.
+@MainActor
+private final class ProbingGhosttyImporter: GhosttyConfigImporting {
+    /// Counts the window's workspaces. The test sets it once it has the store.
+    var whenAsked: () -> Int = { 0 }
+
+    /// How many workspaces the window had each time the importer was asked.
+    private(set) var workspacesWhenAsked: [Int] = []
+
+    var isAvailable: Bool {
+        workspacesWhenAsked.append(whenAsked())
+
+        return false
+    }
+
+    func rememberOffer() {}
+
+    func copy() throws(GhosttyImportError) {}
 }

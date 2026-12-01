@@ -12,6 +12,12 @@ import os
 final class WorkspacesStore {
     private(set) var state = WorkspacesState()
 
+    /// The actions that were sent while another one was being taken, in the order they came.
+    @ObservationIgnored private var waiting: [WorkspacesAction] = []
+
+    /// Whether an action is being taken right now.
+    @ObservationIgnored private var isTaking = false
+
     private let sessions: any TerminalSessionManaging
     private let configLoader: any ConfigLoading
     private let layoutStore: any LayoutStoring
@@ -99,14 +105,41 @@ final class WorkspacesStore {
         return sessions.terminal(for: tab)
     }
 
-    /// Runs the reducer before returning, so the new state is readable right away,
-    /// and then carries out the effects it returned.
+    /// Takes an action: runs the reducer, then carries out the effects it returned.
+    ///
+    /// One action is taken at a time. An effect that sends an action, as one that has
+    /// its answer at once does, does not start it in the middle of the effects it is one
+    /// of: the action waits its turn, and is taken when those effects are done. All of
+    /// them are taken before `send` returns to whoever sent the first, so the new state
+    /// is readable right away, with everything the effects answered at once.
+    ///
+    /// An effect must therefore return without waiting for an action: what blocks, such
+    /// as asking the app to quit, starts from the run loop.
+    func send(_ action: WorkspacesAction) {
+        waiting.append(action)
+
+        guard !isTaking else {
+            return
+        }
+
+        isTaking = true
+
+        defer {
+            isTaking = false
+        }
+
+        while !waiting.isEmpty {
+            take(waiting.removeFirst())
+        }
+    }
+
+    /// Runs the reducer for one action and carries out its effects.
     ///
     /// The reducer works on a copy, and the state is replaced only when the action
     /// changed it. Changing the state in place would tell every view that reads it to
     /// draw again, even after an action that changed nothing, such as a report from a
     /// terminal that repeats the last one.
-    func send(_ action: WorkspacesAction) {
+    private func take(_ action: WorkspacesAction) {
         var reduced = state
         let effects = workspacesReduce(state: &reduced, action: action)
 
