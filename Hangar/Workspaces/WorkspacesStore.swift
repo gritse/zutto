@@ -12,19 +12,13 @@ import os
 final class WorkspacesStore {
     private(set) var state = WorkspacesState()
 
-    /// Asks the app to quit. Set by the app delegate.
-    @ObservationIgnored var quit: () -> Void = {}
-
-    /// Tells the app, which is waiting for the person's answer to "Quit Hangar?",
-    /// whether it quits. Set by the app delegate.
-    @ObservationIgnored var answerQuit: (Bool) -> Void = { _ in }
-
     private let sessions: any TerminalSessionManaging
     private let configLoader: any ConfigLoading
     private let layoutStore: any LayoutStoring
     private let layoutSaves: any LayoutSaveScheduling
     private let sounds: AttentionSounds
     private let closeQuestions: any CloseQuestionAsking
+    private let app: any AppTerminating
     private let ghosttyImporter: any GhosttyConfigImporting
     private let claudeSessions: ClaudeSessionTracker
     private let claudeImports: ClaudeImportLister
@@ -41,15 +35,17 @@ final class WorkspacesStore {
     ///   - sounds: What plays the sound of a tab that asks for attention.
     ///   - closeQuestions: What asks the person before something that is still running
     ///     is closed.
+    ///   - app: What quits the app, and takes the answer when the app asks whether it may.
     ///   - ghosttyImporter: What copies the person's Ghostty settings into Hangar's.
     ///   - claudeSessions: What tells which Claude Code session runs in a tab, and
     ///     which sessions run on the Mac.
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
     ///
-    /// None of the eight has a default, so that no test or preview starts a shell, reaches
-    /// the person's real config or layout, makes a sound, shows an alert, copies settings, or
-    /// runs Claude Code by accident, and the app decides in one place what they are.
+    /// None of the nine has a default, so that no test or preview starts a shell, reaches
+    /// the person's real config or layout, makes a sound, shows an alert, quits the app,
+    /// copies settings, or runs Claude Code by accident, and the app decides in one place
+    /// what they are.
     init(
         sessions: any TerminalSessionManaging,
         configLoader: any ConfigLoading,
@@ -57,6 +53,7 @@ final class WorkspacesStore {
         layoutSaves: any LayoutSaveScheduling,
         sounds: any SoundPlaying,
         closeQuestions: any CloseQuestionAsking,
+        app: any AppTerminating,
         ghosttyImporter: any GhosttyConfigImporting,
         claudeSessions: any ClaudeSessionListing,
         claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay
@@ -67,6 +64,7 @@ final class WorkspacesStore {
         self.layoutSaves = layoutSaves
         self.sounds = AttentionSounds(player: sounds)
         self.closeQuestions = closeQuestions
+        self.app = app
         self.ghosttyImporter = ghosttyImporter
 
         self.claudeSessions = ClaudeSessionTracker(
@@ -169,7 +167,7 @@ final class WorkspacesStore {
             checkRunningProcesses(target, tabs: tabs)
 
         case .quit:
-            quit()
+            app.quit()
 
         case .askToClose(let confirmation):
             closeQuestions.ask(confirmation)
@@ -178,7 +176,7 @@ final class WorkspacesStore {
             closeQuestions.withdraw()
 
         case .answerQuit(let shouldQuit):
-            answerQuit(shouldQuit)
+            app.answer(shouldQuit)
 
         case .loadLayout:
             loadLayout()

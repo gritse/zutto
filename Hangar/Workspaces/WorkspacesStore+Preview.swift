@@ -14,6 +14,7 @@ extension WorkspacesStore {
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
+            app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing()
         )

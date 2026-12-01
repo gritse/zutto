@@ -15,6 +15,7 @@ struct WorkspacesStoreTests {
     private let layoutSaves = FakeLayoutSaveSchedule()
     private let sounds = FakeSoundPlayer()
     private let questions = FakeCloseQuestions()
+    private let app = FakeAppTermination()
     private let ghostty = FakeGhosttyConfigImporter()
     private let config = Config(values: ["font-size": ["18"]])
     private let store: WorkspacesStore
@@ -27,6 +28,7 @@ struct WorkspacesStoreTests {
             layoutSaves: layoutSaves,
             sounds: sounds,
             closeQuestions: questions,
+            app: app,
             ghosttyImporter: ghostty,
             claudeSessions: FakeClaudeSessionListing()
         )
@@ -193,18 +195,12 @@ struct WorkspacesStoreTests {
     }
 
     @Test func closeCommandWithoutTabsQuits() {
-        var quit = false
-
-        store.quit = { quit = true }
         store.perform(.closeTab)
 
-        #expect(quit)
+        #expect(app.calls == [.quit])
     }
 
     @Test func closeTabCommandInAnEmptyWorkspaceAmongOthersClosesThatWorkspace() {
-        var quit = false
-
-        store.quit = { quit = true }
         store.send(.configLoaded(Config(values: ["workspace-close-on-last-tab": ["false"]])))
         store.send(.windowAppeared)
         store.send(.addWorkspace)
@@ -214,7 +210,7 @@ struct WorkspacesStoreTests {
         store.perform(.closeTab)
 
         #expect(store.state.workspaces.map(\.id) == [1])
-        #expect(!quit)
+        #expect(app.calls.isEmpty)
     }
 
     @Test func exitInTheLastTabClosesItsWorkspace() {
@@ -324,16 +320,13 @@ struct WorkspacesStoreTests {
     }
 
     @Test func askingToCloseTheWindowAsksTheAppToQuit() {
-        var quit = false
-
-        store.quit = { quit = true }
         store.send(.windowAppeared)
         sessions.runningProcesses[tabID(1, 1)] = "claude"
 
         store.send(.requestCloseWindow)
 
         // The question follows when the app passes the request back as `quitRequested`.
-        #expect(quit)
+        #expect(app.calls == [.quit])
         #expect(store.state.closeConfirmation == nil)
     }
 
@@ -430,21 +423,15 @@ struct WorkspacesStoreTests {
     }
 
     @Test func windowThatIsAboutToCloseStaysAndAsksTheAppToQuit() {
-        var quitRequests = 0
-
-        store.quit = { quitRequests += 1 }
         store.send(.windowAppeared)
 
         store.send(.requestCloseWindow)
 
         #expect(!store.state.windowMayClose)
-        #expect(quitRequests == 1)
+        #expect(app.calls == [.quit])
     }
 
     @Test func windowThatIsAboutToCloseWhileAQuestionIsOpenStaysAndAsksNothing() {
-        var quitRequests = 0
-
-        store.quit = { quitRequests += 1 }
         store.send(.windowAppeared)
         sessions.runningProcesses[tabID(1, 1)] = "claude"
         store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
@@ -452,20 +439,17 @@ struct WorkspacesStoreTests {
         store.send(.requestCloseWindow)
 
         #expect(!store.state.windowMayClose)
-        #expect(quitRequests == 0)
+        #expect(app.calls.isEmpty)
     }
 
     @Test func windowMayCloseOnceTheAppIsQuitting() {
-        var quitRequests = 0
-
-        store.quit = { quitRequests += 1 }
         store.send(.windowAppeared)
         store.send(.quitRequested(isSystemShutdown: false))
 
         store.send(.requestCloseWindow)
 
         #expect(store.state.windowMayClose)
-        #expect(quitRequests == 0)
+        #expect(app.calls.isEmpty)
     }
 
     // MARK: Quitting
@@ -493,34 +477,28 @@ struct WorkspacesStoreTests {
     }
 
     @Test func answerToTheQuitQuestionReachesTheApp() {
-        var answers: [Bool] = []
-
-        store.answerQuit = { answers.append($0) }
         store.send(.windowAppeared)
         sessions.runningProcesses[tabID(1, 1)] = "claude"
 
         store.send(.quitRequested(isSystemShutdown: false))
         questions.answer(false)
 
-        #expect(answers == [false])
+        #expect(app.calls == [.answer(false)])
         #expect(store.state.quitReply == .cancel)
 
         store.send(.quitRequested(isSystemShutdown: false))
         questions.answer(true)
 
-        #expect(answers == [false, true])
+        #expect(app.calls == [.answer(false), .answer(true)])
         #expect(store.state.quitReply == .now)
     }
 
     @Test func quittingWithNothingRunningDoesNotAnswerAnAppThatIsNotWaiting() {
-        var answers: [Bool] = []
-
-        store.answerQuit = { answers.append($0) }
         store.send(.windowAppeared)
 
         store.send(.quitRequested(isSystemShutdown: false))
 
-        #expect(answers.isEmpty)
+        #expect(app.calls.isEmpty)
     }
 
     @Test func systemShutdownQuitsWithoutAskingWhateverIsRunning() {
@@ -610,6 +588,7 @@ struct WorkspacesStoreTests {
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
+            app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing()
         )
@@ -883,6 +862,7 @@ struct WorkspacesStoreTests {
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
+            app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing()
         )
@@ -1108,6 +1088,7 @@ struct WorkspacesStoreTests {
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
+            app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing()
         )
@@ -1181,6 +1162,7 @@ struct WorkspacesStoreTests {
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
+            app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing()
         )
@@ -1219,6 +1201,7 @@ struct WorkspacesStoreTests {
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
+            app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing()
         )

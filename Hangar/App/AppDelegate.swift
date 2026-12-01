@@ -29,19 +29,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             layoutSaves: DelayedLayoutSave(),
             sounds: SystemSoundPlayer(),
             closeQuestions: CloseQuestionAlert(window: { AppDelegate.window }),
+            app: AppTermination(),
             ghosttyImporter: AppDelegate.makeGhosttyImporter(configDirectory: locations.configDirectory),
             claudeSessions: AppDelegate.makeClaudeSessionListing()
         )
 
         super.init()
-
-        store.quit = {
-            NSApp.terminate(nil)
-        }
-
-        store.answerQuit = { shouldQuit in
-            NSApp.reply(toApplicationShouldTerminate: shouldQuit)
-        }
 
         if locations != .standard {
             let folder = locations.configDirectory.path
