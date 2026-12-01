@@ -105,8 +105,18 @@ final class WorkspacesStore {
 
     /// Runs the reducer before returning, so the new state is readable right away,
     /// and then carries out the effects it returned.
+    ///
+    /// The reducer works on a copy, and the state is replaced only when the action
+    /// changed it. Changing the state in place would tell every view that reads it to
+    /// draw again, even after an action that changed nothing, such as a report from a
+    /// terminal that repeats the last one.
     func send(_ action: WorkspacesAction) {
-        let effects = workspacesReduce(state: &state, action: action)
+        var reduced = state
+        let effects = workspacesReduce(state: &reduced, action: action)
+
+        if reduced != state {
+            state = reduced
+        }
 
         for effect in effects {
             execute(effect)

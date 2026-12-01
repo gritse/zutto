@@ -60,7 +60,7 @@ An extension that is about one feature stays with that feature, even when the ty
 
 Ready-made values for previews and tests live beside the model, in `Type+Samples.swift`: `Workspace.sample(tabs:selected:)` is in `Workspaces/Workspace+Samples.swift`. A preview or a test that needs a workspace takes it from there and does not build one by hand. Like the fakes, a samples file is not wrapped in `#if DEBUG`: previews are compiled in release builds too.
 
-What only tests need is in `HangarTests/Support/`: `tabID`, `WorkspacesState.sample(ids:selection:)`, `TemporaryFolder` and `expect`.
+What only tests need is in `HangarTests/Support/`: `tabID`, `WorkspacesState.sample(ids:selection:)`, `TemporaryFolder`, `expect` and `isToldOfChange`.
 
 ## Store pieces
 

@@ -1239,6 +1239,30 @@ struct WorkspacesStoreTests {
         #expect(store.state.selectedWorkspace?.selectedTab == tabID(1, 1))
     }
 
+    // MARK: Telling the views
+
+    @Test func actionThatChangesTheStateTellsWhoReadsIt() {
+        store.send(.windowAppeared)
+
+        let wasTold = isToldOfChange(to: store.state) {
+            sessions.onEvent(tabID(1, 1), .titleChanged("vim"))
+        }
+
+        #expect(wasTold)
+    }
+
+    @Test func actionThatChangesNothingTellsNobody() {
+        store.send(.windowAppeared)
+        sessions.onEvent(tabID(1, 1), .titleChanged("vim"))
+
+        // A program that reports the title it already has, as Claude Code does many times.
+        let wasTold = isToldOfChange(to: store.state) {
+            sessions.onEvent(tabID(1, 1), .titleChanged("vim"))
+        }
+
+        #expect(!wasTold)
+    }
+
     // MARK: Selection
 
     @Test func selectionPropertyReadsAndWritesTheState() {
