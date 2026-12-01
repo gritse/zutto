@@ -42,8 +42,8 @@ final class ClaudeSessionTracker {
 
     /// The tab each check of a session that came back answers for, by the check's number.
     /// A tab that moves to another workspace while its check is on its way is answered
-    /// under its new id.
-    private var checks: [Int: WorkspaceTab.ID] = [:]
+    /// under its new id. An answered check is taken out.
+    private(set) var checks: [Int: WorkspaceTab.ID] = [:]
 
     /// How many checks have been asked for so far. Each check is numbered from it.
     private var checkCount = 0

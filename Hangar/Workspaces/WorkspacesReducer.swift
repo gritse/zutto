@@ -501,8 +501,8 @@ private nonisolated func closesWhenEmpty(in state: WorkspacesState) -> Bool {
 ///
 /// This is the one place a workspace follows its last tab out, so that every way a tab
 /// goes away comes through it: closed by the person, left by its shell, or moved to
-/// another workspace. And a tab
-/// that went away while a question about closing it is open takes the question along.
+/// another workspace. And a tab that went away while a question about closing it is
+/// open takes the question along.
 ///
 /// - Parameter change: Changes the workspace, with the settings to read, and returns
 ///   the tabs' effects.

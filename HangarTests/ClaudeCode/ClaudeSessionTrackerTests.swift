@@ -108,4 +108,33 @@ struct ClaudeSessionTrackerTests {
 
         #expect(answers == [.claudeSessionChecked(Self.tab, canResume: canResume)])
     }
+
+    @Test func checkOfATabThatMovedTwiceAnswersUnderItsLastID() async throws {
+        var answers: [(WorkspaceTab.ID, TabsAction)] = []
+
+        tracker.onAnswer = { tab, action in answers.append((tab, action)) }
+        tracker.check(Self.session, of: Self.tab)
+        tracker.move(Self.tab, to: tabID(2, 3))
+        tracker.move(tabID(2, 3), to: tabID(3, 5))
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(answers.map(\.0) == [tabID(3, 5)])
+        #expect(answers.map(\.1) == [.claudeSessionChecked(tabID(3, 5), canResume: true)])
+        #expect(tracker.checks.isEmpty)
+    }
+
+    /// The tabs reducer drops the answer: the tab is gone.
+    @Test func checkOfATabThatClosedStillAnswersAndKeepsNothing() async throws {
+        var answers: [TabsAction] = []
+
+        tracker.onAnswer = { _, action in answers.append(action) }
+        tracker.check(Self.session, of: Self.tab)
+        tracker.forget(Self.tab)
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(answers == [.claudeSessionChecked(Self.tab, canResume: true)])
+        #expect(tracker.checks.isEmpty)
+    }
 }
