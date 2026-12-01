@@ -40,7 +40,7 @@ struct WorkspacesLayoutTests {
     private func makeRestoredState() -> WorkspacesState {
         var state = WorkspacesState()
 
-        workspacesReduce(state: &state, action: .layoutLoaded(makeLayout()))
+        workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
         return state
     }
@@ -50,28 +50,51 @@ struct WorkspacesLayoutTests {
     @Test func nothingSavedOpensTheFirstWorkspace() {
         var state = WorkspacesState()
 
-        let effects = workspacesReduce(state: &state, action: .layoutLoaded(nil))
+        let effects = workspacesReduce(state: &state, action: .layout(.loaded(nil)))
 
         #expect(state.workspaces.map(\.id) == [1])
         #expect(state.selection == 1)
         #expect(state.layoutPhase == .loaded)
+
+        // With nothing saved it is the first launch, which looks for sessions to import
+        // before it has a sheet for them.
+        #expect(effects == [.tabs(.startSession(tabID(1, 1))), .claudeImport(.list(ownTabs: [tabID(1, 1)]))])
+        #expect(state.claudeImport == ClaudeImport(phase: .probing))
+    }
+
+    @Test func firstLaunchDoesNotAskClaudeCodeWhenItsSessionsAreTurnedOff() {
+        var state = WorkspacesState()
+
+        state.config = Config(values: ["tab-restore-claude-code-session": ["false"]])
+
+        let effects = workspacesReduce(state: &state, action: .layout(.loaded(nil)))
+
+        #expect(effects == [.tabs(.startSession(tabID(1, 1)))])
+        #expect(state.claudeImport == nil)
+    }
+
+    @Test func savedLayoutWithoutWorkspacesIsNotAFirstLaunch() {
+        var state = WorkspacesState()
+
+        let effects = workspacesReduce(state: &state, action: .layout(.loaded(SavedLayout())))
+
         #expect(effects == [.tabs(.startSession(tabID(1, 1)))])
     }
 
     @Test func savedWorkspacesComeBackInOrderWithTheirNames() {
         var state = WorkspacesState()
 
-        workspacesReduce(state: &state, action: .layoutLoaded(makeLayout()))
+        workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
         #expect(state.workspaces.map(\.id) == [2, 5])
         #expect(state.workspaces.map(\.name) == ["Build server", nil])
-        #expect(state.workspaces.map(\.displayName) == ["Build server", "Workspace 5"])
+        #expect(state.workspaces.map { $0.displayName(following: .tab) } == ["Build server", "Deploy"])
     }
 
     @Test func savedTabsComeBackInOrderWithTheirNames() {
         var state = WorkspacesState()
 
-        workspacesReduce(state: &state, action: .layoutLoaded(makeLayout()))
+        workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
         #expect(state.workspaces[1].tabs.map(\.id) == [tabID(5, 4), tabID(5, 1)])
         #expect(state.workspaces[1].tabs.map(\.name) == ["Deploy", nil])
@@ -80,7 +103,7 @@ struct WorkspacesLayoutTests {
     @Test func savedSelectionsComeBack() {
         var state = WorkspacesState()
 
-        workspacesReduce(state: &state, action: .layoutLoaded(makeLayout()))
+        workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
         #expect(state.selection == 5)
         #expect(state.workspaces.map(\.selectedTab) == [tabID(2, 3), tabID(5, 4)])
@@ -89,7 +112,7 @@ struct WorkspacesLayoutTests {
     @Test func everyRestoredTabGetsAFreshShell() {
         var state = WorkspacesState()
 
-        let effects = workspacesReduce(state: &state, action: .layoutLoaded(makeLayout()))
+        let effects = workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
         #expect(effects == [
             .tabs(.startSession(tabID(2, 3))),
@@ -101,7 +124,7 @@ struct WorkspacesLayoutTests {
     @Test func savedCountersComeBack() {
         var state = WorkspacesState()
 
-        workspacesReduce(state: &state, action: .layoutLoaded(makeLayout()))
+        workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
         #expect(state.createdCount == 7)
         #expect(state.workspaces.map(\.createdTabCount) == [3, 6])
@@ -118,7 +141,7 @@ struct WorkspacesLayoutTests {
     @Test func newTabAfterRestoringNeverReusesANumber() {
         var state = makeRestoredState()
 
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 5))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 5))
 
         #expect(state.workspaces[1].tabs.map(\.id.number) == [4, 1, 7])
     }
@@ -130,7 +153,7 @@ struct WorkspacesLayoutTests {
         layout.createdCount = 1
         layout.workspaces[1].createdTabCount = 0
 
-        workspacesReduce(state: &state, action: .layoutLoaded(layout))
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
 
         #expect(state.createdCount == 5)
         #expect(state.workspaces[1].createdTabCount == 4)
@@ -147,7 +170,7 @@ struct WorkspacesLayoutTests {
 
         state = WorkspacesState()
 
-        workspacesReduce(state: &state, action: .layoutLoaded(layout))
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
 
         #expect(state.workspaces.map(\.title) == ["Workspace 2"])
     }
@@ -155,7 +178,7 @@ struct WorkspacesLayoutTests {
     @Test func workspaceSavedWithoutANumberIsNumberedAfterItsId() {
         var state = WorkspacesState()
 
-        workspacesReduce(state: &state, action: .layoutLoaded(makeLayout()))
+        workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
         #expect(state.workspaces.map(\.number) == [2, 5])
     }
@@ -175,7 +198,7 @@ struct WorkspacesLayoutTests {
         layout.selection = 99
         layout.workspaces[1].selectedTab = nil
 
-        workspacesReduce(state: &state, action: .layoutLoaded(layout))
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
 
         #expect(state.selection == 2)
         #expect(state.workspaces[1].selectedTab == tabID(5, 4))
@@ -184,7 +207,7 @@ struct WorkspacesLayoutTests {
     @Test func savedLayoutWithoutWorkspacesOpensOneWithTheNextNumber() {
         var state = WorkspacesState()
 
-        workspacesReduce(state: &state, action: .layoutLoaded(SavedLayout(createdCount: 3)))
+        workspacesReduce(state: &state, action: .layout(.loaded(SavedLayout(createdCount: 3))))
 
         #expect(state.workspaces.map(\.id) == [4])
         #expect(state.selection == 4)
@@ -194,7 +217,7 @@ struct WorkspacesLayoutTests {
         var state = makeRestoredState()
         let before = state
 
-        let effects = workspacesReduce(state: &state, action: .layoutLoaded(nil))
+        let effects = workspacesReduce(state: &state, action: .layout(.loaded(nil)))
 
         #expect(state == before)
         #expect(effects.isEmpty)
@@ -203,7 +226,7 @@ struct WorkspacesLayoutTests {
     @Test func failedLoadOpensTheFirstWorkspaceAndRecordsTheFailure() {
         var state = WorkspacesState()
 
-        let effects = workspacesReduce(state: &state, action: .layoutLoadFailed(message: "damaged"))
+        let effects = workspacesReduce(state: &state, action: .layout(.loadFailed(message: "damaged")))
 
         #expect(state.workspaces.map(\.id) == [1])
         #expect(state.layoutPhase == .failed(message: "damaged"))
@@ -213,7 +236,7 @@ struct WorkspacesLayoutTests {
     @Test func restoringTheLayoutOfAStateGivesTheSameLayout() {
         var state = WorkspacesState()
 
-        workspacesReduce(state: &state, action: .layoutLoaded(makeLayout()))
+        workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
         #expect(state.layout == makeLayout())
     }
@@ -222,23 +245,23 @@ struct WorkspacesLayoutTests {
 
     @Test(arguments: [
         WorkspacesAction.addWorkspace,
-        .closeWorkspace(2),
+        .closing(.runningProcessesChecked(target: .workspace(2), processNames: [])),
         .selectWorkspace(2),
         .moveWorkspaces([5], before: 2),
-        .renameWorkspace(5, "Notes"),
+        .workspace(5, .rename("Notes")),
         .selectPreviousWorkspace,
         .toggleSidebar,
         .setSidebarHidden(true),
-        .tabsOfSelectedWorkspace(.selectNextTab),
-        .tabs(.addTab, in: 2),
+        .tabs(.selectNextTab, in: 5),
+        .tabs(.newTabDirectoryChecked(nil), in: 2),
         .tabs(.newTabDirectoryChecked("/tmp"), in: 5),
-        .tabs(.closeTab(WorkspaceTab.ID(workspace: 5, number: 1)), in: 5),
-        .tabs(.selectTab(WorkspaceTab.ID(workspace: 5, number: 1)), in: 5),
+        .closing(.runningProcessesChecked(target: .tab(WorkspaceTab.ID(workspace: 5, number: 1)), processNames: [])),
+        .tabs(.tab(WorkspaceTab.ID(workspace: 5, number: 1), .select), in: 5),
         .tabs(
             .moveTabs([WorkspaceTab.ID(workspace: 5, number: 1)], before: WorkspaceTab.ID(workspace: 5, number: 4)),
             in: 5
         ),
-        .tabs(.renameTab(WorkspaceTab.ID(workspace: 5, number: 1), "Logs"), in: 5),
+        .tabs(.tab(WorkspaceTab.ID(workspace: 5, number: 1), .rename("Logs")), in: 5),
     ])
     func changeToTheLayoutStartsASave(action: WorkspacesAction) {
         var state = makeRestoredState()
@@ -246,22 +269,21 @@ struct WorkspacesLayoutTests {
 
         let effects = workspacesReduce(state: &state, action: action)
 
-        // A save starts with the question where every shell is.
         #expect(state.layout != before)
-        #expect(effects.last == .checkDirectories(allTabs(of: state)))
+        #expect(effects.last == .layout(.scheduleSave))
     }
 
     @Test(arguments: [
         WorkspacesAction.tabs(.terminal(WorkspaceTab.ID(workspace: 5, number: 1), .titleChanged("vim")), in: 5),
         .selectWorkspace(5),
         .setSidebarHidden(false),
-        .tabsOfSelectedWorkspace(.goToTab(1)),
-        .tabsOfSelectedWorkspace(.clearScreen),
-        .newTab,
-        .configLoaded(Config()),
-        .focusTerminal,
-        .requestCloseWorkspace(2),
-        .runningProcessesChecked(target: .workspace(2), processNames: ["claude"]),
+        .tabs(.goToTab(1), in: 5),
+        .tabs(.clearScreen, in: 5),
+        .tabs(.newTab, in: 5),
+        .config(.loaded(Config())),
+        .tabs(.focusTerminal, in: 5),
+        .workspace(2, .closeRequested),
+        .closing(.runningProcessesChecked(target: .workspace(2), processNames: ["claude"])),
     ])
     func whatLeavesTheLayoutAloneStartsNoSave(action: WorkspacesAction) {
         var state = makeRestoredState()
@@ -270,8 +292,8 @@ struct WorkspacesLayoutTests {
         let effects = workspacesReduce(state: &state, action: action)
 
         #expect(state.layout == before)
-        #expect(!effects.contains(.saveLayout(before)))
-        #expect(!effects.contains(.checkDirectories(allTabs(of: state))))
+        #expect(!effects.contains(.layout(.save(before))))
+        #expect(!effects.contains(.layout(.scheduleSave)))
     }
 
     @Test func changeStartsOneSaveEvenWhenItTakesSeveralSteps() {
@@ -280,7 +302,7 @@ struct WorkspacesLayoutTests {
         // Adding a workspace also adds its first tab.
         let effects = workspacesReduce(state: &state, action: .addWorkspace)
 
-        #expect(effects == [.tabs(.startSession(tabID(8, 1))), .checkDirectories(allTabs(of: state))])
+        #expect(effects == [.tabs(.startSession(tabID(8, 1))), .layout(.scheduleSave)])
     }
 
     @Test func nothingIsSavedBeforeTheLayoutIsBroughtBack() {
@@ -294,18 +316,33 @@ struct WorkspacesLayoutTests {
     @Test func bringingTheLayoutBackDoesNotSaveIt() {
         var state = WorkspacesState()
 
-        let effects = workspacesReduce(state: &state, action: .layoutLoaded(makeLayout()))
+        let effects = workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
-        #expect(!effects.contains(.saveLayout(state.layout)))
+        #expect(!effects.contains(.layout(.save(state.layout))))
     }
 
-    @Test func quittingAsksWhereEveryShellIsForOneLastSave() {
+    @Test func saveThatIsDueAsksWhereEveryShellIs() {
+        var state = makeRestoredState()
+
+        expect(.layout(.saveDue), on: &state, effects: [.layout(.checkDirectories(allTabs(of: state)))])
+    }
+
+    @Test(arguments: [LayoutPhase.idle, .off, .suspended(message: "newer"), .closing, .closed])
+    func saveThatIsDueWhileNothingIsSavedDoesNothing(phase: LayoutPhase) {
+        var state = makeRestoredState()
+
+        state.layoutPhase = phase
+
+        expect(.layout(.saveDue), on: &state)
+    }
+
+    @Test func quittingDropsTheWaitingSaveAndAsksWhereEveryShellIsForOneLastSave() {
         var state = makeRestoredState()
 
         let effects = workspacesReduce(state: &state, action: .appWillQuit)
 
         #expect(state.layoutPhase == .closing)
-        #expect(effects == [.checkDirectories(allTabs(of: state))])
+        #expect(effects == [.layout(.cancelSave), .layout(.checkDirectories(allTabs(of: state)))])
     }
 
     @Test func quittingBeforeTheLayoutWasBroughtBackSavesNothing() {
@@ -322,7 +359,7 @@ struct WorkspacesLayoutTests {
 
         state.layoutPhase = .closed
 
-        let effects = workspacesReduce(state: &state, action: .tabs(.closeTab(tabID(5, 1)), in: 5))
+        let effects = workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: .tab(tabID(5, 1)), processNames: [])))
 
         #expect(effects == [.tabs(.endSession(tabID(5, 1)))])
     }
@@ -330,7 +367,7 @@ struct WorkspacesLayoutTests {
     @Test func failedSaveIsRecorded() {
         var state = makeRestoredState()
 
-        let effects = workspacesReduce(state: &state, action: .layoutSaveFailed(message: "disk full"))
+        let effects = workspacesReduce(state: &state, action: .layout(.saveFailed(message: "disk full")))
 
         #expect(state.layoutPhase == .failed(message: "disk full"))
         #expect(effects.isEmpty)
@@ -341,9 +378,9 @@ struct WorkspacesLayoutTests {
 
         state.layoutPhase = .failed(message: "disk full")
 
-        let effects = workspacesReduce(state: &state, action: .renameWorkspace(5, "Notes"))
+        let effects = workspacesReduce(state: &state, action: .workspace(5, .rename("Notes")))
 
-        #expect(effects == [.checkDirectories(allTabs(of: state))])
+        #expect(effects == [.layout(.scheduleSave)])
     }
 
     @Test func failedSaveWhileTheAppQuitsChangesNothing() {
@@ -351,7 +388,7 @@ struct WorkspacesLayoutTests {
 
         state.layoutPhase = .closed
 
-        workspacesReduce(state: &state, action: .layoutSaveFailed(message: "disk full"))
+        workspacesReduce(state: &state, action: .layout(.saveFailed(message: "disk full")))
 
         #expect(state.layoutPhase == .closed)
     }
@@ -361,7 +398,7 @@ struct WorkspacesLayoutTests {
     @Test func layoutLeftAloneOpensTheFirstWorkspaceAndStopsTheSaving() {
         var state = WorkspacesState()
 
-        let effects = workspacesReduce(state: &state, action: .layoutLeftAlone(message: "newer"))
+        let effects = workspacesReduce(state: &state, action: .layout(.leftAlone(message: "newer")))
 
         #expect(state.workspaces.map(\.id) == [1])
         #expect(state.layoutPhase == .suspended(message: "newer"))
@@ -373,7 +410,7 @@ struct WorkspacesLayoutTests {
 
         state.layoutPhase = .suspended(message: "newer")
 
-        let effects = workspacesReduce(state: &state, action: .renameWorkspace(5, "Notes"))
+        let effects = workspacesReduce(state: &state, action: .workspace(5, .rename("Notes")))
 
         #expect(effects.isEmpty)
     }
@@ -394,7 +431,7 @@ struct WorkspacesLayoutTests {
 
         state.layoutPhase = .suspended(message: "newer")
 
-        workspacesReduce(state: &state, action: .configLoaded(Config()))
+        workspacesReduce(state: &state, action: .config(.loaded(Config())))
 
         #expect(state.layoutPhase == .suspended(message: "newer"))
     }
@@ -406,7 +443,7 @@ struct WorkspacesLayoutTests {
 
         state.layoutPhase = .failed(message: "disk full")
 
-        let effects = workspacesReduce(state: &state, action: .layoutSaved)
+        let effects = workspacesReduce(state: &state, action: .layout(.saved))
 
         #expect(state.layoutPhase == .loaded)
         #expect(effects.isEmpty)
@@ -418,7 +455,7 @@ struct WorkspacesLayoutTests {
 
         state.layoutPhase = phase
 
-        workspacesReduce(state: &state, action: .layoutSaved)
+        workspacesReduce(state: &state, action: .layout(.saved))
 
         #expect(state.layoutPhase == phase)
     }
@@ -441,7 +478,7 @@ struct WorkspacesLayoutTests {
 
         layout.isSidebarHidden = true
 
-        workspacesReduce(state: &state, action: .layoutLoaded(layout))
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
 
         #expect(state.isSidebarHidden)
         #expect(state.layout == layout)
@@ -450,7 +487,7 @@ struct WorkspacesLayoutTests {
     @Test func layoutSavedBeforeTheSidebarWasKeptComesBackWithItShowing() {
         var state = WorkspacesState()
 
-        workspacesReduce(state: &state, action: .layoutLoaded(makeLayout()))
+        workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
         #expect(!state.isSidebarHidden)
     }
@@ -463,7 +500,7 @@ struct WorkspacesLayoutTests {
 
         layout.workspaces[1].tabs[0].directory = "/Users/me/src"
 
-        workspacesReduce(state: &state, action: .layoutLoaded(layout))
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
 
         #expect(state.workspaces[1].tabs.map(\.directory) == ["/Users/me/src", nil])
         #expect(state.directory(of: tabID(5, 4)) == "/Users/me/src")
@@ -474,13 +511,13 @@ struct WorkspacesLayoutTests {
 
         let effects = workspacesReduce(
             state: &state,
-            action: .directoriesChecked([tabID(2, 3): "/tmp", tabID(5, 1): "/Users/me/src"])
+            action: .layout(.directoriesChecked([tabID(2, 3): "/tmp", tabID(5, 1): "/Users/me/src"]))
         )
 
         #expect(state.directory(of: tabID(2, 3)) == "/tmp")
         #expect(state.directory(of: tabID(5, 1)) == "/Users/me/src")
         #expect(state.layout.workspaces[1].tabs.map(\.directory) == [nil, "/Users/me/src"])
-        #expect(effects == [.saveLayout(state.layout)])
+        #expect(effects == [.layout(.save(state.layout))])
     }
 
     @Test func tabWhoseShellCouldNotTellKeepsItsDirectory() {
@@ -488,9 +525,9 @@ struct WorkspacesLayoutTests {
         var state = WorkspacesState()
 
         layout.workspaces[0].tabs[0].directory = "/Users/me/src"
-        workspacesReduce(state: &state, action: .layoutLoaded(layout))
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
 
-        workspacesReduce(state: &state, action: .directoriesChecked([tabID(5, 4): "/tmp"]))
+        workspacesReduce(state: &state, action: .layout(.directoriesChecked([tabID(5, 4): "/tmp"])))
 
         #expect(state.directory(of: tabID(2, 3)) == "/Users/me/src")
     }
@@ -499,9 +536,9 @@ struct WorkspacesLayoutTests {
         var state = makeRestoredState()
 
         // The check was asked for because something else in the layout changed.
-        let effects = workspacesReduce(state: &state, action: .directoriesChecked([:]))
+        let effects = workspacesReduce(state: &state, action: .layout(.directoriesChecked([:])))
 
-        #expect(effects == [.saveLayout(state.layout)])
+        #expect(effects == [.layout(.save(state.layout))])
     }
 
     @Test func lastCheckWhileQuittingIsSavedAndEndsTheSaving() {
@@ -509,10 +546,10 @@ struct WorkspacesLayoutTests {
 
         state.layoutPhase = .closing
 
-        let effects = workspacesReduce(state: &state, action: .directoriesChecked([tabID(2, 3): "/tmp"]))
+        let effects = workspacesReduce(state: &state, action: .layout(.directoriesChecked([tabID(2, 3): "/tmp"])))
 
         #expect(state.layoutPhase == .closed)
-        #expect(effects == [.saveLayout(state.layout)])
+        #expect(effects == [.layout(.save(state.layout))])
         #expect(state.layout.workspaces[0].tabs[0].directory == "/tmp")
     }
 
@@ -523,9 +560,63 @@ struct WorkspacesLayoutTests {
         state.layoutPhase = phase
 
         let before = state
-        let effects = workspacesReduce(state: &state, action: .directoriesChecked([tabID(2, 3): "/tmp"]))
+        let effects = workspacesReduce(state: &state, action: .layout(.directoriesChecked([tabID(2, 3): "/tmp"])))
 
         #expect(state == before)
         #expect(effects.isEmpty)
+    }
+
+    // MARK: Icon and colour
+
+    @Test func iconAndColorComeBackWithTheWorkspace() {
+        var layout = makeLayout()
+
+        layout.workspaces[0].icon = "hammer"
+        layout.workspaces[0].color = "orange"
+
+        var state = WorkspacesState()
+
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
+
+        #expect(state.workspaces.map(\.icon?.symbol) == ["hammer", nil])
+        #expect(state.workspaces.map(\.color) == [.orange, nil])
+        #expect(state.layout == layout)
+    }
+
+    @Test func iconOrColorThisVersionDoesNotHaveComesBackAsTheDefault() {
+        var layout = makeLayout()
+
+        layout.workspaces[0].icon = "no.such.symbol"
+        layout.workspaces[0].color = "ultraviolet"
+
+        var state = WorkspacesState()
+
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
+
+        #expect(state.workspaces[0].icon == nil)
+        #expect(state.workspaces[0].color == nil)
+    }
+
+    @Test(arguments: [
+        WorkspacesAction.workspace(5, .colorPicked(.red)),
+        .workspace(2, .iconReset),
+    ])
+    func changeToAnIconOrColorSchedulesASave(action: WorkspacesAction) {
+        var state = makeRestoredState()
+
+        state.workspaces[0].color = .blue
+
+        let effects = workspacesReduce(state: &state, action: action)
+
+        #expect(effects == [.layout(.scheduleSave)])
+    }
+
+    @Test func choosingAnIconSchedulesASave() throws {
+        var state = makeRestoredState()
+        let hammer = try #require(WorkspaceIconChoice(symbol: "hammer"))
+
+        let effects = workspacesReduce(state: &state, action: .workspace(5, .iconPicked(hammer)))
+
+        #expect(effects == [.layout(.scheduleSave)])
     }
 }

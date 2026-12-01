@@ -15,7 +15,7 @@ struct WorkspacesReducerTests {
         let effects = workspacesReduce(state: &state, action: .windowAppeared)
 
         #expect(state == WorkspacesState())
-        #expect(effects == [.loadLayout])
+        #expect(effects == [.layout(.load), .ghosttyImport(.check)])
     }
 
     @Test func windowAppearingAgainChangesNothing() {
@@ -36,19 +36,19 @@ struct WorkspacesReducerTests {
     @Test func appearanceChangeAsksForTheSettingsOfThatAppearance() {
         var state = WorkspacesState()
 
-        let effects = workspacesReduce(state: &state, action: .appearanceChanged(isDark: true))
+        let effects = workspacesReduce(state: &state, action: .config(.appearanceChanged(isDark: true)))
 
-        #expect(effects == [.loadConfig(isDark: true)])
+        #expect(effects == [.config(.load(isDark: true))])
     }
 
     @Test func loadedConfigIsStoredAndAppliedToTheTerminals() {
         var state = WorkspacesState()
         let config = Config(values: ["font-size": ["18"]])
 
-        let effects = workspacesReduce(state: &state, action: .configLoaded(config))
+        let effects = workspacesReduce(state: &state, action: .config(.loaded(config)))
 
         #expect(state.config == config)
-        #expect(effects == [.applyConfig(config)])
+        #expect(effects == [.config(.apply(config))])
     }
 
     // MARK: addWorkspace
@@ -73,7 +73,7 @@ struct WorkspacesReducerTests {
     @Test func addingWorkspaceNeverReusesTheIdOfAClosedOne() {
         var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 1)
 
-        workspacesReduce(state: &state, action: .closeWorkspace(3))
+        workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: .workspace(3), processNames: [])))
         workspacesReduce(state: &state, action: .addWorkspace)
 
         #expect(state.workspaces.map(\.id) == [1, 2, 4])
@@ -111,7 +111,7 @@ struct WorkspacesReducerTests {
     @Test func addingWorkspaceSkipsTheNumberOfARenamedOne() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        workspacesReduce(state: &state, action: .renameWorkspace(1, "Build server"))
+        workspacesReduce(state: &state, action: .workspace(1, .rename("Build server")))
         workspacesReduce(state: &state, action: .addWorkspace)
 
         #expect(state.workspaces.map(\.title) == ["Workspace 1", "Workspace 2"])
@@ -127,12 +127,12 @@ struct WorkspacesReducerTests {
         #expect(effects == [.tabs(.startSession(tabID(2, 1)))])
     }
 
-    // MARK: closeWorkspace
+    // MARK: Closing a workspace
 
     @Test func closingSelectedWorkspaceSelectsTheOneThatTakesItsPlace() {
         var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 2)
 
-        expect(.closeWorkspace(2), on: &state) { state in
+        expect(.closing(.runningProcessesChecked(target: .workspace(2), processNames: [])), on: &state) { state in
             state.workspaces.remove(at: 1)
             state.selection = 3
         }
@@ -141,7 +141,7 @@ struct WorkspacesReducerTests {
     @Test func closingSelectedLastWorkspaceSelectsTheNewLast() {
         var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 3)
 
-        workspacesReduce(state: &state, action: .closeWorkspace(3))
+        workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: .workspace(3), processNames: [])))
 
         #expect(state.selection == 2)
     }
@@ -149,7 +149,7 @@ struct WorkspacesReducerTests {
     @Test func closingUnselectedWorkspaceKeepsTheSelection() {
         var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 3)
 
-        workspacesReduce(state: &state, action: .closeWorkspace(1))
+        workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: .workspace(1), processNames: [])))
 
         #expect(state.workspaces.map(\.id) == [2, 3])
         #expect(state.selection == 3)
@@ -158,7 +158,7 @@ struct WorkspacesReducerTests {
     @Test func closingTheOnlyWorkspaceClearsTheSelection() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        workspacesReduce(state: &state, action: .closeWorkspace(1))
+        workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: .workspace(1), processNames: [])))
 
         #expect(state.workspaces.isEmpty)
         #expect(state.selection == nil)
@@ -167,13 +167,13 @@ struct WorkspacesReducerTests {
     @Test func closingWorkspaceEndsTheSessionsOfItsTabsOnly() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
 
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
 
         let ended: [WorkspacesEffect] = [.tabs(.endSession(tabID(2, 1))), .tabs(.endSession(tabID(2, 2)))]
 
-        expect(.closeWorkspace(2), on: &state, effects: ended) { state in
+        expect(.closing(.runningProcessesChecked(target: .workspace(2), processNames: [])), on: &state, effects: ended) { state in
             state.workspaces.removeLast()
         }
     }
@@ -182,7 +182,7 @@ struct WorkspacesReducerTests {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
         let before = state
 
-        let effects = workspacesReduce(state: &state, action: .closeWorkspace(99))
+        let effects = workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: .workspace(99), processNames: [])))
 
         #expect(state == before)
         #expect(effects.isEmpty)
@@ -282,16 +282,16 @@ struct WorkspacesReducerTests {
         #expect(state.isSidebarHidden)
     }
 
-    // MARK: tabsOfSelectedWorkspace
+    // MARK: Commands that name no workspace
 
     @Test func tabActionWithoutAWorkspaceNamedGoesToTheSelectedOne() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
 
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
 
-        workspacesReduce(state: &state, action: .tabsOfSelectedWorkspace(.goToTab(1)))
+        workspacesReduce(state: &state, command: .goToTab(1))
 
         #expect(state.workspaces[1].selectedTab == tabID(2, 1))
         #expect(state.workspaces[0].selectedTab == tabID(1, 1))
@@ -300,10 +300,10 @@ struct WorkspacesReducerTests {
     @Test func tabActionWithoutASelectedWorkspaceDoesNothing() {
         var state = WorkspacesState.sample(ids: [1], selection: nil)
 
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
 
         let before = state
-        let effects = workspacesReduce(state: &state, action: .tabsOfSelectedWorkspace(.selectLastTab))
+        let effects = workspacesReduce(state: &state, command: .lastTab)
 
         #expect(state == before)
         #expect(effects.isEmpty)
@@ -352,14 +352,14 @@ struct WorkspacesReducerTests {
         #expect(state == before)
     }
 
-    // MARK: renameWorkspace
+    // MARK: Renaming a workspace
 
     @Test func renamingWorkspaceSetsItsNameAndKeepsItsDefaultTitle() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
 
-        let effects = workspacesReduce(state: &state, action: .renameWorkspace(2, "Build server"))
+        let effects = workspacesReduce(state: &state, action: .workspace(2, .rename("Build server")))
 
-        #expect(state.workspaces.map(\.displayName) == ["Workspace 1", "Build server"])
+        #expect(state.workspaces.map { $0.displayName(following: .tab) } == ["Workspace 1", "Build server"])
         #expect(state.workspaces[1].title == "Workspace 2")
         #expect(effects.isEmpty)
     }
@@ -367,7 +367,7 @@ struct WorkspacesReducerTests {
     @Test func renamingWorkspaceTrimsSpaceAroundTheName() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        workspacesReduce(state: &state, action: .renameWorkspace(1, "  Build server \n"))
+        workspacesReduce(state: &state, action: .workspace(1, .rename("  Build server \n")))
 
         #expect(state.workspaces[0].name == "Build server")
     }
@@ -375,26 +375,83 @@ struct WorkspacesReducerTests {
     @Test func renamingWorkspaceToNothingRestoresItsDefaultTitle() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        workspacesReduce(state: &state, action: .renameWorkspace(1, "Build server"))
-        workspacesReduce(state: &state, action: .renameWorkspace(1, "  "))
+        workspacesReduce(state: &state, action: .workspace(1, .rename("Build server")))
+        workspacesReduce(state: &state, action: .workspace(1, .rename("  ")))
 
         #expect(state.workspaces[0].name == nil)
-        #expect(state.workspaces[0].displayName == "Workspace 1")
+        #expect(state.workspaces[0].displayName(following: .tab) == "Workspace 1")
     }
 
-    @Test func renamingWorkspaceToItsDefaultTitleLeavesItUnnamed() {
+    /// What the sidebar calls the first workspace, with the settings the state has.
+    private func displayName(ofFirstWorkspaceIn state: WorkspacesState) -> String {
+        state.workspaces[0].displayName(following: state.config.workspaceTitle)
+    }
+
+    @Test func renamingWorkspaceToWhatItIsCalledAnywayKeepsThatName() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        workspacesReduce(state: &state, action: .renameWorkspace(1, "Workspace 1"))
+        workspacesReduce(state: &state, action: .workspace(1, .rename("Workspace 1")))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
+
+        // The name is the person's now, and no longer follows the first tab.
+        #expect(state.workspaces[0].name == "Workspace 1")
+        #expect(displayName(ofFirstWorkspaceIn: state) == "Workspace 1")
+    }
+
+    @Test func renamedWorkspaceKeepsItsNameWhateverItsFirstTabIsCalled() {
+        var state = WorkspacesState(workspaces: [.sample(tabs: [1, 2], selected: 1)], selection: 1, createdCount: 1)
+
+        workspacesReduce(state: &state, action: .workspace(1, .rename("Build server")))
+        workspacesReduce(state: &state, action: .tabs(.tab(tabID(1), .rename("Deploy")), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.moveTabs([tabID(2)], before: tabID(1)), in: 1))
+
+        #expect(displayName(ofFirstWorkspaceIn: state) == "Build server")
+    }
+
+    @Test func renamingWorkspaceToNothingGivesItBackTheNameOfItsFirstTab() {
+        var state = WorkspacesState(workspaces: [.sample(tabs: [1], selected: 1)], selection: 1, createdCount: 1)
+
+        state.workspaces[0].tabs[0].name = "Deploy"
+
+        workspacesReduce(state: &state, action: .workspace(1, .rename("Build server")))
+        workspacesReduce(state: &state, action: .workspace(1, .rename("")))
 
         #expect(state.workspaces[0].name == nil)
+        #expect(displayName(ofFirstWorkspaceIn: state) == "Deploy")
+    }
+
+    @Test func movingATabToTheFrontRenamesAWorkspaceThatWasNotNamed() {
+        var state = WorkspacesState(workspaces: [.sample(tabs: [1, 2], selected: 1)], selection: 1, createdCount: 1)
+
+        state.workspaces[0].tabs[0].name = "Deploy"
+        state.workspaces[0].tabs[1].name = "Logs"
+
+        #expect(displayName(ofFirstWorkspaceIn: state) == "Deploy")
+
+        workspacesReduce(state: &state, action: .tabs(.moveTabs([tabID(2)], before: tabID(1)), in: 1))
+
+        #expect(displayName(ofFirstWorkspaceIn: state) == "Logs")
+    }
+
+    @Test func nameOfAWorkspaceFollowsTheSettingForIt() {
+        var state = WorkspacesState(workspaces: [.sample(tabs: [1], selected: 1)], selection: 1, createdCount: 1)
+
+        state.workspaces[0].tabs[0].title = "vim"
+        state.workspaces[0].tabs[0].directory = "/Users/me/MyProjects/hangar"
+
+        #expect(displayName(ofFirstWorkspaceIn: state) == "vim")
+        #expect(state.workspaces[0].automaticName(following: state.config.workspaceTitle) == "vim")
+
+        state.config = Config(values: ["workspace-title": ["directory"]])
+
+        #expect(displayName(ofFirstWorkspaceIn: state) == "hangar")
     }
 
     @Test func renamingUnknownWorkspaceChangesNothing() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
         let before = state
 
-        workspacesReduce(state: &state, action: .renameWorkspace(99, "Build server"))
+        workspacesReduce(state: &state, action: .workspace(99, .rename("Build server")))
 
         #expect(state == before)
     }
@@ -402,33 +459,95 @@ struct WorkspacesReducerTests {
     @Test func namedWorkspaceKeepsItsNameWhenWorkspacesCloseAndMove() {
         var state = WorkspacesState.sample(ids: [1, 2, 3], selection: 1)
 
-        workspacesReduce(state: &state, action: .renameWorkspace(3, "Build server"))
-        workspacesReduce(state: &state, action: .closeWorkspace(1))
+        workspacesReduce(state: &state, action: .workspace(3, .rename("Build server")))
+        workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: .workspace(1), processNames: [])))
         workspacesReduce(state: &state, action: .moveWorkspaces([3], before: 2))
 
-        #expect(state.workspaces.map(\.displayName) == ["Build server", "Workspace 2"])
+        #expect(state.workspaces.map { $0.displayName(following: .tab) } == ["Build server", "Workspace 2"])
+    }
+
+    // MARK: Icon and colour
+
+    @Test func choosingAnIconSetsItOnThatWorkspaceOnly() throws {
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
+        let hammer = try #require(WorkspaceIconChoice(symbol: "hammer"))
+
+        expect(.workspace(2, .iconPicked(hammer)), on: &state) {
+            $0.workspaces[1].icon = hammer
+        }
+    }
+
+    @Test func choosingAColorSetsItAndKeepsTheIcon() throws {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.workspaces[0].icon = try #require(WorkspaceIconChoice(symbol: "hammer"))
+
+        expect(.workspace(1, .colorPicked(.purple)), on: &state) {
+            $0.workspaces[0].color = .purple
+        }
+    }
+
+    @Test func choosingTheSidebarsColorTakesTheColorAwayAndKeepsTheIcon() throws {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.workspaces[0].icon = try #require(WorkspaceIconChoice(symbol: "hammer"))
+        state.workspaces[0].color = .purple
+
+        expect(.workspace(1, .colorPicked(nil)), on: &state) {
+            $0.workspaces[0].color = nil
+        }
+    }
+
+    @Test func resettingGivesBackTheDefaultIconInTheSidebarsColor() throws {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.workspaces[0].icon = try #require(WorkspaceIconChoice(symbol: "hammer"))
+        state.workspaces[0].color = .purple
+
+        expect(.workspace(1, .iconReset), on: &state) {
+            $0.workspaces[0].icon = nil
+            $0.workspaces[0].color = nil
+        }
+    }
+
+    @Test func iconOfAnUnknownWorkspaceChangesNothing() throws {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+        let hammer = try #require(WorkspaceIconChoice(symbol: "hammer"))
+
+        expect(.workspace(9, .iconPicked(hammer)), on: &state)
+        expect(.workspace(9, .colorPicked(.red)), on: &state)
+        expect(.workspace(9, .iconReset), on: &state)
     }
 
     // MARK: focusTerminal
 
-    @Test func focusingTheTerminalTargetsTheSelectedTabOfTheSelectedWorkspace() {
+    @Test func focusingTheTerminalTargetsTheSelectedTabOfTheWorkspace() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
 
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
 
-        let effects = workspacesReduce(state: &state, action: .focusTerminal)
+        let effects = workspacesReduce(state: &state, action: .tabs(.focusTerminal, in: 2))
 
         #expect(effects == [.tabs(.focusTerminal(tabID(2, 2)))])
     }
 
-    @Test func focusingTheTerminalWithoutSelectedWorkspaceDoesNothing() {
-        var state = WorkspacesState.sample(ids: [1], selection: nil)
+    @Test func endOfRenamingAWorkspaceGivesTheKeyboardToTheTerminalInFront() {
+        var state = WorkspacesState(
+            workspaces: [.sample(id: 1, tabs: [1], selected: 1), .sample(id: 2, tabs: [1, 2], selected: 2)],
+            selection: 2,
+            createdCount: 2
+        )
 
-        let effects = workspacesReduce(state: &state, action: .focusTerminal)
+        // The workspace that was renamed is not the one in front.
+        expect(.workspace(1, .renameEnded), on: &state, effects: [.tabs(.focusTerminal(tabID(2, 2)))])
+    }
 
-        #expect(effects.isEmpty)
+    @Test func endOfRenamingWithoutATabInFrontDoesNothing() {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        expect(.workspace(1, .renameEnded), on: &state)
     }
 
     // MARK: tabs
@@ -436,7 +555,7 @@ struct WorkspacesReducerTests {
     @Test func tabActionChangesOnlyTheNamedWorkspace() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
 
-        let effects = workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
+        let effects = workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
 
         #expect(state.workspaces[0].tabs.isEmpty)
         #expect(state.workspaces[1].tabs.count == 1)
@@ -447,18 +566,18 @@ struct WorkspacesReducerTests {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
         let before = state
 
-        let effects = workspacesReduce(state: &state, action: .tabs(.addTab, in: 99))
+        let effects = workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 99))
 
         #expect(state == before)
         #expect(effects.isEmpty)
     }
 
-    // MARK: newTab
+    // MARK: The New Tab command
 
     @Test func newTabInAWorkspaceWithoutTabsIsAddedAtOnce() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
 
-        let effects = workspacesReduce(state: &state, action: .newTab)
+        let effects = workspacesReduce(state: &state, command: .newTab)
 
         #expect(state.workspaces[0].tabs.isEmpty)
         #expect(state.workspaces[1].tabs.count == 1)
@@ -468,10 +587,10 @@ struct WorkspacesReducerTests {
     @Test func newTabAsksWhereTheSelectedTabOfTheSelectedWorkspaceIs() {
         var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
 
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 2))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
 
-        let effects = workspacesReduce(state: &state, action: .newTab)
+        let effects = workspacesReduce(state: &state, command: .newTab)
 
         #expect(state.workspaces[1].tabs.count == 1)
         #expect(effects == [.tabs(.checkDirectoryForNewTab(tabID(2, 1)))])
@@ -480,43 +599,57 @@ struct WorkspacesReducerTests {
     @Test func newTabWithoutSelectedWorkspaceAddsAWorkspace() {
         var state = WorkspacesState.sample(ids: [1], selection: nil)
 
-        workspacesReduce(state: &state, action: .newTab)
+        workspacesReduce(state: &state, command: .newTab)
 
         #expect(state.workspaces.map(\.id) == [1, 2])
         #expect(state.selection == 2)
         #expect(state.workspaces[1].tabs.count == 1)
     }
 
-    // MARK: closeTabOrWindow
+    // MARK: The Close Tab command
 
-    @Test func closeTabOrWindowAsksToCloseTheSelectedTab() {
+    @Test func closeCommandAsksToCloseTheSelectedTab() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
 
-        let effects = workspacesReduce(state: &state, action: .closeTabOrWindow)
+        let effects = workspacesReduce(state: &state, command: .closeTab)
 
         #expect(state.workspaces[0].tabs.count == 2)
-        #expect(effects == [.checkRunningProcesses(.tab(tabID(1, 2)), tabs: [tabID(1, 2)])])
+        #expect(effects == [.closing(.checkRunningProcesses(.tab(tabID(1, 2)), tabs: [tabID(1, 2)]))])
     }
 
-    @Test func closeTabOrWindowQuitsWhenTheWorkspaceHasNoTabs() {
+    @Test func closeCommandQuitsWhenTheWorkspaceHasNoTabs() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
         let before = state
 
-        let effects = workspacesReduce(state: &state, action: .closeTabOrWindow)
+        let effects = workspacesReduce(state: &state, command: .closeTab)
 
-        #expect(effects == [.quit])
+        #expect(effects == [.closing(.quit)])
         #expect(state == before)
     }
 
-    @Test func closeTabOrWindowQuitsWhenNoWorkspaceIsSelected() {
+    @Test func closeCommandInAnEmptyWorkspaceAmongOthersAsksToCloseThatWorkspace() {
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
+
+        expect(command: .closeTab, on: &state, effects: [.closing(.checkRunningProcesses(.workspace(2), tabs: []))])
+    }
+
+    @Test func closeCommandInAnEmptyWorkspaceClosesItWhateverTheSetting() {
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
+
+        state.config = Config(values: ["workspace-close-on-last-tab": ["false"]])
+
+        expect(command: .closeTab, on: &state, effects: [.closing(.checkRunningProcesses(.workspace(2), tabs: []))])
+    }
+
+    @Test func closeCommandQuitsWhenNoWorkspaceIsSelected() {
         var state = WorkspacesState.sample(ids: [1], selection: nil)
 
-        let effects = workspacesReduce(state: &state, action: .closeTabOrWindow)
+        let effects = workspacesReduce(state: &state, command: .closeTab)
 
-        #expect(effects == [.quit])
+        #expect(effects == [.closing(.quit)])
     }
 
     // MARK: Asking before closing
@@ -525,8 +658,8 @@ struct WorkspacesReducerTests {
     private func makeStateWithTwoTabs() -> WorkspacesState {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
-        workspacesReduce(state: &state, action: .tabs(.addTab, in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
 
         return state
     }
@@ -535,26 +668,26 @@ struct WorkspacesReducerTests {
         var state = makeStateWithTwoTabs()
         let before = state
 
-        let effects = workspacesReduce(state: &state, action: .tabs(.requestCloseTab(tabID(1, 2)), in: 1))
+        let effects = workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 2), .closeRequested), in: 1))
 
         #expect(state == before)
-        #expect(effects == [.checkRunningProcesses(.tab(tabID(1, 2)), tabs: [tabID(1, 2)])])
+        #expect(effects == [.closing(.checkRunningProcesses(.tab(tabID(1, 2)), tabs: [tabID(1, 2)]))])
     }
 
     @Test func askingToCloseWorkspaceChecksAllItsTabs() {
         var state = makeStateWithTwoTabs()
         let before = state
 
-        let effects = workspacesReduce(state: &state, action: .requestCloseWorkspace(1))
+        let effects = workspacesReduce(state: &state, action: .workspace(1, .closeRequested))
 
         #expect(state == before)
-        #expect(effects == [.checkRunningProcesses(.workspace(1), tabs: [tabID(1, 1), tabID(1, 2)])])
+        #expect(effects == [.closing(.checkRunningProcesses(.workspace(1), tabs: [tabID(1, 1), tabID(1, 2)]))])
     }
 
     @Test func askingToCloseUnknownWorkspaceDoesNothing() {
         var state = makeStateWithTwoTabs()
 
-        let effects = workspacesReduce(state: &state, action: .requestCloseWorkspace(99))
+        let effects = workspacesReduce(state: &state, action: .workspace(99, .closeRequested))
 
         #expect(effects.isEmpty)
     }
@@ -565,30 +698,48 @@ struct WorkspacesReducerTests {
         workspacesReduce(state: &state, action: .addWorkspace)
         workspacesReduce(state: &state, action: .selectWorkspace(1))
 
-        let effects = workspacesReduce(state: &state, action: .requestCloseSelectedWorkspace)
+        let effects = workspacesReduce(state: &state, command: .closeWorkspace)
 
         #expect(state.workspaces.count == 2)
-        #expect(effects == [.checkRunningProcesses(.workspace(1), tabs: [tabID(1, 1), tabID(1, 2)])])
+        #expect(effects == [.closing(.checkRunningProcesses(.workspace(1), tabs: [tabID(1, 1), tabID(1, 2)]))])
     }
 
     @Test func askingToCloseTheSelectedWorkspaceWithoutOneDoesNothing() {
         var state = WorkspacesState.sample(ids: [1], selection: nil)
         let before = state
 
-        let effects = workspacesReduce(state: &state, action: .requestCloseSelectedWorkspace)
+        let effects = workspacesReduce(state: &state, command: .closeWorkspace)
 
         #expect(state == before)
         #expect(effects.isEmpty)
     }
 
-    @Test func askingToCloseTheWindowQuitsAndLeavesTheAskingToTheApp() {
+    @Test func askingToCloseTheWindowAsksTheAppToQuit() {
         var state = makeStateWithTwoTabs()
         let before = state
 
-        let effects = workspacesReduce(state: &state, action: .requestCloseWindow)
+        let effects = workspacesReduce(state: &state, action: .closing(.windowCloseRequested))
 
-        #expect(effects == [.quit])
+        #expect(effects == [.closing(.quit)])
         #expect(state == before)
+    }
+
+    @Test func windowStaysWhileTheAppIsNotQuitting() {
+        var state = makeStateWithTwoTabs()
+
+        expect(.closing(.windowCloseRequested), on: &state, effects: [.closing(.quit)])
+
+        #expect(!state.closing.windowMayClose)
+    }
+
+    @Test func windowMayCloseOnceTheAppIsQuittingAndNothingIsAsked() {
+        var state = makeStateWithTwoTabs()
+
+        state.closing.isQuitting = true
+
+        expect(.closing(.windowCloseRequested), on: &state)
+
+        #expect(state.closing.windowMayClose)
     }
 
     @Test func tabWithNothingRunningClosesWithoutAsking() {
@@ -596,11 +747,11 @@ struct WorkspacesReducerTests {
 
         let effects = workspacesReduce(
             state: &state,
-            action: .runningProcessesChecked(target: .tab(tabID(1, 2)), processNames: [])
+            action: .closing(.runningProcessesChecked(target: .tab(tabID(1, 2)), processNames: []))
         )
 
         #expect(state.workspaces[0].tabs.map(\.id) == [tabID(1, 1)])
-        #expect(state.closeConfirmation == nil)
+        #expect(state.closing.confirmation == nil)
         #expect(effects == [.tabs(.endSession(tabID(1, 2)))])
     }
 
@@ -609,7 +760,7 @@ struct WorkspacesReducerTests {
 
         let effects = workspacesReduce(
             state: &state,
-            action: .runningProcessesChecked(target: .workspace(1), processNames: [])
+            action: .closing(.runningProcessesChecked(target: .workspace(1), processNames: []))
         )
 
         #expect(state.workspaces.isEmpty)
@@ -621,35 +772,37 @@ struct WorkspacesReducerTests {
 
         let effects = workspacesReduce(
             state: &state,
-            action: .runningProcessesChecked(target: .workspace(1), processNames: ["claude", "vim"])
+            action: .closing(.runningProcessesChecked(target: .workspace(1), processNames: ["claude", "vim"]))
         )
 
+        let question = CloseConfirmation(target: .workspace(1), processNames: ["claude", "vim"])
+
         #expect(state.workspaces[0].tabs.count == 2)
-        #expect(state.closeConfirmation == CloseConfirmation(target: .workspace(1), processNames: ["claude", "vim"]))
-        #expect(effects.isEmpty)
+        #expect(state.closing.confirmation == question)
+        #expect(effects == [.closing(.ask(question))])
     }
 
     @Test func confirmingClosesTheTabInQuestion() {
         var state = makeStateWithTwoTabs()
 
-        state.closeConfirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
+        state.closing.confirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
 
-        let effects = workspacesReduce(state: &state, action: .confirmClose)
+        let effects = workspacesReduce(state: &state, action: .closing(.confirmed))
 
         #expect(state.workspaces[0].tabs.map(\.id) == [tabID(1, 2)])
-        #expect(state.closeConfirmation == nil)
+        #expect(state.closing.confirmation == nil)
         #expect(effects == [.tabs(.endSession(tabID(1, 1)))])
     }
 
     @Test func confirmingClosesTheWorkspaceInQuestion() {
         var state = makeStateWithTwoTabs()
 
-        state.closeConfirmation = CloseConfirmation(target: .workspace(1), processNames: ["claude"])
+        state.closing.confirmation = CloseConfirmation(target: .workspace(1), processNames: ["claude"])
 
-        let effects = workspacesReduce(state: &state, action: .confirmClose)
+        let effects = workspacesReduce(state: &state, action: .closing(.confirmed))
 
         #expect(state.workspaces.isEmpty)
-        #expect(state.closeConfirmation == nil)
+        #expect(state.closing.confirmation == nil)
         #expect(effects == [.tabs(.endSession(tabID(1, 1))), .tabs(.endSession(tabID(1, 2)))])
     }
 
@@ -657,7 +810,7 @@ struct WorkspacesReducerTests {
         var state = makeStateWithTwoTabs()
         let before = state
 
-        let effects = workspacesReduce(state: &state, action: .confirmClose)
+        let effects = workspacesReduce(state: &state, action: .closing(.confirmed))
 
         #expect(state == before)
         #expect(effects.isEmpty)
@@ -666,42 +819,31 @@ struct WorkspacesReducerTests {
     @Test func cancellingKeepsEverything() {
         var state = makeStateWithTwoTabs()
 
-        state.closeConfirmation = CloseConfirmation(target: .workspace(1), processNames: ["claude"])
+        state.closing.confirmation = CloseConfirmation(target: .workspace(1), processNames: ["claude"])
 
-        let effects = workspacesReduce(state: &state, action: .cancelClose)
+        let effects = workspacesReduce(state: &state, action: .closing(.cancelled))
 
         #expect(state.workspaces[0].tabs.count == 2)
-        #expect(state.closeConfirmation == nil)
+        #expect(state.closing.confirmation == nil)
         #expect(effects.isEmpty)
-    }
-
-    @Test func tabClosingOnItsOwnWithdrawsTheQuestionAboutIt() {
-        var state = makeStateWithTwoTabs()
-
-        state.closeConfirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
-
-        // The tab is closed another way while the question about it is open.
-        workspacesReduce(state: &state, action: .tabs(.closeTab(tabID(1, 1)), in: 1))
-
-        #expect(state.closeConfirmation == nil)
     }
 
     @Test func shellEndingWithdrawsTheQuestionAboutItsTab() {
         var state = makeStateWithTwoTabs()
 
-        state.closeConfirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
+        state.closing.confirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
 
         let effects = workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1, 1), .exited(code: 0, ranFor: .seconds(60))), in: 1))
 
-        #expect(state.closeConfirmation == nil)
+        #expect(state.closing.confirmation == nil)
         #expect(state.workspaces[0].tabs.map(\.id) == [tabID(1, 2)])
-        #expect(effects == [.tabs(.endSession(tabID(1, 1)))])
+        #expect(effects == [.tabs(.endSession(tabID(1, 1))), .closing(.withdrawQuestion)])
     }
 
     @Test func shellEndingRightAfterItStartedKeepsTheTabAndAQuestionAboutIt() {
         var state = makeStateWithTwoTabs()
 
-        state.closeConfirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
+        state.closing.confirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
 
         expect(
             .tabs(.terminal(tabID(1, 1), .exited(code: 1, ranFor: .milliseconds(50))), in: 1),
@@ -714,31 +856,507 @@ struct WorkspacesReducerTests {
         var state = makeStateWithTwoTabs()
         let question = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
 
-        state.closeConfirmation = question
+        state.closing.confirmation = question
 
         workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1, 1), .titleChanged("vim")), in: 1))
 
-        #expect(state.closeConfirmation == question)
+        #expect(state.closing.confirmation == question)
     }
 
     @Test func closingAnotherTabKeepsTheQuestion() {
         var state = makeStateWithTwoTabs()
         let confirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
 
-        state.closeConfirmation = confirmation
+        state.closing.confirmation = confirmation
 
-        workspacesReduce(state: &state, action: .tabs(.closeTab(tabID(1, 2)), in: 1))
+        workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: .tab(tabID(1, 2)), processNames: [])))
 
-        #expect(state.closeConfirmation == confirmation)
+        #expect(state.closing.confirmation == confirmation)
     }
 
-    @Test func closingTheWorkspaceWithdrawsTheQuestionAboutItsTab() {
+    @Test func workspaceThatGoesWithItsLastTabWithdrawsTheQuestionAboutIt() {
+        var state = makeStateWithTwoWorkspaces()
+
+        state.closing.confirmation = CloseConfirmation(target: .workspace(2), processNames: ["claude"])
+
+        // The shell of its only tab ends while the question about the workspace is open.
+        expect(
+            .tabs(.terminal(tabID(2, 1), .exited(code: 0, ranFor: .seconds(60))), in: 2),
+            on: &state,
+            effects: [.tabs(.endSession(tabID(2, 1))), .closing(.withdrawQuestion)]
+        ) {
+            $0.closing.confirmation = nil
+            $0.workspaces.removeLast()
+            $0.selection = 1
+        }
+    }
+
+    // MARK: Closing a workspace with its last tab
+
+    /// Two workspaces with one tab each, the second selected.
+    private func makeStateWithTwoWorkspaces(closingWithLastTab: Bool = true) -> WorkspacesState {
+        var state = WorkspacesState(
+            workspaces: [.sample(id: 1, tabs: [1], selected: 1), .sample(id: 2, tabs: [1], selected: 1)],
+            selection: 2,
+            createdCount: 2
+        )
+
+        state.config = Config(values: ["workspace-close-on-last-tab": [closingWithLastTab ? "true" : "false"]])
+
+        return state
+    }
+
+    @Test func closingTheLastTabClosesItsWorkspaceAndSelectsTheNeighbor() {
+        var state = makeStateWithTwoWorkspaces()
+
+        expect(.closing(.runningProcessesChecked(target: .tab(tabID(2, 1)), processNames: [])), on: &state, effects: [.tabs(.endSession(tabID(2, 1)))]) {
+            $0.workspaces.removeLast()
+            $0.selection = 1
+        }
+    }
+
+    @Test func closingTheLastTabOfAnUnselectedWorkspaceKeepsTheSelection() {
+        var state = makeStateWithTwoWorkspaces()
+
+        expect(.closing(.runningProcessesChecked(target: .tab(tabID(1, 1)), processNames: [])), on: &state, effects: [.tabs(.endSession(tabID(1, 1)))]) {
+            $0.workspaces.removeFirst()
+        }
+    }
+
+    @Test func closingTheLastTabWithTheSettingOffKeepsTheWorkspaceEmpty() {
+        var state = makeStateWithTwoWorkspaces(closingWithLastTab: false)
+
+        expect(.closing(.runningProcessesChecked(target: .tab(tabID(2, 1)), processNames: [])), on: &state, effects: [.tabs(.endSession(tabID(2, 1)))]) {
+            $0.workspaces[1].tabs = []
+            $0.workspaces[1].selectedTab = nil
+        }
+    }
+
+    @Test func closingTheLastTabOfTheOnlyWorkspaceKeepsItEmpty() {
+        var state = WorkspacesState(workspaces: [.sample(tabs: [1], selected: 1)], selection: 1, createdCount: 1)
+
+        expect(.closing(.runningProcessesChecked(target: .tab(tabID(1)), processNames: [])), on: &state, effects: [.tabs(.endSession(tabID(1)))]) {
+            $0.workspaces[0].tabs = []
+            $0.workspaces[0].selectedTab = nil
+        }
+    }
+
+    @Test func closingATabThatIsNotTheLastKeepsTheWorkspace() {
+        var state = makeStateWithTwoWorkspaces()
+
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 2))
+        workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: .tab(tabID(2, 2)), processNames: [])))
+
+        #expect(state.workspaces.map(\.id) == [1, 2])
+    }
+
+    @Test func shellEndingInTheLastTabClosesItsWorkspace() {
+        var state = makeStateWithTwoWorkspaces()
+
+        expect(
+            .tabs(.terminal(tabID(2, 1), .exited(code: 0, ranFor: .seconds(60))), in: 2),
+            on: &state,
+            effects: [.tabs(.endSession(tabID(2, 1)))]
+        ) {
+            $0.workspaces.removeLast()
+            $0.selection = 1
+        }
+    }
+
+    @Test func shellEndingRightAfterItStartedKeepsTheTabAndItsWorkspace() {
+        var state = makeStateWithTwoWorkspaces()
+
+        expect(
+            .tabs(.terminal(tabID(2, 1), .exited(code: 1, ranFor: .milliseconds(50))), in: 2),
+            on: &state,
+            effects: [.tabs(.showExitMessage(tabID(2, 1), code: 1))]
+        )
+    }
+
+    @Test func idleLastTabClosesWithItsWorkspaceWithoutAQuestion() {
+        var state = makeStateWithTwoWorkspaces()
+
+        expect(
+            .closing(.runningProcessesChecked(target: .tab(tabID(2, 1)), processNames: [])),
+            on: &state,
+            effects: [.tabs(.endSession(tabID(2, 1)))]
+        ) {
+            $0.workspaces.removeLast()
+            $0.selection = 1
+        }
+    }
+
+    @Test func confirmingTheQuestionAboutTheLastTabClosesItsWorkspaceWithoutASecondQuestion() {
+        var state = makeStateWithTwoWorkspaces()
+
+        state.closing.confirmation = CloseConfirmation(target: .tab(tabID(2, 1)), processNames: ["claude"])
+
+        expect(.closing(.confirmed), on: &state, effects: [.tabs(.endSession(tabID(2, 1)))]) {
+            $0.closing.confirmation = nil
+            $0.workspaces.removeLast()
+            $0.selection = 1
+        }
+    }
+
+    @Test func workspaceThatIsAlreadyEmptyIsLeftAloneByItsTabsActions() {
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 2)
+
+        expect(.closing(.runningProcessesChecked(target: .tab(tabID(2, 1)), processNames: [])), on: &state)
+        expect(.tabs(.focusTerminal, in: 2), on: &state)
+    }
+
+    // MARK: Closing several tabs
+
+    /// Workspace 1 with four tabs, the first selected.
+    private func makeStateWithFourTabs() -> WorkspacesState {
+        WorkspacesState(workspaces: [.sample(tabs: [1, 2, 3, 4], selected: 1)], selection: 1, createdCount: 1)
+    }
+
+    @Test func askingToCloseOtherTabsChecksThemAsOneSet() {
+        var state = makeStateWithFourTabs()
+        let others = [tabID(1), tabID(3), tabID(4)]
+
+        expect(
+            .tabs(.tab(tabID(2), .closeOthersRequested), in: 1),
+            on: &state,
+            effects: [.closing(.checkRunningProcesses(.tabs(others, keeping: tabID(2)), tabs: others))]
+        )
+    }
+
+    @Test func closeOtherTabsCommandActsOnTheSelectedTab() {
+        var state = makeStateWithFourTabs()
+        let others = [tabID(2), tabID(3), tabID(4)]
+
+        expect(
+            command: .closeOtherTabs,
+            on: &state,
+            effects: [.closing(.checkRunningProcesses(.tabs(others, keeping: tabID(1)), tabs: others))]
+        )
+    }
+
+    @Test func closeTabsToTheRightCommandActsOnTheSelectedTab() {
+        var state = makeStateWithFourTabs()
+
+        state.workspaces[0].selectedTab = tabID(3)
+
+        expect(
+            command: .closeTabsToTheRight,
+            on: &state,
+            effects: [.closing(.checkRunningProcesses(.tabs([tabID(4)], keeping: tabID(3)), tabs: [tabID(4)]))]
+        )
+    }
+
+    @Test func commandsForSeveralTabsDoNothingWithoutASelectedTab() {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        expect(command: .closeOtherTabs, on: &state)
+        expect(command: .closeTabsToTheRight, on: &state)
+    }
+
+    @Test func tabsWithNothingRunningCloseWithoutAskingAndTheClickedTabIsSelected() {
+        var state = makeStateWithFourTabs()
+        let toTheRight = [tabID(3), tabID(4)]
+
+        expect(
+            .closing(.runningProcessesChecked(target: .tabs(toTheRight, keeping: tabID(2)), processNames: [])),
+            on: &state,
+            effects: [.tabs(.endSession(tabID(3))), .tabs(.endSession(tabID(4)))]
+        ) {
+            $0.workspaces[0].tabs.removeLast(2)
+            $0.workspaces[0].selectedTab = tabID(2)
+        }
+    }
+
+    @Test func somethingRunningInTheTabsAsksOnceForAllOfThem() {
+        var state = makeStateWithFourTabs()
+        let others = [tabID(1), tabID(3), tabID(4)]
+        let question = CloseConfirmation(target: .tabs(others, keeping: tabID(2)), processNames: ["claude", "vim"])
+
+        expect(
+            .closing(.runningProcessesChecked(target: .tabs(others, keeping: tabID(2)), processNames: ["claude", "vim"])),
+            on: &state,
+            effects: [.closing(.ask(question))]
+        ) {
+            $0.closing.confirmation = question
+        }
+    }
+
+    @Test func confirmingClosesAllTheTabsInQuestion() {
+        var state = makeStateWithFourTabs()
+        let others = [tabID(1), tabID(3), tabID(4)]
+
+        state.closing.confirmation = CloseConfirmation(target: .tabs(others, keeping: tabID(2)), processNames: ["claude"])
+
+        expect(
+            .closing(.confirmed),
+            on: &state,
+            effects: others.map { .tabs(.endSession($0)) }
+        ) {
+            $0.closing.confirmation = nil
+            $0.workspaces[0].tabs = [WorkspaceTab(id: tabID(2))]
+            $0.workspaces[0].selectedTab = tabID(2)
+        }
+    }
+
+    @Test func cancellingClosesNoneOfTheTabsAndKeepsTheSelection() {
+        var state = makeStateWithFourTabs()
+
+        state.closing.confirmation = CloseConfirmation(
+            target: .tabs([tabID(3), tabID(4)], keeping: tabID(2)),
+            processNames: ["claude"]
+        )
+
+        expect(.closing(.cancelled), on: &state) {
+            $0.closing.confirmation = nil
+        }
+    }
+
+    @Test func oneOfTheTabsClosingOnItsOwnLeavesTheQuestionAboutTheOthers() {
+        var state = makeStateWithFourTabs()
+        let question = CloseConfirmation(target: .tabs([tabID(3), tabID(4)], keeping: tabID(2)), processNames: ["claude"])
+
+        state.closing.confirmation = question
+
+        workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: .tab(tabID(3)), processNames: [])))
+
+        #expect(state.closing.confirmation == question)
+    }
+
+    @Test func allOfTheTabsClosingOnTheirOwnWithdrawsTheQuestion() {
+        var state = makeStateWithFourTabs()
+
+        state.closing.confirmation = CloseConfirmation(target: .tabs([tabID(4)], keeping: tabID(2)), processNames: ["claude"])
+
+        expect(
+            .tabs(.terminal(tabID(4), .exited(code: 0, ranFor: .seconds(60))), in: 1),
+            on: &state,
+            effects: [.tabs(.endSession(tabID(4))), .closing(.withdrawQuestion)]
+        ) {
+            $0.closing.confirmation = nil
+            $0.workspaces[0].tabs.removeLast()
+        }
+    }
+
+    @Test func askingToCloseSeveralTabsWhileAQuestionIsOpenIsIgnored() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.tabs(.tab(tabID(1, 2), .closeOthersRequested), in: 1), on: &state)
+        expect(.tabs(.tab(tabID(1, 1), .closeToTheRightRequested), in: 1), on: &state)
+    }
+
+    // MARK: One question at a time
+
+    /// The state of `makeStateWithTwoTabs` with a second workspace, and a question open
+    /// about the first tab of the first.
+    private func makeStateWithAnOpenQuestion() -> WorkspacesState {
         var state = makeStateWithTwoTabs()
 
-        state.closeConfirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
+        workspacesReduce(state: &state, action: .addWorkspace)
 
-        workspacesReduce(state: &state, action: .closeWorkspace(1))
+        state.closing.confirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
 
-        #expect(state.closeConfirmation == nil)
+        return state
+    }
+
+    @Test func askingToCloseATabWhileAQuestionIsOpenIsIgnored() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.tabs(.tab(tabID(1, 2), .closeRequested), in: 1), on: &state)
+    }
+
+    @Test func closeTabCommandWhileAQuestionIsOpenIsIgnored() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(command: .closeTab, on: &state)
+    }
+
+    @Test func closeTabsCommandsWhileAQuestionIsOpenAreIgnored() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(command: .closeOtherTabs, on: &state)
+        expect(command: .closeTabsToTheRight, on: &state)
+    }
+
+    @Test(arguments: [
+        WorkspacesAction.tabs(.tab(tabID(1, 1), .closeRequested), in: 1),
+        .tabs(.tab(tabID(1, 1), .closeOthersRequested), in: 1),
+        .tabs(.tab(tabID(1, 1), .closeToTheRightRequested), in: 1),
+        .workspace(1, .closeRequested),
+        .workspace(2, .closeRequested),
+        .closing(.windowCloseRequested),
+    ])
+    func everyRequestToCloseWhileAQuestionIsOpenIsIgnored(action: WorkspacesAction) {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(action, on: &state)
+    }
+
+    @Test(arguments: [
+        WorkspacesAction.closing(.quitRequested(isSystemShutdown: false)),
+        .tabs(.tab(tabID(1, 1), .closeRequested), in: 1),
+        .tabs(.tab(tabID(1, 1), .closeOthersRequested), in: 1),
+        .tabs(.tab(tabID(1, 1), .closeToTheRightRequested), in: 1),
+        .workspace(1, .closeRequested),
+        .workspace(2, .closeRequested),
+        .closing(.windowCloseRequested),
+    ])
+    func everyRequestToCloseOrToQuitWithNoQuestionOpenAsksForSomething(action: WorkspacesAction) {
+        var state = makeStateWithAnOpenQuestion()
+
+        state.closing.confirmation = nil
+
+        #expect(!workspacesReduce(state: &state, action: action).isEmpty)
+    }
+
+    @Test func askingToCloseAWorkspaceWhileAQuestionIsOpenIsIgnored() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.workspace(2, .closeRequested), on: &state)
+        expect(command: .closeWorkspace, on: &state)
+    }
+
+    @Test func askingToCloseTheWindowWhileAQuestionIsOpenIsIgnored() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.closing(.windowCloseRequested), on: &state)
+    }
+
+    @Test func answerAboutWhatIsRunningWhileAQuestionIsOpenIsIgnored() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.closing(.runningProcessesChecked(target: .workspace(2), processNames: [])), on: &state)
+        expect(.closing(.runningProcessesChecked(target: .workspace(2), processNames: ["vim"])), on: &state)
+    }
+
+    // MARK: Quitting
+
+    @Test func requestToQuitChecksEveryTabInTheWindow() {
+        var state = makeStateWithTwoTabs()
+
+        workspacesReduce(state: &state, action: .addWorkspace)
+
+        expect(
+            .closing(.quitRequested(isSystemShutdown: false)),
+            on: &state,
+            effects: [.closing(.checkRunningProcesses(.app, tabs: [tabID(1, 1), tabID(1, 2), tabID(2, 1)]))]
+        )
+    }
+
+    @Test func appWithNothingRunningQuitsWithoutAskingAndIsToldSo() {
+        var state = makeStateWithTwoTabs()
+
+        expect(
+            .closing(.runningProcessesChecked(target: .app, processNames: [])),
+            on: &state,
+            effects: [.closing(.answerQuit(true))]
+        ) {
+            $0.closing.isQuitting = true
+        }
+    }
+
+    @Test func appWithSomethingRunningAsksAndAnswersLater() {
+        var state = makeStateWithTwoTabs()
+        let question = CloseConfirmation(target: .app, processNames: ["claude", "vim"])
+
+        expect(
+            .closing(.runningProcessesChecked(target: .app, processNames: ["claude", "vim"])),
+            on: &state,
+            effects: [.closing(.ask(question))]
+        ) {
+            $0.closing.confirmation = question
+        }
+    }
+
+    @Test func confirmingTheQuitQuestionQuitsAndTellsTheApp() {
+        var state = makeStateWithTwoTabs()
+
+        state.closing.confirmation = CloseConfirmation(target: .app, processNames: ["claude"])
+
+        expect(.closing(.confirmed), on: &state, effects: [.closing(.answerQuit(true))]) {
+            $0.closing.confirmation = nil
+            $0.closing.isQuitting = true
+        }
+    }
+
+    @Test func cancellingTheQuitQuestionKeepsTheAppAndTellsIt() {
+        var state = makeStateWithTwoTabs()
+
+        state.closing.confirmation = CloseConfirmation(target: .app, processNames: ["claude"])
+
+        expect(.closing(.cancelled), on: &state, effects: [.closing(.answerQuit(false))]) {
+            $0.closing.confirmation = nil
+        }
+    }
+
+    @Test func cancellingAQuestionAboutATabTellsTheAppNothing() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.closing(.cancelled), on: &state) {
+            $0.closing.confirmation = nil
+        }
+    }
+
+    @Test func requestToQuitWhileAQuestionAboutSomethingElseIsOpenIsIgnoredAndTheAppCarriesOn() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(.closing(.quitRequested(isSystemShutdown: false)), on: &state, effects: [.closing(.answerQuit(false))])
+    }
+
+    @Test func requestToQuitWhileThePersonIsAskedAboutQuittingWaitsForThatAnswer() {
+        var state = makeStateWithTwoTabs()
+
+        state.closing.confirmation = CloseConfirmation(target: .app, processNames: ["claude"])
+
+        expect(.closing(.quitRequested(isSystemShutdown: false)), on: &state)
+    }
+
+    @Test func requestToQuitOnceTheAppIsQuittingIsAnsweredYes() {
+        var state = makeStateWithTwoTabs()
+
+        state.closing.isQuitting = true
+
+        expect(.closing(.quitRequested(isSystemShutdown: false)), on: &state, effects: [.closing(.answerQuit(true))])
+    }
+
+    @Test func answerAboutTheAppThatComesWhileAnotherQuestionIsOpenTellsTheAppToCarryOn() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(
+            .closing(.runningProcessesChecked(target: .app, processNames: [])),
+            on: &state,
+            effects: [.closing(.answerQuit(false))]
+        )
+    }
+
+    @Test func systemShutdownQuitsWithoutChecking() {
+        var state = makeStateWithTwoTabs()
+
+        expect(.closing(.quitRequested(isSystemShutdown: true)), on: &state, effects: [.closing(.answerQuit(true))]) {
+            $0.closing.isQuitting = true
+        }
+    }
+
+    @Test func systemShutdownTakesAnOpenQuestionOffTheScreen() {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(
+            .closing(.quitRequested(isSystemShutdown: true)),
+            on: &state,
+            effects: [.closing(.withdrawQuestion), .closing(.answerQuit(true))]
+        ) {
+            $0.closing.confirmation = nil
+            $0.closing.isQuitting = true
+        }
+    }
+
+    @Test func tabsShellEndingLeavesTheQuitQuestionOpen() {
+        var state = makeStateWithTwoTabs()
+        let question = CloseConfirmation(target: .app, processNames: ["sleep"])
+
+        state.closing.confirmation = question
+
+        workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1, 1), .exited(code: 0, ranFor: .seconds(60))), in: 1))
+
+        #expect(state.closing.confirmation == question)
     }
 }

@@ -11,6 +11,8 @@ Every command is also a menu item. The keys that type into the shell are not.
 | -------- | ------------------------------------------------------- | ---------------------------- |
 | ⌘T       | New tab, in the directory of the selected tab           | `new_tab`                    |
 | ⌘W       | Close the selected tab. With no tab left, quit the app  | `close_tab`                  |
+| none     | Close every tab of the workspace but the selected one   | `close_tab:other`            |
+| none     | Close the tabs after the selected one in the strip      | `close_tab:right`            |
 | ⌘1 to ⌘8 | Select the tab at that position in the strip            | `goto_tab:1` to `goto_tab:8` |
 | ⌘9       | Select the last tab                                     | `last_tab`                   |
 | ⇧⌘]      | Select the next tab, wrapping around at the end         | `next_tab`                   |
@@ -26,6 +28,12 @@ Every command is also a menu item. The keys that type into the shell are not.
 | ⌥⌘↓  | Select the next workspace, wrapping around at the end              | `next_workspace`     |
 | ⌥⌘↑  | Select the previous workspace, wrapping around at the start        | `previous_workspace` |
 
+## Claude Code
+
+| Keys | What it does                                                        | Name in the config       |
+| ---- | ------------------------------------------------------------------- | ------------------------ |
+| none | Show the Claude Code sessions that run elsewhere, to bring them over | `import_claude_sessions` |
+
 ## Window
 
 | Keys | What it does                            | Name in the config |
@@ -35,6 +43,19 @@ Every command is also a menu item. The keys that type into the shell are not.
 | ⇧⌘,  | Read the config file again and apply it | `reload_config`    |
 
 ⌘Q quits the app as in every Mac app. It is not a Hangar command and cannot be moved here.
+
+## Finding text
+
+| Keys | What it does                                                      | Name in the config         |
+| ---- | ----------------------------------------------------------------- | -------------------------- |
+| ⌘F   | Show the find bar of the selected tab, or go back to its field    | `start_search`             |
+| ⌘G   | Go to the next match, starting over at the top after the last     | `navigate_search:next`     |
+| ⇧⌘G  | Go to the previous match                                          | `navigate_search:previous` |
+| ⌘E   | Search for the text that is selected in the terminal              | `search_selection`         |
+| ⇧⌘F  | Hide the find bar                                                 | `end_search`               |
+
+In the find bar's field, Return goes to the next match, ⇧Return to the previous one, and
+Esc hides the bar. Those three belong to the field and are not commands.
 
 ## Editing the line in the shell
 

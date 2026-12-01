@@ -5,7 +5,8 @@
 
 import SwiftUI
 
-/// The content of one workspace: its tab strip and the terminal of the selected tab below it.
+/// The content of one workspace: its tab strip, the find bar of the selected tab while a
+/// search is open in it, and that tab's terminal below.
 struct WorkspaceView: View {
     let workspace: Workspace
 
@@ -14,21 +15,33 @@ struct WorkspaceView: View {
 
     let config: Config
 
-    /// Whether the tab strip shows. Without it the terminal starts right below the title bar.
-    var showsTabStrip = true
+    /// The workspace's tabs as the tab strip shows them. Without any, and while the
+    /// settings hide the strip, there is none: the terminal starts right below the
+    /// title bar.
+    var tabStrip: [TabStripEntry]?
+
+    /// The text in the find bar of the selected tab, where the store keeps it.
+    @Binding var searchText: String
 
     let send: (TabsAction) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            if showsTabStrip {
-                TabStrip(
-                    tabs: workspace.tabs,
-                    selection: workspace.selectedTab,
-                    isNumbered: config.numbersTabs,
-                    keybindings: config.keybindings,
-                    send: send
+            if let tabStrip {
+                TabStrip(entries: tabStrip, selection: workspace.selectedTab, send: send)
+            }
+
+            if let tab = workspace.selectedTab, let search = workspace.selectedSearch {
+                FindBar(
+                    text: $searchText,
+                    summary: search.matches?.summary,
+                    canNavigate: search.canNavigate,
+                    focusRequests: search.focusRequests,
+                    navigate: { send(.search(.navigate($0), in: tab)) },
+                    end: { send(.search(.end, in: tab)) }
                 )
+                // A bar of its own for each tab, so that one tab's text is not typed into another's.
+                .id(tab)
             }
 
             if workspace.tabs.isEmpty {
@@ -52,13 +65,28 @@ struct WorkspaceView: View {
                 .ignoresSafeArea(edges: .top)
                 .allowsHitTesting(false)
         }
-        .navigationTitle(workspace.windowTitle(config.windowTitle, numbersTabs: config.numbersTabs))
+        .navigationTitle(
+            workspace.windowTitle(
+                config.windowTitle,
+                numbersTabs: config.numbersTabs,
+                workspaceTitle: config.workspaceTitle
+            )
+        )
     }
 }
 
 #Preview("With tabs") {
-    WorkspaceView(workspace: .sample(tabs: [1, 2], selected: 2), terminal: nil, config: Config(), send: { _ in })
-        .frame(width: 500, height: 300)
+    let workspace = Workspace.sample(tabs: [1, 2], selected: 2)
+
+    WorkspaceView(
+        workspace: workspace,
+        terminal: nil,
+        config: Config(),
+        tabStrip: workspace.tabStripEntries(),
+        searchText: .constant(""),
+        send: { _ in }
+    )
+    .frame(width: 500, height: 300)
 }
 
 #Preview("Without the tab strip") {
@@ -66,13 +94,13 @@ struct WorkspaceView: View {
         workspace: .sample(tabs: [1], selected: 1),
         terminal: nil,
         config: Config(),
-        showsTabStrip: false,
+        searchText: .constant(""),
         send: { _ in }
     )
     .frame(width: 500, height: 300)
 }
 
 #Preview("Empty") {
-    WorkspaceView(workspace: .sample(), terminal: nil, config: Config(), send: { _ in })
+    WorkspaceView(workspace: .sample(), terminal: nil, config: Config(), tabStrip: [], searchText: .constant(""), send: { _ in })
         .frame(width: 500, height: 300)
 }

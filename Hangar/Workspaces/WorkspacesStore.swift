@@ -4,23 +4,47 @@
 //
 
 import Observation
-import os
 
-/// Holds the state of one window. Views read `state` and send actions; only the reducer
+/// Holds the state of one window. Views read it and send actions; only the reducer
 /// changes the state, and the store carries out the side effects the reducer returns.
+///
+/// A view reads the part of the state it shows through a property that is observed on
+/// its own, such as `workspaces`, `selectedWorkspace` or `config`: it draws again when
+/// that part changes, and not when another does. Those properties are in the extensions
+/// of the store, each made with `observed(_:as:)`.
 @Observable
 final class WorkspacesStore {
-    private(set) var state = WorkspacesState()
+    /// The state of the window as a whole, for whoever is not a view: a test, the app
+    /// delegate, the closure of a button. A view that read it in its body would draw
+    /// again on every change to any of it.
+    var state: WorkspacesState {
+        access(keyPath: \.state)
 
-    /// Quits the app. Set by the app delegate.
-    @ObservationIgnored var quit: () -> Void = {}
+        return current
+    }
+
+    /// The state itself. It is read through `state`, or part by part through `observed`.
+    @ObservationIgnored private var current = WorkspacesState()
+
+    /// For every part of the state a property is observed for: tells whoever read the
+    /// property, when the part differs between the state before and after an action.
+    @ObservationIgnored private var tellers: [[AnyKeyPath]: (WorkspacesState, WorkspacesState) -> Void] = [:]
+
+    /// The actions that were sent while another one was being taken, in the order they came.
+    @ObservationIgnored private var waiting: [WorkspacesAction] = []
+
+    /// Whether an action is being taken right now.
+    @ObservationIgnored private var isTaking = false
 
     private let sessions: any TerminalSessionManaging
     private let configLoader: any ConfigLoading
-    private let layoutStore: any LayoutStoring
+    private let layout: LayoutHandler
+    private let search: SearchHandler
     private let sounds: AttentionSounds
+    private let closing: ClosingHandler
+    private let ghosttyImport: GhosttyImportHandler
     private let claudeSessions: ClaudeSessionTracker
-    private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Layout")
+    private let claudeImports: ClaudeImportLister
 
     /// Creating a store starts nothing: the window brings its workspaces back when it appears.
     ///
@@ -28,26 +52,43 @@ final class WorkspacesStore {
     ///   - sessions: What runs the terminals behind the tabs.
     ///   - configLoader: Where the settings are read from.
     ///   - layoutStore: Where the layout is kept between launches.
+    ///   - layoutSaves: What decides when a layout that changed is saved.
     ///   - sounds: What plays the sound of a tab that asks for attention.
-    ///   - claudeSessions: What tells which Claude Code session runs in a tab.
+    ///   - closeQuestions: What asks the person before something that is still running
+    ///     is closed.
+    ///   - app: What quits the app, and takes the answer when the app asks whether it may.
+    ///   - ghosttyImporter: What copies the person's Ghostty settings into Hangar's.
+    ///   - claudeSessions: What tells which Claude Code session runs in a tab, and
+    ///     which sessions run on the Mac.
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
+    ///   - searchDelay: How long after the last keystroke in a find bar the terminal is
+    ///     searched. With `nil` it is searched at once, as tests want it.
     ///
-    /// None of the five has a default, so that no test or preview starts a shell, reaches
-    /// the person's real config or layout, makes a sound, or runs Claude Code by
-    /// accident, and the app decides in one place what they are.
+    /// None of the nine has a default, so that no test or preview starts a shell, reaches
+    /// the person's real config or layout, makes a sound, shows an alert, quits the app,
+    /// copies settings, or runs Claude Code by accident, and the app decides in one place
+    /// what they are.
     init(
         sessions: any TerminalSessionManaging,
         configLoader: any ConfigLoading,
         layoutStore: any LayoutStoring,
+        layoutSaves: any LayoutSaveScheduling,
         sounds: any SoundPlaying,
+        closeQuestions: any CloseQuestionAsking,
+        app: any AppTerminating,
+        ghosttyImporter: any GhosttyConfigImporting,
         claudeSessions: any ClaudeSessionListing,
-        claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay
+        claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay,
+        searchDelay: Duration? = SearchHandler.usualDelay
     ) {
         self.sessions = sessions
         self.configLoader = configLoader
-        self.layoutStore = layoutStore
+        layout = LayoutHandler(store: layoutStore, saves: layoutSaves, currentDirectory: sessions.currentDirectory(in:))
+        search = SearchHandler(sessions: sessions, delay: searchDelay)
         self.sounds = AttentionSounds(player: sounds)
+        closing = ClosingHandler(questions: closeQuestions, app: app, runningProcess: sessions.runningProcess(in:))
+        ghosttyImport = GhosttyImportHandler(importer: ghosttyImporter)
 
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,
@@ -55,34 +96,126 @@ final class WorkspacesStore {
             delay: claudeSessionDelay
         )
 
+        claudeImports = ClaudeImportLister(listing: claudeSessions, foregroundProgram: sessions.foregroundProgram(in:))
+
         sessions.onEvent = { [weak self] tab, event in
             self?.send(.tabs(.terminal(tab, event), in: tab.workspace))
+        }
+
+        closing.onAction = { [weak self] action in
+            self?.send(.closing(action))
+        }
+
+        layout.onAction = { [weak self] action in
+            self?.send(.layout(action))
+        }
+
+        ghosttyImport.onAction = { [weak self] action in
+            self?.send(.ghosttyImport(action))
+        }
+
+        search.onAction = { [weak self] action, tab in
+            self?.send(.tabs(.search(action, in: tab), in: tab.workspace))
         }
 
         self.claudeSessions.onAnswer = { [weak self] tab, action in
             self?.send(.tabs(action, in: tab.workspace))
         }
+
+        claudeImports.onAnswer = { [weak self] action in
+            self?.send(.claudeImport(action))
+        }
     }
 
     /// The terminal of the selected tab, while its session is running.
+    ///
+    /// The sessions are not observed, so a view is told of this only through the
+    /// selected workspace. That is enough: a tab's session starts as an effect of the
+    /// action that adds the tab, and the effects are done when `send` returns, which is
+    /// before a view that was told draws again.
     var selectedTerminal: HangarTerminalView? {
-        guard let tab = state.selectedWorkspace?.selectedTab else {
+        guard let tab = selectedWorkspace?.selectedTab else {
             return nil
         }
 
         return sessions.terminal(for: tab)
     }
 
-    /// The names of the processes running anywhere in this window, for the app to ask
-    /// about before it quits.
-    var runningProcessNames: [String] {
-        runningProcessNames(in: state.allTabs.map(\.id))
+    /// Reads a part of the state for a property that is observed on its own. Whoever
+    /// reads the property, as a view does in its body, is told when that part changes,
+    /// and is not told when anything else in the state does.
+    ///
+    /// - Parameters:
+    ///   - part: The part of the state the property is made of.
+    ///   - property: The property that is being read, which is what the reader is
+    ///     told about.
+    func observed<Part: Equatable, Property>(
+        _ part: KeyPath<WorkspacesState, Part>,
+        as property: KeyPath<WorkspacesStore, Property>
+    ) -> Part {
+        // Remembered on the first read, so that no property can be left out of the telling.
+        if tellers[[property, part]] == nil {
+            tellers[[property, part]] = { [unowned self] old, new in
+                if old[keyPath: part] != new[keyPath: part] {
+                    withMutation(keyPath: property) {}
+                }
+            }
+        }
+
+        access(keyPath: property)
+
+        return current[keyPath: part]
     }
 
-    /// Runs the reducer before returning, so the new state is readable right away,
-    /// and then carries out the effects it returned.
+    /// Takes an action: runs the reducer, then carries out the effects it returned.
+    ///
+    /// One action is taken at a time. An effect that sends an action, as one that has
+    /// its answer at once does, does not start it in the middle of the effects it is one
+    /// of: the action waits its turn, and is taken when those effects are done. All of
+    /// them are taken before `send` returns to whoever sent the first, so the new state
+    /// is readable right away, with everything the effects answered at once.
+    ///
+    /// An effect must therefore return without waiting for an action: what blocks, such
+    /// as asking the app to quit, starts from the run loop.
     func send(_ action: WorkspacesAction) {
-        let effects = workspacesReduce(state: &state, action: action)
+        waiting.append(action)
+
+        guard !isTaking else {
+            return
+        }
+
+        isTaking = true
+
+        defer {
+            isTaking = false
+        }
+
+        while !waiting.isEmpty {
+            take(waiting.removeFirst())
+        }
+    }
+
+    /// Runs the reducer for one action and carries out its effects.
+    ///
+    /// The reducer works on a copy, and the state is replaced only when the action
+    /// changed it, so that an action that changed nothing, such as a report from a
+    /// terminal that repeats the last one, tells nobody. After one that did, whoever
+    /// read the state as a whole is told, and of the properties that are observed on
+    /// their own, the readers of those whose part of the state changed.
+    private func take(_ action: WorkspacesAction) {
+        let old = current
+        var reduced = old
+        let effects = workspacesReduce(state: &reduced, action: action)
+
+        if reduced != old {
+            withMutation(keyPath: \.state) {
+                current = reduced
+            }
+
+            for tell in tellers.values {
+                tell(old, reduced)
+            }
+        }
 
         for effect in effects {
             execute(effect)
@@ -108,14 +241,14 @@ final class WorkspacesStore {
         case .tabs(.enterCommand(let tab, let command)):
             sessions.enter(command, in: tab)
 
-        case .tabs(.checkRunningProcess(let tab)):
-            checkRunningProcesses(.tab(tab), tabs: [tab])
-
         case .tabs(.focusTerminal(let tab)):
             sessions.focus(tab)
 
         case .tabs(.clearScreen(let tab)):
             sessions.clear(tab)
+
+        case .tabs(.search(let effect, let tab)):
+            search.execute(effect, in: tab)
 
         case .tabs(.showExitMessage(let tab, let code)):
             sessions.showExitMessage(in: tab, code: code)
@@ -123,77 +256,29 @@ final class WorkspacesStore {
         case .tabs(.checkDirectoryForNewTab(let tab)):
             send(.tabs(.newTabDirectoryChecked(sessions.currentDirectory(in: tab)), in: tab.workspace))
 
-        case .checkRunningProcesses(let target, let tabs):
-            checkRunningProcesses(target, tabs: tabs)
+        case .closing(let effect):
+            closing.execute(effect)
 
-        case .quit:
-            quit()
+        case .layout(let effect):
+            layout.execute(effect)
 
-        case .loadLayout:
-            loadLayout()
+        case .ghosttyImport(let effect):
+            ghosttyImport.execute(effect)
 
-        case .checkDirectories(let tabs):
-            send(.directoriesChecked(directories(of: tabs)))
+        case .claudeImport(.list(let ownTabs)):
+            claudeImports.list(ownTabs: ownTabs)
 
-        case .saveLayout(let layout):
-            save(layout)
+        case .claudeImport(.cancelListing):
+            claudeImports.cancel()
 
-        case .loadConfig(let isDark):
-            send(.configLoaded(configLoader.load(isDark: isDark)))
+        case .config(.load(let isDark)):
+            send(.config(.loaded(configLoader.load(isDark: isDark))))
 
-        case .applyConfig(let config):
+        case .config(.apply(let config)):
             sessions.apply(config)
 
         case .playSound(let sound, let tab):
             sounds.play(sound, for: tab)
         }
-    }
-
-    private func loadLayout() {
-        do {
-            let layout = try layoutStore.load()
-
-            send(.layoutLoaded(layout))
-        } catch {
-            logger.error("\(error.message, privacy: .public)")
-
-            // A layout that must be left alone stops the saving. A damaged one was
-            // moved out of the way, so the window starts a new one and saves it.
-            if case .inaccessible = error {
-                send(.layoutLeftAlone(message: error.message))
-            } else {
-                send(.layoutLoadFailed(message: error.message))
-            }
-        }
-    }
-
-    private func save(_ layout: SavedLayout) {
-        do {
-            try layoutStore.save(layout)
-
-            send(.layoutSaved)
-        } catch {
-            logger.error("\(error.message, privacy: .public)")
-            send(.layoutSaveFailed(message: error.message))
-        }
-    }
-
-    /// Where the shell of each tab is, for the tabs whose shell can tell.
-    private func directories(of tabs: [WorkspaceTab.ID]) -> [WorkspaceTab.ID: String] {
-        var directories: [WorkspaceTab.ID: String] = [:]
-
-        for tab in tabs {
-            directories[tab] = sessions.currentDirectory(in: tab)
-        }
-
-        return directories
-    }
-
-    private func checkRunningProcesses(_ target: CloseTarget, tabs: [WorkspaceTab.ID]) {
-        send(.runningProcessesChecked(target: target, processNames: runningProcessNames(in: tabs)))
-    }
-
-    private func runningProcessNames(in tabs: [WorkspaceTab.ID]) -> [String] {
-        tabs.compactMap { sessions.runningProcess(in: $0) }
     }
 }

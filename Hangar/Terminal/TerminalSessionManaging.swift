@@ -28,6 +28,23 @@ protocol TerminalSessionManaging: AnyObject {
     /// at its prompt draws the prompt again; a full-screen program is left as it is.
     func clear(_ tab: WorkspaceTab.ID)
 
+    /// Searches the tab's terminal, screen and scrollback, for `text` and goes to a
+    /// match: selects it and scrolls it into view.
+    ///
+    /// - Returns: Where that match is among all matches. No match is zero of zero.
+    func search(
+        for text: String,
+        isCaseSensitive: Bool,
+        _ direction: SearchDirection,
+        in tab: WorkspaceTab.ID
+    ) -> SearchMatches
+
+    /// Forgets the search in the tab's terminal and takes the selection off its match.
+    func clearSearch(in tab: WorkspaceTab.ID)
+
+    /// The text that is selected in the tab's terminal, or `nil` when nothing is.
+    func selectedText(in tab: WorkspaceTab.ID) -> String?
+
     /// Enters a command in the tab's shell, as if it had been typed and Return pressed.
     /// It waits until the shell shows its first prompt, so that the command is not
     /// printed twice: once as it arrives and once when the shell reads it.

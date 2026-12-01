@@ -1,0 +1,44 @@
+//
+//  ThemeSetting.swift
+//  Hangar
+//
+
+import Foundation
+
+/// What a `theme` setting names: one theme, or one each for the light and the dark
+/// appearance, as in `light:Name,dark:Other`.
+nonisolated struct ThemeSetting: Equatable, Sendable {
+    private static let light = "light:"
+    private static let dark = "dark:"
+
+    /// The value of the setting, as it is written.
+    let value: String
+
+    /// The theme for an appearance: the name after `dark:` or `light:`. A value that
+    /// names none for that appearance, as a plain name does, is the name itself.
+    func name(isDark: Bool) -> String {
+        let prefix = isDark ? Self.dark : Self.light
+
+        for part in parts where part.hasPrefix(prefix) {
+            return String(part.dropFirst(prefix.count))
+        }
+
+        return value
+    }
+
+    /// Every theme the setting names, in the order it names them.
+    var names: [String] {
+        parts.map { part in
+            for prefix in [Self.light, Self.dark] where part.hasPrefix(prefix) {
+                return String(part.dropFirst(prefix.count))
+            }
+
+            return part
+        }
+    }
+
+    /// The names between the commas, each still with its `light:` or `dark:`.
+    private var parts: [String] {
+        value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+}

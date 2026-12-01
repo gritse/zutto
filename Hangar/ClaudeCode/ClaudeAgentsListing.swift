@@ -46,6 +46,31 @@ final class ClaudeAgentsListing: ClaudeSessionListing {
         return ClaudeSession(id: id, configFolder: configFolder)
     }
 
+    /// With no running Claude Code to take the executable from, `claude` is looked for
+    /// on the app's search path and in the places it is usually installed in.
+    func runningSessions() async throws(ClaudeSessionError) -> [RunningClaudeSession] {
+        guard let executable = ClaudeExecutable.path(environment: ProcessInfo.processInfo.environment) else {
+            throw .notInstalled
+        }
+
+        let output = try await run(executable, configFolder: nil)
+
+        // A `claude` that could not start, for want of the `node` it runs on for
+        // example, prints nothing where the list should be.
+        guard !output.isEmpty else {
+            throw .couldNotRun(reason: String(localized: "It printed nothing."))
+        }
+
+        var sessions = try ClaudeAgentsOutput.runningSessions(in: output)
+
+        // A session that never got a prompt cannot be resumed.
+        for index in sessions.indices {
+            sessions[index].hasConversation = await canResume(ClaudeSession(id: sessions[index].id))
+        }
+
+        return sessions
+    }
+
     func canResume(_ session: ClaudeSession) async -> Bool {
         let configFolder = session.configFolder.map { URL(fileURLWithPath: $0) } ?? defaultConfigFolder
         let id = session.id
@@ -97,6 +122,7 @@ final class ClaudeAgentsListing: ClaudeSessionListing {
         var environment = ProcessInfo.processInfo.environment
 
         environment[ClaudeSession.configFolderVariable] = configFolder
+        environment["PATH"] = ClaudeExecutable.searchPath(for: executable, appPath: environment["PATH"])
 
         do {
             return try await ProcessRunner.output(

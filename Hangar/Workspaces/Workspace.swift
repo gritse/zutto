@@ -16,6 +16,13 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// The name the person gave it, if they renamed it.
     var name: String?
 
+    /// The icon the person gave it. Nil for the default: the terminal, or the Claude logo
+    /// while Claude Code runs in it.
+    var icon: WorkspaceIconChoice?
+
+    /// The colour the person gave its icon. Nil for the sidebar's own colour.
+    var color: WorkspaceColor?
+
     var tabs: [WorkspaceTab] = []
 
     var selectedTab: WorkspaceTab.ID?
@@ -23,19 +30,85 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// How many tabs this workspace has created so far. New tab ids are numbered from it.
     var createdTabCount = 0
 
-    /// The title the workspace has until the person names it.
+    /// What the workspace is called while it has no tabs and no name: "Workspace N".
     var title: String {
         String(localized: "Workspace \(number)")
     }
 
-    /// What the workspace is called on screen: the person's name, or else the default title.
-    var displayName: String {
-        name ?? title
+    /// What the workspace is called on screen: the person's name, or else its automatic name.
+    func displayName(following source: WorkspaceTitle) -> String {
+        name ?? automaticName(following: source)
+    }
+
+    /// What the workspace is called until the person names it. The name follows the
+    /// workspace's first tab, so it changes when that tab's label or directory does, and
+    /// when another tab is moved to the front. Two workspaces may end up with the same one.
+    ///
+    /// - Parameter source: Whether it is what the first tab shows in the tab strip, or
+    ///   the name of the directory its shell is in. A tab shows its name, or else its
+    ///   terminal's title, or else its directory: never its position, which says
+    ///   nothing about the workspace.
+    ///
+    /// Without tabs it is "Workspace N".
+    func automaticName(following source: WorkspaceTitle) -> String {
+        guard let first = tabs.first else {
+            return title
+        }
+
+        switch source {
+        case .tab: return first.label ?? first.directoryLabel
+        case .directory: return first.directoryName
+        }
+    }
+
+    /// The search that is open in the selected tab, with its find bar. Nil while that tab
+    /// has none, and without a selected tab.
+    var selectedSearch: TabSearch? {
+        tabs.first { $0.id == selectedTab }?.search
+    }
+
+    /// Whether "Close Other Tabs" on a tab would close anything: the workspace has that
+    /// tab, and another one.
+    func canCloseTabs(otherThan tab: WorkspaceTab.ID) -> Bool {
+        !tabs.ids(otherThan: tab).isEmpty
+    }
+
+    /// Whether "Close Tabs to the Right" on a tab would close anything: a tab comes
+    /// after it in the strip.
+    func canCloseTabs(after tab: WorkspaceTab.ID) -> Bool {
+        !tabs.ids(after: tab).isEmpty
+    }
+
+    /// Whether the commands that close the tabs around the selected one would close
+    /// anything. Without a selected tab they would not.
+    var canCloseOtherTabs: Bool { selectedTab.map(canCloseTabs(otherThan:)) ?? false }
+    var canCloseTabsToTheRight: Bool { selectedTab.map(canCloseTabs(after:)) ?? false }
+
+    /// Whether what the workspace is called is a directory with the path to it, which is
+    /// told apart by its end: the person has not named the workspace, and its first tab
+    /// has neither a name nor a terminal title to show.
+    func isCalledAfterPath(following source: WorkspaceTitle) -> Bool {
+        guard name == nil, source == .tab, let first = tabs.first else {
+            return false
+        }
+
+        return first.label == nil
     }
 
     /// Whether Claude Code is running in one of the workspace's tabs.
     var isRunningClaudeCode: Bool {
         tabs.contains(where: \.isRunningClaudeCode)
+    }
+
+    /// What the workspace's icon is drawn with. An icon the person chose stays whatever
+    /// runs in the workspace. With the default icon, the Claude logo takes the terminal's
+    /// place while Claude Code runs in one of the tabs.
+    var iconKind: WorkspaceIconKind {
+        if let icon {
+            return .symbol(icon.symbol)
+        }
+
+        return isRunningClaudeCode ? .claudeLogo : .symbol(WorkspaceIconChoice.defaultSymbol)
     }
 
     /// What the dot on the workspace's icon says: the most urgent signal among its tabs.
@@ -59,9 +132,10 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     ///     tab. Without a selected tab it is called after the workspace.
     ///   - numbersTabs: Whether a tab without a name or a terminal title shows its position
     ///     in the strip. Otherwise it shows the directory its shell is in.
-    func windowTitle(_ content: WindowTitle, numbersTabs: Bool) -> String {
+    ///   - workspaceTitle: What the workspace is called while the person has not named it.
+    func windowTitle(_ content: WindowTitle, numbersTabs: Bool, workspaceTitle: WorkspaceTitle) -> String {
         guard content == .tab, let index = tabs.firstIndex(where: { $0.id == selectedTab }) else {
-            return displayName
+            return displayName(following: workspaceTitle)
         }
 
         let tab = tabs[index]

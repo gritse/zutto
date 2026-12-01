@@ -1,0 +1,91 @@
+//
+//  AppCommand+Action.swift
+//  Hangar
+//
+
+nonisolated extension AppCommand {
+    /// What choosing the command sends to the window's store, in the window as it is.
+    ///
+    /// A command names no workspace and no tab: it is about the selected ones, and this
+    /// is the one place that looks them up. `nil` for a command that would do nothing in
+    /// this state, which is greyed out in the menu.
+    func action(in state: WorkspacesState) -> WorkspacesAction? {
+        guard isEnabled(in: state) else {
+            return nil
+        }
+
+        let workspace = state.selectedWorkspace
+        let tab = workspace?.selectedTab
+
+        switch self {
+        case .newTab:
+            // Without a workspace to add it to, a new tab comes in a new workspace.
+            return workspace.map { .tabs(.newTab, in: $0.id) } ?? .addWorkspace
+
+        case .newWorkspace: return .addWorkspace
+        case .closeTab: return Self.closeFrontmost(in: state)
+        case .closeOtherTabs: return tab.map { .tabs(.tab($0, .closeOthersRequested), in: $0.workspace) }
+        case .closeTabsToTheRight: return tab.map { .tabs(.tab($0, .closeToTheRightRequested), in: $0.workspace) }
+        case .closeWorkspace: return workspace.map { .workspace($0.id, .closeRequested) }
+        case .closeWindow: return .closing(.windowCloseRequested)
+        case .toggleSidebar: return .toggleSidebar
+        case .clearScreen: return workspace.map { .tabs(.clearScreen, in: $0.id) }
+        case .nextTab: return workspace.map { .tabs(.selectNextTab, in: $0.id) }
+        case .previousTab: return workspace.map { .tabs(.selectPreviousTab, in: $0.id) }
+        case .goToTab(let position): return workspace.map { .tabs(.goToTab(position), in: $0.id) }
+        case .lastTab: return workspace.map { .tabs(.selectLastTab, in: $0.id) }
+        case .nextWorkspace: return .selectNextWorkspace
+        case .previousWorkspace: return .selectPreviousWorkspace
+        case .reloadConfig: return .config(.reloadRequested)
+        case .importClaudeSessions: return .claudeImport(.requested)
+        case .startSearch: return tab.map { Self.search(.start, in: $0) }
+        case .endSearch: return tab.map { Self.search(.end, in: $0) }
+        case .searchSelection: return tab.map { Self.search(.useSelection, in: $0) }
+        case .navigateSearch(let direction): return tab.map { Self.search(.navigate(direction), in: $0) }
+        }
+    }
+
+    /// A search action on one tab, as the window takes it.
+    private static func search(_ action: SearchAction, in tab: WorkspaceTab.ID) -> WorkspacesAction {
+        .tabs(.search(action, in: tab), in: tab.workspace)
+    }
+
+    /// What "Close Tab" asks to close: what is in front, the innermost first. That is
+    /// the selected tab of the selected workspace, like its close button. In a workspace
+    /// with no tabs, that workspace. When it is the only workspace, or none is selected,
+    /// the window, which quits the app.
+    private static func closeFrontmost(in state: WorkspacesState) -> WorkspacesAction {
+        guard let workspace = state.selectedWorkspace else {
+            return .closing(.windowCloseRequested)
+        }
+
+        guard let tab = workspace.selectedTab else {
+            return state.workspaces.count == 1 ? .closing(.windowCloseRequested) : .workspace(workspace.id, .closeRequested)
+        }
+
+        return .tabs(.tab(tab, .closeRequested), in: workspace.id)
+    }
+
+    /// Whether choosing the command would do something in this state. A command that
+    /// would do nothing is greyed out in the menu, and its key is left to the terminal.
+    func isEnabled(in state: WorkspacesState) -> Bool {
+        let tabs = state.selectedWorkspace?.tabs ?? []
+        let selected = state.selectedWorkspace?.selectedTab
+
+        return switch self {
+        case .newTab, .newWorkspace, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig: true
+        case .importClaudeSessions: state.claudeImport?.hasSheet != true
+        case .closeOtherTabs: state.selectedWorkspace?.canCloseOtherTabs ?? false
+        case .closeTabsToTheRight: state.selectedWorkspace?.canCloseTabsToTheRight ?? false
+        case .closeWorkspace: state.selectedWorkspace != nil
+        case .clearScreen: state.selectedWorkspace?.selectedTab != nil
+        case .nextTab, .previousTab: tabs.count > 1
+        case .goToTab(let position): tabs.count >= position
+        case .lastTab: !tabs.isEmpty
+        case .nextWorkspace, .previousWorkspace: state.workspaces.count > 1
+        case .startSearch, .searchSelection: selected != nil
+        case .endSearch: state.selectedWorkspace?.selectedSearch != nil
+        case .navigateSearch: state.selectedWorkspace?.selectedSearch?.canNavigate == true
+        }
+    }
+}

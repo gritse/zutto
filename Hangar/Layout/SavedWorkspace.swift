@@ -15,6 +15,13 @@ nonisolated struct SavedWorkspace: Codable, Equatable, Sendable {
     /// The name the person gave it, if they renamed it.
     var name: String?
 
+    /// The SF Symbol the person chose as its icon. Left out for the default icon, which
+    /// is also what a file written before workspaces had icons means.
+    var icon: String?
+
+    /// The colour the person gave its icon, by name. Left out for the sidebar's own colour.
+    var color: String?
+
     var tabs: [SavedTab] = []
 
     /// The number of the selected tab.

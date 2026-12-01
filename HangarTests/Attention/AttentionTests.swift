@@ -336,7 +336,7 @@ struct AttentionTests {
 
         workspacesReduce(state: &state, action: report(.done, from: tabID(1, 2)))
 
-        expect(.tabs(.selectTab(tabID(1, 2)), in: 1), on: &state) {
+        expect(.tabs(.tab(tabID(1, 2), .select), in: 1), on: &state) {
             $0.workspaces[0].selectedTab = tabID(1, 2)
             $0.workspaces[0].tabs[1].outcomeWasSeen = true
         }
@@ -349,7 +349,7 @@ struct AttentionTests {
 
         workspacesReduce(state: &state, action: report(.blocked, from: tabID(1, 2)))
 
-        expect(.tabs(.selectTab(tabID(1, 2)), in: 1), on: &state) {
+        expect(.tabs(.tab(tabID(1, 2), .select), in: 1), on: &state) {
             $0.workspaces[0].selectedTab = tabID(1, 2)
         }
 
@@ -385,7 +385,7 @@ struct AttentionTests {
 
         workspacesReduce(state: &state, action: report(.failed, from: tabID(1, 2)))
 
-        expect(.tabs(.closeTab(tabID(1, 1)), in: 1), on: &state, effects: [.tabs(.endSession(tabID(1, 1)))]) {
+        expect(.closing(.runningProcessesChecked(target: .tab(tabID(1, 1)), processNames: [])), on: &state, effects: [.tabs(.endSession(tabID(1, 1)))]) {
             $0.workspaces[0].tabs.removeFirst()
             $0.workspaces[0].selectedTab = tabID(1, 2)
             $0.workspaces[0].tabs[0].outcomeWasSeen = true

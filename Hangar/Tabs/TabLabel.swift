@@ -7,7 +7,8 @@ import SwiftUI
 
 /// The text of a tab: its label in the middle and the keys that select the tab at the
 /// trailing edge. The keys are shown only while the whole label fits beside them; in a
-/// narrower tab the label has the space to itself. A tab whose program reports what it
+/// narrower tab the label has the space to itself. Tabs with the same label and the same
+/// width decide alike, whichever digit their keys have. A tab whose program reports what it
 /// is doing has a dot in front of the label, centered together with it.
 struct TabLabel: View {
     let text: String
@@ -34,6 +35,10 @@ struct TabLabel: View {
                     Text(shortcutHint)
                         .accessibilityHidden(true)
                 }
+                // Every digit as wide as the next, so that ⌘1 takes the room ⌘8 does. With
+                // the font's own digits a 1 is narrower, and of several tabs with the same
+                // label and width only the first had room for its hint.
+                .monospacedDigit()
                 .padding(.horizontal, 6)
             }
 
@@ -69,6 +74,16 @@ struct TabLabel: View {
         TabLabel(text: "Deploy", signal: .failed, truncatesAtStart: false, shortcutHint: "⌘7")
     }
     .frame(width: 320)
+    .padding()
+}
+
+#Preview("Same label, same width") {
+    HStack(spacing: 0) {
+        ForEach(1...4, id: \.self) { position in
+            TabLabel(text: "~/MyProjects/hangar", truncatesAtStart: true, shortcutHint: "⌘\(position)")
+                .frame(width: 185)
+        }
+    }
     .padding()
 }
 

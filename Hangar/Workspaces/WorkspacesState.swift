@@ -26,11 +26,30 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// A tab that is on screen in a window they are not working in is not being looked at.
     var isWindowActive = true
 
-    /// Set while the window asks whether to close something that is still running a process.
-    var closeConfirmation: CloseConfirmation?
+    /// Where the window is with closing: the question that is open, and whether the app
+    /// is on its way out.
+    var closing = ClosingState()
+
+    /// Where the window is with the offer to copy the person's Ghostty settings.
+    var ghosttyImport = GhosttyImportPhase.idle
+
+    /// The import of Claude Code sessions running elsewhere, while it is under way: its
+    /// sheet is open, or the first launch asks whether there is anything to offer.
+    var claudeImport: ClaudeImport?
 
     /// Whether the layout saved by the last launch has been brought back yet.
     var layoutPhase = LayoutPhase.idle
+
+    /// The import whose sheet is on screen. On a first launch that also offers Ghostty's
+    /// settings, the settings are asked about first, and the sheet waits for the answer.
+    /// An import that still asks whether there is anything to offer has no sheet.
+    var claudeImportSheet: ClaudeImport? {
+        guard let claudeImport, claudeImport.hasSheet, ghosttyImport != .offered else {
+            return nil
+        }
+
+        return claudeImport
+    }
 
     /// Every tab in the window, workspace by workspace.
     var allTabs: [WorkspaceTab] {
@@ -73,9 +92,9 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
         selectedIndex.map { workspaces[$0] }
     }
 
-    /// The lowest number no open workspace has, which the next workspace's default title
-    /// takes. A renamed workspace keeps its number, so clearing its name never gives two
-    /// workspaces the same title.
+    /// The lowest number no open workspace has, which the next workspace takes: the N it
+    /// is called by, "Workspace N", while it has no tabs and no name. A renamed workspace
+    /// keeps its number, so two workspaces never share one.
     var freeWorkspaceNumber: Int {
         let taken = Set(workspaces.map(\.number))
 
@@ -90,5 +109,15 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
         }
 
         return config.tabBarVisibility.shows(tabCount: selectedWorkspace.tabs.count)
+    }
+
+    /// The tabs of the selected workspace as its tab strip shows them, or `nil` while
+    /// the strip does not show.
+    var tabStrip: [TabStripEntry]? {
+        guard showsTabStrip, let selectedWorkspace else {
+            return nil
+        }
+
+        return selectedWorkspace.tabStripEntries(isNumbered: config.numbersTabs, keybindings: config.keybindings)
     }
 }

@@ -1,0 +1,12 @@
+The themes in GhosttyThemes.bundle are the collection Ghostty comes with. Ghostty takes
+it from iTerm2-Color-Schemes, https://github.com/mbadolato/iTerm2-Color-Schemes, in the
+form that project writes for Ghostty. The collection is licensed under the MIT License;
+a copy of that license is in ghostty-themes-LICENSE.txt. It says that the copyright and
+the license of each single theme belong to the author of that theme.
+
+The 819 files are unchanged. They were copied on 2026-11-30 from Ghostty 1.4.0
+(Contents/Resources/ghostty/themes in Ghostty.app, installed with Homebrew). Ghostty's
+source names the collection in build.zig.zon, as iterm2_themes:
+ghostty-themes-release-20261123-150633-c7fd7a8, at Ghostty commit 4344d66.
+
+Hangar reads a theme from here when ~/.config/hangar/themes has no file of that name.

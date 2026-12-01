@@ -7,31 +7,40 @@ import AppKit
 import os
 
 /// Handles what only the application object is told about: the request to quit, and the
-/// window closing. It owns the store of the app's one window, so it can ask what is
-/// still running before the app quits.
+/// window closing. It owns the store of the app's one window, which decides whether the
+/// app quits at once or asks first.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let logger = Logger(subsystem: "com.secfolder.Hangar", category: "App")
 
     let store: WorkspacesStore
 
+    /// What quits the app for the store, and tells the app what the store answered.
+    private let termination: AppTermination
+
     /// Decides where the app keeps its files, once, and hands the places to the services.
     /// Nothing above the services knows where they are.
     override init() {
         let locations = StorageLocations(environment: ProcessInfo.processInfo.environment)
+        let termination = AppTermination()
+
+        self.termination = termination
 
         store = WorkspacesStore(
             sessions: TerminalSessions(),
-            configLoader: FileConfigLoader(directory: locations.configDirectory),
+            configLoader: FileConfigLoader(
+                directory: locations.configDirectory,
+                bundledThemes: Bundle.main.url(forResource: "GhosttyThemes", withExtension: "bundle")
+            ),
             layoutStore: AppDelegate.makeLayoutStore(file: locations.layoutFile),
+            layoutSaves: DelayedLayoutSave(),
             sounds: SystemSoundPlayer(),
-            claudeSessions: ClaudeAgentsListing()
+            closeQuestions: CloseQuestionAlert(window: { AppDelegate.window }),
+            app: termination,
+            ghosttyImporter: AppDelegate.makeGhosttyImporter(configDirectory: locations.configDirectory),
+            claudeSessions: AppDelegate.makeClaudeSessionListing()
         )
 
         super.init()
-
-        store.quit = {
-            NSApp.terminate(nil)
-        }
 
         if locations != .standard {
             let folder = locations.configDirectory.path
@@ -40,10 +49,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// The app's one window, while it has one: what a close question is a sheet on.
+    private static var window: NSWindow? {
+        NSApp.windows.first { $0.canBecomeMain && !($0 is NSPanel) }
+    }
+
     /// Where the layout is kept between launches. Unit tests launch this app as their
     /// host, and that launch must neither bring back nor overwrite the person's layout.
     private static func makeLayoutStore(file: URL) -> any LayoutStoring {
         ProcessInfo.processInfo.isRunningTests ? InMemoryLayoutStore() : FileLayoutStore(file: file)
+    }
+
+    /// What copies the person's Ghostty settings. A launch that hosts the unit tests must
+    /// neither ask about them nor copy them.
+    private static func makeGhosttyImporter(configDirectory: URL) -> any GhosttyConfigImporting {
+        guard !ProcessInfo.processInfo.isRunningTests else {
+            return FakeGhosttyConfigImporter()
+        }
+
+        return GhosttyConfigImporter(
+            hangarDirectory: configDirectory,
+            ghostty: GhosttyConfigFiles(home: FileManager.default.homeDirectoryForCurrentUser),
+            defaults: .standard
+        )
+    }
+
+    /// What asks Claude Code for its sessions. A launch that hosts the unit tests starts
+    /// without a saved layout every time, and must not run Claude Code to offer an import.
+    private static func makeClaudeSessionListing() -> any ClaudeSessionListing {
+        ProcessInfo.processInfo.isRunningTests ? FakeClaudeSessionListing() : ClaudeAgentsListing()
     }
 
     /// Hangar never runs without its window: closing the window quits the app.
@@ -51,27 +85,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         true
     }
 
-    /// Asks before quitting while something is still running in any tab.
+    /// Passes the request to quit on to the store. The store's answer reaches the app
+    /// through `termination`: the app quits, or it carries on, or it waits for the
+    /// person's answer to "Quit Hangar?". The state is not read for it.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        let processNames = store.runningProcessNames
+        let isSystemShutdown = NSAppleEventManager.shared().isHandlingSystemShutdown
 
-        guard !processNames.isEmpty else {
-            return .terminateNow
+        return termination.shouldTerminate {
+            store.send(.closing(.quitRequested(isSystemShutdown: isSystemShutdown)))
         }
-
-        let processes = processNames.formatted(.list(type: .and))
-        let alert = NSAlert()
-
-        alert.messageText = String(localized: "Quit Hangar?")
-        alert.informativeText = String(localized: "Quitting will end what is running: \(processes).")
-        alert.addButton(withTitle: String(localized: "Quit"))
-        alert.addButton(withTitle: String(localized: "Cancel"))
-
-        return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
     }
 
-    /// The layout is saved as it changes. Quitting saves it once more, with the
-    /// directory every shell is in, and then stops the saving.
+    /// The layout is saved a moment after it changes. Quitting saves it once more, at
+    /// once, with the directory every shell is in, and then stops the saving.
     func applicationWillTerminate(_ notification: Notification) {
         store.send(.appWillQuit)
     }

@@ -12,6 +12,13 @@ nonisolated enum AppCommand: Hashable, Sendable {
     case newTab
     case newWorkspace
     case closeTab
+
+    /// Closes every tab of the workspace but the selected one.
+    case closeOtherTabs
+
+    /// Closes the tabs after the selected one in the strip.
+    case closeTabsToTheRight
+
     case closeWorkspace
     case closeWindow
     case toggleSidebar
@@ -26,6 +33,21 @@ nonisolated enum AppCommand: Hashable, Sendable {
     case nextWorkspace
     case previousWorkspace
     case reloadConfig
+
+    /// Opens the sheet that imports Claude Code sessions running elsewhere.
+    case importClaudeSessions
+
+    /// Opens the find bar of the selected tab.
+    case startSearch
+
+    /// Closes it.
+    case endSearch
+
+    /// Searches for the text that is selected in the terminal.
+    case searchSelection
+
+    /// Goes to the next or the previous match.
+    case navigateSearch(SearchDirection)
 
     /// The positions that have a command of their own. The ninth key selects the last
     /// tab, as in other tabbed Mac apps.
@@ -55,6 +77,12 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "new_tab": .newTab,
         "new_workspace": .newWorkspace,
         "close_tab": .closeTab,
+
+        // Ghostty's `close_tab` says which tabs after a colon: this one, the others, or
+        // the ones to the right.
+        "close_tab:this": .closeTab,
+        "close_tab:other": .closeOtherTabs,
+        "close_tab:right": .closeTabsToTheRight,
         "close_workspace": .closeWorkspace,
         "close_window": .closeWindow,
         "toggle_sidebar": .toggleSidebar,
@@ -65,7 +93,17 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "next_workspace": .nextWorkspace,
         "previous_workspace": .previousWorkspace,
         "reload_config": .reloadConfig,
+        "import_claude_sessions": .importClaudeSessions,
+        "start_search": .startSearch,
+        "end_search": .endSearch,
+        "search_selection": .searchSelection,
+        "navigate_search:next": .navigateSearch(.next),
+        "navigate_search:previous": .navigateSearch(.previous),
     ]
+
+    /// Every command there is: the ones with a name of their own, and one for each tab
+    /// position.
+    static let all = Set(named.values).union(tabPositions.map(AppCommand.goToTab))
 
     /// What the menu item is called.
     var title: LocalizedStringResource {
@@ -73,6 +111,8 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .newTab: "New Tab"
         case .newWorkspace: "New Workspace"
         case .closeTab: "Close Tab"
+        case .closeOtherTabs: "Close Other Tabs"
+        case .closeTabsToTheRight: "Close Tabs to the Right"
         case .closeWorkspace: "Close Workspace"
         case .closeWindow: "Close Window"
         case .toggleSidebar: "Toggle Sidebar"
@@ -84,42 +124,12 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .nextWorkspace: "Select Next Workspace"
         case .previousWorkspace: "Select Previous Workspace"
         case .reloadConfig: "Reload Configuration"
-        }
-    }
-
-    /// What choosing the command sends to the window's store.
-    var action: WorkspacesAction {
-        switch self {
-        case .newTab: .newTab
-        case .newWorkspace: .addWorkspace
-        case .closeTab: .closeTabOrWindow
-        case .closeWorkspace: .requestCloseSelectedWorkspace
-        case .closeWindow: .requestCloseWindow
-        case .toggleSidebar: .toggleSidebar
-        case .clearScreen: .tabsOfSelectedWorkspace(.clearScreen)
-        case .nextTab: .tabsOfSelectedWorkspace(.selectNextTab)
-        case .previousTab: .tabsOfSelectedWorkspace(.selectPreviousTab)
-        case .goToTab(let position): .tabsOfSelectedWorkspace(.goToTab(position))
-        case .lastTab: .tabsOfSelectedWorkspace(.selectLastTab)
-        case .nextWorkspace: .selectNextWorkspace
-        case .previousWorkspace: .selectPreviousWorkspace
-        case .reloadConfig: .reloadConfig
-        }
-    }
-
-    /// Whether choosing the command would do something in this state. A command that
-    /// would do nothing is greyed out in the menu, and its key is left to the terminal.
-    func isEnabled(in state: WorkspacesState) -> Bool {
-        let tabs = state.selectedWorkspace?.tabs ?? []
-
-        return switch self {
-        case .newTab, .newWorkspace, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig: true
-        case .closeWorkspace: state.selectedWorkspace != nil
-        case .clearScreen: state.selectedWorkspace?.selectedTab != nil
-        case .nextTab, .previousTab: tabs.count > 1
-        case .goToTab(let position): tabs.count >= position
-        case .lastTab: !tabs.isEmpty
-        case .nextWorkspace, .previousWorkspace: state.workspaces.count > 1
+        case .importClaudeSessions: "Import Claude Code Sessions…"
+        case .startSearch: "Find…"
+        case .endSearch: "Hide Find Bar"
+        case .searchSelection: "Use Selection for Find"
+        case .navigateSearch(.previous): "Find Previous"
+        case .navigateSearch: "Find Next"
         }
     }
 }

@@ -5,29 +5,23 @@
 
 /// Side effects the workspaces reducer asks the store to carry out.
 nonisolated enum WorkspacesEffect: Equatable, Sendable {
-    /// An effect on the terminal session of a tab.
+    /// An effect the tabs of a workspace ask for.
     case tabs(TabsEffect)
 
-    /// Quit the app. The app asks first if something is still running.
-    case quit
+    /// A side effect of closing something that may still be running, or of quitting.
+    case closing(ClosingEffect)
 
-    /// Find out which of these tabs' shells are running something, before closing the target.
-    case checkRunningProcesses(CloseTarget, tabs: [WorkspaceTab.ID])
+    /// A side effect of keeping the layout between launches.
+    case layout(LayoutEffect)
 
-    /// Read the layout saved by the last launch.
-    case loadLayout
+    /// A side effect of the offer to copy the person's Ghostty settings.
+    case ghosttyImport(GhosttyImportEffect)
 
-    /// Find out which directory the shell of each of these tabs is in, before the layout is saved.
-    case checkDirectories([WorkspaceTab.ID])
+    /// A side effect of the import of Claude Code sessions that run elsewhere.
+    case claudeImport(ClaudeImportEffect)
 
-    /// Save the layout, replacing what was saved before.
-    case saveLayout(SavedLayout)
-
-    /// Read the settings for the light or the dark appearance.
-    case loadConfig(isDark: Bool)
-
-    /// Restyle every running terminal.
-    case applyConfig(Config)
+    /// A side effect of reading the settings.
+    case config(ConfigEffect)
 
     /// Play the sound of a tab that started asking for attention. A tab that was heard
     /// a moment ago is not heard again so soon.

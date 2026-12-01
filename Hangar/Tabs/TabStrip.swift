@@ -7,16 +7,16 @@ import SwiftUI
 
 /// The row of a workspace's tabs, styled like the macOS window tab bar: equal-width
 /// tabs across the full width, with a button to add one at the end.
+///
+/// A tab is never narrower than `TabStripLayout.minimumTabWidth`. When the tabs do not
+/// fit at that width, the strip scrolls sideways, and it follows the selected tab so
+/// that it is always in view.
 struct TabStrip: View {
-    let tabs: [WorkspaceTab]
-    let selection: WorkspaceTab.ID?
+    /// The workspace's tabs as the strip shows them, in order.
+    let entries: [TabStripEntry]
 
-    /// Whether a tab without a name or a title shows its position. Otherwise it shows
-    /// the directory its shell is in.
-    var isNumbered = true
-
-    /// Which keys select a tab, to show them at the tab's trailing edge.
-    var keybindings = Keybindings()
+    /// The selected tab, which the strip keeps in view.
+    var selection: WorkspaceTab.ID?
 
     let send: (TabsAction) -> Void
 
@@ -28,30 +28,35 @@ struct TabStrip: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            // The tabs hold the gaps between them, so a click anywhere in the bar lands on one.
-            HStack(spacing: 0) {
-                ForEach(tabs.enumerated(), id: \.element.id) { index, tab in
-                    TabStripItem(
-                        tab: tab,
-                        fallbackLabel: tab.fallbackLabel(position: index + 1, isNumbered: isNumbered),
-                        shortcutHint: shortcutHint(at: index),
-                        isSelected: tab.id == selection,
-                        showsDivider: showsDivider(after: index),
-                        isRenaming: $renaming[is: tab.id],
-                        select: { send(.selectTab(tab.id)) },
-                        close: { send(.requestCloseTab(tab.id)) },
-                        rename: { send(.renameTab(tab.id, $0)) },
-                        renameEnded: { send(.focusTerminal) }
-                    )
+            GeometryReader { bar in
+                ScrollViewReader { scroll in
+                    ScrollView(.horizontal) {
+                        TabStripRow(
+                            entries: entries,
+                            tabWidth: TabStripLayout.tabWidth(
+                                sharing: bar.size.width - TabStripItem.gap,
+                                among: entries.count
+                            ),
+                            renaming: $renaming,
+                            send: send
+                        )
+                    }
+                    .scrollIndicators(.hidden)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .onChange(of: selection, initial: true) {
+                        withAnimation(.snappy) {
+                            showSelection(with: scroll)
+                        }
+                    }
+                    // A narrower window can push the selected tab out of view.
+                    .onChange(of: bar.size.width) {
+                        showSelection(with: scroll)
+                    }
                 }
-                .reorderableWhereAvailable()
             }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, TabStripItem.gap / 2)
-            .background(.quinary.opacity(tabs.isEmpty ? 0 : 1), in: .capsule)
-            .reorderContainerWhereAvailable(for: WorkspaceTab.self) { ids, target in
-                send(.moveTabs(ids, before: target))
-            }
+            .frame(height: Self.height)
+            .background(.quinary.opacity(entries.isEmpty ? 0 : 1), in: .capsule)
+            .clipShape(.capsule)
 
             NewTabButton(diameter: Self.height) {
                 send(.newTab)
@@ -61,33 +66,38 @@ struct TabStrip: View {
         .padding(.vertical, 6)
     }
 
-    /// The keys that select the tab at `index`, written out, or `nil` when no key does.
-    private func shortcutHint(at index: Int) -> String? {
-        keybindings.stroke(forTabAt: index + 1, isLast: index == tabs.indices.last)?.symbols
-    }
-
-    /// A divider separates two neighboring tabs only when neither of them is the selected one.
-    private func showsDivider(after index: Int) -> Bool {
-        let next = index + 1
-
-        guard tabs.indices.contains(next) else {
-            return false
+    /// Scrolls no further than it takes to bring the whole selected tab into view.
+    private func showSelection(with scroll: ScrollViewProxy) {
+        guard let selection else {
+            return
         }
 
-        return tabs[index].id != selection && tabs[next].id != selection
+        scroll.scrollTo(selection)
     }
 }
 
 #Preview("Signals") {
-    let workspace = Workspace.sample(showing: [.working, .needsInput, .finished, .failed, .idle])
-
-    TabStrip(tabs: workspace.tabs, selection: workspace.selectedTab, send: { _ in })
-        .frame(width: 700)
+    TabStrip(
+        entries: Workspace.sample(showing: [.working, .needsInput, .finished, .failed, .idle]).tabStripEntries(),
+        send: { _ in }
+    )
+    .frame(width: 700)
 }
 
 #Preview {
-    let workspace = Workspace.sample(tabs: [1, 2, 3, 4], selected: 4)
+    TabStrip(
+        entries: Workspace.sample(tabs: [1, 2, 3, 4], selected: 4).tabStripEntries(),
+        selection: WorkspaceTab.ID(workspace: 1, number: 4),
+        send: { _ in }
+    )
+    .frame(width: 600)
+}
 
-    TabStrip(tabs: workspace.tabs, selection: workspace.selectedTab, send: { _ in })
-        .frame(width: 600)
+#Preview("Scrolling") {
+    TabStrip(
+        entries: Workspace.sample(tabs: Array(1...30), selected: 17).tabStripEntries(),
+        selection: WorkspaceTab.ID(workspace: 1, number: 17),
+        send: { _ in }
+    )
+    .frame(width: 600)
 }

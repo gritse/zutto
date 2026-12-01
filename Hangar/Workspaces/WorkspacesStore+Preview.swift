@@ -11,8 +11,13 @@ extension WorkspacesStore {
             sessions: FakeTerminalSessions(),
             configLoader: FixedConfigLoader(),
             layoutStore: InMemoryLayoutStore(),
+            layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
-            claudeSessions: FakeClaudeSessionListing()
+            closeQuestions: FakeCloseQuestions(),
+            app: FakeAppTermination(),
+            ghosttyImporter: FakeGhosttyConfigImporter(),
+            claudeSessions: FakeClaudeSessionListing(),
+            searchDelay: nil
         )
 
         store.send(.windowAppeared)

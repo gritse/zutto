@@ -1,0 +1,270 @@
+//
+//  GhosttyConfigImporterTests.swift
+//  HangarTests
+//
+
+import Foundation
+import Testing
+@testable import Hangar
+
+/// These tests read and write files, but only in a temporary folder each test creates
+/// and removes, which stands in for the person's home folder. What was asked is
+/// remembered in defaults of their own, which are removed too.
+@MainActor
+final class GhosttyConfigImporterTests {
+    private let folder: TemporaryFolder
+    private let home: URL
+    private let hangar: URL
+    private let suite: String
+    private let defaults: UserDefaults
+    private let importer: GhosttyConfigImporter
+
+    init() throws {
+        folder = try TemporaryFolder()
+        home = folder.url
+        hangar = home.appending(path: ".config/hangar")
+        suite = "HangarTests-\(UUID().uuidString)"
+        defaults = try #require(UserDefaults(suiteName: suite))
+
+        importer = GhosttyConfigImporter(
+            hangarDirectory: hangar,
+            ghostty: GhosttyConfigFiles(home: home),
+            defaults: defaults
+        )
+    }
+
+    deinit {
+        UserDefaults().removePersistentDomain(forName: suite)
+    }
+
+    private func write(_ text: String, to path: String) throws {
+        let file = home.appending(path: path)
+
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: file, atomically: true, encoding: .utf8)
+    }
+
+    private func read(_ path: String) throws -> String {
+        try String(contentsOf: home.appending(path: path), encoding: .utf8)
+    }
+
+    private func exists(_ path: String) -> Bool {
+        FileManager.default.fileExists(atPath: home.appending(path: path).path)
+    }
+
+    /// The settings Hangar reads from its own folder after a copy.
+    private func loadHangarConfig() -> Config {
+        FileConfigLoader(directory: hangar).load(isDark: true)
+    }
+
+    // MARK: Whether there is anything to offer
+
+    @Test func withoutAGhosttyConfigNothingIsOffered() {
+        #expect(!importer.isAvailable)
+    }
+
+    @Test func ghosttyConfigWithASettingIsOffered() throws {
+        try write("font-size = 15", to: ".config/ghostty/config")
+
+        #expect(importer.isAvailable)
+    }
+
+    @Test func ghosttyConfigInApplicationSupportIsOfferedToo() throws {
+        try write("font-size = 15", to: "Library/Application Support/com.mitchellh.ghostty/config.ghostty")
+
+        #expect(importer.isAvailable)
+    }
+
+    @Test func templateWithNothingButCommentsIsNotOffered() throws {
+        try write("# This is the configuration file for Ghostty.\n\n# font-size = 13\n", to: ".config/ghostty/config")
+
+        #expect(!importer.isAvailable)
+    }
+
+    @Test func existingHangarConfigMeansNoOffer() throws {
+        try write("font-size = 15", to: ".config/ghostty/config")
+        try write("", to: ".config/hangar/config")
+
+        #expect(!importer.isAvailable)
+    }
+
+    @Test func offerThatWasMadeIsNotMadeAgain() throws {
+        try write("font-size = 15", to: ".config/ghostty/config")
+
+        importer.rememberOffer()
+
+        #expect(!importer.isAvailable)
+        #expect(!exists(".config/hangar/config"))
+    }
+
+    // MARK: Copying
+
+    @Test func copyWritesGhosttysSettingsIntoHangarsConfig() throws {
+        try write("font-size = 15\nkeybind = cmd+shift+n=new_workspace\nshell-integration = zsh\n", to: ".config/ghostty/config")
+
+        try importer.copy()
+
+        let config = loadHangarConfig()
+
+        #expect(config.string("font-size") == "15")
+        #expect(config.keybindings[.newWorkspace] == KeyStroke(trigger: "cmd+shift+n"))
+
+        // A setting Hangar does not understand stays in the file, and is ignored.
+        #expect(try read(".config/hangar/config").contains("shell-integration = zsh"))
+    }
+
+    @Test func bothGhosttyLocationsAreJoinedInTheOrderGhosttyReadsThem() throws {
+        try write("font-size = 15\nwindow-padding-x = 4", to: ".config/ghostty/config")
+        try write("font-size = 18", to: "Library/Application Support/com.mitchellh.ghostty/config")
+
+        try importer.copy()
+
+        let config = loadHangarConfig()
+
+        // The later file wins, as it does in Ghostty.
+        #expect(config.string("font-size") == "18")
+        #expect(config.string("window-padding-x") == "4")
+    }
+
+    @Test func fileThatSetsNothingIsLeftOutOfTheCopy() throws {
+        try write("font-size = 15", to: ".config/ghostty/config")
+        try write("# This is the configuration file for Ghostty.\n# font-size = 13\n", to: "Library/Application Support/com.mitchellh.ghostty/config.ghostty")
+
+        try importer.copy()
+
+        let text = try read(".config/hangar/config")
+
+        #expect(text == "# Copied from \(home.path)/.config/ghostty/config\nfont-size = 15\n")
+    }
+
+    @Test func includedFilesAreCopiedInAfterTheFileThatNamesThem() throws {
+        try write("config-file = extra/keys\nfont-size = 15\nconfig-file = ?missing", to: ".config/ghostty/config")
+        try write("font-size = 20\nkeybind = cmd+shift+n=new_workspace", to: ".config/ghostty/extra/keys")
+
+        try importer.copy()
+
+        let text = try read(".config/hangar/config")
+        let config = loadHangarConfig()
+
+        #expect(!text.contains("config-file"))
+        #expect(config.string("font-size") == "20")
+        #expect(config.keybindings[.newWorkspace] == KeyStroke(trigger: "cmd+shift+n"))
+    }
+
+    @Test func includedFileWinsOverALaterDefaultFileAsInGhostty() throws {
+        try write("config-file = extra", to: ".config/ghostty/config")
+        try write("font-size = 14", to: ".config/ghostty/extra")
+        try write("font-size = 12", to: "Library/Application Support/com.mitchellh.ghostty/config")
+
+        try importer.copy()
+
+        // Ghostty reads both default files first and the included file after them.
+        #expect(loadHangarConfig().string("font-size") == "14")
+    }
+
+    @Test func quotedThemeAndQuotedIncludeAreReadWithoutTheirQuotes() throws {
+        try write("theme = \"My Dark\"\nconfig-file = \"more\"", to: ".config/ghostty/config")
+        try write("font-size = 16", to: ".config/ghostty/more")
+        try write("background = #101010", to: ".config/ghostty/themes/My Dark")
+
+        try importer.copy()
+
+        let config = loadHangarConfig()
+
+        #expect(try read(".config/hangar/themes/My Dark") == "background = #101010")
+        #expect(config.string("background") == "#101010")
+        #expect(config.string("font-size") == "16")
+    }
+
+    @Test func failureMessagesAreInWords() {
+        #expect(GhosttyImportError.unwritable(reason: "disk full").message == "The settings could not be written: disk full")
+        #expect(GhosttyImportError.nothingToCopy.message == "No Ghostty settings were found.")
+    }
+
+    @Test func filesThatIncludeEachOtherDoNotGoOnForEver() throws {
+        try write("font-size = 15\nconfig-file = other", to: ".config/ghostty/config")
+        try write("config-file = config", to: ".config/ghostty/other")
+
+        try importer.copy()
+
+        #expect(loadHangarConfig().string("font-size") == "15")
+    }
+
+    @Test func themeFromGhosttysOwnThemesFolderIsCopiedWithTheConfig() throws {
+        try write("theme = light:My Light,dark:My Dark", to: ".config/ghostty/config")
+        try write("background = #ffffff", to: ".config/ghostty/themes/My Light")
+        try write("background = #101010", to: ".config/ghostty/themes/My Dark")
+        try write("background = #abcdef", to: ".config/ghostty/themes/Unused")
+
+        try importer.copy()
+
+        #expect(try read(".config/hangar/themes/My Light") == "background = #ffffff")
+        #expect(try read(".config/hangar/themes/My Dark") == "background = #101010")
+        #expect(!exists(".config/hangar/themes/Unused"))
+        #expect(loadHangarConfig().string("background") == "#101010")
+    }
+
+    @Test func themeThatComesWithGhosttyNeedsNoCopy() throws {
+        try write("theme = Xcode Dark hc", to: ".config/ghostty/config")
+
+        try importer.copy()
+
+        #expect(exists(".config/hangar/config"))
+        #expect(!exists(".config/hangar/themes"))
+    }
+
+    @Test func themeHangarAlreadyHasIsLeftAsItIs() throws {
+        try write("theme = Mine", to: ".config/ghostty/config")
+        try write("background = #101010", to: ".config/ghostty/themes/Mine")
+        try write("background = #202020", to: ".config/hangar/themes/Mine")
+
+        try importer.copy()
+
+        #expect(try read(".config/hangar/themes/Mine") == "background = #202020")
+    }
+
+    @Test func copyNeverReplacesAConfigHangarAlreadyHas() throws {
+        try write("font-size = 15", to: ".config/ghostty/config")
+        try write("font-size = 11", to: ".config/hangar/config")
+
+        #expect(throws: GhosttyImportError.hangarConfigExists) {
+            try self.importer.copy()
+        }
+
+        #expect(try read(".config/hangar/config") == "font-size = 11")
+    }
+
+    @Test func copyWithoutGhosttySettingsFailsAndWritesNothing() throws {
+        #expect(throws: GhosttyImportError.nothingToCopy) {
+            try self.importer.copy()
+        }
+
+        #expect(!exists(".config/hangar"))
+    }
+
+    @Test func ghosttysOwnFilesAreLeftAsTheyWere() throws {
+        try write("font-size = 15\nconfig-file = more", to: ".config/ghostty/config")
+        try write("theme = Mine", to: ".config/ghostty/more")
+        try write("background = #101010", to: ".config/ghostty/themes/Mine")
+
+        try importer.copy()
+
+        #expect(try read(".config/ghostty/config") == "font-size = 15\nconfig-file = more")
+        #expect(try read(".config/ghostty/more") == "theme = Mine")
+        #expect(try read(".config/ghostty/themes/Mine") == "background = #101010")
+    }
+
+    // MARK: Where Ghostty keeps its files
+
+    @Test func ghosttysFilesAreReadInGhosttysOrder() {
+        let files = GhosttyConfigFiles(home: URL(filePath: "/Users/me"))
+
+        #expect(files.configs.map(\.path) == [
+            "/Users/me/.config/ghostty/config",
+            "/Users/me/.config/ghostty/config.ghostty",
+            "/Users/me/Library/Application Support/com.mitchellh.ghostty/config",
+            "/Users/me/Library/Application Support/com.mitchellh.ghostty/config.ghostty",
+        ])
+        #expect(files.themes.path == "/Users/me/.config/ghostty/themes")
+    }
+}

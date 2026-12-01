@@ -20,15 +20,16 @@ struct WindowView: View {
         NavigationSplitView(columnVisibility: $store.isSidebarHidden.sidebarVisibility) {
             WorkspaceSidebar(store: store)
                 // Without a toolbar the window's title bar stays slim, and ⌘B toggles the sidebar.
-                .toolbar(removing: store.state.config.showsToolbar ? nil : .sidebarToggle)
+                .toolbar(removing: store.config.showsToolbar ? nil : .sidebarToggle)
                 .sidebarStaysThroughWindowResizes()
         } detail: {
-            if let workspace = store.state.selectedWorkspace {
+            if let workspace = store.selectedWorkspace {
                 WorkspaceView(
                     workspace: workspace,
                     terminal: store.selectedTerminal,
-                    config: store.state.config,
-                    showsTabStrip: store.state.showsTabStrip
+                    config: store.config,
+                    tabStrip: store.tabStrip,
+                    searchText: $store[searchTextOf: workspace.selectedTab]
                 ) { action in
                     store.send(.tabs(action, in: workspace.id))
                 }
@@ -36,27 +37,37 @@ struct WindowView: View {
                 ContentUnavailableView("No Workspace Selected", systemImage: "sidebar.left")
             }
         }
-        .toolbarBackgroundVisibility(store.state.config.titlebarStyle.backgroundVisibility, for: .windowToolbar)
+        .toolbarBackgroundVisibility(store.config.titlebarStyle.backgroundVisibility, for: .windowToolbar)
         .focusedSceneValue(\.workspacesStore, store)
         .modifier(
-            CloseConfirmationAlert(
-                isPresented: $store.isConfirmingClose,
-                confirmation: store.state.closeConfirmation
-            ) {
-                store.send(.confirmClose)
+            GhosttyImportAlerts(isOffered: $store.isOfferingGhosttyImport, failure: $store.ghosttyImportFailure) {
+                store.send(.ghosttyImport(.accepted))
             }
         )
-        .onWindowCloseButton {
-            store.send(.requestCloseWindow)
+        .sheet(item: $store.claudeImportSheet) { item in
+            ClaudeImportSheet(
+                claudeImport: item.claudeImport,
+                setTicked: { store.send(.claudeImport(.setTicked($0, $1))) },
+                confirm: { store.send(.claudeImport(.confirmed)) },
+                cancel: { store.send(.claudeImport(.cancelled)) }
+            )
+        }
+        .onWindowShouldClose {
+            // Read before the request: the window does not wait for what comes of it.
+            let mayClose = store.state.closing.windowMayClose
+
+            store.send(.closing(.windowCloseRequested))
+
+            return mayClose
         }
         .titlebarDoubleClickFollowsSystemSettings()
         .onAppear {
             // The settings come first, so the first terminal starts with them.
-            store.send(.appearanceChanged(isDark: colorScheme == .dark))
+            store.send(.config(.appearanceChanged(isDark: colorScheme == .dark)))
             store.send(.windowAppeared)
         }
         .onChange(of: colorScheme) { _, colorScheme in
-            store.send(.appearanceChanged(isDark: colorScheme == .dark))
+            store.send(.config(.appearanceChanged(isDark: colorScheme == .dark)))
         }
         .onChange(of: controlActiveState, initial: true) { _, controlActiveState in
             store.send(.windowActivityChanged(isActive: controlActiveState.isWindowActive))

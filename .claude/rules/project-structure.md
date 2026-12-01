@@ -13,8 +13,10 @@ Files that belong to one logical group live in a folder named after it, under `H
 ```
 Hangar/
 ├── App/            the app itself: entry point, app delegate, and where the app keeps its files
-├── Window/         the window's root view and its close-button hook
-├── Workspaces/     the window's state: model, state, action, effect, reducer, store, sidebar views
+├── Window/         the window's root view and the guard that asks before the window closes
+├── Workspaces/     the window's state: model, state, action, effect, reducer, store, the parts
+│                   of the state the views read and bind to, what the person does to one
+│                   workspace, sidebar views
 ├── Attention/      why a tab asks for attention, and its sound: the value, the player protocol,
 │                   system player, fake, what keeps a tab that was just heard quiet, and Sounds/,
 │                   the sound files that come with the app
@@ -22,18 +24,42 @@ Hangar/
 │                   how each signal looks, the dot
 ├── ClaudeCode/     what is about Claude Code itself: its logo and where that comes from, and
 │                   the session a tab runs: the value with the command that brings it back,
+│                   a session that runs anywhere on the Mac, where `claude` is found,
 │                   the listing protocol, the listing that asks `claude agents --json` and
 │                   looks for the session's transcript, fake, and the tracker that decides
 │                   when a tab's session is asked for
-├── Closing/        asking before closing a tab or a workspace that is still running something
-├── Commands/       the menu commands, the keys they are on, and how they reach the window's store
-├── Tabs/           a workspace's tabs: model, action, effect, reducer, tab strip views
+├── ClaudeImport/   bringing over the Claude Code sessions that run elsewhere: the sheet's state,
+│                   action, effect, reducer, the lister that asks Claude Code and can be
+│                   stopped, what the sheet is presented from, and the views
+├── Closing/        asking before closing a tab or a workspace that is still running something,
+│                   and quitting: state, action, effect, reducer, the handler that carries
+│                   the effects out, what is closed, the question and its text, the asking
+│                   protocol, the alert, fake, and what quits the app and takes the
+│                   window's answer to it: the protocol, the one for `NSApplication`, fake
+├── Commands/       the menu commands, what each sends in the window as it is and which of
+│                   them do something there, the keys they are on, and how they reach the
+│                   window's store
+├── Tabs/           a workspace's tabs: model, action, effect, reducer, what the person does to
+│                   one tab, the tabs they asked to close, a tab as the strip shows it and
+│                   how a workspace's tabs become that, tab strip views
 ├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the wait for
 │                   a shell's first prompt, the events a terminal reports, the status a program
 │                   reports in it, the terminal view and its SwiftUI host
-├── Config/         terminal settings: the value, the loader protocol, file loader, fake
+├── Config/         terminal settings: the value, action, effect and reducer for reading
+│                   them, the loader protocol, file loader, fake, how
+│                   a line of the config and a `theme` setting are read, where the config
+│                   and the themes are in Hangar's folder, and Themes/, the themes that
+│                   come with the app
+├── GhosttyImport/  the offer, made once, to copy the person's Ghostty settings: phase, action,
+│                   effect, reducer, the handler that carries the effects out, the importer
+│                   protocol, file importer, fake, the alerts
+├── Search/         finding text in a tab's terminal: the search of a tab, its action, effect and
+│                   reducer, the handler that searches once the typing pauses, the find bar
 ├── Layout/         what is kept between launches: the saved types and their mapping to the state,
-│                   the store protocol, file store, fake
+│                   where the window is with reading and saving (phase, action, effect,
+│                   reducer, what it hands the window to do), the handler that carries the
+│                   effects out, the store protocol, file store, fake, and what decides
+│                   when a layout that changed is saved: the protocol, the delayed save, fake
 ├── Renaming/       the rename popover shared by workspaces and tabs
 └── Helpers/        what belongs to no feature: extensions of standard types, the debouncer, the throttle,
                     the drag-to-reorder wrappers, MiddleClick/, middle-button clicks for SwiftUI views,
@@ -53,7 +79,7 @@ An extension that is about one feature stays with that feature, even when the ty
 
 Ready-made values for previews and tests live beside the model, in `Type+Samples.swift`: `Workspace.sample(tabs:selected:)` is in `Workspaces/Workspace+Samples.swift`. A preview or a test that needs a workspace takes it from there and does not build one by hand. Like the fakes, a samples file is not wrapped in `#if DEBUG`: previews are compiled in release builds too.
 
-What only tests need is in `HangarTests/Support/`: `tabID`, `WorkspacesState.sample(ids:selection:)`, `TemporaryFolder` and `expect`.
+What only tests need is in `HangarTests/Support/`: `tabID`, `WorkspacesState.sample(ids:selection:)`, `TemporaryFolder`, `expect` and `isToldOfChange`.
 
 ## Store pieces
 

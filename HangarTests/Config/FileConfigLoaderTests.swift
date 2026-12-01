@@ -115,4 +115,100 @@ final class FileConfigLoaderTests {
 
         #expect(loader.load(isDark: true) == Config(values: ["theme": ["Nowhere"]]))
     }
+
+    // MARK: Themes that come with the app
+
+    /// A loader that also knows a folder of themes that come with the app, holding one
+    /// theme, `Bundled Dark`, with a red background.
+    private func makeLoaderWithBundledThemes() throws -> FileConfigLoader {
+        let bundled = directory.appending(path: "bundled")
+
+        try FileManager.default.createDirectory(at: bundled, withIntermediateDirectories: true)
+        try write("background = #ff0000\nforeground = #ffffff", to: "bundled/Bundled Dark")
+
+        return FileConfigLoader(directory: directory, bundledThemes: bundled)
+    }
+
+    @Test func themeThatComesWithTheAppIsReadWhenThePersonHasNoneOfThatName() throws {
+        let loader = try makeLoaderWithBundledThemes()
+
+        try write("theme = Bundled Dark", to: "config")
+
+        #expect(loader.load(isDark: true).string("background") == "#ff0000")
+    }
+
+    @Test func personsOwnThemeWinsOverOneOfTheSameNameThatComesWithTheApp() throws {
+        let loader = try makeLoaderWithBundledThemes()
+
+        try write("theme = Bundled Dark", to: "config")
+        try write("background = #00ff00", to: "themes/Bundled Dark")
+
+        let config = loader.load(isDark: true)
+
+        #expect(config.string("background") == "#00ff00")
+        #expect(config.string("foreground") == nil)
+    }
+
+    @Test func themeForTheAppearanceIsLookedUpAmongTheAppsThemesToo() throws {
+        let loader = try makeLoaderWithBundledThemes()
+
+        try write("theme = light:Missing Light,dark:Bundled Dark", to: "config")
+
+        #expect(loader.load(isDark: true).string("background") == "#ff0000")
+        #expect(loader.load(isDark: false).string("background") == nil)
+    }
+
+    @Test func configStillOverridesAThemeThatComesWithTheApp() throws {
+        let loader = try makeLoaderWithBundledThemes()
+
+        try write("theme = Bundled Dark\nbackground = #000000", to: "config")
+
+        #expect(loader.load(isDark: true).string("background") == "#000000")
+    }
+
+    @Test func themeNameWithAPathInItIsNotLookedUpAmongTheAppsThemes() throws {
+        let loader = try makeLoaderWithBundledThemes()
+
+        try write("theme = ../bundled/Bundled Dark", to: "config")
+        try FileManager.default.removeItem(at: directory.appending(path: "themes"))
+
+        #expect(loader.load(isDark: true).string("background") == nil)
+    }
+
+    @Test func appComesWithGhosttysThemes() throws {
+        let themes = try #require(Bundle.main.url(forResource: "GhosttyThemes", withExtension: "bundle"))
+        let names = try FileManager.default.contentsOfDirectory(atPath: themes.path)
+
+        #expect(names.count > 800)
+        #expect(names.contains("Xcode Dark hc"))
+
+        try write("theme = Xcode Dark hc", to: "config")
+
+        let config = FileConfigLoader(directory: directory, bundledThemes: themes).load(isDark: true)
+
+        #expect(config.string("background") == "#1f1f24")
+        #expect(config.strings("palette").count == 16)
+    }
+
+    // MARK: Quoted values
+
+    @Test func valueInDoubleQuotesIsReadWithoutThem() throws {
+        try write("font-family = \"JetBrains Mono\"\ntheme = \"Mine\"\nfont-size = 14", to: "config")
+        try write("background = #101010", to: "themes/Mine")
+
+        let config = loader.load(isDark: true)
+
+        #expect(config.string("font-family") == "JetBrains Mono")
+        #expect(config.string("background") == "#101010")
+        #expect(config.string("font-size") == "14")
+    }
+
+    @Test func quoteThatIsNotPartOfAPairIsKept() throws {
+        try write("font-family = \"Mono\nwindow-title-font-family = say \"hi\"", to: "config")
+
+        let config = loader.load(isDark: true)
+
+        #expect(config.string("font-family") == "\"Mono")
+        #expect(config.string("window-title-font-family") == "say \"hi\"")
+    }
 }

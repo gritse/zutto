@@ -46,6 +46,11 @@ nonisolated struct Config: Equatable, Sendable {
     /// `tab-numbering = true`.
     var numbersTabs: Bool { bool("tab-numbering", default: false) }
 
+    /// Whether a workspace closes together with its last tab, however the tab goes away.
+    /// On unless `workspace-close-on-last-tab = false`: then the workspace stays in the
+    /// sidebar with no tabs. The window's only workspace stays either way.
+    var closesWorkspaceWithLastTab: Bool { bool("workspace-close-on-last-tab") }
+
     /// When a workspace shows its tab strip, from `window-show-tab-bar`: `always`, `auto` for
     /// only with more than one tab, or `never`. Auto, when it is not given or cannot be read.
     var tabBarVisibility: TabBarVisibility {
@@ -75,6 +80,17 @@ nonisolated struct Config: Equatable, Sendable {
         }
 
         return WindowTitle(rawValue: value.lowercased()) ?? .tab
+    }
+
+    /// What a workspace the person has not named is called, from `workspace-title`: `tab`
+    /// for what its first tab shows in the tab strip, or `directory` for the name of the
+    /// directory that tab's shell is in. The tab, when it is not given or cannot be read.
+    var workspaceTitle: WorkspaceTitle {
+        guard let value = string("workspace-title") else {
+            return .tab
+        }
+
+        return WorkspaceTitle(rawValue: value.lowercased()) ?? .tab
     }
 
     /// Whether the window has a toolbar, holding the buttons that hide the sidebar and add
@@ -143,6 +159,10 @@ nonisolated struct Config: Equatable, Sendable {
             unreadable.append("window-title = \(value)")
         }
 
+        if let value = string("workspace-title"), WorkspaceTitle(rawValue: value.lowercased()) == nil {
+            unreadable.append("workspace-title = \(value)")
+        }
+
         if let value = string("mouse-scroll-multiplier"), ScrollMultiplier(value) == nil {
             unreadable.append("mouse-scroll-multiplier = \(value)")
         }
@@ -160,6 +180,7 @@ nonisolated struct Config: Equatable, Sendable {
         "tab-inherit-working-directory",
         "tab-numbering",
         "window-show-toolbar",
+        "workspace-close-on-last-tab",
     ]
 
     private static let windowSaveStates = ["always", "default", "never"]

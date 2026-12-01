@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// The app's menu commands for tabs, workspaces, the sidebar and the config. Each one
+/// The app's menu commands for tabs, workspaces, the sidebar, finding text and the config. Each one
 /// is an `AppCommand`, with a key that the config can change.
 ///
 /// The close commands replace the system "Close" item, so that ⌘W closes a tab, ⌥⌘W a
@@ -21,12 +21,25 @@ struct WorkspaceCommands: Commands {
         CommandGroup(after: .newItem) {
             CommandButton(.newTab, store: store)
             CommandButton(.newWorkspace, store: store)
+            CommandButton(.importClaudeSessions, store: store)
         }
 
         CommandGroup(replacing: .saveItem) {
             CommandButton(.closeTab, store: store)
+            CommandButton(.closeOtherTabs, store: store)
+            CommandButton(.closeTabsToTheRight, store: store)
             CommandButton(.closeWorkspace, store: store)
             CommandButton(.closeWindow, store: store)
+        }
+
+        CommandGroup(replacing: .textEditing) {
+            Menu("Find") {
+                CommandButton(.startSearch, store: store)
+                CommandButton(.navigateSearch(.next), store: store)
+                CommandButton(.navigateSearch(.previous), store: store)
+                CommandButton(.searchSelection, store: store)
+                CommandButton(.endSearch, store: store)
+            }
         }
 
         CommandGroup(before: .sidebar) {

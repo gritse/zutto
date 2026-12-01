@@ -16,9 +16,17 @@ nonisolated extension WorkspaceTab {
         isNumbered ? position.formatted() : directoryLabel
     }
 
+    /// The name of the directory the tab's shell is in, without the path to it: `Tabs`
+    /// for `~/MyProjects/hangar/Hangar/Tabs`, and `~` for the home directory.
+    var directoryName: String {
+        let label = directoryLabel
+
+        return label == "~" ? label : (label as NSString).lastPathComponent
+    }
+
     /// The directory the tab's shell is in, with the home directory written as `~`.
     /// A tab that has not been asked yet is in the home directory, where shells start.
-    private var directoryLabel: String {
+    var directoryLabel: String {
         let directory = directory ?? NSHomeDirectory()
 
         return (directory as NSString).abbreviatingWithTildeInPath

@@ -41,6 +41,13 @@ nonisolated struct Keybindings: Equatable, Sendable {
         "cmd+alt+up=previous_workspace",
         "cmd+shift+,=reload_config",
 
+        // Finding text in the terminal, on Ghostty's keys, which are the system's too.
+        "cmd+f=start_search",
+        "cmd+shift+f=end_search",
+        "cmd+e=search_selection",
+        "cmd+g=navigate_search:next",
+        "cmd+shift+g=navigate_search:previous",
+
         // Editing the line in the shell, as Ghostty does it on the Mac: delete the
         // line, go to its start and end, and step back and forward by a word.
         "cmd+backspace=text:\\x15",

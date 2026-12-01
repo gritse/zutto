@@ -9,12 +9,29 @@ import Foundation
 /// This is the only place the tabs change.
 ///
 /// - Parameter config: The settings, which the reducer reads and never changes.
+/// - Returns: The effects, and the tabs the person asked to close, when the action was
+///   such a request. Those are for the window to close: it asks first when something
+///   still runs in them.
 @discardableResult
-nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: TabsAction) -> [TabsEffect] {
-    switch action {
-    case .addTab:
-        return addTab(to: &workspace, directory: nil)
+nonisolated func tabsReduce(
+    workspace: inout Workspace,
+    config: Config,
+    action: TabsAction
+) -> (effects: [TabsEffect], closeRequest: TabsCloseRequest?) {
+    var closeRequest: TabsCloseRequest?
 
+    let effects = reduce(workspace: &workspace, config: config, action: action, closeRequest: &closeRequest)
+
+    return (effects, closeRequest)
+}
+
+private nonisolated func reduce(
+    workspace: inout Workspace,
+    config: Config,
+    action: TabsAction,
+    closeRequest: inout TabsCloseRequest?
+) -> [TabsEffect] {
+    switch action {
     case .newTab:
         // With inheriting off, or without a tab to inherit from, a new tab starts at home.
         guard config.newTabsInheritDirectory, let selected = workspace.selectedTab else {
@@ -26,20 +43,8 @@ nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: 
     case .newTabDirectoryChecked(let directory):
         return addTab(to: &workspace, directory: directory)
 
-    case .requestCloseTab(let id):
-        guard workspace.tabs.contains(where: { $0.id == id }) else {
-            return []
-        }
-
-        return [.checkRunningProcess(id)]
-
-    case .closeTab(let id):
-        return closeTab(id, in: &workspace)
-
-    case .selectTab(let id):
-        workspace.selectedTab = id
-
-        return []
+    case .tab(let id, let action):
+        return apply(action, toTab: id, in: &workspace, closeRequest: &closeRequest)
 
     case .goToTab(let position):
         guard workspace.tabs.indices.contains(position - 1) else {
@@ -74,22 +79,18 @@ nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: 
         return apply(event, toTab: id, in: &workspace, config: config)
 
     case .claudeSessionFound(let id, let session):
-        guard let index = workspace.tabs.firstIndex(where: { $0.id == id }) else {
-            return []
-        }
-
         // The answer can come after Claude Code is gone from the tab, or after the
         // setting that keeps sessions was turned off.
-        guard config.restoresClaudeSessions, workspace.tabs[index].isRunningClaudeCode else {
+        guard config.restoresClaudeSessions, workspace.tabs[id: id]?.isRunningClaudeCode == true else {
             return []
         }
 
-        workspace.tabs[index].claudeSession = session
+        workspace.tabs[id: id]?.claudeSession = session
 
         return []
 
     case .claudeSessionChecked(let id, let canResume):
-        guard config.restoresClaudeSessions, let tab = workspace.tabs.first(where: { $0.id == id }) else {
+        guard config.restoresClaudeSessions, let tab = workspace.tabs[id: id] else {
             return []
         }
 
@@ -99,23 +100,11 @@ nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: 
 
         return [.enterCommand(id, command)]
 
-    case .renameTab(let id, let name):
-        guard let index = workspace.tabs.firstIndex(where: { $0.id == id }) else {
-            return []
-        }
-
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        workspace.tabs[index].name = name.isEmpty ? nil : name
-
-        return []
-
     case .focusTerminal:
-        guard let tab = workspace.selectedTab else {
-            return []
-        }
+        return focusSelectedTerminal(in: workspace)
 
-        return [.focusTerminal(tab)]
+    case .search(let action, let id):
+        return search(action, inTab: id, of: &workspace)
 
     case .clearScreen:
         guard let tab = workspace.selectedTab else {
@@ -126,9 +115,94 @@ nonisolated func tabsReduce(workspace: inout Workspace, config: Config, action: 
     }
 }
 
+/// What the person did to one tab, in the tab strip. A request to close is not carried
+/// out here: it is set in `closeRequest`, for the window. A tab that is gone by then is
+/// left alone, and with no tab to close, nothing is requested.
+private nonisolated func apply(
+    _ action: TabAction,
+    toTab id: WorkspaceTab.ID,
+    in workspace: inout Workspace,
+    closeRequest: inout TabsCloseRequest?
+) -> [TabsEffect] {
+    switch action {
+    case .select:
+        workspace.selectedTab = id
+
+        return []
+
+    case .rename(let name):
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        workspace.tabs[id: id]?.name = name.isEmpty ? nil : name
+
+        return []
+
+    case .renameEnded:
+        return focusSelectedTerminal(in: workspace)
+
+    case .closeRequested:
+        if workspace.tabs[id: id] != nil {
+            closeRequest = .tab(id)
+        }
+
+        return []
+
+    case .closeOthersRequested:
+        closeRequest = request(closing: workspace.tabs.ids(otherThan: id), keeping: id)
+
+        return []
+
+    case .closeToTheRightRequested:
+        closeRequest = request(closing: workspace.tabs.ids(after: id), keeping: id)
+
+        return []
+    }
+}
+
+/// The request to close several tabs around the one that is kept, or none when there is
+/// no tab to close.
+private nonisolated func request(closing tabs: [WorkspaceTab.ID], keeping kept: WorkspaceTab.ID) -> TabsCloseRequest? {
+    tabs.isEmpty ? nil : .tabs(tabs, keeping: kept)
+}
+
+/// Gives the keyboard to the terminal of the selected tab.
+private nonisolated func focusSelectedTerminal(in workspace: Workspace) -> [TabsEffect] {
+    guard let tab = workspace.selectedTab else {
+        return []
+    }
+
+    return [.focusTerminal(tab)]
+}
+
+/// Hands a search action on to the search of one tab, and passes on what it asks of that
+/// tab's terminal. A find bar that closed gives the keyboard back to the terminal.
+private nonisolated func search(
+    _ action: SearchAction,
+    inTab id: WorkspaceTab.ID,
+    of workspace: inout Workspace
+) -> [TabsEffect] {
+    guard let index = workspace.tabs.firstIndex(id: id) else {
+        return []
+    }
+
+    let wasOpen = workspace.tabs[index].search != nil
+
+    var effects = searchReduce(search: &workspace.tabs[index].search, action: action)
+        .map { TabsEffect.search($0, in: id) }
+
+    if wasOpen, workspace.tabs[index].search == nil {
+        effects.append(.focusTerminal(id))
+    }
+
+    return effects
+}
+
 /// Appends a tab, selects it and asks for its shell. The shell starts in `directory`,
 /// or in the home directory without one.
-private nonisolated func addTab(to workspace: inout Workspace, directory: String?) -> [TabsEffect] {
+///
+/// No action does only this, so it is not private: the workspaces reducer gives a new
+/// workspace its first tab with it.
+nonisolated func addTab(to workspace: inout Workspace, directory: String?) -> [TabsEffect] {
     workspace.createdTabCount += 1
 
     let tab = WorkspaceTab(
@@ -142,9 +216,30 @@ private nonisolated func addTab(to workspace: inout Workspace, directory: String
     return [.startSession(tab.id)]
 }
 
+/// Closes tabs without asking, and asks for their shells to end. The selection moves on
+/// if it was on one of them, or to `kept`, the tab they were closed around, when one is
+/// given and still there.
+///
+/// No action does this, so that no view can close a tab without the question being
+/// asked: the workspaces reducer calls it once nothing runs in the tabs, or the person
+/// said to close them anyway.
+nonisolated func closeTabs(
+    _ ids: [WorkspaceTab.ID],
+    keeping kept: WorkspaceTab.ID?,
+    in workspace: inout Workspace
+) -> [TabsEffect] {
+    let effects = ids.flatMap { closeTab($0, in: &workspace) }
+
+    if let kept, workspace.tabs[id: kept] != nil {
+        workspace.selectedTab = kept
+    }
+
+    return effects
+}
+
 /// Removes a tab and asks for its shell to end. The selection moves on if it was on that tab.
 private nonisolated func closeTab(_ id: WorkspaceTab.ID, in workspace: inout Workspace) -> [TabsEffect] {
-    guard workspace.tabs.contains(where: { $0.id == id }) else {
+    guard workspace.tabs[id: id] != nil else {
         return []
     }
 
@@ -173,7 +268,7 @@ private nonisolated func apply(
     in workspace: inout Workspace,
     config: Config
 ) -> [TabsEffect] {
-    guard let index = workspace.tabs.firstIndex(where: { $0.id == id }) else {
+    guard let index = workspace.tabs.firstIndex(id: id) else {
         return []
     }
 

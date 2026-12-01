@@ -32,7 +32,7 @@ struct WorkspacesSettingsTests {
             createdCount: 1
         )
 
-        workspacesReduce(state: &state, action: .layoutLoaded(layout))
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
 
         return state
     }
@@ -48,7 +48,7 @@ struct WorkspacesSettingsTests {
 
         #expect(state.layoutPhase == .off)
         #expect(state.workspaces.map(\.id) == [1])
-        #expect(effects == [.tabs(.startSession(tabID(1, 1)))])
+        #expect(effects == [.tabs(.startSession(tabID(1, 1))), .ghosttyImport(.check)])
     }
 
     @Test func changeIsNotSavedWhileLayoutKeepingIsOff() {
@@ -56,7 +56,7 @@ struct WorkspacesSettingsTests {
 
         state.layoutPhase = .off
 
-        let effects = workspacesReduce(state: &state, action: .renameWorkspace(1, "Notes"))
+        let effects = workspacesReduce(state: &state, action: .workspace(1, .rename("Notes")))
 
         #expect(effects.isEmpty)
     }
@@ -76,10 +76,10 @@ struct WorkspacesSettingsTests {
         var state = makeState()
         let never = config("window-save-state", "never")
 
-        let effects = workspacesReduce(state: &state, action: .configLoaded(never))
+        let effects = workspacesReduce(state: &state, action: .config(.loaded(never)))
 
         #expect(state.layoutPhase == .off)
-        #expect(effects == [.applyConfig(never)])
+        #expect(effects == [.config(.apply(never))])
     }
 
     @Test func turningLayoutKeepingOnStartsTheSaving() {
@@ -87,7 +87,7 @@ struct WorkspacesSettingsTests {
 
         state.layoutPhase = .off
 
-        workspacesReduce(state: &state, action: .configLoaded(Config()))
+        workspacesReduce(state: &state, action: .config(.loaded(Config())))
 
         #expect(state.layoutPhase == .loaded)
     }
@@ -98,7 +98,7 @@ struct WorkspacesSettingsTests {
 
         state.layoutPhase = phase
 
-        workspacesReduce(state: &state, action: .configLoaded(config("window-save-state", "never")))
+        workspacesReduce(state: &state, action: .config(.loaded(config("window-save-state", "never"))))
 
         #expect(state.layoutPhase == phase)
     }
@@ -141,7 +141,7 @@ struct WorkspacesSettingsTests {
             createdCount: 1
         )
 
-        let effects = workspacesReduce(state: &state, action: .layoutLoaded(layout))
+        let effects = workspacesReduce(state: &state, action: .layout(.loaded(layout)))
 
         return (state, effects)
     }
@@ -213,7 +213,7 @@ struct WorkspacesSettingsTests {
     @Test func newTabStartsAtHomeAtOnceWhenInheritingIsOff() {
         var state = makeState(config: config("tab-inherit-working-directory", "false"))
 
-        let effects = workspacesReduce(state: &state, action: .newTab)
+        let effects = workspacesReduce(state: &state, command: .newTab)
 
         #expect(state.workspaces[0].tabs.map(\.id) == [tabID(1, 1), tabID(1, 2)])
         #expect(state.workspaces[0].tabs[1].directory == nil)
@@ -223,7 +223,7 @@ struct WorkspacesSettingsTests {
     @Test func newTabAsksForTheDirectoryWhenInheritingIsOn() {
         var state = makeState()
 
-        let effects = workspacesReduce(state: &state, action: .newTab)
+        let effects = workspacesReduce(state: &state, command: .newTab)
 
         #expect(effects == [.tabs(.checkDirectoryForNewTab(tabID(1, 1)))])
     }
@@ -236,7 +236,7 @@ struct WorkspacesSettingsTests {
         let effects = workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1, 1), .commandEntered(directory: "/tmp")), in: 1))
 
         #expect(state.workspaces[0].tabs[0].directory == "/tmp")
-        #expect(effects == [.checkDirectories([tabID(1, 1)])])
+        #expect(effects == [.layout(.scheduleSave)])
     }
 
     @Test func sameDirectoryAfterACommandStartsNoSave() {
@@ -287,7 +287,7 @@ struct WorkspacesSettingsTests {
     @Test func appearanceChangeIsRemembered() {
         var state = WorkspacesState()
 
-        workspacesReduce(state: &state, action: .appearanceChanged(isDark: true))
+        workspacesReduce(state: &state, action: .config(.appearanceChanged(isDark: true)))
 
         #expect(state.isDark)
     }
@@ -299,9 +299,9 @@ struct WorkspacesSettingsTests {
         state.isDark = isDark
 
         let before = state
-        let effects = workspacesReduce(state: &state, action: .reloadConfig)
+        let effects = workspacesReduce(state: &state, action: .config(.reloadRequested))
 
         #expect(state == before)
-        #expect(effects == [.loadConfig(isDark: isDark)])
+        #expect(effects == [.config(.load(isDark: isDark))])
     }
 }

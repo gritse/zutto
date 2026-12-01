@@ -12,9 +12,9 @@ import Foundation
 /// for attention because its program finished or failed, and a tab that starts asking
 /// is heard, if the settings give it a sound.
 ///
-/// Whatever the action changed in the layout is saved along with it, once the layout of
-/// the last launch has been brought back and until the app quits. A save takes two steps:
-/// first the question where every shell is, then, with the answer, the save itself.
+/// Whatever the action changed in the layout is saved a moment later, once the layout of
+/// the last launch has been brought back and until the app quits: the action asks for a
+/// save to be scheduled. What a save takes is the layout's own: see `layoutReduce`.
 @discardableResult
 nonisolated func workspacesReduce(
     state: inout WorkspacesState,
@@ -32,13 +32,18 @@ nonisolated func workspacesReduce(
         effects.append(sound)
     }
 
-    // The answer is saved by its own case, and must not ask the question again.
-    if case .directoriesChecked = action {
-        return effects
+    // The layout that this very action saves needs no save a moment later: the
+    // directories it was saved with are a change to it too.
+    let isSavedNow = effects.contains { effect in
+        if case .layout(.save) = effect {
+            return true
+        }
+
+        return false
     }
 
-    if wasSaving, state.layoutPhase.isSaving, state.layout != layout {
-        effects.append(.checkDirectories(state.allTabs.map(\.id)))
+    if wasSaving, state.layoutPhase.isSaving, state.layout != layout, !isSavedNow {
+        effects.append(.layout(.scheduleSave))
     }
 
     return effects
@@ -56,7 +61,7 @@ private nonisolated func attendToTabInFront(in state: inout WorkspacesState) {
         return
     }
 
-    guard let tab = state.workspaces[workspace].tabs.firstIndex(where: { $0.id == inFront }) else {
+    guard let tab = state.workspaces[workspace].tabs.firstIndex(id: inFront) else {
         return
     }
 
@@ -105,127 +110,52 @@ private nonisolated func soundOfTabThatStartedAsking(
 private nonisolated func reduce(state: inout WorkspacesState, action: WorkspacesAction) -> [WorkspacesEffect] {
     switch action {
     case .windowAppeared:
+        // Only the first time. Once the window has its content, it finds out whether to
+        // offer Ghostty's settings.
         guard state.layoutPhase == .idle else {
             return []
         }
 
-        guard state.config.savesWindowState else {
-            state.layoutPhase = .off
+        let result = beginLayout(phase: &state.layoutPhase, keepingLayout: state.config.savesWindowState)
 
-            return reduce(state: &state, action: .addWorkspace)
-        }
-
-        return [.loadLayout]
+        return follow(result, in: &state) + [.ghosttyImport(.check)]
 
     case .appWillQuit:
-        guard state.layoutPhase.isSaving else {
-            state.layoutPhase = .closed
+        return endLayout(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id)).map(WorkspacesEffect.layout)
 
-            return []
-        }
+    case .layout(let action):
+        let result = layoutReduce(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id), action: action)
 
-        state.layoutPhase = .closing
-
-        return [.checkDirectories(state.allTabs.map(\.id))]
-
-    case .layoutLoaded(let layout):
-        guard state.layoutPhase == .idle else {
-            return []
-        }
-
-        state.layoutPhase = .loaded
-
-        return restore(layout, in: &state)
-
-    case .layoutLoadFailed(let message):
-        guard state.layoutPhase == .idle else {
-            return []
-        }
-
-        state.layoutPhase = .failed(message: message)
-
-        return reduce(state: &state, action: .addWorkspace)
-
-    case .layoutLeftAlone(let message):
-        guard state.layoutPhase == .idle else {
-            return []
-        }
-
-        state.layoutPhase = .suspended(message: message)
-
-        return reduce(state: &state, action: .addWorkspace)
-
-    case .layoutSaved:
-        if case .failed = state.layoutPhase {
-            state.layoutPhase = .loaded
-        }
-
-        return []
-
-    case .layoutSaveFailed(let message):
-        guard state.layoutPhase.isSaving else {
-            return []
-        }
-
-        state.layoutPhase = .failed(message: message)
-
-        return []
-
-    case .directoriesChecked(let directories):
-        switch state.layoutPhase {
-        case .idle, .off, .suspended, .closed:
-            return []
-
-        case .closing:
-            state.layoutPhase = .closed
-
-        case .loaded, .failed:
-            break
-        }
-
-        setDirectories(directories, in: &state)
-
-        return [.saveLayout(state.layout)]
+        return follow(result, in: &state)
 
     case .windowActivityChanged(let isActive):
         state.isWindowActive = isActive
 
         return []
 
-    case .appearanceChanged(let isDark):
-        state.isDark = isDark
+    case .config(let action):
+        let effects = configReduce(config: &state.config, isDark: &state.isDark, action: action)
 
-        return [.loadConfig(isDark: isDark)]
+        // The layout is saved for as long as the settings say so.
+        state.layoutPhase = layoutPhase(state.layoutPhase, keepingLayout: state.config.savesWindowState)
 
-    case .reloadConfig:
-        return [.loadConfig(isDark: state.isDark)]
+        return effects.map(WorkspacesEffect.config)
 
-    case .configLoaded(let config):
-        state.config = config
-        state.layoutPhase = layoutPhase(state.layoutPhase, keepingLayout: config.savesWindowState)
+    case .ghosttyImport(let action):
+        let result = ghosttyImportReduce(phase: &state.ghosttyImport, action: action)
+        let effects = result.effects.map(WorkspacesEffect.ghosttyImport)
 
-        return [.applyConfig(config)]
+        // The settings that were just copied are read at once.
+        return result.didCopy ? effects + [.config(.load(isDark: state.isDark))] : effects
+
+    case .claudeImport(let action):
+        // The import is told about the tabs the window has now, before "Import" adds any.
+        let result = claudeImportReduce(claudeImport: &state.claudeImport, ownTabs: state.allTabs, action: action)
+
+        return result.effects.map(WorkspacesEffect.claudeImport) + addWorkspaces(resuming: result.imported, in: &state)
 
     case .addWorkspace:
-        state.createdCount += 1
-
-        var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber)
-
-        // A new workspace starts with one tab.
-        let effects = tabsReduce(workspace: &workspace, config: state.config, action: .addTab)
-
-        state.workspaces.append(workspace)
-        state.selection = workspace.id
-
-        return effects.map(WorkspacesEffect.tabs)
-
-    case .closeWorkspace(let id):
-        let closed = state.workspaces.filter { $0.id == id }
-
-        state.selection = state.workspaces.remove(id: id, selection: state.selection)
-        withdrawQuestionAboutWhatIsGone(in: &state)
-
-        return endSessions(of: closed)
+        return addWorkspace(startingIn: nil, in: &state).effects
 
     case .selectWorkspace(let id):
         state.selection = id
@@ -257,98 +187,119 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         return []
 
-    case .renameWorkspace(let id, let name):
-        guard let index = state.workspaces.firstIndex(where: { $0.id == id }) else {
-            return []
-        }
-
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let isDefault = name.isEmpty || name == state.workspaces[index].title
-
-        state.workspaces[index].name = isDefault ? nil : name
-
-        return []
+    case .workspace(let id, let action):
+        return apply(action, toWorkspace: id, in: &state)
 
     case .tabs(let action, let id):
-        guard let index = state.workspaces.firstIndex(where: { $0.id == id }) else {
-            return []
+        var closeRequest: TabsCloseRequest?
+
+        var effects = changeTabs(ofWorkspace: id, in: &state) { workspace, config in
+            let result = tabsReduce(workspace: &workspace, config: config, action: action)
+
+            closeRequest = result.closeRequest
+
+            return result.effects
         }
 
-        let effects = tabsReduce(workspace: &state.workspaces[index], config: state.config, action: action)
-
-        // The tab may be gone now, for example because its shell ended, while a question
-        // about closing it is open.
-        withdrawQuestionAboutWhatIsGone(in: &state)
-
-        return effects.map(effect(for:))
-
-    case .tabsOfSelectedWorkspace(let action):
-        guard let workspace = state.selectedWorkspace else {
-            return []
+        // The tabs close nothing on a request: the window asks first.
+        if let closeRequest {
+            effects += askBeforeClosing(CloseTarget(closeRequest), tabs: closeRequest.tabs, closing: state.closing)
+                .map(WorkspacesEffect.closing)
         }
 
-        return reduce(state: &state, action: .tabs(action, in: workspace.id))
+        return effects
 
-    case .newTab:
-        guard let workspace = state.selectedWorkspace else {
-            return reduce(state: &state, action: .addWorkspace)
+    case .closing(let action):
+        let result = closingReduce(closing: &state.closing, tabs: state.allTabs.map(\.id), action: action)
+
+        var effects = result.effects.map(WorkspacesEffect.closing)
+
+        // Nothing runs in it, or the person said to close it anyway.
+        if let target = result.toClose {
+            effects += close(target, in: &state)
         }
 
-        return reduce(state: &state, action: .tabs(.newTab, in: workspace.id))
+        return effects
+    }
+}
 
-    case .focusTerminal:
-        guard let workspace = state.selectedWorkspace else {
-            return []
-        }
+/// What the person did to one workspace, in its row of the sidebar. A workspace that is
+/// gone by then is left alone.
+private nonisolated func apply(
+    _ action: WorkspaceAction,
+    toWorkspace id: Workspace.ID,
+    in state: inout WorkspacesState
+) -> [WorkspacesEffect] {
+    switch action {
+    case .rename(let name):
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        return reduce(state: &state, action: .tabs(.focusTerminal, in: workspace.id))
-
-    case .closeTabOrWindow:
-        guard let workspace = state.selectedWorkspace, let tab = workspace.selectedTab else {
-            return [.quit]
-        }
-
-        return reduce(state: &state, action: .tabs(.requestCloseTab(tab), in: workspace.id))
-
-    case .requestCloseWorkspace(let id):
-        guard let workspace = state.workspaces.first(where: { $0.id == id }) else {
-            return []
-        }
-
-        return [.checkRunningProcesses(.workspace(id), tabs: workspace.tabs.map(\.id))]
-
-    case .requestCloseSelectedWorkspace:
-        guard let workspace = state.selectedWorkspace else {
-            return []
-        }
-
-        return reduce(state: &state, action: .requestCloseWorkspace(workspace.id))
-
-    case .requestCloseWindow:
-        return [.quit]
-
-    case .runningProcessesChecked(let target, let processNames):
-        guard !processNames.isEmpty else {
-            return close(target, in: &state)
-        }
-
-        state.closeConfirmation = CloseConfirmation(target: target, processNames: processNames)
+        state.workspaces[id: id]?.name = name.isEmpty ? nil : name
 
         return []
 
-    case .confirmClose:
-        guard let target = state.closeConfirmation?.target else {
+    case .renameEnded:
+        return focusTerminalInFront(in: state)
+
+    case .iconPicked(let icon):
+        state.workspaces[id: id]?.icon = icon
+
+        return []
+
+    case .colorPicked(let color):
+        state.workspaces[id: id]?.color = color
+
+        return []
+
+    case .iconReset:
+        state.workspaces[id: id]?.icon = nil
+        state.workspaces[id: id]?.color = nil
+
+        return []
+
+    case .closeRequested:
+        guard let workspace = state.workspaces[id: id] else {
             return []
         }
 
-        state.closeConfirmation = nil
+        return askBeforeClosing(.workspace(id), tabs: workspace.tabs.map(\.id), closing: state.closing)
+            .map(WorkspacesEffect.closing)
+    }
+}
 
-        return close(target, in: &state)
-
-    case .cancelClose:
-        state.closeConfirmation = nil
-
+/// Gives the keyboard to the terminal of the selected tab in the selected workspace,
+/// for example after a rename field went away.
+private nonisolated func focusTerminalInFront(in state: WorkspacesState) -> [WorkspacesEffect] {
+    guard let tab = state.selectedWorkspace?.selectedTab else {
         return []
+    }
+
+    return [.tabs(.focusTerminal(tab))]
+}
+
+/// Carries the layout's effects, and does to the workspaces what the layout's reducer
+/// handed back: it knows where the window is with reading and saving, and the
+/// workspaces are the window's.
+private nonisolated func follow(
+    _ result: (effects: [LayoutEffect], step: LayoutStep?),
+    in state: inout WorkspacesState
+) -> [WorkspacesEffect] {
+    let effects = result.effects.map(WorkspacesEffect.layout)
+
+    switch result.step {
+    case .restore(let layout):
+        return effects + restore(layout, in: &state)
+
+    case .startEmpty:
+        return effects + addWorkspace(startingIn: nil, in: &state).effects
+
+    case .save(let directories):
+        setDirectories(directories, in: &state)
+
+        return effects + [.layout(.save(state.layout))]
+
+    case nil:
+        return effects
     }
 }
 
@@ -360,8 +311,23 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     state.createdCount = layout?.createdCount ?? 0
     state.isSidebarHidden = layout?.isSidebarHidden ?? false
 
-    guard let layout, !layout.workspaces.isEmpty else {
-        return reduce(state: &state, action: .addWorkspace)
+    // With nothing saved yet this is the first launch, which offers to bring over the
+    // Claude Code sessions that run elsewhere. With the setting that brings sessions
+    // back turned off, Claude Code is never run to ask, and so not for this either.
+    guard let layout else {
+        let effects = addWorkspace(startingIn: nil, in: &state).effects
+
+        guard state.config.restoresClaudeSessions else {
+            return effects
+        }
+
+        let asked = claudeImportReduce(claudeImport: &state.claudeImport, ownTabs: state.allTabs, action: .firstLaunch)
+
+        return effects + asked.effects.map(WorkspacesEffect.claudeImport)
+    }
+
+    guard !layout.workspaces.isEmpty else {
+        return addWorkspace(startingIn: nil, in: &state).effects
     }
 
     let workspaces = layout.workspaces.map {
@@ -388,20 +354,61 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     }
 }
 
-/// What a change of the "keep the layout" setting does while the app runs. Turning it
-/// off stops the saving; turning it on starts saving what is on screen. Before the
-/// window has appeared, and once the app is quitting, the setting changes nothing.
-private nonisolated func layoutPhase(_ phase: LayoutPhase, keepingLayout: Bool) -> LayoutPhase {
-    switch phase {
-    case .off where keepingLayout:
-        .loaded
+/// Appends a workspace and selects it. It starts with one tab, whose shell starts in
+/// `directory`, or in the home directory without one.
+///
+/// - Returns: The workspace as it was added, and the effects that start its tab.
+private nonisolated func addWorkspace(
+    startingIn directory: String?,
+    in state: inout WorkspacesState
+) -> (workspace: Workspace, effects: [WorkspacesEffect]) {
+    state.createdCount += 1
 
-    case .loaded where !keepingLayout, .failed where !keepingLayout:
-        .off
+    var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber)
 
-    default:
-        phase
+    let effects = addTab(to: &workspace, directory: directory)
+
+    state.workspaces.append(workspace)
+    state.selection = workspace.id
+
+    return (workspace, effects.map(WorkspacesEffect.tabs))
+}
+
+/// Gives each Claude Code session that is imported a workspace of its own, after the
+/// existing ones, and selects the first of them. The workspace's one tab starts in the
+/// session's folder and enters the command that resumes the session, or starts Claude
+/// Code anew when the session holds no conversation yet. A session whose id is not one
+/// Claude Code would give is skipped.
+///
+/// The sessions keep running where they are: Hangar ends nothing.
+private nonisolated func addWorkspaces(
+    resuming sessions: [RunningClaudeSession],
+    in state: inout WorkspacesState
+) -> [WorkspacesEffect] {
+    var effects: [WorkspacesEffect] = []
+    var first: Workspace.ID?
+
+    for session in sessions {
+        guard let command = ClaudeSession(id: session.id).command(resuming: session.hasConversation) else {
+            continue
+        }
+
+        let added = addWorkspace(startingIn: session.folder, in: &state)
+
+        effects += added.effects
+        first = first ?? added.workspace.id
+
+        // Its one tab, which a new workspace has selected.
+        if let tab = added.workspace.selectedTab {
+            effects.append(.tabs(.enterCommand(tab, command)))
+        }
     }
+
+    if let first {
+        state.selection = first
+    }
+
+    return effects
 }
 
 /// Records where each shell is. A tab whose shell could not tell keeps the directory it had.
@@ -419,49 +426,77 @@ private nonisolated func setDirectories(_ directories: [WorkspaceTab.ID: String]
     }
 }
 
-/// Closes the target without asking.
+/// Whether a workspace that just lost its last tab closes with it: the setting is on,
+/// and it is not the window's only workspace, which stays so that the window does.
+private nonisolated func closesWhenEmpty(in state: WorkspacesState) -> Bool {
+    state.config.closesWorkspaceWithLastTab && state.workspaces.count > 1
+}
+
+/// Changes the tabs of one workspace, and sees to what the change means for the window.
+/// A workspace that is gone is left alone.
+///
+/// This is the one place a workspace follows its last tab out, so that every way a tab
+/// goes away comes through it: closed by the person, or left by its shell. And a tab
+/// that went away while a question about closing it is open takes the question along.
+///
+/// - Parameter change: Changes the workspace, with the settings to read, and returns
+///   the tabs' effects.
+private nonisolated func changeTabs(
+    ofWorkspace id: Workspace.ID,
+    in state: inout WorkspacesState,
+    _ change: (inout Workspace, Config) -> [TabsEffect]
+) -> [WorkspacesEffect] {
+    guard let index = state.workspaces.firstIndex(id: id) else {
+        return []
+    }
+
+    let hadTabs = !state.workspaces[index].tabs.isEmpty
+
+    var effects = change(&state.workspaces[index], state.config).map(WorkspacesEffect.tabs)
+
+    if hadTabs, state.workspaces[index].tabs.isEmpty, closesWhenEmpty(in: state) {
+        effects += closeWorkspace(id, in: &state)
+    }
+
+    return effects + withdrawQuestionAboutWhatIsGone(in: &state)
+}
+
+/// Closes the target without asking: nothing runs in it, or the person said to close
+/// it anyway. No action does this, so that nothing closes without the question.
+/// Quitting closes nothing here: the app quits itself.
 private nonisolated func close(_ target: CloseTarget, in state: inout WorkspacesState) -> [WorkspacesEffect] {
     switch target {
     case .tab(let tab):
-        reduce(state: &state, action: .tabs(.closeTab(tab), in: tab.workspace))
+        return changeTabs(ofWorkspace: tab.workspace, in: &state) { workspace, _ in
+            closeTabs([tab], keeping: nil, in: &workspace)
+        }
+
+    case .tabs(let tabs, let kept):
+        return changeTabs(ofWorkspace: kept.workspace, in: &state) { workspace, _ in
+            closeTabs(tabs, keeping: kept, in: &workspace)
+        }
 
     case .workspace(let id):
-        reduce(state: &state, action: .closeWorkspace(id))
+        return closeWorkspace(id, in: &state)
+
+    case .app:
+        return []
     }
 }
 
-/// A tab's wish to know what it is running becomes the window's check for closing that tab.
-private nonisolated func effect(for effect: TabsEffect) -> WorkspacesEffect {
-    switch effect {
-    case .checkRunningProcess(let tab):
-        .checkRunningProcesses(.tab(tab), tabs: [tab])
+/// Takes a workspace out of the window and ends the shells of its tabs. The selection
+/// moves on if it was on that workspace.
+private nonisolated func closeWorkspace(_ id: Workspace.ID, in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    let closed = state.workspaces.filter { $0.id == id }
 
-    case .startSession, .endSession, .focusTerminal, .clearScreen, .showExitMessage, .checkDirectoryForNewTab,
-         .findClaudeSession, .checkClaudeSession, .enterCommand:
-        .tabs(effect)
-    }
+    state.selection = state.workspaces.remove(id: id, selection: state.selection)
+
+    return endSessions(of: closed) + withdrawQuestionAboutWhatIsGone(in: &state)
 }
 
-/// Drops an open question about closing a tab or a workspace that is no longer there.
-/// It can go away on its own while the question is open: a shell ends and takes its tab
-/// along, or the workspace around the tab is closed.
-private nonisolated func withdrawQuestionAboutWhatIsGone(in state: inout WorkspacesState) {
-    let isGone: Bool
-
-    switch state.closeConfirmation?.target {
-    case .tab(let tab):
-        isGone = !state.allTabs.contains { $0.id == tab }
-
-    case .workspace(let id):
-        isGone = !state.workspaces.contains { $0.id == id }
-
-    case nil:
-        isGone = false
-    }
-
-    if isGone {
-        state.closeConfirmation = nil
-    }
+/// Drops an open question about closing what is no longer in the window.
+private nonisolated func withdrawQuestionAboutWhatIsGone(in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    withdrawQuestion(aboutWhatIsGoneFrom: state.workspaces, closing: &state.closing).map(WorkspacesEffect.closing)
 }
 
 /// The effects that end the session of every tab in the given workspaces.

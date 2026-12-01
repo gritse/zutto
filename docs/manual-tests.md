@@ -20,13 +20,17 @@ Conventions:
 - To keep your own layout and config out of a run altogether, run the "Hangar (scratch)"
   scheme. It keeps everything in `/tmp/hangar-scratch` (see Scratch folder). There, "a
   fresh launch" means: quit the app and remove that folder.
+- A workspace is called after its first tab unless you named it (W-16 to W-21). Cases
+  that say "Workspace 1" or "Workspace 2" for a workspace with tabs mean the first or the
+  second workspace in the sidebar, which shows `~` or its tab's title. A workspace shows
+  "Workspace N" only while it has no tabs.
 - Drag-to-reorder cases need macOS 27. On earlier systems they do not apply.
 
 ## Launch
 
 | ID  | Steps                          | Expected                                                                                              |
 |-----|--------------------------------|-------------------------------------------------------------------------------------------------------|
-| L-1 | Do a fresh launch.             | One window: a sidebar with "Workspace 1" selected and a terminal showing the shell prompt. With one tab there is no tab strip. |
+| L-1 | Do a fresh launch.             | One window: a sidebar with one workspace selected, called `~` after its tab, and a terminal showing the shell prompt. With one tab there is no tab strip. |
 | L-2 | Type `echo hi` without clicking anywhere first. | The text goes into the terminal: it has keyboard focus from the start.                 |
 | L-3 | Check the shell count.         | Exactly 1.                                                                                            |
 | L-4 | Compare the terminal with `~/.config/hangar/config`. | Font family and size, theme colors, and padding around the terminal match the config. |
@@ -41,20 +45,23 @@ The exception is a Claude Code session, which is resumed in its tab (A-42 to A-5
 |------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
 | P-1  | Open three workspaces with two, one and three tabs. Quit with ⌘Q, launch.               | The same three workspaces in the same order, each with the same number of tabs. Every tab shows a fresh prompt. |
 | P-2  | Check the shell count after that launch.                                                | Exactly 6: one per restored tab, including the tabs that are not on screen.                |
-| P-3  | Rename a workspace and a tab (see Renaming). Quit, launch.                              | Both names are back. Unnamed workspaces still show "Workspace N" with their old numbers.   |
+| P-3  | Rename a workspace and a tab (see Renaming). Quit, launch.                              | Both names are back. Unnamed workspaces are called after their first tabs again.           |
 | P-4  | Select the second workspace and, in it, a tab that is not the last. Quit, launch.       | That workspace and that tab are selected, and its terminal has keyboard focus.             |
 | P-5  | Drag a workspace and a tab to new positions (macOS 27). Quit, launch.                   | Both are where they were dragged to.                                                       |
 | P-6  | Close a tab and a workspace. Quit, launch.                                              | Neither comes back.                                                                        |
 | P-7  | With several tabs open, close the window with its red button instead of ⌘Q. Launch.     | Everything comes back, the same as after ⌘Q.                                               |
 | P-8  | Run `sleep 300` in two tabs. Press ⌘Q and click "Quit". Launch.                         | Both tabs come back, at a prompt. Quitting did not count as closing them.                  |
 | P-9  | Type `exit` in a tab. Quit, launch.                                                     | That tab does not come back: ending its shell closed it.                                   |
-| P-10 | With "Workspace 1" to "Workspace 3" open, close "Workspace 2". Quit, launch, click "+". | The new workspace is "Workspace 2": the lowest free number, after a relaunch too.         |
-| P-11 | Open several tabs, then stop the app from Xcode (⌘.) instead of quitting. Launch.       | Everything comes back: the layout is saved as it changes, not only on quit.                |
+| P-10 | With `workspace-close-on-last-tab = false`, open three workspaces and close the tabs of all three, so that they read "Workspace 1" to "Workspace 3". Close "Workspace 2". Quit, launch, click "+" and close the new workspace's tab. | The new workspace is "Workspace 2": the lowest free number, after a relaunch too. |
+| P-11 | Open several tabs, wait two seconds, then stop the app from Xcode (⌘.) instead of quitting. Launch. | Everything comes back: the layout is saved a second after it changes, not only on quit. A change made in the last second before the app was stopped may be missing. |
 | P-12 | Select a restored tab that was not on screen at launch.                                 | It shows one clean prompt at the full width, with no stray characters above it.            |
-| P-13 | Close every workspace. Quit, launch.                                                    | One new workspace with one tab, called "Workspace 1".                                      |
+| P-13 | Close every workspace. Quit, launch.                                                    | One new workspace with one tab. With its tab closed it reads "Workspace 1".                |
 | P-14 | Quit. Replace the contents of `layout.json` with `broken`, launch.                      | The app starts with "Workspace 1". The broken file is now `layout.unreadable.json` next to it. |
 | P-16 | Quit. Change `"version" : 1` in `layout.json` to `99`, launch, add tabs, quit.           | The app starts with "Workspace 1" and saves nothing: `layout.json` is exactly as it was, and there is no `layout.unreadable.json`. Change the version back afterwards. |
 | P-15 | Quit. Move `layout.json` elsewhere and put a symbolic link to it in its place. Launch, open a tab, quit. | The layout came back. `layout.json` is still a link, and the file it points to holds the new tab. |
+| P-17 | Watch `layout.json` (`while :; do stat -f %Sm -t %T layout.json; sleep 0.2; done`). Press ⌘T five times in a row, then leave the app alone. | The file is written once, about a second after the last tab, and holds all five tabs. It is not written once per tab. |
+| P-18 | Still watching, switch between two tabs twice a second for ten seconds.                 | The file is written about every five seconds while the switching goes on, and once more a second after it stops. |
+| P-19 | Press ⌘T and ⌘Q right after it. Launch.                                                 | The file was written at the quit, without the second's wait. The new tab is back.          |
 
 ### Working directories
 
@@ -102,7 +109,7 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | S-3  | In tab 1 run `sleep 5; echo done`. Switch to tab 2 at once, wait 10 seconds, switch back. | "done" is printed: output produced while the tab was hidden is there.                     |
 | S-4  | Scroll back in a tab with a long history, switch away and back.                         | The scrollback is intact.                                                                  |
 | S-5  | With two tabs open, type `exit` in the selected one.                                    | That tab closes. The neighboring tab is selected and has keyboard focus.                   |
-| S-6  | Type `exit` in the only tab of a workspace.                                             | The workspace stays in the sidebar and shows "No Tabs" with a "New Tab" button.            |
+| S-6  | Type `exit` in the only tab of the only workspace. Then, with two workspaces, type `exit` in the only tab of one. | The only workspace stays in the sidebar and shows "No Tabs" with a "New Tab" button. Among others, the workspace closes with its tab and its neighbour is selected (W-12). |
 | S-7  | Note the shell count. Close a tab with its "×".                                         | Shell count goes down by 1.                                                                |
 | S-8  | Open a workspace with three tabs. Close the workspace from its context menu.            | Shell count goes down by 3.                                                                |
 | S-9  | Open several tabs in several workspaces. Close the window (⇧⌘W or the red button).      | The app quits. No shell of it is left running.                                             |
@@ -111,6 +118,9 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | S-12 | Press ⌘T and type at once.                                                              | The text goes into the new tab's terminal.                                                 |
 | S-13 | Run `tput cols`, resize the window, run it again.                                       | The number changes with the window width.                                                  |
 | S-14 | Resize the window while tab 2 is selected, then switch to tab 1 and run `tput cols`.    | Tab 1 reports the new width, not the one it had when it was last on screen.                |
+| S-15 | In a new tab run `echo $SHELL $TERM_PROGRAM $TERM_PROGRAM_VERSION`, then `env \| grep -c .`. | Your login shell (`/bin/zsh`), `Hangar` and the app's version. The count is dozens, not seven: `PATH`, `TMPDIR` and `SSH_AUTH_SOCK` are there. |
+| S-16 | Start `herdr` in a tab and open a pane.                                                  | The pane runs your login shell with its prompt and aliases, not `/bin/sh`.                 |
+| S-17 | Run `tccutil reset Microphone com.secfolder.Hangar` (with `.debug` at the end for a debug build), then use voice input in Claude Code in a tab, or run any program there that asks for the microphone. | macOS asks whether "Hangar" may use the microphone, with the text "A program running in Hangar would like to use your microphone." After "Allow", voice input works, and Hangar is listed in System Settings ▸ Privacy & Security ▸ Microphone. |
 
 ## Workspaces
 
@@ -121,11 +131,30 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | W-3 | Right-click the selected workspace, choose "Close Workspace". | It is removed. The workspace that took its place is selected, or the last one.               |
 | W-4 | Close an unselected workspace.                                | It is removed. The selection does not change.                                                |
 | W-5 | Close every workspace.                                        | The pane shows "No Workspace Selected". The window stays open.                               |
-| W-6 | With "Workspace 1" to "Workspace 3", close "Workspace 2", then add two workspaces. | The first new one is "Workspace 2", the second "Workspace 4". After closing every workspace, the next one is "Workspace 1" again. |
-| W-10 | Rename "Workspace 1" to `Notes`, add a workspace, then clear the name of `Notes`.   | The new workspace is "Workspace 2", and the cleared one shows "Workspace 1": no two workspaces get the same title. |
+| W-6 | With `workspace-close-on-last-tab = false`, open three workspaces and close their tabs, so that they read "Workspace 1" to "Workspace 3". Close "Workspace 2", then add two workspaces and close their tabs. | The first new one is "Workspace 2", the second "Workspace 4". After closing every workspace, the next one is "Workspace 1" again. |
+| W-10 | In the state of W-6, rename "Workspace 1" to `Notes`, add a workspace and close its tab, then clear the name of `Notes`. | The new workspace is "Workspace 2", and the cleared one shows "Workspace 1": no two workspaces get the same number. |
 | W-7 | Drag a workspace to another position (macOS 27).              | It moves there. The selection stays on the same workspace.                                   |
 | W-8 | Choose View > Toggle Sidebar twice. With `window-show-toolbar = true`, also click the sidebar toggle in the toolbar twice. | The sidebar hides, then shows. The terminal reflows to the new width each time.              |
 | W-9 | Open the File menu.                                           | There is no "New Window" item: the app has one window. ⌘N adds a workspace instead (B-5).    |
+| W-12 | With two workspaces of one tab each, close the selected workspace's tab: with ⌘W, with its "×", from its context menu, and by typing `exit`. | Each time the workspace closes with its last tab, and its neighbour is selected, as when a workspace is closed. |
+| W-13 | Close every workspace but one, then close its last tab.       | The workspace stays in the sidebar with "No Tabs". The window and the app stay open.         |
+| W-14 | Add `workspace-close-on-last-tab = false`, press ⇧⌘,. With two workspaces, close the last tab of one. Then press ⌘W in it. | The workspace stays, with "No Tabs". ⌘W then closes that workspace, not the app. |
+| W-15 | With two workspaces, run `sleep 300` in the only tab of one and press ⌘W. Click "Close". | One question, "Close This Tab?". The tab and its workspace close, with no second question. |
+| W-16 | Do a fresh launch. In the tab run `cd /tmp`.                  | The workspace is called `~`, then `/tmp` (macOS may say `/private/tmp`): what its first tab shows in the tab strip. A name too long for the sidebar loses its start, not its end. |
+| W-17 | Run `printf '\e]2;Deploy\a'; sleep 30` in the first tab. Then rename that tab to `Logs`. | The workspace is called "Deploy" during the sleep, and "Logs" once the tab is renamed. |
+| W-18 | Open a second tab, name it `Second`, and drag it in front of the first (macOS 27). | The workspace is now called "Second": its name follows the tab at the front.               |
+| W-19 | Double-click the workspace.                                   | The rename field is empty and shows the automatic name in grey. Type `Server`, press Return: the workspace is "Server" whatever its tabs are called. Clear the field and press Return: it follows its first tab again. |
+| W-20 | Add `workspace-title = directory`, press ⇧⌘,. In the first tab run `cd ~/Library/Caches`, then `cd`. | The workspace is called "Caches", then `~`: the last part of the directory, whatever the tab's title is. |
+| W-21 | Add `window-title = workspace`, press ⇧⌘,.                    | The title bar reads the same name as the selected workspace's row in the sidebar.            |
+| W-22 | With `tab-numbering = true`, look at a workspace whose first tab has no name and no title. | The tab shows "1"; the workspace shows the tab's directory, never "1".                       |
+| W-23 | Run `claude` in the first tab of a workspace and give it a task. Watch the sidebar. | The workspace takes Claude Code's title and changes with it a few times, without flickering. |
+| W-24 | Right-click a workspace.                                      | The menu has "Rename…", "Change Icon…" and "Close Workspace".                                |
+| W-25 | Choose "Change Icon…".                                        | A popover opens beside the row: a grid of 40 symbols, a row with "none" and eight colours, and "Default". |
+| W-26 | Click the hammer, then orange.                                | The row's icon is an orange hammer at once, and every symbol in the grid turns orange. The popover stays open until you click outside it. |
+| W-27 | Click "Default".                                              | The row has the terminal icon in the sidebar's colour again.                                 |
+| W-28 | Choose a colour and no symbol.                                | The terminal icon takes that colour.                                                         |
+| W-29 | Give a workspace an icon and a colour. Quit, launch.          | Both are back.                                                                               |
+| W-30 | Run `claude` in a workspace with the default icon, and in one with a chosen icon. | The first shows the Claude logo in its own colours, whatever colour was chosen. The second keeps its icon. Both have the dot on the corner that says what Claude is doing. |
 | W-11 | Move the pointer over a workspace's row. Then middle-click the row, once on its name and once at the edge of its highlight. | No "×" appears on the row. Each middle click closes a workspace, as "Close Workspace" in the context menu does. |
 
 ## Tabs
@@ -140,13 +169,13 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | T-6  | Middle-click a tab.                                                    | The tab closes.                                                                           |
 | T-7  | Right-click a tab, choose "Close Tab".                                 | The tab closes.                                                                           |
 | T-8  | Press ⌘W with tabs open.                                               | The selected tab closes. The window stays open.                                           |
-| T-9  | Press ⌘W in a workspace with no tabs.                                  | The app quits.                                                                            |
+| T-9  | Press ⌘W in the only workspace, with no tabs in it.                    | The app quits. With other workspaces open, ⌘W closes the empty workspace instead (W-14).  |
 | T-10 | Press ⇧⌘W with tabs open and every shell idle.                         | The app quits.                                                                            |
 | T-11 | Close every workspace, then press ⌘T.                                  | A new workspace with one tab is created.                                                  |
 | T-12 | Drag a tab to another position (macOS 27).                             | It moves there. With `tab-numbering = true`, the numbers follow the new order. The selection stays on the same tab. |
 | T-13 | Give workspace 1 three tabs and select the second. Switch to workspace 2 and back. | Workspace 1 still has its three tabs with the second selected.                |
-| T-14 | Open four tabs, select the last. Look at the strip in light and in dark mode. | Tabs share the full width equally. The selected tab is a lighter, raised capsule. A thin divider sits between two unselected neighbors and nowhere else. |
-| T-15 | Check the File menu.                                                   | It has "New Tab ⌘T", "New Workspace ⌘N", "Close Tab ⌘W", "Close Workspace ⌥⌘W" and "Close Window ⇧⌘W".|
+| T-14 | Open four tabs, select the last. Look at the strip in light and in dark mode. | Tabs share the full width equally, as long as each gets at least 120 points (T-30). The selected tab is a lighter, raised capsule. A thin divider sits between two unselected neighbors and nowhere else. |
+| T-15 | Check the File menu.                                                   | It has "New Tab ⌘T", "New Workspace ⌘N", "Close Tab ⌘W", "Close Other Tabs", "Close Tabs to the Right", "Close Workspace ⌥⌘W" and "Close Window ⇧⌘W".|
 | T-16 | Look at the "+" at the end of the tab strip, in light and in dark mode. | A glass circle as tall as the strip, like the "+" beside Finder's tab bar. It reacts when the pointer presses it. |
 | T-17 | Open four tabs and look at their trailing edges.                       | Each tab shows the keys that select it: ⌘1 to ⌘4. The hint is as bright as the tab's label. |
 | T-18 | Open ten tabs.                                                         | Tabs 1 to 8 show ⌘1 to ⌘8, the ninth shows nothing, and the last shows ⌘9.                 |
@@ -155,6 +184,20 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | T-21 | Make the window narrow with many tabs open, and give one tab a long name. | A tab too narrow for its whole label and its hint shows the label alone. Hints and labels never overlap. |
 | T-22 | With three tabs, select the third. Click an unselected tab just above and just below its label, in the strip's grey bar, and at its corner. | Each click selects that tab: the whole of its slot in the bar takes clicks, not only the capsule drawn when selected. |
 | T-23 | Click in the thin gap between two unselected tabs.                     | One of the two is selected. No click on the bar is lost.                                  |
+| T-24 | Open four tabs. Right-click the second.                                | The menu has "Rename…", "Close Tab", "Close Other Tabs" and "Close Tabs to the Right".    |
+| T-25 | Choose "Close Tabs to the Right" there, with the first tab selected.   | Tabs 3 and 4 close. The second tab, the one clicked, is selected.                         |
+| T-26 | Open four tabs, right-click the third and choose "Close Other Tabs".   | Only that tab is left, and it is selected.                                                |
+| T-27 | Right-click the last tab, and the only tab of a workspace.             | "Close Tabs to the Right" is greyed out on the last tab; both items are on an only tab.   |
+| T-28 | Look at the File menu with the last tab selected, then with the first, then with one tab. | "Close Other Tabs" and "Close Tabs to the Right" are below "Close Tab", without keys. The second is greyed out on the last tab, both with one tab. |
+| T-29 | Add `keybind = cmd+shift+o=close_tab:other` to the config and press ⇧⌘,. Open three tabs and press ⇧⌘O. | The other two tabs close. The File menu shows ⇧⌘O beside "Close Other Tabs". |
+| T-30 | Open 30 tabs.                                                          | No tab is narrower than 120 points: room for its dot, about ten characters and the close button. The strip holds as many as fit, and the selected tab, the last one, is in view. |
+| T-31 | With 30 tabs, scroll sideways over the strip with two fingers, or with Shift and the wheel. | The strip scrolls. It shows no scroll bar, and its ends stay round.                       |
+| T-32 | With 30 tabs, press ⌘1, ⌘5 and ⌘9, then ⇧⌘] and ⇧⌘[ a few times.      | Each time the strip scrolls just far enough to show the whole selected tab.               |
+| T-33 | With the strip scrolled to its start, press ⌘T. Then close the tab at the end with ⌘W. | The strip scrolls to the new tab at the end. After the close, the new last tab is selected and in view. |
+| T-34 | With 30 tabs, click a tab, middle-click another, and drag a third to another place (macOS 27). | The click selects, the middle click closes, and the drag moves the tab, as with a strip that does not scroll. |
+| T-35 | With many tabs and the last one selected, make the window narrower.    | The selected tab stays in view.                                                           |
+| T-36 | Run `cd /tmp` in a tab, or any directory with a longer path, and open two more tabs from it, so that three tabs show the same label. Make the window slowly narrower and wider. | The three tabs show or hide their hints together: at no width does tab 1 show ⌘1 while tabs 2 and 3, as wide and with the same label, show none. |
+| T-37 | Open 11 tabs in a window about 1055 points wide.                       | The tabs are 120 points wide and the strip scrolls. Tabs 1 to 8 all show their hints.     |
 
 ## Title bar and window size
 
@@ -255,7 +298,7 @@ config is read at launch. Remove the lines afterwards.
 ## Renaming
 
 A tab shows the name the person gave it, or else the title its terminal reports, or else
-the directory its shell is in (its position number with `tab-numbering = true`). A workspace shows the name the person gave it, or else "Workspace N".
+the directory its shell is in (its position number with `tab-numbering = true`). A workspace shows the name the person gave it, or else the name that follows its first tab (W-16 to W-21).
 Renaming happens in a small popover with one text field.
 
 | ID   | Steps                                                                              | Expected                                                                                     |
@@ -266,7 +309,7 @@ Renaming happens in a small popover with one text field.
 | R-4  | Right-click a workspace, choose "Rename…".                                         | The same popover opens next to that row.                                                     |
 | R-5  | Open a workspace's rename popover, change the text, press Escape.                  | The popover closes and the old name stays. The terminal has keyboard focus.                  |
 | R-6  | Open a workspace's rename popover, change the text, click into the terminal.       | The popover closes and the old name stays: only Return keeps a name.                         |
-| R-7  | Rename a workspace to nothing (delete all text, press Return).                     | It shows its default title, "Workspace N", again.                                            |
+| R-7  | Rename a workspace to nothing (delete all text, press Return).                     | It is called after its first tab again, or "Workspace N" while it has no tabs.               |
 | R-8  | Rename a workspace, then add, close and drag other workspaces.                     | The renamed workspace keeps its name.                                                        |
 | R-9  | Double-click a tab.                                                                | A popover opens below the tab with an empty text field that has keyboard focus. Its placeholder is what the tab showed. |
 | R-10 | Type `Deploy`, press Return.                                                       | The popover closes, the tab shows "Deploy", and the terminal has keyboard focus.             |
@@ -279,11 +322,36 @@ Renaming happens in a small popover with one text field.
 | R-17 | Open a tab's rename popover, type something, press Escape.                         | The popover closes and the tab's label is unchanged.                                         |
 | R-18 | Open a rename popover for one tab, then right-click another tab and choose "Rename…". | Only one popover is open, for the second tab.                                             |
 
+## Finding text
+
+⌘F finds text in the selected tab's terminal, on screen and in the scrollback. For these
+cases, fill a tab first: `for i in $(seq 1 120); do echo line $i apple; done; echo Apple pie; echo banana`.
+
+| ID   | Steps                                                                 | Expected                                                                                      |
+|------|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| F-1  | Press ⌘F.                                                             | A find bar appears along the top of the terminal, like the system's: a field with a magnifying glass, two arrows and "Done". The field has the keyboard. |
+| F-2  | Type `apple`.                                                         | The search runs as you type. The newest match, in "Apple pie", is selected in the terminal, and the field reads "123 of 123". No other match is marked. |
+| F-3  | Press Return, then ⇧Return. Then ⌘G and ⇧⌘G.                          | Return and ⌘G go to the next match: from the last one to the first, at the top of the scrollback, which scrolls into view ("1 of 123"). ⇧Return and ⇧⌘G go back. The arrows in the bar do the same. |
+| F-4  | Replace the text with `Apple`.                                        | "2 of 2": with a capital letter the search tells upper and lower case apart. `apple` ignored case. |
+| F-5  | Replace the text with `zebra`.                                        | "Not found", and nothing is selected in the terminal.                                         |
+| F-6  | Press Esc in the field. Open the bar again and click "Done". Open it again and press ⇧⌘F. | Each one hides the bar, takes the selection off the match, and gives the keyboard back to the terminal: what you type next goes to the shell. |
+| F-7  | Double-click `banana` in the terminal and press ⌘E.                   | The bar opens with `banana` as its text and "2 of 2". With nothing selected, ⌘E does nothing. |
+| F-8  | With the bar open and a text in it, press ⌘T. Then go back to the first tab. | The new tab has no find bar. The first tab still has its bar and its text.              |
+| F-9  | With the bar open, click in the terminal and press ⌘F.                | The field has the keyboard again, and the text is still there.                                |
+| F-10 | Open the Edit menu.                                                   | It has a "Find" submenu: "Find… ⌘F", "Find Next ⌘G", "Find Previous ⇧⌘G", "Use Selection for Find ⌘E" and "Hide Find Bar ⇧⌘F". Items that would do nothing are greyed out. |
+| F-11 | Add `keybind = cmd+alt+f=start_search` to the config and press ⇧⌘,.   | ⌥⌘F opens the bar, the menu shows it, and ⌘F goes to the program in the terminal.             |
+| F-12 | With a search open, run a command that prints more matches.           | The counter keeps its number until the next keystroke in the field or the next ⌘G.            |
+
 ## Closing while something is running
 
 Closing a tab or a workspace, or quitting the app, asks first when a shell in it is
 running a process. With every shell idle, it happens at once. Closing the window quits
 the app, so it asks the same question as ⌘Q, once.
+
+The three ask in one way: an alert on the window, a sheet, or an alert of its own while
+the window is minimised. Return answers it with its default button, which closes or
+quits. One question is open at a time, and a request to close something else is ignored
+meanwhile. Logging out, restarting and shutting down the Mac ask nothing.
 
 A shell that ends closes its tab, unless it ended within a second of starting: that tab
 stays open with a message, so that a broken shell does not make tabs vanish.
@@ -312,6 +380,15 @@ stays open with a message, so that a broken shell does not make tabs vanish.
 | K-18 | With every shell idle, press ⌘Q.                                                   | The app quits at once.                                                                       |
 | K-19 | Run `sleep 300` in one workspace and `top` in another. Press ⌘Q.                   | An alert asks "Quit Hangar?" and names both `sleep` and `top`. The app keeps running.        |
 | K-20 | In that alert click "Cancel", then press ⌘Q again and click "Quit".                | Cancel leaves the window and its processes. Quit ends the app; no `zsh` of it remains.       |
+| K-24 | Run `sleep 300` in a tab and press ⌘W. In the alert press Return.                  | The tab closes: Return answers with "Close". The same for a workspace (⌥⌘W) and for quitting (⌘Q, "Quit"). |
+| K-25 | Open a second tab and a second workspace, both idle. Run `sleep 300` in the first tab and press ⌘W. With the alert open, press ⌘W, ⌥⌘W, ⇧⌘W and ⌘Q. | The alert stays "Close This Tab?" and names `sleep`. Nothing closes and the app keeps running. |
+| K-26 | Run `sleep 300`, minimise the window (⌘M) and press ⌘Q.                            | "Quit Hangar?" shows as an alert of its own, with the app's icon. "Cancel" keeps the app running; "Quit" ends it. |
+| K-27 | Run `sleep 300` in a tab. Log out (Apple menu), and log in again.                  | Hangar does not hold the logout up with a question. Its layout is there at the next launch. |
+| K-28 | Run `sleep 300` in a tab. Close the window without its red button: press the button through accessibility (`osascript -e 'tell application "System Events" to tell process "Hangar" to click (first button of window 1 whose subrole is "AXCloseButton")'`), or use a window-manager tool's "close window". | "Quit Hangar?" is asked on the window, which stays open. "Cancel" keeps the window and `sleep`. |
+| K-29 | With `sleep 300` running, attach the debugger and call `performClose:` on the window (`expr -l objc -- (void)[[[NSApplication sharedApplication] windows][0] performSelectorOnMainThread:@selector(performClose:) withObject:nil waitUntilDone:NO]`). | The same question, and the window stays. With every shell idle, the app quits at once. |
+| K-30 | After K-28, add a tab and a workspace, resize the window, minimise and restore it, and enter and leave full screen. | The window follows as before: its title, the sidebar and the terminal size are right. The guard that asks before closing has not cut SwiftUI off from its window. |
+| K-31 | Open four tabs and run `sleep 300` in the fourth. Right-click the second and choose "Close Tabs to the Right". | One alert asks "Close These Tabs?" and names `sleep`. "Cancel" closes none and leaves the selection where it was. "Close" closes tabs 3 and 4 and selects the second. |
+| K-32 | Run `sleep 300` in one tab and `top` in another, open a third, right-click it and choose "Close Other Tabs". | One alert, naming both `sleep` and `top`.                                         |
 | K-21 | With `sleep 300` running, choose Quit from the app's Dock menu.                    | The same "Quit Hangar?" alert.                                                               |
 
 ## Claude Code and attention
@@ -489,6 +566,47 @@ again. Remove the line afterwards.
 | C-4 | Set `font-family` to a name that is not installed, switch the system appearance.              | Terminals fall back to the system monospaced font.                                           |
 | C-5 | With `macos-option-as-alt = left`: type some words, press left Option+B. Then press right Option+B. | Left Option+B moves the cursor back a word. Right Option+B types the character your keyboard layout gives. |
 
+## Importing Claude Code sessions
+
+Hangar can bring over the Claude Code sessions that run in other terminals. For these
+cases, start `claude` in a folder in another terminal and give it a prompt, so that the
+session has a conversation.
+
+| ID   | Steps                                                                 | Expected                                                                                      |
+|------|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| I-1  | With that session running, do a fresh launch.                         | A sheet "Import Claude Code Sessions" lists every Claude Code session that runs in a terminal: its name, its folder with `~`, "Idle" or "Busy", and how long ago it started. Nothing is ticked and "Import" is greyed out. A warning says the sessions keep running where they are. |
+| I-2  | Tick the session and click "Import".                                  | A workspace is added after the existing ones and selected. Its one tab starts in the session's folder and enters `claude --resume` with the session's id; the conversation is back. The original keeps running in the other terminal. |
+| I-3  | Choose File ▸ Import Claude Code Sessions….                           | The sheet opens again. The session that now runs in Hangar is not in the list, neither as Hangar's process nor as the original elsewhere. |
+| I-4  | Click "Cancel", or press Esc.                                         | The sheet closes and nothing changes.                                                         |
+| I-5  | Quit every Claude Code session outside Hangar and choose the menu command. | The sheet says "No Claude Code sessions are running." in place of a list.                |
+| I-6  | Quit, launch.                                                         | No sheet: it is offered on the first launch only, the one with no saved layout.               |
+| I-7  | Tick two sessions and import.                                         | One workspace each, in the order of the list. The first is selected.                          |
+| I-8  | Do a fresh launch with a Ghostty config to copy and a session running elsewhere (see Y-1). | "Use your Ghostty settings?" comes first. The import sheet opens once that is answered. |
+
+## Ghostty settings and themes
+
+On the first launch that finds Ghostty settings and no Hangar config, Hangar offers to
+copy them, once. Hangar also comes with Ghostty's collection of themes.
+
+For these cases Ghostty need not be installed. Its config is a text file: put a few lines
+into `~/.config/ghostty/config`, for example `font-size = 18` and
+`theme = light:My Light,dark:Xcode Dark hc`, and a file `~/.config/ghostty/themes/My Light`
+with `background = #fdf6e3`. The question is remembered as asked in the app's defaults:
+`defaults delete com.secfolder.Hangar.debug ghosttyImportWasOffered` (without `.debug` for
+a release build) makes Hangar ask again.
+
+| ID   | Steps                                                                 | Expected                                                                                      |
+|------|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| Y-1  | With that Ghostty config, no Hangar config and the question not yet asked, launch. | The window asks "Use your Ghostty settings?", with "Copy Settings" and "Not Now".  |
+| Y-2  | Click "Copy Settings".                                                | The terminal takes the settings at once: the font size and the theme. Hangar's `config` holds Ghostty's lines under a comment naming the file they came from, also the ones Hangar does not understand. `themes/My Light` is there. Ghostty's own files are unchanged. |
+| Y-3  | Switch the system between light and dark.                             | Dark shows "Xcode Dark hc", although Hangar's `themes` folder has no such file: the theme comes with the app. |
+| Y-4  | Quit, launch.                                                         | No question. Change Ghostty's config: nothing changes in Hangar.                              |
+| Y-5  | Remove Hangar's config, make Hangar ask again (see above), launch and click "Not Now". Quit, launch. | Nothing is written. The second launch does not ask, although Hangar still has no config. |
+| Y-6  | With a Hangar config in place and the question not yet asked, launch.  | No question.                                                                                  |
+| Y-7  | With no Ghostty config but the template Ghostty writes on its first launch (all comments), launch. | No question: there is no setting to copy.                              |
+| Y-8  | Put `theme = Dracula` into Hangar's config with no `themes` folder, press ⇧⌘,. Then add a file `themes/Dracula` with another background and press ⇧⌘, again. | First the theme that comes with the app, then your own file of the same name. |
+| Y-9  | Give Ghostty a config in both places, `~/.config/ghostty/config` and `~/Library/Application Support/com.mitchellh.ghostty/config`, one of them with a `config-file` line. Copy. | Hangar's config has the lines of both, in that order, and those of the included file after the file that names it. No `config-file` line is left. |
+
 ## Scratch folder
 
 With the environment variable `HANGAR_HOME` set to a folder, the app reads `config` and
@@ -527,10 +645,13 @@ bring back your workspaces and does not change `layout.json`.
 
 Not failures of these cases, but behaviour that is missing on purpose for now:
 
-- A window closed by something other than its red button, ⇧⌘W or ⌘W, such as "Close" in
-  the Dock's window list, is gone before "Quit Hangar?" is asked. Cancel then leaves the
-  app running without its window.
-- A workspace never takes a terminal's title. It shows the name you gave it, or "Workspace N".
+- A window that is closed without being asked, by code that calls `close` on it, cannot
+  be kept. "Quit Hangar?" then comes as an alert of its own, after the window is gone.
+  Every way of closing that asks first (the red button, ⇧⌘W, ⌘W, a script or another
+  app pressing the button or sending "close") gets the question before the window closes.
+- With `workspace-title = directory`, a workspace's name follows a `cd` a moment after
+  Return is pressed in its first tab, when Hangar asks the shell where it is. A directory
+  that changes without Return, inside a program for example, is not noticed until then.
 - Sessions do not survive quitting the app. The workspaces and tabs come back, each tab
   with a new shell in the directory of its last one; running programs and scrollback do not.
   A Claude Code session is the exception: it is resumed, as a new process.
@@ -625,3 +746,17 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 | 2026-11-27 | A-50, A-39 | 2 of 2 | none | A-39 was run after the user switched Reduce Motion on in System Settings: eight frames of the tab's dot and five of the workspace icon's dot, taken half a second apart while Claude worked, were all the same steady blue; both went back to a gray ring when it finished. Whether the dot pulses with the setting off was not compared in the same run. A-50 was run after the user signed in to `~/.claude-test` themselves: `layout.json` held the session `id` and `configFolder`, and after quit and launch the resumed process had `CLAUDE_CONFIG_DIR=~/.claude-test` in its environment and the conversation back. `~/.claude-test` was left in place. A-8, A-9 and A-36 (killed Claude Code) were run in a second pass, after the user ran the `kill -9` command; all three passed. After the kill, the shell received mouse-report sequences as typed text (`35;48;23M…`): the killed program left mouse reporting on. |
 | 2026-11-27 | Z-4, Z-6 | 2 of 2 | none | Run by Claude through computer use, scratch scheme, while fixing #55. Z-6 with one tab and with two, by a short title and by a title of 84 letters without a space, pressed at its start, middle and end. Also with `macos-titlebar-style = native`, with `window-show-toolbar = true` and with `window-show-tab-bar = never`; the config was put back afterwards. Before the fix the same drag by the title text left the window in place whenever the tab strip showed. A drag is a press, several pointer moves and a release sent together: the tool's one-step drag moves no window, even by an empty part of the title bar. |
 | 2026-11-27 | K-6, K-19 (alert text, seen while testing) | — | — | Finding, not a pass or fail. The close and quit alerts name a Claude Code tab by its version, "what is running in it: 2.1.330", not by `claude`. K-6 says the alert names the program; for Claude Code it names the executable's file name inside `claude/versions`. |
+| 2026-11-30 | S-15 | 1 of 1 | none | Run by Claude in the VM, scratch scheme, while fixing #63. The environment was read from the tab's shell with `ps eww`: 56 variables, `SHELL=/bin/zsh`, `TERM_PROGRAM=Hangar`, `TERM_PROGRAM_VERSION=0.2`, the app's `PATH`, `TMPDIR` and `SSH_AUTH_SOCK`. S-16 was not run. |
+| 2026-11-30 | K-2, K-3, K-15, K-16, K-19, K-20, K-24 to K-27 | 10 of 10 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #27. K-24 with Return for a tab and for quit. K-25 with ⌘W, ⌥⌘W and ⇧⌘W; the alert kept its target. K-26: Return and a click on "Cancel" answered the alert. Escape sent by the computer-use tool did not reach it, while Escape sent through System Events did; that is the tool, not the app. K-27 was not a real logout, which would have ended the test session: a script sent the app the quit Apple event with the reason `kAEReallyLogOut`, and the app quit with `sleep` running and no question; the same event without a reason asked "Quit Hangar?". |
+| 2026-11-30 | K-14, K-28, K-29, K-30 | 4 of 4 | none | Run by Claude in the VM, scratch scheme, while fixing #65. K-28 through System Events. K-29 from `lldb`, twice: before and after K-30. K-30 driven through accessibility (⌘T, ⌘N, a resize, minimise, full screen), then looked at in a screenshot. Finding: `tell application "Hangar" to close window 1` does not reach the window at all, before or after this change; it ends in "AppleEvent timed out", and the window stays without a question. No window-manager tool (Raycast, Rectangle) is installed in the VM, and the Dock offers no "Close" for a window here. |
+| 2026-11-30 | T-24, T-25, T-28, K-31 | 4 of 4 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #66. T-28 read from the menu bar through accessibility. T-26, T-27, T-29 and K-32 were not run on screen: a context menu showed in one screenshot of three, so the greyed-out items of T-27 could not be seen; the rule behind them is the one T-28 showed in the File menu, and it has unit tests. |
+| 2026-11-30 | S-6, T-9, W-12 to W-15 | 6 of 6 | none | Run by Claude in the VM, scratch scheme, while doing #54. Keys were sent through System Events, and what was open was read from `layout.json` after each step. W-12 with ⌘W and with `exit`; the "×" and the context menu were not clicked, they send the same request as ⌘W. W-15 answered with Return. |
+| 2026-11-30 | P-17, P-18, P-19 | 3 of 3 | none | Run by Claude in the VM, scratch scheme, while doing #29. A script watched the file's modification time every 20 ms. P-17 with five ⌘T and with four ⌘1 to ⌘4: one write each. P-18 with a change every half second for eight seconds: two writes, 5.8 s after the first change and 1 s after the last. P-19: one write at the quit, with the new tab. How long one save takes with 20 tabs open was not measured. |
+| 2026-11-30 | W-16, W-17, W-19, W-20, W-21, W-23 | 6 of 6 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #43. W-17 with the terminal title only, in a second workspace. W-20 with `cd /tmp/hangar-demo/build`: "build". W-21 read from the window's title through accessibility. W-23 with Claude Code 2.1.332 in a tab that was not the first, with the title read from the title bar five times a second for 45 seconds: three titles (the directory, "Claude Code", "Haiku about hangars"), so the default stays `tab`. W-18 and W-22 were not run on screen; both have unit tests. |
+| 2026-11-30 | T-12, T-14, T-30 to T-34 | 7 of 7 | none | Run by Claude through computer use in the VM (macOS 27.2), scratch scheme, while doing #30. T-30 with 14 and with 30 tabs in a window 1100 points wide. T-31 with the wheel sideways. T-32 with ⌘1, ⌘5, ⌘8, ⌘9 and ⇧⌘]. T-12 and the drag of T-34 with five tabs: tab 2 dropped behind tab 3, read back from `layout.json`; the same drag was made on the strip before the change, with the same result. A drag of the selected tab over several places did not move it in either version when made by the tool. T-35 was not run. |
+| 2026-11-30 | T-36, T-37 | 2 of 2 | none | Run by Claude through computer use in the VM, scratch scheme, while fixing #46. T-36 with three tabs in `/private/tmp/hangar-demo/build`: before the fix, in a window 984 points wide, tab 1 showed ⌘1 and tabs 2 and 3 showed nothing; after it none of the three shows a hint at that width, and all three do at 1024 points. The cause was the font: "⌘1" is 17.8 points wide and "⌘2" to "⌘9" are 19.2 to 20.2. T-37 with 14 tabs in a window of 984 points, the widest this screen has: tabs 1 to 8 showed their hints. |
+| 2026-11-30 | W-24 to W-29 | 6 of 6 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #51. W-29 with an orange hammer: `layout.json` held `"icon" : "hammer"` and `"color" : "orange"`, and the row had both after a relaunch. W-30 was not run on screen; which icon a workspace shows while Claude Code runs has unit tests. |
+| 2026-11-30 | Finding text (F-1 to F-8, F-10) | 9 of 9 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #52. F-3 with Return, ⇧Return, ⌘G and ⇧⌘G, and with `line 7`: 11 of 11, then 1 of 11 at the top of the scrollback, then 11 and 10. F-6 with "Done" and ⇧⌘F; Esc was not pressed, because the tool's Escape did not reach the app in an earlier run. F-10 read from the menu bar through accessibility. F-9, F-11 and F-12 were not run on screen. |
+| 2026-11-30 | Ghostty settings and themes (Y-1 to Y-5, Y-7) | 6 of 6 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #48, with Ghostty 1.4.0 installed and a config written by hand. Y-2: font size 18, the padding and `My Light` showed at once. Y-3 with the system switched by AppleScript and back. Y-5: the app was also stopped once with the question still open; the next launch did not ask either. Y-7 with the template Ghostty had written in Application Support: it was no reason to ask, and is left out of a copy. Y-6, Y-8 and Y-9 were not run on screen; they have unit tests. |
+| 2026-11-30 | Importing Claude Code sessions (I-1 to I-4) | 4 of 4 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #64, with Claude Code 2.1.332 started in Ghostty 1.4.0 in `/tmp/hangar-demo/build` and given one prompt. The sheet listed that session ("build-cb", idle) and the session that ran the test itself ("hangar-28", busy), which was left unticked. I-2: the workspace took Claude Code's title as its name, and the earlier answer was on screen again. I-3: only "hangar-28" was listed. Ghostty and Hangar had to be started with a clean environment: started from a Claude Code session they inherit its variables, and Claude Code then runs as a child session that is not listed. I-5 to I-8 were not run on screen; they have unit tests. |
+| 2026-11-30 | S-17 | not run | — | Could not be run in the VM while fixing #67. With SIP off, macOS refuses to prompt for an app Apple did not sign: its log says "CS_PLATFORM_BINARY set but not AppleSigned; prompt policy is Deny", and a program asking for the microphone in a tab is denied without a prompt, before and after the fix. Checked instead in the built apps: Debug and Release both have the usage text in Info.plist and `com.apple.security.device.audio-input` in their signature, and Release has the hardened runtime. To be run on a real Mac. |

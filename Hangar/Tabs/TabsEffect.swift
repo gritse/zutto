@@ -8,9 +8,6 @@ nonisolated enum TabsEffect: Equatable, Sendable {
     case startSession(WorkspaceTab.ID)
     case endSession(WorkspaceTab.ID)
 
-    /// Find out whether the tab's shell is running something, before closing the tab.
-    case checkRunningProcess(WorkspaceTab.ID)
-
     /// Find out which directory the tab's shell is in, to start a new tab there.
     case checkDirectoryForNewTab(WorkspaceTab.ID)
 
@@ -27,6 +24,9 @@ nonisolated enum TabsEffect: Equatable, Sendable {
 
     /// Enter a command in the tab's shell, once the shell shows its first prompt.
     case enterCommand(WorkspaceTab.ID, String)
+
+    /// What the search of a tab asks of that tab's terminal.
+    case search(SearchEffect, in: WorkspaceTab.ID)
 
     /// Give keyboard focus to the tab's terminal.
     case focusTerminal(WorkspaceTab.ID)

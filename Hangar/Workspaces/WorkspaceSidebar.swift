@@ -12,16 +12,20 @@ struct WorkspaceSidebar: View {
     /// The workspace whose rename popover is open.
     @State private var renaming: Workspace.ID?
 
+    /// The workspace whose icon popover is open.
+    @State private var choosingIcon: Workspace.ID?
+
     var body: some View {
         List(selection: $store.selection) {
-            ForEach(store.state.workspaces) { workspace in
+            ForEach(store.workspaces) { workspace in
                 WorkspaceRow(
                     workspace: workspace,
+                    workspaceTitle: store.config.workspaceTitle,
                     isRenaming: $renaming[is: workspace.id],
-                    rename: { store.send(.renameWorkspace(workspace.id, $0)) },
-                    renameEnded: { store.send(.focusTerminal) },
-                    close: { store.send(.requestCloseWorkspace(workspace.id)) }
-                )
+                    isChoosingIcon: $choosingIcon[is: workspace.id]
+                ) { action in
+                    store.send(.workspace(workspace.id, action))
+                }
             }
             .reorderableWhereAvailable()
         }
@@ -31,8 +35,12 @@ struct WorkspaceSidebar: View {
                     renaming = id
                 }
 
+                Button("Change Icon…") {
+                    choosingIcon = id
+                }
+
                 Button("Close Workspace") {
-                    store.send(.requestCloseWorkspace(id))
+                    store.send(.workspace(id, .closeRequested))
                 }
             }
         } primaryAction: { ids in
@@ -46,7 +54,7 @@ struct WorkspaceSidebar: View {
         // The button that adds a workspace is in the toolbar when the window has one, and
         // at the bottom of the sidebar when it has none, which keeps the title bar slim.
         .toolbar {
-            if store.state.config.showsToolbar {
+            if store.config.showsToolbar {
                 ToolbarItem {
                     Button("New Workspace", systemImage: "plus") {
                         store.send(.addWorkspace)
@@ -55,7 +63,7 @@ struct WorkspaceSidebar: View {
             }
         }
         .safeAreaBar(edge: .bottom, alignment: .leading) {
-            if !store.state.config.showsToolbar {
+            if !store.config.showsToolbar {
                 SidebarNewWorkspaceButton {
                     store.send(.addWorkspace)
                 }

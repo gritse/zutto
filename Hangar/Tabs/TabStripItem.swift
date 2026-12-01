@@ -10,28 +10,14 @@ import SwiftUI
 /// it and the keys that select it at the trailing edge. Renaming it happens in a popover
 /// below the tab.
 struct TabStripItem: View {
-    let tab: WorkspaceTab
-
-    /// What the tab shows while it has neither a name nor a terminal title: its
-    /// position in the strip, or the directory its shell is in.
-    let fallbackLabel: String
-
-    /// The keys that select the tab, such as `⌘1`, or `nil` when no key does.
-    let shortcutHint: String?
-
-    let isSelected: Bool
-
-    /// Whether to draw the thin line that separates this tab from the next one.
-    let showsDivider: Bool
+    /// The tab as the strip shows it.
+    let entry: TabStripEntry
 
     @Binding var isRenaming: Bool
 
-    let select: () -> Void
-    let close: () -> Void
-    let rename: (String) -> Void
-
-    /// Called when the rename popover has gone away, however it ended.
-    let renameEnded: () -> Void
+    /// Takes what the person does to the tab: selecting it, a new name, a request to
+    /// close it or the tabs around it.
+    let send: (TabAction) -> Void
 
     /// The space between two tabs, and between a tab and the edge of the bar.
     static let gap: CGFloat = 2
@@ -43,16 +29,18 @@ struct TabStripItem: View {
             // A fallback label can be a directory, which is told apart by its end; a
             // name or a title is told apart by its start.
             TabLabel(
-                text: tab.label ?? fallbackLabel,
-                signal: tab.signal,
-                truncatesAtStart: tab.label == nil,
-                shortcutHint: shortcutHint
+                text: entry.label,
+                signal: entry.signal,
+                truncatesAtStart: entry.isFallbackLabel,
+                shortcutHint: entry.shortcutHint
             )
 
-            TabCloseButton(action: close)
-                .opacity(isHovered ? 1 : 0)
+            TabCloseButton {
+                send(.closeRequested)
+            }
+            .opacity(isHovered ? 1 : 0)
         }
-        .foregroundStyle(isSelected || isHovered ? .primary : .secondary)
+        .foregroundStyle(entry.isSelected || isHovered ? .primary : .secondary)
         .padding(.horizontal, 4)
         .frame(height: 24)
         .background {
@@ -60,7 +48,7 @@ struct TabStripItem: View {
             Capsule()
                 .fill(Color(nsColor: .controlColor))
                 .shadow(color: .black.opacity(0.2), radius: 1, y: 0.5)
-                .opacity(isSelected ? 1 : 0)
+                .opacity(entry.isSelected ? 1 : 0)
         }
         // The gap around the capsule belongs to the tab, so the whole of its slot in the
         // bar takes clicks, not only the capsule drawn inside it.
@@ -72,54 +60,59 @@ struct TabStripItem: View {
                 .fill(.separator)
                 .frame(width: 1, height: 14)
                 .offset(x: 0.5)
-                .opacity(showsDivider ? 1 : 0)
+                .opacity(entry.showsDivider ? 1 : 0)
         }
         .contentShape(.rect)
-        .onTapGesture(perform: select)
+        .onTapGesture {
+            send(.select)
+        }
         // Alongside the single click, so that selecting does not wait for a second click.
         .simultaneousGesture(TapGesture(count: 2).onEnded { isRenaming = true })
-        .onMiddleClick(perform: close)
+        .onMiddleClick {
+            send(.closeRequested)
+        }
         .onHover { isHovered = $0 }
         .contextMenu {
             Button("Rename…") {
                 isRenaming = true
             }
 
-            Button("Close Tab", action: close)
+            Button("Close Tab") {
+                send(.closeRequested)
+            }
+
+            Button("Close Other Tabs") {
+                send(.closeOthersRequested)
+            }
+            .disabled(!entry.canCloseOthers)
+
+            Button("Close Tabs to the Right") {
+                send(.closeToTheRightRequested)
+            }
+            .disabled(!entry.canCloseToTheRight)
         }
         .popover(isPresented: $isRenaming, arrowEdge: .bottom) {
-            RenamePopover(
-                text: tab.name ?? "",
-                placeholder: tab.title ?? fallbackLabel,
-                commit: rename
-            )
-            .onDisappear(perform: renameEnded)
+            RenamePopover(text: entry.name, placeholder: entry.renamePlaceholder) {
+                send(.rename($0))
+            }
+            .onDisappear {
+                send(.renameEnded)
+            }
         }
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(entry.isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }
 
 #Preview {
-    let tabs = [
-        WorkspaceTab(id: WorkspaceTab.ID(workspace: 1, number: 1)),
-        WorkspaceTab.sample(id: WorkspaceTab.ID(workspace: 1, number: 2), title: "Fix the build", showing: .finished),
-        WorkspaceTab(id: WorkspaceTab.ID(workspace: 1, number: 3), name: "Deploy", title: "vim"),
+    let entries = [
+        TabStripEntry.sample(1, shortcutHint: "⌘1", showsDivider: true),
+        .sample(2, label: "Fix the build", signal: .finished, shortcutHint: "⌘2"),
+        .sample(3, label: "Deploy", shortcutHint: "⌘3", isSelected: true, canCloseToTheRight: false),
     ]
 
     HStack(spacing: 0) {
-        ForEach(tabs.enumerated(), id: \.element.id) { index, tab in
-            TabStripItem(
-                tab: tab,
-                fallbackLabel: (index + 1).formatted(),
-                shortcutHint: "⌘\(index + 1)",
-                isSelected: index == 2,
-                showsDivider: index == 0,
-                isRenaming: .constant(false),
-                select: {},
-                close: {},
-                rename: { _ in },
-                renameEnded: {}
-            )
+        ForEach(entries) { entry in
+            TabStripItem(entry: entry, isRenaming: .constant(false), send: { _ in })
         }
     }
     .padding(.horizontal, TabStripItem.gap / 2)

@@ -80,13 +80,22 @@ final class TerminalSession {
     }
 
     private func startShell(in directory: String) {
-        let shell = getpwuid(getuid()).map { String(cString: $0.pointee.pw_shell) } ?? "/bin/zsh"
+        let account = UserAccount.current
+        let shell = account.shell
+
+        let environment = ShellEnvironment.make(
+            from: ProcessInfo.processInfo.environment,
+            shell: shell,
+            version: Bundle.main.marketingVersion,
+            account: account
+        )
 
         shellStartedAt = .now
 
         // A leading dash in argv[0] makes the shell run as a login shell.
         terminal.startProcess(
             executable: shell,
+            environment: environment,
             execName: "-" + (shell as NSString).lastPathComponent,
             currentDirectory: directory
         )
