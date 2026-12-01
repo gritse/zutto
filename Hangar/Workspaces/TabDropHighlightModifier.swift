@@ -1,5 +1,5 @@
 //
-//  TabDropHighlighting.swift
+//  TabDropHighlightModifier.swift
 //  Hangar
 //
 
@@ -13,7 +13,7 @@ import SwiftUI
 /// content: a more prominent background, which turns the label white, and its font at a
 /// semibold weight. This does the same, behind and inside the row's content, and draws
 /// the accent colour out to where the sidebar's highlight reaches.
-struct TabDropHighlighting: ViewModifier {
+struct TabDropHighlightModifier: ViewModifier {
     /// Whether a dragged tab is over the row and can be dropped there.
     let isOn: Bool
 
@@ -54,10 +54,10 @@ struct TabDropHighlighting: ViewModifier {
 #Preview {
     List {
         Label("Build server", systemImage: "terminal")
-            .modifier(TabDropHighlighting(isOn: true))
+            .modifier(TabDropHighlightModifier(isOn: true))
 
         Label("Deploy", systemImage: "terminal")
-            .modifier(TabDropHighlighting(isOn: false))
+            .modifier(TabDropHighlightModifier(isOn: false))
     }
     .listStyle(.sidebar)
     .frame(width: 220, height: 120)

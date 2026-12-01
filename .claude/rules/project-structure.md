@@ -16,7 +16,8 @@ Hangar/
 ├── Window/         the window's root view and the guard that asks before the window closes
 ├── Workspaces/     the window's state: model, state, action, effect, reducer, store, the parts
 │                   of the state the views read and bind to, what the person does to one
-│                   workspace, sidebar views
+│                   workspace, sidebar views, and the two modifiers for a row under a dragged
+│                   tab: the one that takes the tab, and the highlight it shows meanwhile
 ├── Attention/      why a tab asks for attention, and its sound: the value, the player protocol,
 │                   system player, fake, what keeps a tab that was just heard quiet, and Sounds/,
 │                   the sound files that come with the app

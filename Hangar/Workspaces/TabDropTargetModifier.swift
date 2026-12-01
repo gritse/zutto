@@ -24,7 +24,7 @@ struct TabDropTargetModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .modifier(TabDropHighlighting(isOn: isEnabled && isTabOver))
+            .modifier(TabDropHighlightModifier(isOn: isEnabled && isTabOver))
             .tabDropDestinationWhereAvailable(isEnabled: isEnabled, isTargeted: $isTabOver) { tabs in
                 isTabOver = false
                 drop(tabs)
