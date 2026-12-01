@@ -121,7 +121,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         guard state.config.savesWindowState else {
             state.layoutPhase = .off
 
-            return reduce(state: &state, action: .addWorkspace) + [.ghosttyImport(.check)]
+            return addWorkspace(startingIn: nil, in: &state).effects + [.ghosttyImport(.check)]
         }
 
         return [.loadLayout, .ghosttyImport(.check)]
@@ -175,7 +175,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         state.layoutPhase = .failed(message: message)
 
-        return reduce(state: &state, action: .addWorkspace)
+        return addWorkspace(startingIn: nil, in: &state).effects
 
     case .layoutLeftAlone(let message):
         guard state.layoutPhase == .idle else {
@@ -184,7 +184,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         state.layoutPhase = .suspended(message: message)
 
-        return reduce(state: &state, action: .addWorkspace)
+        return addWorkspace(startingIn: nil, in: &state).effects
 
     case .layoutSaved:
         if case .failed = state.layoutPhase {
@@ -248,23 +248,13 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return effects
 
     case .claudeImport(let action):
-        // The sheet is gone once the import is confirmed, and its ticks with it.
-        let imported = action == .confirmed ? state.claudeImport?.tickedSessions ?? [] : []
+        // The import is told about the tabs the window has now, before "Import" adds any.
+        let result = claudeImportReduce(claudeImport: &state.claudeImport, ownTabs: state.allTabs, action: action)
 
-        let asked = claudeImportReduce(
-            claudeImport: &state.claudeImport,
-            sessionsInHangar: Set(state.allTabs.compactMap(\.claudeSession?.id)),
-            action: action
-        )
-
-        // What the import asks for is asked about the tabs the window has now, before
-        // the import adds any.
-        let effects = asked.map { effect(for: $0, in: state) }
-
-        return effects + addWorkspaces(resuming: imported, in: &state)
+        return result.effects.map(WorkspacesEffect.claudeImport) + addWorkspaces(resuming: result.imported, in: &state)
 
     case .addWorkspace:
-        return addWorkspace(startingIn: nil, in: &state)
+        return addWorkspace(startingIn: nil, in: &state).effects
 
     case .closeWorkspace(let id):
         let closed = state.workspaces.filter { $0.id == id }
@@ -355,7 +345,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
     case .newTab:
         guard let workspace = state.selectedWorkspace else {
-            return reduce(state: &state, action: .addWorkspace)
+            return addWorkspace(startingIn: nil, in: &state).effects
         }
 
         return reduce(state: &state, action: .tabs(.newTab, in: workspace.id))
@@ -464,7 +454,7 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     // Claude Code sessions that run elsewhere. With the setting that brings sessions
     // back turned off, Claude Code is never run to ask, and so not for this either.
     guard let layout else {
-        let effects = reduce(state: &state, action: .addWorkspace)
+        let effects = addWorkspace(startingIn: nil, in: &state).effects
 
         guard state.config.restoresClaudeSessions else {
             return effects
@@ -474,7 +464,7 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     }
 
     guard !layout.workspaces.isEmpty else {
-        return reduce(state: &state, action: .addWorkspace)
+        return addWorkspace(startingIn: nil, in: &state).effects
     }
 
     let workspaces = layout.workspaces.map {
@@ -501,21 +491,14 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     }
 }
 
-/// What the import of Claude Code sessions asks for, as the window carries it out:
-/// Claude Code is asked together with what runs in the window's own tabs.
-private nonisolated func effect(for effect: ClaudeImportEffect, in state: WorkspacesState) -> WorkspacesEffect {
-    switch effect {
-    case .list: .listClaudeSessions(ownTabs: state.allTabs.map(\.id))
-    case .cancelListing: .cancelClaudeSessionListing
-    }
-}
-
 /// Appends a workspace and selects it. It starts with one tab, whose shell starts in
 /// `directory`, or in the home directory without one.
+///
+/// - Returns: The workspace as it was added, and the effects that start its tab.
 private nonisolated func addWorkspace(
     startingIn directory: String?,
     in state: inout WorkspacesState
-) -> [WorkspacesEffect] {
+) -> (workspace: Workspace, effects: [WorkspacesEffect]) {
     state.createdCount += 1
 
     var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber)
@@ -525,7 +508,7 @@ private nonisolated func addWorkspace(
     state.workspaces.append(workspace)
     state.selection = workspace.id
 
-    return effects.map(WorkspacesEffect.tabs)
+    return (workspace, effects.map(WorkspacesEffect.tabs))
 }
 
 /// Gives each Claude Code session that is imported a workspace of its own, after the
@@ -547,15 +530,15 @@ private nonisolated func addWorkspaces(
             continue
         }
 
-        effects += addWorkspace(startingIn: session.folder, in: &state)
+        let added = addWorkspace(startingIn: session.folder, in: &state)
 
-        // The workspace that was just added is the selected one, and has its one tab selected.
-        guard let workspace = state.selectedWorkspace, let tab = workspace.selectedTab else {
-            continue
+        effects += added.effects
+        first = first ?? added.workspace.id
+
+        // Its one tab, which a new workspace has selected.
+        if let tab = added.workspace.selectedTab {
+            effects.append(.tabs(.enterCommand(tab, command)))
         }
-
-        first = first ?? workspace.id
-        effects.append(.tabs(.enterCommand(tab, command)))
     }
 
     if let first {

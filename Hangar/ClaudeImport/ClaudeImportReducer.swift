@@ -7,14 +7,28 @@
 /// it calls for. The workspaces reducer hands these actions on to it. Without an import
 /// under way, there is none: `nil`.
 ///
-/// What "Import" does to the window is the window's: the workspaces reducer gives each
-/// ticked session a workspace.
+/// What "Import" does to the window is the window's: the import hands over the ticked
+/// sessions as its sheet closes, and the workspaces reducer gives each a workspace.
 ///
-/// - Parameter sessionsInHangar: The ids of the sessions Hangar's own tabs are known to
-///   have, which the reducer reads and never changes. They are left out of the list.
+/// - Parameter ownTabs: The window's tabs, which the reducer reads and never changes.
+///   A session one of them is known to have is left out of the list, and Claude Code is
+///   asked together with what runs in them.
+/// - Returns: The effects, and with "Import" the sessions to bring over, in the order
+///   of the list. For every other action there are none.
 nonisolated func claudeImportReduce(
     claudeImport: inout ClaudeImport?,
-    sessionsInHangar: Set<RunningClaudeSession.ID>,
+    ownTabs: [WorkspaceTab],
+    action: ClaudeImportAction
+) -> (effects: [ClaudeImportEffect], imported: [RunningClaudeSession]) {
+    // The ticks go away with the sheet, so the sessions are taken before it closes.
+    let imported = action == .confirmed ? claudeImport?.tickedSessions ?? [] : []
+
+    return (reduce(claudeImport: &claudeImport, ownTabs: ownTabs, action: action), imported)
+}
+
+private nonisolated func reduce(
+    claudeImport: inout ClaudeImport?,
+    ownTabs: [WorkspaceTab],
     action: ClaudeImportAction
 ) -> [ClaudeImportEffect] {
     switch action {
@@ -25,7 +39,7 @@ nonisolated func claudeImportReduce(
 
         claudeImport = ClaudeImport()
 
-        return [.list]
+        return [.list(ownTabs: ownTabs.map(\.id))]
 
     case .firstLaunch:
         guard claudeImport == nil else {
@@ -34,9 +48,10 @@ nonisolated func claudeImportReduce(
 
         claudeImport = ClaudeImport(phase: .probing)
 
-        return [.list]
+        return [.list(ownTabs: ownTabs.map(\.id))]
 
     case .listed(let sessions, let ownProcesses):
+        let sessionsInHangar = Set(ownTabs.compactMap(\.claudeSession?.id))
         let sessions = sessions.filter { !ownProcesses.contains($0.pid) && !sessionsInHangar.contains($0.id) }
 
         switch claudeImport?.phase {

@@ -206,10 +206,10 @@ final class WorkspacesStore {
         case .ghosttyImport(.copy):
             copyGhosttySettings()
 
-        case .listClaudeSessions(let ownTabs):
+        case .claudeImport(.list(let ownTabs)):
             claudeImports.list(ownTabs: ownTabs)
 
-        case .cancelClaudeSessionListing:
+        case .claudeImport(.cancelListing):
             claudeImports.cancel()
 
         case .loadConfig(let isDark):

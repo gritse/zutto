@@ -35,15 +35,18 @@ func expect(
 /// Applies one action to the import of Claude Code sessions and checks everything it did.
 ///
 /// - Parameters:
-///   - sessionsInHangar: The ids of the sessions Hangar's own tabs are known to have.
+///   - ownTabs: The window's own tabs.
 ///   - effects: Every effect the action must return, in order.
+///   - imports: Every session the action must hand over to be brought into the window,
+///     in order.
 ///   - changes: Turns the import before the action into the one expected after it.
 ///     Left out, the action must change nothing.
 func expect(
     _ action: ClaudeImportAction,
     on claudeImport: inout ClaudeImport?,
-    sessionsInHangar: Set<RunningClaudeSession.ID> = [],
+    ownTabs: [WorkspaceTab] = [],
     effects expected: [ClaudeImportEffect] = [],
+    imports expectedImports: [RunningClaudeSession] = [],
     sourceLocation: SourceLocation = #_sourceLocation,
     changes: (inout ClaudeImport?) -> Void = { _ in }
 ) {
@@ -51,10 +54,11 @@ func expect(
 
     changes(&expectedImport)
 
-    let effects = claudeImportReduce(claudeImport: &claudeImport, sessionsInHangar: sessionsInHangar, action: action)
+    let result = claudeImportReduce(claudeImport: &claudeImport, ownTabs: ownTabs, action: action)
 
     #expect(claudeImport == expectedImport, sourceLocation: sourceLocation)
-    #expect(effects == expected, sourceLocation: sourceLocation)
+    #expect(result.effects == expected, sourceLocation: sourceLocation)
+    #expect(result.imported == expectedImports, sourceLocation: sourceLocation)
 }
 
 /// Applies one action to the search of a tab and checks everything it did.

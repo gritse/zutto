@@ -44,13 +44,8 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
     /// A side effect of the offer to copy the person's Ghostty settings.
     case ghosttyImport(GhosttyImportEffect)
 
-    /// Ask Claude Code which sessions run on the Mac, for the import, and find out
-    /// which processes run in these tabs, the window's own, so that what is in Hangar
-    /// already can be told apart. A question that is still on its way is ended first.
-    case listClaudeSessions(ownTabs: [WorkspaceTab.ID])
-
-    /// End that question: nobody waits for its answer any more.
-    case cancelClaudeSessionListing
+    /// A side effect of the import of Claude Code sessions that run elsewhere.
+    case claudeImport(ClaudeImportEffect)
 
     /// Read the settings for the light or the dark appearance.
     case loadConfig(isDark: Bool)

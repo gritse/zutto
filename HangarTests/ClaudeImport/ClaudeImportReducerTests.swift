@@ -22,7 +22,16 @@ struct ClaudeImportReducerTests {
     @Test func askingForTheImportOpensTheSheetAndAsksClaudeCode() {
         var claudeImport: ClaudeImport?
 
-        expect(.requested, on: &claudeImport, effects: [.list]) {
+        expect(.requested, on: &claudeImport, effects: [.list(ownTabs: [])]) {
+            $0 = ClaudeImport()
+        }
+    }
+
+    @Test func claudeCodeIsAskedTogetherWithWhatRunsInTheWindowsOwnTabs() {
+        var claudeImport: ClaudeImport?
+        let ownTabs = [WorkspaceTab(id: tabID(1, 1)), WorkspaceTab(id: tabID(2, 3))]
+
+        expect(.requested, on: &claudeImport, ownTabs: ownTabs, effects: [.list(ownTabs: [tabID(1, 1), tabID(2, 3)])]) {
             $0 = ClaudeImport()
         }
     }
@@ -53,7 +62,9 @@ struct ClaudeImportReducerTests {
     @Test func sessionATabIsKnownToHaveIsLeftOut() {
         var claudeImport: ClaudeImport? = ClaudeImport()
 
-        expect(.listed([build, notes], ownProcesses: []), on: &claudeImport, sessionsInHangar: [build.id]) {
+        let ownTabs = [WorkspaceTab(id: tabID(1), claudeSession: ClaudeSession(id: build.id))]
+
+        expect(.listed([build, notes], ownProcesses: []), on: &claudeImport, ownTabs: ownTabs) {
             $0 = ClaudeImport(phase: .loaded, sessions: [notes])
         }
     }
@@ -95,7 +106,7 @@ struct ClaudeImportReducerTests {
     @Test func firstLaunchAsksClaudeCodeWithoutASheet() {
         var claudeImport: ClaudeImport?
 
-        expect(.firstLaunch, on: &claudeImport, effects: [.list]) {
+        expect(.firstLaunch, on: &claudeImport, effects: [.list(ownTabs: [])]) {
             $0 = ClaudeImport(phase: .probing)
         }
 
@@ -136,7 +147,7 @@ struct ClaudeImportReducerTests {
     @Test func askingForTheImportWhileTheFirstLaunchStillAsksOpensTheSheetAndAsksAnew() {
         var claudeImport: ClaudeImport? = ClaudeImport(phase: .probing)
 
-        expect(.requested, on: &claudeImport, effects: [.list]) {
+        expect(.requested, on: &claudeImport, effects: [.list(ownTabs: [])]) {
             $0 = ClaudeImport()
         }
     }
@@ -183,8 +194,16 @@ struct ClaudeImportReducerTests {
 
     // MARK: Closing the sheet
 
-    @Test func importClosesTheSheet() {
-        var claudeImport = makeSheet(ticked: [build.id])
+    @Test func importClosesTheSheetAndHandsOverTheTickedSessionsInTheOrderOfTheList() {
+        var claudeImport = makeSheet(ticked: [docs.id, build.id])
+
+        expect(.confirmed, on: &claudeImport, imports: [build, docs]) {
+            $0 = nil
+        }
+    }
+
+    @Test func importWithNothingTickedHandsOverNothing() {
+        var claudeImport = makeSheet()
 
         expect(.confirmed, on: &claudeImport) {
             $0 = nil

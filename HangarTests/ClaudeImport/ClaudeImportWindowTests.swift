@@ -38,7 +38,7 @@ struct ClaudeImportWindowTests {
         expect(
             .claudeImport(.requested),
             on: &state,
-            effects: [.listClaudeSessions(ownTabs: [tabID(1, 1), tabID(2, 1), tabID(2, 2)])]
+            effects: [.claudeImport(.list(ownTabs: [tabID(1, 1), tabID(2, 1), tabID(2, 2)]))]
         ) {
             $0.claudeImport = ClaudeImport()
         }
@@ -49,7 +49,7 @@ struct ClaudeImportWindowTests {
 
         state.claudeImport = ClaudeImport()
 
-        expect(.claudeImport(.cancelled), on: &state, effects: [.cancelClaudeSessionListing]) {
+        expect(.claudeImport(.cancelled), on: &state, effects: [.claudeImport(.cancelListing)]) {
             $0.claudeImport = nil
         }
     }
