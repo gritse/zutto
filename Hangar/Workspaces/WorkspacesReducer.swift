@@ -32,12 +32,17 @@ nonisolated func workspacesReduce(
         effects.append(sound)
     }
 
-    // The answer is saved by its own case, and must not schedule another save.
-    if case .layout(.directoriesChecked) = action {
-        return effects
+    // The layout that this very action saves needs no save a moment later: the
+    // directories it was saved with are a change to it too.
+    let isSavedNow = effects.contains { effect in
+        if case .layout(.save) = effect {
+            return true
+        }
+
+        return false
     }
 
-    if wasSaving, state.layoutPhase.isSaving, state.layout != layout {
+    if wasSaving, state.layoutPhase.isSaving, state.layout != layout, !isSavedNow {
         effects.append(.layout(.scheduleSave))
     }
 
