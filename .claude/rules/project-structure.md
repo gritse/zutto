@@ -40,7 +40,8 @@ Hangar/
 │                   them do something there, the keys they are on, and how they reach the
 │                   window's store
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, what the person does to
-│                   one tab, the tabs they asked to close, tab strip views
+│                   one tab, the tabs they asked to close, a tab as the strip shows it and
+│                   how a workspace's tabs become that, tab strip views
 ├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the wait for
 │                   a shell's first prompt, the events a terminal reports, the status a program
 │                   reports in it, the terminal view and its SwiftUI host

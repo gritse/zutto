@@ -1367,7 +1367,7 @@ struct WorkspacesStoreTests {
             store.send(.config(.loaded(Config(values: ["font-size": ["20"]]))))
         }
 
-        let toldTabStrip = isToldOfChange(to: store.showsTabStrip) {
+        let toldTabStrip = isToldOfChange(to: store.tabStrip) {
             store.send(.config(.loaded(Config(values: ["window-show-tab-bar": ["always"]]))))
         }
 
@@ -1385,7 +1385,7 @@ struct WorkspacesStoreTests {
         #expect(store.workspaces == store.state.workspaces)
         #expect(store.selectedWorkspace == store.state.selectedWorkspace)
         #expect(store.config == store.state.config)
-        #expect(store.showsTabStrip == store.state.showsTabStrip)
+        #expect(store.tabStrip == store.state.tabStrip)
         #expect(store.enabledCommands == store.state.enabledCommands)
         #expect(store.selection == store.state.selection)
         #expect(store.isSidebarHidden == store.state.isSidebarHidden)

@@ -110,4 +110,14 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
 
         return config.tabBarVisibility.shows(tabCount: selectedWorkspace.tabs.count)
     }
+
+    /// The tabs of the selected workspace as its tab strip shows them, or `nil` while
+    /// the strip does not show.
+    var tabStrip: [TabStripEntry]? {
+        guard showsTabStrip, let selectedWorkspace else {
+            return nil
+        }
+
+        return selectedWorkspace.tabStripEntries(isNumbered: config.numbersTabs, keybindings: config.keybindings)
+    }
 }

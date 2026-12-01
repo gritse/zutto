@@ -23,8 +23,9 @@ extension WorkspacesStore {
         observed(\.config, as: \.config)
     }
 
-    /// Whether the selected workspace shows its tab strip.
-    var showsTabStrip: Bool {
-        observed(\.showsTabStrip, as: \.showsTabStrip)
+    /// The tabs of the selected workspace as its tab strip shows them, or `nil` while
+    /// the strip does not show.
+    var tabStrip: [TabStripEntry]? {
+        observed(\.tabStrip, as: \.tabStrip)
     }
 }

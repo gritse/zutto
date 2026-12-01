@@ -15,8 +15,10 @@ struct WorkspaceView: View {
 
     let config: Config
 
-    /// Whether the tab strip shows. Without it the terminal starts right below the title bar.
-    var showsTabStrip = true
+    /// The workspace's tabs as the tab strip shows them. Without any, and while the
+    /// settings hide the strip, there is none: the terminal starts right below the
+    /// title bar.
+    var tabStrip: [TabStripEntry]?
 
     /// The text in the find bar of the selected tab, where the store keeps it.
     @Binding var searchText: String
@@ -25,13 +27,8 @@ struct WorkspaceView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if showsTabStrip {
-                TabStrip(
-                    workspace: workspace,
-                    isNumbered: config.numbersTabs,
-                    keybindings: config.keybindings,
-                    send: send
-                )
+            if let tabStrip {
+                TabStrip(entries: tabStrip, selection: workspace.selectedTab, send: send)
             }
 
             if let tab = workspace.selectedTab, let search = workspace.selectedSearch {
@@ -79,10 +76,13 @@ struct WorkspaceView: View {
 }
 
 #Preview("With tabs") {
+    let workspace = Workspace.sample(tabs: [1, 2], selected: 2)
+
     WorkspaceView(
-        workspace: .sample(tabs: [1, 2], selected: 2),
+        workspace: workspace,
         terminal: nil,
         config: Config(),
+        tabStrip: workspace.tabStripEntries(),
         searchText: .constant(""),
         send: { _ in }
     )
@@ -94,7 +94,6 @@ struct WorkspaceView: View {
         workspace: .sample(tabs: [1], selected: 1),
         terminal: nil,
         config: Config(),
-        showsTabStrip: false,
         searchText: .constant(""),
         send: { _ in }
     )
@@ -102,6 +101,6 @@ struct WorkspaceView: View {
 }
 
 #Preview("Empty") {
-    WorkspaceView(workspace: .sample(), terminal: nil, config: Config(), searchText: .constant(""), send: { _ in })
+    WorkspaceView(workspace: .sample(), terminal: nil, config: Config(), tabStrip: [], searchText: .constant(""), send: { _ in })
         .frame(width: 500, height: 300)
 }
