@@ -36,8 +36,10 @@ struct WorkspaceView: View {
 
             if let tab = workspace.selectedTab, let search = workspace.selectedSearch {
                 FindBar(
-                    search: search,
                     text: $searchText,
+                    summary: search.matches?.summary,
+                    canNavigate: search.canNavigate,
+                    focusRequests: search.focusRequests,
                     navigate: { send(.search(.navigate($0), in: tab)) },
                     end: { send(.search(.end, in: tab)) }
                 )

@@ -11,12 +11,19 @@ import SwiftUI
 /// Typing searches as you type. Return goes to the next match and Shift-Return to the
 /// previous one. Escape, like "Done", closes the bar.
 struct FindBar: View {
-    /// The search of the tab, which the reducer keeps.
-    let search: TabSearch
-
     /// The tab's search text, where the store keeps it. Typing changes it there, and it
     /// can change without typing, when the selection is taken as the search text.
     @Binding var text: String
+
+    /// What the field says about the matches, such as "2 of 14", or `nil` for nothing.
+    var summary: String?
+
+    /// Whether there is a match to go to, which the two arrows need.
+    var canNavigate = false
+
+    /// How many times the bar was asked to take the keyboard. It takes it when it
+    /// opens, and again each time the number changes.
+    var focusRequests = 1
 
     let navigate: (SearchDirection) -> Void
     let end: () -> Void
@@ -25,7 +32,7 @@ struct FindBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            FindField(text: $text, summary: search.matches?.summary)
+            FindField(text: $text, summary: summary)
                 .focused($isFocused)
                 .onSubmit {
                     navigate(.next)
@@ -41,7 +48,7 @@ struct FindBar: View {
                 }
                 .onExitCommand(perform: end)
 
-            FindNavigationButtons(isEnabled: search.canNavigate, navigate: navigate)
+            FindNavigationButtons(isEnabled: canNavigate, navigate: navigate)
 
             Button("Done", action: end)
         }
@@ -52,7 +59,7 @@ struct FindBar: View {
         .overlay(alignment: .bottom) {
             Divider()
         }
-        .onChange(of: search.focusRequests, initial: true) {
+        .onChange(of: focusRequests, initial: true) {
             isFocused = true
         }
     }
@@ -60,8 +67,9 @@ struct FindBar: View {
 
 #Preview("Found") {
     FindBar(
-        search: TabSearch(text: "error", matches: SearchMatches(index: 2, total: 14)),
         text: .constant("error"),
+        summary: SearchMatches(index: 2, total: 14).summary,
+        canNavigate: true,
         navigate: { _ in },
         end: {}
     )
@@ -70,8 +78,9 @@ struct FindBar: View {
 
 #Preview("Not found") {
     FindBar(
-        search: TabSearch(text: "zebra", matches: SearchMatches(index: 0, total: 0)),
         text: .constant("zebra"),
+        summary: SearchMatches(index: 0, total: 0).summary,
+        canNavigate: true,
         navigate: { _ in },
         end: {}
     )
@@ -79,6 +88,6 @@ struct FindBar: View {
 }
 
 #Preview("Empty") {
-    FindBar(search: TabSearch(), text: .constant(""), navigate: { _ in }, end: {})
+    FindBar(text: .constant(""), navigate: { _ in }, end: {})
         .frame(width: 520)
 }
