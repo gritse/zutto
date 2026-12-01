@@ -31,15 +31,31 @@ extension View {
 
     /// Takes tabs dropped on the view, while `isEnabled`.
     ///
-    /// - Parameter drop: Called with the ids of the dropped tabs.
+    /// - Parameters:
+    ///   - isTargeted: Set while dragged tabs are over the view and can be dropped there.
+    ///     The view draws no highlight of its own for that.
+    ///   - drop: Called with the ids of the dropped tabs.
     @ViewBuilder
     func tabDropDestinationWhereAvailable(
         isEnabled: Bool,
+        isTargeted: Binding<Bool>,
         drop: @escaping (_ tabs: [WorkspaceTab.ID]) -> Void
     ) -> some View {
         if #available(macOS 27, *) {
             dropDestination(for: DraggedTab.self, isEnabled: isEnabled) { tabs, _ in
                 drop(tabs.map(\.id))
+            }
+            .onDropSessionUpdated { session in
+                switch session.phase {
+                case .entering, .active:
+                    isTargeted.wrappedValue = true
+
+                case .exiting, .ended, .dataTransferCompleted:
+                    isTargeted.wrappedValue = false
+
+                @unknown default:
+                    isTargeted.wrappedValue = false
+                }
             }
         } else {
             self
