@@ -20,7 +20,14 @@
     },
   ],
   "files": [
-    { "kind": "folder", "path": "Hangar", "target-membership": [ "Hangar" ] },
+    {
+      "kind": "folder",
+      "path": "Hangar",
+      "target-membership": [ "Hangar" ],
+      "membership-exceptions": [
+        { "target": "Hangar", "exclusions": [ "Info.plist" ] },
+      ],
+    },
     { "kind": "folder", "path": "HangarTests", "target-membership": [ "HangarTests" ] },
     {
       "kind": "group",
@@ -62,6 +69,7 @@
         "ENABLE_PREVIEWS": "YES",
         "ENABLE_RESOURCE_ACCESS_AUDIO_INPUT": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "Hangar/Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName": "Hangar",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.developer-tools",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "",

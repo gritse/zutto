@@ -41,7 +41,8 @@ Hangar/
 │                   window's store
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, what the person does to
 │                   one tab, the tabs they asked to close, a tab as the strip shows it and
-│                   how a workspace's tabs become that, tab strip views
+│                   how a workspace's tabs become that, tab strip views, and what a dragged
+│                   tab carries, with its type and the drag-and-drop modifiers for it
 ├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the wait for
 │                   a shell's first prompt, the events a terminal reports, the status a program
 │                   reports in it, the terminal view and its SwiftUI host

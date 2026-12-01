@@ -22,6 +22,14 @@ struct WorkspacesMovingTabsTests {
 
     private static let session = ClaudeSession(id: "b7300cd9-e472-49ee-bd42-1f06a7111317")
 
+    // MARK: Drop targets
+
+    @Test func tabsCanBeDroppedOnEveryWorkspaceButTheSelectedOne() {
+        #expect(WorkspacesState.sample(ids: [1, 2, 3], selection: 2).tabDropTargets == [1, 3])
+        #expect(WorkspacesState.sample(ids: [1], selection: 1).tabDropTargets.isEmpty)
+        #expect(WorkspacesState.sample(ids: [1, 2], selection: nil).tabDropTargets == [1, 2])
+    }
+
     // MARK: Moving
 
     @Test func droppedTabMovesToTheEndOfTheWorkspaceUnderItsNextNumber() {

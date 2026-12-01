@@ -6,8 +6,8 @@
 import SwiftUI
 
 /// The tabs of a strip side by side, each `tabWidth` points wide, in an order the person
-/// can change by dragging. The tabs hold the gaps between them, so a click anywhere in
-/// the row lands on one.
+/// can change by dragging. A tab can also be dragged out, onto another workspace in the
+/// sidebar. The tabs hold the gaps between them, so a click anywhere in the row lands on one.
 struct TabStripRow: View {
     let entries: [TabStripEntry]
 
@@ -33,6 +33,7 @@ struct TabStripRow: View {
         .reorderContainerWhereAvailable(for: WorkspaceTab.self) { ids, target in
             send(.moveTabs(ids, before: target))
         }
+        .tabDragContainerWhereAvailable()
     }
 }
 

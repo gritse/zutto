@@ -78,6 +78,12 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
         return attentions
     }
 
+    /// The workspaces a dragged tab can be dropped on: all but the one the window shows,
+    /// whose tabs are the ones in the tab strip.
+    var tabDropTargets: Set<Workspace.ID> {
+        Set(workspaces.map(\.id).filter { $0 != selection })
+    }
+
     /// The directory the tab's shell was last known to be in.
     func directory(of tab: WorkspaceTab.ID) -> String? {
         allTabs.first { $0.id == tab }?.directory

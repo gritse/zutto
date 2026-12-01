@@ -21,6 +21,7 @@ struct WorkspaceSidebar: View {
                 WorkspaceRow(
                     workspace: workspace,
                     workspaceTitle: store.config.workspaceTitle,
+                    takesTabs: store.tabDropTargets.contains(workspace.id),
                     isRenaming: $renaming[is: workspace.id],
                     isChoosingIcon: $choosingIcon[is: workspace.id]
                 ) { action in

@@ -18,6 +18,11 @@ extension WorkspacesStore {
         observed(\.selectedWorkspace, as: \.selectedWorkspace)
     }
 
+    /// The workspaces a dragged tab can be dropped on.
+    var tabDropTargets: Set<Workspace.ID> {
+        observed(\.tabDropTargets, as: \.tabDropTargets)
+    }
+
     /// The settings for the current appearance.
     var config: Config {
         observed(\.config, as: \.config)

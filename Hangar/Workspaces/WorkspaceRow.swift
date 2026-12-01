@@ -10,6 +10,7 @@ import SwiftUI
 /// chose, or else says whether Claude Code runs in it, with the
 /// most urgent signal among its tabs as a dot on the corner. The number of its tabs that
 /// need the person is at the trailing edge, where Mail has its count of unread messages.
+/// Tabs dragged from the tab strip can be dropped on it, to move them to the workspace.
 struct WorkspaceRow: View {
     let workspace: Workspace
 
@@ -17,13 +18,16 @@ struct WorkspaceRow: View {
     /// first tab shows, or the directory that tab's shell is in.
     var workspaceTitle = WorkspaceTitle.tab
 
+    /// Whether tabs dragged from the tab strip can be dropped on the row.
+    var takesTabs = false
+
     @Binding var isRenaming: Bool
 
     /// Whether the popover that changes the icon is open.
     @Binding var isChoosingIcon: Bool
 
     /// Takes what the person does to the workspace: a new name, an icon, a colour, a
-    /// request to close it.
+    /// request to close it, tabs dropped on it.
     let send: (WorkspaceAction) -> Void
 
     /// How much taller the row is than a plain sidebar row, to make it an easier target.
@@ -49,6 +53,10 @@ struct WorkspaceRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, Self.extraHeight / 2)
+        // The whole row, not only its label, takes the tabs.
+        .tabDropDestinationWhereAvailable(isEnabled: takesTabs) {
+            send(.tabsDropped($0))
+        }
         // The system's own count for a row, gray, in the bold Mail has its unread count in.
         .badge(workspace.needsInputCount.map { Text($0, format: .number).bold() })
         // Anywhere on the row's highlight, not only over what the row shows.
@@ -78,6 +86,20 @@ struct WorkspaceRow: View {
     )
     .padding()
     .frame(width: 220)
+}
+
+#Preview("Taking tabs") {
+    List {
+        WorkspaceRow(
+            workspace: .sample(tabs: [1, 2], selected: 1),
+            takesTabs: true,
+            isRenaming: .constant(false),
+            isChoosingIcon: .constant(false),
+            send: { _ in }
+        )
+    }
+    .listStyle(.sidebar)
+    .frame(width: 220, height: 80)
 }
 
 #Preview("Signals") {
