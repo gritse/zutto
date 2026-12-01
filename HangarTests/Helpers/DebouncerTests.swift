@@ -123,4 +123,26 @@ struct DebouncerTests {
 
         #expect(runs == 0)
     }
+
+    @Test func keyIsScheduledUntilItsWorkRuns() async throws {
+        let debouncer = Debouncer<String>(delay: Self.delay)
+
+        debouncer.schedule("a") {}
+
+        #expect(debouncer.isScheduled("a"))
+        #expect(!debouncer.isScheduled("b"))
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(!debouncer.isScheduled("a"))
+    }
+
+    @Test func cancelledKeyIsNotScheduled() {
+        let debouncer = Debouncer<String>(delay: Self.delay)
+
+        debouncer.schedule("a") {}
+        debouncer.cancel("a")
+
+        #expect(!debouncer.isScheduled("a"))
+    }
 }

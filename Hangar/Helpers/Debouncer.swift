@@ -50,6 +50,11 @@ final class Debouncer<Key: Hashable> {
         }
     }
 
+    /// Whether work for the key is waiting to run.
+    func isScheduled(_ key: Key) -> Bool {
+        pending[key] != nil
+    }
+
     /// Drops what is waiting for the key, without running it.
     func cancel(_ key: Key) {
         pending.removeValue(forKey: key)?.cancel()
