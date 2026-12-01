@@ -39,14 +39,10 @@ extension View {
     /// what the tab strip's drag allows: a drop destination takes a copy unless it says
     /// otherwise.
     ///
-    /// - Parameters:
-    ///   - isTargeted: Set while dragged tabs are over the view and can be dropped there.
-    ///     The view draws no highlight of its own for that.
-    ///   - drop: Called with the ids of the dropped tabs.
+    /// - Parameter drop: Called with the ids of the dropped tabs.
     @ViewBuilder
     func tabDropDestinationWhereAvailable(
         isEnabled: Bool,
-        isTargeted: Binding<Bool>,
         drop: @escaping (_ tabs: [WorkspaceTab.ID]) -> Void
     ) -> some View {
         if #available(macOS 27, *) {
@@ -57,18 +53,6 @@ extension View {
                 let canMove = session.suggestedOperations.contains(.move)
 
                 return DropConfiguration(operation: canMove ? .move : .copy)
-            }
-            .onDropSessionUpdated { session in
-                switch session.phase {
-                case .entering, .active:
-                    isTargeted.wrappedValue = isEnabled
-
-                case .exiting, .ended, .dataTransferCompleted:
-                    isTargeted.wrappedValue = false
-
-                @unknown default:
-                    isTargeted.wrappedValue = false
-                }
             }
         } else {
             self

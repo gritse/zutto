@@ -15,7 +15,18 @@ struct WorkspaceSidebar: View {
     /// The workspace whose icon popover is open.
     @State private var choosingIcon: Workspace.ID?
 
+    /// How many times a row has come on screen. The body reads it, so that the list is
+    /// updated once more after each row appears: see `body`.
+    @State private var rowsShown = 0
+
     var body: some View {
+        // On macOS 27.2 the list tells its table that a row takes dragged tabs only when
+        // the list updates after the row was drawn. Without such an update, a tab dropped
+        // on a workspace right after launch, or right after the workspace was added, does
+        // nothing until something else changes the list. Each row that appears updates the
+        // list once. Doing it when the sidebar appears, or at once in a task, is too early.
+        let _ = rowsShown
+
         List(selection: $store.selection) {
             ForEach(store.workspaces) { workspace in
                 WorkspaceRow(
@@ -26,6 +37,9 @@ struct WorkspaceSidebar: View {
                     isChoosingIcon: $choosingIcon[is: workspace.id]
                 ) { action in
                     store.send(.workspace(workspace.id, action))
+                }
+                .onAppear {
+                    rowsShown += 1
                 }
             }
             .reorderableWhereAvailable()
