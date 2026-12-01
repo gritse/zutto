@@ -126,6 +126,11 @@ final class WorkspacesStore {
     }
 
     /// The terminal of the selected tab, while its session is running.
+    ///
+    /// The sessions are not observed, so a view is told of this only through the
+    /// selected workspace. That is enough: a tab's session starts as an effect of the
+    /// action that adds the tab, and the effects are done when `send` returns, which is
+    /// before a view that was told draws again.
     var selectedTerminal: HangarTerminalView? {
         guard let tab = selectedWorkspace?.selectedTab else {
             return nil

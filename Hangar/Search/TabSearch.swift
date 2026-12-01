@@ -15,6 +15,12 @@ nonisolated struct TabSearch: Equatable, Sendable {
 
     /// How many times the bar was asked to take the keyboard: once when it opens, and
     /// again each time the person asks for the search while it is open.
+    ///
+    /// The one place where something that happens is kept as a number in the state.
+    /// Where the keyboard is belongs to the window, which moves it without telling: a
+    /// flag here that said "the bar has the keyboard" would be wrong after the first
+    /// click into the terminal. So the state says how often the bar was asked, and the
+    /// bar takes the keyboard each time the number changes.
     var focusRequests = 1
 
     /// Whether there is anything to go to the next or the previous match of. Without a
