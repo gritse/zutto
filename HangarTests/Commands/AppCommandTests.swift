@@ -58,9 +58,9 @@ struct AppCommandTests {
     @Test(arguments: [
         (AppCommand.newTab, WorkspacesAction.tabs(.newTab, in: 2)),
         (.newWorkspace, .addWorkspace),
-        (.closeTab, .tabs(.requestCloseTab(tabID(2, 2)), in: 2)),
-        (.closeOtherTabs, .tabs(.requestCloseOtherTabs(tabID(2, 2)), in: 2)),
-        (.closeTabsToTheRight, .tabs(.requestCloseTabsToTheRight(tabID(2, 2)), in: 2)),
+        (.closeTab, .tabs(.tab(tabID(2, 2), .closeRequested), in: 2)),
+        (.closeOtherTabs, .tabs(.tab(tabID(2, 2), .closeOthersRequested), in: 2)),
+        (.closeTabsToTheRight, .tabs(.tab(tabID(2, 2), .closeToTheRightRequested), in: 2)),
         (.closeWorkspace, .workspace(2, .closeRequested)),
         (.closeWindow, .requestCloseWindow),
         (.toggleSidebar, .toggleSidebar),

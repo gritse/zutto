@@ -22,7 +22,7 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
     case answerQuit(Bool)
 
     /// Find out which of these tabs' shells are running something, before closing the
-    /// target: a workspace, or the app. For a tab or several, the tabs ask.
+    /// target: a tab or several, a workspace, or the app.
     case checkRunningProcesses(CloseTarget, tabs: [WorkspaceTab.ID])
 
     /// Read the layout saved by the last launch.

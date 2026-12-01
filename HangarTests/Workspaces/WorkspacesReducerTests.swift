@@ -402,7 +402,7 @@ struct WorkspacesReducerTests {
         var state = WorkspacesState(workspaces: [.sample(tabs: [1, 2], selected: 1)], selection: 1, createdCount: 1)
 
         workspacesReduce(state: &state, action: .workspace(1, .rename("Build server")))
-        workspacesReduce(state: &state, action: .tabs(.renameTab(tabID(1), "Deploy"), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.tab(tabID(1), .rename("Deploy")), in: 1))
         workspacesReduce(state: &state, action: .tabs(.moveTabs([tabID(2)], before: tabID(1)), in: 1))
 
         #expect(displayName(ofFirstWorkspaceIn: state) == "Build server")
@@ -606,7 +606,7 @@ struct WorkspacesReducerTests {
         #expect(state.workspaces[1].tabs.count == 1)
     }
 
-    // MARK: requestCloseFrontmost
+    // MARK: The Close Tab command
 
     @Test func closeCommandAsksToCloseTheSelectedTab() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
@@ -617,7 +617,7 @@ struct WorkspacesReducerTests {
         let effects = workspacesReduce(state: &state, command: .closeTab)
 
         #expect(state.workspaces[0].tabs.count == 2)
-        #expect(effects == [.tabs(.checkRunningProcesses(.tab(tabID(1, 2)), tabs: [tabID(1, 2)]))])
+        #expect(effects == [.checkRunningProcesses(.tab(tabID(1, 2)), tabs: [tabID(1, 2)])])
     }
 
     @Test func closeCommandQuitsWhenTheWorkspaceHasNoTabs() {
@@ -668,10 +668,10 @@ struct WorkspacesReducerTests {
         var state = makeStateWithTwoTabs()
         let before = state
 
-        let effects = workspacesReduce(state: &state, action: .tabs(.requestCloseTab(tabID(1, 2)), in: 1))
+        let effects = workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 2), .closeRequested), in: 1))
 
         #expect(state == before)
-        #expect(effects == [.tabs(.checkRunningProcesses(.tab(tabID(1, 2)), tabs: [tabID(1, 2)]))])
+        #expect(effects == [.checkRunningProcesses(.tab(tabID(1, 2)), tabs: [tabID(1, 2)])])
     }
 
     @Test func askingToCloseWorkspaceChecksAllItsTabs() {
@@ -1021,9 +1021,9 @@ struct WorkspacesReducerTests {
         let others = [tabID(1), tabID(3), tabID(4)]
 
         expect(
-            .tabs(.requestCloseOtherTabs(tabID(2)), in: 1),
+            .tabs(.tab(tabID(2), .closeOthersRequested), in: 1),
             on: &state,
-            effects: [.tabs(.checkRunningProcesses(.tabs(others, keeping: tabID(2)), tabs: others))]
+            effects: [.checkRunningProcesses(.tabs(others, keeping: tabID(2)), tabs: others)]
         )
     }
 
@@ -1034,7 +1034,7 @@ struct WorkspacesReducerTests {
         expect(
             command: .closeOtherTabs,
             on: &state,
-            effects: [.tabs(.checkRunningProcesses(.tabs(others, keeping: tabID(1)), tabs: others))]
+            effects: [.checkRunningProcesses(.tabs(others, keeping: tabID(1)), tabs: others)]
         )
     }
 
@@ -1046,7 +1046,7 @@ struct WorkspacesReducerTests {
         expect(
             command: .closeTabsToTheRight,
             on: &state,
-            effects: [.tabs(.checkRunningProcesses(.tabs([tabID(4)], keeping: tabID(3)), tabs: [tabID(4)]))]
+            effects: [.checkRunningProcesses(.tabs([tabID(4)], keeping: tabID(3)), tabs: [tabID(4)])]
         )
     }
 
@@ -1144,8 +1144,8 @@ struct WorkspacesReducerTests {
     @Test func askingToCloseSeveralTabsWhileAQuestionIsOpenIsIgnored() {
         var state = makeStateWithAnOpenQuestion()
 
-        expect(.tabs(.requestCloseOtherTabs(tabID(1, 2)), in: 1), on: &state)
-        expect(.tabs(.requestCloseTabsToTheRight(tabID(1, 1)), in: 1), on: &state)
+        expect(.tabs(.tab(tabID(1, 2), .closeOthersRequested), in: 1), on: &state)
+        expect(.tabs(.tab(tabID(1, 1), .closeToTheRightRequested), in: 1), on: &state)
     }
 
     // MARK: One question at a time
@@ -1165,7 +1165,7 @@ struct WorkspacesReducerTests {
     @Test func askingToCloseATabWhileAQuestionIsOpenIsIgnored() {
         var state = makeStateWithAnOpenQuestion()
 
-        expect(.tabs(.requestCloseTab(tabID(1, 2)), in: 1), on: &state)
+        expect(.tabs(.tab(tabID(1, 2), .closeRequested), in: 1), on: &state)
     }
 
     @Test func closeTabCommandWhileAQuestionIsOpenIsIgnored() {
@@ -1183,30 +1183,34 @@ struct WorkspacesReducerTests {
 
     @Test(arguments: [
         WorkspacesAction.quitRequested(isSystemShutdown: false),
-        .tabs(.requestCloseTab(tabID(1, 1)), in: 1),
-        .tabs(.requestCloseOtherTabs(tabID(1, 1)), in: 1),
-        .tabs(.requestCloseTabsToTheRight(tabID(1, 1)), in: 1),
+        .tabs(.tab(tabID(1, 1), .closeRequested), in: 1),
+        .tabs(.tab(tabID(1, 1), .closeOthersRequested), in: 1),
+        .tabs(.tab(tabID(1, 1), .closeToTheRightRequested), in: 1),
         .workspace(1, .closeRequested),
+        .workspace(2, .closeRequested),
         .requestCloseWindow,
     ])
-    func askingToCloseSomethingOrToQuitIsACloseRequest(action: WorkspacesAction) {
-        #expect(action.isCloseRequest)
+    func everyRequestToCloseOrToQuitWhileAQuestionIsOpenIsIgnored(action: WorkspacesAction) {
+        var state = makeStateWithAnOpenQuestion()
+
+        expect(action, on: &state)
     }
 
     @Test(arguments: [
-        // A Mac that shuts down asks nothing.
-        WorkspacesAction.quitRequested(isSystemShutdown: true),
-
-        // Closing without asking, and the answers to a question, are not requests.
-        .closeWorkspace(1),
-        .tabs(.closeTab(tabID(1, 1)), in: 1),
-        .runningProcessesChecked(target: .app, processNames: []),
-        .confirmClose,
-        .cancelClose,
-        .tabs(.newTab, in: 1),
+        WorkspacesAction.quitRequested(isSystemShutdown: false),
+        .tabs(.tab(tabID(1, 1), .closeRequested), in: 1),
+        .tabs(.tab(tabID(1, 1), .closeOthersRequested), in: 1),
+        .tabs(.tab(tabID(1, 1), .closeToTheRightRequested), in: 1),
+        .workspace(1, .closeRequested),
+        .workspace(2, .closeRequested),
+        .requestCloseWindow,
     ])
-    func whatAsksNothingIsNoCloseRequest(action: WorkspacesAction) {
-        #expect(!action.isCloseRequest)
+    func everyRequestToCloseOrToQuitWithNoQuestionOpenAsksForSomething(action: WorkspacesAction) {
+        var state = makeStateWithAnOpenQuestion()
+
+        state.closeConfirmation = nil
+
+        #expect(!workspacesReduce(state: &state, action: action).isEmpty)
     }
 
     @Test func askingToCloseAWorkspaceWhileAQuestionIsOpenIsIgnored() {

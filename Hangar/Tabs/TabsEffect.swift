@@ -8,11 +8,6 @@ nonisolated enum TabsEffect: Equatable, Sendable {
     case startSession(WorkspaceTab.ID)
     case endSession(WorkspaceTab.ID)
 
-    /// Find out whether any of these tabs' shells is running something, before closing
-    /// the target: one tab, or several around the tab that is kept. The answer goes to
-    /// the window, which asks the person and has one question open at a time.
-    case checkRunningProcesses(CloseTarget, tabs: [WorkspaceTab.ID])
-
     /// Find out which directory the tab's shell is in, to start a new tab there.
     case checkDirectoryForNewTab(WorkspaceTab.ID)
 

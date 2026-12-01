@@ -105,12 +105,6 @@ private nonisolated func soundOfTabThatStartedAsking(
 }
 
 private nonisolated func reduce(state: inout WorkspacesState, action: WorkspacesAction) -> [WorkspacesEffect] {
-    // One question at a time: while one is open, a request to close anything, or to
-    // quit, is ignored.
-    if action.isCloseRequest, state.closeConfirmation != nil {
-        return []
-    }
-
     switch action {
     case .windowAppeared:
         guard state.layoutPhase == .idle else {
@@ -138,7 +132,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
             return []
         }
 
-        return [.checkRunningProcesses(.app, tabs: state.allTabs.map(\.id))]
+        return askBeforeClosing(.app, tabs: state.allTabs.map(\.id), in: state)
 
     case .appWillQuit:
         guard state.layoutPhase.isSaving else {
@@ -302,9 +296,14 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         }
 
         let hadTabs = !state.workspaces[index].tabs.isEmpty
+        let result = tabsReduce(workspace: &state.workspaces[index], config: state.config, action: action)
 
-        var effects = tabsReduce(workspace: &state.workspaces[index], config: state.config, action: action)
-            .map(WorkspacesEffect.tabs)
+        var effects = result.effects.map(WorkspacesEffect.tabs)
+
+        // The tabs close nothing on a request: the window asks first.
+        if let request = result.closeRequest {
+            effects += askBeforeClosing(CloseTarget(request), tabs: request.tabs, in: state)
+        }
 
         // The one place a workspace follows its last tab out, so that every way a tab
         // goes away comes through it: closed by the person, or left by its shell.
@@ -318,7 +317,8 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
     case .requestCloseWindow:
         // Once the app is quitting, the window closes with it and nothing is left to ask.
-        guard !state.isQuitting else {
+        // While a question is open, the request is ignored, as every request to close is.
+        guard !state.isQuitting, state.closeConfirmation == nil else {
             return []
         }
 
@@ -398,8 +398,25 @@ private nonisolated func apply(
             return []
         }
 
-        return [.checkRunningProcesses(.workspace(id), tabs: workspace.tabs.map(\.id))]
+        return askBeforeClosing(.workspace(id), tabs: workspace.tabs.map(\.id), in: state)
     }
+}
+
+/// Takes a request to close the target, or to quit: finds out what still runs in it,
+/// so that the person is asked first when something does.
+///
+/// Every request comes through here, whoever made it, and this is where the rule of
+/// one question at a time is kept: while a question is open, a request is ignored.
+private nonisolated func askBeforeClosing(
+    _ target: CloseTarget,
+    tabs: [WorkspaceTab.ID],
+    in state: WorkspacesState
+) -> [WorkspacesEffect] {
+    guard state.closeConfirmation == nil else {
+        return []
+    }
+
+    return [.checkRunningProcesses(target, tabs: tabs)]
 }
 
 /// Gives the keyboard to the terminal of the selected tab in the selected workspace,
@@ -473,7 +490,7 @@ private nonisolated func addWorkspace(
 
     var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber)
 
-    let effects = tabsReduce(workspace: &workspace, config: state.config, action: .addTab(directory: directory))
+    let effects = tabsReduce(workspace: &workspace, config: state.config, action: .addTab(directory: directory)).effects
 
     state.workspaces.append(workspace)
     state.selection = workspace.id

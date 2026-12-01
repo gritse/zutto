@@ -336,7 +336,7 @@ struct AttentionTests {
 
         workspacesReduce(state: &state, action: report(.done, from: tabID(1, 2)))
 
-        expect(.tabs(.selectTab(tabID(1, 2)), in: 1), on: &state) {
+        expect(.tabs(.tab(tabID(1, 2), .select), in: 1), on: &state) {
             $0.workspaces[0].selectedTab = tabID(1, 2)
             $0.workspaces[0].tabs[1].outcomeWasSeen = true
         }
@@ -349,7 +349,7 @@ struct AttentionTests {
 
         workspacesReduce(state: &state, action: report(.blocked, from: tabID(1, 2)))
 
-        expect(.tabs(.selectTab(tabID(1, 2)), in: 1), on: &state) {
+        expect(.tabs(.tab(tabID(1, 2), .select), in: 1), on: &state) {
             $0.workspaces[0].selectedTab = tabID(1, 2)
         }
 

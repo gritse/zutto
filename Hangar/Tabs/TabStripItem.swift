@@ -24,21 +24,17 @@ struct TabStripItem: View {
     /// Whether to draw the thin line that separates this tab from the next one.
     let showsDivider: Bool
 
+    /// Whether there is another tab to close, for "Close Other Tabs".
+    var canCloseOthers = false
+
+    /// Whether a tab comes after this one, for "Close Tabs to the Right".
+    var canCloseToTheRight = false
+
     @Binding var isRenaming: Bool
 
-    let select: () -> Void
-    let close: () -> Void
-
-    /// Closes every other tab, or `nil` when there is none.
-    var closeOthers: (() -> Void)?
-
-    /// Closes the tabs after this one, or `nil` when there is none.
-    var closeToTheRight: (() -> Void)?
-
-    let rename: (String) -> Void
-
-    /// Called when the rename popover has gone away, however it ended.
-    let renameEnded: () -> Void
+    /// Takes what the person does to the tab: selecting it, a new name, a request to
+    /// close it or the tabs around it.
+    let send: (TabAction) -> Void
 
     /// The space between two tabs, and between a tab and the edge of the bar.
     static let gap: CGFloat = 2
@@ -56,8 +52,10 @@ struct TabStripItem: View {
                 shortcutHint: shortcutHint
             )
 
-            TabCloseButton(action: close)
-                .opacity(isHovered ? 1 : 0)
+            TabCloseButton {
+                send(.closeRequested)
+            }
+            .opacity(isHovered ? 1 : 0)
         }
         .foregroundStyle(isSelected || isHovered ? .primary : .secondary)
         .padding(.horizontal, 4)
@@ -82,35 +80,41 @@ struct TabStripItem: View {
                 .opacity(showsDivider ? 1 : 0)
         }
         .contentShape(.rect)
-        .onTapGesture(perform: select)
+        .onTapGesture {
+            send(.select)
+        }
         // Alongside the single click, so that selecting does not wait for a second click.
         .simultaneousGesture(TapGesture(count: 2).onEnded { isRenaming = true })
-        .onMiddleClick(perform: close)
+        .onMiddleClick {
+            send(.closeRequested)
+        }
         .onHover { isHovered = $0 }
         .contextMenu {
             Button("Rename…") {
                 isRenaming = true
             }
 
-            Button("Close Tab", action: close)
+            Button("Close Tab") {
+                send(.closeRequested)
+            }
 
             Button("Close Other Tabs") {
-                closeOthers?()
+                send(.closeOthersRequested)
             }
-            .disabled(closeOthers == nil)
+            .disabled(!canCloseOthers)
 
             Button("Close Tabs to the Right") {
-                closeToTheRight?()
+                send(.closeToTheRightRequested)
             }
-            .disabled(closeToTheRight == nil)
+            .disabled(!canCloseToTheRight)
         }
         .popover(isPresented: $isRenaming, arrowEdge: .bottom) {
-            RenamePopover(
-                text: tab.name ?? "",
-                placeholder: tab.title ?? fallbackLabel,
-                commit: rename
-            )
-            .onDisappear(perform: renameEnded)
+            RenamePopover(text: tab.name ?? "", placeholder: tab.title ?? fallbackLabel) {
+                send(.rename($0))
+            }
+            .onDisappear {
+                send(.renameEnded)
+            }
         }
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
@@ -131,13 +135,10 @@ struct TabStripItem: View {
                 shortcutHint: "⌘\(index + 1)",
                 isSelected: index == 2,
                 showsDivider: index == 0,
+                canCloseOthers: true,
+                canCloseToTheRight: index < 2,
                 isRenaming: .constant(false),
-                select: {},
-                close: {},
-                closeOthers: {},
-                closeToTheRight: index == 2 ? nil : {},
-                rename: { _ in },
-                renameEnded: {}
+                send: { _ in }
             )
         }
     }

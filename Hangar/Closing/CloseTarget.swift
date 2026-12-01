@@ -17,4 +17,12 @@ nonisolated enum CloseTarget: Equatable, Sendable {
 
     /// The app itself: quitting it, or closing its window, which quits it.
     case app
+
+    /// The tabs the person asked to close, as what the question is about.
+    init(_ request: TabsCloseRequest) {
+        switch request {
+        case .tab(let tab): self = .tab(tab)
+        case .tabs(let tabs, let kept): self = .tabs(tabs, keeping: kept)
+        }
+    }
 }

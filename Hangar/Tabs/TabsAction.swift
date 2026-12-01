@@ -16,23 +16,15 @@ nonisolated enum TabsAction: Equatable, Sendable {
     /// there, or in the home directory when the shell could not tell.
     case newTabDirectoryChecked(String?)
 
-    /// The person asked to close the tab. A tab with a running process is confirmed first.
-    case requestCloseTab(WorkspaceTab.ID)
-
-    /// The person asked to close every tab but this one. If one of them is running a
-    /// process, that is confirmed first, once for all of them.
-    case requestCloseOtherTabs(WorkspaceTab.ID)
-
-    /// The person asked to close the tabs after this one in the strip, confirmed the
-    /// same way.
-    case requestCloseTabsToTheRight(WorkspaceTab.ID)
+    /// The person did something to one tab, in the tab strip: selected it, named it,
+    /// or asked to close it or the tabs around it.
+    case tab(WorkspaceTab.ID, TabAction)
 
     /// Closes the tab without asking.
     case closeTab(WorkspaceTab.ID)
 
     /// Closes several tabs without asking, and selects the one they were closed around.
     case closeTabs([WorkspaceTab.ID], keeping: WorkspaceTab.ID)
-    case selectTab(WorkspaceTab.ID)
 
     /// Selects the tab at a position in the strip, counted from 1. A position past the
     /// last tab selects nothing.
@@ -64,9 +56,6 @@ nonisolated enum TabsAction: Equatable, Sendable {
     /// that holds no conversation cannot, and Claude Code is started anew in its place.
     case claudeSessionChecked(WorkspaceTab.ID, canResume: Bool)
 
-    /// The person named the tab. An empty name turns it back into an unnamed tab.
-    case renameTab(WorkspaceTab.ID, String)
-
     /// Gives keyboard focus to the terminal of the selected tab.
     case focusTerminal
 
@@ -79,20 +68,4 @@ nonisolated enum TabsAction: Equatable, Sendable {
     /// chose a find command, or its terminal answered. A find bar that closes gives the
     /// keyboard back to the tab's terminal.
     case search(SearchAction, in: WorkspaceTab.ID)
-
-    /// Whether the action is the person asking to close something, which is ignored
-    /// while a close question is open.
-    ///
-    /// Every action is named, so that a new one has to say which it is.
-    var isCloseRequest: Bool {
-        switch self {
-        case .requestCloseTab, .requestCloseOtherTabs, .requestCloseTabsToTheRight:
-            true
-
-        case .addTab, .newTab, .newTabDirectoryChecked, .closeTab, .closeTabs, .selectTab, .goToTab, .selectLastTab,
-             .selectNextTab, .selectPreviousTab, .moveTabs, .terminal, .claudeSessionFound, .claudeSessionChecked,
-             .renameTab, .focusTerminal, .clearScreen, .search:
-            false
-        }
-    }
 }

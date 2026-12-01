@@ -118,6 +118,8 @@ func expect(
 ///
 /// - Parameters:
 ///   - effects: Every effect the action must return, in order.
+///   - closeRequest: The tabs the action must hand to the window to close. Left out,
+///     it must hand over none.
 ///   - changes: Turns the workspace before the action into the one expected after it.
 ///     Left out, the action must change nothing.
 func expect(
@@ -125,6 +127,7 @@ func expect(
     on workspace: inout Workspace,
     config: Config = Config(),
     effects expected: [TabsEffect] = [],
+    closeRequest expectedRequest: TabsCloseRequest? = nil,
     sourceLocation: SourceLocation = #_sourceLocation,
     changes: (inout Workspace) -> Void = { _ in }
 ) {
@@ -132,8 +135,9 @@ func expect(
 
     changes(&expectedWorkspace)
 
-    let effects = tabsReduce(workspace: &workspace, config: config, action: action)
+    let result = tabsReduce(workspace: &workspace, config: config, action: action)
 
     #expect(workspace == expectedWorkspace, sourceLocation: sourceLocation)
-    #expect(effects == expected, sourceLocation: sourceLocation)
+    #expect(result.effects == expected, sourceLocation: sourceLocation)
+    #expect(result.closeRequest == expectedRequest, sourceLocation: sourceLocation)
 }

@@ -85,14 +85,12 @@ struct TabStrip: View {
                     shortcutHint: shortcutHint(at: index),
                     isSelected: tab.id == selection,
                     showsDivider: showsDivider(after: index),
-                    isRenaming: $renaming[is: tab.id],
-                    select: { send(.selectTab(tab.id)) },
-                    close: { send(.requestCloseTab(tab.id)) },
-                    closeOthers: closeOthers(than: tab.id),
-                    closeToTheRight: closeToTheRight(of: tab.id),
-                    rename: { send(.renameTab(tab.id, $0)) },
-                    renameEnded: { send(.focusTerminal) }
-                )
+                    canCloseOthers: workspace.canCloseTabs(otherThan: tab.id),
+                    canCloseToTheRight: workspace.canCloseTabs(after: tab.id),
+                    isRenaming: $renaming[is: tab.id]
+                ) { action in
+                    send(.tab(tab.id, action))
+                }
                 .frame(width: TabStripLayout.tabWidth(sharing: width - TabStripItem.gap, among: tabs.count))
             }
             .reorderableWhereAvailable()
@@ -106,16 +104,6 @@ struct TabStrip: View {
     /// The keys that select the tab at `index`, written out, or `nil` when no key does.
     private func shortcutHint(at index: Int) -> String? {
         keybindings.stroke(forTabAt: index + 1, isLast: index == tabs.indices.last)?.symbols
-    }
-
-    /// What closes every tab but this one, or `nil` when it is the only tab.
-    private func closeOthers(than tab: WorkspaceTab.ID) -> (() -> Void)? {
-        workspace.canCloseTabs(otherThan: tab) ? { send(.requestCloseOtherTabs(tab)) } : nil
-    }
-
-    /// What closes the tabs after this one, or `nil` when it is the last tab.
-    private func closeToTheRight(of tab: WorkspaceTab.ID) -> (() -> Void)? {
-        workspace.canCloseTabs(after: tab) ? { send(.requestCloseTabsToTheRight(tab)) } : nil
     }
 
     /// A divider separates two neighboring tabs only when neither of them is the selected one.

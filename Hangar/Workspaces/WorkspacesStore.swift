@@ -165,7 +165,7 @@ final class WorkspacesStore {
         case .tabs(.checkDirectoryForNewTab(let tab)):
             send(.tabs(.newTabDirectoryChecked(sessions.currentDirectory(in: tab)), in: tab.workspace))
 
-        case .checkRunningProcesses(let target, let tabs), .tabs(.checkRunningProcesses(let target, let tabs)):
+        case .checkRunningProcesses(let target, let tabs):
             checkRunningProcesses(target, tabs: tabs)
 
         case .quit:

@@ -256,12 +256,12 @@ struct WorkspacesLayoutTests {
         .tabs(.addTab(), in: 2),
         .tabs(.newTabDirectoryChecked("/tmp"), in: 5),
         .tabs(.closeTab(WorkspaceTab.ID(workspace: 5, number: 1)), in: 5),
-        .tabs(.selectTab(WorkspaceTab.ID(workspace: 5, number: 1)), in: 5),
+        .tabs(.tab(WorkspaceTab.ID(workspace: 5, number: 1), .select), in: 5),
         .tabs(
             .moveTabs([WorkspaceTab.ID(workspace: 5, number: 1)], before: WorkspaceTab.ID(workspace: 5, number: 4)),
             in: 5
         ),
-        .tabs(.renameTab(WorkspaceTab.ID(workspace: 5, number: 1), "Logs"), in: 5),
+        .tabs(.tab(WorkspaceTab.ID(workspace: 5, number: 1), .rename("Logs")), in: 5),
     ])
     func changeToTheLayoutStartsASave(action: WorkspacesAction) {
         var state = makeRestoredState()

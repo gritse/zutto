@@ -24,8 +24,8 @@ nonisolated extension AppCommand {
 
         case .newWorkspace: return .addWorkspace
         case .closeTab: return Self.closeFrontmost(in: state)
-        case .closeOtherTabs: return tab.map { .tabs(.requestCloseOtherTabs($0), in: $0.workspace) }
-        case .closeTabsToTheRight: return tab.map { .tabs(.requestCloseTabsToTheRight($0), in: $0.workspace) }
+        case .closeOtherTabs: return tab.map { .tabs(.tab($0, .closeOthersRequested), in: $0.workspace) }
+        case .closeTabsToTheRight: return tab.map { .tabs(.tab($0, .closeToTheRightRequested), in: $0.workspace) }
         case .closeWorkspace: return workspace.map { .workspace($0.id, .closeRequested) }
         case .closeWindow: return .requestCloseWindow
         case .toggleSidebar: return .toggleSidebar
@@ -63,7 +63,7 @@ nonisolated extension AppCommand {
             return state.workspaces.count == 1 ? .requestCloseWindow : .workspace(workspace.id, .closeRequested)
         }
 
-        return .tabs(.requestCloseTab(tab), in: workspace.id)
+        return .tabs(.tab(tab, .closeRequested), in: workspace.id)
     }
 
     /// Whether choosing the command would do something in this state. A command that

@@ -34,6 +34,10 @@ Each feature has these pieces, one per file:
 
 A feature that has no side effects yet has no Effect type, and its reducer returns nothing. Add the Effect enum, and the return value, with the first side effect.
 
+A part of a feature with a reducer of its own (`tabsReduce`, called from `workspacesReduce`) works on its slice of the state and returns its own effects. The parent carries them nested and unchanged (`.tabs(TabsEffect)`), so every effect a store receives is one it carries out. What the part cannot do alone belongs to the parent: the part's reducer returns it beside the effects, as a named tuple, and the parent acts on it in the same pass. `tabsReduce` returns the tabs the person asked to close, `claudeImportReduce` the sessions to bring over. The parent does not look at the part's action to find that out.
+
+No action is a command from the reducer to itself. What one case of a reducer shares with another is a helper function that changes the state, not an action the reducer sends itself.
+
 Around these pieces:
 
 - **View** renders `store.state` and calls `store.send(…)`. Local, view-only `@State` is fine for text fields, focus, hover and sheet visibility: nothing another view or the store needs.
@@ -71,7 +75,7 @@ A computed property in a view that needs more than one line belongs on the State
 - One responsibility per view. A `body` of around 40 lines is the smell threshold.
 - A subview is self-sustained: inputs arrive through `init` parameters, `@Binding` or `@Environment`. It does not reach into a parent's store or globals.
 - Leaf components (row, empty state, error banner) take plain models and closures, not stores, so they are reusable and easy to preview.
-- A leaf that reports one or two things takes a closure for each (`RenamePopover(commit:)`). A leaf that reports more takes one `send` closure for an action type of its own, scoped to what it shows: `WorkspaceRow` takes `(WorkspaceAction) -> Void`. It never takes the window's action, with which it could send what is not about its row. The view that holds the store wraps it: `store.send(.workspace(workspace.id, $0))`.
+- A leaf that reports one or two things takes a closure for each (`RenamePopover(commit:)`). A leaf that reports more takes one `send` closure for an action type of its own, scoped to what it shows: `WorkspaceRow` takes `(WorkspaceAction) -> Void`, `TabStripItem` takes `(TabAction) -> Void`. It never takes the window's action, with which it could send what is not about its row. The view that holds the store wraps it: `store.send(.workspace(workspace.id, $0))`.
 - A leaf says what happened (`.renameEnded`), and the reducer decides what follows from it (the keyboard goes back to the terminal).
 - Every view has a `#Preview` that needs no system access: it starts no shell and reads no file. A view that hosts a real terminal gets its preview through a fake.
 

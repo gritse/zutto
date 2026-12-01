@@ -246,7 +246,7 @@ struct WorkspacesStoreTests {
         store.send(.windowAppeared)
         store.perform(.newTab)
 
-        store.send(.tabs(.requestCloseTab(tabID(1, 2)), in: 1))
+        store.send(.tabs(.tab(tabID(1, 2), .closeRequested), in: 1))
 
         #expect(store.state.workspaces[0].tabs.map(\.id) == [tabID(1, 1)])
         #expect(sessions.running == [tabID(1, 1)])
@@ -258,7 +258,7 @@ struct WorkspacesStoreTests {
         store.send(.windowAppeared)
         sessions.runningProcesses[tabID(1, 1)] = "claude"
 
-        store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
+        store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
 
         #expect(store.state.workspaces[0].tabs.count == 1)
         let question = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
@@ -340,7 +340,7 @@ struct WorkspacesStoreTests {
     @Test func confirmingClosesTheBusyTabAndEndsItsSession() {
         store.send(.windowAppeared)
         sessions.runningProcesses[tabID(1, 1)] = "claude"
-        store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
+        store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
 
         questions.answer(true)
 
@@ -352,7 +352,7 @@ struct WorkspacesStoreTests {
     @Test func answeringNoKeepsEverything() {
         store.send(.windowAppeared)
         sessions.runningProcesses[tabID(1, 1)] = "claude"
-        store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
+        store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
 
         questions.answer(false)
 
@@ -366,7 +366,7 @@ struct WorkspacesStoreTests {
         store.perform(.newTab)
         store.send(.addWorkspace)
         sessions.runningProcesses[tabID(1, 1)] = "claude"
-        store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
+        store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
 
         // ⌘W on the idle tab of workspace 2, ⌥⌘W and ⇧⌘W.
         store.perform(.closeTab)
@@ -384,7 +384,7 @@ struct WorkspacesStoreTests {
         store.send(.windowAppeared)
         store.perform(.newTab)
         sessions.runningProcesses[tabID(1, 1)] = "sleep"
-        store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
+        store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
 
         sessions.onEvent(tabID(1, 1), .exited(code: 0, ranFor: .seconds(60)))
 
@@ -402,7 +402,7 @@ struct WorkspacesStoreTests {
         sessions.runningProcesses[tabID(1, 2)] = "vim"
         sessions.runningProcesses[tabID(1, 3)] = "top"
 
-        store.send(.tabs(.requestCloseOtherTabs(tabID(1, 2)), in: 1))
+        store.send(.tabs(.tab(tabID(1, 2), .closeOthersRequested), in: 1))
 
         let others = [tabID(1, 1), tabID(1, 3)]
 
@@ -422,7 +422,7 @@ struct WorkspacesStoreTests {
         store.perform(.newTab)
         store.perform(.newTab)
 
-        store.send(.tabs(.requestCloseTabsToTheRight(tabID(1, 1)), in: 1))
+        store.send(.tabs(.tab(tabID(1, 1), .closeToTheRightRequested), in: 1))
 
         #expect(questions.calls.isEmpty)
         #expect(sessions.running == [tabID(1, 1)])
@@ -447,7 +447,7 @@ struct WorkspacesStoreTests {
         store.quit = { quitRequests += 1 }
         store.send(.windowAppeared)
         sessions.runningProcesses[tabID(1, 1)] = "claude"
-        store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
+        store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
 
         store.send(.requestCloseWindow)
 
@@ -536,7 +536,7 @@ struct WorkspacesStoreTests {
     @Test func quittingWhileAnotherQuestionIsOpenIsIgnored() {
         store.send(.windowAppeared)
         sessions.runningProcesses[tabID(1, 1)] = "claude"
-        store.send(.tabs(.requestCloseTab(tabID(1, 1)), in: 1))
+        store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
 
         store.send(.quitRequested(isSystemShutdown: false))
 
@@ -600,8 +600,8 @@ struct WorkspacesStoreTests {
         store.send(.addWorkspace)
         store.perform(.newTab)
         store.send(.workspace(1, .rename("Build server")))
-        store.send(.tabs(.renameTab(tabID(2, 2), "Deploy"), in: 2))
-        store.send(.tabs(.selectTab(tabID(2, 1)), in: 2))
+        store.send(.tabs(.tab(tabID(2, 2), .rename("Deploy")), in: 2))
+        store.send(.tabs(.tab(tabID(2, 1), .select), in: 2))
 
         let relaunched = WorkspacesStore(
             sessions: FakeTerminalSessions(),
@@ -696,7 +696,7 @@ struct WorkspacesStoreTests {
         store.perform(.newTab)
         store.send(.addWorkspace)
         store.send(.workspace(2, .rename("Notes")))
-        store.send(.tabs(.selectTab(tabID(1, 1)), in: 1))
+        store.send(.tabs(.tab(tabID(1, 1), .select), in: 1))
 
         #expect(layouts.saveCount == 0)
         #expect(layoutSaves.isPending)
@@ -845,7 +845,7 @@ struct WorkspacesStoreTests {
         store.perform(.newTab)
         sessions.directories[tabID(1, 1)] = "/Users/me/src"
         sessions.directories[tabID(1, 2)] = "/tmp"
-        store.send(.tabs(.selectTab(tabID(1, 1)), in: 1))
+        store.send(.tabs(.tab(tabID(1, 1), .select), in: 1))
 
         store.perform(.newTab)
 
@@ -1049,7 +1049,7 @@ struct WorkspacesStoreTests {
 
         #expect(store.state.workspaces[0].selectedSearch == nil)
 
-        store.send(.tabs(.selectTab(tabID(1, 1)), in: 1))
+        store.send(.tabs(.tab(tabID(1, 1), .select), in: 1))
 
         #expect(store.state.workspaces[0].selectedSearch?.text == "error")
     }
@@ -1071,7 +1071,7 @@ struct WorkspacesStoreTests {
         store.send(.windowAppeared)
 
         store.send(.workspace(1, .rename("Build server")))
-        store.send(.tabs(.renameTab(tabID(1, 1), "Deploy"), in: 1))
+        store.send(.tabs(.tab(tabID(1, 1), .rename("Deploy")), in: 1))
 
         #expect(store.state.workspaces[0].displayName(following: .tab) == "Build server")
         #expect(store.state.workspaces[0].tabs[0].label == "Deploy")
@@ -1080,7 +1080,7 @@ struct WorkspacesStoreTests {
     @Test func clearScreenCommandClearsTheSelectedTabsTerminal() {
         store.send(.windowAppeared)
         store.perform(.newTab)
-        store.send(.tabs(.selectTab(tabID(1, 1)), in: 1))
+        store.send(.tabs(.tab(tabID(1, 1), .select), in: 1))
 
         // What ⌘K sends.
         store.perform(.clearScreen)
