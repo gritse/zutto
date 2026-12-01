@@ -27,20 +27,27 @@ Hangar/
 │                   looks for the session's transcript, fake, and the tracker that decides
 │                   when a tab's session is asked for
 ├── ClaudeImport/   bringing over the Claude Code sessions that run elsewhere: the sheet's state,
-│                   action, effect, reducer, what the sheet is presented from, and the views
-├── Closing/        asking before closing a tab or a workspace that is still running something
+│                   action, effect, reducer, the lister that asks Claude Code and can be
+│                   stopped, what the sheet is presented from, and the views
+├── Closing/        asking before closing a tab or a workspace that is still running something:
+│                   what is closed, the question and its text, the asking protocol, the alert,
+│                   fake, what the app answers to a request to quit, and which of the
+│                   window's actions are requests to close
 ├── Commands/       the menu commands, the keys they are on, and how they reach the window's store
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, tab strip views
 ├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the wait for
 │                   a shell's first prompt, the events a terminal reports, the status a program
 │                   reports in it, the terminal view and its SwiftUI host
-├── Config/         terminal settings: the value, the loader protocol, file loader, fake, and
-│                   Themes/, the themes that come with the app
+├── Config/         terminal settings: the value, the loader protocol, file loader, fake, how
+│                   a line of the config and a `theme` setting are read, where the config
+│                   and the themes are in Hangar's folder, and Themes/, the themes that
+│                   come with the app
 ├── GhosttyImport/  the offer, made once, to copy the person's Ghostty settings: phase, action,
 │                   effect, reducer, the importer protocol, file importer, fake, the alerts
 ├── Search/         finding text in a tab's terminal: the search of a tab, its reducer, the find bar
 ├── Layout/         what is kept between launches: the saved types and their mapping to the state,
-│                   the store protocol, file store, fake
+│                   the store protocol, file store, fake, and what decides when a layout
+│                   that changed is saved: the protocol, the delayed save, fake
 ├── Renaming/       the rename popover shared by workspaces and tabs
 └── Helpers/        what belongs to no feature: extensions of standard types, the debouncer, the throttle,
                     the drag-to-reorder wrappers, MiddleClick/, middle-button clicks for SwiftUI views,
