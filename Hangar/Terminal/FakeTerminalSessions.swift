@@ -10,6 +10,7 @@ final class FakeTerminalSessions: TerminalSessionManaging {
     enum Call: Equatable {
         case start(WorkspaceTab.ID, directory: String?)
         case end(WorkspaceTab.ID)
+        case move(WorkspaceTab.ID, to: WorkspaceTab.ID)
         case apply(Config)
         case focus(WorkspaceTab.ID)
         case clear(WorkspaceTab.ID)
@@ -48,6 +49,16 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     func end(_ tab: WorkspaceTab.ID) {
         calls.append(.end(tab))
+    }
+
+    /// Records the move, and hands what the tab's shell pretends to its new id.
+    func move(_ tab: WorkspaceTab.ID, to newTab: WorkspaceTab.ID) {
+        calls.append(.move(tab, to: newTab))
+
+        runningProcesses[newTab] = runningProcesses.removeValue(forKey: tab)
+        foregroundPrograms[newTab] = foregroundPrograms.removeValue(forKey: tab)
+        directories[newTab] = directories.removeValue(forKey: tab)
+        selections[newTab] = selections.removeValue(forKey: tab)
     }
 
     func apply(_ config: Config) {

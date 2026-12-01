@@ -27,7 +27,8 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
 
     var selectedTab: WorkspaceTab.ID?
 
-    /// How many tabs this workspace has created so far. New tab ids are numbered from it.
+    /// How many tabs this workspace has created so far. New tab ids are numbered from it,
+    /// and so are those of the tabs that are moved in from another workspace.
     var createdTabCount = 0
 
     /// What the workspace is called while it has no tabs and no name: "Workspace N".

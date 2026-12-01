@@ -18,6 +18,11 @@ protocol TerminalSessionManaging: AnyObject {
     /// Ends the tab's shell and releases its terminal.
     func end(_ tab: WorkspaceTab.ID)
 
+    /// Hands the tab's session to its new id, after the tab moved to another workspace.
+    /// The shell keeps running and reports with the new id from now on. Nothing happens
+    /// when the tab has no session, or the new id has one already.
+    func move(_ tab: WorkspaceTab.ID, to newTab: WorkspaceTab.ID)
+
     /// Restyles every running terminal.
     func apply(_ config: Config)
 

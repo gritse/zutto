@@ -6,7 +6,8 @@
 // Parts of the call log by kind, for tests that look at one thing only.
 
 extension FakeTerminalSessions {
-    /// The tabs whose sessions are running, in the order they were started.
+    /// The tabs whose sessions are running, in the order they were started. A session
+    /// that moved to a new id is listed under it, where it was.
     var running: [WorkspaceTab.ID] {
         var running: [WorkspaceTab.ID] = []
 
@@ -17,6 +18,9 @@ extension FakeTerminalSessions {
 
             case .end(let tab):
                 running.removeAll { $0 == tab }
+
+            case .move(let tab, let newTab):
+                running = running.map { $0 == tab ? newTab : $0 }
 
             default:
                 break

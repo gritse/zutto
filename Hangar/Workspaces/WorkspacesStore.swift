@@ -232,6 +232,11 @@ final class WorkspacesStore {
             sounds.forget(tab)
             claudeSessions.forget(tab)
 
+        case .tabs(.moveSession(let tab, let newTab)):
+            sessions.move(tab, to: newTab)
+            sounds.forget(tab)
+            claudeSessions.forget(tab)
+
         case .tabs(.findClaudeSession(let tab, let known)):
             claudeSessions.find(in: tab, known: known)
 

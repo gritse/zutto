@@ -30,6 +30,15 @@ final class TerminalSessions: TerminalSessionManaging {
         sessions.removeValue(forKey: tab)?.end()
     }
 
+    func move(_ tab: WorkspaceTab.ID, to newTab: WorkspaceTab.ID) {
+        guard sessions[newTab] == nil, let session = sessions.removeValue(forKey: tab) else {
+            return
+        }
+
+        session.move(to: newTab)
+        sessions[newTab] = session
+    }
+
     func apply(_ config: Config) {
         for session in sessions.values {
             session.terminal.config = config

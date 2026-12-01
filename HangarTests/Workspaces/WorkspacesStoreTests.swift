@@ -518,6 +518,77 @@ struct WorkspacesStoreTests {
         #expect(questions.calls == [.ask(CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"]))])
     }
 
+    // MARK: Moving tabs
+
+    /// Workspace 1 with tabs 1 and 2, which the window shows, and workspace 2 with tab 1.
+    private func openTwoWorkspaces() {
+        store.send(.windowAppeared)
+        store.perform(.newTab)
+        store.send(.addWorkspace)
+        store.send(.selectWorkspace(1))
+    }
+
+    @Test func movedTabKeepsItsShellRunning() {
+        openTwoWorkspaces()
+
+        store.send(.workspace(2, .tabsDropped([tabID(1, 2)])))
+
+        #expect(sessions.calls.last == .move(tabID(1, 2), to: tabID(2, 2)))
+        #expect(sessions.running == [tabID(1, 1), tabID(2, 2), tabID(2, 1)])
+        #expect(store.state.workspaces.map { $0.tabs.map(\.id) } == [[tabID(1, 1)], [tabID(2, 1), tabID(2, 2)]])
+    }
+
+    @Test func terminalEventsOfAMovedTabReachItInItsNewWorkspace() {
+        openTwoWorkspaces()
+
+        store.send(.workspace(2, .tabsDropped([tabID(1, 2)])))
+
+        sessions.onEvent(tabID(2, 2), .titleChanged("vim"))
+
+        #expect(store.state.workspaces[1].tabs[1].title == "vim")
+
+        sessions.onEvent(tabID(2, 2), .exited(code: 0, ranFor: .seconds(60)))
+
+        #expect(store.state.workspaces[1].tabs.map(\.id) == [tabID(2, 1)])
+        #expect(sessions.calls.last == .end(tabID(2, 2)))
+    }
+
+    @Test func closingAMovedBusyTabNamesItsProcess() {
+        openTwoWorkspaces()
+        sessions.runningProcesses[tabID(1, 2)] = "vim"
+
+        store.send(.workspace(2, .tabsDropped([tabID(1, 2)])))
+        store.send(.tabs(.tab(tabID(2, 2), .closeRequested), in: 2))
+
+        #expect(store.state.closing.confirmation == CloseConfirmation(target: .tab(tabID(2, 2)), processNames: ["vim"]))
+    }
+
+    @Test func whatWasSavedAfterAMoveComesBackInANewStore() {
+        openTwoWorkspaces()
+        store.send(.tabs(.tab(tabID(1, 2), .rename("Deploy")), in: 1))
+
+        store.send(.workspace(2, .tabsDropped([tabID(1, 2)])))
+
+        let relaunched = WorkspacesStore(
+            sessions: FakeTerminalSessions(),
+            configLoader: FixedConfigLoader(),
+            layoutStore: layouts,
+            layoutSaves: FakeLayoutSaveSchedule(),
+            sounds: FakeSoundPlayer(),
+            closeQuestions: FakeCloseQuestions(),
+            app: FakeAppTermination(),
+            ghosttyImporter: FakeGhosttyConfigImporter(),
+            claudeSessions: FakeClaudeSessionListing(),
+            searchDelay: nil
+        )
+
+        relaunched.send(.windowAppeared)
+
+        #expect(relaunched.state.layout == store.state.layout)
+        #expect(relaunched.state.workspaces[1].tabs.map(\.id) == [tabID(2, 1), tabID(2, 2)])
+        #expect(relaunched.state.workspaces[1].tabs[1].name == "Deploy")
+    }
+
     // MARK: Saved layout
 
     @Test func windowAppearingBringsBackTheSavedLayoutAndStartsItsShells() {

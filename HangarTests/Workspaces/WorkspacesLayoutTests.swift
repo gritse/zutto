@@ -460,6 +460,34 @@ struct WorkspacesLayoutTests {
         #expect(state.layoutPhase == phase)
     }
 
+    // MARK: Moved tabs
+
+    @Test func movedTabIsSavedInItsNewWorkspace() {
+        var state = makeRestoredState()
+
+        workspacesReduce(state: &state, action: .workspace(2, .tabsDropped([tabID(5, 4)])))
+
+        #expect(state.layout.workspaces[0].tabs == [SavedTab(number: 3), SavedTab(number: 4, name: "Deploy")])
+        #expect(state.layout.workspaces[0].selectedTab == 3)
+        #expect(state.layout.workspaces[0].createdTabCount == 4)
+        #expect(state.layout.workspaces[1].tabs == [SavedTab(number: 1)])
+        #expect(state.layout.workspaces[1].selectedTab == 1)
+    }
+
+    @Test func movedTabComesBackInItsNewWorkspaceAfterARelaunch() {
+        var state = makeRestoredState()
+
+        workspacesReduce(state: &state, action: .workspace(2, .tabsDropped([tabID(5, 4)])))
+
+        var relaunched = WorkspacesState()
+
+        workspacesReduce(state: &relaunched, action: .layout(.loaded(state.layout)))
+
+        #expect(relaunched.workspaces[0].tabs.map(\.id) == [tabID(2, 3), tabID(2, 4)])
+        #expect(relaunched.workspaces[0].tabs[1].name == "Deploy")
+        #expect(relaunched.layout == state.layout)
+    }
+
     // MARK: Sidebar
 
     @Test func hiddenSidebarIsSavedAndAShownOneIsLeftOut() {

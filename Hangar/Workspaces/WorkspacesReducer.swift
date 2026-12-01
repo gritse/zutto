@@ -22,9 +22,14 @@ nonisolated func workspacesReduce(
 ) -> [WorkspacesEffect] {
     let wasSaving = state.layoutPhase.isSaving
     let layout = state.layout
-    let askingBefore = state.attentionByTab
+    var askingBefore = state.attentionByTab
 
     var effects = reduce(state: &state, action: action)
+
+    // A tab that moved to another workspace asks under its new id what it asked before.
+    for case .tabs(.moveSession(let old, let new)) in effects {
+        askingBefore[new] = askingBefore.removeValue(forKey: old)
+    }
 
     attendToTabInFront(in: &state)
 
@@ -264,7 +269,51 @@ private nonisolated func apply(
 
         return askBeforeClosing(.workspace(id), tabs: workspace.tabs.map(\.id), closing: state.closing)
             .map(WorkspacesEffect.closing)
+
+    case .tabsDropped(let tabs):
+        return moveTabs(tabs, to: id, in: &state)
     }
+}
+
+/// Moves tabs of other workspaces to the end of the target's strip, with their shells
+/// running: from workspace to workspace in the order of the sidebar, and in the order of
+/// the strip within each. A workspace that is left without tabs is closed or kept as when
+/// its last tab closes. The target keeps its selected tab, and the window keeps the
+/// workspace it shows.
+///
+/// Nothing moves while a question about closing is open, nor to a workspace that is gone.
+/// A tab that is in the target already, or gone, is left where it is.
+private nonisolated func moveTabs(
+    _ ids: [WorkspaceTab.ID],
+    to target: Workspace.ID,
+    in state: inout WorkspacesState
+) -> [WorkspacesEffect] {
+    guard state.workspaces[id: target] != nil, state.closing.confirmation == nil else {
+        return []
+    }
+
+    let moving = Set(ids).filter { $0.workspace != target }
+    let sources = state.workspaces.map(\.id).filter { source in moving.contains { $0.workspace == source } }
+
+    var taken: [WorkspaceTab] = []
+    var effects: [WorkspacesEffect] = []
+
+    for source in sources {
+        effects += changeTabs(ofWorkspace: source, in: &state) { workspace, _ in
+            let result = takeTabs(moving, from: &workspace)
+
+            taken += result.tabs
+
+            return result.effects
+        }
+    }
+
+    // A source that closed with its last tab may have moved the target in the list.
+    guard !taken.isEmpty, let index = state.workspaces.firstIndex(id: target) else {
+        return effects
+    }
+
+    return effects + receiveTabs(taken, in: &state.workspaces[index], config: state.config).map(WorkspacesEffect.tabs)
 }
 
 /// Gives the keyboard to the terminal of the selected tab in the selected workspace,

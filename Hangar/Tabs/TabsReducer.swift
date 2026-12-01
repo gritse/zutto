@@ -237,6 +237,62 @@ nonisolated func closeTabs(
     return effects
 }
 
+/// Takes tabs out of a workspace, for another one: their shells keep running. A find bar
+/// that is open in one of them closes. The selection moves on if it was on one of them,
+/// as when a tab closes. A tab that is not in the workspace is not taken.
+///
+/// No action does only this, so it is not private: the workspaces reducer moves tabs
+/// with it and `receiveTabs`.
+///
+/// - Returns: The tabs that were taken, in the order of the strip, and the effects that
+///   close their find bars.
+nonisolated func takeTabs(
+    _ ids: Set<WorkspaceTab.ID>,
+    from workspace: inout Workspace
+) -> (tabs: [WorkspaceTab], effects: [TabsEffect]) {
+    var taken: [WorkspaceTab] = []
+    var effects: [TabsEffect] = []
+
+    for var tab in workspace.tabs where ids.contains(tab.id) {
+        effects += searchReduce(search: &tab.search, action: .end).map { TabsEffect.search($0, in: tab.id) }
+
+        workspace.selectedTab = workspace.tabs.remove(id: tab.id, selection: workspace.selectedTab)
+        taken.append(tab)
+    }
+
+    return (taken, effects)
+}
+
+/// Appends tabs that were taken from another workspace, each under the next number of
+/// this one, and moves their sessions along: their shells keep running. A tab running
+/// Claude Code is asked for its session again, under its new id, while the settings
+/// keep sessions. A workspace without a selected tab selects the first tab that comes in;
+/// otherwise its selection stays.
+nonisolated func receiveTabs(_ tabs: [WorkspaceTab], in workspace: inout Workspace, config: Config) -> [TabsEffect] {
+    var effects: [TabsEffect] = []
+    var first: WorkspaceTab.ID?
+
+    for tab in tabs {
+        workspace.createdTabCount += 1
+
+        let moved = tab.moved(to: WorkspaceTab.ID(workspace: workspace.id, number: workspace.createdTabCount))
+
+        workspace.tabs.append(moved)
+        effects.append(.moveSession(tab.id, to: moved.id))
+        first = first ?? moved.id
+
+        if config.restoresClaudeSessions, moved.isRunningClaudeCode {
+            effects.append(.findClaudeSession(moved.id, known: moved.claudeSession))
+        }
+    }
+
+    if workspace.selectedTab == nil {
+        workspace.selectedTab = first
+    }
+
+    return effects
+}
+
 /// Removes a tab and asks for its shell to end. The selection moves on if it was on that tab.
 private nonisolated func closeTab(_ id: WorkspaceTab.ID, in workspace: inout Workspace) -> [TabsEffect] {
     guard workspace.tabs[id: id] != nil else {

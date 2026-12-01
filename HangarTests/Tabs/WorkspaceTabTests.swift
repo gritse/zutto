@@ -94,6 +94,20 @@ struct WorkspaceTabTests {
         #expect(tab.signal == .working)
     }
 
+    // MARK: Moving
+
+    @Test func movedTabIsTheSameTabUnderANewID() {
+        var tab = WorkspaceTab(id: tabID(1, 3), name: "Deploy", directory: "/tmp", status: .claudeCode(.done))
+
+        tab.outcomeWasSeen = true
+
+        let moved = tab.moved(to: tabID(2, 7))
+
+        #expect(moved.id == tabID(2, 7))
+        #expect(moved == tab.moved(to: tabID(2, 7)))
+        #expect(moved.moved(to: tabID(1, 3)) == tab)
+    }
+
     // MARK: Directory name
 
     @Test func directoryNameIsTheLastPartOfTheDirectory() {

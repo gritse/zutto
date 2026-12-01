@@ -224,6 +224,24 @@ struct ClaudeSessionStoreTests {
         #expect(listing.asked.isEmpty)
     }
 
+    @Test func sessionAskedForJustBeforeAMoveIsFoundUnderTheNewID() async throws {
+        listing.sessions[42] = Self.session
+
+        store.send(.windowAppeared)
+        store.perform(.newTab)
+        store.send(.addWorkspace)
+
+        sessions.foregroundPrograms[tabID(1, 2)] = Self.claude
+        sessions.onEvent(tabID(1, 2), .programStatusChanged(.claudeCode()))
+
+        store.send(.workspace(2, .tabsDropped([tabID(1, 2)])))
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(store.state.workspaces[1].tabs[1].claudeSession?.id == Self.session)
+        #expect(listing.asked == [Self.claude])
+    }
+
     // MARK: Saving and bringing back
 
     @Test func sessionThatWasFoundIsSaved() async throws {

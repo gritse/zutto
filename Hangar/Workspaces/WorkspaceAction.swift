@@ -26,4 +26,10 @@ nonisolated enum WorkspaceAction: Equatable, Sendable {
     /// The person asked to close the workspace. If one of its tabs is running a process,
     /// that is confirmed first.
     case closeRequested
+
+    /// The person dropped tabs of another workspace on the row. They move to the end of
+    /// this workspace's strip, with their shells running. This workspace keeps its
+    /// selected tab, and the window keeps the workspace it shows. The ids may come in
+    /// any order: the tabs keep the order they had.
+    case tabsDropped([WorkspaceTab.ID])
 }

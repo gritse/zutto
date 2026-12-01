@@ -8,6 +8,10 @@ nonisolated enum TabsEffect: Equatable, Sendable {
     case startSession(WorkspaceTab.ID)
     case endSession(WorkspaceTab.ID)
 
+    /// The tab moved to another workspace, under a new id. Its session keeps running and
+    /// reports with the new id from now on; what was on its way for the old id is dropped.
+    case moveSession(WorkspaceTab.ID, to: WorkspaceTab.ID)
+
     /// Find out which directory the tab's shell is in, to start a new tab there.
     case checkDirectoryForNewTab(WorkspaceTab.ID)
 

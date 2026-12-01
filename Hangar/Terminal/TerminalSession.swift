@@ -12,7 +12,9 @@ import SwiftTerm
 /// What the terminal tells is in `TerminalSession+Delegate.swift`, and what is asked of
 /// the running shell in `TerminalSession+Shell.swift`.
 final class TerminalSession {
-    let tab: WorkspaceTab.ID
+    /// The tab the session belongs to, which it reports with. It changes when the tab
+    /// moves to another workspace.
+    private(set) var tab: WorkspaceTab.ID
 
     /// The view that shows the terminal. It stays alive here while its tab is off screen.
     let terminal = HangarTerminalView(frame: .zero)
@@ -126,6 +128,20 @@ final class TerminalSession {
         // terminal go. A terminal that comes on screen next takes focus as usual.
         if hadFocus {
             window?.makeFirstResponder(nil)
+        }
+    }
+
+    /// Hands the session to the tab's new id, after the tab moved to another workspace.
+    /// What it reports from now on carries the new id, and a report of a command that
+    /// was entered just before, which waits under the old one, waits under the new one.
+    func move(to newTab: WorkspaceTab.ID) {
+        let reportWasDue = afterReturn.isScheduled(tab)
+
+        afterReturn.cancel(tab)
+        tab = newTab
+
+        if reportWasDue {
+            reportCommandSoon()
         }
     }
 

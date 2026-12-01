@@ -6,12 +6,14 @@
 /// One tab in a workspace's tab strip.
 nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
     /// Unique across the window: the owning workspace plus a number that workspace never reuses.
-    nonisolated struct ID: Hashable, Sendable {
+    /// A tab that moves to another workspace gets a new id there, so the workspace in its
+    /// id is always the one it is in.
+    nonisolated struct ID: Hashable, Codable, Sendable {
         let workspace: Workspace.ID
         let number: Int
     }
 
-    let id: ID
+    private(set) var id: ID
 
     /// The name the person gave it, if they renamed it.
     var name: String?
@@ -83,5 +85,15 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
     /// A tab with neither shows its position in the strip.
     var label: String? {
         name ?? title
+    }
+
+    /// The same tab under another id: everything it has comes along, as it is when it
+    /// moves to another workspace.
+    func moved(to id: ID) -> WorkspaceTab {
+        var tab = self
+
+        tab.id = id
+
+        return tab
     }
 }
