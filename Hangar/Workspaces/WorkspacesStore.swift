@@ -4,7 +4,6 @@
 //
 
 import Observation
-import os
 
 /// Holds the state of one window. Views read it and send actions; only the reducer
 /// changes the state, and the store carries out the side effects the reducer returns.
@@ -43,10 +42,9 @@ final class WorkspacesStore {
     private let search: SearchHandler
     private let sounds: AttentionSounds
     private let closing: ClosingHandler
-    private let ghosttyImporter: any GhosttyConfigImporting
+    private let ghosttyImport: GhosttyImportHandler
     private let claudeSessions: ClaudeSessionTracker
     private let claudeImports: ClaudeImportLister
-    private let ghosttyImportLogger = Logger(subsystem: "com.secfolder.Hangar", category: "GhosttyImport")
 
     /// Creating a store starts nothing: the window brings its workspaces back when it appears.
     ///
@@ -90,7 +88,7 @@ final class WorkspacesStore {
         search = SearchHandler(sessions: sessions, delay: searchDelay)
         self.sounds = AttentionSounds(player: sounds)
         closing = ClosingHandler(questions: closeQuestions, app: app, runningProcess: sessions.runningProcess(in:))
-        self.ghosttyImporter = ghosttyImporter
+        ghosttyImport = GhosttyImportHandler(importer: ghosttyImporter)
 
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,
@@ -110,6 +108,10 @@ final class WorkspacesStore {
 
         layout.onAction = { [weak self] action in
             self?.send(.layout(action))
+        }
+
+        ghosttyImport.onAction = { [weak self] action in
+            self?.send(.ghosttyImport(action))
         }
 
         search.onAction = { [weak self] action, tab in
@@ -260,14 +262,8 @@ final class WorkspacesStore {
         case .layout(let effect):
             layout.execute(effect)
 
-        case .ghosttyImport(.check):
-            send(.ghosttyImport(.checked(isAvailable: ghosttyImporter.isAvailable)))
-
-        case .ghosttyImport(.rememberOffer):
-            ghosttyImporter.rememberOffer()
-
-        case .ghosttyImport(.copy):
-            copyGhosttySettings()
+        case .ghosttyImport(let effect):
+            ghosttyImport.execute(effect)
 
         case .claudeImport(.list(let ownTabs)):
             claudeImports.list(ownTabs: ownTabs)
@@ -283,17 +279,6 @@ final class WorkspacesStore {
 
         case .playSound(let sound, let tab):
             sounds.play(sound, for: tab)
-        }
-    }
-
-    private func copyGhosttySettings() {
-        do {
-            try ghosttyImporter.copy()
-
-            send(.ghosttyImport(.copied))
-        } catch {
-            ghosttyImportLogger.error("\(error.message, privacy: .public)")
-            send(.ghosttyImport(.failed(message: error.message)))
         }
     }
 }

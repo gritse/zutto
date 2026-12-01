@@ -51,7 +51,8 @@ Hangar/
 │                   and the themes are in Hangar's folder, and Themes/, the themes that
 │                   come with the app
 ├── GhosttyImport/  the offer, made once, to copy the person's Ghostty settings: phase, action,
-│                   effect, reducer, the importer protocol, file importer, fake, the alerts
+│                   effect, reducer, the handler that carries the effects out, the importer
+│                   protocol, file importer, fake, the alerts
 ├── Search/         finding text in a tab's terminal: the search of a tab, its action, effect and
 │                   reducer, the handler that searches once the typing pauses, the find bar
 ├── Layout/         what is kept between launches: the saved types and their mapping to the state,
