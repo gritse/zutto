@@ -31,16 +31,8 @@ struct WorkspaceRow: View {
     /// request to close it, tabs dropped on it.
     let send: (WorkspaceAction) -> Void
 
-    /// Whether a dragged tab is over the row, as its drop destination tells.
-    @State private var isTabOver = false
-
     /// How much taller the row is than a plain sidebar row, to make it an easier target.
     private static let extraHeight: CGFloat = 6
-
-    /// Whether the row shows that a tab dropped now would move here.
-    private var isHighlighted: Bool {
-        takesTabs && isTabOver
-    }
 
     var body: some View {
         Label {
@@ -62,24 +54,12 @@ struct WorkspaceRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, Self.extraHeight / 2)
-        // On the highlight, the label turns white as on the sidebar's own. A selected row
-        // keeps what the sidebar gives it.
-        .transformEnvironment(\.backgroundProminence) { prominence in
-            if isHighlighted {
-                prominence = .increased
-            }
-        }
-        .background {
-            if isHighlighted {
-                TabDropHighlight()
-            }
-        }
-        // The whole row, not only its label, takes the tabs.
-        .tabDropDestinationWhereAvailable(isEnabled: takesTabs, isTargeted: $isTabOver) {
-            send(.tabsDropped($0))
-        }
         // The system's own count for a row, gray, in the bold Mail has its unread count in.
         .badge(workspace.needsInputCount.map { Text($0, format: .number).bold() })
+        // The whole row, not only its label, takes the tabs.
+        .tabDropTarget(isEnabled: takesTabs) {
+            send(.tabsDropped($0))
+        }
         // Anywhere on the row's highlight, not only over what the row shows.
         .onRowMiddleClick {
             send(.closeRequested)
