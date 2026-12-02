@@ -67,6 +67,8 @@ extension RelayedShell {
             letGo(of: old)
         }
 
+        let start = ContinuousClock.now
+
         // The size comes before the bytes: SwiftTerm's view resets its terminal when it
         // is given a size (`AppleTerminalView.swift` 5410 at `6d86d9f`).
         for step in paint.steps {
@@ -74,13 +76,15 @@ extension RelayedShell {
             fresh.feed(byteArray: step.bytes[...])
         }
 
+        let took = ContinuousClock.now - start
+
         wire(fresh)
         terminal = fresh
 
         // The fresh view says its size once it is laid out, whatever it is.
         toldSize = nil
 
-        logComparison(of: fresh, with: paint)
+        logComparison(of: fresh, with: paint, readIn: took)
         onAttach()
     }
 
@@ -102,11 +106,15 @@ extension RelayedShell {
     }
 
     /// Says in the log whether the view that read a paint ended up where the headless
-    /// terminal was: nothing on screen tells.
-    private func logComparison(of view: RelayedTerminalView, with paint: RelayPaint) {
+    /// terminal was, which nothing on screen tells, and how long the view took to read
+    /// the paint: it reads on the main actor, where nothing else happens meanwhile.
+    private func logComparison(of view: RelayedTerminalView, with paint: RelayPaint, readIn took: Duration) {
         guard let fingerprint = view.fingerprint else {
             return
         }
+
+        let bytes = paint.steps.reduce(0) { $0 + $1.bytes.count }
+        let milliseconds = Int(took / .milliseconds(1))
 
         var differences = fingerprint.differences(from: paint.fingerprint)
 
@@ -118,13 +126,15 @@ extension RelayedShell {
         }
 
         guard !differences.isEmpty else {
-            Self.logger.notice("The repaint matches the headless terminal")
+            Self.logger.notice("The repaint matches the headless terminal (\(bytes) bytes, read in \(milliseconds) ms)")
             return
         }
 
         let parts = differences.map(\.rawValue).joined(separator: ", ")
 
-        Self.logger.notice("The repaint differs from the headless terminal in \(parts, privacy: .public)")
+        Self.logger.notice(
+            "The repaint differs from the headless terminal in \(parts, privacy: .public) (\(bytes) bytes, read in \(milliseconds) ms)"
+        )
     }
 
     // MARK: Wiring a view

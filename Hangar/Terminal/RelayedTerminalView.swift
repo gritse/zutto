@@ -40,9 +40,13 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
             }
 
             style(with: config)
+            styledAppearance = effectiveAppearance.name
             onRestyle()
         }
     }
+
+    /// The appearance the view's colors were last set under.
+    private var styledAppearance: NSAppearance.Name?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -93,14 +97,20 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
     /// The system colors a config falls back to follow the appearance, but SwiftTerm keeps
     /// a fixed value of each, taken when it is set. Without a theme for each appearance the
     /// config is the same in both, so nothing else sets them again after a switch.
+    ///
+    /// AppKit says that the appearance changed also when a view lands in a window that
+    /// has the appearance the view had before. Then the colors are left alone: setting
+    /// them takes back what a program set, which a view that was just painted from the
+    /// tab's headless terminal carries.
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
 
-        guard let config else {
+        guard let config, effectiveAppearance.name != styledAppearance else {
             return
         }
 
         applyColors(of: config)
+        styledAppearance = effectiveAppearance.name
         onRestyle()
     }
 

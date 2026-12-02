@@ -118,6 +118,34 @@ struct RelayedTerminalViewTests {
         #expect(restyles == 2)
     }
 
+    /// AppKit calls this also when a view lands in a window that looks as the view
+    /// did. Styling again would take back the colors a program set, which a view that
+    /// was just painted carries.
+    @Test func appearanceThatDidNotChangeRestylesNothing() {
+        let view = view()
+        var restyles = 0
+
+        view.config = Self.config
+        view.onRestyle = { restyles += 1 }
+        view.viewDidChangeEffectiveAppearance()
+
+        #expect(restyles == 0)
+    }
+
+    @Test func otherAppearanceRestylesOnce() {
+        let view = view()
+        var restyles = 0
+
+        view.appearance = NSAppearance(named: .aqua)
+        view.config = Self.config
+        view.onRestyle = { restyles += 1 }
+        view.appearance = NSAppearance(named: .darkAqua)
+        view.viewDidChangeEffectiveAppearance()
+        view.viewDidChangeEffectiveAppearance()
+
+        #expect(restyles == 1)
+    }
+
     @Test func whatIsTypedIsHandedOn() async {
         let view = view()
         var input: [UInt8] = []
