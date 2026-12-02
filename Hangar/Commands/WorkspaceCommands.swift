@@ -56,6 +56,7 @@ struct WorkspaceCommands: Commands {
             }
 
             CommandButton(.lastTab, store: store)
+            RelayCommandButtons(store: store)
 
             Divider()
 

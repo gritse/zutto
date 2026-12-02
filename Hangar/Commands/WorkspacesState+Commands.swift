@@ -9,4 +9,11 @@ nonisolated extension WorkspacesState {
     var enabledCommands: Set<AppCommand> {
         AppCommand.all.filter { $0.isEnabled(in: self) }
     }
+
+    /// Whether the menu shows "Reattach Tab" and "Detach Tab": the settings put new
+    /// tabs on the relay, or a tab is on it. So a tab that was detached can be brought
+    /// back also after the setting was turned off.
+    var showsRelayCommands: Bool {
+        config.usesRelay || allTabs.contains { $0.relay != nil }
+    }
 }

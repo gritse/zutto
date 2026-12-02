@@ -33,6 +33,8 @@ struct AppCommandTests {
         ("search_selection", .searchSelection),
         ("navigate_search:next", .navigateSearch(.next)),
         ("navigate_search:previous", .navigateSearch(.previous)),
+        ("reattach_tab", .reattachTab),
+        ("detach_tab", .detachTab),
     ])
     func commandIsReadByItsConfigName(name: String, command: AppCommand) {
         #expect(AppCommand(configName: name) == command)
@@ -46,11 +48,13 @@ struct AppCommandTests {
     // MARK: What a command sends
 
     /// Two workspaces. The second is selected and has three tabs, the second of them
-    /// selected, with a find bar that holds a search text: every command does something.
+    /// selected, on the relay, with a find bar that holds a search text: every command
+    /// does something.
     private func makeWindow() -> WorkspacesState {
         var workspace = Workspace.sample(id: 2, tabs: [1, 2, 3], selected: 2)
 
         workspace.tabs[1].search = TabSearch(text: "error")
+        workspace.tabs[1].relay = TabRelay()
 
         return WorkspacesState(workspaces: [.sample(id: 1, tabs: [1], selected: 1), workspace], selection: 2)
     }
@@ -78,6 +82,8 @@ struct AppCommandTests {
         (.searchSelection, .tabs(.search(.useSelection, in: tabID(2, 2)), in: 2)),
         (.navigateSearch(.next), .tabs(.search(.navigate(.next), in: tabID(2, 2)), in: 2)),
         (.navigateSearch(.previous), .tabs(.search(.navigate(.previous), in: tabID(2, 2)), in: 2)),
+        (.reattachTab, .tabs(.tab(tabID(2, 2), .reattach), in: 2)),
+        (.detachTab, .tabs(.tab(tabID(2, 2), .detach), in: 2)),
     ])
     func commandSendsItsActionForTheSelectedWorkspaceAndTab(command: AppCommand, action: WorkspacesAction) {
         #expect(command.action(in: makeWindow()) == action)
@@ -143,7 +149,7 @@ struct AppCommandTests {
             .newTab, .newWorkspace, .closeTab, .closeOtherTabs, .closeTabsToTheRight, .closeWorkspace, .closeWindow,
             .toggleSidebar, .clearScreen, .nextTab, .previousTab, .lastTab, .nextWorkspace, .previousWorkspace,
             .reloadConfig, .importClaudeSessions, .startSearch, .endSearch, .searchSelection,
-            .navigateSearch(.next), .navigateSearch(.previous),
+            .navigateSearch(.next), .navigateSearch(.previous), .reattachTab, .detachTab,
         ]
 
         #expect(AppCommand.all == named.union(AppCommand.tabPositions.map(AppCommand.goToTab)))
@@ -221,6 +227,88 @@ struct AppCommandTests {
     func startingASearchNeedsASelectedTab(command: AppCommand) {
         #expect(command.isEnabled(in: makeState(tabs: 1)))
         #expect(!command.isEnabled(in: makeState(tabs: 0)))
+    }
+
+    // MARK: A tab on the relay
+
+    /// A state with one tab, the selected one, which is on the relay as `relay` says,
+    /// or not on it.
+    private func makeState(relay: TabRelay?) -> WorkspacesState {
+        var state = makeState(tabs: 1)
+
+        state.workspaces[0].tabs[0].relay = relay
+
+        return state
+    }
+
+    /// With a view or without one: that is how a detached tab gets its view back.
+    @Test func reattachingNeedsASelectedTabOnTheRelay() {
+        #expect(AppCommand.reattachTab.isEnabled(in: makeState(relay: TabRelay())))
+        #expect(AppCommand.reattachTab.isEnabled(in: makeState(relay: TabRelay(isDetached: true))))
+        #expect(!AppCommand.reattachTab.isEnabled(in: makeState(relay: nil)))
+        #expect(!AppCommand.reattachTab.isEnabled(in: makeState(tabs: 0)))
+    }
+
+    @Test func detachingNeedsASelectedTabOnTheRelayThatHasAView() {
+        #expect(AppCommand.detachTab.isEnabled(in: makeState(relay: TabRelay())))
+        #expect(!AppCommand.detachTab.isEnabled(in: makeState(relay: TabRelay(isDetached: true))))
+        #expect(!AppCommand.detachTab.isEnabled(in: makeState(relay: nil)))
+        #expect(!AppCommand.detachTab.isEnabled(in: makeState(tabs: 0)))
+    }
+
+    /// The commands follow the selected tab, not any tab on the relay.
+    @Test func relayCommandsAreGreyedOutOnATabThatIsNotOnTheRelay() {
+        var state = makeState(tabs: 2)
+
+        state.workspaces[0].tabs[1].relay = TabRelay()
+
+        #expect(!AppCommand.reattachTab.isEnabled(in: state))
+        #expect(AppCommand.reattachTab.action(in: state) == nil)
+        #expect(AppCommand.detachTab.action(in: state) == nil)
+
+        state.workspaces[0].selectedTab = tabID(2)
+
+        #expect(AppCommand.reattachTab.isEnabled(in: state))
+        #expect(AppCommand.detachTab.isEnabled(in: state))
+    }
+
+    /// SwiftTerm searches in the terminal view, and a detached tab has none.
+    @Test(arguments: [AppCommand.startSearch, .searchSelection])
+    func startingASearchNeedsATabWithAView(command: AppCommand) {
+        #expect(command.isEnabled(in: makeState(relay: TabRelay())))
+        #expect(!command.isEnabled(in: makeState(relay: TabRelay(isDetached: true))))
+    }
+
+    /// Clearing goes through the tab's session, which a detached tab has too.
+    @Test func clearScreenWorksOnADetachedTab() {
+        #expect(AppCommand.clearScreen.isEnabled(in: makeState(relay: TabRelay(isDetached: true))))
+    }
+
+    @Test func relayCommandsShowWithTheSettingOrWhileATabIsOnTheRelay() {
+        var plain = makeState(tabs: 1)
+        var withSetting = makeState(tabs: 1)
+        var withTab = makeState(tabs: 2)
+
+        withSetting.config = Config(values: ["experimental-relay": ["true"]])
+        withTab.workspaces[0].tabs[1].relay = TabRelay(isDetached: true)
+
+        #expect(!plain.showsRelayCommands)
+        #expect(withSetting.showsRelayCommands)
+        #expect(withTab.showsRelayCommands)
+
+        // The last tab on the relay closes, with the setting off: the commands go.
+        withTab.workspaces[0].tabs.removeLast()
+        plain.workspaces.append(.sample(id: 2, tabs: [1], selected: 1))
+        plain.workspaces[1].tabs[0].relay = TabRelay()
+
+        #expect(!withTab.showsRelayCommands)
+        #expect(plain.showsRelayCommands)
+    }
+
+    @Test func relayCommandsHaveNoDefaultKey() {
+        #expect(Keybindings()[.reattachTab] == nil)
+        #expect(Keybindings()[.detachTab] == nil)
+        #expect(Keybindings(lines: ["cmd+shift+r=reattach_tab"])[.reattachTab] != nil)
     }
 
     @Test func hidingTheFindBarNeedsOneThatIsOpen() {

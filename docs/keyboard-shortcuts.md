@@ -19,6 +19,18 @@ Every command is also a menu item. The keys that type into the shell are not.
 | ⇧⌘[      | Select the previous tab, wrapping around at the start   | `previous_tab`               |
 | ⌘K       | Clear the screen and the scrollback of the selected tab | `clear_screen`               |
 
+## Tabs on the relay (experimental)
+
+With `experimental-relay = true` in the config, a new tab's shell runs behind the relay,
+and the Window menu has two more commands for the selected tab. They stay in the menu
+for as long as a tab is on the relay, also after the setting was turned off, and are
+greyed out on a tab that is not on it. Neither has a default key.
+
+| Keys | What it does                                                                | Name in the config |
+| ---- | --------------------------------------------------------------------------- | ------------------ |
+| none | Give the tab a fresh terminal view, painted from what its shell has printed | `reattach_tab`     |
+| none | Leave the tab without a terminal view until it is reattached. Its shell runs on | `detach_tab`   |
+
 ## Workspaces
 
 | Keys | What it does                                                       | Name in the config   |

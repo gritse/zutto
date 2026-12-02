@@ -10,6 +10,11 @@ extension WorkspacesStore {
         observed(\.enabledCommands, as: \.enabledCommands)
     }
 
+    /// Whether the menu shows the commands for a tab on the relay.
+    var showsRelayCommands: Bool {
+        observed(\.showsRelayCommands, as: \.showsRelayCommands)
+    }
+
     /// Does what the command says in the window as it is now, as choosing its menu item
     /// does. A command that would do nothing there sends nothing.
     func perform(_ command: AppCommand) {

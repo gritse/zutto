@@ -102,6 +102,44 @@ struct WorkspacesRelayStoreTests {
         #expect(store.selectedWorkspace?.isSelectedTabDetached == false)
     }
 
+    /// The menu follows the store: its items come with the first tab on the relay and
+    /// go with the last, once the setting is off.
+    @Test func menuIsToldWhenTheRelayCommandsComeAndGo() {
+        #expect(store.showsRelayCommands)
+
+        let toldBySetting = isToldOfChange(to: store.showsRelayCommands) {
+            store.send(.config(.loaded(Config())))
+        }
+
+        // The tab is still on the relay.
+        #expect(!toldBySetting)
+        #expect(store.showsRelayCommands)
+
+        store.perform(.newTab)
+
+        let toldByClosing = isToldOfChange(to: store.showsRelayCommands) {
+            store.send(.tabs(.tab(tab, .closeRequested), in: 1))
+        }
+
+        #expect(toldByClosing)
+        #expect(!store.showsRelayCommands)
+    }
+
+    @Test func commandsAskTheSessionsForTheSelectedTab() {
+        let before = sessions.calls.count
+
+        store.perform(.detachTab)
+        sessions.onEvent(tab, .detached)
+        store.perform(.detachTab)
+        store.perform(.startSearch)
+        store.perform(.reattachTab)
+
+        #expect(calls(since: before) == [.detach(tab), .reattach(tab)])
+        #expect(store.enabledCommands.contains(.reattachTab))
+        #expect(!store.enabledCommands.contains(.detachTab))
+        #expect(!store.enabledCommands.contains(.startSearch))
+    }
+
     /// A tab opened before the setting was turned on runs its own shell.
     @Test func tabThatIsNotOnTheRelayAsksTheSessionsForNothing() {
         store.send(.config(.loaded(Config())))

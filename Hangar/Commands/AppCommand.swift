@@ -49,6 +49,15 @@ nonisolated enum AppCommand: Hashable, Sendable {
     /// Goes to the next or the previous match.
     case navigateSearch(SearchDirection)
 
+    /// Gives the selected tab a fresh terminal view, painted from its headless terminal.
+    /// For a tab on the relay, which is experimental: the menu shows the command only
+    /// with the setting, or while a tab is on the relay.
+    case reattachTab
+
+    /// Leaves the selected tab without a terminal view until it is reattached, while
+    /// its shell runs on. For a tab on the relay, as `reattachTab`.
+    case detachTab
+
     /// The positions that have a command of their own. The ninth key selects the last
     /// tab, as in other tabbed Mac apps.
     static let tabPositions = 1...8
@@ -99,6 +108,8 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "search_selection": .searchSelection,
         "navigate_search:next": .navigateSearch(.next),
         "navigate_search:previous": .navigateSearch(.previous),
+        "reattach_tab": .reattachTab,
+        "detach_tab": .detachTab,
     ]
 
     /// Every command there is: the ones with a name of their own, and one for each tab
@@ -130,6 +141,8 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .searchSelection: "Use Selection for Find"
         case .navigateSearch(.previous): "Find Previous"
         case .navigateSearch: "Find Next"
+        case .reattachTab: "Reattach Tab"
+        case .detachTab: "Detach Tab"
         }
     }
 }

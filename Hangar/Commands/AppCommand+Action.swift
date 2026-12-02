@@ -42,6 +42,8 @@ nonisolated extension AppCommand {
         case .endSearch: return tab.map { Self.search(.end, in: $0) }
         case .searchSelection: return tab.map { Self.search(.useSelection, in: $0) }
         case .navigateSearch(let direction): return tab.map { Self.search(.navigate(direction), in: $0) }
+        case .reattachTab: return tab.map { .tabs(.tab($0, .reattach), in: $0.workspace) }
+        case .detachTab: return tab.map { .tabs(.tab($0, .detach), in: $0.workspace) }
         }
     }
 
@@ -68,9 +70,14 @@ nonisolated extension AppCommand {
 
     /// Whether choosing the command would do something in this state. A command that
     /// would do nothing is greyed out in the menu, and its key is left to the terminal.
+    ///
+    /// A tab that is not on the relay has one terminal view for as long as it is open,
+    /// so the two commands that change the view do nothing for it. A tab that is
+    /// detached has no view to detach, and none to search in.
     func isEnabled(in state: WorkspacesState) -> Bool {
         let tabs = state.selectedWorkspace?.tabs ?? []
         let selected = state.selectedWorkspace?.selectedTab
+        let relay = tabs.first { $0.id == selected }?.relay
 
         return switch self {
         case .newTab, .newWorkspace, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig: true
@@ -83,9 +90,11 @@ nonisolated extension AppCommand {
         case .goToTab(let position): tabs.count >= position
         case .lastTab: !tabs.isEmpty
         case .nextWorkspace, .previousWorkspace: state.workspaces.count > 1
-        case .startSearch, .searchSelection: selected != nil
+        case .startSearch, .searchSelection: selected != nil && relay?.isDetached != true
         case .endSearch: state.selectedWorkspace?.selectedSearch != nil
         case .navigateSearch: state.selectedWorkspace?.selectedSearch?.canNavigate == true
+        case .reattachTab: relay != nil
+        case .detachTab: relay?.isDetached == false
         }
     }
 }
