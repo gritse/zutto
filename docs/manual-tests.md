@@ -297,7 +297,7 @@ terminal, which is where it usually is.
 | E-3  | Type the same again. Press ⌥← twice, type `X`. Press ⌥→, type `Y`.                      | `X` is in front of `two`, and `Y` right after `two`.                                       |
 | E-4  | Hold ⌘⌫ on an empty line, then on a long line.                                          | Nothing odd is typed or beeps; the long line is emptied.                                   |
 | E-5  | Open a rename popover, type a name, press ⌘⌫ and ⌘←.                                    | The text field behaves as any Mac text field: the keys are not sent to the shell.          |
-| E-6  | Run `stty -icanon; cat -v` and press ⌘⌫, ⌘←, ⌘→, ⌥←, ⌥→. Afterwards press ⌃C and run `stty sane`. | It shows `^U`, `^A`, `^E`, `^[b`, `^[f`. Without `stty -icanon` the terminal's line editing takes `^U` itself, and `cat` never gets it. |
+| E-6  | Run `stty -icanon -echo; cat -v` and press ⌘⌫, ⌘←, ⌘→, ⌥←, ⌥→. Afterwards press ⌃C and run `stty sane`, which you will not see as you type it. | It shows `^U`, `^A`, `^E`, `^[b`, `^[f`, each once. Without `-icanon` the terminal's line editing takes `^U` itself and `cat` never gets it, and without `-echo` the terminal shows every key a second time. |
 | E-7  | Add `keybind = shift+enter=text:\n` to the config, launch, run `cat -v`, press ⇧↩.      | The cursor moves to a new line: a line feed was sent, where a plain Return sends `^M`.     |
 | E-8  | Add `keybind = cmd+backspace=unbind`, launch, type a word, press ⌘⌫.                    | Nothing happens.                                                                           |
 | E-9  | Add `keybind = cmd+b=text:hello`, launch, press ⌘B.                                     | `hello` is typed into the shell. "Toggle Sidebar" has no key in the View menu.             |
@@ -563,7 +563,7 @@ again. Remove the line afterwards.
 |------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
 | G-1 | With no such lines in the config, check each behaviour below. | Tabs show the directory of their shell, the layout and the directories come back, and new tabs inherit the directory. |
 | G-2 | With no `tab-numbering` line, look at the tabs of a workspace with several. | Every tab without a name shows the directory of its shell, with `~` for the home directory. Named tabs keep their names. |
-| G-3 | `cd /tmp` and press Return. | Within a second the tab reads `/private/tmp`. |
+| G-3 | `cd /tmp` and press Return. | Within a second the tab reads `/private/tmp`. A tab whose program set a title keeps showing that title: the directory shows only while there is none. |
 | G-4 | `cd` into a deeply nested folder in a narrow window. | The label is cut at its start, so the last folders stay readable. |
 | G-5 | Rename a tab, then clear its name. | The name shows while it is set; the directory shows again after it is cleared. |
 | G-6 | Add `tab-numbering = true`, press ⇧⌘,. Then remove the line and press ⇧⌘, again. | At once, the tabs without a name show their position numbers. Without the line they show directories again. |
@@ -832,6 +832,9 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
   the dots, on a tab and on the terminal icon, but no icon of its own.
 - The Claude logo is Anthropic's mark and is in the app for now: its guidelines have not
   been read yet (`Hangar/ClaudeCode/claude-logo-NOTICE.txt`).
+- A shell that cannot be started, because the system is out of processes or of ptys,
+  cannot be made to happen by hand. A tab on the relay then stays open and reads "The
+  shell could not be started:" with the system's reason. This is covered by unit tests only.
 - With `experimental-relay`, a program that asks whether the terminal shows images and
   then for its device attributes gets the two answers in the wrong order, and takes it
   that images do not work. The headless terminal answers the second at once, and the
