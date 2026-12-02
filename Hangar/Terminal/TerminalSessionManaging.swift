@@ -23,6 +23,17 @@ protocol TerminalSessionManaging: AnyObject {
     /// when the tab has no session, or the new id has one already.
     func move(_ tab: WorkspaceTab.ID, to newTab: WorkspaceTab.ID)
 
+    /// Gives a tab behind the relay a fresh terminal view, painted from its headless
+    /// terminal, in place of the one it has or does not have. The tab reports
+    /// `attached` once the fresh view shows it. Nothing happens for a tab that runs
+    /// its own shell.
+    func reattach(_ tab: WorkspaceTab.ID)
+
+    /// Leaves a tab behind the relay without a terminal view. Its shell runs on. The
+    /// tab reports `detached` once it is so. Nothing happens for a tab that runs its
+    /// own shell.
+    func detach(_ tab: WorkspaceTab.ID)
+
     /// Restyles every running terminal.
     func apply(_ config: Config)
 
@@ -70,6 +81,7 @@ protocol TerminalSessionManaging: AnyObject {
     /// example because the shell has not started yet.
     func currentDirectory(in tab: WorkspaceTab.ID) -> String?
 
-    /// The view showing the tab's terminal, while its session is running.
+    /// The view showing the tab's terminal, while its session is running. `nil` also
+    /// while a tab behind the relay is detached.
     func terminal(for tab: WorkspaceTab.ID) -> (any TabTerminal)?
 }

@@ -1,0 +1,71 @@
+//
+//  RelayedShell+Outputs.swift
+//  Hangar
+//
+
+import Foundation
+import SwiftTerm
+
+// What comes out of the session, each in the order it happened, and what is done with it.
+
+extension RelayedShell {
+    /// Takes one output of the session. A tab that is gone takes none.
+    func deliver(_ output: RelayOutput) {
+        guard isReporting else {
+            return
+        }
+
+        switch output {
+        case .shellPrinted(let bytes, _):
+            feed(bytes)
+            whenPrinted?()
+
+        case .appPrinted(let bytes):
+            feed(bytes)
+
+        case .programStatusCleared:
+            terminal?.clearProgramStatus()
+
+        case .shellFailedToStart(let reason):
+            // The terminal says so, as SwiftTerm's own view does.
+            let message = String(localized: "The shell could not be started: \(reason)")
+
+            show("\r\n\(message)\r\n")
+
+        case .shellExited(let code):
+            // What SwiftTerm's own view does when its shell ends: what only a running
+            // program keeps up is dropped.
+            terminal?.programStatusProcessExited()
+            terminal?.resetMousePointerShapes()
+            terminal?.endProgressReport()
+
+            onExit(code)
+
+        case .titleChanged(let title):
+            onTitle(title)
+
+        case .programStatusChanged(let records):
+            programStatus = records
+            onProgramStatus(records)
+
+        case .alternateScreenChanged(let isAlternate):
+            isAlternateScreen = isAlternate
+
+        case .painted(let paint):
+            attachWaitingView(reading: paint)
+
+        case .detached:
+            dropView()
+        }
+    }
+
+    /// Shows bytes in the view. A tab without a view shows nothing: the session keeps
+    /// what was printed, for the view that comes next.
+    private func feed(_ bytes: [UInt8]) {
+        guard let terminal, !bytes.isEmpty else {
+            return
+        }
+
+        terminal.feed(byteArray: bytes[...])
+    }
+}

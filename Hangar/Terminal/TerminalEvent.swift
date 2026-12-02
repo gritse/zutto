@@ -20,6 +20,15 @@ nonisolated enum TerminalEvent: Equatable, Sendable {
     /// `nil` once no program reports one any more.
     case programStatusChanged(ProgramStatus?)
 
+    /// A fresh terminal view was painted from the tab's headless terminal and shows the
+    /// tab from now on, in place of the view it had, if it had one. Only a tab behind
+    /// the relay reports this.
+    case attached
+
+    /// The tab has no terminal view any more. Its shell runs on. Only a tab behind the
+    /// relay reports this.
+    case detached
+
     /// The shell ended.
     ///
     /// - Parameters:

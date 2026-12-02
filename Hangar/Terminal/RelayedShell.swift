@@ -22,7 +22,10 @@ import SwiftTerm
 ///
 /// The view is told nothing about the shell, and the session nothing about the view.
 /// So the shell does not need the view: without one it runs on, and the session keeps
-/// what it prints. How the view is wired to the session is in `RelayedShell+View.swift`.
+/// what it prints. A view can be taken away, and a fresh one attached, which the
+/// session paints: that, and how a view is wired, is in `RelayedShell+View.swift`. What
+/// is done with each output of the session is in `RelayedShell+Outputs.swift`. What
+/// those two files read and set here is not private for that reason alone.
 ///
 /// Only this holds the session. The view and the task that reads the session's outputs
 /// do not, so that a view that lives on after its tab, as the last one that had the
@@ -32,26 +35,42 @@ final class RelayedShell: TabShell {
     var onProgramStatus: ([TerminalProgramStatus]) -> Void = { _ in }
     var onExit: (Int32?) -> Void = { _ in }
 
-    /// The tab's terminal view, or `nil` while the tab has none. Only the code that
-    /// wires a view, in `RelayedShell+View.swift`, sets it.
+    /// Called with a view the tab no longer shows, for whoever put it on screen to
+    /// take it off. What the view still sends reaches the session.
+    var onLetGo: (RelayedTerminalView) -> Void = { _ in }
+
+    /// Called when a fresh view was painted and took over: `terminal` is that view.
+    var onAttach: () -> Void = {}
+
+    /// Called when the tab has no view any more: `terminal` is `nil`.
+    var onDetach: () -> Void = {}
+
+    /// The tab's terminal view, or `nil` while the tab has none.
     var terminal: RelayedTerminalView?
+
+    /// A fresh view that waits for its paint. The session is asked once for it, also
+    /// when another view takes its place meanwhile.
+    var waiting: RelayedTerminalView?
 
     let session: any ShellRelaying
 
-    private var whenPrinted: (@MainActor @Sendable () -> Void)?
+    var whenPrinted: (@MainActor @Sendable () -> Void)?
 
     /// Whether the tab is still there to report to.
-    private var isReporting = true
+    var isReporting = true
 
-    /// The size the session was last told, so it is told only of a change. Set where
-    /// the session is told, in `RelayedShell+View.swift`.
+    /// The size the session was last told, so it is told only of a change.
     var toldSize: TerminalSize?
 
+    /// The colors the session was last told, so that a fresh view tells them only when
+    /// they are other ones.
+    var toldColors: WindowColors?
+
     /// What programs report about themselves, as the session last told it.
-    private var programStatus: [TerminalProgramStatus] = []
+    var programStatus: [TerminalProgramStatus] = []
 
     /// Whether a full-screen program has the terminal, as the session last told it.
-    private var isAlternateScreen = false
+    var isAlternateScreen = false
 
     /// - Parameter session: The session side. A test hands in a fake.
     init(terminal: RelayedTerminalView, session: any ShellRelaying = RelaySession()) {
@@ -134,6 +153,7 @@ final class RelayedShell: TabShell {
     func stopReporting() {
         isReporting = false
         whenPrinted = nil
+        waiting = nil
 
         // The view may live a little longer than the tab, as the last one that had the
         // keyboard does. It must not write to the shell any more, nor hold the session.
@@ -146,64 +166,5 @@ final class RelayedShell: TabShell {
     func terminate() {
         session.terminate()
         session.close()
-    }
-
-    // MARK: From the session
-
-    private func deliver(_ output: RelayOutput) {
-        guard isReporting else {
-            return
-        }
-
-        switch output {
-        case .shellPrinted(let bytes, _):
-            feed(bytes)
-            whenPrinted?()
-
-        case .appPrinted(let bytes):
-            feed(bytes)
-
-        case .programStatusCleared:
-            terminal?.clearProgramStatus()
-
-        case .shellFailedToStart(let reason):
-            // The terminal says so, as SwiftTerm's own view does.
-            let message = String(localized: "The shell could not be started: \(reason)")
-
-            show("\r\n\(message)\r\n")
-
-        case .shellExited(let code):
-            // What SwiftTerm's own view does when its shell ends: what only a running
-            // program keeps up is dropped.
-            terminal?.programStatusProcessExited()
-            terminal?.resetMousePointerShapes()
-            terminal?.endProgressReport()
-
-            onExit(code)
-
-        case .titleChanged(let title):
-            onTitle(title)
-
-        case .programStatusChanged(let records):
-            programStatus = records
-            onProgramStatus(records)
-
-        case .alternateScreenChanged(let isAlternate):
-            isAlternateScreen = isAlternate
-
-        // Nobody asks the session for either yet.
-        case .painted, .detached:
-            break
-        }
-    }
-
-    /// Shows bytes in the view. A tab without a view shows nothing: the session keeps
-    /// what was printed, for the view that comes next.
-    private func feed(_ bytes: [UInt8]) {
-        guard let terminal, !bytes.isEmpty else {
-            return
-        }
-
-        terminal.feed(byteArray: bytes[...])
     }
 }

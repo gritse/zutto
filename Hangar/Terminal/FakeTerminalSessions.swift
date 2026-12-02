@@ -11,6 +11,8 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         case start(WorkspaceTab.ID, directory: String?)
         case end(WorkspaceTab.ID)
         case move(WorkspaceTab.ID, to: WorkspaceTab.ID)
+        case reattach(WorkspaceTab.ID)
+        case detach(WorkspaceTab.ID)
         case apply(Config)
         case focus(WorkspaceTab.ID)
         case clear(WorkspaceTab.ID)
@@ -67,6 +69,14 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         foregroundPrograms[newTab] = foregroundPrograms.removeValue(forKey: tab)
         directories[newTab] = directories.removeValue(forKey: tab)
         selections[newTab] = selections.removeValue(forKey: tab)
+    }
+
+    func reattach(_ tab: WorkspaceTab.ID) {
+        calls.append(.reattach(tab))
+    }
+
+    func detach(_ tab: WorkspaceTab.ID) {
+        calls.append(.detach(tab))
     }
 
     func apply(_ config: Config) {

@@ -301,6 +301,259 @@ struct RelayedShellTests {
         #expect(!shell.isShowingAlternateScreen)
     }
 
+    // MARK: A fresh view, and none
+
+    /// A view as the tab's session makes one: styled, and fed nothing.
+    private func freshView() -> RelayedTerminalView {
+        let view = RelayedTerminalView(frame: .zero)
+
+        view.config = Self.config
+
+        return view
+    }
+
+    /// The paint of a headless terminal of 60 by 12 cells that read `text`.
+    private func paint(of text: String) -> RelayPaint {
+        let headless = HeadlessTerminal(cols: 60, rows: 12)
+
+        headless.feed(text)
+
+        return headless.paint()
+    }
+
+    private func firstLine(of view: RelayedTerminalView) -> String? {
+        view.terminalContentSnapshot(region: .all)?.rows.first?.text
+    }
+
+    /// The session is asked once, and paints once: the view that waits when the paint
+    /// comes is the one that takes over.
+    @Test func sessionIsAskedOnceForAFreshViewAlsoWhenAnotherTakesItsPlace() async {
+        let told = session.calls.count
+        let first = freshView()
+        let second = freshView()
+
+        shell.attach(first)
+        shell.attach(second)
+
+        #expect(Array(session.calls.dropFirst(told)) == [.attach])
+        #expect(shell.terminal === terminal)
+
+        session.emit(.painted(paint(of: "painted")))
+
+        await waitUntil { shell.terminal === second }
+
+        #expect(shell.terminal === second)
+        #expect(firstLine(of: second) == "painted")
+        #expect(firstLine(of: first) == "")
+    }
+
+    /// Telling the colors takes back what a program set, which the paint is to carry.
+    /// So a fresh view tells them only when they are other ones: after a theme changed
+    /// while the tab had no view.
+    @Test func freshViewTellsItsColorsOnlyWhenTheyAreOtherOnes() throws {
+        let told = session.calls.count
+        let same = freshView()
+        let other = RelayedTerminalView(frame: .zero)
+
+        other.config = Config(values: ["background": ["#ffffff"]])
+
+        shell.attach(same)
+
+        #expect(Array(session.calls.dropFirst(told)) == [.attach])
+
+        shell.attach(other)
+
+        #expect(Array(session.calls.dropFirst(told)) == [.attach, .restyle(try #require(other.windowColors))])
+    }
+
+    @Test func freshViewReadsThePaintAtItsSizeAndTakesOver() async throws {
+        var attached = 0
+        var letGo: [RelayedTerminalView] = []
+        let fresh = freshView()
+        let paint = paint(of: "one\r\ntwo \u{1B}[31mred\u{1B}[0m\u{1B}[?2004h")
+
+        shell.onAttach = { attached += 1 }
+        shell.onLetGo = { letGo.append($0) }
+        shell.attach(fresh)
+        session.emit(.painted(paint))
+
+        await waitUntil { attached == 1 }
+
+        #expect(attached == 1)
+        #expect(letGo.count == 1)
+        #expect(letGo.first === terminal)
+        #expect(shell.terminal === fresh)
+        #expect(fresh.terminalDimensions == TerminalDimensions(cols: 60, rows: 12))
+        #expect(fresh.terminalInputStateSnapshot()?.bracketedPasteMode == true)
+
+        // The view is where the headless terminal was.
+        #expect(try #require(fresh.fingerprint).differences(from: paint.fingerprint).isEmpty)
+    }
+
+    /// What the shell printed before the paint was for the view the tab had, and what
+    /// it prints after it is for the fresh one, which has the rest in its paint.
+    @Test func outputBeforeThePaintGoesToTheOldViewAndOutputAfterItToTheFreshOne() async {
+        let fresh = freshView()
+
+        shell.attach(fresh)
+        session.emit(.shellPrinted(bytes("before"), read: 6))
+        session.emit(.painted(paint(of: "before")))
+        session.emit(.shellPrinted(bytes(" after"), read: 6))
+
+        await waitUntil { firstLine(of: fresh) == "before after" }
+
+        #expect(firstLine == "before")
+        #expect(firstLine(of: fresh) == "before after")
+    }
+
+    /// The fresh view tells the session its size and its colors from now on, and the
+    /// old one tells it nothing more about either.
+    @Test func freshViewIsWiredAndTheOldOneNoLongerTellsItsSize() async {
+        let fresh = freshView()
+
+        shell.attach(fresh)
+        session.emit(.painted(paint(of: "")))
+
+        await waitUntil { shell.terminal === fresh }
+
+        let told = session.calls.count
+
+        terminal.setFrameSize(CGSize(width: 400, height: 300))
+        terminal.onResize()
+        terminal.onRestyle()
+
+        #expect(session.calls.count == told)
+
+        fresh.onResize()
+
+        #expect(Array(session.calls.dropFirst(told)) == [.resize(fresh.terminalSize)])
+
+        fresh.send(txt: "typed")
+
+        await waitUntil { session.calls.last == .write(bytes("typed")) }
+
+        #expect(session.calls.last == .write(bytes("typed")))
+    }
+
+    /// A view answers a hop to the main queue after it was fed. The answers of the
+    /// view that just went are still on their way then, and must arrive.
+    @Test func lastAnswersOfTheOldViewStillReachTheSession() async {
+        let fresh = freshView()
+
+        shell.attach(fresh)
+        session.emit(.shellPrinted(bytes("\u{1B}[5n"), read: 4))
+        session.emit(.painted(paint(of: "")))
+
+        await waitUntil { session.calls.contains(.write(bytes("\u{1B}[0n"))) }
+
+        #expect(session.calls.filter { $0 == .write(bytes("\u{1B}[0n")) }.count == 1)
+        #expect(shell.terminal === fresh)
+    }
+
+    @Test func detachingLeavesTheViewUntilTheSessionSaysFromWhere() async {
+        var detached = 0
+        var letGo: [RelayedTerminalView] = []
+
+        shell.onDetach = { detached += 1 }
+        shell.onLetGo = { letGo.append($0) }
+        shell.detach()
+
+        #expect(session.calls.last == .detach)
+        #expect(shell.terminal === terminal)
+
+        session.emit(.shellPrinted(bytes("last"), read: 4))
+        session.emit(.detached)
+
+        await waitUntil { detached == 1 }
+
+        #expect(firstLine == "last")
+        #expect(shell.terminal == nil)
+        #expect(letGo.first === terminal)
+        #expect(detached == 1)
+    }
+
+    /// A shell that prints into a tab without a view is not held back.
+    @Test func outputIsGivenBackAlsoWhenTheTabHasNoView() async {
+        var prints = 0
+
+        shell.whenShellPrints { prints += 1 }
+        session.emit(.detached)
+        session.emit(.shellPrinted([], read: 9))
+
+        await waitUntil { session.calls.last == .giveBack(9) }
+
+        #expect(session.calls.last == .giveBack(9))
+        #expect(prints == 1)
+        #expect(shell.terminal == nil)
+    }
+
+    /// There is no view whose terminal could take the text as typing, so the session
+    /// gets it as it is.
+    @Test func whatTheAppTypesIsWrittenToTheSessionAlsoWithoutAView() async {
+        session.emit(.detached)
+
+        await waitUntil { shell.terminal == nil }
+
+        shell.type("claude --resume 1\r")
+
+        #expect(session.calls.last == .write(bytes("claude --resume 1\r")))
+    }
+
+    @Test func titleAndEndOfTheShellAreReportedAlsoWithoutAView() async {
+        var titles: [String] = []
+        var codes: [Int32?] = []
+
+        shell.onTitle = { titles.append($0) }
+        shell.onExit = { codes.append($0) }
+
+        session.emit(.detached)
+        session.emit(.titleChanged("still here"))
+        session.emit(.programStatusCleared)
+        session.emit(.shellExited(code: 0))
+
+        await waitUntil { !codes.isEmpty }
+
+        #expect(titles == ["still here"])
+        #expect(codes == [0])
+    }
+
+    /// A tab that has no view gets one: there is no old view to let go of.
+    @Test func freshViewOfATabWithoutOneTakesOver() async {
+        var letGo = 0
+        let fresh = freshView()
+
+        session.emit(.detached)
+
+        await waitUntil { shell.terminal == nil }
+
+        shell.onLetGo = { _ in letGo += 1 }
+        shell.attach(fresh)
+        session.emit(.painted(paint(of: "back")))
+
+        await waitUntil { shell.terminal === fresh }
+
+        #expect(firstLine(of: fresh) == "back")
+        #expect(letGo == 0)
+    }
+
+    @Test func tabThatIsGoneAsksForNoViewAndTakesNone() async throws {
+        let fresh = freshView()
+
+        shell.stopReporting()
+
+        let told = session.calls
+
+        shell.attach(fresh)
+        shell.detach()
+        session.emit(.painted(paint(of: "late")))
+
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(session.calls == told)
+        #expect(shell.terminal === terminal)
+        #expect(firstLine(of: fresh) == "")
+    }
+
     // MARK: A tab that is gone
 
     @Test func closedTabTellsTheSessionNothingMore() async throws {

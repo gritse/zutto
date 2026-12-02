@@ -48,6 +48,18 @@ extension RelayedTerminalView {
         )
     }
 
+    /// What the view's terminal looks like, to compare with the headless terminal it
+    /// was painted from. `nil` when the view has no terminal to copy.
+    var fingerprint: ScreenFingerprint? {
+        guard let normal = terminalContentSnapshot(region: .all, buffer: .normal) else {
+            return nil
+        }
+
+        let alternate = normal.inputState.isAlternateBuffer ? terminalContentSnapshot(region: .all, buffer: .alt) : nil
+
+        return ScreenFingerprint(normal: normal, alternate: alternate)
+    }
+
     /// A terminal that stands in for whoever asks the view how large a cell is.
     private static let asker = Terminal(delegate: Nobody())
 

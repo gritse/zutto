@@ -3,6 +3,8 @@
 //  HangarTests
 //
 
+import AppKit
+import SwiftTerm
 import Testing
 @testable import Hangar
 
@@ -101,6 +103,155 @@ struct RelayedSessionTests {
         try await Task.sleep(for: .milliseconds(200))
 
         #expect(events.isEmpty)
+    }
+
+    // MARK: A fresh view, and none
+
+    private func firstLine(of session: TerminalSession) -> String? {
+        session.terminal?.terminalContentSnapshot(region: .all)?.rows.first?.text
+    }
+
+    /// The whole way: the session asks its relay, the headless terminal is painted,
+    /// and a fresh view reads the paint and takes the place of the one before.
+    @Test func reattachingGivesTheTabAnotherViewThatShowsWhatTheOneBeforeDid() async {
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        let first = session.terminal
+        var events: [TerminalEvent] = []
+
+        session.onEvent = { _, event in
+            events.append(event)
+        }
+
+        session.shell.show("shown before")
+        session.reattach()
+
+        await waitUntil { !events.isEmpty }
+
+        #expect(events == [.attached])
+        #expect(session.terminal != nil)
+        #expect(session.terminal !== first)
+        #expect(session.terminal is RelayedTerminalView)
+        #expect(session.terminal?.config == Self.relayed)
+        #expect(firstLine(of: session) == "shown before")
+        #expect(first?.superview == nil)
+    }
+
+    @Test func viewThatComesAfterAReattachShowsWhatIsPrintedNext() async {
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        var events: [TerminalEvent] = []
+
+        session.onEvent = { _, event in
+            events.append(event)
+        }
+
+        session.shell.show("one ")
+        session.reattach()
+        session.shell.show("two")
+
+        await waitUntil { firstLine(of: session) == "one two" }
+
+        #expect(events == [.attached])
+        #expect(firstLine(of: session) == "one two")
+    }
+
+    @Test func detachingLeavesTheTabWithoutAView() async {
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        var events: [TerminalEvent] = []
+
+        session.onEvent = { _, event in
+            events.append(event)
+        }
+
+        session.detach()
+
+        await waitUntil { !events.isEmpty }
+
+        #expect(events == [.detached])
+        #expect(session.terminal == nil)
+    }
+
+    /// The headless terminal reads on, and the session tells what it learns.
+    @Test func titleSetWhileTheTabHasNoViewIsReportedAndShownByTheNextView() async {
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        var events: [TerminalEvent] = []
+
+        session.onEvent = { _, event in
+            events.append(event)
+        }
+
+        session.detach()
+        session.shell.show("\u{1B}]2;unseen\u{07}printed unseen")
+
+        await waitUntil { events.count == 2 }
+
+        #expect(events == [.detached, .titleChanged("unseen")])
+
+        session.reattach()
+
+        await waitUntil { events.count == 3 }
+
+        #expect(events.last == .attached)
+        #expect(firstLine(of: session) == "printed unseen")
+    }
+
+    /// The settings may change while the tab has no view. The next view has them.
+    @Test func viewThatComesBackIsStyledWithTheSettingsOfThatMoment() async {
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        let blue = Config(values: ["experimental-relay": ["true"], "background": ["#102030"]])
+        var events: [TerminalEvent] = []
+
+        session.onEvent = { _, event in
+            events.append(event)
+        }
+
+        session.detach()
+
+        await waitUntil { events == [.detached] }
+
+        session.apply(blue)
+        session.reattach()
+
+        await waitUntil { events.count == 2 }
+
+        #expect(session.terminal?.config == blue)
+    }
+
+    @Test func detachedSessionEndsWithoutAView() async {
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        var events: [TerminalEvent] = []
+
+        session.onEvent = { _, event in
+            events.append(event)
+        }
+
+        session.detach()
+
+        await waitUntil { !events.isEmpty }
+
+        session.end()
+        session.reattach()
+
+        #expect(session.terminal == nil)
+        #expect(events == [.detached])
+    }
+
+    /// A tab that runs its own shell has the one view it was opened with.
+    @Test func tabWithoutTheRelayKeepsItsView() async throws {
+        let session = TerminalSession(tab: tabID(1, 1), config: Config())
+        let view = session.terminal
+        var events: [TerminalEvent] = []
+
+        session.onEvent = { _, event in
+            events.append(event)
+        }
+
+        session.reattach()
+        session.detach()
+
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(events.isEmpty)
+        #expect(session.terminal === view)
     }
 
     @Test func shellThatWasNeverStartedRunsNothing() {

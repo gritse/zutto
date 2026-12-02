@@ -321,7 +321,10 @@ private nonisolated let earlyExit = Duration.seconds(1)
 /// brings the directory the shell is in now. A program that gets blocked, finishes or
 /// fails makes the tab ask for attention, and one that goes on stops it asking. A shell
 /// that ended closes its tab, unless it ended right after it started: that tab stays
-/// open with a message, or a broken shell would make tabs vanish without a word.
+/// open with a message, or a broken shell would make tabs vanish without a word. A tab
+/// on the relay records that its terminal has a fresh view, or none: the state follows
+/// what the session reports, and not what the person asked for. A tab that is not on
+/// the relay records neither.
 ///
 /// The Claude Code session of the tab follows what is reported: see
 /// `followClaudeSession`. It is forgotten, too, when a command is entered at the shell
@@ -372,6 +375,20 @@ private nonisolated func apply(
         }
 
         return [.showExitMessage(id, code: code)]
+
+    case .attached:
+        // The count is what tells the window to read the tab's terminal again: the
+        // session has the fresh view by now. The view takes the keyboard itself when
+        // it lands in the window, so nothing is asked for here.
+        workspace.tabs[index].relay?.isDetached = false
+        workspace.tabs[index].relay?.viewCount += 1
+
+        return []
+
+    case .detached:
+        workspace.tabs[index].relay?.isDetached = true
+
+        return []
     }
 }
 

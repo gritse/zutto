@@ -132,7 +132,10 @@ final class WorkspacesStore {
     /// The sessions are not observed, so a view is told of this only through the
     /// selected workspace. That is enough: a tab's session starts as an effect of the
     /// action that adds the tab, and the effects are done when `send` returns, which is
-    /// before a view that was told draws again.
+    /// before a view that was told draws again. A tab on the relay gets another
+    /// terminal, or loses the one it has, when its session reports so. The report
+    /// changes the tab in the state (`TabRelay`), and the session has changed the
+    /// terminal before it reports.
     var selectedTerminal: (any TabTerminal)? {
         guard let tab = selectedWorkspace?.selectedTab else {
             return nil

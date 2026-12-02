@@ -22,6 +22,29 @@ extension TerminalSession {
         shell.onExit = { [weak self] code in
             self?.shellExited(code: code)
         }
+
+        relayed?.onLetGo = { [weak self] view in
+            self?.letGo(of: view)
+        }
+
+        relayed?.onAttach = { [weak self] in
+            self?.viewAttached()
+        }
+
+        relayed?.onDetach = { [weak self] in
+            self?.viewDetached()
+        }
+    }
+
+    /// A fresh view shows the tab. The settings may have changed since it was made.
+    private func viewAttached() {
+        terminal?.config = config
+
+        onEvent(tab, .attached)
+    }
+
+    private func viewDetached() {
+        onEvent(tab, .detached)
     }
 
     private func titleChanged(_ title: String) {

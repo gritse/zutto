@@ -24,6 +24,26 @@ extension TerminalSession {
         }
     }
 
+    /// Asks for a fresh view for a tab behind the relay, painted from its headless
+    /// terminal. The view the tab has shows it until the fresh one took over, which the
+    /// session reports. A tab that runs its own shell has no other view to get.
+    func reattach() {
+        guard let relayed else {
+            return
+        }
+
+        let fresh = RelayedTerminalView(frame: .zero)
+
+        prepare(fresh)
+        relayed.attach(fresh)
+    }
+
+    /// Asks to leave a tab behind the relay without a view, which the session reports
+    /// once it is so. A tab that runs its own shell keeps its view.
+    func detach() {
+        relayed?.detach()
+    }
+
     /// Takes a view the tab no longer shows off the screen, and releases what it holds.
     func letGo(of terminal: any TabTerminal) {
         let window = terminal.window

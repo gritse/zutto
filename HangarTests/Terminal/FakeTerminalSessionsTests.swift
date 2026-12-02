@@ -25,6 +25,13 @@ struct FakeTerminalSessionsTests {
         #expect(sessions.runningProcesses == [tabID(2, 1): "vim"])
     }
 
+    @Test func askingForAFreshViewOrForNoneIsRecorded() {
+        sessions.reattach(tabID(1, 1))
+        sessions.detach(tabID(1, 2))
+
+        #expect(sessions.calls == [.reattach(tabID(1, 1)), .detach(tabID(1, 2))])
+    }
+
     @Test func movingATabWithoutASessionChangesNothing() {
         sessions.start(tabID(2, 1), config: Config(), directory: nil)
         sessions.directories[tabID(2, 1)] = "/tmp"

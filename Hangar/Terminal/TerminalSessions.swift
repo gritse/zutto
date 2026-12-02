@@ -55,6 +55,14 @@ final class TerminalSessions: TerminalSessionManaging {
         sessions[newTab] = session
     }
 
+    func reattach(_ tab: WorkspaceTab.ID) {
+        sessions[tab]?.reattach()
+    }
+
+    func detach(_ tab: WorkspaceTab.ID) {
+        sessions[tab]?.detach()
+    }
+
     func apply(_ config: Config) {
         for session in sessions.values {
             session.apply(config)

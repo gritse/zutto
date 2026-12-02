@@ -130,6 +130,63 @@ struct TabRelayTests {
         #expect(state.workspaces[1].tabs.map(\.relay) == [nil, TabRelay(isDetached: true, viewCount: 3)])
     }
 
+    // MARK: What the session reports
+
+    /// Workspace 1 with tab 1 on the relay and tab 2 not.
+    private func makeWorkspace(_ relay: TabRelay = TabRelay()) -> Workspace {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        workspace.tabs[0].relay = relay
+
+        return workspace
+    }
+
+    @Test func freshViewIsCountedAndTheTabIsAttached() {
+        var workspace = makeWorkspace(TabRelay(isDetached: true, viewCount: 2))
+
+        expect(.terminal(tabID(1), .attached), on: &workspace) {
+            $0.tabs[0].relay = TabRelay(isDetached: false, viewCount: 3)
+        }
+    }
+
+    /// A tab that had a view gets a fresh one in its place.
+    @Test func freshViewIsCountedAlsoForATabThatHadOne() {
+        var workspace = makeWorkspace()
+
+        expect(.terminal(tabID(1), .attached), on: &workspace) {
+            $0.tabs[0].relay = TabRelay(isDetached: false, viewCount: 2)
+        }
+    }
+
+    @Test func tabWithoutAViewIsDetached() {
+        var workspace = makeWorkspace()
+
+        expect(.terminal(tabID(1), .detached), on: &workspace) {
+            $0.tabs[0].relay = TabRelay(isDetached: true, viewCount: 1)
+        }
+    }
+
+    @Test(arguments: [TerminalEvent.attached, .detached])
+    func tabThatIsNotOnTheRelayRecordsNothingAboutAView(event: TerminalEvent) {
+        var workspace = makeWorkspace()
+
+        expect(.terminal(tabID(2), event), on: &workspace)
+    }
+
+    /// What a tab's terminal has for a view is not kept between launches, so it asks
+    /// for no save.
+    @Test(arguments: [TerminalEvent.attached, .detached])
+    func viewThatComesOrGoesAsksForNoSave(event: TerminalEvent) {
+        var state = makeState(config: Self.relayed)
+
+        state.workspaces[0].tabs[0].relay = TabRelay()
+        state.layoutPhase = .loaded
+
+        let effects = workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1), event), in: 1))
+
+        #expect(effects.isEmpty)
+    }
+
     // MARK: The selected tab
 
     @Test func selectedTabIsDetachedOnlyWhileItIsOnTheRelayWithoutAView() {
