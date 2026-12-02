@@ -80,7 +80,7 @@ struct RelayScreenQuestionsTests {
         let (window, answers) = read(question)
 
         #expect(answers == answer)
-        #expect(window.isEmpty)
+        #expect(window == "\u{1B}\\")
     }
 
     /// The answer names the SwiftTerm commit, which changes with each update.
@@ -88,7 +88,7 @@ struct RelayScreenQuestionsTests {
         let (window, answers) = read("\u{1B}[>q")
 
         #expect(answers.hasPrefix("\u{1B}P>|SwiftTerm"))
-        #expect(window.isEmpty)
+        #expect(window == "\u{1B}\\")
     }
 
     @Test(arguments: [

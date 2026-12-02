@@ -34,6 +34,13 @@ struct RelaySplitterTests {
         return pieces
     }
 
+    /// Splits bytes that are no text, in one go.
+    private func split(bytes: [UInt8]) -> [RelayPiece] {
+        var splitter = RelaySplitter()
+
+        return splitter.split(bytes[...])
+    }
+
     private func output(_ text: String) -> RelayPiece {
         .output(Array(text.utf8))
     }
@@ -187,15 +194,65 @@ struct RelaySplitterTests {
         #expect(pieces == [output("\u{1B}[3\u{1B}[c"), question("\u{1B}[c")])
     }
 
-    @Test(arguments: ["\u{1B}[6\u{18}n", "\u{1B}]11;?\u{18}\u{07}", "\u{1B}P+q544e\u{1A}\u{1B}\\"])
+    /// `SUB` cancels any sequence, and `CAN` a command.
+    @Test(arguments: ["\u{1B}[6\u{1A}n", "\u{1B}]11;?\u{18}\u{07}", "\u{1B}]11;?\u{1A}\u{07}", "\u{1B}P+q544e\u{1A}\u{1B}\\"])
     func cancelledSequenceAsksNothing(text: String) {
         #expect(split(text) == [output(text)])
     }
 
     @Test func questionAfterACancelledSequenceIsFound() {
-        let pieces = split("\u{1B}[6\u{18}\u{1B}[c")
+        let pieces = split("\u{1B}[6\u{1A}\u{1B}[c")
 
-        #expect(pieces == [output("\u{1B}[6\u{18}"), question("\u{1B}[c")])
+        #expect(pieces == [output("\u{1B}[6\u{1A}"), question("\u{1B}[c")])
+    }
+
+    // MARK: Bytes that are no part of a sequence
+
+    /// A terminal carries out a control character in a control sequence where it
+    /// stands, and reads on: `CAN` does not cancel it. Kept from the window with the
+    /// question, a line feed would be lost.
+    @Test(arguments: ["\u{1B}[6\u{18}n", "\u{1B}[6\nn", "\u{1B}[6\u{7F}n", "\u{1B}(\rB"])
+    func sequenceWithAControlCharacterInItAsksNothing(text: String) {
+        #expect(split(text) == [output(text)])
+    }
+
+    @Test func sequenceAfterOneWithAControlCharacterInItAsksNothing() {
+        let pieces = split("\u{1B}[6\u{18}n\u{1B}[c\u{1B}[c")
+
+        #expect(pieces == [output("\u{1B}[6\u{18}n\u{1B}[c"), question("\u{1B}[c")])
+    }
+
+    /// In a device control string a control character is a byte like any other.
+    @Test func controlCharacterInAControlStringIsPartOfIt() {
+        let text = "\u{1B}P+q54\u{18}4e\u{1B}\\"
+
+        #expect(split(text) == [question(text)])
+    }
+
+    /// 0x9C is `ST` as one byte, which ends a string. Nothing after it is kept back.
+    @Test(arguments: [Array("\u{1B}]11;?".utf8), Array("\u{1B}P+q544e".utf8)])
+    func stringThatAnEightBitTerminatorEndsIsHandedOnAtOnce(start: [UInt8]) {
+        let bytes = start + [0x9C] + Array("after".utf8)
+
+        #expect(split(bytes: bytes) == [.output(bytes)])
+    }
+
+    /// The middle byte of `✓` is 0x9C as well.
+    @Test func titleWithACharacterThatHoldsTheTerminatorByteIsHandedOn() {
+        let text = "\u{1B}]2;✓ done\u{07}"
+
+        #expect(splitBytewise(text) == [output(text)])
+    }
+
+    @Test func textInACommandMayBeOfAnyLanguage() {
+        let text = "\u{1B}]2;café\u{07}\u{1B}[c"
+
+        #expect(splitBytewise(text) == [output("\u{1B}]2;café\u{07}"), question("\u{1B}[c")])
+    }
+
+    @Test(arguments: [[0x1B, 0x5B, 0x36, 0x9B, 0x63], [0x1B, 0x5B, 0xC3, 0xA9, 0x63], [0x1B, 0x90, 0x63]] as [[UInt8]])
+    func sequenceWithAnEightBitByteInItAsksNothing(bytes: [UInt8]) {
+        #expect(split(bytes: bytes) == [.output(bytes)])
     }
 
     // MARK: Sequences that are not followed to their end

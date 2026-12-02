@@ -28,6 +28,9 @@ struct RelayScreenTests {
         return colors
     }
 
+    /// What the window gets where a question was answered: `ST`, which does nothing.
+    private static let kept = "\u{1B}\\"
+
     /// A screen of 100 columns and 33 rows that was told `facts`.
     private func screen() -> RelayScreen {
         let screen = RelayScreen(cols: 100, rows: 33)
@@ -70,9 +73,21 @@ struct RelayScreenTests {
 
         let (window, answers) = bytewise ? readBytewise(input, on: screen) : read(input, on: screen)
 
-        #expect(window == "hi \u{1B}[31mred\u{1B}[0m \(unknown)\u{1B}]2;title\u{07} end")
+        #expect(window == "hi \u{1B}[31mred\u{1B}[0m \(Self.kept)\(Self.kept)\(Self.kept)\(unknown)\u{1B}]2;title\u{07} end")
         #expect(answers.hasPrefix("\u{1B}[?65;"))
         #expect(answers.hasSuffix("c\u{1B}]11;rgb:0000/0000/0000\u{1B}\\\u{1B}[1;8R"))
+    }
+
+    /// The window's terminal reads text in runs. Without something where the question
+    /// was, the bytes on its two sides would be one run there and two for a terminal
+    /// that read everything: here the two halves of an `é`, which must stay halves.
+    @Test func textOnTheTwoSidesOfAnAnsweredQuestionStaysApart() {
+        let screen = screen()
+        let bytes = [0xC3] + Array("\u{1B}[5n".utf8) + [0xA9]
+        let (window, answers) = screen.read(bytes[...])
+
+        #expect(window == [0xC3, 0x1B, 0x5C, 0xA9])
+        #expect(answers == Array("\u{1B}[0n".utf8))
     }
 
     @Test func textGoesOnToTheWindowAsItIs() {
@@ -86,7 +101,7 @@ struct RelayScreenTests {
         let screen = screen()
 
         #expect(read("ab\u{1B}[6", on: screen) == ("ab", ""))
-        #expect(read("n", on: screen) == ("", "\u{1B}[1;3R"))
+        #expect(read("n", on: screen) == (Self.kept, "\u{1B}[1;3R"))
     }
 
     // MARK: Sequences that are cut short
@@ -99,17 +114,18 @@ struct RelayScreenTests {
         let text = "\u{1B}]11;?\u{1B}[5n"
 
         #expect(read(text, on: screen) == (text, ""))
-        #expect(read("\u{1B}[5n", on: screen) == ("", "\u{1B}[0n"))
+        #expect(read("\u{1B}[5n", on: screen) == (Self.kept, "\u{1B}[0n"))
     }
 
-    /// SwiftTerm drops a sequence that `CAN` cancels, so nobody answers it, and the
-    /// window gets it as it is.
+    /// A command that `CAN` cancels is not read by any terminal (`SwiftTermParserTests`),
+    /// and a control sequence with a `CAN` in it is read by both, so the window's
+    /// terminal answers that one. Either goes on to the window as it is.
     @Test(arguments: ["\u{1B}]11;?\u{18}", "\u{1B}[5\u{18}n"])
-    func cancelledQuestionIsNotAnswered(text: String) {
-        let (window, answers) = read(text, on: screen())
+    func sequenceWithACancelInItGoesOnToTheWindow(text: String) {
+        let screen = screen()
 
-        #expect(window == text)
-        #expect(answers.isEmpty)
+        #expect(read(text, on: screen) == (text, ""))
+        #expect(read("\u{1B}[m\u{1B}[5n", on: screen) == ("\u{1B}[m" + Self.kept, "\u{1B}[0n"))
     }
 
     // MARK: Answers no question was kept back for
@@ -123,7 +139,7 @@ struct RelayScreenTests {
 
         screen.resize(cols: 120, rows: 40)
 
-        #expect(read("\u{1B}[5n", on: screen) == ("", "\u{1B}[0n"))
+        #expect(read("\u{1B}[5n", on: screen) == (Self.kept, "\u{1B}[0n"))
     }
 
     /// The window's terminal says whether it has the keyboard focus when a program
@@ -138,7 +154,7 @@ struct RelayScreenTests {
         let image = "\u{1B}_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\u{1B}\\"
         let (window, answers) = read(image + "\u{1B}[5n", on: screen())
 
-        #expect(window == image)
+        #expect(window == image + Self.kept)
         #expect(answers == "\u{1B}[0n")
     }
 
@@ -149,7 +165,7 @@ struct RelayScreenTests {
 
         screen.show(Array("message".utf8))
 
-        #expect(read("\u{1B}[6n", on: screen) == ("", "\u{1B}[1;8R"))
+        #expect(read("\u{1B}[6n", on: screen) == (Self.kept, "\u{1B}[1;8R"))
     }
 
     @Test func textOfTheAppLeavesASequenceThatIsStillArrivingWhole() {
@@ -159,7 +175,7 @@ struct RelayScreenTests {
 
         screen.show(Array("x".utf8))
 
-        #expect(read("n", on: screen) == ("", "\u{1B}[1;2R"))
+        #expect(read("n", on: screen) == (Self.kept, "\u{1B}[1;2R"))
     }
 
     // MARK: What the window knows
@@ -209,6 +225,6 @@ struct RelayScreenTests {
         screen.clearProgramStatus()
         screen.shellExited()
 
-        #expect(read("\u{1B}[5n", on: screen) == ("", "\u{1B}[0n"))
+        #expect(read("\u{1B}[5n", on: screen) == (Self.kept, "\u{1B}[0n"))
     }
 }

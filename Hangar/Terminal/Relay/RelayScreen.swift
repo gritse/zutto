@@ -14,6 +14,11 @@ import SwiftTerm
 /// on to the window, which may have one. herdr-core's relay does the same (`relay.rs` at
 /// `d214843`).
 ///
+/// Where a question was left out, the window gets `ST`, which no terminal does anything
+/// with outside a string. Without it the text before the question and the text after
+/// it would reach the window's terminal as one run, and a terminal can read one run
+/// differently from two: half a character on each side becomes a whole one.
+///
 /// An answer counts only when it is to a question that was then kept from the window.
 /// What the terminal sends back for anything else, such as the size it reports once a
 /// program turned such reports on, is dropped: the window got the same bytes, its
@@ -29,6 +34,9 @@ nonisolated final class RelayScreen {
     private let host = RelayScreenHost()
 
     private var splitter = RelaySplitter()
+
+    /// `ST`, which stands in the window's output where a question was answered.
+    static let stringTerminator: [UInt8] = [0x1B, 0x5C]
 
     /// A terminal of the size a window's terminal has before it is laid out.
     init(cols: Int = TerminalOptions.default.cols, rows: Int = TerminalOptions.default.rows) {
@@ -68,6 +76,7 @@ nonisolated final class RelayScreen {
                 if answer.isEmpty {
                     window.append(contentsOf: bytes)
                 } else {
+                    window.append(contentsOf: Self.stringTerminator)
                     answers.append(contentsOf: answer)
                 }
             }

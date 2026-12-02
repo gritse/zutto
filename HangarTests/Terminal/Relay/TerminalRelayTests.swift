@@ -21,16 +21,16 @@ struct TerminalRelayTests {
 
         let (output, answers) = await relay.take(.shellPrinted(Array("a".utf8) + Self.statusQuestion + Array("b".utf8)))
 
-        #expect(output == .shellPrinted(Array("ab".utf8)))
+        #expect(output == .shellPrinted(Array("a\u{1B}\\b".utf8)))
         #expect(answers == Self.statusAnswer)
     }
 
-    @Test func outputThatWasOnlyAQuestionStillTellsThatTheShellPrinted() async {
+    @Test func outputThatWasOnlyAQuestionLeavesItsPlaceholder() async {
         let relay = TerminalRelay()
 
         let (output, answers) = await relay.take(.shellPrinted(Self.statusQuestion))
 
-        #expect(output == .shellPrinted([]))
+        #expect(output == .shellPrinted(Array("\u{1B}\\".utf8)))
         #expect(answers == Self.statusAnswer)
     }
 
@@ -111,7 +111,7 @@ struct TerminalRelayTests {
             window += bytes
         }
 
-        let expected = (1...lines).map { "line \($0)\r\n" }.joined()
+        let expected = (1...lines).map { "line \($0)\r\n\u{1B}\\" }.joined()
 
         #expect(String(decoding: window, as: UTF8.self) == expected)
         #expect(shown.withLock { $0.last } == .shellExited(code: 0))

@@ -823,9 +823,6 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
   then for its device attributes gets the two answers in the wrong order, and takes it
   that images do not work. The headless terminal answers the second at once, and the
   window's terminal the first a moment later.
-- With `experimental-relay`, a question sent with an 8-bit control byte (`0x9b` in place
-  of `ESC [`) is answered by the window's terminal, not by the headless one. Nothing on
-  screen differs.
 - A program cannot choose the pointer with OSC 22, as it can in Ghostty. The pointer is an
   arrow while the program reads the mouse and the I-beam otherwise.
 - Trackpad scrolling matches Ghostty on a Retina display. On a display that is not
