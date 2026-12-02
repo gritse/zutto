@@ -23,9 +23,10 @@ import SwiftTerm
 /// The view is told nothing about the shell, and the session nothing about the view.
 /// So the shell does not need the view: without one it runs on, and the session keeps
 /// what it prints. A view can be taken away, and a fresh one attached, which the
-/// session paints: that, and how a view is wired, is in `RelayedShell+View.swift`. What
-/// is done with each output of the session is in `RelayedShell+Outputs.swift`. What
-/// those two files read and set here is not private for that reason alone.
+/// session paints: that is in `RelayedShell+Attach.swift`, and how a view is wired in
+/// `RelayedShell+View.swift`. What is done with each output of the session is in
+/// `RelayedShell+Outputs.swift`. What those files read and set here is not private for
+/// that reason alone.
 ///
 /// Only this holds the session. The view and the task that reads the session's outputs
 /// do not, so that a view that lives on after its tab, as the last one that had the
