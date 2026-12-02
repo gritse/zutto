@@ -639,6 +639,73 @@ a release build) makes Hangar ask again.
 | Y-8  | Put `theme = Dracula` into Hangar's config with no `themes` folder, press ⇧⌘,. Then add a file `themes/Dracula` with another background and press ⇧⌘, again. | First the theme that comes with the app, then your own file of the same name. |
 | Y-9  | Give Ghostty a config in both places, `~/.config/ghostty/config` and `~/Library/Application Support/com.mitchellh.ghostty/config`, one of them with a `config-file` line. Copy. | Hangar's config has the lines of both, in that order, and those of the included file after the file that names it. No `config-file` line is left. |
 
+## Relay (experimental)
+
+With `experimental-relay = true` in the config, a new tab's shell runs behind the relay
+(#77): Hangar holds the shell's pty itself, a headless terminal inside the app reads the
+output first and answers the questions programs ask the terminal, and the window's
+terminal gets what is left to show. A tab on the relay has to work as any other tab
+does, so most cases here repeat a case from another section in such a tab.
+
+Before you start:
+
+- Add the line to the config and launch, unless a case says otherwise. The setting is
+  read for each new tab: a tab keeps the way it was opened with.
+- Nothing in the window tells a tab on the relay from another. The log does: each such
+  tab writes "runs behind the relay" when it opens (Console, subsystem
+  `com.secfolder.Hangar`, category `Terminal`).
+- "Ask" means: run `printf '<question>'; sleep 1; cat -v`, press Return after a second,
+  then ⌃D. The line `cat -v` prints then is what a program got back from the terminal,
+  with `^[` for Escape. The same text one line above is the terminal's echo of it. An
+  answer that came twice shows twice in each line.
+- Cases that say "as without the relay" are compared with a tab opened without the
+  setting: open one first, add the line, press ⇧⌘, and open a second tab (X-29).
+
+| ID   | Steps                                                                                   | Expected                                                                                   |
+|------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| X-1  | Do a fresh launch with the setting on. Check the log and the shell count.               | The window of L-1, with a shell prompt. The log has one "runs behind the relay" line. The shell count is 1. |
+| X-2  | Type `echo hi` without clicking anywhere first, and press Return. Then repeat E-1 to E-3. | The text goes into the terminal and `hi` is printed. ⌘⌫, ⌘←, ⌘→, ⌥← and ⌥→ edit the line as in E-1 to E-3. |
+| X-3  | Run `ls -G /`, then `printf '\e[31mred\e[0m \e[1mbold\e[0m \e[38;2;0;200;0mgreen\e[0m 日本 👍\n'`. | Folders are coloured, and the line shows red, bold and green text, two wide characters and the emoji, as without the relay. |
+| X-4  | Copy two lines of text in another app. Paste them at the prompt with ⌘V. Then run `cat`, paste again, and press ⌃D. | At the prompt both lines are on the command line and nothing runs until Return: the shell was told a paste began and ended. In `cat` the two lines come out as they were copied. |
+| X-5  | Run `stty size`, resize the window, run it again. Then run `top` and resize the window. | The rows and columns follow the window each time. `top` redraws to the new size at once, with no stray lines. |
+| X-6  | Resize the window while tab 2 is selected, then switch to tab 1, a tab on the relay, and run `stty size`. | Tab 1 reports the new size, not the one it had when it was last on screen (S-14). |
+| X-7  | Ask `\e[c\e]11;?\a\e[6n`.                                                               | Three answers, each once: `^[[?65;…c`, `^[]11;rgb:…^[\` with the terminal's background colour, and `^[[1;1R` or another cursor position. |
+| X-8  | Ask `\e_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\e\\\e[?2048h\e[?2048l`.                         | Two answers, each once: `^[_Gi=31;OK^[\` and `^[[48;` followed by the rows, the columns and the size in pixels. The window's terminal gives these two. |
+| X-9  | Ask `\e[16t\e[18t\e[14t`, then run `stty size`.                                         | `^[[6;H;Wt`, `^[[8;R;Ct` and `^[[4;P;Qt`, each once. R and C are what `stty size` prints, P is R times H, and Q is C times W. |
+| X-10 | Ask `\e[?u\e[?2026$p\e[>q\eP+q544e\e\\`.                                                | Four answers, each once: `^[[?0u`, `^[[?2026;2$y`, `^[P>\|SwiftTerm…^[\` and `^[P1+r544E=…^[\`. |
+| X-11 | Run `seq 1 500 \| less`. Scroll with the keys and with the wheel, then press `q`.        | `less` takes the whole terminal and scrolls. After `q` the screen from before is back, with the prompt under the command. |
+| X-12 | Run `vim`, type a few lines, move with the arrow keys, then `:q!`. Press ⌘K while it is open. | `vim` draws and takes the keys. ⌘K changes nothing while it is open (E-13). After `:q!` the screen from before is back. |
+| X-13 | Repeat M-1, M-3 and M-4. In the same `cat -v`, also click in the terminal.              | The wheel reports of M-1, a report `^[[<0;…M` and `^[[<0;…m` for the click, and the pointer of M-3 and M-4. |
+| X-14 | Run `printf '\e]2;MT title\a'; sleep 5`.                                                | The tab shows "MT title" during the sleep, and so does the window's title (S-11, G-27). |
+| X-15 | With two tabs, run `sleep 3; printf '\e]7501;state=working:app=test\a'; sleep 5; printf '\e]7501;state=clear\a'` in one. | Three seconds in, the tab gets a blue dot that pulses, and the workspace's icon the same dot. Five seconds later both are gone. |
+| X-16 | Repeat T-46 up to the sound, without the drag: `sleep 3; printf '\e]7501;state=blocked:app=test\a'; sleep 120`, and select the other tab at once. Then press ⌃C in the tab and Return at its prompt. | An orange dot on the tab, on the workspace's icon, a "1" on the row, and the sound. The Return at the prompt takes them away within a second (A-9). |
+| X-17 | Run `claude` in a tab. Give it a slow task. Then type `/exit`.                          | A-1, A-7 and A-2: a gray ring within a second and the Claude logo on the workspace, blue and pulsing while it works, and both gone at `/exit`. The headless terminal told Claude Code that the terminal takes its status. |
+| X-18 | In `claude`, type a line and press ⇧↩, type a second line, paste a few lines, scroll the conversation with the wheel, and send a prompt. | As without the relay: ⇧↩ makes a new line and does not send, the paste arrives whole, the wheel scrolls the conversation, and the colours are the same. |
+| X-19 | Repeat A-10 and A-12: a task that asks in tab 1, with tab 2 selected.                   | The orange dot, the "1" and the sound when Claude asks; blue once the command is allowed; green when it is done. |
+| X-20 | Repeat A-42: give Claude a prompt, wait a few seconds, quit, launch.                    | The tab comes back with one prompt, and `claude --resume` with the id is entered at it by itself, once, and not on top of anything the shell printed. |
+| X-21 | Repeat F-1 to F-7 in a tab on the relay.                                                | The same counts, the same match selected and scrolled into view, and the same keys.        |
+| X-22 | `cd /tmp` and press Return. Press ⌘T. Then `cd` into another folder in one tab, quit, launch. | The tab's label reads `/private/tmp` within a second (G-3). The new tab starts there (N-1). After the launch each tab is in the folder it was left in (D-1). |
+| X-23 | Open three tabs in two workspaces. Quit, launch, and visit every tab.                   | Every tab is back with one clean prompt at the full width (P-1, P-12). The log has a "runs behind the relay" line for each, and the shell count is 3. |
+| X-24 | Run `sleep 300` in a tab and press ⌘W. Click "Cancel", press ⌘W again and click "Close". Check the shell count and `pgrep -l sleep`. | The alert names `sleep` (K-2). After "Close" the shell count is down by 1 and that `sleep` is gone. |
+| X-25 | Run `sleep 300` in one workspace and `top` in another. Press ⌘Q, then click "Quit".     | The alert names both (K-19). After "Quit" no shell of the app is left (S-10).              |
+| X-26 | With two tabs, type `exit` in one. Then repeat K-22.                                    | The tab closes and its neighbour has the keyboard (S-5). In K-22 the new tab stays open and reads that the shell ended right after it started, with exit code 3. |
+| X-27 | Repeat E-10, E-11 and E-12.                                                             | ⌘K clears the screen and the scrollback, the prompt comes back at the top with a half-typed command still on it, and nothing is typed into a running program. |
+| X-28 | In tab 1 run `sleep 5; echo done`. Switch to tab 2 at once, wait 10 seconds, switch back. | "done" is printed (S-3).                                                                  |
+| X-29 | Launch without the setting. In the tab, run `sleep 600`. Add the line, press ⇧⌘, and press ⌘T. Remove the line, press ⇧⌘, and press ⌘T again. | Tab 1 keeps running its `sleep`. Only tab 2 writes "runs behind the relay" to the log. All three tabs take typing and print as usual. |
+| X-30 | Run `seq 1 1000000`. Then run `yes` and press ⌃C after a few seconds. Watch Hangar's memory in Activity Monitor meanwhile. | `seq` ends with `1000000` at the bottom. `yes` stops within a second of ⌃C. The window stays responsive, and the memory does not keep growing while `yes` runs. |
+| X-31 | Run `head -c 300000 /dev/urandom`, then type `reset` and press Return, even if the prompt looks broken. Then ask `\e[c`. | After `reset` the prompt is clean and takes typing. The question gets one answer. |
+| X-32 | Ask `\e]11;?\a\e]10;?\a`. Switch the system between light and dark appearance, with a theme for each or with no theme, and ask again. | The terminal takes the colours of the new appearance (C-1), and the answers change with it: each time they are the background and the foreground that are on screen. |
+| X-33 | Add `background = #102030` and `palette = 1=#cc0000` to the config, press ⇧⌘,. Ask `\e]11;?\a\e]4;1;?\a`. | The terminal turns dark blue. The answers are `rgb:1010/2020/3030` and `rgb:cccc/0000/0000`. Remove the lines afterwards. |
+| X-34 | Ask `\e[16t`. Change `font-size` in the config, press ⇧⌘,. Ask again, and run `stty size`. | The terminal takes the new size (G-12). The second answer has the new height and width of a cell, and `stty size` the new rows and columns. |
+| X-35 | Ask `\e]12;?\a`. Then run `printf '\e]12;#ff8800\a'` and ask again.                     | First the foreground colour, then `rgb:ffff/8888/0000`, as without the relay.              |
+| X-36 | Run `printf '\e[?1004h'; cat -v`. Switch to another app and back. Press ⌃C and run `printf '\e[?1004l'`. | `^[[O` when Hangar loses the focus and `^[[I` when it has it again, each once. One of the two may also show right at the start. |
+| X-37 | Run `printf '\e]52;c;%s\a' "$(printf hello \| base64)"`, then `pbpaste`. Then ask `\e]52;c;?\a`. | `pbpaste` prints `hello`. The question is answered as without the relay.                |
+| X-38 | Repeat E-7 and C-5 in a tab on the relay.                                               | The key from the config types its text, and each Option key does what `macos-option-as-alt` says. |
+| X-39 | On macOS 27, repeat T-47 with a tab on the relay.                                       | The moved tab keeps running, and its dot moves with it to the other workspace.             |
+| X-40 | Run `tmux`, split its window, run `ls -G` in a pane, and detach.                        | `tmux` starts without a delay, draws its panes and status line, and takes the keys, as without the relay. |
+| X-41 | Change the line to `experimental-relay = yes`, press ⇧⌘, and press ⌘T.                  | The new tab writes no relay line: the setting is off. The log names the line (category `Config`), as in G-15. |
+| X-42 | Remove the line and do a fresh launch. Repeat L-1 to L-3, S-11, S-13, K-2 and A-1, and ask `\e[c`. | No relay line in the log. Everything is as it was before the setting existed, and the question gets one answer. |
+
 ## Scratch folder
 
 With the environment variable `HANGAR_HOME` set to a folder, the app reads `config` and
@@ -752,6 +819,13 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
   the dots, on a tab and on the terminal icon, but no icon of its own.
 - The Claude logo is Anthropic's mark and is in the app for now: its guidelines have not
   been read yet (`Hangar/ClaudeCode/claude-logo-NOTICE.txt`).
+- With `experimental-relay`, a program that asks whether the terminal shows images and
+  then for its device attributes gets the two answers in the wrong order, and takes it
+  that images do not work. The headless terminal answers the second at once, and the
+  window's terminal the first a moment later.
+- With `experimental-relay`, a question sent with an 8-bit control byte (`0x9b` in place
+  of `ESC [`) is answered by the window's terminal, not by the headless one. Nothing on
+  screen differs.
 - A program cannot choose the pointer with OSC 22, as it can in Ghostty. The pointer is an
   arrow while the program reads the mouse and the I-beam otherwise.
 - Trackpad scrolling matches Ghostty on a Retina display. On a display that is not
@@ -792,3 +866,4 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 | 2026-11-30 | Ghostty settings and themes (Y-1 to Y-5, Y-7) | 6 of 6 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #48, with Ghostty 1.4.0 installed and a config written by hand. Y-2: font size 18, the padding and `My Light` showed at once. Y-3 with the system switched by AppleScript and back. Y-5: the app was also stopped once with the question still open; the next launch did not ask either. Y-7 with the template Ghostty had written in Application Support: it was no reason to ask, and is left out of a copy. Y-6, Y-8 and Y-9 were not run on screen; they have unit tests. |
 | 2026-11-30 | Importing Claude Code sessions (I-1 to I-4) | 4 of 4 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #64, with Claude Code 2.1.332 started in Ghostty 1.4.0 in `/tmp/hangar-demo/build` and given one prompt. The sheet listed that session ("build-cb", idle) and the session that ran the test itself ("hangar-28", busy), which was left unticked. I-2: the workspace took Claude Code's title as its name, and the earlier answer was on screen again. I-3: only "hangar-28" was listed. Ghostty and Hangar had to be started with a clean environment: started from a Claude Code session they inherit its variables, and Claude Code then runs as a child session that is not listed. I-5 to I-8 were not run on screen; they have unit tests. |
 | 2026-11-30 | S-17 | not run | — | Could not be run in the VM while fixing #67. With SIP off, macOS refuses to prompt for an app Apple did not sign: its log says "CS_PLATFORM_BINARY set but not AppleSigned; prompt policy is Deny", and a program asking for the microphone in a tab is denied without a prompt, before and after the fix. Checked instead in the built apps: Debug and Release both have the usage text in Info.plist and `com.apple.security.device.audio-input` in their signature, and Release has the hardened runtime. To be run on a real Mac. |
+| 2026-12-02 | Relay (experimental): X-1, X-7, X-8, X-42, in part | 4 of 4 | none | Run by Claude in the VM, scratch scheme, while doing #77, as a smoke check and not case by case. X-1: prompt, typing and `ls -G` colours, one shell, the log line. X-7 and X-8 in one question: five answers, each once, with `rgb:ffff/ffff/ffff` for the white background. X-42: without the line, a prompt, typing, one answer to `\e[c` and no log line. Before the cases were written, also seen once: `stty size` followed a resize (22 92, then 18 67), `exit` closed a second tab, and ⌘W on `sleep 300` named `sleep` and "Close" left no shell. Everything else in the section was not run. |
