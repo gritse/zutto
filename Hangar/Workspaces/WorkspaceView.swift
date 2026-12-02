@@ -6,7 +6,8 @@
 import SwiftUI
 
 /// The content of one workspace: its tab strip, the find bar of the selected tab while a
-/// search is open in it, and that tab's terminal below.
+/// search is open in it, and that tab's terminal below, or a note in its place while
+/// the tab is detached.
 struct WorkspaceView: View {
     let workspace: Workspace
 
@@ -53,6 +54,8 @@ struct WorkspaceView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if workspace.isSelectedTabDetached {
+                DetachedTabView(config: config)
             } else {
                 ShellView(terminal: terminal, config: config)
             }
@@ -94,6 +97,22 @@ struct WorkspaceView: View {
         workspace: .sample(tabs: [1], selected: 1),
         terminal: nil,
         config: Config(),
+        searchText: .constant(""),
+        send: { _ in }
+    )
+    .frame(width: 500, height: 300)
+}
+
+#Preview("Detached tab") {
+    var workspace = Workspace.sample(tabs: [1, 2], selected: 2)
+
+    workspace.tabs[1].relay = TabRelay(isDetached: true)
+
+    return WorkspaceView(
+        workspace: workspace,
+        terminal: nil,
+        config: Config(),
+        tabStrip: workspace.tabStripEntries(),
         searchText: .constant(""),
         send: { _ in }
     )
