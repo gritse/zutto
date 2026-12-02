@@ -129,6 +129,12 @@ nonisolated struct Config: Equatable, Sendable {
     /// there in any case, because that tab does not ask for attention then.
     var soundsInFocusedTab: Bool { bool("attention-sound-in-focused-tab") }
 
+    /// Whether a new tab's shell runs behind the relay: its output goes through a
+    /// headless terminal, which answers the questions programs ask, before it reaches
+    /// the window. Experimental, and off unless `experimental-relay = true`. A tab keeps
+    /// the way it was opened with, so the setting applies to tabs opened after it is read.
+    var usesRelay: Bool { bool("experimental-relay", default: false) }
+
     // MARK: Values that could not be read
 
     /// The settings with a value this version does not understand, as `key = value`. Each
@@ -171,10 +177,11 @@ nonisolated struct Config: Equatable, Sendable {
     }
 
     /// The settings that are on or off. All of them are on unless turned off, except
-    /// `metal-renderer`, `tab-numbering` and `window-show-toolbar`, which are off unless
-    /// turned on.
+    /// `experimental-relay`, `metal-renderer`, `tab-numbering` and `window-show-toolbar`,
+    /// which are off unless turned on.
     private static let switches = [
         "attention-sound-in-focused-tab",
+        "experimental-relay",
         "font-thicken",
         "metal-renderer",
         "tab-restore-claude-code-session",

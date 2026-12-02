@@ -239,6 +239,24 @@ struct ConfigTests {
         #expect(!Config(values: ["workspace-close-on-last-tab": ["false"]]).closesWorkspaceWithLastTab)
     }
 
+    // MARK: experimental-relay
+
+    @Test func tabsRunWithoutTheRelayWithoutAConfig() {
+        #expect(!Config().usesRelay)
+    }
+
+    @Test(arguments: [("true", true), ("True", true), ("false", false)])
+    func experimentalRelayIsRead(value: String, expected: Bool) {
+        #expect(Config(values: ["experimental-relay": [value]]).usesRelay == expected)
+    }
+
+    @Test func mistypedExperimentalRelayStaysOffAndIsReported() {
+        let config = Config(values: ["experimental-relay": ["yes"]])
+
+        #expect(!config.usesRelay)
+        #expect(config.unreadableSettings == ["experimental-relay = yes"])
+    }
+
     // MARK: Values that cannot be read
 
     @Test(arguments: ["flase", "no", "off", "0", "yes"])
@@ -250,6 +268,7 @@ struct ConfigTests {
     }
 
     @Test(arguments: [
+        "experimental-relay",
         "font-thicken",
         "metal-renderer",
         "tab-restore-claude-code-session",
