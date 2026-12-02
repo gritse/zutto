@@ -36,6 +36,13 @@ nonisolated extension Config {
 
     var fontThicken: Bool { bool("font-thicken") }
 
+    // MARK: Drawing
+
+    /// Whether the terminal draws with SwiftTerm's Metal renderer, which puts the glyphs in
+    /// a texture and draws the cells on the GPU, instead of with Core Graphics. SwiftTerm
+    /// calls it experimental, so it is off unless `metal-renderer = true`.
+    var usesMetalRenderer: Bool { bool("metal-renderer", default: false) }
+
     // MARK: Colors
 
     var background: NSColor { color("background") ?? .textBackgroundColor }

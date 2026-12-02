@@ -596,6 +596,7 @@ again. Remove the line afterwards.
 | C-3 | Quit the app. Rename `~/.config/hangar` to `~/.config/hangar.off`, launch.                    | The app runs with default font and colors, and 2 points of space around the terminal's text. Rename the folder back afterwards. |
 | C-4 | Set `font-family` to a name that is not installed, switch the system appearance.              | Terminals fall back to the system monospaced font.                                           |
 | C-5 | With `macos-option-as-alt = left`: type some words, press left Option+B. Then press right Option+B. | Left Option+B moves the cursor back a word. Right Option+B types the character your keyboard layout gives. |
+| C-6 | Add `metal-renderer = true`, press ⇧⌘,. Run `ls -la` and `top`, select text, switch tabs and workspaces, resize the window, drag a tab to another workspace. Then remove the line and press ⇧⌘, again. | Every terminal, including tabs that were not on screen, draws with Metal: same font, colors, cursor and selection as before. Nothing goes blank after a switch or a move. Without the line, terminals draw with Core Graphics again. |
 
 ## Importing Claude Code sessions
 

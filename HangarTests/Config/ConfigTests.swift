@@ -198,6 +198,24 @@ struct ConfigTests {
         #expect(config.unreadableSettings == ["window-show-toolbar = yes"])
     }
 
+    // MARK: metal-renderer
+
+    @Test func terminalDrawsWithoutMetalWithoutAConfig() {
+        #expect(!Config().usesMetalRenderer)
+    }
+
+    @Test(arguments: [("true", true), ("True", true), ("false", false)])
+    func metalRendererIsRead(value: String, expected: Bool) {
+        #expect(Config(values: ["metal-renderer": [value]]).usesMetalRenderer == expected)
+    }
+
+    @Test func mistypedMetalRendererStaysOffAndIsReported() {
+        let config = Config(values: ["metal-renderer": ["on"]])
+
+        #expect(!config.usesMetalRenderer)
+        #expect(config.unreadableSettings == ["metal-renderer = on"])
+    }
+
     // MARK: Workspace title
 
     @Test func workspaceIsCalledAfterItsFirstTabUnlessToldOtherwise() {
@@ -233,6 +251,7 @@ struct ConfigTests {
 
     @Test(arguments: [
         "font-thicken",
+        "metal-renderer",
         "tab-restore-claude-code-session",
         "tab-restore-working-directory",
         "tab-inherit-working-directory",

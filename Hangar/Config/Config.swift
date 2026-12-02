@@ -171,10 +171,12 @@ nonisolated struct Config: Equatable, Sendable {
     }
 
     /// The settings that are on or off. All of them are on unless turned off, except
-    /// `tab-numbering` and `window-show-toolbar`, which are off unless turned on.
+    /// `metal-renderer`, `tab-numbering` and `window-show-toolbar`, which are off unless
+    /// turned on.
     private static let switches = [
         "attention-sound-in-focused-tab",
         "font-thicken",
+        "metal-renderer",
         "tab-restore-claude-code-session",
         "tab-restore-working-directory",
         "tab-inherit-working-directory",
