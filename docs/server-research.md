@@ -6,6 +6,7 @@ How Hangar could move its shells into a server process: one that keeps running w
 
 - **Written on 2026-11-27 against Hangar at `d0d0ced`.** "Hangar today" means that commit.
 - **Extended on 2026-11-28** with §9–§12: cheaper paths than the full server, what a tmux test showed, dtach, and the server's language. The goal agreed then: **remote Claude sessions that survive closing Hangar.**
+- **Changed on 2026-12-02:** the server is built in steps, starting inside the app ("The plan in steps"). "The plan in short" and the decisions below describe where the steps could end, not what is built first.
 - **The tmux findings in §10 were tested** locally in Hangar and on throwaway tmux servers (tmux 3.8, Claude Code 2.1.332). Nothing else in this file was run.
 - **Nothing was built or run**: not the herdr projects, not SwiftTerm, not Hangar. The three herdr repos were cloned and only read. Points that depend on running code are marked **Check first**.
 - **Of herdr-core, only the parts about viewers, the holder, queries, resume and machines were read.** Its CLI, templates and agent messaging were not.
@@ -30,6 +31,26 @@ Hangar.app ──(one local socket)──► hangard ──► hangar-holder ─
 - **The server, `hangard`**, runs one SwiftTerm `Terminal` per terminal. It answers terminal queries, keeps the screen for repaints, tracks processes, Claude sessions and status, stores the layout, and does the resume after a restart. It can be updated or crash without killing programs.
 - **The app** keeps a `TerminalView` per tab, fed with the bytes the server relays (option A, §5). It talks only to the local server. Remote machines are reached server to server.
 - **Option B**, frames drawn by `TerminalRenderView`, stays possible later (§6). The server barely changes between A and B.
+
+## The plan in steps
+
+Agreed on 2026-12-02. Instead of building the full server first, the relay is built in steps. Each changes one thing and is tested in the real app before the next.
+
+| Step | Milestone | What changes | Issues |
+|------|-----------|--------------|--------|
+| 1 | 0.3.1 | In the app, behind `experimental-relay`: a tab's output goes through a headless `Terminal` that answers questions, then to the window. The view is a `TerminalView` fed with bytes, and can be rebuilt from the headless terminal at any time | #77, #78, #76, #22 |
+| 2 | 0.4 | The PTY and the headless terminal move into `hangar-session`, one process per tab, which the app talks to over stdin and stdout. Only the transport changes | #59, #58 |
+| 3 | 0.4 | `hangar-session` is detached like a tmux session and listens on a Unix socket. Quitting leaves it running, and the app attaches again at launch | #57, #75, #61 |
+| 4 | 0.5 | The same over ssh: `ssh host hangar-session connect <socket>`. Process and Claude tracking run next to the shells | #16, #60, #62 |
+| 5 | later | One daemon per machine instead of a process per session, only if needed | #79 |
+
+What this changes from the plan above:
+
+- **No holder and no single server to begin with.** Each session is a process of its own, as with dtach (§11), so a crash ends one session. An update of the app leaves running sessions on the old executable until they end, so the protocol carries a version from step 2.
+- **The hard parts are tested first, without a process boundary:** answering questions and leaving them out of what the window gets (§3.2), the repaint (§5.1), and marking the window's replies (§4.2).
+- **Process tracking.** From step 2 the app no longer holds the PTY. The session process reports the shell's pid and its foreground process group, and the app inspects those pids as before. On a remote machine the tracking has to run next to the shells (step 4, §7).
+- **The protocol** is herdr-core's framing (§2.2, §3), with one window per session.
+- **Deferred to step 5:** decisions 3 (a holder), 4 (layout in the server) and 6 (several windows on one tab). Decision 8 is settled: neither tmux nor dtach, but Hangar's own session process, which is dtach plus a headless terminal.
 
 ## Decisions to make
 
@@ -203,7 +224,7 @@ With the server stripping answered queries (§3.2), few replies are left on the 
 
 ### 4.3 The fork
 
-- `hangar` branched from `main` at `282c3c3` (2026-11-06). It has 2 commits of its own (caret blink while typing, Ghostty-style wheel and pointer), and `main` is 55 commits ahead. Fork `main` matched upstream at `a480ce6`.
+- `hangar` branched from `main` at `282c3c3` (2026-11-06). It has 2 commits of its own (caret blink while typing, Ghostty-style wheel and pointer), and `main` is 55 commits ahead. Fork `main` matched upstream at `a480ce6`. **Since rebased:** on 2026-12-02 Hangar pins `6d86d9f`, upstream `main` at `0dfacba` (2026-12-01) plus the same 2 commits.
 - **Upstream pace:** about 60–80 commits a month since September (229 in August). Miguel de Icaza wrote 116 of about 160 commits since 2026-09-01. Releases: v1.20.0 (08-18), then 1.99.0–1.99.4 between 10-08 and 11-24. A 2.0 looks close, and the external-render APIs are under three weeks old.
 - **Upkeep:** rebase `hangar` on each 1.99.x tag, and try to upstream the 2 patches and the reply-delegate patch.
 - **`metal-ime-caret`** (`cd7fbd8`): fixes IME marked text and the candidate window drawing at (0,0) under Metal. `hangar` has the regression (`0e88ce9d`), but Hangar doesn't call `setUseMetal`.
