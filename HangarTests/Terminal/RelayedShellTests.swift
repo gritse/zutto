@@ -53,10 +53,13 @@ struct RelayedShellTests {
         #expect(session.calls.contains(.write(bytes("ls\r"))))
     }
 
-    @Test func whatTheAppTypesIsWrittenToTheSession() {
+    /// It takes the way of what is typed in the view, and so ends at the session.
+    @Test func whatTheAppTypesIsWrittenToTheSession() async {
         shell.type("claude --resume 1\r")
 
-        #expect(session.calls.last == .write(bytes("claude --resume 1\r")))
+        await waitUntil { session.calls.contains(.write(bytes("claude --resume 1\r"))) }
+
+        #expect(session.calls.contains(.write(bytes("claude --resume 1\r"))))
     }
 
     @Test func sizeIsToldOnceUntilItChanges() {
@@ -90,10 +93,11 @@ struct RelayedShellTests {
         #expect(session.calls.last == .show(bytes("message")))
     }
 
-    @Test func endingTheShellIsLeftToTheSession() {
+    /// The shell is ended before the window lets go of the session.
+    @Test func endingTheShellEndsItAndThenLetsGoOfTheSession() {
         shell.terminate()
 
-        #expect(session.calls.last == .terminate)
+        #expect(session.calls.suffix(2) == [.terminate, .close])
     }
 
     @Test func whatTheShellIsToTheSystemComesFromTheSession() {
@@ -196,18 +200,49 @@ struct RelayedShellTests {
 
     // MARK: A tab that is gone
 
-    @Test func closedTabClosesTheSessionAndWritesNothingMore() async throws {
+    @Test func closedTabTellsTheSessionNothingMore() async throws {
         shell.stopReporting()
 
-        #expect(session.calls.last == .close)
+        let told = session.calls
 
         terminal.send(txt: "late")
+        shell.type("late")
         terminal.onResize()
         terminal.onRestyle()
 
         try await Task.sleep(for: .milliseconds(100))
 
-        #expect(session.calls.last == .close)
+        #expect(session.calls == told)
+        #expect(!told.contains(.close))
+    }
+
+    /// A shell that still prints is not held back by a tab that is gone.
+    @Test func outputIsGivenBackAlsoWhenTheTabIsGone() async {
+        shell.stopReporting()
+        session.emit(.shellPrinted(bytes("late"), read: 4))
+
+        await waitUntil { session.calls.last == .giveBack(4) }
+
+        #expect(session.calls.last == .giveBack(4))
+    }
+
+    /// AppKit keeps the view that last had the keyboard. It must keep neither the
+    /// session nor, with it, the shell.
+    @Test func viewThatOutlivesItsShellDoesNotKeepTheSession() async {
+        let terminal = RelayedTerminalView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        weak var session: FakeRelaySession?
+
+        do {
+            let fake = FakeRelaySession()
+
+            session = fake
+            _ = RelayedShell(terminal: terminal, session: fake)
+        }
+
+        await waitUntil { session == nil }
+
+        #expect(session == nil)
+        #expect(terminal.window == nil)
     }
 
     @Test func nothingIsReportedOnceTheTabIsGone() async throws {

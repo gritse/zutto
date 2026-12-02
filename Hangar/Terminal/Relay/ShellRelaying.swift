@@ -55,6 +55,8 @@ protocol ShellRelaying: AnyObject {
     /// Ends the shell and what runs in it, as closing a terminal window does.
     func terminate()
 
-    /// The tab is gone: nothing more comes out, and `outputs` ends.
+    /// The window lets go of the session: nothing more comes out, and `outputs` ends.
+    /// It does not end the shell. Closing a tab is `terminate` and then `close`. Once a
+    /// session outlives the app (issue 57), quitting is `close` alone.
     func close()
 }

@@ -17,6 +17,10 @@ import SwiftTerm
 ///   given back what the view has shown.
 ///
 /// The view is told nothing about the shell, and the session nothing about the view.
+///
+/// Only this holds the session. The view and the task that reads the session's outputs
+/// do not, so that a view that lives on after its tab, as the last one that had the
+/// keyboard does, keeps neither the session nor its shell.
 final class RelayedShell: TabShell {
     var onTitle: (String) -> Void = { _ in }
     var onProgramStatus: ([TerminalProgramStatus]) -> Void = { _ in }
@@ -38,8 +42,8 @@ final class RelayedShell: TabShell {
         self.terminal = terminal
         self.session = session
 
-        terminal.onInput = { bytes in
-            session.write(bytes)
+        terminal.onInput = { [weak session] bytes in
+            session?.write(bytes)
         }
 
         terminal.onResize = { [weak self] in
@@ -60,8 +64,14 @@ final class RelayedShell: TabShell {
 
         // The task ends when the session's outputs do: when the tab is closed, or when
         // nothing holds the session any more.
-        Task { [weak self, outputs = session.outputs] in
+        Task { [weak self, weak session, outputs = session.outputs] in
             for await output in outputs {
+                // What the view was to show counts as shown also when nobody is left
+                // to show it, so that a shell that still prints is not held back.
+                if case .shellPrinted(_, let read) = output {
+                    session?.giveBack(read)
+                }
+
                 self?.deliver(output)
             }
         }
@@ -95,8 +105,10 @@ final class RelayedShell: TabShell {
         whenPrinted = handler
     }
 
+    /// The text takes the way of what is typed in the view, so the view's terminal
+    /// knows of it as it knows of a key: it ends in `onInput`, and so at the session.
     func type(_ text: String) {
-        session.write(Array(text.utf8)[...])
+        terminal.send(txt: text)
     }
 
     /// The text goes through the session like the shell's output, so the headless
@@ -122,23 +134,17 @@ final class RelayedShell: TabShell {
         terminal.onRestyle = {}
         terminal.onTitle = { _ in }
         terminal.onProgramStatus = { _ in }
-
-        session.close()
     }
 
+    /// The shell is ended first, and only then does the window let go of the session.
     func terminate() {
         session.terminate()
+        session.close()
     }
 
     // MARK: From the session
 
     private func deliver(_ output: RelayOutput) {
-        // What the view was to show counts as shown also when the tab is gone, so that
-        // a shell that still prints is not held back by it.
-        if case .shellPrinted(_, let read) = output {
-            session.giveBack(read)
-        }
-
         guard isReporting else {
             return
         }
