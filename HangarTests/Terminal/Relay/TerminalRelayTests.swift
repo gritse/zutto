@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import SwiftTerm
 import Synchronization
 import Testing
 @testable import Hangar
@@ -19,27 +20,27 @@ struct TerminalRelayTests {
     @Test func outputOfTheShellGoesOnWithoutTheQuestionThatWasAnswered() async {
         let relay = TerminalRelay()
 
-        let (output, answers) = await relay.take(.shellPrinted(Array("a".utf8) + Self.statusQuestion + Array("b".utf8)))
+        let (outputs, answers) = await relay.take(.shellPrinted(Array("a".utf8) + Self.statusQuestion + Array("b".utf8)))
 
-        #expect(output == .shellPrinted(Array("a\u{1B}\\b".utf8), read: 6))
+        #expect(outputs == [.shellPrinted(Array("a\u{1B}\\b".utf8), read: 6)])
         #expect(answers == Self.statusAnswer)
     }
 
     @Test func outputThatWasOnlyAQuestionLeavesItsPlaceholder() async {
         let relay = TerminalRelay()
 
-        let (output, answers) = await relay.take(.shellPrinted(Self.statusQuestion))
+        let (outputs, answers) = await relay.take(.shellPrinted(Self.statusQuestion))
 
-        #expect(output == .shellPrinted(Array("\u{1B}\\".utf8), read: 4))
+        #expect(outputs == [.shellPrinted(Array("\u{1B}\\".utf8), read: 4)])
         #expect(answers == Self.statusAnswer)
     }
 
     @Test func textOfTheAppGoesOnAsItIs() async {
         let relay = TerminalRelay()
 
-        let (output, answers) = await relay.take(.appPrinted(Self.statusQuestion))
+        let (outputs, answers) = await relay.take(.appPrinted(Self.statusQuestion))
 
-        #expect(output == .appPrinted(Self.statusQuestion))
+        #expect(outputs == [.appPrinted(Self.statusQuestion)])
         #expect(answers.isEmpty)
     }
 
@@ -49,7 +50,7 @@ struct TerminalRelayTests {
         let resized = await relay.take(.windowResized(TerminalSize(cols: 120, rows: 40, cellWidth: 0, cellHeight: 0)))
         let asked = await relay.take(.shellPrinted(Array("\u{1B}[18t".utf8)))
 
-        #expect(resized.output == nil)
+        #expect(resized.outputs.isEmpty)
         #expect(resized.answers.isEmpty)
         #expect(asked.answers == Array("\u{1B}[8;40;120t".utf8))
     }
@@ -57,28 +58,108 @@ struct TerminalRelayTests {
     @Test func statusThatIsDroppedIsHandedOnForTheWindowToDropIt() async {
         let relay = TerminalRelay()
 
-        let (output, answers) = await relay.take(.programStatusCleared)
+        let (outputs, answers) = await relay.take(.programStatusCleared)
 
-        #expect(output == .programStatusCleared)
+        #expect(outputs == [.programStatusCleared])
         #expect(answers.isEmpty)
     }
 
     @Test func shellThatCouldNotBeStartedGoesOnToTheWindowWithTheReason() async {
         let relay = TerminalRelay()
 
-        let (output, answers) = await relay.take(.shellFailedToStart("forkFailed(35)"))
+        let (outputs, answers) = await relay.take(.shellFailedToStart("forkFailed(35)"))
 
-        #expect(output == .shellFailedToStart("forkFailed(35)"))
+        #expect(outputs == [.shellFailedToStart("forkFailed(35)")])
         #expect(answers.isEmpty)
     }
 
     @Test func endOfTheShellGoesOnToTheWindow() async {
         let relay = TerminalRelay()
 
-        let (output, answers) = await relay.take(.shellExited(code: 3))
+        let (outputs, answers) = await relay.take(.shellExited(code: 3))
 
-        #expect(output == .shellExited(code: 3))
+        #expect(outputs == [.shellExited(code: 3)])
         #expect(answers.isEmpty)
+    }
+
+    // MARK: What the headless terminal learned
+
+    /// The window is told after it got the output the title was in. Of two titles in
+    /// one read it is told the last.
+    @Test func titleIsToldAfterTheOutputItWasSetIn() async {
+        let relay = TerminalRelay()
+        let printed = Array("\u{1B}]2;one\u{07}a\u{1B}]2;two\u{07}".utf8)
+
+        let (outputs, _) = await relay.take(.shellPrinted(printed))
+
+        #expect(outputs == [.shellPrinted(printed, read: printed.count), .titleChanged("two")])
+    }
+
+    @Test func titleIsToldOnceAndAgainWhenItIsSetAgain() async {
+        let relay = TerminalRelay()
+        let title = Array("\u{1B}]2;same\u{07}".utf8)
+
+        let first = await relay.take(.appPrinted(title))
+        let between = await relay.take(.appPrinted(Array("text".utf8)))
+        let second = await relay.take(.appPrinted(title))
+
+        #expect(first.outputs == [.appPrinted(title), .titleChanged("same")])
+        #expect(between.outputs == [.appPrinted(Array("text".utf8))])
+        #expect(second.outputs == [.appPrinted(title), .titleChanged("same")])
+    }
+
+    @Test func statusAProgramReportsIsToldAndAgainWhenItIsDropped() async throws {
+        let relay = TerminalRelay()
+        let report = Array("\u{1B}]7501;state=working:app=test\u{07}".utf8)
+
+        let reported = await relay.take(.shellPrinted(report))
+        let dropped = await relay.take(.programStatusCleared)
+
+        guard case .programStatusChanged(let records) = try #require(reported.outputs.last) else {
+            Issue.record("The status was to be told, but \(reported.outputs) came out")
+            return
+        }
+
+        #expect(reported.outputs.count == 2)
+        #expect(records.map(\.state) == [.working])
+        #expect(records.map(\.app) == ["test"])
+        #expect(dropped.outputs == [.programStatusCleared, .programStatusChanged([])])
+    }
+
+    /// A status that only a running program keeps up goes with the shell.
+    @Test func statusOfAProgramAtWorkIsDroppedWhenTheShellEnds() async {
+        let relay = TerminalRelay()
+
+        _ = await relay.take(.shellPrinted(Array("\u{1B}]7501;state=working:app=test\u{07}".utf8)))
+
+        let (outputs, _) = await relay.take(.shellExited(code: 0))
+
+        #expect(outputs == [.shellExited(code: 0), .programStatusChanged([])])
+    }
+
+    @Test func fullScreenProgramIsToldWhenItTakesTheTerminalAndWhenItGivesItBack() async {
+        let relay = TerminalRelay()
+        let enter = Array("\u{1B}[?1049h".utf8)
+        let leave = Array("\u{1B}[?1049l".utf8)
+
+        let entered = await relay.take(.shellPrinted(enter))
+        let drawn = await relay.take(.shellPrinted(Array("text".utf8)))
+        let left = await relay.take(.shellPrinted(leave))
+
+        #expect(entered.outputs == [.shellPrinted(enter, read: 8), .alternateScreenChanged(true)])
+        #expect(drawn.outputs == [.shellPrinted(Array("text".utf8), read: 4)])
+        #expect(left.outputs == [.shellPrinted(leave, read: 8), .alternateScreenChanged(false)])
+    }
+
+    /// A program that takes the terminal and gives it back in one read never had it,
+    /// as far as the window is told.
+    @Test func fullScreenProgramThatComesAndGoesInOneReadIsNotTold() async {
+        let relay = TerminalRelay()
+        let printed = Array("\u{1B}[?1049hx\u{1B}[?1049l".utf8)
+
+        let (outputs, _) = await relay.take(.shellPrinted(printed))
+
+        #expect(outputs == [.shellPrinted(printed, read: printed.count)])
     }
 
     // MARK: End to end

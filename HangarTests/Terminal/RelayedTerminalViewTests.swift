@@ -118,15 +118,15 @@ struct RelayedTerminalViewTests {
         #expect(restyles == 2)
     }
 
-    @Test func titleAndInputAreHandedOn() async {
+    @Test func whatIsTypedIsHandedOn() async {
         let view = view()
-        var titles: [String] = []
+        var input: [UInt8] = []
 
-        view.onTitle = { titles.append($0) }
-        view.feed(byteArray: Array("\u{1B}]2;hello\u{07}".utf8)[...])
+        view.onInput = { input += $0 }
+        view.send(txt: "ls\r")
 
-        await waitUntil { !titles.isEmpty }
+        await waitUntil { !input.isEmpty }
 
-        #expect(titles == ["hello"])
+        #expect(input == Array("ls\r".utf8))
     }
 }

@@ -30,13 +30,13 @@ actor TerminalRelay {
         emit: @Sendable (RelayOutput) -> Void
     ) async {
         for await input in inbox.inputs {
-            let (output, answers) = take(input)
+            let (outputs, answers) = take(input)
 
             if !answers.isEmpty {
                 answer(answers)
             }
 
-            if let output {
+            for output in outputs {
                 emit(output)
             }
         }
@@ -44,9 +44,25 @@ actor TerminalRelay {
 
     /// Takes one input.
     ///
-    /// - Returns: What the window gets of it, if anything, and what the headless
-    ///   terminal answered to the shell.
-    func take(_ input: RelayInput) -> (output: RelayOutput?, answers: [UInt8]) {
+    /// - Returns: What the window gets of it, in order, and what the headless terminal
+    ///   answered to the shell. What the terminal learned from the input, such as a
+    ///   title, comes after the input's own output.
+    func take(_ input: RelayInput) -> (outputs: [RelayOutput], answers: [UInt8]) {
+        let (output, answers) = pass(input)
+        var outputs: [RelayOutput] = []
+
+        if let output {
+            outputs.append(output)
+        }
+
+        return (outputs + screen.takeNews(), answers)
+    }
+
+    /// Hands one input to the headless terminal.
+    ///
+    /// - Returns: The input's own output for the window, if it has one, and what the
+    ///   headless terminal answered to the shell.
+    private func pass(_ input: RelayInput) -> (output: RelayOutput?, answers: [UInt8]) {
         switch input {
         case .shellPrinted(let bytes):
             let (window, answers) = screen.read(bytes[...])

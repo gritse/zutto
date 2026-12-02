@@ -3,7 +3,15 @@
 //  Hangar
 //
 
+import SwiftTerm
+
 /// What the relay hands the window, in order.
+///
+/// What the headless terminal learns from the output, the title, the status of programs
+/// and whether a full-screen program has the terminal, comes from here and not from the
+/// window's own terminal, which reads the same bytes: a tab may be without a window's
+/// terminal for a while, and is told all the same. herdr-core's holder reports the same
+/// three from its side (`viewers.rs` 180–234 at `d214843`).
 nonisolated enum RelayOutput: Equatable, Sendable {
     /// What the window shows of something the shell printed: all of it, with `ST` in
     /// place of each question the headless terminal answered.
@@ -26,4 +34,15 @@ nonisolated enum RelayOutput: Equatable, Sendable {
 
     /// The shell ended, and the window has shown everything it printed.
     case shellExited(code: Int32?)
+
+    /// A program gave the terminal this title. Of several titles set in what the shell
+    /// printed at once, this is the last.
+    case titleChanged(String)
+
+    /// What programs report about themselves with the status protocol, OSC 7501, is
+    /// this now. Empty once no program reports anything.
+    case programStatusChanged([TerminalProgramStatus])
+
+    /// A full-screen program took the terminal, on a screen of its own, or gave it back.
+    case alternateScreenChanged(Bool)
 }

@@ -29,6 +29,22 @@ struct RelayedShellTests {
         Array(text.utf8)
     }
 
+    /// The first line the view shows.
+    private var firstLine: String? {
+        terminal.terminalContentSnapshot(region: .all)?.rows.first?.text
+    }
+
+    /// The records a terminal makes of a report with the status protocol, as the
+    /// session side hands them on.
+    private func records(_ report: String) -> [TerminalProgramStatus] {
+        let host = RelayScreenHost()
+        let terminal = Terminal(delegate: host)
+
+        terminal.feed(text: "\u{1B}]7501;\(report)\u{07}")
+
+        return host.programStatus
+    }
+
     // MARK: To the session
 
     /// The shell's pty has to have the view's size from the start, and the headless
@@ -114,19 +130,17 @@ struct RelayedShellTests {
     // MARK: From the session
 
     @Test func outputOfTheShellIsShownAndGivenBack() async {
-        var titles: [String] = []
         var prints = 0
 
-        shell.onTitle = { titles.append($0) }
         shell.whenShellPrints { prints += 1 }
 
-        session.emit(.shellPrinted(bytes("\u{1B}]2;build\u{07}"), read: 14))
+        session.emit(.shellPrinted(bytes("build"), read: 5))
 
-        await waitUntil { !titles.isEmpty }
+        await waitUntil { prints == 1 }
 
-        #expect(titles == ["build"])
+        #expect(firstLine == "build")
         #expect(prints == 1)
-        #expect(session.calls.last == .giveBack(14))
+        #expect(session.calls.last == .giveBack(5))
     }
 
     /// The shell printed, though nothing of it is left for the window.
@@ -143,18 +157,59 @@ struct RelayedShellTests {
     }
 
     @Test func whatTheAppShowsIsNotTheShellPrinting() async {
-        var titles: [String] = []
         var prints = 0
 
-        shell.onTitle = { titles.append($0) }
         shell.whenShellPrints { prints += 1 }
 
-        session.emit(.appPrinted(bytes("\u{1B}]2;note\u{07}")))
+        session.emit(.appPrinted(bytes("note")))
+
+        await waitUntil { firstLine == "note" }
+
+        #expect(firstLine == "note")
+        #expect(prints == 0)
+    }
+
+    /// The session reads the output first, and tells what it learned from it. The view
+    /// reads the same bytes and says nothing, or the tab would be told twice.
+    @Test func titleIsTheOneTheSessionTellsAndNotWhatTheViewReads() async throws {
+        var titles: [String] = []
+
+        shell.onTitle = { titles.append($0) }
+
+        session.emit(.shellPrinted(bytes("\u{1B}]2;build\u{07}"), read: 14))
+
+        await waitUntil { session.calls.last == .giveBack(14) }
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(titles.isEmpty)
+
+        session.emit(.titleChanged("build"))
 
         await waitUntil { !titles.isEmpty }
 
-        #expect(titles == ["note"])
-        #expect(prints == 0)
+        #expect(titles == ["build"])
+    }
+
+    @Test func statusIsTheOneTheSessionTellsAndNotWhatTheViewReads() async throws {
+        var reports: [[TerminalProgramStatus]] = []
+        let working = records("state=working:app=test")
+
+        shell.onProgramStatus = { reports.append($0) }
+
+        session.emit(.shellPrinted(bytes("\u{1B}]7501;state=working:app=test\u{07}"), read: 31))
+
+        await waitUntil { session.calls.last == .giveBack(31) }
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(reports.isEmpty)
+        #expect(!shell.hasProgramStatus)
+
+        session.emit(.programStatusChanged(working))
+
+        await waitUntil { !reports.isEmpty }
+
+        #expect(reports == [working])
+        #expect(shell.hasProgramStatus)
     }
 
     /// The message is made here, in the person's language, and shown through the
@@ -194,6 +249,7 @@ struct RelayedShellTests {
     /// shell printed before.
     @Test func statusIsDroppedInTheViewWhenTheSessionHandsThatOn() async {
         session.emit(.shellPrinted(bytes("\u{1B}]7501;state=working:app=test\u{07}"), read: 31))
+        session.emit(.programStatusChanged(records("state=working:app=test")))
 
         await waitUntil { shell.hasProgramStatus }
 
@@ -201,22 +257,33 @@ struct RelayedShellTests {
 
         #expect(session.calls.last == .clearProgramStatus)
         #expect(shell.hasProgramStatus)
+        #expect(!terminal.programStatusRecords.isEmpty)
 
         session.emit(.programStatusCleared)
+        session.emit(.programStatusChanged([]))
 
         await waitUntil { !shell.hasProgramStatus }
 
         #expect(!shell.hasProgramStatus)
+        #expect(terminal.programStatusRecords.isEmpty)
     }
 
-    @Test func fullScreenProgramIsSeenInTheView() async {
+    /// Whether a full-screen program has the terminal is what the session says, so that
+    /// it is known also while the tab has no view.
+    @Test func fullScreenProgramIsToldByTheSession() async {
         #expect(!shell.isShowingAlternateScreen)
 
-        session.emit(.shellPrinted(bytes("\u{1B}[?1049h"), read: 8))
+        session.emit(.alternateScreenChanged(true))
 
         await waitUntil { shell.isShowingAlternateScreen }
 
         #expect(shell.isShowingAlternateScreen)
+
+        session.emit(.alternateScreenChanged(false))
+
+        await waitUntil { !shell.isShowingAlternateScreen }
+
+        #expect(!shell.isShowingAlternateScreen)
     }
 
     // MARK: A tab that is gone
@@ -271,7 +338,7 @@ struct RelayedShellTests {
 
         shell.onTitle = { titles.append($0) }
         shell.stopReporting()
-        session.emit(.shellPrinted(bytes("\u{1B}]2;late\u{07}"), read: 13))
+        session.emit(.titleChanged("late"))
 
         try await Task.sleep(for: .milliseconds(100))
 

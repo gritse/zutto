@@ -35,6 +35,9 @@ nonisolated final class RelayScreen {
 
     private var splitter = RelaySplitter()
 
+    /// Whether a full-screen program had the terminal when that was last told.
+    private var toldAlternateScreen = false
+
     /// `ST`, which stands in the window's output where a question was answered.
     static let stringTerminator: [UInt8] = [0x1B, 0x5C]
 
@@ -58,6 +61,37 @@ nonisolated final class RelayScreen {
     /// What programs report about themselves with the status protocol, OSC 7501.
     var programStatus: [TerminalProgramStatus] {
         host.programStatus
+    }
+
+    /// Whether a full-screen program has the terminal, on a screen of its own.
+    var isShowingAlternateScreen: Bool {
+        terminal.terminalLock.withLock {
+            terminal.isCurrentBufferAlternate
+        }
+    }
+
+    /// What the terminal learned since this was last asked, for the window to be told:
+    /// a title, what programs report about themselves, and whether a full-screen
+    /// program has the terminal. Empty when nothing of it is new.
+    func takeNews() -> [RelayOutput] {
+        var news: [RelayOutput] = []
+
+        if let title = host.takeNewTitle() {
+            news.append(.titleChanged(title))
+        }
+
+        if let records = host.takeNewProgramStatus() {
+            news.append(.programStatusChanged(records))
+        }
+
+        let isAlternate = isShowingAlternateScreen
+
+        if isAlternate != toldAlternateScreen {
+            toldAlternateScreen = isAlternate
+            news.append(.alternateScreenChanged(isAlternate))
+        }
+
+        return news
     }
 
     /// Reads the next bytes the shell printed.

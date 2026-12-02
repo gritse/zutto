@@ -24,6 +24,10 @@ nonisolated final class RelayScreenHost: TerminalDelegate {
     /// What programs report about themselves with the status protocol, OSC 7501.
     private(set) var programStatus: [TerminalProgramStatus] = []
 
+    /// Whether a title was given, or a status reported, since it was last taken.
+    private var hasNewTitle = false
+    private var hasNewProgramStatus = false
+
     /// Hands over what the terminal sent since the last time, and forgets it.
     func takeSent() -> [UInt8] {
         defer {
@@ -31,6 +35,26 @@ nonisolated final class RelayScreenHost: TerminalDelegate {
         }
 
         return sent
+    }
+
+    /// The title, if a program gave one since the last time. A title that was given
+    /// twice counts, also when it is the same.
+    func takeNewTitle() -> String? {
+        defer {
+            hasNewTitle = false
+        }
+
+        return hasNewTitle ? title : nil
+    }
+
+    /// What programs report about themselves, if that was reported or dropped since
+    /// the last time.
+    func takeNewProgramStatus() -> [TerminalProgramStatus]? {
+        defer {
+            hasNewProgramStatus = false
+        }
+
+        return hasNewProgramStatus ? programStatus : nil
     }
 
     func send(source: Terminal, data: ArraySlice<UInt8>) {
@@ -43,9 +67,11 @@ nonisolated final class RelayScreenHost: TerminalDelegate {
 
     func setTerminalTitle(source: Terminal, title: String) {
         self.title = title
+        hasNewTitle = true
     }
 
     func programStatusChanged(source: Terminal, records: [TerminalProgramStatus]) {
         programStatus = records
+        hasNewProgramStatus = true
     }
 }

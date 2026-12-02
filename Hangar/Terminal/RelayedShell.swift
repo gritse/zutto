@@ -16,6 +16,9 @@ import SwiftTerm
 ///   and its colors every time the view is styled.
 /// - What comes out of the session is fed to the view, in order, and the session is
 ///   given back what the view has shown.
+/// - What the terminal learns from the output, a title, the status of a program and
+///   whether a full-screen program has the terminal, is told by the session, which
+///   reads the output first, and not by the view.
 ///
 /// The view is told nothing about the shell, and the session nothing about the view.
 ///
@@ -38,6 +41,12 @@ final class RelayedShell: TabShell {
     /// The size the session was last told, so it is told only of a change.
     private var toldSize: TerminalSize?
 
+    /// What programs report about themselves, as the session last told it.
+    private var programStatus: [TerminalProgramStatus] = []
+
+    /// Whether a full-screen program has the terminal, as the session last told it.
+    private var isAlternateScreen = false
+
     /// - Parameter session: The session side. A test hands in a fake.
     init(terminal: RelayedTerminalView, session: any ShellRelaying = RelaySession()) {
         self.terminal = terminal
@@ -53,14 +62,6 @@ final class RelayedShell: TabShell {
 
         terminal.onRestyle = { [weak self] in
             self?.windowRestyled()
-        }
-
-        terminal.onTitle = { [weak self] title in
-            self?.onTitle(title)
-        }
-
-        terminal.onProgramStatus = { [weak self] records in
-            self?.onProgramStatus(records)
         }
 
         // The task ends when the session's outputs do: when the tab is closed, or when
@@ -87,11 +88,11 @@ final class RelayedShell: TabShell {
     }
 
     var isShowingAlternateScreen: Bool {
-        terminal.terminalInputStateSnapshot()?.isAlternateBuffer != false
+        isAlternateScreen
     }
 
     var hasProgramStatus: Bool {
-        !terminal.programStatusRecords.isEmpty
+        !programStatus.isEmpty
     }
 
     func start(executable: String, environment: [String], name: String, directory: String) {
@@ -133,8 +134,6 @@ final class RelayedShell: TabShell {
         terminal.onInput = { _ in }
         terminal.onResize = {}
         terminal.onRestyle = {}
-        terminal.onTitle = { _ in }
-        terminal.onProgramStatus = { _ in }
     }
 
     /// The shell is ended first, and only then does the window let go of the session.
@@ -175,6 +174,16 @@ final class RelayedShell: TabShell {
             terminal.endProgressReport()
 
             onExit(code)
+
+        case .titleChanged(let title):
+            onTitle(title)
+
+        case .programStatusChanged(let records):
+            programStatus = records
+            onProgramStatus(records)
+
+        case .alternateScreenChanged(let isAlternate):
+            isAlternateScreen = isAlternate
         }
     }
 
