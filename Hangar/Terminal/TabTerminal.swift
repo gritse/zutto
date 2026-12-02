@@ -1,0 +1,21 @@
+//
+//  TabTerminal.swift
+//  Hangar
+//
+
+import SwiftTerm
+
+/// The terminal view of a tab, whichever way its shell runs: what the app adds to
+/// SwiftTerm's view. The window, the tab's session and the key monitor work with this,
+/// and do not ask which view it is.
+protocol TabTerminal: TerminalView {
+    /// The settings the view is styled with. Setting other ones restyles it.
+    var config: Config? { get set }
+
+    /// Called when a key is pressed in the terminal that types something. A key with
+    /// Command is a menu command, and is not reported.
+    var keyPressed: () -> Void { get set }
+
+    /// Called when Return is pressed in the terminal: a command may have been entered.
+    var returnPressed: () -> Void { get set }
+}

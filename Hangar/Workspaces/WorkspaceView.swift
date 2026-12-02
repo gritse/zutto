@@ -11,7 +11,7 @@ struct WorkspaceView: View {
     let workspace: Workspace
 
     /// The terminal of the selected tab, while its session is running.
-    let terminal: HangarTerminalView?
+    let terminal: (any TabTerminal)?
 
     let config: Config
 

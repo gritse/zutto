@@ -11,7 +11,7 @@ import SwiftTerm
 extension TerminalSession {
     /// The name of a process the shell is running, or `nil` when the shell is idle.
     var runningProcess: String? {
-        guard let process = terminal.process, process.running else {
+        guard let process = shell.process, process.running else {
             return nil
         }
 
@@ -20,7 +20,7 @@ extension TerminalSession {
 
     /// The program in the terminal's foreground, or `nil` when the shell sits at its prompt.
     var foregroundProgram: RunningProgram? {
-        guard let process = terminal.process, process.running else {
+        guard let process = shell.process, process.running else {
             return nil
         }
 
@@ -30,7 +30,7 @@ extension TerminalSession {
     /// The directory the shell is in, or `nil` when that is not known, for example
     /// because the shell has not started yet.
     var currentDirectory: String? {
-        guard let process = terminal.process, process.running else {
+        guard let process = shell.process, process.running else {
             return nil
         }
 
@@ -39,13 +39,13 @@ extension TerminalSession {
 
     /// Whether the shell was started and has not ended.
     private var isShellRunning: Bool {
-        terminal.process?.running ?? false
+        shell.process?.running ?? false
     }
 
     /// Whether the shell runs and has the terminal's foreground: it sits at its prompt
     /// and takes what is typed.
     private var isShellAtPrompt: Bool {
-        guard let process = terminal.process, process.running else {
+        guard let process = shell.process, process.running else {
             return false
         }
 
@@ -55,7 +55,7 @@ extension TerminalSession {
     /// Clears the screen and the scrollback. A shell that sits idle at its prompt draws
     /// the prompt again; a full-screen program is left as it is.
     func clear() {
-        guard let process = terminal.process, process.running else {
+        guard let process = shell.process, process.running else {
             return
         }
 
@@ -66,7 +66,7 @@ extension TerminalSession {
         }
 
         // Erase the screen, erase the scrollback, and put the cursor at the top.
-        terminal.feed(text: "\u{1B}[2J\u{1B}[3J\u{1B}[H")
+        shell.show("\u{1B}[2J\u{1B}[3J\u{1B}[H")
 
         // The prompt was erased with the rest. An idle shell draws it again when it is
         // sent a form feed, which is Ctrl+L. A running program would get the form feed
@@ -79,11 +79,8 @@ extension TerminalSession {
     /// Enters a command in the shell, as if it had been typed and Return pressed, once
     /// the shell shows its first prompt.
     func enter(_ command: String) {
-        // SwiftTerm calls this on the thread that reads the shell's output.
-        terminal.setProcessOutputHandler { [weak self] in
-            Task { @MainActor [weak self] in
-                self?.firstPrompt.shellPrinted()
-            }
+        shell.whenShellPrints { [weak self] in
+            self?.firstPrompt.shellPrinted()
         }
 
         firstPrompt.start { [weak self] in
@@ -99,7 +96,7 @@ extension TerminalSession {
     /// terminal, because it would go to that program. What the command was for is still
     /// with the tab, and is tried again at the next launch.
     private func enterNow(_ command: String) {
-        terminal.setProcessOutputHandler(nil)
+        shell.whenShellPrints(nil)
 
         guard !keyWasPressed, isShellAtPrompt else {
             return
@@ -119,7 +116,7 @@ extension TerminalSession {
 
         let advice = String(localized: "This tab stays open so that you can read what it printed. Close it when you are done.")
 
-        terminal.feed(text: "\r\n\(message)\r\n\(advice)\r\n")
+        shell.show("\r\n\(message)\r\n\(advice)\r\n")
     }
 
     /// Reports that a command was entered, a moment from now, with where the shell is
@@ -151,6 +148,6 @@ extension TerminalSession {
             return
         }
 
-        terminal.clearProgramStatus()
+        shell.clearProgramStatus()
     }
 }

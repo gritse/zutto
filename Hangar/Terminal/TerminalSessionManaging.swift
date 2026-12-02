@@ -71,5 +71,5 @@ protocol TerminalSessionManaging: AnyObject {
     func currentDirectory(in tab: WorkspaceTab.ID) -> String?
 
     /// The view showing the tab's terminal, while its session is running.
-    func terminal(for tab: WorkspaceTab.ID) -> HangarTerminalView?
+    func terminal(for tab: WorkspaceTab.ID) -> (any TabTerminal)?
 }

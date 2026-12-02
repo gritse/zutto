@@ -1,0 +1,84 @@
+//
+//  DirectShell.swift
+//  Hangar
+//
+
+import SwiftTerm
+
+/// The shell of a tab whose terminal view runs it itself: the view reads its output on
+/// a thread of SwiftTerm's, and answers every question programs ask.
+final class DirectShell: TabShell, LocalProcessTerminalViewDelegate {
+    private let terminal: HangarTerminalView
+
+    var onTitle: (String) -> Void = { _ in }
+    var onProgramStatus: ([TerminalProgramStatus]) -> Void = { _ in }
+    var onExit: (Int32?) -> Void = { _ in }
+
+    init(terminal: HangarTerminalView) {
+        self.terminal = terminal
+
+        terminal.processDelegate = self
+    }
+
+    var process: LocalProcess? {
+        terminal.process
+    }
+
+    func start(executable: String, environment: [String], name: String, directory: String) {
+        terminal.startProcess(
+            executable: executable,
+            environment: environment,
+            execName: name,
+            currentDirectory: directory
+        )
+    }
+
+    func whenShellPrints(_ handler: (@MainActor @Sendable () -> Void)?) {
+        guard let handler else {
+            terminal.setProcessOutputHandler(nil)
+            return
+        }
+
+        // SwiftTerm calls this on the thread that reads the shell's output.
+        terminal.setProcessOutputHandler {
+            Task { @MainActor in
+                handler()
+            }
+        }
+    }
+
+    func show(_ text: String) {
+        terminal.feed(text: text)
+    }
+
+    func clearProgramStatus() {
+        terminal.clearProgramStatus()
+    }
+
+    func stopReporting() {
+        terminal.processDelegate = nil
+        terminal.setProcessOutputHandler(nil)
+    }
+
+    func terminate() {
+        terminal.terminate()
+    }
+
+    // MARK: LocalProcessTerminalViewDelegate
+
+    func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
+
+    func setTerminalTitle(source: LocalProcessTerminalView, title: String) {
+        onTitle(title)
+    }
+
+    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
+
+    func programStatusChanged(source: TerminalView, records: [TerminalProgramStatus]) {
+        onProgramStatus(records)
+    }
+
+    func processTerminated(source: TerminalView, exitCode: Int32?) {
+        onExit(exitCode)
+    }
+}

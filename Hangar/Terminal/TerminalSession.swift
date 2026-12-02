@@ -9,15 +9,20 @@ import SwiftTerm
 /// One tab's terminal and its login shell, with everything that is kept about them while
 /// the tab is open. Ending the session ends all of it.
 ///
-/// What the terminal tells is in `TerminalSession+Delegate.swift`, and what is asked of
-/// the running shell in `TerminalSession+Shell.swift`.
+/// How the shell runs, and how its output reaches the view, is behind `TabShell`.
+///
+/// What the shell and the terminal tell is in `TerminalSession+Reports.swift`, and what
+/// is asked of the running shell in `TerminalSession+Shell.swift`.
 final class TerminalSession {
     /// The tab the session belongs to, which it reports with. It changes when the tab
     /// moves to another workspace.
     private(set) var tab: WorkspaceTab.ID
 
     /// The view that shows the terminal. It stays alive here while its tab is off screen.
-    let terminal = HangarTerminalView(frame: .zero)
+    let terminal: any TabTerminal
+
+    /// The tab's shell, and the way its output reaches the terminal.
+    let shell: any TabShell
 
     /// Receives what the terminal reports: a new title, a shell that exited.
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
@@ -43,8 +48,13 @@ final class TerminalSession {
     init(tab: WorkspaceTab.ID, config: Config) {
         self.tab = tab
 
+        let terminal = HangarTerminalView(frame: .zero)
+
+        self.terminal = terminal
+        shell = DirectShell(terminal: terminal)
+
         terminal.config = config
-        terminal.processDelegate = self
+        listenToShell()
 
         terminal.keyPressed = { [weak self] in
             self?.keyWasPressed = true
@@ -95,11 +105,11 @@ final class TerminalSession {
         shellStartedAt = .now
 
         // A leading dash in argv[0] makes the shell run as a login shell.
-        terminal.startProcess(
+        self.shell.start(
             executable: shell,
             environment: environment,
-            execName: "-" + (shell as NSString).lastPathComponent,
-            currentDirectory: directory
+            name: "-" + (shell as NSString).lastPathComponent,
+            directory: directory
         )
     }
 
@@ -109,8 +119,7 @@ final class TerminalSession {
         hasEnded = true
 
         // The tab is already gone from the state, so its terminal must not report back.
-        terminal.processDelegate = nil
-        terminal.setProcessOutputHandler(nil)
+        shell.stopReporting()
         firstPrompt.cancel()
         afterReturn.cancel(tab)
 
@@ -118,7 +127,7 @@ final class TerminalSession {
         let hadFocus = window?.firstResponder === terminal
 
         hangUp()
-        terminal.terminate()
+        shell.terminate()
         terminal.updateUiClosed()
         terminal.removeFromSuperview()
 
@@ -160,7 +169,7 @@ final class TerminalSession {
     /// is later than the close whenever something still holds the view, as AppKit held
     /// the last focused one (see `end`).
     private func hangUp() {
-        guard let process = terminal.process, process.running else {
+        guard let process = shell.process, process.running else {
             return
         }
 

@@ -8,7 +8,7 @@ import SwiftUI
 /// The terminal area of a tab: the terminal on the configured background, with the
 /// configured padding around it. Without a terminal it shows just the background.
 struct ShellView: View {
-    let terminal: HangarTerminalView?
+    let terminal: (any TabTerminal)?
     let config: Config
 
     var body: some View {

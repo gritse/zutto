@@ -5,7 +5,7 @@ struct HangarApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
 
     init() {
-        HangarTerminalView.installKeyMonitor()
+        TerminalKeyMonitor.install()
     }
 
     var body: some Scene {

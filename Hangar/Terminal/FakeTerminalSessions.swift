@@ -120,7 +120,7 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         directories[tab]
     }
 
-    func terminal(for tab: WorkspaceTab.ID) -> HangarTerminalView? {
+    func terminal(for tab: WorkspaceTab.ID) -> (any TabTerminal)? {
         nil
     }
 }

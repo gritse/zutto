@@ -99,7 +99,7 @@ final class TerminalSessions: TerminalSessionManaging {
         sessions[tab]?.currentDirectory
     }
 
-    func terminal(for tab: WorkspaceTab.ID) -> HangarTerminalView? {
+    func terminal(for tab: WorkspaceTab.ID) -> (any TabTerminal)? {
         sessions[tab]?.terminal
     }
 }
