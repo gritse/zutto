@@ -17,9 +17,16 @@
 /// - an operating system command, `OSC`, with a `?` in it
 /// - a device control string, `DCS`, that starts with `$q` or `+q`
 ///
-/// Where a sequence ends follows SwiftTerm's parser, so that the splitter and the
-/// terminal agree on what one sequence is: `ESC`, `CAN` and `SUB` end a string as well
-/// as `BEL` and `ST`, and they cut a control sequence short.
+/// Where a sequence ends follows SwiftTerm's parser (`EscapeSequenceParser.swift`
+/// 1646–1672 at `6d86d9f`): `BEL` and `ST` end a string, `ESC` cuts any sequence short
+/// and starts the next, and `CAN` and `SUB` cancel one.
+///
+/// A question is given to a terminal alone, and is kept from the window when it was
+/// answered. That is only right where the terminal is between sequences. After a
+/// sequence that was cut short, the next one is what takes a terminal out of the first,
+/// and a window that did not get it would stay inside. So a sequence is a question only
+/// when the one before it ended as it should. After one that was cut short, or handed
+/// on unexamined, the next goes on with the rest, whatever it is.
 nonisolated struct RelaySplitter {
     /// A control sequence longer than this is not a question.
     static let longestControlSequence = 64
@@ -30,19 +37,27 @@ nonisolated struct RelaySplitter {
     /// An escape sequence that is still arriving. It starts with `ESC`.
     private var held: [UInt8] = []
 
+    /// Whether a terminal that read everything handed on so far is sure to be between
+    /// sequences.
+    private var isBetweenSequences = true
+
     /// What became of the sequence that is kept back, after one more byte.
     private enum Verdict {
         /// It is still arriving.
         case pending
 
-        /// It is whole, or too long to be a question, and asks nothing.
+        /// It is whole and asks nothing.
         case passes
 
         /// It is whole and may be a question.
         case asks
 
-        /// It ended before its last bytes, which start the next sequence.
-        case endedBefore(last: Int, asks: Bool)
+        /// It is handed on without its end in sight: it is too long to be a question,
+        /// or a kind of string that is not followed. A terminal may be anywhere in it.
+        case abandoned
+
+        /// An `ESC` cut it short. Its last bytes, this many, start the next sequence.
+        case cutShort(next: Int)
     }
 
     /// Splits the next bytes of the output.
@@ -89,36 +104,43 @@ nonisolated struct RelaySplitter {
 
         case .passes:
             run.append(contentsOf: held)
-            held.removeAll(keepingCapacity: true)
+            isBetweenSequences = true
 
         case .asks:
-            ask(held[...], &pieces, &run)
-            held.removeAll(keepingCapacity: true)
-
-        case .endedBefore(let last, let asks):
-            let ended = held.dropLast(last)
-            let next = Array(held.suffix(last))
-
-            if asks {
-                ask(ended, &pieces, &run)
+            if isBetweenSequences {
+                ask(&pieces, &run)
             } else {
-                run.append(contentsOf: ended)
+                run.append(contentsOf: held)
             }
 
-            held = next
+            isBetweenSequences = true
+
+        case .abandoned:
+            run.append(contentsOf: held)
+            isBetweenSequences = false
+
+        case .cutShort(let next):
+            run.append(contentsOf: held.dropLast(next))
+            held.removeFirst(held.count - next)
+            isBetweenSequences = false
 
             // What started may be whole already, as `ESC c` is.
             settle(&pieces, &run)
+
+            return
         }
+
+        held.removeAll(keepingCapacity: true)
     }
 
-    private func ask(_ sequence: ArraySlice<UInt8>, _ pieces: inout [RelayPiece], _ run: inout [UInt8]) {
+    /// Hands on the sequence that is kept back as a question, after the bytes before it.
+    private func ask(_ pieces: inout [RelayPiece], _ run: inout [UInt8]) {
         if !run.isEmpty {
             pieces.append(.output(run))
             run.removeAll(keepingCapacity: true)
         }
 
-        pieces.append(.question(Array(sequence)))
+        pieces.append(.question(held))
     }
 
     // MARK: Judging the sequence that is kept back
@@ -129,9 +151,6 @@ nonisolated struct RelaySplitter {
         }
 
         switch held[1] {
-        case Self.escape:
-            return .endedBefore(last: 1, asks: false)
-
         case UInt8(ascii: "["):
             return controlSequenceVerdict(last: last)
 
@@ -139,61 +158,86 @@ nonisolated struct RelaySplitter {
             return stringVerdict(last: last)
 
         default:
-            // A two-byte sequence, such as `ESC 7`, or the start of a string that no
-            // question comes in: `ESC _`, which opens an image.
-            return .passes
+            return escapeVerdict(last: last)
         }
     }
 
+    /// `CSI`: parameters, then a final byte.
     private func controlSequenceVerdict(last: UInt8) -> Verdict {
         guard held.count > 2 else {
             return .pending
         }
 
-        if Self.finalBytes.contains(last) {
-            return Self.askingFinalBytes.contains(last) ? .asks : .passes
+        if Self.controlSequenceFinals.contains(last) {
+            return Self.askingFinals.contains(last) ? .asks : .passes
         }
 
         if last == Self.escape {
-            return .endedBefore(last: 1, asks: false)
+            return .cutShort(next: 1)
         }
 
         if Self.cancels.contains(last) {
             return .passes
         }
 
-        return held.count > Self.longestControlSequence ? .passes : .pending
+        return held.count > Self.longestControlSequence ? .abandoned : .pending
     }
 
+    /// `OSC` and `DCS`: a body, then `ST`, or `BEL` for an `OSC`.
     private func stringVerdict(last: UInt8) -> Verdict {
-        let body = held[2...]
-
-        // `ESC` ends a string. With `\` it is the string's terminator, `ST`. With
-        // anything else it starts the next sequence.
+        // An `ESC` in a string is the first byte of `ST` when `\` follows. With anything
+        // else it cut the string short.
         if held.count > 3, held[held.count - 2] == Self.escape {
             guard last == UInt8(ascii: "\\") else {
-                return .endedBefore(last: 2, asks: asks(body.dropLast(2)))
+                return .cutShort(next: 2)
             }
 
-            return asks(body) ? .asks : .passes
+            return isRequest ? .asks : .passes
         }
 
         if last == Self.escape {
             return .pending
         }
 
-        let isCommand = held[1] == UInt8(ascii: "]")
-
-        if Self.cancels.contains(last) || (isCommand && last == Self.bell) {
-            return asks(body) ? .asks : .passes
+        if Self.cancels.contains(last) {
+            return .passes
         }
 
-        return held.count > Self.longestString ? .passes : .pending
+        // `BEL` ends a command, and is a byte like any other in a device control string.
+        if last == Self.bell, held[1] == UInt8(ascii: "]") {
+            return isRequest ? .asks : .passes
+        }
+
+        return held.count > Self.longestString ? .abandoned : .pending
     }
 
-    /// Whether a string that is whole may be a question: its body, after `ESC ]` or
-    /// `ESC P`.
-    private func asks(_ body: ArraySlice<UInt8>) -> Bool {
+    /// Any other sequence: intermediate bytes, if any, then a final byte.
+    private func escapeVerdict(last: UInt8) -> Verdict {
+        if last == Self.escape {
+            return .cutShort(next: 1)
+        }
+
+        // `ESC _`, `ESC ^` and `ESC X` open strings that no question comes in, such as
+        // an image. They are not followed to their end.
+        if held.count == 2, Self.unfollowedStrings.contains(last) {
+            return .abandoned
+        }
+
+        if Self.escapeFinals.contains(last) || Self.cancels.contains(last) {
+            return .passes
+        }
+
+        guard Self.intermediates.contains(last) else {
+            return .abandoned
+        }
+
+        return held.count > Self.longestControlSequence ? .abandoned : .pending
+    }
+
+    /// Whether the string that is kept back, which is whole, may be a question.
+    private var isRequest: Bool {
+        let body = held[2...]
+
         guard held[1] == UInt8(ascii: "]") else {
             return body.starts(with: Self.settingRequest) || body.starts(with: Self.capabilityRequest)
         }
@@ -206,14 +250,24 @@ nonisolated struct RelaySplitter {
     private static let escape: UInt8 = 0x1B
     private static let bell: UInt8 = 0x07
 
-    /// `CAN` and `SUB`, which end any sequence where they stand.
+    /// `CAN` and `SUB`, which cancel any sequence where they stand.
     private static let cancels: Set<UInt8> = [0x18, 0x1A]
 
     /// The bytes a control sequence ends in.
-    private static let finalBytes: ClosedRange<UInt8> = 0x40...0x7E
+    private static let controlSequenceFinals: ClosedRange<UInt8> = 0x40...0x7E
 
     /// The final bytes of the control sequences that may be questions.
-    private static let askingFinalBytes = Set("cnpqtu".utf8)
+    private static let askingFinals = Set("cnpqtu".utf8)
+
+    /// The bytes that may stand between `ESC` and the final byte of a sequence that is
+    /// neither a control sequence nor a string, as `(` does in `ESC ( B`.
+    private static let intermediates: ClosedRange<UInt8> = 0x20...0x2F
+
+    /// The bytes such a sequence ends in.
+    private static let escapeFinals: ClosedRange<UInt8> = 0x30...0x7E
+
+    /// What follows `ESC` to open a string that is not followed: `APC`, `PM` and `SOS`.
+    private static let unfollowedStrings = Set("_^X".utf8)
 
     /// How a `DCS` that asks for a setting starts: DECRQSS.
     private static let settingRequest = Array("$q".utf8)

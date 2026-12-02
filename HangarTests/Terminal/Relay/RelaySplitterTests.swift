@@ -169,34 +169,63 @@ struct RelaySplitterTests {
 
     // MARK: Sequences that are cut short
 
-    @Test func escapeEndsACommandAndStartsTheNextSequence() {
-        let pieces = split("\u{1B}]11;?\u{1B}[c")
-
-        #expect(pieces == [question("\u{1B}]11;?"), question("\u{1B}[c")])
+    /// The second sequence is what takes a terminal out of the first, so it goes on
+    /// with it, to every terminal, also when it looks like a question.
+    @Test(arguments: [
+        "\u{1B}]11;?\u{1B}[c",
+        "\u{1B}[3\u{1B}[c",
+        "\u{1B}\u{1B}[c",
+        "\u{1B}(\u{1B}[c",
+    ])
+    func sequenceThatCutsAnotherShortAsksNothing(text: String) {
+        #expect(split(text) == [output(text)])
     }
 
-    @Test func escapeCutsAControlSequenceShort() {
-        let pieces = split("\u{1B}[3\u{1B}[c")
+    @Test func questionAfterTheSequenceThatCutAnotherShortIsFoundAgain() {
+        let pieces = split("\u{1B}[3\u{1B}[c\u{1B}[c")
 
-        #expect(pieces == [output("\u{1B}[3"), question("\u{1B}[c")])
+        #expect(pieces == [output("\u{1B}[3\u{1B}[c"), question("\u{1B}[c")])
     }
 
-    @Test func secondEscapeStartsOver() {
-        let pieces = split("\u{1B}\u{1B}[c")
-
-        #expect(pieces == [output("\u{1B}"), question("\u{1B}[c")])
+    @Test(arguments: ["\u{1B}[6\u{18}n", "\u{1B}]11;?\u{18}\u{07}", "\u{1B}P+q544e\u{1A}\u{1B}\\"])
+    func cancelledSequenceAsksNothing(text: String) {
+        #expect(split(text) == [output(text)])
     }
 
-    @Test func cancelEndsAControlSequenceThatThenAsksNothing() {
-        let text = "\u{1B}[6\u{18}n"
+    @Test func questionAfterACancelledSequenceIsFound() {
+        let pieces = split("\u{1B}[6\u{18}\u{1B}[c")
+
+        #expect(pieces == [output("\u{1B}[6\u{18}"), question("\u{1B}[c")])
+    }
+
+    // MARK: Sequences that are not followed to their end
+
+    @Test func questionAfterACharacterSetIsFound() {
+        let pieces = split("\u{1B}(B\u{1B}[c")
+
+        #expect(pieces == [output("\u{1B}(B"), question("\u{1B}[c")])
+    }
+
+    @Test func questionAfterAnImageIsFound() {
+        let image = "\u{1B}_Gi=31,a=q;AAAA\u{1B}\\"
+
+        #expect(split(image + "\u{1B}[c") == [output(image), question("\u{1B}[c")])
+    }
+
+    /// Inside an image a terminal is in a string, which the question would end.
+    @Test func questionInsideAnImageAsksNothing() {
+        let text = "\u{1B}_Gi=31,a=q;AA\u{1B}[c"
 
         #expect(split(text) == [output(text)])
     }
 
-    @Test func cancelEndsACommand() {
-        let pieces = split("\u{1B}]11;?\u{18}x")
+    /// The long string was handed on before its end was seen. `BEL` ends it, but is not
+    /// looked for outside a sequence, so the next sequence goes on with the rest. The
+    /// one after it is a question again.
+    @Test func sequenceAfterALongStringThatBellEndsAsksNothing() {
+        let long = "\u{1B}]52;c;" + String(repeating: "A", count: 2000) + "\u{07}"
 
-        #expect(pieces == [question("\u{1B}]11;?\u{18}"), output("x")])
+        #expect(splitBytewise(long + "\u{1B}[c\u{1B}[c") == [output(long + "\u{1B}[c"), question("\u{1B}[c")])
     }
 
     // MARK: Nothing is lost

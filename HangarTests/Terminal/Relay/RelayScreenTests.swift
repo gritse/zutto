@@ -89,6 +89,29 @@ struct RelayScreenTests {
         #expect(read("n", on: screen) == ("", "\u{1B}[1;3R"))
     }
 
+    // MARK: Sequences that are cut short
+
+    /// SwiftTerm reads a command that `ESC` cuts short, and then the sequence the `ESC`
+    /// starts. The window's terminal has to get both to do the same, so both go on to
+    /// it and it answers. The next question is answered here again.
+    @Test func commandThatIsCutShortGoesOnToTheWindowWithWhatCutIt() {
+        let screen = screen()
+        let text = "\u{1B}]11;?\u{1B}[5n"
+
+        #expect(read(text, on: screen) == (text, ""))
+        #expect(read("\u{1B}[5n", on: screen) == ("", "\u{1B}[0n"))
+    }
+
+    /// SwiftTerm drops a sequence that `CAN` cancels, so nobody answers it, and the
+    /// window gets it as it is.
+    @Test(arguments: ["\u{1B}]11;?\u{18}", "\u{1B}[5\u{18}n"])
+    func cancelledQuestionIsNotAnswered(text: String) {
+        let (window, answers) = read(text, on: screen())
+
+        #expect(window == text)
+        #expect(answers.isEmpty)
+    }
+
     // MARK: Answers no question was kept back for
 
     /// A program that turns size reports on gets one at once, and one with each new
