@@ -80,15 +80,30 @@ struct RelayedShellTests {
 
     @Test func sizeIsToldOnceUntilItChanges() {
         terminal.onResize()
+
+        let told = session.calls.count
+
         terminal.onResize()
 
+        #expect(session.calls.count == told)
         #expect(session.calls.filter { $0 == .resize(terminal.terminalSize) }.count == 1)
 
         terminal.setFrameSize(CGSize(width: 400, height: 300))
         terminal.onResize()
 
         #expect(session.calls.last == .resize(terminal.terminalSize))
-        #expect(session.calls.filter { if case .resize = $0 { true } else { false } }.count == 2)
+        #expect(session.calls.count == told + 1)
+    }
+
+    /// A shell can start while its tab has no view to ask, so the session is given a
+    /// size as soon as there is a view, and not only when the shell starts.
+    @Test func sessionIsToldASizeBeforeAnythingElse() {
+        let terminal = RelayedTerminalView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        let session = FakeRelaySession()
+        let shell = RelayedShell(terminal: terminal, session: session)
+
+        #expect(session.calls == [.resize(terminal.terminalSize)])
+        #expect(shell.terminal === terminal)
     }
 
     /// The view takes its colors back each time it is styled, so the session has to be

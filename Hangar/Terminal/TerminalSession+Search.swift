@@ -17,7 +17,13 @@ extension TerminalSession {
     /// Searches for `text` and goes to a match.
     ///
     /// - Returns: Where that match is among all matches. No match is zero of zero.
+    ///   A tab without a terminal view has nothing to search: SwiftTerm searches in
+    ///   the view.
     func search(for text: String, isCaseSensitive: Bool, _ direction: SearchDirection) -> SearchMatches {
+        guard let terminal else {
+            return SearchMatches(index: 0, total: 0)
+        }
+
         let options = SearchOptions(caseSensitive: isCaseSensitive)
 
         switch direction {
@@ -40,11 +46,11 @@ extension TerminalSession {
 
     /// Forgets the search and takes the selection off its match.
     func clearSearch() {
-        terminal.clearSearch()
+        terminal?.clearSearch()
     }
 
     /// The text that is selected in the terminal, or `nil` when nothing is.
     var selectedText: String? {
-        terminal.getSelection()
+        terminal?.getSelection()
     }
 }

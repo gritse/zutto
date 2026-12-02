@@ -14,18 +14,28 @@ import SwiftTerm
 /// output passes a headless terminal on the way to the view. What differs between them
 /// is behind `TabShell`.
 ///
-/// What the shell and the terminal tell is in `TerminalSession+Reports.swift`, and what
-/// is asked of the running shell in `TerminalSession+Shell.swift`.
+/// What the shell and the terminal tell is in `TerminalSession+Reports.swift`, what is
+/// asked of the running shell in `TerminalSession+Shell.swift`, and what is done to the
+/// terminal view in `TerminalSession+View.swift`.
 final class TerminalSession {
     /// The tab the session belongs to, which it reports with. It changes when the tab
     /// moves to another workspace.
     private(set) var tab: WorkspaceTab.ID
 
-    /// The view that shows the terminal. It stays alive here while its tab is off screen.
-    let terminal: any TabTerminal
-
     /// The tab's shell, and the way its output reaches the terminal.
     let shell: any TabShell
+
+    /// The shell again, when it runs behind the relay: it holds the tab's terminal
+    /// view, which it can be without. `nil` for a tab whose view runs the shell.
+    let relayed: RelayedShell?
+
+    /// The view of a tab that runs its shell itself, which it has for as long as the
+    /// tab is open. `nil` for a tab behind the relay.
+    private let direct: HangarTerminalView?
+
+    /// The settings the terminal view is styled with, kept for the view that comes
+    /// next when a tab behind the relay gets a fresh one.
+    private(set) var config: Config
 
     /// Receives what the terminal reports: a new title, a shell that exited.
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
@@ -50,29 +60,48 @@ final class TerminalSession {
     /// Creating a session starts no shell: `start(in:)` does.
     init(tab: WorkspaceTab.ID, config: Config) {
         self.tab = tab
+        self.config = config
 
+        // The same setting, read from the same settings in the same action, says in
+        // the state whether the tab is on the relay (`addTab`).
         if config.usesRelay {
             let terminal = RelayedTerminalView(frame: .zero)
+            let relayed = RelayedShell(terminal: terminal)
 
-            self.terminal = terminal
-            shell = RelayedShell(terminal: terminal)
+            direct = nil
+            self.relayed = relayed
+            shell = relayed
         } else {
             let terminal = HangarTerminalView(frame: .zero)
 
-            self.terminal = terminal
+            direct = terminal
+            relayed = nil
             shell = DirectShell(terminal: terminal)
         }
 
-        terminal.config = config
+        if let terminal {
+            prepare(terminal)
+        }
+
         listenToShell()
+    }
 
-        terminal.keyPressed = { [weak self] in
-            self?.keyWasPressed = true
-        }
+    /// The view that shows the terminal. It stays alive here while its tab is off
+    /// screen. `nil` while a tab behind the relay has none.
+    var terminal: (any TabTerminal)? {
+        relayed?.terminal ?? direct
+    }
 
-        terminal.returnPressed = { [weak self] in
-            self?.reportCommandSoon()
-        }
+    /// Takes other settings: the view is styled with them, and so is a view that
+    /// comes later.
+    func apply(_ config: Config) {
+        self.config = config
+        terminal?.config = config
+    }
+
+    /// A key that types something was pressed in the terminal.
+    func noteKeyPressed() {
+        keyWasPressed = true
     }
 
     /// Starts the login shell.
@@ -133,19 +162,10 @@ final class TerminalSession {
         firstPrompt.cancel()
         afterReturn.cancel(tab)
 
-        let window = terminal.window
-        let hadFocus = window?.firstResponder === terminal
-
         shell.terminate()
-        terminal.updateUiClosed()
-        terminal.removeFromSuperview()
 
-        // AppKit keeps the view that last had keyboard focus until focus moves again, and
-        // that kept a closed terminal, with its shell, alive: after the last workspace was
-        // closed, no other terminal took focus. Focus is moved once more so AppKit lets the
-        // terminal go. A terminal that comes on screen next takes focus as usual.
-        if hadFocus {
-            window?.makeFirstResponder(nil)
+        if let terminal {
+            letGo(of: terminal)
         }
     }
 
@@ -163,8 +183,4 @@ final class TerminalSession {
         }
     }
 
-    /// Gives keyboard focus to the terminal, if it is on screen.
-    func focus() {
-        terminal.window?.makeFirstResponder(terminal)
-    }
 }

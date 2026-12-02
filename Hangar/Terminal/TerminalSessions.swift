@@ -57,7 +57,7 @@ final class TerminalSessions: TerminalSessionManaging {
 
     func apply(_ config: Config) {
         for session in sessions.values {
-            session.terminal.config = config
+            session.apply(config)
         }
     }
 

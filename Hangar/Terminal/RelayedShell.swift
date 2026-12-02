@@ -21,6 +21,8 @@ import SwiftTerm
 ///   reads the output first, and not by the view.
 ///
 /// The view is told nothing about the shell, and the session nothing about the view.
+/// So the shell does not need the view: without one it runs on, and the session keeps
+/// what it prints. How the view is wired to the session is in `RelayedShell+View.swift`.
 ///
 /// Only this holds the session. The view and the task that reads the session's outputs
 /// do not, so that a view that lives on after its tab, as the last one that had the
@@ -30,16 +32,20 @@ final class RelayedShell: TabShell {
     var onProgramStatus: ([TerminalProgramStatus]) -> Void = { _ in }
     var onExit: (Int32?) -> Void = { _ in }
 
-    private let terminal: RelayedTerminalView
-    private let session: any ShellRelaying
+    /// The tab's terminal view, or `nil` while the tab has none. Only the code that
+    /// wires a view, in `RelayedShell+View.swift`, sets it.
+    var terminal: RelayedTerminalView?
+
+    let session: any ShellRelaying
 
     private var whenPrinted: (@MainActor @Sendable () -> Void)?
 
     /// Whether the tab is still there to report to.
     private var isReporting = true
 
-    /// The size the session was last told, so it is told only of a change.
-    private var toldSize: TerminalSize?
+    /// The size the session was last told, so it is told only of a change. Set where
+    /// the session is told, in `RelayedShell+View.swift`.
+    var toldSize: TerminalSize?
 
     /// What programs report about themselves, as the session last told it.
     private var programStatus: [TerminalProgramStatus] = []
@@ -52,17 +58,11 @@ final class RelayedShell: TabShell {
         self.terminal = terminal
         self.session = session
 
-        terminal.onInput = { [weak session] bytes in
-            session?.write(bytes)
-        }
+        wire(terminal)
 
-        terminal.onResize = { [weak self] in
-            self?.windowResized()
-        }
-
-        terminal.onRestyle = { [weak self] in
-            self?.windowRestyled()
-        }
+        // The session has a size from the start, so that a shell that starts while the
+        // tab has no view does not start on a pty without one.
+        windowResized()
 
         // The task ends when the session's outputs do: when the tab is closed, or when
         // nothing holds the session any more.
@@ -109,7 +109,13 @@ final class RelayedShell: TabShell {
 
     /// The text takes the way of what is typed in the view, so the view's terminal
     /// knows of it as it knows of a key: it ends in `onInput`, and so at the session.
+    /// Without a view it is written to the session as it is.
     func type(_ text: String) {
+        guard let terminal else {
+            session.write(Array(text.utf8)[...])
+            return
+        }
+
         terminal.send(txt: text)
     }
 
@@ -131,9 +137,9 @@ final class RelayedShell: TabShell {
 
         // The view may live a little longer than the tab, as the last one that had the
         // keyboard does. It must not write to the shell any more, nor hold the session.
-        terminal.onInput = { _ in }
-        terminal.onResize = {}
-        terminal.onRestyle = {}
+        if let terminal {
+            unwire(terminal, keepingInput: false)
+        }
     }
 
     /// The shell is ended first, and only then does the window let go of the session.
@@ -158,7 +164,7 @@ final class RelayedShell: TabShell {
             feed(bytes)
 
         case .programStatusCleared:
-            terminal.clearProgramStatus()
+            terminal?.clearProgramStatus()
 
         case .shellFailedToStart(let reason):
             // The terminal says so, as SwiftTerm's own view does.
@@ -169,9 +175,9 @@ final class RelayedShell: TabShell {
         case .shellExited(let code):
             // What SwiftTerm's own view does when its shell ends: what only a running
             // program keeps up is dropped.
-            terminal.programStatusProcessExited()
-            terminal.resetMousePointerShapes()
-            terminal.endProgressReport()
+            terminal?.programStatusProcessExited()
+            terminal?.resetMousePointerShapes()
+            terminal?.endProgressReport()
 
             onExit(code)
 
@@ -187,36 +193,13 @@ final class RelayedShell: TabShell {
         }
     }
 
+    /// Shows bytes in the view. A tab without a view shows nothing: the session keeps
+    /// what was printed, for the view that comes next.
     private func feed(_ bytes: [UInt8]) {
-        guard !bytes.isEmpty else {
+        guard let terminal, !bytes.isEmpty else {
             return
         }
 
         terminal.feed(byteArray: bytes[...])
-    }
-
-    // MARK: To the session
-
-    /// Tells the session the size the view's terminal has now, if it is another one
-    /// than it was told.
-    private func windowResized() {
-        let size = terminal.terminalSize
-
-        guard size != toldSize else {
-            return
-        }
-
-        toldSize = size
-        session.resize(to: size)
-    }
-
-    /// Tells the session the colors the view was styled with. It is told every time,
-    /// because styling takes back whatever a program had set.
-    private func windowRestyled() {
-        guard let colors = terminal.windowColors else {
-            return
-        }
-
-        session.restyle(colors)
     }
 }

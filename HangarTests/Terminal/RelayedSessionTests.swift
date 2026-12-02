@@ -33,7 +33,7 @@ struct RelayedSessionTests {
     @Test func settingThatChangesLaterLeavesTheTabAsItWasOpened() {
         let session = TerminalSession(tab: tabID(1, 1), config: Config())
 
-        session.terminal.config = Self.relayed
+        session.apply(Self.relayed)
 
         #expect(session.terminal is HangarTerminalView)
     }
