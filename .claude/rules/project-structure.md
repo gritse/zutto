@@ -44,9 +44,15 @@ Hangar/
 │                   one tab, the tabs they asked to close, a tab as the strip shows it and
 │                   how a workspace's tabs become that, tab strip views, and what a dragged
 │                   tab carries, with its type and the drag-and-drop modifiers for it
-├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the wait for
-│                   a shell's first prompt, the events a terminal reports, the status a program
-│                   reports in it, the terminal view and its SwiftUI host
+├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the shell
+│                   of a tab (the protocol, the one its terminal view runs), the wait for a
+│                   shell's first prompt, the events a terminal reports, the status a program
+│                   reports in it, what a tab's terminal view is, the view that runs its shell,
+│                   how a view is styled, the key monitor, the SwiftUI host, and Relay/, a
+│                   tab's shell behind the relay: the splitter that finds what may be a
+│                   question, the headless terminal that answers, what the window tells it,
+│                   the inbox and the actor that relay in order, the shell with its pipe and
+│                   writer, and the view that is fed with bytes
 ├── Config/         terminal settings: the value, action, effect and reducer for reading
 │                   them, the loader protocol, file loader, fake, how
 │                   a line of the config and a `theme` setting are read, where the config

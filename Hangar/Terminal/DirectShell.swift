@@ -5,8 +5,8 @@
 
 import SwiftTerm
 
-/// The shell of a tab whose terminal view runs it itself: the view reads its output on
-/// a thread of SwiftTerm's, and answers every question programs ask.
+/// The shell of a tab without the relay: the terminal view runs it itself, reads its
+/// output on a thread of SwiftTerm's, and answers every question programs ask.
 final class DirectShell: TabShell, LocalProcessTerminalViewDelegate {
     private let terminal: HangarTerminalView
 

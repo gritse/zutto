@@ -8,6 +8,8 @@ import SwiftTerm
 
 /// The terminal view of a tab whose shell it runs itself: it takes keyboard focus as
 /// soon as it lands in a window and restyles itself whenever its config changes.
+///
+/// A tab behind the relay has a `RelayedTerminalView` instead.
 final class HangarTerminalView: LocalProcessTerminalView, TabTerminal {
     var keyPressed: () -> Void = {}
     var returnPressed: () -> Void = {}

@@ -9,7 +9,10 @@ import SwiftTerm
 /// One tab's terminal and its login shell, with everything that is kept about them while
 /// the tab is open. Ending the session ends all of it.
 ///
-/// How the shell runs, and how its output reaches the view, is behind `TabShell`.
+/// The shell runs in one of two ways, which is decided when the tab opens: the terminal
+/// view runs it itself, or, with `experimental-relay`, the session holds it and its
+/// output passes a headless terminal on the way to the view. What differs between them
+/// is behind `TabShell`.
 ///
 /// What the shell and the terminal tell is in `TerminalSession+Reports.swift`, and what
 /// is asked of the running shell in `TerminalSession+Shell.swift`.
@@ -48,10 +51,17 @@ final class TerminalSession {
     init(tab: WorkspaceTab.ID, config: Config) {
         self.tab = tab
 
-        let terminal = HangarTerminalView(frame: .zero)
+        if config.usesRelay {
+            let terminal = RelayedTerminalView(frame: .zero)
 
-        self.terminal = terminal
-        shell = DirectShell(terminal: terminal)
+            self.terminal = terminal
+            shell = RelayedShell(terminal: terminal)
+        } else {
+            let terminal = HangarTerminalView(frame: .zero)
+
+            self.terminal = terminal
+            shell = DirectShell(terminal: terminal)
+        }
 
         terminal.config = config
         listenToShell()
