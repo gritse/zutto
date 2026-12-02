@@ -46,6 +46,7 @@ Around these pieces:
 - **Effect handler**: an object that owns what cannot live in the state, such as terminal views and their processes. The store calls it to execute effects, and it reports results back by sending actions. A part of a feature that has effects of its own has a handler of its own, which takes them whole (`closing.execute(effect)`) and reports through one closure that takes the part's action. The store routes, and decides nothing.
 - **Service**: talks to the outside world (files, processes). A protocol with one live implementation and one in-memory fake. It throws on failure and holds no UI state. Effect handlers call services; views and reducers never do.
 - **Model** (`Workspace`): plain `nonisolated` value types (`struct`/`enum`, `Sendable`) that cross layer boundaries.
+- **The terminal's session side** (`Terminal/Relay/`): what holds the shell of a tab behind the relay and reads its output before the window does. It sits below the `TerminalSessions` service. Reducers, stores and views never see it, and it knows nothing of them (see "The session side" in `project-structure.md`). It runs off the main actor, on SwiftTerm's threads and in an actor of its own, and what it has for the window arrives as one ordered stream that is read on the main actor. The adapters for SwiftTerm's delegate protocols there (`ShellPipe`, `RelayScreenHost`) are classes, because a delegate has to be one.
 
 Dependencies point downward only. A view never spawns a process or reads a file.
 
@@ -94,6 +95,7 @@ A computed property in a view that needs more than one line belongs on the State
 - An effect returns without waiting for an action: the store takes the next action only when the effects of the one before have returned. What blocks until the person answers, such as `NSApp.terminate` or a modal alert, starts from the run loop (`RunLoop.main.perform`), not from the effect and not from a task.
 - Nobody sends an action and then reads the state for an answer that an effect has yet to give. An answer travels as an action or an effect: the app learns whether it may quit from the `answerQuit` effect, not from the state after `send`.
 - No `DispatchQueue`, and no `Task.detached` without a written reason.
+- A thread that is not ours and has to be held back, as the one SwiftTerm reads a shell on, waits on a lock with a condition (`RelayInbox`). Nothing of ours blocks a thread otherwise.
 
 ## 7. Errors
 

@@ -6,7 +6,8 @@
 import AppKit
 import SwiftTerm
 
-// What the window knows and the tab's headless terminal answers from.
+// What the window knows and the session side has to be told: the tab's headless
+// terminal answers programs from it.
 
 extension RelayedTerminalView {
     /// The colors the view is styled with. `nil` before the view has a config.
@@ -48,5 +49,11 @@ extension RelayedTerminalView {
     }
 
     /// A terminal that stands in for whoever asks the view how large a cell is.
-    private static let asker = Terminal(delegate: RelayScreenHost())
+    private static let asker = Terminal(delegate: Nobody())
+
+    /// What the terminal that stands in has in place of a window. Nothing it sends is
+    /// wanted, and it is never given anything to read.
+    private nonisolated final class Nobody: TerminalDelegate {
+        func send(source: Terminal, data: ArraySlice<UInt8>) {}
+    }
 }

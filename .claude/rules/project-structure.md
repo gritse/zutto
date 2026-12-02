@@ -45,14 +45,12 @@ Hangar/
 │                   how a workspace's tabs become that, tab strip views, and what a dragged
 │                   tab carries, with its type and the drag-and-drop modifiers for it
 ├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the shell
-│                   of a tab (the protocol, the one its terminal view runs), the wait for a
-│                   shell's first prompt, the events a terminal reports, the status a program
-│                   reports in it, what a tab's terminal view is, the view that runs its shell,
-│                   how a view is styled, the key monitor, the SwiftUI host, and Relay/, a
-│                   tab's shell behind the relay: the splitter that finds what may be a
-│                   question, the headless terminal that answers, what the window tells it,
-│                   the inbox and the actor that relay in order, the shell with its pipe and
-│                   writer, and the view that is fed with bytes
+│                   of a tab (the protocol, the one its terminal view runs, the one behind
+│                   the relay), the wait for a shell's first prompt, the events a terminal
+│                   reports, the status a program reports in it, what a tab's terminal view
+│                   is, the view that runs its shell and the one that is fed with bytes, how
+│                   a view is styled, the key monitor, the SwiftUI host, and Relay/, the
+│                   session side of a tab behind the relay (see "The session side")
 ├── Config/         terminal settings: the value, action, effect and reducer for reading
 │                   them, the loader protocol, file loader, fake, how
 │                   a line of the config and a `theme` setting are read, where the config
@@ -76,6 +74,17 @@ Hangar/
 ```
 
 Tests mirror these folders under `HangarTests/`. Helpers that several test files share are in `HangarTests/Support/`.
+
+## The session side
+
+`Hangar/Terminal/Relay/` holds the session side of a tab behind the relay: the shell's process and its pty, the splitter that finds what may be a question, the headless terminal that answers, the inbox, the relay's actor, and `RelaySession`, which is all of them behind the `ShellRelaying` protocol, with its fake. It is to become a process of its own (issue 59), so it is kept apart from the app already:
+
+- It imports Foundation, Darwin, Synchronization and SwiftTerm. No AppKit, no SwiftUI.
+- It uses no type of the app: no workspace, tab, config, store or view. What goes in and comes out are bytes and its own values (`TerminalSize`, `WindowColors`, `RelayOutput`, `ShellProcesses`).
+- Everything in it is `nonisolated`. Nothing there runs on the main actor.
+- The side with the window depends on it, never the other way round: `RelayedShell` and `RelayedTerminalView`, in `Terminal/`, know the session side as `ShellRelaying` and its values. `DirectShell` also uses `ShellPty`, for the pty its own view holds.
+
+Its tests are in `HangarTests/Terminal/Relay/`, and the tests of the side with the window in `HangarTests/Terminal/`.
 
 ## Helpers
 
