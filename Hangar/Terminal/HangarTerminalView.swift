@@ -87,7 +87,6 @@ final class HangarTerminalView: LocalProcessTerminalView {
         scrollSensitivity = config.scrollMultiplier.precision
         discreteScrollMultiplier = config.scrollMultiplier.discrete
         limitsWheelReports = false
-        pointsWithArrowWhileReportingMouse = true
 
         // Every color is set even when the config leaves it out, so nothing is
         // left over from the previous theme after a light/dark switch.
