@@ -27,6 +27,13 @@ final class TerminalSessions: TerminalSessionManaging {
 
         sessions[tab] = session
 
+        // Nothing on screen tells a tab on the relay from another, so the log does.
+        if config.usesRelay {
+            let name = String(describing: tab)
+
+            logger.notice("The shell of \(name, privacy: .public) runs behind the relay")
+        }
+
         session.start(in: directory)
     }
 
