@@ -297,7 +297,7 @@ terminal, which is where it usually is.
 | E-3  | Type the same again. Press ⌥← twice, type `X`. Press ⌥→, type `Y`.                      | `X` is in front of `two`, and `Y` right after `two`.                                       |
 | E-4  | Hold ⌘⌫ on an empty line, then on a long line.                                          | Nothing odd is typed or beeps; the long line is emptied.                                   |
 | E-5  | Open a rename popover, type a name, press ⌘⌫ and ⌘←.                                    | The text field behaves as any Mac text field: the keys are not sent to the shell.          |
-| E-6  | Run `cat -v` and press ⌘⌫, ⌘←, ⌘→, ⌥←, ⌥→.                                              | It shows `^U`, `^A`, `^E`, `^[b`, `^[f`.                                                   |
+| E-6  | Run `stty -icanon; cat -v` and press ⌘⌫, ⌘←, ⌘→, ⌥←, ⌥→. Afterwards press ⌃C and run `stty sane`. | It shows `^U`, `^A`, `^E`, `^[b`, `^[f`. Without `stty -icanon` the terminal's line editing takes `^U` itself, and `cat` never gets it. |
 | E-7  | Add `keybind = shift+enter=text:\n` to the config, launch, run `cat -v`, press ⇧↩.      | The cursor moves to a new line: a line feed was sent, where a plain Return sends `^M`.     |
 | E-8  | Add `keybind = cmd+backspace=unbind`, launch, type a word, press ⌘⌫.                    | Nothing happens.                                                                           |
 | E-9  | Add `keybind = cmd+b=text:hello`, launch, press ⌘B.                                     | `hello` is typed into the shell. "Toggle Sidebar" has no key in the View menu.             |
@@ -356,7 +356,12 @@ Renaming happens in a small popover with one text field.
 ## Finding text
 
 ⌘F finds text in the selected tab's terminal, on screen and in the scrollback. For these
-cases, fill a tab first: `for i in $(seq 1 120); do echo line $i apple; done; echo Apple pie; echo banana`.
+cases, fill a tab first. Run `clear`, and then, as a command of its own:
+`for i in $(seq 1 120); do echo line $i apple; done; echo Apple pie; echo banana`.
+
+The counts in the cases include that command line, which holds `apple` twice. With `clear`
+on the same line, or run after it, the command line is gone: F-2 then reads "121 of 121"
+and F-4 "1 of 1".
 
 | ID   | Steps                                                                 | Expected                                                                                      |
 |------|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
@@ -448,12 +453,16 @@ Before you start:
 
 - These cases need Claude Code 2.1.295 or newer (`claude --version`). Cases that send a
   prompt use a little of your Claude usage.
+- On its first run, and in a folder it has not seen, Claude Code asks for a theme and
+  whether it trusts the folder. Answer those first: they are no part of a case.
 - Open two tabs first: with one tab a workspace shows no tab strip.
 - "A slow task" means this prompt, which keeps Claude busy for about 15 seconds:
   `Run the shell command "sleep 15" and then say done.`
 - "A task that asks" means starting Claude with `claude --permission-mode default` and
-  giving it the same prompt: it asks for permission before it runs the command. Started
-  another way, Claude may run the command without asking.
+  giving it this prompt: `Run the shell command "touch /tmp/hangar-asks" and then say done.`
+  It asks for permission before it runs the command. Started another way, Claude Code
+  runs in its "auto" mode and does not ask, and since 2.1.309 it runs `sleep 15` without
+  asking in any mode. Remove `/tmp/hangar-asks` afterwards.
 - The sound cases need the Mac's sound on. Each settings case adds a line to
   `~/.config/hangar/config`; press ⇧⌘, to apply it and remove the line afterwards.
 
@@ -468,7 +477,7 @@ Before you start:
 | A-5  | Run `top`, then `vim`, in a tab.                                                        | No dot on the tab. Its workspace keeps the terminal icon, without a dot.                   |
 | A-6  | Run `claude`, rename its tab by hand, then use `/rename` inside Claude.                 | The dot stays in front of the label, whatever the label reads.                             |
 | A-7  | Give Claude a slow task and watch its tab and its workspace's row.                      | The dot on the tab and the one on the workspace's icon are blue and pulse slowly while Claude works. Both are a gray ring again when it is done. |
-| A-8  | `cd /tmp` and run `claude` there. From another terminal, kill it without letting it say goodbye: `kill -9 "$(claude agents --json \| jq '.[] \| select(.cwd == "/private/tmp") \| .pid')"`. | The shell prompt is back, and the dot and the Claude logo are still there: a killed program reports nothing. |
+| A-8  | `cd /tmp` and run `claude` there. From another terminal, kill it without letting it say goodbye: `kill -9 "$(claude agents --json \| jq '.[] \| select(.cwd == "/private/tmp") \| .pid')"`. | Claude Code's screen stays as it was, because a killed program cleans nothing up, and the shell draws its prompt into it. The dot and the Claude logo are still there: a killed program reports nothing. |
 | A-9  | Press Return at that prompt.                                                            | Within a second the dot goes away and the icon is a terminal again.                        |
 | A-36 | Run `sleep 600 &` in a tab, then repeat A-8 and A-9 in it. Afterwards end the job with `kill %1`. | They go away at the Return, as in A-9: a job in the background does not keep them. |
 | A-39 | Turn on System Settings > Accessibility > Motion > Reduce Motion, then repeat A-7. Turn it off afterwards. | The dots are blue while Claude works and do not pulse. |
@@ -681,7 +690,7 @@ Before you start:
 | X-16 | Repeat T-46 up to the sound, without the drag: `sleep 3; printf '\e]7501;state=blocked:app=test\a'; sleep 120`, and select the other tab at once. Then press ⌃C in the tab and Return at its prompt. | An orange dot on the tab, on the workspace's icon, a "1" on the row, and the sound. The Return at the prompt takes them away within a second (A-9). |
 | X-17 | Run `claude` in a tab. Give it a slow task. Then type `/exit`.                          | A-1, A-7 and A-2: a gray ring within a second and the Claude logo on the workspace, blue and pulsing while it works, and both gone at `/exit`. The headless terminal told Claude Code that the terminal takes its status. |
 | X-18 | In `claude`, type a line and press ⇧↩, type a second line, paste a few lines, scroll the conversation with the wheel, and send a prompt. | As without the relay: ⇧↩ makes a new line and does not send, the paste arrives whole, the wheel scrolls the conversation, and the colours are the same. |
-| X-19 | Repeat A-10 and A-12: a task that asks in tab 1, with tab 2 selected.                   | The orange dot, the "1" and the sound when Claude asks; blue once the command is allowed; green when it is done. |
+| X-19 | Repeat A-10 and A-12: a task that asks (`claude --permission-mode default`, with the `touch` prompt) in tab 1, with tab 2 selected. | The orange dot, the "1" and the sound when Claude asks; blue once the command is allowed; green when it is done. |
 | X-20 | Repeat A-42: give Claude a prompt, wait a few seconds, quit, launch.                    | The tab comes back with one prompt, and `claude --resume` with the id is entered at it by itself, once, and not on top of anything the shell printed. |
 | X-21 | Repeat F-1 to F-7 in a tab on the relay.                                                | The same counts, the same match selected and scrolled into view, and the same keys.        |
 | X-22 | `cd /tmp` and press Return. Press ⌘T. Then `cd` into another folder in one tab, quit, launch. | The tab's label reads `/private/tmp` within a second (G-3). The new tab starts there (N-1). After the launch each tab is in the folder it was left in (D-1). |
@@ -692,7 +701,7 @@ Before you start:
 | X-27 | Repeat E-10, E-11 and E-12.                                                             | ⌘K clears the screen and the scrollback, the prompt comes back at the top with a half-typed command still on it, and nothing is typed into a running program. |
 | X-28 | In tab 1 run `sleep 5; echo done`. Switch to tab 2 at once, wait 10 seconds, switch back. | "done" is printed (S-3).                                                                  |
 | X-29 | Launch without the setting. In the tab, run `sleep 600`. Add the line, press ⇧⌘, and press ⌘T. Remove the line, press ⇧⌘, and press ⌘T again. | Tab 1 keeps running its `sleep`. Only tab 2 writes "runs behind the relay" to the log. All three tabs take typing and print as usual. |
-| X-30 | Run `seq 1 1000000`. Then run `yes` and press ⌃C after a few seconds. Watch Hangar's memory in Activity Monitor meanwhile. | `seq` ends with `1000000` at the bottom. `yes` stops within a second of ⌃C. The window stays responsive, and the memory does not keep growing while `yes` runs. |
+| X-30 | Run `seq -f %.0f 1 1000000` (plain `seq` prints `1e+06` for the last line). Then run `yes` and press ⌃C after a few seconds. Watch Hangar's memory in Activity Monitor meanwhile. | `seq` ends with `1000000` at the bottom. `yes` stops within a second of ⌃C. The window stays responsive, and the memory does not keep growing while `yes` runs. A tab on the relay takes longer for the same output than one without: about two and a half times, in a debug build. |
 | X-31 | Run `head -c 300000 /dev/urandom`, then type `reset` and press Return, even if the prompt looks broken. Then ask `\e[c`. | After `reset` the prompt is clean and takes typing. The question gets one answer. |
 | X-32 | Ask `\e]11;?\a\e]10;?\a`. Switch the system between light and dark appearance, with a theme for each or with no theme, and ask again. | The terminal takes the colours of the new appearance (C-1), and the answers change with it: each time they are the background and the foreground that are on screen. |
 | X-33 | Add `background = #102030` and `palette = 1=#cc0000` to the config, press ⇧⌘,. Ask `\e]11;?\a\e]4;1;?\a`. | The terminal turns dark blue. The answers are `rgb:1010/2020/3030` and `rgb:cccc/0000/0000`. Remove the lines afterwards. |
@@ -705,6 +714,10 @@ Before you start:
 | X-40 | Run `tmux`, split its window, run `ls -G` in a pane, and detach.                        | `tmux` starts without a delay, draws its panes and status line, and takes the keys, as without the relay. |
 | X-41 | Change the line to `experimental-relay = yes`, press ⇧⌘, and press ⌘T.                  | The new tab writes no relay line: the setting is off. The log names the line (category `Config`), as in G-15. |
 | X-42 | Remove the line and do a fresh launch. Repeat L-1 to L-3, S-11, S-13, K-2 and A-1, and ask `\e[c`. | No relay line in the log. Everything is as it was before the setting existed, and the question gets one answer. |
+| X-43 | Add `background = #102030` to the config, press ⇧⌘,. In a tab on the relay run `printf '\e]11;#ff0000\a'` and ask `\e]11;?\a`. Switch the system between light and dark appearance, and ask again. Remove the line afterwards. | The terminal turns red, and the first answer is `rgb:ffff/0000/0000`. With the new appearance the terminal is dark blue again, and the answer is `rgb:1010/2020/3030`: what is on screen, not what the program had set. |
+| X-44 | Ask `\e[5\x18n`, then `\e]11;?\x18` followed by `\e[5n`.                              | The first gets one `^[[0n`: a cancel character does not end a control sequence. The second gets one `^[[0n` and no colour: it does cancel a command. |
+| X-45 | Run `sh -c 'seq -f %.0f 1 3000000; echo LAST'`. Then press ⌘T and run `exec sh -c 'seq -f %.0f 1 3000000; echo LAST'` in the new tab. Check the shell count afterwards. | In the first tab `3000000` and `LAST` are the last lines above the prompt. The second tab closes by itself when the output is through, the app keeps running, and the shell count is down by one. |
+| X-46 | Run `printf '\xc3\e[5n\xa9\n'`, in a tab on the relay and in one without.              | Both tabs show the same, and neither shows an `é`: the question that was answered in between does not join the two halves of the character. The `0n` on the next prompt is the answer. |
 
 ## Scratch folder
 
@@ -864,3 +877,4 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 | 2026-11-30 | Importing Claude Code sessions (I-1 to I-4) | 4 of 4 | none | Run by Claude through computer use in the VM, scratch scheme, while doing #64, with Claude Code 2.1.332 started in Ghostty 1.4.0 in `/tmp/hangar-demo/build` and given one prompt. The sheet listed that session ("build-cb", idle) and the session that ran the test itself ("hangar-28", busy), which was left unticked. I-2: the workspace took Claude Code's title as its name, and the earlier answer was on screen again. I-3: only "hangar-28" was listed. Ghostty and Hangar had to be started with a clean environment: started from a Claude Code session they inherit its variables, and Claude Code then runs as a child session that is not listed. I-5 to I-8 were not run on screen; they have unit tests. |
 | 2026-11-30 | S-17 | not run | — | Could not be run in the VM while fixing #67. With SIP off, macOS refuses to prompt for an app Apple did not sign: its log says "CS_PLATFORM_BINARY set but not AppleSigned; prompt policy is Deny", and a program asking for the microphone in a tab is denied without a prompt, before and after the fix. Checked instead in the built apps: Debug and Release both have the usage text in Info.plist and `com.apple.security.device.audio-input` in their signature, and Release has the hardened runtime. To be run on a real Mac. |
 | 2026-12-02 | Relay (experimental): X-1, X-7, X-8, X-42, in part | 4 of 4 | none | Run by Claude in the VM, scratch scheme, while doing #77, as a smoke check and not case by case. X-1: prompt, typing and `ls -G` colours, one shell, the log line. X-7 and X-8 in one question: five answers, each once, with `rgb:ffff/ffff/ffff` for the white background. X-42: without the line, a prompt, typing, one answer to `\e[c` and no log line. Before the cases were written, also seen once: `stty size` followed a resize (22 92, then 18 67), `exit` closed a second tab, and ⌘W on `sleep 300` named `sleep` and "Close" left no shell. Everything else in the section was not run. |
+| 2026-12-02 | Relay (experimental), after the review: X-1, X-5, X-7, X-8, X-24, X-42, X-44, X-45, in part | 8 of 8 | none | Run by Claude in the VM, scratch scheme, as a smoke check after the session side was split off (#77), not case by case. With the setting on: prompt, typing, `ls -G` colours, the log line; DA1, the background, the cursor position, the image query and `\e[5\x18n` in one question, five answers, each once; `stty size` after a resize (20 74); `sh -c 'seq 1 3000000; echo LAST'` showed `LAST` after 19 s; the `exec` form closed its tab and left the app running with one shell; ⌘W on `sleep 300` named `sleep`, and "Close" left no shell and no `sleep`. With the setting off: prompt, typing, one answer each to `\e[c` and `\e[5\x18n`, "MT title" on the tab, `exit` closed a second tab, the same `seq` took 7.4 s, and ⌘W on `sleep 300` with "Close" left no shell and no `sleep`. X-43 and X-46 were not run. |
