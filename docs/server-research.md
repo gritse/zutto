@@ -7,6 +7,7 @@ How Hangar could move its shells into a server process: one that keeps running w
 - **Written on 2026-11-27 against Hangar at `d0d0ced`.** "Hangar today" means that commit.
 - **Extended on 2026-11-28** with §9–§12: cheaper paths than the full server, what a tmux test showed, dtach, and the server's language. The goal agreed then: **remote Claude sessions that survive closing Hangar.**
 - **Changed on 2026-12-02:** the server is built in steps, starting inside the app ("The plan in steps"). "The plan in short" and the decisions below describe where the steps could end, not what is built first.
+- **Extended on 2026-12-02** with §12.2, after step 1 was built (#77): which questions the headless terminal answers. That table was run, in Hangar's unit tests and in the app.
 - **The tmux findings in §10 were tested** locally in Hangar and on throwaway tmux servers (tmux 3.8, Claude Code 2.1.332). Nothing else in this file was run.
 - **Nothing was built or run**: not the herdr projects, not SwiftTerm, not Hangar. The three herdr repos were cloned and only read. Points that depend on running code are marked **Check first**.
 - **Of herdr-core, only the parts about viewers, the holder, queries, resume and machines were read.** Its CLI, templates and agent messaging were not.
@@ -424,3 +425,54 @@ For later steps:
 - **Size:** 58 MB stripped, mostly Foundation and ICU data. Acceptable for a file copied to a remote once per version (#62). Whether `FoundationEssentials` alone is enough is worth checking.
 - **`Terminal.getEnvironmentVariables` doesn't pass `PATH`** (it's commented out). `hangar-session` has to build the shell's environment with Hangar's own function (#63), or the shell starts with no `PATH` (#59).
 - **Not covered:** an aarch64 Linux binary (the same SDK with `aarch64-swift-linux-musl`, not run); building natively on Linux (the sandbox has too little disk and memory for the toolchain, and cross-compiling from a Mac is the likely release path); long-running load, and a full-screen program such as Claude Code under the headless terminal, which the relay covers (#77, #78).
+
+### 12.2 Questions: who answers (#77)
+
+Found on 2026-12-02 with the relay in process, SwiftTerm at `6d86d9f`. A headless `Terminal` with default `TerminalOptions`, 100×33 cells, was given a window's facts (foreground `#a0b0c0`, background `#102030`, red `#cc0000`, cells of 16×36 pixels) and asked each question on its own through `RelayScreen`. The window's `TerminalView`, styled with the same colours, was fed the same bytes for comparison. `RelayScreenQuestionsTests` holds the table as a unit test, so a SwiftTerm update that changes an answer fails it, and `RelayedTerminalViewTests` asks the headless terminal and a view the same and compares.
+
+"Looked at" says whether the splitter takes the sequence for a possible question (herdr-core's rule, §3.2: `CSI` ending in `c n p q t u`, `OSC` with a `?`, `DCS` starting `$q` or `+q`). `\e` is `ESC`, `\a` is `BEL`.
+
+| Question | Bytes | Looked at | The headless terminal answers | The window gets it |
+|----------|-------|-----------|-------------------------------|--------------------|
+| DA1 | `\e[c` | yes | `\e[?65;4;1;2;6;21;22;17;28c` | no |
+| DA2 | `\e[>c` | yes | `\e[>65;20;1c` | no |
+| DA3 | `\e[=c` | yes | nothing | yes, and does not answer either |
+| XTVERSION | `\e[>q` | yes | `\eP>\|SwiftTerm+6d86d9f71f35:\e\\` | no |
+| Device status | `\e[5n` | yes | `\e[0n` | no |
+| Cursor position | `\e[6n`, `\e[?6n` | yes | `\e[1;1R`, `\e[?1;1;1R` | no |
+| Colour scheme | `\e[?996n` | yes | `\e[?997;1n` (dark) | no |
+| Foreground | `\e]10;?\a` | yes | `\e]10;rgb:a0a0/b0b0/c0c0\e\\`, from the facts | no |
+| Background | `\e]11;?\a` | yes | `\e]11;rgb:1010/2020/3030\e\\`, from the facts | no |
+| Cursor colour | `\e]12;?\a` | yes | `\e]12;rgb:a0a0/b0b0/c0c0\e\\`: the colour a program set, else the foreground | no |
+| Palette entry | `\e]4;1;?\a` | yes | `\e]4;1;rgb:cccc/0000/0000\e\\`, from the facts. Entries 16–255 are worked out from the 16 | no |
+| Kitty keyboard flags | `\e[?u` | yes | `\e[?0u` | no |
+| DECRQM | `\e[?2026$p`, `\e[?2004$p`, `\e[4$p` | yes | `\e[?2026;2$y`, `\e[?2004;2$y`, `\e[4;2$y`. An unknown mode: `\e[?9999;0$y` | no |
+| Text area in pixels | `\e[14t` | yes | `\e[4;1188;1600t`, from the facts | no |
+| Cell in pixels | `\e[16t` | yes | `\e[6;36;16t`, from the facts | no |
+| Text area in cells | `\e[18t` | yes | `\e[8;33;100t` | no |
+| Window title, icon title | `\e[21t`, `\e[20t` | yes | `\e]l\e\\`, `\e]L\e\\`: empty, on purpose | no |
+| XTGETTCAP | `\eP+q544e\e\\` (`TN`) | yes | `\eP1+r544E=787465726D2D323536636F6C6F72\e\\`. `RGB`: `\eP1+r524742=38\e\\` | no |
+| XTGETTCAP, unknown name | `\eP+q7a7a7a\e\\` | yes | nothing | yes, and does not answer either |
+| DECRQSS | `\eP$qm\e\\` | yes | `\eP1$r0m\e\\`. Unknown: `\eP0$r\e\\` | no |
+| Program status supported? | `\e]7501;?\a` | yes | `\e]7501;?\a`, ended as the question was, `BEL` or `ST` | no |
+| Pointer shape | `\e]22;?\a` | yes | `\e]22;0\a` | no |
+| Clipboard read | `\e]52;c;?\a` | yes | nothing: it has no clipboard | yes. By the source it answers with the clipboard's text: the view asks its delegate (`MacTerminalView.swift` 5078–5097), and `RelayedTerminalView` hands over the pasteboard's text as `LocalProcessTerminalView` does (`MacLocalTerminalView.swift` 447–452). **Not confirmed on screen:** the one run saw no answer, with a clipboard that was probably empty |
+| Kitty graphics query | `\e_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\e\\` | no | `\e_Gi=31;OK\e\\`, which is dropped | yes, and answers `\e_Gi=31;OK\e\\` |
+| DECRQCRA | `\e[1;1;1;1;1;1*y` | no | `\eP1!~0020\e\\`, dropped | yes, and answers the same |
+| DECID | `\eZ` | no | the DA1 answer, dropped | yes, and answers the same |
+| Kitty clipboard | `\e]5522;type=read;Lg==\e\\` | no | `…status=ENOSYS`, dropped | yes, and answers the same |
+| Size reports on | `\e[?2048h` | no | a report, `\e[48;…t`, dropped | yes, and sends its own report, also after each resize |
+| Focus reports on | `\e[?1004h` | no | `\e[I`, dropped | yes, and says whether the window has the focus |
+
+What follows from it:
+
+- **Every question in #77's list is answered by the headless terminal**, except a clipboard read and a kitty graphics query. With the facts, each answer is byte for byte the window's: both are the same emulator.
+- **An answer counts only for a question that was then kept from the window** (`RelayScreen`). Whatever else the headless terminal sends is dropped, because the window got the same bytes and sends the same. herdr-core sends everything its screen answers and filters out the size reports (`relay.rs` at `d214843`, `without_resize_reports`). With one emulator on both sides the stricter rule is safe, and it keeps to one answer where the splitter and the parser disagree, as for the last six rows. The cost: **those rows get no answer while no window is attached.** #78's Detach has to switch the rule to "send everything" for as long as a tab has no view.
+- **Seen in the app:** a program that sent DA1, `OSC 11 ; ?`, `CSI 6n`, a kitty graphics query and `CSI ? 2048 h` in one write got five answers, each once, read with `cat -v`. Sent `\e[c\e]11;?\e[5n\e(B\e[6n`, where `ESC` cuts the `OSC` short, it got four, each once, but not in the order asked: the headless terminal's two (DA1, the cursor position) came before the window's two (the background, `\e[0n`).
+- **Answers can change places.** The headless terminal answers on its own actor at once, and the window a hop to the main actor later. So wherever one of two questions goes on to the window, the later question can be answered first. The image case below is the one known to matter.
+- **The image case is open.** A program asks a kitty graphics query and then DA1, and takes DA1 arriving first as "no images". The headless terminal answers DA1 at once, and the window's answer to the image comes a hop later. herdr-core holds DA1 back for up to 100 ms (§3.2). Not built here (#77 leaves it out).
+- **The cursor colour is not a fact.** SwiftTerm's view never tells its terminal the colour it draws the cursor in, so the window answers `OSC 12 ; ?` with the foreground unless a program set a colour. The headless terminal reads what programs set, and gives the same answer untold.
+- **The colour scheme is always "dark".** Hangar never calls `updateColorScheme`, with or without the relay. When it does, the scheme becomes a fact.
+- **The window's facts are** the foreground, the background, the 16 ANSI colours and the size of a cell in pixels. SwiftTerm's view has no public way to say how large its cells are, other than `cellSizeInPixels(source:)` of the terminal delegate it also is (`MacTerminalView.swift` 4926), which Hangar calls with a terminal that only stands in for the asker. A public property in the fork would be cleaner.
+- **A question is asked only where the terminal is between sequences.** Each question is fed to the headless terminal alone, and kept from the window when it was answered. After a sequence that `ESC` cut short, the next sequence is what takes a terminal out of the first: SwiftTerm still reads an `OSC` that `ESC` ends (`EscapeSequenceParser.swift` 1646–1672), so `\e]11;?` followed by `\e[c` gets two answers. A window that was not given the `\e[c` would stay inside the `OSC`, swallow what follows, and answer too in the end. So after a sequence that was cut short, or handed on unexamined (longer than 64 bytes for a `CSI` or 512 for a string, or an `APC`, `PM` or `SOS`, which are not followed), the next sequence goes on to the window whatever it is, and the window answers. herdr-core's `judge()` does not make this difference. `CAN` and `SUB` cancel a sequence, which then asks nothing.
+- **Not covered:** questions sent with 8-bit controls (`0x9b` for `CSI`), which SwiftTerm reads and the splitter does not look for, so the window answers them; and an `OSC` that asks and sets in one sequence (`\e]10;?;#000000\a`), which is kept from the window whole, with its setting.
