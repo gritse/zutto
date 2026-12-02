@@ -42,10 +42,10 @@ struct RelayInboxTests {
         let printed = Mutex(0)
 
         Thread.detachNewThread {
-            inbox.shellPrinted([1, 2, 3, 4])
+            inbox.shellPrinted([1, 2, 3])
             printed.withLock { $0 += 1 }
 
-            inbox.shellPrinted([5])
+            inbox.shellPrinted([4, 5])
             printed.withLock { $0 += 1 }
         }
 
@@ -53,15 +53,43 @@ struct RelayInboxTests {
 
         #expect(printed.withLock { $0 } == 1)
 
-        inbox.taken(.shellPrinted([1, 2, 3, 4]))
+        inbox.taken(.shellPrinted([1, 2, 3]))
 
         await waitUntil { printed.withLock { $0 } == 2 }
 
         #expect(printed.withLock { $0 } == 2)
     }
 
+    /// The thread that reads the shell is held back after its output is in the inbox,
+    /// not before. Otherwise the end of the shell, which another thread reports, could
+    /// get in front of output that was already read.
+    @Test func outputIsInTheInboxBeforeTheShellWaits() async throws {
+        let inbox = RelayInbox(limit: 4)
+        let returned = Mutex(false)
+
+        Thread.detachNewThread {
+            inbox.shellPrinted([1, 2, 3, 4])
+            returned.withLock { $0 = true }
+        }
+
+        try await Task.sleep(for: Self.longEnough)
+
+        #expect(!returned.withLock { $0 })
+
+        inbox.put(.shellExited(code: 0))
+        inbox.close()
+
+        var taken: [RelayInput] = []
+
+        for await input in inbox.inputs {
+            taken.append(input)
+        }
+
+        #expect(taken == [.shellPrinted([1, 2, 3, 4]), .shellExited(code: 0)])
+    }
+
     @Test func whatIsNotTheShellsOutputNeverWaits() {
-        let inbox = RelayInbox(limit: 1)
+        let inbox = RelayInbox(limit: 2)
 
         inbox.shellPrinted([1])
         inbox.put(.appPrinted([2, 3, 4]))

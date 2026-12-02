@@ -15,6 +15,10 @@ import Foundation
 /// of its own, where waiting is how it is meant to be held back (`TerminalIOPipeline.swift`
 /// at `6d86d9f`: "Blocking here IS the backpressure mechanism").
 ///
+/// The output is put in first, and the wait comes after. So whatever was handed over is
+/// in the inbox before anything that is put in later, such as the end of the shell,
+/// which another thread reports and which never waits.
+///
 /// `@unchecked Sendable`: the count of what waits and the flag are only read and
 /// written with `condition` locked. `NSCondition` is used because a thread has to
 /// sleep until the relay has caught up, which no lock of the Synchronization module
@@ -44,19 +48,22 @@ nonisolated final class RelayInbox: @unchecked Sendable {
         (inputs, continuation) = AsyncStream.makeStream(of: RelayInput.self)
     }
 
-    /// Puts in what the shell printed. It returns once less than the limit is waiting,
-    /// so call it from the thread that reads the shell, never from the main thread.
+    /// Puts in what the shell printed, and returns once less than the limit is waiting
+    /// again. So call it from the thread that reads the shell, never from the main thread.
     func shellPrinted(_ bytes: [UInt8]) {
+        condition.lock()
+        waiting += bytes.count
+        condition.unlock()
+
+        continuation.yield(.shellPrinted(bytes))
+
         condition.lock()
 
         while waiting >= limit, !isClosed {
             condition.wait()
         }
 
-        waiting += bytes.count
         condition.unlock()
-
-        continuation.yield(.shellPrinted(bytes))
     }
 
     /// Puts in anything else. It never waits.

@@ -4,6 +4,7 @@
 //
 
 import Darwin
+import Foundation
 import SwiftTerm
 
 /// The shell of a tab behind the relay. The shell runs on a pty that this holds, not
@@ -38,6 +39,12 @@ final class RelayedShell: TabShell {
 
     private var whenPrinted: (@MainActor @Sendable () -> Void)?
 
+    /// How long SwiftTerm goes on reading what a shell that ended has left in its pty,
+    /// in seconds. Its own half a second is not enough here: the thread that reads may
+    /// be waiting at the inbox for the window to catch up, and what is not read in time
+    /// is dropped. The shell is reported as ended once all is read, or after this long.
+    private static let drainTimeout: TimeInterval = 5
+
     /// Whether the tab is still there to report to.
     private var isReporting = true
 
@@ -52,6 +59,7 @@ final class RelayedShell: TabShell {
         // The output is handed over on the thread that reads the pty, where the inbox
         // may make it wait.
         local = LocalProcess(delegate: pipe, directDelivery: true)
+        local.drainTimeout = Self.drainTimeout
 
         let writer = ShellWriter(process: local)
         let relay = TerminalRelay()
