@@ -136,7 +136,6 @@ final class TerminalSession {
         let window = terminal.window
         let hadFocus = window?.firstResponder === terminal
 
-        hangUp()
         shell.terminate()
         terminal.updateUiClosed()
         terminal.removeFromSuperview()
@@ -167,44 +166,5 @@ final class TerminalSession {
     /// Gives keyboard focus to the terminal, if it is on screen.
     func focus() {
         terminal.window?.makeFirstResponder(terminal)
-    }
-
-    /// How long a shell has to exit after the hangup before it is killed.
-    private static let hangUpGrace = Duration.seconds(3)
-
-    /// Ends the shell and what runs in it, as closing a terminal window does.
-    ///
-    /// `terminate()` sends SIGTERM, which an interactive shell ignores. Without a hangup
-    /// the shell would live until the terminal view is freed and closes its pty, which
-    /// is later than the close whenever something still holds the view, as AppKit held
-    /// the last focused one (see `end`).
-    private func hangUp() {
-        guard let process = shell.process, process.running else {
-            return
-        }
-
-        let shell = process.shellPid
-        let foreground = tcgetpgrp(process.childfd)
-
-        // A program the shell started, such as an editor, has a process group of its own.
-        if foreground > 0, foreground != shell {
-            killpg(foreground, SIGHUP)
-        }
-
-        // The shell leads its own process group, which also holds what it started
-        // without job control. It passes the hangup on to its jobs before it exits.
-        killpg(shell, SIGHUP)
-
-        // A shell that traps the hangup is killed. Once the process is gone, it has
-        // exited or the freed terminal has already closed its pty.
-        Task { [weak process] in
-            try? await Task.sleep(for: Self.hangUpGrace)
-
-            guard let process, process.running else {
-                return
-            }
-
-            kill(process.shellPid, SIGKILL)
-        }
     }
 }

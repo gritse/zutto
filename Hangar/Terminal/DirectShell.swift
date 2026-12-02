@@ -20,8 +20,29 @@ final class DirectShell: TabShell, LocalProcessTerminalViewDelegate {
         terminal.processDelegate = self
     }
 
-    var process: LocalProcess? {
-        terminal.process
+    /// The view's process, which is there before the shell is started.
+    private var pty: ShellPty? {
+        guard let process = terminal.process else {
+            return nil
+        }
+
+        return ShellPty(process: process)
+    }
+
+    var isRunning: Bool {
+        pty?.isRunning ?? false
+    }
+
+    var processes: ShellProcesses? {
+        pty?.processes
+    }
+
+    var isShowingAlternateScreen: Bool {
+        terminal.terminalInputStateSnapshot()?.isAlternateBuffer != false
+    }
+
+    var hasProgramStatus: Bool {
+        !terminal.programStatusRecords.isEmpty
     }
 
     func start(executable: String, environment: [String], name: String, directory: String) {
@@ -47,6 +68,10 @@ final class DirectShell: TabShell, LocalProcessTerminalViewDelegate {
         }
     }
 
+    func type(_ text: String) {
+        terminal.send(txt: text)
+    }
+
     func show(_ text: String) {
         terminal.feed(text: text)
     }
@@ -61,7 +86,7 @@ final class DirectShell: TabShell, LocalProcessTerminalViewDelegate {
     }
 
     func terminate() {
-        terminal.terminate()
+        pty?.end()
     }
 
     // MARK: LocalProcessTerminalViewDelegate

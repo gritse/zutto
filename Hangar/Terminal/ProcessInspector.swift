@@ -6,30 +6,25 @@
 import Darwin
 import Foundation
 
-/// Looks at what a shell is running, by asking the system about its processes.
+/// Looks at what a shell is running, by asking the system about its processes. It is
+/// given process ids only, never a shell's pty.
 nonisolated enum ProcessInspector {
     /// The name of a process the shell is running, or `nil` when the shell sits idle at its prompt.
     ///
     /// The program in the terminal's foreground comes first. Without one, a background
     /// job counts too, because it also ends when the terminal closes.
-    ///
-    /// - Parameters:
-    ///   - shell: The process id of the shell.
-    ///   - descriptor: The file descriptor of the shell's terminal.
-    static func runningProcess(shell: pid_t, descriptor: Int32) -> String? {
-        guard shell > 0 else {
+    static func runningProcess(of processes: ShellProcesses) -> String? {
+        guard processes.shell > 0 else {
             return nil
         }
 
         // At its prompt the shell itself is in the foreground. A program it runs
         // gets a process group of its own and takes the foreground from it.
-        let foreground = tcgetpgrp(descriptor)
-
-        if foreground > 0, foreground != shell {
-            return name(of: foreground)
+        if processes.foreground > 0, processes.foreground != processes.shell {
+            return name(of: processes.foreground)
         }
 
-        return firstChild(of: shell).map(name(of:))
+        return firstChild(of: processes.shell).map(name(of:))
     }
 
     /// The program in the terminal's foreground, or `nil` when the shell itself is
@@ -37,18 +32,14 @@ nonisolated enum ProcessInspector {
     ///
     /// A program the shell runs leads a process group of its own, so the id of the
     /// foreground group is the id of that program's process.
-    ///
-    /// - Parameters:
-    ///   - shell: The process id of the shell.
-    ///   - descriptor: The file descriptor of the shell's terminal.
-    static func foregroundProgram(shell: pid_t, descriptor: Int32) -> RunningProgram? {
-        guard shell > 0 else {
+    static func foregroundProgram(of processes: ShellProcesses) -> RunningProgram? {
+        let foreground = processes.foreground
+
+        guard processes.shell > 0, foreground > 0, foreground != processes.shell else {
             return nil
         }
 
-        let foreground = tcgetpgrp(descriptor)
-
-        guard foreground > 0, foreground != shell, let executable = executablePath(of: foreground) else {
+        guard let executable = executablePath(of: foreground) else {
             return nil
         }
 
@@ -115,16 +106,6 @@ nonisolated enum ProcessInspector {
         }
 
         return variables
-    }
-
-    /// Whether the shell has the terminal's foreground: it sits at its prompt and takes
-    /// what is typed. A job it runs in the background does not change that.
-    ///
-    /// - Parameters:
-    ///   - shell: The process id of the shell.
-    ///   - descriptor: The file descriptor of the shell's terminal.
-    static func isShellInForeground(shell: pid_t, descriptor: Int32) -> Bool {
-        shell > 0 && tcgetpgrp(descriptor) == shell
     }
 
     /// The directory the process is working in, or `nil` when the system will not say:

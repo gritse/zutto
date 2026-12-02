@@ -7,10 +7,24 @@ import SwiftTerm
 
 /// The shell of a tab, with the way its output reaches the tab's terminal view. The
 /// tab's session asks this for everything that depends on which way that is.
+///
+/// The shell's pty does not show here: only what the shell is to the system, as a value.
+/// So a shell can also be one that another process holds.
 protocol TabShell: AnyObject {
-    /// The shell's process and its pty, which the system is asked about for what the
-    /// shell is running. It is there before the shell is started, and not running then.
-    var process: LocalProcess? { get }
+    /// Whether the shell was started and has not ended.
+    var isRunning: Bool { get }
+
+    /// What the shell is to the system, which is asked about them for what the shell
+    /// runs and where it is. `nil` while the shell is not running.
+    var processes: ShellProcesses? { get }
+
+    /// Whether a full-screen program, such as an editor, has the terminal: it draws on
+    /// a screen of its own. Also when the terminal cannot tell.
+    var isShowingAlternateScreen: Bool { get }
+
+    /// Whether a program has reported its status with the status protocol and not
+    /// withdrawn it.
+    var hasProgramStatus: Bool { get }
 
     /// Receives the title a program gave the terminal.
     var onTitle: (String) -> Void { get set }
@@ -34,6 +48,10 @@ protocol TabShell: AnyObject {
     /// until it is replaced. `nil` ends that.
     func whenShellPrints(_ handler: (@MainActor @Sendable () -> Void)?)
 
+    /// Types text into the shell, as if the person had. The terminal shows it when the
+    /// shell echoes it.
+    func type(_ text: String)
+
     /// Shows text in the terminal that the shell did not print, such as a message of
     /// the app. The shell does not get it.
     func show(_ text: String)
@@ -44,6 +62,6 @@ protocol TabShell: AnyObject {
     /// Nothing is reported from now on: the tab is gone.
     func stopReporting()
 
-    /// Asks the shell to end, with SIGTERM.
+    /// Ends the shell and what runs in it, as closing a terminal window does.
     func terminate()
 }

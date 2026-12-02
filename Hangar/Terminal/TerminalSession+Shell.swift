@@ -4,64 +4,46 @@
 //
 
 import Foundation
-import SwiftTerm
 
 // What is asked of the running shell, and what is typed or printed into its terminal.
 
 extension TerminalSession {
     /// The name of a process the shell is running, or `nil` when the shell is idle.
     var runningProcess: String? {
-        guard let process = shell.process, process.running else {
-            return nil
-        }
-
-        return ProcessInspector.runningProcess(shell: process.shellPid, descriptor: process.childfd)
+        shell.processes.flatMap(ProcessInspector.runningProcess(of:))
     }
 
     /// The program in the terminal's foreground, or `nil` when the shell sits at its prompt.
     var foregroundProgram: RunningProgram? {
-        guard let process = shell.process, process.running else {
-            return nil
-        }
-
-        return ProcessInspector.foregroundProgram(shell: process.shellPid, descriptor: process.childfd)
+        shell.processes.flatMap(ProcessInspector.foregroundProgram(of:))
     }
 
     /// The directory the shell is in, or `nil` when that is not known, for example
     /// because the shell has not started yet.
     var currentDirectory: String? {
-        guard let process = shell.process, process.running else {
+        guard let processes = shell.processes else {
             return nil
         }
 
-        return ProcessInspector.currentDirectory(of: process.shellPid)
-    }
-
-    /// Whether the shell was started and has not ended.
-    private var isShellRunning: Bool {
-        shell.process?.running ?? false
+        return ProcessInspector.currentDirectory(of: processes.shell)
     }
 
     /// Whether the shell runs and has the terminal's foreground: it sits at its prompt
     /// and takes what is typed.
     private var isShellAtPrompt: Bool {
-        guard let process = shell.process, process.running else {
-            return false
-        }
-
-        return ProcessInspector.isShellInForeground(shell: process.shellPid, descriptor: process.childfd)
+        shell.processes?.isShellInForeground ?? false
     }
 
     /// Clears the screen and the scrollback. A shell that sits idle at its prompt draws
     /// the prompt again; a full-screen program is left as it is.
     func clear() {
-        guard let process = shell.process, process.running else {
+        guard shell.isRunning else {
             return
         }
 
         // A full-screen program, such as an editor, draws on a screen of its own and does
         // not know when it is wiped. Clearing it would leave a blank window.
-        guard terminal.terminalInputStateSnapshot()?.isAlternateBuffer == false else {
+        guard !shell.isShowingAlternateScreen else {
             return
         }
 
@@ -72,7 +54,7 @@ extension TerminalSession {
         // sent a form feed, which is Ctrl+L. A running program would get the form feed
         // as input, so it is sent nothing.
         if runningProcess == nil {
-            terminal.send(txt: "\u{0C}")
+            shell.type("\u{0C}")
         }
     }
 
@@ -102,7 +84,7 @@ extension TerminalSession {
             return
         }
 
-        terminal.send(txt: command + "\r")
+        shell.type(command + "\r")
     }
 
     /// Says in the terminal that its shell ended right after it started. The terminal
@@ -126,7 +108,7 @@ extension TerminalSession {
     /// Return in a terminal whose shell has ended enters nothing, and is not reported.
     func reportCommandSoon() {
         afterReturn.schedule(tab) { [weak self] in
-            guard let self, isShellRunning else {
+            guard let self, shell.isRunning else {
                 return
             }
 
@@ -144,7 +126,7 @@ extension TerminalSession {
     /// Only the terminal's foreground counts. A job the shell runs in the background is
     /// not the program that reported, so it must not keep the marks.
     private func forgetProgramThatIsGone() {
-        guard !terminal.programStatusRecords.isEmpty, isShellAtPrompt else {
+        guard shell.hasProgramStatus, isShellAtPrompt else {
             return
         }
 

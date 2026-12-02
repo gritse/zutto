@@ -30,9 +30,9 @@ final class RelayedShell: TabShell {
     private let inbox = RelayInbox()
     private let pipe: ShellPipe
 
-    /// The shell's process. It holds the pty, so the app can still ask the system what
-    /// runs on it.
-    private let local: LocalProcess
+    /// The shell's process and its pty. They are held here, so the app can still ask
+    /// the system what runs on the pty.
+    private let pty: ShellPty
 
     /// Runs the relay for as long as the tab is open.
     private var relaying: Task<Void, Never>?
@@ -58,14 +58,17 @@ final class RelayedShell: TabShell {
 
         // The output is handed over on the thread that reads the pty, where the inbox
         // may make it wait.
-        local = LocalProcess(delegate: pipe, directDelivery: true)
-        local.drainTimeout = Self.drainTimeout
+        let process = LocalProcess(delegate: pipe, directDelivery: true)
 
-        let writer = ShellWriter(process: local)
+        process.drainTimeout = Self.drainTimeout
+
+        let pty = ShellPty(process: process)
         let relay = TerminalRelay()
 
+        self.pty = pty
+
         terminal.onInput = { bytes in
-            writer.write(bytes)
+            pty.write(bytes)
         }
 
         terminal.onResize = { [weak self] in
@@ -86,7 +89,7 @@ final class RelayedShell: TabShell {
 
         relaying = Task { [weak self, inbox] in
             await relay.run(inbox) { answers in
-                writer.write(answers[...])
+                pty.write(answers[...])
             } show: { [weak self] output in
                 self?.deliver(output)
             }
@@ -98,15 +101,27 @@ final class RelayedShell: TabShell {
         inbox.close()
     }
 
-    var process: LocalProcess? {
-        local
+    var isRunning: Bool {
+        pty.isRunning
+    }
+
+    var processes: ShellProcesses? {
+        pty.processes
+    }
+
+    var isShowingAlternateScreen: Bool {
+        terminal.terminalInputStateSnapshot()?.isAlternateBuffer != false
+    }
+
+    var hasProgramStatus: Bool {
+        !terminal.programStatusRecords.isEmpty
     }
 
     func start(executable: String, environment: [String], name: String, directory: String) {
         // The relay learns the window's size before the shell prints anything.
         windowResized()
 
-        local.startProcess(
+        pty.process.startProcess(
             executable: executable,
             environment: environment,
             execName: name,
@@ -116,6 +131,10 @@ final class RelayedShell: TabShell {
 
     func whenShellPrints(_ handler: (@MainActor @Sendable () -> Void)?) {
         whenPrinted = handler
+    }
+
+    func type(_ text: String) {
+        pty.write(Array(text.utf8)[...])
     }
 
     /// The text goes through the relay like the shell's output, so the headless
@@ -143,7 +162,7 @@ final class RelayedShell: TabShell {
     }
 
     func terminate() {
-        local.terminate()
+        pty.end()
     }
 
     // MARK: From the relay
@@ -189,7 +208,7 @@ final class RelayedShell: TabShell {
 
         windowChanged()
 
-        var size = winsize(
+        let size = winsize(
             ws_row: UInt16(clamping: cells.rows),
             ws_col: UInt16(clamping: cells.cols),
             ws_xpixel: UInt16(clamping: cells.cols * (toldFacts?.cellWidth ?? 0)),
@@ -208,7 +227,7 @@ final class RelayedShell: TabShell {
         inbox.put(.windowResized(cols: cells.cols, rows: cells.rows))
 
         // Nothing happens while the shell has not started: it gets the size then.
-        _ = local.updateWindowSize(&size)
+        pty.resize(to: size)
     }
 
     /// Tells the relay what the window knows, if that changed.

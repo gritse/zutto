@@ -49,12 +49,26 @@ struct ProcessInspectorTests {
         #expect(ProcessInspector.currentDirectory(of: 1) == nil)
     }
 
-    @Test func noShellIsNotInTheForeground() {
-        #expect(!ProcessInspector.isShellInForeground(shell: 0, descriptor: -1))
+    @Test func noShellRunsNothing() {
+        let none = ShellProcesses(shell: 0, foreground: 0)
+
+        #expect(ProcessInspector.runningProcess(of: none) == nil)
+        #expect(ProcessInspector.foregroundProgram(of: none) == nil)
     }
 
-    @Test func shellWithoutATerminalIsNotInTheForeground() {
-        #expect(!ProcessInspector.isShellInForeground(shell: getpid(), descriptor: -1))
+    /// This process stands in for a program the shell runs in the foreground.
+    @Test func programInTheForegroundIsTheOneTheShellRuns() throws {
+        let processes = ShellProcesses(shell: getppid(), foreground: getpid())
+        let program = try #require(ProcessInspector.foregroundProgram(of: processes))
+
+        #expect(program.pid == getpid())
+        #expect(ProcessInspector.runningProcess(of: processes) == (program.executable as NSString).lastPathComponent)
+    }
+
+    @Test func shellAtItsPromptHasNoProgramInTheForeground() {
+        let processes = ShellProcesses(shell: getpid(), foreground: getpid())
+
+        #expect(ProcessInspector.foregroundProgram(of: processes) == nil)
     }
 
     @Test func noProcessHasNoDirectory() {
