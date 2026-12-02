@@ -1,0 +1,371 @@
+# Server research: herdr, herdr-app, herdr-core, SwiftTerm
+
+How Hangar could move its shells into a server process: one that keeps running when the app quits, runs on another machine over SSH, and brings Claude Code sessions back after a restart. What the herdr projects do, and which parts SwiftTerm already has.
+
+## Status
+
+- **Written on 2026-11-27 against Hangar at `d0d0ced`.** "Hangar today" means that commit.
+- **Extended on 2026-11-28** with §9–§12: cheaper paths than the full server, what a tmux test showed, dtach, and the server's language. The goal agreed then: **remote Claude sessions that survive closing Hangar.**
+- **The tmux findings in §10 were tested** locally in Hangar and on throwaway tmux servers (tmux 3.8, Claude Code 2.1.332). Nothing else in this file was run.
+- **Nothing was built or run**: not the herdr projects, not SwiftTerm, not Hangar. The three herdr repos were cloned and only read. Points that depend on running code are marked **Check first**.
+- **Of herdr-core, only the parts about viewers, the holder, queries, resume and machines were read.** Its CLI, templates and agent messaging were not.
+
+| Source                         | Where                                    | Commit read            |
+|--------------------------------|------------------------------------------|------------------------|
+| herdr (TUI, herdr 1)           | `~/MyProjects/herdr`                     | `ee5bfb50`             |
+| herdr-app (GUI, herdr 2)       | `~/MyProjects/herdr-app`                 | `91a5a55`              |
+| herdr-core (server, `hc`)      | `~/MyProjects/herdr-core`                | `04b6df6` (v0.1.22)    |
+| SwiftTerm `main`               | `~/Documents/XCode Apps/SwiftTerm`       | `a480ce6` (2026-11-25) |
+| SwiftTerm `hangar` (Hangar's pin) | `origin/hangar`                       | `f89c403`              |
+
+## The plan in short
+
+```
+Hangar.app ──(one local socket)──► hangard ──► hangar-holder ──► PTYs, shells, claude
+                                      │
+                                      └──(ssh box hangard connect)──► hangard on box ──► …
+```
+
+- **The holder** owns the PTYs and is every program's parent. It does no parsing and has no policy, and it rarely changes. It keeps a tail of recent output per terminal. (herdr-core, §3.1)
+- **The server, `hangard`**, runs one SwiftTerm `Terminal` per terminal. It answers terminal queries, keeps the screen for repaints, tracks processes, Claude sessions and status, stores the layout, and does the resume after a restart. It can be updated or crash without killing programs.
+- **The app** keeps a `TerminalView` per tab, fed with the bytes the server relays (option A, §5). It talks only to the local server. Remote machines are reached server to server.
+- **Option B**, frames drawn by `TerminalRenderView`, stays possible later (§6). The server barely changes between A and B.
+
+## Decisions to make
+
+| # | Decision | Options | Leaning |
+|---|----------|---------|---------|
+| 1 | What the app receives | bytes into a local emulator (A) or cell frames (B) | A first: herdr-app does the same (§2.1), and it works on the current SwiftTerm pin |
+| 2 | Who answers terminal queries | server, viewer, or whoever is attached | Server answers and strips answered queries from the stream; viewers tag their few replies (§3.2) |
+| 3 | A holder process under the server | yes / no | Yes, if the server is meant to update without killing shells (§3.1) |
+| 4 | Where the layout lives | app, or server as a versioned document | Server (§3.6) |
+| 5 | How Claude resume is learned on a remote | hook on the remote, `claude agents --json` run by the server, program-reported OSC | Server-side, same logic as today's `ClaudeAgentsListing`, plus a hook (§7) |
+| 6 | Several Macs on one tab | one owner with takeover, or "last active sets the size" | "Last active", with observers repainted on resize (§3.4) |
+| 7 | Server language and platform | Swift + SwiftTerm, Rust + libghostty-vt, Go | Swift, if SwiftTerm builds and runs on Linux with the static SDK. **Check first** with a spike (§12) |
+| 8 | What keeps remote Claude alive first | tmux, dtach, own server | Not tmux: it hides status and keys (§10). Try dtach (§11) before building a server |
+
+## 1. herdr (TUI, herdr 1)
+
+A terminal multiplexer written in Rust. It runs as a TUI inside another terminal. Its remote feature: a local herdr draws the UI, and a herdr server on the remote machine owns the panes.
+
+### 1.1 The remote server is a detached daemon
+
+- On the remote, the bridge starts `herdr server` if it isn't listening (`src/remote/host.rs`, `ensure_remote_server_running`).
+- The server is spawned with stdio on `/dev/null` and `setsid()` in `pre_exec` (`src/platform/mod.rs:411`). It ignores SIGHUP (`src/platform/unix_common.rs:354`).
+- On macOS it moves out of the SSH session's launchd context into the user's (`src/platform/macos/bootstrap.rs`), so it survives the SSH session that started it.
+
+### 1.2 SSH is only a pipe
+
+- Locally, herdr runs `ssh -T -C <target> "<herdr> remote-client-bridge"` with piped stdio (`src/remote/attach.rs:3259`, `bridge_connection`). The remote end connects the pipe to the server's socket.
+- The remote command prints `herdr-remote-output-ready:1` before the protocol starts. The client discards everything before it, so MOTD and shell-rc noise don't corrupt the protocol (`discard_remote_output_preamble`).
+- **Managed SSH config** (`write_managed_ssh_config`, `attach.rs:3158`): a temporary config that includes the user's `~/.ssh/config` first, then adds `ServerAliveInterval 15` / `ServerAliveCountMax 4` as fallbacks. A private ControlMaster socket (`-S`, `ControlMaster=auto`, `ControlPersist=600`) lets setup, the bridge and API calls share one authentication (`apply_managed_ssh_options`, `attach.rs:1421`).
+- **Background reconnects never prompt:** `BatchMode=yes`, `NumberOfPasswordPrompts=0`, `StrictHostKeyChecking=yes`, `ConnectTimeout=10` (`apply_noninteractive_ssh_options`, `attach.rs:1403`). An authentication failure shows `! auth`, and the user fixes it with `herdr machine reconnect` in a terminal.
+
+### 1.3 Reconnects
+
+`src/client/endpoint/supervisor.rs` and `health.rs`:
+
+- Heartbeat every 5 s when quiet; no reply within 10 s means the connection is dead. Without it, a half-open TCP connection would stay "Online".
+- Retry backoff from 0.5 s up to 120 s. A connection must stay healthy for 60 s before the backoff resets. After sleep or wake, there's a 2 s fast retry.
+- A disconnected machine keeps its last state on screen, dimmed, with input disabled until a fresh snapshot arrives.
+- The remote bridge exits after 60 s without traffic. The server and panes keep running.
+
+### 1.4 What travels: frames
+
+The server parses PTY output with libghostty-vt and sends either semantic frames or pre-diffed ANSI (`src/protocol/wire.rs:43`, `RenderEncoding`). The client never replays missed output; it gets the current screen.
+
+### 1.5 Several clients
+
+`tab_geometry_controllers` (`src/server/headless/client_views.rs`) maps each tab to the client that controls its size. The last client to type, use the mouse, switch to the tab, or gain window focus (when no other viewer has focus) takes control. Other clients get frames at the controller's size. Clients aren't emulators, so only the server answers queries.
+
+### 1.6 Resume
+
+- `herdr integration install claude` adds a `SessionStart` hook to Claude Code's settings on the machine where Claude runs (`src/integration/assets/claude/herdr-agent-state.sh`).
+- Each pane gets `HERDR_PANE_ID`. The hook reads `session_id` and `transcript_path` from the hook input and calls `herdr pane report-agent-session $HERDR_PANE_ID --agent claude --agent-session-id <id>`.
+- The server stores that in `session.json` with the layout and cwd. After a server restart, it rebuilds panes in their saved folders and runs `claude --resume <id>`, after a client attaches with its size and theme.
+- After a reboot the server is down until something reconnects. The bridge then starts it, and it restores and resumes.
+- Agent forwarding: each bridge registers its `SSH_AUTH_SOCK` with the server (`src/remote/ssh_agent.rs`). Panes get a stable agent socket that points to whichever live connection has an agent.
+
+## 2. herdr-app (GUI, herdr 2)
+
+A native GUI built on GPUI (Zed's UI framework). It's a client of herdr-core: "The window arranges terminals. The core runs them." (README).
+
+### 2.1 The GUI runs its own emulator on relayed bytes
+
+`src/vt.rs`: "libghostty-vt fed with the relayed bytes, read back as frames to draw, and asked to encode keys and mouse input." `src/terminal.rs`: "bytes in from the core, frames drawn with GPUI, keys and mouse encoded by libghostty-vt and sent back."
+
+So herdr moved from frames (herdr 1, a TUI) to bytes (herdr 2, a GUI). That's option A.
+
+### 2.2 One framed connection
+
+`src/hc.rs`: the app runs `hc connect` (which starts the core if needed) and talks over its stdin and stdout. Frames are `[channel u32 LE][kind u8][len u32 LE][payload]`. Channel 0 carries JSON-RPC; each attached terminal and the event stream get their own channel. Frame kinds: `DATA`, `CREDIT`, `CLOSE`, `RESIZE`, `FOCUS`, `FACTS`, `AUTOMATIC_INPUT`.
+
+- **Attach:** `terminal.attach {terminal, cols, rows, history: 2000, display}` (`hc.rs:498`). "The core repaints the whole screen (and history) on attach."
+- **Replies:** the emulator's replies come out separately (`vt.take_replies()`) and go back as `AUTOMATIC_INPUT`, not `DATA` (`hc.rs:523`).
+- **Facts:** the window's colours and cell size go to the core as `FACTS`, and again when they change (`hc.rs`, `facts`).
+- **Flow control:** the window returns credit as it consumes bytes (`terminal.rs:584`). It processes output in 6 ms slices per turn (`OUTPUT_TIME_PER_TURN`), so floods don't freeze the UI.
+- **Reconnect:** a dropped connection gives `Stream::Lost`, and the pane reattaches to the same address on a new connection (`terminal.rs:368`).
+
+### 2.3 No SSH in the app
+
+The app connects only to the local core. Remote terminals have addresses like `vps/t7`, and `terminal.run` takes `on: <machine>` (`hc.rs:469`). The local core relays everything.
+
+### 2.4 Layout in the core
+
+`src/mirror.rs`: "Machine-owned layout documents and this screen's private view". Spaces, tabs and splits live in each machine's core. Connected windows share them and keep their own focus and zoom.
+
+### 2.5 Resume
+
+README: after a reboot or core crash, kept panes come back in their last folders. A program that reports OSC 7577 is restarted with its own command; other panes get a fresh shell. Claude Code doesn't report OSC 7577, so by the README Claude panes come back as shells. The app's mods weren't checked for a workaround.
+
+## 3. herdr-core (server, `hc`)
+
+"Core draws nothing." The protocol spec is `schema/README.md`, plus `hc.openrpc.json` generated from the Rust types. A test fails on any change that would break a released client.
+
+### 3.1 The holder: a process that owns the PTYs
+
+`crates/herdr-core/src/holder.rs`: "owns every PTY, is every program's parent, always reads output. Spawn, pump, resize, signal, reap. No parsing, no policy. It keeps a ~1 MB tail per terminal so a core that crashed can rebuild screens, and restarts a crashed core itself."
+
+- Core ↔ holder wire (`holder_proto.rs`): `[kind u8][terminal u32 LE][len u32 LE][payload]`. From the core: `HELLO`, `SPAWN`, `INPUT`, `RESIZE`, `SIGNAL`, `RELEASE`, `GOODBYE`, `FOREGROUND`, `DRAIN`. From the holder: `WELCOME`, `TAIL`, `OUTPUT`, `SPAWNED`, `SPAWN_FAILED`, `EXITED`.
+- Input goes through a thread per terminal: "a program that stops reading blocks only itself". Output to a slow core queues up to 8 MB before programs have to wait.
+- **Updating the core:** `hc update` and `hc server restart` keep programs running. The new core restores each screen from its saved emulator snapshot (`Screen::restore`, `runtime.rs:237`), then replays the holder's tail from the saved offset.
+- **Updating the holder:** an old holder gets `DRAIN`: it takes no new terminals and exits once its last one is gone.
+
+### 3.2 Queries: answered by the core and stripped from the stream
+
+`relay.rs`:
+
+- "Every byte reaches the screen. Viewers get every byte too, except queries the screen answered itself: a viewer seeing them would answer a second time."
+- The core answers from the viewer's `FACTS` (`viewers.rs`, `Display`: colours, cell size).
+- **Images go the other way:** the core's screen takes kitty graphics (they move the cursor) but its replies are dropped; a viewer that can show them answers. The core's DA1 reply after an image query waits up to 100 ms (`HC_IMAGE_ANSWER_MS`) for the viewer's answer, because programs read replies in order.
+- The viewer's replies (images, mode 2048 reports, XTGETTCAP) are `AUTOMATIC_INPUT`. They reach the program unchanged but don't count as activity, so they don't take size ownership. The spec: "Tag replies at their source, never by inspecting their bytes." Support is negotiated (`hello.features`, `automatic_input: true` on attach); without it, viewers send `DATA`.
+
+### 3.3 First paint and flow control
+
+- **Paint** (`viewers.rs:496`, `ghostty-vt` `paint()`):
+  1. `CAN` (0x18), because the viewer's parser may be mid-sequence
+  2. up to `history` scrollback lines
+  3. the screen with modes, cursor and title
+  4. win32-input-mode state
+  5. status records
+  6. any escape sequence the core has only half received
+- **Credit:** a stream starts with 256 KiB of credit, and the viewer returns credit for what it consumed. A viewer more than 4 MiB behind gets a fresh paint instead of the backlog. A stalled stream never blocks channel 0 or other streams.
+- **Snapshots:** the emulator can save a full binary snapshot, including a half-received escape sequence (`snapshot()`), and restore it (`restore()`). That's what core restarts use.
+
+### 3.4 Several viewers
+
+- "The last active viewer sets the size (active: it attached, typed, resized or gained focus); `observe` viewers never type or resize."
+- **Observers** can opt into `resize_notifications`. When the grid changes, pending output is replaced by `RESIZE` followed by a full paint starting with `CAN`. That's how a viewer's emulator stays at the right size.
+
+### 3.5 Machines
+
+`docs/machines.md`:
+
+- `hc connect` speaks the same protocol over stdin and stdout, so `ssh box hc connect` is a remote core.
+- `hc machine add` connects by SSH and, after asking, copies hc to the remote if it's missing or too old.
+- Events from remote cores arrive in the local stream with addresses as seen from here (`rohan/t7`). When a machine comes back, its changed terminals arrive as `created` again.
+- On Linux with systemd, hc turns on lingering so the remote core survives logout. `hc machine ls` shows `! stops at logout` when it can't.
+
+### 3.6 Documents
+
+`doc.get` / `doc.set {name, value, version}`: opaque JSON up to 1 MiB, stored atomically in `docs.json`. A write must match the current version, otherwise it fails with `conflict`. Changes arrive as `doc` events. The core never reads the contents; herdr-app keeps its layout there.
+
+### 3.7 Kept terminals, resume, status
+
+- **Kept terminals:** `--keep` keeps a lost terminal's record. It comes back as a fresh shell in its last observed folder; "the original command is never re-run". Failed restarts back off 1.5, 3, 6, 12, 30, then 60 s.
+- **Resume:** OSC 7577 reports are authenticated with pid, time and a MAC over a token the core gives the program (`resume/protocol.rs`). Text that happens to contain the sequence can't make the core run anything.
+- **Status:** OSC 7501, the Program Status Protocol (`idle`, `working`, `done`, `blocked`, `error`). "hc never infers status from the screen." The only Claude Code mention in the Rust code is a test fixture (`status.rs:239`).
+- **Optional:** `restore_screen = true` shows a lost program's last screen above the new shell.
+
+## 4. SwiftTerm
+
+### 4.1 What exists
+
+| Piece | File | Use | On `hangar` |
+|-------|------|-----|-------------|
+| `HeadlessTerminal` | `HeadlessTerminal.swift` | PTY + process + `Terminal`, no view. From 2020 (`fc1eae6`) | Yes |
+| Linux build | `Package.swift` | On Linux, `Apple/`, `Mac/`, `iOS/` are left out; `HeadlessTerminal` is excluded only on iOS, Windows, WASI and Android. **Check first:** never built | Yes |
+| `contentSnapshot(region:)` + `ansiRepresentation()` | `TerminalContentSnapshot.swift:229` | ANSI that repaints contents. "This restores contents only": not cursor, modes, margins or the active buffer | Yes (`b7f9ea4`, 2026-10-30) |
+| `TerminalInputStateSnapshot` | `TerminalContentSnapshot.swift` | Alternate buffer, app cursor and keypad, bracketed paste, mouse mode, kitty flags, focus reports | Yes |
+| `makeRenderSnapshot(scope: .dirty)` | `Terminal.swift:8257`, `Portable/TerminalRenderSnapshot.swift` | Changed rows with cells, cursor, palette, `synchronizedOutputActive` | Yes |
+| Host input on `Terminal` | `TerminalWebInput.swift` | `sendHostKey`, `sendHostText`, `sendHostTextPaste`, `hostInputModes`, `completeClipboardRead` (`ec1a0ca`, 2026-09-12) | Yes |
+| Host mouse and focus | `Terminal.swift:9524`, `:1035`; `TerminalMouseInput.swift` | `sendHostMouse`, `setTerminalFocus` | Yes |
+| `TerminalView` without a process | `Apple/AppleTerminalView.swift:1400` | `feed(byteArray:)` in; delegate `send` and `sizeChanged` out | Yes |
+| `TerminalKeyboardRouter` | `Mac/MacKeyboardRouter.swift` | AppKit keys → bytes or `sendHostKey` events, for "a view whose terminal runs somewhere else" | No (`be13b66`, 2026-11-08) |
+| `TerminalRenderView` + `TerminalExternalFrame` | `Mac/MacTerminalRenderView.swift`, `Apple/TerminalExternalFrame.swift` | Draws frames from another process. "Does no terminal emulation and handles no input" | No (`be13b66`) |
+| `TerminalRowStore` | `TerminalRowStore.swift` | Builds `BufferLine`s from outside data (`makeLine`, `setCell`, `setLineState`) | No (`be13b66`) |
+
+### 4.2 Replies and typing go through the same delegate
+
+`sendResponse` (`Terminal.swift:7980`) and `sendUserInput` (`:3131`) both call `tdel?.send`. `TerminalView` forwards both through one `send(source:data:)`. So the app can't tell its query replies from typing.
+
+With the server stripping answered queries (§3.2), few replies are left on the app side. They still need tagging as `AUTOMATIC_INPUT`, which needs a small patch to the fork: a separate delegate method for replies.
+
+### 4.3 The fork
+
+- `hangar` branched from `main` at `282c3c3` (2026-11-06). It has 2 commits of its own (caret blink while typing, Ghostty-style wheel and pointer), and `main` is 55 commits ahead. Fork `main` matched upstream at `a480ce6`.
+- **Upstream pace:** about 60–80 commits a month since September (229 in August). Miguel de Icaza wrote 116 of about 160 commits since 2026-09-01. Releases: v1.20.0 (08-18), then 1.99.0–1.99.4 between 10-08 and 11-24. A 2.0 looks close, and the external-render APIs are under three weeks old.
+- **Upkeep:** rebase `hangar` on each 1.99.x tag, and try to upstream the 2 patches and the reply-delegate patch.
+- **`metal-ime-caret`** (`cd7fbd8`): fixes IME marked text and the candidate window drawing at (0,0) under Metal. `hangar` has the regression (`0e88ce9d`), but Hangar doesn't call `setUseMetal`.
+
+## 5. Option A for Hangar: bytes into the app's `TerminalView`
+
+**Server:** one `Terminal` per terminal, fed from the holder. It answers queries and strips them; viewers get the rest of the bytes.
+
+**App:** `HangarTerminalView` subclasses `TerminalView` instead of `LocalProcessTerminalView`. Bytes go into `feed`; `send`, `sizeChanged` and focus go to the server.
+
+### 5.1 Attach
+
+1. The app sends terminal id, size, history and `FACTS`.
+2. Under the lock that the output path also takes, the server resizes, builds the paint and adds the viewer. The paint covers bytes up to N, and the stream starts at N+1.
+3. The app feeds the paint, then the stream.
+
+The paint, as herdr-core builds it:
+1. `CAN`
+2. `ansiRepresentation()` of scrollback and screen
+3. the cursor position
+4. sequences that restore the modes from `TerminalInputStateSnapshot`
+5. title and status
+
+**Check first:** whether SwiftTerm resets its parser on `CAN`, and what `ansiRepresentation()` leaves out that the paint must add (inline images, margins, the alternate buffer's contents).
+
+### 5.2 While attached
+
+- **Output:** the same bytes reach both emulators, minus the queries the server answered.
+- **Input:** `DATA` from the app goes to the PTY; tagged replies go as `AUTOMATIC_INPUT`.
+- **Credit:** about 256 KiB of starting credit; a viewer too far behind gets a new paint.
+
+### 5.3 Disconnect and reconnect
+
+- **The server** notices the drop (socket closed, heartbeat timeout), removes the viewer and keeps parsing. Programs keep running.
+- **The app** keeps the last screen dimmed and read-only.
+- **Reconnect** is attach again: the app clears its `TerminalView` and gets a fresh paint. Nothing is replayed.
+
+### 5.4 Several viewers
+
+The last active viewer sets the size. Other viewers' emulators must be at the same size, so they get `RESIZE` followed by a fresh paint (§3.4). Replies don't take ownership because they're tagged.
+
+### 5.5 Costs
+
+- Two emulators parse the same output.
+- A fast-printing program sends every byte over SSH. Credit and repaint-when-behind keep that bounded.
+
+## 6. Option B for Hangar: frames into `TerminalRenderView`
+
+**Server:** `makeRenderSnapshot(scope: .dirty)` → encode changed rows → send → clear the dirty range. It sends a full frame on attach and resize, rate-limited, and only for terminals someone is looking at. Input arrives as events: `sendHostKey`, `sendHostText`, `sendHostTextPaste`, `sendHostMouse`, `setTerminalFocus`. Only the server's emulator exists, so it answers every query. Clipboard reads (OSC 52) are forwarded to the app and completed with `completeClipboardRead`.
+
+**App:**
+- A `TabMirror` holds a `TerminalRowStore` and answers `withFrame` with a `TerminalExternalFrame`. Its tables only grow, so it rebuilds into a new store when `isNearCapacity` is true.
+- A `TerminalRenderView` subclass that conforms to `TerminalKeyboardHost` and owns a `TerminalKeyboardRouter`.
+
+**Already in SwiftTerm:** drawing (CoreGraphics and Metal, caret, bidi, selection highlight, images, hit testing with `cell(at:)`) and keyboard input.
+
+**Hangar would build:**
+- selection logic: drag, word, line, copy (`SelectionService` needs a real `Terminal`)
+- scrollback: `topLine`, history fetch, scroller
+- find and links
+- the mouse glue (events → cell → server)
+- `NSTextInputClient` and the marked-text overlay
+
+**Needs** `hangar` moved onto current `main`.
+
+## 7. What moves into the server
+
+| Hangar today | Where it runs now | In the server |
+|--------------|-------------------|---------------|
+| `ProcessInspector.foregroundProgram` (`Terminal/ProcessInspector.swift:44`), `tcgetpgrp` on the local PTY | App | On the server's own PTY, reported as an event (herdr-core reads the foreground about twice a second) |
+| `ClaudeAgentsListing`: `claude agents --json`, matched by local pid | App | Server, on the machine where Claude runs |
+| `hasTranscript(of:in:)` under the local `~/.claude/projects` | App | Server |
+| `ClaudeSession` resume command, `claude --resume <id>` | App, through the tabs reducer | Server, after a restart, once a viewer has given size and theme |
+| `programStatusChanged` from SwiftTerm's parser | App | The server's `Terminal`, sent as status events, so background tabs report while the app is closed |
+| Saved layout (`Layout/`) | App | Server document; the app keeps window state |
+
+Over SSH, the app-side versions break: the foreground program is always `ssh`, and `claude agents --json` sees only local sessions.
+
+A hook like herdr 1's (§1.6) gives the session id directly: a `SessionStart` hook reads `session_id` and reports it with the terminal's id from the environment. That works the same on a remote and with the app closed.
+
+## 8. Smaller points to take
+
+- **Process lifetime:** `setsid`, ignore SIGHUP, and on macOS adopt the user's launchd context (herdr's `bootstrap.rs`) or use a LaunchAgent.
+- **Remote bootstrap:** a ready marker before the protocol starts, to skip shell noise.
+- **SSH config:** a managed temporary config with the user's config included first, keepalives as fallbacks, a private ControlMaster, and `BatchMode` for background reconnects.
+- **Linux:** systemd lingering, so the remote server survives logout.
+- **Protocol stability:** a spec generated from the types, and a test against the last released API.
+- **Protocol versions:** negotiated features (`hello.features`) instead of matching versions.
+
+## 9. Cheaper paths than the full server
+
+The plan above follows herdr-core, which is a month old (first commit 2026-10-23, v0.1.22, 246 commits). Hangar needs far less. Most of these can be dropped: the holder, several viewers, server-to-server machines, frames, layout documents.
+
+| Path | What Hangar builds | What it gives | Size |
+|------|--------------------|---------------|------|
+| **tmux on the remote** | Remote tabs start `ssh -t host tmux new -A -s hangar-<tab>`; reconnect with backoff; managed SSH config; kill the session when the tab is closed on purpose | Shells and Claude survive dropped connections and closing Hangar | Small. But see §10: tmux hides status and keys |
+| **dtach on the remote** | The same as tmux | The same, without tmux's limits; no screen restore (§11) | Small |
+| **A minimal `hangard`, local only first** | One `HeadlessTerminal` per tab behind a Unix socket; attach = `ansiRepresentation()` + modes, then bytes; the app answers queries while attached, the server when not; one viewer per tab; no holder; no credit | Shells survive closing Hangar; `ProcessInspector` and `claude agents` keep working because they run next to the PTYs; remote later via `ssh host hangard connect` | Medium: roughly one to two thousand lines plus the switch from `LocalProcessTerminalView` to `TerminalView` |
+| **herdr-core (`hc`) as the server** | A Swift client of its framed protocol (herdr-app's `hc.rs` is 848 lines); Claude resume on `restarted` events | Everything in §3 | Medium, but depends on a young preview protocol and someone else's binary on every machine. Apache-2.0 |
+
+### What the tmux path changes in Hangar
+
+- **Host on the workspace:** an optional SSH host on `Workspace`, saved in `SavedWorkspace`; its tabs open there.
+- **Start command:** `TerminalSession.startShell` (`Terminal/TerminalSession.swift:82`) runs `ssh -t <host> -o ServerAliveInterval=15 -o ServerAliveCountMax=4 tmux -L hangar new-session -A -s hangar-<tab> -c <dir>`. `-A` attaches or creates, so restore needs nothing new: `SavedTab` already has the number and directory.
+- **Its own tmux server:** `-L hangar -f <Hangar's config>` gives Hangar server-wide options without touching the user's tmux.
+- **Closing a tab on purpose** also runs `ssh <host> tmux -L hangar kill-session -t hangar-<tab>`; quitting Hangar doesn't.
+- **A dropped connection:** `ssh` exiting with an error shows "disconnected" and reconnects instead of ending the tab.
+- **Lost over SSH:** Claude detection and process-based status (the foreground is always `ssh`), resume after the remote reboots, Hangar's own scrollback (history lives in tmux), and the close prompt (a remote tab always looks busy).
+
+## 10. tmux tested: what works and what doesn't
+
+Tested on 2026-11-28 with tmux 3.8 inside Hangar, and on throwaway servers (`tmux -L colortest`). The config is `~/Dotfiles/tmux/.config/tmux/tmux.conf`, linked to `~/.config/tmux` with stow.
+
+| Problem | Cause | Fix | State |
+|---------|-------|-----|-------|
+| Green bar at the bottom | tmux's default status line | `set -g status off` | Fixed |
+| Tab title shows the folder | tmux keeps program titles | `set -g set-titles on`, `set-titles-string "#T"` | Fixed: the tab shows `✳ Claude Code` |
+| Dull colours | Claude caps itself at 256 colours whenever `TMUX` or `STY` is set: `if(s.CLAUDE_CODE_TMUX_TRUECOLOR)return;if((s.TMUX\|\|s.STY)&&a.level>2)a.level=2`. The logo became palette 174 (`#d78787`) instead of `#d77757`. `COLORTERM=truecolor` and `FORCE_COLOR=3` don't change it | `set-environment -g CLAUDE_CODE_TMUX_TRUECOLOR 1` (plus `COLORTERM truecolor`, `terminal-features xterm-256color:RGB`) | Fixed: logo drawn as `38;2;215;119;87` |
+| Shift+Enter submits instead of a new line | tmux asks the outer terminal for extended keys only in xterm's modifyOtherKeys format; SwiftTerm only speaks the kitty keyboard protocol, so tmux never learns Shift was held | Hangar keybind `shift+enter=text:\n` in `~/.config/hangar/config`: a line feed, which Claude treats as a new line and tmux passes through. In zsh, Shift+Enter then acts like Enter | Worked around |
+| No status dot from Claude | Claude probes `OSC 7501 ; ?` at startup and sends status only if the terminal replies. tmux doesn't know OSC 7501, so the probe never reaches Hangar and Claude records "no reply to OSC 7501 ; ?". No `CLAUDE_CODE_*` variable overrides it. tmux would also drop the status sequence: only `\ePtmux;…\e\\`-wrapped sequences pass (`allow-passthrough`) | Only workarounds: Claude hooks that write a wrapped OSC 7501 to the terminal when `$TMUX` is set, or Hangar reading the title | Open |
+| Images | Claude's own probe: "tmux images: kitty no" | none in tmux | Not available |
+
+What still gets through: the title and the bell (tmux forwards it by default).
+
+**Conclusion:** tmux is a full emulator between Claude and Hangar, so Hangar only ever sees what tmux supports. Colours and Shift+Enter can be worked around, but status, kitty keys and images can't, and every new SwiftTerm feature would be hidden the same way. tmux isn't the foundation for this.
+
+## 11. dtach or abduco: persistence without an emulator in between
+
+dtach keeps a program running detached, like tmux, but parses nothing. It passes bytes through untouched. While attached, Claude talks straight to Hangar's SwiftTerm: status, kitty keys and colours work natively, and Claude's startup probes get Hangar's answers.
+
+What it gives up:
+- **No screen restore.** On reattach it can only ask the program to redraw (`dtach -r winch` sends SIGWINCH, `-r ctrl_l` sends Ctrl+L). Claude redraws its UI; the shell scrollback from before the detach is gone. **Check first:** how clean Claude's redraw is.
+- **Nobody answers while detached.** A program probing the terminal then gets no reply. Claude probes mostly at startup, when attached.
+- **Status changes while detached are lost.** Hangar sees the current status only after the next change.
+
+The Hangar side is the same as for tmux (§9). Not installed on this Mac. **Check first** on the remote it would run on.
+
+A minimal `hangard` (§9) fixes exactly these three gaps (repaint, answers while detached, status kept), so dtach is a stepping stone: the Hangar side barely changes when the remote command becomes `hangard`.
+
+## 12. The server's language
+
+In option A the app only receives bytes, so the client doesn't care what the server is written in. But the server still needs an emulator of its own:
+
+1. **Repaint on attach**, rebuilding the screen as the client's SwiftTerm would have drawn it
+2. **Answers to queries while detached**, and stripping the ones it answered: device attributes, `CSI ? u`, Claude's `OSC 7501 ; ?`
+3. **Status and title** (OSC 7501, OSC 0/2) for background tabs
+4. **Processes and Claude:** foreground program, `claude agents --json`, resume
+
+The server's emulator should behave like the client's. Where they differ, bugs appear only on reconnect:
+- **Character widths:** a misaligned repaint
+- **Query answers:** a server claiming support the client lacks, or the reverse, makes Claude configure itself wrongly
+- **Modes to restore:** the kitty flag stack, bracketed paste, mouse modes
+
+| | Swift + SwiftTerm | Rust + libghostty-vt (herdr's choice) | Go |
+|---|---|---|---|
+| Emulator | the client's own: widths, modes and query answers match by construction | excellent, but a second emulator to keep in line with SwiftTerm | no mature library; write or port one |
+| Repaint | `ansiRepresentation()` + `TerminalInputStateSnapshot` | `paint()` (herdr-core) | build it |
+| OSC 7501 | parsed; Hangar uses it today | parsed (herdr-core) | build it |
+| Reuse of Hangar code | `ClaudeAgentsListing`, `ClaudeSession`, models and tests move over largely as they are | rewrite | rewrite |
+| Linux binary | Swift's static Linux SDK (musl): one static file. **Unproven for SwiftTerm** | easy, static | easiest |
+| Daemon tooling | fine: structured concurrency, Foundation or NIO sockets | best (tokio) | very good |
+
+**Recommendation: Swift.** The server's hard parts already exist in Swift, and one emulator on both sides removes a class of reconnect bugs.
+
+**First step, a spike:** build a small executable with Swift's static Linux SDK that runs a SwiftTerm `Terminal` on a PTY on Linux and prints `ansiRepresentation()`. Parts of Hangar that need a Linux version: `ProcessInspector` (macOS process APIs → `/proc`; `tcgetpgrp` is fine). If SwiftTerm doesn't build or run cleanly on Linux, the fallback is Rust with libghostty-vt.
