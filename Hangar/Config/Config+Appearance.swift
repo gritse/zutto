@@ -14,13 +14,21 @@ import SwiftTerm
 nonisolated extension Config {
     // MARK: Font
 
+    /// The font that comes with the app, in `Config/Fonts`. The app's `Info.plist` makes
+    /// it available to the app alone, with `ATSApplicationFontsPath`.
+    static let bundledFontFamily = "JetBrainsMono Nerd Font"
+
+    /// The font the config names, or else the one that comes with the app. The system's
+    /// monospaced font is the last resort, should neither be found.
     @MainActor
     var font: NSFont {
         let size = number("font-size") ?? NSFont.systemFontSize
+        let families = [string("font-family"), Self.bundledFontFamily].compactMap(\.self)
 
-        if let family = string("font-family"),
-           let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: size) {
-            return font
+        for family in families {
+            if let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: size) {
+                return font
+            }
         }
 
         return .monospacedSystemFont(ofSize: size, weight: .regular)

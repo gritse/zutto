@@ -50,8 +50,8 @@ Hangar/
 ├── Config/         terminal settings: the value, action, effect and reducer for reading
 │                   them, the loader protocol, file loader, fake, how
 │                   a line of the config and a `theme` setting are read, where the config
-│                   and the themes are in Hangar's folder, and Themes/, the themes that
-│                   come with the app
+│                   and the themes are in Hangar's folder, Themes/, the themes that
+│                   come with the app, and Fonts/, the font that comes with it
 ├── GhosttyImport/  the offer, made once, to copy the person's Ghostty settings: phase, action,
 │                   effect, reducer, the handler that carries the effects out, the importer
 │                   protocol, file importer, fake, the alerts
@@ -106,4 +106,4 @@ Create a new file directly in the folder it belongs to. When a new feature start
 
 The Xcode project uses a folder-synced group, so adding, moving or deleting files on disk is enough; the project file needs no edit.
 
-One file in `Hangar/` is the exception: `Hangar/Info.plist`. It holds only what the generated Info.plist cannot, the exported type of a dragged tab (`com.secfolder.Hangar.tab`, see `Tabs/UTType+HangarTab.swift`). The `INFOPLIST_FILE` build setting points to it, and the `Hangar` folder entry in `project.xcproj` excludes it from the target's membership with `membership-exceptions`, so that it is not also copied in as a resource.
+One file in `Hangar/` is the exception: `Hangar/Info.plist`. It holds only what the generated Info.plist cannot: the exported type of a dragged tab (`com.secfolder.Hangar.tab`, see `Tabs/UTType+HangarTab.swift`), and `ATSApplicationFontsPath`, which makes the font in `Config/Fonts/` available to the app. The `INFOPLIST_FILE` build setting points to it, and the `Hangar` folder entry in `project.xcproj` excludes it from the target's membership with `membership-exceptions`, so that it is not also copied in as a resource.
