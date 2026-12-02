@@ -77,6 +77,19 @@ final class HangarTerminalView: LocalProcessTerminalView {
         window?.makeFirstResponder(self)
     }
 
+    /// The system colors a config falls back to follow the appearance, but SwiftTerm keeps
+    /// a fixed value of each, taken when it is set. Without a theme for each appearance the
+    /// config is the same in both, so nothing else sets them again after a switch.
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+
+        guard let config else {
+            return
+        }
+
+        applyColors(config)
+    }
+
     private func apply(_ config: Config) {
         font = config.font
         fontSmoothing = config.fontThicken
@@ -88,14 +101,21 @@ final class HangarTerminalView: LocalProcessTerminalView {
         discreteScrollMultiplier = config.scrollMultiplier.discrete
         limitsWheelReports = false
 
-        // Every color is set even when the config leaves it out, so nothing is
-        // left over from the previous theme after a light/dark switch.
-        installColors(config.palette)
-        nativeBackgroundColor = config.background
-        nativeForegroundColor = config.foreground
-        caretColor = config.cursorColor ?? config.foreground
-        caretTextColor = config.cursorText ?? config.background
-        selectedTextBackgroundColor = config.selectionBackground ?? .selectedTextBackgroundColor
-        selectedTextForegroundColor = config.selectionForeground ?? config.foreground
+        applyColors(config)
+    }
+
+    /// Sets every color, even one the config leaves out, so nothing is left over from the
+    /// previous theme after a light/dark switch. The system colors take the value they
+    /// have in the view's appearance.
+    private func applyColors(_ config: Config) {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            installColors(config.palette)
+            nativeBackgroundColor = config.background
+            nativeForegroundColor = config.foreground
+            caretColor = config.cursorColor ?? config.foreground
+            caretTextColor = config.cursorText ?? config.background
+            selectedTextBackgroundColor = config.selectionBackground ?? .selectedTextBackgroundColor
+            selectedTextForegroundColor = config.selectionForeground ?? config.foreground
+        }
     }
 }
