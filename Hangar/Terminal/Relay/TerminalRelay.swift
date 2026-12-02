@@ -11,9 +11,8 @@
 /// runs inside the app, so that relaying between two terminals is tested without a
 /// second process.
 ///
-/// One task runs the relay, and takes one input at a time: the next is taken when the
-/// window has what came of the one before. So everything reaches the window in the
-/// order it was put into the inbox.
+/// One task runs the relay, and takes one input at a time, so everything comes out in
+/// the order it was put into the inbox.
 actor TerminalRelay {
     private let screen = RelayScreen()
 
@@ -24,11 +23,11 @@ actor TerminalRelay {
     ///   - inbox: Where the shell's output, and what happens to the window, is put.
     ///   - answer: Sends the headless terminal's answers to the shell. It is called
     ///     here, off the main actor, so that an answer does not wait for the window.
-    ///   - show: Hands the window what it gets, on the main actor.
+    ///   - emit: Hands on what the window gets.
     func run(
         _ inbox: RelayInbox,
         answer: @Sendable ([UInt8]) -> Void,
-        show: @MainActor @Sendable (RelayOutput) -> Void
+        emit: @Sendable (RelayOutput) -> Void
     ) async {
         for await input in inbox.inputs {
             let (output, answers) = take(input)
@@ -38,10 +37,8 @@ actor TerminalRelay {
             }
 
             if let output {
-                await show(output)
+                emit(output)
             }
-
-            inbox.taken(input)
         }
     }
 
@@ -54,7 +51,7 @@ actor TerminalRelay {
         case .shellPrinted(let bytes):
             let (window, answers) = screen.read(bytes[...])
 
-            return (.shellPrinted(window), answers)
+            return (.shellPrinted(window, read: bytes.count), answers)
 
         case .appPrinted(let bytes):
             screen.show(bytes)

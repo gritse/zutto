@@ -53,7 +53,7 @@ struct RelayInboxTests {
 
         #expect(printed.withLock { $0 } == 1)
 
-        inbox.taken(.shellPrinted([1, 2, 3]))
+        inbox.giveBack(3)
 
         await waitUntil { printed.withLock { $0 } == 2 }
 

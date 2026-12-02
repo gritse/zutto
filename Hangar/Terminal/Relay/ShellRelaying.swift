@@ -1,0 +1,60 @@
+//
+//  ShellRelaying.swift
+//  Hangar
+//
+
+/// The session side of a tab behind the relay, as the side with the window sees it: a
+/// shell on a pty, and the headless terminal its output goes through.
+///
+/// Everything here is something one side tells the other, and nothing here is a view, a
+/// pty or a terminal. That is what lets the session side become a process of its own
+/// (issue 59): what is a call here is then a message to that process, and `outputs` is
+/// what it sends back.
+protocol ShellRelaying: AnyObject {
+    /// What the window gets, in the order it happened. One reader takes it.
+    var outputs: AsyncStream<RelayOutput> { get }
+
+    /// Whether the shell was started and has not ended.
+    var isRunning: Bool { get }
+
+    /// What the shell is to the system, or `nil` while it is not running.
+    var processes: ShellProcesses? { get }
+
+    /// Starts the shell, on a pty of the size last told with `resize(to:)`.
+    ///
+    /// - Parameters:
+    ///   - executable: The shell's path.
+    ///   - environment: Its environment, as `NAME=value` entries.
+    ///   - name: What the shell finds as its own name, in `argv[0]`.
+    ///   - directory: Where it starts.
+    func start(executable: String, environment: [String], name: String, directory: String)
+
+    /// Writes to the shell what the window sends it: what is typed and pasted, what the
+    /// mouse does, and the answers of the window's terminal.
+    func write(_ bytes: ArraySlice<UInt8>)
+
+    /// The window's terminal has this size now.
+    func resize(to size: TerminalSize)
+
+    /// The window's terminal was styled, with these colors.
+    func restyle(_ colors: WindowColors)
+
+    /// Shows bytes in the terminal that the shell did not print. They come back in
+    /// `outputs`, in order with what the shell prints.
+    func show(_ bytes: [UInt8])
+
+    /// Drops what a program reported about itself. It comes back in `outputs`, for the
+    /// window to drop it too.
+    func clearProgramStatus()
+
+    /// The window has shown this many bytes of what the shell printed, as an output
+    /// said. A shell that prints faster than the window shows is held back by what was
+    /// not given back yet.
+    func giveBack(_ bytes: Int)
+
+    /// Ends the shell and what runs in it, as closing a terminal window does.
+    func terminate()
+
+    /// The tab is gone: nothing more comes out, and `outputs` ends.
+    func close()
+}

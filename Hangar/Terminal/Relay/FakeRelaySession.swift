@@ -1,0 +1,77 @@
+//
+//  FakeRelaySession.swift
+//  Hangar
+//
+
+/// Stands in for the session side in tests: it records what it was told and starts no
+/// shell. What the window is to get is handed to it with `emit`.
+nonisolated final class FakeRelaySession: ShellRelaying {
+    /// One thing the fake was told.
+    enum Call: Equatable {
+        case start(executable: String, name: String, directory: String)
+        case write([UInt8])
+        case resize(TerminalSize)
+        case restyle(WindowColors)
+        case show([UInt8])
+        case clearProgramStatus
+        case giveBack(Int)
+        case terminate
+        case close
+    }
+
+    let outputs: AsyncStream<RelayOutput>
+
+    /// Everything the fake was told, in order.
+    private(set) var calls: [Call] = []
+
+    var isRunning = false
+    var processes: ShellProcesses?
+
+    private let continuation: AsyncStream<RelayOutput>.Continuation
+
+    init() {
+        (outputs, continuation) = AsyncStream.makeStream(of: RelayOutput.self)
+    }
+
+    /// Hands the window an output, as the relay would.
+    func emit(_ output: RelayOutput) {
+        continuation.yield(output)
+    }
+
+    func start(executable: String, environment: [String], name: String, directory: String) {
+        calls.append(.start(executable: executable, name: name, directory: directory))
+    }
+
+    func write(_ bytes: ArraySlice<UInt8>) {
+        calls.append(.write(Array(bytes)))
+    }
+
+    func resize(to size: TerminalSize) {
+        calls.append(.resize(size))
+    }
+
+    func restyle(_ colors: WindowColors) {
+        calls.append(.restyle(colors))
+    }
+
+    func show(_ bytes: [UInt8]) {
+        calls.append(.show(bytes))
+    }
+
+    func clearProgramStatus() {
+        calls.append(.clearProgramStatus)
+    }
+
+    func giveBack(_ bytes: Int) {
+        calls.append(.giveBack(bytes))
+    }
+
+    func terminate() {
+        calls.append(.terminate)
+    }
+
+    func close() {
+        calls.append(.close)
+        continuation.finish()
+    }
+}

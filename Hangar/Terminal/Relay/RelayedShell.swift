@@ -3,72 +3,43 @@
 //  Hangar
 //
 
-import Darwin
-import Foundation
 import SwiftTerm
 
-/// The shell of a tab behind the relay. The shell runs on a pty that this holds, not
-/// the view. What it prints goes to the relay, which reads it with a headless terminal
-/// off the main actor and hands the view what is left to show. What the view sends,
-/// typing and its own answers alike, goes to the pty.
+/// The shell of a tab behind the relay, on the side with the window. The shell itself,
+/// its pty and the headless terminal its output goes through are the session side, which
+/// this only tells things and listens to (`ShellRelaying`). This stands between that
+/// side and the tab's terminal view:
 ///
-/// ```
-/// shell ──► pty ──► inbox ──► relay (headless terminal) ──► view
-///   ▲                              │ answers                  │ typing, answers
-///   └──────────────────────────────┴──────────────────────────┘
-/// ```
+/// - What the view sends, typing and its own answers alike, is written to the session.
+/// - The session is told the view's size when the shell starts and whenever it changes,
+///   and its colors every time the view is styled.
+/// - What comes out of the session is fed to the view, in order, and the session is
+///   given back what the view has shown.
 ///
-/// The view is told nothing about the shell. The relay is told what the window knows:
-/// its size and the size of its cells when the shell starts and whenever they change,
-/// and its colors every time the view is styled.
+/// The view is told nothing about the shell, and the session nothing about the view.
 final class RelayedShell: TabShell {
     var onTitle: (String) -> Void = { _ in }
     var onProgramStatus: ([TerminalProgramStatus]) -> Void = { _ in }
     var onExit: (Int32?) -> Void = { _ in }
 
     private let terminal: RelayedTerminalView
-    private let inbox = RelayInbox()
-    private let pipe: ShellPipe
-
-    /// The shell's process and its pty. They are held here, so the app can still ask
-    /// the system what runs on the pty.
-    private let pty: ShellPty
-
-    /// Runs the relay for as long as the tab is open.
-    private var relaying: Task<Void, Never>?
+    private let session: any ShellRelaying
 
     private var whenPrinted: (@MainActor @Sendable () -> Void)?
-
-    /// How long SwiftTerm goes on reading what a shell that ended has left in its pty,
-    /// in seconds. Its own half a second is not enough here: the thread that reads may
-    /// be waiting at the inbox for the window to catch up, and what is not read in time
-    /// is dropped. The shell is reported as ended once all is read, or after this long.
-    private static let drainTimeout: TimeInterval = 5
 
     /// Whether the tab is still there to report to.
     private var isReporting = true
 
-    /// The size the pty and the relay were last told, so they are told only of a change.
+    /// The size the session was last told, so it is told only of a change.
     private var toldSize: TerminalSize?
 
-    init(terminal: RelayedTerminalView) {
+    /// - Parameter session: The session side. A test hands in a fake.
+    init(terminal: RelayedTerminalView, session: any ShellRelaying = RelaySession()) {
         self.terminal = terminal
-
-        pipe = ShellPipe(inbox: inbox)
-
-        // The output is handed over on the thread that reads the pty, where the inbox
-        // may make it wait.
-        let process = LocalProcess(delegate: pipe, directDelivery: true)
-
-        process.drainTimeout = Self.drainTimeout
-
-        let pty = ShellPty(process: process)
-        let relay = TerminalRelay()
-
-        self.pty = pty
+        self.session = session
 
         terminal.onInput = { bytes in
-            pty.write(bytes)
+            session.write(bytes)
         }
 
         terminal.onResize = { [weak self] in
@@ -87,26 +58,21 @@ final class RelayedShell: TabShell {
             self?.onProgramStatus(records)
         }
 
-        relaying = Task { [weak self, inbox] in
-            await relay.run(inbox) { answers in
-                pty.write(answers[...])
-            } show: { [weak self] output in
+        // The task ends when the session's outputs do: when the tab is closed, or when
+        // nothing holds the session any more.
+        Task { [weak self, outputs = session.outputs] in
+            for await output in outputs {
                 self?.deliver(output)
             }
         }
     }
 
-    deinit {
-        // Ends the relay's task, should the tab go without `stopReporting`.
-        inbox.close()
-    }
-
     var isRunning: Bool {
-        pty.isRunning
+        session.isRunning
     }
 
     var processes: ShellProcesses? {
-        pty.processes
+        session.processes
     }
 
     var isShowingAlternateScreen: Bool {
@@ -118,16 +84,11 @@ final class RelayedShell: TabShell {
     }
 
     func start(executable: String, environment: [String], name: String, directory: String) {
-        // The relay learns the window's size and colors before the shell prints anything.
+        // The session learns the window's size and colors before the shell prints anything.
         windowResized()
         windowRestyled()
 
-        pty.process.startProcess(
-            executable: executable,
-            environment: environment,
-            execName: name,
-            currentDirectory: directory
-        )
+        session.start(executable: executable, environment: environment, name: name, directory: directory)
     }
 
     func whenShellPrints(_ handler: (@MainActor @Sendable () -> Void)?) {
@@ -135,47 +96,55 @@ final class RelayedShell: TabShell {
     }
 
     func type(_ text: String) {
-        pty.write(Array(text.utf8)[...])
+        session.write(Array(text.utf8)[...])
     }
 
-    /// The text goes through the relay like the shell's output, so the headless
+    /// The text goes through the session like the shell's output, so the headless
     /// terminal shows what the view shows, and in the same order.
     func show(_ text: String) {
-        inbox.put(.appPrinted(Array(text.utf8)))
+        session.show(Array(text.utf8))
     }
 
-    /// The headless terminal drops it first, and the view when the relay hands that on,
-    /// after everything the shell printed before.
+    /// The headless terminal drops it first, and the view when the session hands that
+    /// on, after everything the shell printed before.
     func clearProgramStatus() {
-        inbox.put(.programStatusCleared)
+        session.clearProgramStatus()
     }
 
     func stopReporting() {
         isReporting = false
         whenPrinted = nil
 
+        // The view may live a little longer than the tab, as the last one that had the
+        // keyboard does. It must not write to the shell any more, nor hold the session.
+        terminal.onInput = { _ in }
         terminal.onResize = {}
         terminal.onRestyle = {}
         terminal.onTitle = { _ in }
         terminal.onProgramStatus = { _ in }
 
-        inbox.close()
-        relaying?.cancel()
+        session.close()
     }
 
     func terminate() {
-        pty.end()
+        session.terminate()
     }
 
-    // MARK: From the relay
+    // MARK: From the session
 
     private func deliver(_ output: RelayOutput) {
+        // What the view was to show counts as shown also when the tab is gone, so that
+        // a shell that still prints is not held back by it.
+        if case .shellPrinted(_, let read) = output {
+            session.giveBack(read)
+        }
+
         guard isReporting else {
             return
         }
 
         switch output {
-        case .shellPrinted(let bytes):
+        case .shellPrinted(let bytes, _):
             feed(bytes)
             whenPrinted?()
 
@@ -204,10 +173,10 @@ final class RelayedShell: TabShell {
         terminal.feed(byteArray: bytes[...])
     }
 
-    // MARK: To the relay
+    // MARK: To the session
 
-    /// Tells the pty and the relay the size the view's terminal has now, if it is
-    /// another one than they were told.
+    /// Tells the session the size the view's terminal has now, if it is another one
+    /// than it was told.
     private func windowResized() {
         let size = terminal.terminalSize
 
@@ -216,20 +185,16 @@ final class RelayedShell: TabShell {
         }
 
         toldSize = size
-        pipe.windowSize = size.winsize
-        inbox.put(.windowResized(size))
-
-        // Nothing happens while the shell has not started: it gets the size then.
-        pty.resize(to: size.winsize)
+        session.resize(to: size)
     }
 
-    /// Tells the relay the colors the view was styled with. It is told every time,
+    /// Tells the session the colors the view was styled with. It is told every time,
     /// because styling takes back whatever a program had set.
     private func windowRestyled() {
         guard let colors = terminal.windowColors else {
             return
         }
 
-        inbox.put(.windowRestyled(colors))
+        session.restyle(colors)
     }
 }

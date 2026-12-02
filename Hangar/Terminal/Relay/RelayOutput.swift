@@ -5,9 +5,13 @@
 
 /// What the relay hands the window, in order.
 nonisolated enum RelayOutput: Equatable, Sendable {
-    /// What the window shows of something the shell printed: all of it but the
-    /// questions the headless terminal answered. Nothing, when it was only those.
-    case shellPrinted([UInt8])
+    /// What the window shows of something the shell printed: all of it, with `ST` in
+    /// place of each question the headless terminal answered.
+    ///
+    /// - Parameter read: How many bytes the shell printed for it. The window gives
+    ///   that number back once it has shown them, which is what holds back a shell
+    ///   that prints faster than the window shows.
+    case shellPrinted([UInt8], read: Int)
 
     /// What the app itself has to show in the terminal.
     case appPrinted([UInt8])

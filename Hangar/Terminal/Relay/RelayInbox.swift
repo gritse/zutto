@@ -10,8 +10,9 @@ import Foundation
 ///
 /// A shell can print faster than its output is read twice and drawn. The inbox holds
 /// what waits, so it would grow without end. Instead whoever puts in the shell's output
-/// waits while too much of it is still unread, which in turn makes the program wait, as
-/// a terminal that reads slowly always does. SwiftTerm reads a shell's output on a thread
+/// waits while too much of it was not shown by the window yet, which in turn makes the
+/// program wait, as a terminal that reads slowly always does. The window gives back what
+/// it has shown. SwiftTerm reads a shell's output on a thread
 /// of its own, where waiting is how it is meant to be held back (`TerminalIOPipeline.swift`
 /// at `6d86d9f`: "Blocking here IS the backpressure mechanism").
 ///
@@ -34,12 +35,12 @@ nonisolated final class RelayInbox: @unchecked Sendable {
 
     private let condition = NSCondition()
 
-    /// How many bytes of the shell's output were put in and not yet taken.
+    /// How many bytes of the shell's output were put in and not yet shown by the window.
     private var waiting = 0
 
     private var isClosed = false
 
-    /// - Parameter limit: How many bytes of the shell's output may wait unread. A megabyte
+    /// - Parameter limit: How many bytes of the shell's output may wait unshown. A megabyte
     ///   is a fraction of a second of a program that prints as fast as it can, so Control-C
     ///   still stops what is on screen at once.
     init(limit: Int = 1 << 20) {
@@ -71,14 +72,11 @@ nonisolated final class RelayInbox: @unchecked Sendable {
         continuation.yield(input)
     }
 
-    /// The relay is done with an input: it was read, and the window has what came of it.
-    func taken(_ input: RelayInput) {
-        guard case .shellPrinted(let bytes) = input else {
-            return
-        }
-
+    /// The window has shown this many bytes of what the shell printed, so they wait no
+    /// longer.
+    func giveBack(_ bytes: Int) {
         condition.lock()
-        waiting -= bytes.count
+        waiting -= bytes
         condition.broadcast()
         condition.unlock()
     }
