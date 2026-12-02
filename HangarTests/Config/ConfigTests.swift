@@ -277,16 +277,16 @@ struct ConfigTests {
 
     // MARK: Padding
 
-    @Test func paddingIsTwoPointsWithoutAConfig() {
-        #expect(Config().paddingX == 2)
-        #expect(Config().paddingY == 2)
+    @Test func paddingIsTenPointsWithoutAConfig() {
+        #expect(Config().paddingX == 10)
+        #expect(Config().paddingY == 10)
     }
 
     @Test func paddingFromTheConfigReplacesTheDefaultOnItsAxisOnly() {
-        let config = Config(values: ["window-padding-x": ["10"]])
+        let config = Config(values: ["window-padding-x": ["4"]])
 
-        #expect(config.paddingX == 10)
-        #expect(config.paddingY == 2)
+        #expect(config.paddingX == 4)
+        #expect(config.paddingY == 10)
     }
 
     @Test func paddingCanBeTurnedOff() {

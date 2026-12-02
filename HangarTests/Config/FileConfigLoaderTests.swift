@@ -39,15 +39,15 @@ final class FileConfigLoaderTests {
             # a comment
 
             font-size = 18
-            window-padding-x=10
+            window-padding-x=12
             """,
             to: "config"
         )
 
         let config = loader.load(isDark: false)
 
-        #expect(config == Config(values: ["font-size": ["18"], "window-padding-x": ["10"]]))
-        #expect(config.paddingX == 10)
+        #expect(config == Config(values: ["font-size": ["18"], "window-padding-x": ["12"]]))
+        #expect(config.paddingX == 12)
     }
 
     @Test func aRepeatedKeyKeepsEveryValueInOrder() throws {
