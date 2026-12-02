@@ -95,6 +95,17 @@ struct RelayedTerminalViewTests {
         #expect(String(decoding: answers, as: UTF8.self) == String(decoding: viewAnswered, as: UTF8.self))
     }
 
+    /// SwiftTerm binds its Metal surface to the window a view is in, so the switch
+    /// waits for one, as it does in the view that runs its own shell.
+    @Test func viewOutsideAWindowDoesNotSwitchToMetal() {
+        let view = view()
+
+        view.config = Config(values: ["metal-renderer": ["true"]])
+        view.viewDidMoveToWindow()
+
+        #expect(!view.isUsingMetalRenderer)
+    }
+
     @Test func restylingIsReported() {
         let view = view()
         var restyles = 0

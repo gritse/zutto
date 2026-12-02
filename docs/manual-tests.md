@@ -718,6 +718,7 @@ Before you start:
 | X-44 | Ask `\e[5\x18n`, then `\e]11;?\x18` followed by `\e[5n`.                              | The first gets one `^[[0n`: a cancel character does not end a control sequence. The second gets one `^[[0n` and no colour: it does cancel a command. |
 | X-45 | Run `sh -c 'seq -f %.0f 1 3000000; echo LAST'`. Then press ⌘T and run `exec sh -c 'seq -f %.0f 1 3000000; echo LAST'` in the new tab. Check the shell count afterwards. | In the first tab `3000000` and `LAST` are the last lines above the prompt. The second tab closes by itself when the output is through, the app keeps running, and the shell count is down by one. |
 | X-46 | Run `printf '\xc3\e[5n\xa9\n'`, in a tab on the relay and in one without.              | Both tabs show the same, and neither shows an `é`: the question that was answered in between does not join the two halves of the character. The `0n` on the next prompt is the answer. |
+| X-47 | Add `metal-renderer = true` beside the relay line and launch. In a tab on the relay run `ls -la` and `top`, select text, resize the window, press ⌘T and switch between the tabs, and ask `\e[c`. Then remove the `metal-renderer` line and press ⇧⌘,. | As in C-6: the terminal draws with Metal, with the same font, colours, cursor and selection, also in the new tab, and nothing goes blank. The question gets one answer. Without the line the terminals draw with Core Graphics again, and still take typing. |
 
 ## Scratch folder
 
