@@ -115,9 +115,11 @@ private nonisolated func reduce(
     }
 }
 
-/// What the person did to one tab, in the tab strip. A request to close is not carried
-/// out here: it is set in `closeRequest`, for the window. A tab that is gone by then is
-/// left alone, and with no tab to close, nothing is requested.
+/// What the person did to one tab, in the tab strip or with a command. A request to
+/// close is not carried out here: it is set in `closeRequest`, for the window. A tab
+/// that is gone by then is left alone, and with no tab to close, nothing is requested.
+/// A request for a fresh terminal view, or for none, changes nothing in the tab but its
+/// find bar, which closes: the tab follows what its terminal reports.
 private nonisolated func apply(
     _ action: TabAction,
     toTab id: WorkspaceTab.ID,
@@ -156,7 +158,32 @@ private nonisolated func apply(
         closeRequest = request(closing: workspace.tabs.ids(after: id), keeping: id)
 
         return []
+
+    case .reattach:
+        // A tab on the relay, with a view or without one.
+        guard let index = workspace.tabs.firstIndex(id: id), workspace.tabs[index].relay != nil else {
+            return []
+        }
+
+        return endSearch(ofTabAt: index, in: &workspace) + [.attachTerminal(id)]
+
+    case .detach:
+        guard let index = workspace.tabs.firstIndex(id: id), workspace.tabs[index].relay?.isDetached == false else {
+            return []
+        }
+
+        return endSearch(ofTabAt: index, in: &workspace) + [.detachTerminal(id)]
     }
+}
+
+/// Closes the find bar of a tab whose terminal view goes away, if it is open: what
+/// SwiftTerm found lives in that view. The keyboard is not given to the terminal, as it
+/// is when the person closes the bar: the view is on its way out, and the next one
+/// takes the keyboard when it lands in the window.
+private nonisolated func endSearch(ofTabAt index: Int, in workspace: inout Workspace) -> [TabsEffect] {
+    let id = workspace.tabs[index].id
+
+    return searchReduce(search: &workspace.tabs[index].search, action: .end).map { TabsEffect.search($0, in: id) }
 }
 
 /// The request to close several tabs around the one that is kept, or none when there is
@@ -186,6 +213,11 @@ private nonisolated func search(
     }
 
     let wasOpen = workspace.tabs[index].search != nil
+
+    // SwiftTerm searches in the terminal view, and a detached tab has none.
+    guard wasOpen || workspace.tabs[index].relay?.isDetached != true else {
+        return []
+    }
 
     var effects = searchReduce(search: &workspace.tabs[index].search, action: action)
         .map { TabsEffect.search($0, in: id) }
@@ -377,18 +409,28 @@ private nonisolated func apply(
         return [.showExitMessage(id, code: code)]
 
     case .attached:
+        guard workspace.tabs[index].relay != nil else {
+            return []
+        }
+
         // The count is what tells the window to read the tab's terminal again: the
         // session has the fresh view by now. The view takes the keyboard itself when
         // it lands in the window, so nothing is asked for here.
         workspace.tabs[index].relay?.isDetached = false
         workspace.tabs[index].relay?.viewCount += 1
 
-        return []
+        // A find bar that was opened since the person asked searched the view that
+        // is gone now.
+        return endSearch(ofTabAt: index, in: &workspace)
 
     case .detached:
+        guard workspace.tabs[index].relay != nil else {
+            return []
+        }
+
         workspace.tabs[index].relay?.isDetached = true
 
-        return []
+        return endSearch(ofTabAt: index, in: &workspace)
     }
 }
 

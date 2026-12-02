@@ -263,6 +263,12 @@ final class WorkspacesStore {
         case .tabs(.showExitMessage(let tab, let code)):
             sessions.showExitMessage(in: tab, code: code)
 
+        case .tabs(.attachTerminal(let tab)):
+            sessions.reattach(tab)
+
+        case .tabs(.detachTerminal(let tab)):
+            sessions.detach(tab)
+
         case .tabs(.checkDirectoryForNewTab(let tab)):
             send(.tabs(.newTabDirectoryChecked(sessions.currentDirectory(in: tab)), in: tab.workspace))
 

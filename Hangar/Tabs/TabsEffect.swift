@@ -42,4 +42,11 @@ nonisolated enum TabsEffect: Equatable, Sendable {
     /// Say in the tab's terminal that its shell ended right after it started, with this
     /// exit code when there is one.
     case showExitMessage(WorkspaceTab.ID, code: Int32?)
+
+    /// Give the tab's terminal a fresh view, painted from its headless terminal. The
+    /// terminal reports `attached` once the view shows the tab.
+    case attachTerminal(WorkspaceTab.ID)
+
+    /// Leave the tab's terminal without a view. It reports `detached` once it is so.
+    case detachTerminal(WorkspaceTab.ID)
 }

@@ -1,0 +1,138 @@
+//
+//  WorkspacesRelayStoreTests.swift
+//  HangarTests
+//
+
+import Testing
+@testable import Hangar
+
+/// The store with the relay turned on in the settings: what Reattach and Detach ask of
+/// the sessions, and what the window is told when a tab's terminal reports back. The
+/// sessions are a fake, so no shell is started.
+@MainActor
+struct WorkspacesRelayStoreTests {
+    private let sessions = FakeTerminalSessions()
+    private let store: WorkspacesStore
+
+    private let tab = tabID(1, 1)
+
+    /// A window with the relay turned on and one tab, which is on the relay.
+    init() {
+        store = WorkspacesStore(
+            sessions: sessions,
+            configLoader: FixedConfigLoader(config: Config(values: ["experimental-relay": ["true"]])),
+            layoutStore: InMemoryLayoutStore(),
+            layoutSaves: FakeLayoutSaveSchedule(),
+            sounds: FakeSoundPlayer(),
+            closeQuestions: FakeCloseQuestions(),
+            app: FakeAppTermination(),
+            ghosttyImporter: FakeGhosttyConfigImporter(),
+            claudeSessions: FakeClaudeSessionListing(),
+            searchDelay: nil
+        )
+
+        // The settings come first, as in the window, so the first tab opens with them.
+        store.send(.config(.appearanceChanged(isDark: false)))
+        store.send(.windowAppeared)
+    }
+
+    /// What the sessions were asked since the window opened its first tab.
+    private func calls(since count: Int) -> [FakeTerminalSessions.Call] {
+        Array(sessions.calls.dropFirst(count))
+    }
+
+    @Test func firstTabOpensOnTheRelayWithTheSettingsThatSaySo() {
+        #expect(store.state.config.usesRelay)
+        #expect(store.state.workspaces[0].tabs.map(\.relay) == [TabRelay()])
+        #expect(sessions.running == [tab])
+    }
+
+    @Test func reattachingAsksTheSessionsForAFreshView() {
+        let before = sessions.calls.count
+
+        store.send(.tabs(.tab(tab, .reattach), in: 1))
+
+        #expect(calls(since: before) == [.reattach(tab)])
+        #expect(store.state.workspaces[0].tabs[0].relay == TabRelay())
+    }
+
+    @Test func detachingAsksTheSessionsToLetGoOfTheView() {
+        let before = sessions.calls.count
+
+        store.send(.tabs(.tab(tab, .detach), in: 1))
+
+        #expect(calls(since: before) == [.detach(tab)])
+        #expect(store.state.workspaces[0].tabs[0].relay == TabRelay())
+    }
+
+    /// The search is forgotten in the view first, and then the view goes.
+    @Test func findBarIsClosedInTheTerminalBeforeItsViewGoes() {
+        store.send(.tabs(.search(.start, in: tab), in: 1))
+        store.send(.tabs(.search(.textChanged("error"), in: tab), in: 1))
+
+        let before = sessions.calls.count
+
+        store.send(.tabs(.tab(tab, .detach), in: 1))
+
+        #expect(calls(since: before) == [.clearSearch(tab), .detach(tab)])
+        #expect(store.state.workspaces[0].tabs[0].search == nil)
+    }
+
+    /// The window reads the selected tab's terminal again when the selected workspace
+    /// changes, and the count of views is part of it.
+    @Test func freshViewTellsWhoReadsTheSelectedWorkspace() {
+        let wasTold = isToldOfChange(to: store.selectedWorkspace) {
+            sessions.onEvent(tab, .attached)
+        }
+
+        #expect(wasTold)
+        #expect(store.state.workspaces[0].tabs[0].relay == TabRelay(isDetached: false, viewCount: 2))
+    }
+
+    @Test func tabThatLostItsViewIsShownAsDetached() {
+        let wasTold = isToldOfChange(to: store.selectedWorkspace) {
+            sessions.onEvent(tab, .detached)
+        }
+
+        #expect(wasTold)
+        #expect(store.selectedWorkspace?.isSelectedTabDetached == true)
+
+        sessions.onEvent(tab, .attached)
+
+        #expect(store.selectedWorkspace?.isSelectedTabDetached == false)
+    }
+
+    /// A tab opened before the setting was turned on runs its own shell.
+    @Test func tabThatIsNotOnTheRelayAsksTheSessionsForNothing() {
+        store.send(.config(.loaded(Config())))
+        store.perform(.newTab)
+
+        let before = sessions.calls.count
+
+        store.send(.tabs(.tab(tabID(1, 2), .reattach), in: 1))
+        store.send(.tabs(.tab(tabID(1, 2), .detach), in: 1))
+
+        #expect(store.state.workspaces[0].tabs.map(\.relay) == [TabRelay(), nil])
+        #expect(calls(since: before).isEmpty)
+    }
+
+    @Test func closingADetachedTabEndsItsSession() {
+        store.perform(.newTab)
+        sessions.onEvent(tab, .detached)
+
+        store.send(.tabs(.tab(tab, .closeRequested), in: 1))
+
+        #expect(sessions.running == [tabID(1, 2)])
+        #expect(sessions.calls.contains(.end(tab)))
+    }
+
+    /// A shell that ends while its tab has no view closes the tab as any other does.
+    @Test func shellThatEndsInADetachedTabClosesTheTab() {
+        store.perform(.newTab)
+        sessions.onEvent(tab, .detached)
+        sessions.onEvent(tab, .exited(code: 0, ranFor: .seconds(60)))
+
+        #expect(store.state.workspaces[0].tabs.map(\.id) == [tabID(1, 2)])
+        #expect(sessions.running == [tabID(1, 2)])
+    }
+}

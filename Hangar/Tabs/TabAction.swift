@@ -24,4 +24,15 @@ nonisolated enum TabAction: Equatable, Sendable {
     /// The person asked to close the tabs after this one in the strip, confirmed the
     /// same way.
     case closeToTheRightRequested
+
+    /// The person asked for a fresh terminal view for the tab, painted from its
+    /// headless terminal: in place of the one it has, or for a tab that has none. Only
+    /// a tab on the relay can get one. The tab changes when its terminal reports that
+    /// the view is there, not now.
+    case reattach
+
+    /// The person asked to leave the tab without a terminal view, while its shell runs
+    /// on. Only a tab on the relay that has a view can. The tab changes when its
+    /// terminal reports that the view is gone, not now.
+    case detach
 }

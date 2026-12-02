@@ -130,6 +130,84 @@ struct TabRelayTests {
         #expect(state.workspaces[1].tabs.map(\.relay) == [nil, TabRelay(isDetached: true, viewCount: 3)])
     }
 
+    // MARK: Asking for a fresh view, and for none
+
+    /// The tab changes when its terminal reports the view, not when the person asks.
+    @Test func reattachingAsksTheTerminalForAFreshViewAndChangesNothingYet() {
+        var workspace = makeWorkspace()
+
+        expect(.tab(tabID(1), .reattach), on: &workspace, effects: [.attachTerminal(tabID(1))])
+    }
+
+    /// That is how a tab without a view gets one again.
+    @Test func reattachingADetachedTabAsksForAFreshView() {
+        var workspace = makeWorkspace(TabRelay(isDetached: true, viewCount: 2))
+
+        expect(.tab(tabID(1), .reattach), on: &workspace, effects: [.attachTerminal(tabID(1))])
+    }
+
+    @Test func detachingAsksTheTerminalToLetGoOfItsViewAndChangesNothingYet() {
+        var workspace = makeWorkspace()
+
+        expect(.tab(tabID(1), .detach), on: &workspace, effects: [.detachTerminal(tabID(1))])
+    }
+
+    @Test func detachingATabThatHasNoViewDoesNothing() {
+        var workspace = makeWorkspace(TabRelay(isDetached: true, viewCount: 1))
+
+        expect(.tab(tabID(1), .detach), on: &workspace)
+    }
+
+    @Test(arguments: [TabAction.reattach, .detach])
+    func tabThatIsNotOnTheRelayHasNoViewToChange(action: TabAction) {
+        var workspace = makeWorkspace()
+
+        expect(.tab(tabID(2), action), on: &workspace)
+        expect(.tab(tabID(9), action), on: &workspace)
+    }
+
+    /// What SwiftTerm found lives in the view that goes away. The keyboard is not asked
+    /// for the terminal, as it is when the person closes the bar.
+    @Test(arguments: [(TabAction.reattach, TabsEffect.attachTerminal(tabID(1))), (.detach, .detachTerminal(tabID(1)))])
+    func findBarClosesWhenTheViewIsAboutToGo(action: TabAction, effect: TabsEffect) {
+        var workspace = makeWorkspace()
+
+        workspace.tabs[0].search = TabSearch(text: "error")
+
+        expect(.tab(tabID(1), action), on: &workspace, effects: [.search(.clear, in: tabID(1)), effect]) {
+            $0.tabs[0].search = nil
+        }
+    }
+
+    /// A find bar that was opened after the person asked searched the view that went.
+    @Test(arguments: [TerminalEvent.attached, .detached])
+    func findBarThatWasOpenedMeanwhileClosesWhenTheViewGoes(event: TerminalEvent) {
+        var workspace = makeWorkspace()
+
+        workspace.tabs[0].search = TabSearch(text: "error")
+
+        let effects = tabsReduce(workspace: &workspace, config: Config(), action: .terminal(tabID(1), event)).effects
+
+        #expect(workspace.tabs[0].search == nil)
+        #expect(effects == [.search(.clear, in: tabID(1))])
+    }
+
+    /// SwiftTerm searches in the terminal view, and the tab has none.
+    @Test(arguments: [SearchAction.start, .useSelection, .selectionRead("error"), .textChanged("error")])
+    func detachedTabOpensNoFindBar(action: SearchAction) {
+        var workspace = makeWorkspace(TabRelay(isDetached: true, viewCount: 1))
+
+        expect(.search(action, in: tabID(1)), on: &workspace)
+    }
+
+    @Test func attachedTabOnTheRelayOpensItsFindBarAsAnyTabDoes() {
+        var workspace = makeWorkspace()
+
+        expect(.search(.start, in: tabID(1)), on: &workspace) {
+            $0.tabs[0].search = TabSearch()
+        }
+    }
+
     // MARK: What the session reports
 
     /// Workspace 1 with tab 1 on the relay and tab 2 not.
