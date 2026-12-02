@@ -275,6 +275,107 @@ struct RelayScreenTests {
         #expect(screen.programStatus.isEmpty)
     }
 
+    // MARK: The paint
+
+    /// A fresh terminal that reads the paint, and then what the window gets, is where
+    /// the screen is: the paint covers what was read before it, and nothing after.
+    @Test func paintCoversWhatWasReadBeforeItAndNothingAfter() {
+        let screen = screen()
+
+        _ = read("before \u{1B}[31mred\u{1B}[0m\r\n", on: screen)
+
+        let paint = screen.paint()
+        let fresh = HeadlessTerminal.painted(with: paint)
+        let (window, _) = read("after", on: screen)
+
+        #expect(paint.size == (100, 33))
+        #expect(fresh.fingerprint == paint.fingerprint)
+
+        fresh.feed(window)
+
+        #expect(fresh.fingerprint == screen.paint().fingerprint)
+        #expect(fresh.screen.contains("before"))
+        #expect(fresh.screen.contains("after"))
+    }
+
+    /// A sequence that is still arriving was read by neither terminal, so the paint
+    /// does not cut it: the rest arrives, and both read it whole.
+    @Test func sequenceThatIsStillArrivingGoesOnWholeAfterThePaint() {
+        let screen = screen()
+
+        #expect(read("a\u{1B}]2;ti", on: screen) == ("a", ""))
+
+        let fresh = HeadlessTerminal.painted(with: screen.paint())
+        let (window, _) = read("tle\u{07}b", on: screen)
+
+        #expect(window == "\u{1B}]2;title\u{07}b")
+
+        fresh.feed(window)
+
+        #expect(screen.title == "title")
+        #expect(fresh.host.title == "title")
+        #expect(fresh.fingerprint == screen.paint().fingerprint)
+    }
+
+    /// An image is handed on as it arrives, so both terminals are inside it when the
+    /// paint comes. Both are taken out of it, and read the rest of it as text.
+    @Test func stringInTransitIsCutShortInBothTerminals() {
+        let screen = screen()
+
+        _ = read("text\u{1B}_Gi=1,f=24;AAAA", on: screen)
+
+        let fresh = HeadlessTerminal.painted(with: screen.paint())
+        let (window, _) = read("BBBB\u{1B}\\ after", on: screen)
+
+        fresh.feed(window)
+
+        #expect(fresh.fingerprint == screen.paint().fingerprint)
+        #expect(fresh.screen.contains("BBBB"))
+    }
+
+    /// After a sequence that was handed on unexamined, the next one goes on to the
+    /// window whatever it is. The paint leaves the terminal between sequences, so
+    /// the next question is asked here again.
+    @Test func questionAfterThePaintIsAnsweredAlsoAfterAStringInTransit() {
+        let unpainted = screen()
+        let painted = screen()
+
+        _ = read("\u{1B}_Gi=1,f=24;AAAA", on: unpainted)
+        _ = read("\u{1B}_Gi=1,f=24;AAAA", on: painted)
+        _ = painted.paint()
+
+        #expect(read("\u{1B}[5n", on: unpainted) == ("\u{1B}[5n", ""))
+        #expect(read("\u{1B}[5n", on: painted) == (Self.kept, "\u{1B}[0n"))
+    }
+
+    /// The first byte of an `é` is with the headless terminal, waiting for the second.
+    /// The paint makes it drop that byte, as a fresh terminal never had it.
+    @Test func halfACharacterIsDroppedByThePaint() {
+        let screen = screen()
+
+        _ = screen.read((Array("caf".utf8) + [0xC3])[...])
+
+        let fresh = HeadlessTerminal.painted(with: screen.paint())
+        let (window, _) = screen.read(([0xA9] + Array(" au lait".utf8))[...])
+
+        fresh.feed(window)
+
+        #expect(fresh.fingerprint == screen.paint().fingerprint)
+        #expect(!fresh.screen.contains("é"))
+    }
+
+    /// The questions a paint asks the terminal are its own: nothing of them is an
+    /// answer for the shell, and the title and the status stay what they were.
+    @Test func paintLeavesNothingBehindForTheShell() {
+        let screen = screen()
+
+        _ = read("\u{1B}]2;build\u{07}", on: screen)
+        _ = screen.paint()
+
+        #expect(screen.title == "build")
+        #expect(read("x", on: screen) == ("x", ""))
+    }
+
     // MARK: The shell's end
 
     @Test func endOfTheShellSendsNothing() {

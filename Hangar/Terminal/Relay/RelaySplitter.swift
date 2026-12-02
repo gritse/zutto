@@ -98,6 +98,15 @@ nonisolated struct RelaySplitter {
         return pieces
     }
 
+    /// A terminal that read everything handed on so far was brought out of whatever
+    /// sequence it was in, as `SUB` does. The next sequence can be a question again.
+    ///
+    /// A sequence that is kept back here is not touched: no terminal has read any of
+    /// it yet, and it goes on whole when the rest of it arrives.
+    mutating func terminalIsBetweenSequences() {
+        isBetweenSequences = true
+    }
+
     /// Hands on the sequence that is kept back, once it is whole.
     private mutating func settle(_ pieces: inout [RelayPiece], _ run: inout [UInt8]) {
         switch verdict {

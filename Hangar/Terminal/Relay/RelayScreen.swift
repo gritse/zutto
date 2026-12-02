@@ -124,6 +124,29 @@ nonisolated final class RelayScreen {
         return (window, answers)
     }
 
+    /// Builds the paint that brings a fresh terminal to where this one is, between what
+    /// was read so far and what is read next.
+    ///
+    /// The terminal is first brought out of any sequence it is in, and made to drop half
+    /// a character it holds, because the paint starts a fresh terminal between sequences
+    /// and the two then read the same bytes. So a sequence the shell was in the middle
+    /// of printing, an image or a long clipboard command, is cut short in both, and so
+    /// is a character whose bytes two reads share. A sequence the splitter still keeps
+    /// back is not: neither terminal has read any of it. herdr-core hands a viewer the
+    /// half sequence to go on from (`viewers.rs` at `d214843`), which SwiftTerm does not
+    /// let be read.
+    func paint() -> RelayPaint {
+        let painter = RelayPainter(terminal: terminal, host: host) { [self] bytes in
+            ask(bytes)
+        }
+
+        let paint = painter.paint()
+
+        splitter.terminalIsBetweenSequences()
+
+        return paint
+    }
+
     /// Shows bytes that are not the shell's output, such as a message of the app. They
     /// do not pass the splitter, so an escape sequence of the shell that is still
     /// arriving stays whole.
