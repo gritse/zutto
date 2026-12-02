@@ -7,9 +7,13 @@
 /// shell on a pty, and the headless terminal its output goes through.
 ///
 /// Everything here is something one side tells the other, and nothing here is a view, a
-/// pty or a terminal. That is what lets the session side become a process of its own
+/// pty or a terminal. That is what lets the session side be a process of its own
 /// (issue 59): what is a call here is then a message to that process, and `outputs` is
 /// what it sends back.
+///
+/// It is called on the main actor, like everything on the side with the window. What
+/// the session side does with a call happens elsewhere: `RelaySession`, the one inside
+/// the app, works on SwiftTerm's threads and in an actor of its own.
 protocol ShellRelaying: AnyObject {
     /// What the window gets, in the order it happened. One reader takes it.
     var outputs: AsyncStream<RelayOutput> { get }

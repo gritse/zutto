@@ -5,7 +5,7 @@
 
 /// Stands in for the session side in tests: it records what it was told and starts no
 /// shell. What the window is to get is handed to it with `emit`.
-nonisolated final class FakeRelaySession: ShellRelaying {
+final class FakeRelaySession: ShellRelaying {
     /// One thing the fake was told.
     enum Call: Equatable {
         case start(executable: String, name: String, directory: String)

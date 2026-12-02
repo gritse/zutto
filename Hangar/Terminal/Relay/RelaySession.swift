@@ -15,10 +15,12 @@ import SwiftTerm
 ///   └──────────── write ◄────────────────┘
 /// ```
 ///
-/// Whoever holds this calls it from one place, the main actor. What it is made of
-/// crosses to other threads by itself: the pipe is called on SwiftTerm's threads, and
-/// the relay runs in a task of its own until the inbox is closed.
-nonisolated final class RelaySession: ShellRelaying {
+/// Whoever holds this calls it from one place, which in the app is the main actor.
+/// What it is made of crosses to other threads by itself: the pipe is called on
+/// SwiftTerm's threads, and the relay runs in a task of its own until the inbox is
+/// closed.
+nonisolated final class RelaySession {
+    /// What the window gets, in the order it happened. One reader takes it.
     let outputs: AsyncStream<RelayOutput>
 
     private let inbox = RelayInbox()
@@ -105,14 +107,17 @@ nonisolated final class RelaySession: ShellRelaying {
         inbox.put(.programStatusCleared)
     }
 
+    /// The window has shown this many bytes of what the shell printed.
     func giveBack(_ bytes: Int) {
         inbox.giveBack(bytes)
     }
 
+    /// Ends the shell and what runs in it, as closing a terminal window does.
     func terminate() {
         pty.end()
     }
 
+    /// Nothing more comes out, and `outputs` ends. The shell is not ended by this.
     func close() {
         inbox.close()
     }

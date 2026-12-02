@@ -49,8 +49,9 @@ Hangar/
 │                   the relay), the wait for a shell's first prompt, the events a terminal
 │                   reports, the status a program reports in it, what a tab's terminal view
 │                   is, the view that runs its shell and the one that is fed with bytes, how
-│                   a view is styled, the key monitor, the SwiftUI host, and Relay/, the
-│                   session side of a tab behind the relay (see "The session side")
+│                   a view is styled, the key monitor, the SwiftUI host, what the session
+│                   side of a relayed tab is to the window (the protocol, the fake), and
+│                   Relay/, that session side itself (see "The session side")
 ├── Config/         terminal settings: the value, action, effect and reducer for reading
 │                   them, the loader protocol, file loader, fake, how
 │                   a line of the config and a `theme` setting are read, where the config
@@ -77,12 +78,12 @@ Tests mirror these folders under `HangarTests/`. Helpers that several test files
 
 ## The session side
 
-`Hangar/Terminal/Relay/` holds the session side of a tab behind the relay: the shell's process and its pty, the splitter that finds what may be a question, the headless terminal that answers, the inbox, the relay's actor, and `RelaySession`, which is all of them behind the `ShellRelaying` protocol, with its fake. It is to become a process of its own (issue 59), so it is kept apart from the app already:
+`Hangar/Terminal/Relay/` holds the session side of a tab behind the relay: the shell's process and its pty, the splitter that finds what may be a question, the headless terminal that answers, the inbox, the relay's actor, and `RelaySession`, which is all of them together. The folder is to be compiled into two programs: the app, and `hangar-session`, the program that holds a tab's shell once tabs outlive the app (issue 59). So it is kept apart from the app already:
 
 - It imports Foundation, Darwin, Synchronization and SwiftTerm. No AppKit, no SwiftUI.
 - It uses no type of the app: no workspace, tab, config, store or view. What goes in and comes out are bytes and its own values (`TerminalSize`, `WindowColors`, `RelayOutput`, `ShellProcesses`).
-- Everything in it is `nonisolated`. Nothing there runs on the main actor.
-- The side with the window depends on it, never the other way round: `RelayedShell` and `RelayedTerminalView`, in `Terminal/`, know the session side as `ShellRelaying` and its values. `DirectShell` also uses `ShellPty`, for the pty its own view holds.
+- Everything in it is `nonisolated`. Nothing there runs on the main actor, and nothing there says anything to the person: a text for them is worded on the side with the window.
+- The side with the window depends on it, never the other way round. `ShellRelaying`, the protocol through which `RelayedShell` knows the session side, is declared on the side with the window, in `Terminal/`, with its fake and the one line that makes `RelaySession` conform. `DirectShell` also uses `ShellPty`, for the pty its own view holds.
 
 Its tests are in `HangarTests/Terminal/Relay/`, and the tests of the side with the window in `HangarTests/Terminal/`.
 
