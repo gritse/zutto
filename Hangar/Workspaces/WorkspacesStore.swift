@@ -225,6 +225,8 @@ final class WorkspacesStore {
     private func execute(_ effect: WorkspacesEffect) {
         switch effect {
         case .tabs(.startSession(let tab)):
+            // The settings are the ones the reducer just read to say whether the tab is
+            // on the relay (`addTab`), and the session reads them for the same answer.
             sessions.start(tab, config: state.config, directory: state.directory(of: tab))
 
         case .tabs(.endSession(let tab)):

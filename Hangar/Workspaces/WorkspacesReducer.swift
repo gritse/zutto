@@ -398,7 +398,8 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
         Workspace(
             saved: $0,
             withDirectories: state.config.restoresTabDirectories,
-            withClaudeSessions: state.config.restoresClaudeSessions
+            withClaudeSessions: state.config.restoresClaudeSessions,
+            behindRelay: state.config.usesRelay
         )
     }
     let selected = workspaces.first { $0.id == layout.selection } ?? workspaces.first
@@ -430,7 +431,7 @@ private nonisolated func addWorkspace(
 
     var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber)
 
-    let effects = addTab(to: &workspace, directory: directory)
+    let effects = addTab(to: &workspace, directory: directory, behindRelay: state.config.usesRelay)
 
     state.workspaces.append(workspace)
     state.selection = workspace.id

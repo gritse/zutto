@@ -35,13 +35,13 @@ private nonisolated func reduce(
     case .newTab:
         // With inheriting off, or without a tab to inherit from, a new tab starts at home.
         guard config.newTabsInheritDirectory, let selected = workspace.selectedTab else {
-            return addTab(to: &workspace, directory: nil)
+            return addTab(to: &workspace, directory: nil, behindRelay: config.usesRelay)
         }
 
         return [.checkDirectoryForNewTab(selected)]
 
     case .newTabDirectoryChecked(let directory):
-        return addTab(to: &workspace, directory: directory)
+        return addTab(to: &workspace, directory: directory, behindRelay: config.usesRelay)
 
     case .tab(let id, let action):
         return apply(action, toTab: id, in: &workspace, closeRequest: &closeRequest)
@@ -202,12 +202,18 @@ private nonisolated func search(
 ///
 /// No action does only this, so it is not private: the workspaces reducer gives a new
 /// workspace its first tab with it.
-nonisolated func addTab(to workspace: inout Workspace, directory: String?) -> [TabsEffect] {
+///
+/// - Parameter behindRelay: Whether the settings put a new tab's shell behind the relay.
+///   The store starts the session while it takes the same action, with the same
+///   settings, which the session reads for the same answer: so the tab and its session
+///   cannot disagree.
+nonisolated func addTab(to workspace: inout Workspace, directory: String?, behindRelay: Bool) -> [TabsEffect] {
     workspace.createdTabCount += 1
 
     let tab = WorkspaceTab(
         id: WorkspaceTab.ID(workspace: workspace.id, number: workspace.createdTabCount),
-        directory: directory
+        directory: directory,
+        relay: behindRelay ? TabRelay() : nil
     )
 
     workspace.tabs.append(tab)
@@ -269,7 +275,7 @@ nonisolated func takeTabs(
 /// this one, and moves their sessions along: their shells keep running. A tab running
 /// Claude Code is asked for its session again, under its new id, while the settings
 /// keep sessions. A workspace without a selected tab selects the first tab that comes in;
-/// otherwise its selection stays.
+/// otherwise its selection stays. A tab on the relay stays on it, attached or not.
 nonisolated func receiveTabs(_ tabs: [WorkspaceTab], in workspace: inout Workspace, config: Config) -> [TabsEffect] {
     var effects: [TabsEffect] = []
     var first: WorkspaceTab.ID?

@@ -20,7 +20,7 @@ struct TabsReducerTests {
     @Test func addingTabAppendsItWithTheNextNumber() {
         var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
-        addTab(to: &workspace, directory: nil)
+        addTab(to: &workspace, directory: nil, behindRelay: false)
 
         #expect(numbers(of: workspace) == [1, 2, 3])
     }
@@ -28,7 +28,7 @@ struct TabsReducerTests {
     @Test func addingTabSelectsIt() {
         var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
-        addTab(to: &workspace, directory: nil)
+        addTab(to: &workspace, directory: nil, behindRelay: false)
 
         #expect(workspace.selectedTab == tabID(3))
     }
@@ -36,7 +36,7 @@ struct TabsReducerTests {
     @Test func addingTabStartsItsSession() {
         var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
-        let effects = addTab(to: &workspace, directory: nil)
+        let effects = addTab(to: &workspace, directory: nil, behindRelay: false)
 
         #expect(effects == [.startSession(tabID(3))])
     }
@@ -44,7 +44,7 @@ struct TabsReducerTests {
     @Test func addedTabHasNoDirectorySoItStartsAtHome() {
         var workspace = Workspace.sample(tabs: [1], selected: 1)
 
-        addTab(to: &workspace, directory: nil)
+        addTab(to: &workspace, directory: nil, behindRelay: false)
 
         #expect(workspace.tabs[1].directory == nil)
     }
@@ -109,7 +109,7 @@ struct TabsReducerTests {
         var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
 
         closeTabs([tabID(2)], keeping: nil, in: &workspace)
-        addTab(to: &workspace, directory: nil)
+        addTab(to: &workspace, directory: nil, behindRelay: false)
 
         #expect(numbers(of: workspace) == [1, 3])
     }
@@ -117,7 +117,7 @@ struct TabsReducerTests {
     @Test func addingTabGivesItAnIdInsideItsWorkspace() {
         var workspace = Workspace.sample(id: 7)
 
-        addTab(to: &workspace, directory: nil)
+        addTab(to: &workspace, directory: nil, behindRelay: false)
 
         #expect(workspace.tabs.first?.id == WorkspaceTab.ID(workspace: 7, number: 1))
     }

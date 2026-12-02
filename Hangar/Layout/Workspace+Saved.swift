@@ -36,16 +36,28 @@ nonisolated extension Workspace {
     /// is behind a number in use is raised to it, so that number is not handed out twice.
     /// An icon or a colour this version does not have comes back as the default.
     ///
+    /// Whether a tab is on the relay is not saved: each comes back with a fresh shell,
+    /// which runs as the settings say now.
+    ///
     /// - Parameters:
     ///   - withDirectories: Whether the tabs get their saved directories back.
     ///   - withClaudeSessions: Whether the tabs get their saved Claude Code sessions back.
-    init(saved: SavedWorkspace, withDirectories: Bool = true, withClaudeSessions: Bool = true) {
+    ///   - behindRelay: Whether the settings put a new tab's shell behind the relay. The
+    ///     store starts the tabs' sessions while it takes the same action, with the same
+    ///     settings, so a tab and its session cannot disagree.
+    init(
+        saved: SavedWorkspace,
+        withDirectories: Bool = true,
+        withClaudeSessions: Bool = true,
+        behindRelay: Bool = false
+    ) {
         let tabs = saved.tabs.map { tab in
             WorkspaceTab(
                 id: WorkspaceTab.ID(workspace: saved.id, number: tab.number),
                 name: tab.name,
                 directory: withDirectories ? tab.directory : nil,
-                claudeSession: withClaudeSessions ? tab.claude.map(ClaudeSession.init(saved:)) : nil
+                claudeSession: withClaudeSessions ? tab.claude.map(ClaudeSession.init(saved:)) : nil,
+                relay: behindRelay ? TabRelay() : nil
             )
         }
 

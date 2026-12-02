@@ -44,6 +44,10 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
     /// It is not kept between launches.
     var search: TabSearch?
 
+    /// What the tab has because its shell runs behind the relay. Nil for a tab whose
+    /// terminal view runs the shell itself. It is not kept between launches.
+    var relay: TabRelay?
+
     /// Whether Claude Code is running in the tab's terminal, going by what the program
     /// there reports about itself.
     var isRunningClaudeCode: Bool {

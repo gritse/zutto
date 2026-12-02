@@ -68,6 +68,12 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
         tabs.first { $0.id == selectedTab }?.search
     }
 
+    /// Whether the selected tab is on the relay and has no terminal view now. The
+    /// window shows a note in its place.
+    var isSelectedTabDetached: Bool {
+        tabs.first { $0.id == selectedTab }?.relay?.isDetached ?? false
+    }
+
     /// Whether "Close Other Tabs" on a tab would close anything: the workspace has that
     /// tab, and another one.
     func canCloseTabs(otherThan tab: WorkspaceTab.ID) -> Bool {

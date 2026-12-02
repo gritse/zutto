@@ -1,0 +1,155 @@
+//
+//  TabRelayTests.swift
+//  HangarTests
+//
+
+import Testing
+@testable import Hangar
+
+/// Which tabs the state records as on the relay: the ones that were opened while the
+/// settings said so, however they were opened.
+struct TabRelayTests {
+    private static let relayed = Config(values: ["experimental-relay": ["true"]])
+
+    /// Workspace 1 with tabs 1 and 2, opened without the setting, in a window whose
+    /// settings are `config`.
+    private func makeState(config: Config) -> WorkspacesState {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.workspaces[0] = .sample(tabs: [1, 2], selected: 1)
+        state.config = config
+
+        return state
+    }
+
+    private func relays(in state: WorkspacesState) -> [TabRelay?] {
+        state.allTabs.map(\.relay)
+    }
+
+    // MARK: A new tab
+
+    @Test func tabAddedWithTheSettingIsOnTheRelayWithItsFirstView() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        addTab(to: &workspace, directory: nil, behindRelay: true)
+
+        #expect(workspace.tabs.map(\.relay) == [nil, TabRelay(isDetached: false, viewCount: 1)])
+    }
+
+    @Test func tabAddedWithoutTheSettingIsNotOnTheRelay() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        addTab(to: &workspace, directory: nil, behindRelay: false)
+
+        #expect(workspace.tabs.map(\.relay) == [nil, nil])
+    }
+
+    @Test(arguments: [TabsAction.newTab, .newTabDirectoryChecked("/tmp")])
+    func newTabFollowsTheSetting(action: TabsAction) {
+        var relayed = Workspace.sample()
+        var plain = Workspace.sample()
+
+        tabsReduce(workspace: &relayed, config: Self.relayed, action: action)
+        tabsReduce(workspace: &plain, config: Config(), action: action)
+
+        #expect(relayed.tabs.map(\.relay) == [TabRelay()])
+        #expect(plain.tabs.map(\.relay) == [nil])
+    }
+
+    /// A tab keeps the way it was opened with: the setting is read for each new tab.
+    @Test func settingThatChangesLeavesTheTabsThatAreOpen() {
+        var state = makeState(config: Config())
+
+        workspacesReduce(state: &state, action: .config(.loaded(Self.relayed)))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
+        workspacesReduce(state: &state, action: .config(.loaded(Config())))
+        workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
+
+        #expect(relays(in: state) == [nil, nil, TabRelay(), nil])
+    }
+
+    // MARK: A new workspace
+
+    @Test func firstTabOfANewWorkspaceFollowsTheSetting() {
+        var relayed = makeState(config: Self.relayed)
+        var plain = makeState(config: Config())
+
+        workspacesReduce(state: &relayed, action: .addWorkspace)
+        workspacesReduce(state: &plain, action: .addWorkspace)
+
+        #expect(relays(in: relayed) == [nil, nil, TabRelay()])
+        #expect(relays(in: plain) == [nil, nil, nil])
+    }
+
+    // MARK: Tabs that come back
+
+    private static let layout = SavedLayout(
+        workspaces: [
+            SavedWorkspace(id: 1, tabs: [SavedTab(number: 1), SavedTab(number: 2)], selectedTab: 1, createdTabCount: 2),
+        ],
+        selection: 1,
+        createdCount: 1
+    )
+
+    @Test func tabsThatComeBackFollowTheSettingAsItIsNow() {
+        var relayed = WorkspacesState()
+        var plain = WorkspacesState()
+
+        relayed.config = Self.relayed
+
+        workspacesReduce(state: &relayed, action: .layout(.loaded(Self.layout)))
+        workspacesReduce(state: &plain, action: .layout(.loaded(Self.layout)))
+
+        #expect(relays(in: relayed) == [TabRelay(), TabRelay()])
+        #expect(relays(in: plain) == [nil, nil])
+    }
+
+    /// Whether a tab is on the relay, and whether it has a view, is not kept between
+    /// launches: a change to either asks for no save.
+    @Test func layoutIsTheSameWhateverTheRelaySays() {
+        var state = makeState(config: Self.relayed)
+        let layout = state.layout
+
+        state.workspaces[0].tabs[0].relay = TabRelay(isDetached: true, viewCount: 4)
+
+        #expect(state.layout == layout)
+    }
+
+    // MARK: A tab that moves
+
+    @Test func tabThatMovesToAnotherWorkspaceStaysOnTheRelayAsItWas() {
+        var state = WorkspacesState.sample(ids: [1, 2], selection: 1)
+
+        state.workspaces[0] = .sample(id: 1, tabs: [1, 2], selected: 1)
+        state.workspaces[1] = .sample(id: 2, tabs: [1], selected: 1)
+        state.workspaces[0].tabs[1].relay = TabRelay(isDetached: true, viewCount: 3)
+
+        workspacesReduce(state: &state, action: .workspace(2, .tabsDropped([tabID(1, 2)])))
+
+        #expect(state.workspaces[1].tabs.map(\.id) == [tabID(2, 1), tabID(2, 2)])
+        #expect(state.workspaces[1].tabs.map(\.relay) == [nil, TabRelay(isDetached: true, viewCount: 3)])
+    }
+
+    // MARK: The selected tab
+
+    @Test func selectedTabIsDetachedOnlyWhileItIsOnTheRelayWithoutAView() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1)
+
+        workspace.tabs[1].relay = TabRelay()
+        workspace.tabs[2].relay = TabRelay(isDetached: true)
+
+        #expect(!workspace.isSelectedTabDetached)
+
+        workspace.selectedTab = tabID(2)
+
+        #expect(!workspace.isSelectedTabDetached)
+
+        workspace.selectedTab = tabID(3)
+
+        #expect(workspace.isSelectedTabDetached)
+
+        workspace.selectedTab = nil
+
+        #expect(!workspace.isSelectedTabDetached)
+    }
+}
