@@ -62,7 +62,7 @@ What this changes from the plan above:
 | 4 | Where the layout lives | app, or server as a versioned document | Server (§3.6) |
 | 5 | How Claude resume is learned on a remote | hook on the remote, `claude agents --json` run by the server, program-reported OSC | Server-side, same logic as today's `ClaudeAgentsListing`, plus a hook (§7) |
 | 6 | Several Macs on one tab | one owner with takeover, or "last active sets the size" | "Last active", with observers repainted on resize (§3.4) |
-| 7 | Server language and platform | Swift + SwiftTerm, Rust + libghostty-vt, Go | Swift, if SwiftTerm builds and runs on Linux with the static SDK. **Check first** with a spike (§12) |
+| 7 | Server language and platform | Swift + SwiftTerm, Rust + libghostty-vt, Go | **Decided: Swift.** SwiftTerm builds and runs on Linux with the static SDK (§12.1) |
 | 8 | What keeps remote Claude alive first | tmux, dtach, own server | Not tmux: it hides status and keys (§10). Try dtach (§11) before building a server |
 
 ## 1. herdr (TUI, herdr 1)
@@ -384,9 +384,43 @@ The server's emulator should behave like the client's. Where they differ, bugs a
 | Repaint | `ansiRepresentation()` + `TerminalInputStateSnapshot` | `paint()` (herdr-core) | build it |
 | OSC 7501 | parsed; Hangar uses it today | parsed (herdr-core) | build it |
 | Reuse of Hangar code | `ClaudeAgentsListing`, `ClaudeSession`, models and tests move over largely as they are | rewrite | rewrite |
-| Linux binary | Swift's static Linux SDK (musl): one static file. **Unproven for SwiftTerm** | easy, static | easiest |
+| Linux binary | Swift's static Linux SDK (musl): one static file. Works for SwiftTerm (§12.1), 58 MB stripped | easy, static | easiest |
 | Daemon tooling | fine: structured concurrency, Foundation or NIO sockets | best (tokio) | very good |
 
-**Recommendation: Swift.** The server's hard parts already exist in Swift, and one emulator on both sides removes a class of reconnect bugs.
+**Decided: Swift.** The server's hard parts already exist in Swift, and one emulator on both sides removes a class of reconnect bugs. The spike below showed that SwiftTerm builds and runs on Linux, so the fallback, Rust with libghostty-vt, isn't needed. Parts of Hangar that still need a Linux version: `ProcessInspector` (macOS process APIs → `/proc`; `tcgetpgrp` is fine).
 
-**First step, a spike:** build a small executable with Swift's static Linux SDK that runs a SwiftTerm `Terminal` on a PTY on Linux and prints `ansiRepresentation()`. Parts of Hangar that need a Linux version: `ProcessInspector` (macOS process APIs → `/proc`; `tcgetpgrp` is fine). If SwiftTerm doesn't build or run cleanly on Linux, the fallback is Rust with libghostty-vt.
+### 12.1 The Linux spike (#22)
+
+Run on 2026-12-02. A small SwiftPM executable, depending on the fork at Hangar's pin `6d86d9f`:
+
+1. starts `/bin/bash -c <script>` on a PTY through `HeadlessTerminal`
+2. lets the script print bold red, truecolor, wide CJK, an emoji and a combining character
+3. has the script send `CSI c` (DA1) and read the reply from the PTY, which SwiftTerm has to answer
+4. resizes from the host side (`terminal.resize(cols: 100, rows: 30)` and `process.updateWindowSize`), then the script prints `stty size`
+5. types `hello from host\r` with `HeadlessTerminal.send`, which the script `read`s
+6. after the script exits, prints `terminalContentSnapshot(region: .all).ansiRepresentation()` and `terminalInputStateSnapshot()`
+
+| | macOS | Linux |
+|---|---|---|
+| Toolchain | Xcode 27.2, Swift 6.4.2 | swift.org 6.4.2 toolchain and static Linux SDK 0.1.0 (`x86_64-swift-linux-musl`), cross-compiled on the macOS VM with `SWIFTTERM_EXCLUDE_APPLE=1` |
+| Ran on | macOS 27.2 VM, arm64 | the LXC sandbox, Ubuntu 26.04, x86_64 |
+| Build | clean, no source warnings | clean, no source warnings. Only `ld` deployment-target warnings for the build-info plugin's host tool |
+| Binary | 5.9 MB Mach-O | static ELF. 150 MB with debug info, 58 MB stripped, 22.5 MB gzipped |
+| Shell on a PTY | works | works |
+| DA1 answered | `\E[?65;4;1;2;6;21;22;17;28c` | the same |
+| Resize reaches the PTY | `25 80` → `30 100` | the same |
+| Host input reaches the shell | yes | yes |
+| `ansiRepresentation()` | 7157 bytes | 7157 bytes, identical apart from the `uname` line |
+| Input state after the run | bracketed paste on (set by the script), 100×30 | the same |
+| Repeated runs | — | 10 of 10 pass; 2.7 s each, mostly the script's sleeps; 28 MB peak RSS |
+
+The snapshot repaints the contents: OSC 10 and 11, the 256 OSC 4 palette entries, then the rows with their attributes (`\e[0;1;31mred bold\e[0m \e[0;38;2;0;200;0mtruecolor\e[0m wide:日本 emoji:👍 combining:é`). No change to SwiftTerm was needed.
+
+For later steps:
+
+- **Building for Linux from a Mac** needs the swift.org toolchain at the same version as Xcode's (6.4.2 here), installed under `~/Library/Developer/Toolchains`: Xcode's own toolchain can't use the static Linux SDK.
+- **`SWIFTTERM_EXCLUDE_APPLE=1` is required** when cross-compiling from macOS. The manifest runs on the host, where `os(Linux)` is false (`Package.swift` lines 14–22).
+- **The output** is in `.build/out/Products/Release-staticlinux-x86_64/`, not `.build/x86_64-swift-linux-musl/release/`.
+- **Size:** 58 MB stripped, mostly Foundation and ICU data. Acceptable for a file copied to a remote once per version (#62). Whether `FoundationEssentials` alone is enough is worth checking.
+- **`Terminal.getEnvironmentVariables` doesn't pass `PATH`** (it's commented out). `hangar-session` has to build the shell's environment with Hangar's own function (#63), or the shell starts with no `PATH` (#59).
+- **Not covered:** an aarch64 Linux binary (the same SDK with `aarch64-swift-linux-musl`, not run); building natively on Linux (the sandbox has too little disk and memory for the toolchain, and cross-compiling from a Mac is the likely release path); long-running load, and a full-screen program such as Claude Code under the headless terminal, which the relay covers (#77, #78).
