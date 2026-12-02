@@ -73,6 +73,9 @@ actor TerminalRelay {
 
             return (.programStatusCleared, [])
 
+        case .shellFailedToStart(let reason):
+            return (.shellFailedToStart(reason), [])
+
         case .shellExited(let code):
             screen.shellExited()
 

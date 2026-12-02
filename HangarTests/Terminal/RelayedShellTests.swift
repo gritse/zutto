@@ -157,6 +157,27 @@ struct RelayedShellTests {
         #expect(prints == 0)
     }
 
+    /// The message is made here, in the person's language, and shown through the
+    /// session like everything else the app shows.
+    @Test func shellThatCouldNotBeStartedIsSaidInTheTerminal() async throws {
+        session.emit(.shellFailedToStart("forkFailed(35)"))
+
+        await waitUntil {
+            if case .show = session.calls.last { true } else { false }
+        }
+
+        guard case .show(let shown) = try #require(session.calls.last) else {
+            Issue.record("The app was to show a message, but was told \(session.calls)")
+            return
+        }
+
+        let message = String(decoding: shown, as: UTF8.self)
+
+        #expect(message.hasPrefix("\r\n"))
+        #expect(message.hasSuffix("\r\n"))
+        #expect(message.contains("forkFailed(35)"))
+    }
+
     @Test func endOfTheShellIsReported() async {
         var codes: [Int32?] = []
 

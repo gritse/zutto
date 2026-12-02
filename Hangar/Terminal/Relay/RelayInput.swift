@@ -25,6 +25,10 @@ nonisolated enum RelayInput: Equatable, Sendable {
     /// The program that reported its status is gone without withdrawing it.
     case programStatusCleared
 
+    /// No shell could be started: there is no pty, or no process. The text says why, in
+    /// the words of the system and not for the person to read as it is.
+    case shellFailedToStart(String)
+
     /// The shell ended, with this exit code, or `nil` when a signal ended it.
     case shellExited(code: Int32?)
 }

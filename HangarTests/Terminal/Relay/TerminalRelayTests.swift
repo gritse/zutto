@@ -63,6 +63,15 @@ struct TerminalRelayTests {
         #expect(answers.isEmpty)
     }
 
+    @Test func shellThatCouldNotBeStartedGoesOnToTheWindowWithTheReason() async {
+        let relay = TerminalRelay()
+
+        let (output, answers) = await relay.take(.shellFailedToStart("forkFailed(35)"))
+
+        #expect(output == .shellFailedToStart("forkFailed(35)"))
+        #expect(answers.isEmpty)
+    }
+
     @Test func endOfTheShellGoesOnToTheWindow() async {
         let relay = TerminalRelay()
 

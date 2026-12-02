@@ -20,6 +20,10 @@ nonisolated enum RelayOutput: Equatable, Sendable {
     /// now and in the window's terminal next, so that the two never differ on it.
     case programStatusCleared
 
+    /// No shell could be started, for this reason. What the person is told about it is
+    /// for the side with the window to say, in their language.
+    case shellFailedToStart(String)
+
     /// The shell ended, and the window has shown everything it printed.
     case shellExited(code: Int32?)
 }

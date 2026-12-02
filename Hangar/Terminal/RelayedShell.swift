@@ -3,6 +3,7 @@
 //  Hangar
 //
 
+import Foundation
 import SwiftTerm
 
 /// The shell of a tab behind the relay, on the side with the window. The shell itself,
@@ -159,6 +160,12 @@ final class RelayedShell: TabShell {
 
         case .programStatusCleared:
             terminal.clearProgramStatus()
+
+        case .shellFailedToStart(let reason):
+            // The terminal says so, as SwiftTerm's own view does.
+            let message = String(localized: "The shell could not be started: \(reason)")
+
+            show("\r\n\(message)\r\n")
 
         case .shellExited(let code):
             // What SwiftTerm's own view does when its shell ends: what only a running

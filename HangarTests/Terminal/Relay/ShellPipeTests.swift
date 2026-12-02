@@ -45,25 +45,14 @@ struct ShellPipeTests {
         #expect(await inputs(of: inbox) == [.shellExited(code: nil)])
     }
 
-    /// The terminal says that no shell could be started, and no shell is reported as ended.
-    @Test func shellThatCouldNotBeStartedIsSaidInTheTerminal() async throws {
+    /// The reason is put in as the system gives it, and no shell is reported as ended.
+    @Test func shellThatCouldNotBeStartedIsPutInWithTheReason() async {
         let inbox = RelayInbox()
         let pipe = ShellPipe(inbox: inbox)
 
         pipe.processFailedToStart(LocalProcess(delegate: pipe), error: .forkFailed(EAGAIN))
 
-        let inputs = await inputs(of: inbox)
-
-        guard case .appPrinted(let bytes) = try #require(inputs.first), inputs.count == 1 else {
-            Issue.record("The app was to print one message, but \(inputs) was put in")
-            return
-        }
-
-        let message = String(decoding: bytes, as: UTF8.self)
-
-        #expect(message.hasPrefix("\r\n"))
-        #expect(message.hasSuffix("\r\n"))
-        #expect(message.contains("forkFailed"))
+        #expect(await inputs(of: inbox) == [.shellFailedToStart("forkFailed(\(EAGAIN))")])
     }
 
     @Test func ptyGetsTheSizeThatWasToldLast() {

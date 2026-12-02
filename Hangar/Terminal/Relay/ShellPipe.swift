@@ -4,7 +4,6 @@
 //
 
 import Darwin
-import Foundation
 import SwiftTerm
 import Synchronization
 
@@ -38,12 +37,10 @@ nonisolated final class ShellPipe: LocalProcessDelegate, Sendable {
         inbox.put(.shellExited(code: exitCode))
     }
 
-    /// The shell could not be started: there is no pty, or no process. The terminal
-    /// says so, as SwiftTerm's own view does, and no shell is reported as ended.
+    /// The shell could not be started: there is no pty, or no process. No shell is
+    /// reported as ended.
     func processFailedToStart(_ source: LocalProcess, error: LocalProcessError) {
-        let message = String(localized: "The shell could not be started: \(String(describing: error))")
-
-        inbox.put(.appPrinted(Array("\r\n\(message)\r\n".utf8)))
+        inbox.put(.shellFailedToStart(String(describing: error)))
     }
 
     func getWindowSize() -> winsize {
