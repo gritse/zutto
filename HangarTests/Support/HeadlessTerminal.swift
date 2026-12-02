@@ -10,7 +10,7 @@ import SwiftTerm
 /// A SwiftTerm terminal without a view, for tests that paint one terminal into another
 /// and compare where the two end up.
 nonisolated final class HeadlessTerminal {
-    let host = RelayScreenHost()
+    let host: RelayScreenHost
     let terminal: Terminal
 
     /// Escape sequences are written with `\u{1B}` for `ESC`.
@@ -19,7 +19,16 @@ nonisolated final class HeadlessTerminal {
         + ["\u{1B}P$qr\u{1B}\\", "\u{1B}P$qs\u{1B}\\", "\u{1B}P$qm\u{1B}\\", "\u{1B}P$q q\u{1B}\\", "\u{1B}[?u", "\u{1B}[6n"]
 
     init(cols: Int = 80, rows: Int = 24) {
+        let host = RelayScreenHost()
+
+        self.host = host
         terminal = Terminal(delegate: host, options: TerminalOptions(cols: cols, rows: rows))
+    }
+
+    /// The headless terminal of a relay's screen, to compare it with another terminal.
+    init(of screen: RelayScreen) {
+        host = screen.host
+        terminal = screen.terminal
     }
 
     /// Gives the terminal bytes to read.
@@ -103,5 +112,42 @@ nonisolated final class HeadlessTerminal {
     /// its pen, its cursor and the kitty keyboard flags.
     var answers: String {
         Self.probes.map { feed($0) }.joined(separator: " ").replacingOccurrences(of: "\u{1B}", with: "^[")
+    }
+
+    /// What this terminal differs from another one in, each with the place where the
+    /// two first differ. Nothing when they are where each other is.
+    ///
+    /// - Parameter asking: Whether both are also asked the questions of `probes`, which
+    ///   only terminals that are between sequences answer.
+    func differences(from other: HeadlessTerminal, asking: Bool = true) -> [String] {
+        var compared: [(String, String, String)] = [
+            ("screen", screen, other.screen),
+            ("alternate screen", alternateScreen, other.alternateScreen),
+            ("cursor", cursor, other.cursor),
+            ("input state", inputState, other.inputState),
+            ("title", host.title ?? "-", other.host.title ?? "-"),
+            ("status", String(describing: host.programStatus), String(describing: other.host.programStatus)),
+            ("directory", terminal.hostCurrentDirectory ?? "-", other.terminal.hostCurrentDirectory ?? "-"),
+            ("colors", "\(fingerprint.colors)", "\(other.fingerprint.colors)"),
+        ]
+
+        if asking {
+            compared.append(("answers", answers, other.answers))
+        }
+
+        return compared.compactMap { name, mine, theirs in
+            guard mine != theirs else {
+                return nil
+            }
+
+            let shared = mine.commonPrefix(with: theirs).count
+            let start = max(shared - 30, 0)
+
+            func excerpt(_ text: String) -> String {
+                String(reflecting: String(text.dropFirst(start).prefix(90)))
+            }
+
+            return "\(name) at \(shared): \(excerpt(mine)) and not \(excerpt(theirs))"
+        }
     }
 }

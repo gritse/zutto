@@ -185,14 +185,14 @@ struct RelayPaintDifferentialTests {
 
         let comment: Comment = "seed \(seed), cut before part \(cut), after \(String(reflecting: parts.prefix(cut).suffix(6).joined()))"
 
-        #expect(differences(between: fresh, and: whole).isEmpty, comment)
+        #expect(fresh.differences(from: whole).isEmpty, comment)
 
-        if !differences(between: fresh, and: whole).isEmpty {
+        if !fresh.differences(from: whole).isEmpty {
             Issue.record("\(firstDifference(parts: parts, cut: cut))")
         }
 
         // Taking the paint left the terminal it was taken from as it was.
-        #expect(differences(between: source, and: whole).isEmpty, comment)
+        #expect(source.differences(from: whole).isEmpty, comment)
     }
 
     /// Where a painted terminal and one that read everything first differ, for a
@@ -210,7 +210,7 @@ struct RelayPaintDifferentialTests {
             fresh.feed(part)
             whole.feed(part)
 
-            let differences = differences(between: fresh, and: whole)
+            let differences = fresh.differences(from: whole)
 
             if !differences.isEmpty {
                 let before = String(reflecting: parts[max(cut - 12, 0)..<cut].joined())
@@ -221,36 +221,6 @@ struct RelayPaintDifferentialTests {
         }
 
         return "FIRST never, part by part"
-    }
-
-    /// What two terminals differ in, each with the place where they first do.
-    private func differences(between one: HeadlessTerminal, and other: HeadlessTerminal) -> [String] {
-        let compared: [(String, String, String)] = [
-            ("screen", one.screen, other.screen),
-            ("alternate screen", one.alternateScreen, other.alternateScreen),
-            ("cursor", one.cursor, other.cursor),
-            ("input state", one.inputState, other.inputState),
-            ("answers", one.answers, other.answers),
-            ("title", one.host.title ?? "-", other.host.title ?? "-"),
-            ("status", String(describing: one.host.programStatus), String(describing: other.host.programStatus)),
-            ("directory", one.terminal.hostCurrentDirectory ?? "-", other.terminal.hostCurrentDirectory ?? "-"),
-            ("colors", "\(one.fingerprint.colors)", "\(other.fingerprint.colors)"),
-        ]
-
-        return compared.compactMap { name, mine, theirs in
-            guard mine != theirs else {
-                return nil
-            }
-
-            let shared = mine.commonPrefix(with: theirs).count
-            let start = max(shared - 30, 0)
-
-            func excerpt(_ text: String) -> String {
-                String(reflecting: String(text.dropFirst(start).prefix(90)))
-            }
-
-            return "\(name) at \(shared): \(excerpt(mine)) and not \(excerpt(theirs))"
-        }
     }
 
     /// Right after the paint, with nothing read since, the fresh terminal is where the
