@@ -19,8 +19,8 @@ import SwiftTerm
 /// ```
 ///
 /// The view is told nothing about the shell. The relay is told what the window knows:
-/// its size, its colors and the size of its cells, when the shell starts and whenever
-/// they change.
+/// its size and the size of its cells when the shell starts and whenever they change,
+/// and its colors every time the view is styled.
 final class RelayedShell: TabShell {
     var onTitle: (String) -> Void = { _ in }
     var onProgramStatus: ([TerminalProgramStatus]) -> Void = { _ in }
@@ -48,8 +48,8 @@ final class RelayedShell: TabShell {
     /// Whether the tab is still there to report to.
     private var isReporting = true
 
-    /// What the relay was last told the window knows, so it is told only of a change.
-    private var toldFacts: WindowFacts?
+    /// The size the pty and the relay were last told, so they are told only of a change.
+    private var toldSize: TerminalSize?
 
     init(terminal: RelayedTerminalView) {
         self.terminal = terminal
@@ -76,7 +76,7 @@ final class RelayedShell: TabShell {
         }
 
         terminal.onRestyle = { [weak self] in
-            self?.windowChanged()
+            self?.windowRestyled()
         }
 
         terminal.onTitle = { [weak self] title in
@@ -118,8 +118,9 @@ final class RelayedShell: TabShell {
     }
 
     func start(executable: String, environment: [String], name: String, directory: String) {
-        // The relay learns the window's size before the shell prints anything.
+        // The relay learns the window's size and colors before the shell prints anything.
         windowResized()
+        windowRestyled()
 
         pty.process.startProcess(
             executable: executable,
@@ -143,8 +144,9 @@ final class RelayedShell: TabShell {
         inbox.put(.appPrinted(Array(text.utf8)))
     }
 
+    /// The headless terminal drops it first, and the view when the relay hands that on,
+    /// after everything the shell printed before.
     func clearProgramStatus() {
-        terminal.clearProgramStatus()
         inbox.put(.programStatusCleared)
     }
 
@@ -180,6 +182,9 @@ final class RelayedShell: TabShell {
         case .appPrinted(let bytes):
             feed(bytes)
 
+        case .programStatusCleared:
+            terminal.clearProgramStatus()
+
         case .shellExited(let code):
             // What SwiftTerm's own view does when its shell ends: what only a running
             // program keeps up is dropped.
@@ -201,42 +206,30 @@ final class RelayedShell: TabShell {
 
     // MARK: To the relay
 
-    /// Tells the pty and the relay the size the view's terminal has now, in cells and
-    /// in pixels.
+    /// Tells the pty and the relay the size the view's terminal has now, if it is
+    /// another one than they were told.
     private func windowResized() {
-        let cells = terminal.terminalDimensions
+        let size = terminal.terminalSize
 
-        windowChanged()
-
-        let size = winsize(
-            ws_row: UInt16(clamping: cells.rows),
-            ws_col: UInt16(clamping: cells.cols),
-            ws_xpixel: UInt16(clamping: cells.cols * (toldFacts?.cellWidth ?? 0)),
-            ws_ypixel: UInt16(clamping: cells.rows * (toldFacts?.cellHeight ?? 0))
-        )
-
-        let old = pipe.windowSize
-
-        guard size.ws_row != old.ws_row || size.ws_col != old.ws_col
-            || size.ws_xpixel != old.ws_xpixel || size.ws_ypixel != old.ws_ypixel
-        else {
+        guard size != toldSize else {
             return
         }
 
-        pipe.windowSize = size
-        inbox.put(.windowResized(cols: cells.cols, rows: cells.rows))
+        toldSize = size
+        pipe.windowSize = size.winsize
+        inbox.put(.windowResized(size))
 
         // Nothing happens while the shell has not started: it gets the size then.
-        pty.resize(to: size)
+        pty.resize(to: size.winsize)
     }
 
-    /// Tells the relay what the window knows, if that changed.
-    private func windowChanged() {
-        guard let facts = terminal.windowFacts, facts != toldFacts else {
+    /// Tells the relay the colors the view was styled with. It is told every time,
+    /// because styling takes back whatever a program had set.
+    private func windowRestyled() {
+        guard let colors = terminal.windowColors else {
             return
         }
 
-        toldFacts = facts
-        inbox.put(.windowChanged(facts))
+        inbox.put(.windowRestyled(colors))
     }
 }

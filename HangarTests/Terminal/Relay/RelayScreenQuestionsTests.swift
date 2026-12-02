@@ -19,14 +19,14 @@ struct RelayScreenQuestionsTests {
 
         palette[1] = Color(red8: 0xCC, green8: 0, blue8: 0)
 
-        let screen = RelayScreen(cols: 100, rows: 33)
+        let screen = RelayScreen()
 
-        screen.apply(WindowFacts(
+        screen.resize(to: TerminalSize(cols: 100, rows: 33, cellWidth: 16, cellHeight: 36))
+
+        screen.restyle(WindowColors(
             foreground: Color(red8: 0xA0, green8: 0xB0, blue8: 0xC0),
             background: Color(red8: 0x10, green8: 0x20, blue8: 0x30),
-            palette: palette,
-            cellWidth: 16,
-            cellHeight: 36
+            palette: palette
         ))
 
         return screen

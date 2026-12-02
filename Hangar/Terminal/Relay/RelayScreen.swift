@@ -39,13 +39,8 @@ nonisolated final class RelayScreen {
     static let stringTerminator: [UInt8] = [0x1B, 0x5C]
 
     /// A terminal of the size a window's terminal has before it is laid out.
-    init(cols: Int = TerminalOptions.default.cols, rows: Int = TerminalOptions.default.rows) {
-        var options = TerminalOptions.default
-
-        options.cols = cols
-        options.rows = rows
-
-        terminal = Terminal(delegate: host, options: options)
+    init() {
+        terminal = Terminal(delegate: host, options: TerminalOptions.default)
     }
 
     /// How many columns and rows the terminal has.
@@ -53,6 +48,16 @@ nonisolated final class RelayScreen {
         terminal.terminalLock.withLock {
             (terminal.cols, terminal.rows)
         }
+    }
+
+    /// The title a program gave the terminal, or `nil` when none did.
+    var title: String? {
+        host.title
+    }
+
+    /// What programs report about themselves with the status protocol, OSC 7501.
+    var programStatus: [TerminalProgramStatus] {
+        host.programStatus
     }
 
     /// Reads the next bytes the shell printed.
@@ -93,29 +98,30 @@ nonisolated final class RelayScreen {
     }
 
     /// Takes the size the window's terminal has now.
-    func resize(cols: Int, rows: Int) {
+    func resize(to size: TerminalSize) {
+        let hasCellSize = size.cellWidth > 0 && size.cellHeight > 0
+
+        host.cellSize = hasCellSize ? (size.cellWidth, size.cellHeight) : nil
+
         terminal.terminalLock.withLock {
-            terminal.resize(cols: cols, rows: rows)
+            terminal.resize(cols: size.cols, rows: size.rows)
+
+            if hasCellSize {
+                terminal.updatePixelGeometry(cellWidth: size.cellWidth, cellHeight: size.cellHeight)
+            }
         }
 
         // A program that asked for size reports gets the window's.
         _ = host.takeSent()
     }
 
-    /// Takes what the window knows, to answer from.
-    func apply(_ facts: WindowFacts) {
-        let hasCellSize = facts.cellWidth > 0 && facts.cellHeight > 0
-
-        host.cellSize = hasCellSize ? (facts.cellWidth, facts.cellHeight) : nil
-
+    /// Takes the colors the window's terminal was styled with, as that terminal does:
+    /// in place of whatever a program had set.
+    func restyle(_ colors: WindowColors) {
         terminal.terminalLock.withLock {
-            terminal.installPalette(colors: facts.palette)
-            terminal.backgroundColor = facts.background
-            terminal.foregroundColor = facts.foreground
-
-            if hasCellSize {
-                terminal.updatePixelGeometry(cellWidth: facts.cellWidth, cellHeight: facts.cellHeight)
-            }
+            terminal.installPalette(colors: colors.palette)
+            terminal.backgroundColor = colors.background
+            terminal.foregroundColor = colors.foreground
         }
 
         _ = host.takeSent()

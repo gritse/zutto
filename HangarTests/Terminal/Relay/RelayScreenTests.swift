@@ -11,13 +11,11 @@ import Testing
 /// its relay against a real ghostty-vt one. Escape sequences are written with `\u{1B}`
 /// for `ESC` and `\u{07}` for `BEL`.
 struct RelayScreenTests {
-    /// What a window with a dark blue theme and a Retina display knows.
-    private static let facts = WindowFacts(
+    /// The colors of a window with a dark blue theme.
+    private static let colors = WindowColors(
         foreground: Color(red8: 0xA0, green8: 0xB0, blue8: 0xC0),
         background: Color(red8: 0x10, green8: 0x20, blue8: 0x30),
-        palette: paletteWithRed,
-        cellWidth: 16,
-        cellHeight: 36
+        palette: paletteWithRed
     )
 
     private static var paletteWithRed: [Color] {
@@ -28,14 +26,18 @@ struct RelayScreenTests {
         return colors
     }
 
+    /// 100 columns and 33 rows on a Retina display.
+    private static let size = TerminalSize(cols: 100, rows: 33, cellWidth: 16, cellHeight: 36)
+
     /// What the window gets where a question was answered: `ST`, which does nothing.
     private static let kept = "\u{1B}\\"
 
-    /// A screen of 100 columns and 33 rows that was told `facts`.
+    /// A screen that was told the window's size and colors.
     private func screen() -> RelayScreen {
-        let screen = RelayScreen(cols: 100, rows: 33)
+        let screen = RelayScreen()
 
-        screen.apply(Self.facts)
+        screen.resize(to: Self.size)
+        screen.restyle(Self.colors)
 
         return screen
     }
@@ -137,7 +139,7 @@ struct RelayScreenTests {
 
         #expect(read("\u{1B}[?2048h", on: screen) == ("\u{1B}[?2048h", ""))
 
-        screen.resize(cols: 120, rows: 40)
+        screen.resize(to: TerminalSize(cols: 120, rows: 40, cellWidth: 16, cellHeight: 36))
 
         #expect(read("\u{1B}[5n", on: screen) == (Self.kept, "\u{1B}[0n"))
     }
@@ -185,25 +187,59 @@ struct RelayScreenTests {
 
         #expect(read("\u{1B}[18t", on: screen).answers == "\u{1B}[8;33;100t")
 
-        screen.resize(cols: 120, rows: 40)
+        screen.resize(to: TerminalSize(cols: 120, rows: 40, cellWidth: 16, cellHeight: 36))
 
         #expect(screen.size == (120, 40))
         #expect(read("\u{1B}[18t", on: screen).answers == "\u{1B}[8;40;120t")
         #expect(read("\u{1B}[14t", on: screen).answers == "\u{1B}[4;1440;1920t")
     }
 
-    @Test func newFactsChangeTheAnswers() {
+    @Test func sizeOfACellIsAnswered() {
         let screen = screen()
-        var facts = Self.facts
 
-        facts.background = Color(red8: 0xFF, green8: 0xFF, blue8: 0xFF)
-        facts.cellWidth = 8
-        facts.cellHeight = 18
+        #expect(read("\u{1B}[16t", on: screen).answers == "\u{1B}[6;36;16t")
 
-        screen.apply(facts)
+        screen.resize(to: TerminalSize(cols: 100, rows: 33, cellWidth: 8, cellHeight: 18))
+
+        #expect(read("\u{1B}[16t", on: screen).answers == "\u{1B}[6;18;8t")
+    }
+
+    @Test func colorsOfTheWindowAreAnswered() {
+        let screen = screen()
+        var colors = Self.colors
+
+        colors.background = Color(red8: 0xFF, green8: 0xFF, blue8: 0xFF)
+
+        screen.restyle(colors)
 
         #expect(read("\u{1B}]11;?\u{07}", on: screen).answers == "\u{1B}]11;rgb:ffff/ffff/ffff\u{1B}\\")
-        #expect(read("\u{1B}[16t", on: screen).answers == "\u{1B}[6;18;8t")
+        #expect(read("\u{1B}]4;1;?\u{07}", on: screen).answers == "\u{1B}]4;1;rgb:cccc/0000/0000\u{1B}\\")
+    }
+
+    /// The window's terminal takes its colors back each time it is styled, also with
+    /// the colors it had before, and so the screen has to: a program had set another
+    /// background meanwhile.
+    @Test func stylingAgainTakesBackTheColorAProgramSet() {
+        let screen = screen()
+
+        _ = read("\u{1B}]11;#ff0000\u{07}", on: screen)
+
+        #expect(read("\u{1B}]11;?\u{07}", on: screen).answers == "\u{1B}]11;rgb:ffff/0000/0000\u{1B}\\")
+
+        screen.restyle(Self.colors)
+
+        #expect(read("\u{1B}]11;?\u{07}", on: screen).answers == "\u{1B}]11;rgb:1010/2020/3030\u{1B}\\")
+    }
+
+    /// The window's terminal keeps the color a program set when only its size changes.
+    @Test func newSizeLeavesTheColorAProgramSet() {
+        let screen = screen()
+
+        _ = read("\u{1B}]11;#ff0000\u{07}", on: screen)
+
+        screen.resize(to: TerminalSize(cols: 100, rows: 33, cellWidth: 8, cellHeight: 18))
+
+        #expect(read("\u{1B}]11;?\u{07}", on: screen).answers == "\u{1B}]11;rgb:ffff/0000/0000\u{1B}\\")
     }
 
     /// The window answers with the color a program gave the cursor, or else the
@@ -215,16 +251,40 @@ struct RelayScreenTests {
         #expect(read("\u{1B}]12;#ff8800\u{07}\u{1B}]12;?\u{07}", on: screen).answers == "\u{1B}]12;rgb:ffff/8888/0000\u{1B}\\")
     }
 
-    // MARK: The shell's end
+    // MARK: What the screen learns from the output
 
-    @Test func statusOfAProgramIsDroppedWithoutAnAnswer() {
+    @Test func titleAProgramGaveIsKept() {
+        let screen = screen()
+
+        #expect(screen.title == nil)
+
+        _ = read("\u{1B}]2;build\u{07}", on: screen)
+
+        #expect(screen.title == "build")
+    }
+
+    @Test func statusAProgramReportedIsKeptUntilItIsDropped() {
         let screen = screen()
 
         _ = read("\u{1B}]7501;state=working:app=test\u{07}", on: screen)
 
+        #expect(screen.programStatus.map(\.state) == [.working])
+
         screen.clearProgramStatus()
+
+        #expect(screen.programStatus.isEmpty)
+    }
+
+    // MARK: The shell's end
+
+    @Test func endOfTheShellSendsNothing() {
+        let screen = screen()
+
+        _ = read("\u{1B}]7501;state=working:app=test\u{07}", on: screen)
+
         screen.shellExited()
 
+        #expect(screen.programStatus.isEmpty)
         #expect(read("\u{1B}[5n", on: screen) == (Self.kept, "\u{1B}[0n"))
     }
 }

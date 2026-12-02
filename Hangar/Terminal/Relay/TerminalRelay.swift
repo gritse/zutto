@@ -61,20 +61,20 @@ actor TerminalRelay {
 
             return (.appPrinted(bytes), [])
 
-        case .windowResized(let cols, let rows):
-            screen.resize(cols: cols, rows: rows)
+        case .windowResized(let size):
+            screen.resize(to: size)
 
             return (nil, [])
 
-        case .windowChanged(let facts):
-            screen.apply(facts)
+        case .windowRestyled(let colors):
+            screen.restyle(colors)
 
             return (nil, [])
 
         case .programStatusCleared:
             screen.clearProgramStatus()
 
-            return (nil, [])
+            return (.programStatusCleared, [])
 
         case .shellExited(let code):
             screen.shellExited()

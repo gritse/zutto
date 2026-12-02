@@ -46,12 +46,21 @@ struct TerminalRelayTests {
     @Test func sizeOfTheWindowIsAnsweredAfterItChanged() async {
         let relay = TerminalRelay()
 
-        let resized = await relay.take(.windowResized(cols: 120, rows: 40))
+        let resized = await relay.take(.windowResized(TerminalSize(cols: 120, rows: 40, cellWidth: 0, cellHeight: 0)))
         let asked = await relay.take(.shellPrinted(Array("\u{1B}[18t".utf8)))
 
         #expect(resized.output == nil)
         #expect(resized.answers.isEmpty)
         #expect(asked.answers == Array("\u{1B}[8;40;120t".utf8))
+    }
+
+    @Test func statusThatIsDroppedIsHandedOnForTheWindowToDropIt() async {
+        let relay = TerminalRelay()
+
+        let (output, answers) = await relay.take(.programStatusCleared)
+
+        #expect(output == .programStatusCleared)
+        #expect(answers.isEmpty)
     }
 
     @Test func endOfTheShellGoesOnToTheWindow() async {

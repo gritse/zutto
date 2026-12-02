@@ -20,23 +20,43 @@ struct RelayedTerminalViewTests {
         RelayedTerminalView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
     }
 
-    @Test func viewWithoutAConfigKnowsNoFacts() {
-        #expect(view().windowFacts == nil)
+    @Test func viewWithoutAConfigHasNoColorsToTell() {
+        #expect(view().windowColors == nil)
     }
 
-    @Test func factsAreTheColorsOfTheConfigAndTheSizeOfACell() throws {
+    @Test func colorsAreTheOnesOfTheConfig() throws {
         let view = view()
 
         view.config = Self.config
 
-        let facts = try #require(view.windowFacts)
+        let colors = try #require(view.windowColors)
 
-        #expect(facts.foreground == Color(red8: 0xA0, green8: 0xB0, blue8: 0xC0))
-        #expect(facts.background == Color(red8: 0x10, green8: 0x20, blue8: 0x30))
-        #expect(facts.palette.count == 16)
-        #expect(facts.palette[1] == Color(red8: 0xCC, green8: 0, blue8: 0))
-        #expect(facts.cellWidth > 0)
-        #expect(facts.cellHeight > 0)
+        #expect(colors.foreground == Color(red8: 0xA0, green8: 0xB0, blue8: 0xC0))
+        #expect(colors.background == Color(red8: 0x10, green8: 0x20, blue8: 0x30))
+        #expect(colors.palette.count == 16)
+        #expect(colors.palette[1] == Color(red8: 0xCC, green8: 0, blue8: 0))
+    }
+
+    @Test func sizeIsTheOneOfTheViewsTerminalWithTheSizeOfACell() {
+        let view = view()
+        let size = view.terminalSize
+
+        #expect(size.cols == view.terminalDimensions.cols)
+        #expect(size.rows == view.terminalDimensions.rows)
+        #expect(size.cellWidth > 0)
+        #expect(size.cellHeight > 0)
+    }
+
+    /// The view measures nothing while it is in no window, so it has no new size to tell.
+    @Test func viewOutsideAWindowReportsNoResizeWhenItsDisplayChanges() {
+        let view = view()
+        var resizes = 0
+
+        view.onResize = { resizes += 1 }
+        view.viewDidChangeBackingProperties()
+        view.viewDidMoveToWindow()
+
+        #expect(resizes == 0)
     }
 
     /// The headless terminal is told the facts so that it answers as the view's own
@@ -60,10 +80,10 @@ struct RelayedTerminalViewTests {
         view.onInput = { viewAnswered += $0 }
         view.config = Self.config
 
-        let size = view.terminalDimensions
-        let screen = RelayScreen(cols: size.cols, rows: size.rows)
+        let screen = RelayScreen()
 
-        screen.apply(try #require(view.windowFacts))
+        screen.resize(to: view.terminalSize)
+        screen.restyle(try #require(view.windowColors))
 
         let (_, answers) = screen.read(Array(question.utf8)[...])
 

@@ -13,11 +13,14 @@ nonisolated enum RelayInput: Equatable, Sendable {
     /// it, or the message that the shell ended.
     case appPrinted([UInt8])
 
-    /// The window's terminal has this many columns and rows now.
-    case windowResized(cols: Int, rows: Int)
+    /// The window's terminal has this size now, in cells or in the pixels of a cell.
+    case windowResized(TerminalSize)
 
-    /// What the window knows has changed: its colors, or the size of a cell.
-    case windowChanged(WindowFacts)
+    /// The window's terminal was styled, with these colors. It is styled again whenever
+    /// its settings or the appearance change, and each time it takes these colors back,
+    /// whatever a program had set meanwhile. So this is put in every time, also with
+    /// the colors it had before.
+    case windowRestyled(WindowColors)
 
     /// The program that reported its status is gone without withdrawing it.
     case programStatusCleared

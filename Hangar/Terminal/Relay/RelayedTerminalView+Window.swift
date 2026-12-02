@@ -1,0 +1,52 @@
+//
+//  RelayedTerminalView+Window.swift
+//  Hangar
+//
+
+import AppKit
+import SwiftTerm
+
+// What the window knows and the tab's headless terminal answers from.
+
+extension RelayedTerminalView {
+    /// The colors the view is styled with. `nil` before the view has a config.
+    var windowColors: WindowColors? {
+        guard let config else {
+            return nil
+        }
+
+        var colors: WindowColors?
+
+        // The system colors a config falls back to take the value they have in the
+        // view's appearance, as they do when the view is styled.
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            colors = WindowColors(
+                foreground: Color(config.foreground),
+                background: Color(config.background),
+                palette: config.palette
+            )
+        }
+
+        return colors
+    }
+
+    /// The size the view's terminal has now, in cells and in the pixels of a cell.
+    var terminalSize: TerminalSize {
+        // SwiftTerm's view does not say how large its cells are, except as the terminal
+        // delegate it also is, to a terminal that asks. It answers the same whichever
+        // terminal asks (`MacTerminalView.swift` 4926 at `6d86d9f`), so one that only
+        // stands in for the asker will do.
+        let cell = cellSizeInPixels(source: Self.asker)
+        let cells = terminalDimensions
+
+        return TerminalSize(
+            cols: cells.cols,
+            rows: cells.rows,
+            cellWidth: cell?.width ?? 0,
+            cellHeight: cell?.height ?? 0
+        )
+    }
+
+    /// A terminal that stands in for whoever asks the view how large a cell is.
+    private static let asker = Terminal(delegate: RelayScreenHost())
+}

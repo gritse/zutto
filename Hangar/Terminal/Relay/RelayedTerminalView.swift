@@ -68,7 +68,11 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
 
-        window?.makeFirstResponder(self)
+        guard let window else {
+            return
+        }
+
+        window.makeFirstResponder(self)
 
         if let config {
             applyRenderer(of: config)
@@ -82,7 +86,10 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
 
-        onResize()
+        // Without a window the view measures nothing anew.
+        if window != nil {
+            onResize()
+        }
     }
 
     /// The system colors a config falls back to follow the appearance, but SwiftTerm keeps

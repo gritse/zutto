@@ -18,7 +18,7 @@ struct RelayInboxTests {
         let inbox = RelayInbox()
 
         inbox.shellPrinted([1])
-        inbox.put(.windowResized(cols: 90, rows: 30))
+        inbox.put(.programStatusCleared)
         inbox.shellPrinted([2])
         inbox.put(.shellExited(code: 0))
         inbox.close()
@@ -31,7 +31,7 @@ struct RelayInboxTests {
 
         #expect(taken == [
             .shellPrinted([1]),
-            .windowResized(cols: 90, rows: 30),
+            .programStatusCleared,
             .shellPrinted([2]),
             .shellExited(code: 0),
         ])
@@ -93,7 +93,7 @@ struct RelayInboxTests {
 
         inbox.shellPrinted([1])
         inbox.put(.appPrinted([2, 3, 4]))
-        inbox.put(.windowResized(cols: 90, rows: 30))
+        inbox.put(.programStatusCleared)
 
         // Had either waited, the test would not get here.
         inbox.close()
