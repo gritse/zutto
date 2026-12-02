@@ -43,6 +43,17 @@ protocol ShellRelaying: AnyObject {
     /// The window's terminal was styled, with these colors.
     func restyle(_ colors: WindowColors)
 
+    /// A terminal of the window's, fresh or reset, is to show the tab from here on. A
+    /// paint for it comes in `outputs`, after everything that was for the terminal
+    /// before it, and what follows the paint is for the one that read it. A window that
+    /// knows its size says so first, with `resize(to:)`.
+    func attach()
+
+    /// The tab has no terminal in the window from here on. `outputs` says from where,
+    /// and brings nothing more to show until a terminal is attached. The shell runs
+    /// on, and the session side answers what programs ask.
+    func detach()
+
     /// Shows bytes in the terminal that the shell did not print. They come back in
     /// `outputs`, in order with what the shell prints.
     func show(_ bytes: [UInt8])

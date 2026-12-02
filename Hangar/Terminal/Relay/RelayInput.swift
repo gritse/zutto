@@ -22,6 +22,14 @@ nonisolated enum RelayInput: Equatable, Sendable {
     /// the colors it had before.
     case windowRestyled(WindowColors)
 
+    /// A window's terminal, fresh or reset, is to show the tab from here on. It gets a
+    /// paint of everything put in before this, and then what is put in after it.
+    case windowAttached
+
+    /// The tab has no window's terminal from here on. What the shell prints is kept
+    /// by the headless terminal alone, which answers every question meanwhile.
+    case windowDetached
+
     /// The program that reported its status is gone without withdrawing it.
     case programStatusCleared
 

@@ -275,6 +275,95 @@ struct RelayScreenTests {
         #expect(screen.programStatus.isEmpty)
     }
 
+    // MARK: Without a window's terminal
+
+    /// The last six rows of the table in `docs/server-research.md`, section 12.2: what
+    /// the window's terminal answers while there is one. Without one, the headless
+    /// terminal's answer is the only one, and goes to the shell.
+    @Test(arguments: [
+        // A kitty graphics query.
+        ("\u{1B}_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\u{1B}\\", "\u{1B}_Gi=31;OK\u{1B}\\"),
+
+        // A checksum of a part of the screen, DECRQCRA.
+        ("\u{1B}[1;1;1;1;1;1*y", "\u{1B}P1!~"),
+
+        // DECID, which is answered as device attributes are.
+        ("\u{1B}Z", "\u{1B}[?65;"),
+
+        // The kitty clipboard, which a headless terminal does not have.
+        ("\u{1B}]5522;type=read;Lg==\u{1B}\\", "\u{1B}]5522;"),
+
+        // Size reports, turned on: one comes at once.
+        ("\u{1B}[?2048h", "\u{1B}[48;33;100;1188;1600t"),
+
+        // Focus reports, turned on: nobody is looking.
+        ("\u{1B}[?1004h", "\u{1B}[O"),
+    ])
+    func questionTheWindowAnswersIsAnsweredHereWithoutAWindowsTerminal(question: String, answer: String) {
+        let attached = screen()
+        let detached = screen()
+
+        detached.detach()
+
+        #expect(read(question, on: attached) == (question, ""))
+
+        let (window, answers) = read(question, on: detached)
+
+        #expect(window.isEmpty)
+        #expect(answers.hasPrefix(answer))
+    }
+
+    /// Every question is still answered once, and nothing is left for a window.
+    @Test func questionsAreAnsweredAndNothingIsHandedOnWithoutAWindowsTerminal() {
+        let screen = screen()
+
+        screen.detach()
+
+        let (window, answers) = read("text \u{1B}[5n more \u{1B}[6n\u{1B}P+q7a7a7a\u{1B}\\", on: screen)
+
+        #expect(window.isEmpty)
+        #expect(answers == "\u{1B}[0n\u{1B}[1;12R")
+    }
+
+    /// With a window's terminal again, the answers that are the window's to give are
+    /// dropped again, and the terminal counts as looked at.
+    @Test func answersAreTheWindowsAgainOnceItsTerminalIsAttached() {
+        let screen = screen()
+
+        screen.detach()
+        _ = screen.attach()
+
+        #expect(screen.hasWindow)
+        #expect(read("\u{1B}[?1004h", on: screen) == ("\u{1B}[?1004h", ""))
+        #expect(read("\u{1B}[5n", on: screen) == (Self.kept, "\u{1B}[0n"))
+    }
+
+    /// A program that listens for the focus hears of it from the window's terminal,
+    /// which loses the keyboard when it goes: the headless one says nothing then.
+    @Test func attachingAndDetachingSendNoFocusReport() {
+        let screen = screen()
+
+        _ = read("\u{1B}[?1004h", on: screen)
+
+        screen.detach()
+
+        #expect(read("x", on: screen) == ("", ""))
+
+        _ = screen.attach()
+
+        #expect(read("x", on: screen) == ("x", ""))
+    }
+
+    /// What the app shows was never a question to answer.
+    @Test func textOfTheAppIsNotAnsweredWithoutAWindowsTerminal() {
+        let screen = screen()
+
+        screen.detach()
+        screen.show(Array("\u{1B}[5n".utf8))
+
+        #expect(read("x", on: screen) == ("", ""))
+    }
+
     // MARK: The paint
 
     /// A fresh terminal that reads the paint, and then what the window gets, is where

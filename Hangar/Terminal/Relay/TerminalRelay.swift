@@ -84,6 +84,16 @@ actor TerminalRelay {
 
             return (nil, [])
 
+        // The paint is built here, between two inputs: it covers every input before
+        // this one and none after, without a lock.
+        case .windowAttached:
+            return (.painted(screen.attach()), [])
+
+        case .windowDetached:
+            screen.detach()
+
+            return (.detached, [])
+
         case .programStatusCleared:
             screen.clearProgramStatus()
 

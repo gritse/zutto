@@ -162,6 +162,129 @@ struct TerminalRelayTests {
         #expect(outputs == [.shellPrinted(printed, read: printed.count)])
     }
 
+    // MARK: A window's terminal comes and goes
+
+    private func bytes(_ text: String) -> [UInt8] {
+        Array(text.utf8)
+    }
+
+    /// The paint comes out between what was printed before the window's terminal was
+    /// attached and what was printed after, so that terminal gets nothing twice and
+    /// misses nothing.
+    @Test func paintComesOutBetweenWhatWasPrintedBeforeAndAfter() async throws {
+        let relay = TerminalRelay()
+
+        let before = await relay.take(.shellPrinted(bytes("A")))
+        let attached = await relay.take(.windowAttached)
+        let after = await relay.take(.shellPrinted(bytes("B")))
+
+        guard case .painted(let paint) = try #require(attached.outputs.first) else {
+            Issue.record("A paint was to come out, but \(attached.outputs) did")
+            return
+        }
+
+        #expect(before.outputs == [.shellPrinted(bytes("A"), read: 1)])
+        #expect(attached.outputs.count == 1)
+        #expect(attached.answers.isEmpty)
+        #expect(after.outputs == [.shellPrinted(bytes("B"), read: 1)])
+
+        // A terminal that reads the paint and what came after is where one is that
+        // read both.
+        let fresh = HeadlessTerminal.painted(with: paint)
+        let whole = HeadlessTerminal(cols: paint.size.cols, rows: paint.size.rows)
+
+        fresh.feed("B")
+        whole.feed("AB")
+
+        #expect(fresh.fingerprint == whole.fingerprint)
+        #expect(fresh.screen.contains("AB"))
+    }
+
+    /// The paint is built at the size the headless terminal has, which the window
+    /// told it last.
+    @Test func paintHasTheSizeTheWindowToldLast() async throws {
+        let relay = TerminalRelay()
+
+        _ = await relay.take(.windowResized(TerminalSize(cols: 120, rows: 40, cellWidth: 16, cellHeight: 36)))
+
+        guard case .painted(let paint) = try #require(await relay.take(.windowAttached).outputs.first) else {
+            Issue.record("A paint was to come out")
+            return
+        }
+
+        #expect(paint.size == (120, 40))
+    }
+
+    @Test func tabWithoutAWindowsTerminalHasNothingToShowAndStillSaysThatTheShellPrinted() async {
+        let relay = TerminalRelay()
+
+        let detached = await relay.take(.windowDetached)
+        let printed = await relay.take(.shellPrinted(bytes("hidden\u{1B}]2;title\u{07}")))
+
+        #expect(detached.outputs == [.detached])
+        #expect(detached.answers.isEmpty)
+        #expect(printed.outputs == [.shellPrinted([], read: 16), .titleChanged("title")])
+    }
+
+    /// What was printed while no terminal was attached is in the paint of the next.
+    @Test func whatWasPrintedWithoutAWindowsTerminalIsInTheNextPaint() async throws {
+        let relay = TerminalRelay()
+
+        _ = await relay.take(.windowDetached)
+        _ = await relay.take(.shellPrinted(bytes("hidden")))
+
+        guard case .painted(let paint) = try #require(await relay.take(.windowAttached).outputs.first) else {
+            Issue.record("A paint was to come out")
+            return
+        }
+
+        #expect(HeadlessTerminal.painted(with: paint).screen.contains("hidden"))
+    }
+
+    /// Without a window's terminal nobody else answers, so the headless terminal's
+    /// answer goes to the shell also where it is the window's to give. With one
+    /// again, it is the window's again.
+    @Test func questionTheWindowAnswersIsAnsweredHereWhileThereIsNoWindowsTerminal() async {
+        let relay = TerminalRelay()
+        let question = bytes("\u{1B}Z")
+
+        let attached = await relay.take(.shellPrinted(question))
+
+        _ = await relay.take(.windowDetached)
+
+        let detached = await relay.take(.shellPrinted(question))
+
+        _ = await relay.take(.windowAttached)
+
+        let again = await relay.take(.shellPrinted(question))
+
+        #expect(attached.outputs == [.shellPrinted(question, read: 2)])
+        #expect(attached.answers.isEmpty)
+        #expect(detached.outputs == [.shellPrinted([], read: 2)])
+        #expect(String(decoding: detached.answers, as: UTF8.self).hasPrefix("\u{1B}[?65;"))
+        #expect(again.outputs == [.shellPrinted(question, read: 2)])
+        #expect(again.answers.isEmpty)
+    }
+
+    /// The app's own text still goes out as it is, for a window that drops it: the
+    /// headless terminal has it, and so will the next paint.
+    @Test func textOfTheAppIsKeptForTheNextPaintWhileThereIsNoWindowsTerminal() async throws {
+        let relay = TerminalRelay()
+
+        _ = await relay.take(.windowDetached)
+
+        let shown = await relay.take(.appPrinted(bytes("message\u{1B}[5n")))
+
+        guard case .painted(let paint) = try #require(await relay.take(.windowAttached).outputs.first) else {
+            Issue.record("A paint was to come out")
+            return
+        }
+
+        #expect(shown.outputs == [.appPrinted(bytes("message\u{1B}[5n"))])
+        #expect(shown.answers.isEmpty)
+        #expect(HeadlessTerminal.painted(with: paint).screen.contains("message"))
+    }
+
     // MARK: End to end
 
     /// A thread prints 500 lines, each with a question that is cut in two by the end of

@@ -16,6 +16,9 @@ nonisolated enum RelayOutput: Equatable, Sendable {
     /// What the window shows of something the shell printed: all of it, with `ST` in
     /// place of each question the headless terminal answered.
     ///
+    /// While the tab has no window's terminal it comes with nothing to show, and
+    /// still says that the shell printed, and how much.
+    ///
     /// - Parameter read: How many bytes the shell printed for it. The window gives
     ///   that number back once it has shown them, which is what holds back a shell
     ///   that prints faster than the window shows.
@@ -34,6 +37,15 @@ nonisolated enum RelayOutput: Equatable, Sendable {
 
     /// The shell ended, and the window has shown everything it printed.
     case shellExited(code: Int32?)
+
+    /// The paint for a window's terminal that is to show the tab from here on. It covers
+    /// every output before this one, and none after: what follows is for the terminal
+    /// that read the paint.
+    case painted(RelayPaint)
+
+    /// The tab has no window's terminal from here on: every output before this one was
+    /// for the terminal it had, and of what the shell prints next, nothing is shown.
+    case detached
 
     /// A program gave the terminal this title. Of several titles set in what the shell
     /// printed at once, this is the last.

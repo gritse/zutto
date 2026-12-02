@@ -12,6 +12,8 @@ final class FakeRelaySession: ShellRelaying {
         case write([UInt8])
         case resize(TerminalSize)
         case restyle(WindowColors)
+        case attach
+        case detach
         case show([UInt8])
         case clearProgramStatus
         case giveBack(Int)
@@ -52,6 +54,14 @@ final class FakeRelaySession: ShellRelaying {
 
     func restyle(_ colors: WindowColors) {
         calls.append(.restyle(colors))
+    }
+
+    func attach() {
+        calls.append(.attach)
+    }
+
+    func detach() {
+        calls.append(.detach)
     }
 
     func show(_ bytes: [UInt8]) {

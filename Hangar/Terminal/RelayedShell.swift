@@ -190,6 +190,10 @@ final class RelayedShell: TabShell {
 
         case .alternateScreenChanged(let isAlternate):
             isAlternateScreen = isAlternate
+
+        // Nobody asks the session for either yet.
+        case .painted, .detached:
+            break
         }
     }
 

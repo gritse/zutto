@@ -50,6 +50,41 @@ struct RelaySessionTests {
         #expect(seen == [.appPrinted([104, 105]), .programStatusCleared, .appPrinted([33])])
     }
 
+    /// The window's terminal goes and another comes: the session says from where
+    /// there was none, and hands the next one a paint of what the tab holds by then,
+    /// in the order of what it was told.
+    @Test func detachingAndAttachingComeOutInTheOrderTheyWereTold() async throws {
+        let session = RelaySession()
+
+        session.resize(to: TerminalSize(cols: 120, rows: 40, cellWidth: 16, cellHeight: 36))
+        session.show(Array("before".utf8))
+        session.detach()
+        session.show(Array(" hidden".utf8))
+        session.attach()
+        session.show(Array(" after".utf8))
+
+        var seen: [RelayOutput] = []
+
+        for await output in session.outputs {
+            seen.append(output)
+
+            if seen.count == 5 {
+                break
+            }
+        }
+
+        guard case .painted(let paint) = try #require(seen.dropFirst(3).first) else {
+            Issue.record("A paint was to come out fourth, but \(seen) did")
+            return
+        }
+
+        #expect(seen.prefix(3) == [.appPrinted(Array("before".utf8)), .detached, .appPrinted(Array(" hidden".utf8))])
+        #expect(seen.last == .appPrinted(Array(" after".utf8)))
+        #expect(paint.size == (120, 40))
+        #expect(HeadlessTerminal.painted(with: paint).screen.contains("before hidden"))
+        #expect(!HeadlessTerminal.painted(with: paint).screen.contains("after"))
+    }
+
     @Test func closingEndsTheOutputs() async {
         let session = RelaySession()
 

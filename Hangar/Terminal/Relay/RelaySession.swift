@@ -99,6 +99,14 @@ nonisolated final class RelaySession {
         inbox.put(.windowRestyled(colors))
     }
 
+    func attach() {
+        inbox.put(.windowAttached)
+    }
+
+    func detach() {
+        inbox.put(.windowDetached)
+    }
+
     func show(_ bytes: [UInt8]) {
         inbox.put(.appPrinted(bytes))
     }
