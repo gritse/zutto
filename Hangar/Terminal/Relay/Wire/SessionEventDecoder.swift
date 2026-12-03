@@ -130,7 +130,6 @@ nonisolated struct SessionEventDecoder {
             // A record with a state this build does not know is left out.
             return .output(.programStatusChanged(records.compactMap(\.record)))
 
-
         case .alternateScreen: return try .output(.alternateScreenChanged(Self.body(message.active, of: kind)))
         }
     }

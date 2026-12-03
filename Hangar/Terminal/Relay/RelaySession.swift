@@ -30,7 +30,7 @@ nonisolated final class RelaySession: Sendable {
     ///   - shell: What runs the shell. Without one, a real shell on a pty, whose
     ///     output goes into the inbox. A test hands in one that starts nothing.
     init(inbox: RelayInbox = RelayInbox(), shell: (any ShellRunning)? = nil) {
-        let shell = shell ?? RelayShell(inbox: inbox)
+        let shell = shell ?? PtyShell(inbox: inbox)
         let (outputs, continuation) = AsyncStream.makeStream(of: RelayOutput.self)
         let relay = TerminalRelay()
 

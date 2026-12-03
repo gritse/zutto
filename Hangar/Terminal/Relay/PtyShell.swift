@@ -1,5 +1,5 @@
 //
-//  RelayShell.swift
+//  PtyShell.swift
 //  Hangar
 //
 
@@ -12,7 +12,7 @@ import SwiftTerm
 /// ```
 /// shell ──► pty ──► pipe ──► inbox
 /// ```
-nonisolated struct RelayShell: ShellRunning {
+nonisolated struct PtyShell: ShellRunning {
     /// What SwiftTerm tells about the process. The process does not keep it alive,
     /// so this does. It also holds the size the pty gets when the shell starts.
     private let pipe: ShellPipe

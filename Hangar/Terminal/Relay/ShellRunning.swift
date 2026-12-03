@@ -4,7 +4,7 @@
 //
 
 /// What runs a tab's shell for the session side: a process on a pty, and nothing of
-/// what is done with its output. `RelayShell` is the one that starts a real shell. A
+/// what is done with its output. `PtyShell` is the one that starts a real shell. A
 /// test hands the session one that starts none, and records what it is told.
 ///
 /// It is used from more than one place: the session's own calls come from whoever
