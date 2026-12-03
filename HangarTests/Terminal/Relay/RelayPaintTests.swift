@@ -407,6 +407,32 @@ struct RelayPaintTests {
         expectSame(source, fresh, after: "b")
     }
 
+    /// The screen of a full-screen program does not reflow. After the window got
+    /// narrower it can hold a wide character cut in two by the edge, which the rows
+    /// have as a blank cell. Written again it would not fit, and would wrap.
+    @Test func wideCharacterCutByTheEdgeIsNotWrittenAgain() {
+        let source = HeadlessTerminal(cols: 40, rows: 10)
+
+        source.feed("\u{1B}[?1049h" + String(repeating: "a", count: 38) + "日")
+        source.terminal.resize(cols: 39, rows: 10)
+
+        let cut = source.terminal.contentSnapshot(region: .all, buffer: .alt).rows.first?.cells.last
+        let fresh = HeadlessTerminal.painted(with: source.paint())
+
+        #expect(cut?.width == 2)
+        #expect(source.cursor == "38,0")
+        #expect(!source.paintText().contains("\u{1B}[1;39H\u{1B}[0m日"))
+        #expect(fresh.cursor == source.cursor)
+
+        // The fresh terminal has the row with a blank cell at its end, and nothing
+        // went on to the next row.
+        let rows = fresh.terminal.contentSnapshot(region: .all, buffer: .alt).rows.map(\.text)
+
+        let written = rows.filter { !$0.isEmpty }
+
+        #expect(written == [String(repeating: "a", count: 38)])
+    }
+
     /// An accent on a letter takes no room: the cell is written again as it was, and
     /// the cursor waits.
     @Test func cursorThatWaitsAfterALetterWithAnAccentWaitsToo() {

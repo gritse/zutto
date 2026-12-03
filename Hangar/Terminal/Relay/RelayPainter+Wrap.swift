@@ -43,6 +43,13 @@ nonisolated extension RelayPainter {
             return ""
         }
 
+        // A wide character whose first half is in the last column does not fit: a
+        // screen that does not reflow keeps one there after it got narrower, and
+        // `ansiRepresentation()` writes it as a blank cell. Written again it would wrap.
+        guard column + cells[column].width <= snapshot.dimensions.cols else {
+            return ""
+        }
+
         guard cells[column].width > 1 || Self.isWrittenTheSameAgain(cells[column].text) else {
             return ""
         }
