@@ -3,8 +3,6 @@
 //  Hangar
 //
 
-import SwiftTerm
-
 /// The colors a window's terminal is styled with, which the headless terminal of a tab
 /// has to be told, so that it answers a program that asks for a color as the window
 /// would. herdr-core calls these, with the size of a cell, the viewer's facts.
@@ -15,11 +13,11 @@ import SwiftTerm
 /// set too, and so gives the same answer without being told.
 nonisolated struct WindowColors: Equatable, Sendable {
     /// The color of text that has none of its own, which answers `OSC 10 ; ?`.
-    var foreground: Color
+    var foreground: WindowColor
 
     /// The color behind text that has none of its own, which answers `OSC 11 ; ?`.
-    var background: Color
+    var background: WindowColor
 
     /// The 16 ANSI colors, which the 256 that answer `OSC 4 ; N ; ?` are made of.
-    var palette: [Color]
+    var palette: [WindowColor]
 }

@@ -22,9 +22,9 @@ extension RelayedTerminalView {
         // view's appearance, as they do when the view is styled.
         effectiveAppearance.performAsCurrentDrawingAppearance {
             colors = WindowColors(
-                foreground: Color(config.foreground),
-                background: Color(config.background),
-                palette: config.palette
+                foreground: WindowColor(Color(config.foreground)),
+                background: WindowColor(Color(config.background)),
+                palette: config.palette.map { WindowColor($0) }
             )
         }
 

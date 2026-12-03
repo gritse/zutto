@@ -15,19 +15,10 @@ import Testing
 /// foreground of `#a0b0c0`, a background of `#102030`, and `#cc0000` as its red.
 struct RelayScreenQuestionsTests {
     private func screen() -> RelayScreen {
-        var palette = Color.defaultInstalledColors
-
-        palette[1] = Color(red8: 0xCC, green8: 0, blue8: 0)
-
         let screen = RelayScreen()
 
         screen.resize(to: TerminalSize(cols: 100, rows: 33, cellWidth: 16, cellHeight: 36))
-
-        screen.restyle(WindowColors(
-            foreground: Color(red8: 0xA0, green8: 0xB0, blue8: 0xC0),
-            background: Color(red8: 0x10, green8: 0x20, blue8: 0x30),
-            palette: palette
-        ))
+        screen.restyle(.sample)
 
         return screen
     }

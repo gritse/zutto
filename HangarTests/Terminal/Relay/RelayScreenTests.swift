@@ -12,19 +12,7 @@ import Testing
 /// for `ESC` and `\u{07}` for `BEL`.
 struct RelayScreenTests {
     /// The colors of a window with a dark blue theme.
-    private static let colors = WindowColors(
-        foreground: Color(red8: 0xA0, green8: 0xB0, blue8: 0xC0),
-        background: Color(red8: 0x10, green8: 0x20, blue8: 0x30),
-        palette: paletteWithRed
-    )
-
-    private static var paletteWithRed: [Color] {
-        var colors = Color.defaultInstalledColors
-
-        colors[1] = Color(red8: 0xCC, green8: 0, blue8: 0)
-
-        return colors
-    }
+    private static let colors = WindowColors.sample
 
     /// 100 columns and 33 rows on a Retina display.
     private static let size = TerminalSize(cols: 100, rows: 33, cellWidth: 16, cellHeight: 36)
@@ -208,7 +196,7 @@ struct RelayScreenTests {
         let screen = screen()
         var colors = Self.colors
 
-        colors.background = Color(red8: 0xFF, green8: 0xFF, blue8: 0xFF)
+        colors.background = WindowColor(red8: 0xFF, green8: 0xFF, blue8: 0xFF)
 
         screen.restyle(colors)
 

@@ -31,9 +31,9 @@ nonisolated extension RelayScreen {
     /// in place of whatever a program had set.
     func restyle(_ colors: WindowColors) {
         terminal.terminalLock.withLock {
-            terminal.installPalette(colors: colors.palette)
-            terminal.backgroundColor = colors.background
-            terminal.foregroundColor = colors.foreground
+            terminal.installPalette(colors: colors.palette.map(\.terminalColor))
+            terminal.backgroundColor = colors.background.terminalColor
+            terminal.foregroundColor = colors.foreground.terminalColor
         }
 
         _ = host.takeSent()

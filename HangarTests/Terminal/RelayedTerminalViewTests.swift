@@ -31,10 +31,10 @@ struct RelayedTerminalViewTests {
 
         let colors = try #require(view.windowColors)
 
-        #expect(colors.foreground == Color(red8: 0xA0, green8: 0xB0, blue8: 0xC0))
-        #expect(colors.background == Color(red8: 0x10, green8: 0x20, blue8: 0x30))
+        #expect(colors.foreground == WindowColor(red8: 0xA0, green8: 0xB0, blue8: 0xC0))
+        #expect(colors.background == WindowColor(red8: 0x10, green8: 0x20, blue8: 0x30))
         #expect(colors.palette.count == 16)
-        #expect(colors.palette[1] == Color(red8: 0xCC, green8: 0, blue8: 0))
+        #expect(colors.palette[1] == WindowColor(red8: 0xCC, green8: 0, blue8: 0))
     }
 
     @Test func sizeIsTheOneOfTheViewsTerminalWithTheSizeOfACell() {
