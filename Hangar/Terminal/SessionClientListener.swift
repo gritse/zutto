@@ -58,6 +58,10 @@ actor SessionClientListener {
         // The loss is recorded first, and is none when the window had let go.
         state.connectionEnded(with: loss)
         outputs.finish()
+
+        // Nothing is said to a session that is gone. Over descriptors this is what
+        // closes the one that was written to, also when the tab stays open.
+        transport.close()
     }
 
     /// - Returns: Why the session is gone, as far as can be told here. `nil` when the
