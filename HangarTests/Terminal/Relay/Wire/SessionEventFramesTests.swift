@@ -325,6 +325,31 @@ struct SessionEventFramesTests {
         }
     }
 
+    /// A session that sends a paint's bytes without end is stopped at the most a
+    /// paint may have, here ten bytes: ten are taken, and one more is not.
+    @Test func paintOfMoreBytesThanAPaintMayHaveIsRefused() throws {
+        let hello = SessionEvent.hello(.sample).frames
+        let six = WireFrame(.paint, payload: [1, 2, 3, 4, 5, 6])
+        let four = WireFrame(.paint, payload: [7, 8, 9, 10])
+        let whole = Self.painted(steps: #"{"bytes":10,"cols":80,"rows":24}"#)
+
+        guard case .output(.painted(let paint)) = try (hello + [six, four, whole]).events(maxPaint: 10).last else {
+            Issue.record("A paint of exactly the most bytes was to be read")
+            return
+        }
+
+        #expect(paint.steps.first?.bytes == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+
+        #expect(throws: WireError.paintTooLarge(limit: 10)) {
+            try (hello + [six, four, WireFrame(.paint, payload: [11])]).events(maxPaint: 10)
+        }
+    }
+
+    @Test func mostBytesAPaintMayHaveIsFarMoreThanAnyPaint() {
+        #expect(SessionEventDecoder.maxPaint == 268_435_456)
+        #expect(WireError.paintTooLarge(limit: SessionEventDecoder.maxPaint).message == "a paint of more than 268435456 bytes")
+    }
+
     /// Between a paint's bytes and its message nothing else may come: not output, not
     /// another message, and not a frame that would be skipped elsewhere.
     @Test(arguments: [

@@ -75,8 +75,14 @@ actor SessionClientListener {
             }
         }
 
-        // The transport ended without a word. A connection cut inside a frame is as
-        // lost as one cut between two.
+        // The transport ended without a word: the window closed it, or it is lost. One
+        // that ends inside a frame was cut, which no end of this side's making is.
+        guard reader.isBetweenFrames else {
+            Self.logger.error("The connection to a tab's session was cut in the middle of a frame")
+
+            return
+        }
+
         Self.logger.notice("The connection to a tab's session ended")
     }
 

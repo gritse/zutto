@@ -19,15 +19,21 @@ nonisolated struct SessionEventDecoder {
     /// The emulator the window reads the output with.
     private let emulator: String
 
+    /// The most bytes this reader takes for one paint.
+    private let maxPaint: Int
+
     /// What the session said of itself, once it has.
     private var hello: WireHello?
 
     /// The bytes of a paint whose message has not come yet.
     private var paintBytes: [UInt8] = []
 
-    /// - Parameter emulator: The emulator on this side, to compare the session's with.
-    init(emulator: String = EmulatorIdentity.current) {
+    /// - Parameters:
+    ///   - emulator: The emulator on this side, to compare the session's with.
+    ///   - maxPaint: The most bytes one paint may have. A test hands in a small one.
+    init(emulator: String = EmulatorIdentity.current, maxPaint: Int = SessionEventDecoder.maxPaint) {
         self.emulator = emulator
+        self.maxPaint = maxPaint
     }
 
     /// Reads one frame.
@@ -63,8 +69,8 @@ nonisolated struct SessionEventDecoder {
             return .output(.appPrinted(frame.payload))
 
         case (.paint, WireFrame.data):
-            guard paintBytes.count + frame.payload.count <= Self.maxPaint else {
-                throw .paintTooLarge
+            guard paintBytes.count + frame.payload.count <= maxPaint else {
+                throw .paintTooLarge(limit: maxPaint)
             }
 
             paintBytes.append(contentsOf: frame.payload)

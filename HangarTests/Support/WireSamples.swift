@@ -52,9 +52,14 @@ extension RelayPaint {
 extension [WireFrame] {
     /// What a window makes of these frames, read one by one as a session sent them.
     ///
-    /// - Parameter emulator: The emulator the window reads with.
-    func events(emulator: String = WireHello.sample.emulator) throws -> [SessionEvent] {
-        var decoder = SessionEventDecoder(emulator: emulator)
+    /// - Parameters:
+    ///   - emulator: The emulator the window reads with.
+    ///   - maxPaint: The most bytes the window takes for one paint.
+    func events(
+        emulator: String = WireHello.sample.emulator,
+        maxPaint: Int = SessionEventDecoder.maxPaint
+    ) throws -> [SessionEvent] {
+        var decoder = SessionEventDecoder(emulator: emulator, maxPaint: maxPaint)
 
         return try compactMap { frame in
             try decoder.decode(frame)

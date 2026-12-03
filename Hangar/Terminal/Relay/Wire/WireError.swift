@@ -33,8 +33,8 @@ nonisolated enum WireError: Error, Equatable {
     /// the message that says how they divide.
     case paintInterrupted
 
-    /// More bytes arrived for one paint than any paint may have.
-    case paintTooLarge
+    /// More bytes arrived for one paint than a paint may have, which is this many.
+    case paintTooLarge(limit: Int)
 
     /// What went wrong, for the peer that sent it and for a log. Not for the person.
     var message: String {
@@ -63,8 +63,8 @@ nonisolated enum WireError: Error, Equatable {
         case .paintInterrupted:
             "another frame came between a paint's bytes and its message"
 
-        case .paintTooLarge:
-            "a paint of more than \(SessionEventDecoder.maxPaint) bytes"
+        case .paintTooLarge(let limit):
+            "a paint of more than \(limit) bytes"
         }
     }
 }

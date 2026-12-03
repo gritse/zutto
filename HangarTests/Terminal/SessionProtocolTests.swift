@@ -365,6 +365,47 @@ struct SessionProtocolTests {
         #expect(String(decoding: window, as: UTF8.self) == (1...lines).map { "line \($0)\r\n\u{1B}\\" }.joined())
     }
 
+    /// One read of a megabyte and a half is more than a frame holds and more than may
+    /// wait unshown. It arrives in pieces, whole and in order, and the shell goes on
+    /// printing once the window has given the pieces back.
+    @Test func outputAboveAMegabyteArrivesWholeAndTheShellGoesOn() async {
+        let connected = connect(pieces: nil)
+        let client = connected.client
+        let inbox = connected.inbox
+        let line = Array("0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz\r\n".utf8)
+        let printed = Array(repeating: line, count: (WireFrame.dataLimit * 3 / 2) / line.count).flatMap(\.self)
+        let wentOn = Flag()
+
+        Thread.detachNewThread {
+            inbox.shellPrinted(printed)
+            wentOn.raise()
+            inbox.shellPrinted(Array("end".utf8))
+        }
+
+        var window: [UInt8] = []
+        var pieces = 0
+
+        let reading = Task {
+            for await output in client.outputs {
+                if case .shellPrinted(let bytes, let read) = output {
+                    window += bytes
+                    pieces += 1
+                    client.giveBack(read)
+                }
+            }
+        }
+
+        await waitUntil(timeout: .seconds(30)) { window.count == printed.count + 3 }
+
+        client.close()
+        await reading.value
+
+        #expect(printed.count > WireFrame.dataLimit)
+        #expect(pieces == 3)
+        #expect(wentOn.isRaised)
+        #expect(window == printed + Array("end".utf8))
+    }
+
     // MARK: The end
 
     /// A client that closes ends the server, which lets go of the session, and so
