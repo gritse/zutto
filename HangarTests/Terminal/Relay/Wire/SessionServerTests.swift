@@ -192,7 +192,7 @@ struct SessionServerTests {
 
         let released = print("abcdefgh", into: served.inbox)
 
-        await waitUntil { released.isRaised }
+        await waitUntil { released.isRaised && served.window.frames.count == 3 }
 
         #expect(released.isRaised)
         #expect(try served.window.events().last == .output(.shellPrinted([], read: 0)))
@@ -208,7 +208,7 @@ struct SessionServerTests {
 
         let asked = print("\u{1B}[5n", into: served.inbox)
 
-        await waitUntil { asked.isRaised }
+        await waitUntil { asked.isRaised && served.window.frames.count == 2 }
 
         #expect(asked.isRaised)
         #expect(try served.window.events().last == .output(.shellPrinted(bytes("\u{1B}\\"), read: 2)))
