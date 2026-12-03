@@ -133,6 +133,56 @@ struct WindowRequestFramesTests {
         }
     }
 
+    // MARK: Numbers out of bounds
+
+    private func resize(cols: Int = 120, rows: Int = 40, cellWidth: Int = 16, cellHeight: Int = 36) -> WireFrame {
+        controlFrame(#"{"size":{"cell_height":\#(cellHeight),"cell_width":\#(cellWidth),"cols":\#(cols),"rows":\#(rows)},"type":"resize"}"#)
+    }
+
+    /// A size becomes a terminal's buffers, so one that no window has is refused
+    /// where it is read, and never reaches a terminal.
+    @Test(arguments: [0, -1, 4097, 65536, 1_000_000_000, Int.max])
+    func sizeWithColumnsOrRowsOutOfBoundsIsRefused(count: Int) {
+        #expect(throws: WireError.malformedMessage("a terminal of \(count) by 40 cells is out of range")) {
+            try WindowRequest.decode(resize(cols: count))
+        }
+
+        #expect(throws: WireError.malformedMessage("a terminal of 120 by \(count) cells is out of range")) {
+            try WindowRequest.decode(resize(rows: count))
+        }
+    }
+
+    @Test(arguments: [-1, 4097, Int.max])
+    func sizeWithACellOutOfBoundsIsRefused(pixels: Int) {
+        #expect(throws: WireError.self) {
+            try WindowRequest.decode(resize(cellWidth: pixels))
+        }
+
+        #expect(throws: WireError.self) {
+            try WindowRequest.decode(resize(cellHeight: pixels))
+        }
+    }
+
+    @Test func sizeAtTheBoundsIsTaken() throws {
+        #expect(try WindowRequest.decode(resize(cols: 1, rows: 1, cellWidth: 0, cellHeight: 0))
+            == .resize(TerminalSize(cols: 1, rows: 1, cellWidth: 0, cellHeight: 0)))
+        #expect(try WindowRequest.decode(resize(cols: 4096, rows: 4096, cellWidth: 4096, cellHeight: 4096))
+            == .resize(TerminalSize(cols: 4096, rows: 4096, cellWidth: 4096, cellHeight: 4096)))
+    }
+
+    /// The headless terminal takes a palette of 16 colors and leaves any other
+    /// alone without a word, so another count is refused, and not lost.
+    @Test(arguments: [0, 15, 17, 256])
+    func paletteThatIsNotSixteenColorsIsRefused(count: Int) {
+        var colors = WindowColors.sample
+
+        colors.palette = [WindowColor](repeating: colors.foreground, count: count)
+
+        #expect(throws: WireError.malformedMessage("a palette of \(count) colors, and not 16")) {
+            try WindowRequest.restyle(colors).frames.requests()
+        }
+    }
+
     // MARK: What is skipped
 
     /// A newer window may say what this build does not know. It is not an error.

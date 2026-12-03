@@ -61,23 +61,41 @@ nonisolated struct WirePaint: Codable, Equatable, Sendable {
         uncompared = paint.uncompared.map(\.rawValue)
     }
 
+    /// How many bytes the steps say they take together, for the error that says they
+    /// do not. A sum too large for a number is the largest number, and a step that
+    /// takes fewer than none counts as taking none.
+    private var announced: Int {
+        steps.reduce(0) { sum, step in
+            let (total, overflowed) = sum.addingReportingOverflow(max(step.bytes, 0))
+
+            return overflowed ? .max : total
+        }
+    }
+
     /// The paint again, with the bytes that arrived ahead of the message.
     ///
+    /// Every number is checked before it is used: a step takes no fewer bytes than
+    /// none and no more than are left, and its size is one a terminal may have.
+    ///
     /// - Throws: `WireError.paintMismatch` when the steps do not take exactly the
-    ///   bytes that arrived.
+    ///   bytes that arrived, and `.malformedMessage` for a size out of bounds.
     func paint(dividing bytes: [UInt8]) throws(WireError) -> RelayPaint {
-        let announced = steps.reduce(0) { $0 + max($1.bytes, 0) }
-
-        guard announced == bytes.count, steps.allSatisfy({ $0.bytes >= 0 }) else {
-            throw .paintMismatch(announced: announced, arrived: bytes.count)
-        }
-
         var rest = bytes[...]
         var divided: [RelayPaintStep] = []
 
         for step in steps {
+            try WireLimits.check(cols: step.cols, rows: step.rows)
+
+            guard step.bytes >= 0, step.bytes <= rest.count else {
+                throw .paintMismatch(announced: announced, arrived: bytes.count)
+            }
+
             divided.append(RelayPaintStep(cols: step.cols, rows: step.rows, bytes: Array(rest.prefix(step.bytes))))
             rest = rest.dropFirst(step.bytes)
+        }
+
+        guard rest.isEmpty else {
+            throw .paintMismatch(announced: announced, arrived: bytes.count)
         }
 
         return RelayPaint(

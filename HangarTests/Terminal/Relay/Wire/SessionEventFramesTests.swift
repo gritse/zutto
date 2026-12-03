@@ -290,6 +290,41 @@ struct SessionEventFramesTests {
         }
     }
 
+    private static func painted(steps: String) -> WireFrame {
+        controlFrame(#"{"paint":{"alternate_screen":false,"program_status":[],"steps":[\#(steps)],"uncompared":[]},"type":"painted"}"#)
+    }
+
+    /// Two steps that each take the largest number of bytes add up to no number.
+    /// They are refused, as steps that take more than came.
+    @Test func stepsWhoseBytesAddUpToNoNumberAreRefused() {
+        let step = #"{"bytes":9223372036854775807,"cols":80,"rows":24}"#
+        let bytes = WireFrame(.paint, payload: [1, 2, 3])
+
+        #expect(throws: WireError.paintMismatch(announced: .max, arrived: 3)) {
+            try Self.events(after: [bytes, Self.painted(steps: "\(step),\(step)")])
+        }
+    }
+
+    /// The first step takes all there is, and the second still asks for more.
+    @Test func stepThatTakesMoreThanIsLeftIsRefused() {
+        let bytes = WireFrame(.paint, payload: [1, 2, 3])
+        let steps = #"{"bytes":3,"cols":80,"rows":24},{"bytes":1,"cols":80,"rows":24}"#
+
+        #expect(throws: WireError.paintMismatch(announced: 4, arrived: 3)) {
+            try Self.events(after: [bytes, Self.painted(steps: steps)])
+        }
+    }
+
+    /// A step's size becomes the size of the window's terminal.
+    @Test(arguments: [(0, 24), (80, 0), (1_000_000_000, 24), (80, 65536), (-1, -1)])
+    func stepWithASizeOutOfBoundsIsRefused(cols: Int, rows: Int) {
+        let step = #"{"bytes":0,"cols":\#(cols),"rows":\#(rows)}"#
+
+        #expect(throws: WireError.malformedMessage("a terminal of \(cols) by \(rows) cells is out of range")) {
+            try Self.events(after: [Self.painted(steps: step)])
+        }
+    }
+
     /// Between a paint's bytes and its message nothing else may come: not output, not
     /// another message, and not a frame that would be skipped elsewhere.
     @Test(arguments: [

@@ -41,7 +41,8 @@ nonisolated extension WindowRequest {
     ///
     /// - Returns: The request, or `nil` for a frame that is skipped: one of a kind,
     ///   on a channel or with a type of message this build does not know.
-    /// - Throws: `WireError` for a frame that is known and wrong.
+    /// - Throws: `WireError` for a frame that is known and wrong, also for one with a
+    ///   number out of bounds (`WireLimits`).
     static func decode(_ frame: WireFrame) throws(WireError) -> WindowRequest? {
         switch (WireChannel(rawValue: frame.channel), frame.kind) {
         case (.control, WireFrame.data):
@@ -80,8 +81,20 @@ nonisolated extension WindowRequest {
         switch kind {
         case .hello: return try .hello(body(message.hello, of: kind))
         case .start: return try .start(body(message.start, of: kind))
-        case .resize: return try .resize(body(message.size, of: kind))
-        case .restyle: return try .restyle(body(message.colors, of: kind))
+        case .resize:
+            let size = try body(message.size, of: kind)
+
+            try WireLimits.check(size)
+
+            return .resize(size)
+
+        case .restyle:
+            let colors = try body(message.colors, of: kind)
+
+            try WireLimits.check(colors)
+
+            return .restyle(colors)
+
         case .attach: return .attach
         case .detach: return .detach
         case .clearProgramStatus: return .clearProgramStatus

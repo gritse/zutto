@@ -25,13 +25,26 @@ nonisolated struct TerminalSize: Equatable, Sendable, Codable {
         case cellHeight = "cell_height"
     }
 
-    /// The size as a pty takes it: cells, and the pixels they cover together.
+    /// The size as a pty takes it: cells, and the pixels they cover together. A pty
+    /// counts each in 16 bits, and a number beyond that is told as the largest.
     var winsize: winsize {
         Darwin.winsize(
             ws_row: UInt16(clamping: rows),
             ws_col: UInt16(clamping: cols),
-            ws_xpixel: UInt16(clamping: cols * cellWidth),
-            ws_ypixel: UInt16(clamping: rows * cellHeight)
+            ws_xpixel: Self.pixels(of: cols, each: cellWidth),
+            ws_ypixel: Self.pixels(of: rows, each: cellHeight)
         )
+    }
+
+    /// How many pixels a run of cells covers, as a pty can be told it. The two are
+    /// multiplied so that numbers of any size give a number, and not a trap.
+    private static func pixels(of cells: Int, each size: Int) -> UInt16 {
+        guard cells > 0, size > 0 else {
+            return 0
+        }
+
+        let (pixels, overflowed) = cells.multipliedReportingOverflow(by: size)
+
+        return overflowed ? .max : UInt16(clamping: pixels)
     }
 }
