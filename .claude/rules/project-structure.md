@@ -38,20 +38,24 @@ Hangar/
 │                   protocol, the alert, fake, and what quits the app and takes the
 │                   window's answer to it: the protocol, the one for `NSApplication`, fake
 ├── Commands/       the menu commands, what each sends in the window as it is and which of
-│                   them do something there, the keys they are on, and how they reach the
-│                   window's store
+│                   them do something there, the keys they are on, how they reach the
+│                   window's store, and the menu items that only a tab on the relay has
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, what the person does to
-│                   one tab, the tabs they asked to close, a tab as the strip shows it and
-│                   how a workspace's tabs become that, tab strip views, and what a dragged
-│                   tab carries, with its type and the drag-and-drop modifiers for it
+│                   one tab, the tabs they asked to close, what a tab on the relay records
+│                   about its terminal view, a tab as the strip shows it and how a
+│                   workspace's tabs become that, tab strip views, and what a dragged tab
+│                   carries, with its type and the drag-and-drop modifiers for it
 ├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the shell
 │                   of a tab (the protocol, the one its terminal view runs, the one behind
-│                   the relay), the wait for a shell's first prompt, the events a terminal
-│                   reports, the status a program reports in it, what a tab's terminal view
-│                   is, the view that runs its shell and the one that is fed with bytes, how
-│                   a view is styled, the key monitor, the SwiftUI host, what the session
-│                   side of a relayed tab is to the window (the protocol, the fake), and
-│                   Relay/, that session side itself (see "The session side")
+│                   the relay, which can lose its view and get a fresh one), the wait for a
+│                   shell's first prompt, the events a terminal reports, the status a
+│                   program reports in it and how it is read from SwiftTerm's records and
+│                   from the session side's, what a tab's terminal view is, the view that
+│                   runs its shell and the one that is fed with bytes, how a view is styled,
+│                   the key monitor, the SwiftUI host, the note a detached tab shows in
+│                   place of its terminal, what the session side of a relayed tab is to the
+│                   window (the protocol, the fake), and Relay/, that session side itself
+│                   (see "The session side")
 ├── Config/         terminal settings: the value, action, effect and reducer for reading
 │                   them, the loader protocol, file loader, fake, how
 │                   a line of the config and a `theme` setting are read, where the config
@@ -78,10 +82,10 @@ Tests mirror these folders under `HangarTests/`. Helpers that several test files
 
 ## The session side
 
-`Hangar/Terminal/Relay/` holds the session side of a tab behind the relay: the shell's process and its pty, the splitter that finds what may be a question, the headless terminal that answers, the inbox, the relay's actor, and `RelaySession`, which is all of them together. The folder is to be compiled into two programs: the app, and `hangar-session`, the program that holds a tab's shell once tabs outlive the app (issue 59). So it is kept apart from the app already:
+`Hangar/Terminal/Relay/` holds the session side of a tab behind the relay: the shell's process and its pty, the splitter that finds what may be a question, the headless terminal that answers, the inbox, the relay's actor, and `RelaySession`, which is all of them together. It also holds the paint: the painter that brings a fresh terminal to where the headless one is, the modes it asks the terminal for, the paint and its steps as values, and the fingerprint that tells whether a painted terminal ended up there. The folder is to be compiled into two programs: the app, and `hangar-session`, the program that holds a tab's shell once tabs outlive the app (issue 59). So it is kept apart from the app already:
 
 - It imports Foundation, Darwin, Synchronization and SwiftTerm. No AppKit, no SwiftUI.
-- It uses no type of the app: no workspace, tab, config, store or view. What goes in and comes out are bytes and its own values (`TerminalSize`, `WindowColors`, `RelayOutput`, `ShellProcesses`).
+- It uses no type of the app: no workspace, tab, config, store or view. What goes in and comes out are bytes and its own values (`TerminalSize`, `WindowColors`, `RelayOutput`, `RelayPaint`, `RelayProgramStatus`, `ShellProcesses`). Nothing that comes out is a type of SwiftTerm's. Of what goes in, `WindowColors` still carries SwiftTerm's `Color`, until the two sides talk over a wire (issue 58).
 - Everything in it is `nonisolated`. Nothing there runs on the main actor, and nothing there says anything to the person: a text for them is worded on the side with the window.
 - The side with the window depends on it, never the other way round. `ShellRelaying`, the protocol through which `RelayedShell` knows the session side, is declared on the side with the window, in `Terminal/`, with its fake and the one line that makes `RelaySession` conform. `DirectShell` also uses `ShellPty`, for the pty its own view holds.
 
@@ -97,7 +101,7 @@ An extension that is about one feature stays with that feature, even when the ty
 
 Ready-made values for previews and tests live beside the model, in `Type+Samples.swift`: `Workspace.sample(tabs:selected:)` is in `Workspaces/Workspace+Samples.swift`. A preview or a test that needs a workspace takes it from there and does not build one by hand. Like the fakes, a samples file is not wrapped in `#if DEBUG`: previews are compiled in release builds too.
 
-What only tests need is in `HangarTests/Support/`: `tabID`, `WorkspacesState.sample(ids:selection:)`, `TemporaryFolder`, `expect` and `isToldOfChange`.
+What only tests need is in `HangarTests/Support/`: `tabID`, `WorkspacesState.sample(ids:selection:)`, `TemporaryFolder`, `expect`, `isToldOfChange`, and `HeadlessTerminal`, a SwiftTerm terminal without a view for tests that paint one terminal into another and compare the two.
 
 ## Store pieces
 
