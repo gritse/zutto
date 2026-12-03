@@ -362,6 +362,61 @@ struct RelayPaintTests {
         #expect(fresh.cursor == "39,2")
     }
 
+    /// A known loss, kept here so that it is seen when it changes: whether the cursor
+    /// waits cannot be read, and is guessed from where it stands. A cursor that was
+    /// moved onto the last cell of a full row does not wait, and is taken to. The next
+    /// character replaces that cell in the terminal that read everything, and starts
+    /// the next row in the painted one.
+    @Test func cursorMovedOntoAWrittenLastCellIsTakenToWaitWhichItDoesNot() {
+        let (source, fresh) = painted(String(repeating: "a", count: 40) + "\u{1B}[1;40H", cols: 40, rows: 10)
+
+        #expect(fresh.cursor == source.cursor)
+        #expect(fresh.screen == source.screen)
+
+        source.feed("b")
+        fresh.feed("b")
+
+        #expect(source.cursor == "39,0")
+        #expect(fresh.cursor == "1,1")
+        #expect(fresh.screen != source.screen)
+    }
+
+    /// A program that placed the cursor there moves it again before it prints, as a
+    /// full-screen program does: then the wrong guess shows nowhere.
+    @Test func wrongGuessThatTheCursorWaitsIsGoneWithTheNextCursorMove() {
+        let (source, fresh) = painted(String(repeating: "a", count: 40) + "\u{1B}[1;40H", cols: 40, rows: 10)
+
+        expectSame(source, fresh, after: "\u{1B}[1;40Hb")
+        expectSame(source, fresh, after: "\rc")
+    }
+
+    /// A heart with `U+FE0F` is narrow only in the last column with wrapping turned
+    /// off. Written a second time, where the fresh terminal still wraps, it would come
+    /// out wide. So it is left as the rows have it.
+    @Test func lastCellThatWouldComeOutWideIsNotWrittenAgain() {
+        let (source, fresh) = painted("\u{1B}[?7l" + String(repeating: "a", count: 39) + "\u{2764}\u{FE0F}", cols: 40, rows: 10)
+
+        let last = source.terminal.contentSnapshot(region: .all).rows.first?.cells.last
+
+        #expect(last?.text == "\u{2764}\u{FE0F}")
+        #expect(last?.width == 1)
+        #expect(source.cursor == "39,0")
+        #expect(fresh.screen == source.screen)
+        #expect(fresh.cursor == source.cursor)
+        #expect(!source.paintText().contains("\u{1B}[1;40H\u{1B}[0m\u{2764}"))
+        expectSame(source, fresh, after: "b")
+    }
+
+    /// An accent on a letter takes no room: the cell is written again as it was, and
+    /// the cursor waits.
+    @Test func cursorThatWaitsAfterALetterWithAnAccentWaitsToo() {
+        let (source, fresh) = painted(String(repeating: "a", count: 39) + "e\u{301}", cols: 40, rows: 10)
+
+        #expect(source.paintText().contains("\u{1B}[1;40H\u{1B}[0me\u{301}"))
+        expectSame(source, fresh, after: "b")
+        #expect(fresh.cursor == "1,1")
+    }
+
     @Test func savedCursorComesOverWithItsPen() {
         let (source, fresh) = painted("\u{1B}[5;7H\u{1B}[31;1m\u{1B}7\u{1B}[H\u{1B}[0mhome")
 

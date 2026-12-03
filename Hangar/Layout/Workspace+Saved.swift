@@ -49,7 +49,7 @@ nonisolated extension Workspace {
         saved: SavedWorkspace,
         withDirectories: Bool = true,
         withClaudeSessions: Bool = true,
-        behindRelay: Bool = false
+        behindRelay: Bool
     ) {
         let tabs = saved.tabs.map { tab in
             WorkspaceTab(

@@ -32,8 +32,9 @@ nonisolated enum TabsAction: Equatable, Sendable {
 
     /// The tab's terminal reported something: a new title, a command that was entered
     /// and where the shell is after it, the program running in it, that it has a fresh
-    /// view or none, or that the shell ended. A shell that ends closes its tab, unless it ended right after it started:
-    /// then the tab stays, so that what the shell printed can be read.
+    /// view or none, or that the shell ended. A shell that ends closes its tab, unless
+    /// it ended right after it started: then the tab stays, so that what the shell
+    /// printed can be read.
     ///
     /// A workspace whose last tab goes away closes with it, if the settings say so:
     /// the workspaces reducer sees to that.

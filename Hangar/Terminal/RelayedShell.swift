@@ -136,6 +136,7 @@ final class RelayedShell: TabShell {
     func type(_ text: String) {
         guard let terminal else {
             session.write(Array(text.utf8)[...])
+
             return
         }
 

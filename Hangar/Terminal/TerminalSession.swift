@@ -182,5 +182,4 @@ final class TerminalSession {
             reportCommandSoon()
         }
     }
-
 }
