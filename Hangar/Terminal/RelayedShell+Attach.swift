@@ -78,6 +78,11 @@ extension RelayedShell {
         wire(fresh)
         terminal = fresh
 
+        // What the session told as it changed, as it is now: the same, for a window
+        // that was there all along. Nothing is reported for it.
+        programStatus = paint.programStatus
+        isAlternateScreen = paint.isShowingAlternateScreen
+
         // The fresh view says its size once it is laid out, whatever it is.
         toldSize = nil
 
@@ -113,14 +118,7 @@ extension RelayedShell {
         let bytes = paint.steps.reduce(0) { $0 + $1.bytes.count }
         let milliseconds = Int(took / .milliseconds(1))
 
-        var differences = fingerprint.differences(from: paint.fingerprint)
-
-        // The screen behind a full-screen program was painted at the size it had, and
-        // the view has brought it to the terminal's since. The headless terminal does
-        // that when the program leaves.
-        if paint.steps.count > 1 {
-            differences.removeAll { $0 == .screen }
-        }
+        let differences = fingerprint.differences(from: paint.fingerprint).filter { !paint.uncompared.contains($0) }
 
         guard !differences.isEmpty else {
             Self.logger.notice("The repaint matches the headless terminal (\(bytes) bytes, read in \(milliseconds) ms)")

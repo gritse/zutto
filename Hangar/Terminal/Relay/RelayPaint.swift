@@ -20,12 +20,26 @@ nonisolated struct RelayPaint: Equatable, Sendable {
     /// screen is painted first, at its own size, and the rest at the terminal's.
     var steps: [RelayPaintStep]
 
+    /// The title a program gave the terminal, or `nil` when none did.
+    ///
+    /// This and the next two are what the session tells the window as they change
+    /// (`RelayOutput`), as they are when the paint is built. A window that was there all
+    /// along knows them. One that knows nothing of the session, as an app that was just
+    /// started does (issue 57), has all of it with the paint. They come as values, and
+    /// not as changes: a program that finished long ago did not finish now.
+    var title: String?
+
+    /// What programs report about themselves.
+    var programStatus: [RelayProgramStatus]
+
+    /// Whether a full-screen program has the terminal.
+    var isShowingAlternateScreen: Bool
+
     /// What the headless terminal looked like when the paint was built, to compare the
     /// painted terminal with.
     var fingerprint: ScreenFingerprint
 
-    /// The size a terminal has once it has read the paint: the headless terminal's.
-    var size: (cols: Int, rows: Int) {
-        (steps.last?.cols ?? 0, steps.last?.rows ?? 0)
-    }
+    /// The parts of the fingerprint a terminal that read the paint is not expected to
+    /// agree in.
+    var uncompared: [ScreenFingerprint.Part] = []
 }

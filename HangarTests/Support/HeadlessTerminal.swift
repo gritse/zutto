@@ -7,6 +7,13 @@ import Foundation
 import SwiftTerm
 @testable import Hangar
 
+extension RelayPaint {
+    /// The size a terminal has once it has read the paint: the headless terminal's.
+    var size: (cols: Int, rows: Int) {
+        (steps.last?.cols ?? 0, steps.last?.rows ?? 0)
+    }
+}
+
 /// A SwiftTerm terminal without a view, for tests that paint one terminal into another
 /// and compare where the two end up.
 nonisolated final class HeadlessTerminal {

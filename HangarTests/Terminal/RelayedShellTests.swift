@@ -402,6 +402,55 @@ struct RelayedShellTests {
         #expect(try #require(fresh.fingerprint).differences(from: paint.fingerprint).isEmpty)
     }
 
+    /// A window's side that knows nothing of the session, as after the app was started
+    /// anew, has all of it once a view is attached: the screen in the view, and what
+    /// the session tells along with it. None of that is reported as having just
+    /// happened: a program that finished long ago must not be heard again.
+    @Test func windowThatKnowsNothingIsCompleteAfterAnAttachAndIsToldNoChange() async {
+        var reports = 0
+        var titles = 0
+        let fresh = freshView()
+        let headless = HeadlessTerminal(cols: 60, rows: 12)
+
+        headless.feed("\u{1B}]2;build\u{07}\u{1B}]7501;state=done:app=test\u{07}\u{1B}[?1049hfull screen")
+
+        shell.onProgramStatus = { _ in reports += 1 }
+        shell.onTitle = { _ in titles += 1 }
+
+        #expect(!shell.hasProgramStatus)
+        #expect(!shell.isShowingAlternateScreen)
+
+        shell.attach(fresh)
+        session.emit(.painted(headless.paint()))
+
+        await waitUntil { shell.terminal === fresh }
+
+        #expect(shell.hasProgramStatus)
+        #expect(shell.isShowingAlternateScreen)
+        #expect(firstLine(of: fresh) == "full screen")
+        #expect(reports == 0)
+        #expect(titles == 0)
+    }
+
+    /// The paint says how things are, also when that is "nothing": a status the
+    /// window's side still has from before is gone with it.
+    @Test func attachTakesWhatThePaintSaysOverWhatWasKnownBefore() async {
+        let fresh = freshView()
+
+        session.emit(.programStatusChanged(Self.working))
+        session.emit(.alternateScreenChanged(true))
+
+        await waitUntil { shell.isShowingAlternateScreen }
+
+        shell.attach(fresh)
+        session.emit(.painted(paint(of: "plain")))
+
+        await waitUntil { shell.terminal === fresh }
+
+        #expect(!shell.hasProgramStatus)
+        #expect(!shell.isShowingAlternateScreen)
+    }
+
     /// What the shell printed before the paint was for the view the tab had, and what
     /// it prints after it is for the fresh one, which has the rest in its paint.
     @Test func outputBeforeThePaintGoesToTheOldViewAndOutputAfterItToTheFreshOne() async {

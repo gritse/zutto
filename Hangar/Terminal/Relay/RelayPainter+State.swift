@@ -1,5 +1,5 @@
 //
-//  RelayPainter+Contents.swift
+//  RelayPainter+State.swift
 //  Hangar
 //
 

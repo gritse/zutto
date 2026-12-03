@@ -15,12 +15,12 @@ import SwiftTerm
 /// 1. `SUB` and `ESC \`, which leave a parser between sequences and holding no half
 ///    character, wherever it was. The headless terminal is given the same first, so both
 ///    are at the same place in the output.
-/// 2. The scrollback and the screen (`RelayPainter+Contents.swift`).
+/// 2. The scrollback and the screen.
 /// 3. With a full-screen program: the cursor behind it, the switch to its screen, and
 ///    that screen.
 /// 4. The colors: the two default colors, the palette, and the cursor's color when a
 ///    program set one.
-/// 5. The saved cursor, the margins, the cursor and the pen.
+/// 5. The saved cursor, the margins, the cursor and the pen (`RelayPainter+State.swift`).
 /// 6. The modes that differ from a new terminal's (`RelayModes`).
 /// 7. The title, the shell's directory and what programs report
 ///    (`RelayPainter+Status.swift`).
@@ -80,12 +80,18 @@ nonisolated struct RelayPainter {
 
         return RelayPaint(
             steps: steps,
+            title: host.title,
+            programStatus: host.programStatus,
+            isShowingAlternateScreen: alternate != nil,
             fingerprint: ScreenFingerprint(
                 normal: normal,
                 normalText: normalText,
                 alternate: alternate,
                 alternateText: alternateText
-            )
+            ),
+            // A terminal that read two steps has brought the screen behind the program
+            // to the terminal's size already, and the headless one has not.
+            uncompared: steps.count > 1 ? [.screen] : []
         )
     }
 

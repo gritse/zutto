@@ -139,6 +139,10 @@ struct RelayPaintTests {
         #expect(paint.steps.map(\.cols) == [40, 60])
         #expect(paint.steps.map(\.rows) == [10, 12])
         #expect(paint.size == (60, 12))
+
+        // The fresh terminal has the screen behind the program at the new size
+        // already, so the two are not expected to agree in it yet.
+        #expect(paint.uncompared == [.screen])
         #expect(fresh.alternateScreen == source.alternateScreen)
 
         // Once the program leaves, the screen behind it has the new size in both.
@@ -272,6 +276,29 @@ struct RelayPaintTests {
         #expect(fresh.terminal.programStatusRecords.first?.message == "message")
         #expect(fresh.terminal.programStatusRecords.last?.progress == 40)
         expectSame(source, fresh)
+    }
+
+    /// What the session tells the window as it changes comes with the paint as it is,
+    /// for a window that knows nothing of the session.
+    @Test func paintSaysWhatTheSessionWouldHaveToldAlong() {
+        let source = HeadlessTerminal()
+
+        source.feed("\u{1B}]2;build\u{07}\u{1B}]7501;state=done:app=test\u{07}\u{1B}[?1049h")
+
+        let paint = source.paint()
+
+        #expect(paint.title == "build")
+        #expect(paint.programStatus == [RelayProgramStatus(id: "", state: .done, app: "test")])
+        #expect(paint.isShowingAlternateScreen)
+        #expect(paint.uncompared.isEmpty)
+    }
+
+    @Test func paintOfATerminalThatWasJustMadeSaysThatNothingWasTold() {
+        let paint = HeadlessTerminal().paint()
+
+        #expect(paint.title == nil)
+        #expect(paint.programStatus.isEmpty)
+        #expect(!paint.isShowingAlternateScreen)
     }
 
     @Test func terminalWithoutATitleOrAStatusPaintsNone() {
