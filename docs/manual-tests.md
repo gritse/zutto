@@ -11,6 +11,18 @@ Conventions:
   pgrep -lP "$(pgrep -nx Hangar)" zsh
   ```
   `pgrep -nx Hangar` picks the newest Hangar process, which skips Xcode's preview host.
+
+  That line finds the shells of tabs whose terminal view runs them. The shell of a tab on
+  the relay (see Relay) is not the app's child: it is the child of the tab's session
+  process, `hangar-session`, which is the app's. For such tabs, count the session
+  processes, and look at each one's shell:
+  ```bash
+  pgrep -lP "$(pgrep -nx Hangar)" hangar-session
+  pgrep -lP <pid of one hangar-session>
+  ```
+  One `hangar-session` for each tab on the relay, and one `zsh` under each. In a case
+  about tabs on the relay, "shell count" means the number of those session processes
+  that have a shell.
 - Anything typed into a test terminal is harmless (`sleep`, `echo`, `top`). Nothing here
   needs test data or cleanup, except C-3, which says how to undo it.
 - The app brings back the workspaces and tabs of the last launch. They are kept in
@@ -651,18 +663,25 @@ a release build) makes Hangar ask again.
 ## Relay (experimental)
 
 With `experimental-relay = true` in the config, a new tab's shell runs behind the relay
-(#77): Hangar holds the shell's pty itself, a headless terminal inside the app reads the
-output first and answers the questions programs ask the terminal, and the window's
-terminal gets what is left to show. A tab on the relay has to work as any other tab
-does, so most cases here repeat a case from another section in such a tab.
+(#77), in a process of its own (#59): the app starts a `hangar-session` for the tab,
+which holds the shell's pty. A headless terminal in that process reads the output first
+and answers the questions programs ask the terminal, and the window's terminal gets
+what is left to show. A tab on the relay has to work as any other tab does, so most
+cases here repeat a case from another section in such a tab.
 
-The window and that session side talk through the session protocol (#58), also while
-both are inside the app: everything the window tells the session, and everything that
-comes back, travels as frames over a pipe in memory. Nothing on screen shows it. So
-every case in this section is also a case for the protocol: typing and pasting, each
-answer coming once, the size, the title and the dots, what the tab runs and where, the
-end of a shell, and a shell that prints faster than the window shows. The cases that
-are only about the protocol are X-75 to X-80.
+The window and that session talk through the session protocol (#58): everything the
+window tells the session, and everything that comes back, travels as frames over the
+session process's standard input and output. Nothing on screen shows it. So every case
+in this section is also a case for the protocol and for the process: typing and
+pasting, each answer coming once, the size, the title and the dots, what the tab runs
+and where, the end of a shell, and a shell that prints faster than the window shows.
+The cases that are only about the protocol are X-75 to X-80, and those about the
+process X-81 to X-97.
+
+A tab on the relay runs nowhere else. When its session process cannot be started, or
+goes away, the tab says so in its terminal and stays open (X-86 to X-89): it does not
+fall back to a session inside the app, and not to the old view. Tabs without the
+setting are as they always were, and start no process (X-42).
 
 Before you start:
 
@@ -670,14 +689,24 @@ Before you start:
   read for each new tab: a tab keeps the way it was opened with.
 - Nothing in a tab tells one on the relay from another. The log does: each such tab
   writes "runs behind the relay" when it opens (Console, subsystem
-  `com.secfolder.Hangar`, category `Terminal`), and right after it "The session speaks
-  protocol 1, with SwiftTerm+…", once its session has said hello (X-75). When such a
-  tab closes, the log says "The connection to a tab's session ended". So does the
-  Window menu: "Reattach Tab" is greyed out unless the selected tab is on the relay
-  (X-48).
-- A line in the log that says "The session sent what cannot be read", "The session
-  ended the connection" or "was cut in the middle of a frame" is a failure of whatever
-  case was running.
+  `com.secfolder.Hangar`, category `Terminal`), then "The session of … runs in
+  hangar-session, process N", and "The session speaks protocol 1, with SwiftTerm+…"
+  once its session has said hello (X-75). When such a tab closes, the log says "The
+  connection to a tab's session ended" and "The session process N of … ended, with
+  status 0". So does the Window menu: "Reattach Tab" is greyed out unless the selected
+  tab is on the relay (X-48).
+- The session process writes to the same log under its own name, `hangar-session`, in
+  category `Session`: who its window is, how the connection ended, a signal that
+  arrived. To read both together from a terminal:
+  ```bash
+  /usr/bin/log show --last 5m --style compact --predicate 'subsystem == "com.secfolder.Hangar" AND (category == "Terminal" OR category == "Session")'
+  ```
+- A line in the log that says "The session sent what cannot be read", "The window sent
+  what cannot be read", "The session ended the connection", "The connection to a tab's
+  session was lost", "is given up" or "could not be started" is a failure of whatever
+  case was running, unless the case is about that. "Nothing reads the connection any
+  more" from a `hangar-session` whose tab was just closed is not: its window stopped
+  reading while it was still writing.
 - "Ask" means: run `printf '<question>'; sleep 1; cat -v`, press Return after a second,
   then ⌃D. The line `cat -v` prints then is what a program got back from the terminal,
   with `^[` for Escape. The same text one line above is the terminal's echo of it. An
@@ -711,7 +740,7 @@ Before you start:
 | X-22 | `cd /tmp` and press Return. Press ⌘T. Then `cd` into another folder in one tab, quit, launch. | The tab's label reads `/private/tmp` within a second (G-3). The new tab starts there (N-1). After the launch each tab is in the folder it was left in (D-1). |
 | X-23 | Open three tabs in two workspaces. Quit, launch, and visit every tab.                   | Every tab is back with one clean prompt at the full width (P-1, P-12). The log has a "runs behind the relay" line for each, and the shell count is 3. |
 | X-24 | Run `sleep 300` in a tab and press ⌘W. Click "Cancel", press ⌘W again and click "Close". Check the shell count and `pgrep -l sleep`. | The alert names `sleep` (K-2). After "Close" the shell count is down by 1 and that `sleep` is gone. |
-| X-25 | Run `sleep 300` in one workspace and `top` in another. Press ⌘Q, then click "Quit".     | The alert names both (K-19). After "Quit" no shell of the app is left (S-10).              |
+| X-25 | Run `sleep 300` in one workspace and `top` in another. Press ⌘Q, then click "Quit".     | The alert names both (K-19). After "Quit" no shell of the app is left (S-10), and within ten seconds no `hangar-session` either (X-84). |
 | X-26 | With two tabs, type `exit` in one. Then repeat K-22.                                    | The tab closes and its neighbour has the keyboard (S-5). In K-22 the new tab stays open and reads that the shell ended right after it started, with exit code 3. |
 | X-27 | Repeat E-10, E-11 and E-12.                                                             | ⌘K clears the screen and the scrollback, the prompt comes back at the top with a half-typed command still on it, and nothing is typed into a running program. |
 | X-28 | In tab 1 run `sleep 5; echo done`. Switch to tab 2 at once, wait 10 seconds, switch back. | "done" is printed (S-3).                                                                  |
@@ -738,7 +767,7 @@ Before you start:
 ### Reattach and Detach
 
 A tab on the relay can lose its terminal view and get a fresh one (#78), because the
-headless terminal holds everything the view shows. "Reattach Tab" in the Window menu
+headless terminal, in the tab's session process, holds everything the view shows. "Reattach Tab" in the Window menu
 replaces the selected tab's view with a new one, painted from the headless terminal.
 "Detach Tab" leaves the tab without a view until it is reattached, while its shell runs
 on. This is what attaching to a session after a quit will do, tried inside one launch.
@@ -754,7 +783,8 @@ Before you start:
   it, or "The repaint differs from the headless terminal in", with what differs: the
   scrollback and the screen, the screen of the full-screen program, the cursor, the
   modes, the colors. A line that says "differs" is a failure of the case, whatever the
-  screen looks like.
+  screen looks like. So is "The repaint was not compared with the headless terminal":
+  the app and its `hangar-session` are then not built from the same SwiftTerm.
 - "As before" means: as on a screenshot taken right before the Reattach.
 
 | ID   | Steps                                                                                   | Expected                                                                                   |
@@ -801,6 +831,39 @@ the cases above, which all pass through it too.
 | X-79 | With two tabs, one on the relay and one opened without the setting (X-29), run in each, as one line: `sh -c 'printf "\e]7501;state=blocked:app=test\a"; kill -9 $$'; sleep 20`. Select the other tab meanwhile, so the dot shows, come back, and press Return twice while the `sleep` runs. When the prompt is back, press Return once more. | Both tabs do the same. The orange dot comes at once and stays through the `sleep`, also after the two Returns: the shell is not at its prompt, so the status of the program that was killed is kept. The Return at the prompt takes the dot away within a second (A-9). A tab on the relay knows that `sleep` has the terminal though `sleep` prints nothing. |
 | X-80 | With two tabs, enter `sleep 1; cat` in one and press ⌘W two seconds later. Click "Cancel", press ⌃C. Then enter `sleep 10; cat`, wait twenty seconds, and press ⌘W. Click "Cancel", and press ⌘K. Then ⌃C, and ⌘K again at the prompt. | Both alerts name `cat`, and not `sleep` or a number: the session goes on looking at its shell after the last output, so a program that starts later and prints nothing is known, within about as long again as the shell had been quiet and within seven seconds at most. ⌘K clears the screen while `cat` runs, and no `^L` shows: nothing is typed into a program. At the prompt it clears, and the prompt comes back (E-10, E-12). |
 
+### The session process
+
+What changes because a tab's session is a process of its own (#59), beyond the cases
+above, which all run in one now. `kill` a session process only by its pid, as these
+cases say, and never by name: `pkill hangar-session` would also end the sessions of a
+Hangar that is not under test.
+
+| ID   | Steps                                                                                   | Expected                                                                                   |
+|------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| X-81 | Do a fresh launch with the setting on, and press ⌘T. Read the log. Run `pgrep -lP "$(pgrep -nx Hangar)" hangar-session`, then `pgrep -lP <pid>` for each pid it prints, then `pgrep -lP "$(pgrep -nx Hangar)" zsh`. | For each of the two tabs the log has "runs behind the relay", "The session of … runs in hangar-session, process N" and "The session speaks protocol 1". Each `hangar-session` also wrote "The window speaks protocol 1 to 1 with SwiftTerm+…, and version 1 is spoken" (category `Session`). There are two `hangar-session` processes, with the pids the log names, and each has one `zsh`. The last line finds nothing: no shell is the app's own child. |
+| X-82 | With two tabs at their prompts, note the pid of one tab's `hangar-session` (the log names it when the tab opens) and press ⌘W in that tab. Then run `ps -p <pid>` and the lines of X-81. | The tab closes at once. Within three seconds its `hangar-session` and its `zsh` are gone, and the other tab's are there. The log has "The connection to a tab's session ended" and "The session process N of … ended, with status 0", and no "was lost" and no "cannot be read". |
+| X-83 | Type `exit` in a tab on the relay, with a second tab open.                              | The tab closes and its neighbour has the keyboard (X-26). Its `hangar-session` is gone within three seconds, with status 0 in the log. |
+| X-84 | Open three tabs on the relay and run `sleep 300` in one. Press ⌘Q and click "Quit". Ten seconds later run `pgrep -l hangar-session; pgrep -l sleep; pgrep -l zsh`. | Nothing of this app is left: no `hangar-session`, no `sleep`, and no `zsh` other than the one you are typing in. Nothing told the session processes to go: they end when the app's end of their pipes closes. |
+| X-85 | The same three tabs and the `sleep`. From another terminal: `kill -9 "$(pgrep -nx Hangar)"`. Ten seconds later run the same three `pgrep` lines. | The same: an app that is killed, as one that crashes, leaves no session process, no shell and no `sleep` behind. |
+| X-86 | With two tabs on the relay, run `printf '\e]7501;state=working:app=test\a'; sleep 300` in one and note its session's pid. From another terminal: `kill -9 <pid>`. Then type in that tab and press Return, select the other tab and type there, press ⌘W in the first tab, and press ⌘T. | The first tab stays open and shows, under what it showed before: "This tab's session ended unexpectedly. Close the tab and open a new one." Its blue dot goes. Typing in it does nothing, and the app goes on running. The log has, as errors, "The session process N of … was ended by signal 9" and "The connection to a tab's session was lost". Its `zsh` and its `sleep` are gone within ten seconds. The other tab works as before. ⌘W closes the first tab without asking. ⌘T opens a tab that works, with a new `hangar-session`. |
+| X-87 | Run `sleep 300` in a tab on the relay and note its session's pid. From another terminal: `kill -TERM <pid>`. Then `pgrep -l sleep` and `pgrep -lP "$(pgrep -nx Hangar)" hangar-session`. | The tab shows the same line as in X-86 and stays open. Its `hangar-session`, its shell and its `sleep` are gone within five seconds. The log has "Signal 15 arrived" from the session process and "ended, with status 143" from the app. |
+| X-88 | Quit. In the built app, rename `Hangar.app/Contents/MacOS/hangar-session` to `hangar-session.off`. Launch with the setting on and press ⌘T. Then remove the relay line from the config, press ⇧⌘, and press ⌘T. Quit and rename the program back. | Both tabs on the relay open, and each shows "This tab's session could not be started:" with the reason, that the program is missing. The log says the same as an error for each, has no "speaks protocol" line, and `pgrep hangar-session` finds nothing. The third tab, opened without the setting, has a prompt and works: tabs on the old view do not need the program. If the app refuses to launch with the program renamed, put it back and take its execute permission away instead (`chmod -x`). |
+| X-89 | In a tab on the relay, run `echo before`. Detach the tab (Window ▸ Detach Tab), note its session's pid and `kill -9 <pid>`. Then Reattach. Do the same in another tab, but Reattach first and kill after. | The first tab keeps reading "Detached. Reattach Tab shows it again." until the Reattach, and then gets a view that shows the line of X-86 and nothing else: its screen went with the session. The second tab keeps the view it was reattached with, shows `before` and the line below it, and a further Reattach changes nothing. Neither tab can be typed in, both close with ⌘W without a question, and the app goes on running. |
+| X-90 | In a tab on the relay, run `printf "\e[1'z"`, then `echo ok`.                           | `ok` is printed, and the log has no "cannot be read" line. SwiftTerm prints a line of its own for that sequence, to standard output: in a session process that goes where errors go, and not in between the frames of the protocol. |
+| X-91 | Repeat X-78 for the process: in a release build, run `time sh -c 'seq -f %.0f 1 3000000'` in a tab on the relay, three times. Do the same in a release build of the commit before the session process, `568c04c`, with the setting on. | `3000000` is the last line in both. Record the times. A session process that is slower by more than a quarter is a finding. |
+| X-92 | Repeat X-30 and X-76 in a tab on the relay, with Activity Monitor showing Hangar and the tab's `hangar-session`. | `seq` ends with `1000000`; `yes` stops within a second of ⌃C, and while it runs neither process sits at a whole core for longer than the output lasts; the paste of two megabytes arrives whole. The memory of neither process keeps growing. |
+| X-93 | Repeat X-77: twenty tabs with ⌘T, closed with ⌘W, twice. Before closing the first twenty, run `pgrep -P "$(pgrep -nx Hangar)" hangar-session \| wc -l` and, for one of them, `ps -o rss= -p <pid>`. After each round, run the count again. | Twenty-one session processes with the twenty tabs open, and the number from before the round after each: none is left behind. Record the memory of one session process, in megabytes. All twenty prompts come without the window stalling while ⌘T is held. |
+| X-94 | In a tab on the relay: repeat X-24 (`sleep 300`, ⌘W, the alert) and X-80 (`sleep 1; cat`). Then `cd /tmp` and press ⌘T. Then run `claude` in a tab, give it a task, and `/exit`. | The alerts name `sleep` and `cat`: the app asks the system about the pids its session process reports. The new tab starts in `/private/tmp`. Claude Code's logo and its dots come and go as in X-17. |
+| X-95 | Launch the app from Xcode (⌘R, scheme "Hangar (scratch)"), with the setting on. Quit. Launch the same built app from Finder or with `open`. | Both ways each tab gets its session process and a prompt, and the log has no "could not be started". In a tab started from Xcode, `env \| grep -c DYLD_` prints 0: what Xcode injects into the app reaches neither the session process nor the shell. |
+| X-96 | In a terminal, run `…/Hangar.app/Contents/MacOS/hangar-session`, then the same with `stdio` after it, and `echo $?` after each. | Both print `usage: hangar-session stdio` and exit with 64. Started by hand with a terminal on its standard input, the program does nothing: frames never go to a terminal. |
+| X-97 | For a release build: `codesign --verify --deep --strict Hangar.app`, then `codesign -dvv Hangar.app/Contents/MacOS/hangar-session`. | The first prints nothing and exits with 0. The second shows a signature with the same team as the app's and `flags=0x10000(runtime)`: the program is signed with the hardened runtime, as the app is. |
+
+To run again with the session process, because they pass through it: the cases of this
+section above, at least X-1, X-7, X-10, X-24, X-29, X-30, X-42, X-48, X-49, X-55 to
+X-59, X-64, X-65 and X-70 to X-80; Reattach and Detach in full, where every Reattach
+must still say "matches" in the log; S-10; and S-17 on a real Mac, where the question
+about the microphone must name Hangar.
+
 ## Scratch folder
 
 With the environment variable `HANGAR_HOME` set to a folder, the app reads `config` and
@@ -834,6 +897,10 @@ stat -f "%Sm  %N" "$HOME/Library/Application Support/Hangar/layout.json" "$HOME/
 Running the tests launches the real app as their host, so one real shell starts for a
 moment. It ends with the test run. That launch keeps its layout in memory: it does not
 bring back your workspaces and does not change `layout.json`.
+
+The tests also start `hangar-session` from the built app a few times, for a moment
+each, and speak the protocol to it. One of them has it run `/bin/pwd` where a shell
+would be. Afterwards `pgrep hangar-session` finds none of them.
 
 ## Known gaps
 
@@ -933,6 +1000,15 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
   are lost too, and so are the kitty keyboard flags of the screen that is not shown and
   the ones a program pushed below the ones in force. A sequence the shell is in the
   middle of printing at that moment, such as an image, is cut short.
+- A tab on the relay whose session process is gone cannot be brought back: it stays open
+  with the line that says so until it is closed, and a new tab is a new shell (X-86).
+  Reattach gives such a tab a view only when it has none, and that view shows the line
+  alone. With the setting on, a tab never runs without its session process (X-88).
+- A session process ends with the app: quitting, a crash and an update of the app all
+  end every shell, as before. Outliving the app is #57.
+- A shell that ignores the hangup lives up to ten seconds after its tab closed or the
+  app went, and its `hangar-session` with it. Then it is killed, or, when the session
+  process was killed itself, left with its pty closed.
 - A program cannot choose the pointer with OSC 22, as it can in Ghostty. The pointer is an
   arrow while the program reads the mouse and the I-beam otherwise.
 - Trackpad scrolling matches Ghostty on a Retina display. On a display that is not

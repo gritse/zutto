@@ -10,6 +10,7 @@ How Hangar could move its shells into a server process: one that keeps running w
 - **Extended on 2026-12-02** with §12.2, after step 1 was built (#77): which questions the headless terminal answers. That table was run, in Hangar's unit tests and in the app.
 - **Extended on 2026-12-03** with §12.3, after the repaint was built (#78): what the first paint is made of, and what it loses. Its table was run in unit tests on real `Terminal`s, with streams made at random and with what four real programs printed. §3.3 and §5.1 were corrected from it.
 - **Extended on 2026-12-03** with §12.4, after the session protocol was built (#58): the frames, the messages, the hello, the credit and what ends a connection, as the code has them. Its examples are held by a unit test. §12.2 and §12.3 describe the relay before the protocol: where they say that the window calls the session side on the main actor, or that `WindowColors` carries SwiftTerm's `Color`, §12.4 is what holds now.
+- **Extended on 2026-12-03** with §12.5, after the session process was built (#59): the program, how its descriptors are set up, the transport over them, signals and exit statuses, how the app starts it and why quitting leaves nothing, and what a tab does when its session is gone. §12.4 says in places that both ends of the protocol run inside the app, with a pipe in memory between them: since #59 the session's end runs in `hangar-session`, and the pipe in memory is for tests.
 - **The tmux findings in §10 were tested** locally in Hangar and on throwaway tmux servers (tmux 3.8, Claude Code 2.1.332). Nothing else in this file was run.
 - **Nothing was built or run**: not the herdr projects, not SwiftTerm, not Hangar. The three herdr repos were cloned and only read. Points that depend on running code are marked **Check first**.
 - **Of herdr-core, only the parts about viewers, the holder, queries, resume and machines were read.** Its CLI, templates and agent messaging were not.
@@ -575,9 +576,9 @@ Found on 2026-12-03 with Reattach and Detach built in process, SwiftTerm at `6d8
 
 ### 12.4 The session protocol as built (#58)
 
-Built on 2026-12-03, SwiftTerm at `6d86d9f`, herdr-core read at `d214843`. A tab with `experimental-relay` now does everything through the protocol. `RelayedShell` holds a `SessionClient`, which makes a frame of each call. `SessionServer` reads the frames and calls `RelaySession`, and writes what the session side has for the window. Both ends run inside the app, with a pipe in memory between them (`MemoryPipeEnd`). #59 puts a process's stdin and stdout in the pipe's place, and nothing else changes. Tabs without the setting are untouched: their view runs the shell itself.
+Built on 2026-12-03, SwiftTerm at `6d86d9f`, herdr-core read at `d214843`. A tab with `experimental-relay` now does everything through the protocol. `RelayedShell` holds a `SessionClient`, which makes a frame of each call. `SessionServer` reads the frames and calls `RelaySession`, and writes what the session side has for the window. Both ends ran inside the app when this was built, with a pipe in memory between them (`MemoryPipeEnd`). #59 put a process's standard input and output in the pipe's place (§12.5): the wire is the same, and the pipe in memory is for tests. Tabs without the setting are untouched: their view runs the shell itself.
 
-**Where the code is.** The session's end is in `Hangar/Terminal/Relay/Wire/`: frames, messages, the transport, the pipe, the server. Its own files import Foundation and SwiftTerm, and neither Darwin nor `os`. The folder does not build for Linux yet all the same: the values it writes into messages, `TerminalSize` and `ShellProcesses`, are in `Relay/` and import Darwin, for `winsize` and `pid_t`, as `ShellPty` and `ShellPipe` do. #59 has to guard those (§12.1). The window's end is `SessionClient`, `SessionClientListener` and `SessionClient+InApp` in `Hangar/Terminal/`.
+**Where the code is.** The session's end is in `Hangar/Terminal/Relay/Wire/`: frames, messages, the transport, the pipe, the server. Its own files import Foundation and SwiftTerm, and neither Darwin nor `os`. The folder does not build for Linux yet all the same: the values it writes into messages, `TerminalSize` and `ShellProcesses`, are in `Relay/` and import Darwin, for `winsize` and `pid_t`, as `ShellPty` and `ShellPipe` do. The Linux build (0.5) has to guard those (§12.1): #59 left them. The window's end is `SessionClient` and `SessionClientListener` in `Hangar/Terminal/`.
 
 **Frames.** Every frame is `[channel u32 LE][kind u8][length u32 LE][payload]`, as herdr-core's (`wire.rs` 33–50, `schema/README.md`).
 
@@ -646,7 +647,7 @@ From the session (`SessionMessage`, `SessionEvent`), each a `RelayOutput`:
 **Hello.** Each side sends `hello` as its first frame, without waiting for the other's, and the first frame read has to be one.
 
 - **Version.** The two speak `min(a.version, b.version)`, if that is at least `max(a.min_version, b.min_version)`. Both are 1 now. The rule lets a newer app serve an older session, which #57 needs.
-- **No version in common.** The session sends `CLOSE` with `"reason":"version"` and has carried out nothing. The client shows one line in the tab, "This tab's session speaks another version of Hangar's session protocol.", and ends. It words the line itself: what the app shows otherwise goes through the session.
+- **No version in common.** The session sends `CLOSE` with `"reason":"version"` and has carried out nothing. The client ends, and the tab shows one line, "This tab's session speaks another version of Hangar's session protocol." The line is worded on the window's side and fed to the view directly (`SessionLoss`, §12.5): what the app shows otherwise goes through the session.
 - **Features** are names, used only when both sides list them. There are none yet, and nothing fails over one.
 - **The emulator** is what SwiftTerm answers to XTVERSION (`EmulatorIdentity`): a headless `Terminal` is asked once, because `SwiftTermBuildInfo` is not public. When the two differ, the client drops a paint's fingerprint, and the log says "was not compared" in place of "matches". The fingerprint is made of what `ansiRepresentation()` writes, which is only the same between equal builds.
 
@@ -673,8 +674,8 @@ From the session (`SessionMessage`, `SessionEvent`), each a `RelayOutput`:
 | What happens | The session's end | The window's end |
 |---|---|---|
 | A frame above 16 MiB, JSON that cannot be read, a known `type` without its body, a number out of bounds, something before `hello`, a second `hello`, a paint that does not add up, a `CREDIT` that is not four bytes | sends `CLOSE` with `"reason":"protocol"` and what was wrong, then as a lost connection | logs it, sends an empty `CLOSE`, ends `outputs` |
-| The stream ends, also in the middle of a frame | lets go of the session (`SessionServer.connectionEnded`), which ends a shell that still runs, as letting go of `RelaySession` always did | ends `outputs`, the shell counts as not running, logs it, and says so when it was cut inside a frame |
-| `CLOSE` from the other end | as a lost connection | logs the reason, ends `outputs` |
+| The stream ends, also in the middle of a frame | lets go of the session (`SessionServer.connectionEnded`), which ends a shell that still runs, as letting go of `RelaySession` always did | ends `outputs`, the shell counts as not running, and logs it. Since #59 this is a loss unless the window had let go, inside a frame or not (§12.5) |
+| `CLOSE` from the other end | as a lost connection | logs the reason, ends `outputs`. Since #59 a loss, which the tab says (§12.5) |
 
 Each end sees the end of a connection in one place: `SessionServer.connectionEnded()` and `SessionClientListener.run()`. The `CLOSE` a session sends is the last frame it sends: what the session side still has for the window by then is not sent after it. When the shell ends, the server keeps serving: the app's message that the shell ended is shown through the session.
 
@@ -710,3 +711,108 @@ Each end sees the end of a connection in one place: `SessionServer.connectionEnd
 - **`clear` and "forget the program that is gone"** decide on the window's side from values a round trip old (`TerminalSession.clear`, `forgetProgramThatIsGone`). They would be requests, decided where the headless terminal is.
 - **Modes between unequal emulators.** A paint sets the modes that differ from a new terminal's, which is only right when both ends are the same SwiftTerm. `hello` says when they are not. Then only the fingerprint is dropped so far, and the paint is read as it is.
 - **Several windows on one session**, and a status record with more than three fields.
+
+### 12.5 The session process as built (#59)
+
+Built on 2026-12-03, SwiftTerm at `6d86d9f`. A tab with `experimental-relay` now has its shell in a process of its own: the app starts one `hangar-session` per such tab and speaks the protocol of §12.4 to it over the process's standard input and output. The wire did not change. A session still ends with its window: outliving the app is #57. Tabs without the setting are untouched, and start no process.
+
+```
+Hangar.app                                         hangar-session (one per tab on the relay)
+RelayedShell ─► SessionClient ─► DescriptorTransport ══ pipe ══► stdin ─► SessionServer ─► RelaySession ─► pty ─► shell
+      ▲                                  ▲                                                      │
+      └────── outputs ◄── listener ◄─────┴══════════ pipe ◄══ stdout ◄──────── frames ◄─────────┘
+```
+
+**No fallback.** A tab on the relay runs in `hangar-session` or not at all (decided on 2026-12-03). When the process cannot be started or goes away, the tab says so in its terminal and stays open. Nothing runs inside the app instead: `MemoryPipeEnd` and `SessionClient.inApp()` are in `HangarTests/Support/` now.
+
+**The program.** A second target, `hangar-session`, a command-line tool. It is made of `HangarSession/main.swift` and of `Hangar/Terminal/Relay/`, the same sources the app compiles. `main` has a few lines: the log, a call to `SessionProcess.run`, and `exit`. Everything else is in `Relay/Process/`, where the app's tests reach it.
+
+- **The same four Swift settings as the app**, `MainActor` default isolation among them: a source file means the same in both programs. `SWIFT_APPROACHABLE_CONCURRENCY` changes where a `nonisolated async` function runs, so it must not differ.
+- **In `project.xcproj`** the `Hangar` folder stays the app's, and `Hangar/Terminal/Relay` has a second folder entry of its own, with `hangar-session` as its only member. Two other spellings were tried and are not honoured by Xcode 27.2: a folder path in a `membership-exceptions` `inclusions` list for the tool compiled nothing from it, and a folder path in the app's `exclusions` with both targets on the nested entry gave the app every file twice ("Skipping duplicate build file", once per file).
+- **It is embedded** at `Hangar.app/Contents/MacOS/hangar-session`, by a copy phase to the executables folder that signs on copy, and found with `Bundle.main.url(forAuxiliaryExecutable:)`. `codesign --verify --deep --strict` accepts the app, debug and release, signed ad hoc in the VM. The release tool has the hardened runtime (`flags=0x10002(adhoc,runtime)`).
+- **It links SwiftTerm statically** (`otool -L` shows no `@rpath`), and through it AppKit, Metal and CoreText, which a program without a window never uses. 17.8 MB in a debug build, 12 MB in a release build.
+- **Its command line is `hangar-session stdio`.** Anything else prints the usage and exits with `EX_USAGE` (64), and so does `stdio` with a terminal on standard input: frames never go to a terminal. `serve <socket>` and `connect <socket>` are #57's.
+
+**The descriptors, before anything else runs** (`StandardStreams`). The protocol cannot stay on descriptors 0 and 1: SwiftTerm prints to standard output in places (`LocalProcess.swift` 339, `Terminal.swift` 5506, 8118 and 8941 at `6d86d9f`), and a line of text between two frames ends the connection.
+
+- Both are duplicated to numbers of 3 or more, with `F_DUPFD_CLOEXEC`. Descriptor 1 then goes where standard error goes, and descriptor 0 reads `/dev/null`.
+- **Close-on-exec is what makes the end of a session visible.** SwiftTerm starts the shell with `forkpty` and `execve` and closes nothing first (`Pty.swift` 113–139 at `6d86d9f`). A protocol descriptor without the flag would be held by the shell and by every program in it, and the app would not read the end when `hangar-session` dies.
+- The app's side needs the same care (`SessionPipes`): all four ends of the two pipes get `FD_CLOEXEC` when they are made, on the main actor, where the app forks the shells of its other tabs. Without it a tab on the old view would hold the app's end of another tab's pipe, and that session would not see the app go.
+
+**The transport** (`DescriptorTransport`, in `Relay/Process/`, because it needs Darwin and `Wire/` imports none). It owns two descriptors, both set not to block.
+
+- **Reading:** `FileHandle.readabilityHandler` says when there is something to read, and the handler reads with `read(2)`, 64 KiB at a time and 16 reads a call. Not `availableData`, which waits and raises an Objective-C exception on an error. What arrives is the stream the protocol reads. The flag that ends reading is set under the lock the handler reads under, so the descriptor is never closed in the middle of a read, nor read once its number may be another file's.
+- **Writing:** `send` puts the bytes in a queue and wakes one writer task. It makes no system call and never waits, so the client calls it on the main actor. The task writes with `write(2)` until the queue is empty or the pipe is full. On a full pipe it sets `writeabilityHandler`, which only wakes it, and takes the handler away when nothing waits. Only the task sets the handler and only the task closes the descriptor.
+- **The queue holds 16 MiB** (`SendQueue`). A paint goes out in one send, of a few megabytes with a long scrollback, on top of the megabyte of output that may be on its way, so a smaller limit could lose a session on a Reattach. A send that does not fit means the peer has stopped reading: the connection is given up in both directions, and the log says how much waited.
+- **Three ends of writing.** `close()`: what was sent is still written, then the descriptor closes. A write error, which is what a peer that is gone gives (`EPIPE`): the queue is dropped, and reading goes on to its own end, so a `CLOSE` the peer sent before it went is still read. An overflow or `cut()`: both directions are over.
+- **`drained()`** returns once nothing waits to be written. A process that is about to exit waits for it, or its last frame, the `CLOSE` with the reason, would be lost. `serve` gives it five seconds, then cuts.
+- **No queue of ours and no blocked thread.** The handlers run on `FileHandle`'s own queues, the writer is a task, and the rest is locks (`Mutex`).
+- **The writer task holds the transport until writing is over**, so whoever holds a transport closes it: the client in `close` and when it goes, the server at the end of `run`.
+- **For #57:** a socket is one descriptor for both directions, and the two ends are closed apart here. It needs an initialiser that duplicates the descriptor.
+
+**SIGPIPE, in both programs.** Writing to a pipe nobody reads ends a process that did not ask otherwise. The transport sets `F_SETNOSIGPIPE` on the descriptor it writes to, which is what keeps the app alive when it types into a tab whose session was killed. `hangar-session` also ignores the signal, for SwiftTerm's writes to the pty.
+
+**Signals and exit statuses** (`SessionProcess`). `SIGTERM` and `SIGHUP` are ignored and watched: a dispatch source for each, wrapped as a stream of numbers (`SignalStream`), with no queue of ours. That is the one use of Dispatch, because a signal handler may do next to nothing. The shell does not inherit the ignoring: SwiftTerm resets every signal in the forked child (`Pty.swift` 113–131).
+
+`serve` races the server against the first signal. On a signal it ends the shell and closes the connection, so the server comes to its end the way it always does. Then, in every case: the shell is ended, what was sent last is given time to leave, and the process stays until the shell is gone, for ten seconds at most. It stays because what kills a shell that ignores the hangup, three seconds after it, runs in the process (`ShellPty`).
+
+| Exit status | When |
+|---|---|
+| 0 | The connection ended: the window let go, went away, or sent what cannot be read |
+| 64 (`EX_USAGE`) | Started with anything but `stdio`, or with a terminal on standard input |
+| 71 (`EX_OSERR`) | The descriptors could not be set up |
+| 143, 129 | `SIGTERM`, `SIGHUP`: 128 plus the signal |
+
+What a window sent that could not be read is no exit status: it is logged, and the window is told in `CLOSE`.
+
+**The log.** A program the app starts has no terminal, and a GUI app's standard error goes nowhere, so `hangar-session` writes to the system's log under its own name, with the app's subsystem and the category `Session`. The server is handed a closure for it (`SessionServer.init(…log:)`), so `Wire/` still knows nothing of `os`. It says who the window is and which version is spoken, what could not be read, and how the connection ended: the window let go, the connection ended, or it was cut in the middle of a frame, which is an app that died while writing. Lines carry reasons and numbers, never what was typed or printed, nor the environment. A crash leaves the system's crash report for `hangar-session`, and the app logs the signal that ended the process.
+
+**Starting it, and its end** (`SessionProcessLauncher`, behind `SessionLaunching`, with a fake). `TerminalSessions` asks the launcher for the session of a tab whose shell kind is `relayed`, and hands it to the tab's `TerminalSession`, which no longer reads the setting: the state says which way a tab's shell runs (`TabShellKind`), and the effect that starts the session carries it.
+
+- **`Foundation.Process`** with two pipes made with `pipe(2)`, `stdio` as the only argument, standard error inherited, and the app's environment without what is about the app's own run (`DYLD_*`, `__XCODE_*` and the rest `ShellEnvironment` leaves behind). The shell's own environment, its directory and its name still travel in the protocol's `start`, built by the app as before (#63).
+- **Once the process runs, the app closes the child's two ends**, so the process alone holds them, and its going away is the end of what the app reads.
+- **`terminationHandler` takes the process's end**, without a thread or a queue of ours. A task holds the `Process` until then and logs how it went: status 0 as a notice, another status or a signal as an error.
+- **Starting takes about a millisecond** on the main actor, by the log's times.
+
+**Quitting does nothing for it.** When the app quits, is killed or crashes, its descriptors close. Each session process reads the end of its input, the server's connection ends, `serve` ends the shell and the process exits. It holds because nobody else holds the pipes. A shell that ignores the hangup lives up to ten seconds longer. There is no watchdog: #57 changes these lifetimes anyway.
+
+**A tab whose session is gone** (`SessionLoss`). Before, `outputs` ended and the tab did nothing. Now the client knows why it ended, by the time it ends:
+
+| What ended the connection | The loss |
+|---|---|
+| The window let go (`close`, or the client was dropped), wherever the session was in what it wrote | none |
+| The transport ended otherwise: the process is gone | `connectionLost` |
+| A `CLOSE` from the session, or bytes that cannot be read | `connectionLost` |
+| A `CLOSE` with the reason `version`, or a `hello` with no version in common | `otherVersion` |
+| No process could be started | `couldNotStart(reason:)`, from a session side that never was one (`LostSession`) |
+
+- **`ShellRelaying` got one property, `loss`.** Nothing changed on the wire and there is no new `RelayOutput`.
+- **The tab says it in its terminal**, with a line fed to the view directly, because the session it would go through is what is gone: "This tab's session ended unexpectedly. Close the tab and open a new one.", "This tab's session could not be started: …", or the line about another version. A program's status is withdrawn, so no dot stays for good. The tab stays open, nothing asks before it closes, and no reducer or state changed.
+- **A tab without a view** gets the view that waited for a paint, or the next one that is attached, unpainted and with the line. **A tab with a view keeps it**, with what the lost session had shown: a fresh view could only be empty.
+- **"Cut in the middle of a frame" is no error by itself any more.** Over a real pipe a window that closes often finds its session in the middle of a write. The client says "the window let go" before it closes the transport, and the listener decides on that: an end after it is a notice, and an end without it is a loss, inside a frame or not.
+
+**Tested.** `SendQueue` and the transport on real pipes: order, bytes written three at a time, four megabytes to a peer that reads slowly, the drain, the overflow, a peer that is gone (which would end the test process with SIGPIPE if the flag did not hold), and two hundred transports closed under load, each closing both descriptors. Every case of `SessionProtocolTests` also runs over two real pipes. `StandardStreams` with pipes in place of descriptors 0, 1 and 2. `SessionProcess.serve` inside the test process, with a shell that starts nothing and signals from a stream. And the built program itself, started from the app the tests run in (`SessionProcessLauncherTests`): a title set through its headless terminal comes back, `close` gives status 0, `SIGKILL` is a loss and writing after it ends nothing, `SIGTERM` gives 143, and `/bin/pwd` in a temporary folder prints that folder and is reported as ended with 0. That last one is the only test that starts a program on a pty, to check `forkpty` in the tool.
+
+**Seen in the app**, in the VM, one short try each, with `experimental-relay = true`:
+
+- **A tab** got one `hangar-session` with one `zsh`, and the app had no shell of its own. Both ends logged the same emulator, `SwiftTerm+6d86d9f71f35:`, so the repaint can still be compared.
+- **Throughput, release builds, a window of 900 by 450 points.** `sh -c 'seq -f %.0f 1 3000000'` took 4.13, 4.28 and 4.14 s with the session process, and 4.17, 4.15 and 4.14 s in a release build of `568c04c`, with the session inside the app. `seq` used 98% of a core both times: the two pipes and the second process do not hold it up.
+- **`yes`, release builds.** The app sat at 120 to 140% of a core and the session process at 165 to 190%, and `yes` itself got 32 to 37%. In `568c04c` the app sat at 200% and `yes` got 6%: with the headless terminal in a process of its own, more gets through. ⌃C stopped it within a second, both processes went back to 0.0%, and the memory of neither grew.
+- **A session process weighs** 12 MB resident and 3.3 MB of its own (`footprint`) at a prompt, with six or seven threads, in a release build.
+- **`kill -9` of a session process:** the tab showed its line under what it had shown and stayed, the app went on, the log named signal 9, and the shell was gone at once: its pty closed with the process.
+- **Quitting, and `kill -9` of the app**, with three tabs: no `hangar-session` and no shell was left a second later.
+
+**What does not fit behind the protocol** (#59's open question), found while building:
+
+- **Who asks for the microphone.** A program in a tab now runs under `hangar-session`, not under the app. The tool has the app's audio-input entitlement, and macOS should hold the app responsible for its child, so the question should still name Hangar. Only a real Mac shows it (S-17): the VM refuses to prompt. For #57 it is open again, because a detached session is nobody's child.
+- **Debugging.** The debugger that runs the app does not see the session side: a breakpoint in `Relay/` is not hit, its log is under another process name, and its crashes are another program's reports. The session side still runs inside the test process, where it can be stepped through.
+- **Memory is per tab now**, a few megabytes each, where the app held every headless terminal before. The tool links AppKit and Metal through SwiftTerm and uses neither. A SwiftTerm product without the views would make the tool smaller.
+- **The shell count of the manual cases** is no longer a `pgrep` for the app's children: a tab's shell is the child of its `hangar-session`.
+- **What the app's environment must not pass on.** Xcode injects libraries into the app it runs (`DYLD_*`). The session process is started without them, as the shells are.
+- **`Bundle.main` is not the app there.** The tool has no bundle and no Info.plist. What needs the app's version, `TERM_PROGRAM_VERSION`, is built on the app's side and travels in `start`.
+- **Text for the person** cannot come from the session side, which has no string catalog. The loss is worded by the window's side, from a value.
+- **A window that closes stops reading at once**, while its session may still be writing. The session then logs "Nothing reads the connection any more", which is no failure.
+- **The process inspector** needs nothing new: the app asks the system about the pids the session reports, which works for any process of the same user (§12.4).
+- **Linux.** `TerminalSize`, `ShellProcesses`, `ShellPty` and `ShellPipe` still import Darwin unguarded, and `Relay/Process/` adds `F_SETNOSIGPIPE`, which Linux does not have (`MSG_NOSIGNAL` or ignoring the signal stand in for it there). Left for 0.5.
+
+**Left for #57.** A session that outlives its window needs what §12.4 lists, and from this step: a transport over one socket descriptor; a process that is not the app's child, so `setsid`, no inherited descriptors, and another way to learn of its end than `terminationHandler`; `SIGHUP` ignored for good and not turned into an exit; the looks at the shell paused while no window is connected; and a decision on what a tab falls back to when sessions cannot run, which is "nothing" here.
