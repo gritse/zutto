@@ -605,6 +605,16 @@ struct TerminalRelayTests {
         #expect(played.outputs.first == .processesChanged(Self.atPrompt))
     }
 
+    /// The looks that go on for as long as a shell runs may come a little late, so
+    /// that the system can wake many session processes at once. The quick looks
+    /// after the shell did something may not.
+    @Test func onlyTheLongGapsBetweenLooksAreGivenATolerance() {
+        let tolerances = TerminalRelay.usualLookGaps.map(TerminalRelay.lookTolerance(for:))
+
+        #expect(tolerances == [nil, nil, nil, nil, .milliseconds(200), .milliseconds(400), .milliseconds(800)])
+        #expect(TerminalRelay.lookTolerance(for: .milliseconds(50)) == nil)
+    }
+
     /// Without a shell there is nothing to look at: not after a start that found
     /// none, and not after output that a test put in for a shell it does not play.
     @Test func shellThatDoesNotRunIsNotLookedAtAgain() async throws {

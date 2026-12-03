@@ -4,11 +4,20 @@
 //
 
 import Darwin
-import Foundation
+import os
 
 // `hangar-session` holds the shell of one tab on the relay, in a process of its own
-// inside Hangar.app. So far it only says how it is to be started.
+// inside Hangar.app. Everything it does is `SessionProcess`, in
+// `Hangar/Terminal/Relay/Process/`, where tests reach it. Here is only what a program
+// has and a test has not: its arguments, its log and its exit.
+//
+// The log is the system's: a program the app starts has no terminal to print to. A
+// line carries reasons and numbers, never what was typed or printed.
 
-FileHandle.standardError.write(Data("usage: hangar-session stdio\n".utf8))
+let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Session")
 
-exit(EX_USAGE)
+let status = await SessionProcess.run(arguments: CommandLine.arguments) { [logger] line in
+    logger.notice("\(line, privacy: .public)")
+}
+
+exit(status)

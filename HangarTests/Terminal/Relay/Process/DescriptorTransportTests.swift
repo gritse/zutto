@@ -63,9 +63,18 @@ struct DescriptorTransportTests {
         return bytes
     }
 
-    /// Bytes that tell where they are, so that a missing or misplaced part shows.
+    /// Bytes that tell where they are, so that a missing or misplaced part shows: 251
+    /// different ones over and over, which no piece a pipe carries is a multiple of.
+    /// They are made by doubling, because megabytes made one byte at a time would
+    /// hold up the main actor, where other suites wait.
     private func pattern(_ count: Int) -> [UInt8] {
-        (0..<count).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ $0 >> 8) }
+        var bytes = (0..<251).map { UInt8($0) }
+
+        while bytes.count < count {
+            bytes += bytes
+        }
+
+        return Array(bytes.prefix(count))
     }
 
     // MARK: Two transports back to back

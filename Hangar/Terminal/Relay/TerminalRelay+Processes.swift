@@ -109,18 +109,20 @@ extension TerminalRelay {
         var counted: ContinuousClock.Instant?
         var looks = 0
         var due = ContinuousClock.now
+        var tolerance: Duration?
 
         while !Task.isCancelled, let news = lastNews {
             if news != counted {
                 counted = news
                 looks = 0
                 due = news + lookGaps[0]
+                tolerance = Self.lookTolerance(for: lookGaps[0])
                 nextLook = due
             }
 
             guard ContinuousClock.now >= due else {
                 do {
-                    try await Task.sleep(until: due, clock: .continuous)
+                    try await Task.sleep(until: due, tolerance: tolerance, clock: .continuous)
                 } catch {
                     return
                 }
@@ -131,8 +133,28 @@ extension TerminalRelay {
             inbox.put(.lookAtShell)
 
             looks += 1
-            due = .now + lookGaps[min(looks, lookGaps.count - 1)]
+
+            let gap = lookGaps[min(looks, lookGaps.count - 1)]
+
+            due = .now + gap
+            tolerance = Self.lookTolerance(for: gap)
             nextLook = due
         }
+    }
+
+    /// From this gap on, a look may come late by a part of its gap.
+    nonisolated static let longLookGap = Duration.milliseconds(1600)
+
+    /// How late the look after a gap may come: by an eighth of a long gap, and not at
+    /// all after a short one. With many session processes that each look at their
+    /// shell every few seconds for good, the system can so wake several at once. A
+    /// short gap follows what the shell just did, where a late look shows as a late
+    /// answer.
+    nonisolated static func lookTolerance(for gap: Duration) -> Duration? {
+        guard gap >= longLookGap else {
+            return nil
+        }
+
+        return gap / 8
     }
 }

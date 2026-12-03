@@ -9,6 +9,7 @@
 extension SessionServer {
     /// Reads until the window lets go, the transport ends, also in the middle of a
     /// frame, or something cannot be read. The window is told the last, and why.
+    /// The log says which it was.
     func readRequests() async {
         for await chunk in transport.received {
             do throws(WireError) {
@@ -18,11 +19,22 @@ extension SessionServer {
                     }
                 }
             } catch {
+                log("The window sent what cannot be read: \(error.message)")
                 send(.closed(WireClose(error)))
 
                 return
             }
         }
+
+        // The transport ended without a word from the window. Inside a frame, the
+        // window went in the middle of writing, as an app that crashes does.
+        guard connection.reader.isBetweenFrames else {
+            log("The connection to the window was cut in the middle of a frame")
+
+            return
+        }
+
+        log("The connection to the window ended")
     }
 
     /// Carries out what one frame asks for.
@@ -79,6 +91,8 @@ extension SessionServer {
             session.terminate()
 
         case .close:
+            log("The window let go of the session")
+
             return false
 
         // A frame this build does not know: a newer window said something new.
@@ -96,11 +110,16 @@ extension SessionServer {
     private func greet(_ window: WireHello) -> Bool {
         connection.hasWindowHello = true
 
-        guard hello.agreedVersion(with: window) != nil else {
-            send(.closed(.versionMismatch(session: hello, window: window)))
+        guard let version = hello.agreedVersion(with: window) else {
+            let close = WireClose.versionMismatch(session: hello, window: window)
+
+            log("The window speaks another version of the protocol: \(close.message)")
+            send(.closed(close))
 
             return false
         }
+
+        log("The window speaks protocol \(window.minVersion) to \(window.version) with \(window.emulator), and version \(version) is spoken")
 
         return true
     }

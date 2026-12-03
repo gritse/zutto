@@ -33,12 +33,20 @@ struct SessionServerTests {
 
     /// Starts a server on a session the test holds the inbox and the shell of.
     ///
-    /// - Parameter limit: How many bytes of output may wait unshown.
-    private func serve(limit: Int = 1 << 20, hello: WireHello = .current) -> Served {
+    /// - Parameters:
+    ///   - limit: How many bytes of output may wait unshown.
+    ///   - log: Where the server writes what happens to the connection.
+    private func serve(limit: Int = 1 << 20, hello: WireHello = .current, log: LogLines = LogLines()) -> Served {
         let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
         let inbox = RelayInbox(limit: limit)
         let shell = FakeShell()
-        let server = SessionServer(session: RelaySession(inbox: inbox, shell: shell), transport: sessionEnd, hello: hello)
+
+        let server = SessionServer(
+            session: RelaySession(inbox: inbox, shell: shell),
+            transport: sessionEnd,
+            hello: hello,
+            log: log.log
+        )
 
         let serving = Task {
             await server.run()
@@ -676,5 +684,84 @@ struct SessionServerTests {
 
         #expect(served.window.hasEnded)
         #expect(try served.window.events() == [.hello(.current)])
+    }
+
+    // MARK: The log
+
+    /// In a process of its own nobody but the log hears how a connection went: who
+    /// the window was, and which way the connection ended.
+    @Test(arguments: zip(Ending.allCases, ["let go of the session", "connection to the window ended", "cut in the middle of a frame"]))
+    func logSaysWhoTheWindowWasAndHowTheConnectionEnded(ending: Ending, words: String) async {
+        let log = LogLines()
+        let served = serve(log: log)
+
+        served.window.send(.hello(.current))
+
+        switch ending {
+        case .close:
+            served.window.send(.close)
+
+        case .endOfStream:
+            served.window.close()
+
+        case .endInsideAFrame:
+            served.window.send(bytes: [1, 0, 0, 0, 0, 9, 0])
+            served.window.close()
+        }
+
+        await served.serving.value
+
+        #expect(log.lines.count == 2)
+        #expect(log.lines.first?.contains("version \(WireHello.current.version) is spoken") == true)
+        #expect(log.lines.last?.contains(words) == true)
+    }
+
+    /// What cannot be read is in the log as it is in the reason the window gets.
+    @Test func logSaysWhatCouldNotBeRead() async throws {
+        let log = LogLines()
+        let served = serve(log: log)
+
+        defer {
+            served.window.close()
+        }
+
+        served.window.send(.attach)
+
+        await served.serving.value
+
+        #expect(log.lines == ["The window sent what cannot be read: \(WireError.helloExpected.message)"])
+        #expect(try close(of: served.window) == WireClose(.helloExpected))
+    }
+
+    @Test func logSaysThatTheWindowSpeaksAnotherVersion() async {
+        let log = LogLines()
+        let served = serve(log: log)
+        let newer = WireHello(version: 3, minVersion: 2, features: [], emulator: EmulatorIdentity.current)
+
+        defer {
+            served.window.close()
+        }
+
+        served.window.send(.hello(newer))
+
+        await served.serving.value
+
+        #expect(log.lines.count == 1)
+        #expect(log.contains("another version"))
+    }
+
+    /// The log carries reasons and numbers, and never what was typed or shown.
+    @Test func logHoldsNothingOfWhatWasTypedOrShown() async {
+        let log = LogLines()
+        let served = serve(log: log)
+
+        served.window.send(.hello(.current))
+        served.window.send(.show(bytes("a secret shown")))
+        served.window.send(.write(bytes("a secret typed")))
+        served.window.send(.close)
+
+        await served.serving.value
+
+        #expect(!log.contains("secret"))
     }
 }
