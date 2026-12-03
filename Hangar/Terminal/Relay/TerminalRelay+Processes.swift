@@ -13,11 +13,14 @@
 // the program, a program can start or end without printing, as the second of
 // `sleep 1; sleep 100` does, and a shell that was just started may not have its pty
 // yet. So the relay also looks by itself: a tenth of a second after the shell last
-// started or printed, then after gaps that double, and once they have grown to a few
-// seconds, at that pace for as long as a shell runs. A program that starts some time
-// after the shell went quiet is so noticed within about that time again, and none
-// goes unnoticed for longer than the last gap. Each look is one question to the pty,
-// and the window is told only what changed.
+// started or printed, whenever that is, then after gaps that double, and once they have
+// grown to a few seconds, at that pace for as long as a shell runs. A program that
+// starts some time after the shell went quiet is so noticed within about that time
+// again, and none goes unnoticed for longer than the last gap. Each look is one
+// question to the pty, and the window is told only what changed.
+//
+// One task waits for the next look. News of the shell while it waits for a look that
+// is further off than a tenth of a second replaces it with one that waits that long.
 
 extension TerminalRelay {
     /// Takes what the shell is to the system now.
@@ -58,38 +61,61 @@ extension TerminalRelay {
         // leaves them where they are.
         switch input {
         case .shellStarted, .shellPrinted:
-            lastNews = .now
+            break
 
         default:
             return
         }
 
-        guard looking == nil, !lookGaps.isEmpty else {
+        guard let firstGap = lookGaps.first else {
             return
         }
 
-        // One task, however much the shell prints meanwhile.
-        looking = Task {
+        let news = ContinuousClock.now
+        let wanted = news + firstGap
+
+        lastNews = news
+
+        // A task that wakes in time finds the news and counts from it. While the
+        // shell prints without a pause that is always so, and nothing is started.
+        if looking != nil, let nextLook, nextLook <= wanted {
+            return
+        }
+
+        // The task sleeps towards a look that is further off than the first one
+        // after this news, by up to the longest gap: at a prompt that sat idle, the
+        // program just entered would be noticed seconds late. It is replaced.
+        looking?.cancel()
+
+        lookRound += 1
+        nextLook = wanted
+
+        looking = Task { [round = lookRound] in
             await lookAgain(inbox)
 
-            looking = nil
+            // A task that was replaced leaves alone what belongs to the one after it.
+            if lookRound == round {
+                looking = nil
+                nextLook = nil
+            }
         }
     }
 
     /// Has the shell looked at, at the gaps of `lookGaps` after its last news, until
-    /// there is no shell any more or the relay ended. News meanwhile starts the gaps
-    /// over. A look is put into the inbox and taken in its turn, in order with the
-    /// output.
+    /// there is no shell any more, the relay ended, or another task took over. News
+    /// meanwhile starts the gaps over. A look is put into the inbox and taken in its
+    /// turn, in order with the output.
     private func lookAgain(_ inbox: RelayInbox) async {
         var counted: ContinuousClock.Instant?
         var looks = 0
         var due = ContinuousClock.now
 
-        while let news = lastNews {
+        while !Task.isCancelled, let news = lastNews {
             if news != counted {
                 counted = news
                 looks = 0
                 due = news + lookGaps[0]
+                nextLook = due
             }
 
             guard ContinuousClock.now >= due else {
@@ -106,6 +132,7 @@ extension TerminalRelay {
 
             looks += 1
             due = .now + lookGaps[min(looks, lookGaps.count - 1)]
+            nextLook = due
         }
     }
 }

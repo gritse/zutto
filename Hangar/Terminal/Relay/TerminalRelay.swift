@@ -33,6 +33,11 @@ actor TerminalRelay {
     /// The one task that has the shell looked at again, while one does.
     var looking: Task<Void, Never>?
 
+    /// When that task takes its next look, and how many such tasks there were: news
+    /// of the shell replaces a task whose next look is too far off.
+    var nextLook: ContinuousClock.Instant?
+    var lookRound = 0
+
     /// - Parameter lookGaps: How long after the shell's last news it is looked at
     ///   again. A test hands in gaps of its own.
     init(lookGaps: [Duration] = TerminalRelay.usualLookGaps) {

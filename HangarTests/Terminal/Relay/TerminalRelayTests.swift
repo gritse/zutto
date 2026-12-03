@@ -546,12 +546,44 @@ struct TerminalRelayTests {
         #expect(played.outputs == [.processesChanged(beforeItHasThePty), .processesChanged(Self.atPrompt)])
     }
 
+    /// A prompt sat idle, so the relay waits for a look that is seconds off. Then a
+    /// command is entered: the shell echoes it, still in front, and starts a program
+    /// that prints nothing. The echo is news, and the look a moment after it comes
+    /// a moment after it, not when the long wait is over.
+    @Test func programEnteredAtAPromptThatSatIdleIsNoticedAMomentAfterTheEcho() async {
+        let played = PlayedShell()
+        let relaying = played.run(TerminalRelay(lookGaps: [.milliseconds(20), .seconds(5)]))
+
+        // At the prompt for the first read and the look after it, and for the echo.
+        // The program has the terminal by the look after the echo.
+        played.becomes.withLock { $0 = [Self.atPrompt, Self.atPrompt, Self.atPrompt, Self.inProgram] }
+        played.inbox.shellPrinted(bytes("prompt"))
+
+        await waitUntil { played.asked.withLock { $0 } == 2 }
+
+        let entered = ContinuousClock.now
+
+        played.inbox.shellPrinted(bytes("sleep 20\r\n"))
+
+        await waitUntil(timeout: .seconds(8)) { played.outputs.last == .processesChanged(Self.inProgram) }
+
+        let took = ContinuousClock.now - entered
+
+        played.inbox.close()
+        await relaying.value
+
+        #expect(played.outputs.last == .processesChanged(Self.inProgram))
+        #expect(took < .seconds(3), "The program was noticed after \(took), with the long wait and not after the echo")
+    }
+
     /// One look follows a burst, however many reads it had, and it tells nothing when
-    /// nothing changed. The gap is long here, so that a relay that is slow to get its
+    /// nothing changed. One task waits for it through all of the burst: no read
+    /// starts another. The gap is long here, so that a relay that is slow to get its
     /// turn in a busy test run still takes the five reads as one burst.
     @Test func shellIsLookedAtOnceAfterABurstOfOutput() async throws {
         let played = PlayedShell()
-        let relaying = played.run(TerminalRelay(lookGaps: [.seconds(1)]))
+        let relay = TerminalRelay(lookGaps: [.seconds(1)])
+        let relaying = played.run(relay)
 
         played.shell.withLock { $0 = Self.atPrompt }
 
@@ -562,9 +594,12 @@ struct TerminalRelayTests {
         await waitUntil { played.asked.withLock { $0 } == 6 }
         try await Task.sleep(for: .milliseconds(200))
 
+        let tasks = await relay.lookRound
+
         played.inbox.close()
         await relaying.value
 
+        #expect(tasks == 1)
         #expect(played.asked.withLock { $0 } == 6)
         #expect(played.outputs.count == 6)
         #expect(played.outputs.first == .processesChanged(Self.atPrompt))
