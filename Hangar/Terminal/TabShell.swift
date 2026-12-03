@@ -3,8 +3,6 @@
 //  Hangar
 //
 
-import SwiftTerm
-
 /// The shell of a tab, with the way its output reaches the tab's terminal view. The
 /// tab's session asks this for everything that depends on which way that is.
 ///
@@ -29,8 +27,9 @@ protocol TabShell: AnyObject {
     /// Receives the title a program gave the terminal.
     var onTitle: (String) -> Void { get set }
 
-    /// Receives what programs report with the status protocol, OSC 7501.
-    var onProgramStatus: ([TerminalProgramStatus]) -> Void { get set }
+    /// Receives what the program in the terminal reports with the status protocol, OSC
+    /// 7501, each time that changes. `nil` once no program reports a status.
+    var onProgramStatus: (ProgramStatus?) -> Void { get set }
 
     /// Called when the shell ended, with its exit code, or `nil` when a signal ended it.
     var onExit: (Int32?) -> Void { get set }

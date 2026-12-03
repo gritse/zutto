@@ -33,6 +33,7 @@ struct RelaySessionTests {
 
         session.resize(to: TerminalSize(cols: 120, rows: 40, cellWidth: 16, cellHeight: 36))
         session.show([104, 105])
+        session.show(Array("\u{1B}]7501;state=working:app=test\u{07}".utf8))
         session.clearProgramStatus()
         session.show([33])
 
@@ -42,12 +43,18 @@ struct RelaySessionTests {
         for await output in session.outputs {
             seen.append(output)
 
-            if seen.count == 3 {
+            if seen.count == 5 {
                 break
             }
         }
 
-        #expect(seen == [.appPrinted([104, 105]), .programStatusCleared, .appPrinted([33])])
+        #expect(seen == [
+            .appPrinted([104, 105]),
+            .appPrinted(Array("\u{1B}]7501;state=working:app=test\u{07}".utf8)),
+            .programStatusChanged([RelayProgramStatus(id: "", state: .working, app: "test")]),
+            .programStatusChanged([]),
+            .appPrinted([33]),
+        ])
     }
 
     /// The window's terminal goes and another comes: the session says from where

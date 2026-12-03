@@ -1,0 +1,48 @@
+//
+//  RelayProgramStatus.swift
+//  Hangar
+//
+
+import SwiftTerm
+
+/// One record of what programs report about themselves with the status protocol, OSC
+/// 7501, as the session side tells it to the window: who reports, and what it is doing.
+///
+/// A value of the session side's own, and not SwiftTerm's record: that one cannot be
+/// made outside SwiftTerm, so it could not be read from a message once the session side
+/// is a process of its own (issue 58).
+nonisolated struct RelayProgramStatus: Equatable, Sendable {
+    /// What a program says it is doing, by the protocol's own names.
+    enum State: String, Equatable, Sendable {
+        case idle, working, done, blocked, error
+    }
+
+    /// Which record it is: empty for the program itself, and a path for a task it
+    /// started.
+    var id: String
+
+    var state: State
+
+    /// The name the program gives itself in this record, if it gives one.
+    var app: String?
+
+    init(id: String, state: State, app: String?) {
+        self.id = id
+        self.state = state
+        self.app = app
+    }
+
+    /// The record as the headless terminal read it.
+    init(_ record: TerminalProgramStatus) {
+        id = record.id
+        app = record.app
+
+        switch record.state {
+        case .idle: state = .idle
+        case .working: state = .working
+        case .done: state = .done
+        case .blocked: state = .blocked
+        case .error: state = .error
+        }
+    }
+}

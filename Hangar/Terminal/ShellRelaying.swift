@@ -58,8 +58,8 @@ protocol ShellRelaying: AnyObject {
     /// `outputs`, in order with what the shell prints.
     func show(_ bytes: [UInt8])
 
-    /// Drops what a program reported about itself. It comes back in `outputs`, for the
-    /// window to drop it too.
+    /// Drops what a program reported about itself. `outputs` then says that no
+    /// program reports a status, if one did.
     func clearProgramStatus()
 
     /// The window has shown this many bytes of what the shell printed, as an output

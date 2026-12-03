@@ -3,8 +3,6 @@
 //  Hangar
 //
 
-import SwiftTerm
-
 /// What the relay hands the window, in order.
 ///
 /// What the headless terminal learns from the output, the title, the status of programs
@@ -26,10 +24,6 @@ nonisolated enum RelayOutput: Equatable, Sendable {
 
     /// What the app itself has to show in the terminal.
     case appPrinted([UInt8])
-
-    /// What a program reported about itself is dropped, in the headless terminal by
-    /// now and in the window's terminal next, so that the two never differ on it.
-    case programStatusCleared
 
     /// No shell could be started, for this reason. What the person is told about it is
     /// for the side with the window to say, in their language.
@@ -53,7 +47,7 @@ nonisolated enum RelayOutput: Equatable, Sendable {
 
     /// What programs report about themselves with the status protocol, OSC 7501, is
     /// this now. Empty once no program reports anything.
-    case programStatusChanged([TerminalProgramStatus])
+    case programStatusChanged([RelayProgramStatus])
 
     /// A full-screen program took the terminal, on a screen of its own, or gave it back.
     case alternateScreenChanged(Bool)

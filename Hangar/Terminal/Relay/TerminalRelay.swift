@@ -94,10 +94,11 @@ actor TerminalRelay {
 
             return (.detached, [])
 
+        // The window hears of it as of any change to the status: `take` tells it.
         case .programStatusCleared:
             screen.clearProgramStatus()
 
-            return (.programStatusCleared, [])
+            return (nil, [])
 
         case .shellFailedToStart(let reason):
             return (.shellFailedToStart(reason), [])

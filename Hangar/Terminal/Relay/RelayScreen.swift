@@ -70,7 +70,7 @@ nonisolated final class RelayScreen {
     }
 
     /// What programs report about themselves with the status protocol, OSC 7501.
-    var programStatus: [TerminalProgramStatus] {
+    var programStatus: [RelayProgramStatus] {
         host.programStatus
     }
 

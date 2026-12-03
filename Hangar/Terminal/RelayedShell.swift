@@ -33,7 +33,7 @@ import SwiftTerm
 /// keyboard does, keeps neither the session nor its shell.
 final class RelayedShell: TabShell {
     var onTitle: (String) -> Void = { _ in }
-    var onProgramStatus: ([TerminalProgramStatus]) -> Void = { _ in }
+    var onProgramStatus: (ProgramStatus?) -> Void = { _ in }
     var onExit: (Int32?) -> Void = { _ in }
 
     /// Called with a view the tab no longer shows, for whoever put it on screen to
@@ -68,7 +68,7 @@ final class RelayedShell: TabShell {
     var toldColors: WindowColors?
 
     /// What programs report about themselves, as the session last told it.
-    var programStatus: [TerminalProgramStatus] = []
+    var programStatus: [RelayProgramStatus] = []
 
     /// Whether a full-screen program has the terminal, as the session last told it.
     var isAlternateScreen = false
@@ -145,8 +145,8 @@ final class RelayedShell: TabShell {
         session.show(Array(text.utf8))
     }
 
-    /// The headless terminal drops it first, and the view when the session hands that
-    /// on, after everything the shell printed before.
+    /// The headless terminal drops it, after everything the shell printed before, and
+    /// the session then tells that no program reports a status any more.
     func clearProgramStatus() {
         session.clearProgramStatus()
     }

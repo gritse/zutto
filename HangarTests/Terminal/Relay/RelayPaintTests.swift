@@ -268,7 +268,9 @@ struct RelayPaintTests {
         #expect(fresh.terminal.hostCurrentDirectory != nil)
         #expect(fresh.host.programStatus == source.host.programStatus)
         #expect(fresh.host.programStatus.map(\.id) == ["", "task"])
-        #expect(fresh.host.programStatus.first?.message == "message")
+        #expect(fresh.terminal.programStatusRecords == source.terminal.programStatusRecords)
+        #expect(fresh.terminal.programStatusRecords.first?.message == "message")
+        #expect(fresh.terminal.programStatusRecords.last?.progress == 40)
         expectSame(source, fresh)
     }
 

@@ -21,8 +21,9 @@ nonisolated final class RelayScreenHost: TerminalDelegate {
     /// The title a program gave the terminal, or `nil` when none did.
     private(set) var title: String?
 
-    /// What programs report about themselves with the status protocol, OSC 7501.
-    private(set) var programStatus: [TerminalProgramStatus] = []
+    /// What programs report about themselves with the status protocol, OSC 7501, as
+    /// the window is told it.
+    private(set) var programStatus: [RelayProgramStatus] = []
 
     /// Whether a title was given, or a status reported, since it was last taken.
     private var hasNewTitle = false
@@ -49,7 +50,7 @@ nonisolated final class RelayScreenHost: TerminalDelegate {
 
     /// What programs report about themselves, if that was reported or dropped since
     /// the last time.
-    func takeNewProgramStatus() -> [TerminalProgramStatus]? {
+    func takeNewProgramStatus() -> [RelayProgramStatus]? {
         defer {
             hasNewProgramStatus = false
         }
@@ -71,7 +72,7 @@ nonisolated final class RelayScreenHost: TerminalDelegate {
     }
 
     func programStatusChanged(source: Terminal, records: [TerminalProgramStatus]) {
-        programStatus = records
+        programStatus = records.map(RelayProgramStatus.init)
         hasNewProgramStatus = true
     }
 }

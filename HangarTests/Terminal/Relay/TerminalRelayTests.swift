@@ -55,12 +55,13 @@ struct TerminalRelayTests {
         #expect(asked.answers == Array("\u{1B}[8;40;120t".utf8))
     }
 
-    @Test func statusThatIsDroppedIsHandedOnForTheWindowToDropIt() async {
+    /// There was no status to drop, so the window has nothing to hear.
+    @Test func droppingAStatusNobodyReportedTellsNothing() async {
         let relay = TerminalRelay()
 
         let (outputs, answers) = await relay.take(.programStatusCleared)
 
-        #expect(outputs == [.programStatusCleared])
+        #expect(outputs.isEmpty)
         #expect(answers.isEmpty)
     }
 
@@ -108,22 +109,17 @@ struct TerminalRelayTests {
         #expect(second.outputs == [.appPrinted(title), .titleChanged("same")])
     }
 
-    @Test func statusAProgramReportsIsToldAndAgainWhenItIsDropped() async throws {
+    @Test func statusAProgramReportsIsToldAndAgainWhenItIsDropped() async {
         let relay = TerminalRelay()
         let report = Array("\u{1B}]7501;state=working:app=test\u{07}".utf8)
 
         let reported = await relay.take(.shellPrinted(report))
         let dropped = await relay.take(.programStatusCleared)
 
-        guard case .programStatusChanged(let records) = try #require(reported.outputs.last) else {
-            Issue.record("The status was to be told, but \(reported.outputs) came out")
-            return
-        }
+        let working = RelayProgramStatus(id: "", state: .working, app: "test")
 
-        #expect(reported.outputs.count == 2)
-        #expect(records.map(\.state) == [.working])
-        #expect(records.map(\.app) == ["test"])
-        #expect(dropped.outputs == [.programStatusCleared, .programStatusChanged([])])
+        #expect(reported.outputs == [.shellPrinted(report, read: report.count), .programStatusChanged([working])])
+        #expect(dropped.outputs == [.programStatusChanged([])])
     }
 
     /// A status that only a running program keeps up goes with the shell.

@@ -15,8 +15,8 @@ extension TerminalSession {
             self?.titleChanged(title)
         }
 
-        shell.onProgramStatus = { [weak self] records in
-            self?.programStatusChanged(records)
+        shell.onProgramStatus = { [weak self] status in
+            self?.programStatusChanged(status)
         }
 
         shell.onExit = { [weak self] code in
@@ -54,8 +54,8 @@ extension TerminalSession {
     /// A program that speaks the status protocol, OSC 7501, reported its status or
     /// withdrew it. Claude Code does this once the terminal says it understands the
     /// protocol, which SwiftTerm answers by itself.
-    private func programStatusChanged(_ records: [TerminalProgramStatus]) {
-        onEvent(tab, .programStatusChanged(ProgramStatus(records)))
+    private func programStatusChanged(_ status: ProgramStatus?) {
+        onEvent(tab, .programStatusChanged(status))
     }
 
     private func shellExited(code: Int32?) {

@@ -11,7 +11,7 @@ final class DirectShell: TabShell, LocalProcessTerminalViewDelegate {
     private let terminal: HangarTerminalView
 
     var onTitle: (String) -> Void = { _ in }
-    var onProgramStatus: ([TerminalProgramStatus]) -> Void = { _ in }
+    var onProgramStatus: (ProgramStatus?) -> Void = { _ in }
     var onExit: (Int32?) -> Void = { _ in }
 
     init(terminal: HangarTerminalView) {
@@ -100,7 +100,7 @@ final class DirectShell: TabShell, LocalProcessTerminalViewDelegate {
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
 
     func programStatusChanged(source: TerminalView, records: [TerminalProgramStatus]) {
-        onProgramStatus(records)
+        onProgramStatus(ProgramStatus(records))
     }
 
     func processTerminated(source: TerminalView, exitCode: Int32?) {

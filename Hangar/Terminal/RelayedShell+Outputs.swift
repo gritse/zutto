@@ -23,9 +23,6 @@ extension RelayedShell {
         case .appPrinted(let bytes):
             feed(bytes)
 
-        case .programStatusCleared:
-            terminal?.clearProgramStatus()
-
         case .shellFailedToStart(let reason):
             // The terminal says so, as SwiftTerm's own view does.
             let message = String(localized: "The shell could not be started: \(reason)")
@@ -46,7 +43,7 @@ extension RelayedShell {
 
         case .programStatusChanged(let records):
             programStatus = records
-            onProgramStatus(records)
+            onProgramStatus(ProgramStatus(records))
 
         case .alternateScreenChanged(let isAlternate):
             isAlternateScreen = isAlternate

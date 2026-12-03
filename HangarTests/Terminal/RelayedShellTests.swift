@@ -34,16 +34,8 @@ struct RelayedShellTests {
         terminal.terminalContentSnapshot(region: .all)?.rows.first?.text
     }
 
-    /// The records a terminal makes of a report with the status protocol, as the
-    /// session side hands them on.
-    private func records(_ report: String) -> [TerminalProgramStatus] {
-        let host = RelayScreenHost()
-        let terminal = Terminal(delegate: host)
-
-        terminal.feed(text: "\u{1B}]7501;\(report)\u{07}")
-
-        return host.programStatus
-    }
+    /// A program that says it is at work, as the session side tells it.
+    private static let working = [RelayProgramStatus(id: "", state: .working, app: "test")]
 
     // MARK: To the session
 
@@ -206,8 +198,7 @@ struct RelayedShellTests {
     }
 
     @Test func statusIsTheOneTheSessionTellsAndNotWhatTheViewReads() async throws {
-        var reports: [[TerminalProgramStatus]] = []
-        let working = records("state=working:app=test")
+        var reports: [ProgramStatus?] = []
 
         shell.onProgramStatus = { reports.append($0) }
 
@@ -219,12 +210,34 @@ struct RelayedShellTests {
         #expect(reports.isEmpty)
         #expect(!shell.hasProgramStatus)
 
-        session.emit(.programStatusChanged(working))
+        session.emit(.programStatusChanged(Self.working))
 
         await waitUntil { !reports.isEmpty }
 
-        #expect(reports == [working])
+        #expect(reports == [ProgramStatus(program: "test", activity: .working)])
         #expect(shell.hasProgramStatus)
+    }
+
+    /// A task that is blocked makes the program blocked, as in a tab without the relay.
+    @Test func recordsOfTheSessionAreReadAsThoseOfATerminalAre() async {
+        var reports: [ProgramStatus?] = []
+
+        shell.onProgramStatus = { reports.append($0) }
+
+        session.emit(.programStatusChanged([
+            RelayProgramStatus(id: "", state: .done, app: "claude-code"),
+            RelayProgramStatus(id: "task", state: .blocked, app: nil),
+        ]))
+        session.emit(.programStatusChanged([RelayProgramStatus(id: "", state: .error, app: nil)]))
+        session.emit(.programStatusChanged([]))
+
+        await waitUntil { reports.count == 3 }
+
+        #expect(reports == [
+            ProgramStatus(program: "claude-code", activity: .blocked),
+            ProgramStatus(program: nil, activity: .failed),
+            nil,
+        ])
     }
 
     /// The message is made here, in the person's language, and shown through the
@@ -259,12 +272,13 @@ struct RelayedShellTests {
         #expect(codes == [3])
     }
 
-    /// The view drops a status when the session says so, not when the app asks: the
-    /// headless terminal has dropped it by then, and the view has shown everything the
-    /// shell printed before.
-    @Test func statusIsDroppedInTheViewWhenTheSessionHandsThatOn() async {
-        session.emit(.shellPrinted(bytes("\u{1B}]7501;state=working:app=test\u{07}"), read: 31))
-        session.emit(.programStatusChanged(records("state=working:app=test")))
+    /// The app asks the session to drop a status, and has none once the session says
+    /// that no program reports one: the headless terminal has dropped it by then.
+    @Test func statusIsGoneWhenTheSessionSaysSoAndNotWhenTheAppAsks() async {
+        var reports: [ProgramStatus?] = []
+
+        shell.onProgramStatus = { reports.append($0) }
+        session.emit(.programStatusChanged(Self.working))
 
         await waitUntil { shell.hasProgramStatus }
 
@@ -272,15 +286,13 @@ struct RelayedShellTests {
 
         #expect(session.calls.last == .clearProgramStatus)
         #expect(shell.hasProgramStatus)
-        #expect(!terminal.programStatusRecords.isEmpty)
 
-        session.emit(.programStatusCleared)
         session.emit(.programStatusChanged([]))
 
         await waitUntil { !shell.hasProgramStatus }
 
         #expect(!shell.hasProgramStatus)
-        #expect(terminal.programStatusRecords.isEmpty)
+        #expect(reports == [ProgramStatus(program: "test", activity: .working), nil])
     }
 
     /// Whether a full-screen program has the terminal is what the session says, so that
@@ -508,7 +520,6 @@ struct RelayedShellTests {
 
         session.emit(.detached)
         session.emit(.titleChanged("still here"))
-        session.emit(.programStatusCleared)
         session.emit(.shellExited(code: 0))
 
         await waitUntil { !codes.isEmpty }
