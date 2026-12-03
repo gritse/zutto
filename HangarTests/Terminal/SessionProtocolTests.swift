@@ -4,7 +4,6 @@
 //
 
 import Foundation
-import Synchronization
 import Testing
 @testable import Hangar
 
@@ -22,19 +21,22 @@ struct SessionProtocolTests {
     /// How the bytes travel: whole, or in pieces of this many bytes.
     nonisolated static let pieces: [Int?] = [nil, 1, 7]
 
-    /// A client and the session it speaks to, with the session's inbox.
+    /// A client and the session it speaks to, with the session's inbox and the
+    /// shell that starts nothing.
     private struct Connected {
         let client: SessionClient
         let inbox: RelayInbox
+        let shell: FakeShell
     }
 
     /// - Parameters:
     ///   - pieces: How many bytes go in one piece, or `nil` for whole sends.
-    ///   - processes: What the shell the test plays is to the system.
-    private func connect(pieces: Int?, limit: Int = 1 << 20, processes: (@Sendable () -> ShellProcesses?)? = nil) -> Connected {
+    ///   - limit: How many bytes of output may wait unshown.
+    private func connect(pieces: Int?, limit: Int = 1 << 20) -> Connected {
         let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
         let inbox = RelayInbox(limit: limit)
-        let session = RelaySession(inbox: inbox, processes: processes)
+        let shell = FakeShell()
+        let session = RelaySession(inbox: inbox, shell: shell)
 
         var windowTransport: any WireTransport = windowEnd
         var sessionTransport: any WireTransport = sessionEnd
@@ -50,7 +52,7 @@ struct SessionProtocolTests {
             await server.run()
         }
 
-        return Connected(client: SessionClient(transport: windowTransport), inbox: inbox)
+        return Connected(client: SessionClient(transport: windowTransport), inbox: inbox, shell: shell)
     }
 
     private func bytes(_ text: String) -> [UInt8] {
@@ -181,18 +183,54 @@ struct SessionProtocolTests {
         #expect(await outputs(1, of: client).isEmpty)
     }
 
-    /// Nothing waits for a shell that does not run, and nothing fails.
+    /// What a tab asks of its shell goes the whole way: the size first, then the
+    /// start on a pty of that size, what is typed, and the end. The shell that
+    /// starts is told as running, though it prints nothing.
     @Test(arguments: pieces)
-    func sessionWithoutAShellTakesWhatItIsTold(pieces: Int?) async {
-        let client = connect(pieces: pieces).client
+    func startTypingAndTheEndReachTheShell(pieces: Int?) async {
+        let connected = connect(pieces: pieces)
+        let client = connected.client
+        let atPrompt = ShellProcesses(shell: 500, foreground: 500)
 
-        client.write([108, 115][...])
+        connected.shell.become(atPrompt)
+
+        client.resize(to: .sample)
+        client.start(executable: "/bin/zsh", environment: ["TERM=xterm-256color", "LANG=en_US.UTF-8"], name: "-zsh", directory: "/Users/me")
+        client.write(bytes("ls\r")[...])
+
+        await waitUntil { client.isRunning }
+
+        #expect(client.processes == atPrompt)
+
         client.giveBack(2)
         client.terminate()
         client.show([33])
 
         #expect(await outputs(1, of: client) == [.appPrinted([33])])
-        #expect(!client.isRunning)
+        #expect(connected.shell.calls == [
+            .resize(.sample),
+            .start(executable: "/bin/zsh", environment: ["TERM=xterm-256color", "LANG=en_US.UTF-8"], name: "-zsh", directory: "/Users/me"),
+            .write(bytes("ls\r")),
+            .end,
+        ])
+    }
+
+    /// A paste of more than a megabyte travels in several frames, and reaches the
+    /// shell whole and in order.
+    @Test(arguments: [nil, 7] as [Int?])
+    func pasteAboveAMegabyteReachesTheShellWhole(pieces: Int?) async {
+        let connected = connect(pieces: pieces)
+        let paste = (0..<(WireFrame.dataLimit + 5000)).map { UInt8(truncatingIfNeeded: $0 % 251) }
+
+        connected.client.write(paste[...])
+
+        await waitUntil(timeout: .seconds(20)) { connected.shell.calls.count == 2 }
+
+        let written = connected.shell.calls.flatMap { call -> [UInt8] in
+            if case .write(let bytes) = call { bytes } else { [] }
+        }
+
+        #expect(written == paste)
     }
 
     // MARK: The shell, played through the inbox
@@ -202,10 +240,10 @@ struct SessionProtocolTests {
     /// knows that it does not run.
     @Test(arguments: pieces)
     func outputOfTheShellAndItsEndArriveInOrder(pieces: Int?) async {
-        let shell = Mutex<ShellProcesses?>(ShellProcesses(shell: 500, foreground: 500))
-        let connected = connect(pieces: pieces) { shell.withLock { $0 } }
+        let connected = connect(pieces: pieces)
         let client = connected.client
 
+        connected.shell.become(ShellProcesses(shell: 500, foreground: 500))
         connected.inbox.put(.shellStarted)
 
         await waitUntil { client.isRunning }
@@ -213,7 +251,7 @@ struct SessionProtocolTests {
         #expect(client.processes == ShellProcesses(shell: 500, foreground: 500))
 
         connected.inbox.shellPrinted(bytes("a\u{1B}[5nb"))
-        shell.withLock { $0 = nil }
+        connected.shell.become(nil)
         connected.inbox.put(.shellExited(code: 3))
 
         let seen = await outputs(2, of: client)
@@ -239,10 +277,11 @@ struct SessionProtocolTests {
     func programInTheForegroundIsKnownWithTheOutputItWasNoticedWith(pieces: Int?) async {
         let atPrompt = ShellProcesses(shell: 500, foreground: 500)
         let inProgram = ShellProcesses(shell: 500, foreground: 612)
-        let shell = Mutex<ShellProcesses?>(atPrompt)
-        let connected = connect(pieces: pieces) { shell.withLock { $0 } }
+        let connected = connect(pieces: pieces)
         let client = connected.client
         var printed = 0
+
+        connected.shell.become(atPrompt)
 
         let reading = Task {
             for await output in client.outputs {
@@ -258,7 +297,7 @@ struct SessionProtocolTests {
 
         #expect(client.processes == atPrompt)
 
-        shell.withLock { $0 = inProgram }
+        connected.shell.become(inProgram)
         connected.inbox.shellPrinted(bytes("program"))
 
         await waitUntil { printed == 2 }
@@ -266,7 +305,7 @@ struct SessionProtocolTests {
         #expect(client.processes == inProgram)
         #expect(client.processes?.isShellInForeground == false)
 
-        shell.withLock { $0 = atPrompt }
+        connected.shell.become(atPrompt)
         connected.inbox.shellPrinted(bytes("prompt"))
 
         await waitUntil { printed == 3 }

@@ -4,7 +4,6 @@
 //
 
 import Foundation
-import Synchronization
 import Testing
 @testable import Hangar
 
@@ -15,32 +14,29 @@ import Testing
 /// Escape sequences are written with `\u{1B}` for `ESC`.
 @MainActor
 struct SessionServerTests {
-    /// A served session, the window's end of its connection, and the session's inbox.
+    /// A served session, the window's end of its connection, the session's inbox, and
+    /// the shell that starts nothing.
     private struct Served {
         let window: WirePeer
         let inbox: RelayInbox
+        let shell: FakeShell
         let serving: Task<Void, Never>
     }
 
-    /// Starts a server on a session the test holds the inbox of.
+    /// Starts a server on a session the test holds the inbox and the shell of.
     ///
-    /// - Parameters:
-    ///   - limit: How many bytes of output may wait unshown.
-    ///   - processes: What the shell the test plays is to the system.
-    private func serve(
-        limit: Int = 1 << 20,
-        hello: WireHello = .current,
-        processes: (@Sendable () -> ShellProcesses?)? = nil
-    ) -> Served {
+    /// - Parameter limit: How many bytes of output may wait unshown.
+    private func serve(limit: Int = 1 << 20, hello: WireHello = .current) -> Served {
         let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
         let inbox = RelayInbox(limit: limit)
-        let server = SessionServer(session: RelaySession(inbox: inbox, processes: processes), transport: sessionEnd, hello: hello)
+        let shell = FakeShell()
+        let server = SessionServer(session: RelaySession(inbox: inbox, shell: shell), transport: sessionEnd, hello: hello)
 
         let serving = Task {
             await server.run()
         }
 
-        return Served(window: WirePeer(windowEnd), inbox: inbox, serving: serving)
+        return Served(window: WirePeer(windowEnd), inbox: inbox, shell: shell, serving: serving)
     }
 
     private func bytes(_ text: String) -> [UInt8] {
@@ -115,15 +111,15 @@ struct SessionServerTests {
     }
 
     @Test func whatTheShellPrintsAndItsEndReachTheWindowAndTheServerGoesOnServing() async throws {
-        let shell = Mutex<ShellProcesses?>(ShellProcesses(shell: 500, foreground: 500))
-        let served = serve { shell.withLock { $0 } }
+        let served = serve()
 
+        served.shell.become(ShellProcesses(shell: 500, foreground: 500))
         served.window.send(.hello(.current))
         served.inbox.shellPrinted(bytes("a\u{1B}[5nb"))
 
         await waitUntil { served.window.frames.count == 3 }
 
-        shell.withLock { $0 = nil }
+        served.shell.become(nil)
         served.inbox.put(.shellExited(code: 3))
 
         await waitUntil { served.window.frames.count == 5 }
@@ -143,18 +139,55 @@ struct SessionServerTests {
         ])
     }
 
-    /// Ending a shell that does not run, and writing to it, changes nothing.
-    @Test func sessionWithoutAShellTakesWhatTheWindowAsksFor() async throws {
+    /// The size, the start, what is typed and the end reach the shell in the order
+    /// the window sent them, and the server goes on serving after the shell was
+    /// told to end.
+    @Test func whatTheWindowAsksOfTheShellReachesTheShellInOrder() async throws {
         let served = serve()
 
         served.window.send(.hello(.current))
+        served.window.send(.resize(.sample))
+        served.window.send(.start(.sample))
         served.window.send(.write(bytes("ls\r")))
         served.window.send(.terminate)
         served.window.send(.show(bytes("still here")))
 
         await waitUntil { served.window.frames.count == 2 }
 
+        #expect(served.shell.calls == [
+            .resize(.sample),
+            .start(executable: "/bin/zsh", environment: ["TERM=xterm-256color", "LANG=en_US.UTF-8"], name: "-zsh", directory: "/Users/me"),
+            .write(bytes("ls\r")),
+            .end,
+        ])
         #expect(try served.window.events().last == .output(.appPrinted(bytes("still here"))))
+    }
+
+    /// A shell that starts without printing is told as running: the start itself is
+    /// news of the shell.
+    @Test func shellThatStartsSilentlyIsToldAsRunning() async throws {
+        let served = serve()
+        let atPrompt = ShellProcesses(shell: 500, foreground: 500)
+
+        served.shell.become(atPrompt)
+        served.window.send(.hello(.current))
+        served.window.send(.start(.sample))
+
+        await waitUntil { served.window.frames.count == 2 }
+
+        #expect(try served.window.events() == [.hello(.current), .output(.processesChanged(atPrompt))])
+    }
+
+    /// The headless terminal's answer goes to the shell, as what the window types does.
+    @Test func answerToAQuestionIsWrittenToTheShell() async {
+        let served = serve()
+
+        served.window.send(.hello(.current))
+        served.inbox.shellPrinted(bytes("\u{1B}[5n"))
+
+        await waitUntil { !served.shell.calls.isEmpty }
+
+        #expect(served.shell.calls == [.write(bytes("\u{1B}[0n"))])
     }
 
     // MARK: Credit

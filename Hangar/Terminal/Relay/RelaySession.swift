@@ -3,11 +3,8 @@
 //  Hangar
 //
 
-import Foundation
-import SwiftTerm
-
-/// The session side of a tab behind the relay, inside the app: the shell's process and
-/// its pty, the inbox, and the relay with its headless terminal.
+/// The session side of a tab behind the relay: the shell on its pty, the inbox, and the
+/// relay with its headless terminal.
 ///
 /// ```
 /// shell ──► pty ──► pipe ──► inbox ──► relay (headless terminal) ──► outputs
@@ -25,45 +22,27 @@ nonisolated final class RelaySession: Sendable {
     let outputs: AsyncStream<RelayOutput>
 
     private let inbox: RelayInbox
-    private let pipe: ShellPipe
-    private let pty: ShellPty
-
-    /// How long SwiftTerm goes on reading what a shell that ended has left in its pty,
-    /// in seconds. Its own half a second is not enough here: the thread that reads may
-    /// be waiting at the inbox for the window to catch up, and what is not read in time
-    /// is dropped. The shell is reported as ended once all is read, or after this long.
-    private static let drainTimeout: TimeInterval = 5
+    private let shell: any ShellRunning
 
     /// - Parameters:
     ///   - inbox: Where the shell's output is put. A test hands in its own, and puts
     ///     in what a shell would print.
-    ///   - processes: Asks what the shell is to the system, in place of asking the
-    ///     pty: a test plays the shell with it.
-    init(inbox: RelayInbox = RelayInbox(), processes: (@Sendable () -> ShellProcesses?)? = nil) {
-        let pipe = ShellPipe(inbox: inbox)
-
-        // The output is handed over on the thread that reads the pty, where the inbox
-        // may make it wait.
-        let process = LocalProcess(delegate: pipe, directDelivery: true)
-
-        process.drainTimeout = Self.drainTimeout
-
-        let pty = ShellPty(process: process)
+    ///   - shell: What runs the shell. Without one, a real shell on a pty, whose
+    ///     output goes into the inbox. A test hands in one that starts nothing.
+    init(inbox: RelayInbox = RelayInbox(), shell: (any ShellRunning)? = nil) {
+        let shell = shell ?? RelayShell(inbox: inbox)
         let (outputs, continuation) = AsyncStream.makeStream(of: RelayOutput.self)
         let relay = TerminalRelay()
 
         self.inbox = inbox
-        self.pipe = pipe
-        self.pty = pty
+        self.shell = shell
         self.outputs = outputs
 
-        // The pty is asked in the relay's actor, where it is asked with each piece of
-        // news of the shell, in order with the output.
-        let processes = processes ?? { pty.processes }
-
+        // The shell is asked what it is to the system in the relay's actor, with each
+        // piece of news of it, in order with the output.
         Task {
-            await relay.run(inbox, processes: processes) { answers in
-                pty.write(answers[...])
+            await relay.run(inbox, processes: { shell.processes }) { answers in
+                shell.write(answers[...])
             } emit: { output in
                 continuation.yield(output)
             }
@@ -78,20 +57,15 @@ nonisolated final class RelaySession: Sendable {
     }
 
     var isRunning: Bool {
-        pty.isRunning
+        shell.processes != nil
     }
 
     var processes: ShellProcesses? {
-        pty.processes
+        shell.processes
     }
 
     func start(executable: String, environment: [String], name: String, directory: String) {
-        pty.process.startProcess(
-            executable: executable,
-            environment: environment,
-            execName: name,
-            currentDirectory: directory
-        )
+        shell.start(executable: executable, environment: environment, name: name, directory: directory)
 
         // A shell that prints nothing at first has a process all the same, which the
         // window is told now and not with the first prompt.
@@ -99,15 +73,12 @@ nonisolated final class RelaySession: Sendable {
     }
 
     func write(_ bytes: ArraySlice<UInt8>) {
-        pty.write(bytes)
+        shell.write(bytes)
     }
 
     func resize(to size: TerminalSize) {
-        // A shell that has not started gets this size when it does.
-        pipe.windowSize = size.winsize
-
         inbox.put(.windowResized(size))
-        pty.resize(to: size.winsize)
+        shell.resize(to: size)
     }
 
     func restyle(_ colors: WindowColors) {
@@ -137,7 +108,7 @@ nonisolated final class RelaySession: Sendable {
 
     /// Ends the shell and what runs in it, as closing a terminal window does.
     func terminate() {
-        pty.end()
+        shell.end()
     }
 
     /// Nothing more comes out, and `outputs` ends. The shell is not ended by this.

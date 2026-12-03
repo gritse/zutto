@@ -21,6 +21,16 @@ import SwiftTerm
 nonisolated struct ShellPty: @unchecked Sendable {
     let process: LocalProcess
 
+    /// Whether the pty is asked what has its foreground through a descriptor taken
+    /// for that one question, and closed after it.
+    ///
+    /// The process's own descriptor is a number that is free again once the shell
+    /// ended, and may by then be another file's (`LocalProcess.swift` 229–234 at
+    /// `6d86d9f`). The relay asks with every read, also around the end of the
+    /// shell, so it asks this way. A tab whose view runs its shell asks when the
+    /// person does something, as it always has, and keeps the plain descriptor.
+    var asksThroughItsOwnDescriptor = false
+
     /// How long a shell has to exit after the hangup before it is killed.
     private static let hangUpGrace = Duration.seconds(3)
 
@@ -35,7 +45,28 @@ nonisolated struct ShellPty: @unchecked Sendable {
             return nil
         }
 
-        return ShellProcesses(shell: process.shellPid, foreground: tcgetpgrp(process.childfd))
+        return ShellProcesses(shell: process.shellPid, foreground: foregroundGroup)
+    }
+
+    /// The process group in the foreground of the pty, or -1 when the system will
+    /// not say or there is no pty to ask.
+    private var foregroundGroup: pid_t {
+        guard asksThroughItsOwnDescriptor else {
+            return tcgetpgrp(process.childfd)
+        }
+
+        // A duplicate is made under the lock that also retires the descriptor, so it
+        // is never one of a number that was given away. It is closed at once: while
+        // it is open the pty is, and a shell that ended would get no hangup.
+        guard case .success(let descriptor?) = process.duplicatePrimaryDescriptor() else {
+            return -1
+        }
+
+        defer {
+            close(descriptor)
+        }
+
+        return tcgetpgrp(descriptor)
     }
 
     func write(_ bytes: ArraySlice<UInt8>) {

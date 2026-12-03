@@ -92,12 +92,62 @@ struct RelaySessionTests {
         #expect(!HeadlessTerminal.painted(with: paint).screen.contains("after"))
     }
 
+    /// What the session is told about the shell, it tells the shell: the size also
+    /// before the start, for the pty the shell starts on.
+    @Test func whatIsToldAboutTheShellReachesTheShell() {
+        let shell = FakeShell()
+        let session = RelaySession(shell: shell)
+        let size = TerminalSize(cols: 120, rows: 40, cellWidth: 16, cellHeight: 36)
+
+        session.resize(to: size)
+        session.start(executable: "/bin/zsh", environment: ["TERM=xterm-256color"], name: "-zsh", directory: "/tmp")
+        session.write([108, 115, 13][...])
+        session.terminate()
+
+        #expect(shell.calls == [
+            .resize(size),
+            .start(executable: "/bin/zsh", environment: ["TERM=xterm-256color"], name: "-zsh", directory: "/tmp"),
+            .write([108, 115, 13]),
+            .end,
+        ])
+    }
+
+    /// A session without a shell that runs is not running, and one with is.
+    @Test func sessionRunsWhileItsShellDoes() {
+        let shell = FakeShell()
+        let session = RelaySession(shell: shell)
+
+        #expect(!session.isRunning)
+
+        shell.become(ShellProcesses(shell: 500, foreground: 500))
+
+        #expect(session.isRunning)
+        #expect(session.processes == ShellProcesses(shell: 500, foreground: 500))
+    }
+
+    /// The headless terminal's answer to a question goes to the shell, and not to
+    /// the window.
+    @Test func answerOfTheHeadlessTerminalIsWrittenToTheShell() async {
+        let inbox = RelayInbox()
+        let shell = FakeShell()
+        let session = RelaySession(inbox: inbox, shell: shell)
+
+        inbox.shellPrinted(Array("\u{1B}[5n".utf8))
+
+        for await output in session.outputs {
+            #expect(output == .shellPrinted(Array("\u{1B}\\".utf8), read: 4))
+            break
+        }
+
+        #expect(shell.calls == [.write(Array("\u{1B}[0n".utf8))])
+    }
+
     /// A test plays the shell: what it prints is put into the inbox, and what it is to
-    /// the system is asked of the test. The session tells both, the processes first.
+    /// the system is asked of the fake. The session tells both, the processes first.
     @Test func shellPlayedThroughTheInboxComesOutWithItsProcesses() async {
         let inbox = RelayInbox()
         let shell = ShellProcesses(shell: 500, foreground: 500)
-        let session = RelaySession(inbox: inbox) { shell }
+        let session = RelaySession(inbox: inbox, shell: FakeShell(processes: shell))
 
         inbox.shellPrinted(Array("prompt".utf8))
         inbox.put(.shellExited(code: 0))
