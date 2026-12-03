@@ -25,11 +25,18 @@ protocol ShellRelaying: AnyObject {
     /// What the shell is to the system, or `nil` while it is not running.
     ///
     /// A session that is spoken to over the protocol is not asked: this is what it
-    /// said last. It says so when the shell started, with each thing the shell
-    /// printed and when it ended, ahead of the output it noticed a change with. So
-    /// once the window has an output, this is no older than that output, and by the
-    /// time the window hears that the shell ended, this is `nil`. A program that
-    /// starts or ends without printing shows here a moment late.
+    /// said last. The session looks at its shell when the shell started, with each
+    /// thing it printed and when it ended, and tells a change ahead of the output it
+    /// noticed it with. So by the time the window hears that the shell ended, this
+    /// is `nil`.
+    ///
+    /// Between two outputs this can be out of date. The session also looks by
+    /// itself: a tenth of a second after the shell last started or printed, then at
+    /// gaps that double up to 6.4 s, and every 6.4 s from then on while the shell
+    /// runs. So a program that starts or ends without printing shows here late: by
+    /// about as long again as the shell had been quiet before it, and by no more
+    /// than 6.4 s. Until then this names what was there before, which may be a
+    /// process that is gone, or a shell at its prompt that no longer is.
     var processes: ShellProcesses? { get }
 
     /// Starts the shell, on a pty of the size last told with `resize(to:)`.

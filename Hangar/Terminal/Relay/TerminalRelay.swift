@@ -23,20 +23,20 @@ actor TerminalRelay {
     /// What the shell is to the system, as the window was last told.
     var toldProcesses: ShellProcesses?
 
-    /// How long the shell has to print nothing before it is looked at once more.
-    /// Long enough for a shell to have started the program it was told to run, and
-    /// short enough that the window knows of the program before the person can do
-    /// much about it.
-    let quietTime: Duration
+    /// How long after the shell last started or printed it is looked at again: after
+    /// each of these in turn, and from then on after the last of them, over and over.
+    let lookGaps: [Duration]
 
-    /// When the shell last printed, while a look at it is still due.
-    var lastPrinted: ContinuousClock.Instant?
+    /// When the shell last started or printed, while it runs and is looked at.
+    var lastNews: ContinuousClock.Instant?
 
-    /// The one task that waits for the shell to go quiet, while one does.
-    var quietCheck: Task<Void, Never>?
+    /// The one task that has the shell looked at again, while one does.
+    var looking: Task<Void, Never>?
 
-    init(quietTime: Duration = .milliseconds(100)) {
-        self.quietTime = quietTime
+    /// - Parameter lookGaps: How long after the shell's last news it is looked at
+    ///   again. A test hands in gaps of its own.
+    init(lookGaps: [Duration] = TerminalRelay.usualLookGaps) {
+        self.lookGaps = lookGaps
     }
 
     /// Takes what is put into the inbox, until the inbox is closed or the task that
@@ -59,8 +59,14 @@ actor TerminalRelay {
         for await input in inbox.inputs {
             // Before the input's own output: the end of the shell then comes after
             // the news that it does not run.
-            if input.isNewsOfTheShell, let change = noteProcesses(processes()) {
-                emit(change)
+            if input.isNewsOfTheShell {
+                let shell = processes()
+
+                if let change = noteProcesses(shell) {
+                    emit(change)
+                }
+
+                keepLooking(after: input, isRunning: shell != nil, inbox)
             }
 
             let (outputs, answers) = take(input)
@@ -72,13 +78,9 @@ actor TerminalRelay {
             for output in outputs {
                 emit(output)
             }
-
-            if case .shellPrinted = input {
-                lookAgainOnceQuiet(inbox)
-            }
         }
 
-        quietCheck?.cancel()
+        looking?.cancel()
     }
 
     /// Takes one input.
@@ -104,7 +106,7 @@ actor TerminalRelay {
     private func pass(_ input: RelayInput) -> (output: RelayOutput?, answers: [UInt8]) {
         switch input {
         // Nothing for the headless terminal: `run` looks at the shell's processes.
-        case .shellStarted, .shellWentQuiet:
+        case .shellStarted, .lookAtShell:
             return (nil, [])
 
         case .shellPrinted(let bytes):

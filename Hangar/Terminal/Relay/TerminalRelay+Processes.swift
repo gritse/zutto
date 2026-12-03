@@ -7,9 +7,17 @@
 // terminal, as the relay tells it to the window: when it looks, and what it tells.
 //
 // It looks with each piece of news of the shell (`RelayInput.isNewsOfTheShell`), in the
-// task that takes the inputs, so a change is told at its place in the output. And it
-// looks once more when the shell has gone quiet, for the program that started after
-// the last thing the shell printed.
+// task that takes the inputs, so a change is told at its place in the output.
+//
+// News is not enough. A shell echoes the Return that enters a command before it starts
+// the program, a program can start or end without printing, as the second of
+// `sleep 1; sleep 100` does, and a shell that was just started may not have its pty
+// yet. So the relay also looks by itself: a tenth of a second after the shell last
+// started or printed, then after gaps that double, and once they have grown to a few
+// seconds, at that pace for as long as a shell runs. A program that starts some time
+// after the shell went quiet is so noticed within about that time again, and none
+// goes unnoticed for longer than the last gap. Each look is one question to the pty,
+// and the window is told only what changed.
 
 extension TerminalRelay {
     /// Takes what the shell is to the system now.
@@ -26,46 +34,78 @@ extension TerminalRelay {
         return .processesChanged(processes)
     }
 
-    /// Has the shell looked at once more, a moment after it printed for the last
-    /// time: `.shellWentQuiet` is then put into the inbox, and taken in its turn. One
-    /// task waits, however much the shell prints meanwhile.
-    func lookAgainOnceQuiet(_ inbox: RelayInbox) {
-        lastPrinted = .now
+    /// The gaps between the looks the relay takes by itself, counted from the
+    /// shell's last news: 0.1 s, then twice the gap before, up to 6.4 s, which is
+    /// then kept. Seven looks in the first thirteen seconds, and one every 6.4 s after.
+    nonisolated static let usualLookGaps: [Duration] = [100, 200, 400, 800, 1600, 3200, 6400].map { .milliseconds($0) }
 
-        guard quietCheck == nil else {
+    /// Decides, with an input the shell was looked at for, whether it is looked at
+    /// again without news.
+    ///
+    /// - Parameters:
+    ///   - input: What the shell was looked at for.
+    ///   - isRunning: Whether a shell was found.
+    ///   - inbox: Where a look that is due is put, to be taken in its turn.
+    func keepLooking(after input: RelayInput, isRunning: Bool, _ inbox: RelayInbox) {
+        // No shell, nothing to look at, until one starts.
+        guard isRunning else {
+            lastNews = nil
+
             return
         }
 
-        quietCheck = Task {
-            if await waitForQuiet() {
-                inbox.put(.shellWentQuiet)
-            }
+        // What the shell did starts the looks over. A look the relay took by itself
+        // leaves them where they are.
+        switch input {
+        case .shellStarted, .shellPrinted:
+            lastNews = .now
 
-            quietCheck = nil
+        default:
+            return
+        }
+
+        guard looking == nil, !lookGaps.isEmpty else {
+            return
+        }
+
+        // One task, however much the shell prints meanwhile.
+        looking = Task {
+            await lookAgain(inbox)
+
+            looking = nil
         }
     }
 
-    /// Waits until the shell has printed nothing for `quietTime`. Each read meanwhile
-    /// moves the moment on.
-    ///
-    /// - Returns: `false` when the wait was cancelled, because the relay ended.
-    private func waitForQuiet() async -> Bool {
-        while let lastPrinted {
-            let due = lastPrinted + quietTime
+    /// Has the shell looked at, at the gaps of `lookGaps` after its last news, until
+    /// there is no shell any more or the relay ended. News meanwhile starts the gaps
+    /// over. A look is put into the inbox and taken in its turn, in order with the
+    /// output.
+    private func lookAgain(_ inbox: RelayInbox) async {
+        var counted: ContinuousClock.Instant?
+        var looks = 0
+        var due = ContinuousClock.now
 
-            guard ContinuousClock.now < due else {
-                self.lastPrinted = nil
-
-                return true
+        while let news = lastNews {
+            if news != counted {
+                counted = news
+                looks = 0
+                due = news + lookGaps[0]
             }
 
-            do {
-                try await Task.sleep(until: due, clock: .continuous)
-            } catch {
-                return false
+            guard ContinuousClock.now >= due else {
+                do {
+                    try await Task.sleep(until: due, clock: .continuous)
+                } catch {
+                    return
+                }
+
+                continue
             }
+
+            inbox.put(.lookAtShell)
+
+            looks += 1
+            due = .now + lookGaps[min(looks, lookGaps.count - 1)]
         }
-
-        return false
     }
 }

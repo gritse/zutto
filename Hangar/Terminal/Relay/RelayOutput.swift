@@ -35,8 +35,11 @@ nonisolated enum RelayOutput: Equatable, Sendable {
     /// when the shell started, each time it printed and when it ended, and tells a
     /// change before the output it noticed it with. So a window that is told that
     /// the shell ended knows by then that it does not run, and one that has shown a
-    /// prompt knows that the shell has the foreground again, without asking and
-    /// without a clock.
+    /// prompt knows that the shell has the foreground again, without asking.
+    ///
+    /// It also looks by itself while a shell runs, at gaps that grow to a few seconds
+    /// (`TerminalRelay+Processes.swift`), for what changes without output. Such a
+    /// change is told late, by as much as the gap that was running.
     case processesChanged(ShellProcesses?)
 
     /// No shell could be started, for this reason. What the person is told about it is

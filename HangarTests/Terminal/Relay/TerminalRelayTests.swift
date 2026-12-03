@@ -455,97 +455,10 @@ struct TerminalRelayTests {
 
     @Test func shellIsLookedAtWithEachOfItsOwnNews() {
         let news: [RelayInput] = [
-            .shellStarted, .shellPrinted([65]), .shellWentQuiet, .shellFailedToStart("reason"), .shellExited(code: nil),
+            .shellStarted, .shellPrinted([65]), .lookAtShell, .shellFailedToStart("reason"), .shellExited(code: nil),
         ]
 
         #expect(news.map(\.isNewsOfTheShell) == [true, true, true, true, true])
-    }
-
-    // MARK: Once the shell is quiet
-
-    /// A shell echoes the Return before it starts the program, so with its last read
-    /// it still had the terminal. A program that prints nothing causes no other read,
-    /// and is noticed all the same, a moment after the shell went quiet.
-    @Test func programThatPrintsNothingIsNoticedOnceTheShellWentQuiet() async {
-        let played = PlayedShell()
-        let relaying = played.run(TerminalRelay(quietTime: .milliseconds(50)))
-        let atPrompt = ShellProcesses(shell: 500, foreground: 500)
-        let inProgram = ShellProcesses(shell: 500, foreground: 612)
-
-        // The shell has the terminal when it echoes the command, and the program
-        // has it by the time the relay looks again.
-        played.becomes.withLock { $0 = [atPrompt, inProgram] }
-        played.inbox.shellPrinted(bytes("sleep 20\r\n"))
-
-        await waitUntil { played.outputs.count == 3 }
-
-        played.inbox.close()
-        await relaying.value
-
-        #expect(played.outputs == [
-            .processesChanged(atPrompt),
-            .shellPrinted(bytes("sleep 20\r\n"), read: 10),
-            .processesChanged(inProgram),
-        ])
-    }
-
-    /// One look follows a burst, however many reads it had, and it tells nothing when
-    /// nothing changed. The quiet time is long here, so that a relay that is slow to
-    /// get its turn in a busy test run still takes the five reads as one burst.
-    @Test func shellIsLookedAtOnceMoreAfterABurstOfOutput() async throws {
-        let played = PlayedShell()
-        let relaying = played.run(TerminalRelay(quietTime: .seconds(1)))
-
-        played.shell.withLock { $0 = ShellProcesses(shell: 500, foreground: 500) }
-
-        for _ in 1...5 {
-            played.inbox.shellPrinted(bytes("line\r\n"))
-        }
-
-        await waitUntil { played.asked.withLock { $0 } == 6 }
-        try await Task.sleep(for: .milliseconds(200))
-
-        played.inbox.close()
-        await relaying.value
-
-        #expect(played.asked.withLock { $0 } == 6)
-        #expect(played.outputs.count == 6)
-        #expect(played.outputs.first == .processesChanged(ShellProcesses(shell: 500, foreground: 500)))
-    }
-
-    /// Without output there is nothing to wait for the end of.
-    @Test func shellThatPrintedNothingIsNotLookedAtAgain() async throws {
-        let played = PlayedShell()
-        let relaying = played.run(TerminalRelay(quietTime: .milliseconds(20)))
-
-        played.inbox.put(.shellStarted)
-        played.inbox.put(.appPrinted(bytes("message")))
-
-        await waitUntil { played.outputs.count == 1 }
-        try await Task.sleep(for: .milliseconds(150))
-
-        played.inbox.close()
-        await relaying.value
-
-        #expect(played.asked.withLock { $0 } == 1)
-    }
-
-    /// A relay that ends while the shell is not quiet yet ends at once, and does
-    /// not wait for the look that was due.
-    @Test func relayThatEndsDoesNotWaitForTheShellToGoQuiet() async {
-        let played = PlayedShell()
-        let relaying = played.run(TerminalRelay(quietTime: .seconds(60)))
-
-        played.inbox.shellPrinted(bytes("printed"))
-
-        await waitUntil { played.outputs.count == 1 }
-
-        played.inbox.close()
-
-        // Had the relay waited, the test would not get past this for a minute.
-        await relaying.value
-
-        #expect(played.asked.withLock { $0 } == 1)
     }
 
     /// A shell that could not be started has no process, and nothing is told about one.
@@ -564,6 +477,159 @@ struct TerminalRelayTests {
 
         #expect(played.asked.withLock { $0 } == 2)
         #expect(played.outputs == [.shellFailedToStart("forkFailed(35)"), .appPrinted(bytes("last"))])
+    }
+
+    // MARK: Looks without news
+
+    private static let atPrompt = ShellProcesses(shell: 500, foreground: 500)
+    private static let inProgram = ShellProcesses(shell: 500, foreground: 612)
+
+    /// A shell echoes the Return before it starts the program, so with its last read
+    /// it still had the terminal. A program that prints nothing causes no other read,
+    /// and is noticed all the same, a moment after the shell last printed.
+    @Test func programThatPrintsNothingIsNoticedAMomentAfterTheShellPrinted() async {
+        let played = PlayedShell()
+        let relaying = played.run(TerminalRelay(lookGaps: [.milliseconds(50)]))
+
+        // The shell has the terminal when it echoes the command, and the program
+        // has it by the time the relay looks again.
+        played.becomes.withLock { $0 = [Self.atPrompt, Self.inProgram] }
+        played.inbox.shellPrinted(bytes("sleep 20\r\n"))
+
+        await waitUntil { played.outputs.count == 3 }
+
+        played.inbox.close()
+        await relaying.value
+
+        #expect(played.outputs == [
+            .processesChanged(Self.atPrompt),
+            .shellPrinted(bytes("sleep 20\r\n"), read: 10),
+            .processesChanged(Self.inProgram),
+        ])
+    }
+
+    /// The second program of `sleep 1; sleep 100` starts long after the shell
+    /// printed, and prints nothing. The relay goes on looking, at gaps that grow, and
+    /// then at the last of them for as long as the shell runs: here the program is
+    /// there with the sixth look, three looks after the gaps were used up.
+    @Test func programThatStartsLongAfterTheShellPrintedIsNoticed() async {
+        let played = PlayedShell()
+        let relaying = played.run(TerminalRelay(lookGaps: [.milliseconds(10), .milliseconds(20), .milliseconds(40)]))
+
+        played.becomes.withLock { $0 = Array(repeating: Self.atPrompt, count: 6) + [Self.inProgram] }
+        played.inbox.shellPrinted(bytes("sleep 1; sleep 100\r\n"))
+
+        await waitUntil { played.outputs.count == 3 }
+
+        played.inbox.close()
+        await relaying.value
+
+        #expect(played.outputs.last == .processesChanged(Self.inProgram))
+        #expect(played.asked.withLock { $0 } >= 7)
+    }
+
+    /// Right after the start the shell's process may not have its pty yet, and then
+    /// prints nothing for a while. The start is followed by looks as a read is.
+    @Test func shellThatStartedSilentlyIsLookedAtAgain() async {
+        let played = PlayedShell()
+        let relaying = played.run(TerminalRelay(lookGaps: [.milliseconds(20)]))
+        let beforeItHasThePty = ShellProcesses(shell: 500, foreground: 77)
+
+        played.becomes.withLock { $0 = [beforeItHasThePty, Self.atPrompt] }
+        played.inbox.put(.shellStarted)
+
+        await waitUntil { played.outputs.count == 2 }
+
+        played.inbox.close()
+        await relaying.value
+
+        #expect(played.outputs == [.processesChanged(beforeItHasThePty), .processesChanged(Self.atPrompt)])
+    }
+
+    /// One look follows a burst, however many reads it had, and it tells nothing when
+    /// nothing changed. The gap is long here, so that a relay that is slow to get its
+    /// turn in a busy test run still takes the five reads as one burst.
+    @Test func shellIsLookedAtOnceAfterABurstOfOutput() async throws {
+        let played = PlayedShell()
+        let relaying = played.run(TerminalRelay(lookGaps: [.seconds(1)]))
+
+        played.shell.withLock { $0 = Self.atPrompt }
+
+        for _ in 1...5 {
+            played.inbox.shellPrinted(bytes("line\r\n"))
+        }
+
+        await waitUntil { played.asked.withLock { $0 } == 6 }
+        try await Task.sleep(for: .milliseconds(200))
+
+        played.inbox.close()
+        await relaying.value
+
+        #expect(played.asked.withLock { $0 } == 6)
+        #expect(played.outputs.count == 6)
+        #expect(played.outputs.first == .processesChanged(Self.atPrompt))
+    }
+
+    /// Without a shell there is nothing to look at: not after a start that found
+    /// none, and not after output that a test put in for a shell it does not play.
+    @Test func shellThatDoesNotRunIsNotLookedAtAgain() async throws {
+        let played = PlayedShell()
+        let relaying = played.run(TerminalRelay(lookGaps: [.milliseconds(20)]))
+
+        played.inbox.put(.shellStarted)
+        played.inbox.shellPrinted(bytes("printed"))
+
+        await waitUntil { played.outputs.count == 1 }
+        try await Task.sleep(for: .milliseconds(150))
+
+        played.inbox.close()
+        await relaying.value
+
+        #expect(played.asked.withLock { $0 } == 2)
+    }
+
+    /// The looks end with the shell, and do not go on for a tab whose shell is gone.
+    @Test func shellThatEndedIsNotLookedAtAnyMore() async throws {
+        let played = PlayedShell()
+        let relaying = played.run(TerminalRelay(lookGaps: [.milliseconds(20)]))
+
+        played.shell.withLock { $0 = Self.atPrompt }
+        played.inbox.shellPrinted(bytes("printed"))
+
+        await waitUntil { played.asked.withLock { $0 } >= 3 }
+
+        played.shell.withLock { $0 = nil }
+        played.inbox.put(.shellExited(code: 0))
+
+        await waitUntil { played.outputs.last == .shellExited(code: 0) }
+        try await Task.sleep(for: .milliseconds(100))
+
+        let asked = played.asked.withLock { $0 }
+
+        try await Task.sleep(for: .milliseconds(200))
+
+        played.inbox.close()
+        await relaying.value
+
+        #expect(played.asked.withLock { $0 } == asked)
+    }
+
+    /// A relay that ends while a look is due ends at once, and does not wait for it.
+    @Test func relayThatEndsDoesNotWaitForALookThatIsDue() async {
+        let played = PlayedShell()
+        let relaying = played.run(TerminalRelay(lookGaps: [.seconds(60)]))
+
+        played.shell.withLock { $0 = Self.atPrompt }
+        played.inbox.shellPrinted(bytes("printed"))
+
+        await waitUntil { played.outputs.count == 2 }
+
+        played.inbox.close()
+
+        // Had the relay waited, the test would not get past this for a minute.
+        await relaying.value
+
+        #expect(played.asked.withLock { $0 } == 1)
     }
 
     // MARK: End to end
