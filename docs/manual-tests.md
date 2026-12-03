@@ -660,9 +660,10 @@ Before you start:
 
 - Add the line to the config and launch, unless a case says otherwise. The setting is
   read for each new tab: a tab keeps the way it was opened with.
-- Nothing in the window tells a tab on the relay from another. The log does: each such
-  tab writes "runs behind the relay" when it opens (Console, subsystem
-  `com.secfolder.Hangar`, category `Terminal`).
+- Nothing in a tab tells one on the relay from another. The log does: each such tab
+  writes "runs behind the relay" when it opens (Console, subsystem
+  `com.secfolder.Hangar`, category `Terminal`). So does the Window menu: "Reattach Tab"
+  is greyed out unless the selected tab is on the relay (X-48).
 - "Ask" means: run `printf '<question>'; sleep 1; cat -v`, press Return after a second,
   then ⌃D. The line `cat -v` prints then is what a program got back from the terminal,
   with `^[` for Escape. The same text one line above is the terminal's echo of it. An
@@ -719,6 +720,56 @@ Before you start:
 | X-45 | Run `sh -c 'seq -f %.0f 1 3000000; echo LAST'`. Then press ⌘T and run `exec sh -c 'seq -f %.0f 1 3000000; echo LAST'` in the new tab. Check the shell count afterwards. | In the first tab `3000000` and `LAST` are the last lines above the prompt. The second tab closes by itself when the output is through, the app keeps running, and the shell count is down by one. |
 | X-46 | Run `printf '\xc3\e[5n\xa9\n'`, in a tab on the relay and in one without.              | Both tabs show the same, and neither shows an `é`: the question that was answered in between does not join the two halves of the character. The `0n` on the next prompt is the answer. |
 | X-47 | Add `metal-renderer = true` beside the relay line and launch. In a tab on the relay run `ls -la` and `top`, select text, resize the window, press ⌘T and switch between the tabs, and ask `\e[c`. Then remove the `metal-renderer` line and press ⇧⌘,. | As in C-6: the terminal draws with Metal, with the same font, colours, cursor and selection, also in the new tab, and nothing goes blank. The question gets one answer. Without the line the terminals draw with Core Graphics again, and still take typing. |
+
+### Reattach and Detach
+
+A tab on the relay can lose its terminal view and get a fresh one (#78), because the
+headless terminal holds everything the view shows. "Reattach Tab" in the Window menu
+replaces the selected tab's view with a new one, painted from the headless terminal.
+"Detach Tab" leaves the tab without a view until it is reattached, while its shell runs
+on. This is what attaching to a session after a quit will do, tried inside one launch.
+
+Before you start:
+
+- Both commands are in the Window menu, after "Select Last Tab", and have no keys. To
+  give them keys for these cases, add `keybind = cmd+shift+r=reattach_tab` and
+  `keybind = cmd+shift+d=detach_tab` to the config.
+- "Reattach" and "Detach" mean: choose the command, with the tab selected.
+- Every Reattach writes one line to the log (category `Terminal`): "The repaint matches
+  the headless terminal", with the size of the paint and the time the view took to read
+  it, or "The repaint differs from the headless terminal in", with what differs: the
+  scrollback and the screen, the screen of the full-screen program, the cursor, the
+  modes, the colors. A line that says "differs" is a failure of the case, whatever the
+  screen looks like.
+- "As before" means: as on a screenshot taken right before the Reattach.
+
+| ID   | Steps                                                                                   | Expected                                                                                   |
+|------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| X-48 | Launch without the setting and open the Window menu. Add the line, press ⇧⌘, and open the menu again. Press ⌘T and open it in the new tab, then select the first tab and open it. Remove the line, press ⇧⌘, and open it. Close the second tab and open it. | Without the setting the menu has neither command. With it, both are there after "Select Last Tab": greyed out in the first tab, which was opened before the setting, and both available in the second. They stay after the line is removed, for as long as the second tab is open, and are gone once it is closed. |
+| X-49 | Run `ls -G /`, the `printf` line of X-3 and `seq 1 200`. Type `echo half` and do not press Return. Reattach. Then type ` done` and press Return, without clicking first, scroll up to the top, and run `stty size` before and after another Reattach. | The screen is as before: the colours, the wide characters and the emoji, the cursor behind `half`. The log says the repaint matches. The typing goes into the terminal, and `half done` is printed. The scrollback holds the same lines as before, up to the same first one. `stty size` prints the same both times. |
+| X-50 | Run `seq 1 500 \| less` and press Space twice. Reattach. Scroll with the keys and the wheel, then press `q`. | The same page of `less` as before, and it still scrolls. After `q` the screen from before `less` is back, with the prompt under the command, and the scrollback above it. |
+| X-51 | Run `vim -u NONE -N`. Enter `:set mouse=a number`, `:let &t_SI="\e[6 q"` and `:let &t_EI="\e[2 q"`. Press `i`, type three lines, and Reattach while still inserting. Type on, press Esc, click on the first line, then enter `:q!`. | The same text and line numbers as before, and the cursor is still a bar. The typing is inserted where the cursor was. After Esc the cursor is a block again. The click moves the cursor to the first line. After `:q!` the screen from before is back, and the cursor has the shape it had before `vim`. |
+| X-52 | Run `claude`, give it a prompt and wait for the answer. Type a line and press ⇧↩ and a second line, without sending. Reattach. Then repeat X-18: another ⇧↩, a paste of a few lines, the wheel, Esc, and a prompt that is sent. | The conversation, the input box with its two lines, the tab's dot, the Claude logo on the workspace and the tab's title are as before. ⇧↩ makes a new line and does not send, the paste arrives whole, the wheel scrolls the conversation, Esc does what it did before, and the prompt gets its answer. |
+| X-53 | Run `printf '\e[?2004h\e[?1000h\e[?1006h\e[?1h\e[>1u'; cat -v`. Paste a word, click in the terminal, press ↑ and press Esc. Reattach, and do the four again. Then press ⌃C and run `printf '\e[?2004l\e[?1000l\e[?1006l\e[?1l\e[<u'`. | Both times the same: the word between `^[[200~` and `^[[201~`, the click as `^[[<0;…M` and `^[[<0;…m`, ↑ as `^[OA`, and Esc as `^[[27u`. The terminal still knows after the Reattach how the program wants to be typed to. |
+| X-54 | Run `sh -c 'seq -f %.0f 1 3000000; echo LAST'` and Reattach three times while it prints. When it has ended, scroll up through the scrollback. | The numbers go on after each Reattach, and the window stays responsive. In the end `3000000` and `LAST` are the last lines above the prompt, and the lines above them count up by one, with none twice and none missing. The log has a line for each Reattach. |
+| X-55 | At a prompt, Reattach ten times in a row. Then type `echo still here` and press Return. Check the shell count, and Hangar's memory in Activity Monitor before and after. | Ten lines in the log, each saying the repaint matches. The text is typed and printed. The shell count is what it was, and the memory has not grown by more than a few megabytes. |
+| X-56 | With two tabs, run `sleep 5; printf '\e]2;MT title\a'; sleep 5` in one and Detach at once. Then run `claude` in the other tab, give it a slow task, Detach, and select the first tab. | The tab's area reads "Detached. Reattach Tab shows it again." on the terminal's background. The tab strip stays, with the tab selected. Five seconds later the tab and the window are called "MT title". Claude's tab keeps its blue dot while it works, and gets the green dot and its sound when it is done, as in A-12: the session tells, without a view. |
+| X-57 | Run `sleep 4; printf '\e[c\e]11;?\a\e[6n\e_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\e\\\e[?2048h\e[?2048l\eZ'; sleep 4; cat -v`. Detach within the first four seconds, Reattach ten seconds later, press Return and ⌃D. | Six answers, each once: `^[[?65;…c`, `^[]11;rgb:…^[\`, a cursor position `^[[…R`, `^[_Gi=31;OK^[\`, a size report `^[[48;…t`, and `^[[?65;…c` a second time, for `\eZ`. Without a view the headless terminal gives all of them. |
+| X-58 | Run `sleep 3; seq 1 50; echo fifty`, Detach within three seconds, wait five, Reattach. Then run `sh -c 'seq -f %.0f 1 3000000; echo LAST'`, Detach while it prints, wait half a minute, Reattach. | The fifty numbers and `fifty` are there, with the prompt under them. After the second Reattach `3000000` and `LAST` are the last lines above the prompt: a shell that prints into a tab without a view is not held back. |
+| X-59 | With two tabs, run `sleep 300` in one and Detach. Press ⌘W, and click "Cancel". Press ⌘Q, and click "Quit". Check `pgrep -l sleep` and the shell count. | Both alerts name `sleep`, as in K-2 and K-19. After "Cancel" the tab is still there, detached. After "Quit" no `sleep` and no shell of the app is left. |
+| X-60 | With two tabs, run `sleep 3; exit` in one and Detach at once. | Three seconds later the tab closes, and the other tab has the keyboard, as in S-5. |
+| X-61 | With two workspaces, Detach a tab that runs `top`. Select another tab and come back, select the other workspace and come back. On macOS 27, drag the tab to the other workspace's row, select that workspace and the tab, and Reattach. | The tab reads "Detached" each time it is selected, and the other tabs show their terminals. After the drag it is the last tab of the other workspace, still detached, and "Reattach Tab" is available there. After the Reattach `top` is on screen, still updating. |
+| X-62 | Run `seq 1 100`, press ⌘F and type `5`. Detach, and open the Edit menu's Find submenu. Press ⌘K. Reattach, and press ⌘F. | The find bar closes with the Detach, and "Find…" and "Use Selection for Find" are greyed out while the tab is detached. After the Reattach the screen and the scrollback are empty but for the prompt at the top: ⌘K reached the tab without a view. ⌘F opens an empty find bar. |
+| X-63 | Run `seq 1 100` and a command that prints a line longer than the window is wide. Detach, make the window narrower and less tall, Reattach, and run `stty size`. | The terminal fills the window, with the long line wrapped at the new width. `stty size` prints the rows and columns of the window as it is now. |
+| X-64 | Run `printf '\e]11;#ffd0d0\a'`. Reattach, and ask `\e]11;?\a`. Then Detach, switch the system between light and dark appearance, with a theme for each or with no theme, and Reattach. | After the first Reattach the terminal is still pink, and the answer is `rgb:ffff/d0d0/d0d0`: a colour a program set comes over. After the second the terminal has the colours of the new appearance, as in C-1, and the pink is gone. |
+| X-65 | Add `metal-renderer = true` and launch. Repeat X-49 and X-56. | As in those cases: the fresh view draws with Metal, with the same font, colours and cursor, nothing goes blank, and the note of a detached tab shows. |
+| X-66 | Press ⌘F and type a letter. Reattach, and type `ls`. Press ⌘F again, Detach, type `x`, Reattach, and type `pwd`. | The find bar closes with the Reattach, and `ls` goes into the terminal. With the Detach the bar closes too, and `x` goes nowhere: it is not typed into the shell. After the Reattach `pwd` goes into the terminal, without a click. |
+| X-67 | In two tabs on the relay, run `python3 -c "print('x' * 300)"` and `printf '%*s日本語\n' $(( $(tput cols) - 3 )) ''`. Reattach one of them. Then make the window narrower, and wider again. | Both tabs show the same at every width: the long line is one line that wraps at the window's edge, and no wide character is cut or doubled. |
+| X-68 | Run `tput civis; printf '\e[3;10r\e[3;1H'; sleep 5; seq 1 30; sleep 5; printf '\e[r'; tput cnorm`, and Reattach within the first five seconds. | No cursor shows during either sleep. The numbers scroll in lines 3 to 10 only: the two lines above and everything below line 10 stay as they were. After the command the cursor is back. |
+| X-69 | Detach a tab, quit with ⌘Q and launch. | The tab comes back with a terminal and a fresh shell, like every other tab: that a tab was detached is not kept. |
+| X-70 | Remove the relay line and do a fresh launch. Open the Window menu, and repeat X-42. | The menu has neither command. Everything else is as in X-42: no relay line in the log, and tabs as they were before the setting existed. |
+| X-71 | Run `printf '\e[?1004h\e[?2048h'; cat -v` and Reattach. Then press ⌃C and run `printf '\e[?1004l\e[?2048l'`. | At the start `^[[I` and a size report `^[[48;…t`. With the Reattach `^[[O`, one size report with the same size, and `^[[I`: the view that went lost the keyboard, and the fresh one has it. Nothing else is sent. |
+| X-72 | Run `python3 -c "print('x' * 300)"`, then `vim`. Make the window wider, Reattach, and enter `:q`. Do the same in a second tab without the Reattach. | `vim` fills the wider window after the Reattach. After `:q` both tabs show the same: the long line wraps at the new width. The log line of this Reattach says the repaint matches. |
 
 ## Scratch folder
 
@@ -840,6 +891,18 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
   then for its device attributes gets the two answers in the wrong order, and takes it
   that images do not work. The headless terminal answers the second at once, and the
   window's terminal the first a moment later.
+- A tab that is detached has no window to act in. What a program does there to the
+  window is lost: a copy to the clipboard with OSC 52, the bell, a notification. Its
+  output, its title and what it reports about itself are not: the headless terminal
+  keeps them.
+- A Reattach carries over what SwiftTerm lets be read of a terminal, and loses the rest
+  (`docs/server-research.md`, section 12.3). Lost are: images and links a program drew,
+  the marks of shell integration, a character set a program switched to and its tab
+  stops, the place the view was scrolled to, its selection and its find bar. Of the
+  screen behind a full-screen program, the margins and the pen its cursor was saved with
+  are lost too, and so are the kitty keyboard flags of the screen that is not shown and
+  the ones a program pushed below the ones in force. A sequence the shell is in the
+  middle of printing at that moment, such as an image, is cut short.
 - A program cannot choose the pointer with OSC 22, as it can in Ghostty. The pointer is an
   arrow while the program reads the mouse and the I-beam otherwise.
 - Trackpad scrolling matches Ghostty on a Retina display. On a display that is not
@@ -882,3 +945,4 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 | 2026-11-30 | S-17 | not run | — | Could not be run in the VM while fixing #67. With SIP off, macOS refuses to prompt for an app Apple did not sign: its log says "CS_PLATFORM_BINARY set but not AppleSigned; prompt policy is Deny", and a program asking for the microphone in a tab is denied without a prompt, before and after the fix. Checked instead in the built apps: Debug and Release both have the usage text in Info.plist and `com.apple.security.device.audio-input` in their signature, and Release has the hardened runtime. To be run on a real Mac. |
 | 2026-12-02 | Relay (experimental): X-1, X-7, X-8, X-42, in part | 4 of 4 | none | Run by Claude in the VM, scratch scheme, while doing #77, as a smoke check and not case by case. X-1: prompt, typing and `ls -G` colours, one shell, the log line. X-7 and X-8 in one question: five answers, each once, with `rgb:ffff/ffff/ffff` for the white background. X-42: without the line, a prompt, typing, one answer to `\e[c` and no log line. Before the cases were written, also seen once: `stty size` followed a resize (22 92, then 18 67), `exit` closed a second tab, and ⌘W on `sleep 300` named `sleep` and "Close" left no shell. Everything else in the section was not run. |
 | 2026-12-02 | Relay (experimental), after the review: X-1, X-5, X-7, X-8, X-24, X-42, X-44, X-45, in part | 8 of 8 | none | Run by Claude in the VM, scratch scheme, as a smoke check after the session side was split off (#77), not case by case. With the setting on: prompt, typing, `ls -G` colours, the log line; DA1, the background, the cursor position, the image query and `\e[5\x18n` in one question, five answers, each once; `stty size` after a resize (20 74); `sh -c 'seq 1 3000000; echo LAST'` showed `LAST` after 19 s; the `exec` form closed its tab and left the app running with one shell; ⌘W on `sleep 300` named `sleep`, and "Close" left no shell and no `sleep`. With the setting off: prompt, typing, one answer each to `\e[c` and `\e[5\x18n`, "MT title" on the tab, `exit` closed a second tab, the same `seq` took 7.4 s, and ⌘W on `sleep 300` with "Close" left no shell and no `sleep`. X-43 and X-46 were not run. |
+| 2026-12-02 | Relay, Reattach and Detach: X-48, X-49, X-56, X-58, X-64, X-65, X-71, in part | 7 of 7 | none | Run by Claude in the VM, scratch scheme, while doing #78: one short try for each thing only the running app could settle, not case by case, with keys given to the two commands in the config. X-49: after a coloured listing the screen was the same before and after a Reattach, typing went on without a click, `stty size` stayed at 28 92, and the log said the repaint matched (7.5 KB, read in 2 ms; with 528 full lines of scrollback 61 KB, 4 ms). X-56 and X-58: the note showed, a title set during a `sleep` reached the tab, and what was printed meanwhile was there after the Reattach. X-64, first half: a background set with `OSC 11` and a palette entry set with `OSC 4` survived a Reattach, after a fix: the view restyled itself when it landed in the window. X-65: with `metal-renderer = true` the fresh view drew, with its cursor. X-71: `^[[O`, one size report, `^[[I`. X-48: the two items came and went with the setting on ⇧⌘, and were greyed out in a tab opened before it. Everything else in the section was not run. |

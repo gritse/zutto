@@ -8,6 +8,7 @@ How Hangar could move its shells into a server process: one that keeps running w
 - **Extended on 2026-11-28** with §9–§12: cheaper paths than the full server, what a tmux test showed, dtach, and the server's language. The goal agreed then: **remote Claude sessions that survive closing Hangar.**
 - **Changed on 2026-12-02:** the server is built in steps, starting inside the app ("The plan in steps"). "The plan in short" and the decisions below describe where the steps could end, not what is built first.
 - **Extended on 2026-12-02** with §12.2, after step 1 was built (#77): which questions the headless terminal answers. That table was run, in Hangar's unit tests and in the app.
+- **Extended on 2026-12-03** with §12.3, after the repaint was built (#78): what the first paint is made of, and what it loses. Its table was run in unit tests on real `Terminal`s, with streams made at random and with what four real programs printed. §3.3 and §5.1 were corrected from it.
 - **The tmux findings in §10 were tested** locally in Hangar and on throwaway tmux servers (tmux 3.8, Claude Code 2.1.332). Nothing else in this file was run.
 - **Nothing was built or run**: not the herdr projects, not SwiftTerm, not Hangar. The three herdr repos were cloned and only read. Points that depend on running code are marked **Check first**.
 - **Of herdr-core, only the parts about viewers, the holder, queries, resume and machines were read.** Its CLI, templates and agent messaging were not.
@@ -164,13 +165,15 @@ README: after a reboot or core crash, kept panes come back in their last folders
 
 ### 3.3 First paint and flow control
 
-- **Paint** (`viewers.rs:496`, `ghostty-vt` `paint()`):
+- **Paint** (`viewers.rs` 497–520 and `ghostty-vt/src/lib.rs` 707–753 at `d214843`):
   1. `CAN` (0x18), because the viewer's parser may be mid-sequence
-  2. up to `history` scrollback lines
-  3. the screen with modes, cursor and title
-  4. win32-input-mode state
-  5. status records
-  6. any escape sequence the core has only half received
+  2. a soft reset, and every mouse, focus, paste and key mode turned off, so that a viewer that missed an "off" ends up with the screen's own modes
+  3. up to `history` scrollback lines
+  4. the screen with modes, cursor and title. With a full-screen program, the primary screen behind it first: the formatter shows only the active screen, so the core restores a snapshot of the terminal, leaves the alternate screen in the copy, and paints that
+  5. win32-input-mode state
+  6. status records
+  7. any escape sequence the core has only half received
+- **For SwiftTerm, `CAN` is not enough** (§12.2), and the half sequence cannot be read. Hangar's paint starts with `SUB` and `ESC \` and cuts the sequence short on both sides (§12.3).
 - **Credit:** a stream starts with 256 KiB of credit, and the viewer returns credit for what it consumed. A viewer more than 4 MiB behind gets a fresh paint instead of the backlog. A stalled stream never blocks channel 0 or other streams.
 - **Snapshots:** the emulator can save a full binary snapshot, including a half-received escape sequence (`snapshot()`), and restore it (`restore()`). That's what core restarts use.
 
@@ -242,14 +245,17 @@ With the server stripping answered queries (§3.2), few replies are left on the 
 2. Under the lock that the output path also takes, the server resizes, builds the paint and adds the viewer. The paint covers bytes up to N, and the stream starts at N+1.
 3. The app feeds the paint, then the stream.
 
-The paint, as herdr-core builds it:
-1. `CAN`
-2. `ansiRepresentation()` of scrollback and screen
-3. the cursor position
-4. sequences that restore the modes from `TerminalInputStateSnapshot`
-5. title and status
+The paint, as Hangar builds it (#78, §12.3):
+1. `SUB` and `ESC \`, not `CAN`: `CAN` does not take SwiftTerm's parser out of a `CSI` (§12.2), and `SUB` alone does not make it drop half a character
+2. `ansiRepresentation()` of the normal buffer, scrollback and screen
+3. with a full-screen program, the switch to the alternate screen and `ansiRepresentation()` of that buffer: one call covers one buffer
+4. the colours, the saved cursor, the margins, the cursor and the pen
+5. the modes, which the headless terminal is asked for with DECRQM: `TerminalInputStateSnapshot` has seven of them, and not how the mouse is reported
+6. title, directory and status
 
-**Check first:** whether SwiftTerm resets its parser on `CAN` (it does not, in a `CSI`: §12.2), and what `ansiRepresentation()` leaves out that the paint must add (inline images, margins, the alternate buffer's contents).
+Step 2 above became "between two inputs of the relay's actor" in place of a lock, and the paint is built at the size the headless terminal has: the window sends its size as it does at any other time.
+
+**Checked:** what `ansiRepresentation()` leaves out and the paint adds, and what stays lost, is the table in §12.3.
 
 ### 5.2 While attached
 
@@ -482,3 +488,84 @@ What follows from it:
 - **A test compares the relay with one terminal** (`RelayDifferentialTests`): streams made at random of the bytes sequences are made of, cut at random places, go through the relay, and a terminal that reads what the relay hands on has to end up where a terminal that read the whole stream is, with the same answers given. It holds for 12 000 runs. It found the two points above, and three places where SwiftTerm reads the same bytes differently depending on where a read ends, relay or not: after `ESC c`, the rest of the same read is read another way (`EscapeSequenceParser.swift` 1697); a byte from 0x80 on that is no part of a character; and `DEL`. The test leaves those out.
 - **Not covered:** an `OSC` that asks and sets in one sequence (`\e]10;?;#000000\a`), which is kept from the window whole, with its setting.
 - **8-bit controls are no questions.** Between sequences SwiftTerm prints `0x9B` as text and does not take it for `CSI`, so `0x9B c` gets no answer from either terminal, with or without the relay. Inside a sequence an 8-bit control does start or end one, and the splitter hands such a sequence on as it is.
+
+### 12.3 The first paint (#78)
+
+Found on 2026-12-03 with Reattach and Detach built in process, SwiftTerm at `6d86d9f`. A tab on the relay can lose its window's terminal and get a fresh one, painted from the headless terminal: what attaching after a quit will do (step 3), tried inside one launch. `RelayPainter` builds the paint, `RelayPaintTests` holds one test for each part of it, and two more suites compare terminals after a paint (below). `\e` is `ESC`, `\a` is `BEL`.
+
+**The paint, in the order a terminal reads it:**
+
+1. `SUB`, `\e\\`. The headless terminal is given the same three bytes first, so both parsers are between sequences at the same place in the output.
+2. The normal buffer, scrollback and screen: `contentSnapshot(region: .all, buffer: .normal)`, rebuilt without its colours, as `ansiRepresentation()`.
+3. With a full-screen program: `CUP` to the normal buffer's cursor, `\e[?1049h` (which saves that cursor, as a program that enters does), `\e[H`, and the alternate buffer the same way.
+4. The colours: `OSC 10`, `OSC 11`, the 256 entries of `OSC 4`, and `OSC 12` when a program set a cursor colour.
+5. The saved cursor of the screen that is shown, when one was saved: `CUP`, its pen, `\e7`.
+6. The margins of that screen: `\e[t;br`, and `\e[?69h` with `\e[l;rs`.
+7. The cursor: `CUP`, the last cell again when the cursor waits to wrap, and the pen.
+8. The modes that differ from a new terminal's, the kitty keyboard flags (`\e[>flags u`) and the cursor's shape (`\e[n q`).
+9. `OSC 2` with the title, `OSC 7` with the shell's directory, and one `OSC 7501` for each status record, oldest first.
+
+**Why in this order:**
+
+- **The rows come first** because `ansiRepresentation()` writes them for a terminal that wraps, has no margins, and neither inserts nor counts from a margin.
+- **The colours come after the rows**, where `ansiRepresentation()` would put them first. They are written by the painter, in the same form, because of the next point.
+- **A paint can have two steps, each with a size.** SwiftTerm leaves the normal buffer at its old size while a full-screen program has the terminal, and resizes it when the program leaves (`Terminal.swift` 1399–1414, 1449–1458). `ansiRepresentation()` writes rows for a terminal of the buffer's own width, so after a resize under `vim` the screen behind it cannot be painted into a terminal of the new size: its wrapped lines come out on top of each other. The paint then has a step at the old size, with the normal buffer, and one at the new size, with the rest. SwiftTerm's view resets its terminal when it is given a size (`AppleTerminalView.swift` 5410), colours included, so everything but the rows is in the last step.
+- **The cursor comes before the modes.** With origin mode a place counts from the margins and cannot be outside them, but the cursor can be: SwiftTerm does not move it when the mode is set (`Terminal.swift` 7387–7389), and a line feed takes it out of the region. Placed first, with rows counting from the top, it stays. `DECSTBM` does move the cursor, so the margins come before it.
+- **A mode is set only where it differs from a terminal that was just made**, which is asked the same once. An explicit `\e[?12l` would take the person's cursor blink away, and `\e[?1000l` after `\e[?1002h` turns the mouse off again. The same holds for the cursor's shape.
+
+**What the paint carries, and what it loses.** "Read from" is the public API at `6d86d9f`.
+
+| State | Read from | In the paint | A fork patch would need |
+|-------|-----------|--------------|--------------------------|
+| Scrollback and screen: text, colours, styles, wide characters, wrapped lines | `contentSnapshot` of `.normal`, `ansiRepresentation()` | yes | |
+| The screen of a full-screen program | `contentSnapshot` of `.alt` | yes | |
+| Which screen is shown | `inputState.isAlternateBuffer` | yes | |
+| The old size of the screen behind a full-screen program | the snapshot's `dimensions` | yes, as a step of its own | |
+| Default colours and the palette, as programs set them | the snapshot's `foregroundColor`, `backgroundColor`, `palette` | yes | |
+| The cursor's colour | `Terminal.cursorColor` | yes, when a program set one | |
+| The cursor's place | `buffer.x`, `buffer.y` | yes | |
+| A cursor that waits to wrap | nothing: `Buffer.pendingWrap` is internal (`Buffer.swift` 385), and the column is the last one either way | guessed: in the last column on a cell that was written, the cell is written again | the flag, public |
+| The pen | `currentAttribute` | yes, but for the protection of `DECSCA` | |
+| The saved cursor of the screen that is shown: place and pen | `buffer.savedX`, `savedY`, `savedAttr` | yes | |
+| What else `DECSC` saves: origin mode, character set, protection, the wrap that waits | nothing | no | the four fields, public |
+| The saved cursor of the screen that is not shown | nothing: only the active buffer is public | the place, when the program entered with 1049: it is that buffer's cursor. The pen, no | both buffers, public |
+| Scroll region and left and right margins of the screen that is shown | `buffer.scrollTop`, `scrollBottom`, `marginLeft`, `marginRight` | yes | |
+| The margins of the screen that is not shown | nothing | no | both buffers, public |
+| Modes 1, 5, 6, 7, 9, 12, 25, 45, 66, 67, 69, 95, 1000, 1002, 1003, 1004, 1005, 1006, 1007, 1015, 1016, 1045, 2004, 2031, 2033, 2048, and ANSI 4 and 20 | DECRQM, asked of the headless terminal | yes, where they differ from a new terminal | |
+| The modes of a program that set the level to VT100 or VT200 | DECRQM is not answered then (`Terminal.swift` 6281–6284) | no. From the source, not run | the modes as a value |
+| Mode 2026, synchronized output | DECRQM | left out: a fresh terminal would show nothing until the program ends its frame. A paint taken inside a frame shows half of it until the next | |
+| Mode 5522, kitty paste events | not asked | no | |
+| The kitty keyboard flags in force on the screen that is shown | `\e[?u` | yes, pushed once, so a program's pop leaves none | |
+| The flags a program pushed below those, and the flags of the screen that is not shown | nothing: the stacks are private (`Terminal.swift` 662–673) | no | the two stacks |
+| The cursor's shape | DECRQSS ` q` | yes, when it differs from a new terminal's. A program that set the very default is taken not to have set one | |
+| The title | the terminal's delegate | yes | |
+| The stack of titles, `\e[22t` and `\e[23t` | nothing | no. `vim` puts the title back when it ends, and a terminal painted after it saved one has none to put back. The app takes titles from the headless terminal, so nothing shows | |
+| The shell's directory, `OSC 7` | `hostCurrentDirectory` | yes | |
+| What programs report, `OSC 7501` | `programStatusRecords` | yes | |
+| Character sets (`\e(0`) and the shift between them | nothing | no | `charset` and the four sets |
+| Tab stops | nothing | no | `tabStops` |
+| Images (kitty, sixel, iTerm), `OSC 8` links | not in a content snapshot | no | a snapshot with them |
+| The marks of `OSC 133`, pointer shapes (`OSC 22`), progress (`OSC 9;4`) | nothing | no | |
+| The view's own: where it is scrolled to, the selection, a search | the view | no. The find bar closes | |
+| A sequence the shell is in the middle of printing | nothing: SwiftTerm does not hand out a half sequence, as herdr-core's emulator does | cut short on both sides. A sequence the splitter still holds back was read by neither terminal, and goes on whole | the parser's pending bytes |
+| A character whose bytes two reads share | nothing | dropped on both sides, by the `\e` | |
+| A character that joins the one before the paint: a skin tone, or a joiner and what follows it | nothing | it joins in the headless terminal and stands alone in the painted one, so the two differ in that cell. A combining accent and a variation selector come out the same in both | a way to tell a terminal that its last character goes on |
+
+**What was measured:**
+
+- **Streams made at random** (`RelayPaintDifferentialTests`): 250 parts each, of text, wide characters, long lines, the pen in 16, 256 and true colours, cursor moves, erasing, inserting and deleting, the scroll region, origin mode, modes, the cursor's shape, colours, title, directory, status reports, the alternate screen, the kitty keyboard flags and the saved cursor. Each is cut at a random part. One terminal reads the first half and is painted into a fresh one, both read the second half, and both have to end where a terminal is that read everything and was never painted: the same rows on both screens, cursor, input state, colours, title, directory and status, and the same answers to DECRQM for every mode, DECRQSS for `r`, `s`, `m` and ` q`, `\e[?u` and `\e[6n`. It holds for the 150 streams the suite keeps, and held for 300 while it was written.
+- **What it found**, each now either in the paint or kept out of the streams with a comment: the pen that `\e[?1049h` saves with the cursor behind a full-screen program; the kitty flags of the screen that is not shown; the origin mode a cursor was saved with; and a cursor outside the margins with origin mode set, which is why the cursor is placed before the modes.
+- **Four real programs** (`RelayPaintRecordedTests`, `RecordedStreams`): what zsh with a coloured prompt, `less`, `vim -u NONE -N` and Claude Code 2.1.309 on its first screen printed, recorded on a pty of 80 by 24 cells, goes through a `RelayScreen`. At 47 places spread evenly over each recording, also inside sequences and characters, a fresh terminal is painted. It is where the headless terminal is right after the paint, by all of the above, and still after both read on to the next place. The one difference is `vim`'s title stack, as in the table.
+- **In the app**, in the VM, a debug build: at a prompt after a coloured listing the log said the repaint matched (7.5 KB, read by the view in 2 ms). With a full scrollback of 528 coloured lines of 90 characters it matched too (61 KB, 4 ms). The 256 palette entries are 6.8 KB of every paint. `less`, `vim` and Claude Code in the app are the manual cases X-50 to X-52.
+- **The in-app check** is a fingerprint, `ScreenFingerprint`: FNV-1a hashes of each screen's `ansiRepresentation()`, the cursor, the colours and the `TerminalInputStateSnapshot`, taken of the headless terminal when the paint is built and of the view right after it read the paint. A view's terminal is not public, so this is all of it that can be compared there. The log says "The repaint matches the headless terminal", or what differs.
+
+**What else follows from it:**
+
+- **The paint is built between two inputs of the relay's actor.** An attach is one input and the paint one output, so the paint covers every input before it and none after, without a lock (§5.1). The window's side changes its view where the paint comes in the stream, not when the person asks: until then the old view is fed, and it has shown everything the paint covers.
+- **A view answers a hop to the main queue after it is fed** (`AppleTerminalView.swift` 2139–2155). So the view that goes keeps its way to the shell: its last answers are still on their way when it is let go of.
+- **Two sequences in the paint make the fresh view send at once:** `\e[?1004h` and `\e[?2048h`. Seen in the app with `cat -v`: at a Reattach a program that had both turned on got `\e[O`, one size report with the size it knew, and `\e[I`.
+- **AppKit tells a view that its appearance changed when it lands in a window**, also when the window looks as the view did. `RelayedTerminalView` restyled itself then, and told the session the colours, which takes back what a program set: a background set with `OSC 11` was in the paint and gone a moment later. It now restyles only under another appearance. Seen in the app: the colour stays, and `OSC 11 ; ?` answers it.
+- **While a tab has no window's terminal, the headless terminal sends every answer it makes** (`RelayScreen.hasWindow`), which covers the last six rows of §12.2's table, and counts as not looked at, so a program that turns focus reports on is told `\e[O`. What the app shows itself is still never answered.
+- **Title, status and whether a full-screen program has the terminal are told by the session side**, attached or not, after the input they came from (`RelayOutput`), as herdr-core's holder does (`viewers.rs` 180–234 at `d214843`). The view reads the same bytes and reports nothing. Several titles in one read give one report, the last.
+- **For the protocol (#58):** an app that starts fresh knows nothing of a session, so an attach has to bring the title, the status records and the full-screen flag with the paint: in process they are only sent when they change, and the window's side remembers them. A paint is a list of steps, each a size and bytes, because of the resize under a full-screen program. `TerminalProgramStatus` has no public initialiser, so the status records need a form of their own on the wire.
+- **A fork patch would shrink the table.** Most of what is lost is state SwiftTerm has and does not hand out: the wrap that waits, both buffers with their margins and saved cursors, the kitty stacks, the character sets, the tab stops. A snapshot that carries them, and a way to restore one, would replace the paint's guesses (#76 touches the same fork).
