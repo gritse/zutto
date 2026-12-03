@@ -17,9 +17,14 @@ nonisolated enum RelayOutput: Equatable, Sendable {
     /// While the tab has no window's terminal it comes with nothing to show, and
     /// still says that the shell printed, and how much.
     ///
-    /// - Parameter read: How many bytes the shell printed for it. The window gives
-    ///   that number back once it has shown them, which is what holds back a shell
-    ///   that prints faster than the window shows.
+    /// - Parameter read: How many bytes the shell printed for it. That many are to
+    ///   be given back once the window has shown the output, which is what holds
+    ///   back a shell that prints faster than the window shows.
+    ///
+    ///   The number does not travel over the session protocol. A window on the other
+    ///   end is told the count of the bytes it got, and gives those back. What the
+    ///   shell printed beyond them, the session's end gives back itself
+    ///   (`SessionServer`): nobody else will.
     case shellPrinted([UInt8], read: Int)
 
     /// What the app itself has to show in the terminal.

@@ -10,9 +10,9 @@ import SwiftTerm
 /// the tab is open. Ending the session ends all of it.
 ///
 /// The shell runs in one of two ways, which is decided when the tab opens: the terminal
-/// view runs it itself, or, with `experimental-relay`, the session holds it and its
-/// output passes a headless terminal on the way to the view. What differs between them
-/// is behind `TabShell`.
+/// view runs it itself, or, with `experimental-relay`, a session holds it, which the
+/// window speaks the session protocol to, and its output passes a headless terminal on
+/// the way to the view. What differs between them is behind `TabShell`.
 ///
 /// What the shell and the terminal tell is in `TerminalSession+Reports.swift`, what is
 /// asked of the running shell in `TerminalSession+Shell.swift`, and what is done to the
@@ -66,7 +66,7 @@ final class TerminalSession {
         // the state whether the tab is on the relay (`addTab`).
         if config.usesRelay {
             let terminal = RelayedTerminalView(frame: .zero)
-            let relayed = RelayedShell(terminal: terminal)
+            let relayed = RelayedShell(terminal: terminal, session: SessionClient.inApp())
 
             direct = nil
             self.relayed = relayed

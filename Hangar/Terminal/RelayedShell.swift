@@ -76,8 +76,9 @@ final class RelayedShell: TabShell {
     /// Whether a full-screen program has the terminal, as the session last told it.
     var isAlternateScreen = false
 
-    /// - Parameter session: The session side. A test hands in a fake.
-    init(terminal: RelayedTerminalView, session: any ShellRelaying = RelaySession()) {
+    /// - Parameter session: The session side: in the app a client that speaks the
+    ///   session protocol to it, and in a test a fake.
+    init(terminal: RelayedTerminalView, session: any ShellRelaying) {
         self.terminal = terminal
         self.session = session
 

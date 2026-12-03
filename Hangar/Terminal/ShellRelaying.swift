@@ -7,21 +7,29 @@
 /// shell on a pty, and the headless terminal its output goes through.
 ///
 /// Everything here is something one side tells the other, and nothing here is a view, a
-/// pty or a terminal. That is what lets the session side be a process of its own
-/// (issue 59): what is a call here is then a message to that process, and `outputs` is
-/// what it sends back.
+/// pty or a terminal. So the session side can be anywhere: a tab's is reached through
+/// `SessionClient`, which makes of each call a message of the session protocol, and of
+/// what comes back `outputs`. Where that session runs, inside the app or in a process
+/// of its own (issue 59), is the client's to know.
 ///
-/// It is called on the main actor, like everything on the side with the window. What
-/// the session side does with a call happens elsewhere: `RelaySession`, the one inside
-/// the app, works on SwiftTerm's threads and in an actor of its own.
+/// It is called on the main actor, like everything on the side with the window, and no
+/// call waits. What the session side does with a call happens elsewhere.
 protocol ShellRelaying: AnyObject {
     /// What the window gets, in the order it happened. One reader takes it.
     var outputs: AsyncStream<RelayOutput> { get }
 
-    /// Whether the shell was started and has not ended.
+    /// Whether the shell was started and has not ended, as far as the session has
+    /// said: see `processes`.
     var isRunning: Bool { get }
 
     /// What the shell is to the system, or `nil` while it is not running.
+    ///
+    /// A session that is spoken to over the protocol is not asked: this is what it
+    /// said last. It says so when the shell started, with each thing the shell
+    /// printed and when it ended, ahead of the output it noticed a change with. So
+    /// once the window has an output, this is no older than that output, and by the
+    /// time the window hears that the shell ended, this is `nil`. A program that
+    /// starts or ends without printing shows here a moment late.
     var processes: ShellProcesses? { get }
 
     /// Starts the shell, on a pty of the size last told with `resize(to:)`.

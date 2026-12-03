@@ -25,6 +25,29 @@ struct RelayedSessionTests {
         #expect(session.shell is RelayedShell)
     }
 
+    /// Every tab on the relay speaks the session protocol to its session, also while
+    /// the session runs inside the app.
+    @Test func sessionOfATabOnTheRelayIsSpokenToThroughTheProtocol() {
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+
+        #expect(session.relayed?.session is SessionClient)
+    }
+
+    /// The session side can still be called as it is, which tests of a relayed shell
+    /// may do: what the app shows comes back the same way.
+    @Test func relayedShellAlsoWorksOnASessionItCallsDirectly() async {
+        let terminal = RelayedTerminalView(frame: .zero)
+        let shell = RelayedShell(terminal: terminal, session: RelaySession())
+        var titles: [String] = []
+
+        shell.onTitle = { titles.append($0) }
+        shell.show("\u{1B}]2;direct\u{07}")
+
+        await waitUntil { !titles.isEmpty }
+
+        #expect(titles == ["direct"])
+    }
+
     @Test func tabOpenedWithoutTheSettingRunsItsShellInTheView() {
         let session = TerminalSession(tab: tabID(1, 1), config: Config())
 
