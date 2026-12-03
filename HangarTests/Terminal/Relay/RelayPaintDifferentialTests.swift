@@ -226,7 +226,7 @@ struct RelayPaintDifferentialTests {
     /// Right after the paint, with nothing read since, the fresh terminal is where the
     /// paint says the headless one was.
     @Test(arguments: 1...40 as ClosedRange<UInt64>)
-    func fingerprintOfThePaintIsTheOneOfThePaintedTerminal(seed: UInt64) {
+    func fingerprintOfThePaintIsTheOneOfThePaintedTerminal(seed: UInt64) throws {
         var numbers = Numbers(state: seed &+ 1000)
         let source = HeadlessTerminal()
 
@@ -235,7 +235,7 @@ struct RelayPaintDifferentialTests {
         let paint = source.paint()
         let fresh = HeadlessTerminal.painted(with: paint)
 
-        #expect(fresh.fingerprint.differences(from: paint.fingerprint).isEmpty, "seed \(seed)")
+        #expect(try fresh.fingerprint.differences(from: #require(paint.fingerprint)).isEmpty, "seed \(seed)")
         #expect(source.fingerprint == paint.fingerprint, "seed \(seed)")
     }
 }

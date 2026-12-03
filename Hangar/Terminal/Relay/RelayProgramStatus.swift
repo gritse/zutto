@@ -11,9 +11,10 @@ import SwiftTerm
 /// A value of the session side's own, and not SwiftTerm's record: that one cannot be
 /// made outside SwiftTerm, so it could not be read from a message once the session side
 /// is a process of its own (issue 58).
-nonisolated struct RelayProgramStatus: Equatable, Sendable {
-    /// What a program says it is doing, by the protocol's own names.
-    enum State: String, Equatable, Sendable {
+nonisolated struct RelayProgramStatus: Equatable, Sendable, Codable {
+    /// What a program says it is doing, by the protocol's own names, which are also
+    /// its names in a message.
+    enum State: String, Equatable, Sendable, Codable {
         case idle, working, done, blocked, error
     }
 
@@ -25,6 +26,11 @@ nonisolated struct RelayProgramStatus: Equatable, Sendable {
 
     /// The name the program gives itself in this record, if it gives one.
     var app: String?
+
+    /// The names in a message, which a renamed property must not change.
+    private enum CodingKeys: String, CodingKey {
+        case id, state, app
+    }
 
     init(id: String, state: State, app: String?) {
         self.id = id

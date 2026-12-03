@@ -13,13 +13,25 @@ import SwiftTerm
 /// colors, and the seven modes of `TerminalInputStateSnapshot`. The numbers are the same
 /// on every machine and in every run, which `Hasher`'s are not.
 nonisolated struct ScreenFingerprint: Equatable, Sendable {
-    /// A part of what a fingerprint covers, which two can differ in.
-    enum Part: String, CaseIterable, Sendable {
-        case screen = "the scrollback and the screen"
-        case alternateScreen = "the screen of the full-screen program"
-        case cursor = "the cursor"
-        case modes = "the modes"
-        case colors = "the colors"
+    /// A part of what a fingerprint covers, which two can differ in. The raw value is
+    /// its name in a message.
+    enum Part: String, CaseIterable, Sendable, Codable {
+        case screen
+        case alternateScreen = "alternate_screen"
+        case cursor
+        case modes
+        case colors
+
+        /// What the part is, in words for the log.
+        var name: String {
+            switch self {
+            case .screen: "the scrollback and the screen"
+            case .alternateScreen: "the screen of the full-screen program"
+            case .cursor: "the cursor"
+            case .modes: "the modes"
+            case .colors: "the colors"
+            }
+        }
     }
 
     /// The scrollback and the screen, with every cell's text and look.

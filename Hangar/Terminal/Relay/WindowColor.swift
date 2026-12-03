@@ -11,10 +11,15 @@ import SwiftTerm
 ///
 /// A value of the session side's own, and not SwiftTerm's `Color`, which is a class
 /// without a way to be written into a message.
-nonisolated struct WindowColor: Equatable, Sendable {
+nonisolated struct WindowColor: Equatable, Sendable, Codable {
     var red: UInt16
     var green: UInt16
     var blue: UInt16
+
+    /// The names in a message, which a renamed property must not change.
+    private enum CodingKeys: String, CodingKey {
+        case red, green, blue
+    }
 
     init(red: UInt16, green: UInt16, blue: UInt16) {
         self.red = red

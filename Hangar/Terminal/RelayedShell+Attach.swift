@@ -140,14 +140,23 @@ extension RelayedShell {
         let bytes = paint.steps.reduce(0) { $0 + $1.bytes.count }
         let milliseconds = Int(took / .milliseconds(1))
 
-        let differences = fingerprint.differences(from: paint.fingerprint).filter { !paint.uncompared.contains($0) }
+        // A session with another build of SwiftTerm sends no fingerprint: its numbers
+        // are not made as this view's are.
+        guard let painted = paint.fingerprint else {
+            Self.logger.notice(
+                "The repaint was not compared with the headless terminal (\(bytes) bytes, read in \(milliseconds) ms)"
+            )
+            return
+        }
+
+        let differences = fingerprint.differences(from: painted).filter { !paint.uncompared.contains($0) }
 
         guard !differences.isEmpty else {
             Self.logger.notice("The repaint matches the headless terminal (\(bytes) bytes, read in \(milliseconds) ms)")
             return
         }
 
-        let parts = differences.map(\.rawValue).joined(separator: ", ")
+        let parts = differences.map(\.name).joined(separator: ", ")
 
         Self.logger.notice(
             "The repaint differs from the headless terminal in \(parts, privacy: .public) (\(bytes) bytes, read in \(milliseconds) ms)"

@@ -11,7 +11,7 @@
 /// the color it draws the cursor in, so the window answers `OSC 12 ; ?` with the color a
 /// program set, or else the foreground color. The headless terminal reads what programs
 /// set too, and so gives the same answer without being told.
-nonisolated struct WindowColors: Equatable, Sendable {
+nonisolated struct WindowColors: Equatable, Sendable, Codable {
     /// The color of text that has none of its own, which answers `OSC 10 ; ?`.
     var foreground: WindowColor
 
@@ -20,4 +20,9 @@ nonisolated struct WindowColors: Equatable, Sendable {
 
     /// The 16 ANSI colors, which the 256 that answer `OSC 4 ; N ; ?` are made of.
     var palette: [WindowColor]
+
+    /// The names in a message, which a renamed property must not change.
+    private enum CodingKeys: String, CodingKey {
+        case foreground, background, palette
+    }
 }

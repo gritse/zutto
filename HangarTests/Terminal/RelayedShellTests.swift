@@ -512,7 +512,7 @@ struct RelayedShellTests {
         #expect(fresh.terminalInputStateSnapshot()?.bracketedPasteMode == true)
 
         // The view is where the headless terminal was.
-        #expect(try #require(fresh.fingerprint).differences(from: paint.fingerprint).isEmpty)
+        #expect(try #require(fresh.fingerprint).differences(from: #require(paint.fingerprint)).isEmpty)
     }
 
     /// A window's side that knows nothing of the session, as after the app was started

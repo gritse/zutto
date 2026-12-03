@@ -8,7 +8,7 @@ import Darwin
 /// What a running shell is to the system: its own process, and whatever has the
 /// foreground of its terminal. This is all of a shell's pty that leaves the side that
 /// holds it, so that the system can be asked what the shell runs.
-nonisolated struct ShellProcesses: Equatable, Sendable {
+nonisolated struct ShellProcesses: Equatable, Sendable, Codable {
     /// The process id of the shell. It leads a process group of its own. Zero for a
     /// moment after the shell ended, while the last of its output is read.
     var shell: pid_t
@@ -17,6 +17,11 @@ nonisolated struct ShellProcesses: Equatable, Sendable {
     /// its prompt, and that of a program it runs otherwise. Not positive when the system
     /// will not say.
     var foreground: pid_t
+
+    /// The names in a message, which a renamed property must not change.
+    private enum CodingKeys: String, CodingKey {
+        case shell, foreground
+    }
 
     /// Whether the shell has the terminal's foreground: it sits at its prompt and takes
     /// what is typed. A job it runs in the background does not change that.

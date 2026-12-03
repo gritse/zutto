@@ -36,8 +36,10 @@ nonisolated struct RelayPaint: Equatable, Sendable {
     var isShowingAlternateScreen: Bool
 
     /// What the headless terminal looked like when the paint was built, to compare the
-    /// painted terminal with.
-    var fingerprint: ScreenFingerprint
+    /// painted terminal with. `nil` when the two cannot be compared: the numbers are
+    /// made of what one build of SwiftTerm writes for a screen, and a window with
+    /// another build has none of the session's to hold against its own.
+    var fingerprint: ScreenFingerprint?
 
     /// The parts of the fingerprint a terminal that read the paint is not expected to
     /// agree in.
