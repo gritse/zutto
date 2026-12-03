@@ -9,8 +9,11 @@
 /// Everything here is something one side tells the other, and nothing here is a view, a
 /// pty or a terminal. So the session side can be anywhere: a tab's is reached through
 /// `SessionClient`, which makes of each call a message of the session protocol, and of
-/// what comes back `outputs`. Where that session runs, inside the app or in a process
-/// of its own (issue 59), is the client's to know.
+/// what comes back `outputs`. Where that session runs is not said here: it is wherever
+/// the client's transport reaches.
+///
+/// A session can go away without the window's doing: its process could not be started,
+/// or is gone. `outputs` ends then, and `loss` says why.
 ///
 /// It is called on the main actor, like everything on the side with the window, and no
 /// call waits. What the session side does with a call happens elsewhere.
@@ -38,6 +41,10 @@ protocol ShellRelaying: AnyObject {
     /// than 6.4 s. Until then this names what was there before, which may be a
     /// process that is gone, or a shell at its prompt that no longer is.
     var processes: ShellProcesses? { get }
+
+    /// Why the session is gone, once `outputs` ended without the window letting go.
+    /// `nil` otherwise: while the session is there, and after the window let go.
+    var loss: SessionLoss? { get }
 
     /// Starts the shell, on a pty of the size last told with `resize(to:)`.
     ///

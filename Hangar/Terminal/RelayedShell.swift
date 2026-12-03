@@ -25,7 +25,8 @@ import SwiftTerm
 /// what it prints. A view can be taken away, and a fresh one attached, which the
 /// session paints: that is in `RelayedShell+Attach.swift`, and how a view is wired in
 /// `RelayedShell+View.swift`. What is done with each output of the session is in
-/// `RelayedShell+Outputs.swift`. What those files read and set here is not private for
+/// `RelayedShell+Outputs.swift`, and what happens when the session is gone in
+/// `RelayedShell+Loss.swift`. What those files read and set here is not private for
 /// that reason alone.
 ///
 /// Only this holds the session. The view and the task that reads the session's outputs
@@ -76,6 +77,9 @@ final class RelayedShell: TabShell {
     /// Whether a full-screen program has the terminal, as the session last told it.
     var isAlternateScreen = false
 
+    /// Why the session is gone, once it went without the window letting go of it.
+    var loss: SessionLoss?
+
     /// - Parameter session: The session side: in the app a client that speaks the
     ///   session protocol to it, and in a test a fake.
     init(terminal: RelayedTerminalView, session: any ShellRelaying) {
@@ -88,8 +92,8 @@ final class RelayedShell: TabShell {
         // tab has no view does not start on a pty without one.
         windowResized()
 
-        // The task ends when the session's outputs do: when the tab is closed, or when
-        // nothing holds the session any more.
+        // The task ends when the session's outputs do: when the tab is closed, when
+        // nothing holds the session any more, or when the session is gone.
         Task { [weak self, weak session, outputs = session.outputs] in
             for await output in outputs {
                 // What the view was to show counts as shown also when nobody is left
@@ -100,6 +104,8 @@ final class RelayedShell: TabShell {
 
                 self?.deliver(output)
             }
+
+            self?.sessionWentAway()
         }
     }
 

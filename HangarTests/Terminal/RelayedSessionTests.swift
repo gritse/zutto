@@ -65,6 +65,50 @@ struct RelayedSessionTests {
         #expect(session.shell is DirectShell)
     }
 
+    /// A tab whose session went away stays open, and is told nothing that would close
+    /// it: nobody knows that its shell ended. It has nothing running to ask about.
+    @Test func tabWhoseSessionWentAwayReportsNoEndOfItsShell() async {
+        let fake = FakeRelaySession()
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: fake)
+        var events: [TerminalEvent] = []
+
+        session.onEvent = { _, event in
+            events.append(event)
+        }
+
+        fake.isRunning = true
+        fake.processes = ShellProcesses(shell: 500, foreground: 612)
+        fake.lose(.connectionLost)
+
+        await waitUntil { session.relayed?.loss != nil }
+
+        #expect(events.isEmpty)
+        #expect(session.terminal != nil)
+        #expect(session.runningProcess == nil)
+        #expect(session.foregroundProgram == nil)
+    }
+
+    /// A tab whose session could not be started has a view all the same, to say so in.
+    @Test func tabWhoseSessionCouldNotBeStartedHasAViewAndNoShell() async {
+        let lost = LostSession(.couldNotStart(reason: "its program is not in the app"))
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: lost)
+        var events: [TerminalEvent] = []
+
+        session.onEvent = { _, event in
+            events.append(event)
+        }
+
+        session.start(in: nil)
+
+        await waitUntil { session.relayed?.loss != nil }
+
+        #expect(session.terminal is RelayedTerminalView)
+        #expect(session.runningProcess == nil)
+        #expect(events.isEmpty)
+
+        session.end()
+    }
+
     @Test func settingThatChangesLaterLeavesTheTabAsItWasOpened() {
         let session = TerminalSession(tab: tabID(1, 1), config: Config())
 

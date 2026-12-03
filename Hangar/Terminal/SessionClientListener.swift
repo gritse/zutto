@@ -15,6 +15,11 @@ import os
 ///
 /// Both ends of a connection see its end in one place each. On this side it is `run`:
 /// however the connection ends, `outputs` ends, and the shell counts as not running.
+///
+/// It also says whether the end is a loss. A window that let go ended the connection
+/// itself, wherever the session was in what it wrote. Any other end is one: the
+/// session's process is gone, the session ended the connection, or it sent what cannot
+/// be read. The loss is known before `outputs` ends, so whoever reads the end finds it.
 actor SessionClientListener {
     private static let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Terminal")
 
@@ -25,8 +30,8 @@ actor SessionClientListener {
 
     private let outputs: AsyncStream<RelayOutput>.Continuation
 
-    /// Takes what the session says the shell is to the system.
-    private let report: @Sendable (ShellProcesses?) -> Void
+    /// What this and the client know about the connection.
+    private let state: SessionConnectionState
 
     private var reader = WireFrameReader()
     private var decoder: SessionEventDecoder
@@ -35,12 +40,12 @@ actor SessionClientListener {
         transport: any WireTransport,
         hello: WireHello,
         outputs: AsyncStream<RelayOutput>.Continuation,
-        report: @escaping @Sendable (ShellProcesses?) -> Void
+        state: SessionConnectionState
     ) {
         self.transport = transport
         self.hello = hello
         self.outputs = outputs
-        self.report = report
+        self.state = state
 
         decoder = SessionEventDecoder(emulator: hello.emulator)
     }
@@ -48,20 +53,23 @@ actor SessionClientListener {
     /// Reads until the connection ends: the session ends it, the transport ends, or
     /// the session sends what cannot be read. Call it once.
     func run() async {
-        await readEvents()
+        let loss = await readEvents()
 
-        report(nil)
+        // The loss is recorded first, and is none when the window had let go.
+        state.connectionEnded(with: loss)
         outputs.finish()
     }
 
-    private func readEvents() async {
+    /// - Returns: Why the session is gone, as far as can be told here. `nil` when the
+    ///   connection ended after the window let go.
+    private func readEvents() async -> SessionLoss? {
         for await chunk in transport.received {
             do throws(WireError) {
                 for frame in try reader.read(chunk) {
-                    guard try take(frame) else {
+                    if let loss = try take(frame) {
                         transport.close()
 
-                        return
+                        return loss
                     }
                 }
             } catch {
@@ -71,32 +79,39 @@ actor SessionClientListener {
                 transport.send(WireFrame.encoded(WindowRequest.close.frames))
                 transport.close()
 
-                return
+                return .connectionLost
             }
         }
 
-        // The transport ended without a word: the window closed it, or it is lost. One
-        // that ends inside a frame was cut, which no end of this side's making is.
-        guard reader.isBetweenFrames else {
-            Self.logger.error("The connection to a tab's session was cut in the middle of a frame")
+        // The transport ended without a word. A window that let go ended it itself,
+        // and may have done so in the middle of a frame the session was writing.
+        guard !state.windowLetGo else {
+            Self.logger.notice("The connection to a tab's session ended")
 
-            return
+            return nil
         }
 
-        Self.logger.notice("The connection to a tab's session ended")
+        // Nobody here ended it: the session's process is gone.
+        if reader.isBetweenFrames {
+            Self.logger.error("The connection to a tab's session was lost")
+        } else {
+            Self.logger.error("The connection to a tab's session was lost in the middle of a frame")
+        }
+
+        return .connectionLost
     }
 
     /// Takes what one frame says.
     ///
-    /// - Returns: Whether the connection goes on.
-    private func take(_ frame: WireFrame) throws(WireError) -> Bool {
+    /// - Returns: Why the connection is over, or `nil` when it goes on.
+    private func take(_ frame: WireFrame) throws(WireError) -> SessionLoss? {
         switch try decoder.decode(frame) {
         case .hello(let session):
             return greet(session)
 
         // Kept for whoever asks, and not handed on: the window asks when it needs it.
         case .output(.processesChanged(let processes)):
-            report(processes)
+            state.report(processes)
 
         case .output(let output):
             outputs.yield(output)
@@ -106,44 +121,30 @@ actor SessionClientListener {
                 "The session ended the connection (\(close.reason, privacy: .public)): \(close.message, privacy: .public)"
             )
 
-            if close.reason == WireClose.version {
-                tellOfAnotherVersion()
-            }
-
-            return false
+            return close.reason == WireClose.version ? .otherVersion : .connectionLost
 
         case nil:
             break
         }
 
-        return true
+        return nil
     }
 
     /// Takes the session's `hello`.
     ///
-    /// - Returns: Whether the two have a version in common.
-    private func greet(_ session: WireHello) -> Bool {
+    /// - Returns: `nil` when the two have a version in common, and the loss when
+    ///   they have none.
+    private func greet(_ session: WireHello) -> SessionLoss? {
         guard let version = hello.agreedVersion(with: session) else {
             Self.logger.error(
                 "The session speaks protocol \(session.minVersion) to \(session.version), and the app \(self.hello.minVersion) to \(self.hello.version)"
             )
 
-            tellOfAnotherVersion()
-
-            return false
+            return .otherVersion
         }
 
         Self.logger.notice("The session speaks protocol \(version), with \(session.emulator, privacy: .public)")
 
-        return true
-    }
-
-    /// Says in the terminal that the session cannot be spoken to. It goes straight to
-    /// the window: what the app shows otherwise passes through the session, which
-    /// is the one that cannot be reached.
-    private func tellOfAnotherVersion() {
-        let message = String(localized: "This tab's session speaks another version of Hangar's session protocol.")
-
-        outputs.yield(.appPrinted(Array("\r\n\(message)\r\n".utf8)))
+        return nil
     }
 }

@@ -32,6 +32,16 @@ extension RelayedShell {
             return
         }
 
+        // A session that is gone paints nothing. A tab without a view gets this one,
+        // to say so in. One that has a view keeps it, with what it shows.
+        guard loss == nil else {
+            if terminal == nil {
+                showLoss(in: fresh)
+            }
+
+            return
+        }
+
         // The window's colors may be other ones than the session knows, after a theme
         // changed while the tab had no view. Colors it knows are not told again:
         // telling them takes back what a program set, which the paint is to carry.

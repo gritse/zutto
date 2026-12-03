@@ -29,6 +29,8 @@ final class FakeRelaySession: ShellRelaying {
     var isRunning = false
     var processes: ShellProcesses?
 
+    private(set) var loss: SessionLoss?
+
     private let continuation: AsyncStream<RelayOutput>.Continuation
 
     init() {
@@ -38,6 +40,17 @@ final class FakeRelaySession: ShellRelaying {
     /// Hands the window an output, as the relay would.
     func emit(_ output: RelayOutput) {
         continuation.yield(output)
+    }
+
+    /// The session goes away without the window's doing, for this reason: nothing
+    /// more comes out, and its shell counts as not running.
+    func lose(_ loss: SessionLoss) {
+        self.loss = loss
+
+        isRunning = false
+        processes = nil
+
+        continuation.finish()
     }
 
     func start(executable: String, environment: [String], name: String, directory: String) {

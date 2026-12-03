@@ -237,6 +237,37 @@ struct SessionClientTests {
         #expect(try session.requests() == [.hello(.sample), .close])
     }
 
+    /// The window let go: the session is not lost to it, whatever ends the connection.
+    @Test func closingIsNoLoss() async {
+        let seen = Seen(client)
+
+        session.tell(.hello(.sample))
+        client.close()
+
+        await waitUntil { seen.hasEnded && session.hasEnded }
+
+        #expect(client.loss == nil)
+        #expect(!client.isRunning)
+    }
+
+    /// The session was in the middle of a frame when the window let go. Over a real
+    /// pipe that is how a close often finds it, and it is no loss either.
+    @Test func closingWhileTheSessionWasInTheMiddleOfAFrameIsNoLoss() async {
+        let seen = Seen(client)
+
+        session.tell(.hello(.sample))
+        session.send(bytes: [1, 0, 0, 0, 0, 9, 0])
+
+        // The half frame has arrived once what was sent after the hello before it has.
+        client.close()
+
+        await waitUntil { seen.hasEnded && session.hasEnded }
+
+        try? await Task.sleep(for: .milliseconds(50))
+
+        #expect(client.loss == nil)
+    }
+
     @Test func whatIsCalledAfterClosingIsDropped() async throws {
         client.close()
         client.show(bytes("late"))
@@ -249,17 +280,73 @@ struct SessionClientTests {
         #expect(try session.requests() == [.hello(.sample), .close])
     }
 
-    @Test func connectionThatEndsEndsTheOutputs() async {
+    /// The connection ends and the window had not let go, as when the session's
+    /// process is gone: the outputs end, and the session is lost.
+    @Test(arguments: [false, true])
+    func connectionThatEndsEndsTheOutputsAndIsALoss(insideAFrame: Bool) async {
         let seen = Seen(client)
+        let atPrompt = ShellProcesses(shell: 500, foreground: 500)
 
         session.tell(.hello(.sample))
+        session.tell(.output(.processesChanged(atPrompt)))
         session.tell(.output(.appPrinted(bytes("last"))))
+
+        await waitUntil { !seen.outputs.isEmpty }
+
+        #expect(client.loss == nil)
+        #expect(client.processes == atPrompt)
+
+        if insideAFrame {
+            session.send(bytes: [1, 0, 0, 0, 0, 9, 0])
+        }
+
         session.close()
 
         await waitUntil { seen.hasEnded }
 
         #expect(seen.outputs == [.appPrinted(bytes("last"))])
         #expect(seen.hasEnded)
+        #expect(client.loss == .connectionLost)
+
+        // A shell nobody can reach counts as not running, so a tab that is closed
+        // then asks nothing.
+        #expect(!client.isRunning)
+        #expect(client.processes == nil)
+    }
+
+    /// The loss is known by the time the outputs end: whoever reads the end finds it.
+    @Test func lossIsKnownWhenTheOutputsEnd() async {
+        var lossAtTheEnd: SessionLoss?
+
+        let reading = Task { [client] in
+            for await _ in client.outputs {}
+
+            lossAtTheEnd = client.loss
+        }
+
+        session.tell(.hello(.sample))
+        session.close()
+
+        await reading.value
+
+        #expect(lossAtTheEnd == .connectionLost)
+    }
+
+    /// What is called on a session that is lost goes nowhere, and ends nothing.
+    @Test func whatIsCalledOnALostSessionIsDropped() async {
+        let seen = Seen(client)
+
+        session.tell(.hello(.sample))
+        session.close()
+
+        await waitUntil { seen.hasEnded }
+
+        client.write(bytes("typed")[...])
+        client.resize(to: .sample)
+        client.terminate()
+        client.close()
+
+        #expect(client.loss == .connectionLost)
     }
 
     /// A client that nobody holds any more ends its connection, so the session's end
@@ -293,20 +380,14 @@ struct SessionClientTests {
 
         #expect(seen.outputs.isEmpty)
         #expect(seen.hasEnded)
+        #expect(client.loss == .connectionLost)
     }
 
     // MARK: Versions
 
-    /// The line the tab shows when its session cannot be spoken to.
-    private var anotherVersion: RelayOutput {
-        let message = String(localized: "This tab's session speaks another version of Hangar's session protocol.")
-
-        return .appPrinted(bytes("\r\n\(message)\r\n"))
-    }
-
-    /// The line cannot go through the session, which is the one that is not
-    /// understood, so it comes from the client itself.
-    @Test func sessionOfAnotherVersionIsSaidInTheTerminalAndTheOutputsEnd() async {
+    /// The outputs bring nothing for it: what the tab says is worded from the loss,
+    /// by whoever shows the tab.
+    @Test func sessionOfAnotherVersionEndsTheOutputsAndIsLostAsOne() async {
         let seen = Seen(client)
 
         session.tell(.hello(WireHello(version: 3, minVersion: 2, features: [], emulator: "SwiftTerm")))
@@ -314,13 +395,14 @@ struct SessionClientTests {
 
         await waitUntil { seen.hasEnded }
 
-        #expect(seen.outputs == [anotherVersion])
+        #expect(seen.outputs.isEmpty)
         #expect(seen.hasEnded)
         #expect(session.hasEnded)
+        #expect(client.loss == .otherVersion)
     }
 
     /// A session that itself finds the two apart says so with its end.
-    @Test func sessionThatRefusesTheWindowsVersionIsSaidInTheTerminal() async {
+    @Test func sessionThatRefusesTheWindowsVersionIsLostAsOneOfAnotherVersion() async {
         let seen = Seen(client)
 
         session.tell(.hello(.sample))
@@ -328,7 +410,8 @@ struct SessionClientTests {
 
         await waitUntil { seen.hasEnded }
 
-        #expect(seen.outputs == [anotherVersion])
+        #expect(seen.outputs.isEmpty)
+        #expect(client.loss == .otherVersion)
     }
 
     /// A newer session that still speaks this version is spoken to.
@@ -365,6 +448,7 @@ struct SessionClientTests {
         #expect(seen.outputs.isEmpty)
         #expect(seen.hasEnded)
         #expect(try session.requests() == [.hello(.sample), .close])
+        #expect(client.loss == .connectionLost)
     }
 
     @Test func somethingBeforeTheSessionsHelloEndsTheConnection() async throws {

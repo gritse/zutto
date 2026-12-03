@@ -11,4 +11,9 @@
 // The protocol is the window's view of that side, so it is declared on this side, and
 // the session side itself knows nothing of it.
 
-extension RelaySession: ShellRelaying {}
+extension RelaySession: ShellRelaying {
+    /// The session side itself is never lost to whoever calls it.
+    var loss: SessionLoss? {
+        nil
+    }
+}

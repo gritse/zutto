@@ -3,8 +3,6 @@
 //  Hangar
 //
 
-import Synchronization
-
 /// The session side of a tab as the window has it when the two speak the session
 /// protocol: every call becomes frames that are sent to the session, and what the
 /// session sends back becomes `outputs`.
@@ -19,16 +17,21 @@ import Synchronization
 /// back is read and decoded off the main actor (`SessionClientListener`), and arrives
 /// here as values.
 ///
-/// The session may be anywhere the transport reaches: inside the app
-/// (`SessionClient+InApp.swift`), and later in a process of its own (issue 59).
+/// The session may be anywhere the transport reaches: a tab's is in a process of its
+/// own, and a test's inside the test's process.
+///
+/// A connection that ends without the window having let go is a loss, which `loss`
+/// says once `outputs` ended.
 final class SessionClient: ShellRelaying {
     let outputs: AsyncStream<RelayOutput>
 
     private let transport: any WireTransport
     private let continuation: AsyncStream<RelayOutput>.Continuation
 
-    /// What the session last said the shell is to the system.
-    private let reported = Reported()
+    /// What this and the listener know about the connection: what the session last
+    /// said the shell is to the system, whether the window let go, and why the
+    /// session is gone when it had not.
+    private let state = SessionConnectionState()
 
     /// Whether the window has let go of the session. Nothing is sent after that.
     private var isClosed = false
@@ -43,11 +46,9 @@ final class SessionClient: ShellRelaying {
         self.transport = transport
         self.continuation = continuation
 
-        // The listener holds the transport, the stream's other end and a way to say
-        // what the shell is, and never this client: one that is dropped ends them.
-        let listener = SessionClientListener(transport: transport, hello: hello, outputs: continuation) { [reported] processes in
-            reported.set(processes)
-        }
+        // The listener holds the transport, the stream's other end and what the two
+        // know about the connection, and never this client: one that is dropped ends them.
+        let listener = SessionClientListener(transport: transport, hello: hello, outputs: continuation, state: state)
 
         // Each side says hello first, without waiting for the other's.
         send(.hello(hello))
@@ -60,15 +61,20 @@ final class SessionClient: ShellRelaying {
     deinit {
         // A client that goes without `close` ends its connection all the same, and
         // with it the session's end, which lets go of the session.
+        state.letGo()
         transport.close()
     }
 
     var isRunning: Bool {
-        reported.processes != nil
+        state.processes != nil
     }
 
     var processes: ShellProcesses? {
-        reported.processes
+        state.processes
+    }
+
+    var loss: SessionLoss? {
+        state.loss
     }
 
     func start(executable: String, environment: [String], name: String, directory: String) {
@@ -122,9 +128,12 @@ final class SessionClient: ShellRelaying {
         send(.close)
         isClosed = true
 
+        // Said before the connection ends, so that its end is no loss to whoever
+        // reads it: also when it comes in the middle of something the session wrote.
+        state.letGo()
+
         transport.close()
         continuation.finish()
-        reported.set(nil)
     }
 
     /// Sends one request, all of its frames in one piece.
@@ -140,19 +149,5 @@ final class SessionClient: ShellRelaying {
         }
 
         transport.send(WireFrame.encoded(frames))
-    }
-
-    /// What the session last said the shell is to the system: written where the
-    /// session's frames are read, and read on the main actor.
-    private nonisolated final class Reported: Sendable {
-        private let last = Mutex<ShellProcesses?>(nil)
-
-        var processes: ShellProcesses? {
-            last.withLock { $0 }
-        }
-
-        func set(_ processes: ShellProcesses?) {
-            last.withLock { $0 = processes }
-        }
     }
 }
