@@ -11,9 +11,11 @@ protocol TerminalSessionManaging: AnyObject {
 
     /// Starts a shell for the tab, styled with `config`.
     ///
-    /// - Parameter directory: Where the shell starts. `nil`, or a directory that is
-    ///   gone, means the home directory.
-    func start(_ tab: WorkspaceTab.ID, config: Config, directory: String?)
+    /// - Parameters:
+    ///   - shell: Which way the tab's shell runs, as the state has it.
+    ///   - directory: Where the shell starts. `nil`, or a directory that is gone, means
+    ///     the home directory.
+    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?)
 
     /// Ends the tab's shell and releases its terminal.
     func end(_ tab: WorkspaceTab.ID)

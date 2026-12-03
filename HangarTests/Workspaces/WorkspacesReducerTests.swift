@@ -84,7 +84,7 @@ struct WorkspacesReducerTests {
 
         state.workspaces.remove(at: 1)
 
-        expect(.addWorkspace, on: &state, effects: [.tabs(.startSession(tabID(4, 1)))]) { state in
+        expect(.addWorkspace, on: &state, effects: [.tabs(.startSession(tabID(4, 1), .direct))]) { state in
             var workspace = Workspace.sample(id: 4, tabs: [1], selected: 1)
 
             workspace.number = 2
@@ -124,7 +124,7 @@ struct WorkspacesReducerTests {
 
         #expect(state.workspaces[1].tabs.map(\.id) == [tabID(2, 1)])
         #expect(state.workspaces[1].selectedTab == tabID(2, 1))
-        #expect(effects == [.tabs(.startSession(tabID(2, 1)))])
+        #expect(effects == [.tabs(.startSession(tabID(2, 1), .direct))])
     }
 
     // MARK: Closing a workspace
@@ -559,7 +559,7 @@ struct WorkspacesReducerTests {
 
         #expect(state.workspaces[0].tabs.isEmpty)
         #expect(state.workspaces[1].tabs.count == 1)
-        #expect(effects == [.tabs(.startSession(tabID(2, 1)))])
+        #expect(effects == [.tabs(.startSession(tabID(2, 1), .direct))])
     }
 
     @Test func tabActionForUnknownWorkspaceChangesNothing() {
@@ -581,7 +581,7 @@ struct WorkspacesReducerTests {
 
         #expect(state.workspaces[0].tabs.isEmpty)
         #expect(state.workspaces[1].tabs.count == 1)
-        #expect(effects == [.tabs(.startSession(tabID(2, 1)))])
+        #expect(effects == [.tabs(.startSession(tabID(2, 1), .direct))])
     }
 
     @Test func newTabAsksWhereTheSelectedTabOfTheSelectedWorkspaceIs() {

@@ -412,10 +412,10 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
 
     return state.allTabs.flatMap { tab -> [WorkspacesEffect] in
         guard let session = tab.claudeSession else {
-            return [.tabs(.startSession(tab.id))]
+            return [.tabs(.startSession(tab.id, tab.shellKind))]
         }
 
-        return [.tabs(.startSession(tab.id)), .tabs(.checkClaudeSession(tab.id, session))]
+        return [.tabs(.startSession(tab.id, tab.shellKind)), .tabs(.checkClaudeSession(tab.id, session))]
     }
 }
 

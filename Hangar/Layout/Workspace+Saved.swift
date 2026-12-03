@@ -43,8 +43,8 @@ nonisolated extension Workspace {
     ///   - withDirectories: Whether the tabs get their saved directories back.
     ///   - withClaudeSessions: Whether the tabs get their saved Claude Code sessions back.
     ///   - behindRelay: Whether the settings put a new tab's shell behind the relay. The
-    ///     store starts the tabs' sessions while it takes the same action, with the same
-    ///     settings, so a tab and its session cannot disagree.
+    ///     effect that starts a tab's session says which way its shell runs, as the tab
+    ///     has it here.
     init(
         saved: SavedWorkspace,
         withDirectories: Bool = true,

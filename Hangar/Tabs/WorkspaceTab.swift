@@ -48,6 +48,12 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
     /// terminal view runs the shell itself. It is not kept between launches.
     var relay: TabRelay?
 
+    /// Which way the tab's shell runs: behind the relay when the tab has what a tab on
+    /// the relay has, and in its terminal view otherwise.
+    var shellKind: TabShellKind {
+        relay == nil ? .direct : .relayed
+    }
+
     /// Whether Claude Code is running in the tab's terminal, going by what the program
     /// there reports about itself.
     var isRunningClaudeCode: Bool {

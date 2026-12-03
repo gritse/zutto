@@ -236,9 +236,8 @@ private nonisolated func search(
 /// workspace its first tab with it.
 ///
 /// - Parameter behindRelay: Whether the settings put a new tab's shell behind the relay.
-///   The store starts the session while it takes the same action, with the same
-///   settings, which the session reads for the same answer: so the tab and its session
-///   cannot disagree.
+///   The effect that starts the tab's session says which way its shell runs, as the tab
+///   has it here.
 nonisolated func addTab(to workspace: inout Workspace, directory: String?, behindRelay: Bool) -> [TabsEffect] {
     workspace.createdTabCount += 1
 
@@ -251,7 +250,7 @@ nonisolated func addTab(to workspace: inout Workspace, directory: String?, behin
     workspace.tabs.append(tab)
     workspace.selectedTab = tab.id
 
-    return [.startSession(tab.id)]
+    return [.startSession(tab.id, tab.shellKind)]
 }
 
 /// Closes tabs without asking, and asks for their shells to end. The selection moves on

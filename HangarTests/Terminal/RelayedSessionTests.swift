@@ -18,8 +18,8 @@ import Testing
 struct RelayedSessionTests {
     private static let relayed = Config(values: ["experimental-relay": ["true"]])
 
-    @Test func tabOpenedWithTheSettingRunsBehindTheRelay() {
-        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+    @Test func sessionThatIsHandedASessionSideRunsBehindTheRelay() {
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: SessionClient.inApp())
 
         #expect(session.terminal is RelayedTerminalView)
         #expect(session.shell is RelayedShell)
@@ -28,7 +28,7 @@ struct RelayedSessionTests {
     /// Every tab on the relay speaks the session protocol to its session, also while
     /// the session runs inside the app.
     @Test func sessionOfATabOnTheRelayIsSpokenToThroughTheProtocol() {
-        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: SessionClient.inApp())
 
         #expect(session.relayed?.session is SessionClient)
     }
@@ -48,8 +48,18 @@ struct RelayedSessionTests {
         #expect(titles == ["direct"])
     }
 
-    @Test func tabOpenedWithoutTheSettingRunsItsShellInTheView() {
+    @Test func sessionThatIsHandedNoSessionSideRunsItsShellInTheView() {
         let session = TerminalSession(tab: tabID(1, 1), config: Config())
+
+        #expect(session.terminal is HangarTerminalView)
+        #expect(session.shell is DirectShell)
+        #expect(session.relayed == nil)
+    }
+
+    /// The session does not read the setting: what it is handed says which way its
+    /// shell runs, and whoever made it took that from the state.
+    @Test func settingAloneDoesNotPutASessionBehindTheRelay() {
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
 
         #expect(session.terminal is HangarTerminalView)
         #expect(session.shell is DirectShell)
@@ -64,7 +74,7 @@ struct RelayedSessionTests {
     }
 
     @Test func titleSetInTheOutputIsReported() async {
-        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: SessionClient.inApp())
         var events: [TerminalEvent] = []
 
         session.onEvent = { _, event in
@@ -79,7 +89,7 @@ struct RelayedSessionTests {
     }
 
     @Test func statusAProgramReportsIsReported() async {
-        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: SessionClient.inApp())
         var events: [TerminalEvent] = []
 
         session.onEvent = { _, event in
@@ -96,7 +106,7 @@ struct RelayedSessionTests {
     }
 
     @Test func whatTheAppShowsComesInTheOrderItWasShown() async {
-        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: SessionClient.inApp())
         var events: [TerminalEvent] = []
 
         session.onEvent = { _, event in
@@ -113,7 +123,7 @@ struct RelayedSessionTests {
     }
 
     @Test func nothingIsReportedOnceTheSessionEnded() async throws {
-        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: SessionClient.inApp())
         var events: [TerminalEvent] = []
 
         session.onEvent = { _, event in
@@ -137,7 +147,7 @@ struct RelayedSessionTests {
     /// The whole way: the session asks its relay, the headless terminal is painted,
     /// and a fresh view reads the paint and takes the place of the one before.
     @Test func reattachingGivesTheTabAnotherViewThatShowsWhatTheOneBeforeDid() async {
-        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: SessionClient.inApp())
         let first = session.terminal
         var events: [TerminalEvent] = []
 
@@ -160,7 +170,7 @@ struct RelayedSessionTests {
     }
 
     @Test func viewThatComesAfterAReattachShowsWhatIsPrintedNext() async {
-        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: SessionClient.inApp())
         var events: [TerminalEvent] = []
 
         session.onEvent = { _, event in
@@ -178,7 +188,7 @@ struct RelayedSessionTests {
     }
 
     @Test func detachingLeavesTheTabWithoutAView() async {
-        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: SessionClient.inApp())
         var events: [TerminalEvent] = []
 
         session.onEvent = { _, event in
@@ -195,7 +205,7 @@ struct RelayedSessionTests {
 
     /// The headless terminal reads on, and the session tells what it learns.
     @Test func titleSetWhileTheTabHasNoViewIsReportedAndShownByTheNextView() async {
-        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: SessionClient.inApp())
         var events: [TerminalEvent] = []
 
         session.onEvent = { _, event in
@@ -219,7 +229,7 @@ struct RelayedSessionTests {
 
     /// The settings may change while the tab has no view. The next view has them.
     @Test func viewThatComesBackIsStyledWithTheSettingsOfThatMoment() async {
-        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: SessionClient.inApp())
         let blue = Config(values: ["experimental-relay": ["true"], "background": ["#102030"]])
         var events: [TerminalEvent] = []
 
@@ -240,7 +250,7 @@ struct RelayedSessionTests {
     }
 
     @Test func detachedSessionEndsWithoutAView() async {
-        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: SessionClient.inApp())
         var events: [TerminalEvent] = []
 
         session.onEvent = { _, event in
@@ -278,7 +288,7 @@ struct RelayedSessionTests {
     }
 
     @Test func shellThatWasNeverStartedRunsNothing() {
-        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed)
+        let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: SessionClient.inApp())
 
         #expect(session.runningProcess == nil)
         #expect(session.foregroundProgram == nil)

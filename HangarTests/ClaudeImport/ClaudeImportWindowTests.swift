@@ -97,9 +97,9 @@ struct ClaudeImportWindowTests {
             .claudeImport(.confirmed),
             on: &state,
             effects: [
-                .tabs(.startSession(tabID(2, 1))),
+                .tabs(.startSession(tabID(2, 1), .direct)),
                 .tabs(.enterCommand(tabID(2, 1), "claude --resume \(build.id)")),
-                .tabs(.startSession(tabID(3, 1))),
+                .tabs(.startSession(tabID(3, 1), .direct)),
                 .tabs(.enterCommand(tabID(3, 1), "claude --resume \(docs.id)")),
             ]
         ) {
@@ -152,7 +152,7 @@ struct ClaudeImportWindowTests {
 
         let effects = workspacesReduce(state: &state, action: .claudeImport(.confirmed))
 
-        #expect(effects == [.tabs(.startSession(tabID(2, 1))), .tabs(.enterCommand(tabID(2, 1), "claude"))])
+        #expect(effects == [.tabs(.startSession(tabID(2, 1), .direct)), .tabs(.enterCommand(tabID(2, 1), "claude"))])
         #expect(state.workspaces[1].tabs[0].directory == "/tmp/notes")
     }
 

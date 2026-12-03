@@ -257,16 +257,16 @@ struct ClaudeSessionTests {
         let effects = restored(session: Self.session).effects
 
         #expect(effects == [
-            .tabs(.startSession(tabID(1, 1))),
+            .tabs(.startSession(tabID(1, 1), .direct)),
             .tabs(.checkClaudeSession(tabID(1, 1), Self.session)),
-            .tabs(.startSession(tabID(1, 2))),
+            .tabs(.startSession(tabID(1, 2), .direct)),
         ])
     }
 
     @Test func tabThatComesBackWithoutASessionGetsAPlainShell() {
         let effects = restored(session: nil).effects
 
-        #expect(effects == [.tabs(.startSession(tabID(1, 1))), .tabs(.startSession(tabID(1, 2)))])
+        #expect(effects == [.tabs(.startSession(tabID(1, 1), .direct)), .tabs(.startSession(tabID(1, 2), .direct))])
     }
 
     @Test func sessionThatCanBeResumedIsResumedInItsShell() {

@@ -141,9 +141,9 @@ struct WorkspacesStoreTests {
 
         // The whole list: nothing else was started, ended, focused or cleared.
         #expect(sessions.calls == [
-            .start(tabID(1, 1), directory: nil),
-            .start(tabID(1, 2), directory: nil),
-            .start(tabID(2, 1), directory: nil),
+            .start(tabID(1, 1), shell: .direct, directory: nil),
+            .start(tabID(1, 2), shell: .direct, directory: nil),
+            .start(tabID(2, 1), shell: .direct, directory: nil),
             .end(tabID(1, 1)),
             .end(tabID(1, 2)),
         ])
@@ -157,7 +157,7 @@ struct WorkspacesStoreTests {
 
         #expect(store.state.workspaces[0].tabs.map(\.id) == [tabID(1, 1)])
         #expect(sessions.calls == [
-            .start(tabID(1, 1), directory: nil),
+            .start(tabID(1, 1), shell: .direct, directory: nil),
             .showExitMessage(tabID(1, 1), code: 127),
         ])
     }

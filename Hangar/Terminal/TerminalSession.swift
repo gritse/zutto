@@ -10,9 +10,10 @@ import SwiftTerm
 /// the tab is open. Ending the session ends all of it.
 ///
 /// The shell runs in one of two ways, which is decided when the tab opens: the terminal
-/// view runs it itself, or, with `experimental-relay`, a session holds it, which the
-/// window speaks the session protocol to, and its output passes a headless terminal on
-/// the way to the view. What differs between them is behind `TabShell`.
+/// view runs it itself, or a session holds it, which the window speaks the session
+/// protocol to, and its output passes a headless terminal on the way to the view. Which
+/// it is, is not read from the settings here: a tab on the relay is handed its session
+/// side. What differs between the two is behind `TabShell`.
 ///
 /// What the shell and the terminal tell is in `TerminalSession+Reports.swift`, what is
 /// asked of the running shell in `TerminalSession+Shell.swift`, and what is done to the
@@ -22,16 +23,19 @@ final class TerminalSession {
     /// moves to another workspace.
     private(set) var tab: WorkspaceTab.ID
 
-    /// The tab's shell, and the way its output reaches the terminal.
-    let shell: any TabShell
+    /// What runs the tab's shell, which is one of two things for as long as the tab
+    /// is open.
+    private enum Backing {
+        /// The tab's terminal view runs the shell itself. The tab has that view for
+        /// as long as it is open.
+        case direct(DirectShell, HangarTerminalView)
 
-    /// The shell again, when it runs behind the relay: it holds the tab's terminal
-    /// view, which it can be without. `nil` for a tab whose view runs the shell.
-    let relayed: RelayedShell?
+        /// A session holds the shell behind the relay. The shell here holds the
+        /// tab's terminal view, which it can be without.
+        case relayed(RelayedShell)
+    }
 
-    /// The view of a tab that runs its shell itself, which it has for as long as the
-    /// tab is open. `nil` for a tab behind the relay.
-    private let direct: HangarTerminalView?
+    private let backing: Backing
 
     /// The settings the terminal view is styled with, kept for the view that comes
     /// next when a tab behind the relay gets a fresh one.
@@ -58,25 +62,19 @@ final class TerminalSession {
     private var hasEnded = false
 
     /// Creating a session starts no shell: `start(in:)` does.
-    init(tab: WorkspaceTab.ID, config: Config) {
+    ///
+    /// - Parameter session: The session side of a tab on the relay. Without one, the
+    ///   tab's terminal view runs the shell itself.
+    init(tab: WorkspaceTab.ID, config: Config, session: (any ShellRelaying)? = nil) {
         self.tab = tab
         self.config = config
 
-        // The same setting, read from the same settings in the same action, says in
-        // the state whether the tab is on the relay (`addTab`).
-        if config.usesRelay {
-            let terminal = RelayedTerminalView(frame: .zero)
-            let relayed = RelayedShell(terminal: terminal, session: SessionClient.inApp())
-
-            direct = nil
-            self.relayed = relayed
-            shell = relayed
+        if let session {
+            backing = .relayed(RelayedShell(terminal: RelayedTerminalView(frame: .zero), session: session))
         } else {
             let terminal = HangarTerminalView(frame: .zero)
 
-            direct = terminal
-            relayed = nil
-            shell = DirectShell(terminal: terminal)
+            backing = .direct(DirectShell(terminal: terminal), terminal)
         }
 
         if let terminal {
@@ -86,10 +84,31 @@ final class TerminalSession {
         listenToShell()
     }
 
+    /// The tab's shell, and the way its output reaches the terminal.
+    var shell: any TabShell {
+        switch backing {
+        case .direct(let shell, _): shell
+        case .relayed(let shell): shell
+        }
+    }
+
+    /// The shell again, when it runs behind the relay. `nil` for a tab whose view
+    /// runs the shell.
+    var relayed: RelayedShell? {
+        guard case .relayed(let shell) = backing else {
+            return nil
+        }
+
+        return shell
+    }
+
     /// The view that shows the terminal. It stays alive here while its tab is off
     /// screen. `nil` while a tab behind the relay has none.
     var terminal: (any TabTerminal)? {
-        relayed?.terminal ?? direct
+        switch backing {
+        case .direct(_, let terminal): terminal
+        case .relayed(let shell): shell.terminal
+        }
     }
 
     /// Takes other settings: the view is styled with them, and so is a view that

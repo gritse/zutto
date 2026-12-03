@@ -8,7 +8,7 @@
 final class FakeTerminalSessions: TerminalSessionManaging {
     /// One thing the fake was asked to do.
     enum Call: Equatable {
-        case start(WorkspaceTab.ID, directory: String?)
+        case start(WorkspaceTab.ID, shell: TabShellKind, directory: String?)
         case end(WorkspaceTab.ID)
         case move(WorkspaceTab.ID, to: WorkspaceTab.ID)
         case reattach(WorkspaceTab.ID)
@@ -45,8 +45,8 @@ final class FakeTerminalSessions: TerminalSessionManaging {
     /// has no selection.
     var selections: [WorkspaceTab.ID: String] = [:]
 
-    func start(_ tab: WorkspaceTab.ID, config: Config, directory: String?) {
-        calls.append(.start(tab, directory: directory))
+    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?) {
+        calls.append(.start(tab, shell: shell, directory: directory))
     }
 
     func end(_ tab: WorkspaceTab.ID) {

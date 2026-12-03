@@ -48,7 +48,7 @@ struct WorkspacesSettingsTests {
 
         #expect(state.layoutPhase == .off)
         #expect(state.workspaces.map(\.id) == [1])
-        #expect(effects == [.tabs(.startSession(tabID(1, 1))), .ghosttyImport(.check)])
+        #expect(effects == [.tabs(.startSession(tabID(1, 1), .direct)), .ghosttyImport(.check)])
     }
 
     @Test func changeIsNotSavedWhileLayoutKeepingIsOff() {
@@ -150,7 +150,7 @@ struct WorkspacesSettingsTests {
         let restored = restoreSession(config: config("tab-restore-claude-code-session", "false"))
 
         #expect(restored.state.workspaces[0].tabs[0].claudeSession == nil)
-        #expect(restored.effects == [.tabs(.startSession(tabID(1, 1)))])
+        #expect(restored.effects == [.tabs(.startSession(tabID(1, 1), .direct))])
     }
 
     @Test func layoutHoldsNoSessionWhenBringingSessionsBackIsOff() {
@@ -217,7 +217,7 @@ struct WorkspacesSettingsTests {
 
         #expect(state.workspaces[0].tabs.map(\.id) == [tabID(1, 1), tabID(1, 2)])
         #expect(state.workspaces[0].tabs[1].directory == nil)
-        #expect(effects.first == .tabs(.startSession(tabID(1, 2))))
+        #expect(effects.first == .tabs(.startSession(tabID(1, 2), .direct)))
     }
 
     @Test func newTabAsksForTheDirectoryWhenInheritingIsOn() {

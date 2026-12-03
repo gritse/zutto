@@ -13,8 +13,8 @@ struct FakeTerminalSessionsTests {
     private let sessions = FakeTerminalSessions()
 
     @Test func movedSessionIsRunningUnderItsNewIDWithWhatItPretends() {
-        sessions.start(tabID(1, 1), config: Config(), directory: nil)
-        sessions.start(tabID(1, 2), config: Config(), directory: nil)
+        sessions.start(tabID(1, 1), shell: .direct, config: Config(), directory: nil)
+        sessions.start(tabID(1, 2), shell: .direct, config: Config(), directory: nil)
         sessions.directories[tabID(1, 1)] = "/tmp"
         sessions.runningProcesses[tabID(1, 1)] = "vim"
 
@@ -33,7 +33,7 @@ struct FakeTerminalSessionsTests {
     }
 
     @Test func movingATabWithoutASessionChangesNothing() {
-        sessions.start(tabID(2, 1), config: Config(), directory: nil)
+        sessions.start(tabID(2, 1), shell: .direct, config: Config(), directory: nil)
         sessions.directories[tabID(2, 1)] = "/tmp"
 
         sessions.move(tabID(1, 1), to: tabID(2, 1))
@@ -43,8 +43,8 @@ struct FakeTerminalSessionsTests {
     }
 
     @Test func movingOntoAnIDThatHasASessionChangesNothing() {
-        sessions.start(tabID(1, 1), config: Config(), directory: nil)
-        sessions.start(tabID(2, 1), config: Config(), directory: nil)
+        sessions.start(tabID(1, 1), shell: .direct, config: Config(), directory: nil)
+        sessions.start(tabID(2, 1), shell: .direct, config: Config(), directory: nil)
         sessions.directories[tabID(1, 1)] = "/tmp"
         sessions.directories[tabID(2, 1)] = "/var"
 

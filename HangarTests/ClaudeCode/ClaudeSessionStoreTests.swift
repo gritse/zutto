@@ -312,7 +312,7 @@ struct ClaudeSessionStoreTests {
         let relaunched = try await relaunch(relaunchedSessions)
 
         #expect(relaunchedSessions.calls == [
-            .start(tabID(1, 1), directory: nil),
+            .start(tabID(1, 1), shell: .direct, directory: nil),
             .enter(tabID(1, 1), command: "claude --resume \(Self.session)"),
         ])
         #expect(relaunched.state.workspaces[0].tabs[0].claudeSession == ClaudeSession(id: Self.session))
@@ -448,7 +448,7 @@ struct ClaudeSessionStoreTests {
         store.send(.claudeImport(.confirmed))
 
         #expect(sessions.calls.suffix(2) == [
-            .start(tabID(2, 1), directory: "/Users/me/src"),
+            .start(tabID(2, 1), shell: .direct, directory: "/Users/me/src"),
             .enter(tabID(2, 1), command: "claude --resume \(Self.elsewhere.id)"),
         ])
         #expect(store.state.selection == 2)

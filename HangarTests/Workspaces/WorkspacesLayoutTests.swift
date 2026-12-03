@@ -58,7 +58,7 @@ struct WorkspacesLayoutTests {
 
         // With nothing saved it is the first launch, which looks for sessions to import
         // before it has a sheet for them.
-        #expect(effects == [.tabs(.startSession(tabID(1, 1))), .claudeImport(.list(ownTabs: [tabID(1, 1)]))])
+        #expect(effects == [.tabs(.startSession(tabID(1, 1), .direct)), .claudeImport(.list(ownTabs: [tabID(1, 1)]))])
         #expect(state.claudeImport == ClaudeImport(phase: .probing))
     }
 
@@ -69,7 +69,7 @@ struct WorkspacesLayoutTests {
 
         let effects = workspacesReduce(state: &state, action: .layout(.loaded(nil)))
 
-        #expect(effects == [.tabs(.startSession(tabID(1, 1)))])
+        #expect(effects == [.tabs(.startSession(tabID(1, 1), .direct))])
         #expect(state.claudeImport == nil)
     }
 
@@ -78,7 +78,7 @@ struct WorkspacesLayoutTests {
 
         let effects = workspacesReduce(state: &state, action: .layout(.loaded(SavedLayout())))
 
-        #expect(effects == [.tabs(.startSession(tabID(1, 1)))])
+        #expect(effects == [.tabs(.startSession(tabID(1, 1), .direct))])
     }
 
     @Test func savedWorkspacesComeBackInOrderWithTheirNames() {
@@ -115,9 +115,9 @@ struct WorkspacesLayoutTests {
         let effects = workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
         #expect(effects == [
-            .tabs(.startSession(tabID(2, 3))),
-            .tabs(.startSession(tabID(5, 4))),
-            .tabs(.startSession(tabID(5, 1))),
+            .tabs(.startSession(tabID(2, 3), .direct)),
+            .tabs(.startSession(tabID(5, 4), .direct)),
+            .tabs(.startSession(tabID(5, 1), .direct)),
         ])
     }
 
@@ -230,7 +230,7 @@ struct WorkspacesLayoutTests {
 
         #expect(state.workspaces.map(\.id) == [1])
         #expect(state.layoutPhase == .failed(message: "damaged"))
-        #expect(effects == [.tabs(.startSession(tabID(1, 1)))])
+        #expect(effects == [.tabs(.startSession(tabID(1, 1), .direct))])
     }
 
     @Test func restoringTheLayoutOfAStateGivesTheSameLayout() {
@@ -302,7 +302,7 @@ struct WorkspacesLayoutTests {
         // Adding a workspace also adds its first tab.
         let effects = workspacesReduce(state: &state, action: .addWorkspace)
 
-        #expect(effects == [.tabs(.startSession(tabID(8, 1))), .layout(.scheduleSave)])
+        #expect(effects == [.tabs(.startSession(tabID(8, 1), .direct)), .layout(.scheduleSave)])
     }
 
     @Test func nothingIsSavedBeforeTheLayoutIsBroughtBack() {
@@ -310,7 +310,7 @@ struct WorkspacesLayoutTests {
 
         let effects = workspacesReduce(state: &state, action: .addWorkspace)
 
-        #expect(effects == [.tabs(.startSession(tabID(1, 1)))])
+        #expect(effects == [.tabs(.startSession(tabID(1, 1), .direct))])
     }
 
     @Test func bringingTheLayoutBackDoesNotSaveIt() {
@@ -402,7 +402,7 @@ struct WorkspacesLayoutTests {
 
         #expect(state.workspaces.map(\.id) == [1])
         #expect(state.layoutPhase == .suspended(message: "newer"))
-        #expect(effects == [.tabs(.startSession(tabID(1, 1)))])
+        #expect(effects == [.tabs(.startSession(tabID(1, 1), .direct))])
     }
 
     @Test func changeIsNotSavedWhileTheLayoutIsLeftAlone() {

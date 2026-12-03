@@ -47,6 +47,21 @@ struct WorkspacesRelayStoreTests {
         #expect(sessions.running == [tab])
     }
 
+    /// The store hands on what the state decided, and reads no setting for it.
+    @Test func sessionOfATabOnTheRelayIsAskedForAsOne() {
+        #expect(sessions.calls.contains(.start(tab, shell: .relayed, directory: nil)))
+    }
+
+    @Test func tabOpenedAfterTheSettingWasTakenBackIsAskedForWithItsShellInItsView() {
+        store.send(.config(.loaded(Config())))
+
+        let before = sessions.calls.count
+
+        store.send(.tabs(.newTabDirectoryChecked(nil), in: 1))
+
+        #expect(calls(since: before).contains(.start(tabID(1, 2), shell: .direct, directory: nil)))
+    }
+
     @Test func reattachingAsksTheSessionsForAFreshView() {
         let before = sessions.calls.count
 

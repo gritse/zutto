@@ -29,9 +29,10 @@ struct TerminalSessionTests {
 
     /// The session keeps the settings, and not only the view: a tab behind the relay
     /// styles the view it gets next with them.
-    @Test(arguments: [Config(), Config(values: ["experimental-relay": ["true"]])])
-    func otherSettingsStyleTheViewAndAreKept(opened: Config) {
-        let session = TerminalSession(tab: tabID(1, 1), config: opened)
+    @Test(arguments: [false, true])
+    func otherSettingsStyleTheViewAndAreKept(isRelayed: Bool) {
+        let opened = Config(values: ["experimental-relay": [isRelayed ? "true" : "false"]])
+        let session = TerminalSession(tab: tabID(1, 1), config: opened, session: isRelayed ? SessionClient.inApp() : nil)
         let blue = Config(values: ["background": ["#102030"]])
 
         #expect(session.terminal?.config == opened)

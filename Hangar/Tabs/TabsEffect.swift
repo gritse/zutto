@@ -5,7 +5,9 @@
 
 /// Side effects the tabs reducer asks for: every tab is backed by a terminal session.
 nonisolated enum TabsEffect: Equatable, Sendable {
-    case startSession(WorkspaceTab.ID)
+    /// Start the tab's session, with its shell running the way the state says the
+    /// tab's does.
+    case startSession(WorkspaceTab.ID, TabShellKind)
     case endSession(WorkspaceTab.ID)
 
     /// The tab moved to another workspace, under a new id. Its session keeps running and

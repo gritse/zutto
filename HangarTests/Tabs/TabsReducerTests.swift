@@ -38,7 +38,7 @@ struct TabsReducerTests {
 
         let effects = addTab(to: &workspace, directory: nil, behindRelay: false)
 
-        #expect(effects == [.startSession(tabID(3))])
+        #expect(effects == [.startSession(tabID(3), .direct)])
     }
 
     @Test func addedTabHasNoDirectorySoItStartsAtHome() {
@@ -68,7 +68,7 @@ struct TabsReducerTests {
 
         #expect(numbers(of: workspace) == [1])
         #expect(workspace.tabs[0].directory == nil)
-        #expect(effects == [.startSession(tabID(1))])
+        #expect(effects == [.startSession(tabID(1), .direct)])
     }
 
     @Test func newTabIsAddedAtOnceAtHomeWhenInheritingIsOff() {
@@ -79,7 +79,7 @@ struct TabsReducerTests {
 
         #expect(numbers(of: workspace) == [1, 2, 3])
         #expect(workspace.tabs[2].directory == nil)
-        #expect(effects == [.startSession(tabID(3))])
+        #expect(effects == [.startSession(tabID(3), .direct)])
     }
 
     @Test func newTabStartsInTheDirectoryThatWasFound() {
@@ -90,7 +90,7 @@ struct TabsReducerTests {
         #expect(numbers(of: workspace) == [1, 2, 3])
         #expect(workspace.tabs[2].directory == "/Users/me/src")
         #expect(workspace.selectedTab == tabID(3))
-        #expect(effects == [.startSession(tabID(3))])
+        #expect(effects == [.startSession(tabID(3), .direct)])
     }
 
     @Test func newTabStartsAtHomeWhenTheDirectoryIsNotKnown() {
@@ -100,7 +100,7 @@ struct TabsReducerTests {
 
         #expect(numbers(of: workspace) == [1, 2])
         #expect(workspace.tabs[1].directory == nil)
-        #expect(effects == [.startSession(tabID(2))])
+        #expect(effects == [.startSession(tabID(2), .direct)])
     }
 
     // MARK: addTab, numbering

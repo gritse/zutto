@@ -266,7 +266,7 @@ struct WorkspacesMovingTabsTests {
         expect(
             .tabs(.newTabDirectoryChecked(nil), in: 1),
             on: &state,
-            effects: [.tabs(.startSession(tabID(1, 4)))]
+            effects: [.tabs(.startSession(tabID(1, 4), .direct))]
         ) { state in
             state.workspaces[0].tabs.append(WorkspaceTab(id: tabID(1, 4)))
             state.workspaces[0].selectedTab = tabID(1, 4)

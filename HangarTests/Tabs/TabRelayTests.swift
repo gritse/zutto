@@ -36,6 +36,18 @@ struct TabRelayTests {
         #expect(workspace.tabs.map(\.relay) == [nil, TabRelay(isDetached: false, viewCount: 1)])
     }
 
+    /// The effect that starts a tab's session says which way its shell runs, so the
+    /// session is made as the state has the tab.
+    @Test(arguments: [(true, TabShellKind.relayed), (false, .direct)])
+    func sessionOfANewTabIsStartedTheWayTheTabIsInTheState(behindRelay: Bool, kind: TabShellKind) {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        let effects = addTab(to: &workspace, directory: nil, behindRelay: behindRelay)
+
+        #expect(workspace.tabs.last?.shellKind == kind)
+        #expect(effects == [.startSession(tabID(2), kind)])
+    }
+
     @Test func tabAddedWithoutTheSettingIsNotOnTheRelay() {
         var workspace = Workspace.sample(tabs: [1], selected: 1)
 
@@ -102,6 +114,30 @@ struct TabRelayTests {
 
         #expect(relays(in: relayed) == [TabRelay(), TabRelay()])
         #expect(relays(in: plain) == [nil, nil])
+    }
+
+    @Test func sessionsOfTabsThatComeBackAreStartedTheWayTheTabsAreInTheState() {
+        var relayed = WorkspacesState()
+        var plain = WorkspacesState()
+
+        relayed.config = Self.relayed
+
+        let onRelay = workspacesReduce(state: &relayed, action: .layout(.loaded(Self.layout)))
+        let direct = workspacesReduce(state: &plain, action: .layout(.loaded(Self.layout)))
+
+        #expect(starts(in: onRelay) == [.startSession(tabID(1, 1), .relayed), .startSession(tabID(1, 2), .relayed)])
+        #expect(starts(in: direct) == [.startSession(tabID(1, 1), .direct), .startSession(tabID(1, 2), .direct)])
+    }
+
+    /// The effects that start a session, of all the effects an action returned.
+    private func starts(in effects: [WorkspacesEffect]) -> [TabsEffect] {
+        effects.compactMap { effect in
+            guard case .tabs(let tabs) = effect, case .startSession = tabs else {
+                return nil
+            }
+
+            return tabs
+        }
     }
 
     /// Whether a tab is on the relay, and whether it has a view, is not kept between

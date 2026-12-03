@@ -14,12 +14,12 @@ final class TerminalSessions: TerminalSessionManaging {
 
     private var sessions: [WorkspaceTab.ID: TerminalSession] = [:]
 
-    func start(_ tab: WorkspaceTab.ID, config: Config, directory: String?) {
+    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?) {
         guard sessions[tab] == nil else {
             return
         }
 
-        let session = TerminalSession(tab: tab, config: config)
+        let session = TerminalSession(tab: tab, config: config, session: sessionSide(of: tab, shell))
 
         session.onEvent = { [weak self] tab, event in
             self?.onEvent(tab, event)
@@ -27,14 +27,22 @@ final class TerminalSessions: TerminalSessionManaging {
 
         sessions[tab] = session
 
-        // Nothing on screen tells a tab on the relay from another, so the log does.
-        if config.usesRelay {
-            let name = String(describing: tab)
+        session.start(in: directory)
+    }
 
-            logger.notice("The shell of \(name, privacy: .public) runs behind the relay")
+    /// The session side of a tab whose shell runs behind the relay, or `nil` for a
+    /// tab whose terminal view runs its shell.
+    private func sessionSide(of tab: WorkspaceTab.ID, _ shell: TabShellKind) -> (any ShellRelaying)? {
+        guard shell == .relayed else {
+            return nil
         }
 
-        session.start(in: directory)
+        // Nothing on screen tells a tab on the relay from another, so the log does.
+        let name = String(describing: tab)
+
+        logger.notice("The shell of \(name, privacy: .public) runs behind the relay")
+
+        return SessionClient.inApp()
     }
 
     func end(_ tab: WorkspaceTab.ID) {
