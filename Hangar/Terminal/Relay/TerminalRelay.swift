@@ -13,11 +13,31 @@
 ///
 /// One task runs the relay, and takes one input at a time, so everything comes out in
 /// the order it was put into the inbox.
+///
+/// What it tells about the shell's processes, and when it looks at them, is in
+/// `TerminalRelay+Processes.swift`, which is why what that file keeps here is not
+/// private.
 actor TerminalRelay {
     private let screen = RelayScreen()
 
     /// What the shell is to the system, as the window was last told.
-    private var toldProcesses: ShellProcesses?
+    var toldProcesses: ShellProcesses?
+
+    /// How long the shell has to print nothing before it is looked at once more.
+    /// Long enough for a shell to have started the program it was told to run, and
+    /// short enough that the window knows of the program before the person can do
+    /// much about it.
+    let quietTime: Duration
+
+    /// When the shell last printed, while a look at it is still due.
+    var lastPrinted: ContinuousClock.Instant?
+
+    /// The one task that waits for the shell to go quiet, while one does.
+    var quietCheck: Task<Void, Never>?
+
+    init(quietTime: Duration = .milliseconds(100)) {
+        self.quietTime = quietTime
+    }
 
     /// Takes what is put into the inbox, until the inbox is closed or the task that
     /// runs this is cancelled.
@@ -52,21 +72,13 @@ actor TerminalRelay {
             for output in outputs {
                 emit(output)
             }
-        }
-    }
 
-    /// Takes what the shell is to the system now.
-    ///
-    /// - Returns: The news of it for the window, when it is not what the window was
-    ///   last told.
-    func noteProcesses(_ processes: ShellProcesses?) -> RelayOutput? {
-        guard processes != toldProcesses else {
-            return nil
+            if case .shellPrinted = input {
+                lookAgainOnceQuiet(inbox)
+            }
         }
 
-        toldProcesses = processes
-
-        return .processesChanged(processes)
+        quietCheck?.cancel()
     }
 
     /// Takes one input.
@@ -92,7 +104,7 @@ actor TerminalRelay {
     private func pass(_ input: RelayInput) -> (output: RelayOutput?, answers: [UInt8]) {
         switch input {
         // Nothing for the headless terminal: `run` looks at the shell's processes.
-        case .shellStarted:
+        case .shellStarted, .shellWentQuiet:
             return (nil, [])
 
         case .shellPrinted(let bytes):
