@@ -67,8 +67,10 @@ extension RelayedShell {
 
         waiting = nil
 
-        // First, so that what the old view sends when it loses the keyboard is on its
-        // way before anything the fresh one sends.
+        // First: the old view is off the screen before the fresh one reads anything.
+        // It says nothing about losing the keyboard, because a view that was closed
+        // sends nothing. The fresh view's terminal says where the focus is: when the
+        // paint turns focus reports on, and when the view gets the keyboard.
         if let old = terminal {
             letGo(of: old)
         }

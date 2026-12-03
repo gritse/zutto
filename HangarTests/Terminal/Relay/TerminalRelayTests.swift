@@ -222,6 +222,21 @@ struct TerminalRelayTests {
         #expect(printed.outputs == [.shellPrinted([], read: 16), .titleChanged("title")])
     }
 
+    /// A program that asked for focus reports is told that the focus is gone when the
+    /// window's terminal goes. That terminal is closed by then and says nothing.
+    @Test func detachingSendsTheShellAFocusReportWhenAProgramAskedForThem() async {
+        let relay = TerminalRelay()
+
+        _ = await relay.take(.shellPrinted(bytes("\u{1B}[?1004h")))
+
+        let detached = await relay.take(.windowDetached)
+        let attached = await relay.take(.windowAttached)
+
+        #expect(detached.outputs == [.detached])
+        #expect(detached.answers == bytes("\u{1B}[O"))
+        #expect(attached.answers.isEmpty)
+    }
+
     /// What was printed while no terminal was attached is in the paint of the next.
     @Test func whatWasPrintedWithoutAWindowsTerminalIsInTheNextPaint() async throws {
         let relay = TerminalRelay()

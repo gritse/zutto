@@ -303,7 +303,7 @@ struct RelayScreenTests {
         let attached = screen()
         let detached = screen()
 
-        detached.detach()
+        _ = detached.detach()
 
         #expect(read(question, on: attached) == (question, ""))
 
@@ -317,7 +317,7 @@ struct RelayScreenTests {
     @Test func questionsAreAnsweredAndNothingIsHandedOnWithoutAWindowsTerminal() {
         let screen = screen()
 
-        screen.detach()
+        _ = screen.detach()
 
         let (window, answers) = read("text \u{1B}[5n more \u{1B}[6n\u{1B}P+q7a7a7a\u{1B}\\", on: screen)
 
@@ -330,7 +330,7 @@ struct RelayScreenTests {
     @Test func answersAreTheWindowsAgainOnceItsTerminalIsAttached() {
         let screen = screen()
 
-        screen.detach()
+        _ = screen.detach()
         _ = screen.attach()
 
         #expect(screen.hasWindow)
@@ -338,15 +338,15 @@ struct RelayScreenTests {
         #expect(read("\u{1B}[5n", on: screen) == (Self.kept, "\u{1B}[0n"))
     }
 
-    /// A program that listens for the focus hears of it from the window's terminal,
-    /// which loses the keyboard when it goes: the headless one says nothing then.
-    @Test func attachingAndDetachingSendNoFocusReport() {
+    /// The window's terminal is closed before it gives up the keyboard, and a closed
+    /// view sends nothing. So the headless terminal tells a program that listens that
+    /// the focus is gone, once. That it is back, the next window's terminal tells.
+    @Test func detachingTellsAProgramThatListensThatTheFocusIsGone() {
         let screen = screen()
 
         _ = read("\u{1B}[?1004h", on: screen)
 
-        screen.detach()
-
+        #expect(screen.detach() == Array("\u{1B}[O".utf8))
         #expect(read("x", on: screen) == ("", ""))
 
         _ = screen.attach()
@@ -354,11 +354,15 @@ struct RelayScreenTests {
         #expect(read("x", on: screen) == ("x", ""))
     }
 
+    @Test func detachingTellsAProgramThatDoesNotListenNothing() {
+        #expect(screen().detach().isEmpty)
+    }
+
     /// What the app shows was never a question to answer.
     @Test func textOfTheAppIsNotAnsweredWithoutAWindowsTerminal() {
         let screen = screen()
 
-        screen.detach()
+        _ = screen.detach()
         screen.show(Array("\u{1B}[5n".utf8))
 
         #expect(read("x", on: screen) == ("", ""))

@@ -45,29 +45,36 @@ nonisolated extension RelayScreen {
     func attach() -> RelayPaint {
         hasWindow = true
 
-        // The window's terminal says so when it has the keyboard, and when it loses it.
-        setFocus(true)
+        // The terminal counts as looked at again, without saying so: the window's
+        // terminal tells a program that listens when it has the keyboard.
+        _ = setFocus(true)
 
         return paint()
     }
 
     /// The tab has no window's terminal from here on.
-    func detach() {
+    ///
+    /// - Returns: What goes to the shell: the report that the focus is gone, for a
+    ///   program that turned focus reports on. The window's terminal does not send
+    ///   it: SwiftTerm's view says nothing once it was closed
+    ///   (`MacTerminalView.swift` 1028–1029 at `6d86d9f`), which it is before it
+    ///   gives up the keyboard. A program that turns the reports on later is told the
+    ///   same, as an answer.
+    func detach() -> [UInt8] {
         hasWindow = false
 
-        // A program that asks is told that nobody is looking. The window's terminal
-        // has said so itself if the program was listening already.
-        setFocus(false)
+        return setFocus(false)
     }
 
-    /// Whether the terminal counts as having the keyboard, which it tells a program
-    /// that turns focus reports on. The report it sends for the change is dropped.
-    private func setFocus(_ isFocused: Bool) {
+    /// Whether the terminal counts as having the keyboard.
+    ///
+    /// - Returns: The report it sends for the change, when a program asked for such.
+    private func setFocus(_ isFocused: Bool) -> [UInt8] {
         terminal.terminalLock.withLock {
             terminal.setTerminalFocus(isFocused)
         }
 
-        _ = host.takeSent()
+        return host.takeSent()
     }
 
     /// Builds the paint that brings a fresh terminal to where this one is, between what
