@@ -49,9 +49,12 @@ final class RelayedShell: TabShell {
     /// The tab's terminal view, or `nil` while the tab has none.
     var terminal: RelayedTerminalView?
 
-    /// A fresh view that waits for its paint. The session is asked once for it, also
-    /// when another view takes its place meanwhile.
+    /// A fresh view that waits for its paint: the last one that was to be attached.
     var waiting: RelayedTerminalView?
+
+    /// How many paints the session was asked for and has not handed over. Each attach
+    /// asks for its own, and the view that waits takes over with the last of them.
+    var awaitedPaints = 0
 
     let session: any ShellRelaying
 

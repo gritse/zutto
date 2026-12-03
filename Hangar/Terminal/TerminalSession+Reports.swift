@@ -24,7 +24,7 @@ extension TerminalSession {
         }
 
         relayed?.onLetGo = { [weak self] view in
-            self?.letGo(of: view)
+            self?.letGoAfterSwap(view)
         }
 
         relayed?.onAttach = { [weak self] in

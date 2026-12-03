@@ -281,6 +281,50 @@ struct TerminalRelayTests {
         #expect(HeadlessTerminal.painted(with: paint).screen.contains("message"))
     }
 
+    /// A shell that ends around an attach: both come out in the order they were put
+    /// in, and a paint is built also of a terminal whose shell is gone, with what the
+    /// shell left on it.
+    @Test(arguments: [true, false])
+    func endOfTheShellAndThePaintComeOutInTheOrderTheyHappened(attachesFirst: Bool) async {
+        let relay = TerminalRelay()
+        let inbox = RelayInbox()
+        let emitted = Mutex<[RelayOutput]>([])
+
+        let relaying = Task {
+            await relay.run(inbox) { _ in } emit: { output in
+                emitted.withLock { $0.append(output) }
+            }
+        }
+
+        inbox.shellPrinted(bytes("left by the shell"))
+        inbox.giveBack(17)
+
+        if attachesFirst {
+            inbox.put(.windowAttached)
+            inbox.put(.shellExited(code: 0))
+        } else {
+            inbox.put(.shellExited(code: 0))
+            inbox.put(.windowAttached)
+        }
+
+        await waitUntil { emitted.withLock { $0.count } == 3 }
+
+        inbox.close()
+        await relaying.value
+
+        let outputs = emitted.withLock { $0 }
+        let paints = outputs.compactMap { output -> RelayPaint? in
+            if case .painted(let paint) = output { paint } else { nil }
+        }
+        let ended = outputs.firstIndex(of: .shellExited(code: 0))
+        let painted = outputs.firstIndex { if case .painted = $0 { true } else { false } }
+
+        #expect(outputs.count == 3)
+        #expect(paints.count == 1)
+        #expect(paints.first.map { HeadlessTerminal.painted(with: $0).screen.contains("left by the shell") } == true)
+        #expect((painted ?? 0 < ended ?? 0) == attachesFirst)
+    }
+
     // MARK: End to end
 
     /// A thread prints 500 lines, each with a question that is cut in two by the end of

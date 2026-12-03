@@ -12,6 +12,13 @@ import SwiftTerm
 // when the person asks: the session marks the place, after everything that was for the
 // view before. So the view that goes has shown all of its output, and the paint the
 // fresh one reads covers exactly that.
+//
+// Every attach asks the session for a paint of its own, and the view takes over with
+// the paint of the attach that was asked for last. So what was asked in between, in the
+// order it was asked, holds in the end: after Reattach, Detach and Reattach the tab has
+// a view, because the paint of the second Reattach comes after the place where the
+// Detach took the view away. And the colors a fresh view told the session are in the
+// paint it reads, because its own attach was asked for after them.
 
 extension RelayedShell {
     private static let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Terminal")
@@ -33,10 +40,8 @@ extension RelayedShell {
             session.restyle(colors)
         }
 
-        if waiting == nil {
-            session.attach()
-        }
-
+        session.attach()
+        awaitedPaints += 1
         waiting = fresh
     }
 
@@ -50,9 +55,13 @@ extension RelayedShell {
         session.detach()
     }
 
-    /// The session painted: the view that waits reads the paint and takes over.
+    /// The session painted: the view that waits reads the paint and takes over, when
+    /// this is the paint of the attach that was asked for last. An earlier paint is
+    /// left unread: the one that counts is still to come.
     func attachWaitingView(reading paint: RelayPaint) {
-        guard let fresh = waiting else {
+        awaitedPaints = max(awaitedPaints - 1, 0)
+
+        guard awaitedPaints == 0, let fresh = waiting else {
             return
         }
 
@@ -102,9 +111,20 @@ extension RelayedShell {
     }
 
     /// The view shows the tab no longer. Its last answers are still on their way.
+    ///
+    /// SwiftTerm's view hands on what its terminal sends a turn of the main queue after
+    /// it was fed, and only if the view is still there by then
+    /// (`AppleTerminalView.swift` 2139–2155 at `6d86d9f`). So the view is kept for that
+    /// turn, wired to the shell, and then cut off from it for good.
     private func letGo(of view: RelayedTerminalView) {
         unwire(view, keepingInput: true)
         onLetGo(view)
+
+        Task {
+            await Task.yield()
+
+            view.onInput = { _ in }
+        }
     }
 
     /// Says in the log whether the view that read a paint ended up where the headless

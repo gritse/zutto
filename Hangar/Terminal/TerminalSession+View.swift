@@ -4,12 +4,15 @@
 //
 
 import AppKit
+import os
 import SwiftTerm
 
 // What is done to the tab's terminal view: it is made ready for the tab, given the
 // keyboard, and let go of.
 
 extension TerminalSession {
+    private static let viewLogger = Logger(subsystem: "com.secfolder.Hangar", category: "Terminal")
+
     /// Makes a view ready for the tab: styles it with the settings, and has it tell
     /// the session about the keys that matter to it.
     func prepare(_ terminal: any TabTerminal) {
@@ -44,12 +47,38 @@ extension TerminalSession {
         relayed?.detach()
     }
 
+    /// Takes a view a tab behind the relay no longer shows off the screen, while the tab
+    /// stays open with another view or with none.
+    ///
+    /// SwiftTerm refuses to close a view that draws with Metal while drawing it has
+    /// committed is still under way, and says to try again. That is done once, from
+    /// the run loop, and the log says how it went.
+    func letGoAfterSwap(_ view: RelayedTerminalView) {
+        guard !letGo(of: view) else {
+            return
+        }
+
+        Self.viewLogger.notice("A terminal view that is still drawing could not be closed yet, and is closed a moment later")
+
+        RunLoop.main.perform(inModes: [.common]) {
+            MainActor.assumeIsolated {
+                if !view.updateUiClosed() {
+                    Self.viewLogger.error("A terminal view that is still drawing could not be closed")
+                }
+            }
+        }
+    }
+
     /// Takes a view the tab no longer shows off the screen, and releases what it holds.
-    func letGo(of terminal: any TabTerminal) {
+    ///
+    /// - Returns: Whether SwiftTerm closed the view's drawing. It does not while
+    ///   drawing with Metal is still under way.
+    @discardableResult
+    func letGo(of terminal: any TabTerminal) -> Bool {
         let window = terminal.window
         let hadFocus = window?.firstResponder === terminal
+        let isClosed = terminal.updateUiClosed()
 
-        terminal.updateUiClosed()
         terminal.removeFromSuperview()
 
         // AppKit keeps the view that last had keyboard focus until focus moves again, and
@@ -59,6 +88,8 @@ extension TerminalSession {
         if hadFocus {
             window?.makeFirstResponder(nil)
         }
+
+        return isClosed
     }
 
     /// Gives keyboard focus to the terminal, if the tab has one and it is on screen.

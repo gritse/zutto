@@ -337,9 +337,9 @@ struct RelayedShellTests {
         view.terminalContentSnapshot(region: .all)?.rows.first?.text
     }
 
-    /// The session is asked once, and paints once: the view that waits when the paint
-    /// comes is the one that takes over.
-    @Test func sessionIsAskedOnceForAFreshViewAlsoWhenAnotherTakesItsPlace() async {
+    /// Each attach asks for a paint of its own, and the view that was to be attached
+    /// last takes over with the last of them: an earlier paint is left unread.
+    @Test func everyAttachAsksForItsOwnPaintAndTheLastOneIsRead() async throws {
         let told = session.calls.count
         let first = freshView()
         let second = freshView()
@@ -347,16 +347,128 @@ struct RelayedShellTests {
         shell.attach(first)
         shell.attach(second)
 
-        #expect(Array(session.calls.dropFirst(told)) == [.attach])
+        #expect(Array(session.calls.dropFirst(told)) == [.attach, .attach])
+
+        session.emit(.painted(paint(of: "early")))
+        session.emit(.shellPrinted(bytes("x"), read: 1))
+
+        await waitUntil { session.calls.last == .giveBack(1) }
+        try await Task.sleep(for: .milliseconds(50))
+
         #expect(shell.terminal === terminal)
 
-        session.emit(.painted(paint(of: "painted")))
+        session.emit(.painted(paint(of: "late")))
 
         await waitUntil { shell.terminal === second }
 
         #expect(shell.terminal === second)
-        #expect(firstLine(of: second) == "painted")
+        #expect(firstLine(of: second) == "late")
         #expect(firstLine(of: first) == "")
+    }
+
+    /// What was asked for, in the order it was asked, holds in the end. The paint of
+    /// the second Reattach comes after the place where the Detach took the view away,
+    /// so the tab ends with a view.
+    @Test func reattachDetachReattachEndsWithTheLastView() async {
+        var reported: [String] = []
+        let first = freshView()
+        let second = freshView()
+
+        shell.onAttach = { reported.append("attached") }
+        shell.onDetach = { reported.append("detached") }
+
+        shell.attach(first)
+        shell.detach()
+        shell.attach(second)
+
+        session.emit(.painted(paint(of: "one")))
+        session.emit(.detached)
+        session.emit(.painted(paint(of: "two")))
+
+        await waitUntil { shell.terminal === second }
+
+        #expect(shell.terminal === second)
+        #expect(firstLine(of: second) == "two")
+        #expect(reported == ["detached", "attached"])
+    }
+
+    @Test func reattachThenDetachBeforeThePaintEndsWithoutAView() async {
+        var reported: [String] = []
+        let fresh = freshView()
+
+        shell.onAttach = { reported.append("attached") }
+        shell.onDetach = { reported.append("detached") }
+
+        shell.attach(fresh)
+        shell.detach()
+
+        session.emit(.painted(paint(of: "one")))
+        session.emit(.detached)
+
+        await waitUntil { reported.count == 2 }
+
+        #expect(shell.terminal == nil)
+        #expect(reported == ["attached", "detached"])
+    }
+
+    @Test func detachThenReattachBeforeTheViewIsGoneEndsWithTheFreshView() async {
+        var reported: [String] = []
+        let fresh = freshView()
+
+        shell.onAttach = { reported.append("attached") }
+        shell.onDetach = { reported.append("detached") }
+
+        shell.detach()
+        shell.attach(fresh)
+
+        #expect(shell.terminal === terminal)
+
+        session.emit(.detached)
+        session.emit(.painted(paint(of: "back")))
+
+        await waitUntil { reported.count == 2 }
+
+        #expect(shell.terminal === fresh)
+        #expect(firstLine(of: fresh) == "back")
+        #expect(reported == ["detached", "attached"])
+    }
+
+    /// The shell ends while a fresh view waits for its paint, right after it started:
+    /// the tab stays, and the view that comes shows what the shell left.
+    @Test func shellThatEndsBeforeThePaintIsReportedAndTheViewStillTakesOver() async {
+        var codes: [Int32?] = []
+        let fresh = freshView()
+
+        shell.onExit = { codes.append($0) }
+        shell.attach(fresh)
+
+        session.emit(.shellExited(code: 1))
+        session.emit(.painted(paint(of: "what the shell left")))
+
+        await waitUntil { shell.terminal === fresh }
+
+        #expect(codes == [1])
+        #expect(shell.terminal === fresh)
+        #expect(firstLine(of: fresh) == "what the shell left")
+    }
+
+    /// The shell ends, and its tab closes with it, while a fresh view waits: the paint
+    /// that comes after is for nobody.
+    @Test func paintForATabThatClosedWithItsShellIsLeftUnread() async throws {
+        let fresh = freshView()
+
+        shell.onExit = { [shell] _ in
+            shell.stopReporting()
+        }
+
+        shell.attach(fresh)
+        session.emit(.shellExited(code: 0))
+        session.emit(.painted(paint(of: "late")))
+
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(shell.terminal === terminal)
+        #expect(firstLine(of: fresh) == "")
     }
 
     /// Telling the colors takes back what a program set, which the paint is to carry.
@@ -373,9 +485,10 @@ struct RelayedShellTests {
 
         #expect(Array(session.calls.dropFirst(told)) == [.attach])
 
+        // The colors are told before the paint that is to carry them is asked for.
         shell.attach(other)
 
-        #expect(Array(session.calls.dropFirst(told)) == [.attach, .restyle(try #require(other.windowColors))])
+        #expect(Array(session.calls.dropFirst(told)) == [.attach, .restyle(try #require(other.windowColors)), .attach])
     }
 
     @Test func freshViewReadsThePaintAtItsSizeAndTakesOver() async throws {
@@ -511,6 +624,26 @@ struct RelayedShellTests {
         #expect(shell.terminal === fresh)
     }
 
+    /// Once its last answers are through, the view that went has no way to the shell
+    /// left: it may live on, as the last one that had the keyboard does.
+    @Test func oldViewIsCutOffFromTheShellAMomentAfterItWent() async throws {
+        let fresh = freshView()
+
+        shell.attach(fresh)
+        session.emit(.painted(paint(of: "")))
+
+        await waitUntil { shell.terminal === fresh }
+        try await Task.sleep(for: .milliseconds(100))
+
+        let told = session.calls
+
+        terminal.send(txt: "late")
+
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(session.calls == told)
+    }
+
     @Test func detachingLeavesTheViewUntilTheSessionSaysFromWhere() async {
         var detached = 0
         var letGo: [RelayedTerminalView] = []
@@ -606,6 +739,7 @@ struct RelayedShellTests {
         shell.attach(fresh)
         shell.detach()
         session.emit(.painted(paint(of: "late")))
+        session.emit(.detached)
 
         try await Task.sleep(for: .milliseconds(100))
 
