@@ -31,12 +31,11 @@
           "target": "Hangar",
           "exclusions": [
             "Info.plist",
-            "Terminal/Relay",
           ],
         },
       ],
     },
-    { "kind": "folder", "path": "Hangar/Terminal/Relay", "target-membership": [ "Hangar", "hangar-session" ] },
+    { "kind": "folder", "path": "Hangar/Terminal/Relay", "target-membership": [ "hangar-session" ] },
     { "kind": "folder", "path": "HangarSession", "target-membership": [ "hangar-session" ] },
     { "kind": "folder", "path": "HangarTests", "target-membership": [ "HangarTests" ] },
     {

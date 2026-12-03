@@ -12,8 +12,9 @@ import Testing
 /// headless terminal. The test is the window, and plays the shell by putting into the
 /// inbox what a shell would print. No shell is started.
 ///
-/// Every case runs over a pipe that hands on what it is given, and over pipes that cut
-/// everything into pieces of one and of seven bytes.
+/// Every case runs over a pipe that hands on what it is given, over pipes that cut
+/// everything into pieces of one and of seven bytes, and over two real pipes, with the
+/// transport a session in a process of its own is reached through (`Wiring`).
 ///
 /// The tests run one after the other, for the reason `SessionServerTests` gives.
 ///
@@ -21,9 +22,6 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct SessionProtocolTests {
-    /// How the bytes travel: whole, or in pieces of this many bytes.
-    nonisolated static let pieces: [Int?] = [nil, 1, 7]
-
     /// A client and the session it speaks to, with the session's inbox and the
     /// shell that starts nothing.
     private struct Connected {
@@ -33,22 +31,13 @@ struct SessionProtocolTests {
     }
 
     /// - Parameters:
-    ///   - pieces: How many bytes go in one piece, or `nil` for whole sends.
+    ///   - wiring: How the bytes travel between the two.
     ///   - limit: How many bytes of output may wait unshown.
-    private func connect(pieces: Int?, limit: Int = 1 << 20) -> Connected {
-        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+    private func connect(_ wiring: Wiring, limit: Int = 1 << 20) -> Connected {
+        let (windowTransport, sessionTransport) = wiring.transports()
         let inbox = RelayInbox(limit: limit)
         let shell = FakeShell()
         let session = RelaySession(inbox: inbox, shell: shell)
-
-        var windowTransport: any WireTransport = windowEnd
-        var sessionTransport: any WireTransport = sessionEnd
-
-        if let pieces {
-            windowTransport = ChoppedTransport(windowEnd, size: pieces)
-            sessionTransport = ChoppedTransport(sessionEnd, size: pieces)
-        }
-
         let server = SessionServer(session: session, transport: sessionTransport)
 
         Task {
@@ -79,17 +68,17 @@ struct SessionProtocolTests {
 
     // MARK: What the session side does, through the protocol
 
-    @Test(arguments: pieces)
-    func shellThatWasNeverStartedDoesNotRun(pieces: Int?) {
-        let client = connect(pieces: pieces).client
+    @Test(arguments: Wiring.all)
+    func shellThatWasNeverStartedDoesNotRun(wiring: Wiring) {
+        let client = connect(wiring).client
 
         #expect(!client.isRunning)
         #expect(client.processes == nil)
     }
 
-    @Test(arguments: pieces)
-    func whatTheAppShowsAndDropsComesOutInTheOrderItWasTold(pieces: Int?) async {
-        let client = connect(pieces: pieces).client
+    @Test(arguments: Wiring.all)
+    func whatTheAppShowsAndDropsComesOutInTheOrderItWasTold(wiring: Wiring) async {
+        let client = connect(wiring).client
 
         client.resize(to: .sample)
         client.show([104, 105])
@@ -106,9 +95,9 @@ struct SessionProtocolTests {
         ])
     }
 
-    @Test(arguments: pieces)
-    func fiftyThingsTheAppShowsComeOutInOrder(pieces: Int?) async {
-        let client = connect(pieces: pieces).client
+    @Test(arguments: Wiring.all)
+    func fiftyThingsTheAppShowsComeOutInOrder(wiring: Wiring) async {
+        let client = connect(wiring).client
 
         for number in 1...50 {
             client.show(bytes("\u{1B}]2;title \(number)\u{07}"))
@@ -124,9 +113,9 @@ struct SessionProtocolTests {
     /// The window's terminal goes and another comes: the session says from where
     /// there was none, and the paint for the next one holds what the tab holds by
     /// then, and has travelled whole.
-    @Test(arguments: pieces)
-    func detachingAndAttachingComeOutInTheOrderTheyWereTold(pieces: Int?) async throws {
-        let client = connect(pieces: pieces).client
+    @Test(arguments: Wiring.all)
+    func detachingAndAttachingComeOutInTheOrderTheyWereTold(wiring: Wiring) async throws {
+        let client = connect(wiring).client
 
         client.resize(to: .sample)
         client.restyle(.sample)
@@ -156,9 +145,9 @@ struct SessionProtocolTests {
         #expect(fresh.fingerprint == paint.fingerprint)
     }
 
-    @Test(arguments: pieces)
-    func attachDetachAttachEndsWithTwoPaintsAroundThePlaceWithoutATerminal(pieces: Int?) async {
-        let client = connect(pieces: pieces).client
+    @Test(arguments: Wiring.all)
+    func attachDetachAttachEndsWithTwoPaintsAroundThePlaceWithoutATerminal(wiring: Wiring) async {
+        let client = connect(wiring).client
 
         client.attach()
         client.detach()
@@ -177,9 +166,9 @@ struct SessionProtocolTests {
         #expect(kinds == ["painted", "detached", "painted"])
     }
 
-    @Test(arguments: pieces)
-    func closingEndsTheOutputs(pieces: Int?) async {
-        let client = connect(pieces: pieces).client
+    @Test(arguments: Wiring.all)
+    func closingEndsTheOutputs(wiring: Wiring) async {
+        let client = connect(wiring).client
 
         client.close()
 
@@ -189,9 +178,9 @@ struct SessionProtocolTests {
     /// What a tab asks of its shell goes the whole way: the size first, then the
     /// start on a pty of that size, what is typed, and the end. The shell that
     /// starts is told as running, though it prints nothing.
-    @Test(arguments: pieces)
-    func startTypingAndTheEndReachTheShell(pieces: Int?) async {
-        let connected = connect(pieces: pieces)
+    @Test(arguments: Wiring.all)
+    func startTypingAndTheEndReachTheShell(wiring: Wiring) async {
+        let connected = connect(wiring)
         let client = connected.client
         let atPrompt = ShellProcesses(shell: 500, foreground: 500)
 
@@ -220,9 +209,9 @@ struct SessionProtocolTests {
 
     /// A paste of more than a megabyte travels in several frames, and reaches the
     /// shell whole and in order.
-    @Test(arguments: [nil, 7] as [Int?])
-    func pasteAboveAMegabyteReachesTheShellWhole(pieces: Int?) async {
-        let connected = connect(pieces: pieces)
+    @Test(arguments: [Wiring.whole, .pieces(7), .descriptors])
+    func pasteAboveAMegabyteReachesTheShellWhole(wiring: Wiring) async {
+        let connected = connect(wiring)
         let paste = (0..<(WireFrame.dataLimit + 5000)).map { UInt8(truncatingIfNeeded: $0 % 251) }
 
         connected.client.write(paste[...])
@@ -241,9 +230,9 @@ struct SessionProtocolTests {
     /// What the shell prints reaches the window without the question that was
     /// answered, its end comes after everything it printed, and by then the window
     /// knows that it does not run.
-    @Test(arguments: pieces)
-    func outputOfTheShellAndItsEndArriveInOrder(pieces: Int?) async {
-        let connected = connect(pieces: pieces)
+    @Test(arguments: Wiring.all)
+    func outputOfTheShellAndItsEndArriveInOrder(wiring: Wiring) async {
+        let connected = connect(wiring)
         let client = connected.client
 
         connected.shell.become(ShellProcesses(shell: 500, foreground: 500))
@@ -264,9 +253,9 @@ struct SessionProtocolTests {
         #expect(client.processes == nil)
     }
 
-    @Test(arguments: pieces)
-    func shellThatCouldNotBeStartedArrivesWithTheReason(pieces: Int?) async {
-        let connected = connect(pieces: pieces)
+    @Test(arguments: Wiring.all)
+    func shellThatCouldNotBeStartedArrivesWithTheReason(wiring: Wiring) async {
+        let connected = connect(wiring)
 
         connected.inbox.put(.shellFailedToStart("forkFailed(35)"))
 
@@ -276,11 +265,11 @@ struct SessionProtocolTests {
 
     /// A program takes the terminal's foreground and gives it back: the client knows
     /// each time, by the output that came with it.
-    @Test(arguments: pieces)
-    func programInTheForegroundIsKnownWithTheOutputItWasNoticedWith(pieces: Int?) async {
+    @Test(arguments: Wiring.all)
+    func programInTheForegroundIsKnownWithTheOutputItWasNoticedWith(wiring: Wiring) async {
         let atPrompt = ShellProcesses(shell: 500, foreground: 500)
         let inProgram = ShellProcesses(shell: 500, foreground: 612)
-        let connected = connect(pieces: pieces)
+        let connected = connect(wiring)
         let client = connected.client
         var printed = 0
 
@@ -325,10 +314,10 @@ struct SessionProtocolTests {
     /// bytes wait. The window gives back what it is handed, as `RelayedShell` does,
     /// and gets every line, in order, with `ST` where a question was: nothing waits
     /// for good, though the window is handed fewer bytes than the shell printed.
-    @Test(arguments: pieces)
-    func shellThatPrintsFasterThanItIsShownIsHeldBackAndLosesNothing(pieces: Int?) async {
+    @Test(arguments: Wiring.all)
+    func shellThatPrintsFasterThanItIsShownIsHeldBackAndLosesNothing(wiring: Wiring) async {
         let lines = 300
-        let connected = connect(pieces: pieces, limit: 64)
+        let connected = connect(wiring, limit: 64)
         let client = connected.client
         let inbox = connected.inbox
 
@@ -371,8 +360,9 @@ struct SessionProtocolTests {
     /// One read of a megabyte and a half is more than a frame holds and more than may
     /// wait unshown. It arrives in pieces, whole and in order, and the shell goes on
     /// printing once the window has given the pieces back.
-    @Test func outputAboveAMegabyteArrivesWholeAndTheShellGoesOn() async {
-        let connected = connect(pieces: nil)
+    @Test(arguments: [Wiring.whole, .descriptors])
+    func outputAboveAMegabyteArrivesWholeAndTheShellGoesOn(wiring: Wiring) async {
+        let connected = connect(wiring)
         let client = connected.client
         let inbox = connected.inbox
         let line = Array("0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz\r\n".utf8)
@@ -412,10 +402,11 @@ struct SessionProtocolTests {
     // MARK: The end
 
     /// A client that closes ends the server, which lets go of the session, and so
-    /// does a client that is dropped without closing.
-    @Test(arguments: [true, false])
-    func clientThatClosesOrIsDroppedReleasesTheSession(closes: Bool) async throws {
-        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+    /// does a client that is dropped without closing. Over real pipes that is also
+    /// what closes the descriptors of both ends.
+    @Test(arguments: [true, false], [Wiring.whole, .descriptors])
+    func clientThatClosesOrIsDroppedReleasesTheSession(closes: Bool, wiring: Wiring) async throws {
+        let (windowEnd, sessionEnd) = wiring.transports()
         weak var held: RelaySession?
         var client: SessionClient?
 
