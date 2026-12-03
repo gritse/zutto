@@ -13,11 +13,17 @@
 /// A type this build does not know is read all the same, and then skipped: that is how
 /// a newer window says something new to an older session.
 nonisolated struct WindowMessage: Codable, Equatable, Sendable {
-    /// The types of message a window sends, by their names in a message.
+    /// The types of message a window sends, by their names in a message, written
+    /// out so that renaming a case cannot change what travels.
     enum Kind: String, Sendable {
-        case hello, start, resize, restyle, attach, detach
+        case hello = "hello"
+        case start = "start"
+        case resize = "resize"
+        case restyle = "restyle"
+        case attach = "attach"
+        case detach = "detach"
         case clearProgramStatus = "clear_program_status"
-        case terminate
+        case terminate = "terminate"
     }
 
     var type: String

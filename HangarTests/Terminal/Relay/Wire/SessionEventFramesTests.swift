@@ -164,6 +164,71 @@ struct SessionEventFramesTests {
         #expect(paint.steps.isEmpty)
     }
 
+    /// Another emulator may make its fingerprint of other parts, or write its numbers
+    /// another way. Then the paint is read, and is not compared.
+    @Test(arguments: [
+        #""fingerprint":{"screen":"12","cursor":"0000000000000001","modes":"0000000000000001","colors":"0000000000000001"}"#,
+        #""fingerprint":{"rows":"0000000000000001"}"#,
+        #""fingerprint":"none""#,
+    ])
+    func fingerprintThatCannotBeReadCountsAsAbsent(fingerprint: String) throws {
+        let json = #"{"paint":{"alternate_screen":false,\#(fingerprint),"program_status":[],"steps":[],"uncompared":[]},"type":"painted"}"#
+        let events = try (SessionEvent.hello(.sample).frames + [controlFrame(json)]).events()
+
+        guard case .output(.painted(let paint)) = events.last else {
+            Issue.record("A paint was to come out, but \(events) did")
+            return
+        }
+
+        #expect(paint.fingerprint == nil)
+    }
+
+    /// A session that does not say which emulator it reads with is equal to none,
+    /// also for a window that would not say either.
+    @Test func fingerprintIsDroppedWhenTheSessionDoesNotSayItsEmulator() throws {
+        let hello = controlFrame(#"{"hello":{"min_version":1,"version":1},"type":"hello"}"#)
+        let frames = [hello] + SessionEvent.output(.painted(.sample)).frames
+
+        for emulator in ["", WireHello.sample.emulator] {
+            guard case .output(.painted(let paint)) = try frames.events(emulator: emulator).last else {
+                Issue.record("A paint was to come out")
+                return
+            }
+
+            #expect(paint.fingerprint == nil)
+        }
+    }
+
+    // MARK: What programs report
+
+    /// A newer session may tell a state this build does not know. That record is
+    /// left out, and the others in the message are read, as is the message.
+    @Test func statusRecordWithAnUnknownStateIsLeftOut() throws {
+        let json = #"{"program_status":[{"id":"","state":"paused","app":"claude"},{"id":"task/1","state":"done"}],"type":"program_status"}"#
+
+        #expect(try Self.events(after: [controlFrame(json)]).last == .output(.programStatusChanged([
+            RelayProgramStatus(id: "task/1", state: .done, app: nil),
+        ])))
+    }
+
+    @Test func statusRecordWithAnUnknownStateIsLeftOutOfAPaintToo() throws {
+        let json = #"{"paint":{"alternate_screen":false,"program_status":[{"id":"","state":"paused"},{"id":"","state":"working","app":"test"}],"steps":[],"uncompared":[]},"type":"painted"}"#
+
+        guard case .output(.painted(let paint)) = try Self.events(after: [controlFrame(json)]).last else {
+            Issue.record("A paint was to come out")
+            return
+        }
+
+        #expect(paint.programStatus == [RelayProgramStatus(id: "", state: .working, app: "test")])
+    }
+
+    /// A record that is not one at all is still an error.
+    @Test func statusRecordWithoutAStateIsRefused() {
+        #expect(throws: WireError.self) {
+            try Self.events(after: [controlFrame(#"{"program_status":[{"id":""}],"type":"program_status"}"#)])
+        }
+    }
+
     // MARK: What cannot be read
 
     private static func events(after frames: [WireFrame]) throws -> [SessionEvent] {

@@ -52,7 +52,7 @@ nonisolated extension SessionEvent {
             message(.title) { $0.title = title }
 
         case .programStatusChanged(let records):
-            message(.programStatus) { $0.programStatus = records }
+            message(.programStatus) { $0.programStatus = records.map(WireProgramStatus.init) }
 
         case .alternateScreenChanged(let isActive):
             message(.alternateScreen) { $0.active = isActive }

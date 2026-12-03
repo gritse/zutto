@@ -16,18 +16,37 @@ nonisolated struct WireHello: Codable, Equatable, Sendable {
     var minVersion: Int
 
     /// What it can do beyond its version, by name. A feature is used only when both
-    /// sides name it, and nothing fails over one that only one side has.
+    /// sides name it, and nothing fails over one that only one side has. A `hello`
+    /// that lists none need not say so.
     var features: [String]
 
     /// The terminal emulator it reads the output with (`EmulatorIdentity`). What is
     /// only comparable between equal emulators, as a paint's fingerprint, is compared
-    /// only when both say the same.
+    /// only when both say the same. Empty for a peer that does not say: it is then
+    /// equal to no emulator.
     var emulator: String
 
     private enum CodingKeys: String, CodingKey {
         case version
         case minVersion = "min_version"
         case features, emulator
+    }
+
+    init(version: Int, minVersion: Int, features: [String], emulator: String) {
+        self.version = version
+        self.minVersion = minVersion
+        self.features = features
+        self.emulator = emulator
+    }
+
+    /// Only the two versions have to be there: they are what the two sides agree by.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+
+        version = try container.decode(Int.self, forKey: .version)
+        minVersion = try container.decode(Int.self, forKey: .minVersion)
+        features = try container.decodeIfPresent([String].self, forKey: .features) ?? []
+        emulator = try container.decodeIfPresent(String.self, forKey: .emulator) ?? ""
     }
 
     /// What this build says of itself.

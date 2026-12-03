@@ -21,10 +21,12 @@ nonisolated struct WirePaint: Codable, Equatable, Sendable {
 
     var steps: [Step]
     var title: String?
-    var programStatus: [RelayProgramStatus]
+    var programStatus: [WireProgramStatus]
     var isShowingAlternateScreen: Bool
 
-    /// Absent when the session has none to give, or the reader none to compare with.
+    /// Absent when the session has none to give. One that cannot be read counts as
+    /// absent too: another emulator may make its fingerprint of other parts, and
+    /// then the paint is not compared, which is no reason to end the connection.
     var fingerprint: ScreenFingerprint?
 
     /// The parts of the fingerprint that are not expected to agree, by name. Names,
@@ -38,11 +40,22 @@ nonisolated struct WirePaint: Codable, Equatable, Sendable {
         case fingerprint, uncompared
     }
 
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+
+        steps = try container.decode([Step].self, forKey: .steps)
+        title = try container.decodeIfPresent(String.self, forKey: .title)
+        programStatus = try container.decode([WireProgramStatus].self, forKey: .programStatus)
+        isShowingAlternateScreen = try container.decode(Bool.self, forKey: .isShowingAlternateScreen)
+        fingerprint = try? container.decodeIfPresent(ScreenFingerprint.self, forKey: .fingerprint)
+        uncompared = try container.decode([String].self, forKey: .uncompared)
+    }
+
     /// What a message says of a paint.
     init(_ paint: RelayPaint) {
         steps = paint.steps.map { Step(cols: $0.cols, rows: $0.rows, bytes: $0.bytes.count) }
         title = paint.title
-        programStatus = paint.programStatus
+        programStatus = paint.programStatus.map(WireProgramStatus.init)
         isShowingAlternateScreen = paint.isShowingAlternateScreen
         fingerprint = paint.fingerprint
         uncompared = paint.uncompared.map(\.rawValue)
@@ -70,7 +83,7 @@ nonisolated struct WirePaint: Codable, Equatable, Sendable {
         return RelayPaint(
             steps: divided,
             title: title,
-            programStatus: programStatus,
+            programStatus: programStatus.compactMap(\.record),
             isShowingAlternateScreen: isShowingAlternateScreen,
             fingerprint: fingerprint,
             uncompared: uncompared.compactMap(ScreenFingerprint.Part.init(rawValue:))

@@ -14,11 +14,16 @@
 /// no shell runs, and no `code` for a shell that a signal ended. A type this build does
 /// not know is read all the same, and then skipped.
 nonisolated struct SessionMessage: Codable, Equatable, Sendable {
-    /// The types of message a session sends, by their names in a message.
+    /// The types of message a session sends, by their names in a message, written
+    /// out so that renaming a case cannot change what travels.
     enum Kind: String, Sendable {
-        case hello, processes
+        case hello = "hello"
+        case processes = "processes"
         case failedToStart = "failed_to_start"
-        case exited, painted, detached, title
+        case exited = "exited"
+        case painted = "painted"
+        case detached = "detached"
+        case title = "title"
         case programStatus = "program_status"
         case alternateScreen = "alternate_screen"
     }
@@ -31,7 +36,7 @@ nonisolated struct SessionMessage: Codable, Equatable, Sendable {
     var code: Int32?
     var paint: WirePaint?
     var title: String?
-    var programStatus: [RelayProgramStatus]?
+    var programStatus: [WireProgramStatus]?
     var active: Bool?
 
     private enum CodingKeys: String, CodingKey {

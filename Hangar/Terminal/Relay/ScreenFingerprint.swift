@@ -14,13 +14,13 @@ import SwiftTerm
 /// on every machine and in every run, which `Hasher`'s are not.
 nonisolated struct ScreenFingerprint: Equatable, Sendable {
     /// A part of what a fingerprint covers, which two can differ in. The raw value is
-    /// its name in a message.
-    enum Part: String, CaseIterable, Sendable, Codable {
-        case screen
+    /// its name in a message, written out so that renaming a case cannot change it.
+    enum Part: String, CaseIterable, Sendable {
+        case screen = "screen"
         case alternateScreen = "alternate_screen"
-        case cursor
-        case modes
-        case colors
+        case cursor = "cursor"
+        case modes = "modes"
+        case colors = "colors"
 
         /// What the part is, in words for the log.
         var name: String {

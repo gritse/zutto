@@ -114,11 +114,17 @@ nonisolated struct SessionEventDecoder {
         case .painted:
             let wire = try Self.body(message.paint, of: kind)
 
-            return try .output(.painted(paint(from: wire, comparable: hello.emulator == emulator)))
+            return try .output(.painted(paint(from: wire, comparable: hello.emulator == emulator && !emulator.isEmpty)))
 
         case .detached: return .output(.detached)
         case .title: return try .output(.titleChanged(Self.body(message.title, of: kind)))
-        case .programStatus: return try .output(.programStatusChanged(Self.body(message.programStatus, of: kind)))
+        case .programStatus:
+            let records = try Self.body(message.programStatus, of: kind)
+
+            // A record with a state this build does not know is left out.
+            return .output(.programStatusChanged(records.compactMap(\.record)))
+
+
         case .alternateScreen: return try .output(.alternateScreenChanged(Self.body(message.active, of: kind)))
         }
     }
