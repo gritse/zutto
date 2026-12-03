@@ -47,6 +47,23 @@ struct RelayedTerminalViewTests {
         #expect(size.cellHeight > 0)
     }
 
+    /// A font of a size no one reads makes a cell larger than a session takes. The
+    /// view then tells a size its session takes, and not one it would end the
+    /// connection over, with the tab's shell.
+    @Test func sizeOfAViewWithAnAbsurdFontIsOneTheSessionTakes() throws {
+        let view = view()
+
+        view.config = Config(values: ["font-size": ["5000"]])
+
+        let size = view.terminalSize
+
+        // The view says how large its cells are to any terminal that asks.
+        #expect(view.cellSizeInPixels(source: HeadlessTerminal().terminal)?.height ?? 0 > 4096)
+        #expect(size.cellWidth == 0)
+        #expect(size.cellHeight == 0)
+        #expect(try WindowRequest.resize(size).frames.requests() == [.resize(size)])
+    }
+
     /// The view measures nothing while it is in no window, so it has no new size to tell.
     @Test func viewOutsideAWindowReportsNoResizeWhenItsDisplayChanges() {
         let view = view()

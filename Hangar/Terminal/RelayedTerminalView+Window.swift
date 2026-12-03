@@ -40,12 +40,16 @@ extension RelayedTerminalView {
         let cell = cellSizeInPixels(source: Self.asker)
         let cells = terminalDimensions
 
-        return TerminalSize(
+        let size = TerminalSize(
             cols: cells.cols,
             rows: cells.rows,
             cellWidth: cell?.width ?? 0,
             cellHeight: cell?.height ?? 0
         )
+
+        // The session refuses a size beyond what a terminal may have, and ends the
+        // connection over it. So the window tells none, whatever its font is.
+        return WireLimits.fitting(size)
     }
 
     /// What the view's terminal looks like, to compare with the headless terminal it

@@ -170,6 +170,35 @@ struct WindowRequestFramesTests {
             == .resize(TerminalSize(cols: 4096, rows: 4096, cellWidth: 4096, cellHeight: 4096)))
     }
 
+    /// What a window is about to tell is brought within the bounds first, so that its
+    /// own session does not refuse it: the columns and rows, and a cell beyond the
+    /// bounds is told as not known.
+    @Test func sizeIsBroughtWithinTheBoundsBeforeItIsSent() throws {
+        let sizes = [
+            TerminalSize(cols: 2, rows: 1, cellWidth: 2600, cellHeight: 5200),
+            TerminalSize(cols: 0, rows: -3, cellWidth: 16, cellHeight: 36),
+            TerminalSize(cols: 100_000, rows: .max, cellWidth: -1, cellHeight: 36),
+            TerminalSize(cols: .min, rows: 5000, cellWidth: .max, cellHeight: .max),
+        ]
+
+        #expect(sizes.map(WireLimits.fitting) == [
+            TerminalSize(cols: 2, rows: 1, cellWidth: 0, cellHeight: 0),
+            TerminalSize(cols: 1, rows: 1, cellWidth: 16, cellHeight: 36),
+            TerminalSize(cols: 4096, rows: 4096, cellWidth: 0, cellHeight: 0),
+            TerminalSize(cols: 1, rows: 4096, cellWidth: 0, cellHeight: 0),
+        ])
+
+        for size in sizes {
+            #expect(try WindowRequest.resize(WireLimits.fitting(size)).frames.requests() == [.resize(WireLimits.fitting(size))])
+        }
+    }
+
+    @Test func sizeWithinTheBoundsIsSentAsItIs() {
+        #expect(WireLimits.fitting(.sample) == .sample)
+        #expect(WireLimits.fitting(TerminalSize(cols: 4096, rows: 1, cellWidth: 4096, cellHeight: 0))
+            == TerminalSize(cols: 4096, rows: 1, cellWidth: 4096, cellHeight: 0))
+    }
+
     /// The headless terminal takes a palette of 16 colors and leaves any other
     /// alone without a word, so another count is refused, and not lost.
     @Test(arguments: [0, 15, 17, 256])

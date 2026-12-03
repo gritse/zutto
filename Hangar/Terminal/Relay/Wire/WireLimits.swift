@@ -22,6 +22,24 @@ nonisolated enum WireLimits {
     /// SwiftTerm takes no other count, and says nothing when it leaves one out.
     static let paletteCount = 16
 
+    /// A size that keeps to the bounds, for the side that sends one: a window whose
+    /// own numbers are beyond them, as with a font of a size no one reads, would
+    /// otherwise have its session refuse the size and end the connection, and the
+    /// tab's shell with it.
+    ///
+    /// Columns and rows are brought within the bounds. A cell that is beyond them is
+    /// told as not known, which zero means, and not as a size it does not have.
+    static func fitting(_ size: TerminalSize) -> TerminalSize {
+        let hasCell = cellPixels.contains(size.cellWidth) && cellPixels.contains(size.cellHeight)
+
+        return TerminalSize(
+            cols: min(max(size.cols, cells.lowerBound), cells.upperBound),
+            rows: min(max(size.rows, cells.lowerBound), cells.upperBound),
+            cellWidth: hasCell ? size.cellWidth : 0,
+            cellHeight: hasCell ? size.cellHeight : 0
+        )
+    }
+
     /// Checks the size of a window's terminal.
     static func check(_ size: TerminalSize) throws(WireError) {
         try check(cols: size.cols, rows: size.rows)
