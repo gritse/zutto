@@ -1,16 +1,18 @@
 //
 //  SessionClient+InApp.swift
-//  Hangar
+//  HangarTests
 //
 
-// A session inside the app: the session side and its end of the protocol run in this
-// process, and the client reaches them over a pipe in memory. Everything a tab on the
-// relay does goes through the protocol this way, before a session is a process of its
-// own (issue 59), which only puts another transport and another start here.
+@testable import Hangar
+
+// A session inside the test's process: the session side and its end of the protocol
+// run here, and the client reaches them over a pipe in memory. A test of a tab on the
+// relay gets a whole session this way, with the real protocol in between, and starts
+// no process for it. No tab of the app runs like this: each has a `hangar-session`.
 
 extension SessionClient {
-    /// A client with a session of its own, which runs inside the app for as long as
-    /// the client holds the connection.
+    /// A client with a session of its own, which runs inside the test's process for
+    /// as long as the client holds the connection.
     static func inApp() -> SessionClient {
         let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
         let server = SessionServer(session: RelaySession(), transport: sessionEnd)

@@ -25,7 +25,7 @@ nonisolated struct WireFrameReader {
     ///   frame may carry. That is found when its header is whole, so of such a payload
     ///   no more is ever held than came in the chunk with the header's last byte.
     mutating func read(_ chunk: [UInt8]) throws(WireError) -> [WireFrame] {
-        // What comes in whole frames, as from a peer inside the app, is not copied
+        // What comes in whole frames, as most of what a pipe delivers does, is not copied
         // into the buffer first.
         guard !pending.isEmpty else {
             let (frames, used) = try Self.frames(in: chunk[...])

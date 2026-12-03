@@ -64,7 +64,10 @@ nonisolated enum ShellEnvironment {
     /// - What Xcode adds to a run for debugging. Libraries injected into the app would
     ///   be injected into every program the shell starts.
     /// - Where the shell that started Hangar was. The new shell starts somewhere else.
-    private static func isLeftBehind(_ name: String) -> Bool {
+    ///
+    /// A session process is started without them too (`SessionProcessLauncher`): what
+    /// Xcode injects into the app must not be injected into it.
+    static func isLeftBehind(_ name: String) -> Bool {
         removedNames.contains(name) || removedPrefixes.contains { name.hasPrefix($0) }
     }
 

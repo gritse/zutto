@@ -30,23 +30,6 @@ struct SessionClientTests {
         Array(text.utf8)
     }
 
-    /// The client's outputs, as they come, until the stream ends.
-    @MainActor
-    private final class Seen {
-        var outputs: [RelayOutput] = []
-        var hasEnded = false
-
-        init(_ client: SessionClient) {
-            Task { [outputs = client.outputs] in
-                for await output in outputs {
-                    self.outputs.append(output)
-                }
-
-                self.hasEnded = true
-            }
-        }
-    }
-
     // MARK: Calls
 
     @Test func clientSaysHelloFirstWithoutWaitingForTheSessions() async throws {
@@ -108,7 +91,7 @@ struct SessionClientTests {
     // MARK: Outputs
 
     @Test func whatTheSessionTellsComesOutInOrder() async {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
 
         let outputs: [RelayOutput] = [
             .shellPrinted(bytes("a\u{1B}\\b"), read: 4),
@@ -137,7 +120,7 @@ struct SessionClientTests {
 
     /// The window gives back what it was sent: an output says how many bytes it holds.
     @Test func outputOfTheShellSaysHowManyBytesItHolds() async {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
 
         session.tell(.hello(.sample))
         session.tell(.output(.shellPrinted(bytes("abc"), read: 900)))
@@ -149,7 +132,7 @@ struct SessionClientTests {
 
     /// A session with another build of SwiftTerm makes its fingerprints another way.
     @Test func fingerprintOfASessionWithAnotherEmulatorIsDropped() async {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
         var other = WireHello.sample
         var expected = RelayPaint.sample
 
@@ -169,7 +152,7 @@ struct SessionClientTests {
     /// What the shell is to the system is what the session said last, and it is kept
     /// here for whoever asks, not handed on.
     @Test func processesAreTheOnesTheSessionSaidLast() async {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
         let atPrompt = ShellProcesses(shell: 500, foreground: 500)
         let inProgram = ShellProcesses(shell: 500, foreground: 612)
 
@@ -203,7 +186,7 @@ struct SessionClientTests {
 
     @Test(arguments: [true, false])
     func shellDoesNotRunOnceTheConnectionEnded(clientCloses: Bool) async {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
 
         session.tell(.hello(.sample))
         session.tell(.output(.processesChanged(ShellProcesses(shell: 500, foreground: 500))))
@@ -226,7 +209,7 @@ struct SessionClientTests {
     // MARK: The end
 
     @Test func closingEndsTheOutputsAndTheConnection() async throws {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
 
         client.close()
 
@@ -239,7 +222,7 @@ struct SessionClientTests {
 
     /// The window let go: the session is not lost to it, whatever ends the connection.
     @Test func closingIsNoLoss() async {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
 
         session.tell(.hello(.sample))
         client.close()
@@ -253,7 +236,7 @@ struct SessionClientTests {
     /// The session was in the middle of a frame when the window let go. Over a real
     /// pipe that is how a close often finds it, and it is no loss either.
     @Test func closingWhileTheSessionWasInTheMiddleOfAFrameIsNoLoss() async {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
 
         session.tell(.hello(.sample))
         session.send(bytes: [1, 0, 0, 0, 0, 9, 0])
@@ -284,7 +267,7 @@ struct SessionClientTests {
     /// process is gone: the outputs end, and the session is lost.
     @Test(arguments: [false, true])
     func connectionThatEndsEndsTheOutputsAndIsALoss(insideAFrame: Bool) async {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
         let atPrompt = ShellProcesses(shell: 500, foreground: 500)
 
         session.tell(.hello(.sample))
@@ -334,7 +317,7 @@ struct SessionClientTests {
 
     /// What is called on a session that is lost goes nowhere, and ends nothing.
     @Test func whatIsCalledOnALostSessionIsDropped() async {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
 
         session.tell(.hello(.sample))
         session.close()
@@ -370,7 +353,7 @@ struct SessionClientTests {
 
     /// The session ends the connection, with a reason: the outputs end.
     @Test func sessionThatEndsTheConnectionEndsTheOutputs() async {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
 
         session.tell(.hello(.sample))
         session.tell(.closed(WireClose(.malformedCredit(3))))
@@ -388,7 +371,7 @@ struct SessionClientTests {
     /// The outputs bring nothing for it: what the tab says is worded from the loss,
     /// by whoever shows the tab.
     @Test func sessionOfAnotherVersionEndsTheOutputsAndIsLostAsOne() async {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
 
         session.tell(.hello(WireHello(version: 3, minVersion: 2, features: [], emulator: "SwiftTerm")))
         session.tell(.output(.appPrinted(bytes("never read"))))
@@ -403,7 +386,7 @@ struct SessionClientTests {
 
     /// A session that itself finds the two apart says so with its end.
     @Test func sessionThatRefusesTheWindowsVersionIsLostAsOneOfAnotherVersion() async {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
 
         session.tell(.hello(.sample))
         session.tell(.closed(.versionMismatch(session: .sample, window: .sample)))
@@ -416,7 +399,7 @@ struct SessionClientTests {
 
     /// A newer session that still speaks this version is spoken to.
     @Test func newerSessionThatStillSpeaksThisVersionIsListenedTo() async {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
 
         session.tell(.hello(WireHello(version: 4, minVersion: 1, features: ["images"], emulator: "SwiftTerm")))
         session.tell(.output(.appPrinted(bytes("read"))))
@@ -437,7 +420,7 @@ struct SessionClientTests {
         SessionEvent.hello(.sample).frames,
     ])
     func whatCannotBeReadEndsTheConnection(frames: [WireFrame]) async throws {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
 
         session.tell(.hello(.sample))
         session.send(frames)
@@ -452,7 +435,7 @@ struct SessionClientTests {
     }
 
     @Test func somethingBeforeTheSessionsHelloEndsTheConnection() async throws {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
 
         session.tell(.output(.appPrinted(bytes("too early"))))
         session.tell(.hello(.sample))
@@ -465,7 +448,7 @@ struct SessionClientTests {
 
     /// What a newer session says that this build does not know is skipped.
     @Test func frameThatIsNotKnownIsSkipped() async {
-        let seen = Seen(client)
+        let seen = SeenOutputs(client)
 
         session.tell(.hello(.sample))
         session.send([controlFrame(#"{"type":"bell"}"#), WireFrame(channel: 9, kind: 0, payload: [1])])

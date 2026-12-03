@@ -18,10 +18,10 @@ import Synchronization
 ///
 /// Nothing here waits on a descriptor, and no thread of ours is held. Both are set not
 /// to block. What arrives is read where `FileHandle` says there is something to read
-/// (`DescriptorTransport+Reading.swift`). What is sent is put in a queue and written
-/// by one task, which `FileHandle` wakes when a full pipe has room again
-/// (`DescriptorTransport+Writing.swift`). What those files use here is not private for
-/// that reason alone.
+/// (`DescriptorTransport+Reading.swift`). What is sent is put in a queue
+/// (`DescriptorTransport+Sending.swift`) and written by one task, which `FileHandle`
+/// wakes when a full pipe has room again (`DescriptorTransport+Writing.swift`). What
+/// those files use here is not private for that reason alone.
 ///
 /// It owns both descriptors, and closes each once: the one it reads from when reading
 /// is over, and the one it writes to in the writer task alone.
@@ -147,36 +147,6 @@ nonisolated final class DescriptorTransport: WireTransport {
         stopReading()
 
         outbox.withLock { $0.isClosing = true }
-        wake.yield()
-    }
-
-    /// Returns once nothing waits to be written any more, or the connection is lost.
-    /// A process that is about to exit waits for it, so that its last words leave.
-    func drained() async {
-        await withCheckedContinuation { continuation in
-            let isDrained = outbox.withLock { outbox in
-                guard !outbox.queue.isEmpty, !outbox.isOver else {
-                    return true
-                }
-
-                outbox.waiting.append(continuation)
-
-                return false
-            }
-
-            if isDrained {
-                continuation.resume()
-            }
-        }
-    }
-
-    /// Gives up what waits to be written: the connection is lost from this end, in
-    /// both directions. Nothing more is read, what waits is dropped, and the writer
-    /// task closes the descriptor.
-    func cut() {
-        stopReading()
-
-        outbox.withLock { $0.isOver = true }
         wake.yield()
     }
 }

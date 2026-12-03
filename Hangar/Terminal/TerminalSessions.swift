@@ -7,12 +7,25 @@ import os
 
 /// Owns the live terminals of one window: one session per tab, each with a terminal view
 /// and a login shell. A session stays alive here while its tab is off screen.
+///
+/// A tab on the relay has its shell in a session process, which is started here for
+/// it. There is nothing else for such a tab to run in: when no process can be started,
+/// the tab opens all the same and says so.
 final class TerminalSessions: TerminalSessionManaging {
     private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Terminal")
 
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
 
     private var sessions: [WorkspaceTab.ID: TerminalSession] = [:]
+
+    /// Starts the session of a tab on the relay.
+    private let launcher: any SessionLaunching
+
+    /// - Parameter launcher: What starts the session of a tab on the relay. Without
+    ///   one, each gets a `hangar-session` process.
+    init(launcher: any SessionLaunching = SessionProcessLauncher()) {
+        self.launcher = launcher
+    }
 
     func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?) {
         guard sessions[tab] == nil else {
@@ -30,8 +43,8 @@ final class TerminalSessions: TerminalSessionManaging {
         session.start(in: directory)
     }
 
-    /// The session side of a tab whose shell runs behind the relay, or `nil` for a
-    /// tab whose terminal view runs its shell.
+    /// The session side of a tab whose shell runs behind the relay, in a session
+    /// started for it, or `nil` for a tab whose terminal view runs its shell.
     private func sessionSide(of tab: WorkspaceTab.ID, _ shell: TabShellKind) -> (any ShellRelaying)? {
         guard shell == .relayed else {
             return nil
@@ -42,7 +55,14 @@ final class TerminalSessions: TerminalSessionManaging {
 
         logger.notice("The shell of \(name, privacy: .public) runs behind the relay")
 
-        return SessionClient.inApp()
+        do throws(SessionLaunchError) {
+            return try launcher.launch(for: tab)
+        } catch {
+            logger.error("The session of \(name, privacy: .public) could not be started: \(error.message, privacy: .public)")
+
+            // The tab says so, and stays open. It does not run inside the app instead.
+            return LostSession(.couldNotStart(reason: error.message))
+        }
     }
 
     func end(_ tab: WorkspaceTab.ID) {

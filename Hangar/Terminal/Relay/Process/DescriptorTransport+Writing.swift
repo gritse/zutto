@@ -7,9 +7,8 @@ import Darwin
 import Foundation
 import Synchronization
 
-// Writing what this end sends. `send` only puts the bytes in the queue and wakes the
-// writer task, so it never waits and makes no system call: it is called on the main
-// actor.
+// Writing what this end sends, once it is in the queue
+// (`DescriptorTransport+Sending.swift`).
 //
 // One task writes, with `write(2)`, which on a descriptor that does not block writes
 // what fits and returns. When the pipe is full, the task asks `FileHandle` to wake it
@@ -34,47 +33,6 @@ extension DescriptorTransport {
 
         /// Writing is over.
         case over
-    }
-
-    /// What became of something that was sent.
-    private enum Sent {
-        case queued
-        case dropped
-
-        /// It did not fit, with this many bytes waiting already.
-        case refused(waiting: Int)
-    }
-
-    func send(_ bytes: [UInt8]) {
-        guard !bytes.isEmpty else {
-            return
-        }
-
-        let sent = outbox.withLock { outbox -> Sent in
-            guard !outbox.isClosing, !outbox.isOver else {
-                return .dropped
-            }
-
-            guard outbox.queue.append(bytes) else {
-                return .refused(waiting: outbox.queue.count)
-            }
-
-            return .queued
-        }
-
-        switch sent {
-        case .queued:
-            wake.yield()
-
-        case .dropped:
-            break
-
-        case .refused(let waiting):
-            // A peer that is there and does not read sends no end either, so reading
-            // is ended from here.
-            log("The connection is given up: its peer does not read, and \(waiting) bytes wait to be sent")
-            cut()
-        }
     }
 
     /// Writes what waits each time it is woken, until writing is over. Then it closes
@@ -145,12 +103,25 @@ extension DescriptorTransport {
                 continue
 
             default:
-                log("The connection could not be written to: \(String(cString: strerror(code)))")
+                logWriteFailure(code)
                 outbox.withLock { $0.isOver = true }
 
                 return .over
             }
         }
+    }
+
+    /// Says in the log why writing ended. A peer that is gone is the usual reason, and
+    /// not this end's failure: a window that closes its tab stops reading at once,
+    /// while its session may still be writing.
+    private func logWriteFailure(_ code: Int32) {
+        guard code != EPIPE else {
+            log("Nothing reads the connection any more, and what was still to be sent is dropped")
+
+            return
+        }
+
+        log("The connection could not be written to: \(String(cString: strerror(code)))")
     }
 
     /// What is written next, or `nil` when nothing is: nothing waits, or writing is

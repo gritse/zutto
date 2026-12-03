@@ -80,7 +80,7 @@ final class RelayedShell: TabShell {
     /// Why the session is gone, once it went without the window letting go of it.
     var loss: SessionLoss?
 
-    /// - Parameter session: The session side: in the app a client that speaks the
+    /// - Parameter session: The session side: for a tab a client that speaks the
     ///   session protocol to it, and in a test a fake.
     init(terminal: RelayedTerminalView, session: any ShellRelaying) {
         self.terminal = terminal

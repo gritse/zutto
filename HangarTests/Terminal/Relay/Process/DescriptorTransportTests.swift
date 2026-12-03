@@ -346,9 +346,9 @@ struct DescriptorTransportTests {
         hand.transport.send(pattern(100))
 
         await hand.transport.drained()
-        await waitUntil { log.contains("could not be written to") }
+        await waitUntil { log.contains("Nothing reads the connection any more") }
 
-        #expect(log.contains("could not be written to"))
+        #expect(log.contains("Nothing reads the connection any more"))
 
         // Sending again does nothing, and nothing waits.
         hand.transport.send(pattern(100))

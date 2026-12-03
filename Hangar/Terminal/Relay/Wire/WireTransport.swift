@@ -4,9 +4,9 @@
 //
 
 /// What carries the session protocol's bytes between a window and a session: one end
-/// of a connection, as the code on that end sees it. Inside the app it is a pipe in
-/// memory (`MemoryPipeEnd`). For a session in a process of its own it is that
-/// process's standard input and output (issue 59), and later a socket (issue 57).
+/// of a connection, as the code on that end sees it. For a session in a process of
+/// its own it is that process's standard input and output (`DescriptorTransport`),
+/// and later a socket (issue 57). Tests also use a pipe in memory.
 ///
 /// It knows nothing of frames: it hands on bytes, in order.
 nonisolated protocol WireTransport: Sendable {

@@ -7,9 +7,9 @@
 /// prints is read by a headless terminal first, which answers the questions programs ask,
 /// and only then goes on to the window.
 ///
-/// This is what a session process will do once tabs outlive the app (issue 59). Here it
-/// runs inside the app, so that relaying between two terminals is tested without a
-/// second process.
+/// This is what a session process does: it runs in `hangar-session`, one for each tab
+/// on the relay. It runs inside the app only under tests, where relaying between two
+/// terminals is so tested without a second process.
 ///
 /// One task runs the relay, and takes one input at a time, so everything comes out in
 /// the order it was put into the inbox.

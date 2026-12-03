@@ -1,11 +1,14 @@
 //
 //  MemoryPipeEnd.swift
-//  Hangar
+//  HangarTests
 //
 
-/// One end of a connection inside the app: what one end sends is what the other
-/// receives, chunk by chunk, without a file descriptor in between. It is how a window
-/// speaks the session protocol to a session that runs in the same process.
+@testable import Hangar
+
+/// One end of a connection in memory: what one end sends is what the other receives,
+/// chunk by chunk, without a file descriptor in between. It is how a test has a window
+/// speak the session protocol to a session in the same process. A tab's session is in
+/// a process of its own, and reached over real pipes (`DescriptorTransport`).
 ///
 /// A value: it is the two streams' ends and nothing else, and a copy of it is the same
 /// end of the same connection.
