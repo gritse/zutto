@@ -7,12 +7,15 @@
 /// receives, chunk by chunk, without a file descriptor in between. It is how a window
 /// speaks the session protocol to a session that runs in the same process.
 ///
+/// A value: it is the two streams' ends and nothing else, and a copy of it is the same
+/// end of the same connection.
+///
 /// Nothing bounds what is on its way here, on purpose: a stream that holds only so
 /// much drops what does not fit, and does not make the sender wait. The protocol
 /// bounds it: output by the credit the window gives back, a megabyte and the read that
 /// went past it, and a paint by being one per attach. What is typed and pasted was not
 /// bounded before either (`LocalProcess.send`).
-nonisolated final class MemoryPipeEnd: WireTransport {
+nonisolated struct MemoryPipeEnd: WireTransport {
     let received: AsyncStream<[UInt8]>
 
     /// Feeds `received`.
