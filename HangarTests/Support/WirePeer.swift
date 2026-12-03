@@ -36,6 +36,12 @@ nonisolated final class WirePeer: Sendable {
         arrived.withLock { $0 }
     }
 
+    /// How many frames arrived so far. A test that waits for a number of frames asks
+    /// this, over and over, and not for the frames themselves.
+    var frameCount: Int {
+        arrived.withLock { $0.count }
+    }
+
     /// Whether the connection is over: nothing more arrives.
     var hasEnded: Bool {
         ended.withLock { $0 }

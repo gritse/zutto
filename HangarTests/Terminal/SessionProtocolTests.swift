@@ -15,7 +15,10 @@ import Testing
 /// Every case runs over a pipe that hands on what it is given, and over pipes that cut
 /// everything into pieces of one and of seven bytes.
 ///
+/// The tests run one after the other, for the reason `SessionServerTests` gives.
+///
 /// Escape sequences are written with `\u{1B}` for `ESC` and `\u{07}` for `BEL`.
+@Suite(.serialized)
 @MainActor
 struct SessionProtocolTests {
     /// How the bytes travel: whole, or in pieces of this many bytes.

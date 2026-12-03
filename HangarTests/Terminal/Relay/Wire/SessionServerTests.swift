@@ -14,7 +14,12 @@ import Testing
 /// Every test closes the window's end when it is done, so that its server ends and
 /// lets go of its session, as a window that goes does.
 ///
+/// The tests run one after the other. Each waits by looking again every few
+/// milliseconds on the main actor, and dozens of them looking at once slowed the tests
+/// of other suites that count on a moment's wait there.
+///
 /// Escape sequences are written with `\u{1B}` for `ESC`.
+@Suite(.serialized)
 @MainActor
 struct SessionServerTests {
     /// A served session, the window's end of its connection, the session's inbox, and
@@ -70,7 +75,7 @@ struct SessionServerTests {
             served.window.close()
         }
 
-        await waitUntil { !served.window.frames.isEmpty }
+        await waitUntil { served.window.frameCount > 0 }
 
         #expect(try served.window.events() == [.hello(.current)])
     }
@@ -95,7 +100,7 @@ struct SessionServerTests {
         served.window.send(.show(bytes("\u{1B}]7501;state=working:app=test\u{07}")))
         served.window.send(.clearProgramStatus)
 
-        await waitUntil { (try? served.window.events().count) == 9 }
+        await waitUntil { served.window.frameCount == 10 }
 
         let events = try served.window.events()
 
@@ -132,17 +137,17 @@ struct SessionServerTests {
         served.window.send(.hello(.current))
         served.inbox.shellPrinted(bytes("a\u{1B}[5nb"))
 
-        await waitUntil { served.window.frames.count == 3 }
+        await waitUntil { served.window.frameCount == 3 }
 
         served.shell.become(nil)
         served.inbox.put(.shellExited(code: 3))
 
-        await waitUntil { served.window.frames.count == 5 }
+        await waitUntil { served.window.frameCount == 5 }
 
         // The message that the shell ended is shown through the session, after its end.
         served.window.send(.show(bytes("ended")))
 
-        await waitUntil { served.window.frames.count == 6 }
+        await waitUntil { served.window.frameCount == 6 }
 
         #expect(try served.window.events() == [
             .hello(.current),
@@ -171,7 +176,7 @@ struct SessionServerTests {
         served.window.send(.terminate)
         served.window.send(.show(bytes("still here")))
 
-        await waitUntil { served.window.frames.count == 2 }
+        await waitUntil { served.window.frameCount == 2 }
 
         #expect(served.shell.calls == [
             .resize(.sample),
@@ -196,7 +201,7 @@ struct SessionServerTests {
         served.window.send(.hello(.current))
         served.window.send(.start(.sample))
 
-        await waitUntil { served.window.frames.count == 2 }
+        await waitUntil { served.window.frameCount == 2 }
 
         #expect(try served.window.events() == [.hello(.current), .output(.processesChanged(atPrompt))])
     }
@@ -232,7 +237,7 @@ struct SessionServerTests {
 
         let released = print("abcd", into: served.inbox)
 
-        await waitUntil { served.window.frames.count == 2 }
+        await waitUntil { served.window.frameCount == 2 }
         try await Task.sleep(for: .milliseconds(100))
 
         #expect(try served.window.events().last == .output(.shellPrinted(bytes("abcd"), read: 4)))
@@ -256,11 +261,11 @@ struct SessionServerTests {
         served.window.send(.hello(.current))
         served.window.send(.detach)
 
-        await waitUntil { served.window.frames.count == 2 }
+        await waitUntil { served.window.frameCount == 2 }
 
         let released = print("abcdefgh", into: served.inbox)
 
-        await waitUntil { released.isRaised && served.window.frames.count == 3 }
+        await waitUntil { released.isRaised && served.window.frameCount == 3 }
 
         #expect(released.isRaised)
         #expect(try served.window.events().last == .output(.shellPrinted([], read: 0)))
@@ -280,14 +285,14 @@ struct SessionServerTests {
 
         let asked = print("\u{1B}[5n", into: served.inbox)
 
-        await waitUntil { asked.isRaised && served.window.frames.count == 2 }
+        await waitUntil { asked.isRaised && served.window.frameCount == 2 }
 
         #expect(asked.isRaised)
         #expect(try served.window.events().last == .output(.shellPrinted(bytes("\u{1B}\\"), read: 2)))
 
         let printed = print("ab", into: served.inbox)
 
-        await waitUntil { served.window.frames.count == 3 }
+        await waitUntil { served.window.frameCount == 3 }
         try await Task.sleep(for: .milliseconds(100))
 
         #expect(!printed.isRaised)
@@ -313,7 +318,7 @@ struct SessionServerTests {
 
         let first = print("abcd", into: served.inbox)
 
-        await waitUntil { served.window.frames.count == 2 }
+        await waitUntil { served.window.frameCount == 2 }
 
         served.window.send(.giveBack(1_000_000))
 
@@ -321,7 +326,7 @@ struct SessionServerTests {
 
         let second = print("efgh", into: served.inbox)
 
-        await waitUntil { served.window.frames.count == 3 }
+        await waitUntil { served.window.frameCount == 3 }
         try await Task.sleep(for: .milliseconds(100))
 
         #expect(first.isRaised)
@@ -349,13 +354,13 @@ struct SessionServerTests {
 
         let first = print("ab\u{1B}[", into: served.inbox)
 
-        await waitUntil { first.isRaised && served.window.frames.count == 2 }
+        await waitUntil { first.isRaised && served.window.frameCount == 2 }
 
         #expect(try served.window.events().last == .output(.shellPrinted(bytes("ab"), read: 2)))
 
         let second = print("1mcd", into: served.inbox)
 
-        await waitUntil { served.window.frames.count == 3 }
+        await waitUntil { served.window.frameCount == 3 }
 
         #expect(try served.window.events().last == .output(.shellPrinted(bytes("\u{1B}[1mcd"), read: 6)))
 
@@ -545,7 +550,7 @@ struct SessionServerTests {
         served.window.send([WireFrame(.terminal, kind: 6, payload: [27, 91, 73]), controlFrame(#"{"type":"focus"}"#)])
         served.window.send(.show(bytes("next")))
 
-        await waitUntil { served.window.frames.count == 2 }
+        await waitUntil { served.window.frameCount == 2 }
 
         #expect(try served.window.events().last == .output(.appPrinted(bytes("next"))))
         #expect(!served.window.hasEnded)
@@ -587,7 +592,7 @@ struct SessionServerTests {
         served.window.send(.hello(.current))
         served.window.send(.show(bytes("shown")))
 
-        await waitUntil { served.window.frames.count == 2 }
+        await waitUntil { served.window.frameCount == 2 }
 
         #expect(try served.window.events() == [.hello(newer), .output(.appPrinted(bytes("shown")))])
     }
@@ -629,7 +634,7 @@ struct SessionServerTests {
         window.send(.hello(.current))
         window.send(.show(bytes("served")))
 
-        await waitUntil { window.frames.count == 2 }
+        await waitUntil { window.frameCount == 2 }
 
         #expect(held != nil)
 

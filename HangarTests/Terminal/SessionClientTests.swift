@@ -10,7 +10,10 @@ import Testing
 /// The window's end of the protocol, with the test as the session: it reads the frames
 /// the client sends over a pipe in memory, and sends what a session would.
 ///
+/// The tests run one after the other, for the reason `SessionServerTests` gives.
+///
 /// Escape sequences are written with `\u{1B}` for `ESC`.
+@Suite(.serialized)
 @MainActor
 struct SessionClientTests {
     private let session: WirePeer
@@ -47,7 +50,7 @@ struct SessionClientTests {
     // MARK: Calls
 
     @Test func clientSaysHelloFirstWithoutWaitingForTheSessions() async throws {
-        await waitUntil { !session.frames.isEmpty }
+        await waitUntil { session.frameCount > 0 }
 
         #expect(try session.requests() == [.hello(.sample)])
     }
@@ -88,7 +91,7 @@ struct SessionClientTests {
     @Test func sliceIsWrittenFromWhereItStarts() async throws {
         client.write(bytes("--ls\r")[2...])
 
-        await waitUntil { session.frames.count == 2 }
+        await waitUntil { session.frameCount == 2 }
 
         #expect(try session.requests().last == .write(bytes("ls\r")))
     }
@@ -97,7 +100,7 @@ struct SessionClientTests {
         client.giveBack(0)
         client.attach()
 
-        await waitUntil { session.frames.count == 2 }
+        await waitUntil { session.frameCount == 2 }
 
         #expect(try session.requests() == [.hello(.sample), .attach])
     }
@@ -266,7 +269,7 @@ struct SessionClientTests {
         let session = WirePeer(sessionEnd)
         var client: SessionClient? = SessionClient(transport: windowEnd, hello: .sample)
 
-        await waitUntil { !session.frames.isEmpty }
+        await waitUntil { session.frameCount > 0 }
 
         #expect(client != nil)
         #expect(!session.hasEnded)
