@@ -16,20 +16,33 @@
 actor TerminalRelay {
     private let screen = RelayScreen()
 
+    /// What the shell is to the system, as the window was last told.
+    private var toldProcesses: ShellProcesses?
+
     /// Takes what is put into the inbox, until the inbox is closed or the task that
     /// runs this is cancelled.
     ///
     /// - Parameters:
     ///   - inbox: Where the shell's output, and what happens to the window, is put.
+    ///   - processes: Asks what the shell is to the system now. It is called here,
+    ///     with each piece of news of the shell, so that a change is told at its
+    ///     place in the output.
     ///   - answer: Sends the headless terminal's answers to the shell. It is called
     ///     here, off the main actor, so that an answer does not wait for the window.
     ///   - emit: Hands on what the window gets.
     func run(
         _ inbox: RelayInbox,
+        processes: @Sendable () -> ShellProcesses? = { nil },
         answer: @Sendable ([UInt8]) -> Void,
         emit: @Sendable (RelayOutput) -> Void
     ) async {
         for await input in inbox.inputs {
+            // Before the input's own output: the end of the shell then comes after
+            // the news that it does not run.
+            if input.isNewsOfTheShell, let change = noteProcesses(processes()) {
+                emit(change)
+            }
+
             let (outputs, answers) = take(input)
 
             if !answers.isEmpty {
@@ -40,6 +53,20 @@ actor TerminalRelay {
                 emit(output)
             }
         }
+    }
+
+    /// Takes what the shell is to the system now.
+    ///
+    /// - Returns: The news of it for the window, when it is not what the window was
+    ///   last told.
+    func noteProcesses(_ processes: ShellProcesses?) -> RelayOutput? {
+        guard processes != toldProcesses else {
+            return nil
+        }
+
+        toldProcesses = processes
+
+        return .processesChanged(processes)
     }
 
     /// Takes one input.
@@ -64,6 +91,10 @@ actor TerminalRelay {
     ///   headless terminal answered to the shell.
     private func pass(_ input: RelayInput) -> (output: RelayOutput?, answers: [UInt8]) {
         switch input {
+        // Nothing for the headless terminal: `run` looks at the shell's processes.
+        case .shellStarted:
+            return (nil, [])
+
         case .shellPrinted(let bytes):
             let (window, answers) = screen.read(bytes[...])
 

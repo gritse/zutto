@@ -340,6 +340,135 @@ struct TerminalRelayTests {
         #expect((painted ?? 0 < ended ?? 0) == attachesFirst)
     }
 
+    // MARK: What the shell is to the system
+
+    /// A relay that runs on an inbox, with a shell the test plays: what it is to the
+    /// system is what `shell` holds, and `asked` counts how often the relay looked.
+    private final class PlayedShell: Sendable {
+        let inbox = RelayInbox()
+        let shell = Mutex<ShellProcesses?>(nil)
+        let asked = Mutex(0)
+        let emitted = Mutex<[RelayOutput]>([])
+
+        nonisolated func run(_ relay: TerminalRelay) -> Task<Void, Never> {
+            Task {
+                await relay.run(self.inbox) {
+                    self.asked.withLock { $0 += 1 }
+
+                    return self.shell.withLock { $0 }
+                } answer: { _ in
+                } emit: { output in
+                    self.emitted.withLock { $0.append(output) }
+                }
+            }
+        }
+
+        var outputs: [RelayOutput] {
+            emitted.withLock { $0 }
+        }
+    }
+
+    @Test func processesAreToldOnlyWhenTheyAreOtherOnes() async {
+        let relay = TerminalRelay()
+        let atPrompt = ShellProcesses(shell: 500, foreground: 500)
+        let inProgram = ShellProcesses(shell: 500, foreground: 612)
+
+        #expect(await relay.noteProcesses(nil) == nil)
+        #expect(await relay.noteProcesses(atPrompt) == .processesChanged(atPrompt))
+        #expect(await relay.noteProcesses(atPrompt) == nil)
+        #expect(await relay.noteProcesses(inProgram) == .processesChanged(inProgram))
+        #expect(await relay.noteProcesses(nil) == .processesChanged(nil))
+        #expect(await relay.noteProcesses(nil) == nil)
+    }
+
+    /// A shell that starts without printing has a process all the same. A program it
+    /// then runs is told before the output it was noticed with, and so is the end,
+    /// before the shell is said to have ended.
+    @Test func processesAreToldAfterTheStartWithAReadAndBeforeTheEnd() async {
+        let played = PlayedShell()
+        let relaying = played.run(TerminalRelay())
+        let atPrompt = ShellProcesses(shell: 500, foreground: 500)
+        let inProgram = ShellProcesses(shell: 500, foreground: 612)
+
+        played.shell.withLock { $0 = atPrompt }
+        played.inbox.put(.shellStarted)
+        played.inbox.shellPrinted(bytes("prompt"))
+
+        await waitUntil { played.outputs.count == 2 }
+
+        played.shell.withLock { $0 = inProgram }
+        played.inbox.shellPrinted(bytes("printed"))
+
+        await waitUntil { played.outputs.count == 4 }
+
+        played.shell.withLock { $0 = nil }
+        played.inbox.put(.shellExited(code: 0))
+
+        await waitUntil { played.outputs.count == 6 }
+
+        played.inbox.close()
+        await relaying.value
+
+        #expect(played.outputs == [
+            .processesChanged(atPrompt),
+            .shellPrinted(bytes("prompt"), read: 6),
+            .processesChanged(inProgram),
+            .shellPrinted(bytes("printed"), read: 7),
+            .processesChanged(nil),
+            .shellExited(code: 0),
+        ])
+    }
+
+    /// The shell is looked at with its own news alone. What the app shows and what
+    /// the window does asks nothing, and tells nothing about the shell.
+    @Test func shellIsNotLookedAtForWhatTheAppAndTheWindowDo() async {
+        let played = PlayedShell()
+        let relaying = played.run(TerminalRelay())
+
+        played.shell.withLock { $0 = ShellProcesses(shell: 500, foreground: 500) }
+
+        played.inbox.put(.appPrinted(bytes("message")))
+        played.inbox.put(.windowResized(TerminalSize(cols: 120, rows: 40, cellWidth: 0, cellHeight: 0)))
+        played.inbox.put(.windowRestyled(.sample))
+        played.inbox.put(.programStatusCleared)
+        played.inbox.put(.windowDetached)
+        played.inbox.put(.windowAttached)
+
+        await waitUntil { played.outputs.count == 3 }
+
+        played.inbox.close()
+        await relaying.value
+
+        #expect(played.asked.withLock { $0 } == 0)
+        #expect(played.outputs.first == .appPrinted(bytes("message")))
+        #expect(played.outputs.dropFirst().first == .detached)
+        #expect(!played.outputs.contains { if case .processesChanged = $0 { true } else { false } })
+    }
+
+    @Test func shellIsLookedAtWithEachOfItsOwnNews() {
+        let news: [RelayInput] = [.shellStarted, .shellPrinted([65]), .shellFailedToStart("reason"), .shellExited(code: nil)]
+
+        #expect(news.map(\.isNewsOfTheShell) == [true, true, true, true])
+    }
+
+    /// A shell that could not be started has no process, and nothing is told about one.
+    @Test func shellThatCouldNotBeStartedTellsNoProcesses() async {
+        let played = PlayedShell()
+        let relaying = played.run(TerminalRelay())
+
+        played.inbox.put(.shellFailedToStart("forkFailed(35)"))
+        played.inbox.put(.shellStarted)
+        played.inbox.put(.appPrinted(bytes("last")))
+
+        await waitUntil { played.outputs.count == 2 }
+
+        played.inbox.close()
+        await relaying.value
+
+        #expect(played.asked.withLock { $0 } == 2)
+        #expect(played.outputs == [.shellFailedToStart("forkFailed(35)"), .appPrinted(bytes("last"))])
+    }
+
     // MARK: End to end
 
     /// A thread prints 500 lines, each with a question that is cut in two by the end of

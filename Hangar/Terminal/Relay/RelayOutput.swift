@@ -25,6 +25,15 @@ nonisolated enum RelayOutput: Equatable, Sendable {
     /// What the app itself has to show in the terminal.
     case appPrinted([UInt8])
 
+    /// What the shell is to the system is this now: its process, and what has the
+    /// foreground of its terminal. `nil` once it does not run. The session side looks
+    /// when the shell started, each time it printed and when it ended, and tells a
+    /// change before the output it noticed it with. So a window that is told that
+    /// the shell ended knows by then that it does not run, and one that has shown a
+    /// prompt knows that the shell has the foreground again, without asking and
+    /// without a clock.
+    case processesChanged(ShellProcesses?)
+
     /// No shell could be started, for this reason. What the person is told about it is
     /// for the side with the window to say, in their language.
     case shellFailedToStart(String)

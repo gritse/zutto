@@ -6,6 +6,10 @@
 /// What happens to a tab's shell and its window that the relay has to know of, in the
 /// order it happened.
 nonisolated enum RelayInput: Equatable, Sendable {
+    /// The shell was started: it has a process now, which nothing else says before it
+    /// prints for the first time.
+    case shellStarted
+
     /// The shell, or a program in it, printed these bytes.
     case shellPrinted([UInt8])
 
@@ -39,4 +43,17 @@ nonisolated enum RelayInput: Equatable, Sendable {
 
     /// The shell ended, with this exit code, or `nil` when a signal ended it.
     case shellExited(code: Int32?)
+
+    /// Whether this is news of the shell itself: it started, printed, ended or could
+    /// not be started. What the shell is to the system may be something else after
+    /// each of them, and after nothing the window or the app does.
+    var isNewsOfTheShell: Bool {
+        switch self {
+        case .shellStarted, .shellPrinted, .shellFailedToStart, .shellExited:
+            true
+
+        case .appPrinted, .windowResized, .windowRestyled, .windowAttached, .windowDetached, .programStatusCleared:
+            false
+        }
+    }
 }

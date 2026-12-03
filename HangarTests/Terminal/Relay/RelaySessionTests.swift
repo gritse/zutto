@@ -92,6 +92,33 @@ struct RelaySessionTests {
         #expect(!HeadlessTerminal.painted(with: paint).screen.contains("after"))
     }
 
+    /// A test plays the shell: what it prints is put into the inbox, and what it is to
+    /// the system is asked of the test. The session tells both, the processes first.
+    @Test func shellPlayedThroughTheInboxComesOutWithItsProcesses() async {
+        let inbox = RelayInbox()
+        let shell = ShellProcesses(shell: 500, foreground: 500)
+        let session = RelaySession(inbox: inbox) { shell }
+
+        inbox.shellPrinted(Array("prompt".utf8))
+        inbox.put(.shellExited(code: 0))
+
+        var seen: [RelayOutput] = []
+
+        for await output in session.outputs {
+            seen.append(output)
+
+            if seen.count == 3 {
+                break
+            }
+        }
+
+        #expect(seen == [
+            .processesChanged(shell),
+            .shellPrinted(Array("prompt".utf8), read: 6),
+            .shellExited(code: 0),
+        ])
+    }
+
     @Test func closingEndsTheOutputs() async {
         let session = RelaySession()
 

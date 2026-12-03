@@ -15,15 +15,16 @@ import SwiftTerm
 ///   └──────────── write ◄────────────────┘
 /// ```
 ///
-/// Whoever holds this calls it from one place, which in the app is the main actor.
-/// What it is made of crosses to other threads by itself: the pipe is called on
-/// SwiftTerm's threads, and the relay runs in a task of its own until the inbox is
-/// closed.
-nonisolated final class RelaySession {
+/// Whoever holds this calls it from one place at a time. What it is made of crosses to
+/// other threads by itself: the pipe is called on SwiftTerm's threads, and the relay
+/// runs in a task of its own until the inbox is closed.
+///
+/// `Sendable`: everything it holds is, and is never replaced.
+nonisolated final class RelaySession: Sendable {
     /// What the window gets, in the order it happened. One reader takes it.
     let outputs: AsyncStream<RelayOutput>
 
-    private let inbox = RelayInbox()
+    private let inbox: RelayInbox
     private let pipe: ShellPipe
     private let pty: ShellPty
 
@@ -33,7 +34,12 @@ nonisolated final class RelaySession {
     /// is dropped. The shell is reported as ended once all is read, or after this long.
     private static let drainTimeout: TimeInterval = 5
 
-    init() {
+    /// - Parameters:
+    ///   - inbox: Where the shell's output is put. A test hands in its own, and puts
+    ///     in what a shell would print.
+    ///   - processes: Asks what the shell is to the system, in place of asking the
+    ///     pty: a test plays the shell with it.
+    init(inbox: RelayInbox = RelayInbox(), processes: (@Sendable () -> ShellProcesses?)? = nil) {
         let pipe = ShellPipe(inbox: inbox)
 
         // The output is handed over on the thread that reads the pty, where the inbox
@@ -46,12 +52,17 @@ nonisolated final class RelaySession {
         let (outputs, continuation) = AsyncStream.makeStream(of: RelayOutput.self)
         let relay = TerminalRelay()
 
+        self.inbox = inbox
         self.pipe = pipe
         self.pty = pty
         self.outputs = outputs
 
-        Task { [inbox] in
-            await relay.run(inbox) { answers in
+        // The pty is asked in the relay's actor, where it is asked with each piece of
+        // news of the shell, in order with the output.
+        let processes = processes ?? { pty.processes }
+
+        Task {
+            await relay.run(inbox, processes: processes) { answers in
                 pty.write(answers[...])
             } emit: { output in
                 continuation.yield(output)
@@ -81,6 +92,10 @@ nonisolated final class RelaySession {
             execName: name,
             currentDirectory: directory
         )
+
+        // A shell that prints nothing at first has a process all the same, which the
+        // window is told now and not with the first prompt.
+        inbox.put(.shellStarted)
     }
 
     func write(_ bytes: ArraySlice<UInt8>) {

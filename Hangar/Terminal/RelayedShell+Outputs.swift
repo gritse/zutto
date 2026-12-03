@@ -23,6 +23,11 @@ extension RelayedShell {
         case .appPrinted(let bytes):
             feed(bytes)
 
+        // The session answers `processes` from what it holds, or from the last of
+        // these it got: nothing is kept here.
+        case .processesChanged:
+            break
+
         case .shellFailedToStart(let reason):
             // The terminal says so, as SwiftTerm's own view does.
             let message = String(localized: "The shell could not be started: \(reason)")
