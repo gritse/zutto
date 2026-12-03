@@ -77,7 +77,7 @@ actor SessionClientListener {
 
         // The transport ended without a word. A connection cut inside a frame is as
         // lost as one cut between two.
-        Self.logger.notice("The connection to a session ended")
+        Self.logger.notice("The connection to a tab's session ended")
     }
 
     /// Takes what one frame says.

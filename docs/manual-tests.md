@@ -656,14 +656,27 @@ output first and answers the questions programs ask the terminal, and the window
 terminal gets what is left to show. A tab on the relay has to work as any other tab
 does, so most cases here repeat a case from another section in such a tab.
 
+The window and that session side talk through the session protocol (#58), also while
+both are inside the app: everything the window tells the session, and everything that
+comes back, travels as frames over a pipe in memory. Nothing on screen shows it. So
+every case in this section is also a case for the protocol: typing and pasting, each
+answer coming once, the size, the title and the dots, what the tab runs and where, the
+end of a shell, and a shell that prints faster than the window shows. The cases that
+are only about the protocol are X-75 to X-79.
+
 Before you start:
 
 - Add the line to the config and launch, unless a case says otherwise. The setting is
   read for each new tab: a tab keeps the way it was opened with.
 - Nothing in a tab tells one on the relay from another. The log does: each such tab
   writes "runs behind the relay" when it opens (Console, subsystem
-  `com.secfolder.Hangar`, category `Terminal`). So does the Window menu: "Reattach Tab"
-  is greyed out unless the selected tab is on the relay (X-48).
+  `com.secfolder.Hangar`, category `Terminal`), and right after it "The session speaks
+  protocol 1, with SwiftTerm+…", once its session has said hello (X-75). When such a
+  tab closes, the log says "The connection to a tab's session ended". So does the
+  Window menu: "Reattach Tab" is greyed out unless the selected tab is on the relay
+  (X-48).
+- A line in the log that says "The session sent what cannot be read" or "The session
+  ended the connection" is a failure of whatever case was running.
 - "Ask" means: run `printf '<question>'; sleep 1; cat -v`, press Return after a second,
   then ⌃D. The line `cat -v` prints then is what a program got back from the terminal,
   with `^[` for Escape. The same text one line above is the terminal's echo of it. An
@@ -772,6 +785,19 @@ Before you start:
 | X-72 | Run `python3 -c "print('x' * 300)"`, then `vim`. Make the window wider, Reattach, and enter `:q`. Do the same in a second tab without the Reattach. | `vim` fills the wider window after the Reattach. After `:q` both tabs show the same: the long line wraps at the new width. The log line of this Reattach says the repaint matches. |
 | X-73 | Run `printf '\e[?1004h'; cat -v`. Detach, wait five seconds, and Reattach. Then press ⌃C and run `printf '\e[?1004l'`. | The line reads `^[[I`, `^[[O`, `^[[O`, `^[[I`. The first is from the start. The second came with the Detach, from the headless terminal: the view that goes is closed before it gives up the keyboard, and says nothing. The last two came with the Reattach, as in X-71. A program that listens for the focus is told that it is gone when its tab is detached. |
 | X-74 | Reattach, Detach and Reattach as fast as the keys allow, with keys given to both commands. Then Detach and Reattach at once. Type `echo here`. | Both times the tab ends with a terminal, which takes the typing: what was asked for last holds. The log has one line for each view that took over, each saying the repaint matches. |
+
+### The session protocol
+
+What only the protocol between the window and a tab's session changes (#58), beyond
+the cases above, which all pass through it too.
+
+| ID   | Steps                                                                                   | Expected                                                                                   |
+|------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| X-75 | Do a fresh launch with the setting on, and press ⌘T. Read the log. Then ask `\e[>q` (X-10) in one of the tabs. | For each of the two tabs the log has the "runs behind the relay" line and one "The session speaks protocol 1, with SwiftTerm+…" line. The text after "with" is the answer to the question, between `^[P>\|` and `^[\`, and it ends in a commit: `SwiftTerm+` and twelve hexadecimal digits, not "unknown" and not `SwiftTerm:` alone. |
+| X-76 | Run `seq 1 300000 \| pbcopy`. Run `cat > /tmp/paste.txt`, paste with ⌘V, and press ⌃D on an empty line once the paste is through. Run `wc -l /tmp/paste.txt`, then `rm /tmp/paste.txt`. | `300000`: a paste of two megabytes, more than one frame holds, arrives whole and in order. |
+| X-77 | Note the shell count and Hangar's memory in Activity Monitor. Press ⌘T twenty times, wait for the last prompt, and close the twenty tabs with ⌘W. Check both again, and `pgrep -l zsh`. | The shell count is what it was at the start, and no shell of a closed tab is left. The memory is back within a few megabytes of what it was. The log has an "ended" line for each closed tab. |
+| X-78 | In a release build, run `time sh -c 'seq -f %.0f 1 3000000'` in a tab on the relay. Do the same in a release build of the commit before the protocol, `504e0bb`, with the setting on. | `3000000` is the last line in both. Record both times. With the protocol it is not slower by more than a tenth. |
+| X-79 | With two tabs, one on the relay and one opened without the setting (X-29), run in each, as one line: `sh -c 'printf "\e]7501;state=blocked:app=test\a"; kill -9 $$'; sleep 20`. Select the other tab meanwhile, so the dot shows, come back, and press Return twice while the `sleep` runs. When the prompt is back, press Return once more. | Both tabs do the same. The orange dot comes at once and stays through the `sleep`, also after the two Returns: the shell is not at its prompt, so the status of the program that was killed is kept. The Return at the prompt takes the dot away within a second (A-9). A tab on the relay knows that `sleep` has the terminal though `sleep` prints nothing. |
 
 ## Scratch folder
 
@@ -949,3 +975,4 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 | 2026-12-02 | Relay (experimental), after the review: X-1, X-5, X-7, X-8, X-24, X-42, X-44, X-45, in part | 8 of 8 | none | Run by Claude in the VM, scratch scheme, as a smoke check after the session side was split off (#77), not case by case. With the setting on: prompt, typing, `ls -G` colours, the log line; DA1, the background, the cursor position, the image query and `\e[5\x18n` in one question, five answers, each once; `stty size` after a resize (20 74); `sh -c 'seq 1 3000000; echo LAST'` showed `LAST` after 19 s; the `exec` form closed its tab and left the app running with one shell; ⌘W on `sleep 300` named `sleep`, and "Close" left no shell and no `sleep`. With the setting off: prompt, typing, one answer each to `\e[c` and `\e[5\x18n`, "MT title" on the tab, `exit` closed a second tab, the same `seq` took 7.4 s, and ⌘W on `sleep 300` with "Close" left no shell and no `sleep`. X-43 and X-46 were not run. |
 | 2026-12-02 | Relay, Reattach and Detach: X-48, X-49, X-56, X-58, X-64, X-65, X-71, in part | 7 of 7 | none | Run by Claude in the VM, scratch scheme, while doing #78: one short try for each thing only the running app could settle, not case by case, with keys given to the two commands in the config. X-49: after a coloured listing the screen was the same before and after a Reattach, typing went on without a click, `stty size` stayed at 28 92, and the log said the repaint matched (7.5 KB, read in 2 ms; with 528 full lines of scrollback 61 KB, 4 ms). X-56 and X-58: the note showed, a title set during a `sleep` reached the tab, and what was printed meanwhile was there after the Reattach. X-64, first half: a background set with `OSC 11` and a palette entry set with `OSC 4` survived a Reattach, after a fix: the view restyled itself when it landed in the window. X-65: with `metal-renderer = true` the fresh view drew, with its cursor. X-71: `^[[O`, one size report, `^[[I`. X-48: the two items came and went with the setting on ⇧⌘, and were greyed out in a tab opened before it. Everything else in the section was not run. |
 | 2026-12-03 | Relay, Reattach and Detach: one try after the reviews | 1 of 1 | none | Run by Claude in the VM, scratch scheme, at `d66e7dd`, to settle one question of the code review. In a tab on the relay, `trap 'echo WINCH' WINCH`, then two Reattaches: nothing was printed, `stty size` stayed at 28 99, and both log lines said the repaint matched. So a fresh view that is laid out at the size it was painted at does not send the shell a window change. The changes made after the reviews (X-73, X-74, and the cases named in that round's report) were not run on screen by the developer. |
+| 2026-12-03 | Relay, the session protocol: X-75, X-77, X-78, X-79, with X-1, X-7, X-24 and X-49, in part | 8 of 8 | none | Run by Claude in the VM while doing #58: one short try for each thing only the running app could settle, not case by case. Debug build, scratch folder: a fresh launch and a second tab each wrote "runs behind the relay" and "The session speaks protocol 1, with SwiftTerm+6d86d9f71f35:"; typing, `ls -G` colours, `stty size` and one answer each to `\e[c` and `\e]11;?\a`; two Reattaches matched (7175 bytes in 2 ms, 39 030 bytes in 3 ms); five tabs opened and closed left the shell count at 2, with five "ended" lines; ⌘W on `sleep 300` named `sleep`, and "Close" left no shell and no `sleep`. X-79 in a tab on the relay only, with `sleep 25`: the dot stayed through the `sleep` and two Returns, and went with a Return at the prompt. X-78 in release builds, window of 900 by 450 points: 4.17 s and 4.09 s with the protocol, 4.43 s and 3.97 s at `504e0bb`, `3000000` last in both. During `yes` the main thread spent 2 of 1722 samples in the protocol's client. X-76, the tab without the relay of X-79, memory in X-77, quitting, and everything else in the section were not run. |

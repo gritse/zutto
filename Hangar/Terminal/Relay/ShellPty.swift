@@ -7,8 +7,10 @@ import Darwin
 import SwiftTerm
 
 /// A shell's process and its pty, with what is asked of them from more than one place:
-/// the main actor, where what is typed is written and the shell is ended, and the
-/// relay's actor, where the headless terminal's answers are written.
+/// where what is typed is written and the shell is ended, which is the main actor for a
+/// tab whose view runs its shell and the session's server for a tab on the relay, and
+/// the relay's actor, where the headless terminal's answers are written and the
+/// shell's processes are looked at.
 ///
 /// `@unchecked Sendable`: SwiftTerm does not mark `LocalProcess` as `Sendable`, but
 /// everything used here reads its state under a lock, and `send(data:)` hands the bytes

@@ -9,6 +9,7 @@ How Hangar could move its shells into a server process: one that keeps running w
 - **Changed on 2026-12-02:** the server is built in steps, starting inside the app ("The plan in steps"). "The plan in short" and the decisions below describe where the steps could end, not what is built first.
 - **Extended on 2026-12-02** with §12.2, after step 1 was built (#77): which questions the headless terminal answers. That table was run, in Hangar's unit tests and in the app.
 - **Extended on 2026-12-03** with §12.3, after the repaint was built (#78): what the first paint is made of, and what it loses. Its table was run in unit tests on real `Terminal`s, with streams made at random and with what four real programs printed. §3.3 and §5.1 were corrected from it.
+- **Extended on 2026-12-03** with §12.4, after the session protocol was built (#58): the frames, the messages, the hello, the credit and what ends a connection, as the code has them. Its examples are held by a unit test. §12.2 and §12.3 describe the relay before the protocol: where they say that the window calls the session side on the main actor, or that `WindowColors` carries SwiftTerm's `Color`, §12.4 is what holds now.
 - **The tmux findings in §10 were tested** locally in Hangar and on throwaway tmux servers (tmux 3.8, Claude Code 2.1.332). Nothing else in this file was run.
 - **Nothing was built or run**: not the herdr projects, not SwiftTerm, not Hangar. The three herdr repos were cloned and only read. Points that depend on running code are marked **Check first**.
 - **Of herdr-core, only the parts about viewers, the holder, queries, resume and machines were read.** Its CLI, templates and agent messaging were not.
@@ -571,3 +572,128 @@ Found on 2026-12-03 with Reattach and Detach built in process, SwiftTerm at `6d8
 - **Title, status and whether a full-screen program has the terminal are told by the session side**, attached or not, after the input they came from (`RelayOutput`), as herdr-core's holder does (`viewers.rs` 180–234 at `d214843`). The view reads the same bytes and reports nothing. Several titles in one read give one report, the last.
 - **For the protocol (#58):** an app that starts fresh knows nothing of a session, so a paint brings the title, the status records and the full-screen flag with it, as values (`RelayPaint`). They are not sent again as changes, or a window that attaches would hear every finished program finish once more. A paint is a list of steps, each a size and bytes, because of the resize under a full-screen program. SwiftTerm's status record has no public initialiser, so the session side tells the status in a value of its own (`RelayProgramStatus`: the id, the state and the program's name), and nothing in `RelayOutput` is SwiftTerm's any more. `WindowColors` still carries SwiftTerm's `Color`. An app that starts fresh (#57) has to put the paint's title and status into the window's state as values too, without the attention a change brings: in process the state has them already, and only the shell's own copies are set from the paint.
 - **A fork patch would shrink the table.** Most of what is lost is state SwiftTerm has and does not hand out: the wrap that waits, both buffers with their margins and saved cursors, the kitty stacks, the character sets, the tab stops. A snapshot that carries them, and a way to restore one, would replace the paint's guesses (#76 touches the same fork).
+
+### 12.4 The session protocol as built (#58)
+
+Built on 2026-12-03, SwiftTerm at `6d86d9f`, herdr-core read at `d214843`. A tab with `experimental-relay` now does everything through the protocol. `RelayedShell` holds a `SessionClient`, which makes a frame of each call. `SessionServer` reads the frames and calls `RelaySession`, and writes what the session side has for the window. Both ends run inside the app, with a pipe in memory between them (`MemoryPipeEnd`). #59 puts a process's stdin and stdout in the pipe's place, and nothing else changes. Tabs without the setting are untouched: their view runs the shell itself.
+
+**Where the code is.** The session's end is in `Hangar/Terminal/Relay/Wire/`: frames, messages, the transport, the pipe, the server. It imports Foundation, Synchronization and SwiftTerm, and neither Darwin nor `os`, so that it builds for Linux (§12.1). The window's end is `SessionClient`, `SessionClientListener` and `SessionClient+InApp` in `Hangar/Terminal/`.
+
+**Frames.** Every frame is `[channel u32 LE][kind u8][length u32 LE][payload]`, as herdr-core's (`wire.rs` 33–50, `schema/README.md`).
+
+- **A payload is at most 16 MiB.** A frame that announces more is refused when its header is whole, before its payload is kept.
+- **A sender splits data above 1 MiB** into several frames. An empty data frame is sent as one, and means something on channel 1 (below).
+- **One queue per direction.** Frames are written in the order things happened and handled in the order they are read. A channel says what a frame is. It does not reorder, unlike herdr-core, where channel 0 goes first.
+- **A frame of an unknown kind or channel, and a message of an unknown `type`, is skipped.** That is how a newer peer says something new.
+- **Kinds 3 to 6 of herdr-core are not used** (`RESIZE`, `FOCUS`, `FACTS`, `AUTOMATIC_INPUT`). The size and the colours go as messages, because a size here carries the cell's pixels and both are rare. The focus is not told: the window's terminal reports it to the program itself, as bytes. Kind 6 is kept for #76.
+
+| Channel | Kind | Direction | Payload |
+|---|---|---|---|
+| 0 | 0 `DATA` | both | one JSON message |
+| 0 | 2 `CLOSE` | window → session | empty: the window lets go (`close`) |
+| 0 | 2 `CLOSE` | session → window | `{"message":"…","reason":"version"}` or `"protocol"`: the session ends the connection |
+| 1 | 0 `DATA` | window → session | `write`: bytes for the shell |
+| 1 | 0 `DATA` | session → window | bytes for the window's terminal (`shellPrinted`). Empty when there is nothing to show, as while the tab is detached: the shell printed all the same |
+| 1 | 1 `CREDIT` | window → session | `u32 LE`: how many bytes of channel 1 `DATA` the window has shown |
+| 2 | 0 `DATA` | session → window | the bytes of a paint's steps, one step after the other. The next `painted` message says how they divide |
+| 3 | 0 `DATA` | window → session | `show`: the app's own text |
+| 3 | 0 `DATA` | session → window | the same bytes (`appPrinted`), in order with what the shell printed |
+
+`ESC \` in place of an answered question (§12.2) is ordinary data on channel 1.
+
+**Messages.** One JSON object per frame on channel 0: a `type`, and at most one more field with what that type carries. Every name is written out in the code (`CodingKeys`), in snake case, so renaming a Swift property cannot change the wire. Keys are sorted, a slash is not escaped, and a value that is absent is left out, never `null`. Typing, output and credit are never JSON: a message goes per title, status, process change and resize.
+
+From the window (`WindowMessage`, `WindowRequest`):
+
+```json
+{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":[],"min_version":1,"version":1},"type":"hello"}
+{"start":{"directory":"/Users/me","environment":["TERM=xterm-256color","LANG=en_US.UTF-8"],"executable":"/bin/zsh","name":"-zsh"},"type":"start"}
+{"size":{"cell_height":36,"cell_width":16,"cols":120,"rows":40},"type":"resize"}
+{"colors":{"background":{"blue":12336,"green":8224,"red":4112},"foreground":{"blue":49344,"green":45232,"red":41120},"palette":[{"blue":0,"green":0,"red":52428}, … 16 in all]},"type":"restyle"}
+{"type":"attach"}
+{"type":"detach"}
+{"type":"clear_program_status"}
+{"type":"terminate"}
+```
+
+From the session (`SessionMessage`, `SessionEvent`), each a `RelayOutput`:
+
+```json
+{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":[],"min_version":1,"version":1},"type":"hello"}
+{"processes":{"foreground":4400,"shell":4321},"type":"processes"}
+{"type":"processes"}
+{"reason":"forkFailed(35)","type":"failed_to_start"}
+{"code":0,"type":"exited"}
+{"type":"exited"}
+{"paint":{"alternate_screen":false,"fingerprint":{"colors":"123456789abcdef0","cursor":"000000000000002a","modes":"ffffffffffffffff","screen":"8f3a1c0277e45b19"},"program_status":[{"app":"claude","id":"","state":"working"}],"steps":[{"bytes":5,"cols":120,"rows":40}],"title":"~/work","uncompared":[]},"type":"painted"}
+{"type":"detached"}
+{"title":"~/work","type":"title"}
+{"program_status":[{"app":"claude","id":"","state":"blocked"},{"id":"task/1","state":"done"}],"type":"program_status"}
+{"program_status":[],"type":"program_status"}
+{"active":true,"type":"alternate_screen"}
+```
+
+- **`processes` without a body** means that no shell runs. **`exited` without a `code`** means that a signal ended the shell.
+- **A colour is 16 bits a part** (`WindowColor`), which is what a terminal answers a program with. `WindowColors` no longer holds SwiftTerm's `Color`, so nothing that goes into the session side or comes out of it is a SwiftTerm type.
+- **A fingerprint's numbers are 16 hexadecimal digits each**, as text, so that no reader of JSON has to hold 64 bits in a number. `alternate_screen` is there while a full-screen program has the terminal. The parts in `uncompared` have the same names. A name the reader does not know is left out.
+- **`WireExamplesTests` holds every line above**, reads it as the value it stands for, and writes that value back to the same bytes. So this section, the reader and the writer cannot drift apart unnoticed. Only the palette is cut short here.
+
+**The paint.** The session sends the bytes of all steps on channel 2, in frames of at most 1 MiB, and then `painted`, whose `steps` say how many bytes each takes. The window collects channel 2 until the message comes. The steps have to take exactly the bytes that came, no other frame may come between the bytes and the message, and the bytes of one paint may not pass 256 MiB. Otherwise the connection ends.
+
+**Hello.** Each side sends `hello` as its first frame, without waiting for the other's, and the first frame read has to be one.
+
+- **Version.** The two speak `min(a.version, b.version)`, if that is at least `max(a.min_version, b.min_version)`. Both are 1 now. The rule lets a newer app serve an older session, which #57 needs.
+- **No version in common.** The session sends `CLOSE` with `"reason":"version"` and has carried out nothing. The client shows one line in the tab, "This tab's session speaks another version of Hangar's session protocol.", and ends. It words the line itself: what the app shows otherwise goes through the session.
+- **Features** are names, used only when both sides list them. There are none yet, and nothing fails over one.
+- **The emulator** is what SwiftTerm answers to XTVERSION (`EmulatorIdentity`): a headless `Terminal` is asked once, because `SwiftTermBuildInfo` is not public. When the two differ, the client drops a paint's fingerprint, and the log says "was not compared" in place of "matches". The fingerprint is made of what `ansiRepresentation()` writes, which is only the same between equal builds.
+
+**Credit counts the bytes the window received.**
+
+- The window sends `CREDIT` for the payload of each channel 1 `DATA` frame it has shown. The client hands `RelayedShell` each output with the count of its own bytes, so `RelayedShell` is as it was.
+- The session side counts what the shell printed (`read`), which can be more: a question that was answered travels as two bytes, and nothing travels while the tab is detached. The server gives back the difference itself, at once (`SessionServer.forward`). So output that never travels never waits for a window, which is #57's "no credit while no window is attached".
+- The bound is the inbox's 1 MiB, as before. The window does not need to know the number.
+- The server keeps `unshown`, what it sent minus what was credited. A `CREDIT` above it is cut down to it. A `CREDIT` whose payload is not four bytes ends the connection.
+- **Why not herdr-core's `read` on the wire:** `DATA` stays plain bytes, both ends count the same thing by themselves, and when a connection is lost `unshown` is exactly what the session has to give back for the window that never will (#57).
+
+**The shell's processes.** The window no longer asks the pty. The relay looks at the shell's process and its foreground group (`ShellProcesses`) when the shell started, with each read, and when it ended, and tells a change as `processes`, before the output it noticed it with. So `exited` comes after the `processes` that says no shell runs, and once the window has an output, what it knows is no older than that output.
+
+- **The start is an input of its own** (`RelayInput.shellStarted`), because a shell that starts silently would otherwise count as not running until it prints.
+- **The relay looks once more 100 ms after the shell last printed** (`RelayInput.shellWentQuiet`). A shell echoes the Return that enters a command before it starts the program, so with that read the shell still has the terminal, and a program that prints nothing causes no other read. One task waits, however much is printed meanwhile.
+- **The client keeps the last value** and answers `isRunning` and `processes` from it, off no clock. A program that starts or ends without printing shows up to 100 ms late.
+- **While the last of a shell's output is read after its end**, the pid is 0 and the group -1, and `processes` says so before it says that no shell runs (`LocalProcess.swift` 428–435, 533–539). That was so before the protocol.
+
+**What ends a connection.**
+
+| What happens | The session's end | The window's end |
+|---|---|---|
+| A frame above 16 MiB, JSON that cannot be read, a known `type` without its body, something before `hello`, a second `hello`, a paint that does not add up, a `CREDIT` that is not four bytes | sends `CLOSE` with `"reason":"protocol"` and what was wrong, then as a lost connection | logs it, sends an empty `CLOSE`, ends `outputs` |
+| The stream ends, also in the middle of a frame | lets go of the session (`SessionServer.connectionEnded`), which ends a shell that still runs, as letting go of `RelaySession` always did | ends `outputs`, the shell counts as not running, logs it |
+| `CLOSE` from the other end | as a lost connection | logs the reason, ends `outputs` |
+
+Each end sees the end of a connection in one place: `SessionServer.connectionEnded()` and `SessionClientListener.run()`. When the shell ends, the server keeps serving: the app's message that the shell ended is shown through the session.
+
+**The transport** (`WireTransport`) hands bytes to the other end without waiting, so the client calls it from the main actor, and gives what arrives as a stream. One over a file descriptor (#59, #57) queues and writes from a task of its own. The pipe in memory holds what is on its way without a bound, because a stream that is bounded drops what does not fit. The protocol bounds it: output by credit, a paint by being one per attach. Typing and pasting were not bounded before either (`LocalProcess.send`).
+
+**Where it runs.** The client's calls and `RelayedShell`'s loop are on the main actor, one hop per output as before. Decoding is off it, in `SessionClientListener`. `SessionServer` and `TerminalRelay` are actors too. `LocalProcess.startProcess` now runs on the server's actor and not on the main thread. SwiftTerm's reading thread still waits at `RelayInbox` and nowhere else. A `CREDIT` always reaches the inbox, because the server's actor never blocks.
+
+**Tested without a shell.** Each end is tested against a hand-written peer on the pipe, and both together with the real session side: the cases of `RelaySessionTests` through client, pipe and server, also over pipes that cut everything into pieces of one and of seven bytes (`SessionProtocolTests`). A test plays the shell by putting into the session's inbox what a shell would print, and by answering what the shell's processes are. `start` itself is only run in the app.
+
+**Seen in the app**, in the VM, one short try each, with `experimental-relay = true`:
+
+- **Throughput, release builds.** `sh -c 'seq -f %.0f 1 3000000'` in a window of 900 by 450 points took 4.17 s and 4.09 s with the protocol, and 4.43 s and 3.97 s in a release build of `504e0bb`, where the window called the session side directly. The three more hops each way and the two more copies of each read do not show.
+- **The main thread.** Sampled for four seconds while `yes` printed, release build: of 1722 samples of the main thread, 1450 were the view reading its bytes and 2 were the client sending credit. Off it, the headless terminal's reading took nearly all of the cooperative threads' time, and the server, the listener and the frames about a hundredth. No JSON showed.
+- **The emulator's identity** in the app's build is `SwiftTerm+6d86d9f71f35:`, with the commit, as the log's "speaks protocol 1" line has it for each tab.
+- **`startProcess` off the main thread:** every tab came up with its prompt, seven at once.
+- **A Reattach** read its paint through the protocol and matched: 7175 bytes in 2 ms at a prompt, 39 030 bytes in 3 ms with a full scrollback, as before the protocol (§12.3).
+- **Teardown.** Five tabs opened and closed left the shell count where it was, with one "ended" line in the log for each. ⌘W on a tab that ran `sleep 300` named `sleep`, which prints nothing, and "Close" left neither the shell nor the `sleep`.
+- **A silent program.** After `sh -c 'printf "\e]7501;state=blocked:app=test\a"; kill -9 $$'; sleep 25` the orange dot stayed through the `sleep`, also after two Returns, and went with a Return at the prompt.
+
+**Left out, and where it goes in:**
+
+- **What an attach brings beside the paint** (#57): whether the shell has ended and with what code, its processes, and the colours the session was last styled with. They fit into `painted` as fields of `paint` that may be absent. A reader skips fields it does not know.
+- **A lost connection** (#57). `SessionServer.connectionEnded()` is the one place that changes from "let go of the session" to "detach, give back `unshown`, and wait for the next window". On the window's side the end of `SessionClientListener.run()` is where the tab is dimmed and the client attaches again.
+- **A window far behind gets a paint instead of the backlog** (#57). The server knows how far behind the window is (`unshown`), and the inbox how much waits.
+- **The answers of the window's terminal** (#76) travel as ordinary `DATA` on channel 1. Kind 6 on channel 1 is kept for them.
+- **`clear` and "forget the program that is gone"** decide on the window's side from values a round trip old (`TerminalSession.clear`, `forgetProgramThatIsGone`). They would be requests, decided where the headless terminal is.
+- **Modes between unequal emulators.** A paint sets the modes that differ from a new terminal's, which is only right when both ends are the same SwiftTerm. `hello` says when they are not. Then only the fingerprint is dropped so far, and the paint is read as it is.
+- **Several windows on one session**, and a status record with more than three fields.

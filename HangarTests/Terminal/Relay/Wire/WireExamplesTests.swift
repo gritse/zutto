@@ -9,7 +9,8 @@ import Testing
 /// The messages of the session protocol as `docs/server-research.md`, section 12.4,
 /// writes them. Each text here is the one in the doc, is read as the value beside it,
 /// and is what that value is written as, byte for byte: so the doc, the reader and the
-/// writer cannot drift apart unnoticed.
+/// writer cannot drift apart unnoticed. Only the palette of `restyle` is whole here
+/// and cut short in the doc.
 struct WireExamplesTests {
     private static let hello = #"{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":[],"min_version":1,"version":1},"type":"hello"}"#
 
