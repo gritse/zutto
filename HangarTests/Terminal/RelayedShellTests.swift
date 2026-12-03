@@ -618,7 +618,7 @@ struct RelayedShellTests {
         session.emit(.shellPrinted(bytes("\u{1B}[5n"), read: 4))
         session.emit(.painted(paint(of: "")))
 
-        await waitUntil { session.calls.contains(.write(bytes("\u{1B}[0n"))) }
+        await waitUntil { session.calls.contains(.write(bytes("\u{1B}[0n"))) && shell.terminal === fresh }
 
         #expect(session.calls.filter { $0 == .write(bytes("\u{1B}[0n")) }.count == 1)
         #expect(shell.terminal === fresh)

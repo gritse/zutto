@@ -33,7 +33,8 @@ import SwiftTerm
 /// relay's actor.
 ///
 /// What the window tells it, and the paint it builds for a window's terminal, are in
-/// `RelayScreen+Window.swift`, which is why what follows is not private.
+/// `RelayScreen+Window.swift`, and what it learns from the output in
+/// `RelayScreen+News.swift`, which is why what follows is not private.
 nonisolated final class RelayScreen {
     let terminal: Terminal
 
@@ -43,7 +44,7 @@ nonisolated final class RelayScreen {
     var splitter = RelaySplitter()
 
     /// Whether a full-screen program had the terminal when that was last told.
-    private var toldAlternateScreen = false
+    var toldAlternateScreen = false
 
     /// Whether a window's terminal shows the tab, reads what is handed on, and answers
     /// what this one leaves to it.
@@ -62,47 +63,6 @@ nonisolated final class RelayScreen {
         terminal.terminalLock.withLock {
             (terminal.cols, terminal.rows)
         }
-    }
-
-    /// The title a program gave the terminal, or `nil` when none did.
-    var title: String? {
-        host.title
-    }
-
-    /// What programs report about themselves with the status protocol, OSC 7501.
-    var programStatus: [RelayProgramStatus] {
-        host.programStatus
-    }
-
-    /// Whether a full-screen program has the terminal, on a screen of its own.
-    var isShowingAlternateScreen: Bool {
-        terminal.terminalLock.withLock {
-            terminal.isCurrentBufferAlternate
-        }
-    }
-
-    /// What the terminal learned since this was last asked, for the window to be told:
-    /// a title, what programs report about themselves, and whether a full-screen
-    /// program has the terminal. Empty when nothing of it is new.
-    func takeNews() -> [RelayOutput] {
-        var news: [RelayOutput] = []
-
-        if let title = host.takeNewTitle() {
-            news.append(.titleChanged(title))
-        }
-
-        if let records = host.takeNewProgramStatus() {
-            news.append(.programStatusChanged(records))
-        }
-
-        let isAlternate = isShowingAlternateScreen
-
-        if isAlternate != toldAlternateScreen {
-            toldAlternateScreen = isAlternate
-            news.append(.alternateScreenChanged(isAlternate))
-        }
-
-        return news
     }
 
     /// Reads the next bytes the shell printed.
