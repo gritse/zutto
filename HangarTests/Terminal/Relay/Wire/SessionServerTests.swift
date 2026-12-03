@@ -1,0 +1,461 @@
+//
+//  SessionServerTests.swift
+//  HangarTests
+//
+
+import Foundation
+import Synchronization
+import Testing
+@testable import Hangar
+
+/// The session's end of the protocol, with a real session side behind it and the test
+/// as the window: it sends frames by hand over a pipe in memory, and plays the shell by
+/// putting into the session's inbox what a shell would print. No shell is started.
+///
+/// Escape sequences are written with `\u{1B}` for `ESC`.
+@MainActor
+struct SessionServerTests {
+    /// A served session, the window's end of its connection, and the session's inbox.
+    private struct Served {
+        let window: WirePeer
+        let inbox: RelayInbox
+        let serving: Task<Void, Never>
+    }
+
+    /// Starts a server on a session the test holds the inbox of.
+    ///
+    /// - Parameters:
+    ///   - limit: How many bytes of output may wait unshown.
+    ///   - processes: What the shell the test plays is to the system.
+    private func serve(
+        limit: Int = 1 << 20,
+        hello: WireHello = .current,
+        processes: (@Sendable () -> ShellProcesses?)? = nil
+    ) -> Served {
+        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+        let inbox = RelayInbox(limit: limit)
+        let server = SessionServer(session: RelaySession(inbox: inbox, processes: processes), transport: sessionEnd, hello: hello)
+
+        let serving = Task {
+            await server.run()
+        }
+
+        return Served(window: WirePeer(windowEnd), inbox: inbox, serving: serving)
+    }
+
+    private func bytes(_ text: String) -> [UInt8] {
+        Array(text.utf8)
+    }
+
+    /// Prints as a shell does, on a thread that waits while too much is unshown.
+    ///
+    /// - Returns: Whether the thread has been let go on.
+    private func print(_ text: String, into inbox: RelayInbox) -> Flag {
+        let released = Flag()
+        let printed = bytes(text)
+
+        Thread.detachNewThread {
+            inbox.shellPrinted(printed)
+            released.raise()
+        }
+
+        return released
+    }
+
+    // MARK: Hello, requests, outputs
+
+    @Test func serverSaysHelloFirstWithoutWaitingForTheWindows() async throws {
+        let served = serve()
+
+        await waitUntil { !served.window.frames.isEmpty }
+
+        #expect(try served.window.events() == [.hello(.current)])
+    }
+
+    /// What the window asks for reaches the session in the order it was sent, and
+    /// what the session has for the window comes back in the order it happened.
+    @Test func requestsAreCarriedOutInOrderAndOutputsComeBackInOrder() async throws {
+        let served = serve()
+
+        served.window.send(.hello(.current))
+        served.window.send(.resize(.sample))
+        served.window.send(.restyle(.sample))
+        served.window.send(.show(bytes("before")))
+        served.window.send(.detach)
+        served.window.send(.show(bytes(" hidden")))
+        served.window.send(.attach)
+        served.window.send(.show(bytes(" after")))
+        served.window.send(.show(bytes("\u{1B}]7501;state=working:app=test\u{07}")))
+        served.window.send(.clearProgramStatus)
+
+        await waitUntil { (try? served.window.events().count) == 9 }
+
+        let events = try served.window.events()
+
+        guard case .output(.painted(let paint)) = try #require(events.dropFirst(4).first) else {
+            Issue.record("A paint was to come fifth, but \(events) did")
+            return
+        }
+
+        #expect(events.prefix(4) == [
+            .hello(.current),
+            .output(.appPrinted(bytes("before"))),
+            .output(.detached),
+            .output(.appPrinted(bytes(" hidden"))),
+        ])
+        #expect(events.suffix(4) == [
+            .output(.appPrinted(bytes(" after"))),
+            .output(.appPrinted(bytes("\u{1B}]7501;state=working:app=test\u{07}"))),
+            .output(.programStatusChanged([RelayProgramStatus(id: "", state: .working, app: "test")])),
+            .output(.programStatusChanged([])),
+        ])
+        #expect(paint.size == (120, 40))
+        #expect(paint.fingerprint != nil)
+        #expect(HeadlessTerminal.painted(with: paint).screen.contains("before hidden"))
+    }
+
+    @Test func whatTheShellPrintsAndItsEndReachTheWindowAndTheServerGoesOnServing() async throws {
+        let shell = Mutex<ShellProcesses?>(ShellProcesses(shell: 500, foreground: 500))
+        let served = serve { shell.withLock { $0 } }
+
+        served.window.send(.hello(.current))
+        served.inbox.shellPrinted(bytes("a\u{1B}[5nb"))
+
+        await waitUntil { served.window.frames.count == 3 }
+
+        shell.withLock { $0 = nil }
+        served.inbox.put(.shellExited(code: 3))
+
+        await waitUntil { served.window.frames.count == 5 }
+
+        // The message that the shell ended is shown through the session, after its end.
+        served.window.send(.show(bytes("ended")))
+
+        await waitUntil { served.window.frames.count == 6 }
+
+        #expect(try served.window.events() == [
+            .hello(.current),
+            .output(.processesChanged(ShellProcesses(shell: 500, foreground: 500))),
+            .output(.shellPrinted(bytes("a\u{1B}\\b"), read: 4)),
+            .output(.processesChanged(nil)),
+            .output(.shellExited(code: 3)),
+            .output(.appPrinted(bytes("ended"))),
+        ])
+    }
+
+    /// Ending a shell that does not run, and writing to it, changes nothing.
+    @Test func sessionWithoutAShellTakesWhatTheWindowAsksFor() async throws {
+        let served = serve()
+
+        served.window.send(.hello(.current))
+        served.window.send(.write(bytes("ls\r")))
+        served.window.send(.terminate)
+        served.window.send(.show(bytes("still here")))
+
+        await waitUntil { served.window.frames.count == 2 }
+
+        #expect(try served.window.events().last == .output(.appPrinted(bytes("still here"))))
+    }
+
+    // MARK: Credit
+
+    /// With four bytes unshown the shell waits, and goes on when the window says that
+    /// it has shown them.
+    @Test func shellIsHeldBackUntilTheWindowGivesBackWhatItWasSent() async throws {
+        let served = serve(limit: 4)
+
+        served.window.send(.hello(.current))
+
+        let released = print("abcd", into: served.inbox)
+
+        await waitUntil { served.window.frames.count == 2 }
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(try served.window.events().last == .output(.shellPrinted(bytes("abcd"), read: 4)))
+        #expect(!released.isRaised)
+
+        served.window.send(.giveBack(4))
+
+        await waitUntil { released.isRaised }
+
+        #expect(released.isRaised)
+    }
+
+    /// Nothing of it travels, so no window could give it back: the server does.
+    @Test func outputWhileTheTabHasNoTerminalHoldsNobodyBack() async throws {
+        let served = serve(limit: 4)
+
+        served.window.send(.hello(.current))
+        served.window.send(.detach)
+
+        await waitUntil { served.window.frames.count == 2 }
+
+        let released = print("abcdefgh", into: served.inbox)
+
+        await waitUntil { released.isRaised }
+
+        #expect(released.isRaised)
+        #expect(try served.window.events().last == .output(.shellPrinted([], read: 0)))
+    }
+
+    /// The question is four bytes, and the window gets two in its place. The other
+    /// two are given back by the server at once, so the shell is not held back, and
+    /// the next two bytes fill the window again until it gives back all four.
+    @Test func bytesOfAnAnsweredQuestionAreGivenBackByTheServer() async throws {
+        let served = serve(limit: 4)
+
+        served.window.send(.hello(.current))
+
+        let asked = print("\u{1B}[5n", into: served.inbox)
+
+        await waitUntil { asked.isRaised }
+
+        #expect(asked.isRaised)
+        #expect(try served.window.events().last == .output(.shellPrinted(bytes("\u{1B}\\"), read: 2)))
+
+        let printed = print("ab", into: served.inbox)
+
+        await waitUntil { served.window.frames.count == 3 }
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(!printed.isRaised)
+
+        served.window.send(.giveBack(2))
+        served.window.send(.giveBack(2))
+
+        await waitUntil { printed.isRaised }
+
+        #expect(printed.isRaised)
+    }
+
+    /// A window that gives back more than it was sent has given back what it was
+    /// sent: the next four bytes hold the shell back again.
+    @Test func creditBeyondWhatWasSentIsCutDownToIt() async throws {
+        let served = serve(limit: 4)
+
+        served.window.send(.hello(.current))
+
+        let first = print("abcd", into: served.inbox)
+
+        await waitUntil { served.window.frames.count == 2 }
+
+        served.window.send(.giveBack(1_000_000))
+
+        await waitUntil { first.isRaised }
+
+        let second = print("efgh", into: served.inbox)
+
+        await waitUntil { served.window.frames.count == 3 }
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(first.isRaised)
+        #expect(!second.isRaised)
+
+        served.window.send(.giveBack(4))
+
+        await waitUntil { second.isRaised }
+
+        #expect(second.isRaised)
+    }
+
+    // MARK: What cannot be read
+
+    /// The last frame the window got, when it is the session's end of the connection.
+    private func close(of window: WirePeer) throws -> WireClose? {
+        guard case .closed(let close) = try window.events().last else {
+            return nil
+        }
+
+        return close
+    }
+
+    @Test func creditThatIsNotANumberEndsTheConnectionWithTheReason() async throws {
+        let served = serve()
+
+        served.window.send(.hello(.current))
+        served.window.send([WireFrame(.terminal, kind: WireFrame.credit, payload: [1, 2, 3])])
+
+        await waitUntil { served.window.hasEnded }
+        await served.serving.value
+
+        #expect(served.window.hasEnded)
+        #expect(try close(of: served.window) == WireClose(reason: "protocol", message: "a credit of 3 bytes is not a number of 4 bytes"))
+    }
+
+    @Test func messageThatCannotBeReadEndsTheConnection() async throws {
+        let served = serve()
+
+        served.window.send(.hello(.current))
+        served.window.send([controlFrame(#"{"type":"resize"}"#)])
+        served.window.send(.show(bytes("too late")))
+
+        await waitUntil { served.window.hasEnded }
+
+        #expect(try close(of: served.window)?.reason == "protocol")
+        #expect(try served.window.events().count == 2)
+    }
+
+    @Test func frameAboveTheLargestSizeEndsTheConnection() async throws {
+        let served = serve()
+
+        served.window.send(.hello(.current))
+        served.window.send(bytes: [1, 0, 0, 0, 0, 1, 0, 0, 1])
+
+        await waitUntil { served.window.hasEnded }
+
+        #expect(try close(of: served.window) == WireClose(.frameTooLarge(WireFrame.maxPayload + 1)))
+    }
+
+    /// Whatever comes before the window's `hello`, known or not, is out of place.
+    @Test(arguments: [
+        WindowRequest.attach.frames,
+        WindowRequest.show([65]).frames,
+        [controlFrame(#"{"type":"news"}"#)],
+        [WireFrame(channel: 9, kind: 0, payload: [])],
+    ])
+    func somethingBeforeTheWindowsHelloEndsTheConnection(frames: [WireFrame]) async throws {
+        let served = serve()
+
+        served.window.send(frames)
+        served.window.send(.hello(.current))
+
+        await waitUntil { served.window.hasEnded }
+
+        #expect(try close(of: served.window) == WireClose(.helloExpected))
+    }
+
+    @Test func secondHelloEndsTheConnection() async throws {
+        let served = serve()
+
+        served.window.send(.hello(.current))
+        served.window.send(.hello(.current))
+
+        await waitUntil { served.window.hasEnded }
+
+        #expect(try close(of: served.window) == WireClose(.helloRepeated))
+    }
+
+    /// A frame the session does not know is skipped, and the next one carried out.
+    @Test func frameOfAnUnknownKindIsSkipped() async throws {
+        let served = serve()
+
+        served.window.send(.hello(.current))
+        served.window.send([WireFrame(.terminal, kind: 6, payload: [27, 91, 73]), controlFrame(#"{"type":"focus"}"#)])
+        served.window.send(.show(bytes("next")))
+
+        await waitUntil { served.window.frames.count == 2 }
+
+        #expect(try served.window.events().last == .output(.appPrinted(bytes("next"))))
+        #expect(!served.window.hasEnded)
+    }
+
+    // MARK: Versions
+
+    /// A window that speaks only versions the session does not is told so, and
+    /// nothing it asked for is carried out.
+    @Test func windowOfAnotherVersionIsToldSoAndNothingIsCarriedOut() async throws {
+        let served = serve()
+        let newer = WireHello(version: 3, minVersion: 2, features: [], emulator: EmulatorIdentity.current)
+
+        served.window.send(.hello(newer))
+        served.window.send(.show(bytes("never shown")))
+
+        await waitUntil { served.window.hasEnded }
+        await served.serving.value
+
+        #expect(try served.window.events() == [
+            .hello(.current),
+            .closed(.versionMismatch(session: .current, window: newer)),
+        ])
+    }
+
+    /// A newer session still speaks the window's version, and serves it.
+    @Test func windowOfAnOlderVersionTheSessionStillSpeaksIsServed() async throws {
+        let newer = WireHello(version: 3, minVersion: 1, features: ["images"], emulator: EmulatorIdentity.current)
+        let served = serve(hello: newer)
+
+        served.window.send(.hello(.current))
+        served.window.send(.show(bytes("shown")))
+
+        await waitUntil { served.window.frames.count == 2 }
+
+        #expect(try served.window.events() == [.hello(newer), .output(.appPrinted(bytes("shown")))])
+    }
+
+    // MARK: The end
+
+    /// How a connection ends from the window's end.
+    enum Ending: CaseIterable {
+        /// The window lets go, as it does when its tab closes.
+        case close
+
+        /// The transport ends without a word, as when the app is gone.
+        case endOfStream
+
+        /// The transport ends in the middle of a frame.
+        case endInsideAFrame
+    }
+
+    /// The server holds the session for as long as its connection lasts, and nobody
+    /// holds it after. That is what ends a shell whose window is gone.
+    @Test(arguments: Ending.allCases)
+    func sessionIsReleasedWhenTheConnectionEnds(ending: Ending) async {
+        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+        let window = WirePeer(windowEnd)
+        weak var held: RelaySession?
+        var serving: Task<Void, Never>?
+
+        do {
+            let session = RelaySession()
+            let server = SessionServer(session: session, transport: sessionEnd)
+
+            held = session
+
+            serving = Task {
+                await server.run()
+            }
+        }
+
+        window.send(.hello(.current))
+        window.send(.show(bytes("served")))
+
+        await waitUntil { window.frames.count == 2 }
+
+        #expect(held != nil)
+
+        switch ending {
+        case .close:
+            window.send(.close)
+
+        case .endOfStream:
+            window.close()
+
+        case .endInsideAFrame:
+            window.send(bytes: [1, 0, 0, 0, 0, 9, 0])
+            window.close()
+        }
+
+        await serving?.value
+        serving = nil
+
+        await waitUntil { held == nil }
+
+        #expect(held == nil)
+        #expect(window.hasEnded)
+    }
+
+    /// The window lets go: the session's end closes its transport too, without a
+    /// reason, because nothing went wrong.
+    @Test func lettingGoEndsTheConnectionWithoutAReason() async throws {
+        let served = serve()
+
+        served.window.send(.hello(.current))
+        served.window.send(.close)
+
+        await served.serving.value
+        await waitUntil { served.window.hasEnded }
+
+        #expect(served.window.hasEnded)
+        #expect(try served.window.events() == [.hello(.current)])
+    }
+}

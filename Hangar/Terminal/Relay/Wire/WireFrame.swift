@@ -50,13 +50,21 @@ nonisolated struct WireFrame: Equatable, Sendable {
 
     /// The frame as it travels: the header, then the payload.
     var encoded: [UInt8] {
+        Self.encoded([self])
+    }
+
+    /// Frames as they travel, one after the other, for one call of a transport's `send`.
+    static func encoded(_ frames: [WireFrame]) -> [UInt8] {
         var bytes: [UInt8] = []
 
-        bytes.reserveCapacity(Self.headerSize + payload.count)
-        bytes.append(contentsOf: Self.littleEndian(channel))
-        bytes.append(kind)
-        bytes.append(contentsOf: Self.littleEndian(UInt32(clamping: payload.count)))
-        bytes.append(contentsOf: payload)
+        bytes.reserveCapacity(frames.reduce(0) { $0 + headerSize + $1.payload.count })
+
+        for frame in frames {
+            bytes.append(contentsOf: littleEndian(frame.channel))
+            bytes.append(frame.kind)
+            bytes.append(contentsOf: littleEndian(UInt32(clamping: frame.payload.count)))
+            bytes.append(contentsOf: frame.payload)
+        }
 
         return bytes
     }
