@@ -64,7 +64,7 @@ nonisolated struct WireFrame: Equatable, Sendable {
     /// Bytes as frames of data on a channel: one frame, or several when there are more
     /// bytes than a frame takes. No bytes make one empty frame, which says something
     /// too: the shell printed, and nothing of it is to show.
-    static func data(_ channel: WireChannel, _ bytes: ArraySlice<UInt8>) -> [WireFrame] {
+    static func split(_ bytes: ArraySlice<UInt8>, on channel: WireChannel) -> [WireFrame] {
         guard bytes.count > dataLimit else {
             return [WireFrame(channel, payload: Array(bytes))]
         }

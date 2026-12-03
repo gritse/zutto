@@ -53,17 +53,17 @@ struct WireFrameTests {
     @Test func bytesThatFitGoInOneFrame() {
         let bytes = [UInt8](repeating: 65, count: WireFrame.dataLimit)
 
-        #expect(WireFrame.data(.terminal, bytes[...]) == [WireFrame(.terminal, payload: bytes)])
+        #expect(WireFrame.split(bytes[...], on: .terminal) == [WireFrame(.terminal, payload: bytes)])
     }
 
     /// Nothing to show is still something to say.
     @Test func noBytesMakeOneEmptyFrame() {
-        #expect(WireFrame.data(.terminal, []) == [WireFrame(.terminal, payload: [])])
+        #expect(WireFrame.split([], on: .terminal) == [WireFrame(.terminal, payload: [])])
     }
 
     @Test func moreBytesThanAFrameTakesAreSplitInOrder() {
         let bytes = (0..<(2 * WireFrame.dataLimit + 5)).map { UInt8(truncatingIfNeeded: $0 / 7) }
-        let frames = WireFrame.data(.appText, bytes[...])
+        let frames = WireFrame.split(bytes[...], on: .appText)
 
         #expect(frames.map(\.payload.count) == [WireFrame.dataLimit, WireFrame.dataLimit, 5])
         #expect(frames.map(\.channel) == [3, 3, 3])
@@ -74,7 +74,7 @@ struct WireFrameTests {
     /// A slice that does not start at zero is split by its own bounds.
     @Test func sliceIsSplitFromWhereItStarts() {
         let bytes = [UInt8](repeating: 1, count: 10) + [UInt8](repeating: 2, count: WireFrame.dataLimit + 1)
-        let frames = WireFrame.data(.terminal, bytes[10...])
+        let frames = WireFrame.split(bytes[10...], on: .terminal)
 
         #expect(frames.map(\.payload.count) == [WireFrame.dataLimit, 1])
         #expect(frames.allSatisfy { $0.payload.allSatisfy { $0 == 2 } })
