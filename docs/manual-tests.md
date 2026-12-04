@@ -676,7 +676,7 @@ in this section is also a case for the protocol and for the process: typing and
 pasting, each answer coming once, the size, the title and the dots, what the tab runs
 and where, the end of a shell, and a shell that prints faster than the window shows.
 The cases that are only about the protocol are X-75 to X-80, and those about the
-process X-81 to X-97.
+process X-81 to X-99.
 
 A tab on the relay runs nowhere else. When its session process cannot be started, or
 goes away, the tab says so in its terminal and stays open (X-86 to X-89): it does not
@@ -697,20 +697,23 @@ Before you start:
   tab is on the relay (X-48).
 - The session process writes to the same log under its own name, `hangar-session`, in
   category `Session`: who its window is, how the connection ended, a signal that
-  arrived. To read both together from a terminal:
+  arrived. What went wrong there is written as an error, as in the app (type `E` in
+  the compact style, where a notice is `Df`). To read both together from a terminal:
   ```bash
   /usr/bin/log show --last 5m --style compact --predicate 'subsystem == "com.secfolder.Hangar" AND (category == "Terminal" OR category == "Session")'
   ```
 - A line in the log that says "The session sent what cannot be read", "The window sent
   what cannot be read", "The session ended the connection", "The connection to a tab's
   session was lost", "is given up" or "could not be started" is a failure of whatever
-  case was running, unless the case is about that. "Nothing reads the connection any
-  more" from a `hangar-session` whose tab was just closed is not: its window stopped
-  reading while it was still writing.
+  case was running, unless the case is about that. So is any line of type error from
+  `hangar-session`. "Nothing reads the connection any more" from a `hangar-session`
+  whose tab was just closed is a notice, and no failure: its window stopped reading
+  while it was still writing.
 - "Ask" means: run `printf '<question>'; sleep 1; cat -v`, press Return after a second,
-  then ⌃D. The line `cat -v` prints then is what a program got back from the terminal,
+  then ⌃C. The line `cat -v` prints then is what a program got back from the terminal,
   with `^[` for Escape. The same text one line above is the terminal's echo of it. An
-  answer that came twice shows twice in each line.
+  answer that came twice shows twice in each line. End `cat` with ⌃C and not with ⌃D: a
+  ⌃D too many, at the prompt, ends the shell and closes the tab.
 - Cases that say "as without the relay" are compared with a tab opened without the
   setting: open one first, add the line, press ⇧⌘, and open a second tab (X-29).
 
@@ -824,7 +827,7 @@ the cases above, which all pass through it too.
 
 | ID   | Steps                                                                                   | Expected                                                                                   |
 |------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| X-75 | Do a fresh launch with the setting on, and press ⌘T. Read the log. Then ask `\e[>q` (X-10) in one of the tabs. | For each of the two tabs the log has the "runs behind the relay" line and one "The session speaks protocol 1, with SwiftTerm+…" line. The text after "with" is the answer to the question, between `^[P>\|` and `^[\`, and it ends in a commit: `SwiftTerm+` and twelve hexadecimal digits, not "unknown" and not `SwiftTerm:` alone. |
+| X-75 | Do a fresh launch with the setting on, and press ⌘T. Read the log. Then ask `\e[>q` (X-10) in one of the tabs. | For each of the two tabs the log has the "runs behind the relay" line and one "The session speaks protocol 1, with SwiftTerm+…" line. The text after "with" is the answer to the question, between `^[P>\|` and `^[\`, and it ends in a commit: `SwiftTerm+` and twelve hexadecimal digits, not "unknown" and not `SwiftTerm:` alone. The colon at its end is SwiftTerm's own: its answer always ends in one (`Terminal.swift` 5972–5995 at `6d86d9f`), and the two ends compare the text as it is. |
 | X-76 | Run `seq 1 300000 \| pbcopy`. Run `cat > /tmp/paste.txt`, paste with ⌘V, and press ⌃D on an empty line once the paste is through. Run `wc -l /tmp/paste.txt`, then `rm /tmp/paste.txt`. | The terminal echoes the paste, which takes a while: wait until the numbers stop running before ⌃D. Then `300000`: a paste of two megabytes, more than one frame holds, arrives whole and in order. |
 | X-77 | Note the shell count and Hangar's memory in Activity Monitor. Press ⌘T twenty times, wait for the last prompt, and close the twenty tabs with ⌘W. Note the memory. Do the twenty tabs a second time, and check the shell count, the memory and `pgrep -l zsh`. | The shell count is what it was at the start, and no shell of a closed tab is left. The memory levels off after the first round, and a second round adds nothing. From a fresh launch the app keeps some 30 to 40 MB after the first twenty tabs (113 MB before, 150 MB after, when it was measured), and is no higher after the second twenty. The log has an "ended" line for each closed tab. |
 | X-78 | In a release build, run `time sh -c 'seq -f %.0f 1 3000000'` in a tab on the relay. Do the same in a release build of the commit before the protocol, `504e0bb`, with the setting on. | `3000000` is the last line in both. Record both times. With the protocol it is not slower by more than a tenth. |
@@ -855,8 +858,10 @@ Hangar that is not under test.
 | X-93 | Repeat X-77: twenty tabs with ⌘T, closed with ⌘W, twice. Before closing the first twenty, run `pgrep -P "$(pgrep -nx Hangar)" hangar-session \| wc -l` and, for one of them, `ps -o rss= -p <pid>`. After each round, run the count again. | Twenty-one session processes with the twenty tabs open, and the number from before the round after each: none is left behind. Record the memory of one session process, in megabytes. All twenty prompts come without the window stalling while ⌘T is held. |
 | X-94 | In a tab on the relay: repeat X-24 (`sleep 300`, ⌘W, the alert) and X-80 (`sleep 1; cat`). Then `cd /tmp` and press ⌘T. Then run `claude` in a tab, give it a task, and `/exit`. | The alerts name `sleep` and `cat`: the app asks the system about the pids its session process reports. The new tab starts in `/private/tmp`. Claude Code's logo and its dots come and go as in X-17. |
 | X-95 | Launch the app from Xcode (⌘R, scheme "Hangar (scratch)"), with the setting on. Quit. Launch the same built app from Finder or with `open`. | Both ways each tab gets its session process and a prompt, and the log has no "could not be started". In a tab started from Xcode, `env \| grep -c DYLD_` prints 0: what Xcode injects into the app reaches neither the session process nor the shell. |
-| X-96 | In a terminal, run `…/Hangar.app/Contents/MacOS/hangar-session`, then the same with `stdio` after it, and `echo $?` after each. | Both print `usage: hangar-session stdio` and exit with 64. Started by hand with a terminal on its standard input, the program does nothing: frames never go to a terminal. |
+| X-96 | In a terminal, run `…/Hangar.app/Contents/MacOS/hangar-session`, then the same with `stdio` after it, then `… stdio < /dev/null`, and `echo $?` after each. | All three print `usage: hangar-session stdio` and exit with 64. Started by hand, with a terminal on its standard input or on its standard output, the program does nothing: frames are never read from a terminal, nor written to one. |
 | X-97 | For a release build: `codesign --verify --deep --strict Hangar.app`, then `codesign -dvv Hangar.app/Contents/MacOS/hangar-session`. | The first prints nothing and exits with 0. The second shows a signature with the same team as the app's and `flags=0x10000(runtime)`: the program is signed with the hardened runtime, as the app is. |
+| X-98 | In a tab on the relay, run `ls`, then `vim`, type a few lines, and enter `:set mouse=a`. Note the tab's session pid and, from another terminal, `kill -9 <pid>`. Then click in the terminal and turn the wheel. | `vim`'s screen is gone, and the shell's screen from before it is back: the `ls` and the `vim` command, and under them the line of X-86, in the terminal's own colors, not in `vim`'s. Clicking and scrolling type nothing and move the scrollback as in a tab at its prompt: the view no longer reports the mouse. |
+| X-99 | Run `head -c 15000000 /dev/urandom \| base64 -b 76 \| pbcopy`, which copies twenty megabytes of text. In a tab on the relay run `stty -echo; cat > /tmp/paste.txt; stty echo`, paste with ⌘V, and wait until `ls -l /tmp/paste.txt` from another terminal stops growing, a few seconds. Press ⌃D, run `pbpaste \| cmp - /tmp/paste.txt` and `echo here`, then `rm /tmp/paste.txt`. | `cmp` prints nothing: the paste arrived whole. `here` is printed, in the same tab with the same `hangar-session`: one send larger than what may wait to be sent does not lose the session. The log has no "is given up" line, and the tab does not read "ended unexpectedly". |
 
 To run again with the session process, because they pass through it: the cases of this
 section above, at least X-1, X-7, X-10, X-24, X-29, X-30, X-42, X-48, X-49, X-55 to
