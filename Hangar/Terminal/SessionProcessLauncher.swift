@@ -32,7 +32,7 @@ final class SessionProcessLauncher: SessionLaunching {
     }
 
     func launch(for tab: WorkspaceTab.ID) throws(SessionLaunchError) -> any ShellRelaying {
-        SessionClient(transport: transport(to: try start(for: tab)))
+        SessionClient(transport: transport(to: try start(["stdio"], for: String(describing: tab))))
     }
 
     /// The app's end of the connection to a session process, made of its ends of the
@@ -44,18 +44,22 @@ final class SessionProcessLauncher: SessionLaunching {
 
     /// Starts the process, and hands back what the app has of it. Nothing is said to
     /// the process yet: whoever speaks to it says hello.
-    func start(for tab: WorkspaceTab.ID) throws(SessionLaunchError) -> SessionChild {
+    ///
+    /// - Parameters:
+    ///   - arguments: What the program is asked to do: `stdio`, or `connect` with a
+    ///     session's socket.
+    ///   - name: What the log calls whoever the process is for.
+    func start(_ arguments: [String], for name: String) throws(SessionLaunchError) -> SessionChild {
         guard let executable else {
             throw .missingExecutable
         }
 
-        let name = String(describing: tab)
         let pipes = try SessionPipes()
         let process = Process()
         let (exits, exited) = AsyncStream.makeStream(of: Void.self)
 
         process.executableURL = executable
-        process.arguments = ["stdio"]
+        process.arguments = arguments
         process.environment = Self.environment
         process.standardInput = FileHandle(fileDescriptor: pipes.childInput, closeOnDealloc: false)
         process.standardOutput = FileHandle(fileDescriptor: pipes.childOutput, closeOnDealloc: false)

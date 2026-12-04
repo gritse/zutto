@@ -35,7 +35,7 @@ struct SessionProcessLauncherTests {
 
     /// - Parameter hello: What the client says of itself.
     private func start(hello: WireHello = .current) throws -> Started {
-        let child = try launcher.start(for: tabID(1, 1))
+        let child = try launcher.start(["stdio"], for: "a test")
 
         return Started(
             client: SessionClient(transport: launcher.transport(to: child), hello: hello),
@@ -156,7 +156,7 @@ struct SessionProcessLauncherTests {
     /// last thing it wrote, behind everything the pipe had no room for. A process
     /// that exited once its server was done would have taken that with it.
     @Test func whatTheProcessSaysLastIsReadAlsoByAWindowThatReadsLate() async throws {
-        let child = try launcher.start(for: tabID(1, 1))
+        let child = try launcher.start(["stdio"], for: "a test")
         let shown = Array(repeating: UInt8(ascii: "x"), count: 300 << 10)
         var frames = WindowRequest.hello(.current).frames + WindowRequest.show(shown).frames
 
@@ -197,7 +197,7 @@ struct SessionProcessLauncherTests {
     /// A window of a version the process does not speak, as after an update of the
     /// app: the process says so with its end and exits, and what it said arrives.
     @Test func windowOfAnotherVersionIsToldSoBeforeTheProcessEnds() async throws {
-        let child = try launcher.start(for: tabID(1, 1))
+        let child = try launcher.start(["stdio"], for: "a test")
         let transport = launcher.transport(to: child)
         let window = WirePeer(transport)
         let newer = WireHello(version: 9, minVersion: 9, features: [], emulator: EmulatorIdentity.current)
@@ -257,7 +257,7 @@ struct SessionProcessLauncherTests {
         let launcher = SessionProcessLauncher(executable: nil)
 
         #expect(throws: SessionLaunchError.missingExecutable) {
-            try launcher.start(for: tabID(1, 1))
+            try launcher.start(["stdio"], for: "a test")
         }
     }
 
@@ -268,7 +268,7 @@ struct SessionProcessLauncherTests {
         let launcher = SessionProcessLauncher(executable: nowhere)
 
         do throws(SessionLaunchError) {
-            _ = try launcher.start(for: tabID(1, 1))
+            _ = try launcher.start(["stdio"], for: "a test")
 
             Issue.record("A program that is not there was started")
         } catch {

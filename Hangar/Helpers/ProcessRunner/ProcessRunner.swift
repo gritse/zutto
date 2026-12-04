@@ -5,17 +5,10 @@
 
 import Foundation
 
-/// Runs a program to its end and returns what it printed.
+/// Runs a program to its end and returns what it printed, and how it ended.
 nonisolated enum ProcessRunner {
-    /// What the program printed, whatever status it exited with.
-    ///
-    /// The program prints into a file, not a pipe. A pipe has to be read while the
-    /// program runs, and that reading ends only when every process holding the pipe
-    /// has let go of it, which a helper the program leaves behind may never do. With a
-    /// file, the end of the program itself is the end, and a kill always brings it.
-    ///
-    /// The program is killed when it does not end in time, and when the task that waits
-    /// for it is cancelled. Either way this returns only once the program has ended.
+    /// What the program printed to standard output, whatever status it exited with.
+    /// What it printed to standard error is dropped.
     ///
     /// - Parameters:
     ///   - executable: The full path of the program.
@@ -27,19 +20,45 @@ nonisolated enum ProcessRunner {
         environment: [String: String],
         timeout: Duration
     ) async throws(ProcessRunError) -> Data {
-        let file = FileManager.default.temporaryDirectory.appending(path: "hangar-output-\(UUID().uuidString)")
-        let onlyThePerson: [FileAttributeKey: Any] = [.posixPermissions: 0o600]
+        try await result(of: executable, arguments: arguments, environment: environment, timeout: timeout).output
+    }
 
-        guard
-            FileManager.default.createFile(atPath: file.path, contents: nil, attributes: onlyThePerson),
-            let output = try? FileHandle(forWritingTo: file)
-        else {
-            throw .failed(reason: "There was nowhere to keep what it prints.")
+    /// What the program exited with, and what it printed to standard output and to
+    /// standard error.
+    ///
+    /// The program prints into files, not pipes. A pipe has to be read while the
+    /// program runs, and that reading ends only when every process holding the pipe
+    /// has let go of it, which a helper the program leaves behind may never do. With a
+    /// file, the end of the program itself is the end, and a kill always brings it.
+    /// `hangar-session start` is such a program: it leaves a session behind, on purpose.
+    ///
+    /// The program is killed when it does not end in time, and when the task that waits
+    /// for it is cancelled. Either way this returns only once the program has ended.
+    ///
+    /// - Parameters:
+    ///   - executable: The full path of the program.
+    ///   - environment: The variables the program is started with, in place of the app's.
+    ///   - timeout: How long the program has to end.
+    static func result(
+        of executable: String,
+        arguments: [String],
+        environment: [String: String],
+        timeout: Duration
+    ) async throws(ProcessRunError) -> ProcessRun {
+        let printed = try KeptOutput()
+        let complaints: KeptOutput
+
+        do throws(ProcessRunError) {
+            complaints = try KeptOutput()
+        } catch {
+            printed.discard()
+
+            throw error
         }
 
         defer {
-            try? output.close()
-            try? FileManager.default.removeItem(at: file)
+            printed.discard()
+            complaints.discard()
         }
 
         let process = Process()
@@ -49,8 +68,8 @@ nonisolated enum ProcessRunner {
         process.arguments = arguments
         process.environment = environment
         process.standardInput = FileHandle.nullDevice
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
+        process.standardOutput = printed.handle
+        process.standardError = complaints.handle
 
         process.terminationHandler = { _ in
             exited.finish()
@@ -96,11 +115,10 @@ nonisolated enum ProcessRunner {
             throw await reasonItWasEnded(by: process.terminationStatus, deadline: deadline)
         }
 
-        do {
-            return try Data(contentsOf: file)
-        } catch {
-            throw .failed(reason: error.localizedDescription)
-        }
+        let output = try printed.read()
+        let errors = try complaints.read()
+
+        return ProcessRun(status: process.terminationStatus, output: output, errors: errors)
     }
 
     /// Why a program ended by a signal: this task was cancelled, the program ran out of
