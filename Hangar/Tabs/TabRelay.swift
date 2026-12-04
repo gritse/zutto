@@ -21,6 +21,12 @@ nonisolated struct TabRelay: Equatable, Sendable {
     /// its session again, has a view, has none, or its session is gone.
     var phase = TabRelayPhase.attached
 
+    /// What the program in the tab had finished at or failed with when the person
+    /// had seen it, before the app was last quit. A tab that finds its session again
+    /// holds it until its session has painted it: the program is marked as news only
+    /// if it has come to something else since. Nil otherwise.
+    var outcomeSeenBefore: ProgramActivity?
+
     /// How many views the tab's terminal has had. A fresh one counts on, which is what
     /// tells the window to read the tab's terminal again.
     var viewCount = 1

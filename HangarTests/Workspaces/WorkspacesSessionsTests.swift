@@ -240,6 +240,96 @@ struct WorkspacesSessionsTests {
         #expect(effects.contains(.playSound(.bundled("attention-needs-input"), for: tabID(1, 1))))
     }
 
+    // MARK: What the person had seen before the app was quit
+
+    /// The person looked at a tab whose program had finished, and quit. The next
+    /// launch finds the program where they saw it: that is no news, and the tab is
+    /// not marked again, however often the app is quit and launched.
+    @Test(arguments: [ProgramActivity.done, .failed])
+    func programThatIsWhereThePersonSawItDoesNotMarkItsTabAgain(activity: ProgramActivity) {
+        var layout = makeLayout()
+        var state = WorkspacesState()
+
+        layout.workspaces[0].tabs[0].session?.seen = activity.savedOutcome
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
+
+        #expect(state.workspaces[0].tabs[0].relay?.outcomeSeenBefore == activity)
+
+        workspacesReduce(state: &state, action: report(.attached(title: nil, status: .claudeCode(activity)), from: tabID(1, 1)))
+
+        #expect(state.workspaces[0].tabs[0].attention == nil)
+        #expect(state.workspaces[0].tabs[0].outcomeWasSeen)
+        #expect(state.workspaces[0].tabs[0].relay?.outcomeSeenBefore == nil)
+
+        // And it is saved as seen again, for the launch after this one.
+        #expect(state.layout.workspaces[0].tabs[0].session?.seen == activity.savedOutcome)
+    }
+
+    /// The program came to something else while the app was closed: it had
+    /// finished, the person had seen that, and now it has failed, or the other way
+    /// round. That is news.
+    @Test(arguments: [(ProgramActivity.done, ProgramActivity.failed, Attention.failed), (.failed, .done, .finished)])
+    func programThatCameToSomethingElseSinceMarksItsTab(seen: ProgramActivity, now: ProgramActivity, attention: Attention) {
+        var layout = makeLayout()
+        var state = WorkspacesState()
+
+        layout.workspaces[0].tabs[0].session?.seen = seen.savedOutcome
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
+        workspacesReduce(state: &state, action: report(.attached(title: nil, status: .claudeCode(now)), from: tabID(1, 1)))
+
+        #expect(state.workspaces[0].tabs[0].attention == attention)
+        #expect(!state.workspaces[0].tabs[0].outcomeWasSeen)
+        #expect(state.layout.workspaces[0].tabs[0].session?.seen == nil)
+    }
+
+    /// The outcome the person has seen is kept with the tab's session, and only
+    /// that: a program at work, one that waits for input, and an outcome nobody has
+    /// looked at are not.
+    @Test func outcomeThePersonHasSeenIsSavedWithTheTabsSession() {
+        var state = makeRestoredState()
+
+        workspacesReduce(state: &state, action: report(.attached(title: nil, status: .claudeCode(.working)), from: tabID(1, 1)))
+
+        #expect(state.layout.workspaces[0].tabs[0].session?.seen == nil)
+
+        // Tab 3 is in front: tab 1 finishes unseen.
+        workspacesReduce(state: &state, action: report(.programStatusChanged(.claudeCode(.done)), from: tabID(1, 1)))
+
+        #expect(state.workspaces[0].tabs[0].attention == .finished)
+        #expect(state.layout.workspaces[0].tabs[0].session?.seen == nil)
+
+        // The person selects it, which is seeing it, and that is a change to save.
+        let effects = workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 1), .select), in: 1))
+
+        #expect(state.layout.workspaces[0].tabs[0].session?.seen == "done")
+        #expect(effects.contains(.layout(.scheduleSave)))
+
+        workspacesReduce(state: &state, action: report(.programStatusChanged(.claudeCode(.blocked)), from: tabID(1, 1)))
+
+        #expect(state.layout.workspaces[0].tabs[0].session?.seen == nil)
+    }
+
+    /// A tab that has not been painted yet keeps what it was saved with, should the
+    /// layout be saved before its session answered.
+    @Test func tabThatIsStillFindingItsSessionKeepsWhatWasSeen() {
+        var layout = makeLayout()
+        var state = WorkspacesState()
+
+        layout.workspaces[0].tabs[0].session?.seen = "failed"
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
+
+        #expect(state.layout == layout)
+    }
+
+    @Test func outcomeIsSavedByNamesThatDoNotChange() {
+        #expect(ProgramActivity.done.savedOutcome == "done")
+        #expect(ProgramActivity.failed.savedOutcome == "failed")
+        #expect([ProgramActivity.idle, .working, .blocked].compactMap(\.savedOutcome).isEmpty)
+        #expect(ProgramActivity(savedOutcome: "done") == .done)
+        #expect(ProgramActivity(savedOutcome: "failed") == .failed)
+        #expect(ProgramActivity(savedOutcome: "blocked") == nil)
+    }
+
     /// The tab the person has in front of them has seen what finished.
     @Test func tabInFrontThatComesBackFinishedIsNotMarked() {
         var layout = makeLayout()

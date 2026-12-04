@@ -476,6 +476,9 @@ private nonisolated func setTitle(_ title: String, ofTabAt index: Int, in worksp
 /// What the program did while the app was closed is news the person has not seen: a
 /// program that finished, failed or got blocked meanwhile marks the tab as if the app
 /// had been open. The window does not make a sound for it: see `workspacesReduce`.
+/// What the person had seen before the app was quit is no news: a program that is
+/// still where they saw it, finished or failed, does not mark the tab again at every
+/// launch.
 ///
 /// The Claude Code session the tab was saved with is followed as after any report:
 /// with Claude Code still there it is asked for again, and otherwise it is forgotten.
@@ -488,8 +491,16 @@ private nonisolated func takeWhatTheSessionKept(
     in workspace: inout Workspace,
     config: Config
 ) -> [TabsEffect] {
+    let seenBefore = workspace.tabs[index].relay?.outcomeSeenBefore
+
+    workspace.tabs[index].relay?.outcomeSeenBefore = nil
+
     setTitle(title ?? "", ofTabAt: index, in: &workspace)
     record(status, onTabAt: index, in: &workspace, isNewActivity: true)
+
+    if let seenBefore, status?.activity == seenBefore {
+        workspace.tabs[index].outcomeWasSeen = true
+    }
 
     return followClaudeSession(ofTabAt: index, in: &workspace, config: config, isNewActivity: true)
 }

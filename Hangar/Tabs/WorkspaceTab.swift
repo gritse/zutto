@@ -92,6 +92,22 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
         return status.activity == .working ? .working : .idle
     }
 
+    /// The outcome of the tab's program that the person has seen, which is kept
+    /// between launches with the tab's session: what the program finished at or
+    /// failed with, once the person had the tab in front of them. A tab that is
+    /// still finding its session again has what it was saved with.
+    var seenOutcome: ProgramActivity? {
+        if relay?.phase == .rejoining {
+            return relay?.outcomeSeenBefore
+        }
+
+        guard outcomeWasSeen, let activity = status?.activity, activity.savedOutcome != nil else {
+            return nil
+        }
+
+        return activity
+    }
+
     /// What the tab is called on screen: the person's name, or else its terminal's title.
     /// A tab with neither shows its position in the strip.
     var label: String? {

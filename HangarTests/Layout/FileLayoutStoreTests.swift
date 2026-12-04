@@ -133,6 +133,7 @@ final class FileLayoutStoreTests {
     @Test func sessionsOfTabsAreSavedAndLoaded() throws {
         var withSessions = layout
 
+        withSessions.workspaces[0].tabs[0].session = SavedSession(id: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE", folder: "hangar", seen: "done")
         withSessions.workspaces[0].tabs[1].session = SavedSession(id: "11111111-2222-3333-4444-555555555555", folder: "hangar-debug")
 
         try store.save(withSessions)
@@ -142,7 +143,9 @@ final class FileLayoutStoreTests {
         #expect(try store.load() == withSessions)
         #expect(written.contains(#""folder" : "hangar-debug""#))
         #expect(written.contains(#""id" : "11111111-2222-3333-4444-555555555555""#))
-        #expect(written.components(separatedBy: #""session""#).count == 2)
+        #expect(written.components(separatedBy: #""session""#).count == 3)
+        #expect(written.components(separatedBy: #""seen""#).count == 2)
+        #expect(written.contains(#""seen" : "done""#))
     }
 
     /// A file from before tabs ran in sessions has no such entry, and is of the same

@@ -25,7 +25,7 @@ nonisolated extension Workspace {
                     name: tab.name,
                     directory: withDirectories ? tab.directory : nil,
                     claude: withClaudeSessions ? tab.claudeSession?.saved : nil,
-                    session: tab.relay?.session?.saved
+                    session: Self.savedSession(of: tab)
                 )
             },
             selectedTab: selectedTab?.number,
@@ -79,13 +79,28 @@ nonisolated extension Workspace {
         )
     }
 
-    /// What a saved tab has for being on the relay: its session to find again, or
-    /// what a new tab has there, or nothing.
+    /// What a saved tab has for being on the relay: its session to find again, with
+    /// what the person had seen of its program, or what a new tab has there, or
+    /// nothing.
     private static func relay(of tab: SavedTab, behindRelay: Bool) -> TabRelay? {
-        if let session = tab.session.flatMap(SessionID.init(saved:)) {
-            return TabRelay(session: session, phase: .rejoining)
+        if let saved = tab.session, let session = SessionID(saved: saved) {
+            let seen = saved.seen.flatMap(ProgramActivity.init(savedOutcome:))
+
+            return TabRelay(session: session, phase: .rejoining, outcomeSeenBefore: seen)
         }
 
         return behindRelay ? TabRelay() : nil
+    }
+
+    /// The session a tab runs in as it is kept, with what the person had seen of
+    /// the program in it, or `nil` for a tab that runs in none.
+    private static func savedSession(of tab: WorkspaceTab) -> SavedSession? {
+        guard var saved = tab.relay?.session?.saved else {
+            return nil
+        }
+
+        saved.seen = tab.seenOutcome?.savedOutcome
+
+        return saved
     }
 }

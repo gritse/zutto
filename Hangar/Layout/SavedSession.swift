@@ -14,4 +14,10 @@ nonisolated struct SavedSession: Codable, Equatable, Sendable {
     /// `hangar` for a session a release build started, `hangar-debug` for a debug
     /// build's. So a build finds a session the other build started.
     var folder: String
+
+    /// What the program in the tab had come to, when the person had seen it: `done`
+    /// or `failed`. The next launch finds the program as its session kept it, and
+    /// marks the tab only when that is something the person has not seen. Left out
+    /// when there is nothing they had seen.
+    var seen: String?
 }
