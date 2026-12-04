@@ -15,6 +15,10 @@
 // first window is gone comes out after the second one said hello, and would take the
 // second one's terminal away.
 //
+// One thing from before that place is still the window's: that the shell ended. A
+// window that connects while the shell ends would otherwise never hear of it, and
+// show a terminal nothing runs in for good. It is told right after its place.
+//
 // A window that connects to a session that ran before gets no bytes of output before
 // its paint, and needs no rule here for that: the session side shows a tab without a
 // window's terminal nothing, from where the window before went to where the next one
@@ -24,7 +28,7 @@ extension SessionServer {
     /// Hands on one output, all of its frames at once, and settles what of it the
     /// window will not give back.
     func forward(_ output: RelayOutput) {
-        tellOfTheShell(with: output)
+        noteTheShellsEnd(with: output)
 
         if case .windowConnected = output {
             awaitedWindows = max(awaitedWindows - 1, 0)
@@ -43,29 +47,51 @@ extension SessionServer {
 
         send(.output(output))
 
-        guard case .shellPrinted(let bytes, let read) = output else {
-            return
-        }
+        switch output {
+        case .shellPrinted(let bytes, let read):
+            // The window gives back the bytes it gets. The rest of what the shell
+            // printed for them never travels, so nobody else gives it back: a
+            // question that was answered here, and everything while the tab has no
+            // terminal. It can be less than nothing, when bytes that were held back
+            // for an earlier output go out.
+            connection?.unshown += bytes.count
 
-        // The window gives back the bytes it gets. The rest of what the shell printed
-        // for them never travels, so nobody else gives it back: a question that was
-        // answered here, and everything while the tab has no terminal. It can be less
-        // than nothing, when bytes that were held back for an earlier output go out.
-        connection?.unshown += bytes.count
+            if read != bytes.count {
+                session.giveBack(read - bytes.count)
+            }
 
-        if read != bytes.count {
-            session.giveBack(read - bytes.count)
+        case .shellExited, .shellFailedToStart:
+            connection?.knowsTheShellEnded = true
+
+        // The window's place: what it missed of the shell's end follows it.
+        case .windowConnected:
+            tellOfTheShellsEndIfMissed()
+
+        default:
+            break
         }
     }
 
-    /// Tells whoever runs the session that its shell is gone, when an output says so.
-    private func tellOfTheShell(with output: RelayOutput) {
+    /// Keeps how the shell ended, and tells whoever runs the session that it did.
+    private func noteTheShellsEnd(with output: RelayOutput) {
         switch output {
         case .shellExited, .shellFailedToStart:
+            shellEnd = output
             onEvent(.shellEnded)
 
         default:
             break
         }
+    }
+
+    /// Tells the window that the shell ended, when that came out before the
+    /// window's place in the outputs and so was not handed to it.
+    private func tellOfTheShellsEndIfMissed() {
+        guard let shellEnd, connection?.knowsTheShellEnded == false else {
+            return
+        }
+
+        send(.output(shellEnd))
+        connection?.knowsTheShellEnded = true
     }
 }

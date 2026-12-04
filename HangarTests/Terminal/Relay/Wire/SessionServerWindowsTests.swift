@@ -33,8 +33,13 @@ struct SessionServerWindowsTests {
         let serving: Task<Void, Never>
     }
 
-    /// - Parameter limit: How many bytes of output may wait unshown.
-    private func host(limit: Int = 1 << 20, hello: WireHello = .current) -> Hosted {
+    /// - Parameters:
+    ///   - limit: How many bytes of output may wait unshown.
+    ///   - forwards: Whether the server hands on what the session tells. Without
+    ///     it the test hands the server each output itself, in the order it says,
+    ///     which is how a test fixes an order that otherwise depends on which task
+    ///     runs first.
+    private func host(limit: Int = 1 << 20, hello: WireHello = .current, forwards: Bool = true) -> Hosted {
         let inbox = RelayInbox(limit: limit)
         let shell = FakeShell()
         let session = RelaySession(inbox: inbox, shell: shell)
@@ -45,8 +50,10 @@ struct SessionServerWindowsTests {
             events.add(event)
         }
 
-        Task {
-            await server.run()
+        if forwards {
+            Task {
+                await server.run()
+            }
         }
 
         return Hosted(server: server, session: session, inbox: inbox, shell: shell, events: events, log: log)
@@ -309,6 +316,59 @@ struct SessionServerWindowsTests {
         #expect(held.isRaised)
     }
 
+    /// The same when another window takes the session: what the first one did not
+    /// give back is given back for it.
+    @Test func whatAWindowDidNotGiveBackIsGivenBackWhenItIsReplaced() async {
+        let hosted = host(limit: 4)
+
+        defer {
+            hosted.session.close()
+        }
+
+        let first = await greet(hosted)
+        let held = print("abcd", into: hosted.inbox)
+
+        await waitUntil { first.peer.frameCount == 3 }
+        try? await Task.sleep(for: .milliseconds(100))
+
+        #expect(!held.isRaised)
+
+        let second = await greet(hosted)
+
+        await waitUntil { held.isRaised }
+
+        #expect(held.isRaised)
+
+        second.peer.close()
+
+        await first.serving.value
+        await second.serving.value
+    }
+
+    /// And when the connection is ended from outside, as by a signal.
+    @Test func whatAWindowDidNotGiveBackIsGivenBackWhenItsConnectionIsEndedFromOutside() async {
+        let hosted = host(limit: 4)
+
+        defer {
+            hosted.session.close()
+        }
+
+        let window = await greet(hosted)
+        let held = print("abcd", into: hosted.inbox)
+
+        await waitUntil { window.peer.frameCount == 3 }
+        try? await Task.sleep(for: .milliseconds(100))
+
+        #expect(!held.isRaised)
+
+        await hosted.server.endConnection(.sessionTerminated)
+        await waitUntil { held.isRaised }
+
+        #expect(held.isRaised)
+
+        await window.serving.value
+    }
+
     /// A window that connects to a session that ran before has no terminal for the
     /// output until it was painted: it is told that the shell printed, with nothing
     /// to show, and gets the bytes from its paint on.
@@ -362,40 +422,175 @@ struct SessionServerWindowsTests {
         await second.serving.value
     }
 
-    /// What the session tells of a window that went is not for the window that took
-    /// its place, though it comes out after that one said `hello`: the second window
-    /// is not told that it has no terminal. It gets the session's outputs from where
-    /// the session took it in.
-    @Test func newsOfTheWindowBeforeDoesNotReachTheWindowThatReplacedIt() async throws {
-        let hosted = host()
+    /// Connects a window that says `hello`, to a server the test forwards for, and
+    /// waits until the server has taken the `hello` in: from then on it awaits the
+    /// window's place in the outputs.
+    private func greetWithoutForwarding(_ hosted: Hosted, connected: Int = 1) async -> Window {
+        let window = connect(to: hosted)
+
+        window.peer.send(.hello(.current))
+
+        await waitUntil { hosted.events.all.count { $0 == .windowConnected } == connected }
+
+        return window
+    }
+
+    /// What the session tells before it took in that a window connected is not for
+    /// that window, though it comes out after the window said `hello`: the news that
+    /// the window before is gone, output for that window's terminal, a paint it had
+    /// asked for. The window gets the outputs from its place on, which the session
+    /// marks. The test hands the server each output itself, so the order is the one
+    /// written here whichever task runs first.
+    @Test func windowGetsNothingFromBeforeItsPlaceInTheOutputs() async throws {
+        let hosted = host(forwards: false)
 
         defer {
             hosted.session.close()
         }
 
-        let first = await greet(hosted)
+        let window = await greetWithoutForwarding(hosted)
 
-        // Asked by the first window, and painted for nobody: the second window
-        // replaces it in the same turn.
-        first.peer.send(.attach)
+        await hosted.server.forward(.detached)
+        await hosted.server.forward(.shellPrinted(bytes("for the window before"), read: 21))
+        await hosted.server.forward(.painted(.sample))
+        await hosted.server.forward(.titleChanged("stale"))
+        await hosted.server.forward(.windowConnected(nil))
+        await hosted.server.forward(.appPrinted(bytes("for this window")))
 
-        let second = connect(to: hosted)
+        await waitUntil { window.peer.frameCount == 3 }
 
-        second.peer.send(.hello(.current))
-        second.peer.send(.show(bytes("to the second")))
-
-        await waitUntil { second.peer.frameCount == 3 }
-
-        #expect(try second.peer.events() == [
+        #expect(try window.peer.events() == [
             .hello(.current),
             .output(.processesChanged(nil)),
-            .output(.appPrinted(bytes("to the second"))),
+            .output(.appPrinted(bytes("for this window"))),
         ])
 
-        second.peer.close()
+        window.peer.close()
 
-        await first.serving.value
-        await second.serving.value
+        await window.serving.value
+    }
+
+    /// A window says `hello` and goes before the session marked its place, and the
+    /// next one connects: the first window's place is not the second one's. The
+    /// second gets nothing until its own.
+    @Test func placeOfAWindowThatWentIsNotThePlaceOfTheNextOne() async throws {
+        let hosted = host(forwards: false)
+
+        defer {
+            hosted.session.close()
+        }
+
+        let gone = await greetWithoutForwarding(hosted)
+
+        gone.peer.close()
+
+        await gone.serving.value
+
+        let window = await greetWithoutForwarding(hosted, connected: 2)
+
+        // The first window's place, and that it went: neither is for the second.
+        await hosted.server.forward(.windowConnected(nil))
+        await hosted.server.forward(.detached)
+        await hosted.server.forward(.appPrinted(bytes("between the two")))
+
+        #expect(window.peer.frameCount == 1)
+
+        await hosted.server.forward(.windowConnected(ShellProcesses(shell: 500, foreground: 500)))
+        await hosted.server.forward(.appPrinted(bytes("for the second")))
+
+        await waitUntil { window.peer.frameCount == 3 }
+
+        #expect(try window.peer.events() == [
+            .hello(.current),
+            .output(.processesChanged(ShellProcesses(shell: 500, foreground: 500))),
+            .output(.appPrinted(bytes("for the second"))),
+        ])
+
+        window.peer.close()
+
+        await window.serving.value
+    }
+
+    /// The shell ends while a window connects: the end comes out before the
+    /// window's place, and is the one thing from before it that the window is
+    /// still told, right after its place. Otherwise the window would show a
+    /// terminal nothing runs in, for good.
+    @Test func windowThatConnectsAsTheShellEndsIsToldOfTheEnd() async throws {
+        let hosted = host(forwards: false)
+
+        defer {
+            hosted.session.close()
+        }
+
+        let window = await greetWithoutForwarding(hosted)
+
+        await hosted.server.forward(.shellExited(code: 3))
+
+        #expect(window.peer.frameCount == 1)
+
+        await hosted.server.forward(.windowConnected(nil))
+
+        await waitUntil { window.peer.frameCount == 3 }
+
+        #expect(try window.peer.events() == [
+            .hello(.current),
+            .output(.processesChanged(nil)),
+            .output(.shellExited(code: 3)),
+        ])
+        #expect(hosted.events.all == [.windowConnected, .shellEnded])
+
+        window.peer.close()
+
+        await window.serving.value
+    }
+
+    @Test func windowThatConnectsAsTheShellFailsToStartIsToldSo() async throws {
+        let hosted = host(forwards: false)
+
+        defer {
+            hosted.session.close()
+        }
+
+        let window = await greetWithoutForwarding(hosted)
+
+        await hosted.server.forward(.shellFailedToStart("forkFailed(35)"))
+        await hosted.server.forward(.windowConnected(nil))
+
+        await waitUntil { window.peer.frameCount == 3 }
+
+        #expect(try window.peer.events().last == .output(.shellFailedToStart("forkFailed(35)")))
+
+        window.peer.close()
+
+        await window.serving.value
+    }
+
+    /// A window that was told of the shell's end as it happened is not told again.
+    @Test func windowThatHeardTheShellEndIsToldOnce() async throws {
+        let hosted = host(forwards: false)
+
+        defer {
+            hosted.session.close()
+        }
+
+        let window = await greetWithoutForwarding(hosted)
+
+        await hosted.server.forward(.windowConnected(nil))
+        await hosted.server.forward(.shellExited(code: 0))
+        await hosted.server.forward(.appPrinted(bytes("after the end")))
+
+        await waitUntil { window.peer.frameCount == 4 }
+
+        #expect(try window.peer.events() == [
+            .hello(.current),
+            .output(.processesChanged(nil)),
+            .output(.shellExited(code: 0)),
+            .output(.appPrinted(bytes("after the end"))),
+        ])
+
+        window.peer.close()
+
+        await window.serving.value
     }
 
     /// A connection that ends before its window said `hello` was no window to the

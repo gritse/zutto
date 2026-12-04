@@ -50,6 +50,9 @@ actor SessionServer {
         /// How many bytes of output were sent to the window and not given back by it
         /// yet. What a window gives back beyond that, it was never sent.
         var unshown = 0
+
+        /// Whether the window was told that the shell ended.
+        var knowsTheShellEnded = false
     }
 
     let session: RelaySession
@@ -78,6 +81,10 @@ actor SessionServer {
 
     /// Whether a window had the shell started. A session has one shell.
     var hasStarted = false
+
+    /// How the shell ended, once it has: the output that said so. A window that
+    /// connected while it was on its way is told it at its place in the outputs.
+    var shellEnd: RelayOutput?
 
     /// The connection that was ended last, which may still be writing what it was
     /// told at its end.

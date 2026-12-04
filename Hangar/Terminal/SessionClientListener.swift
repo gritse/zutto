@@ -159,14 +159,18 @@ actor SessionClientListener {
     }
 
     /// What the tab has lost when the session ends the connection for this reason.
-    /// A reason this build does not know is a newer session's: all that is known of
-    /// it is that the session ended the connection.
+    ///
+    /// A reason this build does not know is a newer session's. It says that the
+    /// session is there and ended this connection, and not that the session is
+    /// gone: so it is no `sessionEnded`, which at a launch would start a second
+    /// session beside one that runs. The tab says that its session speaks otherwise,
+    /// and stays.
     private static func loss(for reason: String) -> SessionLoss {
         switch reason {
-        case WireClose.version: .otherVersion
+        case WireClose.terminated: .sessionEnded
         case WireClose.malformed: .protocolError
         case WireClose.replaced: .replaced
-        default: .sessionEnded
+        default: .otherVersion
         }
     }
 

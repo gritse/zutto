@@ -396,15 +396,16 @@ struct SessionClientTests {
     }
 
     /// Why the session ended the connection decides what the tab has lost. A reason
-    /// this build does not know is a newer session's, and all that is known of it is
-    /// that the session ended the connection.
+    /// this build does not know is a newer session's: the session is there and ended
+    /// this connection, so the tab stays and says that it speaks otherwise. It is
+    /// not a session that is gone, which a launch would replace with a second one.
     @Test(arguments: [
         (WireClose.replacedByAnotherWindow, SessionLoss.replaced),
         (.sessionTerminated, .sessionEnded),
         (WireClose(.helloRepeated), .protocolError),
         (.versionMismatch(session: .sample, window: .sample), .otherVersion),
-        (WireClose(reason: "moved", message: "the session moved to another host"), .sessionEnded),
-        (WireClose(reason: "", message: ""), .sessionEnded),
+        (WireClose(reason: "moved", message: "the session moved to another host"), .otherVersion),
+        (WireClose(reason: "", message: ""), .otherVersion),
     ])
     func reasonTheSessionEndedTheConnectionForDecidesTheLoss(close: WireClose, loss: SessionLoss) async {
         let seen = SeenOutputs(client)

@@ -15,10 +15,10 @@
 /// | What ended the connection | The loss |
 /// |---|---|
 /// | No session listens, or the connection ended before the session's `hello` | `unreachable` |
-/// | It ended after `hello` without `CLOSE`; `CLOSE` `terminated`; a reason this build does not know | `sessionEnded` |
+/// | It ended after `hello` without `CLOSE`; `CLOSE` `terminated` | `sessionEnded` |
 /// | `CLOSE` `protocol`; bytes that cannot be read; no `hello` in time | `protocolError` |
 /// | `CLOSE` `replaced` | `replaced` |
-/// | `CLOSE` `version`; no version in common | `otherVersion` |
+/// | `CLOSE` `version`; no version in common; `CLOSE` with a reason this build does not know | `otherVersion` |
 /// | No session could be started | `couldNotStart` |
 nonisolated enum SessionLoss: Equatable, Sendable {
     /// No session could be started for the tab, because of this.
@@ -40,7 +40,9 @@ nonisolated enum SessionLoss: Equatable, Sendable {
     /// same tabs. The session runs on, for that one.
     case replaced
 
-    /// The session speaks no version of the session protocol that this app speaks.
+    /// The session speaks no version of the session protocol that this app speaks, or
+    /// ended the connection for a reason this app does not know, as a newer session
+    /// may: it is there, and this app cannot use it.
     case otherVersion
 
     /// Whether the session still runs, as far as this side knows, with no way for

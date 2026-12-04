@@ -7,7 +7,8 @@
 ///
 /// Frozen, with the frame header and `hello`: every version of the protocol ends a
 /// connection with a `CLOSE` frame that carries a `reason`. What the reasons are is
-/// not: a window reads one it does not know as a session that ended.
+/// not. A reason a window does not know means that the session is there and ended
+/// this connection, and never that the session is gone: only `terminated` says that.
 nonisolated struct WireClose: Codable, Equatable, Sendable {
     /// The reason by name: `version`, `protocol`, `replaced` or `terminated`. A text
     /// and not a list of cases, so that a newer session can have reasons this build
