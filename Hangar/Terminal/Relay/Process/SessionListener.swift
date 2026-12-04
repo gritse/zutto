@@ -189,9 +189,14 @@ nonisolated final class SessionListener: Sendable {
 
     /// Whether a connection comes from a process of this user. The folder keeps
     /// others out already. This holds also when its mode was changed meanwhile.
+    ///
+    /// Of a connection whose other end is closed already, the system says nothing.
+    /// That is what whoever only asked whether a session listens leaves behind, as
+    /// `start` does on a socket that is in use: it is not served, so it takes the
+    /// session from nobody.
     private func isOurs(_ descriptor: Int32) -> Bool {
         guard let peer = SessionSocket.peer(of: descriptor) else {
-            log.error("A connection was refused: the system does not say who made it")
+            log.notice("A connection was gone before it was taken, and is not served")
 
             return false
         }
