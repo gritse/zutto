@@ -17,8 +17,18 @@ protocol TerminalSessionManaging: AnyObject {
     ///     the home directory.
     func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?)
 
+    /// Connects the tab to a session it ran in before, which may still be there. The
+    /// tab reports `attached` once the session has painted a view for it, or
+    /// `sessionLost` when the session is gone or cannot be spoken to.
+    func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config)
+
     /// Ends the tab's shell and releases its terminal.
     func end(_ tab: WorkspaceTab.ID)
+
+    /// Ends the session a tab on the relay runs in, at once and without waiting, as
+    /// the app does on its way out when nobody would find the session again. Nothing
+    /// happens for a tab that runs its own shell: that ends with the app.
+    func endNow(_ tab: WorkspaceTab.ID)
 
     /// Hands the tab's session to its new id, after the tab moved to another workspace.
     /// The shell keeps running and reports with the new id from now on. Nothing happens

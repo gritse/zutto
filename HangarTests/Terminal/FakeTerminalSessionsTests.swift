@@ -3,6 +3,7 @@
 //  HangarTests
 //
 
+import Foundation
 import Testing
 @testable import Hangar
 
@@ -30,6 +31,27 @@ struct FakeTerminalSessionsTests {
         sessions.detach(tabID(1, 2))
 
         #expect(sessions.calls == [.reattach(tabID(1, 1)), .detach(tabID(1, 2))])
+    }
+
+    /// A tab that finds its session again has one running, as a tab that got a new
+    /// one has, until it is ended.
+    @Test func sessionThatWasFoundAgainIsRunningUntilItIsEnded() {
+        let session = SessionID(build: .debug, uuid: UUID())
+
+        sessions.rejoin(tabID(1, 1), session: session, config: Config())
+
+        #expect(sessions.running == [tabID(1, 1)])
+
+        sessions.end(tabID(1, 1))
+
+        #expect(sessions.running.isEmpty)
+        #expect(sessions.calls == [.rejoin(tabID(1, 1), session: session), .end(tabID(1, 1))])
+    }
+
+    @Test func endingASessionAtOnceIsRecorded() {
+        sessions.endNow(tabID(1, 2))
+
+        #expect(sessions.calls == [.endNow(tabID(1, 2))])
     }
 
     @Test func movingATabWithoutASessionChangesNothing() {

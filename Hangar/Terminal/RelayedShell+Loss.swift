@@ -56,7 +56,7 @@ extension RelayedShell {
         terminal = fresh
 
         tellOfLoss()
-        onAttach()
+        onAttach(nil, nil)
     }
 
     /// Takes back, in the view, what the program that had the terminal set and never

@@ -9,7 +9,9 @@ final class FakeTerminalSessions: TerminalSessionManaging {
     /// One thing the fake was asked to do.
     enum Call: Equatable {
         case start(WorkspaceTab.ID, shell: TabShellKind, directory: String?)
+        case rejoin(WorkspaceTab.ID, session: SessionID)
         case end(WorkspaceTab.ID)
+        case endNow(WorkspaceTab.ID)
         case move(WorkspaceTab.ID, to: WorkspaceTab.ID)
         case reattach(WorkspaceTab.ID)
         case detach(WorkspaceTab.ID)
@@ -49,8 +51,16 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         calls.append(.start(tab, shell: shell, directory: directory))
     }
 
+    func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config) {
+        calls.append(.rejoin(tab, session: session))
+    }
+
     func end(_ tab: WorkspaceTab.ID) {
         calls.append(.end(tab))
+    }
+
+    func endNow(_ tab: WorkspaceTab.ID) {
+        calls.append(.endNow(tab))
     }
 
     /// Records the move, and hands what the tab's shell pretends to its new id. As with

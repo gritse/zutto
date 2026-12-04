@@ -42,7 +42,10 @@ final class RelayedShell: TabShell {
     var onLetGo: (RelayedTerminalView) -> Void = { _ in }
 
     /// Called when a fresh view was painted and took over: `terminal` is that view.
-    var onAttach: () -> Void = {}
+    /// It is called with the title and the status of the program as the paint has
+    /// them, which is how a tab that found its session again learns them. A view
+    /// that only says that the session is gone comes with neither.
+    var onAttach: (String?, ProgramStatus?) -> Void = { _, _ in }
 
     /// Called when the tab has no view any more: `terminal` is `nil`.
     var onDetach: () -> Void = {}

@@ -44,8 +44,9 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
     /// It is not kept between launches.
     var search: TabSearch?
 
-    /// What the tab has because its shell runs behind the relay. Nil for a tab whose
-    /// terminal view runs the shell itself. It is not kept between launches.
+    /// What the tab has because its shell runs behind the relay, in a session. Nil for
+    /// a tab whose terminal view runs the shell itself. Of it, the session is kept
+    /// between launches.
     var relay: TabRelay?
 
     /// Which way the tab's shell runs: behind the relay when the tab has what a tab on

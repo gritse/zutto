@@ -9,7 +9,9 @@
 /// It closes nothing in the window itself: what the check found idle, or the person
 /// said to close anyway, is handed back for the workspaces reducer to close.
 ///
-/// - Parameter tabs: Every tab of the window, which a request to quit asks about.
+/// - Parameter tabs: The tabs a request to quit asks about: those whose shells end
+///   with the app. A tab that runs in a session is not among them: quitting leaves it
+///   running.
 /// - Returns: The effects, and what is to be closed now without a further question: a
 ///   tab, several, or a workspace. Quitting is not handed back: the app quits itself,
 ///   once the state says it is on its way out.

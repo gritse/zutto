@@ -97,7 +97,7 @@ struct WorkspacesRelayStoreTests {
     /// changes, and the count of views is part of it.
     @Test func freshViewTellsWhoReadsTheSelectedWorkspace() {
         let wasTold = isToldOfChange(to: store.selectedWorkspace) {
-            sessions.onEvent(tab, .attached)
+            sessions.onEvent(tab, .attached(title: nil, status: nil))
         }
 
         #expect(wasTold)
@@ -112,7 +112,7 @@ struct WorkspacesRelayStoreTests {
         #expect(wasTold)
         #expect(store.selectedWorkspace?.isSelectedTabDetached == true)
 
-        sessions.onEvent(tab, .attached)
+        sessions.onEvent(tab, .attached(title: nil, status: nil))
 
         #expect(store.selectedWorkspace?.isSelectedTabDetached == false)
     }

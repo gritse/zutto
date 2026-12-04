@@ -65,9 +65,18 @@ final class TerminalSessions: TerminalSessionManaging {
         }
     }
 
+    /// No session outlives the app at this step, so none is there to find: the tab
+    /// is told so, and gets a new one.
+    func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config) {
+        onEvent(tab, .sessionLost(.unreachable))
+    }
+
     func end(_ tab: WorkspaceTab.ID) {
         sessions.removeValue(forKey: tab)?.end()
     }
+
+    /// A session ends with the app at this step: nothing is left to end.
+    func endNow(_ tab: WorkspaceTab.ID) {}
 
     func move(_ tab: WorkspaceTab.ID, to newTab: WorkspaceTab.ID) {
         guard sessions[newTab] == nil, let session = sessions.removeValue(forKey: tab) else {

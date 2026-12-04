@@ -128,6 +128,44 @@ final class FileLayoutStoreTests {
         #expect(try store.load() == withSessions)
     }
 
+    /// The session a tab runs in is written with its tab, as its id and the name of
+    /// the folder its socket is in, and a tab without one is written without.
+    @Test func sessionsOfTabsAreSavedAndLoaded() throws {
+        var withSessions = layout
+
+        withSessions.workspaces[0].tabs[1].session = SavedSession(id: "11111111-2222-3333-4444-555555555555", folder: "hangar-debug")
+
+        try store.save(withSessions)
+
+        let written = try String(contentsOf: file, encoding: .utf8)
+
+        #expect(try store.load() == withSessions)
+        #expect(written.contains(#""folder" : "hangar-debug""#))
+        #expect(written.contains(#""id" : "11111111-2222-3333-4444-555555555555""#))
+        #expect(written.components(separatedBy: #""session""#).count == 2)
+    }
+
+    /// A file from before tabs ran in sessions has no such entry, and is of the same
+    /// version: its tabs come back without a session.
+    @Test func fileSavedBeforeTabsRanInSessionsStillLoads() throws {
+        let older = """
+            {
+              "createdCount" : 1,
+              "selection" : 1,
+              "version" : 1,
+              "workspaces" : [
+                { "createdTabCount" : 1, "id" : 1, "selectedTab" : 1, "tabs" : [ { "directory" : "/work", "number" : 1 } ] }
+              ]
+            }
+            """
+
+        try makeFolder("Hangar")
+        try Data(older.utf8).write(to: file)
+
+        #expect(try store.load()?.workspaces[0].tabs == [SavedTab(number: 1, directory: "/work")])
+        #expect(SavedLayout.currentVersion == 1)
+    }
+
     /// Between 0.1 and 0.2 a session was kept as two values beside the tab's others.
     /// Such a file is not damaged: it loads, and its tabs come back without a session.
     @Test func fileSavedWithASessionInTheOlderShapeLoadsWithoutTheSession() throws {

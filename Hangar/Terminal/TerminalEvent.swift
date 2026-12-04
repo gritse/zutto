@@ -20,10 +20,23 @@ nonisolated enum TerminalEvent: Equatable, Sendable {
     /// `nil` once no program reports one any more.
     case programStatusChanged(ProgramStatus?)
 
+    /// A session was started for the tab, which the tab runs in from now on. Only a
+    /// tab behind the relay reports this.
+    case sessionStarted(SessionID)
+
     /// A fresh terminal view was painted from the tab's headless terminal and shows the
     /// tab from now on, in place of the view it had, if it had one. Only a tab behind
     /// the relay reports this.
-    case attached
+    ///
+    /// - Parameters:
+    ///   - title: The title a program gave the terminal, as the paint has it, or
+    ///     `nil` when none did.
+    ///   - status: What the program in the terminal reports about itself, as the
+    ///     paint has it.
+    ///
+    ///   A tab that was open all along was told both as they changed. A tab that
+    ///   found its session again after a launch learns them here.
+    case attached(title: String?, status: ProgramStatus?)
 
     /// The tab has no terminal view any more. Its shell runs on. Only a tab behind the
     /// relay reports this.

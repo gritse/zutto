@@ -361,7 +361,7 @@ struct RelayedShellLossTests {
         var attached = 0
         let fresh = freshView()
 
-        shell.onAttach = { attached += 1 }
+        shell.onAttach = { _, _ in attached += 1 }
         session.emit(.detached)
 
         await waitUntil { shell.terminal == nil }
@@ -382,7 +382,7 @@ struct RelayedShellLossTests {
         var attached = 0
         let fresh = freshView()
 
-        shell.onAttach = { attached += 1 }
+        shell.onAttach = { _, _ in attached += 1 }
         session.emit(.detached)
         session.lose(.sessionEnded)
 
@@ -407,7 +407,7 @@ struct RelayedShellLossTests {
         var attached = 0
 
         shell.onLetGo = { _ in letGo += 1 }
-        shell.onAttach = { attached += 1 }
+        shell.onAttach = { _, _ in attached += 1 }
         session.emit(.appPrinted(bytes("shown before")))
         session.lose(.sessionEnded)
 
@@ -426,7 +426,7 @@ struct RelayedShellLossTests {
         var attached = 0
         let fresh = freshView()
 
-        shell.onAttach = { attached += 1 }
+        shell.onAttach = { _, _ in attached += 1 }
         shell.attach(fresh)
         session.lose(.sessionEnded)
 

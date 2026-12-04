@@ -374,7 +374,7 @@ struct RelayedShellTests {
         let first = freshView()
         let second = freshView()
 
-        shell.onAttach = { reported.append("attached") }
+        shell.onAttach = { _, _ in reported.append("attached") }
         shell.onDetach = { reported.append("detached") }
 
         shell.attach(first)
@@ -396,7 +396,7 @@ struct RelayedShellTests {
         var reported: [String] = []
         let fresh = freshView()
 
-        shell.onAttach = { reported.append("attached") }
+        shell.onAttach = { _, _ in reported.append("attached") }
         shell.onDetach = { reported.append("detached") }
 
         shell.attach(fresh)
@@ -415,7 +415,7 @@ struct RelayedShellTests {
         var reported: [String] = []
         let fresh = freshView()
 
-        shell.onAttach = { reported.append("attached") }
+        shell.onAttach = { _, _ in reported.append("attached") }
         shell.onDetach = { reported.append("detached") }
 
         shell.detach()
@@ -497,7 +497,7 @@ struct RelayedShellTests {
         let fresh = freshView()
         let paint = paint(of: "one\r\ntwo \u{1B}[31mred\u{1B}[0m\u{1B}[?2004h")
 
-        shell.onAttach = { attached += 1 }
+        shell.onAttach = { _, _ in attached += 1 }
         shell.onLetGo = { letGo.append($0) }
         shell.attach(fresh)
         session.emit(.painted(paint))

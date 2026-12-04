@@ -4,14 +4,21 @@
 //
 
 /// What a tab on the relay has that another tab has not: its shell is held apart from
-/// its terminal view, so the view can be taken away and made anew while the shell runs.
+/// its terminal view, in a session that outlives the app. So the view can be taken away
+/// and made anew while the shell runs, and the tab finds its session again at the next
+/// launch.
 ///
 /// A tab is on the relay or not from the moment it opens, and stays so: the setting is
-/// read once, for each new tab. It is not kept between launches, where every tab comes
-/// back with a fresh shell and a view.
+/// read once, for each new tab. A tab that comes back from the last launch with its
+/// session is on the relay whatever the setting says by then.
 nonisolated struct TabRelay: Equatable, Sendable {
-    /// Where the tab is with its session and its terminal view: it has a view, has
-    /// none, or its session is gone.
+    /// The session the tab runs in, once one was started for it. It is kept between
+    /// launches, which is how the tab finds its session again. Nil until then, and
+    /// for a tab whose session could not be started.
+    var session: SessionID?
+
+    /// Where the tab is with its session and its terminal view: it is about to find
+    /// its session again, has a view, has none, or its session is gone.
     var phase = TabRelayPhase.attached
 
     /// How many views the tab's terminal has had. A fresh one counts on, which is what

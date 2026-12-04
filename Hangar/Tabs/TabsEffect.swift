@@ -10,6 +10,15 @@ nonisolated enum TabsEffect: Equatable, Sendable {
     case startSession(WorkspaceTab.ID, TabShellKind)
     case endSession(WorkspaceTab.ID)
 
+    /// Connect the tab to the session it ran in at the last launch. The terminal
+    /// reports `attached` once the session has painted a view for the tab, or
+    /// `sessionLost` when the session is gone.
+    case rejoinSession(WorkspaceTab.ID, SessionID)
+
+    /// End the session the tab runs in at once, without waiting for anything: the
+    /// app is quitting, and nobody would find the session again.
+    case endSessionNow(WorkspaceTab.ID)
+
     /// The tab moved to another workspace, under a new id. Its session keeps running and
     /// reports with the new id from now on; what was on its way for the old id is dropped.
     /// The workspaces reducer reads it too, to know the moved tab by its new id.

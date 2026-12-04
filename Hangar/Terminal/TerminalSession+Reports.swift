@@ -27,8 +27,8 @@ extension TerminalSession {
             self?.letGoAfterSwap(view)
         }
 
-        relayed?.onAttach = { [weak self] in
-            self?.viewAttached()
+        relayed?.onAttach = { [weak self] title, status in
+            self?.viewAttached(title: title, status: status)
         }
 
         relayed?.onDetach = { [weak self] in
@@ -45,10 +45,10 @@ extension TerminalSession {
     }
 
     /// A fresh view shows the tab. The settings may have changed since it was made.
-    private func viewAttached() {
+    private func viewAttached(title: String?, status: ProgramStatus?) {
         terminal?.config = config
 
-        onEvent(tab, .attached)
+        onEvent(tab, .attached(title: title, status: status))
     }
 
     private func viewDetached() {

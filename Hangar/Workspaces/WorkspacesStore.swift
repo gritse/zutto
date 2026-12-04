@@ -230,6 +230,12 @@ final class WorkspacesStore {
         case .tabs(.startSession(let tab, let shell)):
             sessions.start(tab, shell: shell, config: state.config, directory: state.directory(of: tab))
 
+        case .tabs(.rejoinSession(let tab, let session)):
+            sessions.rejoin(tab, session: session, config: state.config)
+
+        case .tabs(.endSessionNow(let tab)):
+            sessions.endNow(tab)
+
         case .tabs(.endSession(let tab)):
             sessions.end(tab)
             sounds.forget(tab)

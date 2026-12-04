@@ -10,6 +10,8 @@ nonisolated extension Workspace {
     /// holds no directory of a shell and the tabs come back in the home directory. The
     /// config folder of a Claude Code session is kept either way: without it the
     /// session could not be found again. Without sessions, the file holds neither.
+    /// The session a tab runs in is kept whatever those two say: it still runs, and
+    /// without it nobody would find it again.
     func saved(withDirectories: Bool, withClaudeSessions: Bool = true) -> SavedWorkspace {
         SavedWorkspace(
             id: id,
@@ -22,7 +24,8 @@ nonisolated extension Workspace {
                     number: tab.id.number,
                     name: tab.name,
                     directory: withDirectories ? tab.directory : nil,
-                    claude: withClaudeSessions ? tab.claudeSession?.saved : nil
+                    claude: withClaudeSessions ? tab.claudeSession?.saved : nil,
+                    session: tab.relay?.session?.saved
                 )
             },
             selectedTab: selectedTab?.number,
@@ -36,15 +39,16 @@ nonisolated extension Workspace {
     /// is behind a number in use is raised to it, so that number is not handed out twice.
     /// An icon or a colour this version does not have comes back as the default.
     ///
-    /// Whether a tab is on the relay is not saved: each comes back with a fresh shell,
-    /// which runs as the settings say now.
+    /// A tab that was saved with its session comes back as one that is about to find
+    /// that session again, whatever the settings say now: the session runs. Any other
+    /// tab comes back with a fresh shell, which runs as the settings say now.
     ///
     /// - Parameters:
     ///   - withDirectories: Whether the tabs get their saved directories back.
     ///   - withClaudeSessions: Whether the tabs get their saved Claude Code sessions back.
-    ///   - behindRelay: Whether the settings put a new tab's shell behind the relay. The
-    ///     effect that starts a tab's session says which way its shell runs, as the tab
-    ///     has it here.
+    ///   - behindRelay: Whether the settings put a new tab's shell behind the relay,
+    ///     for a tab that was saved without a session. The effect that starts a tab's
+    ///     session says which way its shell runs, as the tab has it here.
     init(
         saved: SavedWorkspace,
         withDirectories: Bool = true,
@@ -57,7 +61,7 @@ nonisolated extension Workspace {
                 name: tab.name,
                 directory: withDirectories ? tab.directory : nil,
                 claudeSession: withClaudeSessions ? tab.claude.map(ClaudeSession.init(saved:)) : nil,
-                relay: behindRelay ? TabRelay() : nil
+                relay: Self.relay(of: tab, behindRelay: behindRelay)
             )
         }
 
@@ -73,5 +77,15 @@ nonisolated extension Workspace {
             selectedTab: selected?.id,
             createdTabCount: max(saved.createdTabCount, tabs.map(\.id.number).max() ?? 0)
         )
+    }
+
+    /// What a saved tab has for being on the relay: its session to find again, or
+    /// what a new tab has there, or nothing.
+    private static func relay(of tab: SavedTab, behindRelay: Bool) -> TabRelay? {
+        if let session = tab.session.flatMap(SessionID.init(saved:)) {
+            return TabRelay(session: session, phase: .rejoining)
+        }
+
+        return behindRelay ? TabRelay() : nil
     }
 }

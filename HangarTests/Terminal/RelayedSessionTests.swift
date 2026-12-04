@@ -205,7 +205,7 @@ struct RelayedSessionTests {
 
         await waitUntil { !events.isEmpty }
 
-        #expect(events == [.attached])
+        #expect(events == [.attached(title: nil, status: nil)])
         #expect(session.terminal != nil)
         #expect(session.terminal !== first)
         #expect(session.terminal is RelayedTerminalView)
@@ -228,7 +228,7 @@ struct RelayedSessionTests {
 
         await waitUntil { firstLine(of: session) == "one two" }
 
-        #expect(events == [.attached])
+        #expect(events == [.attached(title: nil, status: nil)])
         #expect(firstLine(of: session) == "one two")
     }
 
@@ -268,7 +268,7 @@ struct RelayedSessionTests {
 
         await waitUntil { events.count == 3 }
 
-        #expect(events.last == .attached)
+        #expect(events.last == .attached(title: "unseen", status: nil))
         #expect(firstLine(of: session) == "printed unseen")
     }
 

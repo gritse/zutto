@@ -1,0 +1,402 @@
+//
+//  WorkspacesSessionsTests.swift
+//  HangarTests
+//
+
+import Foundation
+import Testing
+@testable import Hangar
+
+/// A tab that runs in a session, which outlives the app: what the tab keeps of it,
+/// how it finds the session again at the next launch, what it takes from it, what
+/// happens when the session is gone, and what quitting does to it.
+struct WorkspacesSessionsTests {
+    private static let first = SessionID(build: .debug, uuid: UUID(uuidString: "11111111-2222-3333-4444-555555555555")!)
+    private static let second = SessionID(build: .release, uuid: UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!)
+
+    private static let relayed = Config(values: ["experimental-relay": ["true"]])
+
+    /// One workspace with three tabs, as a launch left it: the first ran in a session
+    /// and had Claude Code in it, the second ran in a session, and the third ran its
+    /// own shell. The third is selected.
+    private func makeLayout() -> SavedLayout {
+        SavedLayout(
+            workspaces: [
+                SavedWorkspace(
+                    id: 1,
+                    tabs: [
+                        SavedTab(number: 1, directory: "/work", claude: SavedClaudeSession(id: "abc"), session: Self.first.saved),
+                        SavedTab(number: 2, session: Self.second.saved),
+                        SavedTab(number: 3),
+                    ],
+                    selectedTab: 3,
+                    createdTabCount: 3
+                ),
+            ],
+            selection: 1,
+            createdCount: 1
+        )
+    }
+
+    /// The state after `makeLayout()` was brought back, with these settings.
+    private func makeRestoredState(config: Config = Config()) -> WorkspacesState {
+        var state = WorkspacesState()
+
+        state.config = config
+
+        workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
+
+        return state
+    }
+
+    /// A window with one workspace and one tab in it.
+    private func makeWindow() -> WorkspacesState {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.workspaces[0] = .sample(id: 1, tabs: [1], selected: 1)
+
+        return state
+    }
+
+    private func report(_ event: TerminalEvent, from tab: WorkspaceTab.ID) -> WorkspacesAction {
+        .tabs(.terminal(tab, event), in: tab.workspace)
+    }
+
+    // MARK: What a tab keeps
+
+    /// The session a tab runs in is kept between launches, so a tab that got one
+    /// asks for a save.
+    @Test func sessionThatWasStartedIsKeptWithTheTabAndSaved() {
+        var state = makeWindow()
+
+        state.workspaces[0].tabs[0].relay = TabRelay()
+        state.layoutPhase = .loaded
+
+        expect(report(.sessionStarted(Self.first), from: tabID(1, 1)), on: &state, effects: [.layout(.scheduleSave)]) {
+            $0.workspaces[0].tabs[0].relay = TabRelay(session: Self.first)
+        }
+
+        #expect(state.layout.workspaces[0].tabs[0].session == SavedSession(id: "11111111-2222-3333-4444-555555555555", folder: "hangar-debug"))
+    }
+
+    @Test func tabThatRunsItsOwnShellKeepsNoSession() {
+        var state = makeWindow()
+
+        expect(report(.sessionStarted(Self.first), from: tabID(1, 1)), on: &state)
+
+        #expect(state.layout.workspaces[0].tabs[0].session == nil)
+    }
+
+    /// A session still runs whatever the settings say about what a tab brings back,
+    /// and without it in the layout nobody would find it again.
+    @Test func sessionIsSavedWhateverTheRestoreSettingsSay() {
+        var state = makeWindow()
+
+        state.config = Config(values: ["tab-restore-working-directory": ["false"], "tab-restore-claude-code-session": ["false"]])
+        state.workspaces[0].tabs[0].relay = TabRelay(session: Self.second)
+
+        #expect(state.layout.workspaces[0].tabs[0].session == SavedSession(id: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE", folder: "hangar"))
+    }
+
+    @Test func savedSessionIsReadBackAsTheSameSession() {
+        #expect(SessionID(saved: Self.first.saved) == Self.first)
+        #expect(SessionID(saved: Self.second.saved) == Self.second)
+    }
+
+    /// A session that cannot be read is no session: the tab comes back without one.
+    @Test(arguments: [
+        SavedSession(id: "not-a-uuid", folder: "hangar"),
+        SavedSession(id: "11111111-2222-3333-4444-555555555555", folder: "elsewhere"),
+        SavedSession(id: "11111111-2222-3333-4444-555555555555", folder: "hangar-tests"),
+        SavedSession(id: "", folder: ""),
+    ])
+    func savedSessionThatCannotBeReadIsNone(saved: SavedSession) {
+        #expect(SessionID(saved: saved) == nil)
+    }
+
+    @Test func buildIsReadFromTheAppsIdentifierAndFromAFoldersName() {
+        #expect(SessionBuild(bundleIdentifier: "com.secfolder.Hangar") == .release)
+        #expect(SessionBuild(bundleIdentifier: "com.secfolder.Hangar.debug") == .debug)
+        #expect(SessionBuild(bundleIdentifier: nil) == .release)
+        #expect(SessionBuild.allCases.map(\.folder) == ["hangar", "hangar-debug", "hangar-tests"])
+        #expect(SessionBuild(folder: "hangar-debug") == .debug)
+        #expect(SessionBuild(folder: "hangar-sessions") == nil)
+    }
+
+    // MARK: Coming back
+
+    /// A tab that was saved with its session connects to it again, and nothing is
+    /// started or resumed for it: whatever ran there runs there still. A tab without
+    /// one gets a fresh shell, as before.
+    @Test func restoredTabWithASessionFindsItAgainAndStartsNothing() {
+        var state = WorkspacesState()
+
+        let effects = workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
+
+        #expect(effects == [
+            .tabs(.rejoinSession(tabID(1, 1), Self.first)),
+            .tabs(.rejoinSession(tabID(1, 2), Self.second)),
+            .tabs(.startSession(tabID(1, 3), .direct)),
+        ])
+        #expect(state.workspaces[0].tabs.map(\.relay) == [
+            TabRelay(session: Self.first, phase: .rejoining),
+            TabRelay(session: Self.second, phase: .rejoining),
+            nil,
+        ])
+        #expect(state.workspaces[0].tabs[0].claudeSession == ClaudeSession(id: "abc"))
+    }
+
+    /// The session runs, so the tab is on the relay whatever the setting says now. A
+    /// tab without a session gets what the setting says now.
+    @Test(arguments: [true, false])
+    func settingDecidesOnlyForATabWithoutASession(usesRelay: Bool) {
+        let state = makeRestoredState(config: usesRelay ? Self.relayed : Config())
+
+        #expect(state.workspaces[0].tabs.map(\.shellKind) == [.relayed, .relayed, usesRelay ? .relayed : .direct])
+    }
+
+    @Test func tabWithASessionThatCannotBeReadComesBackWithAFreshShell() {
+        var layout = makeLayout()
+        var state = WorkspacesState()
+
+        layout.workspaces[0].tabs[1].session = SavedSession(id: "garbled", folder: "hangar")
+
+        let effects = workspacesReduce(state: &state, action: .layout(.loaded(layout)))
+
+        #expect(effects.contains(.tabs(.startSession(tabID(1, 2), .direct))))
+        #expect(state.workspaces[0].tabs[1].relay == nil)
+    }
+
+    @Test func restoringTheLayoutOfAStateWithSessionsGivesTheSameLayout() {
+        #expect(makeRestoredState().layout == makeLayout())
+    }
+
+    // MARK: A session that is still there
+
+    /// The session paints the tab, and the tab takes what the session kept: the title
+    /// and what the program reports. Claude Code that still runs there is asked for
+    /// its session, and nothing is resumed.
+    @Test func tabThatFindsItsSessionTakesTheTitleAndTheStatusItsSessionKept() {
+        var state = makeRestoredState()
+
+        expect(
+            report(.attached(title: "claude", status: .claudeCode(.working)), from: tabID(1, 1)),
+            on: &state,
+            effects: [.tabs(.findClaudeSession(tabID(1, 1), known: ClaudeSession(id: "abc")))]
+        ) {
+            $0.workspaces[0].tabs[0].relay = TabRelay(session: Self.first, phase: .attached, viewCount: 2)
+            $0.workspaces[0].tabs[0].title = "claude"
+            $0.workspaces[0].tabs[0].status = .claudeCode(.working)
+        }
+    }
+
+    /// Claude Code was left while the app was closed, or never ran in the session:
+    /// the session the tab was saved with is forgotten, which the layout is saved
+    /// for, and nothing is typed.
+    @Test func tabWhoseSessionRunsNoClaudeCodeForgetsTheSavedOne() {
+        var state = makeRestoredState()
+
+        expect(report(.attached(title: nil, status: nil), from: tabID(1, 1)), on: &state, effects: [.layout(.scheduleSave)]) {
+            $0.workspaces[0].tabs[0].relay = TabRelay(session: Self.first, phase: .attached, viewCount: 2)
+            $0.workspaces[0].tabs[0].claudeSession = nil
+        }
+    }
+
+    @Test func blankTitleOfASessionLeavesTheTabWithoutOne() {
+        var state = makeRestoredState()
+
+        workspacesReduce(state: &state, action: report(.attached(title: "  ", status: nil), from: tabID(1, 2)))
+
+        #expect(state.workspaces[0].tabs[1].title == nil)
+    }
+
+    /// What a program did while the app was closed marks the tab as if the app had
+    /// been open, and a launch makes no sound for it.
+    @Test(arguments: [(ProgramActivity.done, Attention.finished), (.failed, .failed), (.blocked, .needsInput)])
+    func programThatStoppedWhileTheAppWasClosedMarksItsTabInSilence(activity: ProgramActivity, attention: Attention) {
+        var state = makeRestoredState()
+
+        let effects = workspacesReduce(
+            state: &state,
+            action: report(.attached(title: nil, status: .claudeCode(activity)), from: tabID(1, 1))
+        )
+
+        #expect(state.workspaces[0].tabs[0].attention == attention)
+        #expect(effects == [.tabs(.findClaudeSession(tabID(1, 1), known: ClaudeSession(id: "abc")))])
+    }
+
+    /// The same report from a tab that was open all along is heard: only what a tab
+    /// learns when it comes back is not.
+    @Test func sameReportFromATabThatWasOpenIsHeard() {
+        var state = makeRestoredState()
+
+        workspacesReduce(state: &state, action: report(.attached(title: nil, status: nil), from: tabID(1, 1)))
+
+        let effects = workspacesReduce(
+            state: &state,
+            action: report(.programStatusChanged(.claudeCode(.blocked)), from: tabID(1, 1))
+        )
+
+        #expect(effects.contains(.playSound(.bundled("attention-needs-input"), for: tabID(1, 1))))
+    }
+
+    /// The tab the person has in front of them has seen what finished.
+    @Test func tabInFrontThatComesBackFinishedIsNotMarked() {
+        var layout = makeLayout()
+        var state = WorkspacesState()
+
+        layout.workspaces[0].selectedTab = 1
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
+        workspacesReduce(state: &state, action: report(.attached(title: nil, status: .claudeCode(.done)), from: tabID(1, 1)))
+
+        #expect(state.workspaces[0].tabs[0].attention == nil)
+        #expect(state.workspaces[0].tabs[0].status == .claudeCode(.done))
+    }
+
+    /// A later view of the same tab is a Reattach: the values of its paint are not
+    /// read, because the tab was told them as they changed.
+    @Test func laterViewOfATabThatCameBackTakesNothingFromItsPaint() {
+        var state = makeRestoredState()
+
+        workspacesReduce(state: &state, action: report(.attached(title: "first", status: nil), from: tabID(1, 2)))
+
+        expect(report(.attached(title: "second", status: .claudeCode(.done)), from: tabID(1, 2)), on: &state) {
+            $0.workspaces[0].tabs[1].relay = TabRelay(session: Self.second, phase: .attached, viewCount: 3)
+        }
+
+        #expect(state.workspaces[0].tabs[1].title == "first")
+    }
+
+    // MARK: A session that is gone
+
+    /// The shell ended while the app was closed, or the Mac restarted: the tab gets a
+    /// new session where its last one was, and Claude Code is brought back in it as
+    /// in a tab that never had a session, once it is known whether it can be resumed.
+    @Test(arguments: [SessionLoss.unreachable, .sessionEnded])
+    func tabWhoseSessionIsGoneAtLaunchGetsANewOneAndItsClaudeSessionBack(loss: SessionLoss) {
+        var state = makeRestoredState(config: Self.relayed)
+
+        state.workspaces[0].tabs[0].title = "stale"
+
+        expect(
+            report(.sessionLost(loss), from: tabID(1, 1)),
+            on: &state,
+            effects: [
+                .tabs(.endSession(tabID(1, 1))),
+                .tabs(.startSession(tabID(1, 1), .relayed)),
+                .tabs(.checkClaudeSession(tabID(1, 1), ClaudeSession(id: "abc"))),
+                .layout(.scheduleSave),
+            ]
+        ) {
+            $0.workspaces[0].tabs[0].relay = TabRelay()
+            $0.workspaces[0].tabs[0].title = nil
+        }
+
+        #expect(state.workspaces[0].tabs[0].directory == "/work")
+    }
+
+    @Test func tabWithoutAClaudeSessionWhoseSessionIsGoneGetsAFreshShellAndNothingToResume() {
+        var state = makeRestoredState(config: Self.relayed)
+
+        expect(
+            report(.sessionLost(.unreachable), from: tabID(1, 2)),
+            on: &state,
+            effects: [.tabs(.endSession(tabID(1, 2))), .tabs(.startSession(tabID(1, 2), .relayed)), .layout(.scheduleSave)]
+        ) {
+            $0.workspaces[0].tabs[1].relay = TabRelay()
+        }
+    }
+
+    /// The setting as it is now decides what the tab gets in place of the session
+    /// that is gone.
+    @Test func tabWhoseSessionIsGoneRunsItsOwnShellWhenTheSettingIsOffNow() {
+        var state = makeRestoredState()
+
+        expect(
+            report(.sessionLost(.unreachable), from: tabID(1, 2)),
+            on: &state,
+            effects: [.tabs(.endSession(tabID(1, 2))), .tabs(.startSession(tabID(1, 2), .direct)), .layout(.scheduleSave)]
+        ) {
+            $0.workspaces[0].tabs[1].relay = nil
+        }
+    }
+
+    /// The tab has no session to keep any more, which is a change to the layout.
+    @Test func sessionThatIsGoneIsTakenOutOfTheLayout() {
+        var state = makeRestoredState()
+
+        let effects = workspacesReduce(state: &state, action: report(.sessionLost(.unreachable), from: tabID(1, 2)))
+
+        #expect(effects.contains(.layout(.scheduleSave)))
+        #expect(state.layout.workspaces[0].tabs[1].session == nil)
+    }
+
+    /// A session that is there and cannot be spoken to is not replaced: a second
+    /// program on the same work would be worse. The tab says so, in a view it asks
+    /// for, and keeps its session, which closing the tab ends.
+    @Test(arguments: [SessionLoss.protocolError, .otherVersion, .replaced, .couldNotStart(.missingExecutable)])
+    func tabWhoseSessionCannotBeSpokenToAtLaunchSaysSoAndStartsNothing(loss: SessionLoss) {
+        var state = makeRestoredState()
+
+        expect(report(.sessionLost(loss), from: tabID(1, 1)), on: &state, effects: [.tabs(.attachTerminal(tabID(1, 1)))]) {
+            $0.workspaces[0].tabs[0].relay = TabRelay(session: Self.first, phase: .lost(loss))
+        }
+    }
+
+    /// A session that ends while the app runs is not replaced: the tab says so.
+    @Test func sessionThatEndsWhileTheAppRunsIsNotReplaced() {
+        var state = makeRestoredState()
+
+        workspacesReduce(state: &state, action: report(.attached(title: nil, status: nil), from: tabID(1, 2)))
+
+        expect(report(.sessionLost(.sessionEnded), from: tabID(1, 2)), on: &state) {
+            $0.workspaces[0].tabs[1].relay = TabRelay(session: Self.second, phase: .lost(.sessionEnded), viewCount: 2)
+        }
+    }
+
+    // MARK: Quitting
+
+    /// Quitting leaves a tab's session running, so the question before it is about
+    /// the tabs whose shells end with the app, and no others.
+    @Test func quittingAsksOnlyAboutTheTabsWhoseShellsEndWithTheApp() {
+        var state = makeRestoredState()
+
+        let effects = workspacesReduce(state: &state, action: .closing(.quitRequested(isSystemShutdown: false)))
+
+        #expect(effects == [.closing(.checkRunningProcesses(.app, tabs: [tabID(1, 3)]))])
+        #expect(state.tabsThatEndWithTheApp == [tabID(1, 3)])
+    }
+
+    /// Closing a tab ends its session, so that still asks.
+    @Test func closingATabThatRunsInASessionStillAsksWhatRunsInIt() {
+        var state = makeRestoredState()
+
+        let effects = workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
+
+        #expect(effects == [.closing(.checkRunningProcesses(.tab(tabID(1, 1)), tabs: [tabID(1, 1)]))])
+    }
+
+    /// With the layout kept, the sessions are found again at the next launch, and
+    /// quitting ends none.
+    @Test func quittingWithTheLayoutKeptEndsNoSession() {
+        var state = makeRestoredState()
+
+        let effects = workspacesReduce(state: &state, action: .appWillQuit)
+
+        #expect(effects == [.layout(.cancelSave), .layout(.checkDirectories([tabID(1, 1), tabID(1, 2), tabID(1, 3)]))])
+    }
+
+    /// With no layout kept, nobody would find the sessions again: quitting ends
+    /// each, and leaves the tabs that run their own shells to end with the app.
+    @Test(arguments: [LayoutPhase.off, .suspended(message: "newer"), .idle])
+    func quittingWithoutALayoutEndsEverySession(phase: LayoutPhase) {
+        var state = makeRestoredState()
+
+        state.layoutPhase = phase
+
+        let effects = workspacesReduce(state: &state, action: .appWillQuit)
+
+        #expect(effects == [.tabs(.endSessionNow(tabID(1, 1))), .tabs(.endSessionNow(tabID(1, 2)))])
+        #expect(state.layoutPhase == .closed)
+    }
+}

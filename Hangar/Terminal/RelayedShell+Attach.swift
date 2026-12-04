@@ -108,7 +108,7 @@ extension RelayedShell {
         toldSize = nil
 
         logComparison(of: fresh, with: paint, readIn: took)
-        onAttach()
+        onAttach(paint.title, ProgramStatus(paint.programStatus))
     }
 
     /// The session says that the tab has no view from here on.

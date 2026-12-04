@@ -216,7 +216,7 @@ struct TabRelayTests {
     }
 
     /// A find bar that was opened after the person asked searched the view that went.
-    @Test(arguments: [TerminalEvent.attached, .detached])
+    @Test(arguments: [TerminalEvent.attached(title: nil, status: nil), .detached])
     func findBarThatWasOpenedMeanwhileClosesWhenTheViewGoes(event: TerminalEvent) {
         var workspace = makeWorkspace()
 
@@ -258,7 +258,7 @@ struct TabRelayTests {
     @Test func freshViewIsCountedAndTheTabIsAttached() {
         var workspace = makeWorkspace(TabRelay(phase: .detached, viewCount: 2))
 
-        expect(.terminal(tabID(1), .attached), on: &workspace) {
+        expect(.terminal(tabID(1), .attached(title: nil, status: nil)), on: &workspace) {
             $0.tabs[0].relay = TabRelay(phase: .attached, viewCount: 3)
         }
     }
@@ -267,7 +267,7 @@ struct TabRelayTests {
     @Test func freshViewIsCountedAlsoForATabThatHadOne() {
         var workspace = makeWorkspace()
 
-        expect(.terminal(tabID(1), .attached), on: &workspace) {
+        expect(.terminal(tabID(1), .attached(title: nil, status: nil)), on: &workspace) {
             $0.tabs[0].relay = TabRelay(phase: .attached, viewCount: 2)
         }
     }
@@ -280,7 +280,7 @@ struct TabRelayTests {
         }
     }
 
-    @Test(arguments: [TerminalEvent.attached, .detached])
+    @Test(arguments: [TerminalEvent.attached(title: nil, status: nil), .detached])
     func tabThatIsNotOnTheRelayRecordsNothingAboutAView(event: TerminalEvent) {
         var workspace = makeWorkspace()
 
@@ -289,7 +289,7 @@ struct TabRelayTests {
 
     /// What a tab's terminal has for a view is not kept between launches, so it asks
     /// for no save.
-    @Test(arguments: [TerminalEvent.attached, .detached])
+    @Test(arguments: [TerminalEvent.attached(title: nil, status: nil), .detached])
     func viewThatComesOrGoesAsksForNoSave(event: TerminalEvent) {
         var state = makeState(config: Self.relayed)
 
@@ -332,7 +332,7 @@ struct TabRelayTests {
     @Test func viewOfATabThatLostItsSessionIsCountedAndTheTabStaysLost() {
         var workspace = makeWorkspace(TabRelay(phase: .lost(.sessionEnded), viewCount: 2))
 
-        expect(.terminal(tabID(1), .attached), on: &workspace) {
+        expect(.terminal(tabID(1), .attached(title: nil, status: nil)), on: &workspace) {
             $0.tabs[0].relay = TabRelay(phase: .lost(.sessionEnded), viewCount: 3)
         }
     }

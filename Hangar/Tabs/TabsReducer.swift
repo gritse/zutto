@@ -353,9 +353,11 @@ private nonisolated let earlyExit = Duration.seconds(1)
 /// fails makes the tab ask for attention, and one that goes on stops it asking. A shell
 /// that ended closes its tab, unless it ended right after it started: that tab stays
 /// open with a message, or a broken shell would make tabs vanish without a word. A tab
-/// on the relay records that its terminal has a fresh view, or none, and that its
-/// session is gone: the state follows what the session reports, and not what the
-/// person asked for. A tab that is not on the relay records none of these.
+/// on the relay records the session that was started for it, that its terminal has a
+/// fresh view, or none, and that its session is gone: the state follows what the
+/// session reports, and not what the person asked for. A tab that comes back from the
+/// last launch takes what its session kept when it is painted, and gets a new session
+/// when the one it had is gone. A tab that is not on the relay records none of these.
 ///
 /// The Claude Code session of the tab follows what is reported: see
 /// `followClaudeSession`. It is forgotten, too, when a command is entered at the shell
@@ -372,10 +374,7 @@ private nonisolated func apply(
 
     switch event {
     case .titleChanged(let title):
-        // A program clears the title it set by sending an empty one, as Claude Code does
-        // when it exits. The tab then shows its fallback again instead of nothing.
-        let isBlank = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        workspace.tabs[index].title = isBlank ? nil : title
+        setTitle(title, ofTabAt: index, in: &workspace)
 
         return []
 
@@ -407,7 +406,13 @@ private nonisolated func apply(
 
         return [.showExitMessage(id, code: code)]
 
-    case .attached:
+    case .sessionStarted(let session):
+        // Kept between launches, so that the tab finds its session again.
+        workspace.tabs[index].relay?.session = session
+
+        return []
+
+    case .attached(let title, let status):
         guard let relay = workspace.tabs[index].relay else {
             return []
         }
@@ -417,14 +422,25 @@ private nonisolated func apply(
         // it lands in the window, so nothing is asked for here.
         workspace.tabs[index].relay?.viewCount += 1
 
-        // A tab whose session is gone got a view to say so in, and stays lost.
-        if relay.phase.isConnected {
-            workspace.tabs[index].relay?.phase = .attached
-        }
-
         // A find bar that was opened since the person asked searched the view that
         // is gone now.
-        return endSearch(ofTabAt: index, in: &workspace)
+        let effects = endSearch(ofTabAt: index, in: &workspace)
+
+        switch relay.phase {
+        case .attached, .detached:
+            workspace.tabs[index].relay?.phase = .attached
+
+            return effects
+
+        // A tab whose session is gone got a view to say so in, and stays lost.
+        case .lost:
+            return effects
+
+        case .rejoining:
+            workspace.tabs[index].relay?.phase = .attached
+
+            return effects + takeWhatTheSessionKept(title: title, status: status, forTabAt: index, in: &workspace, config: config)
+        }
 
     case .detached:
         guard workspace.tabs[index].relay?.phase == .attached else {
@@ -436,11 +452,79 @@ private nonisolated func apply(
         return endSearch(ofTabAt: index, in: &workspace)
 
     case .sessionLost(let loss):
+        if workspace.tabs[index].relay?.phase == .rejoining, loss == .unreachable || loss == .sessionEnded {
+            return replaceSessionThatIsGone(ofTabAt: index, in: &workspace, config: config)
+        }
+
         return loseSession(ofTabAt: index, in: &workspace, to: loss)
     }
 }
 
-/// A tab's session is gone, for this reason: the tab stays, and says so. Its find bar
+/// Records the title a program gave a tab's terminal. A program clears the title it set
+/// by sending an empty one, as Claude Code does when it exits. The tab then shows its
+/// fallback again instead of nothing.
+private nonisolated func setTitle(_ title: String, ofTabAt index: Int, in workspace: inout Workspace) {
+    let isBlank = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+
+    workspace.tabs[index].title = isBlank ? nil : title
+}
+
+/// A tab found its session again after a launch, and was painted: it takes the title
+/// and the status of its program as the session kept them, which a tab that was open
+/// all along was told as they changed.
+///
+/// What the program did while the app was closed is news the person has not seen: a
+/// program that finished, failed or got blocked meanwhile marks the tab as if the app
+/// had been open. The window does not make a sound for it: see `workspacesReduce`.
+///
+/// The Claude Code session the tab was saved with is followed as after any report:
+/// with Claude Code still there it is asked for again, and otherwise it is forgotten.
+/// It is never resumed: whatever ran in the tab runs there still, or was left by the
+/// person.
+private nonisolated func takeWhatTheSessionKept(
+    title: String?,
+    status: ProgramStatus?,
+    forTabAt index: Int,
+    in workspace: inout Workspace,
+    config: Config
+) -> [TabsEffect] {
+    setTitle(title ?? "", ofTabAt: index, in: &workspace)
+    record(status, onTabAt: index, in: &workspace, isNewActivity: true)
+
+    return followClaudeSession(ofTabAt: index, in: &workspace, config: config, isNewActivity: true)
+}
+
+/// A tab came back from the last launch, and the session it ran in is gone: its shell
+/// ended while the app was closed, the Mac restarted, or macOS ended what the app had
+/// left running. The tab gets what a tab without a session gets at launch: a fresh
+/// shell, which runs as the settings say now, where its last one was, and the Claude
+/// Code session it was saved with is brought back there, once it is known whether it
+/// can be resumed.
+private nonisolated func replaceSessionThatIsGone(
+    ofTabAt index: Int,
+    in workspace: inout Workspace,
+    config: Config
+) -> [TabsEffect] {
+    let id = workspace.tabs[index].id
+
+    workspace.tabs[index].relay = config.usesRelay ? TabRelay() : nil
+    workspace.tabs[index].title = nil
+    workspace.tabs[index].status = nil
+    workspace.tabs[index].outcomeWasSeen = false
+
+    let tab = workspace.tabs[index]
+    var effects: [TabsEffect] = [.endSession(id), .startSession(id, tab.shellKind)]
+
+    if let session = tab.claudeSession {
+        effects.append(.checkClaudeSession(id, session))
+    }
+
+    return effects
+}
+
+/// A tab's session is gone, for this reason, and no new one takes its place: it went
+/// while the app runs, could not be started, or is there and cannot be spoken to. The
+/// tab stays, and says so. Its find bar
 /// closes, because nothing more comes to find. A tab that has no terminal view asks
 /// for one, to say in what happened: no session is there to paint it, and its shell
 /// hands it over as it is.

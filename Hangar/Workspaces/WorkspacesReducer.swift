@@ -11,7 +11,9 @@ import Foundation
 /// Whatever the action did, the tab the person is looking at afterwards no longer asks
 /// for attention because its program finished or failed, and a tab that starts asking
 /// is heard, if the settings give it a sound. A tab that moved to another workspace is
-/// not heard again for what it asked before the move: see `followingMoves(_:in:)`.
+/// not heard again for what it asked before the move: see `followingMoves(_:in:)`. A
+/// tab that finds its session again after a launch is not heard for what its program
+/// did while the app was closed.
 ///
 /// Whatever the action changed in the layout is saved a moment later, once the layout of
 /// the last launch has been brought back and until the app quits: the action asks for a
@@ -24,6 +26,7 @@ nonisolated func workspacesReduce(
     let wasSaving = state.layoutPhase.isSaving
     let layout = state.layout
     let askingBefore = state.attentionByTab
+    let comingBack = state.tabsFindingTheirSessions
 
     var effects = reduce(state: &state, action: action)
 
@@ -31,7 +34,7 @@ nonisolated func workspacesReduce(
 
     let asked = followingMoves(askingBefore, in: effects)
 
-    if let sound = soundOfTabThatStartedAsking(in: state, askingBefore: asked) {
+    if let sound = soundOfTabThatStartedAsking(in: state, askingBefore: asked, quiet: comingBack) {
         effects.append(sound)
     }
 
@@ -81,14 +84,19 @@ private nonisolated func attendToTabInFront(in state: inout WorkspacesState) {
 /// that reason no sound.
 ///
 /// The tab the person is looking at is heard too, unless the settings keep it quiet.
+///
+/// - Parameter quiet: The tabs that were finding their sessions again before the
+///   action. What such a tab asks for once it is painted happened while the app was
+///   closed: the tab is marked, and a launch makes no sound for it.
 private nonisolated func soundOfTabThatStartedAsking(
     in state: WorkspacesState,
-    askingBefore: [WorkspaceTab.ID: Attention]
+    askingBefore: [WorkspaceTab.ID: Attention],
+    quiet: Set<WorkspaceTab.ID>
 ) -> WorkspacesEffect? {
     var loudest: (tab: WorkspaceTab.ID, attention: Attention)?
 
     for tab in state.allTabs {
-        guard let attention = tab.attention, askingBefore[tab.id] != attention else {
+        guard let attention = tab.attention, askingBefore[tab.id] != attention, !quiet.contains(tab.id) else {
             continue
         }
 
@@ -140,7 +148,12 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return follow(result, in: &state) + [.ghosttyImport(.check)]
 
     case .appWillQuit:
+        // A session outlives the app, and is found again through the layout. With no
+        // layout kept, nobody would find it: it ends with the app.
+        let unclaimed = state.layoutPhase.isSaving ? [] : state.allTabs.filter { $0.relay != nil }
+
         return endLayout(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id)).map(WorkspacesEffect.layout)
+            + unclaimed.map { .tabs(.endSessionNow($0.id)) }
 
     case .layout(let action):
         let result = layoutReduce(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id), action: action)
@@ -229,7 +242,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return effects
 
     case .closing(let action):
-        let result = closingReduce(closing: &state.closing, tabs: state.allTabs.map(\.id), action: action)
+        let result = closingReduce(closing: &state.closing, tabs: state.tabsThatEndWithTheApp, action: action)
 
         var effects = result.effects.map(WorkspacesEffect.closing)
 
@@ -367,8 +380,11 @@ private nonisolated func follow(
     }
 }
 
-/// Brings back the saved workspaces and asks for a fresh shell for each of their tabs.
-/// A tab that had a Claude Code session running gets it back in that shell, once it is
+/// Brings back the saved workspaces. A tab that was saved with the session it ran in
+/// is connected to that session again, which paints it as it is now. Whether the
+/// session is still there is found out then, and a tab whose session is gone gets a
+/// fresh shell after all: see `tabsReduce`. Every other tab gets a fresh shell, and
+/// one that had a Claude Code session running gets it back in that shell, once it is
 /// known whether the session can be resumed. With no workspace saved, the window gets
 /// its first one.
 private nonisolated func restore(_ layout: SavedLayout?, in state: inout WorkspacesState) -> [WorkspacesEffect] {
@@ -411,6 +427,12 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     state.createdCount = max(state.createdCount, workspaces.map(\.id).max() ?? 0)
 
     return state.allTabs.flatMap { tab -> [WorkspacesEffect] in
+        // Whatever ran in the tab runs there still, if the session does: nothing is
+        // resumed. A session that is gone is replaced when that is known.
+        if let session = tab.relay?.session {
+            return [.tabs(.rejoinSession(tab.id, session))]
+        }
+
         guard let session = tab.claudeSession else {
             return [.tabs(.startSession(tab.id, tab.shellKind))]
         }

@@ -56,6 +56,19 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
         workspaces.flatMap(\.tabs)
     }
 
+    /// The tabs whose shells end when the app quits: those whose terminal views run
+    /// them. A tab on the relay runs in a session, which outlives the app. A request
+    /// to quit asks about these alone.
+    var tabsThatEndWithTheApp: [WorkspaceTab.ID] {
+        allTabs.filter { $0.relay == nil }.map(\.id)
+    }
+
+    /// The tabs that came back from the last launch and are finding their sessions
+    /// again.
+    var tabsFindingTheirSessions: Set<WorkspaceTab.ID> {
+        Set(allTabs.filter { $0.relay?.phase == .rejoining }.map(\.id))
+    }
+
     /// The tab the person is looking at: the selected tab of the selected workspace, while
     /// they are working in the window. In a window that is behind another, or of an app
     /// that is not in front, no tab is being looked at.
