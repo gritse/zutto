@@ -96,35 +96,68 @@ struct SendQueueTests {
         #expect(queue.head == nil)
     }
 
-    @Test func whatDoesNotFitIsRefusedAndNothingOfItIsTaken() {
+    /// The limit is on what waits already: once that much does, nothing more is taken.
+    @Test func nothingIsTakenOnceTheLimitWaits() {
+        var queue = SendQueue(limit: 4)
+
+        let fourFit = queue.append([1, 2, 3, 4])
+        let oneMoreIsTaken = queue.append([5])
+        let countAfterTheRefusal = queue.count
+        let drained = drain(&queue, by: 3)
+
+        #expect(fourFit)
+        #expect(!oneMoreIsTaken)
+        #expect(countAfterTheRefusal == 4)
+        #expect(drained == [1, 2, 3, 4])
+    }
+
+    /// A paste goes out in one send, and can be larger than any limit: an empty queue
+    /// takes it whole, and a peer that reads gets all of it.
+    @Test func oneSendLargerThanTheLimitIsTakenWholeByAnEmptyQueue() {
+        var queue = SendQueue(limit: 4)
+
+        let isTaken = queue.append([1, 2, 3, 4, 5, 6, 7, 8, 9])
+        let count = queue.count
+        let nextIsTaken = queue.append([10])
+        let drained = drain(&queue, by: 4)
+
+        #expect(isTaken)
+        #expect(count == 9)
+        #expect(!nextIsTaken)
+        #expect(drained == [1, 2, 3, 4, 5, 6, 7, 8, 9])
+    }
+
+    /// A little that waits, such as a credit, does not make a large send one too many.
+    @Test func sendThatPassesTheLimitIsTakenWholeWhileLessThanTheLimitWaits() {
         var queue = SendQueue(limit: 4)
 
         let threeFit = queue.append([1, 2, 3])
-        let twoMoreFit = queue.append([4, 5])
-        let countAfterTheRefusal = queue.count
-        let oneMoreFits = queue.append([4])
-        let anotherFits = queue.append([5])
+        let fiveMoreAreTaken = queue.append([4, 5, 6, 7, 8])
+        let count = queue.count
+        let nextIsTaken = queue.append([9])
         let drained = drain(&queue, by: 3)
 
         #expect(threeFit)
-        #expect(!twoMoreFit)
-        #expect(countAfterTheRefusal == 3)
-        #expect(oneMoreFits)
-        #expect(!anotherFits)
-        #expect(drained == [1, 2, 3, 4])
+        #expect(fiveMoreAreTaken)
+        #expect(count == 8)
+        #expect(!nextIsTaken)
+        #expect(drained == [1, 2, 3, 4, 5, 6, 7, 8])
     }
 
     /// Room that was written out is room again.
     @Test func whatWasWrittenMakesRoom() {
         var queue = filled(limit: 4, with: [[1, 2, 3, 4]])
 
-        queue.consume(3)
+        let isRefusedWhileFull = !queue.append([5])
 
-        let fits = queue.append([5, 6, 7])
+        queue.consume(1)
+
+        let isTakenAfterAWrite = queue.append([5, 6, 7])
         let drained = drain(&queue, by: 2)
 
-        #expect(fits)
-        #expect(drained == [4, 5, 6, 7])
+        #expect(isRefusedWhileFull)
+        #expect(isTakenAfterAWrite)
+        #expect(drained == [2, 3, 4, 5, 6, 7])
     }
 
     /// Many more pieces than are kept once written, taken while more are put in.

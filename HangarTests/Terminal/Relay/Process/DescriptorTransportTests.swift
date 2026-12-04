@@ -297,14 +297,41 @@ struct DescriptorTransportTests {
 
     // MARK: A peer that does not read, and one that is gone
 
-    /// A peer that is there and reads nothing: once more waits than may, the
+    /// One send of more than may wait, to a peer that reads: it is taken whole and
+    /// arrives whole, and the connection goes on. A paste is such a send, and a paste
+    /// of more than the limit once lost the session.
+    @Test func oneSendLargerThanTheLimitArrivesWholeAtAPeerThatReads() async {
+        let log = LogLines()
+        let hand = byHand(sendLimit: 64 << 10, log: log)
+        let paste = pattern(1 << 20)
+
+        hand.transport.send(paste)
+
+        #expect(await DescriptorPipes.read(paste.count, from: hand.fromTransport) == paste)
+
+        // The connection is still there, in both directions.
+        hand.transport.send([7])
+        DescriptorPipes.write([8], to: hand.toTransport)
+
+        #expect(await DescriptorPipes.read(1, from: hand.fromTransport) == [7])
+
+        hand.transport.close()
+        close(hand.toTransport)
+
+        #expect(await DescriptorPipes.readToEnd(of: hand.fromTransport).ended)
+        #expect(log.lines.isEmpty)
+
+        close(hand.fromTransport)
+    }
+
+    /// A peer that is there and reads nothing: once as much waits as may, the
     /// connection is given up, in both directions, and the log says so.
-    @Test func sendThatDoesNotFitLosesTheConnection() async {
+    @Test func sendToAPeerThatDoesNotReadLosesTheConnectionOnceTheLimitWaits() async {
         let log = LogLines()
         let hand = byHand(sendLimit: 256 << 10, log: log)
         let piece = pattern(64 << 10)
 
-        // A pipe holds 64 KiB at most, so the limit is passed within six of these.
+        // A pipe holds 64 KiB at most, so the limit waits after five or six of these.
         for _ in 0..<8 {
             hand.transport.send(piece)
         }

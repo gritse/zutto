@@ -17,7 +17,7 @@ extension DescriptorTransport {
         case queued
         case dropped
 
-        /// It did not fit, with this many bytes waiting already.
+        /// It was not taken, with this many bytes waiting already.
         case refused(waiting: Int)
     }
 

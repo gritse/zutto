@@ -66,10 +66,11 @@ nonisolated final class DescriptorTransport: WireTransport {
     /// How many reads are made in one call of the handler, before others get a turn.
     static let readsPerCall = 16
 
-    /// How many bytes may wait to be written, unless told otherwise: 16 MiB. One paint
-    /// goes out in one send, of a few megabytes with a long scrollback, on top of the
-    /// megabyte of output that may be on its way. A limit a paint could reach would
-    /// lose a session on a Reattach.
+    /// How many bytes may wait to be written before more is refused, unless told
+    /// otherwise: 16 MiB. A peer that reads never lets that much wait: a paint is a
+    /// few megabytes with a long scrollback, and a megabyte of output may be on its
+    /// way beside it. One send is taken whatever its size (`SendQueue`), so a paste
+    /// of more than this does not lose the session either.
     static let usualSendLimit = 16 << 20
 
     let received: AsyncStream<[UInt8]>
@@ -101,8 +102,8 @@ nonisolated final class DescriptorTransport: WireTransport {
     ///     from here on.
     ///   - writing: The descriptor this end's bytes go out on. The transport owns it
     ///     from here on.
-    ///   - sendLimit: How many bytes may wait to be written. A send that does not fit
-    ///     loses the connection: the peer has stopped reading.
+    ///   - sendLimit: How many bytes may wait to be written before more is refused. A
+    ///     send that is refused loses the connection: the peer has stopped reading.
     ///   - log: Takes what goes wrong, in words for a log.
     init(
         reading: Int32,
