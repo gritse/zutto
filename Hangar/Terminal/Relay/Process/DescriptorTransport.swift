@@ -8,8 +8,9 @@ import Foundation
 import Synchronization
 
 /// The session protocol's transport over two file descriptors, one to read from and
-/// one to write to: the standard input and output of a session process, as that
-/// process has them and as the app has their other ends.
+/// one to write to: the two halves of a connection over a session's socket, or the
+/// standard input and output of a program that carries the protocol, as that program
+/// has them and as whoever started it has their other ends.
 ///
 /// ```
 /// send ──► queue ──► writer task ──► descriptor ──► peer
@@ -32,8 +33,10 @@ import Synchronization
 /// `SessionServer` at the end of `run`. One that is dropped without that keeps its
 /// descriptors and its task.
 ///
-/// A socket, where one descriptor is read and written (issue 57), needs an
-/// initialiser that duplicates it: the two ends are closed apart here.
+/// A socket is one descriptor that is read and written. Its transport reads from
+/// that one and writes to a duplicate (`init(socket:)`), so that the two directions
+/// are closed apart here as with two pipes: the peer reads the end once both are
+/// closed, which is after what waited was written.
 nonisolated final class DescriptorTransport: WireTransport {
     /// What waits to be written, and what is known about writing.
     struct Outbox {
@@ -140,6 +143,34 @@ nonisolated final class DescriptorTransport: WireTransport {
             await self.write(whenWoken: wakes)
         }
     }
+
+    /// A transport over one socket, which is read and written.
+    ///
+    /// The transport owns the descriptor from here on, also when this fails: it is
+    /// closed then.
+    ///
+    /// - Parameter socket: A connected socket, closed when a program is started.
+    /// - Returns: `nil` when the descriptor could not be duplicated, which the log says.
+    convenience init?(
+        socket: Int32,
+        sendLimit: Int = DescriptorTransport.usualSendLimit,
+        log: SessionLog = .none
+    ) {
+        let writing = fcntl(socket, F_DUPFD_CLOEXEC, Self.lowestDuplicate)
+
+        guard writing >= 0 else {
+            log.error("A connection's descriptor could not be duplicated: \(String(cString: strerror(errno)))")
+            Darwin.close(socket)
+
+            return nil
+        }
+
+        self.init(reading: socket, writing: writing, sendLimit: sendLimit, log: log)
+    }
+
+    /// The lowest number the duplicate of a socket gets: above the standard three,
+    /// also when one of those is closed.
+    private static let lowestDuplicate: Int32 = 3
 
     /// Ends the connection from this end. What was sent before is still written, and
     /// then the descriptor is closed, which the peer reads as the end. Nothing more

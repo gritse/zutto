@@ -1,0 +1,151 @@
+//
+//  SessionSocket.swift
+//  Hangar
+//
+
+import Darwin
+
+/// The Unix socket a session listens on, as both of its ends need it: its address,
+/// connecting to it, who is at the other end of a connection, and how much a
+/// connection holds on its way.
+///
+/// A socket is made with the system's calls and closed when a program is started. The
+/// system has no way to make it so in one step, so whoever makes one does it where no
+/// program is started in between: the app on the main actor, where it starts its own
+/// shells, and a session in its server's actor, where its shell is started.
+nonisolated enum SessionSocket {
+    /// How many bytes a socket's path may have: what an address holds, less the NUL
+    /// that ends it. 103 on macOS. The folder the app keeps its sockets in is short
+    /// for that reason (`SessionSockets`).
+    static let maxPathLength = MemoryLayout.size(ofValue: sockaddr_un().sun_path) - 1
+
+    /// How many bytes a connection holds in each direction before a write has to
+    /// wait: 256 KiB. The system gives a local socket 8 KiB, an eighth of a pipe's,
+    /// which a paint of a few megabytes would cross in hundreds of small writes.
+    static let bufferSize = 256 << 10
+
+    /// The address of a socket at this path.
+    ///
+    /// - Throws: `.pathTooLong` when the path does not fit.
+    static func address(for path: String) throws(SessionSocketError) -> sockaddr_un {
+        let bytes = Array(path.utf8)
+
+        guard bytes.count <= maxPathLength else {
+            throw .pathTooLong(bytes.count)
+        }
+
+        var address = sockaddr_un()
+
+        address.sun_family = sa_family_t(AF_UNIX)
+        address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+
+        withUnsafeMutableBytes(of: &address.sun_path) { buffer in
+            buffer.copyBytes(from: bytes)
+        }
+
+        return address
+    }
+
+    /// Hands an address to a system call the way those take one.
+    static func withAddress<Result>(
+        _ address: sockaddr_un,
+        _ body: (UnsafePointer<sockaddr>, socklen_t) -> Result
+    ) -> Result {
+        withUnsafePointer(to: address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { address in
+                body(address, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+    }
+
+    /// A socket that is not connected or bound yet, and closed when a program is
+    /// started.
+    static func make() throws(SessionSocketError) -> Int32 {
+        let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+
+        guard descriptor >= 0 else {
+            throw .failed(call: "socket", errno: errno)
+        }
+
+        guard DescriptorFlags.setCloseOnExec(descriptor) else {
+            let code = errno
+
+            close(descriptor)
+
+            throw .failed(call: "fcntl", errno: code)
+        }
+
+        return descriptor
+    }
+
+    /// Connects to the session that listens at a path. It does not wait: a local
+    /// socket takes a connection at once, or refuses it.
+    ///
+    /// In the app, call it on the main actor, where the app starts its own shells, so
+    /// that none is started between the making of the socket and the setting of its
+    /// flag.
+    ///
+    /// - Returns: The connection's descriptor, which is the caller's from here on.
+    /// - Throws: `.noSession` when nothing listens there, also for a file that a
+    ///   session which is gone left behind.
+    static func connect(to path: String) throws(SessionSocketError) -> Int32 {
+        let address = try address(for: path)
+        let descriptor = try make()
+
+        let result = withAddress(address) { address, length in
+            Darwin.connect(descriptor, address, length)
+        }
+
+        guard result == 0 else {
+            let code = errno
+
+            close(descriptor)
+
+            switch code {
+            case ENOENT, ECONNREFUSED:
+                throw .noSession(errno: code)
+
+            default:
+                throw .failed(call: "connect", errno: code)
+            }
+        }
+
+        setBufferSizes(of: descriptor)
+
+        return descriptor
+    }
+
+    /// Who is at the other end of a connection, or `nil` when the system does not say.
+    static func peer(of descriptor: Int32) -> SessionPeer? {
+        var pid: pid_t = 0
+        var size = socklen_t(MemoryLayout<pid_t>.size)
+
+        guard getsockopt(descriptor, SOL_LOCAL, LOCAL_PEERPID, &pid, &size) == 0 else {
+            return nil
+        }
+
+        var uid: uid_t = 0
+        var gid: gid_t = 0
+
+        guard getpeereid(descriptor, &uid, &gid) == 0 else {
+            return nil
+        }
+
+        return SessionPeer(pid: pid, uid: uid)
+    }
+
+    /// Gives a connection room for `bufferSize` bytes in each direction. Both ends
+    /// do it, each for what it sends and what it receives.
+    ///
+    /// - Returns: Whether both were set. A connection works without, in smaller steps.
+    @discardableResult
+    static func setBufferSizes(of descriptor: Int32) -> Bool {
+        var size = Int32(bufferSize)
+        let length = socklen_t(MemoryLayout<Int32>.size)
+
+        let sending = setsockopt(descriptor, SOL_SOCKET, SO_SNDBUF, &size, length) == 0
+        let receiving = setsockopt(descriptor, SOL_SOCKET, SO_RCVBUF, &size, length) == 0
+
+        return sending && receiving
+    }
+}

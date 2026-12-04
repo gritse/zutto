@@ -13,17 +13,22 @@ nonisolated enum Wiring: Sendable, CustomStringConvertible {
     /// Over a pipe in memory that cuts everything into pieces of this many bytes.
     case pieces(Int)
 
-    /// Over two real pipes, as with a session in a process of its own.
+    /// Over two real pipes, as with a program that carries the protocol on its
+    /// standard input and output.
     case descriptors
 
+    /// Over two connected sockets, as with a session in a process of its own.
+    case socket
+
     /// The ways the tests of the whole protocol run each case.
-    static let all: [Wiring] = [.whole, .pieces(1), .pieces(7), .descriptors]
+    static let all: [Wiring] = [.whole, .pieces(1), .pieces(7), .descriptors, .socket]
 
     var description: String {
         switch self {
         case .whole: "whole"
         case .pieces(let size): "in pieces of \(size)"
         case .descriptors: "over descriptors"
+        case .socket: "over a socket"
         }
     }
 
@@ -40,6 +45,9 @@ nonisolated enum Wiring: Sendable, CustomStringConvertible {
 
         case .descriptors:
             return DescriptorPipes.transports()
+
+        case .socket:
+            return DescriptorPipes.socketTransports()
         }
     }
 }

@@ -1,0 +1,117 @@
+//
+//  SessionSocketTests.swift
+//  HangarTests
+//
+
+import Darwin
+import Foundation
+import Testing
+@testable import Hangar
+
+/// A session's socket as both ends need it: its address, connecting, and who is at
+/// the other end. The sockets are in a folder of the test's own.
+@MainActor
+struct SessionSocketTests {
+    // MARK: The address
+
+    @Test func pathOfTheLongestLengthFitsAnAddress() throws {
+        let path = SocketByHand.path(of: SessionSocket.maxPathLength, in: "/tmp")
+        var address = try SessionSocket.address(for: path)
+
+        let written = withUnsafeBytes(of: &address.sun_path) { buffer in
+            String(decoding: buffer.prefix { $0 != 0 }, as: UTF8.self)
+        }
+
+        #expect(SessionSocket.maxPathLength == 103)
+        #expect(written == path)
+        #expect(address.sun_family == sa_family_t(AF_UNIX))
+    }
+
+    @Test func pathOneByteLongerDoesNotFit() {
+        let path = SocketByHand.path(of: SessionSocket.maxPathLength + 1, in: "/tmp")
+
+        #expect(throws: SessionSocketError.pathTooLong(104)) {
+            _ = try SessionSocket.address(for: path)
+        }
+
+        #expect(throws: SessionSocketError.pathTooLong(104)) {
+            _ = try SessionSocket.connect(to: path)
+        }
+    }
+
+    /// The length is counted in bytes, as the address holds them, and not in characters.
+    @Test func lengthIsCountedInBytes() {
+        let path = "/tmp/" + String(repeating: "é", count: 50)
+
+        #expect(throws: SessionSocketError.pathTooLong(105)) {
+            _ = try SessionSocket.address(for: path)
+        }
+    }
+
+    // MARK: Connecting
+
+    @Test func nothingAtThePathIsNoSession() throws {
+        let folder = try TemporaryFolder()
+
+        #expect(throws: SessionSocketError.noSession(errno: ENOENT)) {
+            _ = try SessionSocket.connect(to: folder.url.path + "/s")
+        }
+    }
+
+    /// The file of a socket nobody listens on any more, as a session that was killed
+    /// leaves it, is no session either.
+    @Test func socketNobodyListensOnIsNoSession() throws {
+        let folder = try TemporaryFolder()
+        let path = folder.url.path + "/s"
+
+        try SocketByHand.leaveStaleSocket(at: path)
+
+        #expect(SocketByHand.isSocket(at: path))
+        #expect(throws: SessionSocketError.noSession(errno: ECONNREFUSED)) {
+            _ = try SessionSocket.connect(to: path)
+        }
+    }
+
+    /// A connection is closed when a program is started, and names the process at its
+    /// other end: here the test's own, on both ends.
+    @Test func connectionNamesTheProcessAtItsOtherEnd() throws {
+        let folder = try TemporaryFolder()
+        let path = folder.url.path + "/s"
+        let listener = try SessionListener(path: path)
+
+        defer {
+            listener.close()
+        }
+
+        let window = try SessionSocket.connect(to: path)
+
+        defer {
+            close(window)
+        }
+
+        let ours = SessionPeer(pid: getpid(), uid: getuid())
+
+        #expect(DescriptorPipes.isClosedOnExec(window))
+        #expect(SessionSocket.peer(of: window) == ours)
+
+        let accepted = listener.acceptWaiting()
+
+        #expect(accepted.count == 1)
+        #expect(accepted.first.flatMap(SessionSocket.peer(of:)) == ours)
+
+        for descriptor in accepted {
+            close(descriptor)
+        }
+    }
+
+    @Test func descriptorThatIsNoSocketHasNoPeer() {
+        let pipe = DescriptorPipes.pipe()
+
+        defer {
+            close(pipe.reading)
+            close(pipe.writing)
+        }
+
+        #expect(SessionSocket.peer(of: pipe.reading) == nil)
+    }
+}

@@ -6,8 +6,9 @@
 import Darwin
 @testable import Hangar
 
-/// Real pipes for tests of what reads and writes file descriptors, and what a test
-/// does to a descriptor by hand when it plays the other end.
+/// Real pipes, and pairs of connected sockets, for tests of what reads and writes file
+/// descriptors, and what a test does to a descriptor by hand when it plays the other
+/// end.
 ///
 /// Nothing here holds a thread: a read that has to wait looks again a moment later.
 nonisolated enum DescriptorPipes {
@@ -39,6 +40,35 @@ nonisolated enum DescriptorPipes {
         return (
             DescriptorTransport(reading: toFirst.reading, writing: toSecond.writing, sendLimit: sendLimit, log: log),
             DescriptorTransport(reading: toSecond.reading, writing: toFirst.writing, sendLimit: sendLimit, log: log)
+        )
+    }
+
+    /// Two sockets that are connected to each other, made with `socketpair(2)`: what
+    /// is written to one is read from the other. Neither goes to a program that is
+    /// started meanwhile, and writing to one whose peer is closed raises no SIGPIPE.
+    static func socketPair() -> (Int32, Int32) {
+        var descriptors: [Int32] = [-1, -1]
+
+        _ = socketpair(AF_UNIX, SOCK_STREAM, 0, &descriptors)
+
+        for descriptor in descriptors {
+            DescriptorFlags.setCloseOnExec(descriptor)
+            DescriptorFlags.setNoSigPipe(descriptor)
+        }
+
+        return (descriptors[0], descriptors[1])
+    }
+
+    /// Two transports back to back, each over one of two connected sockets.
+    static func socketTransports(
+        sendLimit: Int = DescriptorTransport.usualSendLimit,
+        log: SessionLog = .none
+    ) -> (DescriptorTransport, DescriptorTransport) {
+        let (first, second) = socketPair()
+
+        return (
+            DescriptorTransport(socket: first, sendLimit: sendLimit, log: log)!,
+            DescriptorTransport(socket: second, sendLimit: sendLimit, log: log)!
         )
     }
 

@@ -7,9 +7,9 @@ import Darwin
 import Testing
 @testable import Hangar
 
-/// The transport over two file descriptors, on real pipes. Either two transports are
-/// put back to back, or the test plays the other end by hand, reading and writing the
-/// pipes' descriptors itself.
+/// The transport over two file descriptors, on real pipes, and over one socket. Either
+/// two transports are put back to back, or the test plays the other end by hand,
+/// reading and writing the pipes' descriptors, or the other socket, itself.
 ///
 /// The tests run one after the other, for the reason `SessionServerTests` gives.
 @Suite(.serialized)
@@ -430,5 +430,156 @@ struct DescriptorTransportTests {
         // Other tests open and close files meanwhile, so this is not exact. A
         // transport that kept its descriptors would leave four hundred open.
         #expect(DescriptorPipes.openCount < before + 100)
+    }
+
+    // MARK: Over one socket
+
+    /// A transport over one of two connected sockets, and the other socket, which
+    /// the test reads and writes by hand.
+    private func socketByHand(log: LogLines = LogLines()) throws -> (transport: DescriptorTransport, hand: Int32) {
+        let (first, second) = DescriptorPipes.socketPair()
+
+        return (try #require(DescriptorTransport(socket: first, log: log.log)), second)
+    }
+
+    @Test func thousandSmallSendsArriveInOrderOverASocketBothWays() async {
+        let (first, second) = DescriptorPipes.socketTransports()
+
+        let expected = (0..<1000).flatMap { number -> [UInt8] in
+            [UInt8(truncatingIfNeeded: number), UInt8(truncatingIfNeeded: number >> 8), 255]
+        }
+
+        for number in 0..<1000 {
+            let piece = [UInt8(truncatingIfNeeded: number), UInt8(truncatingIfNeeded: number >> 8), 255]
+
+            first.send(piece)
+            second.send(piece)
+        }
+
+        first.close()
+
+        #expect(await everything(from: second) == expected)
+
+        second.close()
+
+        // The first end stopped receiving when it closed.
+        #expect(await everything(from: first).isEmpty)
+    }
+
+    /// The end is read by the peer only once both of the transport's descriptors
+    /// are closed, the one it reads and the duplicate it writes to: which is after
+    /// what waited was written, as with two pipes.
+    @Test func whatWasSentOverASocketBeforeClosingStillArrivesAndThenTheEnd() async throws {
+        let (transport, hand) = try socketByHand()
+        let sent = pattern(1 << 20)
+
+        transport.send(sent)
+        transport.close()
+        transport.send([1])
+
+        let (arrived, ended) = await DescriptorPipes.readToEnd(of: hand)
+
+        #expect(arrived == sent)
+        #expect(ended)
+
+        close(hand)
+    }
+
+    @Test func fourMegabytesArriveWholeOverASocketAtAPeerThatReadsSlowly() async throws {
+        let (transport, hand) = try socketByHand()
+        let sent = pattern(4 << 20)
+        var arrived: [UInt8] = []
+
+        transport.send(sent)
+
+        while arrived.count < sent.count {
+            let part = await DescriptorPipes.read(8 << 10, from: hand, timeout: .seconds(5))
+
+            guard !part.isEmpty else {
+                break
+            }
+
+            arrived += part
+
+            if arrived.count % (512 << 10) == 0 {
+                try? await Task.sleep(for: .milliseconds(1))
+            }
+        }
+
+        #expect(arrived.count == sent.count)
+        #expect(arrived == sent)
+
+        transport.close()
+        close(hand)
+    }
+
+    @Test func peerThatClosesItsSocketEndsWhatIsReceived() async throws {
+        let (transport, hand) = try socketByHand()
+
+        DescriptorPipes.write([7, 8, 9], to: hand)
+        close(hand)
+
+        #expect(await everything(from: transport) == [7, 8, 9])
+
+        transport.close()
+    }
+
+    /// Writing to a socket whose peer is gone raises SIGPIPE as writing to a pipe
+    /// does, and the transport asks otherwise on the duplicate it writes to.
+    @Test func peerThatIsGoneEndsWritingOverASocketAndNotTheProcess() async throws {
+        let log = LogLines()
+        let (transport, hand) = try socketByHand(log: log)
+
+        DescriptorPipes.write([4, 5, 6], to: hand)
+        close(hand)
+
+        transport.send(pattern(100))
+
+        await transport.drained()
+        await waitUntil { log.contains("Nothing reads the connection any more") }
+
+        #expect(log.contains("Nothing reads the connection any more"))
+        #expect(log.errors.isEmpty)
+        #expect(await everything(from: transport) == [4, 5, 6])
+
+        transport.send(pattern(100))
+
+        await transport.drained()
+
+        transport.close()
+    }
+
+    /// Transports over sockets, made and closed in the middle of sending and
+    /// receiving, close the socket and its duplicate each time: the peer reads the
+    /// end, which it does only once both are closed.
+    @Test func socketTransportsClosedUnderLoadCloseBothDescriptors() async throws {
+        let before = DescriptorPipes.openCount
+        var ended = 0
+
+        for _ in 0..<200 {
+            let (transport, hand) = try socketByHand()
+
+            transport.send(pattern(100 << 10))
+            DescriptorPipes.write(pattern(1 << 10), to: hand)
+            transport.close()
+
+            if await DescriptorPipes.readToEnd(of: hand, timeout: .seconds(5)).ended {
+                ended += 1
+            }
+
+            close(hand)
+        }
+
+        #expect(ended == 200)
+
+        // Not exact, for the reason the same test over pipes gives.
+        #expect(DescriptorPipes.openCount < before + 100)
+    }
+
+    @Test func descriptorThatCannotBeDuplicatedMakesNoTransport() {
+        let log = LogLines()
+
+        #expect(DescriptorTransport(socket: -1, log: log.log) == nil)
+        #expect(log.hasError("could not be duplicated"))
     }
 }

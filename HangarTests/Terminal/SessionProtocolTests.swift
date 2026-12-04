@@ -13,8 +13,9 @@ import Testing
 /// inbox what a shell would print. No shell is started.
 ///
 /// Every case runs over a pipe that hands on what it is given, over pipes that cut
-/// everything into pieces of one and of seven bytes, and over two real pipes, with the
-/// transport a session in a process of its own is reached through (`Wiring`).
+/// everything into pieces of one and of seven bytes, over two real pipes, and over two
+/// connected sockets, with the transport a session in a process of its own is reached
+/// through (`Wiring`).
 ///
 /// The tests run one after the other, for the reason `SessionServerTests` gives.
 ///
@@ -209,7 +210,7 @@ struct SessionProtocolTests {
 
     /// A paste of more than a megabyte travels in several frames, and reaches the
     /// shell whole and in order.
-    @Test(arguments: [Wiring.whole, .pieces(7), .descriptors])
+    @Test(arguments: [Wiring.whole, .pieces(7), .descriptors, .socket])
     func pasteAboveAMegabyteReachesTheShellWhole(wiring: Wiring) async {
         let connected = connect(wiring)
         let paste = (0..<(WireFrame.dataLimit + 5000)).map { UInt8(truncatingIfNeeded: $0 % 251) }
@@ -360,7 +361,7 @@ struct SessionProtocolTests {
     /// One read of a megabyte and a half is more than a frame holds and more than may
     /// wait unshown. It arrives in pieces, whole and in order, and the shell goes on
     /// printing once the window has given the pieces back.
-    @Test(arguments: [Wiring.whole, .descriptors])
+    @Test(arguments: [Wiring.whole, .descriptors, .socket])
     func outputAboveAMegabyteArrivesWholeAndTheShellGoesOn(wiring: Wiring) async {
         let connected = connect(wiring)
         let client = connected.client
@@ -404,7 +405,7 @@ struct SessionProtocolTests {
     /// A client that closes ends the server, which lets go of the session, and so
     /// does a client that is dropped without closing. Over real pipes that is also
     /// what closes the descriptors of both ends.
-    @Test(arguments: [true, false], [Wiring.whole, .descriptors])
+    @Test(arguments: [true, false], [Wiring.whole, .descriptors, .socket])
     func clientThatClosesOrIsDroppedReleasesTheSession(closes: Bool, wiring: Wiring) async throws {
         let (windowEnd, sessionEnd) = wiring.transports()
         weak var held: RelaySession?
