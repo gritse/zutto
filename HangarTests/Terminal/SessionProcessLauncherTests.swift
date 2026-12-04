@@ -102,9 +102,10 @@ struct SessionProcessLauncherTests {
         try await Task.sleep(for: .milliseconds(200))
 
         child.client.terminate()
-        child.client.close()
 
         #expect(child.client.loss == .connectionLost)
+
+        child.client.close()
     }
 
     /// SIGTERM ends the process in its own way: it ends its shell, closes the

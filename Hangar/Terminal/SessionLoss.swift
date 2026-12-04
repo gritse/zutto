@@ -9,8 +9,8 @@
 /// to fall back to. So the tab says what happened, in its terminal, and stays open for
 /// the person to read it and close it. How each is worded is in `SessionLoss+Text.swift`.
 nonisolated enum SessionLoss: Equatable, Sendable {
-    /// No session could be started for the tab, for this reason.
-    case couldNotStart(reason: String)
+    /// No session could be started for the tab, because of this.
+    case couldNotStart(SessionLaunchError)
 
     /// The connection to the session ended and the window had not let go: the
     /// session's process is gone, or one side sent what the other could not read.

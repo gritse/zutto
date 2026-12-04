@@ -4,7 +4,6 @@
 //
 
 import Darwin
-import Foundation
 
 /// Why no session process could be started for a tab.
 nonisolated enum SessionLaunchError: Error, Equatable {
@@ -17,15 +16,15 @@ nonisolated enum SessionLaunchError: Error, Equatable {
     /// The process could not be started, for this reason.
     case spawn(reason: String)
 
-    /// The failure in words, for the log and for what the tab says in its terminal:
-    /// it ends the sentence "This tab's session could not be started: …".
+    /// The failure in words, for the log. What the tab says to the person is worded
+    /// from the value, in `SessionLoss+Text.swift`.
     var message: String {
         switch self {
         case .missingExecutable:
-            String(localized: "The program hangar-session is missing from the app.")
+            "hangar-session is missing from the app"
 
         case .pipes(let code):
-            String(localized: "No pipe could be made (\(String(cString: strerror(code)))).")
+            "no pipe could be made: \(String(cString: strerror(code)))"
 
         case .spawn(let reason):
             reason

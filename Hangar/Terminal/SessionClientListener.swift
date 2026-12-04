@@ -16,10 +16,11 @@ import os
 /// Both ends of a connection see its end in one place each. On this side it is `run`:
 /// however the connection ends, `outputs` ends, and the shell counts as not running.
 ///
-/// It also says whether the end is a loss. A window that let go ended the connection
-/// itself, wherever the session was in what it wrote. Any other end is one: the
-/// session's process is gone, the session ended the connection, or it sent what cannot
-/// be read. The loss is known before `outputs` ends, so whoever reads the end finds it.
+/// The end may be a loss. A window that let go ended the connection itself, wherever
+/// the session was in what it wrote. Any other end is one: the session's process is
+/// gone, the session ended the connection, or it sent what cannot be read. Which of the
+/// two it is, is decided by what the listener shares with the client
+/// (`SessionConnectionState`), before `outputs` ends, so whoever reads the end finds it.
 actor SessionClientListener {
     private static let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Terminal")
 
@@ -50,13 +51,34 @@ actor SessionClientListener {
         decoder = SessionEventDecoder(emulator: hello.emulator)
     }
 
+    /// How the reading of a connection came to its end.
+    private enum Ending {
+        /// Something said so, and the log has it: the session ended the connection,
+        /// or sent what cannot be read. The session is lost, in this way.
+        case said(SessionLoss)
+
+        /// The transport ended without a word, between two frames or inside one. The
+        /// window closed it, or the session's process is gone: which, is not known
+        /// where the frames are read.
+        case silent(insideAFrame: Bool)
+    }
+
     /// Reads until the connection ends: the session ends it, the transport ends, or
     /// the session sends what cannot be read. Call it once.
     func run() async {
-        let loss = await readEvents()
+        let ending = await readEvents()
 
-        // The loss is recorded first, and is none when the window had let go.
-        state.connectionEnded(with: loss)
+        // Whether the end is a loss is decided in one place, where it is known
+        // whether the window had let go, and the log says what was decided there.
+        // That is settled before the outputs end, so whoever reads their end finds it.
+        switch ending {
+        case .said(let loss):
+            _ = state.connectionEnded(with: loss)
+
+        case .silent(let insideAFrame):
+            logSilentEnd(insideAFrame: insideAFrame, loss: state.connectionEnded(with: .connectionLost))
+        }
+
         outputs.finish()
 
         // Nothing is said to a session that is gone. Over descriptors this is what
@@ -64,16 +86,12 @@ actor SessionClientListener {
         transport.close()
     }
 
-    /// - Returns: Why the session is gone, as far as can be told here. `nil` when the
-    ///   connection ended after the window let go.
-    private func readEvents() async -> SessionLoss? {
+    private func readEvents() async -> Ending {
         for await chunk in transport.received {
             do throws(WireError) {
                 for frame in try reader.read(chunk) {
                     if let loss = try take(frame) {
-                        transport.close()
-
-                        return loss
+                        return .said(loss)
                     }
                 }
             } catch {
@@ -81,28 +99,30 @@ actor SessionClientListener {
 
                 // An empty close, as a window that lets go sends it.
                 transport.send(WireFrame.encoded(WindowRequest.close.frames))
-                transport.close()
 
-                return .connectionLost
+                return .said(.connectionLost)
             }
         }
 
-        // The transport ended without a word. A window that let go ended it itself,
-        // and may have done so in the middle of a frame the session was writing.
-        guard !state.windowLetGo else {
+        return .silent(insideAFrame: !reader.isBetweenFrames)
+    }
+
+    /// Says how a connection that ended without a word did. A window that let go
+    /// ended it itself, and may have done so in the middle of a frame the session
+    /// was writing: that is no failure. Otherwise nobody here ended it, and the
+    /// session's process is gone.
+    private func logSilentEnd(insideAFrame: Bool, loss: SessionLoss?) {
+        guard loss != nil else {
             Self.logger.notice("The connection to a tab's session ended")
 
-            return nil
+            return
         }
 
-        // Nobody here ended it: the session's process is gone.
-        if reader.isBetweenFrames {
-            Self.logger.error("The connection to a tab's session was lost")
-        } else {
+        if insideAFrame {
             Self.logger.error("The connection to a tab's session was lost in the middle of a frame")
+        } else {
+            Self.logger.error("The connection to a tab's session was lost")
         }
-
-        return .connectionLost
     }
 
     /// Takes what one frame says.

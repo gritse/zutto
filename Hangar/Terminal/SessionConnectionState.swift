@@ -6,74 +6,94 @@
 import Synchronization
 
 /// What a session's client and the listener that reads for it both know about their
-/// connection: what the session last said the shell is to the system, whether the
-/// window has let go, and why the session is gone when the window had not.
+/// connection, which is in one of three phases: open, let go of by the window, or lost.
+///
+/// ```
+/// open ──► letGo        the window let go: no end of the connection is a loss
+///   └────► lost ──► letGo
+/// ```
 ///
 /// The client is on the main actor and the listener in an actor of its own, so this is
 /// kept under a lock. A class, because the two share one.
 nonisolated final class SessionConnectionState: Sendable {
-    private struct Known {
-        var processes: ShellProcesses?
-        var windowLetGo = false
-        var loss: SessionLoss?
+    /// Where the connection is.
+    enum Phase: Equatable, Sendable {
+        /// The window speaks to its session, which last said the shell is this to
+        /// the system. `nil` while no shell runs.
+        case open(ShellProcesses?)
+
+        /// The window let go of the session. Whatever ends the connection now, or
+        /// ended it before, the window has lost nothing.
+        case letGo
+
+        /// The connection ended and the window had not let go: the session is gone,
+        /// for this reason.
+        case lost(SessionLoss)
     }
 
-    private let known = Mutex(Known())
+    private let current = Mutex(Phase.open(nil))
+
+    var phase: Phase {
+        current.withLock { $0 }
+    }
 
     /// What the session last said the shell is to the system. `nil` once the
     /// connection is over, however it ended.
     var processes: ShellProcesses? {
-        known.withLock { $0.processes }
+        guard case .open(let processes) = phase else {
+            return nil
+        }
+
+        return processes
     }
 
-    /// Whether the window has let go of the session.
-    var windowLetGo: Bool {
-        known.withLock { $0.windowLetGo }
-    }
-
-    /// Why the session is gone, once the connection ended without the window
-    /// letting go. `nil` otherwise.
+    /// Why the session is gone, once the connection ended without the window letting
+    /// go. `nil` otherwise: while the connection is open, and once the window let go.
     var loss: SessionLoss? {
-        known.withLock { $0.loss }
+        guard case .lost(let loss) = phase else {
+            return nil
+        }
+
+        return loss
     }
 
-    /// The session said what the shell is to the system now.
+    /// The session said what the shell is to the system now. A session that is let go
+    /// of or lost has no shell for the window, and what is still on its way is dropped.
     func report(_ processes: ShellProcesses?) {
-        known.withLock { known in
-            // A session that is let go of or lost has no shell for the window.
-            guard !known.windowLetGo, known.loss == nil else {
+        current.withLock { phase in
+            guard case .open = phase else {
                 return
             }
 
-            known.processes = processes
+            phase = .open(processes)
         }
     }
 
-    /// The window lets go. Whatever ends the connection from here on is no loss.
+    /// The window lets go, of a session it has or of one it had lost.
     func letGo() {
-        known.withLock { known in
-            known.windowLetGo = true
-            known.processes = nil
-        }
+        current.withLock { $0 = .letGo }
     }
 
-    /// The connection is over, as the listener found it.
+    /// The connection is over, and whoever read it did not end it by letting go. The
+    /// listener calls this once, and it alone decides whether that is a loss: only
+    /// here is it known whether the window had let go by then.
     ///
-    /// - Parameter loss: Why, when it was not the window's doing as far as the
-    ///   listener can tell.
-    /// - Returns: The loss, unless the window had let go: then it is none.
-    @discardableResult
-    func connectionEnded(with loss: SessionLoss?) -> SessionLoss? {
-        known.withLock { known in
-            known.processes = nil
+    /// - Parameter loss: Why the session is gone, if it is a loss.
+    /// - Returns: The loss, or `nil` when the window had let go.
+    func connectionEnded(with loss: SessionLoss) -> SessionLoss? {
+        current.withLock { phase in
+            switch phase {
+            case .open:
+                phase = .lost(loss)
 
-            guard !known.windowLetGo else {
+                return loss
+
+            case .letGo:
                 return nil
+
+            case .lost(let earlier):
+                return earlier
             }
-
-            known.loss = loss
-
-            return loss
         }
     }
 }

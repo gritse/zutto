@@ -10,9 +10,9 @@ struct SessionConnectionStateTests {
     private let state = SessionConnectionState()
     private let atPrompt = ShellProcesses(shell: 500, foreground: 500)
 
-    @Test func connectionThatJustStartedKnowsNothingAndIsNotLost() {
+    @Test func connectionThatJustStartedIsOpenKnowsNoShellAndIsNotLost() {
+        #expect(state.phase == .open(nil))
         #expect(state.processes == nil)
-        #expect(!state.windowLetGo)
         #expect(state.loss == nil)
     }
 
@@ -24,7 +24,7 @@ struct SessionConnectionStateTests {
 
         state.report(nil)
 
-        #expect(state.processes == nil)
+        #expect(state.phase == .open(nil))
     }
 
     @Test(arguments: [SessionLoss.connectionLost, .otherVersion])
@@ -32,6 +32,7 @@ struct SessionConnectionStateTests {
         state.report(atPrompt)
 
         #expect(state.connectionEnded(with: loss) == loss)
+        #expect(state.phase == .lost(loss))
         #expect(state.loss == loss)
         #expect(state.processes == nil)
     }
@@ -41,24 +42,21 @@ struct SessionConnectionStateTests {
         state.report(atPrompt)
         state.letGo()
 
-        #expect(state.windowLetGo)
+        #expect(state.phase == .letGo)
         #expect(state.processes == nil)
         #expect(state.connectionEnded(with: .connectionLost) == nil)
-        #expect(state.loss == nil)
-    }
-
-    @Test func endWithoutAReasonIsNoLoss() {
-        #expect(state.connectionEnded(with: nil) == nil)
+        #expect(state.phase == .letGo)
         #expect(state.loss == nil)
     }
 
     /// What is still on its way from a session that is let go of, or lost, is not
     /// what the shell is to the window any more.
     @Test func nothingIsReportedOnceTheConnectionIsOver() {
-        state.connectionEnded(with: .connectionLost)
+        _ = state.connectionEnded(with: .connectionLost)
         state.report(atPrompt)
 
         #expect(state.processes == nil)
+        #expect(state.loss == .connectionLost)
 
         let other = SessionConnectionState()
 
@@ -66,13 +64,24 @@ struct SessionConnectionStateTests {
         other.report(atPrompt)
 
         #expect(other.processes == nil)
+        #expect(other.phase == .letGo)
     }
 
-    /// A window that lets go of a session it had lost already still has lost it.
-    @Test func lettingGoAfterALossKeepsTheLoss() {
-        state.connectionEnded(with: .connectionLost)
+    /// A connection ends once. Should it be said twice, the first reason holds.
+    @Test func lossThatIsSaidTwiceIsTheFirstOne() {
+        _ = state.connectionEnded(with: .otherVersion)
+
+        #expect(state.connectionEnded(with: .connectionLost) == .otherVersion)
+        #expect(state.loss == .otherVersion)
+    }
+
+    /// A window that lets go of a session it had lost has let go: there is no loss
+    /// to say any more, as for any session the window let go of.
+    @Test func lettingGoOfALostSessionLeavesNoLoss() {
+        _ = state.connectionEnded(with: .connectionLost)
         state.letGo()
 
-        #expect(state.loss == .connectionLost)
+        #expect(state.phase == .letGo)
+        #expect(state.loss == nil)
     }
 }

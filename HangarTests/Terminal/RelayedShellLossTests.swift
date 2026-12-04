@@ -48,7 +48,7 @@ struct RelayedShellLossTests {
     @Test(arguments: [
         SessionLoss.connectionLost,
         .otherVersion,
-        .couldNotStart(reason: "its program is not in the app"),
+        .couldNotStart(.spawn(reason: "its program is not in the app")),
     ])
     func sessionThatWentAwayIsSaidInTheViewBelowWhatItShowed(loss: SessionLoss) async {
         session.emit(.appPrinted(bytes("shown before")))
@@ -64,12 +64,28 @@ struct RelayedShellLossTests {
         #expect(shell.terminal === terminal)
     }
 
-    @Test func reasonASessionCouldNotBeStartedForIsPartOfWhatTheTabSays() {
-        let message = SessionLoss.couldNotStart(reason: "its program is not in the app").message
+    /// The loss carries what went wrong as a value, and the words for the person are
+    /// made from it here, on the window's side.
+    @Test(arguments: [
+        (SessionLaunchError.spawn(reason: "its program is not in the app"), "its program is not in the app"),
+        (.missingExecutable, "hangar-session is missing from the app."),
+        (.pipes(errno: EMFILE), "Too many open files"),
+    ])
+    func whyASessionCouldNotBeStartedIsPartOfWhatTheTabSays(error: SessionLaunchError, words: String) {
+        let message = SessionLoss.couldNotStart(error).message
 
-        #expect(message.contains("could not be started"))
-        #expect(message.hasSuffix("its program is not in the app"))
-        #expect(SessionLoss.connectionLost.message != SessionLoss.otherVersion.message)
+        #expect(message.hasPrefix("This tab's session could not be started: "))
+        #expect(message.contains(words))
+    }
+
+    @Test func eachLossHasWordsOfItsOwn() {
+        let messages = [
+            SessionLoss.connectionLost.message,
+            SessionLoss.otherVersion.message,
+            SessionLoss.couldNotStart(.missingExecutable).message,
+        ]
+
+        #expect(Set(messages).count == 3)
     }
 
     /// Everything else the app shows goes through the session. This cannot: the
@@ -244,7 +260,7 @@ struct RelayedShellLossTests {
     /// everything it is asked from then on does nothing.
     @Test func tabOfASessionThatCouldNotBeStartedSaysWhy() async {
         let terminal = RelayedTerminalView(frame: Self.frame)
-        let lost = LostSession(.couldNotStart(reason: "its program is not in the app"))
+        let lost = LostSession(.couldNotStart(.spawn(reason: "its program is not in the app")))
         let shell = RelayedShell(terminal: terminal, session: lost)
 
         terminal.config = Config()
@@ -257,7 +273,7 @@ struct RelayedShellLossTests {
         shell.clearProgramStatus()
         shell.detach()
 
-        #expect(shell.loss == .couldNotStart(reason: "its program is not in the app"))
+        #expect(shell.loss == .couldNotStart(.spawn(reason: "its program is not in the app")))
         #expect(screen(of: terminal).contains("could not be started: its program is not in the app"))
         #expect(!screen(of: terminal).contains("shown"))
         #expect(!shell.isRunning)

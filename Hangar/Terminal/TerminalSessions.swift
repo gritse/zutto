@@ -61,7 +61,7 @@ final class TerminalSessions: TerminalSessionManaging {
             logger.error("The session of \(name, privacy: .public) could not be started: \(error.message, privacy: .public)")
 
             // The tab says so, and stays open. It does not run inside the app instead.
-            return LostSession(.couldNotStart(reason: error.message))
+            return LostSession(.couldNotStart(error))
         }
     }
 

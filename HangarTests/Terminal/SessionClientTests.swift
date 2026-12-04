@@ -327,9 +327,13 @@ struct SessionClientTests {
         client.write(bytes("typed")[...])
         client.resize(to: .sample)
         client.terminate()
-        client.close()
 
         #expect(client.loss == .connectionLost)
+
+        // The tab is closed: the window lets go, of a session it had lost.
+        client.close()
+
+        #expect(client.loss == nil)
     }
 
     /// A client that nobody holds any more ends its connection, so the session's end
