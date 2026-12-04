@@ -12,12 +12,21 @@ import os
 // has and a test has not: its arguments, its log and its exit.
 //
 // The log is the system's: a program the app starts has no terminal to print to. A
-// line carries reasons and numbers, never what was typed or printed.
+// line carries reasons and numbers, never what was typed or printed, and says whether
+// something went wrong or merely happened.
 
 let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Session")
 
-let status = await SessionProcess.run(arguments: CommandLine.arguments) { [logger] line in
-    logger.notice("\(line, privacy: .public)")
+let log = SessionLog { [logger] level, line in
+    switch level {
+    case .notice:
+        logger.notice("\(line, privacy: .public)")
+
+    case .error:
+        logger.error("\(line, privacy: .public)")
+    }
 }
+
+let status = await SessionProcess.run(arguments: CommandLine.arguments, log: log)
 
 exit(status)

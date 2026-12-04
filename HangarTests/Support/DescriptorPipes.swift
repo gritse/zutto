@@ -23,7 +23,7 @@ nonisolated enum DescriptorPipes {
     /// Two transports back to back, over two pipes: what one sends, the other receives.
     static func transports(
         sendLimit: Int = DescriptorTransport.usualSendLimit,
-        log: @escaping @Sendable (String) -> Void = { _ in }
+        log: SessionLog = .none
     ) -> (DescriptorTransport, DescriptorTransport) {
         let toSecond = pipe()
         let toFirst = pipe()

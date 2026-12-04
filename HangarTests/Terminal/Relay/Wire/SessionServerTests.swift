@@ -714,6 +714,10 @@ struct SessionServerTests {
         #expect(log.lines.count == 2)
         #expect(log.lines.first?.contains("version \(WireHello.current.version) is spoken") == true)
         #expect(log.lines.last?.contains(words) == true)
+
+        // Only a window that went in the middle of writing is something that went
+        // wrong: the rest merely happened.
+        #expect(log.errors.count == (ending == .endInsideAFrame ? 1 : 0))
     }
 
     /// What cannot be read is in the log as it is in the reason the window gets.
@@ -729,7 +733,8 @@ struct SessionServerTests {
 
         await served.serving.value
 
-        #expect(log.lines == ["The window sent what cannot be read: \(WireError.helloExpected.message)"])
+        #expect(log.errors == ["The window sent what cannot be read: \(WireError.helloExpected.message)"])
+        #expect(log.lines == log.errors)
         #expect(try close(of: served.window) == WireClose(.helloExpected))
     }
 
@@ -747,7 +752,7 @@ struct SessionServerTests {
         await served.serving.value
 
         #expect(log.lines.count == 1)
-        #expect(log.contains("another version"))
+        #expect(log.hasError("another version"))
     }
 
     /// The log carries reasons and numbers, and never what was typed or shown.

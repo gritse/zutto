@@ -16,8 +16,11 @@ import Dispatch
 /// otherwise is still up to whoever asks for the stream: one that is to end nothing
 /// by itself is ignored first, with `signal(_:SIG_IGN)`.
 nonisolated enum SignalStream {
-    /// The signals of these numbers, each time one arrives, until nobody reads the
-    /// stream any more.
+    /// The signals of these numbers, each time one arrives.
+    ///
+    /// The signals are watched until the stream ends: when the task that reads it is
+    /// cancelled. A stream that is only dropped goes on watching, because what it is
+    /// fed by holds it. A session process makes one, for as long as it runs.
     static func of(_ signals: [Int32]) -> AsyncStream<Int32> {
         let (stream, continuation) = AsyncStream.makeStream(of: Int32.self)
 
@@ -33,7 +36,7 @@ nonisolated enum SignalStream {
             return source
         }
 
-        // The stream keeps the sources for as long as somebody reads it.
+        // The end of the stream is the end of the watching.
         continuation.onTermination = { _ in
             for source in sources {
                 source.cancel()

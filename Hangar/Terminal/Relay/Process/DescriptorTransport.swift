@@ -95,7 +95,7 @@ nonisolated final class DescriptorTransport: WireTransport {
     /// that waits each time.
     let wake: AsyncStream<Void>.Continuation
 
-    let log: @Sendable (String) -> Void
+    let log: SessionLog
 
     /// - Parameters:
     ///   - reading: The descriptor the peer's bytes arrive on. The transport owns it
@@ -104,12 +104,12 @@ nonisolated final class DescriptorTransport: WireTransport {
     ///     from here on.
     ///   - sendLimit: How many bytes may wait to be written before more is refused. A
     ///     send that is refused loses the connection: the peer has stopped reading.
-    ///   - log: Takes what goes wrong, in words for a log.
+    ///   - log: Takes what goes wrong with the connection.
     init(
         reading: Int32,
         writing: Int32,
         sendLimit: Int = DescriptorTransport.usualSendLimit,
-        log: @escaping @Sendable (String) -> Void = { _ in }
+        log: SessionLog = .none
     ) {
         let (received, incoming) = AsyncStream.makeStream(of: [UInt8].self)
         let (wakes, wake) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
@@ -126,12 +126,12 @@ nonisolated final class DescriptorTransport: WireTransport {
         outbox = Mutex(Outbox(queue: SendQueue(limit: sendLimit)))
 
         if !DescriptorFlags.setNonBlocking(reading) || !DescriptorFlags.setNonBlocking(writing) {
-            log("A descriptor of the connection could not be set not to block: \(String(cString: strerror(errno)))")
+            log.error("A descriptor of the connection could not be set not to block: \(String(cString: strerror(errno)))")
         }
 
         // Without this, writing to a peer that is gone ends this process.
         if !DescriptorFlags.setNoSigPipe(writing) {
-            log("A descriptor of the connection could not be kept from raising SIGPIPE: \(String(cString: strerror(errno)))")
+            log.error("A descriptor of the connection could not be kept from raising SIGPIPE: \(String(cString: strerror(errno)))")
         }
 
         startReading()

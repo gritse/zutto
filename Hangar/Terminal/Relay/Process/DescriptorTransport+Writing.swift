@@ -113,15 +113,16 @@ extension DescriptorTransport {
 
     /// Says in the log why writing ended. A peer that is gone is the usual reason, and
     /// not this end's failure: a window that closes its tab stops reading at once,
-    /// while its session may still be writing.
+    /// while its session may still be writing. So that is a notice, and anything else
+    /// an error.
     private func logWriteFailure(_ code: Int32) {
         guard code != EPIPE else {
-            log("Nothing reads the connection any more, and what was still to be sent is dropped")
+            log.notice("Nothing reads the connection any more, and what was still to be sent is dropped")
 
             return
         }
 
-        log("The connection could not be written to: \(String(cString: strerror(code)))")
+        log.error("The connection could not be written to: \(String(cString: strerror(code)))")
     }
 
     /// What is written next, or `nil` when nothing is: nothing waits, or writing is

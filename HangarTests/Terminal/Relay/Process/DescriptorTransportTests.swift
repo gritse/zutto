@@ -340,7 +340,7 @@ struct DescriptorTransportTests {
 
         await hand.transport.drained()
 
-        #expect(log.contains("does not read"))
+        #expect(log.hasError("does not read"))
 
         // Nothing is taken any more, so nothing waits.
         hand.transport.send([1, 2, 3])
@@ -375,7 +375,9 @@ struct DescriptorTransportTests {
         await hand.transport.drained()
         await waitUntil { log.contains("Nothing reads the connection any more") }
 
+        // A peer that is gone is said, and is not this end's failure.
         #expect(log.contains("Nothing reads the connection any more"))
+        #expect(log.errors.isEmpty)
 
         // Sending again does nothing, and nothing waits.
         hand.transport.send(pattern(100))

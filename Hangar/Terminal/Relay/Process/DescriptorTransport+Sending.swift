@@ -48,7 +48,7 @@ extension DescriptorTransport {
         case .refused(let waiting):
             // A peer that is there and does not read sends no end either, so reading
             // is ended from here.
-            log("The connection is given up: its peer does not read, and \(waiting) bytes wait to be sent")
+            log.error("The connection is given up: its peer does not read, and \(waiting) bytes wait to be sent")
             cut()
         }
     }

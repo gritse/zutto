@@ -85,9 +85,7 @@ final class SessionProcessLauncher: SessionLaunching {
             return end
         }
 
-        let transport = DescriptorTransport(reading: pipes.fromChild, writing: pipes.toChild) { [logger] line in
-            logger.error("\(line, privacy: .public) (session process \(pid))")
-        }
+        let transport = DescriptorTransport(reading: pipes.fromChild, writing: pipes.toChild, log: Self.log(to: logger, of: pid))
 
         return SessionChild(client: SessionClient(transport: transport), pid: pid, ended: ended)
     }
@@ -98,6 +96,20 @@ final class SessionProcessLauncher: SessionLaunching {
     /// `start` (`ShellEnvironment`).
     private static var environment: [String: String] {
         ProcessInfo.processInfo.environment.filter { !ShellEnvironment.isLeftBehind($0.key) }
+    }
+
+    /// What the app's end of the connection to a session process says, in the app's
+    /// log, with the process it is about.
+    private static func log(to logger: Logger, of pid: pid_t) -> SessionLog {
+        SessionLog { level, line in
+            switch level {
+            case .notice:
+                logger.notice("\(line, privacy: .public) (session process \(pid))")
+
+            case .error:
+                logger.error("\(line, privacy: .public) (session process \(pid))")
+            }
+        }
     }
 
     /// How a process that has ended did.

@@ -79,7 +79,7 @@ extension DescriptorTransport {
             break
 
         case .failed(let code):
-            log("The connection could not be read: \(String(cString: strerror(code)))")
+            log.error("The connection could not be read: \(String(cString: strerror(code)))")
         }
 
         stopReading()

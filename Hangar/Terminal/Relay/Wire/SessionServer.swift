@@ -19,9 +19,9 @@
 ///
 /// It serves one connection, and holds the session for as long as that lasts.
 ///
-/// What happens to the connection is said to a log it is handed, as words: in a process
-/// of its own nobody else hears why a connection ended. The log is a closure, so that
-/// this folder still knows nothing of the system's.
+/// What happens to the connection is said to a log it is handed (`SessionLog`): in a
+/// process of its own nobody else hears why a connection ended. The log is handed in,
+/// so that this folder still knows nothing of the system's.
 ///
 /// How a window's requests are read and carried out is in
 /// `SessionServer+Requests.swift`, which is why what that file uses here is not private.
@@ -50,18 +50,18 @@ actor SessionServer {
     /// What this side says of itself.
     let hello: WireHello
 
-    /// Takes what happens to the connection, in words for a log.
-    let log: @Sendable (String) -> Void
+    /// Takes what happens to the connection, in words.
+    let log: SessionLog
 
     var connection = Connection()
 
-    /// - Parameter log: Takes what happens to the connection, in words for a log:
-    ///   reasons and numbers, never what was typed or printed.
+    /// - Parameter log: Takes what happens to the connection: reasons and numbers,
+    ///   never what was typed or printed.
     init(
         session: RelaySession,
         transport: any WireTransport,
         hello: WireHello = .current,
-        log: @escaping @Sendable (String) -> Void = { _ in }
+        log: SessionLog = .none
     ) {
         self.session = session
         self.transport = transport

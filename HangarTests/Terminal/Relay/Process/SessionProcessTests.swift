@@ -84,6 +84,7 @@ struct SessionProcessTests {
         #expect(shown == [.appPrinted(bytes("served"))])
         #expect(served.shell.calls == [.end])
         #expect(served.log.contains("let go of the session"))
+        #expect(served.log.errors.isEmpty)
     }
 
     /// The window goes without a word, as an app that quits or crashes does: its
@@ -122,7 +123,7 @@ struct SessionProcessTests {
 
         #expect(window.hasEnded)
         #expect(try window.events() == [.hello(.current), .closed(WireClose(.helloExpected))])
-        #expect(served.log.contains("cannot be read"))
+        #expect(served.log.hasError("cannot be read"))
         #expect(served.shell.calls == [.end])
 
         served.window.close()

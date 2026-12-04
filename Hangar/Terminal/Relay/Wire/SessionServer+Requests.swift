@@ -19,7 +19,7 @@ extension SessionServer {
                     }
                 }
             } catch {
-                log("The window sent what cannot be read: \(error.message)")
+                log.error("The window sent what cannot be read: \(error.message)")
                 send(.closed(WireClose(error)))
 
                 return
@@ -29,12 +29,12 @@ extension SessionServer {
         // The transport ended without a word from the window. Inside a frame, the
         // window went in the middle of writing, as an app that crashes does.
         guard connection.reader.isBetweenFrames else {
-            log("The connection to the window was cut in the middle of a frame")
+            log.error("The connection to the window was cut in the middle of a frame")
 
             return
         }
 
-        log("The connection to the window ended")
+        log.notice("The connection to the window ended")
     }
 
     /// Carries out what one frame asks for.
@@ -91,7 +91,7 @@ extension SessionServer {
             session.terminate()
 
         case .close:
-            log("The window let go of the session")
+            log.notice("The window let go of the session")
 
             return false
 
@@ -113,13 +113,13 @@ extension SessionServer {
         guard let version = hello.agreedVersion(with: window) else {
             let close = WireClose.versionMismatch(session: hello, window: window)
 
-            log("The window speaks another version of the protocol: \(close.message)")
+            log.error("The window speaks another version of the protocol: \(close.message)")
             send(.closed(close))
 
             return false
         }
 
-        log("The window speaks protocol \(window.minVersion) to \(window.version) with \(window.emulator), and version \(version) is spoken")
+        log.notice("The window speaks protocol \(window.minVersion) to \(window.version) with \(window.emulator), and version \(version) is spoken")
 
         return true
     }
