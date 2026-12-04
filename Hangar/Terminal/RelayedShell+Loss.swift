@@ -61,32 +61,46 @@ extension RelayedShell {
 
     /// Takes back, in the view, what the program that had the terminal set and never
     /// took back, because it went with the session: the screen of a full-screen
-    /// program, the colors and the style it was printing in, and the mouse it was
-    /// reading. Without this the line that says what happened would be written into
-    /// an editor's screen, in its colors, and a click would still be sent to nobody.
+    /// program, the colors and the style it was printing in, the mouse it was reading,
+    /// and the cursor it hid. Without this the line that says what happened would be
+    /// written into an editor's screen, in its colors, and a click would still be sent
+    /// to nobody.
     ///
-    /// The screen is left only when a full-screen program had it: leaving it also puts
-    /// the cursor back where it was saved, which is nowhere when nothing saved it
-    /// (`Terminal.swift` 7216–7227 at `6d86d9f`). The style is reset after that,
-    /// because the cursor comes back with the style it was saved with.
+    /// Whether there is a screen to leave is asked of the view itself, which is what
+    /// is fed here: what the session last told is about the headless terminal, and
+    /// can be a moment ahead of the view. It is left only then, because leaving it
+    /// also puts the cursor back where it was saved (`Terminal.swift` 7216–7227 at
+    /// `6d86d9f`). The style is reset after that: the cursor comes back with the
+    /// style it was saved with.
     private func takeBackWhatTheProgramSet() {
         guard let terminal else {
             return
         }
 
-        let leaveAlternateScreen = isAlternateScreen ? "\u{1B}[?1049l" : ""
+        let isOnAlternateScreen = terminal.terminalInputStateSnapshot()?.isAlternateBuffer ?? false
+        let leaveAlternateScreen = isOnAlternateScreen ? "\u{1B}[?1049l" : ""
         let resetStyle = "\u{1B}[0m"
         let stopReadingTheMouse = "\u{1B}[?9;1000;1002;1003l"
+        let showCursor = "\u{1B}[?25h"
 
-        terminal.feed(text: leaveAlternateScreen + resetStyle + stopReadingTheMouse)
+        terminal.feed(text: leaveAlternateScreen + resetStyle + stopReadingTheMouse + showCursor)
     }
 
-    /// Says in the tab's view why its session is gone.
+    /// Says in the tab's view why its session is gone, on a line of its own with
+    /// nothing below it.
+    ///
+    /// What is below the cursor is erased first. A program that draws on the shell's
+    /// screen, as Claude Code does, has rows of its own there, and the line would be
+    /// written across them. So would it after a full-screen program that took the
+    /// screen without saving the cursor, with `?47h` or `?1047h`: leaving its screen
+    /// then puts the cursor at the top, on what the shell showed before.
     private func tellOfLoss() {
         guard let terminal, let loss else {
             return
         }
 
-        terminal.feed(text: "\r\n\(loss.message)\r\n")
+        let eraseBelow = "\u{1B}[J"
+
+        terminal.feed(text: "\r\n\(eraseBelow)\(loss.message)\r\n")
     }
 }

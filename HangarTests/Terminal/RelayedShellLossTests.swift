@@ -34,6 +34,16 @@ struct RelayedShellLossTests {
         (view.terminalContentSnapshot(region: .all)?.rows.map(\.text) ?? []).joined(separator: "\n")
     }
 
+    /// The lines a view shows down to the last one that has something on it, each
+    /// without the blanks at its end.
+    private func lines(of view: RelayedTerminalView) -> [String] {
+        let lines = screen(of: view)
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+
+        return Array(lines[...(lines.lastIndex { !$0.isEmpty } ?? -1)])
+    }
+
     /// A view as the tab's session makes one: styled, and fed nothing.
     private func freshView() -> RelayedTerminalView {
         let view = RelayedTerminalView(frame: Self.frame)
@@ -156,11 +166,82 @@ struct RelayedShellLossTests {
 
         await waitUntil { shell.loss != nil }
 
-        let lines = screen(of: terminal)
-            .split(separator: "\n", omittingEmptySubsequences: false)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
+        #expect(lines(of: terminal) == ["first", "second", "prompt %", SessionLoss.connectionLost.message])
+    }
 
-        #expect(Array(lines.prefix(4)) == ["first", "second", "prompt %", SessionLoss.connectionLost.message])
+    /// A full-screen program can take the screen without saving the cursor, with
+    /// `?1047h` or `?47h`. Leaving its screen then puts the cursor at the top, on
+    /// what the shell showed before. The line is still one that can be read: what
+    /// is below it is erased, and nothing is written across it.
+    @Test func lineIsNotWrittenAcrossTheShellsScreenAfterAProgramThatSavedNoCursor() async {
+        session.emit(.appPrinted(bytes("first\r\nsecond\r\nthird\r\nprompt % ")))
+        session.emit(.appPrinted(bytes("\u{1B}[?1047h\u{1B}[5;1Hthe program's screen")))
+        session.emit(.alternateScreenChanged(true))
+
+        await waitUntil { shell.isShowingAlternateScreen }
+
+        #expect(terminal.terminalInputStateSnapshot()?.isAlternateBuffer == true)
+
+        session.lose(.connectionLost)
+
+        await waitUntil { shell.loss != nil }
+
+        #expect(terminal.terminalInputStateSnapshot()?.isAlternateBuffer == false)
+        #expect(lines(of: terminal) == ["first", SessionLoss.connectionLost.message])
+    }
+
+    /// The view is asked whether it shows a full-screen program's screen, and not
+    /// what the session last told: here the session never told, and the view is on
+    /// that screen all the same.
+    @Test func screenOfAFullScreenProgramIsLeftGoingByTheViewItself() async {
+        session.emit(.appPrinted(bytes("shown before\r\n")))
+        session.emit(.appPrinted(bytes("\u{1B}[?1049hthe editor's screen")))
+        session.emit(.titleChanged("fed"))
+
+        var titles = 0
+
+        shell.onTitle = { _ in titles += 1 }
+
+        await waitUntil { titles == 1 }
+
+        #expect(!shell.isShowingAlternateScreen)
+
+        session.lose(.connectionLost)
+
+        await waitUntil { shell.loss != nil }
+
+        // The cursor is back where the program found it, on the line after what the
+        // tab showed, and the line that says what happened starts on the next.
+        #expect(terminal.terminalInputStateSnapshot()?.isAlternateBuffer == false)
+        #expect(lines(of: terminal) == ["shown before", "", SessionLoss.connectionLost.message])
+    }
+
+    /// A program that draws on the shell's screen has rows of its own below the
+    /// cursor, as Claude Code has its input box. The line is not written over them.
+    @Test func rowsBelowTheCursorAreErasedBeforeTheLine() async {
+        session.emit(.appPrinted(bytes("typed so far\r\n+--------+\r\n| a box  |\r\n+--------+\u{1B}[1;13H")))
+        session.lose(.connectionLost)
+
+        await waitUntil { shell.loss != nil }
+
+        #expect(lines(of: terminal) == ["typed so far", SessionLoss.connectionLost.message])
+    }
+
+    /// A program that hid the cursor never showed it again. The view is asked what
+    /// its terminal has, and answers to the session, where the fake keeps it.
+    @Test func cursorThatAProgramHidIsShownAgain() async {
+        session.emit(.appPrinted(bytes("\u{1B}[?25l")))
+        session.lose(.connectionLost)
+
+        await waitUntil { shell.loss != nil }
+
+        terminal.feed(text: "\u{1B}[?25$p")
+
+        let shown = FakeRelaySession.Call.write(bytes("\u{1B}[?25;1$y"))
+
+        await waitUntil { session.calls.contains(shown) }
+
+        #expect(session.calls.contains(shown))
     }
 
     @Test func tabWithoutAStatusReportsNoneWhenItsSessionWentAway() async {
