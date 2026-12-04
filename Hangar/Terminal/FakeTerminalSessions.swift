@@ -11,7 +11,7 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         case start(WorkspaceTab.ID, shell: TabShellKind, directory: String?)
         case rejoin(WorkspaceTab.ID, session: SessionID)
         case end(WorkspaceTab.ID)
-        case endNow(WorkspaceTab.ID)
+        case endNow(WorkspaceTab.ID, session: SessionID)
         case move(WorkspaceTab.ID, to: WorkspaceTab.ID)
         case reattach(WorkspaceTab.ID)
         case detach(WorkspaceTab.ID)
@@ -59,8 +59,8 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         calls.append(.end(tab))
     }
 
-    func endNow(_ tab: WorkspaceTab.ID) {
-        calls.append(.endNow(tab))
+    func endNow(_ tab: WorkspaceTab.ID, session: SessionID) {
+        calls.append(.endNow(tab, session: session))
     }
 
     /// Records the move, and hands what the tab's shell pretends to its new id. As with

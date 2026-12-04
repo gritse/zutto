@@ -19,9 +19,6 @@ final class TerminalSessions: TerminalSessionManaging {
 
     private var sessions: [WorkspaceTab.ID: TerminalSession] = [:]
 
-    /// The session each tab on the relay runs in.
-    private var relaySessions: [WorkspaceTab.ID: SessionID] = [:]
-
     /// Starts the session of a tab on the relay, and finds it again.
     private let launcher: any SessionLaunching
 
@@ -36,15 +33,29 @@ final class TerminalSessions: TerminalSessionManaging {
             return
         }
 
-        let session = TerminalSession(tab: tab, config: config, session: sessionSide(of: tab, shell))
+        guard shell == .relayed else {
+            let session = TerminalSession(tab: tab, config: config)
+
+            keep(session, for: tab)
+            session.start(in: directory)
+
+            return
+        }
+
+        // Nothing on screen tells a tab on the relay from another, so the log does.
+        let name = String(describing: tab)
+
+        logger.notice("The shell of \(name, privacy: .public) runs in a session of its own")
+
+        let launched = launcher.launch(for: tab)
+        let session = TerminalSession(tab: tab, config: config, session: launched.session)
 
         keep(session, for: tab)
 
-        // The tab keeps it between launches. Said before the shell starts, and
-        // whether or not the session can be started: the tab is on the relay.
-        if let id = relaySessions[tab] {
-            onEvent(tab, .sessionStarted(id))
-        }
+        // The tab keeps which session it is, in its state and between launches.
+        // Said before the shell starts, and whether or not the session can be
+        // started: the tab is on the relay.
+        onEvent(tab, .sessionStarted(launched.id))
 
         session.start(in: directory)
     }
@@ -56,7 +67,6 @@ final class TerminalSessions: TerminalSessionManaging {
 
         let session = TerminalSession(tab: tab, config: config, rejoining: launcher.rejoin(id, for: tab))
 
-        relaySessions[tab] = id
         keep(session, for: tab)
 
         // The tab's first view, painted by the session as it is now. A session that
@@ -73,51 +83,12 @@ final class TerminalSessions: TerminalSessionManaging {
         sessions[tab] = session
     }
 
-    /// The session side of a tab whose shell runs behind the relay, in a session that
-    /// is started for it, or `nil` for a tab whose terminal view runs its shell.
-    private func sessionSide(of tab: WorkspaceTab.ID, _ shell: TabShellKind) -> (any ShellRelaying)? {
-        guard shell == .relayed else {
-            return nil
-        }
-
-        // Nothing on screen tells a tab on the relay from another, so the log does.
-        let name = String(describing: tab)
-
-        logger.notice("The shell of \(name, privacy: .public) runs in a session of its own")
-
-        let launched = launcher.launch(for: tab)
-
-        relaySessions[tab] = launched.id
-
-        return launched.session
-    }
-
     func end(_ tab: WorkspaceTab.ID) {
-        let session = sessions.removeValue(forKey: tab)
-        let id = relaySessions.removeValue(forKey: tab)
-
-        session?.end()
-
-        // A session that is there and cannot be spoken to was told nothing by that:
-        // closing its tab ends it by its process. One that another Hangar shows, or
-        // that is gone, is left alone.
-        if let id, session?.relayed?.loss?.leavesASessionNobodyCanSpeakTo == true {
-            launcher.end(id)
-        }
+        sessions.removeValue(forKey: tab)?.end()
     }
 
-    func endNow(_ tab: WorkspaceTab.ID) {
-        guard let id = relaySessions[tab], let relayed = sessions[tab]?.relayed else {
-            return
-        }
-
-        // A session this tab has lost to another Hangar, or that is gone, is not
-        // this tab's to end.
-        guard relayed.loss == nil || relayed.loss?.leavesASessionNobodyCanSpeakTo == true else {
-            return
-        }
-
-        launcher.end(id)
+    func endNow(_ tab: WorkspaceTab.ID, session: SessionID) {
+        launcher.end(session)
     }
 
     func move(_ tab: WorkspaceTab.ID, to newTab: WorkspaceTab.ID) {
@@ -132,7 +103,6 @@ final class TerminalSessions: TerminalSessionManaging {
 
         session.move(to: newTab)
         sessions[newTab] = session
-        relaySessions[newTab] = relaySessions.removeValue(forKey: tab)
     }
 
     func reattach(_ tab: WorkspaceTab.ID) {

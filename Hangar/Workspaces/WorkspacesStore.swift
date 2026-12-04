@@ -233,8 +233,8 @@ final class WorkspacesStore {
         case .tabs(.rejoinSession(let tab, let session)):
             sessions.rejoin(tab, session: session, config: state.config)
 
-        case .tabs(.endSessionNow(let tab)):
-            sessions.endNow(tab)
+        case .tabs(.endSessionNow(let tab, let session)):
+            sessions.endNow(tab, session: session)
 
         case .tabs(.endSession(let tab)):
             sessions.end(tab)

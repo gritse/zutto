@@ -27,7 +27,8 @@ protocol SessionLaunching: AnyObject {
     /// Ends a session without speaking to it, shell included: its process is told
     /// to end. This is for a session nobody can tell otherwise: one that does not
     /// speak this app's protocol, and one that the app leaves behind for good when
-    /// it quits without keeping its layout. A session that is not there is left
-    /// alone, as is whatever else may be at its socket's path.
+    /// it quits without keeping its layout. Which of a window's sessions that is,
+    /// is decided by the reducer. A session that is not there is left alone, as is
+    /// whatever else may be at its socket's path.
     func end(_ session: SessionID)
 }

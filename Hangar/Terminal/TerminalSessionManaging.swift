@@ -25,10 +25,11 @@ protocol TerminalSessionManaging: AnyObject {
     /// Ends the tab's shell and releases its terminal.
     func end(_ tab: WorkspaceTab.ID)
 
-    /// Ends the session a tab on the relay runs in, at once and without waiting, as
-    /// the app does on its way out when nobody would find the session again. Nothing
-    /// happens for a tab that runs its own shell: that ends with the app.
-    func endNow(_ tab: WorkspaceTab.ID)
+    /// Ends a session a tab ran in by its process, at once and without speaking to
+    /// it, shell included: a session the tab cannot tell to end, or one the app
+    /// leaves for good. Which sessions those are is the reducer's to say. The tab's
+    /// terminal is not touched by this.
+    func endNow(_ tab: WorkspaceTab.ID, session: SessionID)
 
     /// Hands the tab's session to its new id, after the tab moved to another workspace.
     /// The shell keeps running and reports with the new id from now on. Nothing happens

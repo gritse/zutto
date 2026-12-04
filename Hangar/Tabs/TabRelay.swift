@@ -12,9 +12,10 @@
 /// read once, for each new tab. A tab that comes back from the last launch with its
 /// session is on the relay whatever the setting says by then.
 nonisolated struct TabRelay: Equatable, Sendable {
-    /// The session the tab runs in, once one was started for it. It is kept between
-    /// launches, which is how the tab finds its session again. Nil until then, and
-    /// for a tab whose session could not be started.
+    /// The session the tab runs in, once its terminal has said which one was started
+    /// for it, also when that one then could not be started. It is kept between
+    /// launches, which is how the tab finds its session again, and it names the
+    /// session in the effects that find it and end it. Nil until then.
     var session: SessionID?
 
     /// Where the tab is with its session and its terminal view: it is about to find
@@ -30,4 +31,29 @@ nonisolated struct TabRelay: Equatable, Sendable {
     /// How many views the tab's terminal has had. A fresh one counts on, which is what
     /// tells the window to read the tab's terminal again.
     var viewCount = 1
+
+    /// The session that closing the tab has to end by its process: one that is
+    /// there and that the tab cannot tell to end, because the two do not speak. Any
+    /// other session is told through the protocol, is another Hangar's by now, or is
+    /// gone, and `nil` says so.
+    var sessionOnlyItsProcessCanEnd: SessionID? {
+        guard case .lost(let loss) = phase, loss.leavesASessionNobodyCanSpeakTo else {
+            return nil
+        }
+
+        return session
+    }
+
+    /// The session that ends with the app when the app keeps no layout to find it
+    /// by: one the tab has, is finding again, or cannot speak to. A session that
+    /// another Hangar shows is that one's, and one that is gone is gone.
+    var sessionNobodyWouldFindAgain: SessionID? {
+        switch phase {
+        case .rejoining, .attached, .detached:
+            session
+
+        case .lost:
+            sessionOnlyItsProcessCanEnd
+        }
+    }
 }

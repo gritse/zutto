@@ -44,6 +44,10 @@ final class SessionProcessLauncher: SessionLaunching {
     /// How long a session has to say `hello` once it took a connection.
     private let helloTimeout: Duration
 
+    /// Which process each session is that this launcher connected to, to end it
+    /// should its socket's file be gone by then.
+    private var marks: [SessionID: SessionProcessMark] = [:]
+
     /// How long `hangar-session start` has to end. It takes a tenth of a second,
     /// and gives up by itself after five.
     private static let startTimeout = Duration.seconds(10)
@@ -103,7 +107,7 @@ final class SessionProcessLauncher: SessionLaunching {
         let path = sockets.path(of: session)
 
         do throws(SessionSocketError) {
-            let pid = try connect(client, to: path)
+            let pid = try connect(client, to: session)
 
             logger.notice("The session \(session.name, privacy: .public) of \(name, privacy: .public) was found, process \(pid)")
         } catch .noSession(let code) {
@@ -128,24 +132,18 @@ final class SessionProcessLauncher: SessionLaunching {
     }
 
     func end(_ session: SessionID) {
-        // Connecting again shows that a session listens there now, and which process
-        // it is: a process id that was noted earlier may be another program's by now.
-        guard let descriptor = try? SessionSocket.connect(to: sockets.path(of: session)) else {
+        // By the process this launcher connected to, when it still runs: that works
+        // also when the socket's file is gone, which a session that has a window
+        // does not notice. Otherwise by whoever listens on the socket now.
+        if let mark = marks.removeValue(forKey: session), SessionSocket.endSession(mark) {
+            logger.notice("The session \(session.name, privacy: .public) was told to end, process \(mark.pid)")
+
             return
         }
 
-        defer {
-            close(descriptor)
+        if let pid = SessionSocket.endSession(at: sockets.path(of: session)) {
+            logger.notice("The session \(session.name, privacy: .public) was told to end, process \(pid)")
         }
-
-        guard let peer = SessionSocket.peer(of: descriptor), peer.uid == getuid(), peer.pid > 1 else {
-            return
-        }
-
-        // What every version of a session takes to mean "end, shell included".
-        kill(peer.pid, SIGTERM)
-
-        logger.notice("The session \(session.name, privacy: .public) was told to end, process \(peer.pid)")
     }
 
     // MARK: Starting and connecting
@@ -194,23 +192,28 @@ final class SessionProcessLauncher: SessionLaunching {
         }
 
         do throws(SessionSocketError) {
-            return try connect(client, to: path)
+            return try connect(client, to: id)
         } catch {
             throw Self.launchError(for: error)
         }
     }
 
-    /// Connects to a session's socket, and hands the client the connection.
+    /// Connects to a session's socket, hands the client the connection, and notes
+    /// which process the session is.
     ///
     /// - Returns: The process id of the session at the other end, or zero when the
     ///   system does not say.
-    private func connect(_ client: SessionClient, to path: String) throws(SessionSocketError) -> pid_t {
-        let descriptor = try SessionSocket.connect(to: path)
-        let pid = SessionSocket.peer(of: descriptor)?.pid ?? 0
+    private func connect(_ client: SessionClient, to session: SessionID) throws(SessionSocketError) -> pid_t {
+        let descriptor = try SessionSocket.connect(to: sockets.path(of: session))
+        let mark = SessionSocket.mark(ofTheSessionOn: descriptor)
+        let pid = mark?.pid ?? 0
 
+        // The one way duplicating a descriptor fails here is that none is left.
         guard let transport = DescriptorTransport(socket: descriptor, log: Self.log(to: logger, of: pid)) else {
-            throw .failed(call: "fcntl", errno: errno)
+            throw .failed(call: "fcntl", errno: EMFILE)
         }
+
+        marks[session] = mark
 
         client.connect(transport, helloTimeout: helloTimeout)
 

@@ -149,11 +149,12 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
     case .appWillQuit:
         // A session outlives the app, and is found again through the layout. With no
-        // layout kept, nobody would find it: it ends with the app.
-        let unclaimed = state.layoutPhase.isSaving ? [] : state.allTabs.filter { $0.relay != nil }
+        // layout kept, nobody would find it: it ends with the app. That is decided
+        // by where the layout was before this, so a second notice that the app
+        // quits, which finds the saving over, ends nothing.
+        let unclaimed = state.layoutPhase.keepsNoLayout ? endSessionsNobodyWouldFindAgain(in: state) : []
 
-        return endLayout(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id)).map(WorkspacesEffect.layout)
-            + unclaimed.map { .tabs(.endSessionNow($0.id)) }
+        return endLayout(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id)).map(WorkspacesEffect.layout) + unclaimed
 
     case .layout(let action):
         let result = layoutReduce(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id), action: action)
@@ -589,5 +590,17 @@ private nonisolated func withdrawQuestionAboutWhatIsGone(in state: inout Workspa
 
 /// The effects that end the session of every tab in the given workspaces.
 private nonisolated func endSessions(of workspaces: [Workspace]) -> [WorkspacesEffect] {
-    workspaces.flatMap(\.tabs).map { .tabs(.endSession($0.id)) }
+    workspaces.flatMap(\.tabs).flatMap(endSession(of:)).map(WorkspacesEffect.tabs)
+}
+
+/// The effects that end, by its process, every session of the window that nobody
+/// would find again once the app is gone.
+private nonisolated func endSessionsNobodyWouldFindAgain(in state: WorkspacesState) -> [WorkspacesEffect] {
+    state.allTabs.compactMap { tab in
+        guard let session = tab.relay?.sessionNobodyWouldFindAgain else {
+            return nil
+        }
+
+        return .tabs(.endSessionNow(tab.id, session))
+    }
 }

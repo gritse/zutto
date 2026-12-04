@@ -334,13 +334,27 @@ nonisolated func receiveTabs(_ tabs: [WorkspaceTab], in workspace: inout Workspa
 
 /// Removes a tab and asks for its shell to end. The selection moves on if it was on that tab.
 private nonisolated func closeTab(_ id: WorkspaceTab.ID, in workspace: inout Workspace) -> [TabsEffect] {
-    guard workspace.tabs[id: id] != nil else {
+    guard let tab = workspace.tabs[id: id] else {
         return []
     }
 
     workspace.selectedTab = workspace.tabs.remove(id: id, selection: workspace.selectedTab)
 
-    return [.endSession(id)]
+    return endSession(of: tab)
+}
+
+/// The effects that end what a tab that is closed runs. Its shell is ended through
+/// the tab's terminal, which for a tab on the relay tells its session. A session the
+/// tab cannot speak to hears nothing of that, and is ended by its process as well.
+///
+/// No action does only this, so it is not private: the workspaces reducer ends the
+/// tabs of a workspace that closes with it.
+nonisolated func endSession(of tab: WorkspaceTab) -> [TabsEffect] {
+    guard let session = tab.relay?.sessionOnlyItsProcessCanEnd else {
+        return [.endSession(tab.id)]
+    }
+
+    return [.endSession(tab.id), .endSessionNow(tab.id, session)]
 }
 
 /// A shell that ends sooner than this after it started did not end because the person

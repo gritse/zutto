@@ -48,10 +48,14 @@ struct FakeTerminalSessionsTests {
         #expect(sessions.calls == [.rejoin(tabID(1, 1), session: session), .end(tabID(1, 1))])
     }
 
-    @Test func endingASessionAtOnceIsRecorded() {
-        sessions.endNow(tabID(1, 2))
+    @Test func endingASessionByItsProcessIsRecordedAndLeavesTheTabRunning() {
+        let session = SessionID(build: .debug, uuid: UUID())
 
-        #expect(sessions.calls == [.endNow(tabID(1, 2))])
+        sessions.start(tabID(1, 2), shell: .relayed, config: Config(), directory: nil)
+        sessions.endNow(tabID(1, 2), session: session)
+
+        #expect(sessions.calls.last == .endNow(tabID(1, 2), session: session))
+        #expect(sessions.running == [tabID(1, 2)])
     }
 
     @Test func movingATabWithoutASessionChangesNothing() {

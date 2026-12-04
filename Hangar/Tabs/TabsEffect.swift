@@ -15,9 +15,11 @@ nonisolated enum TabsEffect: Equatable, Sendable {
     /// `sessionLost` when the session is gone.
     case rejoinSession(WorkspaceTab.ID, SessionID)
 
-    /// End the session the tab runs in at once, without waiting for anything: the
-    /// app is quitting, and nobody would find the session again.
-    case endSessionNow(WorkspaceTab.ID)
+    /// End this session, which the tab ran in, by its process and without speaking
+    /// to it, shell included. It is for a session nobody can tell otherwise: one the
+    /// tab that closes cannot speak to, and one the app leaves for good when it quits
+    /// and keeps no layout to find it by.
+    case endSessionNow(WorkspaceTab.ID, SessionID)
 
     /// The tab moved to another workspace, under a new id. Its session keeps running and
     /// reports with the new id from now on; what was on its way for the old id is dropped.
