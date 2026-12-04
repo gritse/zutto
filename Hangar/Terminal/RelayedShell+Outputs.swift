@@ -35,12 +35,7 @@ extension RelayedShell {
             show("\r\n\(message)\r\n")
 
         case .shellExited(let code):
-            // What SwiftTerm's own view does when its shell ends: what only a running
-            // program keeps up is dropped.
-            terminal?.programStatusProcessExited()
-            terminal?.resetMousePointerShapes()
-            terminal?.endProgressReport()
-
+            dropWhatAProgramKeptUp()
             onExit(code)
 
         case .titleChanged(let title):
@@ -59,6 +54,15 @@ extension RelayedShell {
         case .detached:
             dropView()
         }
+    }
+
+    /// What SwiftTerm's own view does when its shell ends: what only a running program
+    /// keeps up in the view is dropped, its status, the pointer it chose and its
+    /// progress. It is done when the shell ended, and when the session went away with it.
+    func dropWhatAProgramKeptUp() {
+        terminal?.programStatusProcessExited()
+        terminal?.resetMousePointerShapes()
+        terminal?.endProgressReport()
     }
 
     /// Shows bytes in the view. A tab without a view shows nothing: the session keeps

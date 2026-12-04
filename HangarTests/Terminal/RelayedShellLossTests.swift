@@ -121,6 +121,48 @@ struct RelayedShellLossTests {
         #expect(!shell.isRunning)
     }
 
+    /// A full-screen program that went with the session took nothing back: its
+    /// screen, its colors and the mouse it read. The view is put right first, so the
+    /// line is read on the shell's screen, under what was there, and a click is sent
+    /// to nobody.
+    @Test func whatAFullScreenProgramSetIsTakenBackBeforeTheTabSaysWhatHappened() async {
+        session.emit(.appPrinted(bytes("shown before\r\n")))
+        session.emit(.appPrinted(bytes("\u{1B}[?1049h\u{1B}[?1002h\u{1B}[?1006h\u{1B}[41;1mthe editor's screen")))
+        session.emit(.alternateScreenChanged(true))
+
+        await waitUntil { shell.isShowingAlternateScreen }
+
+        #expect(terminal.terminalInputStateSnapshot()?.isAlternateBuffer == true)
+        #expect(terminal.terminalInputStateSnapshot()?.mouseMode != .off)
+
+        session.lose(.connectionLost)
+
+        await waitUntil { shell.loss != nil }
+
+        let screen = screen(of: terminal)
+
+        #expect(terminal.terminalInputStateSnapshot()?.isAlternateBuffer == false)
+        #expect(terminal.terminalInputStateSnapshot()?.mouseMode == .off)
+        #expect(screen.hasPrefix("shown before\n"))
+        #expect(screen.contains(SessionLoss.connectionLost.message))
+        #expect(!screen.contains("the editor's screen"))
+    }
+
+    /// At a prompt there is no screen to leave. Leaving one all the same would put
+    /// the cursor where nothing saved it, and the line over what the tab showed.
+    @Test func lineIsWrittenBelowWhatATabAtItsPromptShowed() async {
+        session.emit(.appPrinted(bytes("first\r\nsecond\r\nprompt % ")))
+        session.lose(.connectionLost)
+
+        await waitUntil { shell.loss != nil }
+
+        let lines = screen(of: terminal)
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+
+        #expect(Array(lines.prefix(4)) == ["first", "second", "prompt %", SessionLoss.connectionLost.message])
+    }
+
     @Test func tabWithoutAStatusReportsNoneWhenItsSessionWentAway() async {
         var reports = 0
         var exits = 0
