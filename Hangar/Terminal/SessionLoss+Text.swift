@@ -36,11 +36,16 @@ extension SessionLoss {
         }
     }
 
-    /// Why no session process could be started, as the end of the sentence that says so.
+    /// Why no session could be started, as the end of the sentence that says so. What
+    /// the session's program said itself is in the log, and not here: it is not
+    /// worded for the person.
     private static func reason(of error: SessionLaunchError) -> String {
         switch error {
         case .missingExecutable:
             String(localized: "The program hangar-session is missing from the app.")
+
+        case .pathTooLong:
+            String(localized: "Its socket's path is too long.")
 
         case .pipes(let code):
             String(localized: "No pipe could be made (\(String(cString: strerror(code)))).")
@@ -48,6 +53,15 @@ extension SessionLoss {
         // The system's own words, in the person's language already.
         case .spawn(let reason):
             reason
+
+        case .startFailed(let status, _):
+            String(localized: "The session's program ended with status \(status).")
+
+        case .timedOut:
+            String(localized: "The session's program did not answer in time.")
+
+        case .unreachable(let code):
+            String(localized: "The session could not be reached (\(String(cString: strerror(code)))).")
         }
     }
 }

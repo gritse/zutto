@@ -28,8 +28,16 @@ final class SessionSandbox {
         let socket: String
     }
 
+    /// Where the sockets of sessions are, as the app has it.
+    static let places = SessionSockets()
+
     /// The folder the tests' sockets are in.
-    static let folder = userTemporaryFolder + "hangar-tests"
+    static let folder = places.base + SessionBuild.tests.folder
+
+    /// A launcher as the app has one, with the bundle's tool, whose sessions go
+    /// into the tests' folder. What it starts is ended afterwards when the test
+    /// starts it through `launch(for:)` here, or says so with `note(_:)`.
+    let launcher: SessionProcessLauncher
 
     /// Where `hangar-session` is: inside the app the tests run in.
     let tool: String
@@ -47,7 +55,10 @@ final class SessionSandbox {
     private static let endTimeout = Duration.seconds(5)
 
     private init() throws {
-        tool = try #require(Bundle.main.url(forAuxiliaryExecutable: Self.sessionProgram)).path
+        let program = try #require(Bundle.main.url(forAuxiliaryExecutable: Self.sessionProgram))
+
+        tool = program.path
+        launcher = SessionProcessLauncher(executable: program, sockets: Self.places, build: .tests)
     }
 
     /// Runs a test that starts sessions, and ends them afterwards.
@@ -123,6 +134,27 @@ final class SessionSandbox {
         try #require(DescriptorTransport(socket: try connect(to: socket)))
     }
 
+    /// Has the sandbox's launcher start a session for a tab, as the app does, and
+    /// keeps the session to be ended afterwards.
+    func launch(for tab: WorkspaceTab.ID) -> LaunchedSession {
+        let launched = launcher.launch(for: tab)
+
+        note(launched.id)
+
+        return launched
+    }
+
+    /// Keeps a session to be ended afterwards, and its socket to be removed. Its
+    /// process is found then, through the socket.
+    func note(_ session: SessionID) {
+        sockets.append(Self.places.path(of: session))
+    }
+
+    /// The path of the socket of a session of the tests' own.
+    func socket(of session: SessionID) -> String {
+        Self.places.path(of: session)
+    }
+
     /// Keeps a shell's process to be ended afterwards, should its session not end it.
     ///
     /// - Parameter program: The name of the program that stands for the shell.
@@ -140,6 +172,20 @@ final class SessionSandbox {
     /// Kills what the test started and is still there, waits until it is gone, and
     /// removes the sockets.
     private func cleanUp() async {
+        // Whatever still listens on a socket of this test's, which a launcher
+        // started without saying which process it is.
+        for socket in sockets {
+            guard let descriptor = try? SessionSocket.connect(to: socket) else {
+                continue
+            }
+
+            if let peer = SessionSocket.peer(of: descriptor) {
+                processes[peer.pid] = Self.sessionProgram
+            }
+
+            close(descriptor)
+        }
+
         for (pid, program) in processes where Self.isRunning(pid, program: program) {
             kill(pid, SIGKILL)
         }
@@ -221,18 +267,5 @@ final class SessionSandbox {
         }
 
         return String(cString: path)
-    }
-
-    /// The user's temporary folder as the system names it, with its last slash. Not
-    /// read from the environment, which a shell the tests are started from may have
-    /// changed, and not resolved, which would make it longer.
-    private static var userTemporaryFolder: String {
-        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-
-        guard confstr(_CS_DARWIN_USER_TEMP_DIR, &buffer, buffer.count) > 0 else {
-            return NSTemporaryDirectory()
-        }
-
-        return String(cString: buffer)
     }
 }

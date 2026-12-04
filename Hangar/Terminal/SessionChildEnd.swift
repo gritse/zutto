@@ -3,7 +3,7 @@
 //  Hangar
 //
 
-/// How a session process ended.
+/// How a program that carried the session protocol ended.
 nonisolated enum SessionChildEnd: Equatable, Sendable {
     /// It exited, with this status.
     case exited(Int32)

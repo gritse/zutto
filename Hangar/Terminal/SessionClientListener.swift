@@ -38,9 +38,6 @@ actor SessionClientListener {
     private var reader = WireFrameReader()
     private var decoder: SessionEventDecoder
 
-    /// Whether the session said `hello`: a session was there to speak to.
-    private var hasSessionHello = false
-
     init(
         transport: any WireTransport,
         hello: WireHello,
@@ -81,7 +78,7 @@ actor SessionClientListener {
             _ = state.connectionEnded(with: loss)
 
         case .silent(let insideAFrame):
-            let loss = hasSessionHello ? SessionLoss.sessionEnded : .unreachable
+            let loss = state.hasSessionHello ? SessionLoss.sessionEnded : .unreachable
 
             logSilentEnd(insideAFrame: insideAFrame, loss: state.connectionEnded(with: loss))
         }
@@ -178,7 +175,7 @@ actor SessionClientListener {
     /// - Returns: `nil` when the two have a version in common, and the loss when
     ///   they have none.
     private func greet(_ session: WireHello) -> SessionLoss? {
-        hasSessionHello = true
+        state.sessionSaidHello()
 
         guard let agreement = hello.agreement(with: session) else {
             Self.logger.error(

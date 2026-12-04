@@ -6,7 +6,8 @@
 import Synchronization
 
 /// What a session's client and the listener that reads for it both know about their
-/// connection, which is in one of three phases: open, let go of by the window, or lost.
+/// connection, which is in one of three phases: open, let go of by the window, or lost,
+/// and whether the session said `hello` on it.
 ///
 /// ```
 /// open ──► letGo        the window let go: no end of the connection is a loss
@@ -32,6 +33,20 @@ nonisolated final class SessionConnectionState: Sendable {
     }
 
     private let current = Mutex(Phase.open(nil))
+
+    /// Whether the session said `hello`.
+    private let greeted = Mutex(false)
+
+    /// Whether the session said `hello`: a session was there to speak to. It stays
+    /// so whatever became of the connection afterwards.
+    var hasSessionHello: Bool {
+        greeted.withLock { $0 }
+    }
+
+    /// The session said `hello`.
+    func sessionSaidHello() {
+        greeted.withLock { $0 = true }
+    }
 
     var phase: Phase {
         current.withLock { $0 }

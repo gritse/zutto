@@ -4,13 +4,15 @@
 //
 
 import AppKit
+import Foundation
 import SwiftTerm
 import Testing
 @testable import Hangar
 
 /// What the window's sessions do for a tab on the relay: ask for a session of its
-/// own, once, and open the tab also when none could be started. The launcher is a
-/// fake, so no process is started, and no shell.
+/// own, once, open the tab also when none could be started, find a tab's session
+/// again after a launch, and end a session that cannot be told to end. The launcher is
+/// a fake, so no process is started, and no shell.
 @MainActor
 struct TerminalSessionsTests {
     private let launcher = FakeSessionLauncher()
@@ -95,7 +97,6 @@ struct TerminalSessionsTests {
         await waitUntil { text(of: sessions.terminal(for: tab)).contains("could not be started") }
 
         #expect(launcher.launched == [tab])
-        #expect(launcher.sessions.isEmpty)
         #expect(sessions.terminal(for: tab) is RelayedTerminalView)
         #expect(text(of: sessions.terminal(for: tab)).contains("could not be started: it is not a program"))
         #expect(sessions.runningProcess(in: tab) == nil)
@@ -113,5 +114,197 @@ struct TerminalSessionsTests {
 
         #expect(session.calls.suffix(2) == [.terminate, .close])
         #expect(sessions.terminal(for: tab) == nil)
+    }
+
+    // MARK: The session a tab runs in
+
+    /// Everything the sessions reported, with the tab it was about.
+    private final class Reported {
+        var events: [(tab: WorkspaceTab.ID, event: TerminalEvent)] = []
+    }
+
+    private func report(into reported: Reported) {
+        sessions.onEvent = { tab, event in
+            reported.events.append((tab, event))
+        }
+    }
+
+    /// The tab is told which session it runs in, to keep it between launches, before
+    /// anything else is reported for it.
+    @Test func tabOnTheRelayIsToldWhichSessionItRunsIn() throws {
+        let reported = Reported()
+
+        report(into: reported)
+        sessions.start(tab, shell: .relayed, config: Config(), directory: nil)
+
+        let id = try #require(launcher.started[tab])
+
+        #expect(reported.events.map(\.event) == [.sessionStarted(id)])
+        #expect(reported.events.map(\.tab) == [tab])
+    }
+
+    @Test func tabWhoseViewRunsItsShellIsToldOfNoSession() {
+        let reported = Reported()
+
+        report(into: reported)
+        sessions.start(tab, shell: .direct, config: Config(), directory: "/tmp")
+        sessions.end(tab)
+
+        #expect(reported.events.isEmpty)
+    }
+
+    // MARK: Finding a session again
+
+    private static let saved = SessionID(build: .debug, uuid: UUID())
+
+    /// The tab connects to the session it ran in, has no view yet, and asks the
+    /// session for one paint. No shell is started: one runs there.
+    @Test func tabThatComesBackFindsItsSessionAndAsksForItsFirstView() throws {
+        sessions.rejoin(tab, session: Self.saved, config: Config())
+
+        let session = try #require(launcher.sessions[tab])
+
+        #expect(launcher.calls == [.rejoin(Self.saved, tab)])
+        #expect(sessions.terminal(for: tab) == nil)
+        #expect(session.calls.last == .attach)
+        #expect(session.calls.count == 2)
+        #expect(!session.calls.contains { if case .start = $0 { true } else { false } })
+    }
+
+    @Test func tabThatHasASessionIsNotConnectedASecondTime() {
+        sessions.rejoin(tab, session: Self.saved, config: Config())
+        sessions.rejoin(tab, session: Self.saved, config: Config())
+        sessions.start(tab, shell: .relayed, config: Config(), directory: nil)
+
+        #expect(launcher.calls == [.rejoin(Self.saved, tab)])
+    }
+
+    /// The session paints the tab: the tab has its view, and reports it with what
+    /// the paint says.
+    @Test func tabThatFoundItsSessionReportsItsViewOnceItWasPainted() async throws {
+        let reported = Reported()
+        var paint = RelayPaint.sample
+
+        paint.title = "kept"
+        report(into: reported)
+        sessions.rejoin(tab, session: Self.saved, config: Config())
+        try #require(launcher.sessions[tab]).emit(.painted(paint))
+
+        await waitUntil { !reported.events.isEmpty }
+
+        #expect(reported.events.map(\.event) == [.attached(title: "kept", status: ProgramStatus(paint.programStatus))])
+        #expect(sessions.terminal(for: tab) is RelayedTerminalView)
+    }
+
+    /// The session is gone: the tab reports that, and shows nothing, because what
+    /// follows is decided where its state is.
+    @Test func tabWhoseSessionIsGoneReportsItAndHasNoView() async {
+        let reported = Reported()
+
+        launcher.gone = [Self.saved]
+        report(into: reported)
+        sessions.rejoin(tab, session: Self.saved, config: Config())
+
+        await waitUntil { !reported.events.isEmpty }
+
+        #expect(reported.events.map(\.event) == [.sessionLost(.unreachable)])
+        #expect(sessions.terminal(for: tab) == nil)
+
+        // What the state then asks for: the session that is gone is let go of, and
+        // the tab gets a new one, under the same id.
+        sessions.end(tab)
+        sessions.start(tab, shell: .relayed, config: Config(), directory: nil)
+
+        #expect(launcher.calls == [.rejoin(Self.saved, tab), .launch(tab)])
+    }
+
+    // MARK: Ending a session that cannot be told to end
+
+    /// The tab's session goes away, for this reason, and the tab has reported it:
+    /// by then the tab's shell knows that it is lost.
+    private func loseSession(to loss: SessionLoss) async throws {
+        let reported = Reported()
+
+        report(into: reported)
+        try #require(launcher.sessions[tab]).lose(loss)
+
+        await waitUntil { reported.events.contains { $0.event == .sessionLost(loss) } }
+    }
+
+    /// Closing a tab ends its shell through its session. A session that cannot be
+    /// spoken to is told nothing by that, and is ended by its process.
+    @Test(arguments: [SessionLoss.otherVersion, .protocolError])
+    func closingATabWhoseSessionCannotBeSpokenToEndsTheSessionByItsProcess(loss: SessionLoss) async throws {
+        sessions.rejoin(tab, session: Self.saved, config: Config())
+
+        try await loseSession(to: loss)
+
+        sessions.end(tab)
+
+        #expect(launcher.calls == [.rejoin(Self.saved, tab), .end(Self.saved)])
+    }
+
+    /// A session that another Hangar shows is that one's, and a session that is gone
+    /// is gone: closing the tab ends neither. A session the tab speaks to is ended
+    /// through the protocol.
+    @Test(arguments: [SessionLoss.replaced, .sessionEnded, .unreachable, nil])
+    func closingAnyOtherTabLeavesTheSessionsProcessAlone(loss: SessionLoss?) async throws {
+        sessions.rejoin(tab, session: Self.saved, config: Config())
+
+        if let loss {
+            try await loseSession(to: loss)
+        }
+
+        sessions.end(tab)
+
+        #expect(launcher.calls == [.rejoin(Self.saved, tab)])
+    }
+
+    /// The app quits and keeps no layout: nobody would find the session again, so
+    /// it is ended at once, by its process. The tab's own teardown is the app's exit.
+    @Test func endingASessionAtOnceEndsItByItsProcess() throws {
+        sessions.start(tab, shell: .relayed, config: Config(), directory: nil)
+
+        let id = try #require(launcher.started[tab])
+        let session = try #require(launcher.sessions[tab])
+        let told = session.calls.count
+
+        sessions.endNow(tab)
+
+        #expect(launcher.calls == [.launch(tab), .end(id)])
+        #expect(session.calls.count == told)
+        #expect(sessions.terminal(for: tab) != nil)
+    }
+
+    @Test func endingAtOnceLeavesASessionThatAnotherHangarShows() async throws {
+        sessions.rejoin(tab, session: Self.saved, config: Config())
+
+        try await loseSession(to: .replaced)
+
+        sessions.endNow(tab)
+
+        #expect(launcher.calls == [.rejoin(Self.saved, tab)])
+    }
+
+    @Test func endingAtOnceDoesNothingForATabThatRunsItsOwnShell() {
+        sessions.start(tab, shell: .direct, config: Config(), directory: "/tmp")
+        sessions.endNow(tab)
+        sessions.end(tab)
+
+        #expect(launcher.calls.isEmpty)
+    }
+
+    /// A tab that moves to another workspace takes its session along, under its
+    /// new id.
+    @Test func movedTabKeepsTheSessionItRunsIn() throws {
+        sessions.start(tab, shell: .relayed, config: Config(), directory: nil)
+
+        let id = try #require(launcher.started[tab])
+
+        sessions.move(tab, to: tabID(2, 1))
+        sessions.endNow(tabID(2, 1))
+        sessions.endNow(tab)
+
+        #expect(launcher.calls == [.launch(tab), .end(id)])
     }
 }

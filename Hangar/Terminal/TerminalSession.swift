@@ -13,7 +13,8 @@ import SwiftTerm
 /// view runs it itself, or a session holds it, which the window speaks the session
 /// protocol to, and its output passes a headless terminal on the way to the view. Which
 /// it is, is not read from the settings here: a tab on the relay is handed its session
-/// side. What differs between the two is behind `TabShell`.
+/// side. What differs between the two is behind `TabShell`. A session outlives the app,
+/// so a tab on the relay can also be one that finds its shell running.
 ///
 /// What the shell and the terminal tell is in `TerminalSession+Reports.swift`, what is
 /// asked of the running shell in `TerminalSession+Shell.swift`, and what is done to the
@@ -65,17 +66,36 @@ final class TerminalSession {
     ///
     /// - Parameter session: The session side of a tab on the relay. Without one, the
     ///   tab's terminal view runs the shell itself.
-    init(tab: WorkspaceTab.ID, config: Config, session: (any ShellRelaying)? = nil) {
-        self.tab = tab
-        self.config = config
-
-        if let session {
-            backing = .relayed(RelayedShell(terminal: RelayedTerminalView(frame: .zero), session: session))
-        } else {
+    convenience init(tab: WorkspaceTab.ID, config: Config, session: (any ShellRelaying)? = nil) {
+        guard let session else {
             let terminal = HangarTerminalView(frame: .zero)
 
-            backing = .direct(DirectShell(terminal: terminal), terminal)
+            self.init(tab: tab, config: config, backing: .direct(DirectShell(terminal: terminal), terminal))
+
+            return
         }
+
+        let shell = RelayedShell(terminal: RelayedTerminalView(frame: .zero), session: session)
+
+        self.init(tab: tab, config: config, backing: .relayed(shell))
+    }
+
+    /// The session of a tab that finds the session it ran in again, after a launch.
+    /// Its shell runs there already, so `start(in:)` is not called for it: nothing
+    /// is known of when that shell started, and no first prompt is waited for. It has
+    /// no view until its session has painted one, which `reattach()` asks for.
+    ///
+    /// - Parameter session: The session side of the session the tab ran in.
+    convenience init(tab: WorkspaceTab.ID, config: Config, rejoining session: any ShellRelaying) {
+        self.init(tab: tab, config: config, backing: .relayed(RelayedShell(terminal: nil, session: session)))
+    }
+
+    private init(tab: WorkspaceTab.ID, config: Config, backing: Backing) {
+        self.tab = tab
+        self.config = config
+        self.backing = backing
+
+        relayed?.comparesRepaints = config.comparesRepaints
 
         if let terminal {
             prepare(terminal)
@@ -116,6 +136,7 @@ final class TerminalSession {
     func apply(_ config: Config) {
         self.config = config
         terminal?.config = config
+        relayed?.comparesRepaints = config.comparesRepaints
     }
 
     /// A key that types something was pressed in the terminal.

@@ -5,9 +5,9 @@
 
 import Darwin
 
-/// The two pipes between the app and a session process: one becomes the process's
-/// standard input, the other its standard output, and the app keeps the other end of
-/// each.
+/// The two pipes between the app and a program that carries the session protocol:
+/// one becomes the program's standard input, the other its standard output, and the
+/// app keeps the other end of each.
 ///
 /// ```
 /// app ── toChild ──► childInput ── hangar-session

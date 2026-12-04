@@ -8,276 +8,299 @@ import Foundation
 import Testing
 @testable import Hangar
 
-/// The whole way a tab on the relay takes, with the real `hangar-session` from the
-/// app the tests run in: the launcher starts the process, the client speaks the
-/// session protocol to it over its standard input and output, and the test is the
-/// window.
+/// The whole way a tab on the relay takes, with the real `hangar-session` from the app
+/// the tests run in: the launcher has a session started that is nobody's child,
+/// connects to its socket, finds it again as a launch of the app would, and ends one
+/// that cannot be told to end. The test is the window.
 ///
-/// No shell is started, with one exception: one test has the process run `/bin/pwd`
-/// where a shell would be, to see that the program starts another on a pty.
+/// A session outlives the test that started it, so every test that starts one runs
+/// inside `SessionSandbox.run`, with the sandbox's launcher, whose sessions are in the
+/// tests' own folder.
 ///
-/// The tests run one after the other: each starts a process.
+/// No shell is started. Where a test needs a program that stays, it is `/bin/cat`.
+///
+/// The tests run one after the other: each starts processes.
 @Suite(.serialized)
 @MainActor
 struct SessionProcessLauncherTests {
-    private let launcher = SessionProcessLauncher()
+    private let tab = tabID(1, 1)
 
     private func bytes(_ text: String) -> [UInt8] {
         Array(text.utf8)
     }
 
-    /// A session process, and a client that speaks to it as a tab's does.
-    private struct Started {
-        let client: SessionClient
-        let pid: pid_t
-        let ended: Task<SessionChildEnd, Never>
+    /// Has the session run `/bin/cat` where a shell would be, and waits until the
+    /// window knows its process.
+    private func startCat(through session: any ShellRelaying, in sandbox: SessionSandbox) async throws -> pid_t {
+        session.resize(to: .sample)
+        session.start(executable: "/bin/cat", environment: ["LANG=en_US.UTF-8"], name: "cat", directory: "/")
+
+        await waitUntil(timeout: .seconds(20)) { (session.processes?.shell ?? 0) > 0 }
+
+        let shell = try #require(session.processes?.shell)
+
+        sandbox.note(shell: shell, running: "cat")
+
+        return shell
     }
 
-    /// - Parameter hello: What the client says of itself.
-    private func start(hello: WireHello = .current) throws -> Started {
-        let child = try launcher.start(["stdio"], for: "a test")
+    private func isGone(_ path: String) async -> Bool {
+        await waitUntil(timeout: .seconds(20)) { !FileManager.default.fileExists(atPath: path) }
 
-        return Started(
-            client: SessionClient(transport: launcher.transport(to: child), hello: hello),
-            pid: child.pid,
-            ended: child.ended
-        )
+        return !FileManager.default.fileExists(atPath: path)
     }
 
-    // MARK: A process that serves
+    // MARK: Starting
 
-    /// What the window shows goes to the process, through its headless terminal, and
-    /// what that terminal learned comes back: the two speak the protocol.
-    @Test func sessionInAProcessOfItsOwnAnswersThroughTheProtocol() async throws {
-        let child = try start()
-        let seen = SeenOutputs(child.client)
+    /// `launch` returns at once, before any session is there, and what the tab tells
+    /// its session side meanwhile reaches the session once it is: in order, and
+    /// answered through the protocol. The session's socket is in the build's folder,
+    /// named by the id the tab is handed. Letting go of a session without a shell
+    /// ends it.
+    @Test func launchedSessionTakesWhatWasToldBeforeItWasThere() async throws {
+        try await SessionSandbox.run { sandbox in
+            let launched = sandbox.launch(for: tab)
+            let socket = sandbox.socket(of: launched.id)
+            let seen = SeenOutputs(launched.session)
 
-        child.client.resize(to: .sample)
-        child.client.show(bytes("\u{1B}]2;from the process\u{07}"))
+            #expect(launched.id.build == .tests)
+            #expect(socket.hasPrefix(SessionSandbox.folder + "/"))
 
-        await waitUntil(timeout: .seconds(20)) { seen.outputs.count == 2 }
+            launched.session.resize(to: .sample)
+            launched.session.show(bytes("\u{1B}]2;told early\u{07}"))
 
-        #expect(child.pid > 0)
-        #expect(seen.outputs == [
-            .appPrinted(bytes("\u{1B}]2;from the process\u{07}")),
-            .titleChanged("from the process"),
-        ])
-        #expect(child.client.loss == nil)
+            await waitUntil(timeout: .seconds(20)) { seen.outputs.count == 2 }
 
-        child.client.close()
+            #expect(seen.outputs == [.appPrinted(bytes("\u{1B}]2;told early\u{07}")), .titleChanged("told early")])
+            #expect(launched.session.loss == nil)
+            #expect(SocketByHand.isSocket(at: socket))
 
-        #expect(await child.ended.value == .exited(EXIT_SUCCESS))
-        #expect(child.client.loss == nil)
-    }
+            launched.session.close()
 
-    /// The window lets go without having asked for anything, as a tab that is
-    /// closed at once does.
-    @Test func processOfAWindowThatLetsGoExitsWithSuccess() async throws {
-        let child = try start()
-
-        child.client.close()
-
-        #expect(await child.ended.value == .exited(EXIT_SUCCESS))
-    }
-
-    /// A client that is dropped closes the app's ends of the pipes, which is all
-    /// that happens when the app quits or crashes: the process ends by itself.
-    @Test func processOfAClientThatIsDroppedExitsWithSuccess() async throws {
-        var child: Started? = try start()
-        let ended = try #require(child?.ended)
-
-        child = nil
-
-        #expect(await ended.value == .exited(EXIT_SUCCESS))
-    }
-
-    // MARK: A process that goes away
-
-    /// The process is killed, as by a crash: the tab's session is lost, and what the
-    /// tab still asks of it neither does anything nor ends the app with SIGPIPE.
-    @Test func processThatIsKilledIsALossAndWritingToItEndsNothing() async throws {
-        let child = try start()
-        let seen = SeenOutputs(child.client)
-
-        child.client.show(bytes("\u{1B}]2;alive\u{07}"))
-
-        await waitUntil(timeout: .seconds(20)) { seen.outputs.count == 2 }
-
-        kill(child.pid, SIGKILL)
-
-        #expect(await child.ended.value == .signalled(SIGKILL))
-
-        await waitUntil { seen.hasEnded }
-
-        #expect(seen.hasEnded)
-        #expect(child.client.loss == .sessionEnded)
-        #expect(!child.client.isRunning)
-
-        for _ in 0..<50 {
-            child.client.write(bytes("typed into nothing")[...])
+            #expect(await isGone(socket))
         }
-
-        try await Task.sleep(for: .milliseconds(200))
-
-        child.client.terminate()
-
-        #expect(child.client.loss == .sessionEnded)
-
-        child.client.close()
     }
 
-    /// SIGTERM ends the process in its own way: it ends its shell, closes the
-    /// connection and exits with the status of a program ended by that signal.
-    @Test func processThatIsToldToTerminateExitsWithTheSignalsStatus() async throws {
-        let child = try start()
-        let seen = SeenOutputs(child.client)
+    /// Each tab gets a session of its own, on a socket of its own.
+    @Test func eachLaunchStartsASessionOfItsOwn() async throws {
+        try await SessionSandbox.run { sandbox in
+            let first = sandbox.launch(for: tab)
+            let second = sandbox.launch(for: tabID(1, 2))
 
-        child.client.show(bytes("\u{1B}]2;alive\u{07}"))
+            #expect(first.id != second.id)
 
-        await waitUntil(timeout: .seconds(20)) { seen.outputs.count == 2 }
+            await waitUntil(timeout: .seconds(20)) {
+                SocketByHand.isSocket(at: sandbox.socket(of: first.id)) && SocketByHand.isSocket(at: sandbox.socket(of: second.id))
+            }
 
-        kill(child.pid, SIGTERM)
+            first.session.close()
+            second.session.close()
 
-        #expect(await child.ended.value == .exited(128 + SIGTERM))
-
-        await waitUntil { seen.hasEnded }
-
-        #expect(child.client.loss == .sessionEnded)
-
-        child.client.close()
-    }
-
-    // MARK: Its last words
-
-    /// The process does not exit before what it said last has left, also when its
-    /// window is slow to read. The test is the window, by hand: it has the process
-    /// show more than a pipe holds and reads none of it, sends what cannot be read,
-    /// and only then reads. The reason the process ended the connection with is the
-    /// last thing it wrote, behind everything the pipe had no room for. A process
-    /// that exited once its server was done would have taken that with it.
-    @Test func whatTheProcessSaysLastIsReadAlsoByAWindowThatReadsLate() async throws {
-        let child = try launcher.start(["stdio"], for: "a test")
-        let shown = Array(repeating: UInt8(ascii: "x"), count: 300 << 10)
-        var frames = WindowRequest.hello(.current).frames + WindowRequest.show(shown).frames
-
-        defer {
-            close(child.reading)
-            close(child.writing)
+            #expect(await isGone(sandbox.socket(of: first.id)))
+            #expect(await isGone(sandbox.socket(of: second.id)))
         }
-
-        DescriptorFlags.setNoSigPipe(child.writing)
-        DescriptorPipes.write(WireFrame.encoded(frames), to: child.writing)
-
-        // The process has shown it and started to write it back once more waits in
-        // the pipe than its hello: only then is what follows read after it, and
-        // answered behind it.
-        await waitUntil(timeout: .seconds(20)) { DescriptorPipes.bytesWaiting(on: child.reading) > 4096 }
-
-        #expect(DescriptorPipes.bytesWaiting(on: child.reading) > 4096)
-
-        // A second hello is what cannot be read here.
-        frames = WindowRequest.hello(.current).frames
-        DescriptorPipes.write(WireFrame.encoded(frames), to: child.writing)
-
-        // The process is given a moment to exit too early, which it must not.
-        try await Task.sleep(for: .milliseconds(500))
-
-        let (arrived, ended) = await DescriptorPipes.readToEnd(of: child.reading)
-        var reader = WireFrameReader()
-        let events = try reader.read(arrived).events(emulator: EmulatorIdentity.current)
-
-        #expect(ended)
-        #expect(reader.isBetweenFrames)
-        #expect(events.first == .hello(.current))
-        #expect(events.contains(.output(.appPrinted(shown))))
-        #expect(events.last == .closed(WireClose(.helloRepeated)))
-        #expect(await child.ended.value == .exited(EXIT_SUCCESS))
     }
 
-    /// A window of a version the process does not speak, as after an update of the
-    /// app: the process says so with its end and exits, and what it said arrives.
-    @Test func windowOfAnotherVersionIsToldSoBeforeTheProcessEnds() async throws {
-        let child = try launcher.start(["stdio"], for: "a test")
-        let transport = launcher.transport(to: child)
-        let window = WirePeer(transport)
-        let newer = WireHello(version: 9, minVersion: 9, features: [], emulator: EmulatorIdentity.current)
+    /// The tab closed while its session was being started: the session finds that
+    /// it has no window and no shell, and ends by itself.
+    @Test func sessionOfATabThatClosedMeanwhileEndsByItself() async throws {
+        try await SessionSandbox.run { sandbox in
+            let launched = sandbox.launch(for: tab)
+            let socket = sandbox.socket(of: launched.id)
 
-        window.send(.hello(newer))
+            launched.session.close()
 
-        #expect(await child.ended.value == .exited(EXIT_SUCCESS))
+            await waitUntil(timeout: .seconds(20)) { SocketByHand.isSocket(at: socket) }
 
-        await waitUntil { window.hasEnded }
-
-        #expect(try window.events() == [.hello(.current), .closed(.versionMismatch(session: .current, window: newer))])
-
-        transport.close()
+            #expect(await isGone(socket))
+        }
     }
 
-    /// The same through a tab's client: the session is lost as one of another
-    /// version, which is what the tab then says.
-    @Test func sessionThatDoesNotSpeakTheWindowsVersionIsLostAsOneOfAnotherVersion() async throws {
-        let newer = WireHello(version: 9, minVersion: 9, features: [], emulator: EmulatorIdentity.current)
-        let child = try start(hello: newer)
-        let seen = SeenOutputs(child.client)
+    // MARK: No session
+
+    /// Why no session could be started is what the session side is lost for.
+    private func lossOfALaunch(with launcher: SessionProcessLauncher) async -> SessionLoss? {
+        let launched = launcher.launch(for: tab)
+        let seen = SeenOutputs(launched.session)
 
         await waitUntil(timeout: .seconds(20)) { seen.hasEnded }
 
-        #expect(seen.outputs.isEmpty)
-        #expect(child.client.loss == .otherVersion)
-        #expect(await child.ended.value == .exited(EXIT_SUCCESS))
+        return launched.session.loss
     }
 
-    // MARK: A program on a pty
+    @Test func launcherWithoutTheProgramSaysThatItIsMissing() async {
+        let launcher = SessionProcessLauncher(executable: nil, build: .tests)
 
-    /// The process starts what it is told to on a pty, where it is told to, and says
-    /// what it printed and how it ended. `/bin/pwd` stands for the shell: it prints
-    /// where it is and exits.
-    @Test func processStartsAProgramOnAPtyWhereItIsTold() async throws {
-        let folder = try TemporaryFolder()
-        let child = try start()
-        let seen = SeenOutputs(child.client)
-
-        child.client.resize(to: .sample)
-        child.client.start(executable: "/bin/pwd", environment: ["LANG=en_US.UTF-8"], name: "pwd", directory: folder.url.path)
-
-        await waitUntil(timeout: .seconds(30)) { seen.outputs.contains(.shellExited(code: 0)) }
-
-        #expect(seen.outputs.last == .shellExited(code: 0))
-        #expect(seen.printed.contains(folder.url.lastPathComponent))
-        #expect(seen.printed.hasSuffix("\r\n"))
-
-        child.client.close()
-
-        #expect(await child.ended.value == .exited(EXIT_SUCCESS))
+        #expect(await lossOfALaunch(with: launcher) == .couldNotStart(.missingExecutable))
     }
 
-    // MARK: No process
-
-    @Test func launcherWithoutTheProgramSaysThatItIsMissing() {
-        let launcher = SessionProcessLauncher(executable: nil)
-
-        #expect(throws: SessionLaunchError.missingExecutable) {
-            try launcher.start(["stdio"], for: "a test")
-        }
-    }
-
-    /// A program that is not there cannot be started, and no descriptor of the pipes
-    /// that were made for it stays open.
-    @Test func programThatIsNotThereCannotBeStarted() {
+    @Test func programThatIsNotThereCannotBeStarted() async {
         let nowhere = URL(fileURLWithPath: "/nonexistent/hangar-session")
-        let launcher = SessionProcessLauncher(executable: nowhere)
+        let launcher = SessionProcessLauncher(executable: nowhere, build: .tests)
 
-        do throws(SessionLaunchError) {
-            _ = try launcher.start(["stdio"], for: "a test")
+        guard case .couldNotStart(.spawn(let reason)) = await lossOfALaunch(with: launcher) else {
+            Issue.record("The failure was to be one of starting")
+            return
+        }
 
-            Issue.record("A program that is not there was started")
-        } catch {
-            guard case .spawn(let reason) = error else {
-                Issue.record("The failure was to be one of starting, but was \(error)")
+        #expect(!reason.isEmpty)
+    }
+
+    /// A program that ends without having started a session is said with its status.
+    @Test func programThatFailsIsSaidWithItsStatus() async {
+        let launcher = SessionProcessLauncher(executable: URL(fileURLWithPath: "/usr/bin/false"), build: .tests)
+
+        #expect(await lossOfALaunch(with: launcher) == .couldNotStart(.startFailed(status: 1, message: "")))
+    }
+
+    /// A temporary folder so deep that the socket's path does not fit an address:
+    /// nothing is started, and the tab is told why.
+    @Test func socketWhosePathDoesNotFitIsNotStarted() async throws {
+        let deep = "/tmp/" + String(repeating: "d", count: 80)
+        let program = try #require(Bundle.main.url(forAuxiliaryExecutable: "hangar-session"))
+        let launcher = SessionProcessLauncher(executable: program, sockets: SessionSockets(base: deep), build: .tests)
+
+        guard case .couldNotStart(.pathTooLong(let bytes)) = await lossOfALaunch(with: launcher) else {
+            Issue.record("The failure was to be the length of the path")
+            return
+        }
+
+        #expect(bytes > SessionSocket.maxPathLength)
+        #expect(!FileManager.default.fileExists(atPath: deep))
+    }
+
+    // MARK: Finding a session again
+
+    /// The window lets go, as an app that quits does, and the program in the session
+    /// runs on. The launcher finds the session again by its id, as the next launch
+    /// does: the session side it hands back is told which process the shell is, and
+    /// is painted.
+    @Test func sessionIsFoundAgainAfterItsWindowLetGo() async throws {
+        try await SessionSandbox.run { sandbox in
+            let launched = sandbox.launch(for: tab)
+            let shell = try await startCat(through: launched.session, in: sandbox)
+
+            // Quitting is letting go alone: the shell is not told to end.
+            launched.session.close()
+
+            let found = sandbox.launcher.rejoin(launched.id, for: tab)
+            let seen = SeenOutputs(found)
+
+            await waitUntil(timeout: .seconds(20)) { found.processes?.shell == shell }
+
+            #expect(found.processes?.shell == shell)
+            #expect(found.loss == nil)
+
+            found.attach()
+
+            await waitUntil(timeout: .seconds(20)) { !seen.outputs.isEmpty }
+
+            guard case .painted = try #require(seen.outputs.first) else {
+                Issue.record("A paint was to come first, but \(seen.outputs) did")
                 return
             }
 
-            #expect(!reason.isEmpty)
+            found.terminate()
+            found.close()
+
+            #expect(await isGone(sandbox.socket(of: launched.id)))
+        }
+    }
+
+    /// Nothing is at the socket's path: the session is gone, which the session side
+    /// says from the start.
+    @Test func sessionThatIsGoneIsLostAsUnreachable() async throws {
+        try await SessionSandbox.run { sandbox in
+            let gone = SessionID(build: .tests, uuid: UUID())
+            let found = sandbox.launcher.rejoin(gone, for: tab)
+            let seen = SeenOutputs(found)
+
+            #expect(found.loss == .unreachable)
+
+            await waitUntil { seen.hasEnded }
+
+            #expect(seen.hasEnded)
+            #expect(!found.isRunning)
+        }
+    }
+
+    /// The session was killed, and its socket's file stayed behind: the session is
+    /// gone all the same, and the file is removed, because nobody will listen there.
+    @Test func socketThatASessionLeftBehindIsRemovedAndTheSessionIsGone() async throws {
+        try await SessionSandbox.run { sandbox in
+            let gone = SessionID(build: .tests, uuid: UUID())
+            let socket = sandbox.socket(of: gone)
+
+            sandbox.note(gone)
+            mkdir(SessionSandbox.folder, 0o700)
+            try SocketByHand.leaveStaleSocket(at: socket)
+
+            let found = sandbox.launcher.rejoin(gone, for: tab)
+
+            #expect(found.loss == .unreachable)
+            #expect(!FileManager.default.fileExists(atPath: socket))
+        }
+    }
+
+    /// Something listens there, takes the connection and says nothing, as a session
+    /// whose process is stopped does: after a while the session is lost as one that
+    /// cannot be spoken to.
+    @Test func sessionThatSaysNothingIsLostAsOneThatCannotBeSpokenTo() async throws {
+        try await SessionSandbox.run { sandbox in
+            let silent = SessionID(build: .tests, uuid: UUID())
+            let listener = try SessionListener(path: sandbox.socket(of: silent))
+
+            defer {
+                listener.close()
+            }
+
+            let program = try #require(Bundle.main.url(forAuxiliaryExecutable: "hangar-session"))
+            let launcher = SessionProcessLauncher(executable: program, build: .tests, helloTimeout: .milliseconds(100))
+            let found = launcher.rejoin(silent, for: tab)
+            let seen = SeenOutputs(found)
+
+            #expect(found.loss == nil)
+
+            await waitUntil { seen.hasEnded }
+
+            #expect(found.loss == .protocolError)
+
+            for descriptor in listener.acceptWaiting() {
+                close(descriptor)
+            }
+        }
+    }
+
+    // MARK: Ending a session by its process
+
+    /// A session that cannot be told to end through the protocol is told with
+    /// SIGTERM, to the process at the other end of its socket: its window loses it,
+    /// its shell ends, and its socket is removed.
+    @Test func sessionIsEndedByTheProcessBehindItsSocket() async throws {
+        try await SessionSandbox.run { sandbox in
+            let launched = sandbox.launch(for: tab)
+            let seen = SeenOutputs(launched.session)
+            let shell = try await startCat(through: launched.session, in: sandbox)
+
+            sandbox.launcher.end(launched.id)
+
+            await waitUntil(timeout: .seconds(20)) { seen.hasEnded }
+
+            // Another connection took the session's window first, and then the
+            // session was told to end: either is what this side may have read.
+            #expect(launched.session.loss == .replaced || launched.session.loss == .sessionEnded)
+            #expect(await isGone(sandbox.socket(of: launched.id)))
+
+            await waitUntil(timeout: .seconds(20)) { !SessionSandbox.isAlive(shell) }
+
+            #expect(!SessionSandbox.isAlive(shell))
+        }
+    }
+
+    /// With nothing at the socket's path there is nobody to end, and nothing happens.
+    @Test func endingASessionThatIsGoneDoesNothing() async throws {
+        try await SessionSandbox.run { sandbox in
+            sandbox.launcher.end(SessionID(build: .tests, uuid: UUID()))
         }
     }
 

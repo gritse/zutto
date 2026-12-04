@@ -91,8 +91,10 @@ struct RelayedSessionTests {
 
     /// A tab whose session could not be started has a view all the same, to say so in.
     @Test func tabWhoseSessionCouldNotBeStartedHasAViewAndNoShell() async {
-        let lost = LostSession(.couldNotStart(.spawn(reason: "its program is not in the app")))
+        let lost = SessionClient()
         let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: lost)
+
+        lost.lose(.couldNotStart(.spawn(reason: "its program is not in the app")))
         var events: [TerminalEvent] = []
 
         session.onEvent = { _, event in

@@ -129,11 +129,20 @@ nonisolated struct Config: Equatable, Sendable {
     /// there in any case, because that tab does not ask for attention then.
     var soundsInFocusedTab: Bool { bool("attention-sound-in-focused-tab") }
 
-    /// Whether a new tab's shell runs behind the relay: its output goes through a
-    /// headless terminal, which answers the questions programs ask, before it reaches
-    /// the window. Experimental, and off unless `experimental-relay = true`. A tab keeps
-    /// the way it was opened with, so the setting applies to tabs opened after it is read.
+    /// Whether a new tab's shell runs in a session of its own, which outlives the app:
+    /// quitting leaves it running, and the next launch shows the tab as it is by then.
+    /// The shell's output passes the session's headless terminal, which answers the
+    /// questions programs ask, before it reaches the window. Experimental, and off
+    /// unless `experimental-relay = true`. A tab keeps the way it was opened with, so
+    /// the setting applies to tabs opened after it is read, and a tab that comes back
+    /// with its session stays in it whatever the setting says by then.
     var usesRelay: Bool { bool("experimental-relay", default: false) }
+
+    /// Whether a terminal view that was painted from its session is compared with the
+    /// session's headless terminal, and the log says whether the two agree. It writes
+    /// out the view's whole scrollback on the main actor at every attach, so it is
+    /// for looking into the paint, and off unless `experimental-relay-compare = true`.
+    var comparesRepaints: Bool { bool("experimental-relay-compare", default: false) }
 
     // MARK: Values that could not be read
 
@@ -182,6 +191,7 @@ nonisolated struct Config: Equatable, Sendable {
     private static let switches = [
         "attention-sound-in-focused-tab",
         "experimental-relay",
+        "experimental-relay-compare",
         "font-thicken",
         "metal-renderer",
         "tab-restore-claude-code-session",

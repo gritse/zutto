@@ -473,7 +473,7 @@ struct SessionToolTests {
 
     // MARK: The bridge
 
-    private let launcher = SessionProcessLauncher()
+    private let launcher = SessionBridgeLauncher()
 
     /// `hangar-session connect` carries the protocol between its standard input and
     /// output and a session's socket: what the window shows comes back through it,
@@ -482,7 +482,7 @@ struct SessionToolTests {
     @Test func bridgeCarriesTheProtocolToASessionsSocket() async throws {
         try await SessionSandbox.run { sandbox in
             let started = try await sandbox.start()
-            let bridge = try launcher.start(["connect", started.socket], for: "a test")
+            let bridge = try launcher.start(["connect", started.socket])
             let client = SessionClient(transport: launcher.transport(to: bridge))
             let seen = SeenOutputs(client)
 
@@ -507,7 +507,7 @@ struct SessionToolTests {
     /// how a remote host that was reached says that the session is gone.
     @Test func bridgeToASocketNobodyListensOnExitsWithItsOwnStatus() async throws {
         try await SessionSandbox.run { sandbox in
-            let bridge = try launcher.start(["connect", sandbox.newSocket()], for: "a test")
+            let bridge = try launcher.start(["connect", sandbox.newSocket()])
 
             #expect(await bridge.ended.value == .exited(EX_UNAVAILABLE))
 

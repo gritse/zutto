@@ -491,6 +491,83 @@ struct RelayedShellTests {
         #expect(Array(session.calls.dropFirst(told)) == [.attach, .restyle(try #require(other.windowColors)), .attach])
     }
 
+    // MARK: A shell that finds its session again
+
+    /// A tab that comes back from the last launch has no view yet, and its session
+    /// has the size its last window told it: nothing is told before a view is there.
+    @Test func shellWithoutAViewTellsTheSessionNothingAtFirst() {
+        let found = FakeRelaySession()
+        let shell = RelayedShell(terminal: nil, session: found)
+
+        #expect(found.calls.isEmpty)
+        #expect(shell.terminal == nil)
+    }
+
+    /// The window does not know what the session was styled with before the app was
+    /// started. It tells its colors with its first view, and leaves it to the
+    /// session to take them only if they are other ones: the same again would take
+    /// back what a program set. A later view tells them as any view does.
+    @Test func firstViewOfAShellWithoutOneTellsItsColorsToBeTakenIfTheyChanged() throws {
+        let found = FakeRelaySession()
+        let shell = RelayedShell(terminal: nil, session: found)
+        let first = freshView()
+        let other = RelayedTerminalView(frame: .zero)
+
+        other.config = Config(values: ["background": ["#ffffff"]])
+
+        shell.attach(first)
+
+        #expect(found.calls == [.restyle(try #require(first.windowColors), ifChanged: true), .attach])
+
+        shell.attach(freshView())
+        shell.attach(other)
+
+        #expect(Array(found.calls.dropFirst(2)) == [.attach, .restyle(try #require(other.windowColors)), .attach])
+    }
+
+    /// The paint carries the title and the status as they are, which a tab that was
+    /// open all along was told as they changed. Whoever follows the attach is handed
+    /// both, and they are not reported as changes.
+    @Test func attachHandsOnTheTitleAndTheStatusOfThePaint() async {
+        var attached: [(String?, ProgramStatus?)] = []
+        var reports = 0
+        let found = FakeRelaySession()
+        let shell = RelayedShell(terminal: nil, session: found)
+        let fresh = freshView()
+        let headless = HeadlessTerminal(cols: 60, rows: 12)
+
+        headless.feed("\u{1B}]2;build\u{07}\u{1B}]7501;state=done:app=test\u{07}done")
+
+        shell.onAttach = { attached.append(($0, $1)) }
+        shell.onProgramStatus = { _ in reports += 1 }
+        shell.onTitle = { _ in reports += 1 }
+        shell.attach(fresh)
+        found.emit(.painted(headless.paint()))
+
+        await waitUntil { !attached.isEmpty }
+
+        #expect(attached.count == 1)
+        #expect(attached.first?.0 == "build")
+        #expect(attached.first?.1 == ProgramStatus(program: "test", activity: .done))
+        #expect(reports == 0)
+        #expect(shell.terminal === fresh)
+    }
+
+    /// Without a title or a status in the paint, the attach comes with neither.
+    @Test func attachOfAPaintWithoutATitleOrAStatusHandsOnNeither() async {
+        var attached: [(String?, ProgramStatus?)] = []
+        let fresh = freshView()
+
+        shell.onAttach = { attached.append(($0, $1)) }
+        shell.attach(fresh)
+        session.emit(.painted(paint(of: "plain")))
+
+        await waitUntil { !attached.isEmpty }
+
+        #expect(attached.first?.0 == nil)
+        #expect(attached.first?.1 == nil)
+    }
+
     @Test func freshViewReadsThePaintAtItsSizeAndTakesOver() async throws {
         var attached = 0
         var letGo: [RelayedTerminalView] = []

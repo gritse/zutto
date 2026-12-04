@@ -38,6 +38,44 @@ struct ProcessRunnerTests {
         #expect(String(decoding: output, as: UTF8.self) == "given\n")
     }
 
+    /// How the program ended is part of what it did: the status it exited with,
+    /// and what it printed to standard error, which is kept apart from its output.
+    @Test func resultHasTheStatusAndWhatWasPrintedToStandardError() async throws {
+        let run = try await ProcessRunner.result(
+            of: "/bin/ls",
+            arguments: ["/nowhere/no-such-folder"],
+            environment: [:],
+            timeout: Self.plenty
+        )
+
+        #expect(run.status != 0)
+        #expect(run.output.isEmpty)
+        #expect(String(decoding: run.errors, as: UTF8.self).contains("No such file or directory"))
+    }
+
+    @Test func resultOfAProgramThatSucceedsHasStatusZeroAndNoErrors() async throws {
+        let run = try await ProcessRunner.result(
+            of: "/bin/echo",
+            arguments: ["hello"],
+            environment: [:],
+            timeout: Self.plenty
+        )
+
+        #expect(run == ProcessRun(status: 0, output: Data("hello\n".utf8), errors: Data()))
+    }
+
+    /// What a program prints to standard error is not its output.
+    @Test func outputLeavesOutWhatWasPrintedToStandardError() async throws {
+        let output = try await ProcessRunner.output(
+            of: "/bin/ls",
+            arguments: ["/nowhere/no-such-folder"],
+            environment: [:],
+            timeout: Self.plenty
+        )
+
+        #expect(output.isEmpty)
+    }
+
     @Test func programThatIsNotThereFails() async {
         await #expect(throws: ProcessRunError.self) {
             try await ProcessRunner.output(

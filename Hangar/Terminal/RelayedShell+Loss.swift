@@ -33,20 +33,15 @@ extension RelayedShell {
 
         isAlternateScreen = false
 
-        // No paint comes any more. A tab without a view gets the one that waited for
-        // it, unpainted, so that there is somewhere to say what happened. A tab with
-        // a view keeps it, with what it shows.
-        let fresh = waiting
-
+        // No paint comes any more, so a view that waited for one is not painted. A
+        // tab with a view keeps it, and says there what happened. A tab without one
+        // says nothing yet: it reports the loss, and is handed a view to say it in
+        // when its state asks for one (`attach`), unless a new session takes the
+        // place of the one that is gone.
         waiting = nil
         awaitedPaints = 0
 
-        if terminal == nil, let fresh {
-            showLoss(in: fresh)
-        } else {
-            tellOfLoss()
-        }
-
+        tellOfLoss()
         onLoss(loss)
     }
 

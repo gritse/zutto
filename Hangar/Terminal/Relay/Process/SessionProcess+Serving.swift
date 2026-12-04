@@ -85,6 +85,11 @@ extension SessionProcess {
         signal(SIGTERM, SIG_IGN)
         signal(SIGUSR1, SIG_IGN)
 
+        // Watched from before the session says that it listens: whoever started it
+        // may tell it to end the moment it has, and a signal that arrives while
+        // nobody watches is one that was ignored.
+        let signals = SignalStream.of([SIGTERM, SIGUSR1])
+
         let listener: SessionListener
 
         do throws(SessionSocketError) {
@@ -99,12 +104,7 @@ extension SessionProcess {
         say(.ready, on: readyDescriptor)
         log.notice("The session listens on \(path)")
 
-        return await serve(
-            listener: listener,
-            session: RelaySession(),
-            signals: SignalStream.of([SIGTERM, SIGUSR1]),
-            log: log
-        )
+        return await serve(listener: listener, session: RelaySession(), signals: signals, log: log)
     }
 
     /// Serves the windows that connect to a listener, one after another, until the

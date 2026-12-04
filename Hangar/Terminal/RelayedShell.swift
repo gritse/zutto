@@ -87,13 +87,24 @@ final class RelayedShell: TabShell {
     /// Why the session is gone, once it went without the window letting go of it.
     var loss: SessionLoss?
 
-    /// - Parameter session: The session side: for a tab a client that speaks the
-    ///   session protocol to it, and in a test a fake.
-    init(terminal: RelayedTerminalView, session: any ShellRelaying) {
+    /// Whether a view that read a paint is compared with the session's headless
+    /// terminal, for the log. It costs a pass over the view's whole scrollback.
+    var comparesRepaints = false
+
+    /// - Parameters:
+    ///   - terminal: The tab's view, for a tab that opens now. A tab that finds its
+    ///     session again after a launch has none yet: its first view is attached,
+    ///     and painted by the session. Without a view nothing is wired, and the
+    ///     session is told no size: it has the one its last window told it.
+    ///   - session: The session side: for a tab a client that speaks the session
+    ///     protocol to it, and in a test a fake.
+    init(terminal: RelayedTerminalView?, session: any ShellRelaying) {
         self.terminal = terminal
         self.session = session
 
-        wire(terminal)
+        if let terminal {
+            wire(terminal)
+        }
 
         // The session has a size from the start, so that a shell that starts while the
         // tab has no view does not start on a pty without one.

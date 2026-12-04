@@ -257,6 +257,14 @@ struct ConfigTests {
         #expect(config.unreadableSettings == ["experimental-relay = yes"])
     }
 
+    /// Comparing a painted view with its session's terminal writes out the whole
+    /// scrollback, so it is asked for, and not done otherwise.
+    @Test(arguments: [("true", true), ("false", false)])
+    func comparingRepaintsIsOffUnlessAskedFor(value: String, expected: Bool) {
+        #expect(!Config().comparesRepaints)
+        #expect(Config(values: ["experimental-relay-compare": [value]]).comparesRepaints == expected)
+    }
+
     // MARK: Values that cannot be read
 
     @Test(arguments: ["flase", "no", "off", "0", "yes"])
@@ -269,6 +277,7 @@ struct ConfigTests {
 
     @Test(arguments: [
         "experimental-relay",
+        "experimental-relay-compare",
         "font-thicken",
         "metal-renderer",
         "tab-restore-claude-code-session",

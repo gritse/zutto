@@ -45,9 +45,15 @@ extension RelayedShell {
         // The window's colors may be other ones than the session knows, after a theme
         // changed while the tab had no view. Colors it knows are not told again:
         // telling them takes back what a program set, which the paint is to carry.
+        //
+        // A shell that never told its colors found its session again after a launch,
+        // and does not know what the session was styled with. It tells its colors and
+        // leaves it to the session to take them only if they are other ones.
         if let colors = fresh.windowColors, colors != toldColors {
+            let knowsNothing = toldColors == nil
+
             toldColors = colors
-            session.restyle(colors, ifChanged: false)
+            session.restyle(colors, ifChanged: knowsNothing)
         }
 
         session.attach()
@@ -139,16 +145,20 @@ extension RelayedShell {
         }
     }
 
-    /// Says in the log whether the view that read a paint ended up where the headless
-    /// terminal was, which nothing on screen tells, and how long the view took to read
-    /// the paint: it reads on the main actor, where nothing else happens meanwhile.
+    /// Says in the log how long the view took to read a paint: it reads on the main
+    /// actor, where nothing else happens meanwhile. When the settings ask for it, it
+    /// also says whether the view ended up where the headless terminal was, which
+    /// nothing on screen tells. That is asked for and not always done: the view's
+    /// whole scrollback is written out for it, on the main actor, at every attach.
     private func logComparison(of view: RelayedTerminalView, with paint: RelayPaint, readIn took: Duration) {
-        guard let fingerprint = view.fingerprint else {
-            return
-        }
-
         let bytes = paint.steps.reduce(0) { $0 + $1.bytes.count }
         let milliseconds = Int(took / .milliseconds(1))
+
+        guard comparesRepaints, let fingerprint = view.fingerprint else {
+            Self.logger.notice("The repaint was read (\(bytes) bytes, in \(milliseconds) ms)")
+
+            return
+        }
 
         // A session with another build of SwiftTerm sends no fingerprint: its numbers
         // are not made as this view's are.

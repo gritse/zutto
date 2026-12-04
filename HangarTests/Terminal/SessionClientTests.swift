@@ -434,6 +434,171 @@ struct SessionClientTests {
         #expect(client.loss == .unreachable)
     }
 
+    // MARK: A client before its connection
+
+    /// A tab has its client before its session is started. What it tells it
+    /// meanwhile waits, and goes out in order behind the hello when the connection
+    /// is handed over.
+    @Test func whatIsSentBeforeTheConnectionGoesOutInOrderBehindTheHello() async throws {
+        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+        let session = WirePeer(sessionEnd)
+        let client = SessionClient(hello: .sample)
+
+        client.resize(to: .sample)
+        client.start(executable: "/bin/zsh", environment: ["TERM=xterm-256color", "LANG=en_US.UTF-8"], name: "-zsh", directory: "/Users/me")
+        client.write(bytes("ls\r")[...])
+
+        #expect(client.loss == nil)
+        #expect(!client.isRunning)
+
+        client.connect(windowEnd)
+        client.show(bytes("after"))
+
+        await waitUntil { session.frameCount == 5 }
+
+        #expect(try session.requests() == [
+            .hello(.sample),
+            .resize(.sample),
+            .start(.sample),
+            .write(bytes("ls\r")),
+            .show(bytes("after")),
+        ])
+
+        // And what the session tells comes out, as with a client that was
+        // connected from the start.
+        let seen = SeenOutputs(client)
+
+        session.tell(.hello(.sample))
+        session.tell(.output(.appPrinted(bytes("told"))))
+
+        await waitUntil { !seen.outputs.isEmpty }
+
+        #expect(seen.outputs == [.appPrinted(bytes("told"))])
+
+        client.close()
+    }
+
+    /// The tab closed while its session was being started. The connection that
+    /// comes then is closed at once, with nothing said on it: the session finds
+    /// that it has no window and no shell, and ends.
+    @Test func connectionHandedToAClientThatWasClosedIsClosedAtOnce() async throws {
+        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+        let session = WirePeer(sessionEnd)
+        let client = SessionClient(hello: .sample)
+        let seen = SeenOutputs(client)
+
+        client.start(executable: "/bin/zsh", environment: [], name: "-zsh", directory: "/")
+        client.close()
+
+        await waitUntil { seen.hasEnded }
+
+        client.connect(windowEnd)
+
+        await waitUntil { session.hasEnded }
+
+        #expect(session.hasEnded)
+        #expect(session.frameCount == 0)
+        #expect(client.loss == nil)
+    }
+
+    /// No session could be started: the client that waited for one is lost, for the
+    /// reason it is told, and what it was told meanwhile goes nowhere.
+    @Test func clientThatIsLostBeforeItsConnectionEndsItsOutputsWithTheLoss() async {
+        let client = SessionClient(hello: .sample)
+        let seen = SeenOutputs(client)
+
+        client.start(executable: "/bin/zsh", environment: [], name: "-zsh", directory: "/")
+        client.lose(.couldNotStart(.timedOut))
+
+        await waitUntil { seen.hasEnded }
+
+        #expect(seen.hasEnded)
+        #expect(seen.outputs.isEmpty)
+        #expect(client.loss == .couldNotStart(.timedOut))
+
+        // A connection that comes after all is closed, and the first loss stays.
+        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+        let session = WirePeer(sessionEnd)
+
+        client.connect(windowEnd)
+        client.lose(.sessionEnded)
+
+        await waitUntil { session.hasEnded }
+
+        #expect(session.frameCount == 0)
+        #expect(client.loss == .couldNotStart(.timedOut))
+
+        client.close()
+
+        #expect(client.loss == nil)
+    }
+
+    /// A client that has its connection is told that the session is lost: the
+    /// connection is closed, the outputs end, and the loss is the one it was told,
+    /// whatever the end of the connection would have been taken for.
+    @Test func clientThatIsLostAfterItsConnectionClosesItAndKeepsTheLossItWasTold() async {
+        let seen = SeenOutputs(client)
+
+        session.tell(.hello(.sample))
+
+        await waitUntil { session.frameCount > 0 }
+
+        client.lose(.protocolError)
+
+        await waitUntil { seen.hasEnded && session.hasEnded }
+
+        #expect(seen.hasEnded)
+        #expect(session.hasEnded)
+        #expect(client.loss == .protocolError)
+    }
+
+    @Test func losingAClientThatWasClosedDoesNothing() {
+        client.close()
+        client.lose(.sessionEnded)
+
+        #expect(client.loss == nil)
+    }
+
+    /// A session that took the connection and says nothing, as a process that is
+    /// stopped does, is one that cannot be spoken to, after a while.
+    @Test func sessionThatSaysNoHelloInTimeIsLostAsOneThatCannotBeSpokenTo() async {
+        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+        let session = WirePeer(sessionEnd)
+        let client = SessionClient(hello: .sample)
+        let seen = SeenOutputs(client)
+
+        client.connect(windowEnd, helloTimeout: .milliseconds(50))
+
+        await waitUntil { seen.hasEnded }
+
+        #expect(client.loss == .protocolError)
+        #expect(session.hasEnded || session.frameCount == 1)
+
+        client.close()
+    }
+
+    /// One that says hello in time is not, however long it then says nothing.
+    @Test func sessionThatSaidHelloInTimeIsNotLostWhenTheTimeHasPassed() async throws {
+        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+        let session = WirePeer(sessionEnd)
+        let client = SessionClient(hello: .sample)
+        let seen = SeenOutputs(client)
+
+        client.connect(windowEnd, helloTimeout: .milliseconds(100))
+        session.tell(.hello(.sample))
+
+        try await Task.sleep(for: .milliseconds(300))
+
+        session.tell(.output(.appPrinted(bytes("still here"))))
+
+        await waitUntil { !seen.outputs.isEmpty }
+
+        #expect(seen.outputs == [.appPrinted(bytes("still here"))])
+        #expect(client.loss == nil)
+
+        client.close()
+    }
+
     // MARK: Versions
 
     /// The outputs bring nothing for it: what the tab says is worded from the loss,

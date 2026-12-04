@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.termination = termination
 
         store = WorkspacesStore(
-            sessions: TerminalSessions(),
+            sessions: AppDelegate.makeSessions(),
             configLoader: FileConfigLoader(
                 directory: locations.configDirectory,
                 bundledThemes: Bundle.main.url(forResource: "GhosttyThemes", withExtension: "bundle")
@@ -52,6 +52,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The app's one window, while it has one: what a close question is a sheet on.
     private static var window: NSWindow? {
         NSApp.windows.first { $0.canBecomeMain && !($0 is NSPanel) }
+    }
+
+    /// What runs the terminals behind the tabs. A session of a tab outlives the app:
+    /// a launch that hosts the unit tests reads the person's own settings, and with
+    /// sessions turned on there it would leave one behind at every test run. So that
+    /// launch starts none.
+    private static func makeSessions() -> TerminalSessions {
+        guard !ProcessInfo.processInfo.isRunningTests else {
+            return TerminalSessions(launcher: FakeSessionLauncher())
+        }
+
+        return TerminalSessions()
     }
 
     /// Where the layout is kept between launches. Unit tests launch this app as their

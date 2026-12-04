@@ -83,6 +83,10 @@ struct RelayedShellLossTests {
         (SessionLaunchError.spawn(reason: "its program is not in the app"), "its program is not in the app"),
         (.missingExecutable, "hangar-session is missing from the app."),
         (.pipes(errno: EMFILE), "Too many open files"),
+        (.pathTooLong(bytes: 110), "Its socket's path is too long."),
+        (.startFailed(status: 69, message: "hangar-session: a session listens there already"), "The session's program ended with status 69."),
+        (.timedOut, "The session's program did not answer in time."),
+        (.unreachable(errno: ECONNREFUSED), "The session could not be reached (Connection refused)."),
     ])
     func whyASessionCouldNotBeStartedIsPartOfWhatTheTabSays(error: SessionLaunchError, words: String) {
         let message = SessionLoss.couldNotStart(error).message
@@ -355,13 +359,17 @@ struct RelayedShellLossTests {
 
     // MARK: Views
 
-    /// The paint a fresh view waited for never comes. A tab without a view takes the
-    /// view as it is, so that there is somewhere to say what happened.
-    @Test func viewThatWaitedForItsPaintTakesOverATabWithoutAViewAndSaysWhatHappened() async {
+    /// The paint a fresh view waited for never comes, and the view is let go of
+    /// unpainted. A tab without a view reports its loss and takes no view by itself:
+    /// whether it gets one to say what happened in, or a new session, is decided by
+    /// its state, which then asks.
+    @Test func viewThatWaitedForItsPaintIsDroppedAndTheTabGetsOneWhenItIsAskedFor() async {
         var attached = 0
+        var reported: [SessionLoss] = []
         let fresh = freshView()
 
         shell.onAttach = { _, _ in attached += 1 }
+        shell.onLoss = { reported.append($0) }
         session.emit(.detached)
 
         await waitUntil { shell.terminal == nil }
@@ -369,11 +377,43 @@ struct RelayedShellLossTests {
         shell.attach(fresh)
         session.lose(.sessionEnded)
 
-        await waitUntil { shell.terminal === fresh }
+        await waitUntil { !reported.isEmpty }
 
-        #expect(attached == 1)
+        #expect(reported == [.sessionEnded])
+        #expect(shell.terminal == nil)
         #expect(shell.waiting == nil)
-        #expect(screen(of: fresh).contains(SessionLoss.sessionEnded.message))
+        #expect(attached == 0)
+
+        // What the tab's state asks for when it has learned of the loss.
+        let asked = freshView()
+
+        shell.attach(asked)
+
+        #expect(shell.terminal === asked)
+        #expect(attached == 1)
+        #expect(screen(of: asked).contains(SessionLoss.sessionEnded.message))
+        #expect(!screen(of: fresh).contains(SessionLoss.sessionEnded.message))
+    }
+
+    /// A tab that finds its session again after a launch has no view, and its
+    /// session is gone: it reports that and shows nothing, because a new session
+    /// takes the place of the one that is gone.
+    @Test func shellWithoutAViewWhoseSessionIsGoneReportsItAndShowsNothing() async {
+        var attached = 0
+        var reported: [SessionLoss] = []
+        let gone = FakeRelaySession()
+        let shell = RelayedShell(terminal: nil, session: gone)
+
+        shell.onAttach = { _, _ in attached += 1 }
+        shell.onLoss = { reported.append($0) }
+        shell.attach(freshView())
+        gone.lose(.unreachable)
+
+        await waitUntil { !reported.isEmpty }
+
+        #expect(reported == [.unreachable])
+        #expect(shell.terminal == nil)
+        #expect(attached == 0)
     }
 
     /// Reattach on a tab whose session went away while it had no view: the fresh view
@@ -445,8 +485,10 @@ struct RelayedShellLossTests {
     /// everything it is asked from then on does nothing.
     @Test func tabOfASessionThatCouldNotBeStartedSaysWhy() async {
         let terminal = RelayedTerminalView(frame: Self.frame)
-        let lost = LostSession(.couldNotStart(.spawn(reason: "its program is not in the app")))
+        let lost = SessionClient()
         let shell = RelayedShell(terminal: terminal, session: lost)
+
+        lost.lose(.couldNotStart(.spawn(reason: "its program is not in the app")))
 
         terminal.config = Config()
         shell.start(executable: "/bin/zsh", environment: [], name: "-zsh", directory: "/tmp")
