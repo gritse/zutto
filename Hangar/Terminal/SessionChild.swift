@@ -5,12 +5,13 @@
 
 import Darwin
 
-/// A session process the app started for a tab, with the window's end of the
-/// connection to it.
+/// A session process the app started for a tab, with the app's end of the connection
+/// to it.
 struct SessionChild {
-    /// The session side as the window has it: it speaks the session protocol to the
-    /// process, over the process's standard input and output.
-    let client: SessionClient
+    /// The app's end of the process's standard input and output. A tab's client
+    /// speaks the session protocol over it. A test may speak it by hand, to see what
+    /// the process says last.
+    let transport: DescriptorTransport
 
     /// The process's id.
     let pid: pid_t

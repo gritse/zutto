@@ -3,6 +3,7 @@
 //  HangarTests
 //
 
+import Darwin
 import Foundation
 import Testing
 @testable import Hangar
@@ -334,6 +335,30 @@ struct SessionClientTests {
         client.close()
 
         #expect(client.loss == nil)
+    }
+
+    /// Over real pipes: the session's process goes, and nobody closes the client,
+    /// because its tab stays open. The client's end of the connection is closed all
+    /// the same, so the descriptor it wrote to is not kept for as long as the tab is.
+    @Test func connectionThatWasLostIsClosedFromThisEndWhileTheClientStays() async {
+        let toClient = DescriptorPipes.pipe()
+        let fromClient = DescriptorPipes.pipe()
+        let transport = DescriptorTransport(reading: toClient.reading, writing: fromClient.writing)
+        let client = SessionClient(transport: transport, hello: .sample)
+        let seen = SeenOutputs(client)
+
+        close(toClient.writing)
+
+        await waitUntil { seen.hasEnded }
+
+        // What the client said, its hello, and then the end: it closed its end.
+        let (said, ended) = await DescriptorPipes.readToEnd(of: fromClient.reading, timeout: .seconds(5))
+
+        #expect(ended)
+        #expect(!said.isEmpty)
+        #expect(client.loss == .connectionLost)
+
+        close(fromClient.reading)
     }
 
     /// A client that nobody holds any more ends its connection, so the session's end

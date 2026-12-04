@@ -26,12 +26,26 @@ struct SessionProcessLauncherTests {
         Array(text.utf8)
     }
 
+    /// A session process, and a client that speaks to it as a tab's does.
+    private struct Started {
+        let client: SessionClient
+        let pid: pid_t
+        let ended: Task<SessionChildEnd, Never>
+    }
+
+    /// - Parameter hello: What the client says of itself.
+    private func start(hello: WireHello = .current) throws -> Started {
+        let child = try launcher.start(for: tabID(1, 1))
+
+        return Started(client: SessionClient(transport: child.transport, hello: hello), pid: child.pid, ended: child.ended)
+    }
+
     // MARK: A process that serves
 
     /// What the window shows goes to the process, through its headless terminal, and
     /// what that terminal learned comes back: the two speak the protocol.
     @Test func sessionInAProcessOfItsOwnAnswersThroughTheProtocol() async throws {
-        let child = try launcher.start(for: tabID(1, 1))
+        let child = try start()
         let seen = SeenOutputs(child.client)
 
         child.client.resize(to: .sample)
@@ -55,7 +69,7 @@ struct SessionProcessLauncherTests {
     /// The window lets go without having asked for anything, as a tab that is
     /// closed at once does.
     @Test func processOfAWindowThatLetsGoExitsWithSuccess() async throws {
-        let child = try launcher.start(for: tabID(1, 1))
+        let child = try start()
 
         child.client.close()
 
@@ -65,7 +79,7 @@ struct SessionProcessLauncherTests {
     /// A client that is dropped closes the app's ends of the pipes, which is all
     /// that happens when the app quits or crashes: the process ends by itself.
     @Test func processOfAClientThatIsDroppedExitsWithSuccess() async throws {
-        var child: SessionChild? = try launcher.start(for: tabID(1, 1))
+        var child: Started? = try start()
         let ended = try #require(child?.ended)
 
         child = nil
@@ -78,7 +92,7 @@ struct SessionProcessLauncherTests {
     /// The process is killed, as by a crash: the tab's session is lost, and what the
     /// tab still asks of it neither does anything nor ends the app with SIGPIPE.
     @Test func processThatIsKilledIsALossAndWritingToItEndsNothing() async throws {
-        let child = try launcher.start(for: tabID(1, 1))
+        let child = try start()
         let seen = SeenOutputs(child.client)
 
         child.client.show(bytes("\u{1B}]2;alive\u{07}"))
@@ -111,7 +125,7 @@ struct SessionProcessLauncherTests {
     /// SIGTERM ends the process in its own way: it ends its shell, closes the
     /// connection and exits with the status of a program ended by that signal.
     @Test func processThatIsToldToTerminateExitsWithTheSignalsStatus() async throws {
-        let child = try launcher.start(for: tabID(1, 1))
+        let child = try start()
         let seen = SeenOutputs(child.client)
 
         child.client.show(bytes("\u{1B}]2;alive\u{07}"))
@@ -129,6 +143,60 @@ struct SessionProcessLauncherTests {
         child.client.close()
     }
 
+    // MARK: Its last words
+
+    /// The process does not exit before what it said last has left. The test speaks
+    /// by hand here, and sends what cannot be read: the process answers with why it
+    /// ends the connection, which is the last thing it writes before it exits, and
+    /// the test reads it, and then the end.
+    @Test func whatTheProcessSaysLastIsReadBeforeItsEnd() async throws {
+        let child = try launcher.start(for: tabID(1, 1))
+        let window = WirePeer(child.transport)
+
+        window.send(.attach)
+
+        #expect(await child.ended.value == .exited(EXIT_SUCCESS))
+
+        await waitUntil { window.hasEnded }
+
+        #expect(window.hasEnded)
+        #expect(try window.events() == [.hello(.current), .closed(WireClose(.helloExpected))])
+
+        child.transport.close()
+    }
+
+    /// A window of a version the process does not speak, as after an update of the
+    /// app: the process says so with its end and exits, and what it said arrives.
+    @Test func windowOfAnotherVersionIsToldSoBeforeTheProcessEnds() async throws {
+        let child = try launcher.start(for: tabID(1, 1))
+        let window = WirePeer(child.transport)
+        let newer = WireHello(version: 9, minVersion: 9, features: [], emulator: EmulatorIdentity.current)
+
+        window.send(.hello(newer))
+
+        #expect(await child.ended.value == .exited(EXIT_SUCCESS))
+
+        await waitUntil { window.hasEnded }
+
+        #expect(try window.events() == [.hello(.current), .closed(.versionMismatch(session: .current, window: newer))])
+
+        child.transport.close()
+    }
+
+    /// The same through a tab's client: the session is lost as one of another
+    /// version, which is what the tab then says.
+    @Test func sessionThatDoesNotSpeakTheWindowsVersionIsLostAsOneOfAnotherVersion() async throws {
+        let newer = WireHello(version: 9, minVersion: 9, features: [], emulator: EmulatorIdentity.current)
+        let child = try start(hello: newer)
+        let seen = SeenOutputs(child.client)
+
+        await waitUntil(timeout: .seconds(20)) { seen.hasEnded }
+
+        #expect(seen.outputs.isEmpty)
+        #expect(child.client.loss == .otherVersion)
+        #expect(await child.ended.value == .exited(EXIT_SUCCESS))
+    }
+
     // MARK: A program on a pty
 
     /// The process starts what it is told to on a pty, where it is told to, and says
@@ -136,7 +204,7 @@ struct SessionProcessLauncherTests {
     /// where it is and exits.
     @Test func processStartsAProgramOnAPtyWhereItIsTold() async throws {
         let folder = try TemporaryFolder()
-        let child = try launcher.start(for: tabID(1, 1))
+        let child = try start()
         let seen = SeenOutputs(child.client)
 
         child.client.resize(to: .sample)

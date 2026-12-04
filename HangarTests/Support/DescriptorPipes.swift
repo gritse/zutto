@@ -12,10 +12,18 @@ import Darwin
 /// Nothing here holds a thread: a read that has to wait looks again a moment later.
 nonisolated enum DescriptorPipes {
     /// One pipe, made with `pipe(2)`: what is written to `writing` is read from `reading`.
+    ///
+    /// Neither end goes to a program that is started meanwhile: the tests start
+    /// `hangar-session`, and a process that held a test's pipe would keep its end
+    /// from being read.
     static func pipe() -> (reading: Int32, writing: Int32) {
         var descriptors: [Int32] = [-1, -1]
 
         _ = Darwin.pipe(&descriptors)
+
+        for descriptor in descriptors {
+            DescriptorFlags.setCloseOnExec(descriptor)
+        }
 
         return (descriptors[0], descriptors[1])
     }

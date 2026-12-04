@@ -32,10 +32,11 @@ final class SessionProcessLauncher: SessionLaunching {
     }
 
     func launch(for tab: WorkspaceTab.ID) throws(SessionLaunchError) -> any ShellRelaying {
-        try start(for: tab).client
+        SessionClient(transport: try start(for: tab).transport)
     }
 
-    /// Starts the process, and hands back what the app has of it.
+    /// Starts the process, and hands back what the app has of it. Nothing is said to
+    /// the process yet: whoever takes the transport says hello.
     func start(for tab: WorkspaceTab.ID) throws(SessionLaunchError) -> SessionChild {
         guard let executable else {
             throw .missingExecutable
@@ -87,7 +88,7 @@ final class SessionProcessLauncher: SessionLaunching {
 
         let transport = DescriptorTransport(reading: pipes.fromChild, writing: pipes.toChild, log: Self.log(to: logger, of: pid))
 
-        return SessionChild(client: SessionClient(transport: transport), pid: pid, ended: ended)
+        return SessionChild(transport: transport, pid: pid, ended: ended)
     }
 
     /// What a session process is started with: the app's environment without what is
