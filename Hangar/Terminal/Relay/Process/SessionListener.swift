@@ -48,6 +48,11 @@ nonisolated final class SessionListener: Sendable {
         /// accepting fails for good, as with no descriptor left: a connection that
         /// waits and cannot be taken would have it say so without end.
         var isWatching = true
+
+        /// Whether the log was told that this socket's file is gone and cannot be
+        /// made again. A session looks every half minute for as long as it has no
+        /// window, and says so once, not each time.
+        var isKnownToBeLost = false
     }
 
     /// The socket's path.
@@ -142,7 +147,10 @@ nonisolated final class SessionListener: Sendable {
             do throws(SessionSocketError) {
                 bound = try Self.bind(at: path, telling: waiting)
             } catch {
-                log.error("The socket was gone and could not be made again: \(error.message)")
+                if !old.isKnownToBeLost {
+                    bound?.isKnownToBeLost = true
+                    log.error("The socket was gone and could not be made again: \(error.message)")
+                }
 
                 return false
             }

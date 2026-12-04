@@ -48,9 +48,26 @@ final class SessionProcessLauncher: SessionLaunching {
     /// How long a session has to say `hello` once it took a connection.
     let helloTimeout: Duration
 
-    /// Which process each session is that this launcher connected to, to end it
-    /// should its socket's file be gone by then.
-    var marks: [SessionID: SessionProcessMark] = [:]
+    /// A session this launcher connected to: which process it is, to end it should
+    /// its socket's file be gone by then, and the client that has the connection,
+    /// which is told when the session is ended on purpose.
+    struct Connected {
+        let mark: SessionProcessMark?
+
+        /// Not held: the tab's session holds its client, and lets go of it when the
+        /// tab closes.
+        weak var client: SessionClient?
+    }
+
+    /// The sessions this launcher connected to whose tabs may still be open. One
+    /// whose client is gone or was closed is forgotten the next time a session is
+    /// started or found, and not sooner: a tab that just closed may still have its
+    /// session ended by that process.
+    var connected: [SessionID: Connected] = [:]
+
+    /// How many sessions are being started: launches that returned, and whose
+    /// session is not started, connected to or given up yet.
+    private(set) var launchesUnderWay = 0
 
     /// How long `hangar-session start` has to end. It takes a tenth of a second,
     /// and gives up by itself after five.
@@ -80,8 +97,15 @@ final class SessionProcessLauncher: SessionLaunching {
         let client = SessionClient()
         let name = String(describing: tab)
 
+        forgetClosedSessions()
+        launchesUnderWay += 1
+
         // The task holds the client until the session is started or could not be.
         Task {
+            defer {
+                launchesUnderWay -= 1
+            }
+
             do throws(SessionLaunchError) {
                 guard let pid = try await start(id, connecting: client) else {
                     logger.notice(
@@ -110,6 +134,8 @@ final class SessionProcessLauncher: SessionLaunching {
         let name = String(describing: tab)
         let path = sockets.path(of: session)
 
+        forgetClosedSessions()
+
         do throws(SessionSocketError) {
             let pid = try connect(client, to: session)
 
@@ -135,11 +161,22 @@ final class SessionProcessLauncher: SessionLaunching {
         return client
     }
 
+    /// Forgets the sessions whose tabs are closed: their clients are gone, or were
+    /// let go of.
+    private func forgetClosedSessions() {
+        connected = connected.filter { $0.value.client?.isClosed == false }
+    }
+
     func end(_ session: SessionID) {
         // By the process this launcher connected to, when it still runs: that works
         // also when the socket's file is gone, which a session that has a window
         // does not notice. Otherwise by whoever listens on the socket now.
-        if let mark = marks.removeValue(forKey: session), SessionSocket.endSession(mark) {
+        let known = connected.removeValue(forKey: session)
+
+        // What the session then says to its window is what was asked for.
+        known?.client?.sessionWasToldToEnd()
+
+        if let mark = known?.mark, SessionSocket.endSession(mark) {
             logger.notice("The session \(session.name, privacy: .public) was told to end, process \(mark.pid)")
 
             return

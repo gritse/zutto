@@ -48,6 +48,21 @@ nonisolated final class SessionConnectionState: Sendable {
         greeted.withLock { $0 = true }
     }
 
+    /// Whether this app told the session to end.
+    private let toldToEnd = Mutex(false)
+
+    /// Whether this app itself told the session to end, by its process. The end of
+    /// the connection that follows is what was asked for, and no failure: the log
+    /// says it as something that merely happened.
+    var wasToldToEnd: Bool {
+        toldToEnd.withLock { $0 }
+    }
+
+    /// This app told the session to end.
+    func sessionWasToldToEnd() {
+        toldToEnd.withLock { $0 = true }
+    }
+
     var phase: Phase {
         current.withLock { $0 }
     }

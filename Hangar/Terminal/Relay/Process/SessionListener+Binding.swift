@@ -14,7 +14,9 @@ import Foundation
 // connects, which is what a socket that a dead session left behind does: an app that
 // looked for the session in that moment would take it for gone, remove the file, and
 // start a second session beside it. With the name given last, whoever finds the file
-// finds a session that listens.
+// finds a session that listens. The name is given only if nothing has it: of two
+// sessions that are started for one path at once, one listens there and the other
+// finds the path in use.
 
 extension SessionListener {
     /// How many connections may wait to be accepted.
@@ -95,13 +97,21 @@ extension SessionListener {
         unlink(temporary)
 
         try bindAndListen(descriptor, at: temporary)
+        try put(temporary, at: path)
+    }
 
-        guard rename(temporary, path) == 0 else {
+    /// Gives a socket that listens under another name the path's name, unless
+    /// something is at the path by now: another session that was started for the
+    /// same path at the same moment got there first, and is left alone. A plain
+    /// rename would take its place, and that session, which listens, could never be
+    /// found again. The other name is gone afterwards either way.
+    static func put(_ temporary: String, at path: String) throws(SessionSocketError) {
+        guard renamex_np(temporary, path, UInt32(RENAME_EXCL)) == 0 else {
             let code = errno
 
             unlink(temporary)
 
-            throw .failed(call: "rename", errno: code)
+            throw code == EEXIST ? .inUse : .failed(call: "rename", errno: code)
         }
     }
 

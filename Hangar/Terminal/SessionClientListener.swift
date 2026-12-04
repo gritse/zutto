@@ -116,7 +116,7 @@ actor SessionClientListener {
     /// was writing: that is no failure. Otherwise nobody here ended it, and the
     /// session's process is gone.
     private func logSilentEnd(insideAFrame: Bool, loss: SessionLoss?) {
-        guard loss != nil else {
+        guard loss != nil, !state.wasToldToEnd else {
             Self.logger.notice("The connection to a tab's session ended")
 
             return
@@ -145,9 +145,7 @@ actor SessionClientListener {
             outputs.yield(output)
 
         case .closed(let close):
-            Self.logger.error(
-                "The session ended the connection (\(close.reason, privacy: .public)): \(close.message, privacy: .public)"
-            )
+            logClose(close)
 
             return Self.loss(for: close.reason)
 
@@ -156,6 +154,22 @@ actor SessionClientListener {
         }
 
         return nil
+    }
+
+    /// Says why the session ended the connection. A session that this app told to
+    /// end says `terminated`, which is what was asked for. Any other end by the
+    /// session, also `terminated` when macOS or the person told it, is one nobody in
+    /// this app asked for.
+    private func logClose(_ close: WireClose) {
+        guard close.reason == WireClose.terminated, state.wasToldToEnd else {
+            Self.logger.error(
+                "The session ended the connection (\(close.reason, privacy: .public)): \(close.message, privacy: .public)"
+            )
+
+            return
+        }
+
+        Self.logger.notice("The session ended the connection, as it was told to")
     }
 
     /// What the tab has lost when the session ends the connection for this reason.

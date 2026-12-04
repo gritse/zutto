@@ -124,14 +124,17 @@ struct SessionProcessLauncherTests {
 
             launched.session.close()
 
-            // The socket comes and goes within a moment, so a look may miss it:
-            // what is waited for is that it is gone once `start` has had its time.
-            await waitUntil(timeout: .seconds(20)) {
-                ContinuousClock.now - started > .seconds(2) && !FileManager.default.fileExists(atPath: socket)
-            }
+            #expect(sandbox.launcher.launchesUnderWay == 1)
 
-            #expect(!FileManager.default.fileExists(atPath: socket))
+            // The socket comes and goes within a moment, so a look may miss it. What
+            // is waited for is the launcher: once its launch is over, the session
+            // was started and told to end.
+            await waitUntil(timeout: .seconds(20)) { sandbox.launcher.launchesUnderWay == 0 }
+
+            #expect(sandbox.launcher.launchesUnderWay == 0)
+            #expect(await isGone(socket))
             #expect(ContinuousClock.now - started < .seconds(20))
+            #expect(sandbox.launcher.connected.isEmpty)
         }
     }
 
@@ -325,14 +328,58 @@ struct SessionProcessLauncherTests {
 
             await waitUntil(timeout: .seconds(20)) { seen.hasEnded }
 
-            // Another connection took the session's window first, and then the
-            // session was told to end: either is what this side may have read.
-            #expect(launched.session.loss == .replaced || launched.session.loss == .sessionEnded)
+            // The session is told by the process this launcher had connected to, and
+            // not through a second connection: its window is not taken from it
+            // first, and reads that the session was told to end.
+            #expect(launched.session.loss == .sessionEnded)
+            #expect(sandbox.launcher.connected[launched.id] == nil)
             #expect(await isGone(sandbox.socket(of: launched.id)))
 
             await waitUntil(timeout: .seconds(20)) { !SessionSandbox.isAlive(shell) }
 
             #expect(!SessionSandbox.isAlive(shell))
+        }
+    }
+
+    /// The launcher remembers which process a session is for as long as the tab that
+    /// has its connection is open. A session whose tab closed is forgotten when the
+    /// next one is started, so what it remembers does not grow with every tab that
+    /// was ever opened.
+    @Test func sessionOfATabThatClosedIsForgottenWhenTheNextOneIsStarted() async throws {
+        try await SessionSandbox.run { sandbox in
+            let first = sandbox.launch(for: tab)
+            let seen = SeenOutputs(first.session)
+
+            first.session.show(bytes("first"))
+
+            await waitUntil(timeout: .seconds(20)) { !seen.outputs.isEmpty }
+
+            #expect(sandbox.launcher.connected[first.id]?.mark != nil)
+
+            first.session.close()
+
+            // Still known right after its tab closed: that is when a session the
+            // tab could not speak to is ended by its process.
+            #expect(sandbox.launcher.connected[first.id] != nil)
+
+            let second = sandbox.launch(for: tabID(1, 2))
+            let seenBySecond = SeenOutputs(second.session)
+
+            #expect(sandbox.launcher.connected[first.id] == nil)
+
+            // Once the second session answers, it has taken its connection: a
+            // window that let go before that would never be seen by it.
+            second.session.show(bytes("second"))
+
+            await waitUntil(timeout: .seconds(20)) { !seenBySecond.outputs.isEmpty }
+
+            #expect(sandbox.launcher.launchesUnderWay == 0)
+            #expect(Array(sandbox.launcher.connected.keys) == [second.id])
+
+            second.session.close()
+
+            #expect(await isGone(sandbox.socket(of: first.id)))
+            #expect(await isGone(sandbox.socket(of: second.id)))
         }
     }
 

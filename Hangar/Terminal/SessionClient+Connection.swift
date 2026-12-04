@@ -87,4 +87,11 @@ extension SessionClient {
             self?.lose(.protocolError)
         }
     }
+
+    /// This app told the session to end, by its process and not through the
+    /// protocol. The session then ends the connection, which is what was asked for:
+    /// the log says so as a notice, where an end nobody here asked for is an error.
+    func sessionWasToldToEnd() {
+        state.sessionWasToldToEnd()
+    }
 }

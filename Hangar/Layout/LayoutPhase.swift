@@ -33,7 +33,9 @@ nonisolated enum LayoutPhase: Equatable, Sendable {
     /// Whether the window runs without a layout that the next launch would read: the
     /// settings keep none, what is saved must be left alone, or none was read yet.
     /// What the next launch could only find through the layout is then lost to it.
-    /// Not so once the app is quitting: the layout was saved, or is being saved.
+    /// Once the app is quitting this says no: whether a layout is kept was decided
+    /// at the first notice that the app quits, from the phase before it, and a
+    /// later notice must not decide it again from the fact that the saving is over.
     var keepsNoLayout: Bool {
         switch self {
         case .idle, .off, .suspended: true

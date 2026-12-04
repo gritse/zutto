@@ -75,7 +75,7 @@ extension SessionProcessLauncher {
             throw .failed(call: "fcntl", errno: EMFILE)
         }
 
-        marks[session] = mark
+        connected[session] = Connected(mark: mark, client: client)
 
         client.connect(transport, helloTimeout: helloTimeout)
 

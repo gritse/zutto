@@ -84,4 +84,16 @@ struct SessionConnectionStateTests {
         #expect(state.phase == .letGo)
         #expect(state.loss == nil)
     }
+
+    /// That this app told the session to end is kept apart from how the connection
+    /// then ends: it only says that the end is the one that was asked for.
+    @Test func sessionThatWasToldToEndIsKnownAsSuch() {
+        #expect(!state.wasToldToEnd)
+
+        state.sessionWasToldToEnd()
+
+        #expect(state.wasToldToEnd)
+        #expect(state.connectionEnded(with: .sessionEnded) == .sessionEnded)
+        #expect(state.wasToldToEnd)
+    }
 }

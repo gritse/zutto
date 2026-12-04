@@ -4,8 +4,9 @@
 //
 
 /// The session a tab runs in, as it is kept between launches: enough to find the
-/// session's socket again. The socket's path is not kept: it is put together when the
-/// app runs, from the user's temporary folder as it is then.
+/// session's socket again, and what the person had seen of the program in it. The
+/// socket's path is not kept: it is put together when the app runs, from the user's
+/// temporary folder as it is then.
 nonisolated struct SavedSession: Codable, Equatable, Sendable {
     /// The session's id, a UUID as text: the name of its socket.
     var id: String

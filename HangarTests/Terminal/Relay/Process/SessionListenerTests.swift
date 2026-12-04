@@ -193,6 +193,49 @@ struct SessionListenerTests {
         close(window)
     }
 
+    /// Two sessions are started for one path at the same moment: each found the path
+    /// free, and each has a socket that listens under a name of its own. The one
+    /// that gives its socket the path's name second finds the name taken, and leaves
+    /// it: taking it would hide a session that listens. Nothing of its try is left.
+    @Test func socketIsNotPutWhereAnotherOneCameToBeMeanwhile() throws {
+        let folder = try TemporaryFolder()
+        let path = folder.url.path + "/s"
+        let temporary = folder.url.path + "/.t"
+        let first = try SessionListener(path: path)
+
+        defer {
+            first.close()
+        }
+
+        try SocketByHand.leaveStaleSocket(at: temporary)
+
+        #expect(throws: SessionSocketError.inUse) {
+            try SessionListener.put(temporary, at: path)
+        }
+
+        #expect(!FileManager.default.fileExists(atPath: temporary))
+
+        // The first session is still the one at the path.
+        let window = try SessionSocket.connect(to: path)
+
+        #expect(first.acceptWaiting().count == 1)
+        #expect(!first.restoreIfLost())
+
+        close(window)
+    }
+
+    @Test func socketIsPutAtAPathNothingIsAt() throws {
+        let folder = try TemporaryFolder()
+        let path = folder.url.path + "/s"
+        let temporary = folder.url.path + "/.t"
+
+        try SocketByHand.leaveStaleSocket(at: temporary)
+        try SessionListener.put(temporary, at: path)
+
+        #expect(SocketByHand.isSocket(at: path))
+        #expect(!FileManager.default.fileExists(atPath: temporary))
+    }
+
     /// A session that listens is left alone: the second finds the path in use, and
     /// the first goes on taking connections.
     @Test func socketASessionListensOnIsInUse() throws {
@@ -352,6 +395,38 @@ struct SessionListenerTests {
         #expect(listener.acceptWaiting().count == 1)
 
         close(window)
+    }
+
+    /// The folder is gone and comes back as one that others can use, which a session
+    /// does not put its socket in. The session looks every half minute for as long
+    /// as it has no window: it says once that its socket cannot be made again, and
+    /// makes it again when the folder is the person's alone.
+    @Test func socketThatCannotBeMadeAgainIsSaidOnceUntilItCan() throws {
+        let folder = try TemporaryFolder()
+        let inside = folder.url.path + "/in"
+        let path = inside + "/s"
+        let log = LogLines()
+        let listener = try SessionListener(path: path, log: log.log)
+
+        defer {
+            listener.close()
+        }
+
+        try FileManager.default.removeItem(atPath: inside)
+        mkdir(inside, 0o755)
+        chmod(inside, 0o755)
+
+        #expect(!listener.restoreIfLost())
+        #expect(!listener.restoreIfLost())
+        #expect(!listener.restoreIfLost())
+        #expect(log.errors.count == 1)
+        #expect(log.hasError("could not be made again"))
+
+        chmod(inside, 0o700)
+
+        #expect(listener.restoreIfLost())
+        #expect(log.errors.count == 1)
+        #expect(SocketByHand.isSocket(at: path))
     }
 
     /// Another file at the path is not the listener's socket: it is replaced.
