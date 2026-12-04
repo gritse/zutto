@@ -66,8 +66,8 @@ nonisolated enum SessionProcess {
     /// Runs the program.
     ///
     /// It changes the whole process it is called in: it ignores signals, changes the
-    /// folder it is in, and with `connect` and `stdio` takes the protocol off the
-    /// standard descriptors. So with a command it is for `hangar-session` alone. The
+    /// folder it is in, and with `connect` takes the protocol off the standard
+    /// descriptors. So with a command it is for `hangar-session` alone. The
     /// app and the tests never call it that way: a test serves over a listener of
     /// its own, with `serve(listener:session:signals:times:log:)`.
     ///
@@ -84,14 +84,12 @@ nonisolated enum SessionProcess {
             return EX_USAGE
         }
 
-        if let socket = command.socket {
-            do throws(SessionSocketError) {
-                _ = try SessionSocket.address(for: socket)
-            } catch {
-                say("hangar-session: \(error.message)\n")
+        do throws(SessionSocketError) {
+            _ = try SessionSocket.address(for: command.socket)
+        } catch {
+            say("hangar-session: \(error.message)\n")
 
-                return EX_USAGE
-            }
+            return EX_USAGE
         }
 
         switch command {
@@ -109,15 +107,6 @@ nonisolated enum SessionProcess {
             }
 
             return await connect(to: socket, log: log)
-
-        case .stdio:
-            guard !hasTerminalOnItsStreams else {
-                say(SessionCommand.usage)
-
-                return EX_USAGE
-            }
-
-            return await serveOverStandardStreams(log: log)
         }
     }
 

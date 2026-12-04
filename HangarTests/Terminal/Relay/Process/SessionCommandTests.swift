@@ -16,7 +16,6 @@ struct SessionCommandTests {
         (["hangar-session", "serve", "/t/s", "--ready-fd", "5"], .serve(socket: "/t/s", readyDescriptor: 5)),
         (["hangar-session", "connect", "/t/s"], .connect(socket: "/t/s")),
         (["/Applications/Hangar.app/Contents/MacOS/hangar-session", "start", "/t/a b"], .start(socket: "/t/a b")),
-        (["hangar-session", "stdio"], .stdio),
     ])
     func commandIsReadFromItsWords(arguments: [String], command: SessionCommand) {
         #expect(SessionCommand(arguments: arguments) == command)
@@ -38,7 +37,8 @@ struct SessionCommandTests {
         ["hangar-session", "serve", "/t/s", "--ready-fd", "-1"],
         ["hangar-session", "serve", "/t/s", "--other", "5"],
         ["hangar-session", "serve", "/t/s", "--ready-fd", "5", "more"],
-        ["hangar-session", "stdio", "more"],
+        ["hangar-session", "stdio"],
+        ["hangar-session", "stdio", "/t/s"],
         ["hangar-session", "attach", "/t/s"],
     ]
 

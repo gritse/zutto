@@ -31,9 +31,6 @@ nonisolated enum SessionCommand: Equatable, Sendable {
     /// carries the protocol to a session on another host, through `ssh` (0.5).
     case connect(socket: String)
 
-    /// Serve one window over the standard input and output, and end with it.
-    case stdio
-
     /// What the program prints when it is started any other way.
     static let usage = """
         usage: hangar-session start <socket>
@@ -55,12 +52,6 @@ nonisolated enum SessionCommand: Equatable, Sendable {
 
         guard let command = words.first else {
             return nil
-        }
-
-        if command == "stdio", words.count == 1 {
-            self = .stdio
-
-            return
         }
 
         guard words.count >= 2, words[1].hasPrefix("/") else {
@@ -92,14 +83,11 @@ nonisolated enum SessionCommand: Equatable, Sendable {
         }
     }
 
-    /// The socket the command is about, if it is about one.
-    var socket: String? {
+    /// The socket the command is about.
+    var socket: String {
         switch self {
         case .start(let socket), .serve(let socket, _), .connect(let socket):
             socket
-
-        case .stdio:
-            nil
         }
     }
 }

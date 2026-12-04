@@ -5,19 +5,19 @@
 
 import Darwin
 
-/// The two descriptors the session protocol travels over in a session process, taken
-/// off its standard input and output.
+/// The two descriptors the session protocol travels over in a program that carries it
+/// on its standard input and output, taken off those: `hangar-session connect`, which
+/// passes the bytes on to a session's socket.
 ///
-/// The app starts the process with a pipe on each. The protocol cannot stay there:
-/// SwiftTerm prints to standard output in places (`LocalProcess.swift` 339,
-/// `Terminal.swift` 5506, 8118 and 8941 at `6d86d9f`), and a line of text between two
-/// frames ends the connection. So the protocol moves to descriptors of its own,
+/// Whoever starts the program puts a pipe on each. The protocol cannot stay there:
+/// anything the program or a library prints to standard output would land between two
+/// frames, and a line of text there ends the connection. SwiftTerm, which is linked
+/// into the program, prints in places (`LocalProcess.swift` 339, `Terminal.swift`
+/// 5506, 8118 and 8941 at `6d86d9f`). So the protocol moves to descriptors of its own,
 /// standard output goes where standard error goes, and standard input reads nothing.
 ///
-/// The new descriptors are closed when a program is started. That matters: SwiftTerm
-/// starts the shell with `forkpty` and `execve` and closes nothing first (`Pty.swift`
-/// 113–139 at `6d86d9f`), so without it the shell and every program in it would hold
-/// the connection, and the app would not see its end when the session process dies.
+/// The new descriptors are closed when a program is started, as every descriptor the
+/// protocol travels over is: nothing that is started later holds the connection.
 nonisolated struct StandardStreams {
     /// What could not be done to the descriptors, each with the system's `errno`.
     enum Failure: Error, Equatable {

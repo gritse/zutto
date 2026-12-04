@@ -119,10 +119,12 @@ struct SessionToolTests {
         }
     }
 
-    /// What the tool says of itself when it is asked something else.
+    /// What the tool says of itself when it is asked something else: also `stdio`,
+    /// which served a window over the tool's own standard input and output before
+    /// sessions outlived the app.
     @Test func anythingElseIsAnsweredWithTheUsage() async throws {
         try await SessionSandbox.run { sandbox in
-            let run = try await sandbox.runTool(["stdio", "more"])
+            let run = try await sandbox.runTool(["stdio"])
 
             #expect(run.status == EX_USAGE)
             #expect(String(decoding: run.errors, as: UTF8.self) == SessionCommand.usage)
