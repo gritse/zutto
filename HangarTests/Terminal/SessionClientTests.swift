@@ -570,10 +570,10 @@ struct SessionClientTests {
 
         client.connect(windowEnd, helloTimeout: .milliseconds(50))
 
-        await waitUntil { seen.hasEnded }
+        await waitUntil { seen.hasEnded && session.hasEnded }
 
         #expect(client.loss == .protocolError)
-        #expect(session.hasEnded || session.frameCount == 1)
+        #expect(session.hasEnded)
 
         client.close()
     }
@@ -585,10 +585,12 @@ struct SessionClientTests {
         let client = SessionClient(hello: .sample)
         let seen = SeenOutputs(client)
 
-        client.connect(windowEnd, helloTimeout: .milliseconds(100))
+        // Long enough for the hello to be read before it, also when the tests of
+        // other suites keep the main actor busy.
+        client.connect(windowEnd, helloTimeout: .seconds(1))
         session.tell(.hello(.sample))
 
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .milliseconds(1500))
 
         session.tell(.output(.appPrinted(bytes("still here"))))
 

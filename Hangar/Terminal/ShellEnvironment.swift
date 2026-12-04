@@ -55,6 +55,15 @@ nonisolated enum ShellEnvironment {
         return variables.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
     }
 
+    /// What a program the app starts for a session is started with, `hangar-session`
+    /// or one that carries the protocol: the app's environment without what is about
+    /// the app's own run, such as the libraries Xcode injects for debugging. A
+    /// session that is started this way keeps it for good. The shell's environment
+    /// does not come from here: it travels in the protocol's `start`, made by `make`.
+    static func ofASessionProgram(from environment: [String: String]) -> [String: String] {
+        environment.filter { !isLeftBehind($0.key) }
+    }
+
     /// Variables that are about something other than this shell, and must not reach it.
     ///
     /// - `VTE_VERSION` makes programs think they run in a VTE terminal. Ghostty removes

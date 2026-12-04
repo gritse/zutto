@@ -72,7 +72,7 @@ extension SessionProcess {
     static func pass(
         between first: any WireTransport,
         and second: any WireTransport,
-        drainTimeout: Duration = Times.usual.drain
+        drainTimeout: Duration = SessionTimes.usual.drain
     ) async {
         await withTaskGroup(of: Void.self) { group in
             group.addTask {
@@ -93,30 +93,11 @@ extension SessionProcess {
             }
         }
 
-        let (results, result) = AsyncStream.makeStream(of: Void.self)
-
-        // Not awaited directly: a side that does not read would hold this up for good.
-        Task {
+        // What was passed on last is given a while to leave. A side that does not
+        // read holds nothing up for longer.
+        _ = await TimeLimit.finishes(within: drainTimeout) {
             await first.drained()
             await second.drained()
-
-            result.yield()
         }
-
-        let givingUp = Task {
-            do {
-                try await Task.sleep(for: drainTimeout)
-            } catch {
-                return
-            }
-
-            result.yield()
-        }
-
-        for await _ in results {
-            break
-        }
-
-        givingUp.cancel()
     }
 }

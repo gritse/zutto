@@ -20,30 +20,17 @@ import Darwin
 extension SessionProcess {
     /// Comes to the end.
     ///
-    /// - Parameters:
-    ///   - happenings: What happens to the session, which still says when the shell
-    ///     is gone.
-    ///   - lifetime: What the session knew of its shell and its window when it was
-    ///     done.
+    /// - Parameter lifetime: What the session knew of its shell and its window when
+    ///   it was done.
     /// - Returns: The status to exit with.
-    static func end(
-        _ ending: Ending,
-        happenings: AsyncStream<Happening>,
-        telling happened: AsyncStream<Happening>.Continuation,
-        listener: SessionListener,
-        server: SessionServer,
-        session: RelaySession,
-        lifetime: SessionLifetime,
-        times: Times,
-        log: SessionLog
-    ) async -> Int32 {
-        listener.close()
+    static func end(_ ending: SessionEnding, of serving: SessionServing, lifetime: SessionLifetime) async -> Int32 {
+        serving.listener.close()
 
         switch ending {
         case .done(let end):
-            log.notice(words(for: end))
+            serving.log.notice(words(for: end))
 
-            await drain(server, within: times.drain, log: log)
+            await drain(serving)
 
             return EXIT_SUCCESS
 
@@ -51,15 +38,15 @@ extension SessionProcess {
             return EXIT_SUCCESS
 
         case .terminated:
-            log.notice("Signal \(SIGTERM) arrived: the session ends, and its shell with it")
+            serving.log.notice("Signal \(SIGTERM) arrived: the session ends, and its shell with it")
 
-            await server.endConnection(.sessionTerminated)
-            session.terminate()
+            await serving.server.endConnection(.sessionTerminated)
+            serving.session.terminate()
 
-            await drain(server, within: times.drain, log: log)
+            await drain(serving)
 
             if lifetime.shell == .running {
-                await waitForShell(happenings, telling: happened, within: times.shell, log: log)
+                await waitForShell(of: serving)
             }
 
             return 128 + SIGTERM
@@ -83,59 +70,32 @@ extension SessionProcess {
     /// Waits for what was sent last to leave, the reason a connection was ended for
     /// among it, and gives up after a while: a window that does not read holds
     /// nothing up.
-    private static func drain(_ server: SessionServer, within limit: Duration, log: SessionLog) async {
-        let (results, result) = AsyncStream.makeStream(of: Bool.self)
-
-        // Not a group of tasks: a group waits for all of its tasks, and the one
-        // that waits for a window that never reads would never end.
-        Task {
+    private static func drain(_ serving: SessionServing) async {
+        let hasLeft = await TimeLimit.finishes(within: serving.times.drain) { [server = serving.server] in
             await server.drained()
-
-            result.yield(true)
         }
 
-        let givingUp = Task {
-            do {
-                try await Task.sleep(for: limit)
-            } catch {
-                return
-            }
-
-            result.yield(false)
+        if !hasLeft {
+            serving.log.error("What was sent to the window last did not leave in time, and is given up")
         }
-
-        for await hasLeft in results {
-            if !hasLeft {
-                log.error("What was sent to the window last did not leave in time, and is given up")
-            }
-
-            break
-        }
-
-        givingUp.cancel()
     }
 
     /// Waits for the server to tell that the shell is gone, and gives up after a
     /// while.
-    private static func waitForShell(
-        _ happenings: AsyncStream<Happening>,
-        telling happened: AsyncStream<Happening>.Continuation,
-        within limit: Duration,
-        log: SessionLog
-    ) async {
-        let givingUp = after(limit, tell: .shellTimeRanOut, to: happened)
+    private static func waitForShell(of serving: SessionServing) async {
+        let givingUp = serving.after(serving.times.shell, tell: .shellTimeRanOut)
 
         defer {
             givingUp.cancel()
         }
 
-        for await happening in happenings {
+        for await happening in serving.happenings {
             switch happening {
             case .told(.shellEnded):
                 return
 
             case .shellTimeRanOut:
-                log.error("The shell did not end in time, and is left behind")
+                serving.log.error("The shell did not end in time, and is left behind")
 
                 return
 

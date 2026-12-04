@@ -38,31 +38,6 @@ import Foundation
 /// anything but tasks, and the work is done in the server's actor and the relay's, so
 /// it does no harm there.
 nonisolated enum SessionProcess {
-    /// How long a session waits for what decides its life, unless a test says
-    /// otherwise.
-    struct Times: Sendable {
-        /// How long a first window has to come before a session without a shell
-        /// ends: whoever started it is gone.
-        var firstWindow = Duration.seconds(30)
-
-        /// How often a session without a window looks whether its socket's file is
-        /// still there, and how late a look may come: several sessions can so be
-        /// woken at once.
-        var socketCheck = Duration.seconds(30)
-        var socketCheckTolerance = Duration.seconds(10)
-
-        /// How long what was sent to the window last has to leave before it is
-        /// given up.
-        var drain = Duration.seconds(5)
-
-        /// How long the shell has to end: the three seconds it has after the hangup
-        /// before it is killed, the five SwiftTerm then reads what it left, and a
-        /// margin.
-        var shell = Duration.seconds(10)
-
-        static let usual = Times()
-    }
-
     /// Runs the program.
     ///
     /// It changes the whole process it is called in: it ignores signals, changes the

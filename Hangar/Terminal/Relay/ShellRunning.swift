@@ -16,6 +16,12 @@ nonisolated protocol ShellRunning: Sendable {
 
     /// Starts the shell, on a pty of the size last told with `resize(to:)`.
     ///
+    /// The shell's process is made before this returns, on the thread that calls it,
+    /// and not later from somewhere else. A session counts on that: it makes its
+    /// descriptors where the shell is started (`SessionServer.withoutForking`), so
+    /// that no shell is made between the making of a descriptor and the setting of
+    /// the flag that keeps it from the shell.
+    ///
     /// - Parameters:
     ///   - executable: The shell's path.
     ///   - environment: Its environment, as `NAME=value` entries.

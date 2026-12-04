@@ -28,9 +28,10 @@ import Synchronization
 /// window finds the session any more, and the app would start a second one beside it.
 /// So the session looks, with `restoreIfLost`, and makes its socket again.
 ///
-/// How a socket is bound, and what is asked of its folder, is in
-/// `SessionListener+Binding.swift`, which is why what that file uses here is not
-/// private.
+/// How a socket is bound is in `SessionListener+Binding.swift`, what is asked of its
+/// folder and of what is at its path in `SessionListener+Folder.swift`, and how a
+/// connection is accepted in `SessionListener+Accepting.swift`, which is why what
+/// those files use here is not private.
 nonisolated final class SessionListener: Sendable {
     /// The socket as it is bound now.
     struct Bound {
@@ -49,17 +50,6 @@ nonisolated final class SessionListener: Sendable {
         var isWatching = true
     }
 
-    /// What became of asking for the next connection that waits.
-    private enum Accepted {
-        case connection(Int32)
-
-        /// None waits.
-        case none
-
-        /// Accepting failed, with this `errno`, and would fail again.
-        case failed(Int32)
-    }
-
     /// The socket's path.
     let path: String
 
@@ -67,9 +57,9 @@ nonisolated final class SessionListener: Sendable {
     /// reads this takes what `acceptWaiting` returns.
     let readable: AsyncStream<Void>
 
-    private let waiting: AsyncStream<Void>.Continuation
-    private let bound: Mutex<Bound?>
-    private let log: SessionLog
+    let waiting: AsyncStream<Void>.Continuation
+    let bound: Mutex<Bound?>
+    let log: SessionLog
 
     /// Binds a socket at the path and listens on it.
     ///
@@ -186,77 +176,5 @@ nonisolated final class SessionListener: Sendable {
         }
 
         Self.retire(old)
-    }
-
-    // MARK: Accepting
-
-    /// The next connection that waits, if one does.
-    private func accept(on listening: Int32) -> Accepted {
-        while true {
-            let descriptor = Darwin.accept(listening, nil, nil)
-
-            if descriptor >= 0 {
-                return .connection(descriptor)
-            }
-
-            switch errno {
-            case EAGAIN:
-                return .none
-
-            // A connection that went before it was accepted: the next one is tried.
-            case EINTR, ECONNABORTED:
-                continue
-
-            case let code:
-                return .failed(code)
-            }
-        }
-    }
-
-    /// Accepting failed in a way that the next try would too, as with no descriptor
-    /// left. The connection that waits stays in the queue, and the handle would go
-    /// on saying that one waits: it is told to stop, and the log says so, once. The
-    /// next look at the socket (`restoreIfLost`) has it say so again.
-    private func stopWatching(_ bound: inout Bound?, after code: Int32) {
-        guard bound?.isWatching == true else {
-            return
-        }
-
-        bound?.isWatching = false
-        bound?.handle.readabilityHandler = nil
-
-        log.error("A connection could not be accepted, and none is taken for now: \(String(cString: strerror(code)))")
-    }
-
-    private func watchAgain(_ bound: inout Bound?) {
-        guard let listening = bound, !listening.isWatching else {
-            return
-        }
-
-        bound?.isWatching = true
-        Self.watch(listening.handle, telling: waiting)
-    }
-
-    /// Whether a connection comes from a process of this user. The folder keeps
-    /// others out already. This holds also when its mode was changed meanwhile.
-    ///
-    /// Of a connection whose other end is closed already, the system says nothing.
-    /// That is what whoever only asked whether a session listens leaves behind, as
-    /// `start` does on a socket that is in use: it is not served, so it takes the
-    /// session from nobody.
-    private func isOurs(_ descriptor: Int32) -> Bool {
-        guard let peer = SessionSocket.peer(of: descriptor) else {
-            log.notice("A connection was gone before it was taken, and is not served")
-
-            return false
-        }
-
-        guard peer.uid == getuid() else {
-            log.error("A connection of user \(peer.uid) was refused")
-
-            return false
-        }
-
-        return true
     }
 }

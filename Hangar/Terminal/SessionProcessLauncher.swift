@@ -29,28 +29,32 @@ import os
 /// of the tabs whose views run them: no shell is started between the making of a
 /// socket and the setting of its flag, and so none holds a session's connection
 /// (`SessionSocket.connect`).
+///
+/// How a session is started and connected to is in
+/// `SessionProcessLauncher+Starting.swift`, which is why what that file uses here is
+/// not private.
 final class SessionProcessLauncher: SessionLaunching {
-    private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Terminal")
+    let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Terminal")
 
     /// Where `hangar-session` is, or `nil` when the app does not have it.
-    private let executable: URL?
+    let executable: URL?
 
     /// Where the sockets are.
-    private let sockets: SessionSockets
+    let sockets: SessionSockets
 
     /// The build whose folder a new session's socket goes into.
-    private let build: SessionBuild
+    let build: SessionBuild
 
     /// How long a session has to say `hello` once it took a connection.
-    private let helloTimeout: Duration
+    let helloTimeout: Duration
 
     /// Which process each session is that this launcher connected to, to end it
     /// should its socket's file be gone by then.
-    private var marks: [SessionID: SessionProcessMark] = [:]
+    var marks: [SessionID: SessionProcessMark] = [:]
 
     /// How long `hangar-session start` has to end. It takes a tenth of a second,
     /// and gives up by itself after five.
-    private static let startTimeout = Duration.seconds(10)
+    static let startTimeout = Duration.seconds(10)
 
     /// - Parameters:
     ///   - executable: The program to start. Without one, the `hangar-session` that
@@ -143,119 +147,6 @@ final class SessionProcessLauncher: SessionLaunching {
 
         if let pid = SessionSocket.endSession(at: sockets.path(of: session)) {
             logger.notice("The session \(session.name, privacy: .public) was told to end, process \(pid)")
-        }
-    }
-
-    // MARK: Starting and connecting
-
-    /// Has `hangar-session start` start the session, and connects the client to it.
-    ///
-    /// - Returns: The session's process id, or `nil` when the tab closed while the
-    ///   session was being started: that session is ended, and nobody connects to it.
-    private func start(_ id: SessionID, connecting client: SessionClient) async throws(SessionLaunchError) -> pid_t? {
-        guard let executable else {
-            throw .missingExecutable
-        }
-
-        let path = sockets.path(of: id)
-
-        guard path.utf8.count <= SessionSocket.maxPathLength else {
-            throw .pathTooLong(bytes: path.utf8.count)
-        }
-
-        let run: ProcessRun
-
-        do throws(ProcessRunError) {
-            run = try await ProcessRunner.result(
-                of: executable.path,
-                arguments: ["start", path],
-                environment: Self.environment,
-                timeout: Self.startTimeout
-            )
-        } catch {
-            throw error == .timedOut ? .timedOut : .spawn(reason: error.message)
-        }
-
-        guard run.status == EXIT_SUCCESS else {
-            let said = String(decoding: run.errors, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-
-            throw .startFailed(status: run.status, message: said)
-        }
-
-        // The tab closed meanwhile, so its client takes no connection. The session
-        // would wait for a window that never comes, half a minute long: it is told
-        // to end now.
-        guard !client.isClosed else {
-            end(id)
-
-            return nil
-        }
-
-        do throws(SessionSocketError) {
-            return try connect(client, to: id)
-        } catch {
-            throw Self.launchError(for: error)
-        }
-    }
-
-    /// Connects to a session's socket, hands the client the connection, and notes
-    /// which process the session is.
-    ///
-    /// - Returns: The process id of the session at the other end, or zero when the
-    ///   system does not say.
-    private func connect(_ client: SessionClient, to session: SessionID) throws(SessionSocketError) -> pid_t {
-        let descriptor = try SessionSocket.connect(to: sockets.path(of: session))
-        let mark = SessionSocket.mark(ofTheSessionOn: descriptor)
-        let pid = mark?.pid ?? 0
-
-        // The one way duplicating a descriptor fails here is that none is left.
-        guard let transport = DescriptorTransport(socket: descriptor, log: Self.log(to: logger, of: pid)) else {
-            throw .failed(call: "fcntl", errno: EMFILE)
-        }
-
-        marks[session] = mark
-
-        client.connect(transport, helloTimeout: helloTimeout)
-
-        return pid
-    }
-
-    /// A failure to connect, as the reason no session could be started or reached.
-    private static func launchError(for error: SessionSocketError) -> SessionLaunchError {
-        switch error {
-        case .pathTooLong(let bytes):
-            .pathTooLong(bytes: bytes)
-
-        case .noSession(let code), .failed(_, let code):
-            .unreachable(errno: code)
-
-        case .inUse:
-            .unreachable(errno: EADDRINUSE)
-
-        case .folderNotOurs, .folderOpenToOthers:
-            .unreachable(errno: EACCES)
-        }
-    }
-
-    /// What `hangar-session start` is started with, and the session with it: the
-    /// app's environment without what is about the app's own run, such as the
-    /// libraries Xcode injects for debugging. The shell's environment does not come
-    /// from here: it travels in the protocol's `start` (`ShellEnvironment`).
-    private static var environment: [String: String] {
-        ProcessInfo.processInfo.environment.filter { !ShellEnvironment.isLeftBehind($0.key) }
-    }
-
-    /// What the app's end of the connection to a session says, in the app's log,
-    /// with the process it is about.
-    private static func log(to logger: Logger, of pid: pid_t) -> SessionLog {
-        SessionLog { level, line in
-            switch level {
-            case .notice:
-                logger.notice("\(line, privacy: .public) (session process \(pid))")
-
-            case .error:
-                logger.error("\(line, privacy: .public) (session process \(pid))")
-            }
         }
     }
 }

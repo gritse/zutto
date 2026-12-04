@@ -175,7 +175,7 @@ struct SessionToolTests {
             await waitUntil(timeout: .seconds(30)) { window.seen.outputs.contains(.shellExited(code: 0)) }
 
             #expect(window.seen.outputs.last == .shellExited(code: 0))
-            #expect(window.seen.printed.contains(folder.url.lastPathComponent))
+            #expect(window.seen.printed.contains(folder.url.lastPathComponent), "pwd printed \(window.seen.printed.debugDescription)")
             #expect(window.seen.printed.hasSuffix("\r\n"))
 
             // The shell ended with its window there: the session serves on until

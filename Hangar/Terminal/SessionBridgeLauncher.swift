@@ -42,7 +42,7 @@ final class SessionBridgeLauncher {
     /// its ends of the two pipes. What goes wrong with it is said in the app's log,
     /// with the process it is about.
     func transport(to child: SessionChild) -> DescriptorTransport {
-        DescriptorTransport(reading: child.reading, writing: child.writing, log: Self.log(to: logger, of: child.pid))
+        DescriptorTransport(reading: child.reading, writing: child.writing, log: .app(logger, process: child.pid))
     }
 
     /// Starts the program, and hands back what the app has of it. Nothing is said
@@ -62,7 +62,7 @@ final class SessionBridgeLauncher {
 
         process.executableURL = executable
         process.arguments = arguments
-        process.environment = Self.environment
+        process.environment = ShellEnvironment.ofASessionProgram(from: ProcessInfo.processInfo.environment)
         process.standardInput = FileHandle(fileDescriptor: pipes.childInput, closeOnDealloc: false)
         process.standardOutput = FileHandle(fileDescriptor: pipes.childOutput, closeOnDealloc: false)
         process.qualityOfService = .userInitiated
@@ -100,26 +100,6 @@ final class SessionBridgeLauncher {
         }
 
         return SessionChild(reading: pipes.fromChild, writing: pipes.toChild, pid: pid, ended: ended)
-    }
-
-    /// What the program is started with: the app's environment without what is about
-    /// the app's own run, such as the libraries Xcode injects for debugging.
-    private static var environment: [String: String] {
-        ProcessInfo.processInfo.environment.filter { !ShellEnvironment.isLeftBehind($0.key) }
-    }
-
-    /// What the app's end of the connection says, in the app's log, with the process
-    /// it is about.
-    private static func log(to logger: Logger, of pid: pid_t) -> SessionLog {
-        SessionLog { level, line in
-            switch level {
-            case .notice:
-                logger.notice("\(line, privacy: .public) (process \(pid))")
-
-            case .error:
-                logger.error("\(line, privacy: .public) (process \(pid))")
-            }
-        }
     }
 
     /// How a process that has ended did.

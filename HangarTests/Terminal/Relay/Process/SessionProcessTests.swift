@@ -41,8 +41,8 @@ struct SessionProcessTests {
     }
 
     /// Times no test runs into, but for the ones it shortens.
-    private nonisolated static var patient: SessionProcess.Times {
-        var times = SessionProcess.Times()
+    private nonisolated static var patient: SessionTimes {
+        var times = SessionTimes()
 
         times.firstWindow = .seconds(300)
         times.socketCheck = .seconds(300)
@@ -51,7 +51,7 @@ struct SessionProcessTests {
         return times
     }
 
-    private func serve(times: SessionProcess.Times = SessionProcessTests.patient) throws -> Served {
+    private func serve(times: SessionTimes = SessionProcessTests.patient) throws -> Served {
         let folder = try TemporaryFolder()
         let path = folder.url.path + "/s"
         let inbox = RelayInbox()
@@ -308,12 +308,14 @@ struct SessionProcessTests {
     @Test func sessionWithAWindowGoesOnWhenTheTimeForAFirstWindowRanOut() async throws {
         var times = Self.patient
 
-        times.firstWindow = .milliseconds(100)
+        // Long enough for the window to have said hello before it, also when the
+        // tests of other suites keep the main actor busy.
+        times.firstWindow = .seconds(1)
 
         let served = try serve(times: times)
         let window = try await greet(served)
 
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .milliseconds(1500))
 
         window.send(.show(bytes("still served")))
 
@@ -427,7 +429,8 @@ struct SessionProcessTests {
         unlink(served.path)
         served.signals.yield(SIGUSR1)
 
-        await waitUntil { SocketByHand.isSocket(at: served.path) }
+        // The log says so once the socket is at its path again and listens.
+        await waitUntil { served.log.contains("The socket was gone and is made again") }
 
         #expect(SocketByHand.isSocket(at: served.path))
         #expect(served.log.contains("The socket was gone and is made again"))

@@ -162,7 +162,9 @@ actor SessionServer {
     /// Runs `body` in this actor, where the session's shell is started: no shell is
     /// started while it runs. Whatever makes a descriptor does it here, because a
     /// descriptor is closed for a new program only once it was told to be, and a
-    /// shell that was started in between would hold it.
+    /// shell that was started in between would hold it. It holds because the shell's
+    /// process is made inside the call that starts it (`ShellRunning.start`), which
+    /// is made in this actor.
     func withoutForking<Result: Sendable>(_ body: @Sendable () -> Result) -> Result {
         body()
     }

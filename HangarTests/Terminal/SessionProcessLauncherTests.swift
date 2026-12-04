@@ -86,12 +86,22 @@ struct SessionProcessLauncherTests {
         try await SessionSandbox.run { sandbox in
             let first = sandbox.launch(for: tab)
             let second = sandbox.launch(for: tabID(1, 2))
+            let seen = [SeenOutputs(first.session), SeenOutputs(second.session)]
 
             #expect(first.id != second.id)
 
-            await waitUntil(timeout: .seconds(20)) {
-                SocketByHand.isSocket(at: sandbox.socket(of: first.id)) && SocketByHand.isSocket(at: sandbox.socket(of: second.id))
-            }
+            // Each session answers its own window: by then it has taken the
+            // connection. A window that lets go before its session took the
+            // connection is never seen by it, and such a session ends only when
+            // the time for a first window has run out.
+            first.session.show(bytes("first"))
+            second.session.show(bytes("second"))
+
+            await waitUntil(timeout: .seconds(20)) { seen.allSatisfy { !$0.outputs.isEmpty } }
+
+            #expect(seen.map(\.outputs) == [[.appPrinted(bytes("first"))], [.appPrinted(bytes("second"))]])
+            #expect(SocketByHand.isSocket(at: sandbox.socket(of: first.id)))
+            #expect(SocketByHand.isSocket(at: sandbox.socket(of: second.id)))
 
             first.session.close()
             second.session.close()
@@ -101,18 +111,27 @@ struct SessionProcessLauncherTests {
         }
     }
 
-    /// The tab closed while its session was being started: the session finds that
-    /// it has no window and no shell, and ends by itself.
-    @Test func sessionOfATabThatClosedMeanwhileEndsByItself() async throws {
+    /// The tab closed while its session was being started: nobody will connect to
+    /// that session, so the launcher tells it to end once it is started, and it
+    /// does not wait half a minute for a window that never comes. The session's
+    /// process is the one `start` left: it is found by its socket while that is
+    /// there, and is gone, with the socket, well within that half minute.
+    @Test func sessionOfATabThatClosedMeanwhileIsEndedByTheLauncher() async throws {
         try await SessionSandbox.run { sandbox in
             let launched = sandbox.launch(for: tab)
             let socket = sandbox.socket(of: launched.id)
+            let started = ContinuousClock.now
 
             launched.session.close()
 
-            await waitUntil(timeout: .seconds(20)) { SocketByHand.isSocket(at: socket) }
+            // The socket comes and goes within a moment, so a look may miss it:
+            // what is waited for is that it is gone once `start` has had its time.
+            await waitUntil(timeout: .seconds(20)) {
+                ContinuousClock.now - started > .seconds(2) && !FileManager.default.fileExists(atPath: socket)
+            }
 
-            #expect(await isGone(socket))
+            #expect(!FileManager.default.fileExists(atPath: socket))
+            #expect(ContinuousClock.now - started < .seconds(20))
         }
     }
 
