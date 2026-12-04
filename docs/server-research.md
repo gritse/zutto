@@ -11,6 +11,7 @@ How Hangar could move its shells into a server process: one that keeps running w
 - **Extended on 2026-12-03** with §12.3, after the repaint was built (#78): what the first paint is made of, and what it loses. Its table was run in unit tests on real `Terminal`s, with streams made at random and with what four real programs printed. §3.3 and §5.1 were corrected from it.
 - **Extended on 2026-12-03** with §12.4, after the session protocol was built (#58): the frames, the messages, the hello, the credit and what ends a connection, as the code has them. Its examples are held by a unit test. §12.2 and §12.3 describe the relay before the protocol: where they say that the window calls the session side on the main actor, or that `WindowColors` carries SwiftTerm's `Color`, §12.4 is what holds now.
 - **Extended on 2026-12-03** with §12.5, after the session process was built (#59): the program, how its descriptors are set up, the transport over them, signals and exit statuses, how the app starts it and why quitting leaves nothing, and what a tab does when its session is gone. §12.4 says in places that both ends of the protocol run inside the app, with a pipe in memory between them: since #59 the session's end runs in `hangar-session`, and the pipe in memory is for tests.
+- **Extended on 2026-12-04** with §12.6 and §12.7, after sessions were made to outlive the app (#57, #75): the three commands of `hangar-session`, the socket, the server that serves one window after another, when a session is done, what a tab keeps of its session and how it finds it again, and what the #75 spike saw of macOS. §12.5 describes the step before: where it says `stdio`, that a session ends with the app, or that the session process is the app's child, §12.6 is what holds now. Its own "since #57" notes say where.
 - **The tmux findings in §10 were tested** locally in Hangar and on throwaway tmux servers (tmux 3.8, Claude Code 2.1.332). Nothing else in this file was run.
 - **Nothing was built or run**: not the herdr projects, not SwiftTerm, not Hangar. The three herdr repos were cloned and only read. Points that depend on running code are marked **Check first**.
 - **Of herdr-core, only the parts about viewers, the holder, queries, resume and machines were read.** Its CLI, templates and agent messaging were not.
@@ -44,7 +45,7 @@ Agreed on 2026-12-02. Instead of building the full server first, the relay is bu
 |------|-----------|--------------|--------|
 | 1 | 0.3.1 | In the app, behind `experimental-relay`: a tab's output goes through a headless `Terminal` that answers questions, then to the window. The view is a `TerminalView` fed with bytes, and can be rebuilt from the headless terminal at any time | #77, #78, #76, #22 |
 | 2 | 0.4 | The PTY and the headless terminal move into `hangar-session`, one process per tab, which the app talks to over stdin and stdout. Only the transport changes | #59, #58 |
-| 3 | 0.4 | `hangar-session` is detached like a tmux session and listens on a Unix socket. Quitting leaves it running, and the app attaches again at launch | #57, #75, #61 |
+| 3 | 0.4 | `hangar-session` is detached like a tmux session and listens on a Unix socket. Quitting leaves it running, and the app attaches again at launch. Built as §12.6: the app has `hangar-session start` start each session, which is then nobody's child, and a tab keeps its session's id in the layout. Force Quit, the Dock's "Stop Running in Background" and the Background App Activity switch end every session (§12.7), which is accepted for 0.4. What the quit and close questions say of sessions is #61 | #57, #75, #61 |
 | 4 | 0.5 | The same over ssh: `ssh host hangar-session connect <socket>`. Process and Claude tracking run next to the shells | #16, #60, #62 |
 | 5 | later | One daemon per machine instead of a process per session, only if needed | #79 |
 
@@ -717,6 +718,8 @@ Each end sees the end of a connection in one place: `SessionServer.connectionEnd
 
 Built on 2026-12-03, SwiftTerm at `6d86d9f`. A tab with `experimental-relay` now has its shell in a process of its own: the app starts one `hangar-session` per such tab and speaks the protocol of §12.4 to it over the process's standard input and output. The wire did not change. A session still ends with its window: outliving the app is #57. Tabs without the setting are untouched, and start no process.
 
+**Since #57 (§12.6)** this section is the step before. `hangar-session stdio` is gone, and with it serving over the tool's own standard input and output. A session is no longer the app's child and does not end with the app: it listens on a Unix socket, and the app connects to it. What is still as written here: the program and how it is built and embedded, the transport, with one more way in for a socket, SIGPIPE, the log, and what a tab does when its session is gone, with more kinds of loss. The pipes and `Foundation.Process` code is kept under another name (`SessionBridgeLauncher`), for a program that carries the protocol on its standard input and output: `hangar-session connect`, and `ssh` in 0.5.
+
 ```
 Hangar.app                                         hangar-session (one per tab on the relay)
 RelayedShell ─► SessionClient ─► DescriptorTransport ══ pipe ══► stdin ─► SessionServer ─► RelaySession ─► pty ─► shell
@@ -749,7 +752,7 @@ RelayedShell ─► SessionClient ─► DescriptorTransport ══ pipe ══�
 - **`drained()`** returns once nothing waits to be written. A process that is about to exit waits for it, or its last frame, the `CLOSE` with the reason, would be lost. `serve` gives it five seconds, then cuts.
 - **No queue of ours and no blocked thread.** The handlers run on `FileHandle`'s own queues, the writer is a task, and the rest is locks (`Mutex`).
 - **The writer task holds the transport until writing is over**, so whoever holds a transport closes it: the client in `close` and when it goes, the server at the end of `run`.
-- **For #57:** a socket is one descriptor for both directions, and the two ends are closed apart here. It needs an initialiser that duplicates the descriptor.
+- **A socket** is one descriptor for both directions, and the two ends are closed apart here. Since #57 `init(socket:)` reads from the descriptor and writes to a duplicate (§12.6).
 
 **SIGPIPE, in both programs.** Writing to a pipe nobody reads ends a process that did not ask otherwise. The transport sets `F_SETNOSIGPIPE` on the descriptor it writes to, which is what keeps the app alive when it types into a tab whose session was killed. `hangar-session` also ignores the signal, for SwiftTerm's writes to the pty.
 
@@ -820,4 +823,171 @@ What a window sent that could not be read is no exit status: it is logged, and t
 - **The process inspector** needs nothing new: the app asks the system about the pids the session reports, which works for any process of the same user (§12.4).
 - **Linux.** `TerminalSize`, `ShellProcesses`, `ShellPty` and `ShellPipe` still import Darwin unguarded, and `Relay/Process/` adds `F_SETNOSIGPIPE`, which Linux does not have (`MSG_NOSIGNAL` or ignoring the signal stand in for it there). Left for 0.5.
 
-**Left for #57.** A session that outlives its window needs what §12.4 lists, and from this step: a transport over one socket descriptor; a process that is not the app's child, so `setsid`, no inherited descriptors, and another way to learn of its end than `terminationHandler`; `SIGHUP` ignored for good and not turned into an exit; the looks at the shell paused while no window is connected; and a decision on what a tab falls back to when sessions cannot run, which is "nothing" here.
+**Left for #57.** A session that outlives its window needs what §12.4 lists, and from this step: a transport over one socket descriptor; a process that is not the app's child, so `setsid`, no inherited descriptors, and another way to learn of its end than `terminationHandler`; `SIGHUP` ignored for good and not turned into an exit; the looks at the shell paused while no window is connected; and a decision on what a tab falls back to when sessions cannot run, which is "nothing" here. All of it is built in §12.6, but for one: the app does not learn of a session's end at all, only of its connection's.
+
+### 12.6 Sessions that outlive the app, as built (#57)
+
+Built on 2026-12-04, SwiftTerm at `6d86d9f`. A tab with `experimental-relay` now runs in a session that outlives the app: quitting leaves its shell running, and the next launch shows the tab as it is by then. There are two modes and no third: the old in-app view, which is the default and untouched, and a session in a detached `hangar-session` behind a Unix socket. The protocol of §12.4 is the same, at version 1.
+
+```
+Hangar.app                                               hangar-session serve (one per tab, nobody's child)
+RelayedShell ─► SessionClient ─► DescriptorTransport ══ socket ══► SessionServer ─► RelaySession ─► pty ─► shell
+      ▲                                  ▲                 ▲              │
+      └────── outputs ◄── listener ◄─────┘        SessionListener      SessionLifetime: done?
+```
+
+**Three commands.** Anything else, a socket's path that is not absolute, or one longer than 103 bytes, prints the usage or a message to standard error and exits with 64. `stdio` is now "anything else".
+
+| Command | What it does |
+|---|---|
+| `start <socket>` | Starts a second copy of the program as the session, cut loose from whoever asked, waits until it listens, prints the session's process id and exits. This is what the app runs, as an ordinary `Process`, and what a remote host is asked to run in 0.5 |
+| `serve <socket> [--ready-fd N]` | The session itself. Only `start` runs it. Without the option it serves in the foreground, to look at it |
+| `connect <socket>` | Passes bytes between its standard input and output and the socket, both ways, as they are (`SessionProcess+Bridging`). For 0.5: `ssh host hangar-session connect <socket>`. The app does not run it, a test does. With a terminal on standard input or output it prints the usage |
+
+| Exit status | When |
+|---|---|
+| 0 | `start`: the session listens, and its pid is on standard output. `serve`: the session was done. `connect`: the connection ended |
+| 64 `EX_USAGE` | Wrong arguments, or a path that is not absolute or too long ("the socket's path is 104 bytes long, and at most 103 fit") |
+| 69 `EX_UNAVAILABLE` | `start`, `serve`: the session could not listen, with its reason, such as "a session listens there already". `connect`: "no session listens on …", which is how 0.5 tells "host reached, session gone" from a host that cannot be reached |
+| 70 `EX_SOFTWARE` | `start`: the session ended before it said anything |
+| 71 `EX_OSERR` | A pipe, a descriptor or the session's process could not be made |
+| 75 `EX_TEMPFAIL` | `start`: nothing within 5 s, and the session was killed |
+| 143 | `serve`: SIGTERM ended the session |
+
+**How `start` detaches** (`SessionStarter`). `posix_spawn` of the program's own path with `serve`, never `fork`:
+
+- **`POSIX_SPAWN_SETSID`**: a session and a process group of its own, no controlling terminal.
+- **`POSIX_SPAWN_CLOEXEC_DEFAULT`**, with `/dev/null` opened on descriptors 0, 1 and 2 and one pipe inherited (`posix_spawn_file_actions_addinherit_np`): the session holds nothing of the app's. `lsof` of a session shows `/dev/null` three times, its socket, and later the pty and the connection. So `StandardStreams` has no work to do in `serve`, and is kept for `connect`.
+- **Signals at their defaults, but for SIGHUP**, which `start` ignores before it spawns and the session keeps ignored: there is no moment in which a hangup ends it. The shell does not inherit that, because SwiftTerm resets every signal in the forked child (`Pty.swift` 113–131). X-116 checks it.
+- **Readiness** is one line on the pipe: `ready`, or `error: …`. The pipe ending without a line means the session died. `start` reads it without a blocked thread: the descriptor does not block, and `FileHandle.readabilityHandler` says when. The plan named `FileHandle.bytes.lines` for it, which reads with a blocking `read` inside Foundation and cannot be raced against a time.
+- **Signals are watched before `ready` is written.** As first built the dispatch sources were made after it, and a SIGTERM in between was one that was ignored: a session whose tab closed while it started lived on for half a minute. A unit test found it.
+- None of this decides whether macOS lets the session outlive the app (§12.7). After an update of the app the session's own file is gone, so it never starts itself again and loads nothing from the bundle.
+
+**The socket** (`SessionSocket`, `SessionListener`, `SessionPeer`, `SessionSocketError`).
+
+- **Where.** `<user's temporary folder>/hangar/<UUID>` for a release build and `…/hangar-debug/<UUID>` for a debug build (`SessionSockets`, `SessionBuild`). The unit tests use `…/hangar-tests/`. The longest path is 98 bytes with the 49 of a temporary folder on macOS, of the 103 an address holds. The folder is asked of the system (`confstr(_CS_DARWIN_USER_TEMP_DIR)`), not read from `TMPDIR`, which a shell the app was started from may have changed, and not resolved, which adds eight bytes. The name is a UUID the launcher makes, not the tab's id: tab ids repeat across layouts and change when a tab moves.
+- **The folder** is made with `0700` when missing. It has to be a folder of this user's and not a link, and a mode with bits for others is set to `0700`. The socket is `0600`. A connection from another user is closed (`getpeereid`). No file is kept beside the socket: macOS cleans regular files there after three days (§12.7). The pid of a session is read from its socket (`LOCAL_PEERPID`).
+- **A file that is there already** is connected to first. A connection means a session listens: `inUse`, and it is left alone. Anything else is what a session that is gone left behind, and is replaced.
+- **Listening.** The descriptor does not block, and `FileHandle.readabilityHandler` says when a connection waits, which it does for a listening socket: the fallback, a dispatch read source, was not needed. The handler only yields into a stream. The connection is accepted in the server's actor (`SessionServer.withoutForking`), where the shell is started, because `accept` does not pass on close-on-exec: no shell is forked between the accept and the flag. In the app the same holds on the main actor, where it forks the shells of the old view.
+- **A connection that is closed before it was accepted is no window.** macOS drops it from the queue, and the session never sees it, or the session accepts it and finds that the system names nobody at its other end, and does not serve it. So whoever only asks whether a session listens, as `start` on a socket in use does, takes the session from nobody. A session that was started and whose client closes its connection at once is not ended by that either: the launcher ends it with SIGTERM when its tab closed meanwhile.
+- **A socket whose file is gone is made again** (`restoreIfLost`): the session looks when a connection ends, every 30 s while no window is connected, and at SIGUSR1. Without it a tool that cleans temporary folders while the app is quit would make the next launch start a second session beside a live one. Open connections are not touched.
+- **Buffers.** `SO_SNDBUF` and `SO_RCVBUF` are 256 KiB on both ends: a local socket has 8 KiB, an eighth of a pipe's.
+
+**The transport over a socket.** `DescriptorTransport.init(socket:)` reads from the descriptor and writes to a duplicate (`F_DUPFD_CLOEXEC`), so the two directions are closed apart as with two pipes: `close()` closes the reading one at once and the writing one after the flush, and the peer reads the end when both are closed. The three ends of writing in §12.5 hold unchanged, and writing to a peer that is gone raises no SIGPIPE.
+
+**The server serves one window after another** (`SessionServer`, three files).
+
+- **`run()`** hands on the session's outputs for the session's whole life, and is never cancelled. **`serve(_:)`** takes one connection to its end, in a task of its own. What is kept per connection (`Connection`: its number, its transport, the agreement, `unshown`) starts anew with each.
+- **A second connection replaces the first**, which is told so with `CLOSE` `replaced`. This happens when the connection is accepted, before the new window said anything. So a connection that says nothing also takes the session from its window, if the session accepts it before it is closed: `hangar-session connect` by hand does (X-118).
+- **At the end of a connection** the server gives back `unshown`, tells the relay that the window is gone (`windowDisconnected`), and the session goes on. A connection whose window never said `hello` was no window to the session, and the relay is told nothing.
+- **Whose an output is.** The session's outputs are one stream, whoever is connected. A window gets them from the place where the session took in that it connected, which the relay marks (`RelayOutput.windowConnected`, sent as `processes`). What comes before is for nobody, and the whole `read` is given back for it. The plan had a flag per connection for this (`showsOutput`). The marker replaced it, because the flag let the news that the first window is gone reach a window that had replaced it, and took that window's terminal away. With the marker no flag is needed: the relay shows a tab without a window's terminal nothing, from where one window went to where the next attaches.
+- **`processes` at connect, always**, changed or not: this window was told nothing. Title and status come with the paint. The shell's end is not told at connect: a session whose shell ended and has no window is gone.
+- **`start` once.** A second one is logged and dropped.
+- **No looks without a window.** The relay asks the pty nothing while no window is connected, with a read either, and takes its looks up again when one connects.
+- **`restyle` with `if_changed`.** A window that connects to a session that ran without it does not know what the session was styled with, and telling the same colours again would take back what a program set. It says its colours with `"if_changed":true`, and the session takes them only if they are other ones. An older session ignores the field.
+- **Events for whoever runs the session** (`SessionServerEvent`): `windowConnected`, `windowGone`, `shellStarted`, `shellEnded`. The process does not poll its shell.
+
+**When a session is done** (`SessionLifetime`, a value that folds those events).
+
+| What happens | What the session does |
+|---|---|
+| A connection ends, by `CLOSE`, by its end, or by what cannot be read, and the shell runs | Goes on without a window, and looks at its socket. Log: "No window is connected: the shell runs on" |
+| A connection ends and no shell runs | Ends, status 0 |
+| The shell ends with no window connected | Ends, status 0 |
+| The shell ends with a window connected | Serves on until that window goes: the app's "ended right after it started" travels through the session |
+| No window said `hello` within 30 s of listening, and no shell runs | Ends, status 0. Whoever started it is gone |
+| SIGTERM | Removes the socket, tells a connected window `CLOSE` `terminated`, ends the shell, waits for what it said to leave (5 s) and for the shell (10 s, by the server's event), exits 143 |
+| SIGUSR1 | Looks at its socket |
+| SIGHUP | Nothing |
+
+Ending always removes the socket first, so no window arrives at a session on its way out.
+
+**Versions.** Each end works out once what the two have in common (`WireAgreement`: version, common features, same emulator), from the two `hello`s. Everything #57 added is additive, so the version is still 1: two `CLOSE` reasons, `processes` at connect, `if_changed`, and one feature name, `paint-1` (`WireFeature`), which a build raises when it changes what the painter or the fingerprint produce. A paint's fingerprint is kept only between equal emulators that name the same paint feature.
+
+- **Frozen from here on:** the frame header; `hello` as the first frame each way, with `version` and `min_version`; `CLOSE` with a `reason`.
+- **An app that cannot speak to a session ends it with SIGTERM**, to the pid behind its socket. This replaces "freeze `terminate`" and the pid file.
+- **Not built:** "the newer side holds back until it has the peer's `hello`". Nothing needs it while versions are additive. Its place is the client's queue before its connection.
+
+**What a tab keeps.** `TabRelay.session` is a `SessionID` (the build and a UUID), told by `TerminalEvent.sessionStarted`, and saved with the tab as `"session": {"id": "<UUID>", "folder": "hangar-debug"}`, whatever the two restore settings say. The path is put together at run time. The folder is saved so that a build finds a session the other build started. The layout's version stays 1.
+
+**The launch.** `launch` returns at once: the tab has its client before the session exists (`SessionClient` without a transport), and what it tells it waits in order behind the `hello`. A task runs `hangar-session start` (`ProcessRunner.result`, which prints into files, so the session that is left behind holds nothing up), connects on the main actor, and hands the client its connection. Whatever fails is a loss the client tells.
+
+**The next launch.** Every restored tab with a saved session connects at once (`rejoin`) and asks for its paint, selected or not.
+
+- **Alive:** the tab is painted, and takes the title and the status from the paint (`.attached(title:status:)`). What finished, failed or asks for input while the app was closed marks the tab, without a sound. Claude Code is not resumed: with Claude Code there its session is asked for, and otherwise the saved one is forgotten.
+- **Gone** (nothing listens, or the connection ends before `hello`): the reducer replaces the session with a new one in the saved folder, as the setting says now, and checks and resumes the Claude Code session as for any restored tab.
+- **There and not to be spoken to** (another version, or what cannot be read): the tab says so and starts nothing. Closing it ends that session with SIGTERM.
+
+**`SessionLoss`**, by what ended the connection:
+
+| What ended it | Loss | What the tab says |
+|---|---|---|
+| Nothing listens, or the end came before `hello` | `unreachable` | Replaced by a new session at launch. Otherwise "This tab's session could not be reached." |
+| The end after `hello`; `CLOSE` `terminated`; a reason this build does not know | `sessionEnded` | "This tab's session ended unexpectedly. Close the tab and open a new one." |
+| `CLOSE` `protocol`; bytes that cannot be read; no `hello` within 10 s | `protocolError` | "This tab's session cannot be spoken to. Closing the tab ends it." |
+| `CLOSE` `replaced` | `replaced` | "This tab's session is now shown in another Hangar. Closing this tab leaves it running." |
+| `CLOSE` `version`; no version in common | `otherVersion` | "… speaks another version of Hangar's session protocol. Closing the tab ends it." |
+| No session could be started | `couldNotStart` | "This tab's session could not be started: …" |
+
+The state knows it too: `TabRelayPhase` is `rejoining`, `attached`, `detached` or `lost(SessionLoss)`, and Reattach and Detach are greyed on a tab that is not connected. A tab without a view that loses its session reports that first and is handed a view to say it in when its state asks, so that a tab whose session is gone at launch shows nothing before its new session.
+
+**Quitting** leaves session tabs running, and "Quit Hangar?" asks about the old-view tabs alone. With no layout kept (`window-save-state = never`, or a layout that must be left alone), nobody would find the sessions again, and quitting ends each with SIGTERM. Closing a tab or a workspace ends its sessions as before. What the questions say is #61.
+
+**Tests.** A session outlives the test that started it, so every test that starts the real tool runs inside `SessionSandbox.run`, which kills what the test started and removes its sockets, also when the test fails, and first ends what an earlier test process left in the tests' folder. The session process is tested in the test's own process too, on a real listener with a shell that starts nothing and short times, for every row of the table above. `/bin/cat` stands for a shell that stays.
+
+**Seen in the app**, in the VM, one short try each, with `experimental-relay = true`:
+
+- **A new tab** started a session in 150 ms from "runs in a session of its own" to "was started, process N" in the log: `ProcessRunner` does not wait for the session that `start` leaves behind. The session's parent was 1, its `zsh` was its child, the socket was in `hangar-debug/` with the name `layout.json` has under `session`, and the folder was `0700`.
+- **Quit and launch, debug build, one tab at a prompt.** After the quit the session and its `zsh` were there, and its log said "The connection to the window ended" and "No window is connected: the shell runs on". The launch logged "was found, process N" with the same pid and "The repaint was read (6951 bytes, in 1 ms)", and the window showed the prompt. The more telling cases, with programs at work and many tabs, are X-100 to X-124.
+- **The release tool, signed ad hoc with the hardened runtime** (`flags=0x10002(adhoc,runtime)`): `start` printed a pid and exited 0, and `lsof` of the session showed `/dev/null` on 0, 1 and 2, its socket, one more unix socket that is the system's, and with a shell the pty and SwiftTerm's four pipes. Nothing of whoever started it.
+- **Throughput, release builds, a window of 900 by 450 points.** `sh -c 'seq -f %.0f 1 3000000'` took 4.03, 3.98 and 3.98 s over the socket, and 4.01 and 4.03 s in a release build of `8ad0fe5`, over two pipes (a third run there was lost to the VNC connection). The socket is not slower.
+- **By hand, with the built tool** and a script that played the window through `hangar-session connect`: `start` gave a pid whose parent was 1; a window started `/bin/cat`, typed, and went without a word, and the session and `cat` ran on; a second window was told the same shell pid at connect, was painted (6920 bytes) and typed into the same `cat`; the socket's file, deleted, was back a second after SIGUSR1, and by itself after about 40 s; SIGTERM left no session, no shell and no socket; a session killed with `kill -9` left its socket's file, on which `connect` exited 69 and the next `start` listened; and `start` on a socket in use exited 69 and left the session there.
+- **Not tried:** Xcode's stop button, which needs Xcode's window; typing latency after a relaunch; the microphone (X-124, a real Mac); logout.
+
+### 12.7 What a detached process survives on macOS (#75)
+
+Run by the planner on 2026-12-04 on the QA VM: macOS 27.2 (26B123), arm64, Xcode 27.2, with a small AppKit app and a helper that stood in for `hangar-session`, both signed ad hoc with the hardened runtime. The whole report is with the plans, and its sources are named at the end.
+
+**The short answer.**
+
+- **`setsid` does not decide survival.** A session started as §12.6 does survives a quit, `kill -9`, a crash and an update of the app. So does a plain child without `setsid`.
+- **macOS 27 treats what an app leaves behind as "the app running in the background".** It finds those processes by the app's coalition, which `setsid` does not change, shows them, lets the person stop them, and ends them itself in three cases.
+- **A session started through a one-shot launchd job**, which is herdr's way (`macos_launchd.rs` 1 at `d214843`), gets a coalition of its own, and nothing in macOS ties it to the app.
+
+**What a session survives.** "Survived" means the same pid, its shell running, and a new connection that is answered.
+
+| Event | Survived? | What was seen |
+|---|---|---|
+| Quit, by Apple event and by ⌘Q | yes | The session's parent became 1, its group and session stayed its own |
+| `kill -9` of the app | yes | The same sessions answered |
+| Crash, `abort()` and a Swift `fatalError` | yes | The "quit unexpectedly" dialog, and the sessions answered |
+| **Force Quit window (⌘⌥Esc)** | **no** | Every session the app had started got SIGTERM within 3 ms, also those from earlier launches |
+| **Dock ▸ Stop Running in Background** | **no** | SIGTERM to every session of the app, from any launch |
+| **Any exit with Background App Activity off for the app** | **no** | SIGTERM a second after a quit or a `kill -9`, 32 s after a crash |
+| The app's bundle replaced (moved aside, a new one moved in) | yes | The session ran on from the deleted file, and the new app connected to it |
+| The helper's file overwritten in place | yes, but | The running session survived. The next `start` from that file was killed: an update must replace files, not write over them |
+| Logout and login | not tested | The VM logs in automatically only at boot, and a boot empties the temporary folders |
+
+- **The signal is one SIGTERM, to every process in the coalition:** the session and each program in its shell. Nothing follows it. A session that ignored it was alive 40 s later, with its shell's program signalled anyway, so ignoring it protects nothing.
+- **So SIGTERM means "end the session"** (§12.6), shell included.
+
+**What macOS shows.** At the app's exit the Dock keeps the app's tile with a running dot, and its menu has "Stop Running in Background". About half a minute later, the first time only, a notification says "App Running in Background". System Settings ▸ General ▸ Login Items & Extensions ▸ Background App Activity lists the app with a switch, on by default. On the third stop an alert asks whether to allow the app to run in the background in future. Activity Monitor has a plain row for each session. Apple documents the behaviour in "Managing ongoing background processes in your Mac", and names a launch agent managed with `SMAppService` for a process that must outlive its app. No opt-out is documented.
+
+**Throttling.** None was found, on a VM: a program in a session's shell slept 100 ms in a loop and did a fixed piece of work, with the app in front, hidden and quit, and a launchd-started session beside it moved the same way. `taskinfo` was the same in all three. App Nap and efficiency cores on real hardware are not covered.
+
+**The responsible process.** While the app runs, the app is responsible for a session. After it exits, the session is responsible for itself, with the app's path still named. Who a microphone question then names could not be checked: the VM does not ask (S-17, X-124). The tool's bundle identifier differs between Debug and Release since #57, so that the two builds' records do not mix.
+
+**Sockets, and what macOS cleans.**
+
+- **Length.** `sun_path` holds 104 bytes with its NUL. `$TMPDIR` is 49 bytes, so `hangar-sessions-debug/<UUID>.sock` (112) does not fit, and `hangar-debug/<UUID>` (98) does.
+- **`$TMPDIR`** is cleaned by `dirhelper` daily: regular files whose creation and last access are both older than three days. Sockets, links and folders are skipped. `/tmp` is cleaned of regular files the same way. Both are emptied at boot.
+- **So a socket and its folder are not deleted under a session**, however long it runs, and a regular file beside it is, after three days without being read. Hence no pid file.
+- **tmux** did not notice its deleted socket, and re-created it at SIGUSR1. Hangar's session does both: it looks, and it takes the signal.
+
+**Three ways to live through the three "no" rows**, and the one that was taken:
+
+1. **Accept it**, which is what 0.4 does (decided 2026-12-04). Sessions live while the person leaves Background App Activity on, and end on the Dock's stop and on Force Quit. The next launch finds them gone, starts new ones and resumes Claude Code.
+2. **A one-shot launchd job, as herdr does.** It survives all three and shows nothing, and works against what Apple's article asks for.
+3. **A launch agent registered with `SMAppService`**, the route Apple names. Not tested. This is #79.
+
+**Sources.** The report is `75-spike.md` beside the plans, and the helper, the app, the scripts and the results are in `~/work/spikes/75/` on the machine the work is done on: `helper/main.swift` has `start` with the spawn flags and the ready pipe, `common.swift` the socket calls and `LOCAL_PEERPID`.

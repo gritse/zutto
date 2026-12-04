@@ -21,10 +21,12 @@ Every command is also a menu item. The keys that type into the shell are not.
 
 ## Tabs on the relay (experimental)
 
-With `experimental-relay = true` in the config, a new tab's shell runs behind the relay,
-and the Window menu has two more commands for the selected tab. They stay in the menu
-for as long as a tab is on the relay, also after the setting was turned off, and are
-greyed out on a tab that is not on it. Neither has a default key.
+With `experimental-relay = true` in the config, a new tab's shell runs in a session of
+its own, which outlives the app: quitting leaves it running, and the next launch shows
+the tab as it is by then. The Window menu has two more commands for the selected tab.
+They stay in the menu for as long as a tab is on the relay, also after the setting was
+turned off, and are greyed out on a tab that is not on it, and on one whose session is
+gone. Neither has a default key.
 
 | Keys | What it does                                                                | Name in the config |
 | ---- | --------------------------------------------------------------------------- | ------------------ |
