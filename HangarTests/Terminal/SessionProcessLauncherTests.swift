@@ -37,7 +37,11 @@ struct SessionProcessLauncherTests {
     private func start(hello: WireHello = .current) throws -> Started {
         let child = try launcher.start(for: tabID(1, 1))
 
-        return Started(client: SessionClient(transport: child.transport, hello: hello), pid: child.pid, ended: child.ended)
+        return Started(
+            client: SessionClient(transport: launcher.transport(to: child), hello: hello),
+            pid: child.pid,
+            ended: child.ended
+        )
     }
 
     // MARK: A process that serves
@@ -145,31 +149,50 @@ struct SessionProcessLauncherTests {
 
     // MARK: Its last words
 
-    /// The process does not exit before what it said last has left. The test speaks
-    /// by hand here, and sends what cannot be read: the process answers with why it
-    /// ends the connection, which is the last thing it writes before it exits, and
-    /// the test reads it, and then the end.
-    @Test func whatTheProcessSaysLastIsReadBeforeItsEnd() async throws {
+    /// The process does not exit before what it said last has left, also when its
+    /// window is slow to read. The test is the window, by hand: it has the process
+    /// show more than a pipe holds and reads none of it, sends what cannot be read,
+    /// and only then reads. The reason the process ended the connection with is the
+    /// last thing it wrote, behind everything the pipe had no room for. A process
+    /// that exited once its server was done would have taken that with it.
+    @Test func whatTheProcessSaysLastIsReadAlsoByAWindowThatReadsLate() async throws {
         let child = try launcher.start(for: tabID(1, 1))
-        let window = WirePeer(child.transport)
+        let shown = Array(repeating: UInt8(ascii: "x"), count: 300 << 10)
+        var frames = WindowRequest.hello(.current).frames + WindowRequest.show(shown).frames
 
-        window.send(.attach)
+        DescriptorFlags.setNoSigPipe(child.writing)
+        DescriptorPipes.write(WireFrame.encoded(frames), to: child.writing)
 
+        // The process shows it, and has it for the window: the pipe is full by now.
+        try await Task.sleep(for: .milliseconds(500))
+
+        // A second hello is what cannot be read here.
+        frames = WindowRequest.hello(.current).frames
+        DescriptorPipes.write(WireFrame.encoded(frames), to: child.writing)
+
+        try await Task.sleep(for: .milliseconds(500))
+
+        let (arrived, ended) = await DescriptorPipes.readToEnd(of: child.reading)
+        var reader = WireFrameReader()
+        let events = try reader.read(arrived).events(emulator: EmulatorIdentity.current)
+
+        #expect(ended)
+        #expect(reader.isBetweenFrames)
+        #expect(events.first == .hello(.current))
+        #expect(events.contains(.output(.appPrinted(shown))))
+        #expect(events.last == .closed(WireClose(.helloRepeated)))
         #expect(await child.ended.value == .exited(EXIT_SUCCESS))
 
-        await waitUntil { window.hasEnded }
-
-        #expect(window.hasEnded)
-        #expect(try window.events() == [.hello(.current), .closed(WireClose(.helloExpected))])
-
-        child.transport.close()
+        close(child.reading)
+        close(child.writing)
     }
 
     /// A window of a version the process does not speak, as after an update of the
     /// app: the process says so with its end and exits, and what it said arrives.
     @Test func windowOfAnotherVersionIsToldSoBeforeTheProcessEnds() async throws {
         let child = try launcher.start(for: tabID(1, 1))
-        let window = WirePeer(child.transport)
+        let transport = launcher.transport(to: child)
+        let window = WirePeer(transport)
         let newer = WireHello(version: 9, minVersion: 9, features: [], emulator: EmulatorIdentity.current)
 
         window.send(.hello(newer))
@@ -180,7 +203,7 @@ struct SessionProcessLauncherTests {
 
         #expect(try window.events() == [.hello(.current), .closed(.versionMismatch(session: .current, window: newer))])
 
-        child.transport.close()
+        transport.close()
     }
 
     /// The same through a tab's client: the session is lost as one of another

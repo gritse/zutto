@@ -5,13 +5,18 @@
 
 import Darwin
 
-/// A session process the app started for a tab, with the app's end of the connection
+/// A session process the app started for a tab, with the app's ends of the two pipes
 /// to it.
+///
+/// The descriptors are whoever's takes them: a tab's client speaks the session
+/// protocol over a transport made of the two, which owns and closes them. A test may
+/// read and write them by hand, to see what the process does when nobody reads.
 struct SessionChild {
-    /// The app's end of the process's standard input and output. A tab's client
-    /// speaks the session protocol over it. A test may speak it by hand, to see what
-    /// the process says last.
-    let transport: DescriptorTransport
+    /// Where what the process writes to its standard output is read.
+    let reading: Int32
+
+    /// Where what the process reads from its standard input is written.
+    let writing: Int32
 
     /// The process's id.
     let pid: pid_t
