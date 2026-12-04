@@ -47,7 +47,7 @@ extension RelayedShell {
         // telling them takes back what a program set, which the paint is to carry.
         if let colors = fresh.windowColors, colors != toldColors {
             toldColors = colors
-            session.restyle(colors)
+            session.restyle(colors, ifChanged: false)
         }
 
         session.attach()

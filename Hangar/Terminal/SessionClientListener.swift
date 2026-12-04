@@ -48,7 +48,7 @@ actor SessionClientListener {
         self.outputs = outputs
         self.state = state
 
-        decoder = SessionEventDecoder(emulator: hello.emulator)
+        decoder = SessionEventDecoder()
     }
 
     /// How the reading of a connection came to its end.
@@ -159,7 +159,7 @@ actor SessionClientListener {
     /// - Returns: `nil` when the two have a version in common, and the loss when
     ///   they have none.
     private func greet(_ session: WireHello) -> SessionLoss? {
-        guard let version = hello.agreedVersion(with: session) else {
+        guard let agreement = hello.agreement(with: session) else {
             Self.logger.error(
                 "The session speaks protocol \(session.minVersion) to \(session.version), and the app \(self.hello.minVersion) to \(self.hello.version)"
             )
@@ -167,7 +167,10 @@ actor SessionClientListener {
             return .otherVersion
         }
 
-        Self.logger.notice("The session speaks protocol \(version), with \(session.emulator, privacy: .public)")
+        // Worked out once, here: what reads a paint goes by it.
+        decoder.agreement = agreement
+
+        Self.logger.notice("The session speaks protocol \(agreement.version), with \(session.emulator, privacy: .public)")
 
         return nil
     }

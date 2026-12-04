@@ -23,4 +23,9 @@ nonisolated protocol WireTransport: Sendable {
 
     /// Ends the connection from this end. What was sent before still arrives.
     func close()
+
+    /// Returns once nothing that was sent waits to leave this end any more, or the
+    /// connection is lost. A process that is about to exit waits for it, so that its
+    /// last words leave.
+    func drained() async
 }

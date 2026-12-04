@@ -17,128 +17,182 @@
 /// The requests are carried out one at a time, in the order they were read, so the
 /// session is called from one place, as it asks to be.
 ///
-/// It serves one connection, and holds the session for as long as that lasts.
+/// It holds the session for as long as that lives, and serves one window after
+/// another: a session outlives its window. `run` hands on what the session has for a
+/// window, to whichever is connected, and `serve` takes one connection to its end.
+/// One window is served at a time. A second one that connects replaces the first,
+/// which is told so.
 ///
-/// What happens to the connection is said to a log it is handed (`SessionLog`): in a
+/// What decides how long a session lives is told to whoever made the server, as it
+/// happens (`SessionServerEvent`): the server ends nothing but connections.
+///
+/// What happens to a connection is said to a log it is handed (`SessionLog`): in a
 /// process of its own nobody else hears why a connection ended. The log is handed in,
 /// so that this folder still knows nothing of the system's.
 ///
 /// How a window's requests are read and carried out is in
-/// `SessionServer+Requests.swift`, which is why what that file uses here is not private.
+/// `SessionServer+Requests.swift`, and how the session's outputs reach a window in
+/// `SessionServer+Forwarding.swift`, which is why what those files use here is not
+/// private.
 actor SessionServer {
-    /// What is kept about one connection: everything here starts anew with the next
-    /// one, once a session outlives its window (issue 57).
+    /// What is kept about one connection. All of it starts anew with the next one.
     nonisolated struct Connection {
-        var reader = WireFrameReader()
+        /// Which connection of the session's life this is, counted from 1. What
+        /// still runs for an earlier connection tells by it that it is not this one.
+        let number: Int
 
-        /// Whether the window has said `hello`, which it has to before anything else.
-        var hasWindowHello = false
+        let transport: any WireTransport
+
+        /// What the two sides have in common, once the window has said `hello`,
+        /// which it has to before anything else.
+        var agreement: WireAgreement?
 
         /// How many bytes of output were sent to the window and not given back by it
         /// yet. What a window gives back beyond that, it was never sent.
         var unshown = 0
-
-        /// Whether the connection is over: the session said why it ends it, or the
-        /// window is gone. Nothing is sent after that, so that the reason a session
-        /// gives is the last frame the window gets.
-        var isOver = false
     }
 
     let session: RelaySession
-    let transport: any WireTransport
 
     /// What this side says of itself.
     let hello: WireHello
 
-    /// Takes what happens to the connection, in words.
+    /// Takes what happens to a connection, in words.
     let log: SessionLog
 
-    var connection = Connection()
+    /// Takes what decides how long the session lives. Called in this actor.
+    let onEvent: @Sendable (SessionServerEvent) -> Void
 
-    /// - Parameter log: Takes what happens to the connection: reasons and numbers,
-    ///   never what was typed or printed.
+    /// The connection that is being served, if one is.
+    var connection: Connection?
+
+    /// How many connections there were.
+    var connectionCount = 0
+
+    /// How many windows said `hello` whose place in the session's outputs has not
+    /// come by yet (`RelayOutput.windowConnected`). While one is awaited, what comes
+    /// out is from before the session knew of the window that is connected now: it
+    /// was for the window before, as the news that that one is gone, or a paint it
+    /// had asked for. The window that is there gets none of it.
+    var awaitedWindows = 0
+
+    /// Whether a window had the shell started. A session has one shell.
+    var hasStarted = false
+
+    /// The connection that was ended last, which may still be writing what it was
+    /// told at its end.
+    var lastEnded: (any WireTransport)?
+
+    /// - Parameters:
+    ///   - log: Takes what happens to a connection: reasons and numbers, never what
+    ///     was typed or printed.
+    ///   - onEvent: Takes what decides how long the session lives.
     init(
         session: RelaySession,
-        transport: any WireTransport,
         hello: WireHello = .current,
-        log: SessionLog = .none
+        log: SessionLog = .none,
+        onEvent: @escaping @Sendable (SessionServerEvent) -> Void = { _ in }
     ) {
         self.session = session
-        self.transport = transport
         self.hello = hello
         self.log = log
+        self.onEvent = onEvent
     }
 
-    /// Serves the connection until it ends: the window lets go, the transport ends, or
-    /// the window sends what cannot be read. Call it once.
+    /// Hands on what the session has for a window, for as long as the session lives:
+    /// until its outputs end. Call it once, in a task that is never cancelled:
+    /// cancelling the task that reads a stream ends the stream, and the session
+    /// would tell nobody anything any more.
     func run() async {
-        send(.hello(hello))
-
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask {
-                await self.forwardOutputs()
-            }
-
-            await readRequests()
-            connectionEnded()
-        }
-
-        transport.close()
-    }
-
-    /// The connection is over, however it ended. The window is gone, so the session
-    /// is let go of: its outputs end, and with them the task that forwards them. Once
-    /// nothing holds the session, a shell that still runs ends with it.
-    private func connectionEnded() {
-        connection.isOver = true
-
-        session.close()
-    }
-
-    // MARK: To the window
-
-    private func forwardOutputs() async {
         for await output in session.outputs {
             forward(output)
         }
     }
 
-    /// Sends one output, all of its frames at once, and settles what of it the window
-    /// will not give back.
-    private func forward(_ output: RelayOutput) {
-        // What comes out after the end has nobody to go to, and nobody waits for it.
-        guard !connection.isOver else {
+    /// Serves one window, to the end of its connection: the window lets go, the
+    /// transport ends, the window sends what cannot be read, another window connects,
+    /// or the connection is ended from outside. The session and its shell go on.
+    ///
+    /// Call it for each connection in a task of its own: the next call replaces the
+    /// connection this one serves.
+    func serve(_ transport: any WireTransport) async {
+        if connection != nil {
+            log.notice("Another window connected: the one before is told so")
+            endConnection(telling: .replacedByAnotherWindow)
+        }
+
+        connectionCount += 1
+
+        let number = connectionCount
+
+        connection = Connection(number: number, transport: transport)
+        send(.hello(hello))
+
+        let close = await readRequests(of: number, from: transport)
+
+        // A connection that another window replaced, or that was ended from outside,
+        // is over already, and what is there now is not this one.
+        guard connection?.number == number else {
             return
         }
 
-        send(.output(output))
-
-        guard case .shellPrinted(let bytes, let read) = output else {
-            return
-        }
-
-        // The window gives back the bytes it gets. The rest of what the shell printed
-        // for them never travels, so nobody else gives it back: a question that was
-        // answered here, and everything while the tab has no terminal. It can be less
-        // than nothing, when bytes that were held back for an earlier output go out.
-        connection.unshown += bytes.count
-
-        if read != bytes.count {
-            session.giveBack(read - bytes.count)
-        }
+        endConnection(telling: close)
     }
 
-    /// Sends what the session tells, unless the connection is over. The end a
-    /// session puts to the connection is the last thing sent.
-    func send(_ event: SessionEvent) {
-        guard !connection.isOver else {
+    /// Ends the connection that is being served, from outside, as a signal does. The
+    /// window is told why, as the last thing it is sent.
+    func endConnection(_ close: WireClose) {
+        endConnection(telling: close)
+    }
+
+    /// Returns once what was sent last to the connection that ended last has left,
+    /// the reason it was ended for among it. A process that is about to exit waits
+    /// for it.
+    func drained() async {
+        await lastEnded?.drained()
+    }
+
+    /// Runs `body` in this actor, where the session's shell is started: no shell is
+    /// started while it runs. Whatever makes a descriptor does it here, because a
+    /// descriptor is closed for a new program only once it was told to be, and a
+    /// shell that was started in between would hold it.
+    func withoutForking<Result: Sendable>(_ body: @Sendable () -> Result) -> Result {
+        body()
+    }
+
+    /// The connection is over, however it ended: the window is told why, if the
+    /// session ends it, and the session has no window from here on. Its shell runs on.
+    ///
+    /// - Parameter close: Why the session ends the connection, or `nil` when the
+    ///   window ended it.
+    func endConnection(telling close: WireClose?) {
+        guard let ended = connection else {
             return
         }
 
-        if case .closed = event {
-            connection.isOver = true
+        if let close {
+            send(.closed(close))
         }
 
-        transport.send(WireFrame.encoded(event.frames))
+        connection = nil
+        lastEnded = ended.transport
+
+        // What the window was sent and will not give back any more.
+        if ended.unshown > 0 {
+            session.giveBack(ended.unshown)
+        }
+
+        // A window that never said hello was no window to the session.
+        if ended.agreement != nil {
+            session.windowDisconnected()
+        }
+
+        ended.transport.close()
+        onEvent(.windowGone)
+    }
+
+    /// Sends what the session tells to the window that is connected, if one is.
+    func send(_ event: SessionEvent) {
+        connection?.transport.send(WireFrame.encoded(event.frames))
     }
 }

@@ -49,11 +49,16 @@ extension SessionProcess {
         log: SessionLog
     ) async -> Int32 {
         let transport = DescriptorTransport(reading: reading, writing: writing, log: log)
-        let server = SessionServer(session: session, transport: transport, log: log)
+        let server = SessionServer(session: session, log: log)
+
+        // Hands on what the session tells until the session is let go of, below.
+        Task {
+            await server.run()
+        }
 
         let signal = await withTaskGroup(of: Ending.self) { group -> Int32? in
             group.addTask {
-                await server.run()
+                await server.serve(transport)
 
                 return .connectionEnded
             }
@@ -97,6 +102,9 @@ extension SessionProcess {
 
         await drain(transport, log: log)
         await waitForShell(of: session, log: log)
+
+        // Nothing more comes out, which ends the task that handed it on.
+        session.close()
 
         guard let signal else {
             return EXIT_SUCCESS

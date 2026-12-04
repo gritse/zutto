@@ -36,7 +36,8 @@ nonisolated extension SessionEvent {
         case .painted(let paint):
             frames(of: paint)
 
-        case .processesChanged(let processes):
+        // The same message: a window need not know why it is told.
+        case .processesChanged(let processes), .windowConnected(let processes):
             message(.processes) { $0.processes = processes }
 
         case .shellFailedToStart(let reason):

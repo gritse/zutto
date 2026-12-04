@@ -63,7 +63,11 @@ protocol ShellRelaying: AnyObject {
     func resize(to size: TerminalSize)
 
     /// The window's terminal was styled, with these colors.
-    func restyle(_ colors: WindowColors)
+    ///
+    /// - Parameter ifChanged: Whether the session takes them only when they are other
+    ///   ones than it was last told. Taking colors takes back what a program set, so
+    ///   a window that does not know what the session was styled with asks this way.
+    func restyle(_ colors: WindowColors, ifChanged: Bool)
 
     /// A terminal of the window's, fresh or reset, is to show the tab from here on. A
     /// paint for it comes in `outputs`, after everything that was for the terminal

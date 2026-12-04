@@ -12,7 +12,7 @@ import Testing
 /// writer cannot drift apart unnoticed. Only the palette of `restyle` is whole here
 /// and cut short in the doc.
 struct WireExamplesTests {
-    private static let hello = #"{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":[],"min_version":1,"version":1},"type":"hello"}"#
+    private static let hello = #"{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":["paint-1"],"min_version":1,"version":1},"type":"hello"}"#
 
     // MARK: Window to session
 
@@ -26,9 +26,12 @@ struct WireExamplesTests {
         )
     }
 
-    private static let restyle = #"{"colors":{"background":{"blue":12336,"green":8224,"red":4112},"foreground":{"blue":49344,"green":45232,"red":41120},"palette":["#
+    private static let restyledColors = #"{"colors":{"background":{"blue":12336,"green":8224,"red":4112},"foreground":{"blue":49344,"green":45232,"red":41120},"palette":["#
         + [String](repeating: red, count: 16).joined(separator: ",")
-        + #"]},"type":"restyle"}"#
+        + "]}"
+
+    private static let restyle = restyledColors + #","type":"restyle"}"#
+    private static let restyleIfChanged = restyledColors + #","if_changed":true,"type":"restyle"}"#
 
     private static let fromTheWindow: [(json: String, request: WindowRequest)] = [
         (hello, .hello(.sample)),
@@ -38,6 +41,7 @@ struct WireExamplesTests {
         ),
         (#"{"size":{"cell_height":36,"cell_width":16,"cols":120,"rows":40},"type":"resize"}"#, .resize(.sample)),
         (restyle, .restyle(colors)),
+        (restyleIfChanged, .restyle(colors, ifChanged: true)),
         (#"{"type":"attach"}"#, .attach),
         (#"{"type":"detach"}"#, .detach),
         (#"{"type":"clear_program_status"}"#, .clearProgramStatus),
@@ -125,6 +129,27 @@ struct WireExamplesTests {
 
         #expect(try [controlFrame(Self.hello), frame].events().last == .closed(close))
         #expect(SessionEvent.closed(close).frames == [frame])
+    }
+
+    /// The reasons a session ends a connection for, by the names they travel under.
+    @Test(arguments: [
+        (#"{"message":"another window connected to the session","reason":"replaced"}"#, WireClose.replacedByAnotherWindow),
+        (#"{"message":"the session was told to end","reason":"terminated"}"#, WireClose.sessionTerminated),
+        (#"{"message":"a hello came a second time","reason":"protocol"}"#, WireClose(.helloRepeated)),
+    ])
+    func reasonASessionEndsAConnectionForIsReadAndWrittenAsDocumented(json: String, close: WireClose) throws {
+        let frame = WireFrame(.control, kind: WireFrame.close, payload: Array(json.utf8))
+
+        #expect(try [controlFrame(Self.hello), frame].events().last == .closed(close))
+        #expect(SessionEvent.closed(close).frames == [frame])
+    }
+
+    /// A window that names no `if_changed` has its colors taken every time, as an
+    /// older window's are.
+    @Test func restyleWithoutTheFieldIsTakenEveryTime() throws {
+        #expect(try WindowRequest.decode(controlFrame(Self.restyle)) == .restyle(Self.colors, ifChanged: false))
+        #expect(try WindowRequest.decode(controlFrame(Self.restyledColors + #","if_changed":false,"type":"restyle"}"#))
+            == .restyle(Self.colors, ifChanged: false))
     }
 
     /// The frames that are not JSON, as the doc's table has them.

@@ -592,7 +592,7 @@ Built on 2026-12-03, SwiftTerm at `6d86d9f`, herdr-core read at `d214843`. A tab
 |---|---|---|---|
 | 0 | 0 `DATA` | both | one JSON message |
 | 0 | 2 `CLOSE` | window → session | empty: the window lets go (`close`) |
-| 0 | 2 `CLOSE` | session → window | `{"message":"…","reason":"version"}` or `"protocol"`: the session ends the connection |
+| 0 | 2 `CLOSE` | session → window | `{"message":"…","reason":"version"}`, or `"protocol"`, `"replaced"`, `"terminated"` (the last two since #57, §12.6): the session ends the connection |
 | 1 | 0 `DATA` | window → session | `write`: bytes for the shell |
 | 1 | 0 `DATA` | session → window | bytes for the window's terminal (`shellPrinted`). Empty when there is nothing to show, as while the tab is detached: the shell printed all the same |
 | 1 | 1 `CREDIT` | window → session | `u32 LE`: how many bytes of channel 1 `DATA` the window has shown |
@@ -607,10 +607,11 @@ Built on 2026-12-03, SwiftTerm at `6d86d9f`, herdr-core read at `d214843`. A tab
 From the window (`WindowMessage`, `WindowRequest`):
 
 ```json
-{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":[],"min_version":1,"version":1},"type":"hello"}
+{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":["paint-1"],"min_version":1,"version":1},"type":"hello"}
 {"start":{"directory":"/Users/me","environment":["TERM=xterm-256color","LANG=en_US.UTF-8"],"executable":"/bin/zsh","name":"-zsh"},"type":"start"}
 {"size":{"cell_height":36,"cell_width":16,"cols":120,"rows":40},"type":"resize"}
 {"colors":{"background":{"blue":12336,"green":8224,"red":4112},"foreground":{"blue":49344,"green":45232,"red":41120},"palette":[{"blue":0,"green":0,"red":52428}, … 16 in all]},"type":"restyle"}
+{"colors":{"background":{"blue":12336,"green":8224,"red":4112},"foreground":{"blue":49344,"green":45232,"red":41120},"palette":[{"blue":0,"green":0,"red":52428}, … 16 in all]},"if_changed":true,"type":"restyle"}
 {"type":"attach"}
 {"type":"detach"}
 {"type":"clear_program_status"}
@@ -620,7 +621,7 @@ From the window (`WindowMessage`, `WindowRequest`):
 From the session (`SessionMessage`, `SessionEvent`), each a `RelayOutput`:
 
 ```json
-{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":[],"min_version":1,"version":1},"type":"hello"}
+{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":["paint-1"],"min_version":1,"version":1},"type":"hello"}
 {"processes":{"foreground":4400,"shell":4321},"type":"processes"}
 {"type":"processes"}
 {"reason":"forkFailed(35)","type":"failed_to_start"}

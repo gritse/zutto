@@ -32,7 +32,7 @@ final class LostSession: ShellRelaying {
 
     func resize(to size: TerminalSize) {}
 
-    func restyle(_ colors: WindowColors) {}
+    func restyle(_ colors: WindowColors, ifChanged: Bool) {}
 
     func attach() {}
 

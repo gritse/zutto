@@ -60,6 +60,6 @@ extension RelayedShell {
         }
 
         toldColors = colors
-        session.restyle(colors)
+        session.restyle(colors, ifChanged: false)
     }
 }

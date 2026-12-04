@@ -34,18 +34,26 @@ struct SessionProtocolTests {
     /// - Parameters:
     ///   - wiring: How the bytes travel between the two.
     ///   - limit: How many bytes of output may wait unshown.
-    private func connect(_ wiring: Wiring, limit: Int = 1 << 20) -> Connected {
+    private func connect(_ wiring: Wiring, limit: Int = 1 << 20) async -> Connected {
         let (windowTransport, sessionTransport) = wiring.transports()
         let inbox = RelayInbox(limit: limit)
         let shell = FakeShell()
-        let session = RelaySession(inbox: inbox, shell: shell)
-        let server = SessionServer(session: session, transport: sessionTransport)
+        let events = Collected<SessionServerEvent>()
 
-        Task {
-            await server.run()
-        }
+        SessionServer.servingOneWindow(
+            of: RelaySession(inbox: inbox, shell: shell),
+            over: sessionTransport,
+            events: events
+        )
 
-        return Connected(client: SessionClient(transport: windowTransport), inbox: inbox, shell: shell)
+        let client = SessionClient(transport: windowTransport)
+
+        // A session hands a window what it has once that window said hello. A real
+        // shell prints only after a window had it started. The shell a test plays
+        // waits for the window here.
+        await waitUntil { events.all.contains(.windowConnected) }
+
+        return Connected(client: client, inbox: inbox, shell: shell)
     }
 
     private func bytes(_ text: String) -> [UInt8] {
@@ -70,8 +78,8 @@ struct SessionProtocolTests {
     // MARK: What the session side does, through the protocol
 
     @Test(arguments: Wiring.all)
-    func shellThatWasNeverStartedDoesNotRun(wiring: Wiring) {
-        let client = connect(wiring).client
+    func shellThatWasNeverStartedDoesNotRun(wiring: Wiring) async {
+        let client = await connect(wiring).client
 
         #expect(!client.isRunning)
         #expect(client.processes == nil)
@@ -79,7 +87,7 @@ struct SessionProtocolTests {
 
     @Test(arguments: Wiring.all)
     func whatTheAppShowsAndDropsComesOutInTheOrderItWasTold(wiring: Wiring) async {
-        let client = connect(wiring).client
+        let client = await connect(wiring).client
 
         client.resize(to: .sample)
         client.show([104, 105])
@@ -98,7 +106,7 @@ struct SessionProtocolTests {
 
     @Test(arguments: Wiring.all)
     func fiftyThingsTheAppShowsComeOutInOrder(wiring: Wiring) async {
-        let client = connect(wiring).client
+        let client = await connect(wiring).client
 
         for number in 1...50 {
             client.show(bytes("\u{1B}]2;title \(number)\u{07}"))
@@ -116,7 +124,7 @@ struct SessionProtocolTests {
     /// then, and has travelled whole.
     @Test(arguments: Wiring.all)
     func detachingAndAttachingComeOutInTheOrderTheyWereTold(wiring: Wiring) async throws {
-        let client = connect(wiring).client
+        let client = await connect(wiring).client
 
         client.resize(to: .sample)
         client.restyle(.sample)
@@ -148,7 +156,7 @@ struct SessionProtocolTests {
 
     @Test(arguments: Wiring.all)
     func attachDetachAttachEndsWithTwoPaintsAroundThePlaceWithoutATerminal(wiring: Wiring) async {
-        let client = connect(wiring).client
+        let client = await connect(wiring).client
 
         client.attach()
         client.detach()
@@ -169,7 +177,7 @@ struct SessionProtocolTests {
 
     @Test(arguments: Wiring.all)
     func closingEndsTheOutputs(wiring: Wiring) async {
-        let client = connect(wiring).client
+        let client = await connect(wiring).client
 
         client.close()
 
@@ -181,7 +189,7 @@ struct SessionProtocolTests {
     /// starts is told as running, though it prints nothing.
     @Test(arguments: Wiring.all)
     func startTypingAndTheEndReachTheShell(wiring: Wiring) async {
-        let connected = connect(wiring)
+        let connected = await connect(wiring)
         let client = connected.client
         let atPrompt = ShellProcesses(shell: 500, foreground: 500)
 
@@ -212,7 +220,7 @@ struct SessionProtocolTests {
     /// shell whole and in order.
     @Test(arguments: [Wiring.whole, .pieces(7), .descriptors, .socket])
     func pasteAboveAMegabyteReachesTheShellWhole(wiring: Wiring) async {
-        let connected = connect(wiring)
+        let connected = await connect(wiring)
         let paste = (0..<(WireFrame.dataLimit + 5000)).map { UInt8(truncatingIfNeeded: $0 % 251) }
 
         connected.client.write(paste[...])
@@ -233,7 +241,7 @@ struct SessionProtocolTests {
     /// knows that it does not run.
     @Test(arguments: Wiring.all)
     func outputOfTheShellAndItsEndArriveInOrder(wiring: Wiring) async {
-        let connected = connect(wiring)
+        let connected = await connect(wiring)
         let client = connected.client
 
         connected.shell.become(ShellProcesses(shell: 500, foreground: 500))
@@ -256,7 +264,7 @@ struct SessionProtocolTests {
 
     @Test(arguments: Wiring.all)
     func shellThatCouldNotBeStartedArrivesWithTheReason(wiring: Wiring) async {
-        let connected = connect(wiring)
+        let connected = await connect(wiring)
 
         connected.inbox.put(.shellFailedToStart("forkFailed(35)"))
 
@@ -270,7 +278,7 @@ struct SessionProtocolTests {
     func programInTheForegroundIsKnownWithTheOutputItWasNoticedWith(wiring: Wiring) async {
         let atPrompt = ShellProcesses(shell: 500, foreground: 500)
         let inProgram = ShellProcesses(shell: 500, foreground: 612)
-        let connected = connect(wiring)
+        let connected = await connect(wiring)
         let client = connected.client
         var printed = 0
 
@@ -318,7 +326,7 @@ struct SessionProtocolTests {
     @Test(arguments: Wiring.all)
     func shellThatPrintsFasterThanItIsShownIsHeldBackAndLosesNothing(wiring: Wiring) async {
         let lines = 300
-        let connected = connect(wiring, limit: 64)
+        let connected = await connect(wiring, limit: 64)
         let client = connected.client
         let inbox = connected.inbox
 
@@ -363,7 +371,7 @@ struct SessionProtocolTests {
     /// printing once the window has given the pieces back.
     @Test(arguments: [Wiring.whole, .descriptors, .socket])
     func outputAboveAMegabyteArrivesWholeAndTheShellGoesOn(wiring: Wiring) async {
-        let connected = connect(wiring)
+        let connected = await connect(wiring)
         let client = connected.client
         let inbox = connected.inbox
         let line = Array("0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz\r\n".utf8)
@@ -416,11 +424,7 @@ struct SessionProtocolTests {
 
             held = session
 
-            let server = SessionServer(session: session, transport: sessionEnd)
-
-            Task {
-                await server.run()
-            }
+            SessionServer.servingOneWindow(of: session, over: sessionEnd)
 
             client = SessionClient(transport: windowEnd)
         }

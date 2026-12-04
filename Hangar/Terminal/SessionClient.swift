@@ -89,8 +89,8 @@ final class SessionClient: ShellRelaying {
         send(.resize(size))
     }
 
-    func restyle(_ colors: WindowColors) {
-        send(.restyle(colors))
+    func restyle(_ colors: WindowColors, ifChanged: Bool = false) {
+        send(.restyle(colors, ifChanged: ifChanged))
     }
 
     func attach() {

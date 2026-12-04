@@ -15,7 +15,7 @@ nonisolated extension WindowRequest {
         case .start(let start): [WindowMessage(.start, start: start).frame]
         case .write(let bytes): WireFrame.split(bytes[...], on: .terminal)
         case .resize(let size): [WindowMessage(.resize, size: size).frame]
-        case .restyle(let colors): [WindowMessage(.restyle, colors: colors).frame]
+        case .restyle(let colors, let ifChanged): [WindowMessage(.restyle, colors: colors, ifChanged: ifChanged).frame]
         case .attach: [WindowMessage(.attach).frame]
         case .detach: [WindowMessage(.detach).frame]
         case .show(let bytes): WireFrame.split(bytes[...], on: .appText)
@@ -93,7 +93,7 @@ nonisolated extension WindowRequest {
 
             try WireLimits.check(colors)
 
-            return .restyle(colors)
+            return .restyle(colors, ifChanged: message.ifChanged ?? false)
 
         case .attach: return .attach
         case .detach: return .detach

@@ -32,7 +32,11 @@ nonisolated enum RelayInput: Equatable, Sendable {
     /// its settings or the appearance change, and each time it takes these colors back,
     /// whatever a program had set meanwhile. So this is put in every time, also with
     /// the colors it had before.
-    case windowRestyled(WindowColors)
+    ///
+    /// - Parameter ifChanged: Whether they are taken only when they are other ones
+    ///   than were last put in: from a window that connects to a session that was
+    ///   running without it, and does not know what the session was styled with.
+    case windowRestyled(WindowColors, ifChanged: Bool = false)
 
     /// A window's terminal, fresh or reset, is to show the tab from here on. It gets a
     /// paint of everything put in before this, and then what is put in after it.
@@ -41,6 +45,17 @@ nonisolated enum RelayInput: Equatable, Sendable {
     /// The tab has no window's terminal from here on. What the shell prints is kept
     /// by the headless terminal alone, which answers every question meanwhile.
     case windowDetached
+
+    /// A window connected to the session. It is told what the shell is to the system,
+    /// whether or not that changed since a window was last told: this window was
+    /// told nothing. The shell is looked at again from here on.
+    case windowConnected
+
+    /// The window is gone, without having said so: its connection ended. The tab has
+    /// no window's terminal from here on, as after `windowDetached`, and nobody to
+    /// tell what the shell is to the system: it is not looked at until a window
+    /// connects.
+    case windowDisconnected
 
     /// The program that reported its status is gone without withdrawing it.
     case programStatusCleared
@@ -53,14 +68,16 @@ nonisolated enum RelayInput: Equatable, Sendable {
     case shellExited(code: Int32?)
 
     /// Whether the shell is looked at with this: it started, printed, ended or could
-    /// not be started, or a look is due. What the shell is to the system may be
-    /// something else after each of them, and after nothing the window or the app does.
+    /// not be started, a look is due, or a window connected, which is told what the
+    /// shell is. What the shell is to the system may be something else after each of
+    /// the others, and after nothing else the window or the app does.
     var isNewsOfTheShell: Bool {
         switch self {
-        case .shellStarted, .shellPrinted, .lookAtShell, .shellFailedToStart, .shellExited:
+        case .shellStarted, .shellPrinted, .lookAtShell, .shellFailedToStart, .shellExited, .windowConnected:
             true
 
-        case .appPrinted, .windowResized, .windowRestyled, .windowAttached, .windowDetached, .programStatusCleared:
+        case .appPrinted, .windowResized, .windowRestyled, .windowAttached, .windowDetached, .windowDisconnected,
+             .programStatusCleared:
             false
         }
     }

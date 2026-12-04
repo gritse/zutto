@@ -50,6 +50,9 @@ nonisolated final class RelayScreen {
     /// what this one leaves to it.
     var hasWindow = true
 
+    /// The colors the window's terminal was last styled with, as far as it said.
+    var styledWith: WindowColors?
+
     /// `ST`, which stands in the window's output where a question was answered.
     static let stringTerminator: [UInt8] = [0x1B, 0x5C]
 

@@ -29,7 +29,17 @@ nonisolated extension RelayScreen {
 
     /// Takes the colors the window's terminal was styled with, as that terminal does:
     /// in place of whatever a program had set.
-    func restyle(_ colors: WindowColors) {
+    ///
+    /// - Parameter ifChanged: Whether they are taken only when they are other ones
+    ///   than the last. A window that connects to a session that ran without it asks
+    ///   so: with the same colors again, what a program set meanwhile stays.
+    func restyle(_ colors: WindowColors, ifChanged: Bool = false) {
+        guard !ifChanged || colors != styledWith else {
+            return
+        }
+
+        styledWith = colors
+
         terminal.terminalLock.withLock {
             terminal.installPalette(colors: colors.palette.map(\.terminalColor))
             terminal.backgroundColor = colors.background.terminalColor
@@ -59,8 +69,13 @@ nonisolated extension RelayScreen {
     ///   it: SwiftTerm's view says nothing once it was closed
     ///   (`MacTerminalView.swift` 1028–1029 at `6d86d9f`), which it is before it
     ///   gives up the keyboard. A program that turns the reports on later is told the
-    ///   same, as an answer.
+    ///   same, as an answer. A screen that has no window already says nothing:
+    ///   the program was told when the window went.
     func detach() -> [UInt8] {
+        guard hasWindow else {
+            return []
+        }
+
         hasWindow = false
 
         return setFocus(false)

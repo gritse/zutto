@@ -8,25 +8,75 @@ import Testing
 @testable import Hangar
 
 struct WireHelloTests {
-    private func hello(_ minVersion: Int, _ version: Int) -> WireHello {
-        WireHello(version: version, minVersion: minVersion, features: [], emulator: "SwiftTerm")
+    private func hello(
+        _ minVersion: Int,
+        _ version: Int,
+        features: [String] = [],
+        emulator: String = "SwiftTerm"
+    ) -> WireHello {
+        WireHello(version: version, minVersion: minVersion, features: features, emulator: emulator)
     }
 
     @Test func equalVersionsAgreeOnTheirs() {
-        #expect(hello(1, 1).agreedVersion(with: hello(1, 1)) == 1)
+        #expect(hello(1, 1).agreement(with: hello(1, 1))?.version == 1)
     }
 
     /// A newer app meets an older session, and a newer session an older app: either
     /// way they speak the newest version both have.
     @Test func newerSideSpeaksTheOlderSidesVersionWhenItStillHasIt() {
-        #expect(hello(1, 3).agreedVersion(with: hello(1, 2)) == 2)
-        #expect(hello(1, 2).agreedVersion(with: hello(1, 3)) == 2)
-        #expect(hello(2, 5).agreedVersion(with: hello(1, 2)) == 2)
+        #expect(hello(1, 3).agreement(with: hello(1, 2))?.version == 2)
+        #expect(hello(1, 2).agreement(with: hello(1, 3))?.version == 2)
+        #expect(hello(2, 5).agreement(with: hello(1, 2))?.version == 2)
     }
 
     @Test func sidesWithoutACommonVersionDoNotAgree() {
-        #expect(hello(3, 4).agreedVersion(with: hello(1, 2)) == nil)
-        #expect(hello(1, 2).agreedVersion(with: hello(3, 4)) == nil)
+        #expect(hello(3, 4).agreement(with: hello(1, 2)) == nil)
+        #expect(hello(1, 2).agreement(with: hello(3, 4)) == nil)
+    }
+
+    // MARK: What two sides have in common
+
+    /// A feature counts when both sides name it, and nothing fails over one that only
+    /// one side has.
+    @Test func featuresAreTheOnesBothSidesName() {
+        let agreement = hello(1, 1, features: ["paint-1", "images"]).agreement(with: hello(1, 1, features: ["sound", "paint-1"]))
+
+        #expect(agreement == WireAgreement(version: 1, features: ["paint-1"], sameEmulator: true))
+    }
+
+    /// The same either way round: each side works it out by itself.
+    @Test func bothSidesWorkOutTheSameAgreement() {
+        let app = hello(1, 3, features: ["paint-1", "images"], emulator: "SwiftTerm+a")
+        let session = hello(1, 2, features: ["paint-1"], emulator: "SwiftTerm+b")
+
+        #expect(app.agreement(with: session) == session.agreement(with: app))
+        #expect(app.agreement(with: session) == WireAgreement(version: 2, features: ["paint-1"], sameEmulator: false))
+    }
+
+    /// A side that names no emulator reads the output with nobody's, also when the
+    /// other names none either.
+    @Test func emulatorThatIsNotNamedIsEqualToNone() {
+        #expect(hello(1, 1, emulator: "").agreement(with: hello(1, 1, emulator: ""))?.sameEmulator == false)
+    }
+
+    /// A paint's fingerprint means the same on both sides only between equal
+    /// emulators that paint by the same revision.
+    @Test(arguments: [
+        (["paint-1"], ["paint-1"], "SwiftTerm+a", true),
+        (["paint-1"], ["paint-1"], "SwiftTerm+b", false),
+        (["paint-1"], ["paint-2"], "SwiftTerm+a", false),
+        (["paint-1"], [], "SwiftTerm+a", false),
+        ([], [], "SwiftTerm+a", false),
+    ])
+    func paintsAreComparedBetweenEqualEmulatorsOfTheSamePaintRevision(
+        ours: [String],
+        theirs: [String],
+        emulator: String,
+        expected: Bool
+    ) {
+        let agreement = hello(1, 1, features: ours, emulator: "SwiftTerm+a").agreement(with: hello(1, 1, features: theirs, emulator: emulator))
+
+        #expect(agreement?.comparesPaints == expected)
     }
 
     // MARK: As a message
@@ -41,7 +91,7 @@ struct WireHelloTests {
         let short = try hello(#"{"version":2,"min_version":1}"#)
 
         #expect(short == WireHello(version: 2, minVersion: 1, features: [], emulator: ""))
-        #expect(short.agreedVersion(with: .current) == 1)
+        #expect(short.agreement(with: .current) == WireAgreement(version: 1, features: [], sameEmulator: false))
     }
 
     @Test func helloWithWhatThisBuildDoesNotKnowIsRead() throws {
@@ -73,8 +123,9 @@ struct WireHelloTests {
     @Test func thisBuildSpeaksVersionOneWithItsOwnEmulator() {
         #expect(WireHello.current.version == 1)
         #expect(WireHello.current.minVersion == 1)
-        #expect(WireHello.current.features.isEmpty)
+        #expect(WireHello.current.features == ["paint-1"])
         #expect(WireHello.current.emulator == EmulatorIdentity.current)
-        #expect(WireHello.current.agreedVersion(with: .current) == 1)
+        #expect(WireHello.current.agreement(with: .current)?.version == 1)
+        #expect(WireHello.current.agreement(with: .current)?.comparesPaints == true)
     }
 }

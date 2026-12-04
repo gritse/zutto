@@ -219,6 +219,49 @@ struct RelayScreenTests {
         #expect(read("\u{1B}]11;?\u{07}", on: screen).answers == "\u{1B}]11;rgb:1010/2020/3030\u{1B}\\")
     }
 
+    /// A window that connects to a session that ran without it does not know what
+    /// the session was styled with. It says its colors and asks that they be taken
+    /// only if they are other ones: the same again would take back what a program set.
+    @Test func stylingIfChangedLeavesTheColorAProgramSetWhenTheColorsAreTheSame() {
+        let screen = screen()
+
+        _ = read("\u{1B}]11;#ff0000\u{07}", on: screen)
+
+        screen.restyle(Self.colors, ifChanged: true)
+
+        #expect(read("\u{1B}]11;?\u{07}", on: screen).answers == "\u{1B}]11;rgb:ffff/0000/0000\u{1B}\\")
+    }
+
+    @Test func stylingIfChangedTakesOtherColors() {
+        let screen = screen()
+        var colors = Self.colors
+
+        colors.background = WindowColor(red8: 0xFF, green8: 0xFF, blue8: 0xFF)
+
+        _ = read("\u{1B}]11;#ff0000\u{07}", on: screen)
+
+        screen.restyle(colors, ifChanged: true)
+
+        #expect(read("\u{1B}]11;?\u{07}", on: screen).answers == "\u{1B}]11;rgb:ffff/ffff/ffff\u{1B}\\")
+
+        // They are the ones it was last told from here on.
+        _ = read("\u{1B}]11;#00ff00\u{07}", on: screen)
+
+        screen.restyle(colors, ifChanged: true)
+
+        #expect(read("\u{1B}]11;?\u{07}", on: screen).answers == "\u{1B}]11;rgb:0000/ffff/0000\u{1B}\\")
+    }
+
+    /// A screen that was never styled takes the first colors it is told, however
+    /// they are told.
+    @Test func screenThatWasNeverStyledTakesColorsToldIfChanged() {
+        let screen = RelayScreen()
+
+        screen.restyle(Self.colors, ifChanged: true)
+
+        #expect(read("\u{1B}]11;?\u{07}", on: screen).answers == "\u{1B}]11;rgb:1010/2020/3030\u{1B}\\")
+    }
+
     /// The window's terminal keeps the color a program set when only its size changes.
     @Test func newSizeLeavesTheColorAProgramSet() {
         let screen = screen()
@@ -344,6 +387,17 @@ struct RelayScreenTests {
 
     @Test func detachingTellsAProgramThatDoesNotListenNothing() {
         #expect(screen().detach().isEmpty)
+    }
+
+    /// A tab that was detached and whose window then goes is detached once: the
+    /// program is not told a second time that the focus is gone.
+    @Test func detachingAScreenThatHasNoWindowSaysNothing() {
+        let screen = screen()
+
+        _ = read("\u{1B}[?1004h", on: screen)
+
+        #expect(screen.detach() == Array("\u{1B}[O".utf8))
+        #expect(screen.detach().isEmpty)
     }
 
     /// What the app shows was never a question to answer.

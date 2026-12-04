@@ -453,12 +453,160 @@ struct TerminalRelayTests {
         #expect(!played.outputs.contains { if case .processesChanged = $0 { true } else { false } })
     }
 
-    @Test func shellIsLookedAtWithEachOfItsOwnNews() {
+    @Test func shellIsLookedAtWithEachOfItsOwnNewsAndForAWindowThatConnects() {
         let news: [RelayInput] = [
             .shellStarted, .shellPrinted([65]), .lookAtShell, .shellFailedToStart("reason"), .shellExited(code: nil),
+            .windowConnected,
         ]
 
-        #expect(news.map(\.isNewsOfTheShell) == [true, true, true, true, true])
+        #expect(news.map(\.isNewsOfTheShell) == [true, true, true, true, true, true])
+        #expect(!RelayInput.windowDisconnected.isNewsOfTheShell)
+    }
+
+    // MARK: A window connects and goes
+
+    /// A window whose connection ended leaves the tab without a window's terminal, as
+    /// one that detached does: nothing goes on to a window, and a program that
+    /// listens is told that the focus is gone.
+    @Test func windowThatIsGoneLeavesTheTabWithoutAWindowsTerminal() async {
+        let relay = TerminalRelay()
+
+        _ = await relay.take(.shellPrinted(bytes("\u{1B}[?1004h")))
+
+        let gone = await relay.take(.windowDisconnected)
+        let printed = await relay.take(.shellPrinted(bytes("hidden")))
+
+        #expect(gone.outputs == [.detached])
+        #expect(gone.answers == bytes("\u{1B}[O"))
+        #expect(printed.outputs == [.shellPrinted([], read: 6)])
+    }
+
+    /// A tab that was detached already is not detached a second time when its
+    /// window goes: the program was told.
+    @Test func windowThatGoesFromADetachedTabTellsTheProgramNothingMore() async {
+        let relay = TerminalRelay()
+
+        _ = await relay.take(.shellPrinted(bytes("\u{1B}[?1004h")))
+        _ = await relay.take(.windowDetached)
+
+        #expect(await relay.take(.windowDisconnected).answers.isEmpty)
+    }
+
+    @Test func windowThatConnectsHasNothingForTheHeadlessTerminal() async {
+        let relay = TerminalRelay()
+
+        let (outputs, answers) = await relay.take(.windowConnected)
+
+        #expect(outputs.isEmpty)
+        #expect(answers.isEmpty)
+    }
+
+    /// A window that connects is told what the shell is to the system, also when
+    /// that is what the window before it was told: this one was told nothing.
+    @Test func windowThatConnectsIsToldTheProcessesAlsoWhenTheyDidNotChange() async {
+        let played = PlayedShell()
+        let relaying = played.run(TerminalRelay(lookGaps: []))
+        let atPrompt = ShellProcesses(shell: 500, foreground: 500)
+
+        played.shell.withLock { $0 = atPrompt }
+        played.inbox.put(.shellStarted)
+        played.inbox.put(.windowDisconnected)
+        played.inbox.put(.windowConnected)
+        played.inbox.put(.windowConnected)
+
+        await waitUntil { played.outputs.count == 4 }
+
+        played.inbox.close()
+        await relaying.value
+
+        #expect(played.outputs == [
+            .processesChanged(atPrompt),
+            .detached,
+            .windowConnected(atPrompt),
+            .windowConnected(atPrompt),
+        ])
+    }
+
+    /// With no window nobody would hear what the shell is to the system, and a
+    /// change that was noted would count as told. So the shell is not asked then, with
+    /// a read either, and the window that connects next is told what it is by then.
+    @Test func shellIsNotLookedAtWhileNoWindowIsConnected() async {
+        let played = PlayedShell()
+        let relaying = played.run(TerminalRelay(lookGaps: []))
+
+        played.shell.withLock { $0 = Self.atPrompt }
+        played.inbox.put(.shellStarted)
+        played.inbox.put(.windowDisconnected)
+
+        await waitUntil { played.outputs.count == 2 }
+
+        let askedBefore = played.asked.withLock { $0 }
+
+        played.shell.withLock { $0 = Self.inProgram }
+        played.inbox.shellPrinted(bytes("printed"))
+        played.inbox.put(.lookAtShell)
+        played.inbox.put(.appPrinted(bytes("marker")))
+
+        await waitUntil { played.outputs.count == 4 }
+
+        #expect(played.asked.withLock { $0 } == askedBefore)
+
+        played.inbox.put(.windowConnected)
+
+        await waitUntil { played.outputs.count == 5 }
+
+        played.inbox.close()
+        await relaying.value
+
+        #expect(played.outputs == [
+            .processesChanged(Self.atPrompt),
+            .detached,
+            .shellPrinted([], read: 7),
+            .appPrinted(bytes("marker")),
+            .windowConnected(Self.inProgram),
+        ])
+    }
+
+    /// The looks the relay takes by itself stop with the window, and are taken up
+    /// again when a window connects: a program that started meanwhile, and one that
+    /// starts later without printing, are both noticed.
+    @Test func looksStopWithTheWindowAndAreTakenUpAgainWhenOneConnects() async throws {
+        let played = PlayedShell()
+        let relaying = played.run(TerminalRelay(lookGaps: [.milliseconds(20)]))
+
+        played.shell.withLock { $0 = Self.atPrompt }
+        played.inbox.put(.shellStarted)
+
+        await waitUntil { played.asked.withLock { $0 } >= 3 }
+
+        played.inbox.put(.windowDisconnected)
+
+        await waitUntil { played.outputs.contains(.detached) }
+
+        // A look that was in the inbox already may still be on its way out of it.
+        played.inbox.put(.appPrinted(bytes("marker")))
+
+        await waitUntil { played.outputs.contains(.appPrinted(bytes("marker"))) }
+
+        let askedWhenGone = played.asked.withLock { $0 }
+
+        try await Task.sleep(for: .milliseconds(150))
+
+        #expect(played.asked.withLock { $0 } == askedWhenGone)
+
+        played.inbox.put(.windowConnected)
+
+        await waitUntil { played.asked.withLock { $0 } >= askedWhenGone + 3 }
+
+        played.shell.withLock { $0 = Self.inProgram }
+
+        await waitUntil { played.outputs.last == .processesChanged(Self.inProgram) }
+
+        played.inbox.close()
+        await relaying.value
+
+        #expect(played.asked.withLock { $0 } >= askedWhenGone + 3)
+        #expect(played.outputs.last == .processesChanged(Self.inProgram))
     }
 
     /// A shell that could not be started has no process, and nothing is told about one.

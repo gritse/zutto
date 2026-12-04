@@ -23,6 +23,12 @@ actor TerminalRelay {
     /// What the shell is to the system, as the window was last told.
     var toldProcesses: ShellProcesses?
 
+    /// Whether a window is connected to the session, to be told what the shell is to
+    /// the system. A session starts as one that has a window. While it has none, the
+    /// shell is not looked at: a change that was noted then would count as told, and
+    /// would have been told to nobody.
+    var isWindowConnected = true
+
     /// How long after the shell last started or printed it is looked at again: after
     /// each of these in turn, and from then on after the last of them, over and over.
     let lookGaps: [Duration]
@@ -62,13 +68,15 @@ actor TerminalRelay {
         emit: @Sendable (RelayOutput) -> Void
     ) async {
         for await input in inbox.inputs {
+            noteConnection(input)
+
             // Before the input's own output: the end of the shell then comes after
             // the news that it does not run.
-            if input.isNewsOfTheShell {
+            if input.isNewsOfTheShell, isWindowConnected {
                 let shell = processes()
 
-                if let change = noteProcesses(shell) {
-                    emit(change)
+                if let news = noteProcesses(shell, forAWindowThatConnected: input == .windowConnected) {
+                    emit(news)
                 }
 
                 keepLooking(after: input, isRunning: shell != nil, inbox)
@@ -129,8 +137,8 @@ actor TerminalRelay {
 
             return (nil, [])
 
-        case .windowRestyled(let colors):
-            screen.restyle(colors)
+        case .windowRestyled(let colors, let ifChanged):
+            screen.restyle(colors, ifChanged: ifChanged)
 
             return (nil, [])
 
@@ -139,8 +147,12 @@ actor TerminalRelay {
         case .windowAttached:
             return (.painted(screen.attach()), [])
 
-        case .windowDetached:
+        case .windowDetached, .windowDisconnected:
             return (.detached, screen.detach())
+
+        // Nothing for the headless terminal: `run` tells the shell's processes.
+        case .windowConnected:
+            return (nil, [])
 
         // The window hears of it as of any change to the status: `take` tells it.
         case .programStatusCleared:

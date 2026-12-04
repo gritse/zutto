@@ -4,9 +4,14 @@
 //
 
 /// Why a session ends the connection, which it says in its last frame.
+///
+/// Frozen, with the frame header and `hello`: every version of the protocol ends a
+/// connection with a `CLOSE` frame that carries a `reason`. What the reasons are is
+/// not: a window reads one it does not know as a session that ended.
 nonisolated struct WireClose: Codable, Equatable, Sendable {
-    /// The reason by name: `version` or `protocol`. A text and not a list of cases,
-    /// so that a newer session can have reasons this build does not know.
+    /// The reason by name: `version`, `protocol`, `replaced` or `terminated`. A text
+    /// and not a list of cases, so that a newer session can have reasons this build
+    /// does not know.
     var reason: String
 
     /// What happened, in words for a log.
@@ -21,6 +26,24 @@ nonisolated struct WireClose: Codable, Equatable, Sendable {
 
     /// The window sent what the session could not read.
     static let malformed = "protocol"
+
+    /// Another window connected to the session, which serves one at a time.
+    static let replaced = "replaced"
+
+    /// The session was told to end, with SIGTERM, and its shell with it.
+    static let terminated = "terminated"
+
+    /// The end a session gives the window it served when another one connects.
+    static let replacedByAnotherWindow = WireClose(
+        reason: replaced,
+        message: "another window connected to the session"
+    )
+
+    /// The end a session gives its window when it is told to end.
+    static let sessionTerminated = WireClose(
+        reason: terminated,
+        message: "the session was told to end"
+    )
 
     /// The end a session gives a window whose `hello` it cannot agree with.
     static func versionMismatch(session: WireHello, window: WireHello) -> WireClose {

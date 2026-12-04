@@ -7,8 +7,8 @@
 /// the order they came.
 ///
 /// It keeps what one frame alone does not say: whether the session said `hello` yet,
-/// the bytes of a paint that arrive ahead of its message, and whether the session reads
-/// the output with the same emulator as the window, which a paint's fingerprint needs.
+/// the bytes of a paint that arrive ahead of its message, and what the two sides
+/// agreed on, which says whether a paint's fingerprint means the same on both.
 /// After it threw, it is not to be used again: the connection is over.
 nonisolated struct SessionEventDecoder {
     /// The most bytes one paint may have. A scrollback of 10 000 lines of 300 colored
@@ -16,8 +16,10 @@ nonisolated struct SessionEventDecoder {
     /// enough to refuse a session that sends without end.
     static let maxPaint = 256 << 20
 
-    /// The emulator the window reads the output with.
-    private let emulator: String
+    /// What the window and the session have in common, once whoever reads the
+    /// session's `hello` has worked it out. Until then, and between two sides that
+    /// do not make a paint the same way, a paint keeps no fingerprint.
+    var agreement: WireAgreement?
 
     /// The most bytes this reader takes for one paint.
     private let maxPaint: Int
@@ -28,11 +30,9 @@ nonisolated struct SessionEventDecoder {
     /// The bytes of a paint whose message has not come yet.
     private var paintBytes: [UInt8] = []
 
-    /// - Parameters:
-    ///   - emulator: The emulator on this side, to compare the session's with.
-    ///   - maxPaint: The most bytes one paint may have. A test hands in a small one.
-    init(emulator: String = EmulatorIdentity.current, maxPaint: Int = SessionEventDecoder.maxPaint) {
-        self.emulator = emulator
+    /// - Parameter maxPaint: The most bytes one paint may have. A test hands in a
+    ///   small one.
+    init(maxPaint: Int = SessionEventDecoder.maxPaint) {
         self.maxPaint = maxPaint
     }
 
@@ -91,7 +91,7 @@ nonisolated struct SessionEventDecoder {
     private mutating func event(from message: SessionMessage) throws(WireError) -> SessionEvent? {
         let kind = SessionMessage.Kind(rawValue: message.type)
 
-        guard let hello else {
+        guard hello != nil else {
             guard kind == .hello else {
                 throw .helloExpected
             }
@@ -120,7 +120,7 @@ nonisolated struct SessionEventDecoder {
         case .painted:
             let wire = try Self.body(message.paint, of: kind)
 
-            return try .output(.painted(paint(from: wire, comparable: hello.emulator == emulator && !emulator.isEmpty)))
+            return try .output(.painted(paint(from: wire, comparable: agreement?.comparesPaints ?? false)))
 
         case .detached: return .output(.detached)
         case .title: return try .output(.titleChanged(Self.body(message.title, of: kind)))
@@ -136,8 +136,8 @@ nonisolated struct SessionEventDecoder {
 
     /// The paint a message describes, with the bytes that came ahead of it.
     ///
-    /// - Parameter comparable: Whether the session's emulator is the window's. If
-    ///   not, the paint keeps no fingerprint: the two are not made the same way.
+    /// - Parameter comparable: Whether the session makes a paint and its fingerprint
+    ///   as the window does. If not, the paint keeps no fingerprint.
     private mutating func paint(from wire: WirePaint, comparable: Bool) throws(WireError) -> RelayPaint {
         var paint = try wire.paint(dividing: paintBytes)
 

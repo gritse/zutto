@@ -33,17 +33,32 @@ nonisolated struct WindowMessage: Codable, Equatable, Sendable {
     var size: TerminalSize?
     var colors: WindowColors?
 
+    /// With `restyle`: the colors are taken only when they are other ones than the
+    /// session was last told. Left out when not, which is also what a session reads
+    /// from a window that does not know the field. A session that does not know it
+    /// takes the colors every time.
+    var ifChanged: Bool?
+
     private enum CodingKeys: String, CodingKey {
         case type, hello, start, size, colors
+        case ifChanged = "if_changed"
     }
 
-    init(_ kind: Kind, hello: WireHello? = nil, start: ShellStart? = nil, size: TerminalSize? = nil, colors: WindowColors? = nil) {
+    init(
+        _ kind: Kind,
+        hello: WireHello? = nil,
+        start: ShellStart? = nil,
+        size: TerminalSize? = nil,
+        colors: WindowColors? = nil,
+        ifChanged: Bool = false
+    ) {
         type = kind.rawValue
 
         self.hello = hello
         self.start = start
         self.size = size
         self.colors = colors
+        self.ifChanged = ifChanged ? true : nil
     }
 
     /// The message as its frame.

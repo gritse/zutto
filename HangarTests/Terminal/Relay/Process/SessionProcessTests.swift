@@ -96,7 +96,8 @@ struct SessionProcessTests {
 
         window.send(.hello(.current))
 
-        await waitUntil { window.frameCount == 1 }
+        // The session's hello, and what the shell is to the system.
+        await waitUntil { window.frameCount == 2 }
 
         if insideAFrame {
             window.send(bytes: [1, 0, 0, 0, 0, 9, 0])
@@ -140,7 +141,8 @@ struct SessionProcessTests {
 
         window.send(.hello(.current))
 
-        await waitUntil { window.frameCount == 1 }
+        // The session's hello, and what the shell is to the system.
+        await waitUntil { window.frameCount == 2 }
 
         served.signals.yield(signal)
 
@@ -164,9 +166,9 @@ struct SessionProcessTests {
         window.send(.hello(.current))
         window.send(.show(bytes("still served")))
 
-        await waitUntil { window.frameCount == 2 }
+        await waitUntil { window.frameCount == 3 }
 
-        #expect(window.frameCount == 2)
+        #expect(window.frameCount == 3)
 
         window.send(.close)
 

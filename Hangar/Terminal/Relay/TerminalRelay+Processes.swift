@@ -25,9 +25,17 @@
 extension TerminalRelay {
     /// Takes what the shell is to the system now.
     ///
+    /// - Parameter forAWindowThatConnected: Whether a window just connected. It is
+    ///   told also what the window before it was last told: it was told nothing.
     /// - Returns: The news of it for the window, when it is not what the window was
-    ///   last told.
-    func noteProcesses(_ processes: ShellProcesses?) -> RelayOutput? {
+    ///   last told, or the window is another one.
+    func noteProcesses(_ processes: ShellProcesses?, forAWindowThatConnected: Bool = false) -> RelayOutput? {
+        guard !forAWindowThatConnected else {
+            toldProcesses = processes
+
+            return .windowConnected(processes)
+        }
+
         guard processes != toldProcesses else {
             return nil
         }
@@ -35,6 +43,27 @@ extension TerminalRelay {
         toldProcesses = processes
 
         return .processesChanged(processes)
+    }
+
+    /// Takes whether a window is connected, when the input says that it changed. With
+    /// no window the looks stop: the task that waits for the next one is ended, and
+    /// a look that is in the inbox already is not taken.
+    func noteConnection(_ input: RelayInput) {
+        switch input {
+        case .windowConnected:
+            isWindowConnected = true
+
+        case .windowDisconnected:
+            isWindowConnected = false
+
+            looking?.cancel()
+            looking = nil
+            nextLook = nil
+            lastNews = nil
+
+        default:
+            break
+        }
     }
 
     /// The gaps between the looks the relay takes by itself, counted from the
@@ -57,10 +86,11 @@ extension TerminalRelay {
             return
         }
 
-        // What the shell did starts the looks over. A look the relay took by itself
-        // leaves them where they are.
+        // What the shell did starts the looks over, and so does a window that
+        // connects: they had stopped. A look the relay took by itself leaves them
+        // where they are.
         switch input {
-        case .shellStarted, .shellPrinted:
+        case .shellStarted, .shellPrinted, .windowConnected:
             break
 
         default:

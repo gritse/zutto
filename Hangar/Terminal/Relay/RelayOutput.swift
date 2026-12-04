@@ -42,6 +42,16 @@ nonisolated enum RelayOutput: Equatable, Sendable {
     /// change is told late, by as much as the gap that was running.
     case processesChanged(ShellProcesses?)
 
+    /// A window connected to the session, and the shell is this to the system now:
+    /// said whether or not it changed, because this window was told nothing.
+    ///
+    /// It also marks a place: every output before this one was for the window
+    /// before, or for nobody, and what follows is for the window that connected.
+    /// The session's end of the protocol hands a window nothing from before its
+    /// place (`SessionServer`). To the window it travels as `processesChanged`
+    /// does, and is read as one.
+    case windowConnected(ShellProcesses?)
+
     /// No shell could be started, for this reason. What the person is told about it is
     /// for the side with the window to say, in their language.
     case shellFailedToStart(String)

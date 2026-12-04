@@ -11,7 +11,7 @@ final class FakeRelaySession: ShellRelaying {
         case start(executable: String, name: String, directory: String)
         case write([UInt8])
         case resize(TerminalSize)
-        case restyle(WindowColors)
+        case restyle(WindowColors, ifChanged: Bool = false)
         case attach
         case detach
         case show([UInt8])
@@ -65,8 +65,8 @@ final class FakeRelaySession: ShellRelaying {
         calls.append(.resize(size))
     }
 
-    func restyle(_ colors: WindowColors) {
-        calls.append(.restyle(colors))
+    func restyle(_ colors: WindowColors, ifChanged: Bool = false) {
+        calls.append(.restyle(colors, ifChanged: ifChanged))
     }
 
     func attach() {

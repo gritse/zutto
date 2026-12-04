@@ -56,6 +56,9 @@ nonisolated struct MemoryPipeEnd: WireTransport {
         outgoing.yield(bytes)
     }
 
+    /// Nothing waits here: what was sent is with the other end at once.
+    func drained() async {}
+
     /// Ends both directions. The other end still receives what was sent before, and
     /// then its stream ends, as this one's does.
     func close() {

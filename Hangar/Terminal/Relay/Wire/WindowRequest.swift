@@ -22,7 +22,12 @@ nonisolated enum WindowRequest: Equatable, Sendable {
     case resize(TerminalSize)
 
     /// The window's terminal was styled, with these colors.
-    case restyle(WindowColors)
+    ///
+    /// - Parameter ifChanged: Whether the session takes them only when they are other
+    ///   ones than it was last told. A window that connects to a session that was
+    ///   running without it asks so: it cannot know what the session was styled with,
+    ///   and telling the same colors again would take back what a program set.
+    case restyle(WindowColors, ifChanged: Bool = false)
 
     /// A terminal of the window's, fresh or reset, is to show the tab from here on.
     case attach

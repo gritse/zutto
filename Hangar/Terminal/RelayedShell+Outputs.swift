@@ -25,7 +25,7 @@ extension RelayedShell {
 
         // The session answers `processes` from what it holds, or from the last of
         // these it got: nothing is kept here.
-        case .processesChanged:
+        case .processesChanged, .windowConnected:
             break
 
         case .shellFailedToStart(let reason):

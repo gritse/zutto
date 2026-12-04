@@ -12,17 +12,13 @@
 
 extension SessionClient {
     /// A client with a session of its own, which runs inside the test's process for
-    /// as long as the client holds the connection.
+    /// as long as the client holds the connection, and ends with it.
     static func inApp() -> SessionClient {
         let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
-        let server = SessionServer(session: RelaySession(), transport: sessionEnd)
 
-        // The task only waits for the server, which works in an actor of its own. It
-        // holds the server, and with it the session, until the connection ends: when
-        // the client closes it, or is gone.
-        Task {
-            await server.run()
-        }
+        // The session is held until the connection ends: when the client closes it,
+        // or is gone.
+        SessionServer.servingOneWindow(of: RelaySession(), over: sessionEnd)
 
         return SessionClient(transport: windowEnd)
     }

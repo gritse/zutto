@@ -7,12 +7,14 @@ import Foundation
 import Testing
 @testable import Hangar
 
-/// The session's end of the protocol, with a real session side behind it and the test
-/// as the window: it sends frames by hand over a pipe in memory, and plays the shell by
-/// putting into the session's inbox what a shell would print. No shell is started.
+/// The session's end of the protocol serving one window, with a real session side
+/// behind it and the test as the window: it sends frames by hand over a pipe in memory,
+/// and plays the shell by putting into the session's inbox what a shell would print.
+/// No shell is started. A session that serves one window after another is in
+/// `SessionServerWindowsTests`.
 ///
-/// Every test closes the window's end when it is done, so that its server ends and
-/// lets go of its session, as a window that goes does.
+/// Every test closes the window's end when it is done. The session here ends with its
+/// one window (`SessionServer.servingOneWindow`), so nothing holds it after the test.
 ///
 /// The tests run one after the other. Each waits by looking again every few
 /// milliseconds on the main actor, and dozens of them looking at once slowed the tests
@@ -41,18 +43,23 @@ struct SessionServerTests {
         let inbox = RelayInbox(limit: limit)
         let shell = FakeShell()
 
-        let server = SessionServer(
-            session: RelaySession(inbox: inbox, shell: shell),
-            transport: sessionEnd,
+        let serving = SessionServer.servingOneWindow(
+            of: RelaySession(inbox: inbox, shell: shell),
+            over: sessionEnd,
             hello: hello,
             log: log.log
         )
 
-        let serving = Task {
-            await server.run()
-        }
-
         return Served(window: WirePeer(windowEnd), inbox: inbox, shell: shell, serving: serving)
+    }
+
+    /// Says `hello` as a window of this build does, and waits for what a session
+    /// answers a window that connects with: its own `hello`, and what the shell is to
+    /// the system. Only from then on does the session hand that window what it has.
+    private func greet(_ served: Served) async {
+        served.window.send(.hello(.current))
+
+        await waitUntil { served.window.frameCount == 2 }
     }
 
     private func bytes(_ text: String) -> [UInt8] {
@@ -97,7 +104,8 @@ struct SessionServerTests {
             served.window.close()
         }
 
-        served.window.send(.hello(.current))
+        await greet(served)
+
         served.window.send(.resize(.sample))
         served.window.send(.restyle(.sample))
         served.window.send(.show(bytes("before")))
@@ -108,17 +116,18 @@ struct SessionServerTests {
         served.window.send(.show(bytes("\u{1B}]7501;state=working:app=test\u{07}")))
         served.window.send(.clearProgramStatus)
 
-        await waitUntil { served.window.frameCount == 10 }
+        await waitUntil { served.window.frameCount == 11 }
 
         let events = try served.window.events()
 
-        guard case .output(.painted(let paint)) = try #require(events.dropFirst(4).first) else {
-            Issue.record("A paint was to come fifth, but \(events) did")
+        guard case .output(.painted(let paint)) = try #require(events.dropFirst(5).first) else {
+            Issue.record("A paint was to come sixth, but \(events) did")
             return
         }
 
-        #expect(events.prefix(4) == [
+        #expect(events.prefix(5) == [
             .hello(.current),
+            .output(.processesChanged(nil)),
             .output(.appPrinted(bytes("before"))),
             .output(.detached),
             .output(.appPrinted(bytes(" hidden"))),
@@ -142,7 +151,9 @@ struct SessionServerTests {
         }
 
         served.shell.become(ShellProcesses(shell: 500, foreground: 500))
-        served.window.send(.hello(.current))
+
+        await greet(served)
+
         served.inbox.shellPrinted(bytes("a\u{1B}[5nb"))
 
         await waitUntil { served.window.frameCount == 3 }
@@ -184,7 +195,7 @@ struct SessionServerTests {
         served.window.send(.terminate)
         served.window.send(.show(bytes("still here")))
 
-        await waitUntil { served.window.frameCount == 2 }
+        await waitUntil { served.window.frameCount == 3 }
 
         #expect(served.shell.calls == [
             .resize(.sample),
@@ -205,13 +216,18 @@ struct SessionServerTests {
         }
         let atPrompt = ShellProcesses(shell: 500, foreground: 500)
 
+        await greet(served)
+
         served.shell.become(atPrompt)
-        served.window.send(.hello(.current))
         served.window.send(.start(.sample))
 
-        await waitUntil { served.window.frameCount == 2 }
+        await waitUntil { served.window.frameCount == 3 }
 
-        #expect(try served.window.events() == [.hello(.current), .output(.processesChanged(atPrompt))])
+        #expect(try served.window.events() == [
+            .hello(.current),
+            .output(.processesChanged(nil)),
+            .output(.processesChanged(atPrompt)),
+        ])
     }
 
     /// The headless terminal's answer goes to the shell, as what the window types does.
@@ -222,7 +238,8 @@ struct SessionServerTests {
             served.window.close()
         }
 
-        served.window.send(.hello(.current))
+        await greet(served)
+
         served.inbox.shellPrinted(bytes("\u{1B}[5n"))
 
         await waitUntil { !served.shell.calls.isEmpty }
@@ -241,11 +258,11 @@ struct SessionServerTests {
             served.window.close()
         }
 
-        served.window.send(.hello(.current))
+        await greet(served)
 
         let released = print("abcd", into: served.inbox)
 
-        await waitUntil { served.window.frameCount == 2 }
+        await waitUntil { served.window.frameCount == 3 }
         try await Task.sleep(for: .milliseconds(100))
 
         #expect(try served.window.events().last == .output(.shellPrinted(bytes("abcd"), read: 4)))
@@ -266,14 +283,15 @@ struct SessionServerTests {
             served.window.close()
         }
 
-        served.window.send(.hello(.current))
+        await greet(served)
+
         served.window.send(.detach)
 
-        await waitUntil { served.window.frameCount == 2 }
+        await waitUntil { served.window.frameCount == 3 }
 
         let released = print("abcdefgh", into: served.inbox)
 
-        await waitUntil { released.isRaised && served.window.frameCount == 3 }
+        await waitUntil { released.isRaised && served.window.frameCount == 4 }
 
         #expect(released.isRaised)
         #expect(try served.window.events().last == .output(.shellPrinted([], read: 0)))
@@ -289,18 +307,18 @@ struct SessionServerTests {
             served.window.close()
         }
 
-        served.window.send(.hello(.current))
+        await greet(served)
 
         let asked = print("\u{1B}[5n", into: served.inbox)
 
-        await waitUntil { asked.isRaised && served.window.frameCount == 2 }
+        await waitUntil { asked.isRaised && served.window.frameCount == 3 }
 
         #expect(asked.isRaised)
         #expect(try served.window.events().last == .output(.shellPrinted(bytes("\u{1B}\\"), read: 2)))
 
         let printed = print("ab", into: served.inbox)
 
-        await waitUntil { served.window.frameCount == 3 }
+        await waitUntil { served.window.frameCount == 4 }
         try await Task.sleep(for: .milliseconds(100))
 
         #expect(!printed.isRaised)
@@ -322,11 +340,11 @@ struct SessionServerTests {
             served.window.close()
         }
 
-        served.window.send(.hello(.current))
+        await greet(served)
 
         let first = print("abcd", into: served.inbox)
 
-        await waitUntil { served.window.frameCount == 2 }
+        await waitUntil { served.window.frameCount == 3 }
 
         served.window.send(.giveBack(1_000_000))
 
@@ -334,7 +352,7 @@ struct SessionServerTests {
 
         let second = print("efgh", into: served.inbox)
 
-        await waitUntil { served.window.frameCount == 3 }
+        await waitUntil { served.window.frameCount == 4 }
         try await Task.sleep(for: .milliseconds(100))
 
         #expect(first.isRaised)
@@ -358,17 +376,17 @@ struct SessionServerTests {
             served.window.close()
         }
 
-        served.window.send(.hello(.current))
+        await greet(served)
 
         let first = print("ab\u{1B}[", into: served.inbox)
 
-        await waitUntil { first.isRaised && served.window.frameCount == 2 }
+        await waitUntil { first.isRaised && served.window.frameCount == 3 }
 
         #expect(try served.window.events().last == .output(.shellPrinted(bytes("ab"), read: 2)))
 
         let second = print("1mcd", into: served.inbox)
 
-        await waitUntil { served.window.frameCount == 3 }
+        await waitUntil { served.window.frameCount == 4 }
 
         #expect(try served.window.events().last == .output(.shellPrinted(bytes("\u{1B}[1mcd"), read: 6)))
 
@@ -420,14 +438,15 @@ struct SessionServerTests {
             served.window.close()
         }
 
-        served.window.send(.hello(.current))
+        await greet(served)
+
         served.window.send([controlFrame(#"{"type":"resize"}"#)])
         served.window.send(.show(bytes("too late")))
 
         await waitUntil { served.window.hasEnded }
 
         #expect(try close(of: served.window)?.reason == "protocol")
-        #expect(try served.window.events().count == 2)
+        #expect(try served.window.events().count == 3)
     }
 
     @Test func frameAboveTheLargestSizeEndsTheConnection() async throws {
@@ -558,7 +577,7 @@ struct SessionServerTests {
         served.window.send([WireFrame(.terminal, kind: 6, payload: [27, 91, 73]), controlFrame(#"{"type":"focus"}"#)])
         served.window.send(.show(bytes("next")))
 
-        await waitUntil { served.window.frameCount == 2 }
+        await waitUntil { served.window.frameCount == 3 }
 
         #expect(try served.window.events().last == .output(.appPrinted(bytes("next"))))
         #expect(!served.window.hasEnded)
@@ -600,9 +619,13 @@ struct SessionServerTests {
         served.window.send(.hello(.current))
         served.window.send(.show(bytes("shown")))
 
-        await waitUntil { served.window.frameCount == 2 }
+        await waitUntil { served.window.frameCount == 3 }
 
-        #expect(try served.window.events() == [.hello(newer), .output(.appPrinted(bytes("shown")))])
+        #expect(try served.window.events() == [
+            .hello(newer),
+            .output(.processesChanged(nil)),
+            .output(.appPrinted(bytes("shown"))),
+        ])
     }
 
     // MARK: The end
@@ -619,10 +642,11 @@ struct SessionServerTests {
         case endInsideAFrame
     }
 
-    /// The server holds the session for as long as its connection lasts, and nobody
-    /// holds it after. That is what ends a shell whose window is gone.
+    /// The server holds the session for as long as the session's outputs last, and
+    /// nobody holds it once whoever runs the session let go of it: here, when the
+    /// one window's connection ended.
     @Test(arguments: Ending.allCases)
-    func sessionIsReleasedWhenTheConnectionEnds(ending: Ending) async {
+    func sessionIsReleasedOnceItWasLetGoOfAfterItsConnectionEnded(ending: Ending) async {
         let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
         let window = WirePeer(windowEnd)
         weak var held: RelaySession?
@@ -630,19 +654,15 @@ struct SessionServerTests {
 
         do {
             let session = RelaySession()
-            let server = SessionServer(session: session, transport: sessionEnd)
 
             held = session
-
-            serving = Task {
-                await server.run()
-            }
+            serving = SessionServer.servingOneWindow(of: session, over: sessionEnd)
         }
 
         window.send(.hello(.current))
         window.send(.show(bytes("served")))
 
-        await waitUntil { window.frameCount == 2 }
+        await waitUntil { window.frameCount == 3 }
 
         #expect(held != nil)
 
@@ -676,14 +696,15 @@ struct SessionServerTests {
             served.window.close()
         }
 
-        served.window.send(.hello(.current))
+        await greet(served)
+
         served.window.send(.close)
 
         await served.serving.value
         await waitUntil { served.window.hasEnded }
 
         #expect(served.window.hasEnded)
-        #expect(try served.window.events() == [.hello(.current)])
+        #expect(try served.window.events() == [.hello(.current), .output(.processesChanged(nil))])
     }
 
     // MARK: The log

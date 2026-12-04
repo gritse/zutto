@@ -81,8 +81,24 @@ nonisolated final class RelaySession: Sendable {
         shell.resize(to: size)
     }
 
-    func restyle(_ colors: WindowColors) {
-        inbox.put(.windowRestyled(colors))
+    /// - Parameter ifChanged: Whether the colors are taken only when they are other
+    ///   ones than the session was last told.
+    func restyle(_ colors: WindowColors, ifChanged: Bool = false) {
+        inbox.put(.windowRestyled(colors, ifChanged: ifChanged))
+    }
+
+    /// A window connected to the session: it is told what the shell is to the system.
+    /// A session starts as one that has a window, so whoever holds it without a
+    /// connection in between, as a test does, says neither this nor the next.
+    func windowConnected() {
+        inbox.put(.windowConnected)
+    }
+
+    /// The window's connection ended. The shell runs on, the headless terminal
+    /// answers what programs ask, and nothing reads `outputs` for a window until one
+    /// connects.
+    func windowDisconnected() {
+        inbox.put(.windowDisconnected)
     }
 
     func attach() {

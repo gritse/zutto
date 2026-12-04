@@ -34,4 +34,8 @@ nonisolated final class ChoppedTransport: WireTransport {
     func close() {
         whole.close()
     }
+
+    func drained() async {
+        await whole.drained()
+    }
 }

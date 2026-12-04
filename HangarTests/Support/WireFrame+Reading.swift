@@ -12,16 +12,27 @@ extension [WireFrame] {
     /// What a window makes of these frames, read one by one as a session sent them.
     ///
     /// - Parameters:
-    ///   - emulator: The emulator the window reads with.
+    ///   - emulator: The emulator the window reads with. The window is otherwise of
+    ///     this build, and agrees with the session by the session's `hello`, as a
+    ///     tab's client does.
     ///   - maxPaint: The most bytes the window takes for one paint.
     func events(
         emulator: String = WireHello.sample.emulator,
         maxPaint: Int = SessionEventDecoder.maxPaint
     ) throws -> [SessionEvent] {
-        var decoder = SessionEventDecoder(emulator: emulator, maxPaint: maxPaint)
+        var window = WireHello.current
+        var decoder = SessionEventDecoder(maxPaint: maxPaint)
+
+        window.emulator = emulator
 
         return try compactMap { frame in
-            try decoder.decode(frame)
+            let event = try decoder.decode(frame)
+
+            if case .hello(let session) = event {
+                decoder.agreement = window.agreement(with: session)
+            }
+
+            return event
         }
     }
 

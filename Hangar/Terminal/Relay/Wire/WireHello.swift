@@ -6,8 +6,14 @@
 /// What each side of the session protocol says of itself in its first frame, before
 /// anything else and without waiting for the other's.
 ///
-/// A session will outlive an update of the app (issue 57), so an app meets sessions of
+/// A session outlives the app, and so an update of it: an app meets sessions of
 /// another version, and the two have to find out what both speak.
+///
+/// Frozen, with the frame header and `CLOSE`: every version of the protocol sends
+/// `hello` as its first frame, each way, as a message with `version` and
+/// `min_version`. Only so can two sides that have nothing else in common find that
+/// out. An app that cannot speak to a session can still end it, with SIGTERM to the
+/// process at the other end of the socket.
 nonisolated struct WireHello: Codable, Equatable, Sendable {
     /// The newest version of the protocol this side speaks.
     var version: Int
@@ -50,19 +56,29 @@ nonisolated struct WireHello: Codable, Equatable, Sendable {
     }
 
     /// What this build says of itself.
-    static let current = WireHello(version: 1, minVersion: 1, features: [], emulator: EmulatorIdentity.current)
+    static let current = WireHello(
+        version: 1,
+        minVersion: 1,
+        features: [WireFeature.paint],
+        emulator: EmulatorIdentity.current
+    )
 
-    /// The version to speak with a peer: the newest that both have.
+    /// What this side and a peer have in common: the newest version both speak, the
+    /// features both name, and whether they read the output with the same emulator.
     ///
-    /// - Returns: `nil` when there is none, because one side's newest is older than
-    ///   the other's oldest.
-    func agreedVersion(with peer: WireHello) -> Int? {
+    /// - Returns: `nil` when they have no version in common, because one side's
+    ///   newest is older than the other's oldest.
+    func agreement(with peer: WireHello) -> WireAgreement? {
         let agreed = min(version, peer.version)
 
         guard agreed >= max(minVersion, peer.minVersion) else {
             return nil
         }
 
-        return agreed
+        return WireAgreement(
+            version: agreed,
+            features: Set(features).intersection(peer.features),
+            sameEmulator: !emulator.isEmpty && emulator == peer.emulator
+        )
     }
 }
