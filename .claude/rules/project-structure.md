@@ -41,10 +41,11 @@ Hangar/
 │                   them do something there, the keys they are on, how they reach the
 │                   window's store, and the menu items that only a tab on the relay has
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, what the person does to
-│                   one tab, the tabs they asked to close, what a tab on the relay records
-│                   about its terminal view, a tab as the strip shows it and how a
-│                   workspace's tabs become that, tab strip views, and what a dragged tab
-│                   carries, with its type and the drag-and-drop modifiers for it
+│                   one tab, the tabs they asked to close, which way a tab's shell runs,
+│                   what a tab on the relay records about its terminal view, a tab as
+│                   the strip shows it and how a workspace's tabs become that, tab strip
+│                   views, and what a dragged tab carries, with its type and the
+│                   drag-and-drop modifiers for it
 ├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the shell
 │                   of a tab (the protocol, the one its terminal view runs, the one behind
 │                   the relay, which can lose its view and get a fresh one), the wait for a
@@ -55,8 +56,13 @@ Hangar/
 │                   the key monitor, the SwiftUI host, the note a detached tab shows in
 │                   place of its terminal, what the session side of a relayed tab is to the
 │                   window (the protocol, the fake, and the client that speaks the session
-│                   protocol to it, with the listener that reads what comes back), and
-│                   Relay/, that session side itself (see "The session side")
+│                   protocol to it, with the listener that reads what comes back and
+│                   what the two know about their connection), why a session is gone
+│                   and how that is worded, the session that could not be started, what
+│                   starts a tab's session process (the protocol, the launcher of
+│                   `hangar-session`, fake, its pipes, the process it started and how
+│                   that ended, its error), and Relay/, that session side itself (see
+│                   "The session side")
 ├── Config/         terminal settings: the value, action, effect and reducer for reading
 │                   them, the loader protocol, file loader, fake, how
 │                   a line of the config and a `theme` setting are read, where the config
@@ -79,24 +85,28 @@ Hangar/
                     running a program for what it prints
 ```
 
+Beside `Hangar/`, `HangarSession/` holds `main.swift`, the entry point of `hangar-session`, and nothing else: what the program does is in `Hangar/Terminal/Relay/Process/`, where tests reach it.
+
 Tests mirror these folders under `HangarTests/`. Helpers that several test files share are in `HangarTests/Support/`.
 
 ## The session side
 
-`Hangar/Terminal/Relay/` holds the session side of a tab behind the relay: the shell's process and its pty, behind the protocol through which the session knows whatever runs its shell (`ShellRunning`, with `PtyShell` for a real one), the splitter that finds what may be a question, the headless terminal that answers, the inbox, the relay's actor, and `RelaySession`, which is all of them together. It also holds the paint: the painter that brings a fresh terminal to where the headless one is, the modes it asks the terminal for, the paint and its steps as values, and the fingerprint that tells whether a painted terminal ended up there. The folder is to be compiled into two programs: the app, and `hangar-session`, the program that holds a tab's shell once tabs outlive the app (issue 59). So it is kept apart from the app already:
+`Hangar/Terminal/Relay/` holds the session side of a tab behind the relay: the shell's process and its pty, behind the protocol through which the session knows whatever runs its shell (`ShellRunning`, with `PtyShell` for a real one), the splitter that finds what may be a question, the headless terminal that answers, the inbox, the relay's actor, and `RelaySession`, which is all of them together, and the log the session side is handed (`SessionLog`), which the server and the transport over descriptors write to. It also holds the paint: the painter that brings a fresh terminal to where the headless one is, the modes it asks the terminal for, the paint and its steps as values, and the fingerprint that tells whether a painted terminal ended up there. The folder is compiled into two programs: the app, and `hangar-session`, the program inside Hangar.app that holds the shell of a tab on the relay, one process per tab. The app uses its values, the protocol, the transport, and `ShellPty` for a tab whose view runs its shell; the rest runs in `hangar-session`, and in the app only under tests. So it is kept apart from the app:
 
 - It imports Foundation, Darwin, Synchronization and SwiftTerm. No AppKit, no SwiftUI.
 - It uses no type of the app: no workspace, tab, config, store or view. What goes in and comes out are bytes and its own values (`TerminalSize`, `WindowColors` and the `WindowColor` it is made of, `RelayOutput`, `RelayPaint`, `RelayProgramStatus`, `ShellProcesses`). Nothing that goes in or comes out is a type of SwiftTerm's. The values that are written into a message are `Codable`, each with its names in a message written out (`CodingKeys`), and an enum that travels has its names in a message as raw values, so that renaming a property or a case cannot change them.
 - Everything in it is `nonisolated`. Nothing there runs on the main actor, and nothing there says anything to the person: a text for them is worded on the side with the window.
-- The side with the window depends on it, never the other way round. `ShellRelaying`, the protocol through which `RelayedShell` knows the session side, is declared on the side with the window, in `Terminal/`, with its fake, the client (`SessionClient`) and the one line that makes `RelaySession` conform, which only tests use. `DirectShell` also uses `ShellPty`, for the pty its own view holds.
+- The side with the window depends on it, never the other way round. `ShellRelaying`, the protocol through which `RelayedShell` knows the session side, is declared on the side with the window, in `Terminal/`, with its fake, the client (`SessionClient`) and the extension that makes `RelaySession` conform, which only tests use. `DirectShell` also uses `ShellPty`, for the pty its own view holds.
 
-`Relay/Wire/` holds the session protocol, which is what the window and the session side say to each other once they are apart (`docs/server-research.md`, section 12.4): the frames and the reader that finds them, the messages of both directions as values with how each travels, the hello and the emulator's identity, the bounds of the numbers a peer may send, the transport with the pipe in memory that stands in for it inside the app, and the server, an actor that reads a window's requests and calls `RelaySession` with them. It keeps to the rules above, and to these:
+`Relay/Wire/` holds the session protocol, which is what the window and the session side say to each other once they are apart (`docs/server-research.md`, section 12.4): the frames and the reader that finds them, the messages of both directions as values with how each travels, the hello and the emulator's identity, the bounds of the numbers a peer may send, the transport, and the server, an actor that reads a window's requests and calls `RelaySession` with them, and says in a log it is handed (`SessionLog`) how a connection went. It keeps to the rules above, and to these:
 
-- Its own files import Foundation and SwiftTerm, and neither Darwin nor `os`, because the protocol has to build for Linux too. The folder still takes in Darwin through the values it writes and what runs the shell, `TerminalSize`, `ShellProcesses`, `ShellPty` and `ShellPipe` in `Relay/`, until issue 59 guards them.
+- Its own files import Foundation and SwiftTerm, and neither Darwin nor `os`, because the protocol has to build for Linux too. The folder still takes in Darwin through the values it writes and what runs the shell, `TerminalSize`, `ShellProcesses`, `ShellPty` and `ShellPipe` in `Relay/`, until the Linux build guards them (0.5).
 - A frame of a kind or on a channel that is not known, and a message of a type that is not known, is skipped and not an error, and so is a field or a name inside a message: a newer peer can say something new.
 - A number a peer sends is checked where the message is read, before it is used (`WireLimits`).
 
-Its tests are in `HangarTests/Terminal/Relay/`, those of the protocol in `HangarTests/Terminal/Relay/Wire/`, and the tests of the side with the window, the client among them, in `HangarTests/Terminal/`. A test of the session side plays the shell: it hands the session a shell that starts nothing and records what it is told (`FakeShell`), puts into the session's inbox what a shell would print, and says what the shell's processes are.
+`Relay/Process/` holds what makes the session side a process: the transport over two file descriptors with its send queue, what is set on a descriptor, taking the protocol off the standard descriptors, signals as a stream, and `SessionProcess`, which serves one window to its end and says what the process exits with. It imports Darwin, and Dispatch in `SignalStream` alone. The app uses the transport and the descriptor flags, for its end of a session process's pipes.
+
+The session side's tests are in `HangarTests/Terminal/Relay/`, those of the protocol in `HangarTests/Terminal/Relay/Wire/`, those of the process in `HangarTests/Terminal/Relay/Process/`, and the tests of the side with the window, the client and the launcher of `hangar-session` among them, in `HangarTests/Terminal/`. A test of the session side plays the shell: it hands the session a shell that starts nothing and records what it is told (`FakeShell`), puts into the session's inbox what a shell would print, and says what the shell's processes are.
 
 ## Helpers
 
@@ -108,7 +118,7 @@ An extension that is about one feature stays with that feature, even when the ty
 
 Ready-made values for previews and tests live beside the model, in `Type+Samples.swift`: `Workspace.sample(tabs:selected:)` is in `Workspaces/Workspace+Samples.swift`. A preview or a test that needs a workspace takes it from there and does not build one by hand. Like the fakes, a samples file is not wrapped in `#if DEBUG`: previews are compiled in release builds too.
 
-What only tests need is in `HangarTests/Support/`: `tabID`, `WorkspacesState.sample(ids:selection:)`, `TemporaryFolder`, `expect`, `isToldOfChange`, `HeadlessTerminal`, a SwiftTerm terminal without a view for tests that paint one terminal into another and compare the two, and for the session side and its protocol `FakeShell`, which is there and not beside `ShellRunning` because the session side is compiled into `hangar-session` too, `WirePeer`, which plays one end of a connection by hand, `ChoppedTransport`, which cuts what is sent into small pieces, `Flag`, which one thread raises and another looks at, and samples of the values that travel, each in its `Type+Samples.swift` (`WindowColors.sample`, `WireHello.sample`, `ShellStart.sample`, `TerminalSize.sample`, `RelayPaint.sample`).
+What only tests need is in `HangarTests/Support/`: `tabID`, `WorkspacesState.sample(ids:selection:)`, `TemporaryFolder`, `expect`, `isToldOfChange`, `HeadlessTerminal`, a SwiftTerm terminal without a view for tests that paint one terminal into another and compare the two, and for the session side and its protocol `FakeShell`, which is there and not beside `ShellRunning` because the session side is compiled into `hangar-session` too, `WirePeer`, which plays one end of a connection by hand, `ChoppedTransport`, which cuts what is sent into small pieces, `MemoryPipeEnd`, a pipe in memory between two ends of the protocol, `SessionClient.inApp()`, a client with a session inside the test's process, `DescriptorPipes`, real pipes and what a test does to a descriptor by hand, `Wiring`, the ways a test connects the two ends, `SeenOutputs`, which reads what a session side has for the window, `LogLines`, which keeps what the session side wrote to its log, `Flag`, which one thread raises and another looks at, and samples of the values that travel, each in its `Type+Samples.swift` (`WindowColors.sample`, `WireHello.sample`, `ShellStart.sample`, `TerminalSize.sample`, `RelayPaint.sample`).
 
 ## Store pieces
 
@@ -132,5 +142,9 @@ Workspaces/
 Create a new file directly in the folder it belongs to. When a new feature starts, create its folder with the first file.
 
 The Xcode project uses a folder-synced group, so adding, moving or deleting files on disk is enough; the project file needs no edit.
+
+`hangar-session` is made of `HangarSession/` and of `Hangar/Terminal/Relay/`, which has a folder entry of its own in `project.xcproj` for that program, beside the `Hangar` entry through which the app gets the same files. Moving or renaming `Relay/` needs that entry's path changed. A file added under `Relay/` is in both programs. One that uses a type of the app's, or a helper from `Hangar/Helpers/`, does not build there. AppKit and SwiftUI would build on macOS: the rule in "The session side" keeps them out, and from 0.5 the Linux build does.
+
+The `hangar-session` target has the app's Swift settings and deployment target, written out a second time in `project.xcproj`, so that a file of `Relay/` means the same in both programs. A change to one of them on the app is made on the tool too.
 
 One file in `Hangar/` is the exception: `Hangar/Info.plist`. It holds only what the generated Info.plist cannot: the exported type of a dragged tab (`com.secfolder.Hangar.tab`, see `Tabs/UTType+HangarTab.swift`), and `ATSApplicationFontsPath`, which makes the font in `Config/Fonts/` available to the app. The `INFOPLIST_FILE` build setting points to it, and the `Hangar` folder entry in `project.xcproj` excludes it from the target's membership with `membership-exceptions`, so that it is not also copied in as a resource.
