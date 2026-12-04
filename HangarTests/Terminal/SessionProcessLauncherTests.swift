@@ -160,16 +160,26 @@ struct SessionProcessLauncherTests {
         let shown = Array(repeating: UInt8(ascii: "x"), count: 300 << 10)
         var frames = WindowRequest.hello(.current).frames + WindowRequest.show(shown).frames
 
+        defer {
+            close(child.reading)
+            close(child.writing)
+        }
+
         DescriptorFlags.setNoSigPipe(child.writing)
         DescriptorPipes.write(WireFrame.encoded(frames), to: child.writing)
 
-        // The process shows it, and has it for the window: the pipe is full by now.
-        try await Task.sleep(for: .milliseconds(500))
+        // The process has shown it and started to write it back once more waits in
+        // the pipe than its hello: only then is what follows read after it, and
+        // answered behind it.
+        await waitUntil(timeout: .seconds(20)) { DescriptorPipes.bytesWaiting(on: child.reading) > 4096 }
+
+        #expect(DescriptorPipes.bytesWaiting(on: child.reading) > 4096)
 
         // A second hello is what cannot be read here.
         frames = WindowRequest.hello(.current).frames
         DescriptorPipes.write(WireFrame.encoded(frames), to: child.writing)
 
+        // The process is given a moment to exit too early, which it must not.
         try await Task.sleep(for: .milliseconds(500))
 
         let (arrived, ended) = await DescriptorPipes.readToEnd(of: child.reading)
@@ -182,9 +192,6 @@ struct SessionProcessLauncherTests {
         #expect(events.contains(.output(.appPrinted(shown))))
         #expect(events.last == .closed(WireClose(.helloRepeated)))
         #expect(await child.ended.value == .exited(EXIT_SUCCESS))
-
-        close(child.reading)
-        close(child.writing)
     }
 
     /// A window of a version the process does not speak, as after an update of the
