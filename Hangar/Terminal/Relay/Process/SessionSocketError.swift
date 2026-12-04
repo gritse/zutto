@@ -11,8 +11,9 @@ nonisolated enum SessionSocketError: Error, Equatable {
     /// (`SessionSocket.maxPathLength`).
     case pathTooLong(Int)
 
-    /// No session listens there: the socket is missing (`ENOENT`), or it is a file
-    /// that a session which is gone left behind (`ECONNREFUSED`).
+    /// No session listens there: the socket is missing (`ENOENT`), it is a file
+    /// that a session which is gone left behind (`ECONNREFUSED`), or what is there
+    /// is no socket (`ENOTSOCK`).
     case noSession(errno: Int32)
 
     /// A session listens on the path already.
@@ -20,6 +21,11 @@ nonisolated enum SessionSocketError: Error, Equatable {
 
     /// The folder the socket is to be in is not a folder of this user's.
     case folderNotOurs
+
+    /// The folder the socket is to be in is this user's, and others can use it too.
+    /// A session's folder has to be its user's alone, and a folder that is there is
+    /// not changed to make it so.
+    case folderOpenToOthers
 
     /// A system call failed, with its `errno`.
     case failed(call: String, errno: Int32)
@@ -39,6 +45,9 @@ nonisolated enum SessionSocketError: Error, Equatable {
 
         case .folderNotOurs:
             "the socket's folder is not a folder of this user's"
+
+        case .folderOpenToOthers:
+            "the socket's folder can be used by others: it has to be this user's alone (mode 700), and is left as it is"
 
         case .failed(let call, let code):
             "\(call) failed: \(String(cString: strerror(code)))"

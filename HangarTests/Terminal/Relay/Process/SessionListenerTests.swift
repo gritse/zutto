@@ -66,18 +66,10 @@ struct SessionListenerTests {
         #expect(!FileManager.default.fileExists(atPath: inside))
     }
 
-    /// A folder that is missing is made for the person alone, and one that others
-    /// could look into is closed to them.
-    @Test(arguments: [false, true])
-    func folderIsThePersonsAlone(exists: Bool) throws {
+    /// A folder that is missing is made for the person alone.
+    @Test func folderThatIsMissingIsMadeForThePersonAlone() throws {
         let folder = try TemporaryFolder()
         let inside = folder.url.path + "/in"
-
-        if exists {
-            mkdir(inside, 0o755)
-            chmod(inside, 0o755)
-        }
-
         let listener = try SessionListener(path: inside + "/s")
 
         defer {
@@ -85,6 +77,40 @@ struct SessionListenerTests {
         }
 
         #expect(SocketByHand.mode(of: inside) == S_IFDIR | 0o700)
+    }
+
+    /// A folder that is there and that others could use is refused, and left as it
+    /// is: a session is not what changes the mode of a folder it did not make.
+    @Test(arguments: [mode_t(0o755), 0o750, 0o701, 0o770])
+    func folderThatOthersCanUseIsRefusedAndNotChanged(mode: mode_t) throws {
+        let folder = try TemporaryFolder()
+        let inside = folder.url.path + "/in"
+
+        mkdir(inside, mode)
+        chmod(inside, mode)
+
+        #expect(throws: SessionSocketError.folderOpenToOthers) {
+            _ = try SessionListener(path: inside + "/s")
+        }
+
+        #expect(SocketByHand.mode(of: inside) == S_IFDIR | mode)
+        #expect(!FileManager.default.fileExists(atPath: inside + "/s"))
+        #expect(SessionSocketError.folderOpenToOthers.message.contains("left as it is"))
+    }
+
+    @Test func folderThatIsThePersonsAloneAlreadyIsUsed() throws {
+        let folder = try TemporaryFolder()
+        let inside = folder.url.path + "/in"
+
+        mkdir(inside, 0o700)
+
+        let listener = try SessionListener(path: inside + "/s")
+
+        defer {
+            listener.close()
+        }
+
+        #expect(SocketByHand.isSocket(at: inside + "/s"))
     }
 
     /// A link is not a folder of the person's, wherever it leads.
@@ -117,6 +143,52 @@ struct SessionListenerTests {
         let window = try SessionSocket.connect(to: path)
 
         #expect(await isTold(by: listener))
+
+        close(window)
+    }
+
+    /// A file at the path that is no socket has nobody listening either, and is
+    /// replaced.
+    @Test func fileThatIsNoSocketIsReplaced() throws {
+        let folder = try TemporaryFolder()
+        let path = folder.url.path + "/s"
+
+        #expect(FileManager.default.createFile(atPath: path, contents: Data("left over".utf8)))
+        #expect(throws: SessionSocketError.self) {
+            _ = try SessionSocket.connect(to: path)
+        }
+
+        let listener = try SessionListener(path: path)
+
+        defer {
+            listener.close()
+        }
+
+        #expect(SocketByHand.isSocket(at: path))
+    }
+
+    /// The socket is bound under another name and given its own once it listens, so
+    /// that nobody finds a socket that still refuses. Nothing of that other name is
+    /// left, also after the socket was made a second time.
+    @Test func nothingButTheSocketIsLeftInItsFolder() throws {
+        let folder = try TemporaryFolder()
+        let path = folder.url.path + "/s"
+        let listener = try SessionListener(path: path)
+
+        defer {
+            listener.close()
+        }
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.url.path) == ["s"])
+
+        unlink(path)
+
+        #expect(listener.restoreIfLost())
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.url.path) == ["s"])
+
+        let window = try SessionSocket.connect(to: path)
+
+        #expect(listener.acceptWaiting().count == 1)
 
         close(window)
     }

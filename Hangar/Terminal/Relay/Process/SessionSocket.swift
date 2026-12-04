@@ -86,8 +86,9 @@ nonisolated enum SessionSocket {
     /// flag.
     ///
     /// - Returns: The connection's descriptor, which is the caller's from here on.
-    /// - Throws: `.noSession` when nothing listens there, also for a file that a
-    ///   session which is gone left behind.
+    /// - Throws: `.noSession` when nothing listens there: nothing is at the path, a
+    ///   session that is gone left its socket's file behind, or what is there is no
+    ///   socket.
     static func connect(to path: String) throws(SessionSocketError) -> Int32 {
         let address = try address(for: path)
         let descriptor = try make()
@@ -102,7 +103,7 @@ nonisolated enum SessionSocket {
             close(descriptor)
 
             switch code {
-            case ENOENT, ECONNREFUSED:
+            case ENOENT, ECONNREFUSED, ENOTSOCK:
                 throw .noSession(errno: code)
 
             default:

@@ -92,16 +92,9 @@ nonisolated enum SessionStarter {
         // Inherited by the session as it is, also through its start.
         signal(SIGHUP, SIG_IGN)
 
-        var ends: [Int32] = [-1, -1]
-
-        guard pipe(&ends) == 0 else {
+        guard let (reading, writing) = pipeAboveTheStandardThree() else {
             return .failed(EX_OSERR, "no pipe could be made: \(String(cString: strerror(errno)))")
         }
-
-        let (reading, writing) = (ends[0], ends[1])
-
-        DescriptorFlags.setCloseOnExec(reading)
-        DescriptorFlags.setCloseOnExec(writing)
 
         let spawned = spawn(executable, serving: socket, saying: writing)
 
@@ -135,6 +128,52 @@ nonisolated enum SessionStarter {
 
             return .failed(EX_TEMPFAIL, "the session did not listen in time")
         }
+    }
+
+    // MARK: The pipe
+
+    /// The lowest number an end of the pipe gets.
+    private static let lowestPipeEnd: Int32 = 3
+
+    /// A pipe whose ends are closed when a program is started, and are not among the
+    /// standard three.
+    ///
+    /// Whoever starts this program may have closed one of those, as `start >&-`
+    /// does, and the system then hands out its number for an end of the pipe. The
+    /// session is given the null device on each of the three, which would take the
+    /// place of that end, and the session's process id is printed to descriptor 1,
+    /// which would go into the pipe. So both ends are moved up.
+    ///
+    /// - Returns: `nil` when no pipe could be made, with the system's `errno`.
+    private static func pipeAboveTheStandardThree() -> (reading: Int32, writing: Int32)? {
+        var ends: [Int32] = [-1, -1]
+
+        guard pipe(&ends) == 0 else {
+            return nil
+        }
+
+        let reading = fcntl(ends[0], F_DUPFD_CLOEXEC, lowestPipeEnd)
+        let writing = fcntl(ends[1], F_DUPFD_CLOEXEC, lowestPipeEnd)
+        let code = errno
+
+        close(ends[0])
+        close(ends[1])
+
+        guard reading >= 0, writing >= 0 else {
+            if reading >= 0 {
+                close(reading)
+            }
+
+            if writing >= 0 {
+                close(writing)
+            }
+
+            errno = code
+
+            return nil
+        }
+
+        return (reading, writing)
     }
 
     // MARK: Starting

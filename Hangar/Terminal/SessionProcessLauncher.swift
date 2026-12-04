@@ -107,8 +107,9 @@ final class SessionProcessLauncher: SessionLaunching {
 
             logger.notice("The session \(session.name, privacy: .public) of \(name, privacy: .public) was found, process \(pid)")
         } catch .noSession(let code) {
-            // What a session that was killed left behind: nobody will listen there.
-            if code == ECONNREFUSED {
+            // What a session that was killed left behind, or a file that is no
+            // socket: nobody will listen there.
+            if code != ENOENT {
                 unlink(path)
             }
 
@@ -228,7 +229,7 @@ final class SessionProcessLauncher: SessionLaunching {
         case .inUse:
             .unreachable(errno: EADDRINUSE)
 
-        case .folderNotOurs:
+        case .folderNotOurs, .folderOpenToOthers:
             .unreachable(errno: EACCES)
         }
     }

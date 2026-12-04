@@ -242,6 +242,26 @@ struct SessionProcessLauncherTests {
         }
     }
 
+    /// A file that is no socket is at the session's path, as a tool that tidies up
+    /// might leave: no session is behind it, so the session is gone, the file is
+    /// removed, and the tab gets a new session and not a line that never goes away.
+    @Test func fileThatIsNoSocketAtTheSessionsPathIsASessionThatIsGone() async throws {
+        try await SessionSandbox.run { sandbox in
+            let gone = SessionID(build: .tests, uuid: UUID())
+            let socket = sandbox.socket(of: gone)
+
+            sandbox.note(gone)
+            mkdir(SessionSandbox.folder, 0o700)
+
+            #expect(FileManager.default.createFile(atPath: socket, contents: nil))
+
+            let found = sandbox.launcher.rejoin(gone, for: tab)
+
+            #expect(found.loss == .unreachable)
+            #expect(!FileManager.default.fileExists(atPath: socket))
+        }
+    }
+
     /// Something listens there, takes the connection and says nothing, as a session
     /// whose process is stopped does: after a while the session is lost as one that
     /// cannot be spoken to.

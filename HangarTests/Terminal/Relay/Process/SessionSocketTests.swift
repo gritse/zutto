@@ -72,6 +72,22 @@ struct SessionSocketTests {
         }
     }
 
+    /// A file that is no socket has no session behind it either.
+    @Test func fileThatIsNoSocketIsNoSession() throws {
+        let folder = try TemporaryFolder()
+        let path = folder.url.path + "/s"
+
+        #expect(FileManager.default.createFile(atPath: path, contents: nil))
+
+        do {
+            _ = try SessionSocket.connect(to: path)
+
+            Issue.record("A file that is no socket was connected to")
+        } catch SessionSocketError.noSession(let code) {
+            #expect(code == ENOTSOCK || code == ECONNREFUSED)
+        }
+    }
+
     /// A connection is closed when a program is started, and names the process at its
     /// other end: here the test's own, on both ends.
     @Test func connectionNamesTheProcessAtItsOtherEnd() throws {

@@ -27,9 +27,13 @@ import Synchronization
 /// folders deletes it, or the person does. The connections that are open stay, but no
 /// window finds the session any more, and the app would start a second one beside it.
 /// So the session looks, with `restoreIfLost`, and makes its socket again.
+///
+/// How a socket is bound, and what is asked of its folder, is in
+/// `SessionListener+Binding.swift`, which is why what that file uses here is not
+/// private.
 nonisolated final class SessionListener: Sendable {
     /// The socket as it is bound now.
-    private struct Bound {
+    struct Bound {
         /// Says when a connection waits, and closes the descriptor.
         let handle: FileHandle
 
@@ -38,6 +42,22 @@ nonisolated final class SessionListener: Sendable {
         /// Which file the socket is, to tell whether the one at the path is still it.
         let device: dev_t
         let inode: ino_t
+
+        /// Whether the handle says when a connection waits. It is told to stop when
+        /// accepting fails for good, as with no descriptor left: a connection that
+        /// waits and cannot be taken would have it say so without end.
+        var isWatching = true
+    }
+
+    /// What became of asking for the next connection that waits.
+    private enum Accepted {
+        case connection(Int32)
+
+        /// None waits.
+        case none
+
+        /// Accepting failed, with this `errno`, and would fail again.
+        case failed(Int32)
     }
 
     /// The socket's path.
@@ -51,24 +71,16 @@ nonisolated final class SessionListener: Sendable {
     private let bound: Mutex<Bound?>
     private let log: SessionLog
 
-    /// How many connections may wait to be accepted.
-    private static let backlog: Int32 = 8
-
-    /// What only the person may do with the folder, and nobody else anything.
-    private static let folderMode: mode_t = 0o700
-
-    /// What only the person may do with the socket.
-    private static let socketMode: mode_t = 0o600
-
     /// Binds a socket at the path and listens on it.
     ///
-    /// The folder is made when it is missing, for this user alone. A file that is at
+    /// The folder is made when it is missing, for this user alone. One that is there
+    /// has to be this user's alone already: it is never changed. A file that is at
     /// the path already is connected to first: a connection means that a session
-    /// listens there, and it is left alone. Anything else there is what a session that
-    /// is gone left behind, and is replaced.
+    /// listens there, and it is left alone. What a session that is gone left behind
+    /// is replaced.
     ///
     /// - Throws: `SessionSocketError`: the path is too long, a session listens there,
-    ///   the folder is somebody else's, or a system call failed.
+    ///   the folder is somebody else's or open to others, or a system call failed.
     init(path: String, log: SessionLog = .none) throws(SessionSocketError) {
         let (readable, waiting) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
 
@@ -87,37 +99,53 @@ nonisolated final class SessionListener: Sendable {
     ///   and not among them.
     func acceptWaiting() -> [Int32] {
         bound.withLock { bound in
-            guard let bound else {
+            guard let listening = bound else {
                 return []
             }
 
             var accepted: [Int32] = []
 
-            while let descriptor = accept(on: bound.descriptor) {
-                DescriptorFlags.setCloseOnExec(descriptor)
+            while true {
+                switch accept(on: listening.descriptor) {
+                case .connection(let descriptor):
+                    DescriptorFlags.setCloseOnExec(descriptor)
 
-                guard isOurs(descriptor) else {
-                    Darwin.close(descriptor)
+                    guard isOurs(descriptor) else {
+                        Darwin.close(descriptor)
 
-                    continue
+                        continue
+                    }
+
+                    SessionSocket.setBufferSizes(of: descriptor)
+                    accepted.append(descriptor)
+
+                case .none:
+                    return accepted
+
+                case .failed(let code):
+                    stopWatching(&bound, after: code)
+
+                    return accepted
                 }
-
-                SessionSocket.setBufferSizes(of: descriptor)
-                accepted.append(descriptor)
             }
-
-            return accepted
         }
     }
 
     /// Makes the socket again when its file is gone from the path, or is another
-    /// file by now. The connections that are open are not touched.
+    /// file by now. The connections that are open are not touched. A socket that is
+    /// still there, and had stopped saying when a connection waits, says so again.
     ///
     /// - Returns: Whether it was made again.
     @discardableResult
     func restoreIfLost() -> Bool {
         bound.withLock { bound in
-            guard let old = bound, !Self.isStill(old, at: path) else {
+            guard let old = bound else {
+                return false
+            }
+
+            guard !Self.isStill(old, at: path) else {
+                watchAgain(&bound)
+
                 return false
             }
 
@@ -162,29 +190,51 @@ nonisolated final class SessionListener: Sendable {
 
     // MARK: Accepting
 
-    /// The next connection that waits, or `nil` when none does.
-    private func accept(on listening: Int32) -> Int32? {
+    /// The next connection that waits, if one does.
+    private func accept(on listening: Int32) -> Accepted {
         while true {
             let descriptor = Darwin.accept(listening, nil, nil)
 
             if descriptor >= 0 {
-                return descriptor
+                return .connection(descriptor)
             }
 
             switch errno {
             case EAGAIN:
-                return nil
+                return .none
 
             // A connection that went before it was accepted: the next one is tried.
             case EINTR, ECONNABORTED:
                 continue
 
             case let code:
-                log.error("A connection could not be accepted: \(String(cString: strerror(code)))")
-
-                return nil
+                return .failed(code)
             }
         }
+    }
+
+    /// Accepting failed in a way that the next try would too, as with no descriptor
+    /// left. The connection that waits stays in the queue, and the handle would go
+    /// on saying that one waits: it is told to stop, and the log says so, once. The
+    /// next look at the socket (`restoreIfLost`) has it say so again.
+    private func stopWatching(_ bound: inout Bound?, after code: Int32) {
+        guard bound?.isWatching == true else {
+            return
+        }
+
+        bound?.isWatching = false
+        bound?.handle.readabilityHandler = nil
+
+        log.error("A connection could not be accepted, and none is taken for now: \(String(cString: strerror(code)))")
+    }
+
+    private func watchAgain(_ bound: inout Bound?) {
+        guard let listening = bound, !listening.isWatching else {
+            return
+        }
+
+        bound?.isWatching = true
+        Self.watch(listening.handle, telling: waiting)
     }
 
     /// Whether a connection comes from a process of this user. The folder keeps
@@ -208,137 +258,5 @@ nonisolated final class SessionListener: Sendable {
         }
 
         return true
-    }
-
-    // MARK: Binding
-
-    /// Makes the folder, binds a socket at the path, and listens.
-    private static func bind(
-        at path: String,
-        telling waiting: AsyncStream<Void>.Continuation
-    ) throws(SessionSocketError) -> Bound {
-        let address = try SessionSocket.address(for: path)
-
-        try prepareFolder(of: path)
-        try clear(path)
-
-        let descriptor = try SessionSocket.make()
-
-        do throws(SessionSocketError) {
-            try listen(on: descriptor, at: path, address)
-
-            let file = try fileStatus(of: path)
-            let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-
-            // Only says so: the connection is accepted where the shell is started.
-            handle.readabilityHandler = { _ in
-                waiting.yield()
-            }
-
-            return Bound(handle: handle, descriptor: descriptor, device: file.st_dev, inode: file.st_ino)
-        } catch {
-            Darwin.close(descriptor)
-
-            throw error
-        }
-    }
-
-    /// Binds the descriptor to the path, for this user alone, and listens on it
-    /// without blocking.
-    private static func listen(on descriptor: Int32, at path: String, _ address: sockaddr_un) throws(SessionSocketError) {
-        let isBound = SessionSocket.withAddress(address) { address, length in
-            Darwin.bind(descriptor, address, length) == 0
-        }
-
-        guard isBound else {
-            throw .failed(call: "bind", errno: errno)
-        }
-
-        guard chmod(path, socketMode) == 0 else {
-            throw .failed(call: "chmod", errno: errno)
-        }
-
-        guard DescriptorFlags.setNonBlocking(descriptor) else {
-            throw .failed(call: "fcntl", errno: errno)
-        }
-
-        guard Darwin.listen(descriptor, backlog) == 0 else {
-            throw .failed(call: "listen", errno: errno)
-        }
-    }
-
-    /// Makes the socket's folder when it is missing, and sees that it is a folder of
-    /// this user's that nobody else can use.
-    private static func prepareFolder(of path: String) throws(SessionSocketError) {
-        let folder = (path as NSString).deletingLastPathComponent
-
-        guard mkdir(folder, folderMode) == 0 || errno == EEXIST else {
-            throw .failed(call: "mkdir", errno: errno)
-        }
-
-        // Not followed: a link to somewhere else is not a folder of ours.
-        let status = try fileStatus(of: folder)
-
-        guard status.st_mode & S_IFMT == S_IFDIR, status.st_uid == getuid() else {
-            throw .folderNotOurs
-        }
-
-        guard status.st_mode & (S_IRWXG | S_IRWXO) != 0 else {
-            return
-        }
-
-        guard chmod(folder, folderMode) == 0 else {
-            throw .failed(call: "chmod", errno: errno)
-        }
-    }
-
-    /// Makes room at the path. What is there is connected to first: a session that
-    /// listens is left alone, and anything else is removed.
-    private static func clear(_ path: String) throws(SessionSocketError) {
-        var status = stat()
-
-        guard lstat(path, &status) == 0 else {
-            return
-        }
-
-        do throws(SessionSocketError) {
-            Darwin.close(try SessionSocket.connect(to: path))
-        } catch {
-            unlink(path)
-
-            return
-        }
-
-        throw .inUse
-    }
-
-    /// What the file at a path is, without following a link.
-    private static func fileStatus(of path: String) throws(SessionSocketError) -> stat {
-        var status = stat()
-
-        guard lstat(path, &status) == 0 else {
-            throw .failed(call: "lstat", errno: errno)
-        }
-
-        return status
-    }
-
-    /// Whether the file at the path is the socket that was bound.
-    private static func isStill(_ bound: Bound, at path: String) -> Bool {
-        var status = stat()
-
-        guard lstat(path, &status) == 0 else {
-            return false
-        }
-
-        return status.st_mode & S_IFMT == S_IFSOCK && status.st_dev == bound.device && status.st_ino == bound.inode
-    }
-
-    /// Stops listening on a socket that is no longer the one at the path, or no
-    /// longer wanted.
-    private static func retire(_ bound: Bound) {
-        bound.handle.readabilityHandler = nil
-
-        try? bound.handle.close()
     }
 }
