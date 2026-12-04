@@ -101,7 +101,7 @@ struct WorkspacesRelayStoreTests {
         }
 
         #expect(wasTold)
-        #expect(store.state.workspaces[0].tabs[0].relay == TabRelay(isDetached: false, viewCount: 2))
+        #expect(store.state.workspaces[0].tabs[0].relay == TabRelay(phase: .attached, viewCount: 2))
     }
 
     @Test func tabThatLostItsViewIsShownAsDetached() {

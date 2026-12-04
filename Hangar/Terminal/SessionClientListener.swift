@@ -21,6 +21,7 @@ import os
 /// gone, the session ended the connection, or it sent what cannot be read. Which of the
 /// two it is, is decided by what the listener shares with the client
 /// (`SessionConnectionState`), before `outputs` ends, so whoever reads the end finds it.
+/// Which loss it is, is decided here, by what ended the connection (`SessionLoss`).
 actor SessionClientListener {
     private static let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Terminal")
 
@@ -36,6 +37,9 @@ actor SessionClientListener {
 
     private var reader = WireFrameReader()
     private var decoder: SessionEventDecoder
+
+    /// Whether the session said `hello`: a session was there to speak to.
+    private var hasSessionHello = false
 
     init(
         transport: any WireTransport,
@@ -59,7 +63,8 @@ actor SessionClientListener {
 
         /// The transport ended without a word, between two frames or inside one. The
         /// window closed it, or the session's process is gone: which, is not known
-        /// where the frames are read.
+        /// where the frames are read. Before the session's `hello`, no session was
+        /// there to speak to.
         case silent(insideAFrame: Bool)
     }
 
@@ -76,7 +81,9 @@ actor SessionClientListener {
             _ = state.connectionEnded(with: loss)
 
         case .silent(let insideAFrame):
-            logSilentEnd(insideAFrame: insideAFrame, loss: state.connectionEnded(with: .connectionLost))
+            let loss = hasSessionHello ? SessionLoss.sessionEnded : .unreachable
+
+            logSilentEnd(insideAFrame: insideAFrame, loss: state.connectionEnded(with: loss))
         }
 
         outputs.finish()
@@ -100,7 +107,7 @@ actor SessionClientListener {
                 // An empty close, as a window that lets go sends it.
                 transport.send(WireFrame.encoded(WindowRequest.close.frames))
 
-                return .said(.connectionLost)
+                return .said(.protocolError)
             }
         }
 
@@ -145,7 +152,7 @@ actor SessionClientListener {
                 "The session ended the connection (\(close.reason, privacy: .public)): \(close.message, privacy: .public)"
             )
 
-            return close.reason == WireClose.version ? .otherVersion : .connectionLost
+            return Self.loss(for: close.reason)
 
         case nil:
             break
@@ -154,11 +161,25 @@ actor SessionClientListener {
         return nil
     }
 
+    /// What the tab has lost when the session ends the connection for this reason.
+    /// A reason this build does not know is a newer session's: all that is known of
+    /// it is that the session ended the connection.
+    private static func loss(for reason: String) -> SessionLoss {
+        switch reason {
+        case WireClose.version: .otherVersion
+        case WireClose.malformed: .protocolError
+        case WireClose.replaced: .replaced
+        default: .sessionEnded
+        }
+    }
+
     /// Takes the session's `hello`.
     ///
     /// - Returns: `nil` when the two have a version in common, and the loss when
     ///   they have none.
     private func greet(_ session: WireHello) -> SessionLoss? {
+        hasSessionHello = true
+
         guard let agreement = hello.agreement(with: session) else {
             Self.logger.error(
                 "The session speaks protocol \(session.minVersion) to \(session.version), and the app \(self.hello.minVersion) to \(self.hello.version)"

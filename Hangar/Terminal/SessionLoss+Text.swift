@@ -17,11 +17,22 @@ extension SessionLoss {
         case .couldNotStart(let error):
             String(localized: "This tab's session could not be started: \(Self.reason(of: error))")
 
-        case .connectionLost:
+        case .sessionEnded:
             String(localized: "This tab's session ended unexpectedly. Close the tab and open a new one.")
 
+        // Shown only for a session that goes missing while the app runs: at launch
+        // a session that is gone is replaced by a new one, and nothing is said.
+        case .unreachable:
+            String(localized: "This tab's session could not be reached.")
+
+        case .protocolError:
+            String(localized: "This tab's session cannot be spoken to. Closing the tab ends it.")
+
         case .otherVersion:
-            String(localized: "This tab's session speaks another version of Hangar's session protocol.")
+            String(localized: "This tab's session speaks another version of Hangar's session protocol. Closing the tab ends it.")
+
+        case .replaced:
+            String(localized: "This tab's session is now shown in another Hangar. Closing this tab leaves it running.")
         }
     }
 

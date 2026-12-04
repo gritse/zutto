@@ -47,6 +47,10 @@ final class RelayedShell: TabShell {
     /// Called when the tab has no view any more: `terminal` is `nil`.
     var onDetach: () -> Void = {}
 
+    /// Called when the session is gone without the window having let go of it, with
+    /// why, after the tab's view has said so, if the tab has one.
+    var onLoss: (SessionLoss) -> Void = { _ in }
+
     /// The tab's terminal view, or `nil` while the tab has none.
     var terminal: RelayedTerminalView?
 

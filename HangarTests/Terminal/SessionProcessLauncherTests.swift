@@ -110,7 +110,7 @@ struct SessionProcessLauncherTests {
         await waitUntil { seen.hasEnded }
 
         #expect(seen.hasEnded)
-        #expect(child.client.loss == .connectionLost)
+        #expect(child.client.loss == .sessionEnded)
         #expect(!child.client.isRunning)
 
         for _ in 0..<50 {
@@ -121,7 +121,7 @@ struct SessionProcessLauncherTests {
 
         child.client.terminate()
 
-        #expect(child.client.loss == .connectionLost)
+        #expect(child.client.loss == .sessionEnded)
 
         child.client.close()
     }
@@ -142,7 +142,7 @@ struct SessionProcessLauncherTests {
 
         await waitUntil { seen.hasEnded }
 
-        #expect(child.client.loss == .connectionLost)
+        #expect(child.client.loss == .sessionEnded)
 
         child.client.close()
     }

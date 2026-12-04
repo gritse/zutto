@@ -41,13 +41,13 @@ extension RelayedShell {
         waiting = nil
         awaitedPaints = 0
 
-        guard terminal == nil, let fresh else {
+        if terminal == nil, let fresh {
+            showLoss(in: fresh)
+        } else {
             tellOfLoss()
-
-            return
         }
 
-        showLoss(in: fresh)
+        onLoss(loss)
     }
 
     /// A fresh view for a tab whose session is lost shows what happened, at once: there

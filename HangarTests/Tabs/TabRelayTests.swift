@@ -33,7 +33,7 @@ struct TabRelayTests {
 
         addTab(to: &workspace, directory: nil, behindRelay: true)
 
-        #expect(workspace.tabs.map(\.relay) == [nil, TabRelay(isDetached: false, viewCount: 1)])
+        #expect(workspace.tabs.map(\.relay) == [nil, TabRelay(phase: .attached, viewCount: 1)])
     }
 
     /// The effect that starts a tab's session says which way its shell runs, so the
@@ -146,7 +146,7 @@ struct TabRelayTests {
         var state = makeState(config: Self.relayed)
         let layout = state.layout
 
-        state.workspaces[0].tabs[0].relay = TabRelay(isDetached: true, viewCount: 4)
+        state.workspaces[0].tabs[0].relay = TabRelay(phase: .detached, viewCount: 4)
 
         #expect(state.layout == layout)
     }
@@ -158,12 +158,12 @@ struct TabRelayTests {
 
         state.workspaces[0] = .sample(id: 1, tabs: [1, 2], selected: 1)
         state.workspaces[1] = .sample(id: 2, tabs: [1], selected: 1)
-        state.workspaces[0].tabs[1].relay = TabRelay(isDetached: true, viewCount: 3)
+        state.workspaces[0].tabs[1].relay = TabRelay(phase: .detached, viewCount: 3)
 
         workspacesReduce(state: &state, action: .workspace(2, .tabsDropped([tabID(1, 2)])))
 
         #expect(state.workspaces[1].tabs.map(\.id) == [tabID(2, 1), tabID(2, 2)])
-        #expect(state.workspaces[1].tabs.map(\.relay) == [nil, TabRelay(isDetached: true, viewCount: 3)])
+        #expect(state.workspaces[1].tabs.map(\.relay) == [nil, TabRelay(phase: .detached, viewCount: 3)])
     }
 
     // MARK: Asking for a fresh view, and for none
@@ -177,7 +177,7 @@ struct TabRelayTests {
 
     /// That is how a tab without a view gets one again.
     @Test func reattachingADetachedTabAsksForAFreshView() {
-        var workspace = makeWorkspace(TabRelay(isDetached: true, viewCount: 2))
+        var workspace = makeWorkspace(TabRelay(phase: .detached, viewCount: 2))
 
         expect(.tab(tabID(1), .reattach), on: &workspace, effects: [.attachTerminal(tabID(1))])
     }
@@ -189,7 +189,7 @@ struct TabRelayTests {
     }
 
     @Test func detachingATabThatHasNoViewDoesNothing() {
-        var workspace = makeWorkspace(TabRelay(isDetached: true, viewCount: 1))
+        var workspace = makeWorkspace(TabRelay(phase: .detached, viewCount: 1))
 
         expect(.tab(tabID(1), .detach), on: &workspace)
     }
@@ -231,7 +231,7 @@ struct TabRelayTests {
     /// SwiftTerm searches in the terminal view, and the tab has none.
     @Test(arguments: [SearchAction.start, .useSelection, .selectionRead("error"), .textChanged("error")])
     func detachedTabOpensNoFindBar(action: SearchAction) {
-        var workspace = makeWorkspace(TabRelay(isDetached: true, viewCount: 1))
+        var workspace = makeWorkspace(TabRelay(phase: .detached, viewCount: 1))
 
         expect(.search(action, in: tabID(1)), on: &workspace)
     }
@@ -256,10 +256,10 @@ struct TabRelayTests {
     }
 
     @Test func freshViewIsCountedAndTheTabIsAttached() {
-        var workspace = makeWorkspace(TabRelay(isDetached: true, viewCount: 2))
+        var workspace = makeWorkspace(TabRelay(phase: .detached, viewCount: 2))
 
         expect(.terminal(tabID(1), .attached), on: &workspace) {
-            $0.tabs[0].relay = TabRelay(isDetached: false, viewCount: 3)
+            $0.tabs[0].relay = TabRelay(phase: .attached, viewCount: 3)
         }
     }
 
@@ -268,7 +268,7 @@ struct TabRelayTests {
         var workspace = makeWorkspace()
 
         expect(.terminal(tabID(1), .attached), on: &workspace) {
-            $0.tabs[0].relay = TabRelay(isDetached: false, viewCount: 2)
+            $0.tabs[0].relay = TabRelay(phase: .attached, viewCount: 2)
         }
     }
 
@@ -276,7 +276,7 @@ struct TabRelayTests {
         var workspace = makeWorkspace()
 
         expect(.terminal(tabID(1), .detached), on: &workspace) {
-            $0.tabs[0].relay = TabRelay(isDetached: true, viewCount: 1)
+            $0.tabs[0].relay = TabRelay(phase: .detached, viewCount: 1)
         }
     }
 
@@ -301,13 +301,110 @@ struct TabRelayTests {
         #expect(effects.isEmpty)
     }
 
+    // MARK: A session that is gone
+
+    private static let losses: [SessionLoss] = [
+        .sessionEnded, .unreachable, .protocolError, .replaced, .otherVersion, .couldNotStart(.missingExecutable),
+    ]
+
+    /// A tab that has a view keeps it: the view has said what happened by then.
+    @Test(arguments: losses)
+    func tabThatLosesItsSessionSaysSoInTheStateAndKeepsItsView(loss: SessionLoss) {
+        var workspace = makeWorkspace(TabRelay(phase: .attached, viewCount: 2))
+
+        expect(.terminal(tabID(1), .sessionLost(loss)), on: &workspace) {
+            $0.tabs[0].relay = TabRelay(phase: .lost(loss), viewCount: 2)
+        }
+    }
+
+    /// A detached tab has nowhere to say it, and asks for a view: no session is
+    /// there to paint one, and the tab's shell hands the view over as it is.
+    @Test func detachedTabThatLosesItsSessionAsksForAViewToSayItIn() {
+        var workspace = makeWorkspace(TabRelay(phase: .detached, viewCount: 2))
+
+        expect(.terminal(tabID(1), .sessionLost(.sessionEnded)), on: &workspace, effects: [.attachTerminal(tabID(1))]) {
+            $0.tabs[0].relay = TabRelay(phase: .lost(.sessionEnded), viewCount: 2)
+        }
+    }
+
+    /// The view a lost tab gets is counted, so that the window reads the tab's
+    /// terminal again, and the tab stays lost.
+    @Test func viewOfATabThatLostItsSessionIsCountedAndTheTabStaysLost() {
+        var workspace = makeWorkspace(TabRelay(phase: .lost(.sessionEnded), viewCount: 2))
+
+        expect(.terminal(tabID(1), .attached), on: &workspace) {
+            $0.tabs[0].relay = TabRelay(phase: .lost(.sessionEnded), viewCount: 3)
+        }
+    }
+
+    @Test func tabThatLostItsSessionIsNotDetachedByALateReport() {
+        var workspace = makeWorkspace(TabRelay(phase: .lost(.replaced), viewCount: 2))
+
+        expect(.terminal(tabID(1), .detached), on: &workspace)
+    }
+
+    /// Nothing more comes to find in a session that is gone.
+    @Test func findBarClosesWhenTheSessionIsLost() {
+        var workspace = makeWorkspace()
+
+        workspace.tabs[0].search = TabSearch(text: "error")
+
+        expect(.terminal(tabID(1), .sessionLost(.sessionEnded)), on: &workspace, effects: [.search(.clear, in: tabID(1))]) {
+            $0.tabs[0].search = nil
+            $0.tabs[0].relay = TabRelay(phase: .lost(.sessionEnded), viewCount: 1)
+        }
+    }
+
+    /// Nobody is there to ask for a view, or to give one up to.
+    @Test(arguments: [TabAction.reattach, .detach])
+    func tabThatLostItsSessionHasNoViewToChange(action: TabAction) {
+        var workspace = makeWorkspace(TabRelay(phase: .lost(.replaced), viewCount: 2))
+
+        expect(.tab(tabID(1), action), on: &workspace)
+    }
+
+    /// The view of a lost tab says what happened, and can be searched.
+    @Test func tabThatLostItsSessionOpensItsFindBar() {
+        var workspace = makeWorkspace(TabRelay(phase: .lost(.sessionEnded), viewCount: 2))
+
+        expect(.search(.start, in: tabID(1)), on: &workspace) {
+            $0.tabs[0].search = TabSearch()
+        }
+    }
+
+    @Test func tabThatIsNotOnTheRelayRecordsNoLoss() {
+        var workspace = makeWorkspace()
+
+        expect(.terminal(tabID(2), .sessionLost(.sessionEnded)), on: &workspace)
+    }
+
+    /// That a session is gone is not kept between launches, so it asks for no save.
+    @Test func lostSessionAsksForNoSave() {
+        var state = makeState(config: Self.relayed)
+
+        state.workspaces[0].tabs[0].relay = TabRelay()
+        state.layoutPhase = .loaded
+
+        let effects = workspacesReduce(state: &state, action: .tabs(.terminal(tabID(1), .sessionLost(.sessionEnded)), in: 1))
+
+        #expect(effects.isEmpty)
+        #expect(state.workspaces[0].tabs[0].relay?.phase == .lost(.sessionEnded))
+    }
+
+    @Test func phaseSaysWhetherTheTabHasAViewAndWhetherItsSessionIsThere() {
+        #expect(TabRelayPhase.attached.hasView && TabRelayPhase.attached.isConnected)
+        #expect(!TabRelayPhase.detached.hasView && TabRelayPhase.detached.isConnected)
+        #expect(TabRelayPhase.lost(.sessionEnded).hasView && !TabRelayPhase.lost(.sessionEnded).isConnected)
+        #expect(!TabRelayPhase.rejoining.hasView && !TabRelayPhase.rejoining.isConnected)
+    }
+
     // MARK: The selected tab
 
     @Test func selectedTabIsDetachedOnlyWhileItIsOnTheRelayWithoutAView() {
         var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1)
 
         workspace.tabs[1].relay = TabRelay()
-        workspace.tabs[2].relay = TabRelay(isDetached: true)
+        workspace.tabs[2].relay = TabRelay(phase: .detached)
 
         #expect(!workspace.isSelectedTabDetached)
 
@@ -320,6 +417,17 @@ struct TabRelayTests {
         #expect(workspace.isSelectedTabDetached)
 
         workspace.selectedTab = nil
+
+        #expect(!workspace.isSelectedTabDetached)
+    }
+
+    /// A tab whose session is gone has a view, which says so, and a tab that is
+    /// coming back from the last launch shows its background until it is painted.
+    @Test(arguments: [TabRelayPhase.lost(.sessionEnded), .rejoining, .attached])
+    func selectedTabInAnotherPhaseShowsNoNote(phase: TabRelayPhase) {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        workspace.tabs[0].relay = TabRelay(phase: phase)
 
         #expect(!workspace.isSelectedTabDetached)
     }

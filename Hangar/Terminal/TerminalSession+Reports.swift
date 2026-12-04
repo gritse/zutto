@@ -34,6 +34,14 @@ extension TerminalSession {
         relayed?.onDetach = { [weak self] in
             self?.viewDetached()
         }
+
+        relayed?.onLoss = { [weak self] loss in
+            self?.sessionLost(loss)
+        }
+    }
+
+    private func sessionLost(_ loss: SessionLoss) {
+        onEvent(tab, .sessionLost(loss))
     }
 
     /// A fresh view shows the tab. The settings may have changed since it was made.

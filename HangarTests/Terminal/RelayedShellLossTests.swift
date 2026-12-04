@@ -56,7 +56,10 @@ struct RelayedShellLossTests {
     // MARK: What the tab says
 
     @Test(arguments: [
-        SessionLoss.connectionLost,
+        SessionLoss.sessionEnded,
+        .unreachable,
+        .protocolError,
+        .replaced,
         .otherVersion,
         .couldNotStart(.spawn(reason: "its program is not in the app")),
     ])
@@ -89,13 +92,72 @@ struct RelayedShellLossTests {
     }
 
     @Test func eachLossHasWordsOfItsOwn() {
-        let messages = [
-            SessionLoss.connectionLost.message,
-            SessionLoss.otherVersion.message,
-            SessionLoss.couldNotStart(.missingExecutable).message,
+        let losses: [SessionLoss] = [
+            .sessionEnded, .unreachable, .protocolError, .replaced, .otherVersion, .couldNotStart(.missingExecutable),
         ]
 
-        #expect(Set(messages).count == 3)
+        #expect(Set(losses.map(\.message)).count == losses.count)
+    }
+
+    /// What the person is told to expect of closing the tab: a session that cannot
+    /// be spoken to is ended with it, and one that another Hangar shows is left.
+    @Test func wordsSayWhatClosingTheTabDoesToTheSession() {
+        #expect(SessionLoss.protocolError.message == "This tab's session cannot be spoken to. Closing the tab ends it.")
+        #expect(SessionLoss.otherVersion.message
+            == "This tab's session speaks another version of Hangar's session protocol. Closing the tab ends it.")
+        #expect(SessionLoss.replaced.message == "This tab's session is now shown in another Hangar. Closing this tab leaves it running.")
+        #expect(SessionLoss.unreachable.message == "This tab's session could not be reached.")
+        #expect(SessionLoss.sessionEnded.message == "This tab's session ended unexpectedly. Close the tab and open a new one.")
+    }
+
+    @Test func onlyASessionThatRunsOnUnreachableIsEndedByClosingItsTab() {
+        #expect(SessionLoss.protocolError.leavesASessionNobodyCanSpeakTo)
+        #expect(SessionLoss.otherVersion.leavesASessionNobodyCanSpeakTo)
+        #expect(!SessionLoss.replaced.leavesASessionNobodyCanSpeakTo)
+        #expect(!SessionLoss.sessionEnded.leavesASessionNobodyCanSpeakTo)
+        #expect(!SessionLoss.unreachable.leavesASessionNobodyCanSpeakTo)
+        #expect(!SessionLoss.couldNotStart(.missingExecutable).leavesASessionNobodyCanSpeakTo)
+    }
+
+    // MARK: What the tab's state is told
+
+    /// The loss is reported once the view has said it, so that whoever follows the
+    /// report finds the tab as it is.
+    @Test func lossIsReportedAfterTheViewSaidIt() async {
+        var reported: [SessionLoss] = []
+        var screenWhenReported = ""
+
+        shell.onLoss = { [terminal, self] loss in
+            reported.append(loss)
+            screenWhenReported = screen(of: terminal)
+        }
+
+        session.lose(.replaced)
+
+        await waitUntil { !reported.isEmpty }
+
+        #expect(reported == [.replaced])
+        #expect(screenWhenReported.contains(SessionLoss.replaced.message))
+    }
+
+    /// A tab without a view reports its loss all the same: its state then asks for
+    /// a view to say it in.
+    @Test func lossOfATabWithoutAViewIsReportedToo() async {
+        var reported: [SessionLoss] = []
+
+        shell.onLoss = { reported.append($0) }
+
+        shell.detach()
+        session.emit(.detached)
+
+        await waitUntil { shell.terminal == nil }
+
+        session.lose(.sessionEnded)
+
+        await waitUntil { !reported.isEmpty }
+
+        #expect(reported == [.sessionEnded])
+        #expect(shell.terminal == nil)
     }
 
     /// Everything else the app shows goes through the session. This cannot: the
@@ -103,7 +165,7 @@ struct RelayedShellLossTests {
     @Test func messageIsNotSentThroughTheSessionThatIsGone() async {
         let told = session.calls
 
-        session.lose(.connectionLost)
+        session.lose(.sessionEnded)
 
         await waitUntil { shell.loss != nil }
 
@@ -121,7 +183,7 @@ struct RelayedShellLossTests {
 
         await waitUntil { shell.isShowingAlternateScreen }
 
-        session.lose(.connectionLost)
+        session.lose(.sessionEnded)
 
         await waitUntil { shell.loss != nil }
 
@@ -145,7 +207,7 @@ struct RelayedShellLossTests {
         #expect(terminal.terminalInputStateSnapshot()?.isAlternateBuffer == true)
         #expect(terminal.terminalInputStateSnapshot()?.mouseMode != .off)
 
-        session.lose(.connectionLost)
+        session.lose(.sessionEnded)
 
         await waitUntil { shell.loss != nil }
 
@@ -154,7 +216,7 @@ struct RelayedShellLossTests {
         #expect(terminal.terminalInputStateSnapshot()?.isAlternateBuffer == false)
         #expect(terminal.terminalInputStateSnapshot()?.mouseMode == .off)
         #expect(screen.hasPrefix("shown before\n"))
-        #expect(screen.contains(SessionLoss.connectionLost.message))
+        #expect(screen.contains(SessionLoss.sessionEnded.message))
         #expect(!screen.contains("the editor's screen"))
     }
 
@@ -162,11 +224,11 @@ struct RelayedShellLossTests {
     /// the cursor where nothing saved it, and the line over what the tab showed.
     @Test func lineIsWrittenBelowWhatATabAtItsPromptShowed() async {
         session.emit(.appPrinted(bytes("first\r\nsecond\r\nprompt % ")))
-        session.lose(.connectionLost)
+        session.lose(.sessionEnded)
 
         await waitUntil { shell.loss != nil }
 
-        #expect(lines(of: terminal) == ["first", "second", "prompt %", SessionLoss.connectionLost.message])
+        #expect(lines(of: terminal) == ["first", "second", "prompt %", SessionLoss.sessionEnded.message])
     }
 
     /// A full-screen program can take the screen without saving the cursor, with
@@ -182,12 +244,12 @@ struct RelayedShellLossTests {
 
         #expect(terminal.terminalInputStateSnapshot()?.isAlternateBuffer == true)
 
-        session.lose(.connectionLost)
+        session.lose(.sessionEnded)
 
         await waitUntil { shell.loss != nil }
 
         #expect(terminal.terminalInputStateSnapshot()?.isAlternateBuffer == false)
-        #expect(lines(of: terminal) == ["first", SessionLoss.connectionLost.message])
+        #expect(lines(of: terminal) == ["first", SessionLoss.sessionEnded.message])
     }
 
     /// The view is asked whether it shows a full-screen program's screen, and not
@@ -206,32 +268,32 @@ struct RelayedShellLossTests {
 
         #expect(!shell.isShowingAlternateScreen)
 
-        session.lose(.connectionLost)
+        session.lose(.sessionEnded)
 
         await waitUntil { shell.loss != nil }
 
         // The cursor is back where the program found it, on the line after what the
         // tab showed, and the line that says what happened starts on the next.
         #expect(terminal.terminalInputStateSnapshot()?.isAlternateBuffer == false)
-        #expect(lines(of: terminal) == ["shown before", "", SessionLoss.connectionLost.message])
+        #expect(lines(of: terminal) == ["shown before", "", SessionLoss.sessionEnded.message])
     }
 
     /// A program that draws on the shell's screen has rows of its own below the
     /// cursor, as Claude Code has its input box. The line is not written over them.
     @Test func rowsBelowTheCursorAreErasedBeforeTheLine() async {
         session.emit(.appPrinted(bytes("typed so far\r\n+--------+\r\n| a box  |\r\n+--------+\u{1B}[1;13H")))
-        session.lose(.connectionLost)
+        session.lose(.sessionEnded)
 
         await waitUntil { shell.loss != nil }
 
-        #expect(lines(of: terminal) == ["typed so far", SessionLoss.connectionLost.message])
+        #expect(lines(of: terminal) == ["typed so far", SessionLoss.sessionEnded.message])
     }
 
     /// A program that hid the cursor never showed it again. The view is asked what
     /// its terminal has, and answers to the session, where the fake keeps it.
     @Test func cursorThatAProgramHidIsShownAgain() async {
         session.emit(.appPrinted(bytes("\u{1B}[?25l")))
-        session.lose(.connectionLost)
+        session.lose(.sessionEnded)
 
         await waitUntil { shell.loss != nil }
 
@@ -250,7 +312,7 @@ struct RelayedShellLossTests {
 
         shell.onProgramStatus = { _ in reports += 1 }
         shell.onExit = { _ in exits += 1 }
-        session.lose(.connectionLost)
+        session.lose(.sessionEnded)
 
         await waitUntil { shell.loss != nil }
 
@@ -282,13 +344,13 @@ struct RelayedShellLossTests {
         await waitUntil { shell.hasProgramStatus }
 
         shell.stopReporting()
-        session.lose(.connectionLost)
+        session.lose(.sessionEnded)
 
         try await Task.sleep(for: .milliseconds(100))
 
         #expect(shell.loss == nil)
         #expect(reports == 1)
-        #expect(!screen(of: terminal).contains(SessionLoss.connectionLost.message))
+        #expect(!screen(of: terminal).contains(SessionLoss.sessionEnded.message))
     }
 
     // MARK: Views
@@ -305,13 +367,13 @@ struct RelayedShellLossTests {
         await waitUntil { shell.terminal == nil }
 
         shell.attach(fresh)
-        session.lose(.connectionLost)
+        session.lose(.sessionEnded)
 
         await waitUntil { shell.terminal === fresh }
 
         #expect(attached == 1)
         #expect(shell.waiting == nil)
-        #expect(screen(of: fresh).contains(SessionLoss.connectionLost.message))
+        #expect(screen(of: fresh).contains(SessionLoss.sessionEnded.message))
     }
 
     /// Reattach on a tab whose session went away while it had no view: the fresh view
@@ -322,7 +384,7 @@ struct RelayedShellLossTests {
 
         shell.onAttach = { attached += 1 }
         session.emit(.detached)
-        session.lose(.connectionLost)
+        session.lose(.sessionEnded)
 
         await waitUntil { shell.loss != nil }
 
@@ -335,7 +397,7 @@ struct RelayedShellLossTests {
         #expect(shell.terminal === fresh)
         #expect(attached == 1)
         #expect(session.calls == told)
-        #expect(screen(of: fresh).contains(SessionLoss.connectionLost.message))
+        #expect(screen(of: fresh).contains(SessionLoss.sessionEnded.message))
     }
 
     /// A tab that has a view keeps it, with what the lost session had shown: a fresh
@@ -347,7 +409,7 @@ struct RelayedShellLossTests {
         shell.onLetGo = { _ in letGo += 1 }
         shell.onAttach = { attached += 1 }
         session.emit(.appPrinted(bytes("shown before")))
-        session.lose(.connectionLost)
+        session.lose(.sessionEnded)
 
         await waitUntil { shell.loss != nil }
 
@@ -366,15 +428,15 @@ struct RelayedShellLossTests {
 
         shell.onAttach = { attached += 1 }
         shell.attach(fresh)
-        session.lose(.connectionLost)
+        session.lose(.sessionEnded)
 
         await waitUntil { shell.loss != nil }
 
         #expect(shell.terminal === terminal)
         #expect(shell.waiting == nil)
         #expect(attached == 0)
-        #expect(screen(of: terminal).contains(SessionLoss.connectionLost.message))
-        #expect(!screen(of: fresh).contains(SessionLoss.connectionLost.message))
+        #expect(screen(of: terminal).contains(SessionLoss.sessionEnded.message))
+        #expect(!screen(of: fresh).contains(SessionLoss.sessionEnded.message))
     }
 
     // MARK: A session that never started

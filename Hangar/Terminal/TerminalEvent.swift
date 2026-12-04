@@ -29,6 +29,11 @@ nonisolated enum TerminalEvent: Equatable, Sendable {
     /// relay reports this.
     case detached
 
+    /// The tab's session is gone without the window having let go of it, for this
+    /// reason: it could not be started, went away, or cannot be spoken to. Only a
+    /// tab behind the relay reports this.
+    case sessionLost(SessionLoss)
+
     /// The shell ended.
     ///
     /// - Parameters:

@@ -106,7 +106,7 @@ struct WorkspaceView: View {
 #Preview("Detached tab") {
     var workspace = Workspace.sample(tabs: [1, 2], selected: 2)
 
-    workspace.tabs[1].relay = TabRelay(isDetached: true)
+    workspace.tabs[1].relay = TabRelay(phase: .detached)
 
     return WorkspaceView(
         workspace: workspace,

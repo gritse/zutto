@@ -160,15 +160,15 @@ private nonisolated func apply(
         return []
 
     case .reattach:
-        // A tab on the relay, with a view or without one.
-        guard let index = workspace.tabs.firstIndex(id: id), workspace.tabs[index].relay != nil else {
+        // A tab on the relay whose session is there, with a view or without one.
+        guard let index = workspace.tabs.firstIndex(id: id), workspace.tabs[index].relay?.phase.isConnected == true else {
             return []
         }
 
         return endSearch(ofTabAt: index, in: &workspace) + [.attachTerminal(id)]
 
     case .detach:
-        guard let index = workspace.tabs.firstIndex(id: id), workspace.tabs[index].relay?.isDetached == false else {
+        guard let index = workspace.tabs.firstIndex(id: id), workspace.tabs[index].relay?.phase == .attached else {
             return []
         }
 
@@ -215,7 +215,7 @@ private nonisolated func search(
     let wasOpen = workspace.tabs[index].search != nil
 
     // SwiftTerm searches in the terminal view, and a detached tab has none.
-    guard wasOpen || workspace.tabs[index].relay?.isDetached != true else {
+    guard wasOpen || workspace.tabs[index].relay?.phase.hasView != false else {
         return []
     }
 
@@ -353,9 +353,9 @@ private nonisolated let earlyExit = Duration.seconds(1)
 /// fails makes the tab ask for attention, and one that goes on stops it asking. A shell
 /// that ended closes its tab, unless it ended right after it started: that tab stays
 /// open with a message, or a broken shell would make tabs vanish without a word. A tab
-/// on the relay records that its terminal has a fresh view, or none: the state follows
-/// what the session reports, and not what the person asked for. A tab that is not on
-/// the relay records neither.
+/// on the relay records that its terminal has a fresh view, or none, and that its
+/// session is gone: the state follows what the session reports, and not what the
+/// person asked for. A tab that is not on the relay records none of these.
 ///
 /// The Claude Code session of the tab follows what is reported: see
 /// `followClaudeSession`. It is forgotten, too, when a command is entered at the shell
@@ -408,29 +408,58 @@ private nonisolated func apply(
         return [.showExitMessage(id, code: code)]
 
     case .attached:
-        guard workspace.tabs[index].relay != nil else {
+        guard let relay = workspace.tabs[index].relay else {
             return []
         }
 
         // The count is what tells the window to read the tab's terminal again: the
         // session has the fresh view by now. The view takes the keyboard itself when
         // it lands in the window, so nothing is asked for here.
-        workspace.tabs[index].relay?.isDetached = false
         workspace.tabs[index].relay?.viewCount += 1
+
+        // A tab whose session is gone got a view to say so in, and stays lost.
+        if relay.phase.isConnected {
+            workspace.tabs[index].relay?.phase = .attached
+        }
 
         // A find bar that was opened since the person asked searched the view that
         // is gone now.
         return endSearch(ofTabAt: index, in: &workspace)
 
     case .detached:
-        guard workspace.tabs[index].relay != nil else {
+        guard workspace.tabs[index].relay?.phase == .attached else {
             return []
         }
 
-        workspace.tabs[index].relay?.isDetached = true
+        workspace.tabs[index].relay?.phase = .detached
 
         return endSearch(ofTabAt: index, in: &workspace)
+
+    case .sessionLost(let loss):
+        return loseSession(ofTabAt: index, in: &workspace, to: loss)
     }
+}
+
+/// A tab's session is gone, for this reason: the tab stays, and says so. Its find bar
+/// closes, because nothing more comes to find. A tab that has no terminal view asks
+/// for one, to say in what happened: no session is there to paint it, and its shell
+/// hands it over as it is.
+private nonisolated func loseSession(
+    ofTabAt index: Int,
+    in workspace: inout Workspace,
+    to loss: SessionLoss
+) -> [TabsEffect] {
+    guard let relay = workspace.tabs[index].relay else {
+        return []
+    }
+
+    let id = workspace.tabs[index].id
+
+    workspace.tabs[index].relay?.phase = .lost(loss)
+
+    let effects = endSearch(ofTabAt: index, in: &workspace)
+
+    return relay.phase.hasView ? effects : effects + [.attachTerminal(id)]
 }
 
 /// Records what the program in a tab reported about itself.

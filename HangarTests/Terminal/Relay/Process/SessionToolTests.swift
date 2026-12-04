@@ -252,7 +252,7 @@ struct SessionToolTests {
             await waitUntil(timeout: .seconds(20)) { first.seen.hasEnded && second.client.processes?.shell == shell }
 
             #expect(first.seen.hasEnded)
-            #expect(first.client.loss == .connectionLost)
+            #expect(first.client.loss == .replaced)
             #expect(second.client.processes?.shell == shell)
             #expect(second.client.loss == nil)
 
@@ -344,7 +344,7 @@ struct SessionToolTests {
 
             await waitUntil(timeout: .seconds(20)) { window.seen.hasEnded }
 
-            #expect(window.client.loss == .connectionLost)
+            #expect(window.client.loss == .sessionEnded)
             #expect(await isGone(shell))
             #expect(await isGone(started.pid))
             #expect(!FileManager.default.fileExists(atPath: started.socket))
@@ -370,7 +370,7 @@ struct SessionToolTests {
             await waitUntil(timeout: .seconds(20)) { window.seen.hasEnded }
 
             #expect(window.seen.hasEnded)
-            #expect(window.client.loss == .connectionLost)
+            #expect(window.client.loss == .sessionEnded)
             #expect(!window.client.isRunning)
 
             for _ in 0..<50 {
@@ -381,7 +381,7 @@ struct SessionToolTests {
 
             window.client.terminate()
 
-            #expect(window.client.loss == .connectionLost)
+            #expect(window.client.loss == .sessionEnded)
             #expect(SocketByHand.isSocket(at: started.socket))
             #expect(throws: SessionSocketError.noSession(errno: ECONNREFUSED)) {
                 _ = try SessionSocket.connect(to: started.socket)

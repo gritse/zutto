@@ -244,16 +244,32 @@ struct AppCommandTests {
     /// With a view or without one: that is how a detached tab gets its view back.
     @Test func reattachingNeedsASelectedTabOnTheRelay() {
         #expect(AppCommand.reattachTab.isEnabled(in: makeState(relay: TabRelay())))
-        #expect(AppCommand.reattachTab.isEnabled(in: makeState(relay: TabRelay(isDetached: true))))
+        #expect(AppCommand.reattachTab.isEnabled(in: makeState(relay: TabRelay(phase: .detached))))
         #expect(!AppCommand.reattachTab.isEnabled(in: makeState(relay: nil)))
         #expect(!AppCommand.reattachTab.isEnabled(in: makeState(tabs: 0)))
     }
 
     @Test func detachingNeedsASelectedTabOnTheRelayThatHasAView() {
         #expect(AppCommand.detachTab.isEnabled(in: makeState(relay: TabRelay())))
-        #expect(!AppCommand.detachTab.isEnabled(in: makeState(relay: TabRelay(isDetached: true))))
+        #expect(!AppCommand.detachTab.isEnabled(in: makeState(relay: TabRelay(phase: .detached))))
         #expect(!AppCommand.detachTab.isEnabled(in: makeState(relay: nil)))
         #expect(!AppCommand.detachTab.isEnabled(in: makeState(tabs: 0)))
+    }
+
+    /// A tab whose session is gone has nobody to ask for a view or to give one up
+    /// to, and neither has one that is still coming back from the last launch.
+    @Test(arguments: [TabRelayPhase.lost(.sessionEnded), .lost(.replaced), .rejoining])
+    func relayCommandsAreGreyedOutOnATabThatIsNotConnectedToItsSession(phase: TabRelayPhase) {
+        #expect(!AppCommand.reattachTab.isEnabled(in: makeState(relay: TabRelay(phase: phase))))
+        #expect(!AppCommand.detachTab.isEnabled(in: makeState(relay: TabRelay(phase: phase))))
+    }
+
+    /// The view of a tab whose session is gone says what happened, and can be
+    /// searched. A tab that is coming back has no view yet.
+    @Test(arguments: [AppCommand.startSearch, .searchSelection])
+    func startingASearchWorksOnATabThatLostItsSessionAndNotOnOneThatIsComingBack(command: AppCommand) {
+        #expect(command.isEnabled(in: makeState(relay: TabRelay(phase: .lost(.sessionEnded)))))
+        #expect(!command.isEnabled(in: makeState(relay: TabRelay(phase: .rejoining))))
     }
 
     /// The commands follow the selected tab, not any tab on the relay.
@@ -276,12 +292,12 @@ struct AppCommandTests {
     @Test(arguments: [AppCommand.startSearch, .searchSelection])
     func startingASearchNeedsATabWithAView(command: AppCommand) {
         #expect(command.isEnabled(in: makeState(relay: TabRelay())))
-        #expect(!command.isEnabled(in: makeState(relay: TabRelay(isDetached: true))))
+        #expect(!command.isEnabled(in: makeState(relay: TabRelay(phase: .detached))))
     }
 
     /// Clearing goes through the tab's session, which a detached tab has too.
     @Test func clearScreenWorksOnADetachedTab() {
-        #expect(AppCommand.clearScreen.isEnabled(in: makeState(relay: TabRelay(isDetached: true))))
+        #expect(AppCommand.clearScreen.isEnabled(in: makeState(relay: TabRelay(phase: .detached))))
     }
 
     @Test func relayCommandsShowWithTheSettingOrWhileATabIsOnTheRelay() {
@@ -290,7 +306,7 @@ struct AppCommandTests {
         var withTab = makeState(tabs: 2)
 
         withSetting.config = Config(values: ["experimental-relay": ["true"]])
-        withTab.workspaces[0].tabs[1].relay = TabRelay(isDetached: true)
+        withTab.workspaces[0].tabs[1].relay = TabRelay(phase: .detached)
 
         #expect(!plain.showsRelayCommands)
         #expect(withSetting.showsRelayCommands)

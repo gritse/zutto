@@ -10,9 +10,9 @@
 /// read once, for each new tab. It is not kept between launches, where every tab comes
 /// back with a fresh shell and a view.
 nonisolated struct TabRelay: Equatable, Sendable {
-    /// Whether the tab has no terminal view now. Its shell runs on, and what it prints
-    /// is kept by the headless terminal until a view is attached again.
-    var isDetached = false
+    /// Where the tab is with its session and its terminal view: it has a view, has
+    /// none, or its session is gone.
+    var phase = TabRelayPhase.attached
 
     /// How many views the tab's terminal has had. A fresh one counts on, which is what
     /// tells the window to read the tab's terminal again.

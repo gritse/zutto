@@ -71,7 +71,7 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// Whether the selected tab is on the relay and has no terminal view now. The
     /// window shows a note in its place.
     var isSelectedTabDetached: Bool {
-        tabs.first { $0.id == selectedTab }?.relay?.isDetached ?? false
+        tabs.first { $0.id == selectedTab }?.relay?.phase == .detached
     }
 
     /// Whether "Close Other Tabs" on a tab would close anything: the workspace has that

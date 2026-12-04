@@ -290,7 +290,7 @@ struct SessionClientTests {
 
         #expect(seen.outputs == [.appPrinted(bytes("last"))])
         #expect(seen.hasEnded)
-        #expect(client.loss == .connectionLost)
+        #expect(client.loss == .sessionEnded)
 
         // A shell nobody can reach counts as not running, so a tab that is closed
         // then asks nothing.
@@ -313,7 +313,7 @@ struct SessionClientTests {
 
         await reading.value
 
-        #expect(lossAtTheEnd == .connectionLost)
+        #expect(lossAtTheEnd == .sessionEnded)
     }
 
     /// What is called on a session that is lost goes nowhere, and ends nothing.
@@ -329,7 +329,7 @@ struct SessionClientTests {
         client.resize(to: .sample)
         client.terminate()
 
-        #expect(client.loss == .connectionLost)
+        #expect(client.loss == .sessionEnded)
 
         // The tab is closed: the window lets go, of a session it had lost.
         client.close()
@@ -356,7 +356,7 @@ struct SessionClientTests {
 
         #expect(ended)
         #expect(!said.isEmpty)
-        #expect(client.loss == .connectionLost)
+        #expect(client.loss == .unreachable)
 
         close(fromClient.reading)
     }
@@ -392,7 +392,46 @@ struct SessionClientTests {
 
         #expect(seen.outputs.isEmpty)
         #expect(seen.hasEnded)
-        #expect(client.loss == .connectionLost)
+        #expect(client.loss == .protocolError)
+    }
+
+    /// Why the session ended the connection decides what the tab has lost. A reason
+    /// this build does not know is a newer session's, and all that is known of it is
+    /// that the session ended the connection.
+    @Test(arguments: [
+        (WireClose.replacedByAnotherWindow, SessionLoss.replaced),
+        (.sessionTerminated, .sessionEnded),
+        (WireClose(.helloRepeated), .protocolError),
+        (.versionMismatch(session: .sample, window: .sample), .otherVersion),
+        (WireClose(reason: "moved", message: "the session moved to another host"), .sessionEnded),
+        (WireClose(reason: "", message: ""), .sessionEnded),
+    ])
+    func reasonTheSessionEndedTheConnectionForDecidesTheLoss(close: WireClose, loss: SessionLoss) async {
+        let seen = SeenOutputs(client)
+
+        session.tell(.hello(.sample))
+        session.tell(.closed(close))
+
+        await waitUntil { seen.hasEnded }
+
+        #expect(client.loss == loss)
+    }
+
+    /// A connection that ends before the session said anything had no session to
+    /// speak to at its other end: at launch, that is a session that is gone.
+    @Test(arguments: [false, true])
+    func connectionThatEndsBeforeTheSessionsHelloIsASessionThatCouldNotBeReached(insideAFrame: Bool) async {
+        let seen = SeenOutputs(client)
+
+        if insideAFrame {
+            session.send(bytes: [0, 0, 0, 0, 0, 9, 0])
+        }
+
+        session.close()
+
+        await waitUntil { seen.hasEnded }
+
+        #expect(client.loss == .unreachable)
     }
 
     // MARK: Versions
@@ -460,7 +499,7 @@ struct SessionClientTests {
         #expect(seen.outputs.isEmpty)
         #expect(seen.hasEnded)
         #expect(try session.requests() == [.hello(.sample), .close])
-        #expect(client.loss == .connectionLost)
+        #expect(client.loss == .protocolError)
     }
 
     @Test func somethingBeforeTheSessionsHelloEndsTheConnection() async throws {

@@ -27,7 +27,7 @@ struct SessionConnectionStateTests {
         #expect(state.phase == .open(nil))
     }
 
-    @Test(arguments: [SessionLoss.connectionLost, .otherVersion])
+    @Test(arguments: [SessionLoss.sessionEnded, .otherVersion])
     func endThatTheWindowDidNotAskForIsALoss(loss: SessionLoss) {
         state.report(atPrompt)
 
@@ -44,7 +44,7 @@ struct SessionConnectionStateTests {
 
         #expect(state.phase == .letGo)
         #expect(state.processes == nil)
-        #expect(state.connectionEnded(with: .connectionLost) == nil)
+        #expect(state.connectionEnded(with: .sessionEnded) == nil)
         #expect(state.phase == .letGo)
         #expect(state.loss == nil)
     }
@@ -52,11 +52,11 @@ struct SessionConnectionStateTests {
     /// What is still on its way from a session that is let go of, or lost, is not
     /// what the shell is to the window any more.
     @Test func nothingIsReportedOnceTheConnectionIsOver() {
-        _ = state.connectionEnded(with: .connectionLost)
+        _ = state.connectionEnded(with: .sessionEnded)
         state.report(atPrompt)
 
         #expect(state.processes == nil)
-        #expect(state.loss == .connectionLost)
+        #expect(state.loss == .sessionEnded)
 
         let other = SessionConnectionState()
 
@@ -71,14 +71,14 @@ struct SessionConnectionStateTests {
     @Test func lossThatIsSaidTwiceIsTheFirstOne() {
         _ = state.connectionEnded(with: .otherVersion)
 
-        #expect(state.connectionEnded(with: .connectionLost) == .otherVersion)
+        #expect(state.connectionEnded(with: .sessionEnded) == .otherVersion)
         #expect(state.loss == .otherVersion)
     }
 
     /// A window that lets go of a session it had lost has let go: there is no loss
     /// to say any more, as for any session the window let go of.
     @Test func lettingGoOfALostSessionLeavesNoLoss() {
-        _ = state.connectionEnded(with: .connectionLost)
+        _ = state.connectionEnded(with: .sessionEnded)
         state.letGo()
 
         #expect(state.phase == .letGo)

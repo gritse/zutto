@@ -73,7 +73,9 @@ nonisolated extension AppCommand {
     ///
     /// A tab that is not on the relay has one terminal view for as long as it is open,
     /// so the two commands that change the view do nothing for it. A tab that is
-    /// detached has no view to detach, and none to search in.
+    /// detached has no view to detach, and none to search in. A tab whose session is
+    /// gone has nobody to ask for a view, or to give one up to: the view it has says
+    /// what happened, and can be searched.
     func isEnabled(in state: WorkspacesState) -> Bool {
         let tabs = state.selectedWorkspace?.tabs ?? []
         let selected = state.selectedWorkspace?.selectedTab
@@ -90,11 +92,11 @@ nonisolated extension AppCommand {
         case .goToTab(let position): tabs.count >= position
         case .lastTab: !tabs.isEmpty
         case .nextWorkspace, .previousWorkspace: state.workspaces.count > 1
-        case .startSearch, .searchSelection: selected != nil && relay?.isDetached != true
+        case .startSearch, .searchSelection: selected != nil && relay?.phase.hasView != false
         case .endSearch: state.selectedWorkspace?.selectedSearch != nil
         case .navigateSearch: state.selectedWorkspace?.selectedSearch?.canNavigate == true
-        case .reattachTab: relay != nil
-        case .detachTab: relay?.isDetached == false
+        case .reattachTab: relay?.phase.isConnected == true
+        case .detachTab: relay?.phase == .attached
         }
     }
 }
