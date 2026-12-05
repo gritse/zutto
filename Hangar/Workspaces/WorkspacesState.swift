@@ -12,6 +12,11 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// Whether the sidebar is out of sight, leaving the whole window to the workspace.
     var isSidebarHidden = false
 
+    /// The groups of the sidebar the person collapsed: each shows its header alone,
+    /// without its workspaces. A group stays in it while the sidebar shows no groups,
+    /// and while its machine is not in the list.
+    var collapsedSections: Set<SidebarSection.ID> = []
+
     /// How many workspaces the window has created so far. New ids are numbered from it.
     var createdCount = 0
 

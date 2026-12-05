@@ -68,10 +68,11 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
 
     /// The person did something to one machine, on its header in the sidebar or from
     /// a menu that lists the machines: asked for a workspace on it, to try its tabs
-    /// again, or to log in to it. A workspace on this Mac is asked for here too, by
-    /// its header. Nothing happens for a machine that is not offered by then, one
-    /// that is switched off or gone from the list, and there is nothing to try again
-    /// or to log in to on this Mac.
+    /// again, or to log in to it, or collapsed or expanded its group. A workspace on
+    /// this Mac is asked for here too, by its header. Nothing happens for a machine
+    /// that is not offered by then, one that is switched off or gone from the list,
+    /// and there is nothing to try again or to log in to on this Mac. A group is
+    /// collapsed and expanded whatever its machine is.
     case machine(SidebarSection.ID, MachineHeaderAction)
 
     // MARK: Sidebar

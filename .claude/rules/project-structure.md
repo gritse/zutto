@@ -101,6 +101,7 @@ Hangar/
 ├── Layout/         what is kept between launches: the saved types, a tab's session and what the
 │                   person had seen of its program among them, the machine a workspace and
 │                   its sessions are on, by name, and their mapping to the state,
+│                   the collapsed groups of the sidebar as they are kept,
 │                   where the window is with reading and saving (phase, action, effect,
 │                   reducer, what it hands the window to do), the handler that carries the
 │                   effects out, the store protocol, file store, fake, and what decides

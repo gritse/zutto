@@ -1379,6 +1379,22 @@ struct WorkspacesStoreTests {
         #expect(layouts.layout?.isSidebarHidden == true)
     }
 
+    @Test func groupPropertyReadsAndWritesTheState() {
+        store.send(.windowAppeared)
+
+        // What the list does when the person collapses a group.
+        store[isExpanded: .thisMac] = false
+
+        #expect(store.state.collapsedSections == [.thisMac])
+        #expect(!store[isExpanded: .thisMac])
+        #expect(store[isExpanded: .machine("Playground")])
+        #expect(layouts.layout?.isThisMacCollapsed == true)
+
+        // The keyboard is back with the terminal in front.
+        #expect(sessions.focused.last == store.state.tabInFront)
+        #expect(store.state.tabInFront != nil)
+    }
+
     @Test func togglingTheSidebarIsSavedAndComesBack() {
         store.send(.windowAppeared)
         store.send(.toggleSidebar)
@@ -1563,6 +1579,10 @@ struct WorkspacesStoreTests {
             store.send(.toggleSidebar)
         }
 
+        let toldGroup = isToldOfChange(to: store[isExpanded: .thisMac]) {
+            store.send(.machine(.thisMac, .setExpanded(false)))
+        }
+
         let toldSettings = isToldOfChange(to: store.config) {
             store.send(.config(.loaded(Config(values: ["font-size": ["20"]]))))
         }
@@ -1573,6 +1593,7 @@ struct WorkspacesStoreTests {
 
         #expect(toldSelection)
         #expect(toldSidebar)
+        #expect(toldGroup)
         #expect(toldSettings)
         #expect(toldTabStrip)
     }

@@ -28,6 +28,17 @@ extension WorkspacesStore {
         }
     }
 
+    /// Whether a group of the sidebar shows its workspaces under its header. Writing
+    /// it collapses the group, or expands it.
+    subscript(isExpanded section: SidebarSection.ID) -> Bool {
+        get {
+            !collapsedSections.contains(section)
+        }
+        set {
+            send(.machine(section, .setExpanded(newValue)))
+        }
+    }
+
     /// The text in the find bar of a tab of the selected workspace, which is the one
     /// whose find bar is on screen. Writing it searches the tab's terminal. For a tab
     /// without a find bar, and for no tab, it is empty and writing it does nothing.

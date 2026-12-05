@@ -8,8 +8,9 @@ import Testing
 @testable import Hangar
 
 /// What the sidebar shows of the workspaces and the machines: whether it groups them,
-/// the groups and their order, what is wrong with the list, moving a workspace among
-/// those of its machine, and what the window says in place of a terminal.
+/// the groups and their order, collapsing a group to its header, what is wrong with
+/// the list, moving a workspace among those of its machine, and what the window says
+/// in place of a terminal.
 struct WorkspacesSidebarTests {
     private static let playground = RemoteMachine.sample(name: "Playground")
     private static let attic = RemoteMachine.sample(name: "Attic", destination: "attic")
@@ -127,11 +128,9 @@ struct WorkspacesSidebarTests {
         #expect(state.sidebarSections.prefix(2).map(\.offersConnecting) == [false, true])
     }
 
-    @Test func groupIsNamedAfterItsMachineAndHasItsIcon() {
+    @Test func groupIsNamedAfterItsMachine() {
         #expect(SidebarSection(id: .thisMac).name == "This Mac")
-        #expect(SidebarSection(id: .thisMac).symbol == "laptopcomputer")
         #expect(SidebarSection(id: .machine("Playground")).name == "Playground")
-        #expect(SidebarSection(id: .machine("Playground")).symbol == "server.rack")
         #expect(SidebarSection.ID.thisMac.machine == nil)
         #expect(SidebarSection.ID.machine("Playground").machine == "Playground")
     }
@@ -172,6 +171,94 @@ struct WorkspacesSidebarTests {
         var state = makeWindow(on: [nil, "Cellar"], listed: [Self.buildBox])
 
         expect(.machine(.machine(name), .newWorkspace), on: &state)
+    }
+
+    // MARK: Collapsing a group
+
+    @Test func groupIsCollapsed() {
+        var state = makeWindow(on: [nil, "Playground"], listed: [Self.playground])
+
+        expect(.machine(.machine("Playground"), .setExpanded(false)), on: &state) {
+            $0.collapsedSections = [.machine("Playground")]
+        }
+    }
+
+    @Test func collapsedGroupIsExpandedAgain() {
+        var state = makeWindow(on: [nil, "Playground"], listed: [Self.playground])
+
+        state.collapsedSections = [.thisMac, .machine("Playground")]
+
+        expect(.machine(.machine("Playground"), .setExpanded(true)), on: &state) {
+            $0.collapsedSections = [.thisMac]
+        }
+    }
+
+    /// The selected workspace goes out of sight with its group, and stays selected.
+    @Test func groupCollapsesAroundTheSelectedWorkspace() {
+        var state = makeWindow(on: [nil, "Playground"], listed: [Self.playground])
+
+        expect(.machine(.thisMac, .setExpanded(false)), on: &state) {
+            $0.collapsedSections = [.thisMac]
+        }
+
+        #expect(state.selection == 1)
+    }
+
+    /// Its header has no "New Workspace", and can be collapsed all the same.
+    @Test func groupOfAMachineThatIsNotListedIsCollapsedToo() {
+        var state = makeWindow(on: [nil, "Cellar"], listed: [])
+
+        expect(.machine(.machine("Cellar"), .setExpanded(false)), on: &state) {
+            $0.collapsedSections = [.machine("Cellar")]
+        }
+    }
+
+    /// The click on a header gives the keyboard to the sidebar, and nothing else would
+    /// give it back: the terminal in front stays where it is.
+    @Test(arguments: [SidebarSection.ID.thisMac, .machine("Playground")], [false, true])
+    func collapsingOrExpandingAGroupGivesTheKeyboardToTheTerminalInFront(group: SidebarSection.ID, isExpanded: Bool) {
+        var state = WorkspacesState(
+            workspaces: [.sample(id: 1, tabs: [1, 2], selected: 2), .sample(id: 2, tabs: [1], selected: 1, machine: "Playground")],
+            selection: 1,
+            createdCount: 2
+        )
+
+        state.remotes.machines = [Self.playground]
+
+        let effects = workspacesReduce(state: &state, action: .machine(group, .setExpanded(isExpanded)))
+
+        #expect(effects == [.tabs(.focusTerminal(tabID(1, 2)))])
+    }
+
+    /// The selection never moves to where the person cannot see it: a click cannot
+    /// reach a collapsed group, and the next workspace in the sidebar, a new one and
+    /// the one that takes the place of a workspace that closed can be in one.
+    @Test(arguments: [
+        WorkspacesAction.selectWorkspace(2),
+        .selectNextWorkspace,
+        .selectPreviousWorkspace,
+        .machine(.machine("Playground"), .newWorkspace),
+        .closing(.runningProcessesChecked(target: .workspace(1), processNames: [])),
+    ])
+    func workspaceThatGetsSelectedInACollapsedGroupExpandsIt(action: WorkspacesAction) {
+        var state = makeWindow(on: [nil, "Playground"], listed: [Self.playground])
+
+        state.collapsedSections = [.machine("Playground")]
+
+        workspacesReduce(state: &state, action: action)
+
+        #expect(state.selectedWorkspace?.machine == "Playground")
+        #expect(state.collapsedSections.isEmpty)
+    }
+
+    @Test func workspaceThatGetsSelectedLeavesTheOtherGroupsCollapsed() {
+        var state = makeWindow(on: [nil, "Playground", nil], listed: [Self.playground])
+
+        state.collapsedSections = [.machine("Playground")]
+
+        expect(.selectWorkspace(3), on: &state) {
+            $0.selection = 3
+        }
     }
 
     // MARK: Moving a workspace

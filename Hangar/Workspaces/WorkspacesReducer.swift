@@ -15,6 +15,9 @@ import Foundation
 /// tab that finds its session again after a launch is not heard for what its program
 /// did while the app was closed.
 ///
+/// Whatever the action did, a workspace that got selected in a group of the sidebar
+/// that was collapsed has the group expanded: see `expandGroupOfNewSelection`.
+///
 /// Whatever the action changed in the layout is saved a moment later, once the layout of
 /// the last launch has been brought back and until the app quits: the action asks for a
 /// save to be scheduled. What a save takes is the layout's own: see `layoutReduce`.
@@ -27,9 +30,12 @@ nonisolated func workspacesReduce(
     let layout = state.layout
     let askingBefore = state.attentionByTab
     let comingBack = state.tabsFindingTheirSessions
+    let selectedBefore = state.selection
+    let collapsedBefore = state.collapsedSections
 
     var effects = reduce(state: &state, action: action)
 
+    expandGroupOfNewSelection(in: &state, selectedBefore: selectedBefore, collapsedBefore: collapsedBefore)
     attendToTabInFront(in: &state)
 
     let asked = followingMoves(askingBefore, in: effects)
@@ -53,6 +59,37 @@ nonisolated func workspacesReduce(
     }
 
     return effects
+}
+
+/// Expands the group of the sidebar a workspace is in that got selected while the
+/// group was collapsed, so that the selection never moves to where the person cannot
+/// see it: a new workspace on a machine whose group is collapsed, the next workspace
+/// in the sidebar, the one that takes the place of a workspace that closed.
+///
+/// It runs after every action, so it does not matter how the workspace got selected.
+/// A group that the action itself collapsed stays collapsed: the one the person
+/// collapses around the selected workspace, where the selection does not change, and
+/// the ones that come back collapsed from the last launch.
+///
+/// - Parameters:
+///   - selectedBefore: The workspace that was selected before the action.
+///   - collapsedBefore: The groups that were collapsed before the action.
+private nonisolated func expandGroupOfNewSelection(
+    in state: inout WorkspacesState,
+    selectedBefore: Workspace.ID?,
+    collapsedBefore: Set<SidebarSection.ID>
+) {
+    guard state.selection != selectedBefore, let selected = state.selectedWorkspace else {
+        return
+    }
+
+    let group = SidebarSection.ID(machine: selected.machine)
+
+    guard collapsedBefore.contains(group) else {
+        return
+    }
+
+    state.collapsedSections.remove(group)
 }
 
 /// Takes the attention mark off the tab the person is looking at, when seeing the tab
@@ -371,7 +408,8 @@ private nonisolated func moveTabs(
 }
 
 /// What the person did to one machine, on its header in the sidebar. A machine that
-/// is not offered by then, because the list changed, is left alone.
+/// is not offered by then, because the list changed, is left alone, but its group is
+/// collapsed and expanded all the same.
 private nonisolated func apply(
     _ action: MachineHeaderAction,
     toMachineOf section: SidebarSection.ID,
@@ -407,6 +445,17 @@ private nonisolated func apply(
         }
 
         return added.effects + [.remotes(.logIn(machine, inTab: tab))]
+
+    case .setExpanded(let isExpanded):
+        if isExpanded {
+            state.collapsedSections.remove(section)
+        } else {
+            state.collapsedSections.insert(section)
+        }
+
+        // The click on the header gave the keyboard to the sidebar, and selected no
+        // workspace whose terminal would take it back.
+        return focusTerminalInFront(in: state)
     }
 }
 
@@ -458,7 +507,7 @@ private nonisolated func moveWorkspaces(
 }
 
 /// Gives the keyboard to the terminal of the selected tab in the selected workspace,
-/// for example after a rename field went away.
+/// for example after a rename field went away, or a group of the sidebar was collapsed.
 private nonisolated func focusTerminalInFront(in state: WorkspacesState) -> [WorkspacesEffect] {
     guard let tab = state.selectedWorkspace?.selectedTab else {
         return []
@@ -503,6 +552,7 @@ private nonisolated func follow(
 private nonisolated func restore(_ layout: SavedLayout?, in state: inout WorkspacesState) -> [WorkspacesEffect] {
     state.createdCount = layout?.createdCount ?? 0
     state.isSidebarHidden = layout?.isSidebarHidden ?? false
+    state.collapsedSections = layout.map(Set.init(saved:)) ?? []
 
     // With nothing saved yet this is the first launch, which offers to bring over the
     // Claude Code sessions that run elsewhere. With the setting that brings sessions

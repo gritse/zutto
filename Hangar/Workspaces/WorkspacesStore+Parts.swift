@@ -30,6 +30,11 @@ extension WorkspacesStore {
         observed(\.sidebarSections, as: \.sidebarSections)
     }
 
+    /// The groups of the sidebar that are collapsed.
+    var collapsedSections: Set<SidebarSection.ID> {
+        observed(\.collapsedSections, as: \.collapsedSections)
+    }
+
     /// The machines a workspace can be made on.
     var machinesOffered: [RemoteMachine] {
         observed(\.machinesOffered, as: \.machinesOffered)

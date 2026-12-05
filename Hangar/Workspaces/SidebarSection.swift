@@ -13,6 +13,12 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
         case thisMac
         case machine(RemoteMachine.ID)
 
+        /// The group of the workspaces that have this as their machine: this Mac's
+        /// for `nil`.
+        init(machine: RemoteMachine.ID?) {
+            self = machine.map(Self.machine) ?? .thisMac
+        }
+
         /// The name of the machine, or `nil` for this Mac: what a workspace on it has
         /// as its machine.
         var machine: RemoteMachine.ID? {
@@ -41,11 +47,6 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
     /// What the header says: "This Mac", or the machine's name as the person wrote it.
     var name: String {
         id.machine ?? String(localized: "This Mac")
-    }
-
-    /// The SF Symbol beside the name.
-    var symbol: String {
-        id == .thisMac ? "laptopcomputer" : "server.rack"
     }
 
     /// Whether a workspace can be made in the section: it is this Mac's, or of a

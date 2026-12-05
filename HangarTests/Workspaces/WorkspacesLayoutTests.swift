@@ -253,6 +253,7 @@ struct WorkspacesLayoutTests {
         .selectPreviousWorkspace,
         .toggleSidebar,
         .setSidebarHidden(true),
+        .machine(.thisMac, .setExpanded(false)),
         .tabs(.selectNextTab, in: 5),
         .tabs(.newTabDirectoryChecked(nil), in: 2),
         .tabs(.newTabDirectoryChecked("/tmp"), in: 5),
@@ -278,6 +279,7 @@ struct WorkspacesLayoutTests {
         WorkspacesAction.tabs(.terminal(WorkspaceTab.ID(workspace: 5, number: 1), .titleChanged("vim")), in: 5),
         .selectWorkspace(5),
         .setSidebarHidden(false),
+        .machine(.thisMac, .setExpanded(true)),
         .tabs(.goToTab(1), in: 5),
         .tabs(.clearScreen, in: 5),
         .tabs(.newTab, in: 5),
@@ -519,6 +521,42 @@ struct WorkspacesLayoutTests {
         workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
         #expect(!state.isSidebarHidden)
+    }
+
+    @Test func collapsedGroupsAreSavedInOneOrderAndLeftOutWithoutOne() {
+        var state = makeRestoredState()
+
+        #expect(state.layout.isThisMacCollapsed == nil)
+        #expect(state.layout.collapsedMachines == nil)
+
+        state.collapsedSections = [.machine("Playground"), .thisMac, .machine("Attic")]
+
+        #expect(state.layout.isThisMacCollapsed == true)
+        #expect(state.layout.collapsedMachines == ["Attic", "Playground"])
+    }
+
+    /// The selected workspace is in one of them, which stays collapsed: the launch
+    /// brings back what the person left.
+    @Test func collapsedGroupsComeBackCollapsed() {
+        var layout = makeLayout()
+        var state = WorkspacesState()
+
+        layout.isThisMacCollapsed = true
+        layout.collapsedMachines = ["Playground"]
+
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
+
+        #expect(state.selectedWorkspace?.machine == nil)
+        #expect(state.collapsedSections == [.thisMac, .machine("Playground")])
+        #expect(state.layout == layout)
+    }
+
+    @Test func layoutSavedBeforeAGroupCouldBeCollapsedComesBackWithEveryGroupExpanded() {
+        var state = WorkspacesState()
+
+        workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
+
+        #expect(state.collapsedSections.isEmpty)
     }
 
     // MARK: Directories

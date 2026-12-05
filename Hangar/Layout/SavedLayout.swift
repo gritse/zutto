@@ -28,6 +28,15 @@ nonisolated struct SavedLayout: Codable, Equatable, Sendable {
     /// Whether the sidebar is hidden. Left out while it shows, which is the usual case.
     var isSidebarHidden: Bool?
 
+    /// Whether this Mac's group in the sidebar is collapsed. Left out while it shows
+    /// its workspaces, which is also what a file written before a group could be
+    /// collapsed means.
+    var isThisMacCollapsed: Bool?
+
+    /// The machines whose groups in the sidebar are collapsed, by name and in
+    /// alphabetical order. Left out while there is none.
+    var collapsedMachines: [String]?
+
     /// How many workspaces have been created so far, so a number is never handed out twice.
     var createdCount = 0
 }

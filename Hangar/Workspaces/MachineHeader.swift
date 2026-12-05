@@ -5,8 +5,8 @@
 
 import SwiftUI
 
-/// The header of one group of workspaces in the sidebar: the machine's name with its
-/// icon, and a warning beside it when the list of machines does not have the machine.
+/// The header of one group of workspaces in the sidebar: the machine's name, and a
+/// warning beside it when the list of machines does not have the machine.
 /// A right-click offers what can be done on the machine: a new workspace there, and
 /// for a machine that is not this Mac, trying its tabs again and logging in to it.
 struct MachineHeader: View {
@@ -17,7 +17,7 @@ struct MachineHeader: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Label(section.name, systemImage: section.symbol)
+            Text(section.name)
                 .lineLimit(1)
 
             if let warning = section.warning {

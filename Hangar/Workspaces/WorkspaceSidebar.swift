@@ -8,9 +8,10 @@ import SwiftUI
 /// The list of a window's workspaces, with a button to add one.
 ///
 /// Once the person lists a machine, the workspaces are grouped by the machine they
-/// are on, this Mac first, each group under a header that names it. Without one, the
-/// list is plain. Either way a workspace can be dragged to another place among those
-/// of its own machine, and nowhere else.
+/// are on, this Mac first, each group under a header that names it. A group can be
+/// collapsed to its header, with the control the header shows under the pointer.
+/// Without a machine, the list is plain. Either way a workspace can be dragged to
+/// another place among those of its own machine, and nowhere else.
 struct WorkspaceSidebar: View {
     @Bindable var store: WorkspacesStore
 
@@ -41,7 +42,7 @@ struct WorkspaceSidebar: View {
         List(selection: $store.selection) {
             if store.isSidebarGrouped {
                 ForEach(store.sidebarSections) { section in
-                    Section {
+                    Section(isExpanded: $store[isExpanded: section.id]) {
                         rows(of: section)
                     } header: {
                         MachineHeader(section: section) { action in
@@ -121,5 +122,6 @@ struct WorkspaceSidebar: View {
 
 #Preview("Grouped by machine") {
     WorkspaceSidebar(store: .preview(machines: [.sample(name: "Playground"), .sample(name: "Attic", destination: "attic")]))
+        .listStyle(.sidebar)
         .frame(width: 220, height: 300)
 }
