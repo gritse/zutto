@@ -43,6 +43,8 @@ struct SidebarWorkspaceRows: View {
                 send(workspace.id, action)
             }
             .onAppear(perform: rowAppeared)
+            // A click in the sidebar leaves the keyboard with the terminal.
+            .listRefusesKeyboard()
         }
         .reorderableWhereAvailable(collectionID: section)
     }

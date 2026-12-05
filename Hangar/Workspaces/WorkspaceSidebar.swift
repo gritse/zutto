@@ -12,6 +12,9 @@ import SwiftUI
 /// collapsed to its header, with the control the header shows under the pointer.
 /// Without a machine, the list is plain. Either way a workspace can be dragged to
 /// another place among those of its own machine, and nowhere else.
+///
+/// The list takes no keyboard focus: a click in it, on a row or beside one, leaves the
+/// keyboard with the terminal, as a click in Mail's sidebar leaves it with the messages.
 struct WorkspaceSidebar: View {
     @Bindable var store: WorkspacesStore
 
@@ -48,6 +51,9 @@ struct WorkspaceSidebar: View {
                         MachineHeader(section: section) { action in
                             store.send(.machine(section.id, action))
                         }
+                        // The headers too: every group can be collapsed, which
+                        // leaves the list without a row.
+                        .listRefusesKeyboard()
                     }
                     // Shown on the header while the pointer is over the group. It does
                     // nothing yet: it is here to see how the header takes it.

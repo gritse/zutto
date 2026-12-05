@@ -109,7 +109,8 @@ Hangar/
 ├── Renaming/       the rename popover shared by workspaces and tabs
 └── Helpers/        what belongs to no feature: extensions of standard types, the debouncer, the throttle,
                     the drag-to-reorder wrappers, MiddleClick/, middle-button clicks for SwiftUI views,
-                    RowPointer/, middle-button clicks anywhere on a list row, and ProcessRunner/,
+                    RowPointer/, middle-button clicks anywhere on a list row, ListKeyboard/,
+                    keeping a list from taking the keyboard, and ProcessRunner/,
                     running a program for what it prints and how it ended
 ```
 

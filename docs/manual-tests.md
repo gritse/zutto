@@ -190,6 +190,7 @@ A session is a tab's terminal and its shell. It has to keep running while the ta
 | W-29 | Give a workspace an icon and a colour. Quit, launch.          | Both are back.                                                                               |
 | W-30 | Run `claude` in a workspace with the default icon, and in one with a chosen icon. | The first shows the Claude logo in its own colours, whatever colour was chosen. The second keeps its icon. Both have the dot on the corner that says what Claude is doing. |
 | W-11 | Move the pointer over a workspace's row. Then middle-click the row, once on its name and once at the edge of its highlight. | No "×" appears on the row. Each middle click closes a workspace, as "Close Workspace" in the context menu does. |
+| W-31 | With two workspaces, type in the terminal, then click each of these and type again after each: the empty space below the rows, the row that is selected already, the other row, a machine's header and the arrow on it (with a machine listed). Then double-click a row, rename it, and press Return. | After every click what is typed goes to the terminal of the workspace in front: the sidebar never takes the keyboard, and its selected row is never drawn in the accent colour. The rename field takes the keyboard while it is open, and the terminal has it again afterwards. The arrow keys never move the sidebar's selection. |
 
 ## Tabs
 
