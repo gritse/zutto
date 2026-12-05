@@ -80,17 +80,37 @@ final class FileRemoteMachinesLoaderTests {
         }
     }
 
-    @Test func folderWhereTheFileShouldBeIsInaccessible() throws {
+    @Test func folderWhereTheFileShouldBeIsInaccessibleAndSaidToBeOne() throws {
         try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
 
-        #expect {
-            try loader.load()
-        } throws: { error in
-            guard case RemoteMachinesError.inaccessible = error else {
-                return false
-            }
+        #expect(reasonItIsInaccessible()?.hasSuffix("Is a directory.") == true)
+    }
 
-            return true
+    @Test func fileThatMayNotBeReadIsInaccessibleAndSaidToBeSo() throws {
+        try Self.example.write(to: file, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+
+        #expect(reasonItIsInaccessible()?.hasSuffix("Permission denied.") == true)
+    }
+
+    /// A link that leads nowhere is no missing file: a list that was read before it
+    /// broke has to stay.
+    @Test func linkThatLeadsToNoFileIsInaccessible() throws {
+        try FileManager.default.createSymbolicLink(at: file, withDestinationURL: folder.url.appending(path: "gone.json"))
+
+        #expect(reasonItIsInaccessible() == "It is a link to a file that is not there.")
+    }
+
+    /// Why the list cannot be opened, or `nil` when it is read, or fails another way.
+    private func reasonItIsInaccessible() -> String? {
+        do {
+            _ = try loader.load()
+
+            return nil
+        } catch .inaccessible(let reason) {
+            return reason
+        } catch {
+            return nil
         }
     }
 }
