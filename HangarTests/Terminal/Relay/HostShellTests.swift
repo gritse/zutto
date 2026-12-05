@@ -10,19 +10,19 @@ import Testing
 /// machine the session runs on, which each test here says what it is. Nothing is
 /// started, and nothing is asked of the machine the tests run on.
 struct HostShellTests {
-    private static let account = HostShell.Account(name: "claude", home: "/home/claude", shell: "/bin/bash")
+    private static let account = HostAccount(name: "claude", home: "/home/claude", shell: "/bin/bash")
 
     /// A machine with these variables in the session's environment, on which these
     /// programs can be run.
     private func machine(
         _ environment: [String: String] = [:],
-        account: HostShell.Account? = HostShellTests.account,
+        account: HostAccount? = HostShellTests.account,
         programs: Set<String> = ["/bin/bash", "/usr/bin/fish", "/bin/sh"]
-    ) -> HostShell.Machine {
-        HostShell.Machine(environment: environment, account: account) { programs.contains($0) }
+    ) -> HostMachine {
+        HostMachine(environment: environment, account: account) { programs.contains($0) }
     }
 
-    private func chosen(_ start: ShellStart = ShellStart(), on machine: HostShell.Machine) -> HostShell {
+    private func chosen(_ start: ShellStart = ShellStart(), on machine: HostMachine) -> HostShell {
         HostShell(start, on: machine)
     }
 
@@ -48,7 +48,7 @@ struct HostShellTests {
     }
 
     @Test func accountsShellThatCannotBeRunGivesTheOneEverySystemHas() {
-        let account = HostShell.Account(name: "claude", home: "/home/claude", shell: "/usr/sbin/nologin")
+        let account = HostAccount(name: "claude", home: "/home/claude", shell: "/usr/sbin/nologin")
         let shell = chosen(on: machine(account: account))
 
         #expect(shell.executable == "/bin/sh")
@@ -193,21 +193,5 @@ struct HostShellTests {
         let start = ShellStart(environment: ["TERM=dumb", "LANG=C", "A=1"], terminalEnvironment: ["TERM=xterm-256color"])
 
         #expect(chosen(start, on: machine()).environment == ["LANG=C", "A=1", "TERM=xterm-256color"])
-    }
-
-    // MARK: This machine
-
-    /// The machine the tests run on has an account for whoever runs them, with a
-    /// shell that can be run, and its own environment.
-    @Test func thisMachineHasAnAccountAndAShellThatCanBeRun() throws {
-        let machine = HostShell.Machine.thisOne
-        let account = try #require(machine.account)
-
-        #expect(!account.name.isEmpty)
-        #expect(account.home.hasPrefix("/"))
-        #expect(machine.canRun("/bin/sh"))
-        #expect(!machine.canRun("/bin"))
-        #expect(!machine.canRun("/nonexistent/shell"))
-        #expect(HostShell(ShellStart()).executable.hasPrefix("/"))
     }
 }

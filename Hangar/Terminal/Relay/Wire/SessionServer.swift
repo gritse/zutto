@@ -60,6 +60,10 @@ actor SessionServer {
     /// What this side says of itself.
     let hello: WireHello
 
+    /// The machine the session runs on, on which its shell is chosen where a window
+    /// leaves that to the session.
+    let host: HostMachine
+
     /// Takes what happens to a connection, in words.
     let log: SessionLog
 
@@ -91,17 +95,21 @@ actor SessionServer {
     var lastEnded: (any WireTransport)?
 
     /// - Parameters:
+    ///   - host: The machine the session runs on, as whoever made the session's
+    ///     process read it from the system. A test says what the machine is.
     ///   - log: Takes what happens to a connection: reasons and numbers, never what
     ///     was typed or printed.
     ///   - onEvent: Takes what decides how long the session lives.
     init(
         session: RelaySession,
         hello: WireHello = .current,
+        host: HostMachine,
         log: SessionLog = .none,
         onEvent: @escaping @Sendable (SessionServerEvent) -> Void = { _ in }
     ) {
         self.session = session
         self.hello = hello
+        self.host = host
         self.log = log
         self.onEvent = onEvent
     }

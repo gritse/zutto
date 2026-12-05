@@ -46,7 +46,7 @@ struct SessionServerWindowsTests {
         let events = Collected<SessionServerEvent>()
         let log = LogLines()
 
-        let server = SessionServer(session: session, hello: hello, log: log.log) { event in
+        let server = SessionServer(session: session, hello: hello, host: .sample, log: log.log) { event in
             events.add(event)
         }
 

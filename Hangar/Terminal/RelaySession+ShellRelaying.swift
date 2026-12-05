@@ -24,7 +24,7 @@ extension RelaySession: ShellRelaying {
 
     /// What the start leaves out is chosen here, as a session's server chooses it.
     func start(_ start: ShellStart) {
-        let shell = HostShell(start)
+        let shell = HostShell(start, on: .thisOne)
 
         self.start(executable: shell.executable, environment: shell.environment, name: shell.name, directory: shell.directory)
     }

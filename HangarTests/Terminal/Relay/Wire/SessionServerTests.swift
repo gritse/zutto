@@ -218,22 +218,31 @@ struct SessionServerTests {
         }
 
         let terminal = ["TERM=xterm-256color", "TERM_PROGRAM=Hangar"]
-        let chosen = HostShell(ShellStart(terminalEnvironment: terminal))
 
         served.window.send(.hello(.current))
         served.window.send(.start(ShellStart(terminalEnvironment: terminal)))
 
         await waitUntil { !served.shell.calls.isEmpty }
 
+        // The machine is the one the server was handed, not the one the test runs on.
         #expect(served.shell.calls == [
-            .start(executable: chosen.executable, environment: chosen.environment, name: chosen.name, directory: chosen.directory),
+            .start(
+                executable: "/bin/bash",
+                environment: [
+                    "HOME=/home/claude",
+                    "LANG=C.UTF-8",
+                    "LOGNAME=claude",
+                    "PATH=/usr/local/bin:/usr/bin:/bin",
+                    "SHELL=/bin/bash",
+                    "TERM=xterm-256color",
+                    "TERM_PROGRAM=Hangar",
+                    "USER=claude",
+                ],
+                name: "-bash",
+                directory: "/home/claude"
+            ),
         ])
-        #expect(chosen.executable.hasPrefix("/"))
-        #expect(chosen.name.hasPrefix("-"))
-        #expect(chosen.environment.contains("TERM=xterm-256color"))
-        #expect(chosen.environment.contains("TERM_PROGRAM=Hangar"))
-        #expect(chosen.environment.contains("SHELL=" + chosen.executable))
-        #expect(log.lines.contains { $0.contains("The window named no shell: \(chosen.executable) is started as \(chosen.name)") })
+        #expect(log.lines.contains("The window named no shell: /bin/bash is started as -bash, in /home/claude"))
         #expect(!log.lines.contains { $0.contains("TERM_PROGRAM") })
     }
 

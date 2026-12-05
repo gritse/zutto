@@ -31,8 +31,9 @@ import Foundation
 /// What the window says of its terminal is set over the environment, whichever of the
 /// two it is.
 ///
-/// Nothing here starts anything, and the machine is handed in as a value, so a test
-/// says what the machine is.
+/// Nothing here starts anything or asks the system anything: the machine is handed
+/// in as a value (`HostMachine`), so a test says what the machine is. What this
+/// machine is, is read where the session is a process (`HostMachine.thisOne`).
 nonisolated struct HostShell: Equatable, Sendable {
     /// The shell's path.
     let executable: String
@@ -45,26 +46,6 @@ nonisolated struct HostShell: Equatable, Sendable {
 
     /// Where it starts.
     let directory: String
-
-    /// What the system's list of accounts says of the user a session runs as.
-    struct Account: Equatable, Sendable {
-        var name: String
-        var home: String
-        var shell: String
-    }
-
-    /// The machine as the choosing sees it.
-    struct Machine: Sendable {
-        /// The environment of the session's own process.
-        var environment: [String: String]
-
-        /// The account the session runs as, or `nil` when the machine's list of
-        /// accounts has none for it.
-        var account: Account?
-
-        /// Whether the file at a path is a program this user can run.
-        var canRun: @Sendable (String) -> Bool
-    }
 
     /// The shell that is started when neither the environment nor the account names
     /// one that can be run. Every system has it.
@@ -86,8 +67,8 @@ nonisolated struct HostShell: Equatable, Sendable {
     ///
     /// - Parameters:
     ///   - start: What the window said.
-    ///   - machine: The machine the session runs on. Without one, this one.
-    init(_ start: ShellStart, on machine: Machine = .thisOne) {
+    ///   - machine: The machine the session runs on.
+    init(_ start: ShellStart, on machine: HostMachine) {
         let executable = start.executable ?? Self.shell(on: machine)
 
         self.executable = executable
@@ -101,7 +82,7 @@ nonisolated struct HostShell: Equatable, Sendable {
     }
 
     /// The shell a login on the machine would get.
-    private static func shell(on machine: Machine) -> String {
+    private static func shell(on machine: HostMachine) -> String {
         let named = [machine.environment["SHELL"], machine.account?.shell]
 
         for case let shell? in named where shell.hasPrefix("/") && machine.canRun(shell) {
@@ -113,7 +94,7 @@ nonisolated struct HostShell: Equatable, Sendable {
 
     /// The home folder: where the session's environment says it is, or else where
     /// the account has it, or else the root folder, which every machine has.
-    private static func home(on machine: Machine) -> String {
+    private static func home(on machine: HostMachine) -> String {
         if let home = machine.environment["HOME"], home.hasPrefix("/") {
             return home
         }
@@ -126,7 +107,7 @@ nonisolated struct HostShell: Equatable, Sendable {
     }
 
     /// The session's own environment as its shell gets it, by name.
-    private static func environment(on machine: Machine, shell: String) -> [String] {
+    private static func environment(on machine: HostMachine, shell: String) -> [String] {
         var variables = machine.environment.filter { name, _ in
             !leftBehind.contains(name) && !name.hasPrefix(leftBehindPrefix)
         }
@@ -181,44 +162,5 @@ nonisolated struct HostShell: Equatable, Sendable {
     /// The last part of a path: `bash` for `/bin/bash`.
     private static func lastComponent(of path: String) -> String {
         path.split(separator: "/").last.map(String.init) ?? path
-    }
-}
-
-nonisolated extension HostShell.Machine {
-    /// The machine this process runs on, as it is now.
-    static var thisOne: HostShell.Machine {
-        HostShell.Machine(environment: ProcessInfo.processInfo.environment, account: .current) { path in
-            var isFolder: ObjCBool = false
-
-            guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), !isFolder.boolValue else {
-                return false
-            }
-
-            return FileManager.default.isExecutableFile(atPath: path)
-        }
-    }
-}
-
-nonisolated extension HostShell.Account {
-    /// How many bytes the system's entry of an account is given room for, texts
-    /// included. Entries are a few hundred bytes long.
-    private static let entrySize = 16 << 10
-
-    /// The entry of the user this process runs as, or `nil` when the machine's list
-    /// of accounts has none, or one without a name, a home folder or a shell.
-    static var current: HostShell.Account? {
-        var entry = passwd()
-        var found: UnsafeMutablePointer<passwd>?
-        var texts = [CChar](repeating: 0, count: entrySize)
-
-        guard getpwuid_r(getuid(), &entry, &texts, texts.count, &found) == 0, found != nil else {
-            return nil
-        }
-
-        guard let name = entry.pw_name, let home = entry.pw_dir, let shell = entry.pw_shell else {
-            return nil
-        }
-
-        return HostShell.Account(name: String(cString: name), home: String(cString: home), shell: String(cString: shell))
     }
 }

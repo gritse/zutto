@@ -329,7 +329,10 @@ struct SessionProgramTests {
             let shell = try await startCat(through: first, in: sandbox)
             let second = try connectWindow(on: started.socket, in: sandbox)
 
-            await waitUntil(timeout: .seconds(20)) { first.peer.hasEnded && second.shell == shell }
+            // The first window is told. Its connection's end is not waited for: on
+            // macOS the program in the session holds a copy of that connection
+            // (#102), so the end comes only when the program does.
+            await waitUntil(timeout: .seconds(20)) { first.closed == .replacedByAnotherWindow && second.shell == shell }
 
             #expect(first.closed == .replacedByAnotherWindow)
             #expect(second.shell == shell)
@@ -401,13 +404,14 @@ struct SessionProgramTests {
 
             sandbox.note(shell: shell, running: "cat")
 
-            #expect(SystemByHand.executablePath(of: shell)?.hasSuffix("/cat") == true)
-
             window.peer.send(.write(bytes("chosen on the host\r")))
 
             await waitUntil(timeout: .seconds(20)) { window.printed.contains("chosen on the host") }
 
+            // Asked once the program answered: its process is told as soon as it is
+            // made, a moment before it has become the program.
             #expect(window.printed.contains("chosen on the host"))
+            #expect(SystemByHand.executablePath(of: shell)?.hasSuffix("/cat") == true)
 
             window.peer.send(.terminate)
             window.peer.send(.close)

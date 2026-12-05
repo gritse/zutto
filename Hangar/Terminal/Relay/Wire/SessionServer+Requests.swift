@@ -179,7 +179,7 @@ extension SessionServer {
 
         hasStarted = true
 
-        let shell = HostShell(start)
+        let shell = HostShell(start, on: host)
 
         if start.executable == nil {
             log.notice("The window named no shell: \(shell.executable) is started as \(shell.name), in \(shell.directory)")

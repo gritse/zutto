@@ -12,8 +12,10 @@
 /// a window can also say only where the shell starts.
 ///
 /// A session from before this could be left out reads a start without all four as
-/// one it cannot read. A window that leaves something out therefore asks first
-/// whether the session can choose (`WireFeature.hostShell`).
+/// one it cannot read, and starts nothing for it. A window does not wait to find out:
+/// it sends its start behind its `hello`, as always, and when the session's `hello`
+/// then does not name the feature (`WireFeature.hostShell`), the window gives the
+/// session up as one of an older program (`SessionClient(requiring:)`).
 nonisolated struct ShellStart: Codable, Equatable, Sendable {
     /// The shell's path, or `nil` for the shell of the account the session runs as.
     var executable: String?
