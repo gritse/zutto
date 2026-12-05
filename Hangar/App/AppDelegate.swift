@@ -38,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             app: termination,
             ghosttyImporter: AppDelegate.makeGhosttyImporter(configDirectory: locations.configDirectory),
             claudeSessions: AppDelegate.makeClaudeSessionListing(),
-            remoteMachines: AppDelegate.makeRemoteMachinesLoader(directory: locations.configDirectory)
+            remoteMachinesLoader: AppDelegate.makeRemoteMachinesLoader(directory: locations.configDirectory)
         )
 
         super.init()

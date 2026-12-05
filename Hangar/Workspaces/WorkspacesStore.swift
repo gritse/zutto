@@ -61,7 +61,7 @@ final class WorkspacesStore {
     ///   - ghosttyImporter: What copies the person's Ghostty settings into Hangar's.
     ///   - claudeSessions: What tells which Claude Code session runs in a tab, and
     ///     which sessions run on the Mac.
-    ///   - remoteMachines: What reads the remote machines the person listed.
+    ///   - remoteMachinesLoader: What reads the remote machines the person listed.
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
     ///   - searchDelay: How long after the last keystroke in a find bar the terminal is
@@ -81,7 +81,7 @@ final class WorkspacesStore {
         app: any AppTerminating,
         ghosttyImporter: any GhosttyConfigImporting,
         claudeSessions: any ClaudeSessionListing,
-        remoteMachines: any RemoteMachinesLoading,
+        remoteMachinesLoader: any RemoteMachinesLoading,
         claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay,
         searchDelay: Duration? = SearchHandler.usualDelay
     ) {
@@ -92,7 +92,7 @@ final class WorkspacesStore {
         self.sounds = AttentionSounds(player: sounds)
         closing = ClosingHandler(questions: closeQuestions, app: app, runningProcess: sessions.runningProcess(in:))
         ghosttyImport = GhosttyImportHandler(importer: ghosttyImporter)
-        remotes = RemotesHandler(loader: remoteMachines)
+        remotes = RemotesHandler(loader: remoteMachinesLoader)
 
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,

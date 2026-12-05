@@ -28,7 +28,7 @@ struct WorkspacesRelayStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
-            remoteMachines: FakeRemoteMachinesLoader(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 

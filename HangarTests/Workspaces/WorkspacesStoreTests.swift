@@ -32,7 +32,7 @@ struct WorkspacesStoreTests {
             app: app,
             ghosttyImporter: ghostty,
             claudeSessions: FakeClaudeSessionListing(),
-            remoteMachines: remotes,
+            remoteMachinesLoader: remotes,
             searchDelay: nil
         )
     }
@@ -578,7 +578,7 @@ struct WorkspacesStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
-            remoteMachines: FakeRemoteMachinesLoader(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: .milliseconds(20)
         )
 
@@ -615,7 +615,7 @@ struct WorkspacesStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
-            remoteMachines: FakeRemoteMachinesLoader(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 
@@ -695,7 +695,7 @@ struct WorkspacesStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
-            remoteMachines: FakeRemoteMachinesLoader(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 
@@ -971,7 +971,7 @@ struct WorkspacesStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
-            remoteMachines: FakeRemoteMachinesLoader(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 
@@ -1269,7 +1269,7 @@ struct WorkspacesStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
-            remoteMachines: FakeRemoteMachinesLoader(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 
@@ -1345,7 +1345,7 @@ struct WorkspacesStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
-            remoteMachines: FakeRemoteMachinesLoader(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 
@@ -1386,7 +1386,7 @@ struct WorkspacesStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
-            remoteMachines: FakeRemoteMachinesLoader(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 
@@ -1445,7 +1445,7 @@ struct WorkspacesStoreTests {
             app: app,
             ghosttyImporter: probe,
             claudeSessions: FakeClaudeSessionListing(),
-            remoteMachines: FakeRemoteMachinesLoader(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 
