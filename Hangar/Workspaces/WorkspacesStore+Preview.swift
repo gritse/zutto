@@ -25,6 +25,7 @@ extension WorkspacesStore {
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: remotes,
+            remoteConnections: FakeRemoteConnections(),
             searchDelay: nil
         )
 

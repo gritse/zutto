@@ -45,12 +45,6 @@ protocol TerminalSessionManaging: AnyObject {
     /// Nothing happens for a tab without a session.
     func letGo(_ tab: WorkspaceTab.ID)
 
-    /// Ends the connection every tab of a machine shares, at once. The sessions on
-    /// the machine run on.
-    func disconnect(from machine: RemoteMachine)
-
-    /// The line a person enters in a terminal to log in to the machine.
-    func loginCommand(for machine: RemoteMachine) -> String
 
     /// Hands the tab's session to its new id, after the tab moved to another workspace.
     /// The shell keeps running and reports with the new id from now on. Nothing happens

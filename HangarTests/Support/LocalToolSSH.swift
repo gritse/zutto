@@ -53,8 +53,10 @@ final class LocalToolSSH: SSHRunning {
     }
 
     /// How a command ends in place of being run, by its word: `true` for the one
-    /// that makes the shared connection, `exit` for the one that ends it, and
-    /// `start`, `connect` and `end` for the session program's.
+    /// that makes the shared connection, `check` for the one that asks whether it is
+    /// there, `exit` for the one that ends it, and `start`, `connect` and `end` for
+    /// the session program's. Unless a test says otherwise, the connection is there
+    /// once it was made: there is no real one here to ask.
     var scripted: [String: Scripted] = [:]
 
     /// Called with a command's word just before it is run to its end.
@@ -96,8 +98,13 @@ final class LocalToolSSH: SSHRunning {
     private static func word(of arguments: [String]) -> String {
         let command = command(in: arguments)
 
+        // What is asked of the shared connection itself: `exit`, or `check`.
+        if let option = arguments.firstIndex(of: "-O"), arguments.indices.contains(option + 1) {
+            return arguments[option + 1]
+        }
+
         guard command.first == SSHCommandLine.tool else {
-            return command.first ?? "exit"
+            return command.first ?? ""
         }
 
         return command.dropFirst().first ?? ""

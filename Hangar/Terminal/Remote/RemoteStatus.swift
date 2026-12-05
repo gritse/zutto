@@ -12,7 +12,7 @@ import Foundation
 ///
 /// | Ended with | `start` | `connect`, before the session's `hello` |
 /// |---|---|---|
-/// | 0 | the session listens | the session went before it spoke: gone |
+/// | 0 | the session listens | the connection ended before the session spoke: lost, not gone |
 /// | 64 | the program is too old | the program is too old |
 /// | 69 | it could not listen | no session listens: gone, the only status that says so |
 /// | 70, 71 | it could not be started | 71: something is there that cannot be connected to |
@@ -24,6 +24,12 @@ import Foundation
 ///
 /// After the session's `hello`, a `connect` that ended with 0 had a session that
 /// ended, and anything else is a connection that was lost.
+///
+/// So a session is gone in two cases, and both need the machine to have answered: no
+/// session listens there (69), or the session spoke and then ended. A `connect` that
+/// ends with 0 before the session spoke says neither: it ends so when its own input
+/// ends, and a machine that runs another command in its place, as a `ForceCommand`
+/// does, ends so too. A session that is really gone answers 69 the next time.
 ///
 /// What `ssh` wrote to standard error is read for one thing: its last line is quoted
 /// as why the machine was not reached.
@@ -38,17 +44,6 @@ nonisolated enum RemoteStatus {
     /// refused there, or had to ask the person something it may not ask.
     static let sshFailed: Int32 = 255
 
-    /// How a command that was run through `ssh` ended.
-    enum Ending: Equatable, Sendable {
-        case exited(Int32)
-
-        /// A signal ended `ssh`, or it did not end in time and was ended.
-        case cutShort
-
-        /// It is not known how it ended: nothing said so in time.
-        case unknown
-    }
-
     /// How many characters of what `ssh` said last are quoted.
     static let longestReason = 200
 
@@ -56,7 +51,7 @@ nonisolated enum RemoteStatus {
 
     /// Why `start` did not leave a session that listens, or `nil` when one listens:
     /// the one it started, or one of that name that was there.
-    static func failure(ofStart ending: Ending, said: String) -> SessionLaunchError? {
+    static func failure(ofStart ending: RemoteEnding, said: String) -> SessionLaunchError? {
         switch ending {
         case .exited(SessionExitStatus.done), .exited(SessionExitStatus.listensAlready):
             nil
@@ -74,7 +69,7 @@ nonisolated enum RemoteStatus {
     /// command did. A `start` may have left a session all the same, which whoever
     /// started it has ended, to be safe. And the shared connection is not counted
     /// on any more.
-    static func isOfSSHItself(_ ending: Ending) -> Bool {
+    static func isOfSSHItself(_ ending: RemoteEnding) -> Bool {
         switch ending {
         case .exited(sshFailed), .cutShort, .unknown: true
         case .exited: false
@@ -91,7 +86,7 @@ nonisolated enum RemoteStatus {
     ///   - isNew: Whether the session was started for the tab just now. One that
     ///     never spoke could not be started, as far as the tab goes. One the tab
     ///     had before could not be reached.
-    static func loss(ofConnect ending: Ending, greeted: Bool, isNew: Bool, said: String) -> SessionLoss {
+    static func loss(ofConnect ending: RemoteEnding, greeted: Bool, isNew: Bool, said: String) -> SessionLoss {
         guard !greeted else {
             return ending == .exited(SessionExitStatus.done) ? .sessionEnded : .connectionLost
         }
@@ -101,14 +96,15 @@ nonisolated enum RemoteStatus {
         }
 
         switch ending {
-        case .exited(SessionExitStatus.done), .exited(SessionExitStatus.noSession):
+        case .exited(SessionExitStatus.noSession):
             return .unreachable
 
         case .exited(SessionExitStatus.noAnswer):
             return .noAnswer
 
-        // Nothing said how it ended: the session is not known to be gone.
-        case .unknown:
+        // Nothing said that no session listens: the connection went, and the
+        // session is not known to be gone.
+        case .exited(SessionExitStatus.done), .unknown:
             return .connectionLost
 
         case .exited, .cutShort:
@@ -118,7 +114,7 @@ nonisolated enum RemoteStatus {
 
     /// Why a `connect` that ended this way before the session spoke brought no
     /// session.
-    private static func failure(ofConnect ending: Ending, said: String) -> SessionLaunchError {
+    private static func failure(ofConnect ending: RemoteEnding, said: String) -> SessionLaunchError {
         switch ending {
         case .exited(let status):
             failure(ofAProgramThatDidNotRun: status, said: said) ?? .remoteFailed(command: "connect", status: status)

@@ -14,13 +14,13 @@ struct RemoteStatusTests {
 
     // MARK: start
 
-    @Test(arguments: [RemoteStatus.Ending.exited(0), .exited(73)])
-    func startThatLeavesASessionListeningIsNoFailure(ending: RemoteStatus.Ending) {
+    @Test(arguments: [RemoteEnding.exited(0), .exited(73)])
+    func startThatLeavesASessionListeningIsNoFailure(ending: RemoteEnding) {
         #expect(RemoteStatus.failure(ofStart: ending, said: "") == nil)
     }
 
     @Test(arguments: [
-        (RemoteStatus.Ending.exited(64), SessionLaunchError.toolTooOld),
+        (RemoteEnding.exited(64), SessionLaunchError.toolTooOld),
         (.exited(69), .startFailed(status: 69, message: "hangar-session: the socket's folder can be used by others")),
         (.exited(70), .startFailed(status: 70, message: "hangar-session: the socket's folder can be used by others")),
         (.exited(71), .startFailed(status: 71, message: "hangar-session: the socket's folder can be used by others")),
@@ -32,7 +32,7 @@ struct RemoteStatusTests {
         (.cutShort, .hostNotReached(reason: "hangar-session: the socket's folder can be used by others")),
         (.unknown, .hostNotReached(reason: "hangar-session: the socket's folder can be used by others")),
     ])
-    func startThatEndsAnyOtherWayFailedForThis(ending: RemoteStatus.Ending, failure: SessionLaunchError) {
+    func startThatEndsAnyOtherWayFailedForThis(ending: RemoteEnding, failure: SessionLaunchError) {
         let said = "Warning: Permanently added 'playground' to the list of known hosts.\nhangar-session: the socket's folder can be used by others\n"
 
         #expect(RemoteStatus.failure(ofStart: ending, said: said) == failure)
@@ -41,8 +41,8 @@ struct RemoteStatusTests {
     /// When nothing came back from the machine, nothing is known of what the
     /// command did there.
     @Test func onlyAnEndOfSSHItselfLeavesOpenWhatTheCommandDid() {
-        let ofSSH: [RemoteStatus.Ending] = [.exited(255), .cutShort, .unknown]
-        let ofTheCommand: [RemoteStatus.Ending] = [.exited(0), .exited(64), .exited(69), .exited(73), .exited(75), .exited(127)]
+        let ofSSH: [RemoteEnding] = [.exited(255), .cutShort, .unknown]
+        let ofTheCommand: [RemoteEnding] = [.exited(0), .exited(64), .exited(69), .exited(73), .exited(75), .exited(127)]
 
         #expect(ofSSH.filter(RemoteStatus.isOfSSHItself) == ofSSH)
         #expect(ofTheCommand.filter(RemoteStatus.isOfSSHItself) == [])
@@ -50,18 +50,29 @@ struct RemoteStatusTests {
 
     // MARK: connect, for a session a tab had before
 
-    /// The one status that says a session is gone, and the end before the session
-    /// spoke: a new session may take its place.
-    @Test(arguments: [RemoteStatus.Ending.exited(69), .exited(0)])
-    func machineThatAnsweredWithNoSuchSessionSaysThatItIsGone(ending: RemoteStatus.Ending) {
-        let loss = RemoteStatus.loss(ofConnect: ending, greeted: false, isNew: false, said: "")
+    /// The one status that says a session is gone: the machine answered, the program
+    /// ran, and no session listens. A new session may take its place.
+    @Test func machineThatAnsweredWithNoSuchSessionSaysThatItIsGone() {
+        let loss = RemoteStatus.loss(ofConnect: .exited(69), greeted: false, isNew: false, said: "")
 
         #expect(loss == .unreachable)
         #expect(loss.saysTheSessionIsGone)
     }
 
+    /// `connect` ends with success when its own input ends, and so does whatever a
+    /// machine runs in its place. Before the session spoke that proves nothing about
+    /// the session: it is not replaced, and one that is really gone answers 69 the
+    /// next time.
+    @Test func connectThatEndedWellBeforeTheSessionSpokeDoesNotSayThatItIsGone() {
+        let loss = RemoteStatus.loss(ofConnect: .exited(0), greeted: false, isNew: false, said: "")
+
+        #expect(loss == .connectionLost)
+        #expect(!loss.saysTheSessionIsGone)
+        #expect(loss.canBeTriedAgain)
+    }
+
     @Test(arguments: [
-        (RemoteStatus.Ending.exited(64), SessionLoss.couldNotReach(.toolTooOld)),
+        (RemoteEnding.exited(64), SessionLoss.couldNotReach(.toolTooOld)),
         (.exited(71), .couldNotReach(.remoteFailed(command: "connect", status: 71))),
         (.exited(75), .noAnswer),
         (.exited(77), .couldNotReach(.remoteFailed(command: "connect", status: 77))),
@@ -72,7 +83,7 @@ struct RemoteStatusTests {
         (.cutShort, .couldNotReach(notReached)),
         (.unknown, .connectionLost),
     ])
-    func everyOtherEndBeforeTheSessionSpokeLeavesASessionThatMayRun(ending: RemoteStatus.Ending, loss: SessionLoss) {
+    func everyOtherEndBeforeTheSessionSpokeLeavesASessionThatMayRun(ending: RemoteEnding, loss: SessionLoss) {
         let told = RemoteStatus.loss(ofConnect: ending, greeted: false, isNew: false, said: Self.sshSaid)
 
         #expect(told == loss)
@@ -85,7 +96,7 @@ struct RemoteStatusTests {
     /// A session that was started just now and never spoke could not be started, as
     /// far as its tab goes, however its connection ended.
     @Test(arguments: [
-        (RemoteStatus.Ending.exited(0), SessionLaunchError.remoteFailed(command: "connect", status: 0)),
+        (RemoteEnding.exited(0), SessionLaunchError.remoteFailed(command: "connect", status: 0)),
         (.exited(64), .toolTooOld),
         (.exited(69), .remoteFailed(command: "connect", status: 69)),
         (.exited(75), .remoteFailed(command: "connect", status: 75)),
@@ -94,7 +105,7 @@ struct RemoteStatusTests {
         (.cutShort, notReached),
         (.unknown, notReached),
     ])
-    func newSessionThatNeverSpokeCouldNotBeStarted(ending: RemoteStatus.Ending, failure: SessionLaunchError) {
+    func newSessionThatNeverSpokeCouldNotBeStarted(ending: RemoteEnding, failure: SessionLaunchError) {
         let told = RemoteStatus.loss(ofConnect: ending, greeted: false, isNew: true, said: Self.sshSaid)
 
         #expect(told == .couldNotStart(failure))
@@ -109,8 +120,8 @@ struct RemoteStatusTests {
     }
 
     /// Whatever else ended it, the session runs on, and no new one is started.
-    @Test(arguments: [RemoteStatus.Ending.exited(255), .exited(69), .exited(1), .exited(127), .cutShort, .unknown])
-    func anyOtherEndAfterTheSessionSpokeIsAConnectionThatWasLost(ending: RemoteStatus.Ending) {
+    @Test(arguments: [RemoteEnding.exited(255), .exited(69), .exited(1), .exited(127), .cutShort, .unknown])
+    func anyOtherEndAfterTheSessionSpokeIsAConnectionThatWasLost(ending: RemoteEnding) {
         for isNew in [false, true] {
             let loss = RemoteStatus.loss(ofConnect: ending, greeted: true, isNew: isNew, said: Self.sshSaid)
 

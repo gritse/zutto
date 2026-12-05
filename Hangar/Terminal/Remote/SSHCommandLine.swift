@@ -12,12 +12,14 @@ import Foundation
 ///
 /// ```
 /// common:   -S P -o BatchMode=yes -o ConnectTimeout=10 -o ClearAllForwardings=yes
-///           -o RemoteCommand=none -T -a -x -e none
+///           -o RemoteCommand=none -o SessionType=default -o StdinNull=no
+///           -o ForkAfterAuthentication=no -T -a -x -e none
 /// open:     common -o ControlMaster=auto -o ControlPersist=600 -- <destination> true
 /// start:    common -o ControlMaster=no -- <destination> hangar-session start <name>
 /// connect:  common -o ControlMaster=no -- <destination> hangar-session connect <name>
 /// end:      common -o ControlMaster=no -- <destination> hangar-session end <name>
 /// close:    -S P -O exit -- <destination>
+/// check:    -S P -O check -- <destination>
 /// ```
 ///
 /// - **One connection per machine.** Only `open` makes it (`ControlMaster=auto`), and
@@ -28,9 +30,11 @@ import Foundation
 ///   a passphrase or a new host key makes `ssh` fail, and the person answers it in
 ///   a terminal, with the line `login` gives.
 /// - **Nothing of the person's setup that would get in the way:** no command of
-///   theirs in place of ours (`RemoteCommand=none`), no forwardings bound a second
-///   time, no agent or X11 forwarded, no terminal, and no escape character, which
-///   would be read out of the protocol's bytes.
+///   theirs in place of ours (`RemoteCommand=none`), a session that runs a command
+///   and reads its input in the foreground, whatever their config says for a tunnel
+///   (`SessionType`, `StdinNull`, `ForkAfterAuthentication`), no forwardings bound a
+///   second time, no agent or X11 forwarded, no terminal, and no escape character,
+///   which would be read out of the protocol's bytes.
 /// - **Host keys** are checked as the person has `ssh` check them: nothing here
 ///   touches that.
 ///
@@ -71,11 +75,21 @@ nonisolated struct SSHCommandLine: Equatable, Sendable {
             "-o", "BatchMode=yes",
             "-o", "ConnectTimeout=\(Self.connectTimeout)",
             "-o", "ClearAllForwardings=yes",
-            "-o", "RemoteCommand=none",
+        ] + Self.ordinarySession + [
             "-T", "-a", "-x",
             "-e", "none",
         ]
     }
+
+    /// What makes `ssh` run the command it is given and nothing else, with its input
+    /// read and itself in the foreground: options a person's config may set
+    /// otherwise for a host, and which the command line does not undo by itself.
+    private static let ordinarySession = [
+        "-o", "RemoteCommand=none",
+        "-o", "SessionType=default",
+        "-o", "StdinNull=no",
+        "-o", "ForkAfterAuthentication=no",
+    ]
 
     /// Makes the shared connection, or finds it there, and runs nothing but `true`.
     var open: [String] {
@@ -85,6 +99,12 @@ nonisolated struct SSHCommandLine: Equatable, Sendable {
     /// Ends the shared connection, and with it every command that rides it.
     var close: [String] {
         ["-S", controlPath.argument, "-O", "exit", "--", destination.text]
+    }
+
+    /// Asks whether the shared connection is there, of its socket on this Mac alone:
+    /// nothing is sent to the machine. `ssh` exits with success when it is.
+    var check: [String] {
+        ["-S", controlPath.argument, "-O", "check", "--", destination.text]
     }
 
     func start(_ session: SessionID) -> [String] {
@@ -116,7 +136,7 @@ nonisolated struct SSHCommandLine: Equatable, Sendable {
             "-o", "ControlMaster=auto",
             "-o", "ControlPersist=\(Self.persistence)",
             "-o", "ClearAllForwardings=yes",
-            "-o", "RemoteCommand=none",
+        ] + Self.ordinarySession + [
             "-a", "-x",
             "--", destination.text.shellQuoted,
             "true",

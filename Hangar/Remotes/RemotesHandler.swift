@@ -12,16 +12,23 @@ final class RemotesHandler {
     var onAction: (RemotesAction) -> Void = { _ in }
 
     private let loader: any RemoteMachinesLoading
-    private let sessions: any TerminalSessionManaging
+    private let connections: any RemoteConnecting
+    private let enter: (String, WorkspaceTab.ID) -> Void
     private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Remotes")
 
     /// - Parameters:
     ///   - loader: What reads the list of machines.
-    ///   - sessions: What runs the terminals behind the tabs, and with them the
-    ///     connections to the machines.
-    init(loader: any RemoteMachinesLoading, sessions: any TerminalSessionManaging) {
+    ///   - connections: What keeps the shared connection to each machine.
+    ///   - enter: Enters a command in the shell of a tab, as if it had been typed
+    ///     there: how the line that logs in to a machine reaches a terminal.
+    init(
+        loader: any RemoteMachinesLoading,
+        connections: any RemoteConnecting,
+        enter: @escaping (String, WorkspaceTab.ID) -> Void
+    ) {
         self.loader = loader
-        self.sessions = sessions
+        self.connections = connections
+        self.enter = enter
     }
 
     func execute(_ effect: RemotesEffect) {
@@ -30,10 +37,10 @@ final class RemotesHandler {
             load()
 
         case .disconnect(let machine):
-            sessions.disconnect(from: machine)
+            connections.disconnect(from: machine)
 
         case .logIn(let machine, let tab):
-            sessions.enter(sessions.loginCommand(for: machine), in: tab)
+            enter(connections.loginCommand(for: machine), tab)
         }
     }
 

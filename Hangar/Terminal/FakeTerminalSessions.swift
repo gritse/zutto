@@ -13,8 +13,6 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         case end(WorkspaceTab.ID)
         case endNow(WorkspaceTab.ID, session: SessionID, on: RemoteMachine? = nil)
         case letGo(WorkspaceTab.ID)
-        case disconnect(RemoteMachine)
-        case loginCommand(RemoteMachine)
         case move(WorkspaceTab.ID, to: WorkspaceTab.ID)
         case reattach(WorkspaceTab.ID)
         case detach(WorkspaceTab.ID)
@@ -70,17 +68,6 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         calls.append(.letGo(tab))
     }
 
-    func disconnect(from machine: RemoteMachine) {
-        calls.append(.disconnect(machine))
-    }
-
-    /// The line the fake hands out names the machine, so that a test sees which
-    /// machine's line was entered.
-    func loginCommand(for machine: RemoteMachine) -> String {
-        calls.append(.loginCommand(machine))
-
-        return "ssh -- '\(machine.name)'"
-    }
 
     /// Records the move, and hands what the tab's shell pretends to its new id. As with
     /// real sessions, nothing moves when the tab has no session running, or the new id

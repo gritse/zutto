@@ -22,6 +22,7 @@ struct WorkspacesRemoteStoreTests {
 
     private let sessions = FakeTerminalSessions()
     private let remotes = FakeRemoteMachinesLoader()
+    private let connections = FakeRemoteConnections()
     private let layouts = InMemoryLayoutStore()
     private let store: WorkspacesStore
 
@@ -37,6 +38,7 @@ struct WorkspacesRemoteStoreTests {
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: remotes,
+            remoteConnections: connections,
             searchDelay: nil
         )
 
@@ -160,6 +162,7 @@ struct WorkspacesRemoteStoreTests {
         store.send(.config(.reloadRequested))
 
         #expect(calls(since: before).filter { $0 != .apply(Config()) }.isEmpty)
+        #expect(connections.calls.isEmpty)
     }
 
     /// The machine is switched off: its tabs let go, its connection is ended at
@@ -170,7 +173,8 @@ struct WorkspacesRemoteStoreTests {
         remotes.list = RemoteMachineList(machines: [.sample(name: "Playground", isEnabled: false)])
         store.send(.config(.reloadRequested))
 
-        #expect(calls(since: before).filter { $0 != .apply(Config()) } == [.letGo(tabID(2, 1)), .disconnect(Self.playground)])
+        #expect(calls(since: before).filter { $0 != .apply(Config()) } == [.letGo(tabID(2, 1))])
+        #expect(connections.calls == [.disconnect(Self.playground)])
         #expect(store.state.selection == 1)
         #expect(store.state.shownWorkspaces.map(\.id) == [1])
 
@@ -181,6 +185,7 @@ struct WorkspacesRemoteStoreTests {
         store.send(.config(.reloadRequested))
 
         #expect(calls(since: later).filter { $0 != .apply(Config()) } == [.rejoin(tabID(2, 1), session: Self.first, on: Self.playground)])
+        #expect(connections.calls == [.disconnect(Self.playground)])
         #expect(store.state.shownWorkspaces.map(\.id) == [1, 2])
     }
 
@@ -195,9 +200,11 @@ struct WorkspacesRemoteStoreTests {
 
         #expect(calls(since: before).filter { $0 != .apply(Config()) } == [
             .letGo(tabID(2, 1)),
-            .disconnect(Self.playground),
             .rejoin(tabID(2, 1), session: Self.first, on: moved),
         ])
+
+        // The connection to where the machine was, and not the one to where it is.
+        #expect(connections.calls == [.disconnect(Self.playground)])
     }
 
     /// A list that cannot be read again keeps the machines, and every connection.
@@ -208,6 +215,7 @@ struct WorkspacesRemoteStoreTests {
         store.send(.config(.reloadRequested))
 
         #expect(calls(since: before).filter { $0 != .apply(Config()) }.isEmpty)
+        #expect(connections.calls.isEmpty)
         #expect(store.state.host(ofWorkspace: 2) == .machine(Self.playground))
     }
 
@@ -314,9 +322,9 @@ struct WorkspacesRemoteStoreTests {
 
         #expect(calls(since: before) == [
             .start(tabID(3, 1), shell: .direct, directory: nil),
-            .loginCommand(Self.playground),
             .enter(tabID(3, 1), command: "ssh -- 'Playground'"),
         ])
+        #expect(connections.calls == [.loginCommand(Self.playground)])
         #expect(store.state.workspaces.map(\.machine) == [nil, "Playground", nil])
         #expect(store.state.selection == 3)
     }

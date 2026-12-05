@@ -15,8 +15,6 @@ final class FakeRemoteSessionLauncher: RemoteSessionLaunching {
         case launch(WorkspaceTab.ID, on: RemoteMachine)
         case rejoin(SessionID, WorkspaceTab.ID, on: RemoteMachine)
         case end(SessionID, on: RemoteMachine)
-        case disconnect(RemoteMachine)
-        case loginCommand(RemoteMachine)
     }
 
     /// Everything the fake was asked, in order.
@@ -71,16 +69,6 @@ final class FakeRemoteSessionLauncher: RemoteSessionLaunching {
 
     func end(_ session: SessionID, on machine: RemoteMachine) {
         calls.append(.end(session, on: machine))
-    }
-
-    func disconnect(from machine: RemoteMachine) {
-        calls.append(.disconnect(machine))
-    }
-
-    func loginCommand(for machine: RemoteMachine) -> String {
-        calls.append(.loginCommand(machine))
-
-        return "ssh -- '\(machine.name)'"
     }
 
     /// A session side that stands for a session on another machine.

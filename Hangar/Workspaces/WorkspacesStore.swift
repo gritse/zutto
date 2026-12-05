@@ -62,15 +62,17 @@ final class WorkspacesStore {
     ///   - claudeSessions: What tells which Claude Code session runs in a tab, and
     ///     which sessions run on the Mac.
     ///   - remoteMachinesLoader: What reads the remote machines the person listed.
+    ///   - remoteConnections: What keeps the shared connection to each machine, which
+    ///     the sessions on it ride.
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
     ///   - searchDelay: How long after the last keystroke in a find bar the terminal is
     ///     searched. With `nil` it is searched at once, as tests want it.
     ///
-    /// None of the ten has a default, so that no test or preview starts a shell, reaches
-    /// the person's real config or layout, makes a sound, shows an alert, quits the app,
-    /// copies settings, runs Claude Code, or reads the person's list of machines by
-    /// accident, and the app decides in one place what they are.
+    /// None of the eleven has a default, so that no test or preview starts a shell,
+    /// reaches the person's real config or layout, makes a sound, shows an alert, quits
+    /// the app, copies settings, runs Claude Code, reads the person's list of machines
+    /// or connects to one by accident, and the app decides in one place what they are.
     init(
         sessions: any TerminalSessionManaging,
         configLoader: any ConfigLoading,
@@ -82,6 +84,7 @@ final class WorkspacesStore {
         ghosttyImporter: any GhosttyConfigImporting,
         claudeSessions: any ClaudeSessionListing,
         remoteMachinesLoader: any RemoteMachinesLoading,
+        remoteConnections: any RemoteConnecting,
         claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay,
         searchDelay: Duration? = SearchHandler.usualDelay
     ) {
@@ -92,7 +95,7 @@ final class WorkspacesStore {
         self.sounds = AttentionSounds(player: sounds)
         closing = ClosingHandler(questions: closeQuestions, app: app, runningProcess: sessions.runningProcess(in:))
         ghosttyImport = GhosttyImportHandler(importer: ghosttyImporter)
-        remotes = RemotesHandler(loader: remoteMachinesLoader, sessions: sessions)
+        remotes = RemotesHandler(loader: remoteMachinesLoader, connections: remoteConnections, enter: sessions.enter(_:in:))
 
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,

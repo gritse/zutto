@@ -333,13 +333,6 @@ struct TerminalSessionsTests {
         #expect(launcher.calls.isEmpty)
     }
 
-    @Test func connectionToAMachineIsEndedAndItsLoginLineHandedOutByWhatReachesIt() {
-        sessions.disconnect(from: Self.playground)
-
-        #expect(sessions.loginCommand(for: Self.playground) == "ssh -- 'Playground'")
-        #expect(remote.calls == [.disconnect(Self.playground), .loginCommand(Self.playground)])
-    }
-
     /// Closing a tab ends its shell through its session, and asks nothing more of
     /// the launcher, whatever became of the session: a session that has to be ended
     /// by its process is named in an effect of its own.

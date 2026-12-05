@@ -25,6 +25,9 @@ struct SSHCommandLineTests {
         "-o", "ConnectTimeout=10",
         "-o", "ClearAllForwardings=yes",
         "-o", "RemoteCommand=none",
+        "-o", "SessionType=default",
+        "-o", "StdinNull=no",
+        "-o", "ForkAfterAuthentication=no",
         "-T", "-a", "-x",
         "-e", "none",
     ]
@@ -47,13 +50,46 @@ struct SSHCommandLineTests {
         #expect(try commands().close == ["-S", Self.socket, "-O", "exit", "--", "playground"])
     }
 
+    /// Asked of the socket on this Mac alone: nothing is sent to the machine.
+    @Test func checkAsksWhetherTheSharedConnectionIsThere() throws {
+        #expect(try commands().check == ["-S", Self.socket, "-O", "check", "--", "playground"])
+    }
+
+    /// A person's config can make `ssh` run no command, read no input or go to the
+    /// background for a host, as for a tunnel, and the command line does not undo
+    /// that by itself: `open` would never return, and `connect` would read the end
+    /// of its input at once. Every command that runs something says otherwise.
+    @Test func everyCommandThatRunsSomethingUndoesWhatAConfigSetsForATunnel() throws {
+        let commands = try commands()
+        let undone = ["RemoteCommand=none", "SessionType=default", "StdinNull=no", "ForkAfterAuthentication=no"]
+
+        for arguments in [commands.open, commands.start(Self.session), commands.connect(Self.session), commands.end(Self.session)] {
+            let separator = try #require(arguments.firstIndex(of: "--"))
+
+            for option in undone {
+                let place = try #require(arguments[..<separator].firstIndex(of: option))
+
+                #expect(arguments[place - 1] == "-o")
+            }
+        }
+
+        for option in undone {
+            #expect(commands.login.contains(" -o \(option) "))
+        }
+    }
+
     /// Whatever passed the check as a destination is one argument, behind `--`,
     /// where `ssh` reads no option: no shell reads it, so nothing in it is a command.
     @Test(arguments: ["x;reboot", "$(reboot)", "claude@192.168.34.6", "ssh://me@attic:2222", "a'b", "host%h"])
     func destinationIsOneArgumentBehindTheEndOfTheOptions(destination: String) throws {
         let commands = try commands(to: destination)
 
-        for arguments in [commands.open, commands.close, commands.start(Self.session), commands.connect(Self.session), commands.end(Self.session)] {
+        let all = [
+            commands.open, commands.close, commands.check,
+            commands.start(Self.session), commands.connect(Self.session), commands.end(Self.session),
+        ]
+
+        for arguments in all {
             let separator = try #require(arguments.firstIndex(of: "--"))
 
             #expect(arguments[separator + 1] == destination)
@@ -88,7 +124,8 @@ struct SSHCommandLineTests {
     @Test func loginLineMakesTheSharedConnectionWithThePathAndTheDestinationQuoted() throws {
         #expect(try commands().login
             == "/usr/bin/ssh -S '/var/folders/x3/abc/T/hangar-ssh/0123456789abcdef' -o ControlMaster=auto -o ControlPersist=600 "
-            + "-o ClearAllForwardings=yes -o RemoteCommand=none -a -x -- 'playground' true")
+            + "-o ClearAllForwardings=yes -o RemoteCommand=none -o SessionType=default -o StdinNull=no "
+            + "-o ForkAfterAuthentication=no -a -x -- 'playground' true")
         #expect(try !commands().login.contains("BatchMode"))
     }
 

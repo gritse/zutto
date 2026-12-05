@@ -32,6 +32,7 @@ struct RemoteSessionLauncherTests {
     /// and the argument lists it makes for the machine.
     private struct Made {
         let ssh: LocalToolSSH
+        let connections: SSHConnections
         let launcher: RemoteSessionLauncher
         let commands: SSHCommandLine
     }
@@ -40,9 +41,13 @@ struct RemoteSessionLauncherTests {
         let ssh = LocalToolSSH(tool: sandbox.tool)
         let path = SSHControlPath(folder: folder.url.path + "/hangar-ssh", name: "0123456789abcdef")
         let commands = SSHCommandLine(controlPath: path, destination: machine.destination)
-        let launcher = RemoteSessionLauncher(ssh: ssh, build: .tests, helloTimeout: helloTimeout) { _ in commands }
+        let connections = SSHConnections(ssh: ssh) { _ in commands }
 
-        return Made(ssh: ssh, launcher: launcher, commands: commands)
+        let launcher = RemoteSessionLauncher(ssh: ssh, connections: connections, build: .tests, helloTimeout: helloTimeout) { _ in
+            commands
+        }
+
+        return Made(ssh: ssh, connections: connections, launcher: launcher, commands: commands)
     }
 
     private func bytes(_ text: String) -> [UInt8] {
@@ -214,8 +219,9 @@ struct RemoteSessionLauncherTests {
     private static let sshSaid = "ssh: connect to host 192.0.2.1 port 22: Operation timed out"
     private static let notReached = SessionLaunchError.hostNotReached(reason: sshSaid)
 
-    /// The shared connection cannot be made: nothing is started anywhere, and what
-    /// may be left of the try is dropped.
+    /// The shared connection cannot be made: nothing is started anywhere. Nothing is
+    /// ended either: ssh failed by itself, and a connection that other tabs ride,
+    /// made by the person's login, is not this try's to end.
     @Test func machineThatIsNotReachedStartsNothing() async throws {
         try await SessionSandbox.run { sandbox in
             let made = make(in: sandbox)
@@ -225,7 +231,7 @@ struct RemoteSessionLauncherTests {
             let launched = made.launcher.launch(for: tab, on: machine)
 
             #expect(await loss(of: launched.session) == .couldNotStart(Self.notReached))
-            #expect(made.ssh.calls == [.run(made.commands.open), .spawn(made.commands.close)])
+            #expect(made.ssh.calls == [.run(made.commands.open)])
             #expect(!FileManager.default.fileExists(atPath: LocalToolSSH.socket(of: launched.id)))
         }
     }
@@ -244,13 +250,13 @@ struct RemoteSessionLauncherTests {
 
             #expect(lost == .couldNotReach(Self.notReached))
             #expect(lost?.saysTheSessionIsGone == false)
-            #expect(made.ssh.calls == [.run(made.commands.open), .spawn(made.commands.close)])
+            #expect(made.ssh.calls == [.run(made.commands.open)])
         }
     }
 
     /// ssh fails while it runs `start`: nothing came back, so a session may listen
-    /// there all the same, and is told to end. The next tab has the connection made
-    /// again.
+    /// there all the same, and is told to end. The next tab asks whether the
+    /// connection is still there, and has it made again when it is not.
     @Test func sshThatFailsAtStartHasWhatMayHaveStartedEnded() async throws {
         try await SessionSandbox.run { sandbox in
             let made = make(in: sandbox)
@@ -267,13 +273,15 @@ struct RemoteSessionLauncherTests {
             ])
 
             made.ssh.scripted["start"] = nil
+            made.ssh.scripted["check"] = .init(status: 255, said: "Control socket connect: No such file or directory")
 
             let next = made.launcher.launch(for: tabID(1, 2), on: machine)
 
             sandbox.noteRemote(next.id)
 
             #expect(await hasGreeted(next.session))
-            #expect(made.ssh.calls.count { $0 == .run(made.commands.open) } == 2)
+            #expect(made.ssh.runs.filter { $0 == made.commands.check }.count == 1)
+            #expect(made.ssh.runs.filter { $0 == made.commands.open }.count == 2)
 
             next.session.close()
 
@@ -332,8 +340,44 @@ struct RemoteSessionLauncherTests {
 
             await waitUntil(timeout: .seconds(20)) { again.processes?.shell == shell }
 
+            // The connection is asked about before it is counted on again, and is there.
             #expect(again.processes?.shell == shell)
-            #expect(relaunched.ssh.runs == [relaunched.commands.open, relaunched.commands.open])
+            #expect(relaunched.ssh.runs == [relaunched.commands.open, relaunched.commands.check])
+
+            again.terminate()
+            again.close()
+
+            #expect(await isGone(shell))
+        }
+    }
+
+    /// A machine that runs something else in the program's place, or a `connect`
+    /// whose input ended, ends with success before the session spoke. That says
+    /// nothing about the session: it is not gone, and it is not ended.
+    @Test func connectThatEndsWellBeforeTheSessionSpokeLeavesTheSessionRunning() async throws {
+        try await SessionSandbox.run { sandbox in
+            let made = make(in: sandbox)
+            let (launched, shell) = try await launchWithShell(made, in: sandbox)
+
+            launched.session.close()
+
+            let relaunched = make(in: sandbox)
+
+            relaunched.ssh.scripted["connect"] = .init(status: 0, said: "")
+
+            let found = relaunched.launcher.rejoin(launched.id, for: tab, on: machine)
+            let lost = await loss(of: found)
+
+            #expect(lost == .connectionLost)
+            #expect(lost?.saysTheSessionIsGone == false)
+            #expect(relaunched.ssh.spawned.isEmpty)
+            #expect(SessionSandbox.isAlive(shell))
+
+            relaunched.ssh.scripted["connect"] = nil
+
+            let again = relaunched.launcher.rejoin(launched.id, for: tab, on: machine)
+
+            await waitUntil(timeout: .seconds(20)) { again.processes?.shell == shell }
 
             again.terminate()
             again.close()
@@ -544,7 +588,7 @@ struct RemoteSessionLauncherTests {
             #expect(await hasGreeted(first.session))
 
             first.session.close()
-            made.launcher.disconnect(from: machine)
+            made.connections.disconnect(from: machine)
 
             #expect(made.ssh.calls.last == .spawn(made.commands.close))
 
@@ -568,7 +612,7 @@ struct RemoteSessionLauncherTests {
         try await SessionSandbox.run { sandbox in
             let made = make(in: sandbox)
 
-            #expect(made.launcher.loginCommand(for: machine) == made.commands.login)
+            #expect(made.connections.loginCommand(for: machine) == made.commands.login)
             #expect(made.ssh.calls.isEmpty)
             #expect(SocketByHand.mode(of: made.commands.controlPath.folder) == S_IFDIR | 0o700)
         }

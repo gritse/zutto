@@ -29,10 +29,13 @@ import Foundation
 /// `serve` ends with 0 when the session was done, with 69 and 73 as `start` does, and
 /// with 143 when SIGTERM ended it.
 ///
-/// Of these only 69 from `connect` says that a session is gone: the machine was
-/// reached, the program ran, and nothing listens. Whoever starts a new session in a
-/// tab's place goes by that one alone. 64 from a command this version does not know
-/// is how an older program says that it is older.
+/// Of these only 69 from `connect` says by itself that a session is gone: the machine
+/// was reached, the program ran, and nothing listens. 0 from `connect` says that the
+/// connection ended, which is the end of a session only when the session had spoken
+/// on it: `connect` ends with 0 too when its own input ends. Whoever starts a new
+/// session in a tab's place goes by those two alone, 69 and a session that spoke and
+/// then ended. 64 from a command this version does not know is how an older program
+/// says that it is older.
 nonisolated enum SessionExitStatus {
     /// What was asked for was done.
     static let done = EXIT_SUCCESS

@@ -32,11 +32,11 @@ final class TerminalSessions: TerminalSessionManaging {
     /// - Parameters:
     ///   - launcher: What starts the session of a tab on the relay. Without one,
     ///     each gets a session that `hangar-session` starts.
-    ///   - remote: What starts the session of a tab on another machine. Without
-    ///     one, the system's `ssh` runs `hangar-session` there.
+    ///   - remote: What starts the session of a tab on another machine. Whoever
+    ///     makes this says what: nothing here reaches a machine by default.
     init(
         launcher: any SessionLaunching = SessionProcessLauncher(),
-        remote: any RemoteSessionLaunching = RemoteSessionLauncher()
+        remote: any RemoteSessionLaunching
     ) {
         self.launcher = launcher
         self.remote = remote
@@ -117,13 +117,6 @@ final class TerminalSessions: TerminalSessionManaging {
         sessions.removeValue(forKey: tab)?.letGo()
     }
 
-    func disconnect(from machine: RemoteMachine) {
-        remote.disconnect(from: machine)
-    }
-
-    func loginCommand(for machine: RemoteMachine) -> String {
-        remote.loginCommand(for: machine)
-    }
 
     func move(_ tab: WorkspaceTab.ID, to newTab: WorkspaceTab.ID) {
         guard sessions[newTab] == nil, let session = sessions.removeValue(forKey: tab) else {

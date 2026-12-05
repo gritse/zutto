@@ -1,0 +1,29 @@
+//
+//  RemoteConnecting.swift
+//  Hangar
+//
+
+/// Keeps the one connection to each machine that everything for its tabs rides. The
+/// live one has the system's `ssh` make and end it (`SSHConnections`). A test, a
+/// preview and the app while it hosts the unit tests hand in one that connects to
+/// nothing.
+///
+/// A service of its own, beside what starts sessions: a connection is a machine's and
+/// not a tab's. It is made for the first tab, shared by the others, ended when the
+/// machine is switched off or reached elsewhere, and it is what the person logs in to.
+protocol RemoteConnecting: AnyObject {
+    /// Waits until the shared connection to the machine is there, making it when it
+    /// is not. Whoever asks while it is being made waits for that one try.
+    ///
+    /// - Returns: `nil` once it is there, or why it could not be made.
+    func whenOpen(to machine: RemoteMachine) async -> SessionLaunchError?
+
+    /// Ends the shared connection to the machine, at once, also when it is still
+    /// being made: it is ended the moment it is there. The sessions on the machine
+    /// run on.
+    func disconnect(from machine: RemoteMachine)
+
+    /// The line a person enters in a terminal to log in to the machine, after which
+    /// its tabs connect without being asked anything.
+    func loginCommand(for machine: RemoteMachine) -> String
+}
