@@ -3,7 +3,6 @@
 //  HangarTests
 //
 
-import Darwin
 import Foundation
 import Testing
 @testable import Hangar
@@ -59,7 +58,8 @@ struct SessionProcessLauncherTests {
     /// ends it.
     @Test func launchedSessionTakesWhatWasToldBeforeItWasThere() async throws {
         try await SessionSandbox.run { sandbox in
-            let launched = sandbox.launch(for: tab)
+            let launcher = sandbox.makeLauncher()
+            let launched = sandbox.launch(for: tab, with: launcher)
             let socket = sandbox.socket(of: launched.id)
             let seen = SeenOutputs(launched.session)
 
@@ -84,8 +84,9 @@ struct SessionProcessLauncherTests {
     /// Each tab gets a session of its own, on a socket of its own.
     @Test func eachLaunchStartsASessionOfItsOwn() async throws {
         try await SessionSandbox.run { sandbox in
-            let first = sandbox.launch(for: tab)
-            let second = sandbox.launch(for: tabID(1, 2))
+            let launcher = sandbox.makeLauncher()
+            let first = sandbox.launch(for: tab, with: launcher)
+            let second = sandbox.launch(for: tabID(1, 2), with: launcher)
             let seen = [SeenOutputs(first.session), SeenOutputs(second.session)]
 
             #expect(first.id != second.id)
@@ -118,23 +119,24 @@ struct SessionProcessLauncherTests {
     /// there, and is gone, with the socket, well within that half minute.
     @Test func sessionOfATabThatClosedMeanwhileIsEndedByTheLauncher() async throws {
         try await SessionSandbox.run { sandbox in
-            let launched = sandbox.launch(for: tab)
+            let launcher = sandbox.makeLauncher()
+            let launched = sandbox.launch(for: tab, with: launcher)
             let socket = sandbox.socket(of: launched.id)
             let started = ContinuousClock.now
 
             launched.session.close()
 
-            #expect(sandbox.launcher.launchesUnderWay == 1)
+            #expect(launcher.launchesUnderWay == 1)
 
             // The socket comes and goes within a moment, so a look may miss it. What
             // is waited for is the launcher: once its launch is over, the session
             // was started and told to end.
-            await waitUntil(timeout: .seconds(20)) { sandbox.launcher.launchesUnderWay == 0 }
+            await waitUntil(timeout: .seconds(20)) { launcher.launchesUnderWay == 0 }
 
-            #expect(sandbox.launcher.launchesUnderWay == 0)
+            #expect(launcher.launchesUnderWay == 0)
             #expect(await isGone(socket))
             #expect(ContinuousClock.now - started < .seconds(20))
-            #expect(sandbox.launcher.connected.isEmpty)
+            #expect(launcher.connected.isEmpty)
         }
     }
 
@@ -199,13 +201,14 @@ struct SessionProcessLauncherTests {
     /// is painted.
     @Test func sessionIsFoundAgainAfterItsWindowLetGo() async throws {
         try await SessionSandbox.run { sandbox in
-            let launched = sandbox.launch(for: tab)
+            let launcher = sandbox.makeLauncher()
+            let launched = sandbox.launch(for: tab, with: launcher)
             let shell = try await startCat(through: launched.session, in: sandbox)
 
             // Quitting is letting go alone: the shell is not told to end.
             launched.session.close()
 
-            let found = sandbox.launcher.rejoin(launched.id, for: tab)
+            let found = launcher.rejoin(launched.id, for: tab)
             let seen = SeenOutputs(found)
 
             await waitUntil(timeout: .seconds(20)) { found.processes?.shell == shell }
@@ -233,8 +236,9 @@ struct SessionProcessLauncherTests {
     /// says from the start.
     @Test func sessionThatIsGoneIsLostAsUnreachable() async throws {
         try await SessionSandbox.run { sandbox in
+            let launcher = sandbox.makeLauncher()
             let gone = SessionID(build: .tests, uuid: UUID())
-            let found = sandbox.launcher.rejoin(gone, for: tab)
+            let found = launcher.rejoin(gone, for: tab)
             let seen = SeenOutputs(found)
 
             #expect(found.loss == .unreachable)
@@ -250,6 +254,7 @@ struct SessionProcessLauncherTests {
     /// gone all the same, and the file is removed, because nobody will listen there.
     @Test func socketThatASessionLeftBehindIsRemovedAndTheSessionIsGone() async throws {
         try await SessionSandbox.run { sandbox in
+            let launcher = sandbox.makeLauncher()
             let gone = SessionID(build: .tests, uuid: UUID())
             let socket = sandbox.socket(of: gone)
 
@@ -257,7 +262,7 @@ struct SessionProcessLauncherTests {
             mkdir(SessionSandbox.folder, 0o700)
             try SocketByHand.leaveStaleSocket(at: socket)
 
-            let found = sandbox.launcher.rejoin(gone, for: tab)
+            let found = launcher.rejoin(gone, for: tab)
 
             #expect(found.loss == .unreachable)
             #expect(!FileManager.default.fileExists(atPath: socket))
@@ -269,6 +274,7 @@ struct SessionProcessLauncherTests {
     /// removed, and the tab gets a new session and not a line that never goes away.
     @Test func fileThatIsNoSocketAtTheSessionsPathIsASessionThatIsGone() async throws {
         try await SessionSandbox.run { sandbox in
+            let launcher = sandbox.makeLauncher()
             let gone = SessionID(build: .tests, uuid: UUID())
             let socket = sandbox.socket(of: gone)
 
@@ -277,7 +283,7 @@ struct SessionProcessLauncherTests {
 
             #expect(FileManager.default.createFile(atPath: socket, contents: nil))
 
-            let found = sandbox.launcher.rejoin(gone, for: tab)
+            let found = launcher.rejoin(gone, for: tab)
 
             #expect(found.loss == .unreachable)
             #expect(!FileManager.default.fileExists(atPath: socket))
@@ -320,11 +326,12 @@ struct SessionProcessLauncherTests {
     /// its shell ends, and its socket is removed.
     @Test func sessionIsEndedByTheProcessBehindItsSocket() async throws {
         try await SessionSandbox.run { sandbox in
-            let launched = sandbox.launch(for: tab)
+            let launcher = sandbox.makeLauncher()
+            let launched = sandbox.launch(for: tab, with: launcher)
             let seen = SeenOutputs(launched.session)
             let shell = try await startCat(through: launched.session, in: sandbox)
 
-            sandbox.launcher.end(launched.id)
+            launcher.end(launched.id)
 
             await waitUntil(timeout: .seconds(20)) { seen.hasEnded }
 
@@ -332,7 +339,7 @@ struct SessionProcessLauncherTests {
             // not through a second connection: its window is not taken from it
             // first, and reads that the session was told to end.
             #expect(launched.session.loss == .sessionEnded)
-            #expect(sandbox.launcher.connected[launched.id] == nil)
+            #expect(launcher.connected[launched.id] == nil)
             #expect(await isGone(sandbox.socket(of: launched.id)))
 
             await waitUntil(timeout: .seconds(20)) { !SessionSandbox.isAlive(shell) }
@@ -347,25 +354,26 @@ struct SessionProcessLauncherTests {
     /// was ever opened.
     @Test func sessionOfATabThatClosedIsForgottenWhenTheNextOneIsStarted() async throws {
         try await SessionSandbox.run { sandbox in
-            let first = sandbox.launch(for: tab)
+            let launcher = sandbox.makeLauncher()
+            let first = sandbox.launch(for: tab, with: launcher)
             let seen = SeenOutputs(first.session)
 
             first.session.show(bytes("first"))
 
             await waitUntil(timeout: .seconds(20)) { !seen.outputs.isEmpty }
 
-            #expect(sandbox.launcher.connected[first.id]?.mark != nil)
+            #expect(launcher.connected[first.id]?.mark != nil)
 
             first.session.close()
 
             // Still known right after its tab closed: that is when a session the
             // tab could not speak to is ended by its process.
-            #expect(sandbox.launcher.connected[first.id] != nil)
+            #expect(launcher.connected[first.id] != nil)
 
-            let second = sandbox.launch(for: tabID(1, 2))
+            let second = sandbox.launch(for: tabID(1, 2), with: launcher)
             let seenBySecond = SeenOutputs(second.session)
 
-            #expect(sandbox.launcher.connected[first.id] == nil)
+            #expect(launcher.connected[first.id] == nil)
 
             // Once the second session answers, it has taken its connection: a
             // window that let go before that would never be seen by it.
@@ -373,8 +381,8 @@ struct SessionProcessLauncherTests {
 
             await waitUntil(timeout: .seconds(20)) { !seenBySecond.outputs.isEmpty }
 
-            #expect(sandbox.launcher.launchesUnderWay == 0)
-            #expect(Array(sandbox.launcher.connected.keys) == [second.id])
+            #expect(launcher.launchesUnderWay == 0)
+            #expect(Array(launcher.connected.keys) == [second.id])
 
             second.session.close()
 
@@ -386,7 +394,8 @@ struct SessionProcessLauncherTests {
     /// With nothing at the socket's path there is nobody to end, and nothing happens.
     @Test func endingASessionThatIsGoneDoesNothing() async throws {
         try await SessionSandbox.run { sandbox in
-            sandbox.launcher.end(SessionID(build: .tests, uuid: UUID()))
+            let launcher = sandbox.makeLauncher()
+            launcher.end(SessionID(build: .tests, uuid: UUID()))
         }
     }
 

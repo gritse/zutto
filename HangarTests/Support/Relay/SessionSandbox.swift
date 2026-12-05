@@ -3,25 +3,27 @@
 //  HangarTests
 //
 
-import Darwin
 import Foundation
 import Testing
 @testable import Hangar
 
-/// Where a test starts real sessions, with the `hangar-session` of the app the tests
-/// run in, and what ends them afterwards.
+/// Where a test starts real sessions, with the `hangar-session` that was built with the
+/// tests, and what ends them afterwards.
 ///
 /// A session is nobody's child and outlives whoever started it: the test, and the
 /// test process too. So every test that starts one runs inside `run`, which keeps the
 /// process id of each session and each shell the test had, and when the test is done,
 /// also when it failed or threw, kills what is still there and removes the sockets.
 ///
-/// The sockets are in a folder that only tests use, `hangar-tests` in the user's
-/// temporary folder, beside the app's own `hangar` and `hangar-debug`. A test process
-/// that crashed could not clean up after itself, so the first sandbox of each test
-/// process first ends what listens in that folder on a socket that is a few minutes
-/// old: older than any test runs, so that test processes that run side by side leave
-/// each other's sessions alone (`SessionSandbox+Processes.swift`).
+/// The sockets are in a folder that only tests use (`SystemByHand.testsFolder`). A
+/// test process that crashed could not clean up after itself, so the first sandbox of
+/// each test process first ends what listens in that folder on a socket that is a few
+/// minutes old: older than any test runs, so that test processes that run side by
+/// side leave each other's sessions alone (`SessionSandbox+Processes.swift`).
+///
+/// Nothing here is the app's: the session side's tests build without it. What starts
+/// sessions as the app does is in `SessionSandbox+Launching.swift`, beside the app's
+/// own test helpers.
 @MainActor
 final class SessionSandbox {
     /// A session a test started.
@@ -30,18 +32,15 @@ final class SessionSandbox {
         let socket: String
     }
 
-    /// Where the sockets of sessions are, as the app has it.
-    static let places = SessionSockets()
-
     /// The folder the tests' sockets are in.
-    static let folder = places.base + SessionBuild.tests.folder
+    static let folder = SystemByHand.testsFolder
 
-    /// A launcher as the app has one, with the bundle's tool, whose sessions go
-    /// into the tests' folder. What it starts is ended afterwards when the test
-    /// starts it through `launch(for:)` here, or says so with `note(_:)`.
-    let launcher: SessionProcessLauncher
+    /// The variable that says where `hangar-session` is, for tests that run
+    /// outside an app: the Linux build's.
+    static let toolVariable = "HANGAR_SESSION_TOOL"
 
-    /// Where `hangar-session` is: inside the app the tests run in.
+    /// Where `hangar-session` is: where the variable says, or inside the app the
+    /// tests run in.
     let tool: String
 
     /// The processes to end afterwards, each with the program it has to be running
@@ -51,16 +50,18 @@ final class SessionSandbox {
     /// The sockets to remove afterwards.
     var sockets: [String] = []
 
-    /// What the sandbox's launcher was asked to start, to let go of afterwards.
-    var launched: [LaunchedSession] = []
+    /// What is done first afterwards, before anything is killed: whoever started
+    /// something in a way of its own lets go of it here.
+    var afterwards: [() -> Void] = []
 
     static let sessionProgram = "hangar-session"
 
     private init() throws {
-        let program = try #require(Bundle.main.url(forAuxiliaryExecutable: Self.sessionProgram))
-
-        tool = program.path
-        launcher = SessionProcessLauncher(executable: program, sockets: Self.places, build: .tests)
+        if let named = ProcessInfo.processInfo.environment[Self.toolVariable], !named.isEmpty {
+            tool = named
+        } else {
+            tool = try #require(Bundle.main.url(forAuxiliaryExecutable: Self.sessionProgram)).path
+        }
     }
 
     /// Runs a test that starts sessions, and ends them afterwards.
@@ -92,19 +93,33 @@ final class SessionSandbox {
     }
 
     /// Runs `hangar-session` with these arguments, to its end.
-    func runTool(_ arguments: [String]) async throws -> ProcessRun {
-        try await ProcessRunner.result(
-            of: tool,
-            arguments: arguments,
-            environment: ProcessInfo.processInfo.environment.filter { !ShellEnvironment.isLeftBehind($0.key) },
-            timeout: .seconds(30)
-        )
+    ///
+    /// - Parameter environment: Variables it is started with, beside the usual few.
+    func runTool(_ arguments: [String], environment: [String: String] = [:]) async throws -> ToolRun {
+        try await ToolRun.result(of: tool, arguments: arguments, environment: environment)
     }
 
-    /// Starts a session with `hangar-session start`, on a new socket.
-    func start() async throws -> Started {
-        let socket = newSocket()
-        let run = try await runTool(["start", socket])
+    /// Starts a session with `hangar-session start`, on a new socket, or on the one
+    /// at a path.
+    func start(on socket: String? = nil) async throws -> Started {
+        let socket = socket ?? newSocket()
+
+        return try started(by: try await runTool(["start", socket]), on: socket)
+    }
+
+    /// Starts a session that is asked for by a name, in a folder that the variable
+    /// names to the program. Its socket is removed afterwards, and the folder is
+    /// the test's to remove.
+    func start(named name: String, in folder: String) async throws -> Started {
+        let socket = SessionFolder.socket(named: name, in: folder)
+
+        sockets.append(socket)
+
+        return try started(by: try await runTool(["start", name], environment: [SessionFolder.variable: folder]), on: socket)
+    }
+
+    /// What `start` printed, read as the session it started.
+    private func started(by run: ToolRun, on socket: String) throws -> Started {
         let printed = String(decoding: run.output, as: UTF8.self)
 
         #expect(run.status == EXIT_SUCCESS, "start said: \(String(decoding: run.errors, as: UTF8.self))")
@@ -153,11 +168,8 @@ final class SessionSandbox {
     /// Kills what the test started and is still there, waits until it is gone, and
     /// removes the sockets.
     private func cleanUp() async {
-        // A launch that is still under way is ended by the launcher's own way: the
-        // session side is let go of, and the launcher then ends the session it was
-        // starting. Letting go of one that was let go of already does nothing.
-        for session in launched {
-            session.session.close()
+        for letGo in afterwards {
+            letGo()
         }
 
         // Whatever still listens on a socket of this test's, which a launcher

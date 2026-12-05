@@ -3,7 +3,7 @@
 //  HangarTests
 //
 
-import Darwin
+import Foundation
 @testable import Hangar
 
 /// What a test does to a session's socket by hand.

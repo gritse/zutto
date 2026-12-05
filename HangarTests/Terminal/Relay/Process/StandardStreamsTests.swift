@@ -3,7 +3,7 @@
 //  HangarTests
 //
 
-import Darwin
+import Foundation
 import Testing
 @testable import Hangar
 
@@ -24,12 +24,12 @@ struct StandardStreamsTests {
 
         func close(with streams: StandardStreams?) {
             for descriptor in [input.reading, input.writing, output.reading, output.writing, errors.reading, errors.writing] {
-                Darwin.close(descriptor)
+                Platform.close(descriptor)
             }
 
             if let streams {
-                Darwin.close(streams.input)
-                Darwin.close(streams.output)
+                Platform.close(streams.input)
+                Platform.close(streams.output)
             }
         }
     }
@@ -109,7 +109,7 @@ struct StandardStreamsTests {
 
         defer {
             for descriptor in [errors.reading, errors.writing, input.reading, input.writing] {
-                Darwin.close(descriptor)
+                Platform.close(descriptor)
             }
         }
 

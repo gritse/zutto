@@ -3,7 +3,7 @@
 //  HangarTests
 //
 
-import Darwin
+import Foundation
 @testable import Hangar
 
 /// Real pipes, and pairs of connected sockets, for tests of what reads and writes file
@@ -20,7 +20,7 @@ nonisolated enum DescriptorPipes {
     static func pipe() -> (reading: Int32, writing: Int32) {
         var descriptors: [Int32] = [-1, -1]
 
-        _ = Darwin.pipe(&descriptors)
+        SystemByHand.pipe(&descriptors)
 
         for descriptor in descriptors {
             DescriptorFlags.setCloseOnExec(descriptor)
@@ -78,7 +78,7 @@ nonisolated enum DescriptorPipes {
     @discardableResult
     static func write(_ bytes: [UInt8], to descriptor: Int32) -> Int {
         bytes.withUnsafeBytes { buffer in
-            Darwin.write(descriptor, buffer.baseAddress, buffer.count)
+            Platform.write(descriptor, buffer.baseAddress, buffer.count)
         }
     }
 
@@ -107,7 +107,7 @@ nonisolated enum DescriptorPipes {
             let wanted = min(scratch.count, count - bytes.count)
 
             let got = scratch.withUnsafeMutableBytes { buffer in
-                Darwin.read(descriptor, buffer.baseAddress, wanted)
+                Platform.read(descriptor, buffer.baseAddress, wanted)
             }
 
             if got > 0 {
@@ -122,17 +122,12 @@ nonisolated enum DescriptorPipes {
         return (bytes, false)
     }
 
-    /// What `ioctl` is asked for the number of bytes that wait to be read: `FIONREAD`.
-    /// The SDK makes it with a macro that Swift does not read, `_IOR('f', 127, int)`,
-    /// so its value is written out, as SwiftTerm does (`Pty.swift` 175 at `6d86d9f`).
-    private static let bytesWaitingRequest: UInt = 0x4004_667F
-
     /// How many bytes wait in a pipe to be read from this descriptor, without
     /// reading any. Nothing when the system does not say.
     static func bytesWaiting(on descriptor: Int32) -> Int {
         var count: Int32 = 0
 
-        guard ioctl(descriptor, bytesWaitingRequest, &count) == 0 else {
+        guard ioctl(descriptor, SystemByHand.bytesWaitingRequest, &count) == 0 else {
             return 0
         }
 
