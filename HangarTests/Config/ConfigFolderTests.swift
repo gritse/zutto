@@ -14,4 +14,10 @@ struct ConfigFolderTests {
         #expect(folder.config.path == "/Users/me/.config/hangar/config")
         #expect(folder.themes.path == "/Users/me/.config/hangar/themes")
     }
+
+    @Test func listOfRemoteMachinesIsBesideTheSettings() {
+        let folder = ConfigFolder(url: URL(filePath: "/Users/me/.config/hangar", directoryHint: .isDirectory))
+
+        #expect(folder.remotes.path == "/Users/me/.config/hangar/remotes.json")
+    }
 }

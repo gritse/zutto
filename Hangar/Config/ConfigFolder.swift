@@ -5,7 +5,8 @@
 
 import Foundation
 
-/// The folder Hangar keeps its settings in, and what is where inside it.
+/// The folder Hangar keeps its settings and its list of remote machines in, and what is
+/// where inside it.
 nonisolated struct ConfigFolder: Equatable, Sendable {
     let url: URL
 
@@ -14,4 +15,7 @@ nonisolated struct ConfigFolder: Equatable, Sendable {
 
     /// The folder of the person's own themes, one file for each.
     var themes: URL { url.appending(path: "themes") }
+
+    /// The file that lists the remote machines, in JSON.
+    var remotes: URL { url.appending(path: "remotes.json") }
 }
