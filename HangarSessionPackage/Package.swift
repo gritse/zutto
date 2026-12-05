@@ -31,7 +31,7 @@ let settings: [SwiftSetting] = [
 
 let package = Package(
     name: "HangarSessionPackage",
-    platforms: [.macOS("26.0")],
+    platforms: [.macOS("26.6")],
     products: [
         .executable(name: "hangar-session", targets: ["Hangar"]),
     ],
@@ -39,7 +39,7 @@ let package = Package(
         .package(url: "https://github.com/gritse/SwiftTerm", revision: swiftTermRevision),
 
         // The static Linux SDK has no testing library, so Swift Testing comes as a
-        // package, at the toolchain's release.
+        // package, at the toolchain's release, which is Xcode's (`build.sh` checks).
         .package(url: "https://github.com/swiftlang/swift-testing", exact: "6.4.2"),
     ],
     targets: [

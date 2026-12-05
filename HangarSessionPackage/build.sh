@@ -13,13 +13,24 @@
 #
 # It needs the swift.org toolchain of Xcode's Swift version under
 # ~/Library/Developer/Toolchains, because Xcode's own cannot use the static Linux SDK,
-# and that SDK (swift sdk install). docs/server-research.md, section 12.8, says why
-# each flag below is there.
+# and that version's SDK. docs/server-research.md, section 12.8, says where both come
+# from and why each flag below is there.
+#
+# The package repeats what Xcode's project says: the Swift version, the tool's Swift
+# settings, and the revisions of the packages both use. The script stops when one of
+# them differs, so that the two builds cannot drift apart unnoticed.
 
 set -euo pipefail
 
 SWIFT_VERSION=6.4.2
 TOOLCHAIN="$HOME/Library/Developer/Toolchains/swift-$SWIFT_VERSION-RELEASE.xctoolchain"
+SDK="swift-$SWIFT_VERSION-RELEASE_static-linux"
+
+# The tool's Swift settings in Xcode's project, which Package.swift is written for.
+SETTINGS='"SWIFT_APPROACHABLE_CONCURRENCY":"YES"
+"SWIFT_DEFAULT_ACTOR_ISOLATION":"MainActor"
+"SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY":"YES"
+"SWIFT_VERSION":"5.0"'
 
 package=$(cd "$(dirname "$0")" && pwd)
 repository=$(dirname "$package")
@@ -56,15 +67,47 @@ swift() {
     "$TOOLCHAIN/usr/bin/swift" "$@"
 }
 
-swift sdk list | grep -q static-linux ||
-    fail "the static Linux SDK is not installed (swift sdk install)"
+# Listed whole first: a search that stops at its first find would end the listing
+# early, which counts as a failure here.
+sdks=$(swift sdk list)
 
-# One SwiftTerm for the app and for this program: the manifest's revision has to be
-# the one Xcode resolved.
+case $sdks in
+*"$SDK"*) ;;
+*) fail "the static Linux SDK $SDK is not installed (swift sdk install, as section 12.8 has it)" ;;
+esac
+
+# What the package repeats, compared with where it is said first.
+
+xcodes_swift=$(xcrun swift --version 2>&1 | sed -n 's/.*Apple Swift version \([0-9.]*\).*/\1/p' | head -1)
+
+[ "$xcodes_swift" = "$SWIFT_VERSION" ] ||
+    fail "Xcode's Swift is $xcodes_swift and this script builds with $SWIFT_VERSION: SWIFT_VERSION here, the toolchain, the SDK and swift-testing in Package.swift follow Xcode's"
+
+grep -q "swift-testing\", exact: \"$SWIFT_VERSION\"" "$package/Package.swift" ||
+    fail "swift-testing in Package.swift is not at $SWIFT_VERSION"
+
+# The tool's target in the project's file, from its name to the end of the targets.
+project="$repository/Hangar.xcodeproj/project.xcproj"
+projects=$(sed -n '/"name": "hangar-session"/,/^  \],/p' "$project" | { grep '"SWIFT_' || true; } | tr -d ' ,' | sort)
+
+[ "$projects" = "$SETTINGS" ] ||
+    fail "the Swift settings of hangar-session in project.xcproj are no longer the ones Package.swift repeats: $(echo "$projects" | tr '\n' ' ')"
+
+# One revision of every package the app and this program both use: SwiftTerm, and what
+# comes with it.
+
+pins() {
+    awk -F'"' '/"identity"/ { identity = $4 } /"revision"/ { print identity, $4 }' "$1" | LC_ALL=C sort
+}
 
 resolved="$repository/Hangar.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+differing=$(LC_ALL=C join <(pins "$resolved") <(pins "$package/Package.resolved") | awk '$2 != $3 { print $1 }' | tr '\n' ' ')
+
+[ -z "$differing" ] ||
+    fail "Xcode's Package.resolved and the package's name other revisions of: $differing"
+
 ours=$(sed -n 's/^let swiftTermRevision = "\(.*\)"$/\1/p' "$package/Package.swift")
-xcodes=$(grep -A 6 '"identity" : "swiftterm"' "$resolved" | sed -n 's/.*"revision" : "\(.*\)".*/\1/p')
+xcodes=$(pins "$resolved" | sed -n 's/^swiftterm //p')
 
 [ -n "$ours" ] && [ "$ours" = "$xcodes" ] ||
     fail "SwiftTerm is at '$ours' in Package.swift and at '$xcodes' in Xcode's Package.resolved"

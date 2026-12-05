@@ -31,6 +31,8 @@ ssh host hangar-session
 
 The second has to print the program's usage and end with status 64. "command not found" and status 127 mean that the folder is not on that `PATH`.
 
+`hangar-session connect <name>` says how it went by its status: 69 when no session of that name listens, 75 when one is there and does not answer, 77 when what listens there is another user's.
+
 ## Updating
 
 Copy the new file beside the old one and move it over: `mv hangar-session.new hangar-session`. Do not write into the file that is there. Sessions that run keep the program they were started with, and end with their shells.
@@ -39,7 +41,7 @@ Copy the new file beside the old one and move it over: `mv hangar-session.new ha
 
 Each session listens on a socket in `/tmp/hangar-<your user id>/`, a folder for you alone. `ls` there shows the sessions that run, by name. The folder is the same from every login, which is how a later connection finds a session again.
 
-A session keeps the system's cleaner of `/tmp` away from that folder for as long as it runs. If the socket's file is deleted all the same, the session makes it again within half a minute, or at once at `kill -USR1 <pid>`.
+A session keeps the system's cleaner of `/tmp` away from that folder for as long as it runs. If the socket's file is deleted all the same, a session without a window makes it again within half a minute. One that a window is connected to goes on working and makes it again when that window goes, or at once at `kill -USR1 <pid>`.
 
 `kill <pid>` ends a session, with its shell and what runs in it.
 
