@@ -32,7 +32,14 @@ gone. Neither has a default key.
 | ---- | --------------------------------------------------------------------------- | ------------------ |
 | none | Give the tab a fresh terminal view, painted from what its shell has printed | `reattach_tab`     |
 | none | Leave the tab without a terminal view until it is reattached. Its shell runs on | `detach_tab`   |
-| none | Try a tab on another machine again, after it said that its session could not be started or reached | `reconnect_tab` |
+
+## Tabs on another machine
+
+The Window menu has one more command while a workspace is on a machine from `remotes.json` (`remote-machines.md`). It has no default key. A tab on a machine is on the relay, so Reattach Tab and Detach Tab are there for it too.
+
+| Keys | What it does                                                                | Name in the config |
+| ---- | --------------------------------------------------------------------------- | ------------------ |
+| none | Try the tab again, after it said that its session could not be started or reached, or that its connection was lost | `reconnect_tab` |
 
 ## Workspaces
 

@@ -964,8 +964,9 @@ hand, and run there through ssh as Hangar will run it (#16). No app is in these 
 A window is played by a script that speaks the protocol through
 `ssh -T <machine> hangar-session connect <session>`:
 `HangarSessionPackage/Tools/window.py <machine> <session>`, written `window.py` here.
-Its commands are `resize`, `start <program>`, `type <text>`, `attach`, `detach`,
-`terminate`, `close`, `go` to leave without a word, and `wait <seconds>`.
+Its commands are `resize`, `start <program>`, `start` alone for the shell the session
+chooses, `type <text>`, `attach`, `detach`, `terminate`, `close`, `go` to leave without
+a word, and `wait <seconds>`.
 
 Before you start:
 
@@ -997,11 +998,16 @@ Before you start:
 | X-140 | Twenty sessions with bash in each. `ps -o rss= -p <the pids>`, and `Pss` from `/proc/<pid>/smaps_rollup`. | Record the resident memory of one, and what of it is its own. |
 | X-141 | On the machine, with a session listening: `timeout 5 hangar-session connect a1 < /dev/null; echo $?`. The same on a Mac with the app's `hangar-session` and a socket's path. | 0, at once, on both: `connect` sees that its input has ended. 124 is the timeout, and means that it stayed. Whether the session's `hello` came through, and whether the session took the connection for a window, is a matter of a moment. |
 | X-142 | On the machine: `kill -STOP $S`, then hold nine connections to the session's socket open (a few lines of Python with `socket.connect`), and with them open `hangar-session connect a1 < /dev/null; echo $?` and `hangar-session start a1; echo $?`. Then `kill -CONT $S` and end the session. | `connect` says "the session on /tmp/hangar-1000/a1 does not answer" and ends with 75, at once: it does not wait with the others. `start` says "a session listens there already" and ends with 73. |
+| X-143 | A session with bash in it. `ssh <machine> hangar-session end a1; echo $?`, then `pgrep -f "hangar-session serve"` and `ls /tmp/hangar-1000/` on the machine. Then the same `end` again. | The session's pid on a line, and 0. Within a second no session, no bash and no socket is left. The journal has "Signal 15 arrived: the session ends, and its shell with it". The second `end` says "no session listens on /tmp/hangar-1000/a1" and ends with 69. |
+| X-144 | `hangar-session start a1` twice. Then on the machine: `mkdir -m 000 /tmp/hx144`, `HANGAR_SESSION_FOLDER=/tmp/hx144 hangar-session connect a1 < /dev/null; echo $?`, and the same with `end`. Remove the folder and end the session. | The second `start` ends with 73 and "a session listens there already", and the first session is untouched: the same pid. `connect` and `end` into the folder that may not be entered say "connect failed: Permission denied" and end with 71, not 69: nothing says that no session is there. |
+| X-145 | `ssh <machine> hangar-session start a1`, then `window.py <machine> a1` with `resize`, `start` (no program), `type echo $0 $SHELL $TERM $PWD; env \| grep -c ^SSH_; echo "[$LIBDISPATCH_LOG]"; echo $PATH\r`. | The session's `hello` lists `host-shell-1` among its features. The shell answers `-bash /bin/bash xterm-256color /home/claude` (your shell and home), `0`, and `[]`. Record `$PATH`: it is your login shell's, not the short one of a command through ssh. The journal has "The window named no shell: /bin/bash is started as -bash, in /home/claude", and nothing of the environment. |
+| X-146 | `ssh <machine> 'SHELL=/nonexistent hangar-session start a2'`, then `window.py <machine> a2` with `resize`, `start`, `type echo $0 $SHELL\r`. End both sessions. | The shell of your account in `/etc/passwd` runs, as a login shell, and `SHELL` names it: a `SHELL` that cannot be run is not started. |
 
 ## Remote machines
 
-The machines a person lists in `remotes.json` (`docs/remote-machines.md`). Nothing shows
-them yet, so these cases read the log. Run the scratch scheme: the file is
+The machines a person lists in `remotes.json` (`docs/remote-machines.md`). V-1 to V-15
+read the log, which says everything that was read and left out. What the window shows of
+the machines is under "Remote workspaces" below. Run the scratch scheme: the file is
 `/tmp/hangar-scratch/remotes.json`. "The log" is what this prints:
 
 ```bash
@@ -1010,7 +1016,10 @@ log show --last 2m --predicate 'subsystem == "com.secfolder.Hangar" AND category
 
 "Launch" means: quit the app, write the file, and launch without removing the folder
 (`open -n --env HANGAR_HOME=/tmp/hangar-scratch <the app>`). In every case the window
-opens as always, with its workspace and a local shell.
+opens as always, with its workspace and a local shell. A machine that is listed and in
+use makes the sidebar show headers, and Hangar connects to it only once a workspace is
+made on it: none of these cases makes one. Use destinations that are not real machines,
+or machines you may connect to.
 
 | ID   | Steps                                                                                  | Expected                                                                                   |
 |------|----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
@@ -1022,13 +1031,69 @@ opens as always, with its workspace and a local shell.
 | V-6  | `"version": 1` at the top, and three machines: one with `"enable": false`, one without a `name`, one with the destination `host -p 22`. Launch. | The first machine's line, without "switched off". Four "Ignored" lines: the field "version" at the top of the file, the field "enable" of machine 1, machine 2, which has no name, and the third machine, whose destination has a blank in it. |
 | V-7  | An empty file. Launch. Then remove the file and launch.                                | No line in the category, either time.                                                      |
 | V-8  | Launch with one machine. Then add a second one to the file, give the first `"enabled": false`, and press ⇧⌘,. | Two new lines, in the file's order, the first with ", switched off": the file is read again with the config. |
-| V-9  | Then take the comma between two fields out of the file, and press ⇧⌘,.                 | One error, with the line and the column. The machines read before stay known, which nothing shows yet: unit tests cover it. |
+| V-9  | Then take the comma between two fields out of the file, and press ⇧⌘,.                 | One error, with the line and the column. The machines read before stay known: their headers stay in the sidebar, and the warning sign at its bottom shows the error (V-31). |
 | V-10 | A comma after the last machine of the list. Launch.                                    | The machines are read as without it: Foundation takes that comma, though JSON has none there. |
 | V-11 | Two machines with the destinations `"-\u0301oProxyCommand=x"` and `"-\u200doProxyCommand=x"`, written with those escapes, and a third that is fine. Launch. | The third machine's line, and for each of the two "whose destination starts with "-" and would be an option to ssh": a dash with a mark on it, or joined to what follows, is still a dash. |
 | V-12 | Four machines named `"Play\u2028ground"`, `"Play\nground"`, `"\u2060"` and `"Home \ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67"`. Launch. | One machine line, for "Home" with its family emoji. Machines 1 and 2 are ignored, each "which has a line break or a control character in its name", and machine 3, "which has an empty name". |
 | V-13 | A machine with the fields `"en\nable\u001b[31m": false` and one whose name is longer than 40 characters. Launch. | The machine's line. Two "Ignored" lines on one line each: the first name with `\u{A}` and `\u{1B}` where the line break and the escape were, the long one cut after 40 characters with "…". |
 | V-14 | Make the file a link to a file that is not there (`ln -s /tmp/hangar-scratch/gone.json /tmp/hangar-scratch/remotes.json`). Launch. Then the same after a launch with one machine, and press ⇧⌘,. Then a file with `chmod 000`, and a folder at the path. | Each time one error, "remotes.json could not be opened:", with "It is a link to a file that is not there.", "… Permission denied." and "… Is a directory.": a link that leads nowhere is not "no file". |
 | V-15 | A file of nothing but a UTF-8 byte order mark (`printf '\xEF\xBB\xBF\n'`). Launch. Then the mark with a list of one machine behind it. | No line the first time. The machine's line the second time.                                 |
+
+### Remote workspaces
+
+Workspaces on a machine from `remotes.json` (#16): every tab is a session on that
+machine, reached through the system's `ssh`. These cases need a Linux machine you may
+connect to, with `hangar-session` on the `PATH` a command through ssh sees
+(`docs/hangar-session-on-linux.md`), and a key that `ssh` uses without asking.
+
+Before you start:
+
+- The scratch scheme, and in `/tmp/hangar-scratch/remotes.json` one machine named
+  `Playground` whose destination is that machine as `ssh` names it, written `playground`
+  here. Where a case says "⇧⌘,", that is Reload Configuration.
+- "On the machine" means a shell there, through your own `ssh playground`, not Hangar's.
+  The sessions' sockets are in `/tmp/hangar-<uid>/`, written `/tmp/hangar-1000/` here,
+  named `hangar-debug-<UUID>` for a debug build. `ls /tmp/hangar-1000/` counts them, and
+  `pgrep -f "hangar-session serve"` their processes.
+- On the Mac, the shared connection's socket is in
+  `"$(getconf DARWIN_USER_TEMP_DIR)hangar-ssh/"`, written `<path>` here for the one file
+  in it. `ssh -S <path> -O check playground` says whether a master runs, and
+  `pgrep -fl "hangar-ssh"` lists it (`[mux]`) and one `ssh` for each connected tab.
+- "The log" for these cases is the category `Remote`:
+  `log show --last 5m --predicate 'subsystem == "com.secfolder.Hangar" AND category == "Remote"'`.
+- Afterwards: quit Hangar, end every session on the machine
+  (`for s in $(ls /tmp/hangar-1000/); do hangar-session end $s; done`), and end the
+  master (`ssh -S <path> -O exit playground`). Nothing of a case is left then.
+- Claude Code on the machine, where a case uses it, is only started and quit. It is
+  never logged in and runs nothing.
+
+| ID   | Steps                                                                                  | Expected                                                                                   |
+|------|----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| V-16 | No `remotes.json`. Launch.                                                             | The sidebar and the "+" look as they did before machines: no header, no arrow beside the "+", no File ▸ New Workspace On, no Reconnect Tab in the Window menu, no warning sign. |
+| V-17 | List Playground and a second machine with `"enabled": false`. Launch. Click the "+", then open its menu (the arrow, or a long press), then File ▸ New Workspace On. | Two headers, "This Mac" with the laptop and "Playground" with the server rack, the second with no workspace under it. No third header. The click adds a workspace under This Mac. The menu and File ▸ New Workspace On list Playground only. |
+| V-18 | Right-click the Playground header ▸ New Workspace. In its tab: `hostname`, then `echo $0 $TERM $TERM_PROGRAM`. Look on the machine and on the Mac. | A prompt within about two seconds, under the Playground header. The machine's host name, and `-bash xterm-256color Hangar` (your login shell there). One socket `hangar-debug-<UUID>` on the machine. One socket in `hangar-ssh/` on the Mac. |
+| V-19 | Open two more tabs in that workspace (⌘T). `ssh -S <path> -O check playground`, `pgrep -fl hangar-ssh`, and on the machine `pgrep -fc "sshd.*@notty"` or `ss -tn` for the connections. | "Master running". One `[mux]` process and three `ssh … connect`. One sshd connection on the machine, and three sockets. Each new tab starts in the home folder there, whatever folder the selected tab is in (known, #18). |
+| V-20 | In a remote tab: type, `seq 1 200000`, resize the window and `stty size`, `top`, and a program that reads the mouse. `time seq 1 200000` there and in a tab on this Mac. | Everything works as in a tab on this Mac. Record how long `seq` takes in each. |
+| V-21 | `sleep 600` in one tab, and `echo $$` in each, noted. Quit (⌘Q) and launch again, keeping the layout. Look at `layout.json`. | Quitting asks nothing. At launch the tab area says "Connecting to Playground…" for a moment, then every tab is as it was: the same screen, the same `$$`, `sleep` still running. `layout.json` has `"version" : 2`, `"machine" : "Playground"` on the workspace and on each session, and no destination. |
+| V-22 | Quit. On the machine: `hangar-session end <one name>`. Launch.                         | That tab has a new shell (another `$$`, an empty screen) and the others are as they were. The number of sockets on the machine is the number of tabs. |
+| V-23 | Quit. End every session on the machine. Launch.                                        | Every tab has a new session, under the same header. Nothing is started on this Mac for them: `hostname` says the machine in each. |
+| V-24 | Add a machine `Nowhere` with the destination `192.0.2.1`, ⇧⌘,. Header ▸ New Workspace on it. Meanwhile type in a tab on this Mac. Then Window ▸ Reconnect Tab. | After about ten seconds the tab says that its session could not be started, that the machine was not reached, with `ssh`'s own line (a timeout, or "Network is unreachable"), and names Log In… and Reconnect Tab. The tab on this Mac stays usable all along. Reconnect Tab tries again and says the same. No session and no socket anywhere. |
+| V-25 | With a saved Playground workspace of two tabs: quit, point `playground` in `~/.ssh/config` at an address that does not answer, launch. Look on the machine (through the right address). Then put the address back and choose header ▸ Reconnect. | Each tab says that its session could not be reached, with `ssh`'s line, and that it still runs if it did. No new socket appears on the machine: nothing was started in its place. After Reconnect both tabs are back with their screens and their shells. |
+| V-26 | With three remote tabs, `sleep 600` in one: `ssh -S <path> -O exit playground`. Then Reconnect Tab in one, header ▸ Reconnect for the others. Then end the master again, and close one lost tab. | Each tab says that the connection to its machine was lost and that its session keeps running. Reconnect brings each back with its screen, `sleep` still running. The lost tab that is closed is gone from the machine too: one socket fewer, a moment later. |
+| V-27 | On the machine, rename `hangar-session` away. A new tab in the Playground workspace. Then put the #101 build in its place (`hangar-session.101`) and Reconnect Tab. Then the real one, and Reconnect Tab. | Renamed away: the tab says that `hangar-session` was not found on the machine and where to read what to do. With the old build: that the program there is older than this Hangar needs. No shell is left behind by either (`pgrep` on the machine, after half a minute). With the real one, Reconnect Tab gives a prompt. |
+| V-28 | `sleep 600` in a remote tab. Set `"enabled": false` on Playground, ⇧⌘,. Look on the Mac and on the machine. Then `true`, ⇧⌘,. | The header and its workspaces go, and a workspace on This Mac is selected (one is made when there was none). No `ssh … connect` is left and the master is gone. On the machine the session and `sleep` still run. Switched on again, the workspace is back, its tabs say "Connecting to Playground…" and then show what they showed. |
+| V-29 | Rename the machine in the file to `Sandbox`, ⇧⌘,. Quit and launch. Then rename it back, ⇧⌘,. | The workspace stays under a header "Playground" with a warning sign, whose tooltip says that Playground is not in remotes.json. Its tab area says "Playground is not in remotes.json. Its sessions may still run there." A second, empty header "Sandbox" is there. Quit and launch keep all of that. Renamed back, the tabs connect to the same sessions. |
+| V-30 | With a connected Playground workspace: change the destination to the machine's `user@address`, ⇧⌘,. `ls` the `hangar-ssh/` folder before and after. | The tabs say "Connecting to Playground…" and come back with their screens. The socket in `hangar-ssh/` has another name, and the old one is gone. |
+| V-31 | With a saved Playground workspace: quit, put `// mine` into `remotes.json`, launch. Click the warning sign. Then mend the file, ⇧⌘,. | Both headers, the Playground one with its warning, and the tabs parked as in V-29. A warning sign at the bottom of the sidebar: its popover has "remotes.json could not be read", with the line and the column. Mended, the warning goes and the tabs connect. |
+| V-32 | A second machine named `Playground`, and one with the destination `-oProxyCommand=x`. Launch. Click the warning sign. Make a workspace on Playground. | The popover lists both under "Ignored in remotes.json:". Playground works, with the first destination. |
+| V-33 | (macOS 27) Two workspaces under This Mac and two under Playground. Drag one within each group. Then drag a Playground workspace into This Mac, and a local one into Playground. | Within a group the workspace moves. Across groups nothing changes when it is dropped. Record what shows during such a drag. On macOS 26.6 nothing can be dragged, as before. |
+| V-34 | (macOS 27) Drag a tab of a workspace on This Mac onto a Playground workspace. Then a tab between two Playground workspaces. Then T-39, T-58 and T-59 with the headers showing. | Onto another machine: no highlight, and nothing moves. Between two workspaces of one machine: the row lights up, the tab moves, and its shell runs on (`echo $$` before and after). T-39, T-58 and T-59 pass inside a group. |
+| V-35 | On the machine, `claude` in a remote tab (not logged in: its first screen). Then quit it with Ctrl-C twice. Quit Hangar and launch. | Its screen shows, the tab gets its dot and the workspace the Claude logo. Quit, both go. The log (category `ClaudeCode`) shows no question about that tab, `layout.json` has no `claude` for it, and after the relaunch nothing is typed into the tab. |
+| V-36 | A remote tab at its prompt: ⌘W. Then `sleep 600` in one, ⌘W, Cancel, ⌘W, Close. Then `sleep 600` in another and ⌘Q. | At the prompt the tab closes without a question, and its socket is gone from the machine. With `sleep` in front, the question says that closing will end "a program on the remote machine". Cancel keeps the tab, Close ends the session there. ⌘Q asks nothing about remote tabs, and `sleep` runs on. |
+| V-37 | Twelve tabs in Playground workspaces. On the machine, count the sshd connections.      | All twelve get shells. Ten ride the shared connection, and the others have connections of their own. Record the number, and what the log says. |
+| V-38 | Quit, end the master, and `ssh-keygen -R <the machine's host>` on the Mac. Launch and open a remote tab. Then header ▸ Log In…, answer `yes`, and header ▸ Reconnect. | The tab says that the machine was not reached, with "Host key verification failed.", and names Log In…. Log In… opens a workspace on This Mac with the `ssh -S … -o ControlMaster=auto …` line entered, where `ssh` asks about the key. After `yes`, Reconnect gives the tab its prompt, and asks nothing. |
+| V-39 | In a remote tab: `PS1='$ '`, `printf '\033]0;\007'`, `cd /tmp`. With `tab-numbering` off (the default) and on, and `workspace-title` each way. Then quit and look at `layout.json`. | The tab and the workspace are called "Playground" where a tab on this Mac would show a folder (the tab shows its position with `tab-numbering` on), never `~` or a path of this Mac. `layout.json` has no `directory` for the tab. |
+| V-40 | Without `experimental-relay`: tabs on this Mac, their shells counted with `pgrep`, a quit and a launch. With it: quit and launch, X-100. Then W-1 to W-5 and T-1 to T-5 with and without headers. | Tabs on this Mac are as before in both settings: without the setting no `hangar-session` runs for them and a launch gives them new shells, and with it they find their sessions again. The W and T cases pass with headers showing and without. |
 
 ## Scratch folder
 
@@ -1206,6 +1271,25 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 - A shell that ignores the hangup lives up to ten seconds after its tab closed or the
   app went, and its `hangar-session` with it. Then it is killed, or, when the session
   process was killed itself, left with its pty closed.
+- A tab on another machine is not reconnected by itself: after the network went, the
+  Mac slept or the machine restarted, the tab says so and waits for Reconnect Tab, or
+  Reconnect on its machine's header (#17). While a connection is dead and `ssh` has not
+  noticed, a tab looks frozen: there are no keepalives yet.
+- A new tab on another machine starts in the home folder there, not in the selected
+  tab's folder, and no folder is saved for it (#18).
+- The close question for a tab on another machine does not name the program, and a job
+  in the background there is not seen (#19, #60).
+- A tab that is closed while its machine is not reached, and a workspace that is closed
+  while its machine is not in `remotes.json`, leave their sessions on the machine. They
+  are ended there by hand (`docs/remote-machines.md`), and nothing lists them (#19).
+- Claude Code in a tab on another machine shows its dot and its logo, and its session is
+  not tracked, saved or resumed (#20).
+- Past ten tabs on one machine, each further tab makes an ssh connection of its own,
+  which fails where a password is needed (#17).
+- Passwords, passphrases and host keys are asked in a terminal, through Log In…, not in
+  a sheet. Hangar installs and updates nothing on a machine (#62).
+- `end`, and a second Hangar that connects, take a session's window from the one that
+  has it: that tab says its session is now shown in another Hangar (#17).
 - A program cannot choose the pointer with OSC 22, as it can in Ghostty. The pointer is an
   arrow while the program reads the mouse and the I-beam otherwise.
 - Trackpad scrolling matches Ghostty on a Retina display. On a display that is not
@@ -1257,3 +1341,4 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 | 2026-12-05 | hangar-session on Linux, after the reviews of #101: X-126, X-128, X-141, X-142, and U-2 | 5 of 5 | none | Run by Claude, as above. X-126 with the script's new checks: x86_64 58 776 096 bytes stripped and 22 825 686 gzipped, aarch64 56 822 304 and 22 119 142; with a Swift setting changed in a copy of `project.xcproj`, and with a revision changed in a copy of the package's `Package.resolved`, the script stopped and said which. X-128 with `window.py` from the repo. X-141: 0 at once on the playground, where the build before stayed until `timeout` ended it (124) after passing the session's 123 bytes of `hello` on; 0 at once on the Mac; through ssh, where the input is a pipe that ends, 0 with the `hello` passed on, and nothing on standard error. X-142: `connect` ended with 75 after a millisecond and said that the session does not answer, `start` with 69; after `kill -CONT` the session logged the nine connections as gone before they were taken. U-2: 483 tests in 38 suites passed, with no session and no socket left. On the Mac, `SessionProcessTests/sessionWithoutAWindowLooksAtItsSocketEverySoOften()`, which had failed once in a full run, passed 200 times of 200 alone, on this branch and on `main`. |
 | 2026-12-05 | Remote machines (V-1 to V-10) | 10 of 10 | none | Run by Claude in the VM while doing #15, debug build, scratch folder, with the log read through `log show`; ⇧⌘, was pressed through VNC. V-2: "Unexpected character '/' around line 3, column 5." V-3: "Expected to decode Dictionary<String, Any> but found an array instead." V-9: "Unexpected character '\"' in object around line 3, column 23." Also seen: after a reload with a folder where the file should be, "remotes.json could not be opened: The file “remotes.json” couldn’t be opened." The "Ignored" lines are warnings, which `log show` marks as errors (`E`). After the run no Hangar and no `hangar-session` was left. |
 | 2026-12-05 | Remote machines, after the reviews of #15: V-11 to V-15 | 5 of 5 | none | Run by Claude in the VM, debug build of `e933d8e`, scratch folder, as above. V-12: `log show` prints the emoji's joiners as `\040\^M`. V-13: it prints the backslash the app wrote as `\134`, so the line reads `en\134u{A}able\134u{1B}[31m`; the long name came as its first 40 characters and "…". V-14: "It is a link to a file that is not there." at launch and at the reload, "The file “remotes.json” couldn’t be opened because you don’t have permission to view it. Permission denied." and "The file “remotes.json” couldn’t be opened. Is a directory." V-1 to V-10 were not run again on screen; their wording has unit tests. |
+| 2026-12-05 | Remote workspaces, while building #16: X-145 in part, V-17 and V-18 in part | 3 of 3 | none | Run by Claude, the developer, one short try each to settle the plan's risks, not case by case: QA runs the cases. X-145 from the sandbox with `window.py`: `hello` listed `host-shell-1`, and the shell said `-bash /bin/bash xterm-256color /home/claude`, `0`, `[]`, with `~/.local/bin` first on `PATH`. V-17 and V-18 in the VM, debug build, scratch folder with Playground, a switched-off machine and a duplicate: the two headers, the "+" with its arrow at the bottom and the warning sign drew; header ▸ New Workspace gave a prompt within about two seconds, `-bash xterm-256color Hangar`, one `hangar-debug-<UUID>` socket on the playground and one master on the VM. Through ssh by hand: five `start`s at once over a fresh master all 0; of twelve commands at once ten rode the master and two made connections of their own ("Session open refused by peer"); `end` of a gone session 69, a missing program 127, the #101 build asked to `end` 64. |

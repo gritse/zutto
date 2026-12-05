@@ -1152,3 +1152,84 @@ Beside them, without an `#if`: `ProcessBirth`, the user and one number that is o
 - **#102:** the descriptors a shell inherits on macOS.
 - **#17:** a connection counts as a window when it is accepted. Counting it from its `hello`, and asking whether a session listens in Linux's way on both systems, would take the race out of that question on macOS too.
 - **Not built:** a session in a systemd scope of its own; a smaller program; aarch64 run on a real machine.
+
+### 12.9 Remote workspaces, as built (#16)
+
+Built on 2026-12-05. A workspace can be on a machine from `remotes.json` (#15), and every tab in it is a session there: the `hangar-session` of §12.8, run by name through the system's `ssh`, with the protocol of §12.4 on `ssh`'s standard input and output. The tab is the same `RelayedShell` on the same `SessionClient` as a tab on the relay on this Mac. Only the launcher differs, and what a silent end of the connection means.
+
+```
+launch ── ssh ──► hangar-session start <name> ──► hangar-session serve (stays)
+   └───── ssh ──► hangar-session connect <name> ──► socket ◄─┘
+            ▲ frames on ssh's stdin and stdout
+```
+
+**ssh** (`Hangar/Terminal/Remote/`). `SSHRunning` is the service, with `SystemSSH` (`/usr/bin/ssh`, an argument list, no shell) and `FakeSSH`. `SSHCommandLine` makes every argument list and is what hands a `RemoteDestination`'s text to `ssh`, behind `--`:
+
+```
+common:   -S P -o BatchMode=yes -o ConnectTimeout=10 -o ClearAllForwardings=yes
+          -o RemoteCommand=none -T -a -x -e none
+open:     common -o ControlMaster=auto -o ControlPersist=600 -- <destination> true
+start:    common -o ControlMaster=no -- <destination> hangar-session start <name>
+connect:  common -o ControlMaster=no -- <destination> hangar-session connect <name>
+end:      common -o ControlMaster=no -- <destination> hangar-session end <name>
+close:    -S P -O exit -- <destination>
+log in:   /usr/bin/ssh -S 'P' -o ControlMaster=auto -o ControlPersist=600
+          -o ClearAllForwardings=yes -o RemoteCommand=none -a -x -- '<destination>' true
+```
+
+- **One connection per machine,** as herdr has it. Only `open` makes it; the others ride it and fall back to a connection of their own. `SSHConnection` is a gate in front of it: the first tab has `open` run, once, and every other tab of the machine waits for that one try. A try that fails tells everyone who waited, runs `close`, and is made again by the next to ask. So does a later command that `ssh` itself failed on.
+- **The control path** `P` is `<the user's temporary folder>hangar-ssh/<16 hex digits>`, the digits from SHA-256 over the machine's name, a NUL and its destination: `ssh` uses a master it finds at the path whatever destination it is given, so a changed destination must be another path. 76 bytes on a Mac; `ssh` binds 17 more while it sets up, and an address holds 103. Past 86, the folder is `/tmp/hangar-ssh-<uid>`. The folder has to be the person's alone (0700), or no `ssh` is run.
+- **Nothing is ever asked in the background** (`BatchMode=yes`). "Log In…" on a machine's header enters the login line in a tab on this Mac, where `ssh` asks, and the master it leaves is the one the tabs ride. No sheet: that would need an askpass helper.
+- **Host keys** are checked as the person has `ssh` check them.
+
+**The session's name** on a machine is `<build folder>-<UUID>`, such as `hangar-debug-8F3A…`: one folder serves every build there (§12.8), and the prefix tells the builds apart. It is letters, digits and dashes, so the line the machine's shell reads needs no quoting.
+
+**What the statuses mean** (`RemoteStatus`, with `SessionExitStatus` on the session side). Only the status decides. `ssh`'s standard error is read for one thing: its last line is quoted as why the machine was not reached.
+
+| Ended with | `start` | `connect`, before the session's `hello` |
+|---|---|---|
+| 0 | the session listens | gone |
+| 64 | the program is too old | the program is too old |
+| 69 | could not listen | no session listens: gone, the one status that says so |
+| 70, 71 | could not be started | 71: something is there that cannot be connected to |
+| 73 | a session of that name listens already: connect | |
+| 75 | did not listen in time | does not answer |
+| 77 | | another user's |
+| 126, 127 | the machine's shell cannot run the program, or did not find it | the same |
+| 255, a signal, no end in time | the machine was not reached | the same |
+
+After `hello`, a `connect` that ended with 0 had a session that ended, and anything else is a connection that was lost. The tool changed for this: `end <name>` is new, a session that listens already is 73 where it was 69, and `connect` to something that cannot be connected to is 71 where it was 69.
+
+**Losses.** Three more beside §12.6's, none of which ever has a new session started: `couldNotReach` (the machine or the program there, for a session from before), `connectionLost`, `noAnswer`. The client's listener cannot tell them from the bytes: a pipe that ends says nothing of why. So whoever started the program that carries a connection is asked (`SessionClient.connect(…silentEnd:)`), and the remote launcher answers from `ssh`'s end, which it waits for up to two seconds. `hello` has 30 seconds over `ssh`, and a session that says none is `noAnswer`, not `protocolError`: closing the tab must not end a healthy session behind a slow link.
+
+- **A new session takes a tab's place** only when the machine answered and the session is not there (`SessionLoss.saysTheSessionIsGone`).
+- **Reconnect** (the tab's command, and the header's for every tab of a machine) connects again to a session that may run, and starts anew what could not be started. Nothing is retried by itself.
+- **Closing** ends the session through the protocol where the tab speaks to it, and otherwise asks the machine with `end`, without waiting. A machine that is not reached keeps the session.
+
+**The shell is chosen on the machine** (`HostShell`, in `Relay/`). `ShellStart`'s four fields are optional on the wire now, with `terminal_environment` beside them, and a session that can choose names `host-shell-1` in its `hello`. A window on another machine sends only what its terminal is to a program. The session starts `$SHELL` when that can be run, else the account's shell (`getpwuid_r`), else `/bin/sh`, as a login shell, in the home folder, with its own environment less `LIBDISPATCH_LOG`, every `SSH_*`, `PWD`, `OLDPWD`, `SHLVL` and `_`. The version of the protocol stays 1: a start that says all four is the same bytes as before. A client that needs the feature loses a session without it as "the program is older".
+
+**What this Mac is never asked.** A remote session reports that machine's process ids, which name other processes here. `TabShell.localProcesses` is `nil` for a shell that is not on this Mac, and it is the only thing `ProcessInspector` is handed: no program name, no foreground program, no directory. The close question says "a program on the remote machine" when the session reports that something has the terminal's foreground. No Claude Code session is looked up, kept or brought back in such a tab (#20), and no directory recorded (#18).
+
+**The state.** `Workspace.machine` is the machine's name, `nil` for this Mac, set when the workspace is made. `WorkspacesState.host(of:)` works out a `WorkspaceHost` from the list each time: this Mac, a machine, or unavailable (switched off, or not listed). `tabsReduce` is handed it. Effects carry the machine as a value (`startSession(_, _, on:)`, `rejoinSession`, `endSessionNow`), never a text.
+
+- **`remotesReduce`** returns the machines that went and came. For one that went, every tab is parked (it lets go of its session and waits as a tab that is finding its session), and the shared connection is ended. For one that came, the tabs are connected. A changed destination is both.
+- **The layout** keeps the machine's name with the workspace and with each session, never a destination. A layout with a workspace on a machine is version 2, which an older Hangar leaves alone; any other stays version 1.
+- **The sidebar** is grouped by machine once one is offered or a workspace in sight is on one (`sidebarSections`). `reorderable(collectionID:)` lets a row be dropped into another section, so the reducer refuses a move into another machine's group.
+
+**Seen on the machines** (the QA VM to the playground, OpenSSH 10.5p1 on the Mac):
+
+- `open` returns at once with 0 and leaves the master in the background, with its output in files.
+- Five `start`s at once over one fresh master: all 0.
+- Twelve commands at once: ten ride the master, and two say "Session open refused by peer" and make connections of their own (`MaxSessions` 10), which works with keys.
+- A workspace made from the header had a prompt on the playground within about two seconds, and `echo $0 $TERM $TERM_PROGRAM` there said `-bash xterm-256color Hangar`: one socket `hangar-debug-<UUID>` on the playground, one master on the Mac.
+- `window.py` with a `start` that names no program: `-bash /bin/bash xterm-256color /home/claude`, no `SSH_*` variable, `LIBDISPATCH_LOG` empty, `~/.local/bin` first on `PATH`.
+- Through `ssh`: `end` of a session that is gone 69, a program that is not there 127, `end` asked of the #101 build 64, `-O exit` twice 0 and then 255, `192.0.2.1` 255 with "Network is unreachable".
+
+**Left for later.**
+
+- **#17:** retries with backoff and at wake, keepalives, a machine's state on its header, replace at `hello` (today `end` and a second window take a session's window when they connect), a second master past `MaxSessions`.
+- **#60:** the session reports program, directory and Claude session; `Platform` reads `/proc`.
+- **#18, #19, #20:** folders, naming what runs and sessions left behind, Claude Code on a machine.
+- **Not built:** a passphrase sheet, collapsible sections, moving a workspace between machines, a `version` and a `list` command.
+- **Known sharp edge:** a remote shell's start-up file that prints for a command through `ssh` puts bytes in front of the protocol, as it breaks `scp` and `rsync`. The tab then says that its session cannot be spoken to.
+

@@ -50,6 +50,18 @@ Of these, only 69 from `connect` means that a session is gone. 64 from a command
 
 Through ssh three more can come back, none of them the program's: 127 when the machine's shell did not find the program, 126 when it found a file it may not run, and 255 when ssh itself did not reach the machine.
 
+## The shell a session starts
+
+A tab on the machine does not say which shell to start: the session chooses, on the machine.
+
+- **The shell** is the one `SHELL` names in the environment `ssh` gives a command, when that is a program that can be run. Otherwise the shell of your account in `/etc/passwd`, and otherwise `/bin/sh`. An account that only a directory service knows (LDAP, SSSD) is found through `SHELL`.
+- **It is a login shell,** so it reads your profile: its `PATH` is your terminal's, not the short one of a command through ssh.
+- **It starts in your home folder.**
+- **Its environment** is the one `ssh` gave `hangar-session start`, without what was about that connection (`SSH_CONNECTION`, `SSH_CLIENT`, `SSH_TTY`, `SSH_AUTH_SOCK`), which is gone by the time a later connection finds the session. `TERM`, `COLORTERM`, `TERM_PROGRAM` and `TERM_PROGRAM_VERSION` are Hangar's.
+- **What can go stale:** `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS` are the ones of the login that started the session, as in tmux.
+
+A session of an older `hangar-session` cannot choose its shell. Hangar then says that the program on the machine is older than it needs.
+
 ## Updating
 
 Copy the new file beside the old one and move it over: `mv hangar-session.new hangar-session`. Do not write into the file that is there. Sessions that run keep the program they were started with, and end with their shells.
