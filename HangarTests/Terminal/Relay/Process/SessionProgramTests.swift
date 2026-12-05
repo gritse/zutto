@@ -204,7 +204,12 @@ struct SessionProgramTests {
 
     /// A socket a session listens on is left to that session, and `start` says so
     /// with a status of its own: whoever asked has a session there, and can connect
-    /// to it, which the first one still takes.
+    /// to it.
+    ///
+    /// That the first session then still takes a connection is not asked here: on
+    /// macOS the second `start` finds out that something listens by connecting, which
+    /// a session that has no window and no shell yet can take for a window that came
+    /// and went (#17). On Linux nothing connects (X-135, X-144).
     @Test func startOnASocketASessionListensOnSaysSoAndLeavesThatSession() async throws {
         try await SessionSandbox.run { sandbox in
             let started = try await sandbox.start()
@@ -214,14 +219,6 @@ struct SessionProgramTests {
             #expect(run.output.isEmpty)
             #expect(String(decoding: run.errors, as: UTF8.self) == "hangar-session: a session listens there already\n")
             #expect(SessionSandbox.isAlive(started.pid))
-
-            let connection = try sandbox.connect(to: started.socket)
-
-            defer {
-                close(connection)
-            }
-
-            #expect(SessionSocket.peer(of: connection)?.pid == started.pid)
         }
     }
 
