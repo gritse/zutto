@@ -3,7 +3,6 @@
 //  Hangar
 //
 
-import Darwin
 import Foundation
 
 // Waiting for the one line a session says on the pipe once it listens, for a while
@@ -21,15 +20,16 @@ extension SessionStarter {
     }
 
     /// Reads the first line the session writes on the pipe, or finds that it wrote
-    /// none. Nothing waits on the descriptor: it does not block, and `FileHandle`
-    /// says when there is something to read. The descriptor is closed afterwards.
+    /// none. Nothing waits on the descriptor: it does not block, and a watch on it
+    /// says when there is something to read. The descriptor is closed afterwards,
+    /// when the watch is let go of.
     static func firstLine(from descriptor: Int32, within limit: Duration) async -> Said {
         let (pieces, feed) = AsyncStream.makeStream(of: [UInt8].self)
-        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        let watch = DescriptorWatch(descriptor)
 
         DescriptorFlags.setNonBlocking(descriptor)
 
-        handle.readabilityHandler = { handle in
+        watch.whenReadable { [weak watch] in
             var buffer = [UInt8](repeating: 0, count: 512)
             let count = read(descriptor, &buffer, buffer.count)
 
@@ -44,13 +44,13 @@ extension SessionStarter {
             }
 
             // The end, or a pipe that cannot be read: nothing more comes.
-            handle.readabilityHandler = nil
+            watch?.whenReadable(nil)
             feed.finish()
         }
 
         // Whoever still reads the pieces when the time is up finds their end.
         defer {
-            handle.readabilityHandler = nil
+            watch.whenReadable(nil)
             feed.finish()
         }
 

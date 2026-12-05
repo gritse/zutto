@@ -3,7 +3,6 @@
 //  Hangar
 //
 
-import Darwin
 import Foundation
 
 // What a session asks of the folder its socket goes into, and of what is at the
@@ -18,7 +17,7 @@ extension SessionListener {
     /// otherwise, and never changed. Whoever points a session at a folder of their
     /// own does not find its mode changed by that.
     static func prepareFolder(of path: String) throws(SessionSocketError) {
-        let folder = (path as NSString).deletingLastPathComponent
+        let folder = SessionSocket.folder(of: path)
 
         if mkdir(folder, folderMode) == 0 {
             return
@@ -52,7 +51,7 @@ extension SessionListener {
         }
 
         do throws(SessionSocketError) {
-            Darwin.close(try SessionSocket.connect(to: path))
+            Platform.close(try SessionSocket.connect(to: path))
         } catch .noSession(let code) {
             if code != ENOENT {
                 unlink(path)

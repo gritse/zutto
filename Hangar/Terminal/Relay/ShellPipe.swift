@@ -3,7 +3,7 @@
 //  Hangar
 //
 
-import Darwin
+import Foundation
 import SwiftTerm
 import Synchronization
 

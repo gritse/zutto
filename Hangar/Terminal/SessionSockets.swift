@@ -3,7 +3,6 @@
 //  Hangar
 //
 
-import Darwin
 import Foundation
 
 /// Where the sockets of sessions are: one folder for each build of Hangar, inside the
@@ -35,19 +34,9 @@ nonisolated struct SessionSockets: Equatable, Sendable {
         base + session.build.folder + "/" + session.uuid.uuidString
     }
 
-    /// The user's temporary folder as the system names it, with its last slash.
-    ///
-    /// Asked of the system, and not read from `TMPDIR`: an app that was started from
-    /// a shell has that shell's, which may be another folder, and a session that was
-    /// started under one name would not be found under the other. It is not resolved
-    /// either: that puts `/private` in front, eight bytes of the 103.
+    /// The user's temporary folder as the system names it, with its last slash: asked
+    /// of the system, not read from `TMPDIR`, and not resolved (`Platform`).
     static var userTemporaryFolder: String {
-        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-
-        guard confstr(_CS_DARWIN_USER_TEMP_DIR, &buffer, buffer.count) > 0 else {
-            return NSTemporaryDirectory()
-        }
-
-        return String(cString: buffer)
+        Platform.userTemporaryFolder ?? NSTemporaryDirectory()
     }
 }

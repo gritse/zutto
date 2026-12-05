@@ -1,0 +1,57 @@
+//
+//  SessionProcessMarkTests.swift
+//  HangarTests
+//
+
+import Foundation
+import Testing
+@testable import Hangar
+
+/// Which process a session is, kept so that a signal for it later reaches that process
+/// or nobody.
+@MainActor
+struct SessionProcessMarkTests {
+    @Test func processThatRunsIsStillThere() throws {
+        let mark = try #require(SessionProcessMark(pid: getpid()))
+
+        #expect(mark.pid == getpid())
+        #expect(mark.isStillThere)
+        #expect(SessionProcessMark(pid: getpid()) == mark)
+    }
+
+    /// A program is started and marked, and then ends: its mark no longer names a
+    /// process, whatever gets the number next.
+    @Test func programThatEndedIsNotThere() async throws {
+        let (ends, ended) = AsyncStream.makeStream(of: Void.self)
+        let program = Process()
+
+        program.executableURL = URL(fileURLWithPath: "/bin/cat")
+        program.standardInput = Pipe()
+        program.standardOutput = FileHandle.nullDevice
+        program.terminationHandler = { _ in
+            ended.yield()
+        }
+
+        try program.run()
+
+        let mark = try #require(SessionProcessMark(pid: program.processIdentifier))
+
+        #expect(mark.isStillThere)
+
+        program.terminate()
+
+        for await _ in ends {
+            break
+        }
+
+        #expect(!mark.isStillThere)
+        #expect(SessionProcessMark(pid: mark.pid) == nil)
+    }
+
+    /// The first process is never a session, and the numbers below it name groups
+    /// of processes to a signal: none of them is marked.
+    @Test(arguments: [1, 0, -1] as [pid_t])
+    func processThatIsNoSessionHasNoMark(_ pid: pid_t) {
+        #expect(SessionProcessMark(pid: pid) == nil)
+    }
+}

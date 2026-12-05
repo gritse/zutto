@@ -3,7 +3,7 @@
 //  Hangar
 //
 
-import Darwin
+import Foundation
 import SwiftTerm
 
 /// A shell's process and its pty, with what is asked of them from more than one place:

@@ -3,7 +3,6 @@
 //  Hangar
 //
 
-import Darwin
 import Foundation
 import Synchronization
 
@@ -14,9 +13,9 @@ import Synchronization
 /// window ── connect ──► socket file ──► listening descriptor ── accept ──► connection
 /// ```
 ///
-/// Nothing here waits. The listening descriptor does not block, and `FileHandle` says
-/// when a connection waits (`readable`), as it says when a transport has something to
-/// read. That is all its handler does. A connection is accepted by whoever reads
+/// Nothing here waits. The listening descriptor does not block, and a watch on it
+/// says when a connection waits (`readable`), as one says when a transport has
+/// something to read (`DescriptorWatch`). That is all its handler does. A connection is accepted by whoever reads
 /// `readable`, in the actor where the session's shell is started
 /// (`SessionServer.withoutForking`): a descriptor that `accept` returns is not closed
 /// when a program is started until it is told to be, and no shell may be started in
@@ -36,7 +35,7 @@ nonisolated final class SessionListener: Sendable {
     /// The socket as it is bound now.
     struct Bound {
         /// Says when a connection waits, and closes the descriptor.
-        let handle: FileHandle
+        let watch: DescriptorWatch
 
         let descriptor: Int32
 
@@ -44,7 +43,7 @@ nonisolated final class SessionListener: Sendable {
         let device: dev_t
         let inode: ino_t
 
-        /// Whether the handle says when a connection waits. It is told to stop when
+        /// Whether the watch says when a connection waits. It is told to stop when
         /// accepting fails for good, as with no descriptor left: a connection that
         /// waits and cannot be taken would have it say so without end.
         var isWatching = true
@@ -106,7 +105,7 @@ nonisolated final class SessionListener: Sendable {
                     DescriptorFlags.setCloseOnExec(descriptor)
 
                     guard isOurs(descriptor) else {
-                        Darwin.close(descriptor)
+                        Platform.close(descriptor)
 
                         continue
                     }

@@ -3,7 +3,7 @@
 //  Hangar
 //
 
-import Darwin
+import Foundation
 
 /// The two descriptors the session protocol travels over in a program that carries it
 /// on its standard input and output, taken off those: `hangar-session connect`, which

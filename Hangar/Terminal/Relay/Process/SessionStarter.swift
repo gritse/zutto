@@ -3,7 +3,6 @@
 //  Hangar
 //
 
-import Darwin
 import Foundation
 
 /// What `hangar-session start` does: it starts a second copy of the program that
@@ -20,9 +19,9 @@ import Foundation
 ///
 /// - **A session of its own** (`POSIX_SPAWN_SETSID`): no terminal controls it, and its
 ///   process group is its own.
-/// - **No descriptor of the caller's** (`POSIX_SPAWN_CLOEXEC_DEFAULT`): it gets the
-///   null device on its standard three and the pipe it says `ready` on, and nothing
-///   else. So nothing of the app's is held open by it, and the app's reading of this
+/// - **No descriptor of the caller's** (`POSIX_SPAWN_CLOEXEC_DEFAULT` on macOS, and on
+///   Linux every descriptor marked before the start): it gets the null device on its
+///   standard three and the pipe it says `ready` on, and nothing else. So nothing of the app's is held open by it, and the app's reading of this
 ///   program's output ends when this program does.
 /// - **Signals as a new program has them**, but for the hangup, which is ignored
 ///   before the session exists and stays so: the session never has a moment in which

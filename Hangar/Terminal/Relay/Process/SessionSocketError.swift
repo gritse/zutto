@@ -3,7 +3,7 @@
 //  Hangar
 //
 
-import Darwin
+import Foundation
 
 /// What can go wrong with a session's socket, on either end of it.
 nonisolated enum SessionSocketError: Error, Equatable {

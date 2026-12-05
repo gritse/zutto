@@ -3,7 +3,7 @@
 //  Hangar
 //
 
-import Darwin
+import Foundation
 
 // How a session comes to its end, once it is done or was told to end.
 //

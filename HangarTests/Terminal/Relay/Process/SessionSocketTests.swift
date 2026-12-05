@@ -48,6 +48,20 @@ struct SessionSocketTests {
         }
     }
 
+    /// The folder of a socket is asked of the path alone, as the system reads
+    /// paths: a slash at the end, or two in a row, name nothing.
+    @Test(arguments: [
+        ("/tmp/hangar/s", "/tmp/hangar"),
+        ("/tmp/hangar//s/", "/tmp/hangar"),
+        ("/s", "/"),
+        ("/", "/"),
+        ("hangar/s", "hangar"),
+        ("s", ""),
+    ])
+    func folderOfASocketIsItsPathWithoutTheLastPart(_ path: String, _ folder: String) {
+        #expect(SessionSocket.folder(of: path) == folder)
+    }
+
     // MARK: Connecting
 
     @Test func nothingAtThePathIsNoSession() throws {

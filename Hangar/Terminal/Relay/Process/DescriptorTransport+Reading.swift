@@ -3,19 +3,23 @@
 //  Hangar
 //
 
-import Darwin
 import Foundation
 import Synchronization
 
-// Reading what the peer sent. `FileHandle` calls the handler on a queue of its own
-// when there is something to read, and the handler reads with `read(2)`, which on a
-// descriptor that does not block returns at once. Not with `availableData`: that
-// waits, and raises an Objective-C exception when reading fails.
+// Reading what the peer sent. The watch on the descriptor calls the handler on a
+// thread of the system's when there is something to read, and the handler reads with
+// `read(2)`, which on a descriptor that does not block returns at once. Not with
+// `FileHandle.availableData`: that waits, and raises an Objective-C exception when
+// reading fails.
 //
 // Reading ends once: the peer closed its end, reading failed, or this end closed the
 // connection or lost it. The flag that says so is set under the lock the handler reads
 // under. So the descriptor is never closed in the middle of a read, and never read
 // once it is closed, when its number may be another file's.
+//
+// A peer that closed with something of ours unread is told by Linux as a connection
+// that was reset. That is the peer's end like any other, and what the peer sent before
+// it closed is read first.
 
 extension DescriptorTransport {
     /// What a call of the handler found.
@@ -26,13 +30,16 @@ extension DescriptorTransport {
         /// The peer closed its end.
         case ended
 
+        /// The peer closed its end, and had not read all that was sent to it.
+        case reset
+
         /// Reading failed, with this `errno`.
         case failed(Int32)
     }
 
     /// Has the peer's bytes read as they arrive. Called once, when the transport is made.
     func startReading() {
-        reader.readabilityHandler = { [self] _ in
+        reader.whenReadable { [self] in
             readWhatArrived()
         }
     }
@@ -55,9 +62,8 @@ extension DescriptorTransport {
 
         // At its end a descriptor counts as readable for good: without this the
         // handler would be called over and over.
-        reader.readabilityHandler = nil
-
-        try? reader.close()
+        reader.whenReadable(nil)
+        reader.close()
         incoming.finish()
     }
 
@@ -78,6 +84,9 @@ extension DescriptorTransport {
         case .ended:
             break
 
+        case .reset:
+            log.notice("The peer closed the connection before it had read all that was sent to it")
+
         case .failed(let code):
             log.error("The connection could not be read: \(String(cString: strerror(code)))")
         }
@@ -91,7 +100,7 @@ extension DescriptorTransport {
 
         while reads < Self.readsPerCall {
             let count = scratch.withUnsafeMutableBytes { buffer in
-                Darwin.read(readDescriptor, buffer.baseAddress, buffer.count)
+                Platform.read(readDescriptor, buffer.baseAddress, buffer.count)
             }
 
             let code = errno
@@ -113,6 +122,9 @@ extension DescriptorTransport {
 
             case EINTR:
                 continue
+
+            case ECONNRESET:
+                return .reset
 
             default:
                 return .failed(code)

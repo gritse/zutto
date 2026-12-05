@@ -3,7 +3,6 @@
 //  Hangar
 //
 
-import Darwin
 import Foundation
 
 // Binding a session's socket: its folder, what is at the path already, and the socket
@@ -41,22 +40,22 @@ extension SessionListener {
             try listen(on: descriptor, puttingTheSocketAt: path)
 
             let file = try fileStatus(of: path)
-            let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+            let watch = DescriptorWatch(descriptor)
 
-            watch(handle, telling: waiting)
+            tell(waiting, whenReadable: watch)
 
-            return Bound(handle: handle, descriptor: descriptor, device: file.st_dev, inode: file.st_ino)
+            return Bound(watch: watch, descriptor: descriptor, device: file.st_dev, inode: file.st_ino)
         } catch {
-            Darwin.close(descriptor)
+            Platform.close(descriptor)
 
             throw error
         }
     }
 
-    /// Has the handle say when a connection waits. It only says so: the connection
+    /// Has the watch say when a connection waits. It only says so: the connection
     /// is accepted where the shell is started.
-    static func watch(_ handle: FileHandle, telling waiting: AsyncStream<Void>.Continuation) {
-        handle.readabilityHandler = { _ in
+    static func tell(_ waiting: AsyncStream<Void>.Continuation, whenReadable watch: DescriptorWatch) {
+        watch.whenReadable {
             waiting.yield()
         }
     }
@@ -75,9 +74,8 @@ extension SessionListener {
     /// Stops listening on a socket that is no longer the one at the path, or no
     /// longer wanted.
     static func retire(_ bound: Bound) {
-        bound.handle.readabilityHandler = nil
-
-        try? bound.handle.close()
+        bound.watch.whenReadable(nil)
+        bound.watch.close()
     }
 
     // MARK: The socket
@@ -104,15 +102,16 @@ extension SessionListener {
     /// something is at the path by now: another session that was started for the
     /// same path at the same moment got there first, and is left alone. A plain
     /// rename would take its place, and that session, which listens, could never be
-    /// found again. The other name is gone afterwards either way.
+    /// found again. The other name is gone afterwards either way. How a name is
+    /// given only if nothing has it differs between systems (`Platform`).
     static func put(_ temporary: String, at path: String) throws(SessionSocketError) {
-        guard renamex_np(temporary, path, UInt32(RENAME_EXCL)) == 0 else {
-            let code = errno
-
-            unlink(temporary)
-
-            throw code == EEXIST ? .inUse : .failed(call: "rename", errno: code)
+        guard let code = Platform.name(temporary, asUnused: path) else {
+            return
         }
+
+        unlink(temporary)
+
+        throw code == EEXIST ? .inUse : .failed(call: Platform.namingCall, errno: code)
     }
 
     /// Binds the descriptor to a path, for this user alone, and has it listen
@@ -121,7 +120,7 @@ extension SessionListener {
         let address = try SessionSocket.address(for: path)
 
         let isBound = SessionSocket.withAddress(address) { address, length in
-            Darwin.bind(descriptor, address, length) == 0
+            Platform.bind(descriptor, address, length) == 0
         }
 
         guard isBound else {
@@ -137,7 +136,7 @@ extension SessionListener {
                 throw .failed(call: "fcntl", errno: errno)
             }
 
-            guard Darwin.listen(descriptor, backlog) == 0 else {
+            guard Platform.listen(descriptor, backlog) == 0 else {
                 throw .failed(call: "listen", errno: errno)
             }
         } catch {
@@ -152,7 +151,7 @@ extension SessionListener {
     /// number behind a dot, which no session's socket is named. `nil` when the path
     /// would not fit an address.
     private static func temporaryPath(beside path: String) -> String? {
-        let folder = (path as NSString).deletingLastPathComponent
+        let folder = SessionSocket.folder(of: path)
         let temporary = folder + "/." + String(getpid())
 
         guard temporary.utf8.count <= SessionSocket.maxPathLength, temporary != path else {

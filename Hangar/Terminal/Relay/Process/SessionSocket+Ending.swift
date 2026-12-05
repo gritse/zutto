@@ -3,7 +3,7 @@
 //  Hangar
 //
 
-import Darwin
+import Foundation
 
 // Ending a session without speaking to it: its process is told to end, with SIGTERM,
 // which every version of a session takes to mean "end, shell included"
