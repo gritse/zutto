@@ -43,6 +43,7 @@ final class WorkspacesStore {
     private let sounds: AttentionSounds
     private let closing: ClosingHandler
     private let ghosttyImport: GhosttyImportHandler
+    private let remotes: RemotesHandler
     private let claudeSessions: ClaudeSessionTracker
     private let claudeImports: ClaudeImportLister
 
@@ -60,15 +61,16 @@ final class WorkspacesStore {
     ///   - ghosttyImporter: What copies the person's Ghostty settings into Hangar's.
     ///   - claudeSessions: What tells which Claude Code session runs in a tab, and
     ///     which sessions run on the Mac.
+    ///   - remoteMachines: What reads the remote machines the person listed.
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
     ///   - searchDelay: How long after the last keystroke in a find bar the terminal is
     ///     searched. With `nil` it is searched at once, as tests want it.
     ///
-    /// None of the nine has a default, so that no test or preview starts a shell, reaches
+    /// None of the ten has a default, so that no test or preview starts a shell, reaches
     /// the person's real config or layout, makes a sound, shows an alert, quits the app,
-    /// copies settings, or runs Claude Code by accident, and the app decides in one place
-    /// what they are.
+    /// copies settings, runs Claude Code, or reads the person's list of machines by
+    /// accident, and the app decides in one place what they are.
     init(
         sessions: any TerminalSessionManaging,
         configLoader: any ConfigLoading,
@@ -79,6 +81,7 @@ final class WorkspacesStore {
         app: any AppTerminating,
         ghosttyImporter: any GhosttyConfigImporting,
         claudeSessions: any ClaudeSessionListing,
+        remoteMachines: any RemoteMachinesLoading,
         claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay,
         searchDelay: Duration? = SearchHandler.usualDelay
     ) {
@@ -89,6 +92,7 @@ final class WorkspacesStore {
         self.sounds = AttentionSounds(player: sounds)
         closing = ClosingHandler(questions: closeQuestions, app: app, runningProcess: sessions.runningProcess(in:))
         ghosttyImport = GhosttyImportHandler(importer: ghosttyImporter)
+        remotes = RemotesHandler(loader: remoteMachines)
 
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,
@@ -112,6 +116,10 @@ final class WorkspacesStore {
 
         ghosttyImport.onAction = { [weak self] action in
             self?.send(.ghosttyImport(action))
+        }
+
+        remotes.onAction = { [weak self] action in
+            self?.send(.remotes(action))
         }
 
         search.onAction = { [weak self] action, tab in
@@ -296,6 +304,9 @@ final class WorkspacesStore {
 
         case .config(.apply(let config)):
             sessions.apply(config)
+
+        case .remotes(let effect):
+            remotes.execute(effect)
 
         case .playSound(let sound, let tab):
             sounds.play(sound, for: tab)

@@ -17,6 +17,7 @@ extension WorkspacesStore {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
+            remoteMachines: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 

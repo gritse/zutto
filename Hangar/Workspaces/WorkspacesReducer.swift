@@ -145,7 +145,9 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         let result = beginLayout(phase: &state.layoutPhase, keepingLayout: state.config.savesWindowState)
 
-        return follow(result, in: &state) + [.ghosttyImport(.check)]
+        // The machines are asked for first, so that they are known by the time the
+        // saved layout is brought back: its answer is taken after theirs.
+        return [.remotes(.load)] + follow(result, in: &state) + [.ghosttyImport(.check)]
 
     case .appWillQuit:
         // A session outlives the app, and is found again through the layout. With no
@@ -167,12 +169,19 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return []
 
     case .config(let action):
-        let effects = configReduce(config: &state.config, isDark: &state.isDark, action: action)
+        let result = configReduce(config: &state.config, isDark: &state.isDark, action: action)
+        let effects = result.effects.map(WorkspacesEffect.config)
 
         // The layout is saved for as long as the settings say so.
         state.layoutPhase = layoutPhase(state.layoutPhase, keepingLayout: state.config.savesWindowState)
 
-        return effects.map(WorkspacesEffect.config)
+        // Whoever asks for the settings again has the list of machines read again too.
+        return result.wasAskedToReload ? effects + [.remotes(.load)] : effects
+
+    case .remotes(let action):
+        remotesReduce(remotes: &state.remotes, action: action)
+
+        return []
 
     case .ghosttyImport(let action):
         let result = ghosttyImportReduce(phase: &state.ghosttyImport, action: action)

@@ -37,7 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             closeQuestions: CloseQuestionAlert(window: { AppDelegate.window }),
             app: termination,
             ghosttyImporter: AppDelegate.makeGhosttyImporter(configDirectory: locations.configDirectory),
-            claudeSessions: AppDelegate.makeClaudeSessionListing()
+            claudeSessions: AppDelegate.makeClaudeSessionListing(),
+            remoteMachines: AppDelegate.makeRemoteMachinesLoader(directory: locations.configDirectory)
         )
 
         super.init()
@@ -90,6 +91,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// without a saved layout every time, and must not run Claude Code to offer an import.
     private static func makeClaudeSessionListing() -> any ClaudeSessionListing {
         ProcessInfo.processInfo.isRunningTests ? FakeClaudeSessionListing() : ClaudeAgentsListing()
+    }
+
+    /// What reads the remote machines the person listed. A launch that hosts the unit
+    /// tests must not read the person's own list: once workspaces run on those machines,
+    /// it would connect to them at every test run.
+    private static func makeRemoteMachinesLoader(directory: URL) -> any RemoteMachinesLoading {
+        guard !ProcessInfo.processInfo.isRunningTests else {
+            return FakeRemoteMachinesLoader()
+        }
+
+        return FileRemoteMachinesLoader(directory: directory)
     }
 
     /// Hangar never runs without its window: closing the window quits the app.

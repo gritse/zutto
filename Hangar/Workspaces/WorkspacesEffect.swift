@@ -23,6 +23,9 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
     /// A side effect of reading the settings.
     case config(ConfigEffect)
 
+    /// A side effect of knowing the remote machines.
+    case remotes(RemotesEffect)
+
     /// Play the sound of a tab that started asking for attention. A tab that was heard
     /// a moment ago is not heard again so soon.
     case playSound(AttentionSound, for: WorkspaceTab.ID)

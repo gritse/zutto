@@ -35,6 +35,7 @@ struct ClaudeSessionStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: listing,
+            remoteMachines: FakeRemoteMachinesLoader(),
             claudeSessionDelay: Self.delay
         )
     }
@@ -64,6 +65,7 @@ struct ClaudeSessionStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: listing,
+            remoteMachines: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 

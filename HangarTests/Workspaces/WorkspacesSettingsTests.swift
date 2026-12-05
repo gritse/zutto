@@ -48,7 +48,16 @@ struct WorkspacesSettingsTests {
 
         #expect(state.layoutPhase == .off)
         #expect(state.workspaces.map(\.id) == [1])
-        #expect(effects == [.tabs(.startSession(tabID(1, 1), .direct)), .ghosttyImport(.check)])
+        #expect(effects == [.remotes(.load), .tabs(.startSession(tabID(1, 1), .direct)), .ghosttyImport(.check)])
+    }
+
+    @Test func windowWithLayoutKeepingOffThatAppearsAgainReadsNothing() {
+        var state = WorkspacesState()
+
+        state.config = config("window-save-state", "never")
+        workspacesReduce(state: &state, action: .windowAppeared)
+
+        expect(.windowAppeared, on: &state)
     }
 
     @Test func changeIsNotSavedWhileLayoutKeepingIsOff() {
@@ -293,15 +302,20 @@ struct WorkspacesSettingsTests {
     }
 
     @Test(arguments: [true, false])
-    func reloadingReadsTheSettingsOfTheCurrentAppearance(isDark: Bool) {
+    func reloadingReadsTheSettingsOfTheCurrentAppearanceAndTheRemoteMachines(isDark: Bool) {
         var state = makeState()
 
         state.isDark = isDark
 
-        let before = state
-        let effects = workspacesReduce(state: &state, action: .config(.reloadRequested))
+        expect(.config(.reloadRequested), on: &state, effects: [.config(.load(isDark: isDark)), .remotes(.load)])
+    }
 
-        #expect(state == before)
-        #expect(effects == [.config(.load(isDark: isDark))])
+    @Test func settingsThatWereReadDoNotHaveTheRemoteMachinesReadAgain() {
+        var state = makeState()
+        let loaded = config("font-size", "18")
+
+        expect(.config(.loaded(loaded)), on: &state, effects: [.config(.apply(loaded))]) {
+            $0.config = loaded
+        }
     }
 }

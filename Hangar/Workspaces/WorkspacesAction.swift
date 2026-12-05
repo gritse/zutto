@@ -7,7 +7,8 @@
 nonisolated enum WorkspacesAction: Equatable, Sendable {
     // MARK: Window
 
-    /// The window came on screen. The first time, it asks for the layout saved by the last launch.
+    /// The window came on screen. The first time, it asks for the remote machines the
+    /// person listed and for the layout saved by the last launch.
     case windowAppeared
 
     /// The person started or stopped working in the window: it, or the app, came to
@@ -36,6 +37,11 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
 
     /// Something happened to the import of Claude Code sessions that run elsewhere.
     case claudeImport(ClaudeImportAction)
+
+    // MARK: Remote machines
+
+    /// The list of remote machines was read, or could not be.
+    case remotes(RemotesAction)
 
     // MARK: Workspaces
 
