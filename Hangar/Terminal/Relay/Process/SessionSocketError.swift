@@ -16,6 +16,11 @@ nonisolated enum SessionSocketError: Error, Equatable {
     /// is no socket (`ENOTSOCK`).
     case noSession(errno: Int32)
 
+    /// Something listens there and takes no connection now: as many wait to be
+    /// accepted as may, which a session that is stopped or stuck comes to. Linux
+    /// says so. macOS refuses such a connection, which reads as `noSession`.
+    case noAnswer
+
     /// A session listens on the path already.
     case inUse
 
@@ -39,6 +44,9 @@ nonisolated enum SessionSocketError: Error, Equatable {
 
         case .noSession(let code):
             "no session listens there (\(String(cString: strerror(code))))"
+
+        case .noAnswer:
+            "the session there does not answer: as many connections wait for it as may"
 
         case .inUse:
             "a session listens there already"

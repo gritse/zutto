@@ -16,6 +16,9 @@ import Dispatch
 /// otherwise is still up to whoever asks for the stream: one that is to end nothing
 /// by itself is ignored first, with `signal(_:SIG_IGN)`.
 ///
+/// The signal is ignored before the stream is asked for, never after: on Linux,
+/// setting what a signal does once a source watches it takes the watching away.
+///
 /// A source starts watching a moment after it was made, on a thread of the system's,
 /// and a signal that is ignored and arrives before that is gone: seen on Linux, where
 /// one sent right after the source was made never came out. So the stream is handed

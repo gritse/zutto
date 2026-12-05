@@ -1,0 +1,111 @@
+//
+//  SystemByHand+Linux.swift
+//  HangarTests
+//
+
+#if os(Linux)
+
+import Foundation
+@testable import Hangar
+
+// What a test asks Linux in its own way.
+
+extension SystemByHand {
+    /// Makes a pipe whose ends are closed when a program is started, in one step
+    /// (`pipe2`): another test may start one at any moment.
+    @discardableResult
+    static func pipe(_ descriptors: inout [Int32]) -> Int32 {
+        pipe2(&descriptors, O_CLOEXEC)
+    }
+
+    /// Makes two connected sockets that are closed when a program is started, in
+    /// one step.
+    @discardableResult
+    static func socketPair(_ descriptors: inout [Int32]) -> Int32 {
+        socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, &descriptors)
+    }
+
+    /// How many bytes a socket's path may have.
+    static let longestSocketPath = 107
+
+    /// What `ioctl` is asked for the number of bytes that wait to be read.
+    static let bytesWaitingRequest = UInt(FIONREAD)
+
+    /// The folder the tests' sockets are in: one of this user's under `/tmp`,
+    /// beside the one of the sessions that are asked for by name.
+    static let testsFolder = "/tmp/hangar-tests-\(getuid())"
+
+    /// What connecting to a socket fails with when as many connections wait to be
+    /// accepted as may: Linux would have the connection wait, and is asked not to.
+    static let errorOfAFullQueue = SessionSocketError.noAnswer
+
+    /// How many descriptors `/bin/ls` lists in `/dev/fd` when it was started with
+    /// the standard three and nothing else: those, and the folder it reads.
+    static let descriptorsLsHasOfItsOwn = 4
+
+    /// Whether what watches a descriptor here leaves one behind that a program
+    /// started meanwhile gets. On Linux the session side watches the descriptor
+    /// itself (`DescriptorWatch`), so it does not.
+    static let watchLeavesADescriptorToWhatIsStarted = false
+
+    /// The process's parent, or `nil` when the process is gone: the fourth field
+    /// of the system's record of it, counted from behind the program's name, which
+    /// may hold spaces.
+    static func parent(of pid: pid_t) -> pid_t? {
+        guard let record = FileManager.default.contents(atPath: "/proc/\(pid)/stat") else {
+            return nil
+        }
+
+        let text = String(decoding: record, as: UTF8.self)
+
+        guard let nameEnd = text.lastIndex(of: ")") else {
+            return nil
+        }
+
+        let fields = text[text.index(after: nameEnd)...].split(separator: " ")
+
+        guard fields.count > 1 else {
+            return nil
+        }
+
+        return pid_t(fields[1])
+    }
+
+    /// Whether a process has ended and still has its number, because nobody asked
+    /// about its end: state `Z` in the system's record of it. Whatever adopts a
+    /// session, the first process or one nearer that said it would, may take its
+    /// time to ask, or never do.
+    static func hasEnded(_ pid: pid_t) -> Bool {
+        guard let record = FileManager.default.contents(atPath: "/proc/\(pid)/stat") else {
+            return false
+        }
+
+        let text = String(decoding: record, as: UTF8.self)
+
+        guard let nameEnd = text.lastIndex(of: ")") else {
+            return false
+        }
+
+        return text[text.index(after: nameEnd)...].split(separator: " ").first == "Z"
+    }
+
+    /// Where the program is that the process runs, or `nil` when the system does
+    /// not say.
+    static func executablePath(of pid: pid_t) -> String? {
+        try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/\(pid)/exe")
+    }
+
+    /// When the file at a path last changed, in seconds since 1970, or `nil` when
+    /// nothing is there. For a socket nobody touched, that is when it was made.
+    static func changeTime(of path: String) -> TimeInterval? {
+        var status = stat()
+
+        guard lstat(path, &status) == 0 else {
+            return nil
+        }
+
+        return TimeInterval(status.st_ctim.tv_sec)
+    }
+}
+
+#endif

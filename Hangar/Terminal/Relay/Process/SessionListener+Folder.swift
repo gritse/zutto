@@ -67,6 +67,32 @@ extension SessionListener {
         throw .inUse
     }
 
+    /// Says in the log that the socket's folder is not held against the system's
+    /// cleaner of temporary files, where it would have to be: the socket's file can
+    /// then go while the session runs, and comes back at the session's next look.
+    nonisolated static func noteIfUnheld(_ bound: Bound, in log: SessionLog) {
+        guard Platform.cleanersTakeSockets, bound.folderHold == nil else {
+            return
+        }
+
+        log.notice("The socket's folder could not be held against the system's cleaner of temporary files")
+    }
+
+    /// Holds the folder of a socket that listens without a hold, where a system
+    /// needs one. A first try can fail for a moment's reason, and is made again at
+    /// each look at the socket.
+    nonisolated func holdAgain(_ bound: inout Bound?) {
+        guard Platform.cleanersTakeSockets, bound != nil, bound?.folderHold == nil else {
+            return
+        }
+
+        bound?.folderHold = FolderHold(on: SessionSocket.folder(of: path))
+
+        if bound?.folderHold != nil {
+            log.notice("The socket's folder is held against the system's cleaner of temporary files now")
+        }
+    }
+
     /// What the file at a path is, without following a link.
     static func fileStatus(of path: String) throws(SessionSocketError) -> stat {
         var status = stat()

@@ -64,6 +64,34 @@ struct SessionSocketTests {
 
     // MARK: Connecting
 
+    /// A session that accepts nothing, as one that is stopped, fills the queue of
+    /// connections that wait for it. The next connection does not wait with them:
+    /// it fails at once, in the way of the system (`Platform.connect`).
+    @Test func connectingToAListenerWhoseQueueIsFullFailsAndDoesNotWait() throws {
+        let folder = try TemporaryFolder()
+        let path = folder.url.path + "/s"
+        let listener = try SessionListener(path: path)
+        var waiting: [Int32] = []
+        var failure: SessionSocketError?
+
+        defer {
+            waiting.forEach { close($0) }
+            listener.close()
+        }
+
+        // More than any queue of this listener's holds.
+        for _ in 0..<64 where failure == nil {
+            do throws(SessionSocketError) {
+                waiting.append(try SessionSocket.connect(to: path))
+            } catch {
+                failure = error
+            }
+        }
+
+        #expect(failure == SystemByHand.errorOfAFullQueue)
+        #expect(!waiting.isEmpty)
+    }
+
     @Test func nothingAtThePathIsNoSession() throws {
         let folder = try TemporaryFolder()
 

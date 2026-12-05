@@ -68,7 +68,7 @@ extension SessionSandbox {
     }
 
     nonisolated static func isAlive(_ pid: pid_t) -> Bool {
-        SystemByHand.kill(pid, 0) == 0 || errno == EPERM
+        SystemByHand.isAlive(pid)
     }
 
     /// Whether the process of this id is there and runs the program of this name.

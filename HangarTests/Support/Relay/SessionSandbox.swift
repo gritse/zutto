@@ -60,7 +60,12 @@ final class SessionSandbox {
         if let named = ProcessInfo.processInfo.environment[Self.toolVariable], !named.isEmpty {
             tool = named
         } else {
-            tool = try #require(Bundle.main.url(forAuxiliaryExecutable: Self.sessionProgram)).path
+            let inTheApp = Bundle.main.url(forAuxiliaryExecutable: Self.sessionProgram)
+
+            tool = try #require(
+                inTheApp,
+                "hangar-session is not beside the tests' program: outside the app, \(Self.toolVariable) has to say where it is"
+            ).path
         }
     }
 

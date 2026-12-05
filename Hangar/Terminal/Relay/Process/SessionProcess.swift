@@ -26,7 +26,7 @@ import Foundation
 /// | 69 `EX_UNAVAILABLE` | `start` and `serve`: the session could not listen. `connect`: no session listens there |
 /// | 70 `EX_SOFTWARE` | `start`: the session ended before it said anything |
 /// | 71 `EX_OSERR` | A pipe, a descriptor or the session's process could not be made |
-/// | 75 `EX_TEMPFAIL` | `start`: the session did not listen in time |
+/// | 75 `EX_TEMPFAIL` | `start`: the session did not listen in time. `connect`: a session is there and does not answer |
 /// | 77 `EX_NOPERM` | `connect`: what listens there is another user's |
 /// | 143 | `serve`: SIGTERM ended the session, and its shell with it |
 ///

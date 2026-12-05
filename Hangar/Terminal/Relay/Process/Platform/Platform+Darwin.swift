@@ -6,10 +6,10 @@
 #if canImport(Darwin)
 
 import Darwin
-import Foundation
 
-// What `Platform` answers on macOS. How a session's process is started there is in
-// `Platform+DarwinSpawning.swift`.
+// What `Platform` answers on macOS about descriptors and sockets. What it answers about
+// a process and about where things are is in `Platform+DarwinSystem.swift`, and how a
+// session's process is started in `Platform+DarwinSpawning.swift`.
 
 nonisolated extension Platform {
     // MARK: Calls whose names a type here has taken
@@ -32,6 +32,9 @@ nonisolated extension Platform {
         Darwin.accept(listening, nil, nil)
     }
 
+    /// Connects a socket. To a local socket that does not wait on macOS: a
+    /// connection is taken at once, or refused, also when as many wait to be
+    /// accepted as may.
     static func connect(_ descriptor: Int32, _ address: UnsafePointer<sockaddr>, _ length: socklen_t) -> Int32 {
         Darwin.connect(descriptor, address, length)
     }
@@ -113,63 +116,6 @@ nonisolated extension Platform {
 
     /// The system's call that gives the name, for a message about its failure.
     static let namingCall = "rename"
-
-    // MARK: A process
-
-    /// Whose a process is and when it started, or `nil` when there is none of this
-    /// number, or it is not this user's to ask about.
-    static func birth(of pid: pid_t) -> ProcessBirth? {
-        var info = proc_bsdinfo()
-        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
-
-        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else {
-            return nil
-        }
-
-        return ProcessBirth(uid: info.pbi_uid, moment: info.pbi_start_tvsec * microsecondsPerSecond + info.pbi_start_tvusec)
-    }
-
-    private static let microsecondsPerSecond: UInt64 = 1_000_000
-
-    // MARK: Where things are
-
-    /// The user's temporary folder as the system names it, with its last slash, or
-    /// `nil` when the system does not say.
-    ///
-    /// Asked of the system, and not read from `TMPDIR`: an app that was started from
-    /// a shell has that shell's, which may be another folder, and a session that was
-    /// started under one name would not be found under the other. It is not resolved
-    /// either: that puts `/private` in front, eight bytes of the 103 a socket's path
-    /// has there.
-    static var userTemporaryFolder: String? {
-        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-
-        guard confstr(_CS_DARWIN_USER_TEMP_DIR, &buffer, buffer.count) > 0 else {
-            return nil
-        }
-
-        return String(cString: buffer)
-    }
-
-    /// Where the sockets of sessions that are asked for by name are: the folder a
-    /// release build of the app keeps its sessions in, inside the user's temporary
-    /// folder, which is this user's alone. Nothing runs a session by name on a Mac
-    /// yet: this is for a Mac that is the remote machine.
-    static var sessionFolder: String {
-        (userTemporaryFolder ?? NSTemporaryDirectory()) + sessionFolderName
-    }
-
-    private static let sessionFolderName = "hangar"
-
-    /// Keeps the system's cleaner of temporary files away from a folder. macOS
-    /// needs nothing for it: what cleans the temporary folders there leaves sockets
-    /// and folders alone (`docs/server-research.md`, section 12.7).
-    ///
-    /// - Returns: A descriptor to keep open for as long as the folder is to be left
-    ///   alone, which on macOS is none.
-    static func holdAgainstCleaners(_ folder: String) -> Int32? {
-        nil
-    }
 }
 
 #endif

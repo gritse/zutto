@@ -99,20 +99,19 @@ nonisolated extension Platform {
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: "/proc/self/fd") else {
             var limit = rlimit()
 
-            getrlimit(resourceOfOpenFiles, &limit)
+            // A limit the system does not tell, or one below the standard three,
+            // leaves the highest number tried, or none.
+            guard getrlimit(RLIMIT_NOFILE, &limit) == 0 else {
+                return Array(lowest..<highestDescriptorTried)
+            }
 
-            return Array(lowest..<Int32(clamping: min(limit.rlim_cur, rlim_t(highestDescriptorTried))))
+            let end = Int32(clamping: min(limit.rlim_cur, rlim_t(highestDescriptorTried)))
+
+            return Array(lowest..<max(lowest, end))
         }
 
         return names.compactMap { Int32($0) }.filter { $0 >= lowest }
     }
-
-    // glibc declares the resources as an enum's cases, where musl has plain numbers.
-    #if canImport(Glibc)
-    private static let resourceOfOpenFiles = __rlimit_resource_t(RLIMIT_NOFILE.rawValue)
-    #else
-    private static let resourceOfOpenFiles = RLIMIT_NOFILE
-    #endif
 }
 
 #endif

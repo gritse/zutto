@@ -27,8 +27,8 @@ extension SessionProcess {
     ///
     /// - Returns: The status to exit with: `EX_UNAVAILABLE` when no session listens
     ///   there, which tells whoever asked through `ssh` that the host was reached and
-    ///   the session is gone, and `EX_NOPERM` when what listens there is another
-    ///   user's.
+    ///   the session is gone, `EX_TEMPFAIL` when a session is there and does not
+    ///   answer, and `EX_NOPERM` when what listens there is another user's.
     static func connect(to path: String, log: SessionLog) async -> Int32 {
         // Writing to a side that is gone must not end the program.
         signal(SIGPIPE, SIG_IGN)
@@ -41,6 +41,10 @@ extension SessionProcess {
             say("hangar-session: no session listens on \(path)\n")
 
             return EX_UNAVAILABLE
+        } catch .noAnswer {
+            say("hangar-session: the session on \(path) does not answer\n")
+
+            return EX_TEMPFAIL
         } catch {
             say("hangar-session: \(error.message)\n")
 
@@ -77,11 +81,41 @@ extension SessionProcess {
             return EX_OSERR
         }
 
-        let window = DescriptorTransport(reading: streams.input, writing: streams.output, log: log)
+        let window = DescriptorTransport(reading: endedIfADevice(streams.input), writing: streams.output, log: log)
 
         await pass(between: window, and: session)
 
         return EXIT_SUCCESS
+    }
+
+    /// The descriptor the window's bytes are read from, or in its place one that is
+    /// at its end, when the descriptor is a device: the null device, which is what
+    /// `connect < /dev/null` and a program started without an input have there.
+    ///
+    /// Nothing can be read from the null device, and its end has to be seen all the
+    /// same, or `connect` holds the session it connected to for good. On Linux
+    /// nothing says when a device can be read (`DescriptorWatch`): seen there,
+    /// `connect` to a session with the null device as its input never ended. A
+    /// terminal, which is a device too, was refused before this.
+    ///
+    /// - Returns: The descriptor to read, which the caller owns as it owned the one
+    ///   it handed in.
+    static func endedIfADevice(_ descriptor: Int32) -> Int32 {
+        var status = stat()
+
+        guard fstat(descriptor, &status) == 0, status.st_mode & S_IFMT == S_IFCHR else {
+            return descriptor
+        }
+
+        // A pipe nobody writes to is at its end from the start.
+        guard let (reading, writing) = SessionStarter.pipeAboveTheStandardThree() else {
+            return descriptor
+        }
+
+        close(writing)
+        close(descriptor)
+
+        return reading
     }
 
     /// Passes what each transport receives on to the other, until one of them ends.

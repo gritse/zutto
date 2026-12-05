@@ -7,12 +7,16 @@
 
 import Foundation
 
-// What `Platform` answers on Linux about descriptors and sockets. What it answers about
-// a process and about where things are is in `Platform+LinuxSystem.swift`, and how a
-// session's process is started in `Platform+LinuxSpawning.swift`.
+// What `Platform` answers on Linux about descriptors and sockets. Who is at the other
+// end of a connection, and whether something listens at a path, are in
+// `Platform+LinuxSocket.swift`, what it answers about a process and about where things
+// are in `Platform+LinuxSystem.swift`, and how a session's process is started in
+// `Platform+LinuxSpawning.swift`.
 //
-// The C library comes with Foundation, whichever it is: musl in the static build that
-// ships, which is the one this is built and tested with.
+// The C library comes with Foundation, and is musl: the static build is the one that
+// ships and the one this is built and tested with. glibc declares a few of the
+// constants used here in another way, the kinds of a socket for one, and would need
+// them read differently.
 
 // The system's calls whose names `Platform` has taken, under names of their own: in
 // the extension below the plain name means `Platform`'s.
@@ -61,11 +65,28 @@ nonisolated extension Platform {
     /// The next connection that waits on a listening socket, or -1. It is closed
     /// when a program is started from the moment it is there.
     static func accept(_ listening: Int32) -> Int32 {
-        accept4(listening, nil, nil, closedOnExec)
+        accept4(listening, nil, nil, SOCK_CLOEXEC)
     }
 
+    /// Connects a socket, without waiting. Linux has a connection to a local socket
+    /// wait when as many wait to be accepted as may, which a session that is
+    /// stopped or stuck comes to: seen with one stopped by SIGSTOP, where the tenth
+    /// connection waited. So the socket is set not to block for the call, which
+    /// then fails at once with `EAGAIN`, and is as it was afterwards.
     static func connect(_ descriptor: Int32, _ address: UnsafePointer<sockaddr>, _ length: socklen_t) -> Int32 {
-        systemConnect(descriptor, address, length)
+        let flags = fcntl(descriptor, F_GETFL)
+
+        guard flags >= 0, fcntl(descriptor, F_SETFL, flags | O_NONBLOCK) == 0 else {
+            return systemConnect(descriptor, address, length)
+        }
+
+        let result = systemConnect(descriptor, address, length)
+        let code = errno
+
+        _ = fcntl(descriptor, F_SETFL, flags)
+        errno = code
+
+        return result
     }
 
     static func bind(_ descriptor: Int32, _ address: UnsafePointer<sockaddr>, _ length: socklen_t) -> Int32 {
@@ -78,20 +99,9 @@ nonisolated extension Platform {
 
     // MARK: A socket
 
-    // glibc declares these as an enum's cases, where musl has plain numbers.
-    #if canImport(Glibc)
-    private static let stream = Int32(SOCK_STREAM.rawValue)
-    private static let datagram = Int32(SOCK_DGRAM.rawValue)
-    private static let closedOnExec = Int32(SOCK_CLOEXEC.rawValue)
-    #else
-    private static let stream = SOCK_STREAM
-    private static let datagram = SOCK_DGRAM
-    private static let closedOnExec = SOCK_CLOEXEC
-    #endif
-
     /// A local stream socket, or -1, closed when a program is started.
     static func makeStreamSocket() -> Int32 {
-        socket(AF_UNIX, stream | closedOnExec, 0)
+        socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0)
     }
 
     /// A local socket's address without its path.
@@ -101,79 +111,6 @@ nonisolated extension Platform {
         address.sun_family = sa_family_t(AF_UNIX)
 
         return address
-    }
-
-    /// Who is at the other end of a connection, or `nil` when the system does not
-    /// say, or the other end closed and left nothing to read.
-    ///
-    /// Linux names the peer of a connection for as long as the descriptor is open,
-    /// also once the other end is closed, and hands out a connection that was
-    /// closed before it was accepted. macOS does neither. So the connection is
-    /// looked at as well, without taking anything from it: at its end with nothing
-    /// before it, nobody is there, which is what macOS says of such a connection.
-    static func peer(of descriptor: Int32) -> SessionPeer? {
-        var credentials = ucred()
-        var size = socklen_t(MemoryLayout<ucred>.size)
-
-        guard getsockopt(descriptor, SOL_SOCKET, SO_PEERCRED, &credentials, &size) == 0 else {
-            return nil
-        }
-
-        var byte: UInt8 = 0
-
-        guard recv(descriptor, &byte, 1, Int32(MSG_PEEK) | Int32(MSG_DONTWAIT)) != 0 else {
-            return nil
-        }
-
-        return SessionPeer(pid: credentials.pid, uid: credentials.uid)
-    }
-
-    /// Asks whether something listens on the socket at a path, without connecting
-    /// to it: a socket of another kind, for single messages, is pointed at the path.
-    /// The system refuses that with "wrong kind of socket" when a socket is alive
-    /// behind the file, and with "refused" when the file is all that is left of one.
-    /// No connection is made, so the session that listens has nothing to accept.
-    ///
-    /// A connection that is made and closed at once, which is how macOS is asked,
-    /// is no safe question on Linux: the session can accept it before it is closed,
-    /// and then serves it as a window, which takes the session from the window it
-    /// has, or ends a session that has no shell yet. Seen in the tests: `start` on a
-    /// socket in use ended the session that listened there, three runs of four.
-    ///
-    /// - Throws: `.noSession` when nothing listens there, and whatever else kept the
-    ///   question from being asked.
-    static func checkSomethingListens(at path: String) throws(SessionSocketError) {
-        let address = try SessionSocket.address(for: path)
-        let descriptor = socket(AF_UNIX, datagram | closedOnExec, 0)
-
-        guard descriptor >= 0 else {
-            throw .failed(call: "socket", errno: errno)
-        }
-
-        let result = SessionSocket.withAddress(address) { address, length in
-            systemConnect(descriptor, address, length)
-        }
-
-        let code = errno
-
-        systemClose(descriptor)
-
-        // Connected: a socket for single messages is there, which is nobody's
-        // session, and somebody's all the same.
-        guard result != 0 else {
-            return
-        }
-
-        switch code {
-        case EPROTOTYPE:
-            return
-
-        case ENOENT, ECONNREFUSED, ENOTSOCK:
-            throw .noSession(errno: code)
-
-        default:
-            throw .failed(call: "connect", errno: code)
-        }
     }
 
     /// Writing to a descriptor once nobody reads at its other end fails with an

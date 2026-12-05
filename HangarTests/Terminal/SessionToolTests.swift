@@ -74,7 +74,10 @@ struct SessionToolTests {
 
             #expect(SessionSandbox.isAlive(started.pid))
             #expect(getsid(started.pid) == started.pid)
-            #expect(SessionSandbox.parent(of: started.pid) == 1)
+            // Nobody's child here: whoever started it is gone, and what adopted it
+            // is the first process, or one nearer that said it would.
+            #expect(SessionSandbox.parent(of: started.pid) != nil)
+            #expect(SessionSandbox.parent(of: started.pid) != getpid())
             #expect(SocketByHand.mode(of: SessionSandbox.folder) == S_IFDIR | 0o700)
             #expect(SocketByHand.mode(of: started.socket).map { $0 & 0o777 } == 0o600)
 

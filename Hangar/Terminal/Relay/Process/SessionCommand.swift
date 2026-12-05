@@ -45,8 +45,9 @@ nonisolated enum SessionCommand: Equatable, Sendable {
                hangar-session serve <session>
                hangar-session connect <session>
 
-        <session> is the absolute path of the session's socket, or a name of letters,
-        digits, ".", "_" and "-". A name stands for the socket of that name in
+        <session> is the absolute path of the session's socket, or a name: at most
+        \(SessionFolder.maxNameLength) letters, digits, ".", "_" and "-", with no dot at the start. A name stands
+        for the socket of that name in
           \(SessionFolder.usual)
         or in the folder that \(SessionFolder.variable) names by its absolute path.
 

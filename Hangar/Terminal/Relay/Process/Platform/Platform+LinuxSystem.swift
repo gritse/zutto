@@ -62,6 +62,10 @@ nonisolated extension Platform {
         "/tmp/hangar-\(getuid())"
     }
 
+    /// Whether the system's cleaner of temporary files takes a session's socket
+    /// unless it is kept away. On Linux it does.
+    static let cleanersTakeSockets = true
+
     /// Keeps the system's cleaner of temporary files away from a folder for as long
     /// as the descriptor this returns is open.
     ///

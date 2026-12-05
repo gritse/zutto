@@ -91,6 +91,9 @@ extension SessionProcessLauncher {
         case .noSession(let code), .failed(_, let code):
             .unreachable(errno: code)
 
+        case .noAnswer:
+            .unreachable(errno: EAGAIN)
+
         case .inUse:
             .unreachable(errno: EADDRINUSE)
 

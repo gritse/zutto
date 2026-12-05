@@ -42,6 +42,15 @@ struct SessionSocketsTests {
         #expect(SessionSockets().base + SessionBuild.release.folder == SessionFolder.usual)
     }
 
+    /// The folder the tests keep their sockets in is written twice: where the
+    /// session side's tests have it, which build without the app, and as the folder
+    /// of the tests' build, where the launcher puts its sessions. They are one.
+    @MainActor
+    @Test func folderOfTheTestsIsTheTestsBuilds() {
+        #expect(SessionSockets().base + SessionBuild.tests.folder == SystemByHand.testsFolder)
+        #expect(SessionSandbox.folder == SystemByHand.testsFolder)
+    }
+
     /// With the temporary folder a user has on this Mac, the path of a socket fits
     /// an address, for every build: also for the one with the longest folder name.
     @Test(arguments: SessionBuild.allCases)

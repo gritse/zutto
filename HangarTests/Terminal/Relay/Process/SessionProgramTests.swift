@@ -135,7 +135,10 @@ struct SessionProgramTests {
 
             #expect(SessionSandbox.isAlive(started.pid))
             #expect(getsid(started.pid) == started.pid)
-            #expect(SessionSandbox.parent(of: started.pid) == 1)
+            // Nobody's child here: whoever started it is gone, and what adopted it
+            // is the first process, or one nearer that said it would.
+            #expect(SessionSandbox.parent(of: started.pid) != nil)
+            #expect(SessionSandbox.parent(of: started.pid) != getpid())
             #expect(SocketByHand.mode(of: SessionSandbox.folder) == S_IFDIR | 0o700)
             #expect(SocketByHand.mode(of: started.socket).map { $0 & 0o777 } == 0o600)
 
@@ -406,7 +409,14 @@ struct SessionProgramTests {
             let again = try await sandbox.start(on: started.socket)
 
             #expect(again.pid != started.pid)
-            #expect(SessionSocket.peer(of: try sandbox.connect(to: started.socket))?.pid == again.pid)
+
+            let connection = try sandbox.connect(to: started.socket)
+
+            defer {
+                close(connection)
+            }
+
+            #expect(SessionSocket.peer(of: connection)?.pid == again.pid)
         }
     }
 
@@ -481,6 +491,22 @@ struct SessionProgramTests {
 
             #expect(await bridge.status.value == EXIT_SUCCESS)
             #expect(await isGone(started.pid))
+        }
+    }
+
+    /// `connect` with nothing to read, the null device on its standard input, sees
+    /// that its input has ended, lets go and ends, by itself and with success. It
+    /// must not hold the session it connected to: on Linux nothing says when a
+    /// device can be read, and `connect` once stayed for good. What the session
+    /// says first may or may not have come through by then, and whether the session
+    /// took the connection for a window is a matter of a moment: neither is asked.
+    @Test func connectWithTheNullDeviceAsItsInputEnds() async throws {
+        try await SessionSandbox.run { sandbox in
+            let started = try await sandbox.start()
+            let run = try await sandbox.runTool(["connect", started.socket])
+
+            #expect(run.status == EXIT_SUCCESS)
+            #expect(run.errors.isEmpty)
         }
     }
 

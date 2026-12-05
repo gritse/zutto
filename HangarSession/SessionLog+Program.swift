@@ -39,9 +39,12 @@ nonisolated extension SessionLog {
 
     /// The system's log on Linux, under the program's name with its process id:
     /// read with `journalctl -t hangar-session`. The same line goes to standard
-    /// error, which shows it to whoever runs `serve` by hand, and is the null
-    /// device in a session.
+    /// error when that is a terminal, which shows it to whoever runs `serve` by
+    /// hand. Not otherwise: what `connect` writes to standard error travels back
+    /// through `ssh` to whoever asked, and is for what went wrong with the command.
     static let ofTheProgram: SessionLog = {
+        let isWatched = isatty(STDERR_FILENO) != 0
+
         // Dispatch writes to the system's log too, under this program's name: a
         // line for every thread it starts whose priority it may not raise, which
         // an ordinary user's never may ("Failed to set thread priority for worker
@@ -64,7 +67,9 @@ nonisolated extension SessionLog {
                 }
             }
 
-            SessionProcess.say("\(programName)[\(getpid())]: \(line)\n")
+            if isWatched {
+                SessionProcess.say("\(programName)[\(getpid())]: \(line)\n")
+            }
         }
     }()
 

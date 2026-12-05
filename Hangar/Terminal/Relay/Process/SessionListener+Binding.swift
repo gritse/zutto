@@ -49,7 +49,7 @@ extension SessionListener {
                 descriptor: descriptor,
                 device: file.st_dev,
                 inode: file.st_ino,
-                folderHold: Platform.holdAgainstCleaners(SessionSocket.folder(of: path))
+                folderHold: FolderHold(on: SessionSocket.folder(of: path))
             )
         } catch {
             Platform.close(descriptor)
@@ -78,14 +78,10 @@ extension SessionListener {
     }
 
     /// Stops listening on a socket that is no longer the one at the path, or no
-    /// longer wanted.
+    /// longer wanted. Its hold on the folder goes with it.
     static func retire(_ bound: Bound) {
         bound.watch.whenReadable(nil)
         bound.watch.close()
-
-        if let hold = bound.folderHold {
-            Platform.close(hold)
-        }
     }
 
     // MARK: The socket

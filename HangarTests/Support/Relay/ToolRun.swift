@@ -54,7 +54,7 @@ nonisolated struct ToolRun: Sendable {
         let complaints = folder.url.appending(path: "errors")
 
         for file in [printed, complaints] {
-            FileManager.default.createFile(atPath: file.path, contents: nil)
+            _ = FileManager.default.createFile(atPath: file.path, contents: nil)
         }
 
         let program = Process()

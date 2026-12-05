@@ -44,10 +44,18 @@ struct SessionProcessMarkTests {
 
         try typed.fileHandleForWriting.close()
 
-        for await _ in ends {
-            break
+        // A program that does not end is killed, and the test says so.
+        let hasEnded = await TimeLimit.finishes(within: .seconds(20)) {
+            for await _ in ends {
+                break
+            }
         }
 
+        if !hasEnded {
+            SystemByHand.kill(mark.pid, SIGKILL)
+        }
+
+        #expect(hasEnded)
         #expect(!mark.isStillThere)
         #expect(SessionProcessMark(pid: mark.pid) == nil)
     }

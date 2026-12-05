@@ -75,8 +75,10 @@ nonisolated enum SessionSocket {
         return descriptor
     }
 
-    /// Connects to the session that listens at a path. It does not wait: a local
-    /// socket takes a connection at once, or refuses it.
+    /// Connects to the session that listens at a path. It does not wait: a
+    /// connection to a local socket is taken at once or refused, and where a system
+    /// would have it wait, for a session that accepts nothing, it is asked not to
+    /// (`Platform.connect`).
     ///
     /// In the app, call it on the main actor, where the app starts its own shells, so
     /// that none is started between the making of the socket and the setting of its
@@ -85,7 +87,7 @@ nonisolated enum SessionSocket {
     /// - Returns: The connection's descriptor, which is the caller's from here on.
     /// - Throws: `.noSession` when nothing listens there: nothing is at the path, a
     ///   session that is gone left its socket's file behind, or what is there is no
-    ///   socket.
+    ///   socket. `.noAnswer` when something listens and takes no connection now.
     static func connect(to path: String) throws(SessionSocketError) -> Int32 {
         let address = try address(for: path)
         let descriptor = try make()
@@ -102,6 +104,9 @@ nonisolated enum SessionSocket {
             switch code {
             case ENOENT, ECONNREFUSED, ENOTSOCK:
                 throw .noSession(errno: code)
+
+            case EAGAIN:
+                throw .noAnswer
 
             default:
                 throw .failed(call: "connect", errno: code)

@@ -16,7 +16,8 @@ nonisolated enum DescriptorPipes {
     ///
     /// Neither end goes to a program that is started meanwhile: the tests start
     /// `hangar-session`, and a process that held a test's pipe would keep its end
-    /// from being read.
+    /// from being read. Linux makes them so in one step, and macOS, which cannot,
+    /// right after (`SystemByHand`).
     static func pipe() -> (reading: Int32, writing: Int32) {
         var descriptors: [Int32] = [-1, -1]
 
@@ -49,7 +50,7 @@ nonisolated enum DescriptorPipes {
     static func socketPair() -> (Int32, Int32) {
         var descriptors: [Int32] = [-1, -1]
 
-        _ = socketpair(AF_UNIX, SOCK_STREAM, 0, &descriptors)
+        SystemByHand.socketPair(&descriptors)
 
         for descriptor in descriptors {
             DescriptorFlags.setCloseOnExec(descriptor)

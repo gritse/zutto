@@ -47,8 +47,9 @@ nonisolated final class SessionListener: Sendable {
 
         /// What keeps the system's cleaner of temporary files from the socket's
         /// folder for as long as this socket listens, where a system needs it
-        /// (`Platform.holdAgainstCleaners`): a descriptor, closed with the socket.
-        let folderHold: Int32?
+        /// (`FolderHold`). `nil` where none is needed, and where the folder could
+        /// not be held: the next look at the socket tries again.
+        var folderHold: FolderHold?
 
         /// Whether the watch says when a connection waits. It is told to stop when
         /// accepting fails for good, as with no descriptor left: a connection that
@@ -90,7 +91,11 @@ nonisolated final class SessionListener: Sendable {
         self.waiting = waiting
         self.log = log
 
-        bound = Mutex(try Self.bind(at: path, telling: waiting))
+        let bound = try Self.bind(at: path, telling: waiting)
+
+        Self.noteIfUnheld(bound, in: log)
+
+        self.bound = Mutex(bound)
     }
 
     /// Accepts the connections that wait, until none does.
@@ -146,12 +151,17 @@ nonisolated final class SessionListener: Sendable {
 
             guard !Self.isStill(old, at: path) else {
                 watchAgain(&bound)
+                holdAgain(&bound)
 
                 return false
             }
 
             do throws(SessionSocketError) {
-                bound = try Self.bind(at: path, telling: waiting)
+                let new = try Self.bind(at: path, telling: waiting)
+
+                Self.noteIfUnheld(new, in: log)
+
+                bound = new
             } catch {
                 if !old.isKnownToBeLost {
                     bound?.isKnownToBeLost = true
