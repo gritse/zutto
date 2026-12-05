@@ -109,8 +109,11 @@ struct DescriptorTransportTests {
 
         second.close()
 
-        // The first end stopped receiving when it closed.
-        #expect(await everything(from: first).isEmpty)
+        // The first end stopped receiving when it closed: it has what had arrived
+        // by then, which may be nothing, and never what it sent itself.
+        let arrived = await everything(from: first)
+
+        #expect([[], [2]].contains(arrived))
     }
 
     /// The end that closes has said its last, and that still arrives: a megabyte is
@@ -462,8 +465,12 @@ struct DescriptorTransportTests {
 
         second.close()
 
-        // The first end stopped receiving when it closed.
-        #expect(await everything(from: first).isEmpty)
+        // The first end stopped receiving when it closed: what had arrived by then
+        // is the start of what was sent to it, which may be nothing, and nothing
+        // follows it.
+        let arrived = await everything(from: first)
+
+        #expect(expected.starts(with: arrived))
     }
 
     /// The end is read by the peer only once both of the transport's descriptors

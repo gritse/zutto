@@ -20,13 +20,17 @@ struct SessionProcessMarkTests {
     }
 
     /// A program is started and marked, and then ends: its mark no longer names a
-    /// process, whatever gets the number next.
+    /// process, whatever gets the number next. `/bin/cat` reads a pipe, and ends
+    /// when the pipe does. It is not told to end with a signal: on Linux a program
+    /// started with `Process` has the signals blocked that the thread it was
+    /// started from has, and never takes one that can be blocked.
     @Test func programThatEndedIsNotThere() async throws {
         let (ends, ended) = AsyncStream.makeStream(of: Void.self)
         let program = Process()
+        let typed = Pipe()
 
         program.executableURL = URL(fileURLWithPath: "/bin/cat")
-        program.standardInput = Pipe()
+        program.standardInput = typed
         program.standardOutput = FileHandle.nullDevice
         program.terminationHandler = { _ in
             ended.yield()
@@ -38,7 +42,7 @@ struct SessionProcessMarkTests {
 
         #expect(mark.isStillThere)
 
-        program.terminate()
+        try typed.fileHandleForWriting.close()
 
         for await _ in ends {
             break

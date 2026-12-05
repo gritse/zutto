@@ -11,7 +11,7 @@ import Foundation
 // What `Platform` answers on macOS. How a session's process is started there is in
 // `Platform+DarwinSpawning.swift`.
 
-extension Platform {
+nonisolated extension Platform {
     // MARK: Calls whose names a type here has taken
 
     static func read(_ descriptor: Int32, _ buffer: UnsafeMutableRawPointer?, _ count: Int) -> Int {
@@ -82,6 +82,17 @@ extension Platform {
         return SessionPeer(pid: pid, uid: uid)
     }
 
+    /// Asks whether something listens on the socket at a path, by connecting to it
+    /// and closing at once. macOS drops such a connection from the listener's queue,
+    /// or names nobody at its other end once it is accepted, so the session that
+    /// listens does not serve it.
+    ///
+    /// - Throws: `.noSession` when nothing listens there, and whatever else kept the
+    ///   connection from being made.
+    static func checkSomethingListens(at path: String) throws(SessionSocketError) {
+        Darwin.close(try SessionSocket.connect(to: path))
+    }
+
     /// Writing to the descriptor once nobody reads at its other end fails with an
     /// error, and sends this process no SIGPIPE. macOS sets that on the descriptor.
     ///
@@ -149,6 +160,16 @@ extension Platform {
     }
 
     private static let sessionFolderName = "hangar"
+
+    /// Keeps the system's cleaner of temporary files away from a folder. macOS
+    /// needs nothing for it: what cleans the temporary folders there leaves sockets
+    /// and folders alone (`docs/server-research.md`, section 12.7).
+    ///
+    /// - Returns: A descriptor to keep open for as long as the folder is to be left
+    ///   alone, which on macOS is none.
+    static func holdAgainstCleaners(_ folder: String) -> Int32? {
+        nil
+    }
 }
 
 #endif

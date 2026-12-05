@@ -36,7 +36,9 @@ nonisolated struct ToolRun: Sendable {
 
     private static let profileVariable = "LLVM_PROFILE_FILE"
 
-    /// Runs a program to its end. It is killed when it does not end in time.
+    /// Runs a program to its end. It is killed when it does not end in time, with
+    /// the one signal that cannot be blocked: on Linux a program started with
+    /// `Process` has the signals blocked that the thread it was started from has.
     ///
     /// - Parameters:
     ///   - tool: The full path of the program.
@@ -57,13 +59,20 @@ nonisolated struct ToolRun: Sendable {
 
         let program = Process()
         let (exits, exited) = AsyncStream.makeStream(of: Void.self)
+        let output = try FileHandle(forWritingTo: printed)
+        let errors = try FileHandle(forWritingTo: complaints)
+
+        defer {
+            try? output.close()
+            try? errors.close()
+        }
 
         program.executableURL = URL(fileURLWithPath: tool)
         program.arguments = arguments
         program.environment = usualEnvironment.merging(environment) { _, named in named }
         program.standardInput = FileHandle.nullDevice
-        program.standardOutput = try FileHandle(forWritingTo: printed)
-        program.standardError = try FileHandle(forWritingTo: complaints)
+        program.standardOutput = output
+        program.standardError = errors
 
         program.terminationHandler = { _ in
             exited.finish()

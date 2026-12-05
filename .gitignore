@@ -1,3 +1,4 @@
 docs/untracked/
 .zed
 buildServer.json
+HangarSessionPackage/.build/

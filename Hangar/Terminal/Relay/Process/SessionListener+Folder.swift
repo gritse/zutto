@@ -39,10 +39,12 @@ extension SessionListener {
         }
     }
 
-    /// Makes room at the path. What is there is connected to first. A session that
-    /// listens is left alone. What nobody listens on, the socket a session that is
-    /// gone left behind or a file that is no socket, is removed. Anything else that
-    /// keeps a connection from being made is no reason to remove what is there.
+    /// Makes room at the path. What is there is asked first whether something
+    /// listens on it, in the way that takes a session from nobody on this system
+    /// (`Platform.checkSomethingListens`). A session that listens is left alone.
+    /// What nobody listens on, the socket a session that is gone left behind or a
+    /// file that is no socket, is removed. Anything else that keeps the question
+    /// from being asked is no reason to remove what is there.
     static func clear(_ path: String) throws(SessionSocketError) {
         var status = stat()
 
@@ -51,7 +53,7 @@ extension SessionListener {
         }
 
         do throws(SessionSocketError) {
-            Platform.close(try SessionSocket.connect(to: path))
+            try Platform.checkSomethingListens(at: path)
         } catch .noSession(let code) {
             if code != ENOENT {
                 unlink(path)

@@ -44,7 +44,13 @@ extension SessionListener {
 
             tell(waiting, whenReadable: watch)
 
-            return Bound(watch: watch, descriptor: descriptor, device: file.st_dev, inode: file.st_ino)
+            return Bound(
+                watch: watch,
+                descriptor: descriptor,
+                device: file.st_dev,
+                inode: file.st_ino,
+                folderHold: Platform.holdAgainstCleaners(SessionSocket.folder(of: path))
+            )
         } catch {
             Platform.close(descriptor)
 
@@ -76,6 +82,10 @@ extension SessionListener {
     static func retire(_ bound: Bound) {
         bound.watch.whenReadable(nil)
         bound.watch.close()
+
+        if let hold = bound.folderHold {
+            Platform.close(hold)
+        }
     }
 
     // MARK: The socket

@@ -21,7 +21,7 @@ struct SessionSocketTests {
             String(decoding: buffer.prefix { $0 != 0 }, as: UTF8.self)
         }
 
-        #expect(SessionSocket.maxPathLength == 103)
+        #expect(SessionSocket.maxPathLength == SystemByHand.longestSocketPath)
         #expect(written == path)
         #expect(address.sun_family == sa_family_t(AF_UNIX))
     }
@@ -29,20 +29,21 @@ struct SessionSocketTests {
     @Test func pathOneByteLongerDoesNotFit() {
         let path = SocketByHand.path(of: SessionSocket.maxPathLength + 1, in: "/tmp")
 
-        #expect(throws: SessionSocketError.pathTooLong(104)) {
+        #expect(throws: SessionSocketError.pathTooLong(SystemByHand.longestSocketPath + 1)) {
             _ = try SessionSocket.address(for: path)
         }
 
-        #expect(throws: SessionSocketError.pathTooLong(104)) {
+        #expect(throws: SessionSocketError.pathTooLong(SystemByHand.longestSocketPath + 1)) {
             _ = try SessionSocket.connect(to: path)
         }
     }
 
     /// The length is counted in bytes, as the address holds them, and not in characters.
     @Test func lengthIsCountedInBytes() {
-        let path = "/tmp/" + String(repeating: "é", count: 50)
+        let path = "/tmp/" + String(repeating: "é", count: 52)
 
-        #expect(throws: SessionSocketError.pathTooLong(105)) {
+        #expect(path.count == 57)
+        #expect(throws: SessionSocketError.pathTooLong(109)) {
             _ = try SessionSocket.address(for: path)
         }
     }

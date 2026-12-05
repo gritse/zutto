@@ -10,7 +10,7 @@ import Darwin
 // Starting a session's process on macOS, which can be told in one flag that the new
 // program gets no descriptor but the ones it is handed.
 
-extension Platform {
+nonisolated extension Platform {
     /// Starts a program as a session of its own that inherits nothing of this
     /// process's but one descriptor, with the null device on its standard three.
     ///

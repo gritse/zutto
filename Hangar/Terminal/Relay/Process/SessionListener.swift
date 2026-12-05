@@ -23,7 +23,9 @@ import Synchronization
 /// same reason: it makes a socket.
 ///
 /// The socket's file can go while the session runs: a tool that cleans temporary
-/// folders deletes it, or the person does. The connections that are open stay, but no
+/// folders deletes it, or the person does. The system's own cleaner is kept away
+/// where it would take the socket of a session that runs for weeks, on Linux
+/// (`Bound.folderHold`). That is no promise for every cleaner. The connections that are open stay, but no
 /// window finds the session any more, and the app would start a second one beside it.
 /// So the session looks, with `restoreIfLost`, and makes its socket again.
 ///
@@ -42,6 +44,11 @@ nonisolated final class SessionListener: Sendable {
         /// Which file the socket is, to tell whether the one at the path is still it.
         let device: dev_t
         let inode: ino_t
+
+        /// What keeps the system's cleaner of temporary files from the socket's
+        /// folder for as long as this socket listens, where a system needs it
+        /// (`Platform.holdAgainstCleaners`): a descriptor, closed with the socket.
+        let folderHold: Int32?
 
         /// Whether the watch says when a connection waits. It is told to stop when
         /// accepting fails for good, as with no descriptor left: a connection that

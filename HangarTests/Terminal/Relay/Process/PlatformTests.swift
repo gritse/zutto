@@ -44,6 +44,48 @@ struct PlatformTests {
         #expect(SocketByHand.isSocket(at: temporary))
     }
 
+    // MARK: Whether something listens
+
+    /// Whoever asks whether a session listens takes it from nobody: the session
+    /// has no connection to serve afterwards, however the system was asked.
+    @Test func askingWhetherSomethingListensLeavesTheListenerNothingToServe() async throws {
+        let folder = try TemporaryFolder()
+        let path = folder.url.path + "/s"
+        let listener = try SessionListener(path: path)
+
+        defer {
+            listener.close()
+        }
+
+        #expect(throws: Never.self) {
+            try Platform.checkSomethingListens(at: path)
+        }
+
+        // What a connection would need to be noticed.
+        try await Task.sleep(for: .milliseconds(50))
+
+        #expect(listener.acceptWaiting().isEmpty)
+    }
+
+    @Test func nothingListensWhereNothingIs() throws {
+        let folder = try TemporaryFolder()
+
+        #expect(throws: SessionSocketError.noSession(errno: ENOENT)) {
+            try Platform.checkSomethingListens(at: folder.url.path + "/s")
+        }
+    }
+
+    @Test func nothingListensOnWhatASessionThatIsGoneLeftBehind() throws {
+        let folder = try TemporaryFolder()
+        let path = folder.url.path + "/s"
+
+        try SocketByHand.leaveStaleSocket(at: path)
+
+        #expect(throws: SessionSocketError.noSession(errno: ECONNREFUSED)) {
+            try Platform.checkSomethingListens(at: path)
+        }
+    }
+
     // MARK: The peer of a connection
 
     @Test func peerOfAConnectionInsideThisProcessIsThisProcess() {
