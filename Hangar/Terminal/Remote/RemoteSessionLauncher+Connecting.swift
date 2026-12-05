@@ -49,7 +49,7 @@ extension RemoteSessionLauncher {
             // it be there: its tab starts another when it is tried again.
             let isLeftBehind = isNew && !greeted && ending.how != .exited(SessionExitStatus.noSession)
 
-            await self?.connectionEnded(
+            self?.connectionEnded(
                 as: loss,
                 after: ending.how,
                 on: machine,
