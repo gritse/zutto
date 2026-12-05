@@ -3,7 +3,7 @@
 //  Hangar
 //
 
-import Darwin
+import Foundation
 
 /// Who is at the other end of a connection over a session's socket, as the system
 /// says it: no file beside the socket has to say which process a session is, and a

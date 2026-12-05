@@ -3,7 +3,6 @@
 //  HangarTests
 //
 
-import Darwin
 import Foundation
 import Testing
 @testable import Hangar
@@ -59,7 +58,7 @@ struct SessionListenerTests {
         let inside = folder.url.path + "/in"
         let path = SocketByHand.path(of: SessionSocket.maxPathLength + 1, in: inside)
 
-        #expect(throws: SessionSocketError.pathTooLong(104)) {
+        #expect(throws: SessionSocketError.pathTooLong(SystemByHand.longestSocketPath + 1)) {
             _ = try SessionListener(path: path)
         }
 

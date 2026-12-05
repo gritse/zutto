@@ -1,0 +1,96 @@
+//
+//  Platform+LinuxSystem.swift
+//  Hangar
+//
+
+#if os(Linux)
+
+import Foundation
+
+// What `Platform` answers on Linux about a process and about where things are: what
+// the system keeps of a process under `/proc`, the folder of the sessions that are
+// asked for by name, and what keeps the system's cleaner from it.
+
+nonisolated extension Platform {
+    // MARK: A process
+
+    /// Whose a process is and when it started, or `nil` when there is none of this
+    /// number.
+    ///
+    /// The system's record of a process (`/proc/<pid>/stat`) has its start as the
+    /// 22nd field, counted in clock ticks since the system started. The second
+    /// field is the program's name in brackets, which may hold spaces and brackets
+    /// itself, so the fields are counted from behind its last bracket.
+    static func birth(of pid: pid_t) -> ProcessBirth? {
+        let folder = "/proc/\(pid)"
+        var status = stat()
+
+        guard stat(folder, &status) == 0, let record = FileManager.default.contents(atPath: folder + "/stat") else {
+            return nil
+        }
+
+        let text = String(decoding: record, as: UTF8.self)
+
+        guard let nameEnd = text.lastIndex(of: ")") else {
+            return nil
+        }
+
+        let fields = text[text.index(after: nameEnd)...].split(separator: " ")
+
+        guard fields.count > startField, let start = UInt64(fields[startField]) else {
+            return nil
+        }
+
+        return ProcessBirth(uid: status.st_uid, moment: start)
+    }
+
+    /// Where the start is among the fields behind the name: the 22nd of all, with
+    /// the process id and the name before the first of these.
+    private static let startField = 22 - 3
+
+    // MARK: Where things are
+
+    /// Where the sockets of sessions that are asked for by name are: one folder for
+    /// each user under `/tmp`, as tmux has it. It is the same whatever the login
+    /// looks like, so the `start` of one login and the `connect` of another agree,
+    /// which a folder that depends on the login's environment would not promise.
+    ///
+    /// Anybody can make a folder of this name first. A session refuses a folder
+    /// that is not its user's alone (`SessionListener`), and `connect` refuses a
+    /// session of another user.
+    static var sessionFolder: String {
+        "/tmp/hangar-\(getuid())"
+    }
+
+    /// Whether the system's cleaner of temporary files takes a session's socket
+    /// unless it is kept away. On Linux it does.
+    static let cleanersTakeSockets = true
+
+    /// Keeps the system's cleaner of temporary files away from a folder for as long
+    /// as the descriptor this returns is open.
+    ///
+    /// `systemd-tmpfiles` removes what was not touched for ten days from `/tmp`, a
+    /// session's socket among it: a socket's times do not change when it is
+    /// connected to. It leaves a folder alone, with everything in it, while
+    /// somebody holds a lock on it (`tmpfiles.d(5)`). A session holds a shared one.
+    ///
+    /// - Returns: The descriptor that holds the lock, closed when a program is
+    ///   started, or `nil` when the folder could not be opened or locked.
+    static func holdAgainstCleaners(_ folder: String) -> Int32? {
+        let descriptor = open(folder, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+
+        guard descriptor >= 0 else {
+            return nil
+        }
+
+        guard flock(descriptor, LOCK_SH | LOCK_NB) == 0 else {
+            close(descriptor)
+
+            return nil
+        }
+
+        return descriptor
+    }
+}
+
+#endif

@@ -3,7 +3,6 @@
 //  Hangar
 //
 
-import Darwin
 import Foundation
 import Synchronization
 
@@ -11,8 +10,9 @@ import Synchronization
 // (`DescriptorTransport+Sending.swift`).
 //
 // One task writes, with `write(2)`, which on a descriptor that does not block writes
-// what fits and returns. When the pipe is full, the task asks `FileHandle` to wake it
-// once there is room, and takes that back when nothing waits any more. Only the task
+// what fits and returns. When the pipe is full, the task asks the watch on the
+// descriptor to wake it once there is room, and takes that back when nothing waits
+// any more. Only the task
 // sets that handler, and only the task closes the descriptor, so neither is ever done
 // from two places at once.
 //
@@ -49,14 +49,14 @@ extension DescriptorTransport {
             case .empty:
                 if isWaitingForRoom {
                     isWaitingForRoom = false
-                    writer.writeabilityHandler = nil
+                    writer.whenWritable(nil)
                 }
 
             case .full:
                 if !isWaitingForRoom {
                     isWaitingForRoom = true
 
-                    writer.writeabilityHandler = { [wake] _ in
+                    writer.whenWritable { [wake] in
                         wake.yield()
                     }
                 }
@@ -66,9 +66,8 @@ extension DescriptorTransport {
             }
         }
 
-        writer.writeabilityHandler = nil
-
-        try? writer.close()
+        writer.whenWritable(nil)
+        writer.close()
 
         // Whatever was sent in the meantime is dropped with the rest.
         finishWriting()
@@ -84,7 +83,7 @@ extension DescriptorTransport {
             // Written outside the lock, so that a send is never held up by it. The
             // head stays what it is meanwhile: only this task takes from the queue.
             let written = head.withUnsafeBytes { buffer in
-                Darwin.write(writeDescriptor, buffer.baseAddress, buffer.count)
+                Platform.write(writeDescriptor, buffer.baseAddress, buffer.count)
             }
 
             let code = errno
@@ -114,9 +113,10 @@ extension DescriptorTransport {
     /// Says in the log why writing ended. A peer that is gone is the usual reason, and
     /// not this end's failure: a window that closes its tab stops reading at once,
     /// while its session may still be writing. So that is a notice, and anything else
-    /// an error.
+    /// an error. Linux tells a peer that went with something unread as a connection
+    /// that was reset.
     private func logWriteFailure(_ code: Int32) {
-        guard code != EPIPE else {
+        guard code != EPIPE, code != ECONNRESET else {
             log.notice("Nothing reads the connection any more, and what was still to be sent is dropped")
 
             return

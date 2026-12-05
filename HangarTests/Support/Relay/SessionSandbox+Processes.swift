@@ -3,7 +3,6 @@
 //  HangarTests
 //
 
-import Darwin
 import Foundation
 @testable import Hangar
 
@@ -23,7 +22,7 @@ extension SessionSandbox {
     /// with, and waits until they are gone.
     static func kill(_ processes: [pid_t: String]) async {
         for (pid, program) in processes where isRunning(pid, program: program) {
-            Darwin.kill(pid, SIGKILL)
+            SystemByHand.kill(pid, SIGKILL)
         }
 
         await waitUntil(timeout: endTimeout) {
@@ -61,47 +60,28 @@ extension SessionSandbox {
 
     /// Whether the file at a path was made longer ago than this.
     private static func isOlder(_ path: String, than age: TimeInterval) -> Bool {
-        var status = stat()
-
-        guard lstat(path, &status) == 0 else {
+        guard let changed = SystemByHand.changeTime(of: path) else {
             return false
         }
 
-        return Date().timeIntervalSince1970 - TimeInterval(status.st_ctimespec.tv_sec) > age
+        return Date().timeIntervalSince1970 - changed > age
     }
 
     nonisolated static func isAlive(_ pid: pid_t) -> Bool {
-        Darwin.kill(pid, 0) == 0 || errno == EPERM
+        SystemByHand.isAlive(pid)
     }
 
     /// Whether the process of this id is there and runs the program of this name.
     nonisolated static func isRunning(_ pid: pid_t, program: String) -> Bool {
-        guard isAlive(pid), let path = executablePath(of: pid) else {
+        guard isAlive(pid), let path = SystemByHand.executablePath(of: pid) else {
             return false
         }
 
-        return (path as NSString).lastPathComponent == program
+        return path.split(separator: "/").last.map(String.init) == program
     }
 
     /// The process's parent, or `nil` when the process is gone.
     nonisolated static func parent(of pid: pid_t) -> pid_t? {
-        var info = proc_bsdinfo()
-        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
-
-        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else {
-            return nil
-        }
-
-        return pid_t(info.pbi_ppid)
-    }
-
-    private nonisolated static func executablePath(of pid: pid_t) -> String? {
-        var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
-
-        guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else {
-            return nil
-        }
-
-        return String(cString: path)
+        SystemByHand.parent(of: pid)
     }
 }

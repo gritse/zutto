@@ -3,7 +3,6 @@
 //  Hangar
 //
 
-import Darwin
 import Foundation
 
 /// What `hangar-session` does, from its arguments to the status it exits with. The
@@ -23,11 +22,12 @@ import Foundation
 /// | Status | When |
 /// |---|---|
 /// | 0 | `start`: the session listens. `serve`: the session was done. `connect`: the connection ended |
-/// | 64 `EX_USAGE` | It was started the wrong way, or the socket's path is not absolute or too long |
+/// | 64 `EX_USAGE` | It was started the wrong way, the session is asked for by neither an absolute path nor a name, or its socket's path is too long |
 /// | 69 `EX_UNAVAILABLE` | `start` and `serve`: the session could not listen. `connect`: no session listens there |
 /// | 70 `EX_SOFTWARE` | `start`: the session ended before it said anything |
 /// | 71 `EX_OSERR` | A pipe, a descriptor or the session's process could not be made |
-/// | 75 `EX_TEMPFAIL` | `start`: the session did not listen in time |
+/// | 75 `EX_TEMPFAIL` | `start`: the session did not listen in time. `connect`: a session is there and does not answer |
+/// | 77 `EX_NOPERM` | `connect`: what listens there is another user's |
 /// | 143 | `serve`: SIGTERM ended the session, and its shell with it |
 ///
 /// What a window sent that could not be read is no exit status: it is logged, and the

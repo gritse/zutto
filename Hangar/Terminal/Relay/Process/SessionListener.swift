@@ -3,7 +3,6 @@
 //  Hangar
 //
 
-import Darwin
 import Foundation
 import Synchronization
 
@@ -14,9 +13,9 @@ import Synchronization
 /// window ── connect ──► socket file ──► listening descriptor ── accept ──► connection
 /// ```
 ///
-/// Nothing here waits. The listening descriptor does not block, and `FileHandle` says
-/// when a connection waits (`readable`), as it says when a transport has something to
-/// read. That is all its handler does. A connection is accepted by whoever reads
+/// Nothing here waits. The listening descriptor does not block, and a watch on it
+/// says when a connection waits (`readable`), as one says when a transport has
+/// something to read (`DescriptorWatch`). That is all its handler does. A connection is accepted by whoever reads
 /// `readable`, in the actor where the session's shell is started
 /// (`SessionServer.withoutForking`): a descriptor that `accept` returns is not closed
 /// when a program is started until it is told to be, and no shell may be started in
@@ -24,7 +23,9 @@ import Synchronization
 /// same reason: it makes a socket.
 ///
 /// The socket's file can go while the session runs: a tool that cleans temporary
-/// folders deletes it, or the person does. The connections that are open stay, but no
+/// folders deletes it, or the person does. The system's own cleaner is kept away
+/// where it would take the socket of a session that runs for weeks, on Linux
+/// (`Bound.folderHold`). That is no promise for every cleaner. The connections that are open stay, but no
 /// window finds the session any more, and the app would start a second one beside it.
 /// So the session looks, with `restoreIfLost`, and makes its socket again.
 ///
@@ -36,7 +37,7 @@ nonisolated final class SessionListener: Sendable {
     /// The socket as it is bound now.
     struct Bound {
         /// Says when a connection waits, and closes the descriptor.
-        let handle: FileHandle
+        let watch: DescriptorWatch
 
         let descriptor: Int32
 
@@ -44,7 +45,13 @@ nonisolated final class SessionListener: Sendable {
         let device: dev_t
         let inode: ino_t
 
-        /// Whether the handle says when a connection waits. It is told to stop when
+        /// What keeps the system's cleaner of temporary files from the socket's
+        /// folder for as long as this socket listens, where a system needs it
+        /// (`FolderHold`). `nil` where none is needed, and where the folder could
+        /// not be held: the next look at the socket tries again.
+        var folderHold: FolderHold?
+
+        /// Whether the watch says when a connection waits. It is told to stop when
         /// accepting fails for good, as with no descriptor left: a connection that
         /// waits and cannot be taken would have it say so without end.
         var isWatching = true
@@ -84,7 +91,11 @@ nonisolated final class SessionListener: Sendable {
         self.waiting = waiting
         self.log = log
 
-        bound = Mutex(try Self.bind(at: path, telling: waiting))
+        let bound = try Self.bind(at: path, telling: waiting)
+
+        Self.noteIfUnheld(bound, in: log)
+
+        self.bound = Mutex(bound)
     }
 
     /// Accepts the connections that wait, until none does.
@@ -106,7 +117,7 @@ nonisolated final class SessionListener: Sendable {
                     DescriptorFlags.setCloseOnExec(descriptor)
 
                     guard isOurs(descriptor) else {
-                        Darwin.close(descriptor)
+                        Platform.close(descriptor)
 
                         continue
                     }
@@ -140,12 +151,17 @@ nonisolated final class SessionListener: Sendable {
 
             guard !Self.isStill(old, at: path) else {
                 watchAgain(&bound)
+                holdAgain(&bound)
 
                 return false
             }
 
             do throws(SessionSocketError) {
-                bound = try Self.bind(at: path, telling: waiting)
+                let new = try Self.bind(at: path, telling: waiting)
+
+                Self.noteIfUnheld(new, in: log)
+
+                bound = new
             } catch {
                 if !old.isKnownToBeLost {
                     bound?.isKnownToBeLost = true

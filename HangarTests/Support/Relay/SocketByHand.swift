@@ -3,7 +3,7 @@
 //  HangarTests
 //
 
-import Darwin
+import Foundation
 @testable import Hangar
 
 /// What a test does to a session's socket by hand.
@@ -42,6 +42,18 @@ nonisolated enum SocketByHand {
         }
 
         return status.st_mode
+    }
+
+    /// Which file is at the path, as the system tells files apart, or `nil` when
+    /// nothing is there. A file that got another name is still the same one.
+    static func file(at path: String) -> [UInt64]? {
+        var status = stat()
+
+        guard lstat(path, &status) == 0 else {
+            return nil
+        }
+
+        return [UInt64(truncatingIfNeeded: status.st_dev), UInt64(truncatingIfNeeded: status.st_ino)]
     }
 
     /// Whether a socket's file is at the path.

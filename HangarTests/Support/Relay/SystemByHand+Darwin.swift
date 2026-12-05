@@ -1,0 +1,101 @@
+//
+//  SystemByHand+Darwin.swift
+//  HangarTests
+//
+
+#if canImport(Darwin)
+
+import Darwin
+import Foundation
+@testable import Hangar
+
+// What a test asks macOS in its own way.
+
+extension SystemByHand {
+    /// Makes a pipe with `pipe(2)`. macOS cannot make its ends closed when a program
+    /// is started in the same step: whoever asks sets that.
+    @discardableResult
+    static func pipe(_ descriptors: inout [Int32]) -> Int32 {
+        Darwin.pipe(&descriptors)
+    }
+
+    /// Makes two connected sockets with `socketpair(2)`.
+    @discardableResult
+    static func socketPair(_ descriptors: inout [Int32]) -> Int32 {
+        socketpair(AF_UNIX, SOCK_STREAM, 0, &descriptors)
+    }
+
+    /// Whether a process has ended and still has its number, because nobody asked
+    /// about its end. macOS tells nothing of such a process, and the tests' sessions
+    /// are asked about at once there.
+    static func hasEnded(_ pid: pid_t) -> Bool {
+        false
+    }
+
+    /// How many bytes a socket's path may have.
+    static let longestSocketPath = 103
+
+    /// What `ioctl` is asked for the number of bytes that wait to be read:
+    /// `FIONREAD`. The SDK makes it with a macro that Swift does not read,
+    /// `_IOR('f', 127, int)`, so its value is written out, as SwiftTerm does
+    /// (`Pty.swift` 175 at `6d86d9f`).
+    static let bytesWaitingRequest: UInt = 0x4004_667F
+
+    /// The folder the tests' sockets are in: `hangar-tests` in the user's temporary
+    /// folder, beside the app's own `hangar` and `hangar-debug`.
+    static let testsFolder = (Platform.userTemporaryFolder ?? NSTemporaryDirectory()) + "hangar-tests"
+
+    /// What connecting to a socket fails with when as many connections wait to be
+    /// accepted as may: macOS refuses, as it refuses a socket nobody listens on.
+    static let errorOfAFullQueue = SessionSocketError.noSession(errno: ECONNREFUSED)
+
+    /// How many descriptors `/bin/ls` lists in `/dev/fd` when it was started with
+    /// the standard three and nothing else: those, and what it opens to read the
+    /// folder, which is three more on macOS (seen on macOS 27.2).
+    static let descriptorsLsHasOfItsOwn = 6
+
+    /// Whether what watches a descriptor here leaves one behind that a program
+    /// started meanwhile gets. `FileHandle` does on macOS (#102): it watches a
+    /// duplicate, made without close-on-exec, of the listening socket and of a
+    /// window's connection. On Linux the session side watches the descriptor
+    /// itself (`DescriptorWatch`).
+    static let watchLeavesADescriptorToWhatIsStarted = true
+
+    /// The process's parent, or `nil` when the process is gone.
+    static func parent(of pid: pid_t) -> pid_t? {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else {
+            return nil
+        }
+
+        return pid_t(info.pbi_ppid)
+    }
+
+    /// Where the program is that the process runs, or `nil` when the system does
+    /// not say.
+    static func executablePath(of pid: pid_t) -> String? {
+        var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+
+        guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else {
+            return nil
+        }
+
+        return String(cString: path)
+    }
+
+    /// When the file at a path last changed, in seconds since 1970, or `nil` when
+    /// nothing is there. For a socket nobody touched, that is when it was made.
+    static func changeTime(of path: String) -> TimeInterval? {
+        var status = stat()
+
+        guard lstat(path, &status) == 0 else {
+            return nil
+        }
+
+        return TimeInterval(status.st_ctimespec.tv_sec)
+    }
+}
+
+#endif

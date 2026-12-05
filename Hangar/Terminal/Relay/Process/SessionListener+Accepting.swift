@@ -3,7 +3,6 @@
 //  Hangar
 //
 
-import Darwin
 import Foundation
 
 // Taking the connections that wait on a session's socket: the next one, whose it is,
@@ -24,7 +23,7 @@ extension SessionListener {
     /// The next connection that waits, if one does.
     func accept(on listening: Int32) -> Accepted {
         while true {
-            let descriptor = Darwin.accept(listening, nil, nil)
+            let descriptor = Platform.accept(listening)
 
             if descriptor >= 0 {
                 return .connection(descriptor)
@@ -45,7 +44,7 @@ extension SessionListener {
     }
 
     /// Accepting failed in a way that the next try would too, as with no descriptor
-    /// left. The connection that waits stays in the queue, and the handle would go
+    /// left. The connection that waits stays in the queue, and the watch would go
     /// on saying that one waits: it is told to stop, and the log says so, once. The
     /// next look at the socket (`restoreIfLost`) has it say so again.
     func stopWatching(_ bound: inout Bound?, after code: Int32) {
@@ -54,7 +53,7 @@ extension SessionListener {
         }
 
         bound?.isWatching = false
-        bound?.handle.readabilityHandler = nil
+        bound?.watch.whenReadable(nil)
 
         log.error("A connection could not be accepted, and none is taken for now: \(String(cString: strerror(code)))")
     }
@@ -65,16 +64,16 @@ extension SessionListener {
         }
 
         bound?.isWatching = true
-        Self.watch(listening.handle, telling: waiting)
+        Self.tell(waiting, whenReadable: listening.watch)
     }
 
     /// Whether a connection comes from a process of this user. The folder keeps
     /// others out already. This holds also when its mode was changed meanwhile.
     ///
-    /// Of a connection whose other end is closed already, the system says nothing.
-    /// That is what whoever only asked whether a session listens leaves behind, as
-    /// `start` does on a socket that is in use: it is not served, so it takes the
-    /// session from nobody.
+    /// Of a connection whose other end is closed already and left nothing to read,
+    /// nobody is named (`Platform.peer`). That is what whoever only asked whether a
+    /// session listens leaves behind, as `start` does on a socket that is in use:
+    /// it is not served, so it takes the session from nobody.
     func isOurs(_ descriptor: Int32) -> Bool {
         guard let peer = SessionSocket.peer(of: descriptor) else {
             log.notice("A connection was gone before it was taken, and is not served")

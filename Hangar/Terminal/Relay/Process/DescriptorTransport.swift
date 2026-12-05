@@ -3,7 +3,6 @@
 //  Hangar
 //
 
-import Darwin
 import Foundation
 import Synchronization
 
@@ -18,11 +17,12 @@ import Synchronization
 /// ```
 ///
 /// Nothing here waits on a descriptor, and no thread of ours is held. Both are set not
-/// to block. What arrives is read where `FileHandle` says there is something to read
-/// (`DescriptorTransport+Reading.swift`). What is sent is put in a queue
-/// (`DescriptorTransport+Sending.swift`) and written by one task, which `FileHandle`
-/// wakes when a full pipe has room again (`DescriptorTransport+Writing.swift`). What
-/// those files use here is not private for that reason alone.
+/// to block. What arrives is read where a watch on the descriptor says there is
+/// something to read (`DescriptorWatch`, `DescriptorTransport+Reading.swift`). What
+/// is sent is put in a queue (`DescriptorTransport+Sending.swift`) and written by one
+/// task, which a watch wakes when a full pipe has room again
+/// (`DescriptorTransport+Writing.swift`). What those files use here is not private
+/// for that reason alone.
 ///
 /// It owns both descriptors, and closes each once: the one it reads from when reading
 /// is over, and the one it writes to in the writer task alone.
@@ -86,10 +86,10 @@ nonisolated final class DescriptorTransport: WireTransport {
     let readDescriptor: Int32
     let writeDescriptor: Int32
 
-    /// The descriptors as `FileHandle` has them: they say when there is something
-    /// to read and room to write, and close the descriptors.
-    let reader: FileHandle
-    let writer: FileHandle
+    /// The watches on the descriptors: they say when there is something to read
+    /// and room to write, and close the descriptors.
+    let reader: DescriptorWatch
+    let writer: DescriptorWatch
 
     let inbox = Mutex(Inbox())
     let outbox: Mutex<Outbox>
@@ -124,8 +124,8 @@ nonisolated final class DescriptorTransport: WireTransport {
 
         readDescriptor = reading
         writeDescriptor = writing
-        reader = FileHandle(fileDescriptor: reading, closeOnDealloc: true)
-        writer = FileHandle(fileDescriptor: writing, closeOnDealloc: true)
+        reader = DescriptorWatch(reading)
+        writer = DescriptorWatch(writing)
         outbox = Mutex(Outbox(queue: SendQueue(limit: sendLimit)))
 
         if !DescriptorFlags.setNonBlocking(reading) || !DescriptorFlags.setNonBlocking(writing) {
@@ -160,7 +160,7 @@ nonisolated final class DescriptorTransport: WireTransport {
 
         guard writing >= 0 else {
             log.error("A connection's descriptor could not be duplicated: \(String(cString: strerror(errno)))")
-            Darwin.close(socket)
+            Platform.close(socket)
 
             return nil
         }

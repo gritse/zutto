@@ -3,7 +3,6 @@
 //  HangarTests
 //
 
-import Darwin
 import Foundation
 import Testing
 @testable import Hangar
@@ -22,7 +21,7 @@ struct SessionSocketTests {
             String(decoding: buffer.prefix { $0 != 0 }, as: UTF8.self)
         }
 
-        #expect(SessionSocket.maxPathLength == 103)
+        #expect(SessionSocket.maxPathLength == SystemByHand.longestSocketPath)
         #expect(written == path)
         #expect(address.sun_family == sa_family_t(AF_UNIX))
     }
@@ -30,25 +29,68 @@ struct SessionSocketTests {
     @Test func pathOneByteLongerDoesNotFit() {
         let path = SocketByHand.path(of: SessionSocket.maxPathLength + 1, in: "/tmp")
 
-        #expect(throws: SessionSocketError.pathTooLong(104)) {
+        #expect(throws: SessionSocketError.pathTooLong(SystemByHand.longestSocketPath + 1)) {
             _ = try SessionSocket.address(for: path)
         }
 
-        #expect(throws: SessionSocketError.pathTooLong(104)) {
+        #expect(throws: SessionSocketError.pathTooLong(SystemByHand.longestSocketPath + 1)) {
             _ = try SessionSocket.connect(to: path)
         }
     }
 
     /// The length is counted in bytes, as the address holds them, and not in characters.
     @Test func lengthIsCountedInBytes() {
-        let path = "/tmp/" + String(repeating: "é", count: 50)
+        let path = "/tmp/" + String(repeating: "é", count: 52)
 
-        #expect(throws: SessionSocketError.pathTooLong(105)) {
+        #expect(path.count == 57)
+        #expect(throws: SessionSocketError.pathTooLong(109)) {
             _ = try SessionSocket.address(for: path)
         }
     }
 
+    /// The folder of a socket is asked of the path alone, as the system reads
+    /// paths: a slash at the end, or two in a row, name nothing.
+    @Test(arguments: [
+        ("/tmp/hangar/s", "/tmp/hangar"),
+        ("/tmp/hangar//s/", "/tmp/hangar"),
+        ("/s", "/"),
+        ("/", "/"),
+        ("hangar/s", "hangar"),
+        ("s", ""),
+    ])
+    func folderOfASocketIsItsPathWithoutTheLastPart(_ path: String, _ folder: String) {
+        #expect(SessionSocket.folder(of: path) == folder)
+    }
+
     // MARK: Connecting
+
+    /// A session that accepts nothing, as one that is stopped, fills the queue of
+    /// connections that wait for it. The next connection does not wait with them:
+    /// it fails at once, in the way of the system (`Platform.connect`).
+    @Test func connectingToAListenerWhoseQueueIsFullFailsAndDoesNotWait() throws {
+        let folder = try TemporaryFolder()
+        let path = folder.url.path + "/s"
+        let listener = try SessionListener(path: path)
+        var waiting: [Int32] = []
+        var failure: SessionSocketError?
+
+        defer {
+            waiting.forEach { close($0) }
+            listener.close()
+        }
+
+        // More than any queue of this listener's holds.
+        for _ in 0..<64 where failure == nil {
+            do throws(SessionSocketError) {
+                waiting.append(try SessionSocket.connect(to: path))
+            } catch {
+                failure = error
+            }
+        }
+
+        #expect(failure == SystemByHand.errorOfAFullQueue)
+        #expect(!waiting.isEmpty)
+    }
 
     @Test func nothingAtThePathIsNoSession() throws {
         let folder = try TemporaryFolder()

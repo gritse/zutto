@@ -3,7 +3,7 @@
 //  Hangar
 //
 
-import Darwin
+import Foundation
 
 /// The size of a window's terminal: how many cells it has, and how large a cell is. The
 /// shell's pty is told it, and so is the headless terminal, which answers from it when a
@@ -28,7 +28,7 @@ nonisolated struct TerminalSize: Equatable, Sendable, Codable {
     /// The size as a pty takes it: cells, and the pixels they cover together. A pty
     /// counts each in 16 bits, and a number beyond that is told as the largest.
     var winsize: winsize {
-        Darwin.winsize(
+        .init(
             ws_row: UInt16(clamping: rows),
             ws_col: UInt16(clamping: cols),
             ws_xpixel: Self.pixels(of: cols, each: cellWidth),

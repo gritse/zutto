@@ -3,7 +3,7 @@
 //  Hangar
 //
 
-import Darwin
+import Foundation
 
 /// The Unix socket a session listens on, as both of its ends need it: its address,
 /// connecting to it, who is at the other end of a connection, and how much a
@@ -15,8 +15,8 @@ import Darwin
 /// shells, and a session in its server's actor, where its shell is started.
 nonisolated enum SessionSocket {
     /// How many bytes a socket's path may have: what an address holds, less the NUL
-    /// that ends it. 103 on macOS. The folder the app keeps its sockets in is short
-    /// for that reason (`SessionSockets`).
+    /// that ends it. 103 on macOS and 107 on Linux. The folder the app keeps its
+    /// sockets in is short for that reason (`SessionSockets`).
     static let maxPathLength = MemoryLayout.size(ofValue: sockaddr_un().sun_path) - 1
 
     /// How many bytes a connection holds in each direction before a write has to
@@ -34,10 +34,7 @@ nonisolated enum SessionSocket {
             throw .pathTooLong(bytes.count)
         }
 
-        var address = sockaddr_un()
-
-        address.sun_family = sa_family_t(AF_UNIX)
-        address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+        var address = Platform.emptyAddress()
 
         withUnsafeMutableBytes(of: &address.sun_path) { buffer in
             buffer.copyBytes(from: bytes)
@@ -61,7 +58,7 @@ nonisolated enum SessionSocket {
     /// A socket that is not connected or bound yet, and closed when a program is
     /// started.
     static func make() throws(SessionSocketError) -> Int32 {
-        let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+        let descriptor = Platform.makeStreamSocket()
 
         guard descriptor >= 0 else {
             throw .failed(call: "socket", errno: errno)
@@ -78,8 +75,10 @@ nonisolated enum SessionSocket {
         return descriptor
     }
 
-    /// Connects to the session that listens at a path. It does not wait: a local
-    /// socket takes a connection at once, or refuses it.
+    /// Connects to the session that listens at a path. It does not wait: a
+    /// connection to a local socket is taken at once or refused, and where a system
+    /// would have it wait, for a session that accepts nothing, it is asked not to
+    /// (`Platform.connect`).
     ///
     /// In the app, call it on the main actor, where the app starts its own shells, so
     /// that none is started between the making of the socket and the setting of its
@@ -88,13 +87,13 @@ nonisolated enum SessionSocket {
     /// - Returns: The connection's descriptor, which is the caller's from here on.
     /// - Throws: `.noSession` when nothing listens there: nothing is at the path, a
     ///   session that is gone left its socket's file behind, or what is there is no
-    ///   socket.
+    ///   socket. `.noAnswer` when something listens and takes no connection now.
     static func connect(to path: String) throws(SessionSocketError) -> Int32 {
         let address = try address(for: path)
         let descriptor = try make()
 
         let result = withAddress(address) { address, length in
-            Darwin.connect(descriptor, address, length)
+            Platform.connect(descriptor, address, length)
         }
 
         guard result == 0 else {
@@ -106,6 +105,9 @@ nonisolated enum SessionSocket {
             case ENOENT, ECONNREFUSED, ENOTSOCK:
                 throw .noSession(errno: code)
 
+            case EAGAIN:
+                throw .noAnswer
+
             default:
                 throw .failed(call: "connect", errno: code)
             }
@@ -116,23 +118,26 @@ nonisolated enum SessionSocket {
         return descriptor
     }
 
-    /// Who is at the other end of a connection, or `nil` when the system does not say.
+    /// Who is at the other end of a connection, or `nil` when the system does not
+    /// say, or the other end closed without a word.
     static func peer(of descriptor: Int32) -> SessionPeer? {
-        var pid: pid_t = 0
-        var size = socklen_t(MemoryLayout<pid_t>.size)
+        Platform.peer(of: descriptor)
+    }
 
-        guard getsockopt(descriptor, SOL_LOCAL, LOCAL_PEERPID, &pid, &size) == 0 else {
-            return nil
+    /// The folder a socket at this path is in: the path without its last part, as
+    /// the system reads paths. Of a path without a folder it is empty.
+    static func folder(of path: String) -> String {
+        var parts = path.split(separator: "/", omittingEmptySubsequences: true)
+
+        guard !parts.isEmpty else {
+            return path.hasPrefix("/") ? "/" : ""
         }
 
-        var uid: uid_t = 0
-        var gid: gid_t = 0
+        parts.removeLast()
 
-        guard getpeereid(descriptor, &uid, &gid) == 0 else {
-            return nil
-        }
+        let folder = parts.joined(separator: "/")
 
-        return SessionPeer(pid: pid, uid: uid)
+        return path.hasPrefix("/") ? "/" + folder : folder
     }
 
     /// Gives a connection room for `bufferSize` bytes in each direction. Both ends

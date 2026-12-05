@@ -3,7 +3,7 @@
 //  Hangar
 //
 
-import Darwin
+import Foundation
 
 /// What a running shell is to the system: its own process, and whatever has the
 /// foreground of its terminal. This is all of a shell's pty that leaves the side that

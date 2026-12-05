@@ -3,7 +3,7 @@
 //  Hangar
 //
 
-import Darwin
+import Foundation
 
 /// What is set on a file descriptor before the session protocol travels over it.
 nonisolated enum DescriptorFlags {
@@ -37,11 +37,13 @@ nonisolated enum DescriptorFlags {
     }
 
     /// Writing to the descriptor once nobody reads at its other end fails with an
-    /// error, and sends this process no SIGPIPE, which would end it.
+    /// error, and sends this process no SIGPIPE, which would end it. macOS sets
+    /// that on the descriptor. Linux cannot, and has the whole process ignore the
+    /// signal from here on (`Platform`).
     ///
     /// - Returns: Whether it was set.
     @discardableResult
     static func setNoSigPipe(_ descriptor: Int32) -> Bool {
-        fcntl(descriptor, F_SETNOSIGPIPE, 1) >= 0
+        Platform.keepWritesFromRaisingSIGPIPE(descriptor)
     }
 }

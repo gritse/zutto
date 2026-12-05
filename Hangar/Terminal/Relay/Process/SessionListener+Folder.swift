@@ -3,7 +3,6 @@
 //  Hangar
 //
 
-import Darwin
 import Foundation
 
 // What a session asks of the folder its socket goes into, and of what is at the
@@ -18,7 +17,7 @@ extension SessionListener {
     /// otherwise, and never changed. Whoever points a session at a folder of their
     /// own does not find its mode changed by that.
     static func prepareFolder(of path: String) throws(SessionSocketError) {
-        let folder = (path as NSString).deletingLastPathComponent
+        let folder = SessionSocket.folder(of: path)
 
         if mkdir(folder, folderMode) == 0 {
             return
@@ -40,10 +39,12 @@ extension SessionListener {
         }
     }
 
-    /// Makes room at the path. What is there is connected to first. A session that
-    /// listens is left alone. What nobody listens on, the socket a session that is
-    /// gone left behind or a file that is no socket, is removed. Anything else that
-    /// keeps a connection from being made is no reason to remove what is there.
+    /// Makes room at the path. What is there is asked first whether something
+    /// listens on it, in the way that takes a session from nobody on this system
+    /// (`Platform.checkSomethingListens`). A session that listens is left alone.
+    /// What nobody listens on, the socket a session that is gone left behind or a
+    /// file that is no socket, is removed. Anything else that keeps the question
+    /// from being asked is no reason to remove what is there.
     static func clear(_ path: String) throws(SessionSocketError) {
         var status = stat()
 
@@ -52,7 +53,7 @@ extension SessionListener {
         }
 
         do throws(SessionSocketError) {
-            Darwin.close(try SessionSocket.connect(to: path))
+            try Platform.checkSomethingListens(at: path)
         } catch .noSession(let code) {
             if code != ENOENT {
                 unlink(path)
@@ -64,6 +65,32 @@ extension SessionListener {
         }
 
         throw .inUse
+    }
+
+    /// Says in the log that the socket's folder is not held against the system's
+    /// cleaner of temporary files, where it would have to be: the socket's file can
+    /// then go while the session runs, and comes back at the session's next look.
+    nonisolated static func noteIfUnheld(_ bound: Bound, in log: SessionLog) {
+        guard Platform.cleanersTakeSockets, bound.folderHold == nil else {
+            return
+        }
+
+        log.notice("The socket's folder could not be held against the system's cleaner of temporary files")
+    }
+
+    /// Holds the folder of a socket that listens without a hold, where a system
+    /// needs one. A first try can fail for a moment's reason, and is made again at
+    /// each look at the socket.
+    nonisolated func holdAgain(_ bound: inout Bound?) {
+        guard Platform.cleanersTakeSockets, bound != nil, bound?.folderHold == nil else {
+            return
+        }
+
+        bound?.folderHold = FolderHold(on: SessionSocket.folder(of: path))
+
+        if bound?.folderHold != nil {
+            log.notice("The socket's folder is held against the system's cleaner of temporary files now")
+        }
     }
 
     /// What the file at a path is, without following a link.

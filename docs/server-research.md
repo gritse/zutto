@@ -12,6 +12,7 @@ How Hangar could move its shells into a server process: one that keeps running w
 - **Extended on 2026-12-03** with §12.4, after the session protocol was built (#58): the frames, the messages, the hello, the credit and what ends a connection, as the code has them. Its examples are held by a unit test. §12.2 and §12.3 describe the relay before the protocol: where they say that the window calls the session side on the main actor, or that `WindowColors` carries SwiftTerm's `Color`, §12.4 is what holds now.
 - **Extended on 2026-12-03** with §12.5, after the session process was built (#59): the program, how its descriptors are set up, the transport over them, signals and exit statuses, how the app starts it and why quitting leaves nothing, and what a tab does when its session is gone. §12.4 says in places that both ends of the protocol run inside the app, with a pipe in memory between them: since #59 the session's end runs in `hangar-session`, and the pipe in memory is for tests.
 - **Extended on 2026-12-04** with §12.6 and §12.7, after sessions were made to outlive the app (#57, #75): the three commands of `hangar-session`, the socket, the server that serves one window after another, when a session is done, what a tab keeps of its session and how it finds it again, and what the #75 spike saw of macOS. §12.5 describes the step before: where it says `stdio`, that a session ends with the app, or that the session process is the app's child, §12.6 is what holds now. Its own "since #57" notes say where.
+- **Extended on 2026-12-05** with §12.8, after `hangar-session` was built for Linux (#101): the package, what macOS and Linux do differently and where that is kept, the watch on a descriptor, the folder of named sessions and its lock, the log, and what was seen on a Linux machine. §12.1 to §12.6 describe the program on macOS: where they say that it does not build for Linux, or name a call that only macOS has, §12.8 says what stands there now.
 - **The tmux findings in §10 were tested** locally in Hangar and on throwaway tmux servers (tmux 3.8, Claude Code 2.1.332). Nothing else in this file was run.
 - **Nothing was built or run**: not the herdr projects, not SwiftTerm, not Hangar. The three herdr repos were cloned and only read. Points that depend on running code are marked **Check first**.
 - **Of herdr-core, only the parts about viewers, the holder, queries, resume and machines were read.** Its CLI, templates and agent messaging were not.
@@ -433,6 +434,7 @@ For later steps:
 - **The output** is in `.build/out/Products/Release-staticlinux-x86_64/`, not `.build/x86_64-swift-linux-musl/release/`.
 - **Size:** 58 MB stripped, mostly Foundation and ICU data. Acceptable for a file copied to a remote once per version (#62). Whether `FoundationEssentials` alone is enough is worth checking.
 - **`Terminal.getEnvironmentVariables` doesn't pass `PATH`** (it's commented out). `hangar-session` has to build the shell's environment with Hangar's own function (#63), or the shell starts with no `PATH` (#59).
+- **Since #101** `hangar-session` itself is built this way, for both CPUs, and its tests run on Linux (§12.8). The size is the same, and why is measured there.
 - **Not covered:** an aarch64 Linux binary (the same SDK with `aarch64-swift-linux-musl`, not run); building natively on Linux (the sandbox has too little disk and memory for the toolchain, and cross-compiling from a Mac is the likely release path); long-running load, and a full-screen program such as Claude Code under the headless terminal, which the relay covers (#77, #78).
 
 ### 12.2 Questions: who answers (#77)
@@ -579,7 +581,7 @@ Found on 2026-12-03 with Reattach and Detach built in process, SwiftTerm at `6d8
 
 Built on 2026-12-03, SwiftTerm at `6d86d9f`, herdr-core read at `d214843`. A tab with `experimental-relay` now does everything through the protocol. `RelayedShell` holds a `SessionClient`, which makes a frame of each call. `SessionServer` reads the frames and calls `RelaySession`, and writes what the session side has for the window. Both ends ran inside the app when this was built, with a pipe in memory between them (`MemoryPipeEnd`). #59 put a process's standard input and output in the pipe's place (§12.5): the wire is the same, and the pipe in memory is for tests. Tabs without the setting are untouched: their view runs the shell itself.
 
-**Where the code is.** The session's end is in `Hangar/Terminal/Relay/Wire/`: frames, messages, the transport, the pipe, the server. Its own files import Foundation and SwiftTerm, and neither Darwin nor `os`. The folder does not build for Linux yet all the same: the values it writes into messages, `TerminalSize` and `ShellProcesses`, are in `Relay/` and import Darwin, for `winsize` and `pid_t`, as `ShellPty` and `ShellPipe` do. The Linux build (0.5) has to guard those (§12.1): #59 left them. The window's end is `SessionClient` and `SessionClientListener` in `Hangar/Terminal/`.
+**Where the code is.** The session's end is in `Hangar/Terminal/Relay/Wire/`: frames, messages, the transport, the pipe, the server. Its own files import Foundation and SwiftTerm, and neither Darwin nor `os`. When this was written the folder did not build for Linux all the same: the values it writes into messages, `TerminalSize` and `ShellProcesses`, are in `Relay/` and imported Darwin, for `winsize` and `pid_t`, as `ShellPty` and `ShellPipe` did. Since #101 all of `Relay/` imports Foundation in Darwin's place and builds for Linux (§12.8). The window's end is `SessionClient` and `SessionClientListener` in `Hangar/Terminal/`.
 
 **Frames.** Every frame is `[channel u32 LE][kind u8][length u32 LE][payload]`, as herdr-core's (`wire.rs` 33–50, `schema/README.md`).
 
@@ -821,7 +823,7 @@ What a window sent that could not be read is no exit status: it is logged, and t
 - **Text for the person** cannot come from the session side, which has no string catalog. The loss is worded by the window's side, from a value.
 - **A window that closes stops reading at once**, while its session may still be writing. The session then logs "Nothing reads the connection any more", which is no failure.
 - **The process inspector** needs nothing new: the app asks the system about the pids the session reports, which works for any process of the same user (§12.4).
-- **Linux.** `TerminalSize`, `ShellProcesses`, `ShellPty` and `ShellPipe` still import Darwin unguarded, and `Relay/Process/` adds `F_SETNOSIGPIPE`, which Linux does not have (`MSG_NOSIGNAL` or ignoring the signal stand in for it there). Left for 0.5.
+- **Linux.** `TerminalSize`, `ShellProcesses`, `ShellPty` and `ShellPipe` still import Darwin unguarded, and `Relay/Process/` adds `F_SETNOSIGPIPE`, which Linux does not have (`MSG_NOSIGNAL` or ignoring the signal stand in for it there). Left for 0.5, and done in #101 (§12.8).
 
 **Left for #57.** A session that outlives its window needs what §12.4 lists, and from this step: a transport over one socket descriptor; a process that is not the app's child, so `setsid`, no inherited descriptors, and another way to learn of its end than `terminationHandler`; `SIGHUP` ignored for good and not turned into an exit; the looks at the shell paused while no window is connected; and a decision on what a tab falls back to when sessions cannot run, which is "nothing" here. All of it is built in §12.6, but for one: the app does not learn of a session's end at all, only of its connection's.
 
@@ -836,7 +838,7 @@ RelayedShell ─► SessionClient ─► DescriptorTransport ══ socket ═�
       └────── outputs ◄── listener ◄─────┘        SessionListener      SessionLifetime: done?
 ```
 
-**Three commands.** Anything else, a socket's path that is not absolute, or one longer than 103 bytes, prints the usage or a message to standard error and exits with 64. `stdio` is now "anything else".
+**Three commands.** Anything else, a socket's path that is not absolute, or one longer than 103 bytes, prints the usage or a message to standard error and exits with 64. `stdio` is now "anything else". Since #101 a session can also be asked for by a name in place of its socket's path, and `connect` has one more status, 77 (§12.8).
 
 | Command | What it does |
 |---|---|
@@ -1005,3 +1007,148 @@ Run by the planner on 2026-12-04 on the QA VM: macOS 27.2 (26B123), arm64, Xcode
 3. **A launch agent registered with `SMAppService`**, the route Apple names. Not tested. This is #79.
 
 **Sources.** The report is `75-spike.md` beside the plans, and the helper, the app, the scripts and the results are in `~/work/spikes/75/` on the machine the work is done on: `helper/main.swift` has `start` with the spawn flags and the ready pipe, `common.swift` the socket calls and `LOCAL_PEERPID`.
+
+### 12.8 hangar-session on Linux, as built (#101)
+
+Built on 2026-12-05, SwiftTerm at `6d86d9f`. `hangar-session` builds for Linux as one static program for each CPU, from the sources the app compiles, and does there what it does on a Mac: `start`, `serve` and `connect`, sessions that are nobody's child, are found again, and end at SIGTERM. Nothing installs it: the person copies the file to the machine (`docs/hangar-session-on-linux.md`), and Hangar will run it there by name through ssh (#16). The app does not use any of this yet, and behaves as before.
+
+- **Built on** the QA VM: macOS 27.2, arm64, the swift.org toolchain 6.4.2 and the static Linux SDK 0.1.0 (musl 1.2.5).
+- **Run on** "the playground": Ubuntu 26.04 in an LXC container, x86_64, two CPUs, 2 GiB, kernel 7.0, systemd 259.
+
+**The package.** `HangarSessionPackage/` holds a SwiftPM manifest, its build script, and links: `Sources/Hangar/Relay` to `Hangar/Terminal/Relay/`, `Sources/Hangar/Program` to `HangarSession/`, and under `Tests/HangarTests/` to `HangarTests/Terminal/Relay/` and `HangarTests/Support/Relay/`. SwiftPM follows them.
+
+- **Not at the root of the repository:** a manifest there would need `path: "."`, and SwiftPM would then take the app's asset and string catalogs for resources.
+- **The target is named `Hangar`**, and its product `hangar-session`: `@testable import Hangar` in the session side's tests means the same module in both builds.
+- **The app's Swift settings, a third time.** Read off a verbose Xcode build of the tool: `-swift-version 5`, `-default-isolation=MainActor`, and six upcoming features, `MemberImportVisibility` and the five behind `SWIFT_APPROACHABLE_CONCURRENCY` (`NonisolatedNonsendingByDefault`, `InferIsolatedConformances`, `InferSendableFromCaptures`, `GlobalActorIsolatedTypesUsability`, `DisableOutwardActorInference`). The tests' target has them without the default isolation, as in Xcode.
+- **One SwiftTerm.** The manifest names the revision, and the script stops when Xcode's `Package.resolved` names another.
+- **What the package repeats is compared before anything is built.** The script stops when Xcode's Swift is not the version it builds with, when swift-testing in the manifest is at another, when the tool's four Swift settings in `project.xcproj` are no longer the ones the manifest was written for, and when the two `Package.resolved` files name different revisions of a package both use.
+
+**What the build needs**, beside Xcode: the swift.org toolchain of Xcode's Swift version, because Xcode's own cannot use the static Linux SDK (§12.1), and that version's SDK. For Swift 6.4.2:
+
+```
+curl -LO https://download.swift.org/swift-6.4.2-release/xcode/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-osx.pkg
+installer -target CurrentUserHomeDirectory -pkg swift-6.4.2-RELEASE-osx.pkg
+
+~/Library/Developer/Toolchains/swift-6.4.2-RELEASE.xctoolchain/usr/bin/swift sdk install \
+    https://download.swift.org/swift-6.4.2-release/static-sdk/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE_static-linux-0.1.0.artifactbundle.tar.gz \
+    --checksum 3786b179936d9cc9e266dd506bd1654176358d7b25288e243359f4d17cc4dc5a
+```
+
+The checksum is the one swift.org publishes for that release. On the VM both were there already, so these lines were not run for this.
+
+**The build.** `HangarSessionPackage/build.sh [x86_64|aarch64|all] [--tests]`, on a Mac. It runs `swift build -c release --swift-sdk <cpu>-swift-linux-musl --product hangar-session` with the swift.org toolchain and `SWIFTTERM_EXCLUDE_APPLE=1` (§12.1), strips a copy with the toolchain's `llvm-objcopy`, and compresses another. The first build of one CPU took under a minute on the VM, and both CPUs with their tests two and a half minutes with x86_64 built before.
+
+| | x86_64 | aarch64 |
+|---|---|---|
+| As linked, with debug information | 153.0 MB | 152.9 MB |
+| Stripped | 58.8 MB (58 776 096 bytes) | 56.8 MB (56 822 304) |
+| Stripped and gzipped | 22.8 MB (22 825 686) | 22.1 MB (22 119 142) |
+| Run | on the playground, with its tests | nowhere: there is no such machine here. `file` says "ELF 64-bit LSB executable, ARM aarch64, statically linked" |
+
+**Where the size is.** Of the 58.8 MB, 35.4 MiB are constant data and 15.2 MiB code. One symbol, `icudt76_dat`, is 32.4 MiB: the data of ICU, which Foundation brings for dates, numbers and languages. By owner, roughly: ICU 34.8 MiB, Foundation and CoreFoundation 7.8, the standard library and runtime 4.8, SwiftTerm 3.8, Hangar's own code 0.2.
+
+- **`-Osize`** made it 58.4 MB: it reaches only what is compiled here, and the SDK's libraries come as they are.
+- **`FoundationEssentials` alone is no way out today:** 46 files of SwiftTerm's core import Foundation, and nine use its regular expressions, locks, threads or timers. A smaller program needs SwiftTerm's core off full Foundation first.
+- **So the size stays.** A file of 23 MB is copied once per version (#62).
+
+**The tests' build.** The static Linux SDK has no testing library, so Swift Testing comes as a package, at the toolchain's release. As a package it does not build against musl as it is, at any release that was looked at (6.3.3, 6.4.0 to 6.4.3, `main`). What it took, all of it in the package and its script:
+
+- **Two headers the SDK does not have**, in `Shims/`: `linux/fs.h`, for one constant, and `execinfo.h`, with a `backtrace` that finds no frames.
+- **Three parts of Swift Testing left out**, by its own switches: exit tests and process spawning, which do not compile under musl, and the interop with XCTest, which needs a library only a toolchain has. An empty library of that name is on the linker's path, because the manifest of 6.4 links it either way.
+- **SwiftPM's own build system** (`--build-system native`): the newer one links a test target as a library to load, which a static program cannot.
+- **A written-out entry point**, `Tests/XCTMain.swift`: the one SwiftPM generates comes with a list of XCTest cases that imports XCTest, which the SDK has not.
+
+What comes out is one static program, `hangar-session-tests`, which finds its tests itself.
+
+**What macOS and Linux do differently is asked in one place**, `Relay/Process/Platform/`. The rest of `Relay/` has no `#if` and names no system's module: it imports Foundation, which brings the C library on both. Each system's answers are in files of their own, each a `nonisolated extension` of `Platform`.
+
+| Asked of `Platform` | macOS | Linux |
+|---|---|---|
+| `read`, `write`, `close`, `bind`, `listen` | The system's calls. They are asked for here because types in `Relay/` have methods of those names | The same |
+| `connect` | The system's call: a local socket takes a connection at once or refuses it | With the socket set not to block for the call: a full queue fails at once with `EAGAIN`, where the call would wait |
+| `accept` | `accept` | `accept4` with `SOCK_CLOEXEC` |
+| `makeStreamSocket` | `socket` | The same with `SOCK_CLOEXEC` |
+| `emptyAddress` | With `sun_len` | Without |
+| `peer(of:)` | `LOCAL_PEERPID` and `getpeereid` | `SO_PEERCRED`, and a look at the connection: at its end with nothing before it, nobody is named |
+| `checkSomethingListens(at:)` | Connects and closes at once | Points a datagram socket at the path, and connects to nothing (below) |
+| `keepWritesFromRaisingSIGPIPE` | `F_SETNOSIGPIPE` on the descriptor | The whole process ignores SIGPIPE |
+| `name(_:asUnused:)` | `renamex_np` with `RENAME_EXCL` | `link`, then `unlink` of the first name: musl 1.2.5 has no `renameat2` |
+| `birth(of:)` | `proc_pidinfo`: the user, and the start in microseconds | `/proc/<pid>/stat`, field 22, counted from behind the name's last bracket: the start in clock ticks. The user from `stat` of `/proc/<pid>` |
+| `spawnSession` | `POSIX_SPAWN_CLOEXEC_DEFAULT` and `addinherit_np` | Every descriptor of `start` marked close-on-exec first (`/proc/self/fd`), but the one the session gets: musl has neither `close_range` nor `addclosefrom_np` |
+| `sessionFolder` | `<user's temporary folder>hangar` | `/tmp/hangar-<uid>` |
+| `userTemporaryFolder` | `confstr(_CS_DARWIN_USER_TEMP_DIR)`, for the app | — |
+| `cleanersTakeSockets`, `holdAgainstCleaners` | No, and nothing to hold | Yes, and a shared `flock` on the folder |
+
+Beside them, without an `#if`: `ProcessBirth`, the user and one number that is only compared, which `SessionProcessMark` keeps; `SessionFolder`; `FolderHold`, which owns the lock's descriptor; and `SessionSocket.folder(of:)`, in place of `NSString`'s, which does not bridge on Linux.
+
+**`DescriptorWatch` says when a descriptor can be read or written**, in place of `FileHandle`'s two handlers, for the transport, the listener and `start`'s wait for `ready`.
+
+- **On macOS it is `FileHandle`**, as before, call for call.
+- **On Linux it is a dispatch source on the descriptor itself**, on the system's queue, with no queue of ours, as `SignalStream` has it. Foundation's `FileHandle` there watches a duplicate of the descriptor, made with `dup`, without close-on-exec (`FileHandle.swift` 142 at `swift-6.4.2-RELEASE`; seen in a toy program, where setting a handler added one descriptor without the flag). A shell started while a handler is set would hold the listening socket and the window's connection.
+- **It is for pipes and sockets.** The system refuses to watch a device such as the null device (`epoll` answers `EPERM`), and Dispatch then never calls. `connect` is the one place that may be handed one, on its standard input: `connect <session> < /dev/null` passed the session's `hello` on and then stayed for good, holding the session's window. `connect` now takes a device on its input as an input that has ended (`SessionProcess.endedIfADevice`), which is what macOS made of the null device before. A terminal is refused earlier, and a regular file is read to its end.
+- **Closing waits for the sources.** A descriptor must not be closed under a source that watches it, so `close()` cancels the sources and the last cancel handler closes. The transport's own flags keep a late call from reading.
+- **A test holds it:** a session runs `/bin/ls` in `/dev/fd`, which lists what it was started with. On Linux that is 0 to 3: the pty, and the folder `ls` reads.
+- **macOS has the same leak, and keeps it for now (#102).** The same test lists 0 to 7 there, where `ls` alone lists 0 to 5. `lsof` of a `cat` in a session shows two of the session's unix sockets, on descriptors 4 and 7: Apple's `FileHandle` watches duplicates too. While a program started in a tab outlives its session, the socket still takes connections that nobody serves, and the app does not read the end of its connection. The test marks it as a known issue on macOS, and fails once it is fixed.
+
+**Signals.** A dispatch signal source sees a signal that is ignored, on Linux as on macOS, but only once it watches, which is a moment after it was made: a signal sent right after `activate()` was dropped, two sent 300 ms later arrived. `SignalStream.of` is `async` now and returns once every source has said that it watches (`setRegistrationHandler`), so a session never says `ready` before it can be told to end. The fallback, one thread with `sigwait`, was not needed.
+
+**Asking whether a session listens.** `start` on a socket in use has to find that out and leave the session alone. macOS is asked by connecting and closing at once (§12.6). On Linux that ended the session that listened, three test runs of four: the session accepted the connection before it was closed, served it as a window, and with no shell and that window gone it was done. A session with a shell would have lost its window instead. So Linux connects a datagram socket to the path: the system answers "wrong kind of socket" when a socket is alive there and "refused" when only its file is left, and no connection is made. Five `start`s in a row on a name in use left the session untouched. The race is the same on macOS in principle, and was not seen there: a connection counts as a window from the moment it is accepted, not from its `hello`.
+
+**Where named sessions are, and what keeps them there.** `/tmp/hangar-<uid>/`, one fixed place whatever the login looks like, as tmux has it, so that the `start` of one login and the `connect` of another agree. `$XDG_RUNTIME_DIR` is not always set for a command through ssh, and belongs to logind.
+
+- **Another user can make the folder first.** A session refuses a folder that is not its user's alone (§12.6), and `connect` refuses a session of another user, with status 77. With the sticky bit on `/tmp` nobody else can remove the folder once it is ours.
+- **The lock is taken again when it is missing.** A folder that could not be opened or locked is said in the log, once, and each later look at the socket tries again. A listener that is let go of without being closed lets go of its hold too (`FolderHold`).
+- **The cleaner.** `systemd-tmpfiles` removes from `/tmp` what was not touched for ten days (`q /tmp 1777 root root 10d` on the playground). Connecting does not touch a socket's times, and the cleaner's check for sockets in use (`/proc/net/unix`) misses ours, which are bound under another name (§12.6). It leaves a folder alone that somebody holds a lock on (`tmpfiles.d(5)`), so each session holds a shared `flock` on its folder for as long as it listens. Seen with a user line that ages a folder after a second: the socket of a running session stayed, a socket bound the same way in a folder without a lock went with its folder, and the stale socket of a session killed with `kill -9` went on the next run. The lock holds where the cleaner meets the folder as a subfolder, which is how the system's line meets it. A line that names the session's folder itself empties it, lock or not. `restoreIfLost` is still there for every other cleaner.
+- **Logout.** With every connection to the playground closed for more than two minutes, `Linger=no`, and `KillUserProcesses` at its default, a session and its bash ran on, and the next window was painted and typed into the same shell. logind kept the login the session was started from, as `closing`, because its scope still had processes, and `/run/user/1000` was the same folder. So lingering is not what keeps a session, and #16's sentence on it does not hold. Where an administrator set `KillUserProcesses=yes`, sessions end at logout as tmux's do: starting a session in a scope of the user's systemd would outlive that, as herdr does (`platform/systemd.rs` 1–4 at `d214843`), and is not built.
+- **A restart** empties `/tmp` and ends the sessions.
+
+**The log** (`HangarSession/SessionLog+Program.swift`, the one `#if` outside `Platform/`). On macOS the system's log, as before. On Linux the system's log too, with `vsyslog` under the name `hangar-session` and the process id: `journalctl -t hangar-session`, which the user may read. The same line goes to standard error when that is a terminal, for `serve` by hand, and not otherwise: `connect`'s standard error travels back through ssh, and is for what went wrong with the command. Dispatch writes to the system's log as well, under the same name: "Failed to set thread priority for worker thread", once for each thread it starts, four lines in ten when this was built. The program tells it to keep quiet (`LIBDISPATCH_LOG=NO`, unless the variable is set).
+
+**The command line.** `<socket>` became `<session>`: the absolute path of a socket, as the app passes it, or a name, which stands for the socket of that name in the sessions' folder (`SessionFolder`).
+
+- **A name** is 1 to 64 of `A–Z a–z 0–9 . _ -`, not starting with a dot: a UUID is one, and none needs quoting in a command through ssh.
+- **`HANGAR_SESSION_FOLDER`** names another folder, by an absolute path: for tests and for trying things out.
+- **The name is made a path when the command line is read**, and everything after that has a path. `start` hands `serve` the path.
+- **On macOS** a name is in the release build's folder. Nothing asks by name there yet.
+- **Status 77 (`EX_NOPERM`)** is new: `connect` to what another user listens on.
+- **Status 75 (`EX_TEMPFAIL`)** has a second meaning: `connect` to a session that is there and does not answer.
+
+**What Linux does differently, and what was done about it.**
+
+- **A peer that closed with something of ours unread** is told as `ECONNRESET`, on the read and on a write, where macOS gives a plain end. The transport takes it as the peer's end, with a notice: what the peer sent before is read first. It happens whenever a window goes while its session prints.
+- **A connection closed before it is accepted** stays in the queue and is handed out, and `SO_PEERCRED` still answers for it. `Platform.peer` looks at the connection as well.
+- **A socket's path** holds 107 bytes, not 103.
+- **A full queue would make `connect` wait** where macOS refuses: with a session stopped by SIGSTOP, nine connections were taken at once and the tenth was not. So Linux connects without blocking, and the tenth fails at once as `SessionSocketError.noAnswer`: `hangar-session connect` then says "the session on … does not answer" and ends with 75, after a millisecond. `start` on such a session says "a session listens there already" at once, as before.
+- **Code on the main actor runs on Dispatch's threads**, which block most signals. A program started with Foundation's `Process` inherits that mask and never takes SIGTERM. The session side starts nothing that way: `start` sets an empty mask for the session, and SwiftTerm resets mask and signals before the shell (`Pty.swift` 113–131). The tests end what they start by closing a pipe, or with SIGKILL.
+- **The emulator's identity** is `SwiftTerm+6d86d9f71f35:`, as on the Mac: a fingerprint can be compared between a Mac window and a Linux session.
+- **glibc is not written for.** The build that ships and is tested is musl's. glibc declares a few constants another way, the kinds of a socket and the resource limits as cases of an enum, and a build against it would need those read differently in `Platform/`.
+
+**The tests.** The session side's tests take two folders whole, `HangarTests/Terminal/Relay/` and `HangarTests/Support/Relay/`, so nothing in either names a type of the app. What moved for that: the shared helpers without an app type, `SessionToolTests` to `HangarTests/Terminal/` (it plays the window with `SessionClient`), and the sandbox's launcher into a file of its own. New on both systems: `SessionProgramTests`, the real program with a window played by hand, by path and by name; `SessionFolderTests`, `SessionProcessMarkTests`, `PlatformTests`. What a test asks a system in its own way is in `SystemByHand`.
+
+- **They run** as `HANGAR_SESSION_TOOL=$PWD/hangar-session ./hangar-session-tests --testing-library swift-testing` on the machine: 483 tests in 38 suites, in parallel, in eleven seconds on two CPUs, every run since the two points below were settled.
+- **They do not assume who adopts a session.** A session is "not the test's child, and leads its own session": in a container the first process is not always what adopts and asks about an orphan, and one that ended and still has its number counts as gone.
+- **Two tests assumed a timing** that held on the Mac: an end that closes right after its peer sent was expected to have received nothing. On Linux the bytes can be there first. They now accept what had arrived by the close.
+- **No timeout needed to change.**
+
+**Seen on the playground**, by hand through ssh, with a script in place of a window (`HangarSessionPackage/Tools/window.py`, which runs `ssh -T playground hangar-session connect <name>`; the cases are X-127 to X-142 in `docs/manual-tests.md`):
+
+- **`start a1`** printed a pid and returned in about 10 ms. The folder was `0700`, the socket `0600`. The session's parent was 1, its session id its own, no terminal. Its descriptors: `/dev/null` three times, the socket, the folder, and Dispatch's own. Nothing of ssh's.
+- **A window** got both `hello`s, started `/bin/bash`, and read `hi` and `/dev/pts/3`. bash held the pty and its own 255, nothing else.
+- **The window left without a word:** the session and bash ran on, and the journal said so. **The next window** was told the same shell, painted (7127 bytes), and the same bash answered.
+- **A second window** while one was connected: the first read `CLOSE` `replaced`, and its `connect` ended with 0.
+- **The socket's file, deleted,** was back 0.2 s after SIGUSR1, and by itself after 19 s.
+- **SIGTERM** with a window connected: `CLOSE` `terminated`, and no session, no bash, no socket.
+- **`kill -9`:** the file stayed, bash was gone, `connect` ended with 69, and `start` listened there again.
+- **Claude Code** in a session's bash, logged out: its first screen came through, with `program_status` `blocked` for `claude-code`. A new window's paint (9560 bytes) showed that screen and carried the status. Two Ctrl-C quit it, and `program_status` came empty.
+- **ssh:** with a terminal, `connect` printed the usage and ended with 64. With the program renamed away: 127.
+- **`connect a1 < /dev/null`** to a session that listens ended at once with 0. The build before the fix passed 123 bytes on and stayed until it was killed. macOS ends at once too.
+- **A session stopped with SIGSTOP and nine connections waiting:** `connect` ended with 75 after a millisecond, and `start` with 69.
+- **Twenty sessions with bash at a prompt:** 30.8 to 36.1 MB resident each, 32.4 MB in the middle. About 12 MB of that is the program's own pages, shared between them: the share of one was 20.9 MB, and the machine's used memory rose by 25 MB a session, bash included. #22's toy measured 28 MB.
+
+**Left for later.**
+
+- **#16:** running `start` and `connect` through ssh from the app, telling 127 and ssh's own failures from 69 and 77, `hangar-session end <name>`, a `version` command, and correcting the sentence on lingering.
+- **#17:** a session with a window does not look at its socket. Over ssh a connection can die silently, and the next `connect` then depends on the file being there.
+- **#102:** the descriptors a shell inherits on macOS.
+- **#17:** a connection counts as a window when it is accepted. Counting it from its `hello`, and asking whether a session listens in Linux's way on both systems, would take the race out of that question on macOS too.
+- **Not built:** a session in a systemd scope of its own; a smaller program; aarch64 run on a real machine.

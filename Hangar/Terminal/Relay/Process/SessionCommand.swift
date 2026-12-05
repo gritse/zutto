@@ -6,13 +6,21 @@
 /// What `hangar-session` is asked to do, as its command line says it.
 ///
 /// ```
-/// hangar-session start <socket>
-/// hangar-session serve <socket>
-/// hangar-session connect <socket>
+/// hangar-session start <session>
+/// hangar-session serve <session>
+/// hangar-session connect <session>
 /// ```
 ///
-/// A socket is named by its absolute path: a session changes to the root folder, and a
-/// path that depends on where the program was started would name another file there.
+/// A session is asked for by the absolute path of its socket, or by a name, which
+/// stands for the socket of that name in the folder of the user's sessions
+/// (`SessionFolder`). The app asks by path, because it keeps a folder for each of its
+/// builds. A name is for whoever cannot know the path: the app on another machine,
+/// through `ssh`. A path that is not absolute is neither: a session changes to the
+/// root folder, and a path that depends on where the program was started would name
+/// another file there.
+///
+/// The name is made a path when the command line is read, and everything after that
+/// has a path.
 nonisolated enum SessionCommand: Equatable, Sendable {
     /// Start a session that listens on the socket, cut loose from whoever asks, and
     /// return once it listens. This is what the app runs, and what a remote host is
@@ -33,9 +41,15 @@ nonisolated enum SessionCommand: Equatable, Sendable {
 
     /// What the program prints when it is started any other way.
     static let usage = """
-        usage: hangar-session start <socket>
-               hangar-session serve <socket>
-               hangar-session connect <socket>
+        usage: hangar-session start <session>
+               hangar-session serve <session>
+               hangar-session connect <session>
+
+        <session> is the absolute path of the session's socket, or a name: at most
+        \(SessionFolder.maxNameLength) letters, digits, ".", "_" and "-", with no dot at the start. A name stands
+        for the socket of that name in
+          \(SessionFolder.usual)
+        or in the folder that \(SessionFolder.variable) names by its absolute path.
 
         """
 
@@ -44,21 +58,23 @@ nonisolated enum SessionCommand: Equatable, Sendable {
 
     /// Reads a command line.
     ///
-    /// - Parameter arguments: The command line, with the program's own name first.
+    /// - Parameters:
+    ///   - arguments: The command line, with the program's own name first.
+    ///   - folder: The folder a session that is asked for by name has its socket in,
+    ///     or `nil` when there is none to look in: no name is read then.
     /// - Returns: `nil` for anything that is not one of the commands, also for a
-    ///   socket whose path is not absolute.
-    init?(arguments: [String]) {
+    ///   session that is asked for by neither an absolute path nor a name.
+    init?(arguments: [String], folder: String? = SessionFolder.current()) {
         let words = Array(arguments.dropFirst())
 
         guard let command = words.first else {
             return nil
         }
 
-        guard words.count >= 2, words[1].hasPrefix("/") else {
+        guard words.count >= 2, let socket = Self.socket(of: words[1], in: folder) else {
             return nil
         }
 
-        let socket = words[1]
         let options = Array(words.dropFirst(2))
 
         switch (command, options.count) {
@@ -81,6 +97,20 @@ nonisolated enum SessionCommand: Equatable, Sendable {
         default:
             return nil
         }
+    }
+
+    /// The path of the socket of a session as it is asked for: the path itself, or
+    /// for a name the socket of that name in the folder.
+    private static func socket(of session: String, in folder: String?) -> String? {
+        if session.hasPrefix("/") {
+            return session
+        }
+
+        guard let folder, SessionFolder.isName(session) else {
+            return nil
+        }
+
+        return SessionFolder.socket(named: session, in: folder)
     }
 
     /// The socket the command is about.

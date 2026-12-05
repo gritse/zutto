@@ -3,7 +3,7 @@
 //  Hangar
 //
 
-import Darwin
+import Foundation
 
 // `hangar-session serve`: becoming a session. The process is made its own, its socket
 // is bound, whoever started it is told that it listens, and then it serves
@@ -45,7 +45,7 @@ extension SessionProcess {
         // Watched from before the session says that it listens: whoever started it
         // may tell it to end the moment it has, and a signal that arrives while
         // nobody watches is one that was ignored.
-        let signals = SignalStream.of([SIGTERM, SIGUSR1])
+        let signals = await SignalStream.of([SIGTERM, SIGUSR1])
 
         let listener: SessionListener
 
