@@ -20,7 +20,8 @@
 ///   started for the same path findable.
 /// - **When a process started**, which tells it from a later one of the same number.
 /// - **Starting a session's process** that inherits nothing from this one.
-/// - **Where things are:** the user's temporary folder on macOS.
+/// - **Where things are:** the folder of the sessions that are asked for by name, and
+///   the user's temporary folder on macOS.
 ///
 /// Beside it, `DescriptorWatch` says when a descriptor can be read or written, in a
 /// form for each system.

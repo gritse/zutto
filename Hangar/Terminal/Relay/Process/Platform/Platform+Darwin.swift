@@ -6,6 +6,7 @@
 #if canImport(Darwin)
 
 import Darwin
+import Foundation
 
 // What `Platform` answers on macOS. How a session's process is started there is in
 // `Platform+DarwinSpawning.swift`.
@@ -138,6 +139,16 @@ extension Platform {
 
         return String(cString: buffer)
     }
+
+    /// Where the sockets of sessions that are asked for by name are: the folder a
+    /// release build of the app keeps its sessions in, inside the user's temporary
+    /// folder, which is this user's alone. Nothing runs a session by name on a Mac
+    /// yet: this is for a Mac that is the remote machine.
+    static var sessionFolder: String {
+        (userTemporaryFolder ?? NSTemporaryDirectory()) + sessionFolderName
+    }
+
+    private static let sessionFolderName = "hangar"
 }
 
 #endif

@@ -36,6 +36,12 @@ struct SessionSocketsTests {
         #expect(SessionSockets().base == folder)
     }
 
+    /// A session that is asked for by name on a Mac is where a release build keeps
+    /// its sessions: the session side says where, and the two must not drift apart.
+    @Test func folderOfNamedSessionsIsTheReleaseBuilds() {
+        #expect(SessionSockets().base + SessionBuild.release.folder == SessionFolder.usual)
+    }
+
     /// With the temporary folder a user has on this Mac, the path of a socket fits
     /// an address, for every build: also for the one with the longest folder name.
     @Test(arguments: SessionBuild.allCases)
