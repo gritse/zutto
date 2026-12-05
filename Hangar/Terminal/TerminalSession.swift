@@ -220,6 +220,32 @@ final class TerminalSession {
         }
     }
 
+    /// Lets go of the session without ending its shell, and releases the terminal.
+    /// Nothing is reported from then on. The shell runs on where it is: this is for
+    /// a tab whose connection is given up, to be made again later.
+    ///
+    /// A tab whose view runs its shell has nothing to let go of but the shell, and
+    /// is ended.
+    func letGo() {
+        guard let relayed else {
+            end()
+
+            return
+        }
+
+        hasEnded = true
+
+        relayed.stopReporting()
+        firstPrompt.cancel()
+        afterReturn.cancel(tab)
+
+        relayed.letGo()
+
+        if let terminal {
+            letGo(of: terminal)
+        }
+    }
+
     /// Hands the session to the tab's new id, after the tab moved to another workspace.
     /// What it reports from now on carries the new id, and a report of a command that
     /// was entered just before, which waits under the old one, waits under the new one.

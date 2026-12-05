@@ -215,4 +215,9 @@ final class RelayedShell: TabShell {
         session.terminate()
         session.close()
     }
+
+    /// The window lets go of the session, and the shell runs on.
+    func letGo() {
+        session.close()
+    }
 }

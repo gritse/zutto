@@ -11,7 +11,7 @@ import Darwin
 /// The descriptors are whoever's takes them: a client speaks the session protocol
 /// over a transport made of the two, which owns and closes them. A test may
 /// read and write them by hand, to see what the process does when nobody reads.
-struct SessionChild {
+nonisolated struct SessionChild: Sendable {
     /// Where what the process writes to its standard output is read.
     let reading: Int32
 

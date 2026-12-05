@@ -58,10 +58,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// What runs the terminals behind the tabs. A session of a tab outlives the app:
     /// a launch that hosts the unit tests reads the person's own settings, and with
     /// sessions turned on there it would leave one behind at every test run. So that
-    /// launch starts none.
+    /// launch starts none, and runs no `ssh` either.
     private static func makeSessions() -> TerminalSessions {
         guard !ProcessInfo.processInfo.isRunningTests else {
-            return TerminalSessions(launcher: FakeSessionLauncher())
+            return TerminalSessions(launcher: FakeSessionLauncher(), remote: FakeRemoteSessionLauncher())
         }
 
         return TerminalSessions()

@@ -12,6 +12,10 @@ import os
 /// here for it, and found again here after a launch. There is nothing else for such a
 /// tab to run in: when no session can be started, the tab opens all the same and says
 /// so.
+///
+/// A session is on this Mac or on another machine, which whoever asks says with the
+/// machine. That decides which of two launchers starts and finds it. Everything after
+/// that is the same: the tab is handed a session side, and speaks the protocol to it.
 final class TerminalSessions: TerminalSessionManaging {
     private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Terminal")
 
@@ -19,21 +23,32 @@ final class TerminalSessions: TerminalSessionManaging {
 
     private var sessions: [WorkspaceTab.ID: TerminalSession] = [:]
 
-    /// Starts the session of a tab on the relay, and finds it again.
+    /// Starts the session of a tab on the relay on this Mac, and finds it again.
     private let launcher: any SessionLaunching
 
-    /// - Parameter launcher: What starts the session of a tab on the relay. Without
-    ///   one, each gets a session that `hangar-session` starts.
-    init(launcher: any SessionLaunching = SessionProcessLauncher()) {
+    /// Starts the session of a tab on another machine, and finds it again.
+    private let remote: any RemoteSessionLaunching
+
+    /// - Parameters:
+    ///   - launcher: What starts the session of a tab on the relay. Without one,
+    ///     each gets a session that `hangar-session` starts.
+    ///   - remote: What starts the session of a tab on another machine. Without
+    ///     one, the system's `ssh` runs `hangar-session` there.
+    init(
+        launcher: any SessionLaunching = SessionProcessLauncher(),
+        remote: any RemoteSessionLaunching = RemoteSessionLauncher()
+    ) {
         self.launcher = launcher
+        self.remote = remote
     }
 
-    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?) {
+    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?, on machine: RemoteMachine?) {
         guard sessions[tab] == nil else {
             return
         }
 
-        guard shell == .relayed else {
+        // A tab on another machine has nothing else to run in than a session there.
+        guard shell == .relayed || machine != nil else {
             let session = TerminalSession(tab: tab, config: config)
 
             keep(session, for: tab)
@@ -47,7 +62,7 @@ final class TerminalSessions: TerminalSessionManaging {
 
         logger.notice("The shell of \(name, privacy: .public) runs in a session of its own")
 
-        let launched = launcher.launch(for: tab)
+        let launched = machine.map { remote.launch(for: tab, on: $0) } ?? launcher.launch(for: tab)
         let session = TerminalSession(tab: tab, config: config, session: launched.session)
 
         keep(session, for: tab)
@@ -60,12 +75,13 @@ final class TerminalSessions: TerminalSessionManaging {
         session.start(in: directory)
     }
 
-    func rejoin(_ tab: WorkspaceTab.ID, session id: SessionID, config: Config) {
+    func rejoin(_ tab: WorkspaceTab.ID, session id: SessionID, config: Config, on machine: RemoteMachine?) {
         guard sessions[tab] == nil else {
             return
         }
 
-        let session = TerminalSession(tab: tab, config: config, rejoining: launcher.rejoin(id, for: tab))
+        let found = machine.map { remote.rejoin(id, for: tab, on: $0) } ?? launcher.rejoin(id, for: tab)
+        let session = TerminalSession(tab: tab, config: config, rejoining: found)
 
         keep(session, for: tab)
 
@@ -87,8 +103,26 @@ final class TerminalSessions: TerminalSessionManaging {
         sessions.removeValue(forKey: tab)?.end()
     }
 
-    func endNow(_ tab: WorkspaceTab.ID, session: SessionID) {
-        launcher.end(session)
+    func endNow(_ tab: WorkspaceTab.ID, session: SessionID, on machine: RemoteMachine?) {
+        guard let machine else {
+            launcher.end(session)
+
+            return
+        }
+
+        remote.end(session, on: machine)
+    }
+
+    func letGo(_ tab: WorkspaceTab.ID) {
+        sessions.removeValue(forKey: tab)?.letGo()
+    }
+
+    func disconnect(from machine: RemoteMachine) {
+        remote.disconnect(from: machine)
+    }
+
+    func loginCommand(for machine: RemoteMachine) -> String {
+        remote.loginCommand(for: machine)
     }
 
     func move(_ tab: WorkspaceTab.ID, to newTab: WorkspaceTab.ID) {

@@ -8,10 +8,13 @@
 final class FakeTerminalSessions: TerminalSessionManaging {
     /// One thing the fake was asked to do.
     enum Call: Equatable {
-        case start(WorkspaceTab.ID, shell: TabShellKind, directory: String?)
-        case rejoin(WorkspaceTab.ID, session: SessionID)
+        case start(WorkspaceTab.ID, shell: TabShellKind, directory: String?, on: RemoteMachine? = nil)
+        case rejoin(WorkspaceTab.ID, session: SessionID, on: RemoteMachine? = nil)
         case end(WorkspaceTab.ID)
-        case endNow(WorkspaceTab.ID, session: SessionID)
+        case endNow(WorkspaceTab.ID, session: SessionID, on: RemoteMachine? = nil)
+        case letGo(WorkspaceTab.ID)
+        case disconnect(RemoteMachine)
+        case loginCommand(RemoteMachine)
         case move(WorkspaceTab.ID, to: WorkspaceTab.ID)
         case reattach(WorkspaceTab.ID)
         case detach(WorkspaceTab.ID)
@@ -47,20 +50,36 @@ final class FakeTerminalSessions: TerminalSessionManaging {
     /// has no selection.
     var selections: [WorkspaceTab.ID: String] = [:]
 
-    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?) {
-        calls.append(.start(tab, shell: shell, directory: directory))
+    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?, on machine: RemoteMachine?) {
+        calls.append(.start(tab, shell: shell, directory: directory, on: machine))
     }
 
-    func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config) {
-        calls.append(.rejoin(tab, session: session))
+    func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config, on machine: RemoteMachine?) {
+        calls.append(.rejoin(tab, session: session, on: machine))
     }
 
     func end(_ tab: WorkspaceTab.ID) {
         calls.append(.end(tab))
     }
 
-    func endNow(_ tab: WorkspaceTab.ID, session: SessionID) {
-        calls.append(.endNow(tab, session: session))
+    func endNow(_ tab: WorkspaceTab.ID, session: SessionID, on machine: RemoteMachine?) {
+        calls.append(.endNow(tab, session: session, on: machine))
+    }
+
+    func letGo(_ tab: WorkspaceTab.ID) {
+        calls.append(.letGo(tab))
+    }
+
+    func disconnect(from machine: RemoteMachine) {
+        calls.append(.disconnect(machine))
+    }
+
+    /// The line the fake hands out names the machine, so that a test sees which
+    /// machine's line was entered.
+    func loginCommand(for machine: RemoteMachine) -> String {
+        calls.append(.loginCommand(machine))
+
+        return "ssh -- '\(machine.name)'"
     }
 
     /// Records the move, and hands what the tab's shell pretends to its new id. As with

@@ -16,12 +16,13 @@ import Testing
 @MainActor
 struct TerminalSessionsTests {
     private let launcher = FakeSessionLauncher()
+    private let remote = FakeRemoteSessionLauncher()
     private let sessions: TerminalSessions
 
     private let tab = tabID(1, 1)
 
     init() {
-        sessions = TerminalSessions(launcher: launcher)
+        sessions = TerminalSessions(launcher: launcher, remote: remote)
     }
 
     /// Everything a view shows, with no break between its lines: a line that is
@@ -238,6 +239,105 @@ struct TerminalSessionsTests {
         #expect(launcher.calls == [.launch(tab), .end(id)])
         #expect(session.calls.count == told)
         #expect(sessions.terminal(for: tab) != nil)
+    }
+
+    // MARK: A tab on another machine
+
+    private static let playground = RemoteMachine.sample(name: "Playground")
+
+    /// A tab on another machine gets its session there, whichever way the state
+    /// says its shell runs: there is nothing else for it to run in. Its shell is
+    /// chosen on that machine, and nothing on this Mac is started for it.
+    @Test(arguments: [TabShellKind.relayed, .direct])
+    func tabOnAnotherMachineGetsItsSessionThere(kind: TabShellKind) throws {
+        let reported = Reported()
+
+        report(into: reported)
+        sessions.start(tab, shell: kind, config: Config(), directory: "/Users/me", on: Self.playground)
+
+        let session = try #require(remote.sessions[tab])
+        let id = try #require(remote.started[tab])
+
+        guard case .start(let start) = try #require(session.calls.last) else {
+            Issue.record("The session was to be told to start the shell, but was told \(session.calls)")
+            return
+        }
+
+        #expect(remote.calls == [.launch(tab, on: Self.playground)])
+        #expect(launcher.calls.isEmpty)
+        #expect(reported.events.map(\.event) == [.sessionStarted(id)])
+        #expect(sessions.terminal(for: tab) is RelayedTerminalView)
+        #expect(start.executable == nil)
+        #expect(start.directory == nil)
+        #expect(start.terminalEnvironment?.contains("TERM=xterm-256color") == true)
+    }
+
+    @Test func tabOnAnotherMachineFindsItsSessionThere() throws {
+        sessions.rejoin(tab, session: Self.saved, config: Config(), on: Self.playground)
+
+        #expect(remote.calls == [.rejoin(Self.saved, tab, on: Self.playground)])
+        #expect(launcher.calls.isEmpty)
+        #expect(try #require(remote.sessions[tab]).calls.last == .attach)
+    }
+
+    @Test func sessionOnAnotherMachineIsEndedThere() {
+        sessions.endNow(tab, session: Self.saved, on: Self.playground)
+
+        #expect(remote.calls == [.end(Self.saved, on: Self.playground)])
+        #expect(launcher.calls.isEmpty)
+    }
+
+    /// A machine that is not reached loses the tab's session as one that could not
+    /// be started, and the tab reports it: nothing is started on this Mac instead.
+    @Test func tabOnAMachineThatIsNotReachedOpensAndSaysSo() async throws {
+        let reported = Reported()
+
+        remote.unreached = [Self.playground.id]
+        report(into: reported)
+        sessions.start(tab, shell: .relayed, config: Config(), directory: nil, on: Self.playground)
+
+        let loss = SessionLoss.couldNotStart(FakeRemoteSessionLauncher.notReached)
+
+        await waitUntil { reported.events.contains { $0.event == .sessionLost(loss) } }
+
+        #expect(reported.events.contains { $0.event == .sessionLost(loss) })
+        #expect(launcher.calls.isEmpty)
+        #expect(sessions.terminal(for: tab) != nil)
+    }
+
+    /// Letting go of a tab's session leaves its shell running: the session side is
+    /// told that the window lets go, and nothing ends. The tab has no terminal
+    /// until it is connected again.
+    @Test func lettingGoOfATabsSessionClosesItsConnectionAndEndsNothing() throws {
+        sessions.start(tab, shell: .relayed, config: Config(), directory: nil, on: Self.playground)
+
+        let session = try #require(remote.sessions[tab])
+
+        sessions.letGo(tab)
+
+        #expect(session.calls.last == .close)
+        #expect(!session.calls.contains(.terminate))
+        #expect(sessions.terminal(for: tab) == nil)
+        #expect(remote.calls == [.launch(tab, on: Self.playground)])
+
+        // The tab can be connected again under the same id.
+        sessions.rejoin(tab, session: Self.saved, config: Config(), on: Self.playground)
+
+        #expect(remote.calls == [.launch(tab, on: Self.playground), .rejoin(Self.saved, tab, on: Self.playground)])
+    }
+
+    @Test func lettingGoOfATabWithoutASessionDoesNothing() {
+        sessions.letGo(tab)
+
+        #expect(remote.calls.isEmpty)
+        #expect(launcher.calls.isEmpty)
+    }
+
+    @Test func connectionToAMachineIsEndedAndItsLoginLineHandedOutByWhatReachesIt() {
+        sessions.disconnect(from: Self.playground)
+
+        #expect(sessions.loginCommand(for: Self.playground) == "ssh -- 'Playground'")
+        #expect(remote.calls == [.disconnect(Self.playground), .loginCommand(Self.playground)])
     }
 
     /// Closing a tab ends its shell through its session, and asks nothing more of

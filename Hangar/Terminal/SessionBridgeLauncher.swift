@@ -34,10 +34,21 @@ final class SessionBridgeLauncher {
     /// The program to start, or `nil` when it is not there.
     private let executable: URL?
 
-    /// - Parameter executable: The program to start. Without one, the
-    ///   `hangar-session` that comes inside the app, beside the app's own program.
-    init(executable: URL? = Bundle.main.url(forAuxiliaryExecutable: "hangar-session")) {
+    /// Variables the program is started with beside the app's own.
+    private let environment: [String: String]
+
+    /// - Parameters:
+    ///   - executable: The program to start. Without one, the `hangar-session` that
+    ///     comes inside the app, beside the app's own program.
+    ///   - environment: Variables the program is started with beside the app's own,
+    ///     less what is about the app's own run. A test names the folder of its
+    ///     sessions this way.
+    init(
+        executable: URL? = Bundle.main.url(forAuxiliaryExecutable: "hangar-session"),
+        environment: [String: String] = [:]
+    ) {
         self.executable = executable
+        self.environment = environment
     }
 
     /// The app's end of the connection through a program that was started, made of
@@ -82,6 +93,7 @@ final class SessionBridgeLauncher {
         process.executableURL = executable
         process.arguments = arguments
         process.environment = ShellEnvironment.ofASessionProgram(from: ProcessInfo.processInfo.environment)
+            .merging(environment) { _, named in named }
         process.standardInput = FileHandle(fileDescriptor: pipes.childInput, closeOnDealloc: false)
         process.standardOutput = FileHandle(fileDescriptor: pipes.childOutput, closeOnDealloc: false)
         process.standardError = complaints.handle

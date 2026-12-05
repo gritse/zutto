@@ -1,0 +1,116 @@
+//
+//  SSHCommandLineTests.swift
+//  HangarTests
+//
+
+import Foundation
+import Testing
+@testable import Hangar
+
+/// The argument lists `ssh` is started with, word for word: they are what reaches the
+/// system, with no shell in between, and what a person's ssh setup is read against.
+struct SSHCommandLineTests {
+    private static let session = SessionID(build: .debug, uuid: UUID(uuidString: "8F3A1C02-77E4-4B19-9C55-0D2E6A7B8C91")!)
+    private static let name = "hangar-debug-8F3A1C02-77E4-4B19-9C55-0D2E6A7B8C91"
+    private static let path = SSHControlPath(folder: "/var/folders/x3/abc/T/hangar-ssh", name: "0123456789abcdef")
+    private static let socket = "/var/folders/x3/abc/T/hangar-ssh/0123456789abcdef"
+
+    private func commands(to destination: String = "playground", at path: SSHControlPath = SSHCommandLineTests.path) throws -> SSHCommandLine {
+        SSHCommandLine(controlPath: path, destination: try RemoteDestination(destination))
+    }
+
+    private static let common = [
+        "-S", socket,
+        "-o", "BatchMode=yes",
+        "-o", "ConnectTimeout=10",
+        "-o", "ClearAllForwardings=yes",
+        "-o", "RemoteCommand=none",
+        "-T", "-a", "-x",
+        "-e", "none",
+    ]
+
+    @Test func openMakesTheSharedConnectionAndRunsNothing() throws {
+        #expect(try commands().open == Self.common + [
+            "-o", "ControlMaster=auto", "-o", "ControlPersist=600", "--", "playground", "true",
+        ])
+    }
+
+    @Test func commandsOfTheSessionProgramRideTheSharedConnectionAndNeverMakeIt() throws {
+        let riding = Self.common + ["-o", "ControlMaster=no", "--", "playground", "hangar-session"]
+
+        #expect(try commands().start(Self.session) == riding + ["start", Self.name])
+        #expect(try commands().connect(Self.session) == riding + ["connect", Self.name])
+        #expect(try commands().end(Self.session) == riding + ["end", Self.name])
+    }
+
+    @Test func closeEndsTheSharedConnection() throws {
+        #expect(try commands().close == ["-S", Self.socket, "-O", "exit", "--", "playground"])
+    }
+
+    /// Whatever passed the check as a destination is one argument, behind `--`,
+    /// where `ssh` reads no option: no shell reads it, so nothing in it is a command.
+    @Test(arguments: ["x;reboot", "$(reboot)", "claude@192.168.34.6", "ssh://me@attic:2222", "a'b", "host%h"])
+    func destinationIsOneArgumentBehindTheEndOfTheOptions(destination: String) throws {
+        let commands = try commands(to: destination)
+
+        for arguments in [commands.open, commands.close, commands.start(Self.session), commands.connect(Self.session), commands.end(Self.session)] {
+            let separator = try #require(arguments.firstIndex(of: "--"))
+
+            #expect(arguments[separator + 1] == destination)
+            #expect(arguments.count { $0 == destination } == 1)
+            #expect(!arguments[..<separator].contains { $0.contains(destination) })
+        }
+    }
+
+    /// No command that runs in the background may ask the person anything, and each
+    /// names the socket of the shared connection.
+    @Test func everyCommandThatRunsUnseenIsInBatchModeOnTheSharedConnection() throws {
+        let commands = try commands()
+
+        for arguments in [commands.open, commands.start(Self.session), commands.connect(Self.session), commands.end(Self.session)] {
+            #expect(arguments.starts(with: ["-S", Self.socket, "-o", "BatchMode=yes"]))
+        }
+    }
+
+    /// A session's name is what the machine's shell reads, and has nothing in it
+    /// that a shell would take for anything but a word.
+    @Test func sessionsNameOnAnotherMachineIsItsBuildAndItsIDAndNeedsNoQuoting() {
+        #expect(Self.session.remoteName == Self.name)
+        #expect(SessionFolder.isName(Self.session.remoteName))
+        #expect(SessionID(build: .release, uuid: Self.session.uuid).remoteName == "hangar-8F3A1C02-77E4-4B19-9C55-0D2E6A7B8C91")
+        #expect(SessionBuild.allCases.allSatisfy { SessionFolder.isName(SessionID(build: $0, uuid: UUID()).remoteName) })
+    }
+
+    // MARK: The line a person enters
+
+    /// The line is read by a shell, so the path and the destination are quoted. It
+    /// is not in batch mode: `ssh` asks the person there.
+    @Test func loginLineMakesTheSharedConnectionWithThePathAndTheDestinationQuoted() throws {
+        #expect(try commands().login
+            == "/usr/bin/ssh -S '/var/folders/x3/abc/T/hangar-ssh/0123456789abcdef' -o ControlMaster=auto -o ControlPersist=600 "
+            + "-o ClearAllForwardings=yes -o RemoteCommand=none -a -x -- 'playground' true")
+        #expect(try !commands().login.contains("BatchMode"))
+    }
+
+    @Test(arguments: [
+        ("x;reboot", "'x;reboot'"),
+        ("$(reboot)", "'$(reboot)'"),
+        ("a'b", #"'a'\''b'"#),
+        ("`id`", "'`id`'"),
+    ])
+    func destinationInTheLoginLineIsOneWordToAShell(destination: String, quoted: String) throws {
+        #expect(try commands(to: destination).login.hasSuffix("-- \(quoted) true"))
+    }
+
+    @Test func pathWithAQuoteOrAPercentSignInItIsStillOneWordAndReadAsWritten() throws {
+        let odd = SSHControlPath(folder: "/tmp/it's 100%", name: "0123456789abcdef")
+
+        #expect(try commands(at: odd).login.contains(#"-S '/tmp/it'\''s 100%%/0123456789abcdef' -o"#))
+        #expect(try commands(at: odd).open.starts(with: ["-S", "/tmp/it's 100%%/0123456789abcdef"]))
+    }
+
+    @Test(arguments: [("plain", "'plain'"), ("", "''"), ("two words", "'two words'"), ("'", #"''\'''"#)])
+    func textIsQuotedForAShell(text: String, quoted: String) {
+        #expect(text.shellQuoted == quoted)
+    }
+}

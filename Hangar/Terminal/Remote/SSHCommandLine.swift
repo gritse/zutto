@@ -1,0 +1,127 @@
+//
+//  SSHCommandLine.swift
+//  Hangar
+//
+
+import Foundation
+
+/// Every argument list `ssh` is started with for a machine, made in one place. This is
+/// what reads a `RemoteDestination`'s text for `ssh`: a destination passed the check
+/// that keeps an option out, and it stands behind `--` here, where `ssh` reads no
+/// option any more.
+///
+/// ```
+/// common:   -S P -o BatchMode=yes -o ConnectTimeout=10 -o ClearAllForwardings=yes
+///           -o RemoteCommand=none -T -a -x -e none
+/// open:     common -o ControlMaster=auto -o ControlPersist=600 -- <destination> true
+/// start:    common -o ControlMaster=no -- <destination> hangar-session start <name>
+/// connect:  common -o ControlMaster=no -- <destination> hangar-session connect <name>
+/// end:      common -o ControlMaster=no -- <destination> hangar-session end <name>
+/// close:    -S P -O exit -- <destination>
+/// ```
+///
+/// - **One connection per machine.** Only `open` makes it (`ControlMaster=auto`), and
+///   it stays for ten minutes after its last use (`ControlPersist`), so that a launch
+///   soon after a quit asks the person nothing again. The others ride it, and fall
+///   back to a connection of their own when it is not there.
+/// - **Nothing is ever asked** of the person by these (`BatchMode=yes`): a password,
+///   a passphrase or a new host key makes `ssh` fail, and the person answers it in
+///   a terminal, with the line `login` gives.
+/// - **Nothing of the person's setup that would get in the way:** no command of
+///   theirs in place of ours (`RemoteCommand=none`), no forwardings bound a second
+///   time, no agent or X11 forwarded, no terminal, and no escape character, which
+///   would be read out of the protocol's bytes.
+/// - **Host keys** are checked as the person has `ssh` check them: nothing here
+///   touches that.
+///
+/// What runs on the machine is `hangar-session`, by name, with a session's name. `ssh`
+/// hands those words to the machine's shell as one line. A session's name is letters,
+/// digits and dashes (`SessionID.remoteName`), so nothing in that line needs quoting.
+nonisolated struct SSHCommandLine: Equatable, Sendable {
+    /// Where the socket of the shared connection is.
+    let controlPath: SSHControlPath
+
+    /// Where `ssh` connects.
+    let destination: RemoteDestination
+
+    /// The program that is run on the machine, found there on the `PATH` a command
+    /// run through `ssh` sees. Hangar installs nothing.
+    static let tool = "hangar-session"
+
+    /// How many seconds `ssh` has to reach the machine.
+    static let connectTimeout = 10
+
+    /// How many seconds the shared connection stays after its last use.
+    static let persistence = 600
+
+    /// - Parameter machine: The machine the commands are for.
+    init(for machine: RemoteMachine) {
+        self.init(controlPath: SSHControlPath(for: machine), destination: machine.destination)
+    }
+
+    init(controlPath: SSHControlPath, destination: RemoteDestination) {
+        self.controlPath = controlPath
+        self.destination = destination
+    }
+
+    /// What every command that may not ask the person anything starts with.
+    private var common: [String] {
+        [
+            "-S", controlPath.argument,
+            "-o", "BatchMode=yes",
+            "-o", "ConnectTimeout=\(Self.connectTimeout)",
+            "-o", "ClearAllForwardings=yes",
+            "-o", "RemoteCommand=none",
+            "-T", "-a", "-x",
+            "-e", "none",
+        ]
+    }
+
+    /// Makes the shared connection, or finds it there, and runs nothing but `true`.
+    var open: [String] {
+        common + ["-o", "ControlMaster=auto", "-o", "ControlPersist=\(Self.persistence)", "--", destination.text, "true"]
+    }
+
+    /// Ends the shared connection, and with it every command that rides it.
+    var close: [String] {
+        ["-S", controlPath.argument, "-O", "exit", "--", destination.text]
+    }
+
+    func start(_ session: SessionID) -> [String] {
+        running("start", session)
+    }
+
+    func connect(_ session: SessionID) -> [String] {
+        running("connect", session)
+    }
+
+    func end(_ session: SessionID) -> [String] {
+        running("end", session)
+    }
+
+    private func running(_ command: String, _ session: SessionID) -> [String] {
+        common + ["-o", "ControlMaster=no", "--", destination.text, Self.tool, command, session.remoteName]
+    }
+
+    /// The line a person enters in a terminal to log in to the machine: `ssh` may
+    /// ask them there for a password, a passphrase or about the machine's key, and
+    /// leaves the shared connection behind for the tabs.
+    ///
+    /// It is typed into a shell, which no other line here is: the path and the
+    /// destination are quoted for it.
+    var login: String {
+        let words = [
+            "/usr/bin/ssh",
+            "-S", controlPath.argument.shellQuoted,
+            "-o", "ControlMaster=auto",
+            "-o", "ControlPersist=\(Self.persistence)",
+            "-o", "ClearAllForwardings=yes",
+            "-o", "RemoteCommand=none",
+            "-a", "-x",
+            "--", destination.text.shellQuoted,
+            "true",
+        ]
+
+        return words.joined(separator: " ")
+    }
+}
