@@ -69,8 +69,10 @@ final class SessionClient: ShellRelaying {
     ///   - requiredFeatures: What the session has to name in its `hello`: what this
     ///     window is about to ask of it that an older session cannot do, as choosing
     ///     its shell itself.
-    ///   - isOnThisMac: Whether the session runs on this Mac.
-    init(hello: WireHello = .current, requiring requiredFeatures: [String] = [], isOnThisMac: Bool = true) {
+    ///   - isOnThisMac: Whether the session runs on this Mac. Whoever makes the
+    ///     client says so: only for a session here is this Mac's system asked about
+    ///     the shell's processes.
+    init(hello: WireHello = .current, requiring requiredFeatures: [String] = [], isOnThisMac: Bool) {
         (outputs, continuation) = AsyncStream.makeStream(of: RelayOutput.self)
 
         self.hello = hello
@@ -86,8 +88,9 @@ final class SessionClient: ShellRelaying {
     /// - Parameters:
     ///   - transport: This end of the connection to the session.
     ///   - hello: What this side says of itself.
-    convenience init(transport: any WireTransport, hello: WireHello = .current) {
-        self.init(hello: hello)
+    ///   - isOnThisMac: Whether the session runs on this Mac.
+    convenience init(transport: any WireTransport, hello: WireHello = .current, isOnThisMac: Bool) {
+        self.init(hello: hello, isOnThisMac: isOnThisMac)
 
         connect(transport)
     }

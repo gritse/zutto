@@ -94,7 +94,7 @@ final class SessionProcessLauncher: SessionLaunching {
 
     func launch(for tab: WorkspaceTab.ID) -> LaunchedSession {
         let id = SessionID(build: build, uuid: UUID())
-        let client = SessionClient()
+        let client = SessionClient(isOnThisMac: true)
         let name = String(describing: tab)
 
         forgetClosedSessions()
@@ -137,7 +137,7 @@ final class SessionProcessLauncher: SessionLaunching {
     }
 
     func rejoin(_ session: SessionID, for tab: WorkspaceTab.ID) -> any ShellRelaying {
-        let client = SessionClient()
+        let client = SessionClient(isOnThisMac: true)
         let name = String(describing: tab)
         let path = sockets.path(of: session)
 
