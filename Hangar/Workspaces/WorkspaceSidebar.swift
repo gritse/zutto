@@ -49,6 +49,12 @@ struct WorkspaceSidebar: View {
                             store.send(.machine(section.id, action))
                         }
                     }
+                    // Shown on the header while the pointer is over the group. It does
+                    // nothing yet: it is here to see how the header takes it.
+                    .sectionActions {
+                        Button("New Workspace", systemImage: "plus.circle") {}
+                            .imageScale(.large)
+                    }
                 }
             } else if let everything = store.sidebarSections.first {
                 rows(of: everything)
@@ -92,10 +98,8 @@ struct WorkspaceSidebar: View {
         .safeAreaBar(edge: .bottom, alignment: .leading) {
             SidebarBottomBar(
                 showsNewWorkspaceButton: !store.config.showsToolbar,
-                machines: store.machinesOffered,
                 notice: store.remotesNotice,
-                add: { store.send(.addWorkspace) },
-                addOn: { store.send(.machine(.machine($0), .newWorkspace)) }
+                add: { store.send(.addWorkspace) }
             )
         }
     }

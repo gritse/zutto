@@ -29,6 +29,11 @@ struct MachineHeader: View {
         }
         // The whole width of the header takes the right-click, not only its text.
         .frame(maxWidth: .infinity, alignment: .leading)
+        // A little more room between the name and the group's first workspace than
+        // the sidebar leaves by itself. As much is added above the name: the sidebar
+        // draws the header's arrow and its button in the middle of the row, and room
+        // on one side alone would move the name away from them.
+        .padding(.vertical, 10)
         .contentShape(.rect)
         .contextMenu {
             if section.takesNewWorkspaces {

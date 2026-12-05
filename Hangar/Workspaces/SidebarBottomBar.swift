@@ -12,23 +12,17 @@ struct SidebarBottomBar: View {
     /// Whether the "+" is here: the window has no toolbar.
     let showsNewWorkspaceButton: Bool
 
-    /// The machines a workspace can be made on.
-    var machines: [RemoteMachine] = []
-
     /// What is wrong with `remotes.json`, or `nil` when nothing is.
     var notice: RemotesNotice?
 
     /// Adds a workspace on this Mac.
     let add: () -> Void
 
-    /// Adds a workspace on the machine of this name.
-    var addOn: (RemoteMachine.ID) -> Void = { _ in }
-
     var body: some View {
         if showsNewWorkspaceButton || notice != nil {
             HStack(spacing: 0) {
                 if showsNewWorkspaceButton {
-                    SidebarNewWorkspaceButton(machines: machines, add: add, addOn: addOn)
+                    SidebarNewWorkspaceButton(action: add)
                 }
 
                 Spacer(minLength: 0)
@@ -44,7 +38,6 @@ struct SidebarBottomBar: View {
 #Preview("The button and a warning") {
     SidebarBottomBar(
         showsNewWorkspaceButton: true,
-        machines: [.sample(name: "Playground")],
         notice: RemotesNotice(ignored: ["a second machine named \"Playground\""]),
         add: {}
     )

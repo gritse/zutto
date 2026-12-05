@@ -57,7 +57,7 @@ When the file cannot be read at a reload, the machines read before stay. At laun
 
 Once the file lists a machine that is in use, the sidebar groups the workspaces by machine: "This Mac" first, then each machine in the order of the file, each under a header with its name. Without such a machine the sidebar looks as it always did.
 
-- **A new workspace on a machine:** right-click the machine's header and choose New Workspace, or use the arrow beside the "+" (a long press works too), or File ▸ New Workspace On. A click on the "+", and ⌘N's New Workspace, make one on this Mac as before.
+- **A new workspace on a machine:** right-click the machine's header and choose New Workspace, or File ▸ New Workspace On, or, with `window-show-toolbar = true`, use the arrow beside the "+" in the toolbar (a long press works too). A click on a "+", and ⌘N's New Workspace, make one on this Mac as before. The "+" at the bottom of the sidebar has no arrow.
 - **A machine with no workspace** still has its header.
 - **Every tab** of such a workspace is a session on the machine, started with the shell your account has there, as a login shell, in your home folder there. New tabs start in the home folder too (#18).
 - **A workspace stays on its machine.** It can be dragged to another place among the workspaces of its machine, and a tab can be dragged onto another workspace of the same machine. Neither moves to another machine.
