@@ -6,8 +6,7 @@
 import os
 
 /// Carries out what knowing the remote machines asks for, and reports the answers as
-/// actions. Until something shows the machines, the log is where the person finds what
-/// was read and what was not.
+/// actions. The log says what was read and what was not, as the window does.
 final class RemotesHandler {
     /// Receives an answer, as the action that tells the window.
     var onAction: (RemotesAction) -> Void = { _ in }
@@ -39,7 +38,7 @@ final class RemotesHandler {
                 logger.warning("Ignored in remotes.json: \(problem.message, privacy: .public)")
             }
 
-            onAction(.loaded(list.machines))
+            onAction(.loaded(list))
         } catch {
             logger.error("\(error.message, privacy: .public)")
             onAction(.loadFailed(message: error.message))

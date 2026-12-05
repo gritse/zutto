@@ -1047,7 +1047,7 @@ struct WorkspacesStoreTests {
 
         store.send(.windowAppeared)
 
-        #expect(store.state.remotes == RemotesState(machines: machines))
+        #expect(store.state.remotes == RemotesState(machines: machines, problems: [.duplicateName("Playground")]))
         #expect(remotes.loadCount == 1)
     }
 

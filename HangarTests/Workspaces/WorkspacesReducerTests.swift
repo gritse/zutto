@@ -33,12 +33,15 @@ struct WorkspacesReducerTests {
 
     // MARK: remotes
 
-    @Test func remoteMachinesThatWereReadAreKept() {
+    @Test func remoteMachinesThatWereReadAreKeptWithWhatWasLeftOut() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
         let machines = [RemoteMachine.sample(name: "Playground"), .sample(name: "Build box", isEnabled: false)]
 
-        expect(.remotes(.loaded(machines)), on: &state) {
+        let list = RemoteMachineList(machines: machines, problems: [.duplicateName("Playground")])
+
+        expect(.remotes(.loaded(list)), on: &state) {
             $0.remotes.machines = machines
+            $0.remotes.problems = [.duplicateName("Playground")]
         }
     }
 
