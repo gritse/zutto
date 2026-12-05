@@ -5,8 +5,15 @@
 
 extension WorkspacesStore {
     /// A store for previews with one workspace open. It is wired to fakes, so it starts
-    /// no shell and reads no file.
-    static func preview() -> WorkspacesStore {
+    /// no shell, reads no file and connects to nothing.
+    ///
+    /// - Parameter machines: The machines the person lists. With some, the window
+    ///   also has a workspace on the first that is in use.
+    static func preview(machines: [RemoteMachine] = []) -> WorkspacesStore {
+        let remotes = FakeRemoteMachinesLoader()
+
+        remotes.list = RemoteMachineList(machines: machines)
+
         let store = WorkspacesStore(
             sessions: FakeTerminalSessions(),
             configLoader: FixedConfigLoader(),
@@ -17,11 +24,16 @@ extension WorkspacesStore {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
-            remoteMachinesLoader: FakeRemoteMachinesLoader(),
+            remoteMachinesLoader: remotes,
+            remoteConnections: FakeRemoteConnections(),
             searchDelay: nil
         )
 
         store.send(.windowAppeared)
+
+        if let machine = machines.first(where: \.isEnabled) {
+            store.send(.machine(.machine(machine.id), .newWorkspace))
+        }
 
         return store
     }

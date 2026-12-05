@@ -14,11 +14,29 @@ extension SessionClient {
     /// one at once: the tab is gone, and a session that was started for it finds
     /// that it has no window and no shell, and ends.
     ///
-    /// - Parameter helloTimeout: How long the session has to say `hello`. One that
-    ///   took the connection and says nothing in that time is lost, as one that
-    ///   cannot be spoken to. Without a time, the client waits for as long as the
-    ///   connection lasts.
-    func connect(_ transport: any WireTransport, helloTimeout: Duration? = nil) {
+    /// - Parameters:
+    ///   - helloTimeout: How long the session has to say `hello`. One that took the
+    ///     connection and says nothing in that time is lost. Without a time, the
+    ///     client waits for as long as the connection lasts.
+    ///   - timeoutLoss: What the session is lost as then. On this Mac a session
+    ///     that says nothing cannot be spoken to. Over a link to another machine it
+    ///     may only be slow, and is not answering: closing the tab must not end a
+    ///     session for that.
+    ///   - helloTimedOut: Called when the session is lost for saying no `hello` in
+    ///     time, for whoever made the connection and can do something about what
+    ///     carried it.
+    ///   - silentEnd: Asked when the connection ends without a word, for what the
+    ///     tab has lost, with whether the session had said `hello`. Whoever started
+    ///     a program to carry the connection knows more than the bytes say: how
+    ///     that program ended. It is not asked when the window had let go. Without
+    ///     it, the end is taken as the end of a session on this Mac.
+    func connect(
+        _ transport: any WireTransport,
+        helloTimeout: Duration? = nil,
+        timeoutLoss: SessionLoss = .protocolError,
+        helloTimedOut: (@MainActor @Sendable () -> Void)? = nil,
+        silentEnd: (@Sendable (_ greeted: Bool) async -> SessionLoss)? = nil
+    ) {
         guard !isClosed, self.transport == nil, state.loss == nil else {
             transport.close()
 
@@ -29,7 +47,14 @@ extension SessionClient {
 
         // The listener holds the transport, the stream's other end and what the two
         // know about the connection, and never this client: one that is dropped ends them.
-        let listener = SessionClientListener(transport: transport, hello: hello, outputs: continuation, state: state)
+        let listener = SessionClientListener(
+            transport: transport,
+            hello: hello,
+            requiring: requiredFeatures,
+            outputs: continuation,
+            state: state,
+            silentEnd: silentEnd
+        )
 
         for bytes in waiting {
             transport.send(bytes)
@@ -42,7 +67,7 @@ extension SessionClient {
         }
 
         if let helloTimeout {
-            loseUnlessGreeted(within: helloTimeout)
+            loseUnlessGreeted(within: helloTimeout, as: timeoutLoss, then: helloTimedOut)
         }
     }
 
@@ -70,9 +95,9 @@ extension SessionClient {
         transport.close()
     }
 
-    /// Loses the session as one that cannot be spoken to, should it not have said
-    /// `hello` in time: a process that is stopped takes a connection and says nothing.
-    private func loseUnlessGreeted(within time: Duration) {
+    /// Loses the session, should it not have said `hello` in time: a process that
+    /// is stopped takes a connection and says nothing.
+    private func loseUnlessGreeted(within time: Duration, as loss: SessionLoss, then tell: (@MainActor @Sendable () -> Void)?) {
         Task { [weak self, state] in
             do {
                 try await Task.sleep(for: time)
@@ -84,7 +109,14 @@ extension SessionClient {
                 return
             }
 
-            self?.lose(.protocolError)
+            // Only a client that still waited is told of: one that was closed or
+            // lost meanwhile has nothing to say about its connection.
+            guard let self, !isClosed, state.loss == nil else {
+                return
+            }
+
+            lose(loss)
+            tell?()
         }
     }
 

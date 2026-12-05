@@ -18,6 +18,33 @@ extension WorkspacesStore {
         observed(\.selectedWorkspace, as: \.selectedWorkspace)
     }
 
+    /// Whether the sidebar groups the workspaces by machine.
+    var isSidebarGrouped: Bool {
+        observed(\.isSidebarGrouped, as: \.isSidebarGrouped)
+    }
+
+    /// The sidebar's groups of workspaces, one for this Mac and one for each machine.
+    /// A sidebar that does not group shows the first, which holds every workspace
+    /// in sight.
+    var sidebarSections: [SidebarSection] {
+        observed(\.sidebarSections, as: \.sidebarSections)
+    }
+
+    /// The machines a workspace can be made on.
+    var machinesOffered: [RemoteMachine] {
+        observed(\.machinesOffered, as: \.machinesOffered)
+    }
+
+    /// What is wrong with `remotes.json`, or `nil` when nothing is.
+    var remotesNotice: RemotesNotice? {
+        observed(\.remotesNotice, as: \.remotesNotice)
+    }
+
+    /// What the window says in place of the selected tab's terminal, if anything.
+    var selectedWorkspaceNote: WorkspaceNote? {
+        observed(\.selectedWorkspaceNote, as: \.selectedWorkspaceNote)
+    }
+
     /// The workspaces a dragged tab can be dropped on.
     var tabDropTargets: Set<Workspace.ID> {
         observed(\.tabDropTargets, as: \.tabDropTargets)

@@ -23,6 +23,11 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// The colour the person gave its icon. Nil for the sidebar's own colour.
     var color: WorkspaceColor?
 
+    /// The machine the workspace's tabs run on, by its name in the person's list, or
+    /// `nil` for this Mac. It is set when the workspace is made and never changes: a
+    /// workspace is tied to one machine, and every tab in it is a session there.
+    var machine: RemoteMachine.ID?
+
     var tabs: [WorkspaceTab] = []
 
     var selectedTab: WorkspaceTab.ID?
@@ -50,15 +55,17 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     ///   terminal's title, or else its directory: never its position, which says
     ///   nothing about the workspace.
     ///
-    /// Without tabs it is "Workspace N".
+    /// Without tabs it is "Workspace N". A workspace on another machine is called
+    /// after that machine where one on this Mac is called after a directory: where a
+    /// shell is there is not known here (#18), and a path on this Mac would be wrong.
     func automaticName(following source: WorkspaceTitle) -> String {
         guard let first = tabs.first else {
             return title
         }
 
         switch source {
-        case .tab: return first.label ?? first.directoryLabel
-        case .directory: return first.directoryName
+        case .tab: return first.label ?? machine ?? first.directoryLabel
+        case .directory: return machine ?? first.directoryName
         }
     }
 
@@ -95,7 +102,8 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// told apart by its end: the person has not named the workspace, and its first tab
     /// has neither a name nor a terminal title to show.
     func isCalledAfterPath(following source: WorkspaceTitle) -> Bool {
-        guard name == nil, source == .tab, let first = tabs.first else {
+        // A workspace on another machine is called after the machine, never a path.
+        guard name == nil, machine == nil, source == .tab, let first = tabs.first else {
             return false
         }
 
@@ -147,6 +155,6 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
 
         let tab = tabs[index]
 
-        return tab.label ?? tab.fallbackLabel(position: index + 1, isNumbered: numbersTabs)
+        return tab.label ?? tab.fallbackLabel(position: index + 1, isNumbered: numbersTabs, onMachine: machine)
     }
 }

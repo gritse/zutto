@@ -3,6 +3,7 @@
 //  HangarTests
 //
 
+import Foundation
 import Testing
 @testable import Hangar
 
@@ -35,6 +36,7 @@ struct AppCommandTests {
         ("navigate_search:previous", .navigateSearch(.previous)),
         ("reattach_tab", .reattachTab),
         ("detach_tab", .detachTab),
+        ("reconnect_tab", .reconnectTab),
     ])
     func commandIsReadByItsConfigName(name: String, command: AppCommand) {
         #expect(AppCommand(configName: name) == command)
@@ -149,7 +151,7 @@ struct AppCommandTests {
             .newTab, .newWorkspace, .closeTab, .closeOtherTabs, .closeTabsToTheRight, .closeWorkspace, .closeWindow,
             .toggleSidebar, .clearScreen, .nextTab, .previousTab, .lastTab, .nextWorkspace, .previousWorkspace,
             .reloadConfig, .importClaudeSessions, .startSearch, .endSearch, .searchSelection,
-            .navigateSearch(.next), .navigateSearch(.previous), .reattachTab, .detachTab,
+            .navigateSearch(.next), .navigateSearch(.previous), .reattachTab, .detachTab, .reconnectTab,
         ]
 
         #expect(AppCommand.all == named.union(AppCommand.tabPositions.map(AppCommand.goToTab)))
@@ -319,6 +321,93 @@ struct AppCommandTests {
 
         #expect(!withTab.showsRelayCommands)
         #expect(plain.showsRelayCommands)
+    }
+
+    // MARK: A tab on another machine
+
+    /// A window whose one workspace is on the playground, with one tab, the selected
+    /// one, which is where `phase` says with its session.
+    private func makeRemoteState(_ phase: TabRelayPhase, listed: [RemoteMachine] = [.sample(name: "Playground")]) -> WorkspacesState {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.workspaces[0] = .sample(id: 1, tabs: [1], selected: 1, machine: "Playground")
+        state.workspaces[0].tabs[0].relay = TabRelay(phase: phase)
+        state.remotes.machines = listed
+
+        return state
+    }
+
+    /// Trying again helps a tab whose machine, program or connection was the trouble.
+    @Test(arguments: [
+        SessionLoss.couldNotStart(.hostNotReached(reason: "")),
+        .couldNotStart(.toolMissing),
+        .couldNotReach(.hostNotReached(reason: "")),
+        .connectionLost,
+        .noAnswer,
+    ])
+    func reconnectingIsOfferedForATabThatLostItsSessionOnAMachineInAWayThatCanMend(loss: SessionLoss) {
+        let state = makeRemoteState(.lost(loss))
+
+        #expect(AppCommand.reconnectTab.isEnabled(in: state))
+        #expect(AppCommand.reconnectTab.action(in: state) == .tabs(.tab(tabID(1, 1), .reconnect), in: 1))
+        #expect(state.enabledCommands.contains(.reconnectTab))
+    }
+
+    @Test(arguments: [
+        TabRelayPhase.attached,
+        .detached,
+        .rejoining,
+        .lost(.sessionEnded),
+        .lost(.unreachable),
+        .lost(.replaced),
+        .lost(.protocolError),
+        .lost(.otherVersion),
+    ])
+    func reconnectingIsGreyedOutForATabThatHasItsSessionOrLostItForGood(phase: TabRelayPhase) {
+        let state = makeRemoteState(phase)
+
+        #expect(!AppCommand.reconnectTab.isEnabled(in: state))
+        #expect(AppCommand.reconnectTab.action(in: state) == nil)
+    }
+
+    /// Nothing can be tried on a machine that cannot be worked on.
+    @Test(arguments: [[RemoteMachine](), [.sample(name: "Playground", isEnabled: false)]])
+    func reconnectingIsGreyedOutWhileTheMachineCannotBeWorkedOn(listed: [RemoteMachine]) {
+        #expect(!AppCommand.reconnectTab.isEnabled(in: makeRemoteState(.lost(.connectionLost), listed: listed)))
+    }
+
+    /// A tab on this Mac has nothing to connect to again, whatever became of its session.
+    @Test func reconnectingIsGreyedOutForATabOnThisMac() {
+        #expect(!AppCommand.reconnectTab.isEnabled(in: makeState(relay: TabRelay(phase: .lost(.noAnswer)))))
+        #expect(!AppCommand.reconnectTab.isEnabled(in: makeState(relay: nil)))
+        #expect(!AppCommand.reconnectTab.isEnabled(in: makeState(tabs: 0)))
+    }
+
+    /// Whoever lists no machine never sees the command: the menu has it only while a
+    /// workspace is on one.
+    @Test func menuShowsTheRemoteCommandOnlyWhileAWorkspaceIsOnAMachine() {
+        var state = makeState(tabs: 1)
+
+        #expect(!state.showsRemoteCommands)
+
+        state.remotes.machines = [.sample(name: "Playground")]
+
+        #expect(!state.showsRemoteCommands)
+
+        state.workspaces.append(.sample(id: 2, tabs: [1], selected: 1, machine: "Playground"))
+
+        #expect(state.showsRemoteCommands)
+
+        // Also while its machine cannot be worked on: the item is there, greyed out.
+        state.remotes.machines = []
+
+        #expect(state.showsRemoteCommands)
+    }
+
+    @Test func reconnectingHasNoDefaultKeyAndTakesOneFromTheConfig() {
+        #expect(Keybindings()[.reconnectTab] == nil)
+        #expect(Keybindings(lines: ["cmd+shift+y=reconnect_tab"])[.reconnectTab] != nil)
+        #expect(String(localized: AppCommand.reconnectTab.title) == "Reconnect Tab")
     }
 
     @Test func relayCommandsHaveNoDefaultKey() {

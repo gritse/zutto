@@ -24,6 +24,9 @@ nonisolated enum SessionSocketError: Error, Equatable {
     /// A session listens on the path already.
     case inUse
 
+    /// What listens there is another user's.
+    case notOurs
+
     /// The folder the socket is to be in is not a folder of this user's.
     case folderNotOurs
 
@@ -50,6 +53,9 @@ nonisolated enum SessionSocketError: Error, Equatable {
 
         case .inUse:
             "a session listens there already"
+
+        case .notOurs:
+            "what listens there is another user's"
 
         case .folderNotOurs:
             "the socket's folder is not a folder of this user's"

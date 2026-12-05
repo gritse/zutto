@@ -9,7 +9,8 @@
 /// is kept between launches remembers its machine by it. Changing a machine's
 /// destination in the file keeps it the same machine. Renaming it makes it another.
 nonisolated struct RemoteMachine: Equatable, Sendable, Identifiable {
-    /// What the machine is called, as the person wrote it, with no blanks around it.
+    /// What the machine is called, as the person wrote it, with no blanks around it
+    /// and nothing at its start or its end that shows nothing.
     let name: String
 
     /// Where `ssh` connects to reach it.

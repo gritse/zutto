@@ -16,8 +16,13 @@ Hangar/
 ├── Window/         the window's root view and the guard that asks before the window closes
 ├── Workspaces/     the window's state: model, state, action, effect, reducer, store, the parts
 │                   of the state the views read and bind to, what the person does to one
-│                   workspace, sidebar views, and the modifier that lets a row take a tab
-│                   dragged from the tab strip
+│                   workspace, the machine a workspace is on and where its tabs run as
+│                   the list of machines has it now, with what a tab there cannot do
+│                   yet, the sidebar's groups by machine, a machine's standing with the
+│                   list, its header and what the person does on it, the buttons and menu
+│                   items that make a workspace on a machine, sidebar views, the note in
+│                   place of a terminal while a workspace on a machine has none, and the
+│                   modifier that lets a row take a tab dragged from the tab strip
 ├── Attention/      why a tab asks for attention, and its sound: the value, the player protocol,
 │                   system player, fake, what keeps a tab that was just heard quiet, and Sounds/,
 │                   the sound files that come with the app
@@ -39,7 +44,9 @@ Hangar/
 │                   window's answer to it: the protocol, the one for `NSApplication`, fake
 ├── Commands/       the menu commands, what each sends in the window as it is and which of
 │                   them do something there, the keys they are on, how they reach the
-│                   window's store, and the menu items that only a tab on the relay has
+│                   window's store, the menu items that only a tab on the relay has, the
+│                   one that only a tab on another machine has, and the File menu's list
+│                   of machines to make a workspace on
 ├── Tabs/           a workspace's tabs: model, action, effect, reducer, what the person does to
 │                   one tab, the tabs they asked to close, which way a tab's shell runs,
 │                   what a tab on the relay records about its terminal view and its
@@ -65,8 +72,15 @@ Hangar/
 │                   what a launch hands back, its error), what starts a program that
 │                   carries the protocol on its standard input and output (its pipes,
 │                   the process and how it ended), the app's log as a session's
-│                   connection writes to it, and Relay/, that session side itself (see
-│                   "The session side")
+│                   connection writes to it, where a session runs (this Mac, or a
+│                   machine), a session's name on another machine, Remote/, what reaches
+│                   a session there: `ssh` as a service (protocol, the system's, fake),
+│                   its argument lists and where the socket of a machine's shared
+│                   connection is, that connection as a service (protocol, the one over
+│                   `ssh` with its gate for each machine, fake), what starts and finds a
+│                   session there (the protocol, the launcher, fake), how a command there
+│                   ended and what that means for a tab, and Relay/, that session side
+│                   itself (see "The session side")
 ├── Config/         terminal settings: the value, action, effect and reducer for reading
 │                   them, the loader protocol, file loader, fake, how
 │                   a line of the config and a `theme` setting are read, where the config,
@@ -77,14 +91,16 @@ Hangar/
 │                   ignored in it, the file, an entry of it and why one is no machine, and the
 │                   name of a field, as they are written, its error, the loader protocol, file
 │                   loader, fake, and the state, action, effect and reducer for reading them,
-│                   with the handler that carries the effect out
+│                   with the handler that carries the effects out, and what the sidebar
+│                   tells of a file that is wrong: the notice, its button and its popover
 ├── GhosttyImport/  the offer, made once, to copy the person's Ghostty settings: phase, action,
 │                   effect, reducer, the handler that carries the effects out, the importer
 │                   protocol, file importer, fake, the alerts
 ├── Search/         finding text in a tab's terminal: the search of a tab, its action, effect and
 │                   reducer, the handler that searches once the typing pauses, the find bar
 ├── Layout/         what is kept between launches: the saved types, a tab's session and what the
-│                   person had seen of its program among them, and their mapping to the state,
+│                   person had seen of its program among them, the machine a workspace and
+│                   its sessions are on, by name, and their mapping to the state,
 │                   where the window is with reading and saving (phase, action, effect,
 │                   reducer, what it hands the window to do), the handler that carries the
 │                   effects out, the store protocol, file store, fake, and what decides
@@ -104,7 +120,7 @@ Tests mirror these folders under `HangarTests/`. Helpers that several test files
 
 ## The session side
 
-`Hangar/Terminal/Relay/` holds the session side of a tab behind the relay: the shell's process and its pty, behind the protocol through which the session knows whatever runs its shell (`ShellRunning`, with `PtyShell` for a real one), the splitter that finds what may be a question, the headless terminal that answers, the inbox, the relay's actor, and `RelaySession`, which is all of them together, and the log the session side is handed (`SessionLog`), which the server and the transport over descriptors write to. It also holds the paint: the painter that brings a fresh terminal to where the headless one is, the modes it asks the terminal for, the paint and its steps as values, and the fingerprint that tells whether a painted terminal ended up there. The folder is compiled into two programs: the app, and `hangar-session`, the program inside Hangar.app that holds the shell of a tab on the relay, one process per tab, which outlives the app. The app uses its values, the protocol, the transport, the socket and `ShellPty` for a tab whose view runs its shell; the rest runs in `hangar-session`, and in the app only under tests. So it is kept apart from the app:
+`Hangar/Terminal/Relay/` holds the session side of a tab behind the relay: the shell's process and its pty, behind the protocol through which the session knows whatever runs its shell (`ShellRunning`, with `PtyShell` for a real one), the splitter that finds what may be a question, the headless terminal that answers, the inbox, the relay's actor, and `RelaySession`, which is all of them together, the choosing of a shell on the machine a session runs on, for a window that leaves it to the session (`HostShell`, with the machine and its account as values), and the log the session side is handed (`SessionLog`), which the server and the transport over descriptors write to. It also holds the paint: the painter that brings a fresh terminal to where the headless one is, the modes it asks the terminal for, the paint and its steps as values, and the fingerprint that tells whether a painted terminal ended up there. The folder is compiled into two programs: the app, and `hangar-session`, the program inside Hangar.app that holds the shell of a tab on the relay, one process per tab, which outlives the app. The app uses its values, the protocol, the transport, the socket and `ShellPty` for a tab whose view runs its shell; the rest runs in `hangar-session`, and in the app only under tests. So it is kept apart from the app:
 
 - It imports Foundation, Synchronization and SwiftTerm, and Dispatch where a source is made. No AppKit, no SwiftUI. It has no `#if` and names no system's module outside `Relay/Process/Platform/`: it builds for Linux.
 - It uses no type of the app: no workspace, tab, config, store or view. What goes in and comes out are bytes and its own values (`TerminalSize`, `WindowColors` and the `WindowColor` it is made of, `RelayOutput`, `RelayPaint`, `RelayProgramStatus`, `ShellProcesses`). Nothing that goes in or comes out is a type of SwiftTerm's. The values that are written into a message are `Codable`, each with its names in a message written out (`CodingKeys`), and an enum that travels has its names in a message as raw values, so that renaming a property or a case cannot change them.
@@ -117,7 +133,7 @@ Tests mirror these folders under `HangarTests/`. Helpers that several test files
 - A frame of a kind or on a channel that is not known, and a message of a type that is not known, is skipped and not an error, and so is a field or a name inside a message: a newer peer can say something new.
 - A number a peer sends is checked where the message is read, before it is used (`WireLimits`).
 
-`Relay/Process/` holds what makes the session side a process: the transport over two file descriptors or one socket with its send queue, what is set on a descriptor, what says when one can be read or written, the socket's address, its peer and its errors, the folder a named session's socket is in and what holds it against the system's cleaner, the listener, what `hangar-session` is asked to do, starting a session cut loose from whoever asked, the line it says when it listens, what a session that is served is made of, what happens to it, how long it waits and when it is done, waiting with a limit, which process a session is and ending it by that process, taking the protocol off the standard descriptors, signals as a stream, and `SessionProcess`, which serves one window after another until the session is done, or passes bytes between its standard descriptors and a socket. `Platform/` there holds what macOS and Linux do differently, each system's in files of its own, extensions of `Platform`, each `nonisolated` itself, and the two forms of `DescriptorWatch`, and is the only place that knows which system it is. The app uses the transport, the descriptor flags and the socket, for its end of a connection and to end a session by its process.
+`Relay/Process/` holds what makes the session side a process: the transport over two file descriptors or one socket with its send queue, what is set on a descriptor, what says when one can be read or written, the socket's address, its peer and its errors, the folder a named session's socket is in and what holds it against the system's cleaner, the listener, what `hangar-session` is asked to do, starting a session cut loose from whoever asked, the line it says when it listens, what a session that is served is made of, what happens to it, how long it waits and when it is done, waiting with a limit, which process a session is and ending it by that process, taking the protocol off the standard descriptors, signals as a stream, what the machine a session's process runs on is, read from the system, what the program exits with as numbers that keep their meaning (`SessionExitStatus`), and `SessionProcess`, which serves one window after another until the session is done, passes bytes between its standard descriptors and a socket, or tells the session behind a socket to end. `Platform/` there holds what macOS and Linux do differently, each system's in files of its own, extensions of `Platform`, each `nonisolated` itself, and the two forms of `DescriptorWatch`, and is the only place that knows which system it is. The app uses the transport, the descriptor flags and the socket, for its end of a connection and to end a session by its process, and the exit statuses, to tell what a command on another machine came to.
 
 The session side's tests are in `HangarTests/Terminal/Relay/`, those of the protocol in `HangarTests/Terminal/Relay/Wire/`, those of the process in `HangarTests/Terminal/Relay/Process/`, and the tests of the side with the window, the client and the launcher of `hangar-session` among them, in `HangarTests/Terminal/`. A test of the session side plays the shell: it hands the session a shell that starts nothing and records what it is told (`FakeShell`), puts into the session's inbox what a shell would print, and says what the shell's processes are. What the session side's tests share, and no app type is in, is in `HangarTests/Support/Relay/`: the Linux build takes that folder and `HangarTests/Terminal/Relay/` whole, so nothing in either may name a type of the app.
 
@@ -131,7 +147,7 @@ An extension that is about one feature stays with that feature, even when the ty
 
 Ready-made values for previews and tests live beside the model, in `Type+Samples.swift`: `Workspace.sample(tabs:selected:)` is in `Workspaces/Workspace+Samples.swift`. A preview or a test that needs a workspace takes it from there and does not build one by hand. Like the fakes, a samples file is not wrapped in `#if DEBUG`: previews are compiled in release builds too.
 
-What only tests need is in `HangarTests/Support/`: `tabID`, `WorkspacesState.sample(ids:selection:)`, `TemporaryFolder`, `expect`, `isToldOfChange`, `HeadlessTerminal`, a SwiftTerm terminal without a view for tests that paint one terminal into another and compare the two, and for the session side and its protocol `FakeShell`, which is there and not beside `ShellRunning` because the session side is compiled into `hangar-session` too, `WirePeer`, which plays one end of a connection by hand, `ChoppedTransport`, which cuts what is sent into small pieces, `MemoryPipeEnd`, a pipe in memory between two ends of the protocol, `SessionClient.inApp()`, a client with a session inside the test's process, which ends with its window, as `SessionServer.servingOneWindow` has a server do, `SessionSandbox`, which gives a test a folder for real sessions and ends them afterwards, with a launcher as the app has one in a file of its own, `ToolRun`, running `hangar-session` to its end, `SystemByHand`, what a test asks each system in its own way, a file for each, `DescriptorPipes`, real pipes, pairs of connected sockets and what a test does to a descriptor by hand, `SocketByHand`, what a test does to a session's socket by hand, `Collected`, which keeps what is handed over on any thread, `Wiring`, the ways a test connects the two ends, `SeenOutputs`, which reads what a session side has for the window, `LogLines`, which keeps what the session side wrote to its log, `Flag`, which one thread raises and another looks at, and samples of the values that travel, each in its `Type+Samples.swift` (`WindowColors.sample`, `WireHello.sample`, `ShellStart.sample`, `TerminalSize.sample`, `RelayPaint.sample`). Of these, `tabID`, `WorkspacesState.sample(ids:selection:)`, `expect`, `isToldOfChange`, `SessionClient.inApp()`, `SeenOutputs` and the sandbox's launcher name a type of the app and are in `HangarTests/Support/` itself. The rest is in `HangarTests/Support/Relay/`.
+What only tests need is in `HangarTests/Support/`: `tabID`, `WorkspacesState.sample(ids:selection:)`, `TemporaryFolder`, `expect`, `isToldOfChange`, `HeadlessTerminal`, a SwiftTerm terminal without a view for tests that paint one terminal into another and compare the two, and for the session side and its protocol `FakeShell`, which is there and not beside `ShellRunning` because the session side is compiled into `hangar-session` too, `WirePeer`, which plays one end of a connection by hand, `ChoppedTransport`, which cuts what is sent into small pieces, `MemoryPipeEnd`, a pipe in memory between two ends of the protocol, `SessionClient.inApp()`, a client with a session inside the test's process, which ends with its window, as `SessionServer.servingOneWindow` has a server do, `SessionSandbox`, which gives a test a folder for real sessions and ends them afterwards, with a launcher as the app has one in a file of its own, `ToolRun`, running `hangar-session` to its end, `SystemByHand`, what a test asks each system in its own way, a file for each, `DescriptorPipes`, real pipes, pairs of connected sockets and what a test does to a descriptor by hand, `SocketByHand`, what a test does to a session's socket by hand, `Collected`, which keeps what is handed over on any thread, `Wiring`, the ways a test connects the two ends, `SeenOutputs`, which reads what a session side has for the window, `LogLines`, which keeps what the session side wrote to its log, `Flag`, which one thread raises and another looks at, `LocalToolSSH`, which stands in for `ssh` by running the session program on the test's own Mac, so that the launcher of sessions on other machines is tested against real sessions, `OnThisMac`, the short ways a test says that a tab is on this Mac, where the app's code says it in full, and samples of the values that travel, each in its `Type+Samples.swift` (`WindowColors.sample`, `WireHello.sample`, `ShellStart.sample`, `TerminalSize.sample`, `RelayPaint.sample`, `HostMachine.sample`). Of these, `tabID`, `WorkspacesState.sample(ids:selection:)`, `expect`, `isToldOfChange`, `SessionClient.inApp()`, `SeenOutputs`, `LocalToolSSH`, `OnThisMac` and the sandbox's launcher name a type of the app and are in `HangarTests/Support/` itself. The rest is in `HangarTests/Support/Relay/`.
 
 ## Store pieces
 

@@ -24,10 +24,11 @@ extension SessionServer {
         of session: RelaySession,
         over transport: any WireTransport,
         hello: WireHello = .current,
+        host: HostMachine = .sample,
         log: SessionLog = .none,
         events: Collected<SessionServerEvent>? = nil
     ) -> Task<Void, Never> {
-        let server = SessionServer(session: session, hello: hello, log: log) { event in
+        let server = SessionServer(session: session, hello: hello, host: host, log: log) { event in
             events?.add(event)
         }
 

@@ -8,10 +8,11 @@
 final class FakeTerminalSessions: TerminalSessionManaging {
     /// One thing the fake was asked to do.
     enum Call: Equatable {
-        case start(WorkspaceTab.ID, shell: TabShellKind, directory: String?)
-        case rejoin(WorkspaceTab.ID, session: SessionID)
+        case start(WorkspaceTab.ID, shell: TabShellKind, directory: String?, on: SessionPlace)
+        case rejoin(WorkspaceTab.ID, session: SessionID, on: SessionPlace)
         case end(WorkspaceTab.ID)
-        case endNow(WorkspaceTab.ID, session: SessionID)
+        case endNow(WorkspaceTab.ID, session: SessionID, on: SessionPlace)
+        case letGo(WorkspaceTab.ID)
         case move(WorkspaceTab.ID, to: WorkspaceTab.ID)
         case reattach(WorkspaceTab.ID)
         case detach(WorkspaceTab.ID)
@@ -47,21 +48,26 @@ final class FakeTerminalSessions: TerminalSessionManaging {
     /// has no selection.
     var selections: [WorkspaceTab.ID: String] = [:]
 
-    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?) {
-        calls.append(.start(tab, shell: shell, directory: directory))
+    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?, on place: SessionPlace) {
+        calls.append(.start(tab, shell: shell, directory: directory, on: place))
     }
 
-    func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config) {
-        calls.append(.rejoin(tab, session: session))
+    func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config, on place: SessionPlace) {
+        calls.append(.rejoin(tab, session: session, on: place))
     }
 
     func end(_ tab: WorkspaceTab.ID) {
         calls.append(.end(tab))
     }
 
-    func endNow(_ tab: WorkspaceTab.ID, session: SessionID) {
-        calls.append(.endNow(tab, session: session))
+    func endNow(_ tab: WorkspaceTab.ID, session: SessionID, on place: SessionPlace) {
+        calls.append(.endNow(tab, session: session, on: place))
     }
+
+    func letGo(_ tab: WorkspaceTab.ID) {
+        calls.append(.letGo(tab))
+    }
+
 
     /// Records the move, and hands what the tab's shell pretends to its new id. As with
     /// real sessions, nothing moves when the tab has no session running, or the new id

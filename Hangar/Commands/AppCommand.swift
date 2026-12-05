@@ -58,6 +58,11 @@ nonisolated enum AppCommand: Hashable, Sendable {
     /// its shell runs on. For a tab on the relay, as `reattachTab`.
     case detachTab
 
+    /// Tries the selected tab again, after it said that its session on another machine
+    /// could not be started or reached, or that its connection was lost. The menu shows
+    /// the command only while a workspace is on another machine.
+    case reconnectTab
+
     /// The positions that have a command of their own. The ninth key selects the last
     /// tab, as in other tabbed Mac apps.
     static let tabPositions = 1...8
@@ -110,6 +115,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "navigate_search:previous": .navigateSearch(.previous),
         "reattach_tab": .reattachTab,
         "detach_tab": .detachTab,
+        "reconnect_tab": .reconnectTab,
     ]
 
     /// Every command there is: the ones with a name of their own, and one for each tab
@@ -143,6 +149,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .navigateSearch: "Find Next"
         case .reattachTab: "Reattach Tab"
         case .detachTab: "Detach Tab"
+        case .reconnectTab: "Reconnect Tab"
         }
     }
 }

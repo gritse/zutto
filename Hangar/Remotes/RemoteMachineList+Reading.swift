@@ -13,9 +13,6 @@ nonisolated extension RemoteMachineList {
     /// past it, and a file of nothing but the mark and blanks lists no machines either.
     private static let byteOrderMark: [UInt8] = [0xEF, 0xBB, 0xBF]
 
-    /// The kinds of character that would break the one line a name is shown and logged on.
-    private static let lineBreaking: Set<Unicode.GeneralCategory> = [.control, .lineSeparator, .paragraphSeparator]
-
     /// Reads what `remotes.json` holds. It opens no file: the loader does that.
     ///
     /// A machine that cannot be read, or cannot be taken, is left out and told in
@@ -65,7 +62,7 @@ nonisolated extension RemoteMachineList {
             return
         }
 
-        let name = entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = Self.name(from: entry.name)
 
         if let rejection = Self.rejection(ofName: name) {
             problems.append(.unreadableEntry(position: position, reason: rejection))
@@ -86,27 +83,6 @@ nonisolated extension RemoteMachineList {
         } catch {
             problems.append(.badDestination(machine: name, error))
         }
-    }
-
-    /// Why a name is not one a machine can have, or `nil` when it is one.
-    ///
-    /// A name has to show something: blanks do not, and neither do the characters that
-    /// only join or mark others, such as a word joiner. Those are not refused inside a
-    /// name, because an emoji can be made with one.
-    private static func rejection(ofName name: String) -> RemoteMachineEntry.Rejection? {
-        let showsSomething = name.unicodeScalars.contains { scalar in
-            !scalar.properties.isWhitespace && scalar.properties.generalCategory != .format
-        }
-
-        guard showsSomething else {
-            return .emptyName
-        }
-
-        guard !name.unicodeScalars.contains(where: { lineBreaking.contains($0.properties.generalCategory) }) else {
-            return .badCharacterInName
-        }
-
-        return nil
     }
 
     /// Why the content could not be decoded, in words. What the decoder says about the

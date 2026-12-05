@@ -149,6 +149,17 @@ final class TerminalSession {
     /// - Parameter directory: Where the shell starts. `nil`, or a directory that is
     ///   gone, means the home directory.
     func start(in directory: String?) {
+        // A shell on another machine is chosen there, with its environment and its
+        // folder: this Mac's account, its home folder and its folders say nothing
+        // about that machine. Only what the terminal is to a program is told (#18
+        // for the folder).
+        if let relayed, !relayed.isOnThisMac {
+            shellStartedAt = .now
+            relayed.startOnHost(terminalEnvironment: ShellEnvironment.ofTheTerminal(version: Bundle.main.marketingVersion))
+
+            return
+        }
+
         let home = FileManager.default.homeDirectoryForCurrentUser.path
 
         guard let directory else {
@@ -203,6 +214,32 @@ final class TerminalSession {
         afterReturn.cancel(tab)
 
         shell.terminate()
+
+        if let terminal {
+            letGo(of: terminal)
+        }
+    }
+
+    /// Lets go of the session without ending its shell, and releases the terminal.
+    /// Nothing is reported from then on. The shell runs on where it is: this is for
+    /// a tab whose connection is given up, to be made again later.
+    ///
+    /// A tab whose view runs its shell has nothing to let go of but the shell, and
+    /// is ended.
+    func letGo() {
+        guard let relayed else {
+            end()
+
+            return
+        }
+
+        hasEnded = true
+
+        relayed.stopReporting()
+        firstPrompt.cancel()
+        afterReturn.cancel(tab)
+
+        relayed.letGo()
 
         if let terminal {
             letGo(of: terminal)

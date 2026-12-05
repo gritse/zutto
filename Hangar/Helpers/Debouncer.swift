@@ -19,6 +19,10 @@ final class Debouncer<Key: Hashable> {
     /// When the first request that has not run yet was made, by key.
     private var firstRequest: [Key: ContinuousClock.Instant] = [:]
 
+    /// How many waits have not come to their end yet: neither run their work nor
+    /// found that they were cancelled.
+    private var waitsUnderWay = 0
+
     /// - Parameters:
     ///   - delay: How long after the last request the work runs.
     ///   - maxDelay: How long after the first request it runs at the latest, however
@@ -35,7 +39,13 @@ final class Debouncer<Key: Hashable> {
 
         let wait = wait(for: key)
 
+        waitsUnderWay += 1
+
         pending[key] = Task {
+            defer {
+                waitsUnderWay -= 1
+            }
+
             do {
                 try await Task.sleep(for: wait)
             } catch {
@@ -48,6 +58,14 @@ final class Debouncer<Key: Hashable> {
 
             work()
         }
+    }
+
+    /// Whether nothing is on its way, for any key: every wait has run its work or
+    /// has itself found that it was cancelled. A wait that was cancelled and has not
+    /// come to that yet still counts, so that whoever waits for this knows that
+    /// nothing can run any more.
+    var isIdle: Bool {
+        waitsUnderWay == 0
     }
 
     /// Whether work for the key is waiting to run.

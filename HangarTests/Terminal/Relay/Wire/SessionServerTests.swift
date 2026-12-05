@@ -206,6 +206,64 @@ struct SessionServerTests {
         #expect(try served.window.events().last == .output(.appPrinted(bytes("still here"))))
     }
 
+    /// A window on another machine names no shell: the session chooses it where it
+    /// runs, with its environment, its name and the folder, and sets over that
+    /// environment what the window says of its terminal.
+    @Test func startThatNamesNoShellStartsTheOneTheSessionChooses() async throws {
+        let log = LogLines()
+        let served = serve(log: log)
+
+        defer {
+            served.window.close()
+        }
+
+        let terminal = ["TERM=xterm-256color", "TERM_PROGRAM=Hangar"]
+
+        served.window.send(.hello(.current))
+        served.window.send(.start(ShellStart(terminalEnvironment: terminal)))
+
+        await waitUntil { !served.shell.calls.isEmpty }
+
+        // The machine is the one the server was handed, not the one the test runs on.
+        #expect(served.shell.calls == [
+            .start(
+                executable: "/bin/bash",
+                environment: [
+                    "HOME=/home/claude",
+                    "LANG=C.UTF-8",
+                    "LOGNAME=claude",
+                    "PATH=/usr/local/bin:/usr/bin:/bin",
+                    "SHELL=/bin/bash",
+                    "TERM=xterm-256color",
+                    "TERM_PROGRAM=Hangar",
+                    "USER=claude",
+                ],
+                name: "-bash",
+                directory: "/home/claude"
+            ),
+        ])
+        #expect(log.lines.contains("The window named no shell: /bin/bash is started as -bash, in /home/claude"))
+        #expect(!log.lines.contains { $0.contains("TERM_PROGRAM") })
+    }
+
+    /// A window on the session's own machine says all of it, and nothing is chosen
+    /// or said about it.
+    @Test func startThatSaysEverythingIsNotLoggedAsChosen() async throws {
+        let log = LogLines()
+        let served = serve(log: log)
+
+        defer {
+            served.window.close()
+        }
+
+        served.window.send(.hello(.current))
+        served.window.send(.start(.sample))
+
+        await waitUntil { !served.shell.calls.isEmpty }
+
+        #expect(!log.lines.contains { $0.contains("named no shell") })
+    }
+
     /// A shell that starts without printing is told as running: the start itself is
     /// news of the shell.
     @Test func shellThatStartsSilentlyIsToldAsRunning() async throws {

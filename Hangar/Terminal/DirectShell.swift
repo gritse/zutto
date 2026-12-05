@@ -37,6 +37,11 @@ final class DirectShell: TabShell, LocalProcessTerminalViewDelegate {
         pty?.processes
     }
 
+    /// The view runs the shell itself, here.
+    var isOnThisMac: Bool {
+        true
+    }
+
     var isShowingAlternateScreen: Bool {
         terminal.terminalInputStateSnapshot()?.isAlternateBuffer != false
     }

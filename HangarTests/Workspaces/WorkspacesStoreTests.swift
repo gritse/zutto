@@ -33,6 +33,7 @@ struct WorkspacesStoreTests {
             ghosttyImporter: ghostty,
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: remotes,
+            remoteConnections: FakeRemoteConnections(),
             searchDelay: nil
         )
     }
@@ -579,6 +580,7 @@ struct WorkspacesStoreTests {
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
+            remoteConnections: FakeRemoteConnections(),
             searchDelay: .milliseconds(20)
         )
 
@@ -616,6 +618,7 @@ struct WorkspacesStoreTests {
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
+            remoteConnections: FakeRemoteConnections(),
             searchDelay: nil
         )
 
@@ -696,6 +699,7 @@ struct WorkspacesStoreTests {
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
+            remoteConnections: FakeRemoteConnections(),
             searchDelay: nil
         )
 
@@ -972,6 +976,7 @@ struct WorkspacesStoreTests {
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
+            remoteConnections: FakeRemoteConnections(),
             searchDelay: nil
         )
 
@@ -1047,7 +1052,7 @@ struct WorkspacesStoreTests {
 
         store.send(.windowAppeared)
 
-        #expect(store.state.remotes == RemotesState(machines: machines))
+        #expect(store.state.remotes == RemotesState(machines: machines, problems: [.duplicateName("Playground")]))
         #expect(remotes.loadCount == 1)
     }
 
@@ -1270,6 +1275,7 @@ struct WorkspacesStoreTests {
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
+            remoteConnections: FakeRemoteConnections(),
             searchDelay: nil
         )
 
@@ -1346,6 +1352,7 @@ struct WorkspacesStoreTests {
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
+            remoteConnections: FakeRemoteConnections(),
             searchDelay: nil
         )
 
@@ -1387,6 +1394,7 @@ struct WorkspacesStoreTests {
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
+            remoteConnections: FakeRemoteConnections(),
             searchDelay: nil
         )
 
@@ -1446,6 +1454,7 @@ struct WorkspacesStoreTests {
             ghosttyImporter: probe,
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
+            remoteConnections: FakeRemoteConnections(),
             searchDelay: nil
         )
 

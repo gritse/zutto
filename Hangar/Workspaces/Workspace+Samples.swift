@@ -17,20 +17,26 @@ nonisolated extension Workspace {
     ///   - numbers: The numbers of its tabs, in the order they are in the strip.
     ///   - selected: The number of the selected tab.
     ///   - claudeCode: The numbers of the tabs that have Claude Code running in them.
+    ///   - machine: The name of the machine the workspace is on, or `nil` for this
+    ///     Mac. Its tabs are then behind the relay, each with a view, as tabs that
+    ///     were opened there are.
     static func sample(
         id: ID = 1,
         tabs numbers: [Int] = [],
         selected: Int? = nil,
-        claudeCode: Set<Int> = []
+        claudeCode: Set<Int> = [],
+        machine: RemoteMachine.ID? = nil
     ) -> Workspace {
         Workspace(
             id: id,
             number: id,
             name: nil,
+            machine: machine,
             tabs: numbers.map { number in
                 WorkspaceTab(
                     id: WorkspaceTab.ID(workspace: id, number: number),
-                    status: claudeCode.contains(number) ? .claudeCode() : nil
+                    status: claudeCode.contains(number) ? .claudeCode() : nil,
+                    relay: machine == nil ? nil : TabRelay()
                 )
             },
             selectedTab: selected.map { WorkspaceTab.ID(workspace: id, number: $0) },

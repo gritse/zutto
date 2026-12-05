@@ -22,11 +22,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     override init() {
         let locations = StorageLocations(environment: ProcessInfo.processInfo.environment)
         let termination = AppTermination()
+        let remote = AppDelegate.makeRemote()
 
         self.termination = termination
 
         store = WorkspacesStore(
-            sessions: AppDelegate.makeSessions(),
+            sessions: TerminalSessions(launcher: remote.local, remote: remote.launcher),
             configLoader: FileConfigLoader(
                 directory: locations.configDirectory,
                 bundledThemes: Bundle.main.url(forResource: "GhosttyThemes", withExtension: "bundle")
@@ -38,7 +39,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             app: termination,
             ghosttyImporter: AppDelegate.makeGhosttyImporter(configDirectory: locations.configDirectory),
             claudeSessions: AppDelegate.makeClaudeSessionListing(),
-            remoteMachinesLoader: AppDelegate.makeRemoteMachinesLoader(directory: locations.configDirectory)
+            remoteMachinesLoader: AppDelegate.makeRemoteMachinesLoader(directory: locations.configDirectory),
+            remoteConnections: remote.connections
         )
 
         super.init()
@@ -55,16 +57,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.windows.first { $0.canBecomeMain && !($0 is NSPanel) }
     }
 
-    /// What runs the terminals behind the tabs. A session of a tab outlives the app:
-    /// a launch that hosts the unit tests reads the person's own settings, and with
-    /// sessions turned on there it would leave one behind at every test run. So that
-    /// launch starts none.
-    private static func makeSessions() -> TerminalSessions {
+    /// What starts the sessions behind the tabs, on this Mac and on other machines,
+    /// and what keeps the connections to those machines, which the two that reach a
+    /// machine share with one `ssh`.
+    ///
+    /// A session of a tab outlives the app: a launch that hosts the unit tests reads
+    /// the person's own settings, and with sessions turned on there it would leave
+    /// one behind at every test run. So that launch starts none, and runs no `ssh`.
+    private static func makeRemote() -> (
+        local: any SessionLaunching,
+        launcher: any RemoteSessionLaunching,
+        connections: any RemoteConnecting
+    ) {
         guard !ProcessInfo.processInfo.isRunningTests else {
-            return TerminalSessions(launcher: FakeSessionLauncher())
+            return (FakeSessionLauncher(), FakeRemoteSessionLauncher(), FakeRemoteConnections())
         }
 
-        return TerminalSessions()
+        let ssh = SystemSSH()
+        let connections = SSHConnections(ssh: ssh)
+
+        return (SessionProcessLauncher(), RemoteSessionLauncher(ssh: ssh, connections: connections), connections)
     }
 
     /// Where the layout is kept between launches. Unit tests launch this app as their

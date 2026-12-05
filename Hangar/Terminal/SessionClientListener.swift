@@ -30,6 +30,13 @@ actor SessionClientListener {
     /// What this side said of itself.
     private let hello: WireHello
 
+    /// What the session has to name in its `hello`.
+    private let requiredFeatures: [String]
+
+    /// Says what the tab has lost when the connection ends without a word, for
+    /// whoever knows more of that end than the bytes say.
+    private let silentEnd: (@Sendable (_ greeted: Bool) async -> SessionLoss)?
+
     private let outputs: AsyncStream<RelayOutput>.Continuation
 
     /// What this and the client know about the connection.
@@ -41,13 +48,17 @@ actor SessionClientListener {
     init(
         transport: any WireTransport,
         hello: WireHello,
+        requiring requiredFeatures: [String] = [],
         outputs: AsyncStream<RelayOutput>.Continuation,
-        state: SessionConnectionState
+        state: SessionConnectionState,
+        silentEnd: (@Sendable (_ greeted: Bool) async -> SessionLoss)? = nil
     ) {
         self.transport = transport
         self.hello = hello
+        self.requiredFeatures = requiredFeatures
         self.outputs = outputs
         self.state = state
+        self.silentEnd = silentEnd
 
         decoder = SessionEventDecoder()
     }
@@ -78,7 +89,7 @@ actor SessionClientListener {
             _ = state.connectionEnded(with: loss)
 
         case .silent(let insideAFrame):
-            let loss = state.hasSessionHello ? SessionLoss.sessionEnded : .unreachable
+            let loss = await lossAtASilentEnd()
 
             logSilentEnd(insideAFrame: insideAFrame, loss: state.connectionEnded(with: loss))
         }
@@ -88,6 +99,24 @@ actor SessionClientListener {
         // Nothing is said to a session that is gone. Over descriptors this is what
         // closes the one that was written to, also when the tab stays open.
         transport.close()
+    }
+
+    /// What the tab has lost when the connection ended without a word.
+    ///
+    /// On this Mac the bytes say it all: a session that had said `hello` has ended,
+    /// and one that had not was not there. A connection that a program carries can
+    /// end for the program's own reasons, and then whoever started the program
+    /// says what was lost. It is asked only while the end can be a loss: answering
+    /// may take a moment, and a window that let go, or lost its session already,
+    /// waits for nothing.
+    private func lossAtASilentEnd() async -> SessionLoss {
+        let greeted = state.hasSessionHello
+
+        guard let silentEnd, state.isOpen else {
+            return greeted ? .sessionEnded : .unreachable
+        }
+
+        return await silentEnd(greeted)
     }
 
     private func readEvents() async -> Ending {
@@ -118,6 +147,15 @@ actor SessionClientListener {
     private func logSilentEnd(insideAFrame: Bool, loss: SessionLoss?) {
         guard loss != nil, !state.wasToldToEnd else {
             Self.logger.notice("The connection to a tab's session ended")
+
+            return
+        }
+
+        // A connection that a program carried ends with that program, as when a
+        // machine goes away: whoever started the program has judged it, and says in
+        // its own log whether anything is wrong.
+        guard silentEnd == nil else {
+            Self.logger.notice("The connection to a tab's session ended with what carried it")
 
             return
         }
@@ -201,6 +239,19 @@ actor SessionClientListener {
             )
 
             return .otherVersion
+        }
+
+        // A session that cannot do what this window is about to ask of it is one
+        // of an older program. What the window asked meanwhile it could not read,
+        // and started nothing for.
+        let missing = requiredFeatures.filter { !session.features.contains($0) }
+
+        guard missing.isEmpty else {
+            Self.logger.error(
+                "The session does not name \(missing.joined(separator: ", "), privacy: .public), which this app needs of it: its program is older"
+            )
+
+            return .couldNotStart(.toolTooOld)
         }
 
         // Worked out once, here: what reads a paint goes by it.

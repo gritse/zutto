@@ -42,6 +42,12 @@ final class SessionClient: ShellRelaying {
     /// What this side says of itself.
     let hello: WireHello
 
+    /// The features the session has to name in its `hello` for this window to use
+    /// it. A session that lacks one is lost as one whose program is too old.
+    let requiredFeatures: [String]
+
+    let isOnThisMac: Bool
+
     /// This end of the connection to the session, once there is one.
     var transport: (any WireTransport)?
 
@@ -58,11 +64,20 @@ final class SessionClient: ShellRelaying {
 
     /// A client without a connection yet. What it is told waits until it gets one.
     ///
-    /// - Parameter hello: What this side says of itself.
-    init(hello: WireHello = .current) {
+    /// - Parameters:
+    ///   - hello: What this side says of itself.
+    ///   - requiredFeatures: What the session has to name in its `hello`: what this
+    ///     window is about to ask of it that an older session cannot do, as choosing
+    ///     its shell itself.
+    ///   - isOnThisMac: Whether the session runs on this Mac. Whoever makes the
+    ///     client says so: only for a session here is this Mac's system asked about
+    ///     the shell's processes.
+    init(hello: WireHello = .current, requiring requiredFeatures: [String] = [], isOnThisMac: Bool) {
         (outputs, continuation) = AsyncStream.makeStream(of: RelayOutput.self)
 
         self.hello = hello
+        self.requiredFeatures = requiredFeatures
+        self.isOnThisMac = isOnThisMac
 
         // Each side says hello first, without waiting for the other's.
         send(.hello(hello))
@@ -73,8 +88,9 @@ final class SessionClient: ShellRelaying {
     /// - Parameters:
     ///   - transport: This end of the connection to the session.
     ///   - hello: What this side says of itself.
-    convenience init(transport: any WireTransport, hello: WireHello = .current) {
-        self.init(hello: hello)
+    ///   - isOnThisMac: Whether the session runs on this Mac.
+    convenience init(transport: any WireTransport, hello: WireHello = .current, isOnThisMac: Bool) {
+        self.init(hello: hello, isOnThisMac: isOnThisMac)
 
         connect(transport)
     }

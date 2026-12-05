@@ -39,6 +39,15 @@ nonisolated enum TabRelayPhase: Equatable, Sendable {
         }
     }
 
+    /// Why the tab's session is gone, or `nil` while it is not.
+    var loss: SessionLoss? {
+        guard case .lost(let loss) = self else {
+            return nil
+        }
+
+        return loss
+    }
+
     /// Whether the tab's session can be asked for a fresh view, or to give its view
     /// up: it is there, and the tab is connected to it.
     var isConnected: Bool {

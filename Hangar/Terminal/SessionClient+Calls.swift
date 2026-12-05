@@ -7,8 +7,8 @@
 // them waits: the request is sent, or kept for the connection that is still to come.
 
 extension SessionClient {
-    func start(executable: String, environment: [String], name: String, directory: String) {
-        send(.start(ShellStart(executable: executable, environment: environment, name: name, directory: directory)))
+    func start(_ start: ShellStart) {
+        send(.start(start))
     }
 
     func write(_ bytes: ArraySlice<UInt8>) {

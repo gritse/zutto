@@ -15,6 +15,7 @@ struct SessionCommandTests {
         (["hangar-session", "serve", "/t/s"], .serve(socket: "/t/s", readyDescriptor: nil)),
         (["hangar-session", "serve", "/t/s", "--ready-fd", "5"], .serve(socket: "/t/s", readyDescriptor: 5)),
         (["hangar-session", "connect", "/t/s"], .connect(socket: "/t/s")),
+        (["hangar-session", "end", "/t/s"], .end(socket: "/t/s")),
         (["/Applications/Hangar.app/Contents/MacOS/hangar-session", "start", "/t/a b"], .start(socket: "/t/a b")),
     ])
     func commandIsReadFromItsWords(arguments: [String], command: SessionCommand) {
@@ -29,6 +30,7 @@ struct SessionCommandTests {
         (["hangar-session", "serve", "a1"], .serve(socket: "/tmp/hangar-501/a1", readyDescriptor: nil)),
         (["hangar-session", "serve", "a1", "--ready-fd", "5"], .serve(socket: "/tmp/hangar-501/a1", readyDescriptor: 5)),
         (["hangar-session", "connect", "socket"], .connect(socket: "/tmp/hangar-501/socket")),
+        (["hangar-session", "end", "a1"], .end(socket: "/tmp/hangar-501/a1")),
         (
             ["hangar-session", "start", "8F3A1C02-77E4-4B19-9C55-0D2E6A7B8C91"],
             .start(socket: "/tmp/hangar-501/8F3A1C02-77E4-4B19-9C55-0D2E6A7B8C91")
@@ -60,6 +62,12 @@ struct SessionCommandTests {
         ["hangar-session", "start"],
         ["hangar-session", "serve"],
         ["hangar-session", "connect"],
+        ["hangar-session", "end"],
+        ["hangar-session", "end", "a session"],
+        ["hangar-session", "end", "/t/s", "now"],
+        ["hangar-session", "end", "/t/s", "--ready-fd", "5"],
+        ["hangar-session", "list"],
+        ["hangar-session", "version"],
         ["hangar-session", "start", "relative/socket"],
         ["hangar-session", "connect", "./socket"],
         ["hangar-session", "connect", ".socket"],
@@ -96,7 +104,7 @@ struct SessionCommandTests {
 
     /// A socket's path that does not fit an address is refused before anything is
     /// started, whatever was asked for.
-    @Test(arguments: ["start", "serve", "connect"])
+    @Test(arguments: ["start", "serve", "connect", "end"])
     func pathThatDoesNotFitAnAddressIsRefusedBeforeAnythingIsDone(command: String) async {
         let log = LogLines()
         let path = SocketByHand.path(of: SessionSocket.maxPathLength + 1, in: "/tmp")
@@ -117,11 +125,12 @@ struct SessionCommandTests {
         #expect(log.lines.isEmpty)
     }
 
-    @Test func usageNamesTheThreeCommandsAndWhatASessionIsAskedForBy() {
+    @Test func usageNamesTheCommandsAndWhatASessionIsAskedForBy() {
         #expect(SessionCommand.usage == """
             usage: hangar-session start <session>
                    hangar-session serve <session>
                    hangar-session connect <session>
+                   hangar-session end <session>
 
             <session> is the absolute path of the session's socket, or a name: at most
             64 letters, digits, ".", "_" and "-", with no dot at the start. A name stands
@@ -130,20 +139,5 @@ struct SessionCommandTests {
             or in the folder that HANGAR_SESSION_FOLDER names by its absolute path.
 
             """)
-    }
-
-    // MARK: The line a session says when it listens
-
-    @Test func readinessIsWrittenAsOneLineAndReadBack() {
-        #expect(SessionReadiness.ready.line == "ready\n")
-        #expect(SessionReadiness.failed("a session listens there already").line == "error: a session listens there already\n")
-        #expect(SessionReadiness(line: "ready\n") == .ready)
-        #expect(SessionReadiness(line: "ready") == .ready)
-        #expect(SessionReadiness(line: "error: bind failed: Permission denied") == .failed("bind failed: Permission denied"))
-    }
-
-    @Test(arguments: ["", "\n", "readying", "ok", "Error: no"])
-    func lineThatIsNeitherIsNotRead(line: String) {
-        #expect(SessionReadiness(line: line) == nil)
     }
 }

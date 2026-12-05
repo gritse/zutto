@@ -16,4 +16,10 @@ nonisolated extension WorkspacesState {
     var showsRelayCommands: Bool {
         config.usesRelay || allTabs.contains { $0.relay != nil }
     }
+
+    /// Whether the menu shows "Reconnect Tab": a workspace is on another machine.
+    /// Whoever lists no machine never sees it.
+    var showsRemoteCommands: Bool {
+        workspaces.contains { $0.machine != nil }
+    }
 }

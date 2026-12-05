@@ -7,19 +7,31 @@
 nonisolated enum TabsEffect: Equatable, Sendable {
     /// Start the tab's session, with its shell running the way the state says the
     /// tab's does.
-    case startSession(WorkspaceTab.ID, TabShellKind)
+    ///
+    /// - Parameter on: Where the session is started: on this Mac, or on a machine.
+    case startSession(WorkspaceTab.ID, TabShellKind, on: SessionPlace)
     case endSession(WorkspaceTab.ID)
 
-    /// Connect the tab to the session it ran in at the last launch. The terminal
-    /// reports `attached` once the session has painted a view for the tab, or
-    /// `sessionLost` when the session is gone.
-    case rejoinSession(WorkspaceTab.ID, SessionID)
+    /// Connect the tab to the session it ran in before: at the last launch, or
+    /// before its connection was given up. The terminal reports `attached` once the
+    /// session has painted a view for the tab, or `sessionLost` when the session is
+    /// gone or could not be asked for.
+    ///
+    /// - Parameter on: Where the session is: on this Mac, or on a machine.
+    case rejoinSession(WorkspaceTab.ID, SessionID, on: SessionPlace)
 
     /// End this session, which the tab ran in, by its process and without speaking
     /// to it, shell included. It is for a session nobody can tell otherwise: one the
     /// tab that closes cannot speak to, and one the app leaves for good when it quits
     /// and keeps no layout to find it by.
-    case endSessionNow(WorkspaceTab.ID, SessionID)
+    ///
+    /// - Parameter on: Where the session is. A machine is asked, and nobody waits
+    ///   for its answer: one that is not reached keeps the session.
+    case endSessionNow(WorkspaceTab.ID, SessionID, on: SessionPlace)
+
+    /// Let go of the tab's session without ending its shell, and release its
+    /// terminal view. The tab stays: it is connected again later, or started anew.
+    case letGoOfSession(WorkspaceTab.ID)
 
     /// The tab moved to another workspace, under a new id. Its session keeps running and
     /// reports with the new id from now on; what was on its way for the old id is dropped.

@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import Foundation
+
 /// Something in `remotes.json` that was left out when the file was read. The rest of
 /// the file was still read.
 ///
@@ -26,29 +28,30 @@ nonisolated enum RemoteMachineProblem: Equatable, Sendable {
     /// A machine named as an earlier one in the list is. The earlier one was kept.
     case duplicateName(String)
 
-    /// What was left out, in words that follow "Ignored in remotes.json:" in the log.
+    /// What was left out, in words that follow "Ignored in remotes.json:", in the log
+    /// and where the window lists them.
     var message: String {
         switch self {
         case .unknownField(let field, nil):
-            "the field \"\(Self.shown(field))\" at the top of the file, which Hangar does not know"
+            String(localized: "the field \"\(Self.shown(field))\" at the top of the file, which Hangar does not know")
 
         case .unknownField(let field, let position?):
-            "the field \"\(Self.shown(field))\" of machine \(position), which Hangar does not know"
+            String(localized: "the field \"\(Self.shown(field))\" of machine \(position), which Hangar does not know")
 
         case .unreadableEntry(let position, let reason):
-            "machine \(position), which \(Self.words(for: reason))"
+            Self.message(forMachine: position, leftOutFor: reason)
 
         case .badDestination(let machine, .empty):
-            "the machine \"\(machine)\", whose destination is empty"
+            String(localized: "the machine \"\(machine)\", whose destination is empty")
 
         case .badDestination(let machine, .startsWithDash):
-            "the machine \"\(machine)\", whose destination starts with \"-\" and would be an option to ssh"
+            String(localized: "the machine \"\(machine)\", whose destination starts with \"-\" and would be an option to ssh")
 
         case .badDestination(let machine, .hasBlankOrControlCharacter):
-            "the machine \"\(machine)\", whose destination has a blank or a control character in it"
+            String(localized: "the machine \"\(machine)\", whose destination has a blank or a control character in it")
 
         case .duplicateName(let name):
-            "a second machine named \"\(name)\""
+            String(localized: "a second machine named \"\(name)\"")
         }
     }
 
@@ -58,24 +61,42 @@ nonisolated enum RemoteMachineProblem: Equatable, Sendable {
     /// The kinds of character an unknown field's name is not logged with as written.
     private static let hiddenInALine: Set<Unicode.GeneralCategory> = [.control, .format, .lineSeparator, .paragraphSeparator]
 
-    /// Why an entry is no machine, worded to follow "which".
-    private static func words(for rejection: RemoteMachineEntry.Rejection) -> String {
+    /// An entry of the list that is no machine, with why. Each is a sentence of its
+    /// own, so that it can be worded whole in another language.
+    private static func message(forMachine position: Int, leftOutFor rejection: RemoteMachineEntry.Rejection) -> String {
         switch rejection {
-        case .notAnObject: "is not an object"
-        case .noName: "has no name"
-        case .nameNotText: "has a name that is not text"
-        case .noDestination: "has no destination"
-        case .destinationNotText: "has a destination that is not text"
-        case .enabledNotBool: "has an \"enabled\" that is neither true nor false"
-        case .emptyName: "has an empty name"
-        case .badCharacterInName: "has a line break or a control character in its name"
+        case .notAnObject:
+            String(localized: "machine \(position), which is not an object")
+
+        case .noName:
+            String(localized: "machine \(position), which has no name")
+
+        case .nameNotText:
+            String(localized: "machine \(position), which has a name that is not text")
+
+        case .noDestination:
+            String(localized: "machine \(position), which has no destination")
+
+        case .destinationNotText:
+            String(localized: "machine \(position), which has a destination that is not text")
+
+        case .enabledNotBool:
+            String(localized: "machine \(position), which has an \"enabled\" that is neither true nor false")
+
+        case .emptyName:
+            String(localized: "machine \(position), which has an empty name")
+
+        case .badCharacterInName:
+            String(localized: "machine \(position), which has a line break or a control character in its name")
         }
     }
 
     /// The name of an unknown field as one line of the log can carry it. Whoever wrote
     /// the file chose the name, and nothing checked it: a character that would break
     /// the line or hide part of it is written as its number, and a long name is cut.
-    /// Names of machines need none of this, because they are checked when they are read.
+    /// A machine's name is written as it is. It was checked for less than this when it
+    /// was read: it has no line break and no control character in it, and none of the
+    /// characters that show nothing at its start or its end. One inside it is written.
     private static func shown(_ field: String) -> String {
         var shown = ""
 

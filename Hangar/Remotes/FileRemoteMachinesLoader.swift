@@ -23,7 +23,13 @@ struct FileRemoteMachinesLoader: RemoteMachinesLoading {
             // A link that leads nowhere reads as a missing file, and is not one: the
             // person has a list, and it cannot be reached right now.
             guard !Self.isLink(file) else {
-                throw .inaccessible(reason: "It is a link to a file that is not there.")
+                throw .inaccessible(reason: String(localized: "It is a link to a file that is not there."))
+            }
+
+            // So does a config folder that is such a link, as a dotfiles manager
+            // leaves one whose folder is on a volume that is not there now.
+            guard !Self.isLinkToNowhere(directory) else {
+                throw .inaccessible(reason: String(localized: "Hangar's config folder is a link to a folder that is not there."))
             }
 
             // Nobody has to list a machine: without the file there are none.
@@ -37,6 +43,19 @@ struct FileRemoteMachinesLoader: RemoteMachinesLoading {
 
     private static func isLink(_ file: URL) -> Bool {
         (try? FileManager.default.destinationOfSymbolicLink(atPath: file.path)) != nil
+    }
+
+    /// Whether a folder is a link, and nothing is where it leads. Asking whether a
+    /// file exists follows links.
+    private static func isLinkToNowhere(_ folder: URL) -> Bool {
+        let path = folder.path(percentEncoded: false)
+        let withoutSlash = path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
+
+        guard (try? FileManager.default.destinationOfSymbolicLink(atPath: withoutSlash)) != nil else {
+            return false
+        }
+
+        return !FileManager.default.fileExists(atPath: withoutSlash)
     }
 
     /// Why the file could not be opened: what Foundation says, and the system's own

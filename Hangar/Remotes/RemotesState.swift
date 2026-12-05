@@ -9,13 +9,24 @@ nonisolated struct RemotesState: Equatable, Sendable {
     /// person switched off.
     var machines: [RemoteMachine] = []
 
+    /// What was left out of the list the last time it was read, in the order it was
+    /// come across. A list that could not be read at all says so in `failure`, and
+    /// leaves these as they were.
+    var problems: [RemoteMachineProblem] = []
+
     /// Why the list could not be read the last time it was, in words, or `nil` when it
     /// was read. The machines are then those read before.
     var failure: String?
 
-    /// The machines that are shown and can be worked on: all but those the person
-    /// switched off. This is the one place that decides what switching a machine off does.
-    var shownMachines: [RemoteMachine] {
+    /// The machines a workspace can be made on, and whose workspaces run: all but
+    /// those the person switched off. This is the one place that decides what
+    /// switching a machine off does.
+    var offered: [RemoteMachine] {
         machines.filter(\.isEnabled)
+    }
+
+    /// The machine of this name, switched off or not, or `nil` when the list has none.
+    func machine(named name: RemoteMachine.ID) -> RemoteMachine? {
+        machines.first { $0.id == name }
     }
 }

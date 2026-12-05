@@ -295,4 +295,81 @@ struct WorkspaceTests {
         #expect(!none.canCloseOtherTabs)
         #expect(!none.canCloseTabsToTheRight)
     }
+
+    // MARK: A workspace on another machine
+
+    /// Where a shell is on another machine is not known here, and a path on this Mac
+    /// would be wrong: a workspace there is called after its machine where one on this
+    /// Mac is called after a directory, never `~`.
+    @Test func workspaceOnAMachineIsCalledAfterTheMachineWhereAnotherIsCalledAfterADirectory() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1, machine: "Playground")
+
+        #expect(workspace.automaticName(following: .tab) == "Playground")
+        #expect(workspace.automaticName(following: .directory) == "Playground")
+        #expect(workspace.displayName(following: .tab) == "Playground")
+        #expect(!workspace.isCalledAfterPath(following: .tab))
+
+        // A directory a tab there should never hold changes nothing.
+        workspace.tabs[0].directory = "/Users/me/Projects"
+
+        #expect(workspace.automaticName(following: .tab) == "Playground")
+        #expect(workspace.automaticName(following: .directory) == "Playground")
+    }
+
+    /// What its first tab shows still comes first, and the person's name before that.
+    @Test func workspaceOnAMachineIsStillCalledAfterItsFirstTabsTitleAndItsOwnName() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1, machine: "Playground")
+
+        workspace.tabs[0].title = "claude@playground: ~/work"
+
+        #expect(workspace.automaticName(following: .tab) == "claude@playground: ~/work")
+        #expect(workspace.automaticName(following: .directory) == "Playground")
+
+        workspace.name = "Build server"
+
+        #expect(workspace.displayName(following: .tab) == "Build server")
+    }
+
+    @Test func workspaceOnAMachineWithoutTabsIsCalledByItsNumber() {
+        #expect(Workspace.sample(id: 3, machine: "Playground").automaticName(following: .tab) == "Workspace 3")
+    }
+
+    /// The window is called after the selected tab, which shows its position, or the
+    /// machine where a tab on this Mac shows its directory.
+    @Test func windowOfAWorkspaceOnAMachineIsNeverCalledAfterADirectoryOfThisMac() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 2, machine: "Playground")
+
+        #expect(workspace.windowTitle(.tab, numbersTabs: false, workspaceTitle: .tab) == "Playground")
+        #expect(workspace.windowTitle(.tab, numbersTabs: true, workspaceTitle: .tab) == "2")
+        #expect(workspace.windowTitle(.workspace, numbersTabs: false, workspaceTitle: .directory) == "Playground")
+
+        workspace.tabs[1].title = "top"
+
+        #expect(workspace.windowTitle(.tab, numbersTabs: false, workspaceTitle: .tab) == "top")
+    }
+
+    /// The tab strip shows the machine for a tab with neither a name nor a title,
+    /// and offers it as what the tab is called without a name.
+    @Test func tabStripOfAWorkspaceOnAMachineShowsTheMachineWhereAnotherShowsADirectory() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1, machine: "Playground")
+
+        workspace.tabs[0].directory = "/Users/me"
+        workspace.tabs[1].name = "Logs"
+
+        let entries = workspace.tabStripEntries(isNumbered: false)
+
+        #expect(entries.map(\.label) == ["Playground", "Logs"])
+        #expect(entries.map(\.renamePlaceholder) == ["Playground", "Playground"])
+        #expect(entries.map(\.isFallbackLabel) == [false, false])
+        #expect(workspace.tabStripEntries(isNumbered: true).map(\.label) == ["1", "Logs"])
+    }
+
+    /// A tab on this Mac is as it was: its directory, with the home folder as `~`.
+    @Test func fallbackLabelOfATabOnThisMacIsItsDirectory() {
+        let tab = WorkspaceTab(id: tabID(1), directory: "/tmp")
+
+        #expect(tab.fallbackLabel(position: 1, isNumbered: false) == "/tmp")
+        #expect(tab.fallbackLabel(position: 1, isNumbered: false, onMachine: "Playground") == "Playground")
+        #expect(tab.fallbackLabel(position: 4, isNumbered: true, onMachine: "Playground") == "4")
+    }
 }

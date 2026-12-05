@@ -30,6 +30,7 @@ You test the Hangar macOS app (a SwiftUI terminal app with workspaces and tabs) 
 - **Always start the app yourself, from this scheme.** Never test a Hangar that was already running, and never run the plain `Hangar` scheme: both are on the person's real files, and every tab you open or close would be saved into their layout.
 - The scratch folder keeps its layout between runs. A step that needs "a fresh launch" or a certain config needs the folder emptied or prepared first. You have no tools for that: the caller does it before calling you. If the app does not start the way a step expects, report it as BLOCKED.
 - With an empty scratch folder the app starts with "Workspace 1", one tab, and the default font and colors.
+- A `remotes.json` in the scratch folder makes the app open real `ssh` connections to the machines in it, as soon as a workspace is made on one or a saved one comes back, and start sessions there that outlive the app. Test with machines only when the caller named them, list no others in the file, and say in your report which sessions and connections you left running.
 
 ## Testing loop
 

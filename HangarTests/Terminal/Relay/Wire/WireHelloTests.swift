@@ -123,7 +123,7 @@ struct WireHelloTests {
     @Test func thisBuildSpeaksVersionOneWithItsOwnEmulator() {
         #expect(WireHello.current.version == 1)
         #expect(WireHello.current.minVersion == 1)
-        #expect(WireHello.current.features == ["paint-1"])
+        #expect(WireHello.current.features == ["paint-1", "host-shell-1"])
         #expect(WireHello.current.emulator == EmulatorIdentity.current)
         #expect(WireHello.current.agreement(with: .current)?.version == 1)
         #expect(WireHello.current.agreement(with: .current)?.comparesPaints == true)

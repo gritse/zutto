@@ -1,0 +1,78 @@
+//
+//  MachineHeader.swift
+//  Hangar
+//
+
+import SwiftUI
+
+/// The header of one group of workspaces in the sidebar: the machine's name with its
+/// icon, and a warning beside it when the list of machines does not have the machine.
+/// A right-click offers what can be done on the machine: a new workspace there, and
+/// for a machine that is not this Mac, trying its tabs again and logging in to it.
+struct MachineHeader: View {
+    let section: SidebarSection
+
+    /// Takes what the person asks for on the header.
+    let send: (MachineHeaderAction) -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Label(section.name, systemImage: section.symbol)
+                .lineLimit(1)
+
+            if let warning = section.warning {
+                Image(systemName: "exclamationmark.triangle")
+                    .foregroundStyle(.yellow)
+                    .help(warning)
+                    .accessibilityLabel(warning)
+            }
+        }
+        // The whole width of the header takes the right-click, not only its text.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(.rect)
+        .contextMenu {
+            if section.takesNewWorkspaces {
+                Button("New Workspace") {
+                    send(.newWorkspace)
+                }
+
+                if section.offersConnecting {
+                    Button("Reconnect") {
+                        send(.reconnect)
+                    }
+
+                    Button("Log In…") {
+                        send(.logIn)
+                    }
+                }
+            }
+        }
+    }
+}
+
+#Preview {
+    List {
+        Section {
+            Text("Workspace 1")
+        } header: {
+            MachineHeader(section: SidebarSection(id: .thisMac), send: { _ in })
+        }
+
+        Section {
+            Text("Workspace 2")
+        } header: {
+            MachineHeader(section: SidebarSection(id: .machine("Playground")), send: { _ in })
+        }
+
+        Section {
+            Text("Workspace 3")
+        } header: {
+            MachineHeader(
+                section: SidebarSection(id: .machine("Attic"), status: .notListed),
+                send: { _ in }
+            )
+        }
+    }
+    .listStyle(.sidebar)
+    .frame(width: 220, height: 300)
+}

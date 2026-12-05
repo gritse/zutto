@@ -23,8 +23,8 @@ nonisolated struct RemoteMachineEntry: Decodable, Equatable, Sendable {
         /// Its `enabled` is neither `true` nor `false`.
         case enabledNotBool
 
-        /// Its name shows nothing: it is made of blanks, or of characters that only
-        /// join or mark others.
+        /// Its name shows nothing: it is made of blanks, of characters that only
+        /// join or mark others, or of fillers.
         case emptyName
 
         /// Its name has a line break or a control character in it, which would break

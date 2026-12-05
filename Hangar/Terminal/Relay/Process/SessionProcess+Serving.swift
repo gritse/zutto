@@ -38,7 +38,9 @@ extension SessionProcess {
     ) async -> Int32 {
         let (happenings, happened) = AsyncStream.makeStream(of: SessionHappening.self)
 
-        let server = SessionServer(session: session, log: log) { event in
+        // What the machine is, is read here, where the session is a process: its
+        // shell is chosen on it when a window leaves that to the session.
+        let server = SessionServer(session: session, host: .thisOne, log: log) { event in
             happened.yield(.told(event))
         }
 

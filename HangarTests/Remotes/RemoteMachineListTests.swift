@@ -198,6 +198,10 @@ struct RemoteMachineListTests {
         (#"{ "name": "  ", "destination": "playground" }"#, .emptyName),
         (#"{ "name": "\u2060", "destination": "playground" }"#, .emptyName),
         (#"{ "name": " \ufeff\u2060 ", "destination": "playground" }"#, .emptyName),
+        (#"{ "name": "\ufe0f", "destination": "playground" }"#, .emptyName),
+        (#"{ "name": "\u3164", "destination": "playground" }"#, .emptyName),
+        (#"{ "name": "\u115f\u1160\uffa0", "destination": "playground" }"#, .emptyName),
+        (#"{ "name": "\u200e \u3164\ufe0f\u2060", "destination": "playground" }"#, .emptyName),
         (#"{ "name": "Play\nground", "destination": "playground" }"#, .badCharacterInName),
         (#"{ "name": "Play\u001bground", "destination": "playground" }"#, .badCharacterInName),
         (#"{ "name": "Play\u2028ground", "destination": "playground" }"#, .badCharacterInName),
@@ -258,6 +262,53 @@ struct RemoteMachineListTests {
             machines: [.sample(name: "Playground", destination: "first"), .sample(name: "Build box", destination: "build")],
             problems: [.duplicateName("Playground")]
         ))
+    }
+
+    /// A machine is known by its name, and the sidebar shows it: two names that look
+    /// the same must not be two machines.
+    @Test(arguments: [
+        #"Playground\u2060"#,
+        #"Playground\ufeff"#,
+        #"\u200ePlayground"#,
+        #"\u200e \u2060Playground\u200b \u2060"#,
+    ])
+    func nameThatDiffersByWhatShowsNothingAtItsEndsIsTheSameName(name: String) throws {
+        let list = try read(
+            """
+            { "machines": [
+              { "name": "Playground", "destination": "first" },
+              { "name": "\(name)", "destination": "second" }
+            ] }
+            """
+        )
+
+        #expect(list == RemoteMachineList(
+            machines: [.sample(name: "Playground", destination: "first")],
+            problems: [.duplicateName("Playground")]
+        ))
+    }
+
+    @Test func whatShowsNothingAtTheEndsOfANameIsDropped() throws {
+        let list = try read(#"{ "machines": [{ "name": "\u200e Play\u200dground\u2060 ", "destination": "playground" }] }"#)
+
+        #expect(list.machines.map(\.name) == ["Play\u{200D}ground"])
+    }
+
+    /// The flag of Scotland ends with a tag, which is of the kind that shows nothing
+    /// and is part of the flag.
+    @Test func nameMayEndWithAFlagThatIsSpelledWithTags() throws {
+        let flag = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}"
+        let list = try read(#"{ "machines": [{ "name": "Attic \#(flag)", "destination": "attic" }] }"#)
+
+        #expect(list.machines.map(\.name) == ["Attic " + flag])
+    }
+
+    /// A cloud drawn as an emoji is a cloud and the character that asks for the
+    /// emoji, which is no reason to change the name.
+    @Test func nameMayEndWithACharacterThatChoosesAForm() throws {
+        let list = try read(#"{ "machines": [{ "name": "\u2601\ufe0f", "destination": "cloud" }] }"#)
+
+        #expect(list.machines.map(\.name) == ["\u{2601}\u{FE0F}"])
     }
 
     @Test func namesThatDifferInCaseAreTwoMachines() throws {

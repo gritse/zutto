@@ -14,13 +14,18 @@ protocol TerminalSessionManaging: AnyObject {
     /// - Parameters:
     ///   - shell: Which way the tab's shell runs, as the state has it.
     ///   - directory: Where the shell starts. `nil`, or a directory that is gone, means
-    ///     the home directory.
-    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?)
+    ///     the home directory. A shell on another machine starts in the home folder
+    ///     there, whatever this says.
+    ///   - place: Where the tab's session runs. A tab on another machine is always
+    ///     behind the relay.
+    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?, on place: SessionPlace)
 
     /// Connects the tab to a session it ran in before, which may still be there. The
     /// tab reports `attached` once the session has painted a view for it, or
     /// `sessionLost` when the session is gone or cannot be spoken to.
-    func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config)
+    ///
+    /// - Parameter place: Where the session is.
+    func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config, on place: SessionPlace)
 
     /// Ends the tab's shell and releases its terminal.
     func end(_ tab: WorkspaceTab.ID)
@@ -29,7 +34,16 @@ protocol TerminalSessionManaging: AnyObject {
     /// it, shell included: a session the tab cannot tell to end, or one the app
     /// leaves for good. Which sessions those are is the reducer's to say. The tab's
     /// terminal is not touched by this.
-    func endNow(_ tab: WorkspaceTab.ID, session: SessionID)
+    ///
+    /// - Parameter place: Where the session is. A machine is asked to end the
+    ///   session, and nobody waits for its answer: one that is not reached keeps it.
+    func endNow(_ tab: WorkspaceTab.ID, session: SessionID, on place: SessionPlace)
+
+    /// Lets go of the tab's session without ending its shell, and releases the
+    /// tab's terminal: the tab stays, and is connected again later, or started anew.
+    /// Nothing happens for a tab without a session.
+    func letGo(_ tab: WorkspaceTab.ID)
+
 
     /// Hands the tab's session to its new id, after the tab moved to another workspace.
     /// The shell keeps running and reports with the new id from now on. Nothing happens

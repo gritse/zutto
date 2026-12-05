@@ -46,14 +46,17 @@ protocol ShellRelaying: AnyObject {
     /// `nil` otherwise: while the session is there, and after the window let go.
     var loss: SessionLoss? { get }
 
+    /// Whether the session runs on this Mac. The processes of one that runs on
+    /// another machine are that machine's: this Mac's system is never asked about
+    /// them, because the same numbers name other processes here.
+    var isOnThisMac: Bool { get }
+
     /// Starts the shell, on a pty of the size last told with `resize(to:)`.
     ///
-    /// - Parameters:
-    ///   - executable: The shell's path.
-    ///   - environment: Its environment, as `NAME=value` entries.
-    ///   - name: What the shell finds as its own name, in `argv[0]`.
-    ///   - directory: Where it starts.
-    func start(executable: String, environment: [String], name: String, directory: String)
+    /// - Parameter start: What the shell is started with. What it leaves out, the
+    ///   session chooses on the machine it runs on, as a window that is not on that
+    ///   machine has it do.
+    func start(_ start: ShellStart)
 
     /// Writes to the shell what the window sends it: what is typed and pasted, what the
     /// mouse does, and the answers of the window's terminal.
@@ -100,4 +103,18 @@ protocol ShellRelaying: AnyObject {
     /// It does not end the shell. Closing a tab is `terminate` and then `close`. Once a
     /// session outlives the app (issue 57), quitting is `close` alone.
     func close()
+}
+
+extension ShellRelaying {
+    /// Starts the shell with everything said, as a window on the session's own
+    /// machine does.
+    ///
+    /// - Parameters:
+    ///   - executable: The shell's path.
+    ///   - environment: Its environment, as `NAME=value` entries.
+    ///   - name: What the shell finds as its own name, in `argv[0]`.
+    ///   - directory: Where it starts.
+    func start(executable: String, environment: [String], name: String, directory: String) {
+        start(ShellStart(executable: executable, environment: environment, name: name, directory: directory))
+    }
 }

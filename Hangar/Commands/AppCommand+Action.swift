@@ -44,6 +44,7 @@ nonisolated extension AppCommand {
         case .navigateSearch(let direction): return tab.map { Self.search(.navigate(direction), in: $0) }
         case .reattachTab: return tab.map { .tabs(.tab($0, .reattach), in: $0.workspace) }
         case .detachTab: return tab.map { .tabs(.tab($0, .detach), in: $0.workspace) }
+        case .reconnectTab: return tab.map { .tabs(.tab($0, .reconnect), in: $0.workspace) }
         }
     }
 
@@ -62,7 +63,7 @@ nonisolated extension AppCommand {
         }
 
         guard let tab = workspace.selectedTab else {
-            return state.workspaces.count == 1 ? .closing(.windowCloseRequested) : .workspace(workspace.id, .closeRequested)
+            return state.shownWorkspaces.count == 1 ? .closing(.windowCloseRequested) : .workspace(workspace.id, .closeRequested)
         }
 
         return .tabs(.tab(tab, .closeRequested), in: workspace.id)
@@ -75,7 +76,8 @@ nonisolated extension AppCommand {
     /// so the two commands that change the view do nothing for it. A tab that is
     /// detached has no view to detach, and none to search in. A tab whose session is
     /// gone has nobody to ask for a view, or to give one up to: the view it has says
-    /// what happened, and can be searched.
+    /// what happened, and can be searched. Only a tab on a machine that can be worked
+    /// on is tried again, and only after a loss that trying again can mend.
     func isEnabled(in state: WorkspacesState) -> Bool {
         let tabs = state.selectedWorkspace?.tabs ?? []
         let selected = state.selectedWorkspace?.selectedTab
@@ -91,12 +93,15 @@ nonisolated extension AppCommand {
         case .nextTab, .previousTab: tabs.count > 1
         case .goToTab(let position): tabs.count >= position
         case .lastTab: !tabs.isEmpty
-        case .nextWorkspace, .previousWorkspace: state.workspaces.count > 1
+        case .nextWorkspace, .previousWorkspace: state.shownWorkspaces.count > 1
         case .startSearch, .searchSelection: selected != nil && relay?.phase.hasView != false
         case .endSearch: state.selectedWorkspace?.selectedSearch != nil
         case .navigateSearch: state.selectedWorkspace?.selectedSearch?.canNavigate == true
         case .reattachTab: relay?.phase.isConnected == true
         case .detachTab: relay?.phase == .attached
+
+        case .reconnectTab:
+            relay?.phase.loss?.canBeTriedAgain == true && state.selectedWorkspace.map(state.host(of:))?.machine != nil
         }
     }
 }

@@ -202,16 +202,55 @@ struct SessionProgramTests {
         }
     }
 
-    /// A socket a session listens on is left to that session.
-    @Test func startOnASocketASessionListensOnFails() async throws {
+    /// A socket a session listens on is left to that session, and `start` says so
+    /// with a status of its own: whoever asked has a session there, and can connect
+    /// to it.
+    ///
+    /// That the first session then still takes a connection is not asked here: on
+    /// macOS the second `start` finds out that something listens by connecting, which
+    /// a session that has no window and no shell yet can take for a window that came
+    /// and went (#17). On Linux nothing connects (X-135, X-144).
+    @Test func startOnASocketASessionListensOnSaysSoAndLeavesThatSession() async throws {
         try await SessionSandbox.run { sandbox in
             let started = try await sandbox.start()
             let run = try await sandbox.runTool(["start", started.socket])
 
-            #expect(run.status == EX_UNAVAILABLE)
+            #expect(run.status == SessionExitStatus.listensAlready)
             #expect(run.output.isEmpty)
             #expect(String(decoding: run.errors, as: UTF8.self) == "hangar-session: a session listens there already\n")
             #expect(SessionSandbox.isAlive(started.pid))
+        }
+    }
+
+    /// Asked for by a name a second time, as an app does that did not hear how its
+    /// first `start` went.
+    @Test func startByANameASessionHasSaysSoAndLeavesThatSession() async throws {
+        try await SessionSandbox.run { sandbox in
+            let above = try TemporaryFolder()
+            let folder = above.url.path + "/f"
+            let started = try await sandbox.start(named: "a1", in: folder)
+            let run = try await sandbox.runTool(["start", "a1"], environment: [SessionFolder.variable: folder])
+
+            #expect(run.status == SessionExitStatus.listensAlready)
+            #expect(run.output.isEmpty)
+            #expect(SessionSandbox.isAlive(started.pid))
+        }
+    }
+
+    /// A session that cannot listen for any other reason is said with another
+    /// status: nothing is there to connect to.
+    @Test func startInAFolderThatIsNoFolderOfThePersonsAloneFailsWithAnotherStatus() async throws {
+        try await SessionSandbox.run { sandbox in
+            let above = try TemporaryFolder()
+            let folder = above.url.path + "/f"
+
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o755])
+
+            let run = try await sandbox.runTool(["start", "a1"], environment: [SessionFolder.variable: folder])
+
+            #expect(run.status == SessionExitStatus.noSession)
+            #expect(run.output.isEmpty)
+            #expect(!FileManager.default.fileExists(atPath: folder + "/a1"))
         }
     }
 
@@ -287,7 +326,10 @@ struct SessionProgramTests {
             let shell = try await startCat(through: first, in: sandbox)
             let second = try connectWindow(on: started.socket, in: sandbox)
 
-            await waitUntil(timeout: .seconds(20)) { first.peer.hasEnded && second.shell == shell }
+            // The first window is told. Its connection's end is not waited for: on
+            // macOS the program in the session holds a copy of that connection
+            // (#102), so the end comes only when the program does.
+            await waitUntil(timeout: .seconds(20)) { first.closed == .replacedByAnotherWindow && second.shell == shell }
 
             #expect(first.closed == .replacedByAnotherWindow)
             #expect(second.shell == shell)
@@ -336,6 +378,44 @@ struct SessionProgramTests {
             window.peer.close()
 
             #expect(await isGone(started.pid))
+        }
+    }
+
+    /// A window that names no shell gets the one `SHELL` names where the session
+    /// runs, started under a name with a dash in front, as a login shell is. Here
+    /// that is `/bin/cat`, which hands back what is typed. The session was started
+    /// with no home folder in its environment, so the folder is the account's.
+    @Test func startThatNamesNoShellRunsTheOneTheSessionsEnvironmentNames() async throws {
+        try await SessionSandbox.run { sandbox in
+            let socket = sandbox.newSocket()
+            let run = try await sandbox.runTool(["start", socket], environment: ["SHELL": "/bin/cat"])
+            let pid = try #require(pid_t(String(decoding: run.output, as: UTF8.self).trimmingCharacters(in: .newlines)))
+            let window = try connectWindow(on: socket, in: sandbox)
+
+            window.peer.send(.resize(.sample))
+            window.peer.send(.start(ShellStart(terminalEnvironment: ["TERM=xterm-256color"])))
+
+            await waitUntil(timeout: .seconds(20)) { (window.shell ?? 0) > 0 }
+
+            let shell = try #require(window.shell)
+
+            sandbox.note(shell: shell, running: "cat")
+
+            window.peer.send(.write(bytes("chosen on the host\r")))
+
+            await waitUntil(timeout: .seconds(20)) { window.printed.contains("chosen on the host") }
+
+            // Asked once the program answered: its process is told as soon as it is
+            // made, a moment before it has become the program.
+            #expect(window.printed.contains("chosen on the host"))
+            #expect(SystemByHand.executablePath(of: shell)?.hasSuffix("/cat") == true)
+
+            window.peer.send(.terminate)
+            window.peer.send(.close)
+            window.peer.close()
+
+            #expect(await isGone(shell))
+            #expect(await isGone(pid))
         }
     }
 
@@ -406,6 +486,12 @@ struct SessionProgramTests {
             #expect(bridge.status == EX_UNAVAILABLE)
             #expect(String(decoding: bridge.errors, as: UTF8.self) == "hangar-session: no session listens on \(started.socket)\n")
 
+            // Nothing is there to end either, and what is at the path is left.
+            let end = try await sandbox.runTool(["end", started.socket])
+
+            #expect(end.status == SessionExitStatus.noSession)
+            #expect(SocketByHand.isSocket(at: started.socket))
+
             let again = try await sandbox.start(on: started.socket)
 
             #expect(again.pid != started.pid)
@@ -417,6 +503,89 @@ struct SessionProgramTests {
             }
 
             #expect(SessionSocket.peer(of: connection)?.pid == again.pid)
+        }
+    }
+
+    // MARK: Ending a session by its socket
+
+    /// `end` tells the session behind a socket to end, and prints which process
+    /// that was: the session ends its shell, removes its socket and is gone. This
+    /// is how a session on another machine is ended that no window speaks to.
+    @Test func endByPathEndsTheSessionItsShellAndItsSocket() async throws {
+        try await SessionSandbox.run { sandbox in
+            let started = try await sandbox.start()
+            let window = try connectWindow(on: started.socket, in: sandbox)
+            let shell = try await startCat(through: window, in: sandbox)
+
+            // The window goes without a word, as an app that quits: the shell runs on.
+            window.transport.close()
+
+            await waitUntil { window.peer.hasEnded }
+
+            let run = try await sandbox.runTool(["end", started.socket])
+
+            #expect(run.status == SessionExitStatus.done)
+            #expect(String(decoding: run.output, as: UTF8.self) == "\(started.pid)\n")
+            #expect(run.errors.isEmpty)
+            #expect(await isGone(shell))
+            #expect(await isGone(started.pid))
+            #expect(!FileManager.default.fileExists(atPath: started.socket))
+        }
+    }
+
+    /// Asked by the session's name, as the app asks a machine it reaches through
+    /// `ssh`. A second `end` finds nothing, and says so with the status that also
+    /// means "the session is gone" for `connect`.
+    @Test func endByNameEndsTheSessionAndASecondEndFindsNothing() async throws {
+        try await SessionSandbox.run { sandbox in
+            let above = try TemporaryFolder()
+            let folder = above.url.path + "/f"
+            let started = try await sandbox.start(named: "a1", in: folder)
+            let environment = [SessionFolder.variable: folder]
+
+            let run = try await sandbox.runTool(["end", "a1"], environment: environment)
+
+            #expect(run.status == SessionExitStatus.done)
+            #expect(String(decoding: run.output, as: UTF8.self) == "\(started.pid)\n")
+            #expect(await isGone(started.pid))
+            #expect(!FileManager.default.fileExists(atPath: started.socket))
+
+            let again = try await sandbox.runTool(["end", "a1"], environment: environment)
+
+            #expect(again.status == SessionExitStatus.noSession)
+            #expect(again.output.isEmpty)
+            #expect(String(decoding: again.errors, as: UTF8.self) == "hangar-session: no session listens on \(started.socket)\n")
+        }
+    }
+
+    /// A window that is connected when its session is told to end hears the end of
+    /// its connection, and the shell is gone with the session.
+    @Test func endOfASessionWithAWindowEndsThatWindowsConnection() async throws {
+        try await SessionSandbox.run { sandbox in
+            let started = try await sandbox.start()
+            let window = try connectWindow(on: started.socket, in: sandbox)
+            let shell = try await startCat(through: window, in: sandbox)
+
+            let run = try await sandbox.runTool(["end", started.socket])
+
+            #expect(run.status == SessionExitStatus.done)
+
+            await waitUntil(timeout: .seconds(20)) { window.peer.hasEnded }
+
+            #expect(window.peer.hasEnded)
+            #expect(await isGone(shell))
+            #expect(await isGone(started.pid))
+        }
+    }
+
+    @Test func endWithNoSessionBehindTheSocketSaysSoByItsStatus() async throws {
+        try await SessionSandbox.run { sandbox in
+            let socket = sandbox.newSocket()
+            let run = try await sandbox.runTool(["end", socket])
+
+            #expect(run.status == SessionExitStatus.noSession)
+            #expect(run.output.isEmpty)
+            #expect(String(decoding: run.errors, as: UTF8.self) == "hangar-session: no session listens on \(socket)\n")
         }
     }
 
@@ -520,6 +689,35 @@ struct SessionProgramTests {
             #expect(run.status == EX_UNAVAILABLE)
             #expect(run.output.isEmpty)
             #expect(String(decoding: run.errors, as: UTF8.self) == "hangar-session: no session listens on \(socket)\n")
+        }
+    }
+
+    /// A socket in a folder this user may not enter cannot be connected to, and may
+    /// have a session behind it all the same: `connect` and `end` say so with a
+    /// status that is not the one for "no session listens", by which whoever asked
+    /// would start a second session beside it.
+    @Test(arguments: ["connect", "end"])
+    func socketInAFolderThatMayNotBeEnteredIsNotSaidToBeGone(command: String) async throws {
+        // Whoever may do everything enters the folder too, and finds nothing in it.
+        guard getuid() != 0 else {
+            return
+        }
+
+        try await SessionSandbox.run { sandbox in
+            let above = try TemporaryFolder()
+            let folder = above.url.path + "/f"
+
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o000])
+
+            defer {
+                try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder)
+            }
+
+            let run = try await sandbox.runTool([command, folder + "/s"])
+
+            #expect(run.status == SessionExitStatus.systemFailure)
+            #expect(run.output.isEmpty)
+            #expect(String(decoding: run.errors, as: UTF8.self) == "hangar-session: connect failed: \(String(cString: strerror(EACCES)))\n")
         }
     }
 }

@@ -45,19 +45,34 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
 
     // MARK: Workspaces
 
+    /// The person asked for a workspace on this Mac. One on a machine they listed is
+    /// asked for as what is done to that machine: `machine(_, .newWorkspace)`.
     case addWorkspace
+
     case selectWorkspace(Workspace.ID?)
 
     /// Selects the workspace after or before the selected one, wrapping around at the ends.
     case selectNextWorkspace
     case selectPreviousWorkspace
 
-    /// Moves workspaces in front of another one, or to the end when `before` is `nil`.
-    case moveWorkspaces([Workspace.ID], before: Workspace.ID?)
+    /// Moves workspaces in front of another one, or to the end when `before` is `nil`,
+    /// among the workspaces of one machine: a workspace keeps its machine, so one that
+    /// is dragged into another machine's group stays where it is.
+    ///
+    /// - Parameter in: The group of the sidebar the workspaces were dropped in.
+    case moveWorkspaces([Workspace.ID], before: Workspace.ID?, in: SidebarSection.ID)
 
     /// The person did something to one workspace, in its row of the sidebar: named it,
     /// gave it an icon or a colour, or asked to close it.
     case workspace(Workspace.ID, WorkspaceAction)
+
+    /// The person did something to one machine, on its header in the sidebar or from
+    /// a menu that lists the machines: asked for a workspace on it, to try its tabs
+    /// again, or to log in to it. A workspace on this Mac is asked for here too, by
+    /// its header. Nothing happens for a machine that is not offered by then, one
+    /// that is switched off or gone from the list, and there is nothing to try again
+    /// or to log in to on this Mac.
+    case machine(SidebarSection.ID, MachineHeaderAction)
 
     // MARK: Sidebar
 

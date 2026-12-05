@@ -101,8 +101,46 @@ final class FileRemoteMachinesLoaderTests {
         #expect(reasonItIsInaccessible() == "It is a link to a file that is not there.")
     }
 
+    /// A config folder that a dotfiles manager linked to a place that is not there now
+    /// has a list, which cannot be reached: reading it as no machines would empty the
+    /// list on a reload.
+    @Test func configFolderThatIsALinkToNowhereIsInaccessible() throws {
+        let link = folder.url.appending(path: "config")
+
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder.url.appending(path: "unmounted"))
+
+        let reason = reasonItIsInaccessible(with: FileRemoteMachinesLoader(directory: link))
+
+        #expect(reason == "Hangar's config folder is a link to a folder that is not there.")
+    }
+
+    @Test func configFolderThatIsALinkToAFolderIsRead() throws {
+        let link = folder.url.appending(path: "config")
+
+        try Self.example.write(to: file, atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder.url)
+
+        #expect(try FileRemoteMachinesLoader(directory: link).load() == RemoteMachineList(machines: Self.exampleMachines))
+    }
+
+    @Test func configFolderThatIsALinkToAFolderWithoutTheFileGivesNoMachines() throws {
+        let link = folder.url.appending(path: "config")
+
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder.url)
+
+        #expect(try FileRemoteMachinesLoader(directory: link).load() == RemoteMachineList())
+    }
+
+    @Test func configFolderThatIsNotThereGivesNoMachines() throws {
+        let missing = folder.url.appending(path: "config")
+
+        #expect(try FileRemoteMachinesLoader(directory: missing).load() == RemoteMachineList())
+    }
+
     /// Why the list cannot be opened, or `nil` when it is read, or fails another way.
-    private func reasonItIsInaccessible() -> String? {
+    private func reasonItIsInaccessible(with loader: FileRemoteMachinesLoader? = nil) -> String? {
+        let loader = loader ?? self.loader
+
         do {
             _ = try loader.load()
 

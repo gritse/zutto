@@ -51,11 +51,18 @@ extension SessionProcess {
 
         do throws(SessionSocketError) {
             listener = try SessionListener(path: path, log: log)
+        } catch .inUse {
+            // Said apart from every other reason: whoever asked for a session that
+            // is there already has one, and can connect to it.
+            log.notice("A session listens on \(path) already, and is left as it is")
+            say(.listensAlready, on: readyDescriptor)
+
+            return SessionExitStatus.listensAlready
         } catch {
             log.error("The session cannot listen on \(path): \(error.message)")
             say(.failed(error.message), on: readyDescriptor)
 
-            return EX_UNAVAILABLE
+            return SessionExitStatus.noSession
         }
 
         say(.ready, on: readyDescriptor)

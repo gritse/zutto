@@ -16,6 +16,12 @@ nonisolated struct SavedSession: Codable, Equatable, Sendable {
     /// build's. So a build finds a session the other build started.
     var folder: String
 
+    /// The machine the session is on, by its name in the person's list, which is the
+    /// machine of the tab's workspace. Left out for a session on this Mac. A session
+    /// whose machine is not its workspace's is not the tab's, and is not read: only a
+    /// file changed by hand has one.
+    var machine: String?
+
     /// What the program in the tab had come to, when the person had seen it: `done`
     /// or `failed`. The next launch finds the program as its session kept it, and
     /// marks the tab only when that is something the person has not seen. Left out

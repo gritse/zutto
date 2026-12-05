@@ -44,6 +44,15 @@ nonisolated struct TabRelay: Equatable, Sendable {
         return session
     }
 
+    /// The session on another machine that closing the tab has that machine asked to
+    /// end: one the tab cannot tell itself. That is a session the tab is still
+    /// finding, whose connection may not be there yet, and one that may run and
+    /// cannot be spoken to. Any other session is told through the protocol, is
+    /// another Hangar's by now, or is gone, and `nil` says so.
+    var sessionOnlyItsMachineCanEnd: SessionID? {
+        phase == .rejoining ? session : sessionOnlyItsProcessCanEnd
+    }
+
     /// The session that ends with the app when the app keeps no layout to find it
     /// by: one the tab has, is finding again, or cannot speak to. A session that
     /// another Hangar shows is that one's, and one that is gone is gone.

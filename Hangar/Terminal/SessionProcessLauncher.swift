@@ -94,7 +94,7 @@ final class SessionProcessLauncher: SessionLaunching {
 
     func launch(for tab: WorkspaceTab.ID) -> LaunchedSession {
         let id = SessionID(build: build, uuid: UUID())
-        let client = SessionClient()
+        let client = SessionClient(isOnThisMac: true)
         let name = String(describing: tab)
 
         forgetClosedSessions()
@@ -107,15 +107,22 @@ final class SessionProcessLauncher: SessionLaunching {
             }
 
             do throws(SessionLaunchError) {
-                guard let pid = try await start(id, connecting: client) else {
+                switch try await start(id, connecting: client) {
+                case .connected(let pid):
+                    logger.notice("The session \(id.name, privacy: .public) of \(name, privacy: .public) was started, process \(pid)")
+
+                case .tabClosedMeanwhile:
                     logger.notice(
                         "The session \(id.name, privacy: .public) of \(name, privacy: .public) was started for a tab that closed meanwhile, and is ended"
                     )
 
-                    return
-                }
+                case .doesNotAnswer:
+                    logger.error(
+                        "The session \(id.name, privacy: .public) of \(name, privacy: .public) was started and takes no connection"
+                    )
 
-                logger.notice("The session \(id.name, privacy: .public) of \(name, privacy: .public) was started, process \(pid)")
+                    client.lose(.noAnswer)
+                }
             } catch {
                 logger.error(
                     "The session \(id.name, privacy: .public) of \(name, privacy: .public) could not be started: \(error.message, privacy: .public)"
@@ -130,7 +137,7 @@ final class SessionProcessLauncher: SessionLaunching {
     }
 
     func rejoin(_ session: SessionID, for tab: WorkspaceTab.ID) -> any ShellRelaying {
-        let client = SessionClient()
+        let client = SessionClient(isOnThisMac: true)
         let name = String(describing: tab)
         let path = sockets.path(of: session)
 
@@ -149,6 +156,11 @@ final class SessionProcessLauncher: SessionLaunching {
 
             logger.notice("The session \(session.name, privacy: .public) of \(name, privacy: .public) is gone")
             client.lose(.unreachable)
+        } catch .noAnswer {
+            // A session is there and takes no connection: stopped, or stuck. It is
+            // not gone, and no new one is started beside it.
+            logger.error("The session \(session.name, privacy: .public) of \(name, privacy: .public) does not answer")
+            client.lose(.noAnswer)
         } catch {
             // Something is there that cannot be connected to. It may be the session,
             // so no new one is started beside it: the tab says what happened.

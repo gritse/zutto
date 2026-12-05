@@ -13,7 +13,7 @@ import Foundation
 // Which process a session is, is asked of its socket: the system names the process at
 // the other end of a connection. No file says it.
 
-extension SessionSocket {
+nonisolated extension SessionSocket {
     /// Which process the session at the other end of an open connection is, to end
     /// it later without its socket (`endSession(_:)`). `nil` when the system does
     /// not say, or the process is another user's.
@@ -44,18 +44,42 @@ extension SessionSocket {
     /// - Returns: The process that was told, or `nil` when none was.
     @discardableResult
     static func endSession(at path: String) -> pid_t? {
-        guard let descriptor = try? connect(to: path) else {
-            return nil
-        }
+        try? tellSessionToEnd(at: path)
+    }
+
+    /// Tells the session that listens at a path to end, and says why it could not
+    /// when it could not. What is at the path is left as it is.
+    ///
+    /// The session takes the connection for a window, and with it the place of a
+    /// window it had: that one is told so. It hears nothing more, and ends.
+    ///
+    /// - Returns: The process that was told.
+    /// - Throws: `.noSession` when nothing listens there, `.noAnswer` when a session
+    ///   is there and takes no connection, `.notOurs` when what listens is another
+    ///   user's, and `.failed` when the system refused the connection or the signal.
+    static func tellSessionToEnd(at path: String) throws(SessionSocketError) -> pid_t {
+        let descriptor = try connect(to: path)
 
         defer {
             close(descriptor)
         }
 
-        guard let mark = mark(ofTheSessionOn: descriptor), kill(mark.pid, SIGTERM) == 0 else {
-            return nil
+        // The other end went between the connecting and the asking: it is gone.
+        guard let peer = peer(of: descriptor) else {
+            throw .noSession(errno: ECONNREFUSED)
         }
 
-        return mark.pid
+        guard peer.uid == getuid() else {
+            throw .notOurs
+        }
+
+        guard kill(peer.pid, SIGTERM) == 0 else {
+            let code = errno
+
+            // A process that is gone by now was the session, and has ended.
+            throw code == ESRCH ? .noSession(errno: ECONNREFUSED) : .failed(call: "kill", errno: code)
+        }
+
+        return peer.pid
     }
 }

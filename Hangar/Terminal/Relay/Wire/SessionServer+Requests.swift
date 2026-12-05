@@ -166,6 +166,10 @@ extension SessionServer {
 
     /// Starts the shell, once: a session has one shell, and a second request, as a
     /// window that connected later might send, starts no second one beside it.
+    ///
+    /// What the window left out is chosen here, on the machine the session runs on
+    /// (`HostShell`). The log says which shell that was, and nothing of its
+    /// environment.
     private func start(_ start: ShellStart) {
         guard !hasStarted else {
             log.notice("A second start was ignored")
@@ -175,11 +179,17 @@ extension SessionServer {
 
         hasStarted = true
 
+        let shell = HostShell(start, on: host)
+
+        if start.executable == nil {
+            log.notice("The window named no shell: \(shell.executable) is started as \(shell.name), in \(shell.directory)")
+        }
+
         session.start(
-            executable: start.executable,
-            environment: start.environment,
-            name: start.name,
-            directory: start.directory
+            executable: shell.executable,
+            environment: shell.environment,
+            name: shell.name,
+            directory: shell.directory
         )
 
         onEvent(.shellStarted)

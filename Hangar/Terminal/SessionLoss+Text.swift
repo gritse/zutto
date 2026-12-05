@@ -12,10 +12,29 @@ import Foundation
 
 extension SessionLoss {
     /// What the tab says in its terminal.
-    var message: String {
+    ///
+    /// - Parameter onThisMac: Whether the tab's session is on this Mac. What the
+    ///   person can do about a loss differs: only a tab on another machine can be
+    ///   tried again, with a command the menu has for it alone.
+    func message(onThisMac: Bool) -> String {
         switch self {
+        case .couldNotStart(let error) where error.isAboutAnotherMachine:
+            String(localized: "This tab's session could not be started: \(Self.reason(of: error)) Choose Reconnect Tab to try again.")
+
         case .couldNotStart(let error):
             String(localized: "This tab's session could not be started: \(Self.reason(of: error))")
+
+        case .couldNotReach(let error):
+            String(localized: "This tab's session could not be reached: \(Self.reason(of: error)) If it was running, it still is. Choose Reconnect Tab to try again.")
+
+        case .connectionLost:
+            String(localized: "The connection to this tab's machine was lost. Its session keeps running there. Choose Reconnect Tab to connect again.")
+
+        case .noAnswer where onThisMac:
+            String(localized: "This tab's session does not answer. Closing the tab ends it.")
+
+        case .noAnswer:
+            String(localized: "This tab's session does not answer. It is left running. Choose Reconnect Tab to try again.")
 
         case .sessionEnded:
             String(localized: "This tab's session ended unexpectedly. Close the tab and open a new one.")
@@ -36,9 +55,11 @@ extension SessionLoss {
         }
     }
 
-    /// Why no session could be started, as the end of the sentence that says so. What
-    /// the session's program said itself is in the log, and not here: it is not
-    /// worded for the person.
+    /// Why no session could be started or reached, as the end of the sentence that
+    /// says so, and a sentence itself. What the session's program said is in the log,
+    /// and not here: it is not worded for the person. What `ssh` said is here, as it
+    /// said it: it is what the person looks up, and what tells them whether ssh has
+    /// to ask them something.
     private static func reason(of error: SessionLaunchError) -> String {
         switch error {
         case .missingExecutable:
@@ -62,6 +83,24 @@ extension SessionLoss {
 
         case .unreachable(let code):
             String(localized: "The session could not be reached (\(String(cString: strerror(code)))).")
+
+        case .hostNotReached(let reason) where reason.isEmpty:
+            String(localized: "The machine was not reached. If ssh has to ask for a password or about the machine's key, choose Log In… on the machine in the sidebar.")
+
+        case .hostNotReached(let reason):
+            String(localized: "The machine was not reached (\(reason)). If ssh has to ask for a password or about the machine's key, choose Log In… on the machine in the sidebar.")
+
+        case .toolMissing:
+            String(localized: "The program hangar-session was not found on the machine. Copy it there, into a folder on the PATH that a command run through ssh sees: docs/hangar-session-on-linux.md says how.")
+
+        case .toolNotRunnable:
+            String(localized: "The program hangar-session on the machine cannot be run there. It may be the build for another kind of processor: docs/hangar-session-on-linux.md says which file a machine needs.")
+
+        case .toolTooOld:
+            String(localized: "The program hangar-session on the machine is older than this Hangar needs. Copy the one that came with this Hangar there, as docs/hangar-session-on-linux.md says.")
+
+        case .remoteFailed(let command, let status):
+            String(localized: "On the machine, hangar-session \(command) ended with status \(status).")
         }
     }
 }

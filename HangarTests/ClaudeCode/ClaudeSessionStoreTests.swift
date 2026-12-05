@@ -9,12 +9,12 @@ import Testing
 /// How the store finds the Claude Code session of a tab and brings it back. It runs
 /// against fakes, so no shell is started and Claude Code is never run.
 ///
-/// The store asks a moment after Claude Code's report. These tests wait for real time
-/// to pass, far longer than that moment, and assert what happened, not how long it took.
+/// The store asks a moment after Claude Code's report. These tests wait until the
+/// store says that no question is on its way any more, however long that takes on a
+/// busy Mac, and then assert what happened. None waits for an amount of time.
 @MainActor
 struct ClaudeSessionStoreTests {
     private static let delay = Duration.milliseconds(20)
-    private static let longEnough = Duration.milliseconds(1500)
 
     private static let session = "b7300cd9-e472-49ee-bd42-1f06a7111317"
     private static let claude = RunningProgram(pid: 42, executable: "/Users/me/.local/share/claude/versions/2.1.330")
@@ -36,6 +36,7 @@ struct ClaudeSessionStoreTests {
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: listing,
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
+            remoteConnections: FakeRemoteConnections(),
             claudeSessionDelay: Self.delay
         )
     }
@@ -53,7 +54,7 @@ struct ClaudeSessionStoreTests {
     }
 
     /// A store that starts from what this one saved, with terminals of its own. It is
-    /// given the time to find out whether its sessions can be resumed.
+    /// waited for until it has found out whether its sessions can be resumed.
     private func relaunch(_ sessions: FakeTerminalSessions) async throws -> WorkspacesStore {
         let relaunched = WorkspacesStore(
             sessions: sessions,
@@ -66,14 +67,25 @@ struct ClaudeSessionStoreTests {
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: listing,
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
+            remoteConnections: FakeRemoteConnections(),
             searchDelay: nil
         )
 
         relaunched.send(.windowAppeared)
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled(relaunched)
 
         return relaunched
+    }
+
+    /// Waits until every question a store asked Claude Code has been answered or
+    /// dropped: this test's own store, unless another is named.
+    private func settled(_ store: WorkspacesStore? = nil) async {
+        let store = store ?? self.store
+
+        await waitUntil(timeout: .seconds(30)) { store.hasNoClaudeQuestionOnItsWay }
+
+        #expect(store.hasNoClaudeQuestionOnItsWay)
     }
 
     // MARK: Finding
@@ -83,7 +95,7 @@ struct ClaudeSessionStoreTests {
 
         startClaudeCode()
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(sessionOfFirstTab == Self.session)
         #expect(listing.asked == [Self.claude])
@@ -105,7 +117,7 @@ struct ClaudeSessionStoreTests {
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.working)))
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.done)))
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(listing.asked == [Self.claude])
     }
@@ -113,7 +125,7 @@ struct ClaudeSessionStoreTests {
     @Test func sessionThatIsNotListedIsAskedForAFewTimesAndThenLeft() async throws {
         startClaudeCode()
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(listing.asked == [Self.claude, Self.claude, Self.claude])
         #expect(sessionOfFirstTab == nil)
@@ -126,11 +138,11 @@ struct ClaudeSessionStoreTests {
 
         startClaudeCode()
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.idle)))
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(listing.asked == [Self.claude, Self.claude, Self.claude])
         #expect(sessionOfFirstTab == Self.session)
@@ -143,12 +155,12 @@ struct ClaudeSessionStoreTests {
 
         startClaudeCode()
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         listing.sessions[42] = newSession
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.idle)))
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(sessionOfFirstTab == newSession)
         #expect(layouts.layout?.workspaces[0].tabs[0].claude?.id == newSession)
@@ -162,7 +174,7 @@ struct ClaudeSessionStoreTests {
         startClaudeCode()
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.working)))
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         let askedBefore = listing.asked.count
 
@@ -170,7 +182,7 @@ struct ClaudeSessionStoreTests {
             sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.working)))
         }
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(listing.asked.count == askedBefore)
     }
@@ -183,7 +195,7 @@ struct ClaudeSessionStoreTests {
         sessions.foregroundPrograms[tabID(1, 1)] = RunningProgram(pid: 42, executable: "/usr/bin/ssh")
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode()))
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(listing.asked.isEmpty)
         #expect(sessionOfFirstTab == nil)
@@ -194,7 +206,7 @@ struct ClaudeSessionStoreTests {
 
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode()))
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(listing.asked.isEmpty)
     }
@@ -204,7 +216,7 @@ struct ClaudeSessionStoreTests {
 
         startClaudeCode()
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(listing.asked == [Self.claude])
         #expect(sessionOfFirstTab == nil)
@@ -221,7 +233,7 @@ struct ClaudeSessionStoreTests {
 
         store.send(.tabs(.tab(tabID(1, 2), .closeRequested), in: 1))
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(listing.asked.isEmpty)
     }
@@ -238,7 +250,7 @@ struct ClaudeSessionStoreTests {
 
         store.send(.workspace(2, .tabsDropped([tabID(1, 2)])))
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(store.state.workspaces[1].tabs[1].claudeSession?.id == Self.session)
         #expect(listing.asked == [Self.claude])
@@ -259,7 +271,7 @@ struct ClaudeSessionStoreTests {
         // Were the question for the old id still waiting, it would find Claude Code there.
         sessions.foregroundPrograms[tabID(1, 2)] = Self.claude
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(listing.asked == [Self.claude])
     }
@@ -284,7 +296,7 @@ struct ClaudeSessionStoreTests {
         store.send(.windowAppeared)
         store.send(.workspace(2, .tabsDropped([tabID(1, 2)])))
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(sessions.enteredCommands == [tabID(2, 2): "claude --resume \(Self.session)"])
     }
@@ -296,7 +308,7 @@ struct ClaudeSessionStoreTests {
 
         startClaudeCode()
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(layouts.layout?.workspaces[0].tabs[0].claude?.id == Self.session)
     }
@@ -306,7 +318,7 @@ struct ClaudeSessionStoreTests {
 
         startClaudeCode()
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         store.send(.appWillQuit)
 
@@ -327,7 +339,7 @@ struct ClaudeSessionStoreTests {
 
         startClaudeCode()
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         store.send(.appWillQuit)
 
@@ -352,7 +364,7 @@ struct ClaudeSessionStoreTests {
         sessions.foregroundPrograms[tabID(1, 1)] = claude
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode()))
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(layouts.layout?.workspaces[0].tabs[0].claude?.configFolder == "/Users/me/.claude-work")
 
@@ -387,7 +399,7 @@ struct ClaudeSessionStoreTests {
 
         store.send(.windowAppeared)
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(store.state.claudeImport == ClaudeImport(phase: .loaded, sessions: [Self.elsewhere]))
         #expect(store.claudeImportSheet?.claudeImport == store.state.claudeImport)
@@ -396,7 +408,7 @@ struct ClaudeSessionStoreTests {
     @Test func firstLaunchWithoutSessionsOffersNothing() async throws {
         store.send(.windowAppeared)
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(store.state.claudeImport == nil)
     }
@@ -407,7 +419,7 @@ struct ClaudeSessionStoreTests {
 
         store.send(.windowAppeared)
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(store.state.claudeImport == nil)
     }
@@ -423,7 +435,7 @@ struct ClaudeSessionStoreTests {
 
         #expect(store.state.claudeImport == ClaudeImport())
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(store.state.claudeImport == ClaudeImport(phase: .loaded, sessions: [Self.elsewhere]))
     }
@@ -434,7 +446,7 @@ struct ClaudeSessionStoreTests {
 
         store.perform(.importClaudeSessions)
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(store.state.claudeImport?.phase == .failed(message: "Claude Code was not found on this Mac."))
     }
@@ -444,7 +456,7 @@ struct ClaudeSessionStoreTests {
         listing.running = [Self.elsewhere]
         store.perform(.importClaudeSessions)
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         store.send(.claudeImport(.setTicked(Self.elsewhere.id, true)))
         store.send(.claudeImport(.confirmed))
@@ -464,7 +476,7 @@ struct ClaudeSessionStoreTests {
 
         store.perform(.importClaudeSessions)
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         #expect(store.state.claudeImport?.sessions.map(\.hasConversation) == [true, false])
     }
@@ -473,7 +485,7 @@ struct ClaudeSessionStoreTests {
         store.send(.windowAppeared)
 
         // The question of the first launch is answered before the person asks.
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         listing.holdsAnswers = true
         listing.running = [Self.elsewhere]
@@ -501,7 +513,7 @@ struct ClaudeSessionStoreTests {
         listing.running = [Self.elsewhere]
         store.perform(.importClaudeSessions)
 
-        try await Task.sleep(for: Self.longEnough)
+        await settled()
 
         store.send(.claudeImport(.setTicked(Self.elsewhere.id, true)))
 
