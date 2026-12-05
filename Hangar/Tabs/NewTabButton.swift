@@ -14,16 +14,7 @@ struct NewTabButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Label("New Tab", systemImage: "plus")
-                .labelStyle(.iconOnly)
-                .font(.system(size: 13, weight: .medium))
-                .frame(width: diameter, height: diameter)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
-        .help("New Tab")
+        RoundGlassButton(title: "New Tab", systemImage: "plus", diameter: diameter, action: action)
     }
 }
 

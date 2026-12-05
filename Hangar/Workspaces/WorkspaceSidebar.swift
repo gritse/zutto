@@ -9,7 +9,8 @@ import SwiftUI
 ///
 /// Once the person lists a machine, the workspaces are grouped by the machine they
 /// are on, this Mac first, each group under a header that names it. A group can be
-/// collapsed to its header, with the control the header shows under the pointer.
+/// collapsed to its header, with the control the header shows under the pointer,
+/// beside a "+" that adds a workspace on the group's machine.
 /// Without a machine, the list is plain. Either way a workspace can be dragged to
 /// another place among those of its own machine, and nowhere else.
 ///
@@ -55,11 +56,16 @@ struct WorkspaceSidebar: View {
                         // leaves the list without a row.
                         .listRefusesKeyboard()
                     }
-                    // Shown on the header while the pointer is over the group. It does
-                    // nothing yet: it is here to see how the header takes it.
+                    // Shown on the header while the pointer is over the group: a
+                    // workspace on the group's machine, as the header's menu offers it,
+                    // and like it not for a machine the list does not have.
                     .sectionActions {
-                        Button("New Workspace", systemImage: "plus.circle") {}
+                        if section.takesNewWorkspaces {
+                            Button("New Workspace", systemImage: "plus.circle") {
+                                store.send(.machine(section.id, .newWorkspace))
+                            }
                             .imageScale(.large)
+                        }
                     }
                 }
             } else if let everything = store.sidebarSections.first {

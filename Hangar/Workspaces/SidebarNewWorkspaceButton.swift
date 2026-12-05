@@ -6,21 +6,18 @@
 import SwiftUI
 
 /// The "+" at the bottom of the sidebar, which adds a workspace while the window has no
-/// toolbar to hold that button. The workspace is on this Mac: one on a machine is
-/// asked for on the machine's header, or under File.
+/// toolbar to hold that button: the same round glass button as the "+" at the end of
+/// the tab strip. The workspace is on this Mac: one on a machine is asked for with
+/// the "+" on the machine's header, or under File.
 struct SidebarNewWorkspaceButton: View {
+    /// How wide and tall the circle is: what the tab strip's "+" has.
+    private static let diameter: CGFloat = 28
+
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            // The padding is part of the label, so that all of it takes the click.
-            Label("New Workspace", systemImage: "plus")
-                .labelStyle(.iconOnly)
-                .padding(10)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.borderless)
-        .help("New Workspace")
+        RoundGlassButton(title: "New Workspace", systemImage: "plus", diameter: Self.diameter, action: action)
+            .padding(8)
     }
 }
 

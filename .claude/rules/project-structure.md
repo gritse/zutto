@@ -108,7 +108,7 @@ Hangar/
 │                   when a layout that changed is saved: the protocol, the delayed save, fake
 ├── Renaming/       the rename popover shared by workspaces and tabs
 └── Helpers/        what belongs to no feature: extensions of standard types, the debouncer, the throttle,
-                    the drag-to-reorder wrappers, MiddleClick/, middle-button clicks for SwiftUI views,
+                    the drag-to-reorder wrappers, the round glass button, MiddleClick/, middle-button clicks for SwiftUI views,
                     RowPointer/, middle-button clicks anywhere on a list row, ListKeyboard/,
                     keeping a list from taking the keyboard, and ProcessRunner/,
                     running a program for what it prints and how it ended
