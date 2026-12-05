@@ -6,6 +6,8 @@
 import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// The real `hangar-session`, from the app the tests run in: `start` leaves a session
 /// that is nobody's child, the test connects to its socket as one window after
@@ -228,7 +230,7 @@ struct SessionToolTests {
                 return
             }
 
-            #expect(HeadlessTerminal.painted(with: paint).screen.contains("typed before"))
+            #expect(ViewlessTerminal.painted(with: paint).screen.contains("typed before"))
 
             second.client.write(bytes("x")[...])
 

@@ -6,6 +6,8 @@
 import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// The pipes between the app and a session process, without a process.
 @MainActor

@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import HangarRelay
 
 nonisolated extension SessionID {
     /// What the session is asked for by on another machine, where the app cannot

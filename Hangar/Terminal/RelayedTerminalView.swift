@@ -5,6 +5,7 @@
 
 import AppKit
 import SwiftTerm
+import HangarRelay
 
 /// The terminal view of a tab behind the relay. It runs no shell: it shows the bytes it
 /// is fed, and hands on what is typed into it and what it answers to programs. Like the

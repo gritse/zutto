@@ -35,7 +35,7 @@
         },
       ],
     },
-    { "kind": "folder", "path": "Hangar/Terminal/Relay", "target-membership": [ "hangar-session" ] },
+    { "path": "HangarRelay" },
     { "kind": "folder", "path": "HangarSession", "target-membership": [ "hangar-session" ] },
     { "kind": "folder", "path": "HangarTests", "target-membership": [ "HangarTests" ] },
     {
@@ -69,6 +69,9 @@
       ],
       "package-product-members": [
         {
+          "product-name": "HangarRelay",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
           "package": "SwiftTerm",
           "product-name": "SwiftTerm",
           "build-phase": { "build-phase": "frameworks" },
@@ -123,6 +126,12 @@
         "frameworks",
         "resources",
       ],
+      "package-product-members": [
+        {
+          "product-name": "HangarRelayTestSupport",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
       "build-settings": {
         "BUNDLE_LOADER": "$(TEST_HOST)",
         "CODE_SIGN_STYLE": "Automatic",
@@ -150,8 +159,7 @@
       ],
       "package-product-members": [
         {
-          "package": "SwiftTerm",
-          "product-name": "SwiftTerm",
+          "product-name": "HangarRelay",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],

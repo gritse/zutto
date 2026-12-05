@@ -5,6 +5,7 @@
 
 import Darwin
 import Foundation
+import HangarRelay
 
 /// Looks at what a shell is running, by asking the system about its processes. It is
 /// given process ids only, never a shell's pty.

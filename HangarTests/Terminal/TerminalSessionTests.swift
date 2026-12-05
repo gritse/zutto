@@ -6,6 +6,8 @@
 import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// A session that is never started: it has a terminal view, and no shell.
 @MainActor

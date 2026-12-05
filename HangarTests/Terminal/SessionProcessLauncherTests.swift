@@ -6,6 +6,8 @@
 import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// The whole way a tab on the relay takes, with the real `hangar-session` from the app
 /// the tests run in: the launcher has a session started that is nobody's child,

@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import HangarRelay
+
 /// The environment a tab's shell starts with: the app's own, as Terminal.app and Ghostty
 /// pass theirs on, with what tells a program which shell and which terminal it runs in.
 ///

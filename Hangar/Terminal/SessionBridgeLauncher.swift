@@ -5,6 +5,7 @@
 
 import Foundation
 import os
+import HangarRelay
 
 /// Starts a program that carries the session protocol on its standard input and
 /// output, and speaks the protocol to whatever is at the program's other end, over

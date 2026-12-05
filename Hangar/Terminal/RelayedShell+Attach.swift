@@ -5,6 +5,7 @@
 
 import os
 import SwiftTerm
+import HangarRelay
 
 // Taking the view of a relayed tab's shell away, and attaching a fresh one.
 //

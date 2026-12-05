@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import HangarRelay
+
 /// The session side of a tab behind the relay, as the side with the window sees it: a
 /// shell on a pty, and the headless terminal its output goes through.
 ///

@@ -39,6 +39,17 @@
                ReferencedContainer = "container:Hangar.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "HangarRelayTests"
+               BuildableName = "HangarRelayTests"
+               BlueprintName = "HangarRelayTests"
+               ReferencedContainer = "container:HangarRelay">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

@@ -7,6 +7,8 @@ import AppKit
 import SwiftTerm
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// A session behind the relay that is never started: it has a terminal view and a relay,
 /// and no shell. What the app shows in the terminal takes the whole way a shell's output

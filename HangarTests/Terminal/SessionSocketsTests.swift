@@ -6,6 +6,8 @@
 import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// Where the sockets of sessions are: a folder for each build, in the user's
 /// temporary folder, and no path longer than an address holds.

@@ -5,6 +5,8 @@
 
 import Foundation
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// Stands in for `ssh` by running the command it was to carry on this Mac: the
 /// `hangar-session` that was built with the tests, with what follows the destination

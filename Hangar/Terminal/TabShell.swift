@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import HangarRelay
+
 /// The shell of a tab, with the way its output reaches the tab's terminal view. The
 /// tab's session asks this for everything that depends on which way that is.
 ///

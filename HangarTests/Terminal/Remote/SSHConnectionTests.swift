@@ -6,6 +6,8 @@
 import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// The shared connection to a machine, as what keeps it: whoever needs the machine
 /// waits for one try to connect, nothing is believed for longer than a try, a try that

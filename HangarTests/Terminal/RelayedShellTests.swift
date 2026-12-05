@@ -7,6 +7,8 @@ import AppKit
 import SwiftTerm
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// The shell on the side with the window, between a real terminal view and a session
 /// side that only records what it is told. No shell is started.
@@ -340,7 +342,7 @@ struct RelayedShellTests {
 
     /// The paint of a headless terminal of 60 by 12 cells that read `text`.
     private func paint(of text: String) -> RelayPaint {
-        let headless = HeadlessTerminal(cols: 60, rows: 12)
+        let headless = ViewlessTerminal(cols: 60, rows: 12)
 
         headless.feed(text)
 
@@ -548,7 +550,7 @@ struct RelayedShellTests {
         let found = FakeRelaySession()
         let shell = RelayedShell(terminal: nil, session: found)
         let fresh = freshView()
-        let headless = HeadlessTerminal(cols: 60, rows: 12)
+        let headless = ViewlessTerminal(cols: 60, rows: 12)
 
         headless.feed("\u{1B}]2;build\u{07}\u{1B}]7501;state=done:app=test\u{07}done")
 
@@ -614,7 +616,7 @@ struct RelayedShellTests {
         var reports = 0
         var titles = 0
         let fresh = freshView()
-        let headless = HeadlessTerminal(cols: 60, rows: 12)
+        let headless = ViewlessTerminal(cols: 60, rows: 12)
 
         headless.feed("\u{1B}]2;build\u{07}\u{1B}]7501;state=done:app=test\u{07}\u{1B}[?1049hfull screen")
 

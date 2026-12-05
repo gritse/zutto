@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import HangarRelay
 
 #if canImport(os)
 import os
@@ -13,7 +14,7 @@ import os
 // reasons and numbers, never what was typed or printed, and says whether something
 // went wrong or merely happened.
 //
-// This is the one place outside `Relay/Process/Platform/` that knows which system it
+// This is the one place outside the library's `Process/Platform/` that knows which system it
 // is on: the session side is handed a log and knows nothing of where it goes.
 
 nonisolated extension SessionLog {

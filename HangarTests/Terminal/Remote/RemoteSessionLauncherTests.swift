@@ -6,6 +6,8 @@
 import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// The launcher of sessions on other machines, whole, against real sessions: `ssh` is
 /// stood in for by what runs the session program on this Mac (`LocalToolSSH`), so the

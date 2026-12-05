@@ -4,6 +4,7 @@
 //
 
 import Darwin
+import HangarRelay
 
 /// Why no session could be started for a tab, or reached once it was.
 nonisolated enum SessionLaunchError: Error, Equatable {

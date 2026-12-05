@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import HangarRelay
 
 /// Where the sockets of sessions are: one folder for each build of Hangar, inside the
 /// user's temporary folder, and in it a socket named by its session's id.

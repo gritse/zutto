@@ -5,6 +5,7 @@
 
 import AppKit
 import SwiftTerm
+import HangarRelay
 
 // What the window knows and the session side has to be told: the tab's headless
 // terminal answers programs from it.

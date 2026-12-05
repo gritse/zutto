@@ -5,6 +5,8 @@
 
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 struct SessionConnectionStateTests {
     private let state = SessionConnectionState()

@@ -1,0 +1,304 @@
+//
+//  RelaySplitterTests.swift
+//  HangarTests
+//
+
+import Testing
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
+
+/// Escape sequences are written with `\u{1B}` for `ESC` and `\u{07}` for `BEL`.
+struct RelaySplitterTests {
+    /// Splits the text in one go.
+    private func split(_ text: String) -> [RelayPiece] {
+        var splitter = RelaySplitter()
+
+        return splitter.split(Array(text.utf8)[...])
+    }
+
+    /// Splits the text a byte at a time, as it arrives at worst, and joins what comes
+    /// out: bytes that ask nothing come as one piece again.
+    private func splitBytewise(_ text: String) -> [RelayPiece] {
+        var splitter = RelaySplitter()
+        var pieces: [RelayPiece] = []
+
+        for byte in text.utf8 {
+            for piece in splitter.split([byte][...]) {
+                if case .output(let more) = piece, case .output(let bytes) = pieces.last {
+                    pieces[pieces.count - 1] = .output(bytes + more)
+                } else {
+                    pieces.append(piece)
+                }
+            }
+        }
+
+        return pieces
+    }
+
+    /// Splits bytes that are no text, in one go.
+    private func split(bytes: [UInt8]) -> [RelayPiece] {
+        var splitter = RelaySplitter()
+
+        return splitter.split(bytes[...])
+    }
+
+    private func output(_ text: String) -> RelayPiece {
+        .output(Array(text.utf8))
+    }
+
+    private func question(_ text: String) -> RelayPiece {
+        .question(Array(text.utf8))
+    }
+
+    // MARK: What asks nothing
+
+    @Test func textComesAsOnePiece() {
+        #expect(split("hello\r\n") == [output("hello\r\n")])
+    }
+
+    @Test func nothingComesOfNothing() {
+        #expect(split("").isEmpty)
+    }
+
+    @Test func sequencesThatAskNothingStayInTheText() {
+        let text = "hi \u{1B}[31mred\u{1B}[0m \u{1B}[2J\u{1B}[H\u{1B}7\u{1B}8 end"
+
+        #expect(split(text) == [output(text)])
+    }
+
+    @Test func titleWithoutAQuestionMarkAsksNothing() {
+        let text = "\u{1B}]2;title\u{07}"
+
+        #expect(split(text) == [output(text)])
+    }
+
+    @Test func imageAsksNothing() {
+        let text = "a\u{1B}_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\u{1B}\\b"
+
+        #expect(split(text) == [output(text)])
+    }
+
+    @Test func stringThatIsNoRequestAsksNothing() {
+        let text = "\u{1B}Ptmux;hello?\u{1B}\\"
+
+        #expect(split(text) == [output(text)])
+    }
+
+    // MARK: What may be a question
+
+    @Test(arguments: ["c", "n", "p", "q", "t", "u"])
+    func controlSequenceWithAnAskingFinalByteMayBeAQuestion(final: String) {
+        let sequence = "\u{1B}[>0\(final)"
+
+        #expect(split(sequence) == [question(sequence)])
+    }
+
+    @Test(arguments: ["m", "h", "l", "H", "J", "r", "S", "y"])
+    func controlSequenceWithAnotherFinalByteAsksNothing(final: String) {
+        let sequence = "\u{1B}[?1\(final)"
+
+        #expect(split(sequence) == [output(sequence)])
+    }
+
+    @Test(arguments: ["\u{07}", "\u{1B}\\"])
+    func commandWithAQuestionMarkMayBeAQuestion(terminator: String) {
+        let sequence = "\u{1B}]11;?\(terminator)"
+
+        #expect(split(sequence) == [question(sequence)])
+    }
+
+    @Test(arguments: ["$q q", "+q544e"])
+    func requestStringMayBeAQuestion(body: String) {
+        let sequence = "\u{1B}P\(body)\u{1B}\\"
+
+        #expect(split(sequence) == [question(sequence)])
+    }
+
+    @Test func questionsComeOnTheirOwnBetweenTheText() {
+        let pieces = split("a\u{1B}[c\u{1B}[6nb\u{1B}]11;?\u{07}")
+
+        #expect(pieces == [
+            output("a"),
+            question("\u{1B}[c"),
+            question("\u{1B}[6n"),
+            output("b"),
+            question("\u{1B}]11;?\u{07}"),
+        ])
+    }
+
+    // MARK: Sequences that arrive in parts
+
+    @Test func sequenceThatIsStillArrivingIsKeptBack() {
+        var splitter = RelaySplitter()
+
+        #expect(splitter.split(Array("text\u{1B}[".utf8)[...]) == [output("text")])
+        #expect(splitter.split(Array("6".utf8)[...]).isEmpty)
+        #expect(splitter.split(Array("nmore".utf8)[...]) == [question("\u{1B}[6n"), output("more")])
+    }
+
+    @Test func loneEscapeIsKeptBackUntilWhatFollowsShowsWhatItStarts() {
+        var splitter = RelaySplitter()
+
+        #expect(splitter.split([0x1B][...]).isEmpty)
+        #expect(splitter.split(Array("7x".utf8)[...]) == [output("\u{1B}7x")])
+    }
+
+    @Test(arguments: [
+        "hi \u{1B}[31mred\u{1B}[0m \u{1B}[c\u{1B}]11;?\u{07}\u{1B}[6n\u{1B}P+q544e\u{1B}\\\u{1B}]2;title\u{07} end",
+        "\u{1B}]11;?\u{1B}\\\u{1B}[?2026$p\u{1B}[?u\u{1B}[>q",
+        "a\u{1B}_Gi=31,a=q;AAAA\u{1B}\\b\u{1B}[c",
+        "\u{1B}]11;?\u{1B}[c\u{1B}\u{1B}[6n\u{1B}[3\u{1B}[c",
+    ])
+    func byteByByteGivesTheSamePieces(text: String) {
+        #expect(splitBytewise(text) == split(text))
+    }
+
+    // MARK: Sequences too long to be questions
+
+    @Test func longControlSequenceIsHandedOnUnexamined() {
+        let text = "\u{1B}[" + String(repeating: "1;", count: 40) + "c"
+
+        #expect(splitBytewise(text) == [output(text)])
+    }
+
+    /// herdr-core's `long_strings_pass_through_untouched`: a clipboard write of 2000
+    /// characters, which happens to end in a question mark.
+    @Test func longStringIsHandedOnUntouched() {
+        let text = "\u{1B}]52;c;" + String(repeating: "A", count: 2000) + "?\u{07}after"
+
+        #expect(splitBytewise(text) == [output(text)])
+    }
+
+    @Test func questionRightAfterALongStringIsStillFound() {
+        let long = "\u{1B}]52;c;" + String(repeating: "A", count: 2000) + "\u{1B}\\"
+
+        #expect(splitBytewise(long + "\u{1B}[c") == [output(long), question("\u{1B}[c")])
+    }
+
+    // MARK: Sequences that are cut short
+
+    /// The second sequence is what takes a terminal out of the first, so it goes on
+    /// with it, to every terminal, also when it looks like a question.
+    @Test(arguments: [
+        "\u{1B}]11;?\u{1B}[c",
+        "\u{1B}[3\u{1B}[c",
+        "\u{1B}\u{1B}[c",
+        "\u{1B}(\u{1B}[c",
+    ])
+    func sequenceThatCutsAnotherShortAsksNothing(text: String) {
+        #expect(split(text) == [output(text)])
+    }
+
+    @Test func questionAfterTheSequenceThatCutAnotherShortIsFoundAgain() {
+        let pieces = split("\u{1B}[3\u{1B}[c\u{1B}[c")
+
+        #expect(pieces == [output("\u{1B}[3\u{1B}[c"), question("\u{1B}[c")])
+    }
+
+    /// `SUB` cancels any sequence, and `CAN` a command.
+    @Test(arguments: ["\u{1B}[6\u{1A}n", "\u{1B}]11;?\u{18}\u{07}", "\u{1B}]11;?\u{1A}\u{07}", "\u{1B}P+q544e\u{1A}\u{1B}\\"])
+    func cancelledSequenceAsksNothing(text: String) {
+        #expect(split(text) == [output(text)])
+    }
+
+    @Test func questionAfterACancelledSequenceIsFound() {
+        let pieces = split("\u{1B}[6\u{1A}\u{1B}[c")
+
+        #expect(pieces == [output("\u{1B}[6\u{1A}"), question("\u{1B}[c")])
+    }
+
+    // MARK: Bytes that are no part of a sequence
+
+    /// A terminal carries out a control character in a control sequence where it
+    /// stands, and reads on: `CAN` does not cancel it. Kept from the window with the
+    /// question, a line feed would be lost.
+    @Test(arguments: ["\u{1B}[6\u{18}n", "\u{1B}[6\nn", "\u{1B}[6\u{7F}n", "\u{1B}(\rB"])
+    func sequenceWithAControlCharacterInItAsksNothing(text: String) {
+        #expect(split(text) == [output(text)])
+    }
+
+    @Test func sequenceAfterOneWithAControlCharacterInItAsksNothing() {
+        let pieces = split("\u{1B}[6\u{18}n\u{1B}[c\u{1B}[c")
+
+        #expect(pieces == [output("\u{1B}[6\u{18}n\u{1B}[c"), question("\u{1B}[c")])
+    }
+
+    /// In a device control string a control character is a byte like any other.
+    @Test func controlCharacterInAControlStringIsPartOfIt() {
+        let text = "\u{1B}P+q54\u{18}4e\u{1B}\\"
+
+        #expect(split(text) == [question(text)])
+    }
+
+    /// 0x9C is `ST` as one byte, which ends a string. Nothing after it is kept back.
+    @Test(arguments: [Array("\u{1B}]11;?".utf8), Array("\u{1B}P+q544e".utf8)])
+    func stringThatAnEightBitTerminatorEndsIsHandedOnAtOnce(start: [UInt8]) {
+        let bytes = start + [0x9C] + Array("after".utf8)
+
+        #expect(split(bytes: bytes) == [.output(bytes)])
+    }
+
+    /// The middle byte of `✓` is 0x9C as well.
+    @Test func titleWithACharacterThatHoldsTheTerminatorByteIsHandedOn() {
+        let text = "\u{1B}]2;✓ done\u{07}"
+
+        #expect(splitBytewise(text) == [output(text)])
+    }
+
+    @Test func textInACommandMayBeOfAnyLanguage() {
+        let text = "\u{1B}]2;café\u{07}\u{1B}[c"
+
+        #expect(splitBytewise(text) == [output("\u{1B}]2;café\u{07}"), question("\u{1B}[c")])
+    }
+
+    @Test(arguments: [[0x1B, 0x5B, 0x36, 0x9B, 0x63], [0x1B, 0x5B, 0xC3, 0xA9, 0x63], [0x1B, 0x90, 0x63]] as [[UInt8]])
+    func sequenceWithAnEightBitByteInItAsksNothing(bytes: [UInt8]) {
+        #expect(split(bytes: bytes) == [.output(bytes)])
+    }
+
+    // MARK: Sequences that are not followed to their end
+
+    @Test func questionAfterACharacterSetIsFound() {
+        let pieces = split("\u{1B}(B\u{1B}[c")
+
+        #expect(pieces == [output("\u{1B}(B"), question("\u{1B}[c")])
+    }
+
+    @Test func questionAfterAnImageIsFound() {
+        let image = "\u{1B}_Gi=31,a=q;AAAA\u{1B}\\"
+
+        #expect(split(image + "\u{1B}[c") == [output(image), question("\u{1B}[c")])
+    }
+
+    /// Inside an image a terminal is in a string, which the question would end.
+    @Test func questionInsideAnImageAsksNothing() {
+        let text = "\u{1B}_Gi=31,a=q;AA\u{1B}[c"
+
+        #expect(split(text) == [output(text)])
+    }
+
+    /// The long string was handed on before its end was seen. `BEL` ends it, but is not
+    /// looked for outside a sequence, so the next sequence goes on with the rest. The
+    /// one after it is a question again.
+    @Test func sequenceAfterALongStringThatBellEndsAsksNothing() {
+        let long = "\u{1B}]52;c;" + String(repeating: "A", count: 2000) + "\u{07}"
+
+        #expect(splitBytewise(long + "\u{1B}[c\u{1B}[c") == [output(long + "\u{1B}[c"), question("\u{1B}[c")])
+    }
+
+    // MARK: Nothing is lost
+
+    @Test func piecesTogetherAreTheOutput() {
+        let text = "hi \u{1B}[31mred\u{1B}[0m \u{1B}[c\u{1B}]11;?\u{07}\u{1B}[6n\u{1B}P+q544e\u{1B}\\\u{1B}]2;title\u{07} end"
+        var joined: [UInt8] = []
+
+        for piece in splitBytewise(text) {
+            switch piece {
+            case .output(let bytes), .question(let bytes):
+                joined += bytes
+            }
+        }
+
+        #expect(joined == Array(text.utf8))
+    }
+}

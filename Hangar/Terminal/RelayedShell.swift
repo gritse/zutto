@@ -5,6 +5,7 @@
 
 import Foundation
 import SwiftTerm
+import HangarRelay
 
 /// The shell of a tab behind the relay, on the side with the window. The shell itself,
 /// its pty and the headless terminal its output goes through are the session side, which

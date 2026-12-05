@@ -6,6 +6,8 @@
 import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// Whether a session can be resumed, read from the files Claude Code keeps. These tests
 /// build such files in a temporary folder. Claude Code is never run.

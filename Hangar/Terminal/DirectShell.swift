@@ -4,6 +4,7 @@
 //
 
 import SwiftTerm
+import HangarRelay
 
 /// The shell of a tab without the relay: the terminal view runs it itself, reads its
 /// output on a thread of SwiftTerm's, and answers every question programs ask.

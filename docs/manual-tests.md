@@ -963,7 +963,7 @@ The session program on a Linux machine (#101): built on a Mac, copied to the mac
 hand, and run there through ssh as Hangar will run it (#16). No app is in these cases.
 A window is played by a script that speaks the protocol through
 `ssh -T <machine> hangar-session connect <session>`:
-`HangarSessionPackage/Tools/window.py <machine> <session>`, written `window.py` here.
+`HangarRelay/Tools/window.py <machine> <session>`, written `window.py` here.
 Its commands are `resize`, `start <program>`, `start` alone for the shell the session
 chooses, `type <text>`, `attach`, `detach`, `terminate`, `close`, `go` to leave without
 a word, and `wait <seconds>`.
@@ -981,7 +981,7 @@ Before you start:
 
 | ID    | Steps                                                                                  | Expected                                                                                   |
 |-------|----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| X-126 | On a Mac: `HangarSessionPackage/build.sh all --tests`.                                 | For each CPU a static ELF program and the tests (`file` says so), the three sizes, and at the end SwiftTerm's revision, which is the one in Xcode's `Package.resolved`. |
+| X-126 | On a Mac: `HangarRelay/build.sh all --tests`.                                 | For each CPU a static ELF program and the tests (`file` says so), the three sizes, and at the end SwiftTerm's revision, which is the one in Xcode's `Package.resolved`. |
 | X-127 | `ssh <machine> hangar-session start a1`. Then on the machine: `ls -la /tmp/hangar-1000`, `ps -o pid,ppid,sid,tty,cmd -p $S`, `ls -l /proc/$S/fd`. | A pid and status 0, back within a second: ssh is not held. The folder is `drwx------`, `a1` a socket `srw-------`. The session's parent is 1, its session id its own pid, and it has no terminal. Its descriptors are `/dev/null` three times, a socket, the folder, and what the runtime has of its own (`eventpoll`, `eventfd`, `timerfd`, `signalfd`, the journal's socket): nothing of ssh's. |
 | X-128 | `window.py <machine> a1`, then `resize`, `start /bin/bash`, `type echo hi; tty\r`. On the machine: `ls -l /proc/<the shell's pid>/fd`. | Both `hello`s, the session's with the emulator the Mac's sessions name (`SwiftTerm+6d86d9f71f35:` at this pin). `processes` with the shell's pid. The output, with `hi` and a `/dev/pts/N`. bash holds the pty on 0, 1 and 2 and its own 255, and nothing else. |
 | X-129 | `go` in that window, or kill its ssh.                                                  | The session and bash run on. The journal has "The connection to the window ended" and "No window is connected: the shell runs on". |
@@ -1150,11 +1150,10 @@ The session side's tests also run on Linux, as one static program built with the
 
 | ID  | Steps                                                        | Expected    |
 |-----|--------------------------------------------------------------|-------------|
-| U-2 | On a Mac: `HangarSessionPackage/build.sh x86_64 --tests`. Copy `HangarSessionPackage/.build/linux/x86_64/hangar-session` and `hangar-session-tests` into one folder on a Linux machine (`scp`). There, in that folder: `HANGAR_SESSION_TOOL=$PWD/hangar-session ./hangar-session-tests --testing-library swift-testing; echo $?`. Then `pgrep -f "hangar-session serve"` and `ls -A /tmp/hangar-tests-$(id -u)/`. | The last line of the run is "Test run with … tests in … suites passed", and the status 0. Afterwards no `hangar-session serve` runs there, and the tests' folder is empty. |
+| U-2 | On a Mac: `HangarRelay/build.sh x86_64 --tests`. Copy `HangarRelay/.build/linux/x86_64/hangar-session` and `hangar-session-tests` into one folder on a Linux machine (`scp`). There, in that folder: `HANGAR_SESSION_TOOL=$PWD/hangar-session ./hangar-session-tests --testing-library swift-testing; echo $?`. Then `pgrep -f "hangar-session serve"` and `ls -A /tmp/hangar-tests-$(id -u)/`. | The last line of the run is "Test run with … tests in … suites passed", and the status 0. Afterwards no `hangar-session serve` runs there, and the tests' folder is empty. |
 
-Run U-2 before a change under `Hangar/Terminal/Relay/`, `HangarSession/`,
-`HangarTests/Terminal/Relay/` or `HangarTests/Support/Relay/` is merged: Xcode builds none
-of it for Linux.
+Run U-2 before a change under `HangarRelay/` or `HangarSession/` is merged: Xcode builds
+none of it for Linux.
 
 ## Known gaps
 

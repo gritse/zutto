@@ -6,6 +6,7 @@
 import Darwin
 import Foundation
 import os
+import HangarRelay
 
 /// Starts the session of a tab on the relay with `hangar-session`, and speaks the
 /// session protocol to it over the session's Unix socket.

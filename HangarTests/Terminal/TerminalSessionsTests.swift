@@ -8,6 +8,8 @@ import Foundation
 import SwiftTerm
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// What the window's sessions do for a tab on the relay: ask for a session of its
 /// own, once, open the tab also when none could be started, find a tab's session

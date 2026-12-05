@@ -11,7 +11,7 @@ One static program for each CPU, with nothing to install beside it. `uname -m` o
 | `x86_64` | `x86_64/hangar-session` |
 | `aarch64` | `aarch64/hangar-session`. Built, and not run on a real machine yet |
 
-They are built on a Mac with `HangarSessionPackage/build.sh all`, and land in `HangarSessionPackage/.build/linux/`. Each is about 59 MB, and 23 MB as the `.gz` beside it.
+They are built on a Mac with `HangarRelay/build.sh all`, and land in `HangarRelay/.build/linux/`. Each is about 59 MB, and 23 MB as the `.gz` beside it.
 
 ## Where to put it
 

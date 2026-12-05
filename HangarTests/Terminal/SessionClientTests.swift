@@ -6,6 +6,8 @@
 import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// The window's end of the protocol, with the test as the session: it reads the frames
 /// the client sends over a pipe in memory, and sends what a session would.

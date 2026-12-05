@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import HangarRelay
+
 nonisolated extension ProgramStatus {
     /// The status in the records the session side of a relayed tab tells, or `nil` when
     /// no program reports one. It reads them as the records of SwiftTerm are read for a

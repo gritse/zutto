@@ -5,6 +5,7 @@
 
 import Foundation
 import os
+import HangarRelay
 
 // Connecting to a session on another machine, and saying what a tab has lost when
 // that connection ends without a word from the session.

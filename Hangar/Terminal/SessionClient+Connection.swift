@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import HangarRelay
+
 // The connection of a client that may be there before it: how the client is handed
 // one, and how it is told that its session is gone or never came to be.
 

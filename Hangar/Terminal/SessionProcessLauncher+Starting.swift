@@ -5,6 +5,7 @@
 
 import Darwin
 import Foundation
+import HangarRelay
 
 // Starting a session and connecting to it: what a launch does after it returned, and
 // what finding a session again does at once.

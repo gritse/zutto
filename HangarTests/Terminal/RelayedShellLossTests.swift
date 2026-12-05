@@ -7,6 +7,8 @@ import AppKit
 import SwiftTerm
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// A tab on the relay whose session goes away without the window's doing: what the
 /// tab says in its terminal, and what becomes of its view. The session side is a fake

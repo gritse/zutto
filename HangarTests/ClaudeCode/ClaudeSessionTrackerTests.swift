@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Hangar
+@testable import HangarRelayTestSupport
 
 /// What the tracker asks Claude Code and what it answers with, by itself. How its
 /// answers end up in a tab, and when a tab asks, is in `ClaudeSessionStoreTests` and

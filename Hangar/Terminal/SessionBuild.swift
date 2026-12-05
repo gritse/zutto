@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import HangarRelay
+
 /// Which build of Hangar a session belongs to, which decides the folder its socket is
 /// in. A debug build and a release build keep their sessions apart, so that trying
 /// one never ends or takes over what runs in the other, and the tests have a folder

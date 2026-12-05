@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import HangarRelay
 
 /// What it means for a tab how a command ended that was run on another machine through
 /// `ssh`. Nothing but the way it ended decides: the statuses of the session program

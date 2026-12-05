@@ -4,6 +4,7 @@
 //
 
 import SwiftTerm
+import HangarRelay
 
 // A tab whose session is gone: its process could not be started, went away, or cannot
 // be spoken to. The tab says so in its terminal and stays open. Nothing falls back to

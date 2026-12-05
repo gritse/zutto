@@ -6,6 +6,8 @@
 import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// These tests ask the system about real processes: a `sleep` they start in a temporary
 /// folder and end again, and the test process itself. No shell is started.

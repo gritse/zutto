@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Hangar
+@testable import HangarRelayTestSupport
 
 /// These tests wait for real time to pass, a few milliseconds at a time. They assert what
 /// ran, not how long it took, and wait far longer than the delay before they look.

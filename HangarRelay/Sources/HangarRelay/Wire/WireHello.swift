@@ -1,0 +1,84 @@
+//
+//  WireHello.swift
+//  Hangar
+//
+
+/// What each side of the session protocol says of itself in its first frame, before
+/// anything else and without waiting for the other's.
+///
+/// A session outlives the app, and so an update of it: an app meets sessions of
+/// another version, and the two have to find out what both speak.
+///
+/// Frozen, with the frame header and `CLOSE`: every version of the protocol sends
+/// `hello` as its first frame, each way, as a message with `version` and
+/// `min_version`. Only so can two sides that have nothing else in common find that
+/// out. An app that cannot speak to a session can still end it, with SIGTERM to the
+/// process at the other end of the socket.
+public nonisolated struct WireHello: Codable, Equatable, Sendable {
+    /// The newest version of the protocol this side speaks.
+    public var version: Int
+
+    /// The oldest version it still speaks.
+    public var minVersion: Int
+
+    /// What it can do beyond its version, by name. A feature is used only when both
+    /// sides name it, and nothing fails over one that only one side has. A `hello`
+    /// that lists none need not say so.
+    public var features: [String]
+
+    /// The terminal emulator it reads the output with (`EmulatorIdentity`). What is
+    /// only comparable between equal emulators, as a paint's fingerprint, is compared
+    /// only when both say the same. Empty for a peer that does not say: it is then
+    /// equal to no emulator.
+    public var emulator: String
+
+    private enum CodingKeys: String, CodingKey {
+        case version
+        case minVersion = "min_version"
+        case features, emulator
+    }
+
+    init(version: Int, minVersion: Int, features: [String], emulator: String) {
+        self.version = version
+        self.minVersion = minVersion
+        self.features = features
+        self.emulator = emulator
+    }
+
+    /// Only the two versions have to be there: they are what the two sides agree by.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+
+        version = try container.decode(Int.self, forKey: .version)
+        minVersion = try container.decode(Int.self, forKey: .minVersion)
+        features = try container.decodeIfPresent([String].self, forKey: .features) ?? []
+        emulator = try container.decodeIfPresent(String.self, forKey: .emulator) ?? ""
+    }
+
+    /// What this build says of itself.
+    public static let current = WireHello(
+        version: 1,
+        minVersion: 1,
+        features: [WireFeature.paint, WireFeature.hostShell],
+        emulator: EmulatorIdentity.current
+    )
+
+    /// What this side and a peer have in common: the newest version both speak, the
+    /// features both name, and whether they read the output with the same emulator.
+    ///
+    /// - Returns: `nil` when they have no version in common, because one side's
+    ///   newest is older than the other's oldest.
+    public func agreement(with peer: WireHello) -> WireAgreement? {
+        let agreed = min(version, peer.version)
+
+        guard agreed >= max(minVersion, peer.minVersion) else {
+            return nil
+        }
+
+        return WireAgreement(
+            version: agreed,
+            features: Set(features).intersection(peer.features),
+            sameEmulator: !emulator.isEmpty && emulator == peer.emulator
+        )
+    }
+}

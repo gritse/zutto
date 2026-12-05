@@ -4,6 +4,7 @@
 //
 
 import Darwin
+import HangarRelay
 
 /// The two pipes between the app and a program that carries the session protocol:
 /// one becomes the program's standard input, the other its standard output, and the

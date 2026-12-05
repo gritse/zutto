@@ -6,6 +6,8 @@
 import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// The argument lists `ssh` is started with, word for word: they are what reaches the
 /// system, with no shell in between, and what a person's ssh setup is read against.

@@ -4,6 +4,8 @@
 //
 
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 // A session inside the test's process: the session side and its end of the protocol
 // run here, and the client reaches them over a pipe in memory. A test of a tab on the

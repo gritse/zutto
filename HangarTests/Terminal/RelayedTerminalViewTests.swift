@@ -7,6 +7,8 @@ import AppKit
 import SwiftTerm
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 @MainActor
 struct RelayedTerminalViewTests {
@@ -58,7 +60,7 @@ struct RelayedTerminalViewTests {
         let size = view.terminalSize
 
         // The view says how large its cells are to any terminal that asks.
-        #expect(view.cellSizeInPixels(source: HeadlessTerminal().terminal)?.height ?? 0 > 4096)
+        #expect(view.cellSizeInPixels(source: ViewlessTerminal().terminal)?.height ?? 0 > 4096)
         #expect(size.cellWidth == 0)
         #expect(size.cellHeight == 0)
         #expect(try WindowRequest.resize(size).frames.requests() == [.resize(size)])

@@ -6,6 +6,8 @@
 import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// Where the socket of the shared connection to a machine is: a path of its own for
 /// each machine as it is reached now, short enough for `ssh` to bind, in a folder for

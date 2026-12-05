@@ -6,6 +6,8 @@
 import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// The whole way a tab on the relay takes: the window's client, a pipe in memory, the
 /// session's server, and the real session side with its inbox, its relay and its
@@ -141,7 +143,7 @@ struct SessionProtocolTests {
             return
         }
 
-        let fresh = HeadlessTerminal.painted(with: paint)
+        let fresh = ViewlessTerminal.painted(with: paint)
 
         #expect(seen.prefix(3) == [.appPrinted(bytes("before")), .detached, .appPrinted(bytes(" hidden"))])
         #expect(seen.last == .appPrinted(bytes(" after")))

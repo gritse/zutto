@@ -4,10 +4,11 @@
 //
 
 import Foundation
+import HangarRelay
 
 // `hangar-session` holds the shell of one tab in a session, in a process of its own
 // that outlives the app. Everything it does is `SessionProcess`, in
-// `Hangar/Terminal/Relay/Process/`, where tests reach it. Here is only what a program
+// the library's `Process/`, where tests reach it. Here is only what a program
 // has and a test has not: its arguments, where it is, its log and its exit.
 //
 // The log is the system's (`SessionLog+Program.swift`): a session has no terminal to

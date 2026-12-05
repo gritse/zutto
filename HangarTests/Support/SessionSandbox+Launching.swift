@@ -5,6 +5,8 @@
 
 import Foundation
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 // Sessions that a launcher starts in the sandbox, as the app starts them: the launcher
 // does not say which process a session is, so the sandbox keeps the session, and

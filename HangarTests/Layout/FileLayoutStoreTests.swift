@@ -6,6 +6,8 @@
 import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// These tests read and write files, but only in a temporary folder each test creates and removes.
 @MainActor

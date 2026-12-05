@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import HangarRelay
 
 // What is asked of the running shell, and what is typed or printed into its terminal.
 

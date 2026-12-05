@@ -5,6 +5,7 @@
 
 import Foundation
 import os
+import HangarRelay
 
 /// The system's own `ssh`, started as a program with an argument list. Everything in
 /// the person's ssh setup applies to it: their `~/.ssh/config`, their keys and agent,

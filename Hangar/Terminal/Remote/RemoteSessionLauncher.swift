@@ -5,6 +5,7 @@
 
 import Foundation
 import os
+import HangarRelay
 
 /// Starts the session of a tab on another machine with the system's `ssh`, and speaks
 /// the session protocol to it through `hangar-session connect` there.

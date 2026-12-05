@@ -4,6 +4,8 @@
 //
 
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// Reads what a session side has for the window, from the moment it is made: the
 /// outputs as they come, and whether the stream has ended. A test looks at it when

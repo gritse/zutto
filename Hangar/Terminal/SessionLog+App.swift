@@ -5,6 +5,7 @@
 
 import Darwin
 import os
+import HangarRelay
 
 // The log the app hands its end of a connection to a session: the app's own, with the
 // process the connection leads to, so that a line can be told from another tab's.

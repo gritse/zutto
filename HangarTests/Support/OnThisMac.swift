@@ -4,6 +4,8 @@
 //
 
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 // Short ways for a test to say "on this Mac", which the app's own code always says in
 // full: there nothing takes it for granted, so that nothing is started here by an
