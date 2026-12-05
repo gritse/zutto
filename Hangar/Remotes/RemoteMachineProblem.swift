@@ -18,9 +18,7 @@ nonisolated enum RemoteMachineProblem: Equatable, Sendable {
 
     /// An entry of the list that is no machine: it is not an object, a field it needs
     /// is missing or has the wrong kind of value, or its name is not one a machine can have.
-    ///
-    /// - Parameter reason: What is wrong with it, worded to follow "which".
-    case unreadableEntry(position: Int, reason: String)
+    case unreadableEntry(position: Int, reason: RemoteMachineEntry.Rejection)
 
     /// A machine whose destination did not pass the check.
     case badDestination(machine: String, RemoteDestination.Rejection)
@@ -32,13 +30,13 @@ nonisolated enum RemoteMachineProblem: Equatable, Sendable {
     var message: String {
         switch self {
         case .unknownField(let field, nil):
-            "the field \"\(field)\" at the top of the file, which Hangar does not know"
+            "the field \"\(Self.shown(field))\" at the top of the file, which Hangar does not know"
 
         case .unknownField(let field, let position?):
-            "the field \"\(field)\" of machine \(position), which Hangar does not know"
+            "the field \"\(Self.shown(field))\" of machine \(position), which Hangar does not know"
 
         case .unreadableEntry(let position, let reason):
-            "machine \(position), which \(reason)"
+            "machine \(position), which \(Self.words(for: reason))"
 
         case .badDestination(let machine, .empty):
             "the machine \"\(machine)\", whose destination is empty"
@@ -46,11 +44,49 @@ nonisolated enum RemoteMachineProblem: Equatable, Sendable {
         case .badDestination(let machine, .startsWithDash):
             "the machine \"\(machine)\", whose destination starts with \"-\" and would be an option to ssh"
 
-        case .badDestination(let machine, .hasWhitespace):
+        case .badDestination(let machine, .hasBlankOrControlCharacter):
             "the machine \"\(machine)\", whose destination has a blank or a control character in it"
 
         case .duplicateName(let name):
             "a second machine named \"\(name)\""
         }
+    }
+
+    /// How much of an unknown field's name a line of the log carries.
+    private static let shownFieldLength = 40
+
+    /// The kinds of character an unknown field's name is not logged with as written.
+    private static let hiddenInALine: Set<Unicode.GeneralCategory> = [.control, .format, .lineSeparator, .paragraphSeparator]
+
+    /// Why an entry is no machine, worded to follow "which".
+    private static func words(for rejection: RemoteMachineEntry.Rejection) -> String {
+        switch rejection {
+        case .notAnObject: "is not an object"
+        case .noName: "has no name"
+        case .nameNotText: "has a name that is not text"
+        case .noDestination: "has no destination"
+        case .destinationNotText: "has a destination that is not text"
+        case .enabledNotBool: "has an \"enabled\" that is neither true nor false"
+        case .emptyName: "has an empty name"
+        case .badCharacterInName: "has a line break or a control character in its name"
+        }
+    }
+
+    /// The name of an unknown field as one line of the log can carry it. Whoever wrote
+    /// the file chose the name, and nothing checked it: a character that would break
+    /// the line or hide part of it is written as its number, and a long name is cut.
+    /// Names of machines need none of this, because they are checked when they are read.
+    private static func shown(_ field: String) -> String {
+        var shown = ""
+
+        for scalar in field.unicodeScalars.prefix(shownFieldLength) {
+            if hiddenInALine.contains(scalar.properties.generalCategory) {
+                shown += "\\u{\(String(scalar.value, radix: 16, uppercase: true))}"
+            } else {
+                shown.unicodeScalars.append(scalar)
+            }
+        }
+
+        return field.unicodeScalars.count > shownFieldLength ? shown + "…" : shown
     }
 }

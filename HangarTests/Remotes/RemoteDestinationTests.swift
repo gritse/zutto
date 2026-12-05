@@ -31,9 +31,18 @@ struct RemoteDestinationTests {
         }
     }
 
+    /// A dash with a mark on it, or joined to what follows, is one character of its
+    /// own to Swift. To `ssh` the text still starts with the byte of a dash.
+    @Test(arguments: ["-\u{301}oProxyCommand=x", "-\u{200D}oProxyCommand=x", "-\u{200C}oProxyCommand=x", "-\u{FE0F}oProxyCommand=x"])
+    func dashThatSomethingIsJoinedToIsStillADash(text: String) {
+        #expect(throws: RemoteDestination.Rejection.startsWithDash) {
+            try RemoteDestination(text)
+        }
+    }
+
     @Test(arguments: ["host -p 22", "me@host\nother", "host\tname", "host\u{A0}name", "host\u{1B}[0m", "host\u{0}"])
     func destinationWithABlankOrAControlCharacterInItIsRefused(text: String) {
-        #expect(throws: RemoteDestination.Rejection.hasWhitespace) {
+        #expect(throws: RemoteDestination.Rejection.hasBlankOrControlCharacter) {
             try RemoteDestination(text)
         }
     }

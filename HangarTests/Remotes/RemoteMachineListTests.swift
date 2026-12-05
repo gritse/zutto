@@ -67,7 +67,33 @@ struct RemoteMachineListTests {
         #expect(list == RemoteMachineList(machines: [.sample(name: "This Mac", destination: "mini")]))
     }
 
+    /// The character that joins the people of a family into one emoji shows nothing
+    /// by itself, and is no reason to refuse a name.
+    @Test func nameMayHaveAnEmojiMadeOfSeveralInIt() throws {
+        let list = try read(#"{ "machines": [{ "name": "Home \ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67", "destination": "home" }] }"#)
+
+        #expect(list == RemoteMachineList(machines: [.sample(name: "Home \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}", destination: "home")]))
+    }
+
+    @Test func contentBehindAByteOrderMarkIsRead() throws {
+        let json = Data([0xEF, 0xBB, 0xBF]) + Data(#"{ "machines": [{ "name": "Playground", "destination": "playground" }] }"#.utf8)
+
+        #expect(try RemoteMachineList(json: json) == RemoteMachineList(machines: [.sample()]))
+    }
+
+    /// Foundation reads the first of two fields with one name, and says nothing.
+    @Test func ofAFieldWrittenTwiceTheFirstIsRead() throws {
+        let list = try read(#"{ "machines": [{ "name": "Playground", "destination": "first", "destination": "second" }] }"#)
+
+        #expect(list == RemoteMachineList(machines: [.sample(name: "Playground", destination: "first")]))
+    }
+
     // MARK: No machines
+
+    @Test func byteOrderMarkWithNothingBehindItGivesNoMachinesAndNoProblem() throws {
+        #expect(try RemoteMachineList(json: Data([0xEF, 0xBB, 0xBF])) == RemoteMachineList())
+        #expect(try RemoteMachineList(json: Data([0xEF, 0xBB, 0xBF]) + Data(" \n".utf8)) == RemoteMachineList())
+    }
 
     @Test(arguments: ["", " \n\t\r\n", "{}", #"{ "machines": [] }"#])
     func contentThatListsNothingGivesNoMachinesAndNoProblem(json: String) throws {
@@ -149,31 +175,35 @@ struct RemoteMachineListTests {
 
         #expect(list == RemoteMachineList(problems: [
             .unknownField("nme", position: 1),
-            .unreadableEntry(position: 1, reason: "has no name"),
+            .unreadableEntry(position: 1, reason: .noName),
         ]))
     }
 
     // MARK: Entries that are no machines
 
     @Test(arguments: [
-        (#""playground""#, "is not an object"),
-        ("7", "is not an object"),
-        ("null", "is not an object"),
-        (#"["Playground", "playground"]"#, "is not an object"),
-        (#"{ "destination": "playground" }"#, "has no name"),
-        (#"{ "name": 7, "destination": "playground" }"#, "has a name that is not text"),
-        (#"{ "name": null, "destination": "playground" }"#, "has a name that is not text"),
-        (#"{ "name": "Playground" }"#, "has no destination"),
-        (#"{ "name": "Playground", "destination": ["playground"] }"#, "has a destination that is not text"),
-        (#"{ "name": "Playground", "destination": "playground", "enabled": "no" }"#, "has an \"enabled\" that is neither true nor false"),
-        (#"{ "name": "Playground", "destination": "playground", "enabled": 0 }"#, "has an \"enabled\" that is neither true nor false"),
-        (#"{ "name": "Playground", "destination": "playground", "enabled": null }"#, "has an \"enabled\" that is neither true nor false"),
-        (#"{ "name": "", "destination": "playground" }"#, "has an empty name"),
-        (#"{ "name": "  ", "destination": "playground" }"#, "has an empty name"),
-        (#"{ "name": "Play\nground", "destination": "playground" }"#, "has a control character in its name"),
-        (#"{ "name": "Play\u001bground", "destination": "playground" }"#, "has a control character in its name"),
+        (#""playground""#, RemoteMachineEntry.Rejection.notAnObject),
+        ("7", .notAnObject),
+        ("null", .notAnObject),
+        (#"["Playground", "playground"]"#, .notAnObject),
+        (#"{ "destination": "playground" }"#, .noName),
+        (#"{ "name": 7, "destination": "playground" }"#, .nameNotText),
+        (#"{ "name": null, "destination": "playground" }"#, .nameNotText),
+        (#"{ "name": "Playground" }"#, .noDestination),
+        (#"{ "name": "Playground", "destination": ["playground"] }"#, .destinationNotText),
+        (#"{ "name": "Playground", "destination": "playground", "enabled": "no" }"#, .enabledNotBool),
+        (#"{ "name": "Playground", "destination": "playground", "enabled": 0 }"#, .enabledNotBool),
+        (#"{ "name": "Playground", "destination": "playground", "enabled": null }"#, .enabledNotBool),
+        (#"{ "name": "", "destination": "playground" }"#, .emptyName),
+        (#"{ "name": "  ", "destination": "playground" }"#, .emptyName),
+        (#"{ "name": "\u2060", "destination": "playground" }"#, .emptyName),
+        (#"{ "name": " \ufeff\u2060 ", "destination": "playground" }"#, .emptyName),
+        (#"{ "name": "Play\nground", "destination": "playground" }"#, .badCharacterInName),
+        (#"{ "name": "Play\u001bground", "destination": "playground" }"#, .badCharacterInName),
+        (#"{ "name": "Play\u2028ground", "destination": "playground" }"#, .badCharacterInName),
+        (#"{ "name": "Play\u2029ground", "destination": "playground" }"#, .badCharacterInName),
     ])
-    func entryThatIsNoMachineIsLeftOutAndTheOthersAreRead(entry: String, reason: String) throws {
+    func entryThatIsNoMachineIsLeftOutAndTheOthersAreRead(entry: String, reason: RemoteMachineEntry.Rejection) throws {
         let list = try read(
             """
             { "machines": [
@@ -193,7 +223,7 @@ struct RemoteMachineListTests {
     @Test(arguments: [
         ("", RemoteDestination.Rejection.empty),
         ("-oProxyCommand=x", .startsWithDash),
-        ("host -p 22", .hasWhitespace),
+        ("host -p 22", .hasBlankOrControlCharacter),
     ])
     func machineWhoseDestinationIsRefusedIsLeftOut(destination: String, rejection: RemoteDestination.Rejection) throws {
         let list = try read(

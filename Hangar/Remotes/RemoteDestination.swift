@@ -22,7 +22,7 @@ nonisolated struct RemoteDestination: Equatable, Sendable {
         case startsWithDash
 
         /// It has a blank or a control character in it, which no destination has.
-        case hasWhitespace
+        case hasBlankOrControlCharacter
     }
 
     /// The destination as `ssh` is given it, with no blanks around it.
@@ -36,16 +36,18 @@ nonisolated struct RemoteDestination: Equatable, Sendable {
             throw .empty
         }
 
-        guard !text.hasPrefix("-") else {
+        // The first byte decides, as it does for `ssh`. A dash with a combining mark on
+        // it is another character to Swift, and still a dash to `ssh`.
+        guard text.utf8.first != UInt8(ascii: "-") else {
             throw .startsWithDash
         }
 
-        let hasWhitespace = text.unicodeScalars.contains { scalar in
+        let hasBlankOrControlCharacter = text.unicodeScalars.contains { scalar in
             scalar.properties.isWhitespace || scalar.properties.generalCategory == .control
         }
 
-        guard !hasWhitespace else {
-            throw .hasWhitespace
+        guard !hasBlankOrControlCharacter else {
+            throw .hasBlankOrControlCharacter
         }
 
         self.text = text

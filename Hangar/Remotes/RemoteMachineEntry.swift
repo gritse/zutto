@@ -10,6 +10,28 @@
 /// error thrown in the middle of a list leaves the list at the same entry, and whoever
 /// read on from there would read that entry for ever.
 nonisolated struct RemoteMachineEntry: Decodable, Equatable, Sendable {
+    /// Why an entry of the list is no machine.
+    nonisolated enum Rejection: Equatable, Sendable {
+        /// It is a text, a number or a list, and not an object with fields.
+        case notAnObject
+
+        case noName
+        case nameNotText
+        case noDestination
+        case destinationNotText
+
+        /// Its `enabled` is neither `true` nor `false`.
+        case enabledNotBool
+
+        /// Its name shows nothing: it is made of blanks, or of characters that only
+        /// join or mark others.
+        case emptyName
+
+        /// Its name has a line break or a control character in it, which would break
+        /// the one line a name is shown and logged on.
+        case badCharacterInName
+    }
+
     private(set) var name = ""
     private(set) var destination = ""
     private(set) var isEnabled = true
@@ -17,41 +39,39 @@ nonisolated struct RemoteMachineEntry: Decodable, Equatable, Sendable {
     /// The fields of the entry that Hangar does not know, in alphabetical order.
     private(set) var unknownFields: [String] = []
 
-    /// Why the entry is no machine, worded to follow "which", or `nil` when its fields
-    /// could be read.
-    private(set) var failure: String?
+    /// Why the entry is no machine, or `nil` when its fields could be read. What its
+    /// name and its destination say is checked by whoever takes the entry.
+    private(set) var failure: Rejection?
 
     init(from decoder: any Decoder) {
-        typealias Field = RemoteMachinesFile.Field
-
-        guard let fields = try? decoder.container(keyedBy: Field.self) else {
-            failure = "is not an object"
+        guard let fields = try? decoder.container(keyedBy: RemoteMachinesField.self) else {
+            failure = .notAnObject
 
             return
         }
 
-        unknownFields = Field.unknown(among: fields.allKeys, known: [.name, .destination, .enabled])
+        unknownFields = RemoteMachinesField.unknown(among: fields.allKeys, known: [.name, .destination, .enabled])
 
         guard fields.contains(.name) else {
-            failure = "has no name"
+            failure = .noName
 
             return
         }
 
         guard let name = try? fields.decode(String.self, forKey: .name) else {
-            failure = "has a name that is not text"
+            failure = .nameNotText
 
             return
         }
 
         guard fields.contains(.destination) else {
-            failure = "has no destination"
+            failure = .noDestination
 
             return
         }
 
         guard let destination = try? fields.decode(String.self, forKey: .destination) else {
-            failure = "has a destination that is not text"
+            failure = .destinationNotText
 
             return
         }
@@ -65,7 +85,7 @@ nonisolated struct RemoteMachineEntry: Decodable, Equatable, Sendable {
         }
 
         guard let isEnabled = try? fields.decode(Bool.self, forKey: .enabled) else {
-            failure = "has an \"enabled\" that is neither true nor false"
+            failure = .enabledNotBool
 
             return
         }
