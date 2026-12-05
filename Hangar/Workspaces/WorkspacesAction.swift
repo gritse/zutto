@@ -58,12 +58,20 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     case selectNextWorkspace
     case selectPreviousWorkspace
 
-    /// Moves workspaces in front of another one, or to the end when `before` is `nil`.
-    case moveWorkspaces([Workspace.ID], before: Workspace.ID?)
+    /// Moves workspaces in front of another one, or to the end when `before` is `nil`,
+    /// among the workspaces of one machine: a workspace keeps its machine, so one that
+    /// is dragged into another machine's group stays where it is.
+    ///
+    /// - Parameter in: The group of the sidebar the workspaces were dropped in.
+    case moveWorkspaces([Workspace.ID], before: Workspace.ID?, in: SidebarSection.ID = .thisMac)
 
     /// The person did something to one workspace, in its row of the sidebar: named it,
     /// gave it an icon or a colour, or asked to close it.
     case workspace(Workspace.ID, WorkspaceAction)
+
+    /// The person did something to one machine, on its header in the sidebar: asked
+    /// for a workspace on it.
+    case machine(SidebarSection.ID, MachineHeaderAction)
 
     // MARK: Sidebar
 

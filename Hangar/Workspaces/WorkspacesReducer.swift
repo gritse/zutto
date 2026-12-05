@@ -234,13 +234,16 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         return []
 
-    case .moveWorkspaces(let ids, let target):
-        state.workspaces.move(ids: ids, before: target)
+    case .moveWorkspaces(let ids, let target, let section):
+        moveWorkspaces(ids, before: target, in: section, state: &state)
 
         return []
 
     case .workspace(let id, let action):
         return apply(action, toWorkspace: id, in: &state)
+
+    case .machine(let section, let action):
+        return apply(action, toMachineOf: section, in: &state)
 
     case .tabs(let action, let id):
         var closeRequest: TabsCloseRequest?
@@ -373,6 +376,53 @@ private nonisolated func moveTabs(
     }
 
     return effects + receiveTabs(taken, in: &state.workspaces[index], config: state.config, host: host).map(WorkspacesEffect.tabs)
+}
+
+/// What the person did to one machine, on its header in the sidebar. A machine that
+/// is not offered by then, because the list changed, is left alone.
+private nonisolated func apply(
+    _ action: MachineHeaderAction,
+    toMachineOf section: SidebarSection.ID,
+    in state: inout WorkspacesState
+) -> [WorkspacesEffect] {
+    switch action {
+    case .newWorkspace:
+        guard let name = section.machine else {
+            return addWorkspace(startingIn: nil, in: &state).effects
+        }
+
+        guard let machine = state.remotes.offered.first(where: { $0.id == name }) else {
+            return []
+        }
+
+        return addWorkspace(startingIn: nil, on: machine, in: &state).effects
+    }
+}
+
+/// Moves workspaces among those of one machine, which keep the places they have among
+/// the others in the window: only their order among themselves changes.
+///
+/// A workspace of another machine is not moved: it was dragged into a group it is not
+/// of. Nothing moves in front of a workspace that is not in the group either.
+private nonisolated func moveWorkspaces(
+    _ ids: [Workspace.ID],
+    before target: Workspace.ID?,
+    in section: SidebarSection.ID,
+    state: inout WorkspacesState
+) {
+    let places = state.workspaces.indices.filter { state.workspaces[$0].machine == section.machine }
+    var members = places.map { state.workspaces[$0] }
+    let moving = ids.filter { members[id: $0] != nil }
+
+    if let target, members[id: target] == nil {
+        return
+    }
+
+    members.move(ids: moving, before: target)
+
+    for (place, member) in zip(places, members) {
+        state.workspaces[place] = member
+    }
 }
 
 /// Gives the keyboard to the terminal of the selected tab in the selected workspace,

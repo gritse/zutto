@@ -13,7 +13,7 @@ nonisolated extension Workspace {
     func tabStripEntries(isNumbered: Bool = true, keybindings: Keybindings = Keybindings()) -> [TabStripEntry] {
         tabs.indices.map { index in
             let tab = tabs[index]
-            let fallbackLabel = tab.fallbackLabel(position: index + 1, isNumbered: isNumbered)
+            let fallbackLabel = tab.fallbackLabel(position: index + 1, isNumbered: isNumbered, onMachine: machine)
             let isLast = index == tabs.count - 1
             let isSelected = tab.id == selectedTab
             let isNextSelected = !isLast && tabs[index + 1].id == selectedTab
@@ -21,7 +21,7 @@ nonisolated extension Workspace {
             return TabStripEntry(
                 id: tab.id,
                 label: tab.label ?? fallbackLabel,
-                isFallbackLabel: tab.label == nil,
+                isFallbackLabel: tab.label == nil && machine == nil,
                 signal: tab.signal,
                 shortcutHint: keybindings.stroke(forTabAt: index + 1, isLast: isLast)?.symbols,
                 isSelected: isSelected,

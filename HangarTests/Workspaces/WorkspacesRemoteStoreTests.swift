@@ -250,4 +250,47 @@ struct WorkspacesRemoteStoreTests {
         #expect(calls(since: before) == [.letGo(tabID(2, 1)), .rejoin(tabID(2, 1), session: Self.first, on: Self.playground)])
         #expect(store.state.workspaces[1].tabs[0].relay?.phase == .rejoining)
     }
+
+    // MARK: What the views read
+
+    /// The parts of the state the sidebar and the menus read, each as the state has it.
+    @Test func sidebarAndMenusReadTheMachinesFromTheStore() {
+        remotes.list = RemoteMachineList(machines: [Self.playground], problems: [.duplicateName("Playground")])
+
+        _ = openAWorkspaceOnThePlayground()
+
+        #expect(store.isSidebarGrouped)
+        #expect(store.machinesOffered == [Self.playground])
+        #expect(store.sidebarSections.map(\.id) == [.thisMac, .machine("Playground")])
+        #expect(store.sidebarSections == store.state.sidebarSections)
+        #expect(store.remotesNotice == RemotesNotice(ignored: ["a second machine named \"Playground\""]))
+        #expect(store.selectedWorkspaceNote == nil)
+        #expect(store.tabDropTargets.isEmpty)
+    }
+
+    /// Whoever lists no machine has a sidebar that does not group, with one group
+    /// that holds every workspace, and nothing to be told.
+    @Test func storeWithoutMachinesShowsAPlainSidebar() {
+        remotes.list = RemoteMachineList()
+        store.send(.windowAppeared)
+
+        #expect(!store.isSidebarGrouped)
+        #expect(store.machinesOffered.isEmpty)
+        #expect(store.sidebarSections.map(\.workspaces) == [store.workspaces])
+        #expect(store.remotesNotice == nil)
+    }
+
+    /// A drag that ends in a machine's group moves a workspace among that machine's.
+    @Test func movingAWorkspaceWithinItsMachinesGroupReordersIt() {
+        _ = openAWorkspaceOnThePlayground()
+        store.send(.addRemoteWorkspace(on: "Playground"))
+
+        store.send(.moveWorkspaces([3], before: 2, in: .machine("Playground")))
+
+        #expect(store.sidebarSections.map { $0.workspaces.map(\.id) } == [[1], [3, 2]])
+
+        store.send(.moveWorkspaces([3], before: 1, in: .thisMac))
+
+        #expect(store.sidebarSections.map { $0.workspaces.map(\.id) } == [[1], [3, 2]])
+    }
 }

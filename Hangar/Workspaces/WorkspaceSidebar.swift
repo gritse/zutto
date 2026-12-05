@@ -6,6 +6,11 @@
 import SwiftUI
 
 /// The list of a window's workspaces, with a button to add one.
+///
+/// Once the person lists a machine, the workspaces are grouped by the machine they
+/// are on, this Mac first, each group under a header that names it. Without one, the
+/// list is plain. Either way a workspace can be dragged to another place among those
+/// of its own machine, and nowhere else.
 struct WorkspaceSidebar: View {
     @Bindable var store: WorkspacesStore
 
@@ -34,21 +39,19 @@ struct WorkspaceSidebar: View {
         let _ = rowsShown
 
         List(selection: $store.selection) {
-            ForEach(store.workspaces) { workspace in
-                WorkspaceRow(
-                    workspace: workspace,
-                    workspaceTitle: store.config.workspaceTitle,
-                    takesTabs: store.tabDropTargets.contains(workspace.id),
-                    isRenaming: $renaming[is: workspace.id],
-                    isChoosingIcon: $choosingIcon[is: workspace.id]
-                ) { action in
-                    store.send(.workspace(workspace.id, action))
+            if store.isSidebarGrouped {
+                ForEach(store.sidebarSections) { section in
+                    Section {
+                        rows(of: section)
+                    } header: {
+                        MachineHeader(section: section) { action in
+                            store.send(.machine(section.id, action))
+                        }
+                    }
                 }
-                .onAppear {
-                    rowsShown += 1
-                }
+            } else if let everything = store.sidebarSections.first {
+                rows(of: everything)
             }
-            .reorderableWhereAvailable()
         }
         .contextMenu(forSelectionType: Workspace.ID.self) { ids in
             if let id = ids.first {
@@ -68,8 +71,8 @@ struct WorkspaceSidebar: View {
             // A double-click on a row.
             renaming = ids.first
         }
-        .reorderContainerWhereAvailable(for: Workspace.self) { ids, target in
-            store.send(.moveWorkspaces(ids, before: target))
+        .reorderContainerWhereAvailable(for: Workspace.self, in: SidebarSection.ID.self) { ids, target, section in
+            store.send(.moveWorkspaces(ids, before: target, in: section))
         }
         .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 320)
         // The button that adds a workspace is in the toolbar when the window has one, and
@@ -77,23 +80,46 @@ struct WorkspaceSidebar: View {
         .toolbar {
             if store.config.showsToolbar {
                 ToolbarItem {
-                    Button("New Workspace", systemImage: "plus") {
-                        store.send(.addWorkspace)
-                    }
+                    ToolbarNewWorkspaceButton(
+                        machines: store.machinesOffered,
+                        add: { store.send(.addWorkspace) },
+                        addOn: { store.send(.addRemoteWorkspace(on: $0)) }
+                    )
                 }
             }
         }
         .safeAreaBar(edge: .bottom, alignment: .leading) {
-            if !store.config.showsToolbar {
-                SidebarNewWorkspaceButton {
-                    store.send(.addWorkspace)
-                }
-            }
+            SidebarBottomBar(
+                showsNewWorkspaceButton: !store.config.showsToolbar,
+                machines: store.machinesOffered,
+                notice: store.remotesNotice,
+                add: { store.send(.addWorkspace) },
+                addOn: { store.send(.addRemoteWorkspace(on: $0)) }
+            )
         }
+    }
+
+    /// The rows of one group's workspaces.
+    private func rows(of section: SidebarSection) -> some View {
+        SidebarWorkspaceRows(
+            workspaces: section.workspaces,
+            section: section.id,
+            workspaceTitle: store.config.workspaceTitle,
+            tabDropTargets: store.tabDropTargets,
+            renaming: $renaming,
+            choosingIcon: $choosingIcon,
+            rowAppeared: { rowsShown += 1 },
+            send: { store.send(.workspace($0, $1)) }
+        )
     }
 }
 
-#Preview {
+#Preview("No machines") {
     WorkspaceSidebar(store: .preview())
+        .frame(width: 220, height: 300)
+}
+
+#Preview("Grouped by machine") {
+    WorkspaceSidebar(store: .preview(machines: [.sample(name: "Playground"), .sample(name: "Attic", destination: "attic")]))
         .frame(width: 220, height: 300)
 }

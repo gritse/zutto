@@ -7,9 +7,13 @@ import SwiftUI
 
 /// The content of one workspace: its tab strip, the find bar of the selected tab while a
 /// search is open in it, and that tab's terminal below, or a note in its place while
-/// the tab is detached.
+/// the tab is detached, or while a workspace on another machine has no terminal to show.
 struct WorkspaceView: View {
     let workspace: Workspace
+
+    /// What is said in place of the terminal while a workspace on another machine
+    /// has none to show: its tab is connecting, or its machine is not in the list.
+    var note: WorkspaceNote?
 
     /// The terminal of the selected tab, while its session is running.
     let terminal: (any TabTerminal)?
@@ -45,7 +49,9 @@ struct WorkspaceView: View {
                 .id(tab)
             }
 
-            if workspace.tabs.isEmpty {
+            if let note {
+                WorkspaceNoteView(note: note, config: config)
+            } else if workspace.tabs.isEmpty {
                 ContentUnavailableView {
                     Label("No Tabs", systemImage: "rectangle.dashed")
                 } actions: {
@@ -110,6 +116,23 @@ struct WorkspaceView: View {
 
     return WorkspaceView(
         workspace: workspace,
+        terminal: nil,
+        config: Config(),
+        tabStrip: workspace.tabStripEntries(),
+        searchText: .constant(""),
+        send: { _ in }
+    )
+    .frame(width: 500, height: 300)
+}
+
+#Preview("Connecting to a machine") {
+    var workspace = Workspace.sample(tabs: [1, 2], selected: 2, machine: "Playground")
+
+    workspace.tabs[1].relay = TabRelay(phase: .rejoining)
+
+    return WorkspaceView(
+        workspace: workspace,
+        note: .connecting(machine: "Playground"),
         terminal: nil,
         config: Config(),
         tabStrip: workspace.tabStripEntries(),

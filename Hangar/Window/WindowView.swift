@@ -26,6 +26,7 @@ struct WindowView: View {
             if let workspace = store.selectedWorkspace {
                 WorkspaceView(
                     workspace: workspace,
+                    note: store.selectedWorkspaceNote,
                     terminal: store.selectedTerminal,
                     config: store.config,
                     tabStrip: store.tabStrip,
