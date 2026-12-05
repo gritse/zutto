@@ -41,8 +41,8 @@ import Foundation
 nonisolated enum SessionStarter {
     /// How starting a session went: what the program exits with, and what it prints.
     struct Outcome: Equatable, Sendable {
-        /// The exit status: 0 when the session listens, and otherwise one of the
-        /// system's (`sysexits.h`), which says where it went wrong.
+        /// The exit status: 0 when the session listens, and otherwise the one that
+        /// says where it went wrong (`SessionExitStatus`).
         let status: Int32
 
         /// What goes to standard output: the session's process id on a line, when
@@ -53,7 +53,7 @@ nonisolated enum SessionStarter {
         let errors: String
 
         static func started(_ pid: pid_t) -> Outcome {
-            Outcome(status: EXIT_SUCCESS, output: "\(pid)\n", errors: "")
+            Outcome(status: SessionExitStatus.done, output: "\(pid)\n", errors: "")
         }
 
         static func failed(_ status: Int32, _ message: String) -> Outcome {
@@ -79,7 +79,7 @@ nonisolated enum SessionStarter {
         signal(SIGHUP, SIG_IGN)
 
         guard let (reading, writing) = pipeAboveTheStandardThree() else {
-            return .failed(EX_OSERR, "no pipe could be made: \(String(cString: strerror(errno)))")
+            return .failed(SessionExitStatus.systemFailure, "no pipe could be made: \(String(cString: strerror(errno)))")
         }
 
         let spawned = spawn(executable, serving: socket, saying: writing)
@@ -90,7 +90,7 @@ nonisolated enum SessionStarter {
         guard case .success(let pid) = spawned else {
             close(reading)
 
-            return .failed(EX_OSERR, "the session could not be started: \(String(cString: strerror(spawned.code)))")
+            return .failed(SessionExitStatus.systemFailure, "the session could not be started: \(String(cString: strerror(spawned.code)))")
         }
 
         switch await firstLine(from: reading, within: timeout) {
@@ -99,20 +99,23 @@ nonisolated enum SessionStarter {
             case .ready:
                 return .started(pid)
 
+            case .listensAlready:
+                return .failed(SessionExitStatus.listensAlready, SessionSocketError.inUse.message)
+
             case .failed(let reason):
-                return .failed(EX_UNAVAILABLE, reason)
+                return .failed(SessionExitStatus.noSession, reason)
 
             case nil:
-                return .failed(EX_SOFTWARE, "the session ended before it listened")
+                return .failed(SessionExitStatus.endedEarly, "the session ended before it listened")
             }
 
         case .nothing:
-            return .failed(EX_SOFTWARE, "the session ended before it listened")
+            return .failed(SessionExitStatus.endedEarly, "the session ended before it listened")
 
         case .nothingInTime:
             kill(pid, SIGKILL)
 
-            return .failed(EX_TEMPFAIL, "the session did not listen in time")
+            return .failed(SessionExitStatus.noAnswer, "the session did not listen in time")
         }
     }
 }

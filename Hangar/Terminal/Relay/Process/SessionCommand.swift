@@ -9,6 +9,7 @@
 /// hangar-session start <session>
 /// hangar-session serve <session>
 /// hangar-session connect <session>
+/// hangar-session end <session>
 /// ```
 ///
 /// A session is asked for by the absolute path of its socket, or by a name, which
@@ -39,11 +40,17 @@ nonisolated enum SessionCommand: Equatable, Sendable {
     /// carries the protocol to a session on another host, through `ssh` (0.5).
     case connect(socket: String)
 
+    /// Tell the session that listens on the socket to end, shell included, without
+    /// speaking the protocol to it. This is what ends a session on another machine
+    /// that no window can tell to end, and what a person ends one by hand with.
+    case end(socket: String)
+
     /// What the program prints when it is started any other way.
     static let usage = """
         usage: hangar-session start <session>
                hangar-session serve <session>
                hangar-session connect <session>
+               hangar-session end <session>
 
         <session> is the absolute path of the session's socket, or a name: at most
         \(SessionFolder.maxNameLength) letters, digits, ".", "_" and "-", with no dot at the start. A name stands
@@ -84,6 +91,9 @@ nonisolated enum SessionCommand: Equatable, Sendable {
         case ("connect", 0):
             self = .connect(socket: socket)
 
+        case ("end", 0):
+            self = .end(socket: socket)
+
         case ("serve", 0):
             self = .serve(socket: socket, readyDescriptor: nil)
 
@@ -116,7 +126,7 @@ nonisolated enum SessionCommand: Equatable, Sendable {
     /// The socket the command is about.
     var socket: String {
         switch self {
-        case .start(let socket), .serve(let socket, _), .connect(let socket):
+        case .start(let socket), .serve(let socket, _), .connect(let socket), .end(let socket):
             socket
         }
     }

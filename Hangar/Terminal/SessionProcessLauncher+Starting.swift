@@ -97,7 +97,7 @@ extension SessionProcessLauncher {
         case .inUse:
             .unreachable(errno: EADDRINUSE)
 
-        case .folderNotOurs, .folderOpenToOthers:
+        case .folderNotOurs, .folderOpenToOthers, .notOurs:
             .unreachable(errno: EACCES)
         }
     }

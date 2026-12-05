@@ -110,12 +110,12 @@ struct SessionToolTests {
     }
 
     /// A socket a session listens on is left to that session.
-    @Test func startOnASocketASessionListensOnFails() async throws {
+    @Test func startOnASocketASessionListensOnSaysSoWithAStatusOfItsOwn() async throws {
         try await SessionSandbox.run { sandbox in
             let started = try await sandbox.start()
             let run = try await sandbox.runTool(["start", started.socket])
 
-            #expect(run.status == EX_UNAVAILABLE)
+            #expect(run.status == SessionExitStatus.listensAlready)
             #expect(run.output.isEmpty)
             #expect(String(decoding: run.errors, as: UTF8.self) == "hangar-session: a session listens there already\n")
         }

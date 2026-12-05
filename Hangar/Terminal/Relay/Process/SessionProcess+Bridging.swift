@@ -25,10 +25,12 @@ extension SessionProcess {
     /// socket at the path, where the folder is one that others can write to as `/tmp`
     /// is, would otherwise be typed to.
     ///
-    /// - Returns: The status to exit with: `EX_UNAVAILABLE` when no session listens
-    ///   there, which tells whoever asked through `ssh` that the host was reached and
-    ///   the session is gone, `EX_TEMPFAIL` when a session is there and does not
-    ///   answer, and `EX_NOPERM` when what listens there is another user's.
+    /// - Returns: The status to exit with (`SessionExitStatus`): `noSession` when no
+    ///   session listens there, which tells whoever asked through `ssh` that the
+    ///   machine was reached and the session is gone, and is the one status that says
+    ///   so; `noAnswer` when a session is there and does not answer; `notOurs` when
+    ///   what listens there is another user's; and `systemFailure` when something is
+    ///   there that cannot be connected to, as a folder this user may not enter.
     static func connect(to path: String, log: SessionLog) async -> Int32 {
         // Writing to a side that is gone must not end the program.
         signal(SIGPIPE, SIG_IGN)
@@ -40,15 +42,16 @@ extension SessionProcess {
         } catch .noSession {
             say("hangar-session: no session listens on \(path)\n")
 
-            return EX_UNAVAILABLE
+            return SessionExitStatus.noSession
         } catch .noAnswer {
             say("hangar-session: the session on \(path) does not answer\n")
 
-            return EX_TEMPFAIL
+            return SessionExitStatus.noAnswer
         } catch {
+            // Something may listen there: it is not said to be gone.
             say("hangar-session: \(error.message)\n")
 
-            return EX_UNAVAILABLE
+            return SessionExitStatus.systemFailure
         }
 
         // Asked before anything is passed on: nothing is said to a stranger.
@@ -56,14 +59,14 @@ extension SessionProcess {
             close(socket)
             say("hangar-session: no session listens on \(path)\n")
 
-            return EX_UNAVAILABLE
+            return SessionExitStatus.noSession
         }
 
         guard peer.uid == getuid() else {
             close(socket)
             say("hangar-session: what listens on \(path) is another user's, and is not connected to\n")
 
-            return EX_NOPERM
+            return SessionExitStatus.notOurs
         }
 
         let streams: StandardStreams
@@ -74,18 +77,18 @@ extension SessionProcess {
             close(socket)
             say("hangar-session: \(error.message)\n")
 
-            return EX_OSERR
+            return SessionExitStatus.systemFailure
         }
 
         guard let session = DescriptorTransport(socket: socket, log: log) else {
-            return EX_OSERR
+            return SessionExitStatus.systemFailure
         }
 
         let window = DescriptorTransport(reading: endedIfADevice(streams.input), writing: streams.output, log: log)
 
         await pass(between: window, and: session)
 
-        return EXIT_SUCCESS
+        return SessionExitStatus.done
     }
 
     /// The descriptor the window's bytes are read from, or in its place one that is

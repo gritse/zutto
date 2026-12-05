@@ -31,7 +31,24 @@ ssh host hangar-session
 
 The second has to print the program's usage and end with status 64. "command not found" and status 127 mean that the folder is not on that `PATH`.
 
-`hangar-session connect <name>` says how it went by its status: 69 when no session of that name listens, 75 when one is there and does not answer, 77 when what listens there is another user's.
+## What the program exits with
+
+Hangar goes by the status alone, and so can a script. The numbers keep their meaning from one version to the next.
+
+| Status | `start <name>` | `connect <name>` | `end <name>` |
+|---|---|---|---|
+| 0 | The session listens. Its process id is the first line printed | The connection ended | The session was told to end. Its process id is the first line printed |
+| 64 | Not a command of this version, or no session is named | the same | the same |
+| 69 | The session could not listen | No session of that name listens | No session of that name listens |
+| 70 | The session ended before it said anything | | |
+| 71 | A pipe or the session's process could not be made | Something is there that cannot be connected to | The session could not be told |
+| 73 | A session of that name listens already, and is left as it is | | |
+| 75 | The session did not listen in time | A session is there and does not answer | A session is there and does not answer |
+| 77 | | What listens there is another user's | What listens there is another user's |
+
+Of these, only 69 from `connect` means that a session is gone. 64 from a command the program does not know means that the program is older than the Hangar that asks.
+
+Through ssh three more can come back, none of them the program's: 127 when the machine's shell did not find the program, 126 when it found a file it may not run, and 255 when ssh itself did not reach the machine.
 
 ## Updating
 
@@ -43,7 +60,7 @@ Each session listens on a socket in `/tmp/hangar-<your user id>/`, a folder for 
 
 A session keeps the system's cleaner of `/tmp` away from that folder for as long as it runs. If the socket's file is deleted all the same, a session without a window makes it again within half a minute. One that a window is connected to goes on working and makes it again when that window goes, or at once at `kill -USR1 <pid>`.
 
-`kill <pid>` ends a session, with its shell and what runs in it.
+`hangar-session end <name>` ends a session, with its shell and what runs in it, and prints the process id of the session it told. `kill <pid>` does the same.
 
 ## The log
 

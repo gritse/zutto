@@ -15,20 +15,11 @@ import Foundation
 /// session itself (`SessionProcess+Serving.swift`). When it is done is in
 /// `SessionLifetime`, and how it comes to its end in `SessionProcess+Ending.swift`.
 /// `connect` passes bytes between its standard input and output and a session's
-/// socket (`SessionProcess+Bridging.swift`).
+/// socket (`SessionProcess+Bridging.swift`), and `end` tells the session behind a
+/// socket to end (`SessionProcess+EndCommand.swift`).
 ///
-/// What it exits with:
-///
-/// | Status | When |
-/// |---|---|
-/// | 0 | `start`: the session listens. `serve`: the session was done. `connect`: the connection ended |
-/// | 64 `EX_USAGE` | It was started the wrong way, the session is asked for by neither an absolute path nor a name, or its socket's path is too long |
-/// | 69 `EX_UNAVAILABLE` | `start` and `serve`: the session could not listen. `connect`: no session listens there |
-/// | 70 `EX_SOFTWARE` | `start`: the session ended before it said anything |
-/// | 71 `EX_OSERR` | A pipe, a descriptor or the session's process could not be made |
-/// | 75 `EX_TEMPFAIL` | `start`: the session did not listen in time. `connect`: a session is there and does not answer |
-/// | 77 `EX_NOPERM` | `connect`: what listens there is another user's |
-/// | 143 | `serve`: SIGTERM ended the session, and its shell with it |
+/// What it exits with is in `SessionExitStatus`: the app on another machine goes by
+/// those numbers, so they keep their meaning from one version to the next.
 ///
 /// What a window sent that could not be read is no exit status: it is logged, and the
 /// window is told in the protocol's `CLOSE`.
@@ -56,7 +47,7 @@ nonisolated enum SessionProcess {
         guard let command = SessionCommand(arguments: arguments) else {
             say(SessionCommand.usage)
 
-            return EX_USAGE
+            return SessionExitStatus.usage
         }
 
         do throws(SessionSocketError) {
@@ -64,7 +55,7 @@ nonisolated enum SessionProcess {
         } catch {
             say("hangar-session: \(error.message)\n")
 
-            return EX_USAGE
+            return SessionExitStatus.usage
         }
 
         switch command {
@@ -78,10 +69,13 @@ nonisolated enum SessionProcess {
             guard !hasTerminalOnItsStreams else {
                 say(SessionCommand.usage)
 
-                return EX_USAGE
+                return SessionExitStatus.usage
             }
 
             return await connect(to: socket, log: log)
+
+        case .end(let socket):
+            return end(socket: socket)
         }
     }
 
@@ -90,15 +84,25 @@ nonisolated enum SessionProcess {
         guard let executable else {
             say("hangar-session: the program does not know where it is\n")
 
-            return EX_SOFTWARE
+            return SessionExitStatus.endedEarly
         }
 
         let outcome = await SessionStarter.start(socket: socket, executable: executable)
 
-        try? FileHandle.standardOutput.write(contentsOf: Data(outcome.output.utf8))
+        answer(outcome.output)
         say(outcome.errors)
 
         return outcome.status
+    }
+
+    /// Says what whoever started the program asked for, on standard output: the
+    /// process id of a session, on a line.
+    static func answer(_ text: String) {
+        guard !text.isEmpty else {
+            return
+        }
+
+        try? FileHandle.standardOutput.write(contentsOf: Data(text.utf8))
     }
 
     /// Says something to whoever started the program, on standard error.
