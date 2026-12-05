@@ -31,6 +31,12 @@ nonisolated enum TabAction: Equatable, Sendable {
     /// the view is there, not now.
     case reattach
 
+    /// The person asked to try a tab on another machine again, after it said that its
+    /// session could not be started or reached, or that its connection was lost. A
+    /// session that may run is connected to again, and one that could not be started
+    /// is started anew. Nothing happens for any other tab.
+    case reconnect
+
     /// The person asked to leave the tab without a terminal view, while its shell runs
     /// on. Only a tab on the relay that has a view can. The tab changes when its
     /// terminal reports that the view is gone, not now.

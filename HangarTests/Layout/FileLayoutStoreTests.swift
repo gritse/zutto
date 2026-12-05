@@ -166,7 +166,7 @@ final class FileLayoutStoreTests {
         try Data(older.utf8).write(to: file)
 
         #expect(try store.load()?.workspaces[0].tabs == [SavedTab(number: 1, directory: "/work")])
-        #expect(SavedLayout.currentVersion == 1)
+        #expect(SavedLayout.versionWithoutMachines == 1)
     }
 
     /// Between 0.1 and 0.2 a session was kept as two values beside the tab's others.
@@ -261,6 +261,45 @@ final class FileLayoutStoreTests {
                 return
             }
         }
+    }
+
+    // MARK: Workspaces on other machines
+
+    /// A layout with a workspace on a machine is written as version 2, with the
+    /// machine by its name, and read back as it was.
+    @Test func layoutWithAWorkspaceOnAMachineIsWrittenAsVersionTwoAndReadBack() throws {
+        let session = SavedSession(id: "11111111-2222-3333-4444-555555555555", folder: "hangar-debug", machine: "Playground")
+
+        let remote = SavedLayout(
+            version: 2,
+            workspaces: [
+                SavedWorkspace(id: 1, tabs: [SavedTab(number: 1)], selectedTab: 1, createdTabCount: 1),
+                SavedWorkspace(id: 2, machine: "Playground", tabs: [SavedTab(number: 1, session: session)], selectedTab: 1, createdTabCount: 1),
+            ],
+            selection: 2,
+            createdCount: 2
+        )
+
+        try store.save(remote)
+
+        let written = try String(contentsOf: file, encoding: .utf8)
+
+        #expect(written.contains(#""version" : 2"#))
+        #expect(written.components(separatedBy: #""machine" : "Playground""#).count == 3)
+        #expect(!written.contains("destination"))
+        #expect(try store.load() == remote)
+    }
+
+    /// A file from before workspaces could be on a machine has no such entries, and
+    /// its workspaces are on this Mac.
+    @Test func fileWithoutMachinesReadsAsWorkspacesOnThisMac() throws {
+        try store.save(layout)
+
+        let written = try String(contentsOf: file, encoding: .utf8)
+
+        #expect(written.contains(#""version" : 1"#))
+        #expect(!written.contains("machine"))
+        #expect(try store.load()?.workspaces.map(\.machine) == [String?](repeating: nil, count: layout.workspaces.count))
     }
 
     // MARK: A file that must be left alone

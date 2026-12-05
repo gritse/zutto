@@ -116,28 +116,18 @@ struct TerminalSessionTests {
         #expect(session.foregroundProgram == nil)
         #expect(session.currentDirectory == nil)
         #expect(session.runningProcess == "a program on the remote machine")
-    }
 
-    /// At its prompt nothing runs in it, as far as its session says: a job in the
-    /// background there is not seen.
-    @Test func shellOnAnotherMachineAtItsPromptRunsNothing() {
-        let remote = FakeRelaySession()
-        let session = TerminalSession(tab: tabID(1, 1), config: Config(), session: remote)
-
-        remote.isOnThisMac = false
-        remote.isRunning = true
+        // At its prompt nothing runs in it, as far as its session says: a job in
+        // the background there is not seen.
         remote.processes = ShellProcesses(shell: getpid(), foreground: getpid())
 
         #expect(session.runningProcess == nil)
         #expect(session.foregroundProgram == nil)
         #expect(session.currentDirectory == nil)
-    }
 
-    @Test func shellOnAnotherMachineThatDoesNotRunRunsNothing() {
-        let remote = FakeRelaySession()
-        let session = TerminalSession(tab: tabID(1, 1), config: Config(), session: remote)
-
-        remote.isOnThisMac = false
+        // And nothing runs in a shell that does not.
+        remote.isRunning = false
+        remote.processes = nil
 
         #expect(session.runningProcess == nil)
     }

@@ -12,17 +12,25 @@ final class RemotesHandler {
     var onAction: (RemotesAction) -> Void = { _ in }
 
     private let loader: any RemoteMachinesLoading
+    private let sessions: any TerminalSessionManaging
     private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Remotes")
 
-    /// - Parameter loader: What reads the list of machines.
-    init(loader: any RemoteMachinesLoading) {
+    /// - Parameters:
+    ///   - loader: What reads the list of machines.
+    ///   - sessions: What runs the terminals behind the tabs, and with them the
+    ///     connections to the machines.
+    init(loader: any RemoteMachinesLoading, sessions: any TerminalSessionManaging) {
         self.loader = loader
+        self.sessions = sessions
     }
 
     func execute(_ effect: RemotesEffect) {
         switch effect {
         case .load:
             load()
+
+        case .disconnect(let machine):
+            sessions.disconnect(from: machine)
         }
     }
 

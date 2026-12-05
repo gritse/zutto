@@ -23,6 +23,11 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// The colour the person gave its icon. Nil for the sidebar's own colour.
     var color: WorkspaceColor?
 
+    /// The machine the workspace's tabs run on, by its name in the person's list, or
+    /// `nil` for this Mac. It is set when the workspace is made and never changes: a
+    /// workspace is tied to one machine, and every tab in it is a session there.
+    var machine: RemoteMachine.ID?
+
     var tabs: [WorkspaceTab] = []
 
     var selectedTab: WorkspaceTab.ID?

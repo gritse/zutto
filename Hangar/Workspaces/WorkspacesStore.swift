@@ -92,7 +92,7 @@ final class WorkspacesStore {
         self.sounds = AttentionSounds(player: sounds)
         closing = ClosingHandler(questions: closeQuestions, app: app, runningProcess: sessions.runningProcess(in:))
         ghosttyImport = GhosttyImportHandler(importer: ghosttyImporter)
-        remotes = RemotesHandler(loader: remoteMachinesLoader)
+        remotes = RemotesHandler(loader: remoteMachinesLoader, sessions: sessions)
 
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,
@@ -235,14 +235,19 @@ final class WorkspacesStore {
 
     private func execute(_ effect: WorkspacesEffect) {
         switch effect {
-        case .tabs(.startSession(let tab, let shell)):
-            sessions.start(tab, shell: shell, config: state.config, directory: state.directory(of: tab))
+        case .tabs(.startSession(let tab, let shell, let machine)):
+            sessions.start(tab, shell: shell, config: state.config, directory: state.directory(of: tab), on: machine)
 
-        case .tabs(.rejoinSession(let tab, let session)):
-            sessions.rejoin(tab, session: session, config: state.config)
+        case .tabs(.rejoinSession(let tab, let session, let machine)):
+            sessions.rejoin(tab, session: session, config: state.config, on: machine)
 
-        case .tabs(.endSessionNow(let tab, let session)):
-            sessions.endNow(tab, session: session)
+        case .tabs(.endSessionNow(let tab, let session, let machine)):
+            sessions.endNow(tab, session: session, on: machine)
+
+        case .tabs(.letGoOfSession(let tab)):
+            sessions.letGo(tab)
+            sounds.forget(tab)
+            claudeSessions.forget(tab)
 
         case .tabs(.endSession(let tab)):
             sessions.end(tab)

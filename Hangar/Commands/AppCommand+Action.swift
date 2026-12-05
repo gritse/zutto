@@ -62,7 +62,7 @@ nonisolated extension AppCommand {
         }
 
         guard let tab = workspace.selectedTab else {
-            return state.workspaces.count == 1 ? .closing(.windowCloseRequested) : .workspace(workspace.id, .closeRequested)
+            return state.shownWorkspaces.count == 1 ? .closing(.windowCloseRequested) : .workspace(workspace.id, .closeRequested)
         }
 
         return .tabs(.tab(tab, .closeRequested), in: workspace.id)
@@ -91,7 +91,7 @@ nonisolated extension AppCommand {
         case .nextTab, .previousTab: tabs.count > 1
         case .goToTab(let position): tabs.count >= position
         case .lastTab: !tabs.isEmpty
-        case .nextWorkspace, .previousWorkspace: state.workspaces.count > 1
+        case .nextWorkspace, .previousWorkspace: state.shownWorkspaces.count > 1
         case .startSearch, .searchSelection: selected != nil && relay?.phase.hasView != false
         case .endSearch: state.selectedWorkspace?.selectedSearch != nil
         case .navigateSearch: state.selectedWorkspace?.selectedSearch?.canNavigate == true

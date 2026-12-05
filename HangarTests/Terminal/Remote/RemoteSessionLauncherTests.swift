@@ -77,6 +77,17 @@ struct RemoteSessionLauncherTests {
         return session.loss
     }
 
+    /// Waits until the session has said `hello` to the tab's client: from then on it
+    /// has a window, and ends when that window lets go of it. A session that never
+    /// had one waits half a minute for it before it ends by itself.
+    private func hasGreeted(_ session: any ShellRelaying) async -> Bool {
+        let client = session as? SessionClient
+
+        await waitUntil(timeout: .seconds(20)) { client?.state.hasSessionHello == true }
+
+        return client?.state.hasSessionHello == true
+    }
+
     private func isGone(_ pid: pid_t) async -> Bool {
         await waitUntil(timeout: .seconds(20)) { !SessionSandbox.isAlive(pid) }
 
@@ -136,7 +147,8 @@ struct RemoteSessionLauncherTests {
             sandbox.noteRemote(first.id)
             sandbox.noteRemote(second.id)
 
-            await waitUntil(timeout: .seconds(20)) { made.ssh.bridged.count == 2 }
+            #expect(await hasGreeted(first.session))
+            #expect(await hasGreeted(second.session))
 
             #expect(made.ssh.calls.count { $0 == .run(made.commands.open) } == 1)
             #expect(made.ssh.calls.first == .run(made.commands.open))
@@ -260,8 +272,7 @@ struct RemoteSessionLauncherTests {
 
             sandbox.noteRemote(next.id)
 
-            await waitUntil(timeout: .seconds(20)) { made.ssh.bridged.count == 1 }
-
+            #expect(await hasGreeted(next.session))
             #expect(made.ssh.calls.count { $0 == .run(made.commands.open) } == 2)
 
             next.session.close()
@@ -530,7 +541,7 @@ struct RemoteSessionLauncherTests {
 
             sandbox.noteRemote(first.id)
 
-            await waitUntil(timeout: .seconds(20)) { made.ssh.bridged.count == 1 }
+            #expect(await hasGreeted(first.session))
 
             first.session.close()
             made.launcher.disconnect(from: machine)
@@ -541,8 +552,7 @@ struct RemoteSessionLauncherTests {
 
             sandbox.noteRemote(second.id)
 
-            await waitUntil(timeout: .seconds(20)) { made.ssh.bridged.count == 2 }
-
+            #expect(await hasGreeted(second.session))
             #expect(made.ssh.runs.filter { $0 == made.commands.open }.count == 2)
 
             second.session.close()

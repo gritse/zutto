@@ -179,9 +179,9 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return result.wasAskedToReload ? effects + [.remotes(.load)] : effects
 
     case .remotes(let action):
-        remotesReduce(remotes: &state.remotes, action: action)
+        let changes = remotesReduce(remotes: &state.remotes, action: action)
 
-        return []
+        return follow(changes, in: &state)
 
     case .ghosttyImport(let action):
         let result = ghosttyImportReduce(phase: &state.ghosttyImport, action: action)
@@ -199,18 +199,28 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
     case .addWorkspace:
         return addWorkspace(startingIn: nil, in: &state).effects
 
+    case .addRemoteWorkspace(let name):
+        // The list may have changed since the menu that offered the machine was drawn.
+        guard let machine = state.remotes.offered.first(where: { $0.id == name }) else {
+            return []
+        }
+
+        return addWorkspace(startingIn: nil, on: machine, in: &state).effects
+
     case .selectWorkspace(let id):
         state.selection = id
 
         return []
 
+    // The two step through the workspaces that are in sight, in the order the
+    // sidebar lists them.
     case .selectNextWorkspace:
-        state.selection = state.workspaces.id(steppingFrom: state.selection, by: 1)
+        state.selection = state.shownWorkspaces.id(steppingFrom: state.selection, by: 1)
 
         return []
 
     case .selectPreviousWorkspace:
-        state.selection = state.workspaces.id(steppingFrom: state.selection, by: -1)
+        state.selection = state.shownWorkspaces.id(steppingFrom: state.selection, by: -1)
 
         return []
 
@@ -235,8 +245,8 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
     case .tabs(let action, let id):
         var closeRequest: TabsCloseRequest?
 
-        var effects = changeTabs(ofWorkspace: id, in: &state) { workspace, config in
-            let result = tabsReduce(workspace: &workspace, config: config, action: action)
+        var effects = changeTabs(ofWorkspace: id, in: &state) { workspace, config, host in
+            let result = tabsReduce(workspace: &workspace, config: config, host: host, action: action)
 
             closeRequest = result.closeRequest
 
@@ -320,16 +330,27 @@ private nonisolated func apply(
 ///
 /// Nothing moves while a question about closing is open, nor to a workspace that is gone.
 /// A tab that is in the target already, or gone, is left where it is.
+///
+/// A tab is a session on its workspace's machine, and stays there: one from a
+/// workspace on another machine than the target's is left where it is. Nothing moves
+/// into a workspace whose machine cannot be worked on, where no tab has a session to
+/// move.
 private nonisolated func moveTabs(
     _ ids: [WorkspaceTab.ID],
     to target: Workspace.ID,
     in state: inout WorkspacesState
 ) -> [WorkspacesEffect] {
-    guard state.workspaces[id: target] != nil, state.closing.confirmation == nil else {
+    guard let targetWorkspace = state.workspaces[id: target], state.closing.confirmation == nil else {
         return []
     }
 
-    let moving = Set(ids).filter { $0.workspace != target }
+    let host = state.host(of: targetWorkspace)
+
+    guard host.isAvailable else {
+        return []
+    }
+
+    let moving = Set(ids).filter { $0.workspace != target && state.workspaces[id: $0.workspace]?.machine == targetWorkspace.machine }
     let sourceIDs = Set(moving.map(\.workspace))
     let sources = state.workspaces.map(\.id).filter(sourceIDs.contains)
 
@@ -337,7 +358,7 @@ private nonisolated func moveTabs(
     var effects: [WorkspacesEffect] = []
 
     for source in sources {
-        effects += changeTabs(ofWorkspace: source, in: &state) { workspace, _ in
+        effects += changeTabs(ofWorkspace: source, in: &state) { workspace, _, _ in
             let result = takeTabs(moving, from: &workspace)
 
             taken += result.tabs
@@ -351,7 +372,7 @@ private nonisolated func moveTabs(
         return effects
     }
 
-    return effects + receiveTabs(taken, in: &state.workspaces[index], config: state.config).map(WorkspacesEffect.tabs)
+    return effects + receiveTabs(taken, in: &state.workspaces[index], config: state.config, host: host).map(WorkspacesEffect.tabs)
 }
 
 /// Gives the keyboard to the terminal of the selected tab in the selected workspace,
@@ -436,34 +457,150 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     // A counter that is behind an id in use would hand that id out a second time.
     state.createdCount = max(state.createdCount, workspaces.map(\.id).max() ?? 0)
 
-    return state.allTabs.flatMap { tab -> [WorkspacesEffect] in
+    var effects: [WorkspacesEffect] = []
+
+    for index in state.workspaces.indices {
+        let host = state.host(of: state.workspaces[index])
+
+        effects += connectTabs(of: &state.workspaces[index], on: host)
+    }
+
+    // The workspace that was selected may be on a machine that is switched off now.
+    return effects + selectAWorkspaceInSight(in: &state)
+}
+
+/// Connects the tabs of a workspace that came back from the last launch, or whose
+/// machine can be worked on again, each to the session it ran in, and starts a
+/// session for a tab that has none.
+///
+/// On this Mac, a tab that was saved with its session finds it again, and every other
+/// tab gets a fresh shell, with the Claude Code session it was saved with brought
+/// back once it is known whether that can be resumed.
+///
+/// On another machine every tab is a session there: a tab finds its own again, on
+/// the machine as the list has it now, and one without gets a new one. Nothing is
+/// started on this Mac for it, ever.
+///
+/// On a machine that cannot be worked on nothing is started and nothing is connected
+/// to: the tabs wait as tabs that are finding their sessions, and are connected when
+/// the machine is back (`follow(_:in:)`).
+private nonisolated func connectTabs(of workspace: inout Workspace, on host: WorkspaceHost) -> [WorkspacesEffect] {
+    var effects: [WorkspacesEffect] = []
+
+    for index in workspace.tabs.indices {
+        let tab = workspace.tabs[index]
+
+        guard host.isAvailable else {
+            workspace.tabs[index].relay?.phase = .rejoining
+
+            continue
+        }
+
         // Whatever ran in the tab runs there still, if the session does: nothing is
         // resumed. A session that is gone is replaced when that is known.
         if let session = tab.relay?.session {
-            return [.tabs(.rejoinSession(tab.id, session))]
+            effects.append(.tabs(.rejoinSession(tab.id, session, on: host.machine)))
+
+            continue
         }
 
-        guard let session = tab.claudeSession else {
-            return [.tabs(.startSession(tab.id, tab.shellKind))]
+        // A tab on another machine that waited without a session gets one now, and
+        // with it a view, as a new tab does.
+        if host.isRemote {
+            workspace.tabs[index].relay = TabRelay()
         }
 
-        return [.tabs(.startSession(tab.id, tab.shellKind)), .tabs(.checkClaudeSession(tab.id, session))]
+        effects.append(.tabs(.startSession(tab.id, workspace.tabs[index].shellKind, on: host.machine)))
+
+        if let session = tab.claudeSession, !host.isRemote {
+            effects.append(.tabs(.checkClaudeSession(tab.id, session)))
+        }
     }
+
+    return effects
+}
+
+/// What a change to the list of machines means for the workspaces, in the same pass.
+///
+/// A machine that is gone, as it was: switched off, taken out of the list, or reached
+/// elsewhere from now on. Every tab of its workspaces lets go of its session, which
+/// runs on there, and waits as a tab that is finding its session. The connection the
+/// tabs shared is ended at once.
+///
+/// A machine that is back, as it is now: its tabs are connected to their sessions
+/// again, on the machine as the list has it.
+///
+/// A machine with another destination is both, in that order: its tabs let go, and
+/// find their sessions again where the machine is reached now.
+///
+/// The window then shows a workspace that is in sight: one whose machine was switched
+/// off is not.
+private nonisolated func follow(
+    _ changes: (gone: [RemoteMachine], back: [RemoteMachine]),
+    in state: inout WorkspacesState
+) -> [WorkspacesEffect] {
+    var effects: [WorkspacesEffect] = []
+
+    for machine in changes.gone {
+        for workspace in state.workspaces.indices where state.workspaces[workspace].machine == machine.id {
+            for tab in state.workspaces[workspace].tabs.indices {
+                effects += park(tabAt: tab, in: &state.workspaces[workspace]).map(WorkspacesEffect.tabs)
+            }
+        }
+
+        effects.append(.remotes(.disconnect(machine)))
+    }
+
+    for machine in changes.back {
+        for workspace in state.workspaces.indices where state.workspaces[workspace].machine == machine.id {
+            effects += connectTabs(of: &state.workspaces[workspace], on: .machine(machine))
+        }
+    }
+
+    return effects + selectAWorkspaceInSight(in: &state) + withdrawQuestionAboutWhatIsOutOfSight(in: &state)
+}
+
+/// Moves the selection off a workspace that is out of sight, to the first one that is
+/// in sight. With none in sight the window gets a workspace on this Mac, so that it is
+/// never left showing what the person cannot see in the sidebar. A window without a
+/// selection is left as it is.
+private nonisolated func selectAWorkspaceInSight(in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    guard let selected = state.selectedWorkspace, !state.host(of: selected).isShown else {
+        return []
+    }
+
+    guard let first = state.shownWorkspaces.first else {
+        return addWorkspace(startingIn: nil, in: &state).effects
+    }
+
+    state.selection = first.id
+
+    return []
+}
+
+/// Drops an open question about closing a tab or a workspace that went out of sight
+/// with its machine: nobody can see what it asks about.
+private nonisolated func withdrawQuestionAboutWhatIsOutOfSight(in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    withdrawQuestion(aboutWhatIsGoneFrom: state.shownWorkspaces, closing: &state.closing).map(WorkspacesEffect.closing)
 }
 
 /// Appends a workspace and selects it. It starts with one tab, whose shell starts in
 /// `directory`, or in the home directory without one.
 ///
+/// - Parameter machine: The machine the workspace is on, which has to be one that is
+///   listed and in use, or `nil` for this Mac. Its first tab is a session there.
 /// - Returns: The workspace as it was added, and the effects that start its tab.
 private nonisolated func addWorkspace(
     startingIn directory: String?,
+    on machine: RemoteMachine? = nil,
     in state: inout WorkspacesState
 ) -> (workspace: Workspace, effects: [WorkspacesEffect]) {
     state.createdCount += 1
 
-    var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber)
+    var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber, machine: machine?.id)
 
-    let effects = addTab(to: &workspace, directory: directory, behindRelay: state.config.usesRelay)
+    let host = machine.map(WorkspaceHost.machine) ?? .thisMac
+    let effects = addTab(to: &workspace, directory: directory, behindRelay: state.config.usesRelay, on: host)
 
     state.workspaces.append(workspace)
     state.selection = workspace.id
@@ -524,9 +661,9 @@ private nonisolated func setDirectories(_ directories: [WorkspaceTab.ID: String]
 }
 
 /// Whether a workspace that just lost its last tab closes with it: the setting is on,
-/// and it is not the window's only workspace, which stays so that the window does.
+/// and it is not the only workspace in sight, which stays so that the window does.
 private nonisolated func closesWhenEmpty(in state: WorkspacesState) -> Bool {
-    state.config.closesWorkspaceWithLastTab && state.workspaces.count > 1
+    state.config.closesWorkspaceWithLastTab && state.shownWorkspaces.count > 1
 }
 
 /// Changes the tabs of one workspace, and sees to what the change means for the window.
@@ -537,20 +674,21 @@ private nonisolated func closesWhenEmpty(in state: WorkspacesState) -> Bool {
 /// another workspace. And a tab that went away while a question about closing it is
 /// open takes the question along.
 ///
-/// - Parameter change: Changes the workspace, with the settings to read, and returns
-///   the tabs' effects.
+/// - Parameter change: Changes the workspace, with the settings to read and where
+///   the workspace's tabs run, and returns the tabs' effects.
 private nonisolated func changeTabs(
     ofWorkspace id: Workspace.ID,
     in state: inout WorkspacesState,
-    _ change: (inout Workspace, Config) -> [TabsEffect]
+    _ change: (inout Workspace, Config, WorkspaceHost) -> [TabsEffect]
 ) -> [WorkspacesEffect] {
     guard let index = state.workspaces.firstIndex(id: id) else {
         return []
     }
 
     let hadTabs = !state.workspaces[index].tabs.isEmpty
+    let host = state.host(of: state.workspaces[index])
 
-    var effects = change(&state.workspaces[index], state.config).map(WorkspacesEffect.tabs)
+    var effects = change(&state.workspaces[index], state.config, host).map(WorkspacesEffect.tabs)
 
     if hadTabs, state.workspaces[index].tabs.isEmpty, closesWhenEmpty(in: state) {
         effects += closeWorkspace(id, in: &state)
@@ -565,13 +703,13 @@ private nonisolated func changeTabs(
 private nonisolated func close(_ target: CloseTarget, in state: inout WorkspacesState) -> [WorkspacesEffect] {
     switch target {
     case .tab(let tab):
-        return changeTabs(ofWorkspace: tab.workspace, in: &state) { workspace, _ in
-            closeTabs([tab], keeping: nil, in: &workspace)
+        return changeTabs(ofWorkspace: tab.workspace, in: &state) { workspace, _, host in
+            closeTabs([tab], keeping: nil, in: &workspace, on: host)
         }
 
     case .tabs(let tabs, let kept):
-        return changeTabs(ofWorkspace: kept.workspace, in: &state) { workspace, _ in
-            closeTabs(tabs, keeping: kept, in: &workspace)
+        return changeTabs(ofWorkspace: kept.workspace, in: &state) { workspace, _, host in
+            closeTabs(tabs, keeping: kept, in: &workspace, on: host)
         }
 
     case .workspace(let id):
@@ -583,13 +721,26 @@ private nonisolated func close(_ target: CloseTarget, in state: inout Workspaces
 }
 
 /// Takes a workspace out of the window and ends the shells of its tabs. The selection
-/// moves on if it was on that workspace.
+/// moves on if it was on that workspace: to the one that takes its place in the
+/// sidebar, among those in sight.
+///
+/// The sessions of a workspace on another machine are ended there, where the tabs can
+/// say so or the machine can be asked. A workspace whose machine cannot be worked on
+/// closes all the same, and its sessions stay on that machine.
 private nonisolated func closeWorkspace(_ id: Workspace.ID, in state: inout WorkspacesState) -> [WorkspacesEffect] {
-    let closed = state.workspaces.filter { $0.id == id }
+    guard let closed = state.workspaces[id: id] else {
+        return []
+    }
 
-    state.selection = state.workspaces.remove(id: id, selection: state.selection)
+    let host = state.host(of: closed)
+    var inSight = state.shownWorkspaces
 
-    return endSessions(of: closed) + withdrawQuestionAboutWhatIsGone(in: &state)
+    state.selection = inSight.remove(id: id, selection: state.selection)
+    state.workspaces.removeAll { $0.id == id }
+
+    let ended = closed.tabs.flatMap { endSession(of: $0, on: host) }.map(WorkspacesEffect.tabs)
+
+    return ended + withdrawQuestionAboutWhatIsGone(in: &state)
 }
 
 /// Drops an open question about closing what is no longer in the window.
@@ -597,19 +748,26 @@ private nonisolated func withdrawQuestionAboutWhatIsGone(in state: inout Workspa
     withdrawQuestion(aboutWhatIsGoneFrom: state.workspaces, closing: &state.closing).map(WorkspacesEffect.closing)
 }
 
-/// The effects that end the session of every tab in the given workspaces.
-private nonisolated func endSessions(of workspaces: [Workspace]) -> [WorkspacesEffect] {
-    workspaces.flatMap(\.tabs).flatMap(endSession(of:)).map(WorkspacesEffect.tabs)
-}
-
 /// The effects that end, by its process, every session of the window that nobody
 /// would find again once the app is gone.
+///
+/// A session on another machine is ended by asking that machine, on the way out and
+/// without waiting. A machine that cannot be worked on is not connected to: its
+/// sessions stay there.
 private nonisolated func endSessionsNobodyWouldFindAgain(in state: WorkspacesState) -> [WorkspacesEffect] {
-    state.allTabs.compactMap { tab in
-        guard let session = tab.relay?.sessionNobodyWouldFindAgain else {
-            return nil
+    state.workspaces.flatMap { workspace -> [WorkspacesEffect] in
+        let host = state.host(of: workspace)
+
+        guard host.isAvailable else {
+            return []
         }
 
-        return .tabs(.endSessionNow(tab.id, session))
+        return workspace.tabs.compactMap { tab in
+            guard let session = tab.relay?.sessionNobodyWouldFindAgain else {
+                return nil
+            }
+
+            return .tabs(.endSessionNow(tab.id, session, on: host.machine))
+        }
     }
 }

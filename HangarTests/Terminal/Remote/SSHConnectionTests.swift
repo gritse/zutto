@@ -10,6 +10,10 @@ import Testing
 /// The gate in front of a machine: whoever needs it waits for one try to connect, and
 /// a try that failed is made again by the next to ask. `ssh` is a fake that starts
 /// nothing, and the socket's folder is the test's own.
+///
+/// The tests run one after the other, so that they do not all ask for the main actor
+/// at once, where other suites count on a moment's wait.
+@Suite(.serialized)
 @MainActor
 final class SSHConnectionTests {
     private let folder: TemporaryFolder

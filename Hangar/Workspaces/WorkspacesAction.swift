@@ -46,6 +46,12 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     // MARK: Workspaces
 
     case addWorkspace
+
+    /// The person asked for a workspace on one of the machines they listed. Its tabs
+    /// are sessions there. Nothing happens for a machine that is not offered: one
+    /// that is switched off, or gone from the list by now.
+    case addRemoteWorkspace(on: RemoteMachine.ID)
+
     case selectWorkspace(Workspace.ID?)
 
     /// Selects the workspace after or before the selected one, wrapping around at the ends.

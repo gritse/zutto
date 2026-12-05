@@ -10,9 +10,8 @@ import Testing
 /// Where the socket of the shared connection to a machine is: a path of its own for
 /// each machine as it is reached now, short enough for `ssh` to bind, in a folder for
 /// the person alone.
-@MainActor
 struct SSHControlPathTests {
-    private nonisolated static let temporary = "/var/folders/x3/8ck3h6js681b24d0_tw_p5dc0000gn/T/"
+    private static let temporary = "/var/folders/x3/8ck3h6js681b24d0_tw_p5dc0000gn/T/"
 
     private func path(name: String = "Playground", destination: String = "playground", in folder: String = temporary) -> SSHControlPath {
         SSHControlPath(for: .sample(name: name, destination: destination), temporaryFolder: folder, user: 501)

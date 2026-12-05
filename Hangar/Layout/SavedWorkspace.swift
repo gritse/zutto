@@ -22,6 +22,11 @@ nonisolated struct SavedWorkspace: Codable, Equatable, Sendable {
     /// The colour the person gave its icon, by name. Left out for the sidebar's own colour.
     var color: String?
 
+    /// The machine the workspace's tabs run on, by its name in the person's list.
+    /// Left out for a workspace on this Mac. It is the name and never where the
+    /// machine is reached: that is read from the list, where it is checked.
+    var machine: String?
+
     var tabs: [SavedTab] = []
 
     /// The number of the selected tab.

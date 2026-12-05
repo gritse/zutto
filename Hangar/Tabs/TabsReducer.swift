@@ -8,7 +8,16 @@ import Foundation
 /// Applies an action to the tabs of one workspace and returns the side effects it calls for.
 /// This is the only place the tabs change.
 ///
-/// - Parameter config: The settings, which the reducer reads and never changes.
+/// A workspace on another machine has tabs that are sessions there, and what this Mac
+/// knows of a tab's shell is not asked for them, because it is not about them (#60,
+/// #18, #20): a new tab is added at once, in the home folder there, no directory is
+/// recorded, and no Claude Code session is looked up, kept or brought back. A workspace
+/// whose machine cannot be worked on gets no new tab and no session.
+///
+/// - Parameters:
+///   - config: The settings, which the reducer reads and never changes.
+///   - host: Where the workspace's tabs run, as the window knows it now. Without one,
+///     this Mac.
 /// - Returns: The effects, and the tabs the person asked to close, when the action was
 ///   such a request. Those are for the window to close: it asks first when something
 ///   still runs in them.
@@ -16,11 +25,12 @@ import Foundation
 nonisolated func tabsReduce(
     workspace: inout Workspace,
     config: Config,
+    host: WorkspaceHost = .thisMac,
     action: TabsAction
 ) -> (effects: [TabsEffect], closeRequest: TabsCloseRequest?) {
     var closeRequest: TabsCloseRequest?
 
-    let effects = reduce(workspace: &workspace, config: config, action: action, closeRequest: &closeRequest)
+    let effects = reduce(workspace: &workspace, config: config, host: host, action: action, closeRequest: &closeRequest)
 
     return (effects, closeRequest)
 }
@@ -28,23 +38,35 @@ nonisolated func tabsReduce(
 private nonisolated func reduce(
     workspace: inout Workspace,
     config: Config,
+    host: WorkspaceHost,
     action: TabsAction,
     closeRequest: inout TabsCloseRequest?
 ) -> [TabsEffect] {
     switch action {
     case .newTab:
-        // With inheriting off, or without a tab to inherit from, a new tab starts at home.
-        guard config.newTabsInheritDirectory, let selected = workspace.selectedTab else {
-            return addTab(to: &workspace, directory: nil, behindRelay: config.usesRelay)
+        // Nothing can be started on a machine that cannot be worked on.
+        guard host.isAvailable else {
+            return []
+        }
+
+        // With inheriting off, or without a tab to inherit from, a new tab starts at
+        // home. So does every tab on another machine: where the selected tab's
+        // shell is there, this Mac cannot tell.
+        guard !host.isRemote, config.newTabsInheritDirectory, let selected = workspace.selectedTab else {
+            return addTab(to: &workspace, directory: nil, behindRelay: config.usesRelay, on: host)
         }
 
         return [.checkDirectoryForNewTab(selected)]
 
     case .newTabDirectoryChecked(let directory):
-        return addTab(to: &workspace, directory: directory, behindRelay: config.usesRelay)
+        guard host.isAvailable else {
+            return []
+        }
+
+        return addTab(to: &workspace, directory: directory, behindRelay: config.usesRelay, on: host)
 
     case .tab(let id, let action):
-        return apply(action, toTab: id, in: &workspace, closeRequest: &closeRequest)
+        return apply(action, toTab: id, in: &workspace, host: host, closeRequest: &closeRequest)
 
     case .goToTab(let position):
         guard workspace.tabs.indices.contains(position - 1) else {
@@ -76,12 +98,13 @@ private nonisolated func reduce(
         return []
 
     case .terminal(let id, let event):
-        return apply(event, toTab: id, in: &workspace, config: config)
+        return apply(event, toTab: id, in: &workspace, config: config, host: host)
 
     case .claudeSessionFound(let id, let session):
         // The answer can come after Claude Code is gone from the tab, or after the
-        // setting that keeps sessions was turned off.
-        guard config.restoresClaudeSessions, workspace.tabs[id: id]?.isRunningClaudeCode == true else {
+        // setting that keeps sessions was turned off. A tab on another machine is
+        // never given one: whatever was found runs on this Mac, and is not the tab's.
+        guard !host.isRemote, config.restoresClaudeSessions, workspace.tabs[id: id]?.isRunningClaudeCode == true else {
             return []
         }
 
@@ -90,7 +113,8 @@ private nonisolated func reduce(
         return []
 
     case .claudeSessionChecked(let id, let canResume):
-        guard config.restoresClaudeSessions, let tab = workspace.tabs[id: id] else {
+        // Nothing is ever brought back in a tab on another machine.
+        guard !host.isRemote, config.restoresClaudeSessions, let tab = workspace.tabs[id: id] else {
             return []
         }
 
@@ -124,9 +148,13 @@ private nonisolated func apply(
     _ action: TabAction,
     toTab id: WorkspaceTab.ID,
     in workspace: inout Workspace,
+    host: WorkspaceHost,
     closeRequest: inout TabsCloseRequest?
 ) -> [TabsEffect] {
     switch action {
+    case .reconnect:
+        return reconnect(tab: id, in: &workspace, host: host)
+
     case .select:
         workspace.selectedTab = id
 
@@ -235,22 +263,37 @@ private nonisolated func search(
 /// No action does only this, so it is not private: the workspaces reducer gives a new
 /// workspace its first tab with it.
 ///
-/// - Parameter behindRelay: Whether the settings put a new tab's shell behind the relay.
-///   The effect that starts the tab's session says which way its shell runs, as the tab
-///   has it here.
-nonisolated func addTab(to workspace: inout Workspace, directory: String?, behindRelay: Bool) -> [TabsEffect] {
+/// A tab on another machine is always behind the relay, whatever the settings say:
+/// there is nothing else for it to run in. It starts in the home folder there, and is
+/// given no directory. Nothing is added to a workspace whose machine cannot be worked on.
+///
+/// - Parameters:
+///   - behindRelay: Whether the settings put a new tab's shell behind the relay. The
+///     effect that starts the tab's session says which way its shell runs, as the tab
+///     has it here.
+///   - host: Where the workspace's tabs run. Without one, this Mac.
+nonisolated func addTab(
+    to workspace: inout Workspace,
+    directory: String?,
+    behindRelay: Bool,
+    on host: WorkspaceHost = .thisMac
+) -> [TabsEffect] {
+    guard host.isAvailable else {
+        return []
+    }
+
     workspace.createdTabCount += 1
 
     let tab = WorkspaceTab(
         id: WorkspaceTab.ID(workspace: workspace.id, number: workspace.createdTabCount),
-        directory: directory,
-        relay: behindRelay ? TabRelay() : nil
+        directory: host.isRemote ? nil : directory,
+        relay: behindRelay || host.isRemote ? TabRelay() : nil
     )
 
     workspace.tabs.append(tab)
     workspace.selectedTab = tab.id
 
-    return [.startSession(tab.id, tab.shellKind)]
+    return [.startSession(tab.id, tab.shellKind, on: host.machine)]
 }
 
 /// Closes tabs without asking, and asks for their shells to end. The selection moves on
@@ -263,9 +306,10 @@ nonisolated func addTab(to workspace: inout Workspace, directory: String?, behin
 nonisolated func closeTabs(
     _ ids: [WorkspaceTab.ID],
     keeping kept: WorkspaceTab.ID?,
-    in workspace: inout Workspace
+    in workspace: inout Workspace,
+    on host: WorkspaceHost = .thisMac
 ) -> [TabsEffect] {
-    let effects = ids.flatMap { closeTab($0, in: &workspace) }
+    let effects = ids.flatMap { closeTab($0, in: &workspace, host: host) }
 
     if let kept, workspace.tabs[id: kept] != nil {
         workspace.selectedTab = kept
@@ -305,9 +349,15 @@ nonisolated func takeTabs(
 /// Appends tabs that were taken from another workspace, each under the next number of
 /// this one, and moves their sessions along: their shells keep running. A tab running
 /// Claude Code is asked for its session again, under its new id, while the settings
-/// keep sessions. A workspace without a selected tab selects the first tab that comes in;
-/// otherwise its selection stays. A tab on the relay stays on it, attached or not.
-nonisolated func receiveTabs(_ tabs: [WorkspaceTab], in workspace: inout Workspace, config: Config) -> [TabsEffect] {
+/// keep sessions, and not on another machine, where none is looked up. A workspace
+/// without a selected tab selects the first tab that comes in; otherwise its selection
+/// stays. A tab on the relay stays on it, attached or not.
+nonisolated func receiveTabs(
+    _ tabs: [WorkspaceTab],
+    in workspace: inout Workspace,
+    config: Config,
+    host: WorkspaceHost = .thisMac
+) -> [TabsEffect] {
     var effects: [TabsEffect] = []
     var first: WorkspaceTab.ID?
 
@@ -320,7 +370,7 @@ nonisolated func receiveTabs(_ tabs: [WorkspaceTab], in workspace: inout Workspa
         effects.append(.moveSession(tab.id, to: moved.id))
         first = first ?? moved.id
 
-        if config.restoresClaudeSessions, moved.isRunningClaudeCode {
+        if !host.isRemote, config.restoresClaudeSessions, moved.isRunningClaudeCode {
             effects.append(.findClaudeSession(moved.id, known: moved.claudeSession))
         }
     }
@@ -333,28 +383,42 @@ nonisolated func receiveTabs(_ tabs: [WorkspaceTab], in workspace: inout Workspa
 }
 
 /// Removes a tab and asks for its shell to end. The selection moves on if it was on that tab.
-private nonisolated func closeTab(_ id: WorkspaceTab.ID, in workspace: inout Workspace) -> [TabsEffect] {
+private nonisolated func closeTab(_ id: WorkspaceTab.ID, in workspace: inout Workspace, host: WorkspaceHost) -> [TabsEffect] {
     guard let tab = workspace.tabs[id: id] else {
         return []
     }
 
     workspace.selectedTab = workspace.tabs.remove(id: id, selection: workspace.selectedTab)
 
-    return endSession(of: tab)
+    return endSession(of: tab, on: host)
 }
 
 /// The effects that end what a tab that is closed runs. Its shell is ended through
 /// the tab's terminal, which for a tab on the relay tells its session. A session the
 /// tab cannot speak to hears nothing of that, and is ended by its process as well.
 ///
+/// On another machine a tab cannot say it either while it is still finding its
+/// session: its connection may not be there yet. Such a session is ended by asking
+/// its machine, which is a try and no more: a machine that is not reached keeps the
+/// session (#19). A machine that cannot be worked on is not asked at all, and its
+/// sessions stay.
+///
 /// No action does only this, so it is not private: the workspaces reducer ends the
 /// tabs of a workspace that closes with it.
-nonisolated func endSession(of tab: WorkspaceTab) -> [TabsEffect] {
-    guard let session = tab.relay?.sessionOnlyItsProcessCanEnd else {
+nonisolated func endSession(of tab: WorkspaceTab, on host: WorkspaceHost = .thisMac) -> [TabsEffect] {
+    guard host.isRemote else {
+        guard let session = tab.relay?.sessionOnlyItsProcessCanEnd else {
+            return [.endSession(tab.id)]
+        }
+
+        return [.endSession(tab.id), .endSessionNow(tab.id, session)]
+    }
+
+    guard let machine = host.machine, let session = tab.relay?.sessionOnlyItsMachineCanEnd else {
         return [.endSession(tab.id)]
     }
 
-    return [.endSession(tab.id), .endSessionNow(tab.id, session)]
+    return [.endSession(tab.id), .endSessionNow(tab.id, session, on: machine)]
 }
 
 /// A shell that ends sooner than this after it started did not end because the person
@@ -380,7 +444,8 @@ private nonisolated func apply(
     _ event: TerminalEvent,
     toTab id: WorkspaceTab.ID,
     in workspace: inout Workspace,
-    config: Config
+    config: Config,
+    host: WorkspaceHost
 ) -> [TabsEffect] {
     guard let index = workspace.tabs.firstIndex(id: id) else {
         return []
@@ -394,7 +459,8 @@ private nonisolated func apply(
 
     case .commandEntered(let directory):
         // A shell that cannot tell where it is leaves the tab the directory it had.
-        if let directory {
+        // A tab on another machine has none: a path here says nothing about there.
+        if let directory, !host.isRemote {
             workspace.tabs[index].directory = directory
         }
 
@@ -411,11 +477,11 @@ private nonisolated func apply(
 
         record(status, onTabAt: index, in: &workspace, isNewActivity: isNewActivity)
 
-        return followClaudeSession(ofTabAt: index, in: &workspace, config: config, isNewActivity: isNewActivity)
+        return followClaudeSession(ofTabAt: index, in: &workspace, config: config, host: host, isNewActivity: isNewActivity)
 
     case .exited(let code, let ranFor):
         guard let ranFor, ranFor < earlyExit else {
-            return closeTab(id, in: &workspace)
+            return closeTab(id, in: &workspace, host: host)
         }
 
         return [.showExitMessage(id, code: code)]
@@ -453,7 +519,8 @@ private nonisolated func apply(
         case .rejoining:
             workspace.tabs[index].relay?.phase = .attached
 
-            return effects + takeWhatTheSessionKept(title: title, status: status, forTabAt: index, in: &workspace, config: config)
+            return effects
+                + takeWhatTheSessionKept(title: title, status: status, forTabAt: index, in: &workspace, config: config, host: host)
         }
 
     case .detached:
@@ -466,8 +533,11 @@ private nonisolated func apply(
         return endSearch(ofTabAt: index, in: &workspace)
 
     case .sessionLost(let loss):
-        if workspace.tabs[index].relay?.phase == .rejoining, loss.saysTheSessionIsGone {
-            return replaceSessionThatIsGone(ofTabAt: index, in: &workspace, config: config)
+        // Only a session that is known to be gone is replaced: on another machine
+        // that is one whose machine answered, and has no such session. And only
+        // where a new one can be started.
+        if workspace.tabs[index].relay?.phase == .rejoining, loss.saysTheSessionIsGone, host.isAvailable {
+            return replaceSessionThatIsGone(ofTabAt: index, in: &workspace, config: config, host: host)
         }
 
         return loseSession(ofTabAt: index, in: &workspace, to: loss)
@@ -503,7 +573,8 @@ private nonisolated func takeWhatTheSessionKept(
     status: ProgramStatus?,
     forTabAt index: Int,
     in workspace: inout Workspace,
-    config: Config
+    config: Config,
+    host: WorkspaceHost
 ) -> [TabsEffect] {
     let seenBefore = workspace.tabs[index].relay?.outcomeSeenBefore
 
@@ -516,7 +587,7 @@ private nonisolated func takeWhatTheSessionKept(
         workspace.tabs[index].outcomeWasSeen = true
     }
 
-    return followClaudeSession(ofTabAt: index, in: &workspace, config: config, isNewActivity: true)
+    return followClaudeSession(ofTabAt: index, in: &workspace, config: config, host: host, isNewActivity: true)
 }
 
 /// A tab came back from the last launch, and the session it ran in is gone: its shell
@@ -525,26 +596,114 @@ private nonisolated func takeWhatTheSessionKept(
 /// shell, which runs as the settings say now, where its last one was, and the Claude
 /// Code session it was saved with is brought back there, once it is known whether it
 /// can be resumed.
+///
+/// On another machine the new session is started there, behind the relay as every
+/// tab there is, in the home folder, and nothing is brought back in it.
 private nonisolated func replaceSessionThatIsGone(
     ofTabAt index: Int,
     in workspace: inout Workspace,
-    config: Config
+    config: Config,
+    host: WorkspaceHost
 ) -> [TabsEffect] {
     let id = workspace.tabs[index].id
 
-    workspace.tabs[index].relay = config.usesRelay ? TabRelay() : nil
+    workspace.tabs[index].relay = config.usesRelay || host.isRemote ? TabRelay() : nil
     workspace.tabs[index].title = nil
     workspace.tabs[index].status = nil
     workspace.tabs[index].outcomeWasSeen = false
 
+    if host.isRemote {
+        workspace.tabs[index].claudeSession = nil
+        workspace.tabs[index].directory = nil
+    }
+
     let tab = workspace.tabs[index]
-    var effects: [TabsEffect] = [.endSession(id), .startSession(id, tab.shellKind)]
+    var effects: [TabsEffect] = [.endSession(id), .startSession(id, tab.shellKind, on: host.machine)]
 
     if let session = tab.claudeSession {
         effects.append(.checkClaudeSession(id, session))
     }
 
     return effects
+}
+
+/// The person asked to try a tab on another machine again. Only a tab that says it
+/// lost its session there is tried, and only on a machine that can be worked on.
+///
+/// A session that may run, whose machine or connection was the trouble, is connected
+/// to again: the tab goes back to finding its session, and what follows is what
+/// follows a launch. Should the machine answer that the session is gone, the tab gets
+/// a new one then. A session that could not be started is started anew, under a new
+/// name. What is left of the try before is let go of first.
+private nonisolated func reconnect(tab id: WorkspaceTab.ID, in workspace: inout Workspace, host: WorkspaceHost) -> [TabsEffect] {
+    guard let machine = host.machine, let index = workspace.tabs.firstIndex(id: id) else {
+        return []
+    }
+
+    guard case .lost(let loss) = workspace.tabs[index].relay?.phase else {
+        return []
+    }
+
+    switch loss {
+    case .couldNotReach, .connectionLost, .noAnswer:
+        guard let session = workspace.tabs[index].relay?.session else {
+            return startAnew(tabAt: index, in: &workspace, on: machine)
+        }
+
+        let effects = park(tabAt: index, in: &workspace)
+
+        return effects + [.rejoinSession(id, session, on: machine)]
+
+    case .couldNotStart:
+        return startAnew(tabAt: index, in: &workspace, on: machine)
+
+    case .unreachable, .sessionEnded, .protocolError, .replaced, .otherVersion:
+        return []
+    }
+}
+
+/// Gives a tab on another machine a new session there in place of whatever it had,
+/// which is let go of.
+private nonisolated func startAnew(tabAt index: Int, in workspace: inout Workspace, on machine: RemoteMachine) -> [TabsEffect] {
+    let id = workspace.tabs[index].id
+    let effects = endSearch(ofTabAt: index, in: &workspace)
+
+    workspace.tabs[index].relay = TabRelay()
+    workspace.tabs[index].title = nil
+    workspace.tabs[index].status = nil
+    workspace.tabs[index].outcomeWasSeen = false
+
+    return effects + [.letGoOfSession(id), .startSession(id, .relayed, on: machine)]
+}
+
+/// Puts a tab on the relay back to where a tab is that comes back from the last
+/// launch: it has a session to find again, and no terminal view, which is let go of
+/// with the connection. Its shell runs on where it is.
+///
+/// What its program had come to, when the person had seen it, is kept, so that
+/// finding the session again does not mark the tab for what is no news. What the
+/// program reported is dropped: the session says it again when it is found. A tab
+/// that is not on the relay is left alone.
+///
+/// No action does only this, so it is not private: the workspaces reducer parks the
+/// tabs of a machine that cannot be worked on any more.
+///
+/// - Returns: The effects that close the tab's find bar and let go of its session.
+nonisolated func park(tabAt index: Int, in workspace: inout Workspace) -> [TabsEffect] {
+    guard workspace.tabs[index].relay != nil else {
+        return []
+    }
+
+    let id = workspace.tabs[index].id
+    let seen = workspace.tabs[index].seenOutcome
+    let effects = endSearch(ofTabAt: index, in: &workspace)
+
+    workspace.tabs[index].relay?.phase = .rejoining
+    workspace.tabs[index].relay?.outcomeSeenBefore = seen
+    workspace.tabs[index].status = nil
+    workspace.tabs[index].outcomeWasSeen = false
+
+    return effects + [.letGoOfSession(id)]
 }
 
 /// A tab's session is gone, for this reason, and no new one takes its place: it went
@@ -603,11 +762,14 @@ private nonisolated func followClaudeSession(
     ofTabAt index: Int,
     in workspace: inout Workspace,
     config: Config,
+    host: WorkspaceHost,
     isNewActivity: Bool
 ) -> [TabsEffect] {
     let tab = workspace.tabs[index]
 
-    guard config.restoresClaudeSessions, tab.isRunningClaudeCode else {
+    // On another machine nothing is asked: Claude Code is listed on this Mac, and
+    // what runs there is not on its list (#20).
+    guard !host.isRemote, config.restoresClaudeSessions, tab.isRunningClaudeCode else {
         workspace.tabs[index].claudeSession = nil
 
         return []

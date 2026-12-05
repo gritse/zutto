@@ -10,6 +10,7 @@ import Testing
 /// of them say that a session is gone, and which leave one that closing the tab has
 /// ended. No view and no session is made here: how a loss is shown in a tab's terminal
 /// is in `RelayedShellLossTests`.
+@Suite(.serialized)
 @MainActor
 struct SessionLossTests {
     /// What is about a session on another machine: the machine that was not reached

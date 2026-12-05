@@ -1,0 +1,253 @@
+//
+//  WorkspacesRemoteStoreTests.swift
+//  HangarTests
+//
+
+import Foundation
+import Testing
+@testable import Hangar
+
+/// The store with machines in the list: what the sessions are asked when a workspace
+/// on a machine is made, comes back at a launch, and when the list is read again. The
+/// sessions are a fake, so nothing connects anywhere.
+///
+/// The tests run one after the other, so that they do not all ask for the main actor
+/// at once, where other suites count on a moment's wait.
+@Suite(.serialized)
+@MainActor
+struct WorkspacesRemoteStoreTests {
+    private static let playground = RemoteMachine.sample(name: "Playground")
+    private static let first = SessionID(build: .debug, uuid: UUID(uuidString: "11111111-2222-3333-4444-555555555555")!)
+    private static let second = SessionID(build: .debug, uuid: UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!)
+
+    private let sessions = FakeTerminalSessions()
+    private let remotes = FakeRemoteMachinesLoader()
+    private let layouts = InMemoryLayoutStore()
+    private let store: WorkspacesStore
+
+    init() {
+        store = WorkspacesStore(
+            sessions: sessions,
+            configLoader: FixedConfigLoader(),
+            layoutStore: layouts,
+            layoutSaves: FakeLayoutSaveSchedule(),
+            sounds: FakeSoundPlayer(),
+            closeQuestions: FakeCloseQuestions(),
+            app: FakeAppTermination(),
+            ghosttyImporter: FakeGhosttyConfigImporter(),
+            claudeSessions: FakeClaudeSessionListing(),
+            remoteMachinesLoader: remotes,
+            searchDelay: nil
+        )
+
+        remotes.list = RemoteMachineList(machines: [Self.playground])
+    }
+
+    /// A layout as a launch left it: a workspace on this Mac, and one on the
+    /// playground with two tabs that ran in sessions there.
+    private func saveLayoutWithAWorkspaceOnThePlayground() {
+        let onThePlayground = { (session: SessionID) -> SavedSession in
+            var saved = session.saved
+
+            saved.machine = "Playground"
+
+            return saved
+        }
+
+        layouts.layout = SavedLayout(
+            version: 2,
+            workspaces: [
+                SavedWorkspace(id: 1, tabs: [SavedTab(number: 1)], selectedTab: 1, createdTabCount: 1),
+                SavedWorkspace(
+                    id: 2,
+                    machine: "Playground",
+                    tabs: [
+                        SavedTab(number: 1, session: onThePlayground(Self.first)),
+                        SavedTab(number: 2, session: onThePlayground(Self.second)),
+                    ],
+                    selectedTab: 1,
+                    createdTabCount: 2
+                ),
+            ],
+            selection: 2,
+            createdCount: 2
+        )
+    }
+
+    private func calls(since count: Int) -> [FakeTerminalSessions.Call] {
+        Array(sessions.calls.dropFirst(count))
+    }
+
+    // MARK: At a launch
+
+    /// The machines are known by the time the layout is brought back: each tab is
+    /// connected once, to its session, on its machine, and none without one. Nothing
+    /// is started on this Mac for a tab that belongs on a machine.
+    @Test func tabsOnAMachineFindTheirSessionsThereOnceWhenTheWindowAppears() {
+        saveLayoutWithAWorkspaceOnThePlayground()
+
+        store.send(.windowAppeared)
+
+        #expect(sessions.calls == [
+            .start(tabID(1, 1), shell: .direct, directory: nil),
+            .rejoin(tabID(2, 1), session: Self.first, on: Self.playground),
+            .rejoin(tabID(2, 2), session: Self.second, on: Self.playground),
+        ])
+        #expect(store.state.selection == 2)
+        #expect(store.state.host(ofWorkspace: 2) == .machine(Self.playground))
+    }
+
+    /// The window that appears starts nothing on a machine by itself: with no
+    /// layout, its first workspace is on this Mac, whatever the list has.
+    @Test func windowThatAppearsWithoutALayoutStartsNothingOnAMachine() {
+        store.send(.windowAppeared)
+
+        #expect(sessions.calls == [.start(tabID(1, 1), shell: .direct, directory: nil)])
+        #expect(store.state.workspaces.map(\.machine) == [nil])
+    }
+
+    /// The list cannot be read at launch: the workspace on the machine comes back
+    /// and waits. Nothing is started for it, on the machine or on this Mac.
+    @Test func workspaceOnAMachineWaitsWhenTheListCannotBeRead() {
+        saveLayoutWithAWorkspaceOnThePlayground()
+        remotes.error = .unreadable(reason: "not JSON")
+
+        store.send(.windowAppeared)
+
+        #expect(sessions.calls == [.start(tabID(1, 1), shell: .direct, directory: nil)])
+        #expect(store.state.host(ofWorkspace: 2) == .unavailable("Playground", .notListed))
+        #expect(store.state.workspaces[1].tabs.map(\.relay?.phase) == [.rejoining, .rejoining])
+
+        // The file is mended and read again: the tabs are connected, each once.
+        let before = sessions.calls.count
+
+        remotes.error = nil
+        store.send(.config(.reloadRequested))
+
+        #expect(calls(since: before).filter { $0 != .apply(Config()) } == [
+            .rejoin(tabID(2, 1), session: Self.first, on: Self.playground),
+            .rejoin(tabID(2, 2), session: Self.second, on: Self.playground),
+        ])
+    }
+
+    // MARK: Making a workspace
+
+    @Test func workspaceOnAMachineAsksForASessionThere() {
+        store.send(.windowAppeared)
+
+        let before = sessions.calls.count
+
+        store.send(.addRemoteWorkspace(on: "Playground"))
+
+        #expect(calls(since: before) == [.start(tabID(2, 1), shell: .relayed, directory: nil, on: Self.playground)])
+        #expect(store.state.workspaces.map(\.machine) == [nil, "Playground"])
+    }
+
+    // MARK: Reading the list again
+
+    private func openAWorkspaceOnThePlayground() -> Int {
+        store.send(.windowAppeared)
+        store.send(.addRemoteWorkspace(on: "Playground"))
+        sessions.onEvent(tabID(2, 1), .sessionStarted(Self.first))
+
+        return sessions.calls.count
+    }
+
+    /// A list that says the same as before touches no connection.
+    @Test func readingTheSameListAgainAsksNothingOfTheSessions() {
+        let before = openAWorkspaceOnThePlayground()
+
+        store.send(.config(.reloadRequested))
+
+        #expect(calls(since: before).filter { $0 != .apply(Config()) }.isEmpty)
+    }
+
+    /// The machine is switched off: its tabs let go, its connection is ended at
+    /// once, and nothing is ended on the machine.
+    @Test func switchingAMachineOffLetsGoOfItsTabsAndEndsItsConnection() {
+        let before = openAWorkspaceOnThePlayground()
+
+        remotes.list = RemoteMachineList(machines: [.sample(name: "Playground", isEnabled: false)])
+        store.send(.config(.reloadRequested))
+
+        #expect(calls(since: before).filter { $0 != .apply(Config()) } == [.letGo(tabID(2, 1)), .disconnect(Self.playground)])
+        #expect(store.state.selection == 1)
+        #expect(store.state.shownWorkspaces.map(\.id) == [1])
+
+        // Switched on again, the tab finds the session it had.
+        let later = sessions.calls.count
+
+        remotes.list = RemoteMachineList(machines: [Self.playground])
+        store.send(.config(.reloadRequested))
+
+        #expect(calls(since: later).filter { $0 != .apply(Config()) } == [.rejoin(tabID(2, 1), session: Self.first, on: Self.playground)])
+        #expect(store.state.shownWorkspaces.map(\.id) == [1, 2])
+    }
+
+    /// The machine is reached elsewhere: the tab lets go, the connection to where
+    /// the machine was is ended, and the tab finds its session where it is now.
+    @Test func changingAMachinesDestinationMovesItsTabsToTheNewOne() {
+        let before = openAWorkspaceOnThePlayground()
+        let moved = RemoteMachine.sample(name: "Playground", destination: "claude@192.168.34.6")
+
+        remotes.list = RemoteMachineList(machines: [moved])
+        store.send(.config(.reloadRequested))
+
+        #expect(calls(since: before).filter { $0 != .apply(Config()) } == [
+            .letGo(tabID(2, 1)),
+            .disconnect(Self.playground),
+            .rejoin(tabID(2, 1), session: Self.first, on: moved),
+        ])
+    }
+
+    /// A list that cannot be read again keeps the machines, and every connection.
+    @Test func listThatCannotBeReadAgainLeavesTheTabsConnected() {
+        let before = openAWorkspaceOnThePlayground()
+
+        remotes.error = .unreadable(reason: "not JSON")
+        store.send(.config(.reloadRequested))
+
+        #expect(calls(since: before).filter { $0 != .apply(Config()) }.isEmpty)
+        #expect(store.state.host(ofWorkspace: 2) == .machine(Self.playground))
+    }
+
+    // MARK: Closing and quitting
+
+    /// A tab on a machine that still finds its session is closed: the machine is
+    /// asked to end the session, since the tab may have no connection to say it on.
+    @Test func closingATabThatIsFindingItsSessionAsksItsMachineToEndIt() {
+        saveLayoutWithAWorkspaceOnThePlayground()
+        store.send(.windowAppeared)
+
+        let before = sessions.calls.count
+
+        store.send(.tabs(.tab(tabID(2, 1), .closeRequested), in: 2))
+
+        #expect(calls(since: before) == [.end(tabID(2, 1)), .endNow(tabID(2, 1), session: Self.first, on: Self.playground)])
+        #expect(store.state.workspaces[1].tabs.map(\.id) == [tabID(2, 2)])
+    }
+
+    /// The layout of a window with a workspace on a machine is saved as version 2,
+    /// with the machine's name.
+    @Test func layoutWithAWorkspaceOnAMachineIsSavedAsVersionTwo() {
+        _ = openAWorkspaceOnThePlayground()
+
+        store.send(.layout(.saveDue))
+
+        #expect(layouts.layout?.version == 2)
+        #expect(layouts.layout?.workspaces.map(\.machine) == [nil, "Playground"])
+        #expect(layouts.layout?.workspaces[1].tabs[0].session?.machine == "Playground")
+    }
+
+    /// A tab that lost its connection is tried again: what is left of the try
+    /// before is let go of, and its session is asked for on its machine.
+    @Test func reconnectingATabAsksForItsSessionAgain() {
+        let before = openAWorkspaceOnThePlayground()
+
+        sessions.onEvent(tabID(2, 1), .sessionLost(.connectionLost))
+        store.send(.tabs(.tab(tabID(2, 1), .reconnect), in: 2))
+
+        #expect(calls(since: before) == [.letGo(tabID(2, 1)), .rejoin(tabID(2, 1), session: Self.first, on: Self.playground)])
+        #expect(store.state.workspaces[1].tabs[0].relay?.phase == .rejoining)
+    }
+}
