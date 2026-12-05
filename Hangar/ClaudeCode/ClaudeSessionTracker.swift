@@ -48,6 +48,11 @@ final class ClaudeSessionTracker {
     /// How many checks have been asked for so far. Each check is numbered from it.
     private var checkCount = 0
 
+    /// How many questions and checks have not come to their end yet, answered,
+    /// dropped or cancelled: each is counted from the moment its task is made until
+    /// that task is over.
+    private var tasksUnderWay = 0
+
     /// - Parameters:
     ///   - listing: What tells which session a running Claude Code is in.
     ///   - foregroundProgram: The program in the foreground of a tab's terminal, or
@@ -68,8 +73,12 @@ final class ClaudeSessionTracker {
     /// answered, and no check is out. Whoever has to know that everything asked so far
     /// has been answered or dropped waits for this, as a test does, and not for an
     /// amount of time: how long an answer takes depends on what else the Mac is doing.
+    ///
+    /// It goes by the tasks themselves and not by what is kept about them: a question
+    /// that was cancelled counts until its task has found that out, so that nothing
+    /// that was dropped can still ask or answer afterwards.
     var isIdle: Bool {
-        waits.isIdle && lookups.isEmpty && checks.isEmpty
+        waits.isIdle && tasksUnderWay == 0
     }
 
     /// Asks which Claude Code session runs in the tab, a moment from now. A question
@@ -92,8 +101,13 @@ final class ClaudeSessionTracker {
         let check = checkCount
 
         checks[check] = tab
+        tasksUnderWay += 1
 
         Task {
+            defer {
+                tasksUnderWay -= 1
+            }
+
             let canResume = await listing.canResume(session)
 
             guard let tab = checks.removeValue(forKey: check) else {
@@ -124,7 +138,13 @@ final class ClaudeSessionTracker {
     }
 
     private func startLookup(in tab: WorkspaceTab.ID, known: ClaudeSession?) {
+        tasksUnderWay += 1
+
         lookups[tab] = Task { [weak self] in
+            defer {
+                self?.tasksUnderWay -= 1
+            }
+
             await self?.lookUp(in: tab, known: known)
 
             // A lookup that was ended has been replaced or forgotten already.

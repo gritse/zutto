@@ -145,4 +145,41 @@ struct DebouncerTests {
 
         #expect(!debouncer.isScheduled("a"))
     }
+
+    // MARK: Nothing on its way
+
+    /// Whoever waits until nothing is on its way has to know that nothing can run
+    /// any more: a wait counts until its work ran, and one that was cancelled until
+    /// it has itself come to its end, not merely until it was taken off the list.
+    @Test func debouncerIsIdleOnlyOnceEveryWaitHasComeToItsEnd() async {
+        let debouncer = Debouncer<Int>(delay: .milliseconds(20))
+        var ran = 0
+
+        #expect(debouncer.isIdle)
+
+        debouncer.schedule(1) { ran += 1 }
+        debouncer.schedule(2) { ran += 1 }
+        debouncer.cancel(2)
+
+        // The cancelled wait is off the list, and has not found that out yet.
+        #expect(!debouncer.isScheduled(2))
+        #expect(!debouncer.isIdle)
+
+        await waitUntil { debouncer.isIdle }
+
+        #expect(debouncer.isIdle)
+        #expect(ran == 1)
+    }
+
+    @Test func workOfAWaitHasRunByTheTimeTheDebouncerIsIdle() async {
+        let debouncer = Debouncer<Int>(delay: .milliseconds(20))
+        var ran: [Int] = []
+
+        debouncer.schedule(1) { ran.append(1) }
+        debouncer.schedule(1) { ran.append(2) }
+
+        await waitUntil { debouncer.isIdle }
+
+        #expect(ran == [2])
+    }
 }
