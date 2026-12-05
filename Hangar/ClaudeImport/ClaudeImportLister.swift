@@ -22,6 +22,15 @@ final class ClaudeImportLister {
     /// The question that is on its way, or the last one that was answered.
     private var question: Task<Void, Never>?
 
+    /// How many questions have not come to their end yet, answered or dropped.
+    private var questionsUnderWay = 0
+
+    /// Whether no question is on its way: every one that was asked has been answered
+    /// or dropped. A test waits for this, and not for an amount of time.
+    var isIdle: Bool {
+        questionsUnderWay == 0
+    }
+
     /// - Parameters:
     ///   - listing: What tells which Claude Code sessions run.
     ///   - foregroundProgram: The program in the foreground of a tab's terminal, or
@@ -41,6 +50,7 @@ final class ClaudeImportLister {
     @discardableResult
     func list(ownTabs: [WorkspaceTab.ID]) -> Task<Void, Never> {
         question?.cancel()
+        questionsUnderWay += 1
 
         let question = Task { [weak self] in
             guard let self else {
@@ -48,6 +58,8 @@ final class ClaudeImportLister {
             }
 
             await ask(ownTabs: ownTabs)
+
+            questionsUnderWay -= 1
         }
 
         self.question = question

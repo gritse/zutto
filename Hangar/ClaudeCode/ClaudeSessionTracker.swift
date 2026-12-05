@@ -64,6 +64,14 @@ final class ClaudeSessionTracker {
         self.waits = Debouncer(delay: delay)
     }
 
+    /// Whether nothing is on its way: no question waits to be asked, none is being
+    /// answered, and no check is out. Whoever has to know that everything asked so far
+    /// has been answered or dropped waits for this, as a test does, and not for an
+    /// amount of time: how long an answer takes depends on what else the Mac is doing.
+    var isIdle: Bool {
+        waits.isIdle && lookups.isEmpty && checks.isEmpty
+    }
+
     /// Asks which Claude Code session runs in the tab, a moment from now. A question
     /// that is already on its way is ended: this report is newer than what it will hear.
     ///

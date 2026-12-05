@@ -152,6 +152,14 @@ final class WorkspacesStore {
         return sessions.terminal(for: tab)
     }
 
+    /// Whether every question the window asked Claude Code, about the session of a tab
+    /// or about the sessions that run elsewhere, has been answered or dropped, and the
+    /// answers taken. A test waits for this where it
+    /// would otherwise wait for an amount of time. No view reads it.
+    var hasNoClaudeQuestionOnItsWay: Bool {
+        claudeSessions.isIdle && claudeImports.isIdle
+    }
+
     /// Reads a part of the state for a property that is observed on its own. Whoever
     /// reads the property, as a view does in its body, is told when that part changes,
     /// and is not told when anything else in the state does.

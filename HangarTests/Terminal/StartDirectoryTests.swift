@@ -22,18 +22,22 @@ struct StartDirectoryTests {
         #expect(directory == "/home")
     }
 
+    /// The check stays unanswered until the test lets it go, which is after the
+    /// directory was decided: so the limit decided it, and nothing waited for the
+    /// volume. No time is measured, which a busy Mac would stretch.
     @Test func directoryThatDoesNotAnswerInTimeFallsBack() async {
-        let start = ContinuousClock.now
+        let volumeAnswers = DispatchSemaphore(value: 0)
 
         let directory = await StartDirectory.resolve("/saved", fallback: "/home", limit: .milliseconds(50)) { _ in
-            // A volume that takes its time, and then says yes.
-            Thread.sleep(forTimeInterval: 1)
+            // A volume that does not answer, and then says yes.
+            volumeAnswers.wait()
 
             return true
         }
 
         #expect(directory == "/home")
-        #expect(ContinuousClock.now - start < .milliseconds(700))
+
+        volumeAnswers.signal()
     }
 
     @Test func checkIsAskedAboutTheSavedDirectory() async {

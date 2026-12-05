@@ -50,6 +50,11 @@ final class Debouncer<Key: Hashable> {
         }
     }
 
+    /// Whether nothing is waiting to run, for any key.
+    var isIdle: Bool {
+        pending.isEmpty
+    }
+
     /// Whether work for the key is waiting to run.
     func isScheduled(_ key: Key) -> Bool {
         pending[key] != nil
