@@ -61,7 +61,7 @@ Once the file lists a machine that is in use, the sidebar groups the workspaces 
 - **A machine with no workspace** still has its header.
 - **Every tab** of such a workspace is a session on the machine, started with the shell your account has there, as a login shell, in your home folder there. New tabs start in the home folder too (#18).
 - **A workspace stays on its machine.** It can be dragged to another place among the workspaces of its machine, and a tab can be dragged onto another workspace of the same machine. Neither moves to another machine.
-- **Quitting Hangar** leaves the sessions running, and never asks about them. The next launch says "Connecting to <machine>…" and then shows each tab as it is by then. A tab whose session is gone, because the machine restarted or its shell ended, gets a new session there.
+- **Quitting Hangar** leaves the sessions running, and never asks about them. The next launch says "Connecting to <machine>…" and then shows each tab as it is by then. A tab whose session is gone, because the machine restarted or its shell ended, gets a new session there. Only the machine can say that a session is gone: it answered, and no such session listens there, or the session said that it ended. A machine that was not reached, a program that is missing there and a connection that broke say nothing of the kind, and the tab then waits for Reconnect.
 - **Closing a tab** ends its session on the machine. Hangar asks first when a program has the terminal there, as "a program on the remote machine": it does not know the program's name, and does not see a job in the background (#19).
 - **Claude Code** in such a tab shows its dot and its logo. Its session is not tracked, saved or resumed there yet (#20).
 - **A tab with no name and no title** is called after its machine.
@@ -77,7 +77,9 @@ Hangar's own connections never ask you anything. When `ssh` needs a password, a 
 
 Nothing is retried by itself (#17). A tab that lost its connection says so, says that its session keeps running, and waits for Reconnect.
 
-A machine's `sshd` takes ten sessions on one connection unless its `MaxSessions` says otherwise. Past ten tabs on a machine, `ssh` makes a connection of its own for each further tab, which works with keys or an agent and fails where a password is needed. Raise `MaxSessions` there, or use a key.
+A machine's `sshd` takes ten sessions on one connection unless its `MaxSessions` says otherwise. Past ten tabs on a machine, `ssh` makes a connection of its own for each further tab, which works with keys or an agent and fails where a password is needed: that tab says the machine was not reached, and the ten that ride the shared connection go on working. Raise `MaxSessions` there, or use a key.
+
+Hangar never ends a connection because a try failed. It ends one when the machine is switched off, removed or reached elsewhere, and `ssh` itself ends one that nothing used for ten minutes. A tab that is opened after that makes the connection again by itself where a key or an agent does it, and says that the machine was not reached where a password is needed: Log In… again.
 
 ## What reading the file again does to open workspaces
 

@@ -29,7 +29,7 @@ import os
 /// It holds because nobody else holds the pipes (`SessionPipes`). The session it
 /// leads to is not the program, and runs on.
 final class SessionBridgeLauncher {
-    private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Terminal")
+    let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Terminal")
 
     /// The program to start, or `nil` when it is not there.
     private let executable: URL?
@@ -143,31 +143,5 @@ final class SessionBridgeLauncher {
             ended: Task { await finished.value.end },
             complaints: Task { await finished.value.said }
         )
-    }
-
-    /// How a process that has ended did.
-    private static func end(of process: Process) -> SessionChildEnd {
-        switch process.terminationReason {
-        case .uncaughtSignal:
-            .signalled(process.terminationStatus)
-
-        default:
-            .exited(process.terminationStatus)
-        }
-    }
-
-    /// Says in the log how the program ended. One that ends with success went as it
-    /// should: the connection through it was over.
-    private func log(_ end: SessionChildEnd, of pid: pid_t, for name: String) {
-        switch end {
-        case .exited(EXIT_SUCCESS):
-            logger.notice("\(name, privacy: .public), process \(pid), ended with status 0")
-
-        case .exited(let status):
-            logger.error("\(name, privacy: .public), process \(pid), ended with status \(status)")
-
-        case .signalled(let signal):
-            logger.error("\(name, privacy: .public), process \(pid), was ended by signal \(signal)")
-        }
     }
 }

@@ -94,25 +94,6 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
         return attentions
     }
 
-    /// The workspaces a dragged tab can be dropped on: all but the one the window shows,
-    /// whose tabs are the ones in the tab strip. A tab is a session on its workspace's
-    /// machine and stays there, so only workspaces on that machine take it, and none
-    /// while the machine cannot be worked on. A workspace that is out of sight takes none.
-    var tabDropTargets: Set<Workspace.ID> {
-        // Without a workspace on screen there is no tab strip to drag a tab from.
-        guard let selectedWorkspace else {
-            return Set(shownWorkspaces.map(\.id))
-        }
-
-        guard host(of: selectedWorkspace).isAvailable else {
-            return []
-        }
-
-        let targets = shownWorkspaces.filter { $0.id != selection && $0.machine == selectedWorkspace.machine }
-
-        return Set(targets.map(\.id))
-    }
-
     /// The directory the tab's shell was last known to be in.
     func directory(of tab: WorkspaceTab.ID) -> String? {
         allTabs.first { $0.id == tab }?.directory

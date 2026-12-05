@@ -1167,17 +1167,25 @@ launch ── ssh ──► hangar-session start <name> ──► hangar-session
 
 ```
 common:   -S P -o BatchMode=yes -o ConnectTimeout=10 -o ClearAllForwardings=yes
-          -o RemoteCommand=none -T -a -x -e none
+          -o RemoteCommand=none -o SessionType=default -o StdinNull=no
+          -o ForkAfterAuthentication=no -T -a -x -e none
 open:     common -o ControlMaster=auto -o ControlPersist=600 -- <destination> true
 start:    common -o ControlMaster=no -- <destination> hangar-session start <name>
 connect:  common -o ControlMaster=no -- <destination> hangar-session connect <name>
 end:      common -o ControlMaster=no -- <destination> hangar-session end <name>
 close:    -S P -O exit -- <destination>
+check:    -S P -O check -- <destination>
 log in:   /usr/bin/ssh -S 'P' -o ControlMaster=auto -o ControlPersist=600
-          -o ClearAllForwardings=yes -o RemoteCommand=none -a -x -- '<destination>' true
+          -o ClearAllForwardings=yes -o RemoteCommand=none -o SessionType=default
+          -o StdinNull=no -o ForkAfterAuthentication=no -a -x -- '<destination>' true
 ```
 
-- **One connection per machine,** as herdr has it. Only `open` makes it; the others ride it and fall back to a connection of their own. `SSHConnection` is a gate in front of it: the first tab has `open` run, once, and every other tab of the machine waits for that one try. A try that fails tells everyone who waited, runs `close`, and is made again by the next to ask. So does a later command that `ssh` itself failed on.
+- **One connection per machine,** as herdr has it. Only `open` makes it; the others ride it and fall back to a connection of their own.
+- **The connection is a service of its own** (`RemoteConnecting`, with `SSHConnections` over `SSHRunning` and a fake): a connection is a machine's and not a tab's. The launcher asks it before anything is run for a tab, and the list of machines has it end one and hand out the login line. `SSHConnection` is its gate for one machine: the first tab has a try made, and every other tab of the machine waits for that one try.
+  - **Nothing is believed for longer than a try.** `ssh` ends a master nothing used for ten minutes. So a try first asks `check`, which touches the socket on this Mac alone, and runs `open` only when the master is gone.
+  - **A try that fails ends nobody's connection.** `ssh` that fails by itself has unlinked a stale socket already, and `-O exit` then would end a master other tabs ride: a password-only machine with ten tabs, where the eleventh falls back to a connection of its own and fails. Only an `open` that had to be cut short at its limit is followed by `close`.
+  - **A connection that is given up while it is being made** is ended the moment it is there, and not left for ten minutes.
+- **What a person's config sets for a tunnel is undone:** `SessionType`, `StdinNull` and `ForkAfterAuthentication` survive the command line otherwise (`ssh -G`), and would have `open` never return or `connect` read the end of its input at once.
 - **The control path** `P` is `<the user's temporary folder>hangar-ssh/<16 hex digits>`, the digits from SHA-256 over the machine's name, a NUL and its destination: `ssh` uses a master it finds at the path whatever destination it is given, so a changed destination must be another path. 76 bytes on a Mac; `ssh` binds 17 more while it sets up, and an address holds 103. Past 86, the folder is `/tmp/hangar-ssh-<uid>`. The folder has to be the person's alone (0700), or no `ssh` is run.
 - **Nothing is ever asked in the background** (`BatchMode=yes`). "Log In…" on a machine's header enters the login line in a tab on this Mac, where `ssh` asks, and the master it leaves is the one the tabs ride. No sheet: that would need an askpass helper.
 - **Host keys** are checked as the person has `ssh` check them.
@@ -1188,7 +1196,7 @@ log in:   /usr/bin/ssh -S 'P' -o ControlMaster=auto -o ControlPersist=600
 
 | Ended with | `start` | `connect`, before the session's `hello` |
 |---|---|---|
-| 0 | the session listens | gone |
+| 0 | the session listens | the connection ended before the session spoke: lost, not gone |
 | 64 | the program is too old | the program is too old |
 | 69 | could not listen | no session listens: gone, the one status that says so |
 | 70, 71 | could not be started | 71: something is there that cannot be connected to |
@@ -1198,11 +1206,11 @@ log in:   /usr/bin/ssh -S 'P' -o ControlMaster=auto -o ControlPersist=600
 | 126, 127 | the machine's shell cannot run the program, or did not find it | the same |
 | 255, a signal, no end in time | the machine was not reached | the same |
 
-After `hello`, a `connect` that ended with 0 had a session that ended, and anything else is a connection that was lost. The tool changed for this: `end <name>` is new, a session that listens already is 73 where it was 69, and `connect` to something that cannot be connected to is 71 where it was 69.
+After `hello`, a `connect` that ended with 0 had a session that ended, and anything else is a connection that was lost. So a session is gone in two cases, and in both the machine answered: no session listens there (69), or the session spoke and then ended. 0 before `hello` says neither: `connect` ends so when its own input ends, and so does whatever a machine runs in its place (`ForceCommand`). The plan had it as gone; the review changed that. The tool changed for this: `end <name>` is new, a session that listens already is 73 where it was 69, and `connect` to something that cannot be connected to is 71 where it was 69.
 
 **Losses.** Three more beside §12.6's, none of which ever has a new session started: `couldNotReach` (the machine or the program there, for a session from before), `connectionLost`, `noAnswer`. The client's listener cannot tell them from the bytes: a pipe that ends says nothing of why. So whoever started the program that carries a connection is asked (`SessionClient.connect(…silentEnd:)`), and the remote launcher answers from `ssh`'s end, which it waits for up to two seconds. `hello` has 30 seconds over `ssh`, and a session that says none is `noAnswer`, not `protocolError`: closing the tab must not end a healthy session behind a slow link.
 
-- **A new session takes a tab's place** only when the machine answered and the session is not there (`SessionLoss.saysTheSessionIsGone`).
+- **A new session takes a tab's place** only when the machine answered and the session is not there, or the session ended (`SessionLoss.saysTheSessionIsGone`).
 - **Reconnect** (the tab's command, and the header's for every tab of a machine) connects again to a session that may run, and starts anew what could not be started. Nothing is retried by itself.
 - **Closing** ends the session through the protocol where the tab speaks to it, and otherwise asks the machine with `end`, without waiting. A machine that is not reached keeps the session.
 
@@ -1210,7 +1218,7 @@ After `hello`, a `connect` that ended with 0 had a session that ended, and anyth
 
 **What this Mac is never asked.** A remote session reports that machine's process ids, which name other processes here. `TabShell.localProcesses` is `nil` for a shell that is not on this Mac, and it is the only thing `ProcessInspector` is handed: no program name, no foreground program, no directory. The close question says "a program on the remote machine" when the session reports that something has the terminal's foreground. No Claude Code session is looked up, kept or brought back in such a tab (#20), and no directory recorded (#18).
 
-**The state.** `Workspace.machine` is the machine's name, `nil` for this Mac, set when the workspace is made. `WorkspacesState.host(of:)` works out a `WorkspaceHost` from the list each time: this Mac, a machine, or unavailable (switched off, or not listed). `tabsReduce` is handed it. Effects carry the machine as a value (`startSession(_, _, on:)`, `rejoinSession`, `endSessionNow`), never a text.
+**The state.** `Workspace.machine` is the machine's name, `nil` for this Mac, set when the workspace is made. `WorkspacesState.host(of:)` works out a `WorkspaceHost` from the list each time: this Mac, a machine, or unavailable (switched off, or not listed). `tabsReduce` is handed it. Effects say where a session is, every time (`startSession(_, _, on:)`, `rejoinSession`, `endSessionNow`, each with a `SessionPlace`: this Mac, or a machine as a value, never a text). Nothing in the app takes "this Mac" for granted: no parameter has it as a default, and a host that cannot be worked on has no place at all. What a tab on another machine cannot do yet is named on the host (`knowsTabDirectories`, `tracksClaudeSessions`), so that #18 and #20 each find their own places.
 
 - **`remotesReduce`** returns the machines that went and came. For one that went, every tab is parked (it lets go of its session and waits as a tab that is finding its session), and the shared connection is ended. For one that came, the tabs are connected. A changed destination is both.
 - **The layout** keeps the machine's name with the workspace and with each session, never a destination. A layout with a workspace on a machine is version 2, which an older Hangar leaves alone; any other stays version 1.
@@ -1231,5 +1239,6 @@ After `hello`, a `connect` that ended with 0 had a session that ended, and anyth
 - **#60:** the session reports program, directory and Claude session; `Platform` reads `/proc`.
 - **#18, #19, #20:** folders, naming what runs and sessions left behind, Claude Code on a machine.
 - **Not built:** a passphrase sheet, collapsible sections, moving a workspace between machines, a `version` and a `list` command.
+- **A session with no shell can be rejoined:** quit between `start` returning and the window's `start` arriving, and relaunch within the session's half minute of waiting for a window. The tab then attaches to a blank terminal (#17).
 - **Known sharp edge:** a remote shell's start-up file that prints for a command through `ssh` puts bytes in front of the protocol, as it breaks `scp` and `rsync`. The tab then says that its session cannot be spoken to.
 

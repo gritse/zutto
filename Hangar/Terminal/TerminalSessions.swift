@@ -21,7 +21,9 @@ final class TerminalSessions: TerminalSessionManaging {
 
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
 
-    private var sessions: [WorkspaceTab.ID: TerminalSession] = [:]
+    /// The session of each tab that has one. What is asked of a running session is
+    /// in `TerminalSessions+Asking.swift`, which is why this is not private.
+    private(set) var sessions: [WorkspaceTab.ID: TerminalSession] = [:]
 
     /// Starts the session of a tab on the relay on this Mac, and finds it again.
     private let launcher: any SessionLaunching
@@ -156,54 +158,5 @@ final class TerminalSessions: TerminalSessionManaging {
         for session in sessions.values {
             session.apply(config)
         }
-    }
-
-    func focus(_ tab: WorkspaceTab.ID) {
-        sessions[tab]?.focus()
-    }
-
-    func clear(_ tab: WorkspaceTab.ID) {
-        sessions[tab]?.clear()
-    }
-
-    func search(
-        for text: String,
-        isCaseSensitive: Bool,
-        _ direction: SearchDirection,
-        in tab: WorkspaceTab.ID
-    ) -> SearchMatches {
-        sessions[tab]?.search(for: text, isCaseSensitive: isCaseSensitive, direction) ?? SearchMatches(index: 0, total: 0)
-    }
-
-    func clearSearch(in tab: WorkspaceTab.ID) {
-        sessions[tab]?.clearSearch()
-    }
-
-    func selectedText(in tab: WorkspaceTab.ID) -> String? {
-        sessions[tab]?.selectedText
-    }
-
-    func enter(_ command: String, in tab: WorkspaceTab.ID) {
-        sessions[tab]?.enter(command)
-    }
-
-    func showExitMessage(in tab: WorkspaceTab.ID, code: Int32?) {
-        sessions[tab]?.showExitMessage(code: code)
-    }
-
-    func runningProcess(in tab: WorkspaceTab.ID) -> String? {
-        sessions[tab]?.runningProcess
-    }
-
-    func foregroundProgram(in tab: WorkspaceTab.ID) -> RunningProgram? {
-        sessions[tab]?.foregroundProgram
-    }
-
-    func currentDirectory(in tab: WorkspaceTab.ID) -> String? {
-        sessions[tab]?.currentDirectory
-    }
-
-    func terminal(for tab: WorkspaceTab.ID) -> (any TabTerminal)? {
-        sessions[tab]?.terminal
     }
 }

@@ -46,7 +46,7 @@ Hangar goes by the status alone, and so can a script. The numbers keep their mea
 | 75 | The session did not listen in time | A session is there and does not answer | A session is there and does not answer |
 | 77 | | What listens there is another user's | What listens there is another user's |
 
-Of these, only 69 from `connect` means that a session is gone. 64 from a command the program does not know means that the program is older than the Hangar that asks.
+Of these, only 69 from `connect` means by itself that a session is gone. 0 from `connect` means that the connection ended, which is the end of the session only when the session had spoken on it: `connect` ends with 0 too when its own input ends. Hangar gives a tab a new session in those two cases alone, 69 and a session that spoke and then ended. 64 from a command the program does not know means that the program is older than the Hangar that asks.
 
 Through ssh three more can come back, none of them the program's: 127 when the machine's shell did not find the program, 126 when it found a file it may not run, and 255 when ssh itself did not reach the machine.
 
