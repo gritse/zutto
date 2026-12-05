@@ -8,7 +8,7 @@
 final class FakeRelaySession: ShellRelaying {
     /// One thing the fake was told.
     enum Call: Equatable {
-        case start(executable: String, name: String, directory: String)
+        case start(ShellStart)
         case write([UInt8])
         case resize(TerminalSize)
         case restyle(WindowColors, ifChanged: Bool = false)
@@ -53,8 +53,8 @@ final class FakeRelaySession: ShellRelaying {
         continuation.finish()
     }
 
-    func start(executable: String, environment: [String], name: String, directory: String) {
-        calls.append(.start(executable: executable, name: name, directory: directory))
+    func start(_ start: ShellStart) {
+        calls.append(.start(start))
     }
 
     func write(_ bytes: ArraySlice<UInt8>) {

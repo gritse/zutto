@@ -37,15 +37,18 @@ struct TerminalSessionsTests {
 
         let session = try #require(launcher.sessions[tab])
 
-        guard case .start(_, let name, let directory) = try #require(session.calls.last) else {
+        guard case .start(let start) = try #require(session.calls.last) else {
             Issue.record("The session was to be told to start the shell, but was told \(session.calls)")
             return
         }
 
         #expect(launcher.launched == [tab])
         #expect(sessions.terminal(for: tab) is RelayedTerminalView)
-        #expect(name.hasPrefix("-"))
-        #expect(directory == FileManager.default.homeDirectoryForCurrentUser.path)
+        #expect(start.executable?.hasPrefix("/") == true)
+        #expect(start.environment?.contains("TERM=xterm-256color") == true)
+        #expect(start.name?.hasPrefix("-") == true)
+        #expect(start.directory == FileManager.default.homeDirectoryForCurrentUser.path)
+        #expect(start.terminalEnvironment == nil)
     }
 
     @Test func tabThatHasASessionIsNotStartedASecondOne() {

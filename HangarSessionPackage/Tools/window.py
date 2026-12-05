@@ -6,7 +6,9 @@ It runs `hangar-session connect <session>` on the machine, through ssh as Hangar
 hello, and then does what it is told on its own standard input, one command a line:
 
     resize [cols rows]     the window's terminal has this size (80 24)
-    start <program>        start the program where a shell would be, as its own name
+    start [program]        start the program where a shell would be, as its own name;
+                           without one, the shell the session chooses there: the
+                           account's, as a login shell, in the home folder
     type <text>            bytes for the shell; \\r \\n \\t \\e \\xNN are read
     attach                 a fresh terminal shows the tab from here on: asks for a paint
     detach                 the tab has no terminal from here on
@@ -120,7 +122,8 @@ class Window:
             say(f"< channel {channel}, kind {kind}, {len(payload)} bytes (not known here)")
 
     def hello(self):
-        hello = {"emulator": self.options.emulator, "features": ["paint-1"], "min_version": 1, "version": 1}
+        features = ["paint-1", "host-shell-1"]
+        hello = {"emulator": self.options.emulator, "features": features, "min_version": 1, "version": 1}
 
         self.send(message("hello", hello=hello))
 
@@ -139,7 +142,7 @@ class Window:
             size = {"cell_height": 16, "cell_width": 8, "cols": cols, "rows": rows}
 
             self.send(message("resize", size=size))
-        elif command == "start":
+        elif command == "start" and rest:
             start = {
                 "directory": options.directory,
                 "environment": options.environment,
@@ -148,6 +151,11 @@ class Window:
             }
 
             self.send(message("start", start=start))
+        elif command == "start":
+            # What a window on another machine says: only what its terminal is to a
+            # program. A session that does not name host-shell-1 in its hello cannot
+            # read this, and ends the connection.
+            self.send(message("start", start={"terminal_environment": options.terminal}))
         elif command == "type":
             typed = rest.replace("\\e", "\\x1b").encode().decode("unicode_escape").encode("latin-1")
 
@@ -188,14 +196,16 @@ def main():
     parser.add_argument("destination", help="what ssh connects to, or with --local the path of hangar-session here")
     parser.add_argument("session", help="the session's name, or the absolute path of its socket")
     parser.add_argument("--local", action="store_true", help="run hangar-session here, without ssh")
-    parser.add_argument("--directory", default="/", help="where a program starts")
-    parser.add_argument("--env", action="append", default=[], metavar="NAME=value", help="a variable a program starts with")
+    parser.add_argument("--directory", default="/", help="where a named program starts")
+    parser.add_argument("--env", action="append", default=[], metavar="NAME=value", help="a variable a named program starts with")
+    parser.add_argument("--term", action="append", default=[], metavar="NAME=value", help="what the terminal is to the shell the session chooses")
     parser.add_argument("--emulator", default="window.py", help="what the window says its emulator is")
     parser.add_argument("--preview", type=int, default=160, help="how many characters of output are shown")
     parser.add_argument("--paint", type=int, default=160, help="how many characters of a paint are shown")
 
     options = parser.parse_args()
     options.environment = options.env or ["TERM=xterm-256color", "LANG=C.UTF-8", "PATH=/usr/local/bin:/usr/bin:/bin"]
+    options.terminal = options.term or ["TERM=xterm-256color", "COLORTERM=truecolor", "TERM_PROGRAM=Hangar"]
 
     if options.local:
         command = [options.destination, "connect", options.session]

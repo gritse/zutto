@@ -381,6 +381,43 @@ struct SessionProgramTests {
         }
     }
 
+    /// A window that names no shell gets the one `SHELL` names where the session
+    /// runs, started under a name with a dash in front, as a login shell is. Here
+    /// that is `/bin/cat`, which hands back what is typed. The session was started
+    /// with no home folder in its environment, so the folder is the account's.
+    @Test func startThatNamesNoShellRunsTheOneTheSessionsEnvironmentNames() async throws {
+        try await SessionSandbox.run { sandbox in
+            let socket = sandbox.newSocket()
+            let run = try await sandbox.runTool(["start", socket], environment: ["SHELL": "/bin/cat"])
+            let pid = try #require(pid_t(String(decoding: run.output, as: UTF8.self).trimmingCharacters(in: .newlines)))
+            let window = try connectWindow(on: socket, in: sandbox)
+
+            window.peer.send(.resize(.sample))
+            window.peer.send(.start(ShellStart(terminalEnvironment: ["TERM=xterm-256color"])))
+
+            await waitUntil(timeout: .seconds(20)) { (window.shell ?? 0) > 0 }
+
+            let shell = try #require(window.shell)
+
+            sandbox.note(shell: shell, running: "cat")
+
+            #expect(SystemByHand.executablePath(of: shell)?.hasSuffix("/cat") == true)
+
+            window.peer.send(.write(bytes("chosen on the host\r")))
+
+            await waitUntil(timeout: .seconds(20)) { window.printed.contains("chosen on the host") }
+
+            #expect(window.printed.contains("chosen on the host"))
+
+            window.peer.send(.terminate)
+            window.peer.send(.close)
+            window.peer.close()
+
+            #expect(await isGone(shell))
+            #expect(await isGone(pid))
+        }
+    }
+
     // MARK: Signals
 
     /// SIGTERM means "end the session": its window is told so, its shell ends, and

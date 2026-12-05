@@ -11,6 +11,8 @@ struct WindowRequestFramesTests {
     private static let requests: [WindowRequest] = [
         .hello(.sample),
         .start(.sample),
+        .start(ShellStart()),
+        .start(ShellStart(directory: "/srv/www", terminalEnvironment: ["TERM=xterm-256color"])),
         .write(Array("ls\r".utf8)),
         .write([]),
         .resize(.sample),

@@ -59,7 +59,7 @@ nonisolated struct WireHello: Codable, Equatable, Sendable {
     static let current = WireHello(
         version: 1,
         minVersion: 1,
-        features: [WireFeature.paint],
+        features: [WireFeature.paint, WireFeature.hostShell],
         emulator: EmulatorIdentity.current
     )
 
