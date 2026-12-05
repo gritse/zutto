@@ -396,7 +396,46 @@ private nonisolated func apply(
         }
 
         return addWorkspace(startingIn: nil, on: machine, in: &state).effects
+
+    case .reconnect:
+        return reconnectTabs(onMachineOf: section, in: &state)
+
+    case .logIn:
+        guard let machine = state.remotes.offered.first(where: { $0.id == section.machine }) else {
+            return []
+        }
+
+        // A tab on this Mac, in a workspace of its own, for `ssh` to ask the person
+        // in. The line is entered once its shell shows its first prompt.
+        let added = addWorkspace(startingIn: nil, in: &state)
+
+        guard let tab = added.workspace.selectedTab else {
+            return added.effects
+        }
+
+        return added.effects + [.remotes(.logIn(machine, inTab: tab))]
     }
+}
+
+/// Tries every tab on a machine again that said it lost its session there, or could
+/// not start one, each as "Reconnect Tab" tries one. A tab that has its session, or
+/// lost it for good, is left alone, and so is everything on this Mac.
+private nonisolated func reconnectTabs(onMachineOf section: SidebarSection.ID, in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    guard let name = section.machine else {
+        return []
+    }
+
+    var effects: [WorkspacesEffect] = []
+
+    for workspace in state.workspaces where workspace.machine == name {
+        for tab in workspace.tabs {
+            effects += changeTabs(ofWorkspace: workspace.id, in: &state) { workspace, _, host in
+                reconnect(tab: tab.id, in: &workspace, host: host)
+            }
+        }
+    }
+
+    return effects
 }
 
 /// Moves workspaces among those of one machine, which keep the places they have among

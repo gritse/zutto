@@ -293,4 +293,51 @@ struct WorkspacesRemoteStoreTests {
 
         #expect(store.sidebarSections.map { $0.workspaces.map(\.id) } == [[1], [3, 2]])
     }
+
+    // MARK: The header's Reconnect and Log In
+
+    @Test func reconnectingAMachineAsksForTheSessionsOfItsLostTabsAgain() {
+        let before = openAWorkspaceOnThePlayground()
+
+        sessions.onEvent(tabID(2, 1), .sessionLost(.couldNotReach(.hostNotReached(reason: "ssh: no route to host"))))
+        store.send(.machine(.machine("Playground"), .reconnect))
+
+        #expect(calls(since: before) == [.letGo(tabID(2, 1)), .rejoin(tabID(2, 1), session: Self.first, on: Self.playground)])
+    }
+
+    /// The machine's login line is entered in the shell of a new tab on this Mac,
+    /// which is where ssh asks the person.
+    @Test func loggingInEntersTheMachinesLoginLineInANewTabOnThisMac() {
+        let before = openAWorkspaceOnThePlayground()
+
+        store.send(.machine(.machine("Playground"), .logIn))
+
+        #expect(calls(since: before) == [
+            .start(tabID(3, 1), shell: .direct, directory: nil),
+            .loginCommand(Self.playground),
+            .enter(tabID(3, 1), command: "ssh -- 'Playground'"),
+        ])
+        #expect(store.state.workspaces.map(\.machine) == [nil, "Playground", nil])
+        #expect(store.state.selection == 3)
+    }
+
+    @Test func menuShowsTheRemoteCommandOnceAWorkspaceIsOnAMachine() {
+        store.send(.windowAppeared)
+
+        #expect(!store.showsRemoteCommands)
+
+        store.send(.addRemoteWorkspace(on: "Playground"))
+
+        #expect(store.showsRemoteCommands)
+        #expect(!store.enabledCommands.contains(.reconnectTab))
+
+        sessions.onEvent(tabID(2, 1), .sessionStarted(Self.first))
+        sessions.onEvent(tabID(2, 1), .sessionLost(.connectionLost))
+
+        #expect(store.enabledCommands.contains(.reconnectTab))
+
+        store.perform(.reconnectTab)
+
+        #expect(store.state.workspaces[1].tabs[0].relay?.phase == .rejoining)
+    }
 }

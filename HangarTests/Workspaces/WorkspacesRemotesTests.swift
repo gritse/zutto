@@ -343,6 +343,77 @@ struct WorkspacesRemotesTests {
         #expect(state.workspaces[1].tabs.map(\.relay?.phase) == [.rejoining, .rejoining])
     }
 
+    // MARK: The header's Reconnect and Log In
+
+    /// Every tab on the machine that lost its session in a way that can mend is tried
+    /// again, each as "Reconnect Tab" tries one. A tab that has its session is left
+    /// alone, and so is everything on this Mac and on other machines.
+    @Test func reconnectOnAMachinesHeaderTriesEveryLostTabOnItAgain() {
+        var state = makeWindowWithARemoteWorkspace()
+        var other = Workspace.sample(id: 3, tabs: [1, 2], selected: 1, machine: "Playground")
+        var elsewhere = Workspace.sample(id: 4, tabs: [1], selected: 1, machine: "Attic")
+        let third = SessionID(build: .debug, uuid: UUID(uuidString: "CCCCCCCC-0000-0000-0000-000000000001")!)
+
+        state.workspaces[1].tabs[0].relay?.phase = .lost(.connectionLost)
+        other.tabs[0].relay = TabRelay(session: third, phase: .lost(.couldNotStart(.toolMissing)))
+        other.tabs[1].relay = TabRelay(session: third, phase: .lost(.sessionEnded))
+        elsewhere.tabs[0].relay = TabRelay(session: third, phase: .lost(.connectionLost))
+        state.workspaces += [other, elsewhere]
+
+        expect(
+            .machine(.machine("Playground"), .reconnect),
+            on: &state,
+            effects: [
+                .tabs(.letGoOfSession(tabID(2, 1))),
+                .tabs(.rejoinSession(tabID(2, 1), Self.first, on: Self.playground)),
+                .tabs(.letGoOfSession(tabID(3, 1))),
+                .tabs(.startSession(tabID(3, 1), .relayed, on: Self.playground)),
+            ]
+        ) {
+            $0.workspaces[1].tabs[0].relay?.phase = .rejoining
+            $0.workspaces[2].tabs[0].relay = TabRelay()
+        }
+    }
+
+    @Test func reconnectOnThisMacsHeaderOrOnAMachineThatCannotBeWorkedOnDoesNothing() {
+        var state = makeWindowWithARemoteWorkspace()
+
+        state.workspaces[1].tabs[0].relay?.phase = .lost(.connectionLost)
+
+        expect(.machine(.thisMac, .reconnect), on: &state)
+
+        state.remotes.machines = [Self.attic]
+
+        expect(.machine(.machine("Playground"), .reconnect), on: &state)
+    }
+
+    /// Logging in happens in a terminal, where ssh can ask: a workspace on this Mac
+    /// is added, and the machine's login line is entered in its tab.
+    @Test func logInOnAMachinesHeaderOpensATabOnThisMacAndEntersTheLoginLineThere() {
+        var state = makeWindowWithARemoteWorkspace()
+
+        expect(
+            .machine(.machine("Playground"), .logIn),
+            on: &state,
+            effects: [.tabs(.startSession(tabID(3, 1), .direct)), .remotes(.logIn(Self.playground, inTab: tabID(3, 1)))]
+        ) {
+            $0.workspaces.append(.sample(id: 3, tabs: [1], selected: 1))
+            $0.selection = 3
+            $0.createdCount = 3
+        }
+
+        #expect(state.workspaces[2].machine == nil)
+    }
+
+    /// There is nothing to log in to on this Mac, and no line for a machine that is
+    /// switched off or gone from the list.
+    @Test(arguments: [SidebarSection.ID.thisMac, .machine("Build box"), .machine("Cellar")])
+    func logInOnAnyOtherHeaderDoesNothing(section: SidebarSection.ID) {
+        var state = makeWindowWithARemoteWorkspace(machines: [Self.playground, .sample(name: "Build box", isEnabled: false)])
+
+        expect(.machine(section, .logIn), on: &state)
+    }
+
     // MARK: Bringing a layout back
 
     private func makeLayout() -> SavedLayout {

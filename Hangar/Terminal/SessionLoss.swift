@@ -85,6 +85,17 @@ nonisolated enum SessionLoss: Equatable, Sendable {
         }
     }
 
+    /// Whether trying again can bring the tab its session, on a machine that is not
+    /// this Mac: the machine, the program there or the connection was the trouble,
+    /// and may not be any more. A session that ended, one another Hangar shows and
+    /// one that speaks otherwise are as they are.
+    var canBeTriedAgain: Bool {
+        switch self {
+        case .couldNotStart, .couldNotReach, .connectionLost, .noAnswer: true
+        case .unreachable, .sessionEnded, .protocolError, .replaced, .otherVersion: false
+        }
+    }
+
     /// Whether a new session may take this one's place when a tab finds it so at
     /// launch: the session is known to be gone. Its machine answered and nothing
     /// listens, or it ended. Every other loss leaves a session that may run.

@@ -70,7 +70,7 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     case workspace(Workspace.ID, WorkspaceAction)
 
     /// The person did something to one machine, on its header in the sidebar: asked
-    /// for a workspace on it.
+    /// for a workspace on it, to try its tabs again, or to log in to it.
     case machine(SidebarSection.ID, MachineHeaderAction)
 
     // MARK: Sidebar

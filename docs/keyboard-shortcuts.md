@@ -32,6 +32,7 @@ gone. Neither has a default key.
 | ---- | --------------------------------------------------------------------------- | ------------------ |
 | none | Give the tab a fresh terminal view, painted from what its shell has printed | `reattach_tab`     |
 | none | Leave the tab without a terminal view until it is reattached. Its shell runs on | `detach_tab`   |
+| none | Try a tab on another machine again, after it said that its session could not be started or reached | `reconnect_tab` |
 
 ## Workspaces
 

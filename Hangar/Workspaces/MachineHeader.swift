@@ -7,7 +7,8 @@ import SwiftUI
 
 /// The header of one group of workspaces in the sidebar: the machine's name with its
 /// icon, and a warning beside it when the list of machines does not have the machine.
-/// A right-click offers what can be done on the machine.
+/// A right-click offers what can be done on the machine: a new workspace there, and
+/// for a machine that is not this Mac, trying its tabs again and logging in to it.
 struct MachineHeader: View {
     let section: SidebarSection
 
@@ -33,6 +34,16 @@ struct MachineHeader: View {
             if section.takesNewWorkspaces {
                 Button("New Workspace") {
                     send(.newWorkspace)
+                }
+
+                if section.id != .thisMac {
+                    Button("Reconnect") {
+                        send(.reconnect)
+                    }
+
+                    Button("Log In…") {
+                        send(.logIn)
+                    }
                 }
             }
         }

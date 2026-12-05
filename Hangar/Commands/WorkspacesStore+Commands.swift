@@ -15,6 +15,11 @@ extension WorkspacesStore {
         observed(\.showsRelayCommands, as: \.showsRelayCommands)
     }
 
+    /// Whether the menu shows the commands for a tab on another machine.
+    var showsRemoteCommands: Bool {
+        observed(\.showsRemoteCommands, as: \.showsRemoteCommands)
+    }
+
     /// Does what the command says in the window as it is now, as choosing its menu item
     /// does. A command that would do nothing there sends nothing.
     func perform(_ command: AppCommand) {

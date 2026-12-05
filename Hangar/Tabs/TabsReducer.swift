@@ -635,7 +635,9 @@ private nonisolated func replaceSessionThatIsGone(
 /// follows a launch. Should the machine answer that the session is gone, the tab gets
 /// a new one then. A session that could not be started is started anew, under a new
 /// name. What is left of the try before is let go of first.
-private nonisolated func reconnect(tab id: WorkspaceTab.ID, in workspace: inout Workspace, host: WorkspaceHost) -> [TabsEffect] {
+///
+/// Not private: the workspaces reducer tries every tab of a machine again with it.
+nonisolated func reconnect(tab id: WorkspaceTab.ID, in workspace: inout Workspace, host: WorkspaceHost) -> [TabsEffect] {
     guard let machine = host.machine, let index = workspace.tabs.firstIndex(id: id) else {
         return []
     }
@@ -644,22 +646,22 @@ private nonisolated func reconnect(tab id: WorkspaceTab.ID, in workspace: inout 
         return []
     }
 
-    switch loss {
-    case .couldNotReach, .connectionLost, .noAnswer:
-        guard let session = workspace.tabs[index].relay?.session else {
-            return startAnew(tabAt: index, in: &workspace, on: machine)
-        }
-
-        let effects = park(tabAt: index, in: &workspace)
-
-        return effects + [.rejoinSession(id, session, on: machine)]
-
-    case .couldNotStart:
-        return startAnew(tabAt: index, in: &workspace, on: machine)
-
-    case .unreachable, .sessionEnded, .protocolError, .replaced, .otherVersion:
+    guard loss.canBeTriedAgain else {
         return []
     }
+
+    // A session that could not be started is not there to find: one is started anew.
+    if case .couldNotStart = loss {
+        return startAnew(tabAt: index, in: &workspace, on: machine)
+    }
+
+    guard let session = workspace.tabs[index].relay?.session else {
+        return startAnew(tabAt: index, in: &workspace, on: machine)
+    }
+
+    let effects = park(tabAt: index, in: &workspace)
+
+    return effects + [.rejoinSession(id, session, on: machine)]
 }
 
 /// Gives a tab on another machine a new session there in place of whatever it had,
