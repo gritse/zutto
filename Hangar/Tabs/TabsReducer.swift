@@ -466,7 +466,7 @@ private nonisolated func apply(
         return endSearch(ofTabAt: index, in: &workspace)
 
     case .sessionLost(let loss):
-        if workspace.tabs[index].relay?.phase == .rejoining, loss == .unreachable || loss == .sessionEnded {
+        if workspace.tabs[index].relay?.phase == .rejoining, loss.saysTheSessionIsGone {
             return replaceSessionThatIsGone(ofTabAt: index, in: &workspace, config: config)
         }
 

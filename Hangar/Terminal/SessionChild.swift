@@ -24,4 +24,9 @@ struct SessionChild {
     /// Ends when the process did, with how it ended. The task holds the process
     /// until then, which is what takes its end from the system.
     let ended: Task<SessionChildEnd, Never>
+
+    /// Ends when the process did, with what it wrote to standard error until then.
+    /// The session protocol is not there: it is where `ssh` says why it could not
+    /// connect, and where `hangar-session connect` says what it found.
+    let complaints: Task<String, Never>
 }

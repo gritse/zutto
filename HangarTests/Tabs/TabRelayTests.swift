@@ -3,6 +3,7 @@
 //  HangarTests
 //
 
+import Foundation
 import Testing
 @testable import Hangar
 
@@ -305,7 +306,33 @@ struct TabRelayTests {
 
     private static let losses: [SessionLoss] = [
         .sessionEnded, .unreachable, .protocolError, .replaced, .otherVersion, .couldNotStart(.missingExecutable),
+        .connectionLost, .noAnswer, .couldNotReach(.hostNotReached(reason: "ssh: no route to host")),
     ]
+
+    /// A session that may still run and that the tab cannot speak to is the one
+    /// closing the tab has ended by other means, and the one that ends with an app
+    /// that keeps no layout. One on another machine that is out of reach is such a
+    /// session. One that is gone, or another Hangar's, is not.
+    @Test(arguments: [
+        (SessionLoss.protocolError, true),
+        (.otherVersion, true),
+        (.connectionLost, true),
+        (.noAnswer, true),
+        (.couldNotReach(.hostNotReached(reason: "")), true),
+        (.couldNotReach(.toolMissing), true),
+        (.couldNotStart(.hostNotReached(reason: "")), false),
+        (.couldNotStart(.toolTooOld), false),
+        (.sessionEnded, false),
+        (.unreachable, false),
+        (.replaced, false),
+    ])
+    func lostTabNamesTheSessionThatOnlyOtherMeansCanEnd(loss: SessionLoss, names: Bool) {
+        let session = SessionID(build: .tests, uuid: UUID())
+        let relay = TabRelay(session: session, phase: .lost(loss))
+
+        #expect(relay.sessionOnlyItsProcessCanEnd == (names ? session : nil))
+        #expect(relay.sessionNobodyWouldFindAgain == (names ? session : nil))
+    }
 
     /// A tab that has a view keeps it: the view has said what happened by then.
     @Test(arguments: losses)

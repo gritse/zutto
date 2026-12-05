@@ -17,6 +17,11 @@ extension RelaySession: ShellRelaying {
         nil
     }
 
+    /// A session side inside this process is on this Mac.
+    var isOnThisMac: Bool {
+        true
+    }
+
     /// What the start leaves out is chosen here, as a session's server chooses it.
     func start(_ start: ShellStart) {
         let shell = HostShell(start)

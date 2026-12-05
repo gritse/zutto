@@ -601,6 +601,195 @@ struct SessionClientTests {
         client.close()
     }
 
+    /// Over a link to another machine a session that says nothing in time may only
+    /// be slow: it is lost as one that does not answer, which closing the tab does
+    /// not take for one that cannot be spoken to.
+    @Test func sessionThatSaysNoHelloInTimeIsLostAsWhateverTheConnectionSays() async {
+        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+        let session = WirePeer(sessionEnd)
+        let client = SessionClient(hello: .sample)
+        let seen = SeenOutputs(client)
+
+        client.connect(windowEnd, helloTimeout: .milliseconds(50), timeoutLoss: .noAnswer)
+
+        await waitUntil { seen.hasEnded && session.hasEnded }
+
+        #expect(client.loss == .noAnswer)
+
+        client.close()
+    }
+
+    // MARK: A connection that a program carries
+
+    /// A client whose connection ends without a word asks whoever knows how the
+    /// program that carried it ended, and loses its session as that says.
+    private func clientWithAJudge(
+        saying loss: SessionLoss
+    ) -> (client: SessionClient, session: WirePeer, seen: SeenOutputs, asked: Collected<Bool>) {
+        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+        let client = SessionClient(hello: .sample, isOnThisMac: false)
+        let asked = Collected<Bool>()
+
+        client.connect(windowEnd) { greeted in
+            asked.add(greeted)
+
+            return loss
+        }
+
+        return (client, WirePeer(sessionEnd), SeenOutputs(client), asked)
+    }
+
+    /// Before the session's `hello`, the end of the bytes alone would say that no
+    /// session is there, and a new one would be started at a launch. The program
+    /// may have ended because the machine was not reached.
+    @Test func silentEndBeforeTheSessionsHelloIsWhatTheJudgeSays() async {
+        let reason = SessionLaunchError.hostNotReached(reason: "ssh: connect to host 192.0.2.1 port 22: Operation timed out")
+        let made = clientWithAJudge(saying: .couldNotReach(reason))
+
+        made.session.close()
+
+        await waitUntil { made.seen.hasEnded }
+
+        #expect(made.asked.all == [false])
+        #expect(made.client.loss == .couldNotReach(reason))
+        #expect(!made.client.isOnThisMac)
+    }
+
+    /// After it, the end of the bytes alone would say that the session ended.
+    @Test func silentEndAfterTheSessionsHelloIsWhatTheJudgeSays() async {
+        let made = clientWithAJudge(saying: .connectionLost)
+
+        made.session.tell(.hello(.sample))
+        made.session.tell(.output(.appPrinted(bytes("shown"))))
+
+        await waitUntil { !made.seen.outputs.isEmpty }
+
+        made.session.close()
+
+        await waitUntil { made.seen.hasEnded }
+
+        #expect(made.asked.all == [true])
+        #expect(made.seen.outputs == [.appPrinted(bytes("shown"))])
+        #expect(made.client.loss == .connectionLost)
+    }
+
+    /// A session that says why it ends the connection is taken at its word.
+    @Test func judgeIsNotAskedWhenTheSessionSaidWhyItEndsTheConnection() async {
+        let made = clientWithAJudge(saying: .connectionLost)
+
+        made.session.tell(.hello(.sample))
+        made.session.tell(.closed(.sessionTerminated))
+        made.session.close()
+
+        await waitUntil { made.seen.hasEnded }
+
+        #expect(made.asked.all.isEmpty)
+        #expect(made.client.loss == .sessionEnded)
+    }
+
+    /// A window that let go lost nothing, and waits for nobody's answer.
+    @Test func judgeIsNotAskedWhenTheWindowLetGo() async {
+        let made = clientWithAJudge(saying: .connectionLost)
+
+        made.session.tell(.hello(.sample))
+
+        await waitUntil { made.session.frameCount > 0 }
+
+        made.client.close()
+
+        await waitUntil { made.session.hasEnded }
+
+        try? await Task.sleep(for: .milliseconds(50))
+
+        #expect(made.asked.all.isEmpty)
+        #expect(made.client.loss == nil)
+    }
+
+    /// Nor is it asked for a session that was lost already, for another reason.
+    @Test func judgeIsNotAskedWhenTheSessionWasLostAlready() async {
+        let made = clientWithAJudge(saying: .connectionLost)
+
+        made.client.lose(.noAnswer)
+
+        await waitUntil { made.seen.hasEnded && made.session.hasEnded }
+
+        try? await Task.sleep(for: .milliseconds(50))
+
+        #expect(made.asked.all.isEmpty)
+        #expect(made.client.loss == .noAnswer)
+    }
+
+    /// Without a judge the end is read as that of a session on this Mac.
+    @Test func silentEndWithoutAJudgeIsReadFromTheBytesAlone() async {
+        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+        let session = WirePeer(sessionEnd)
+        let client = SessionClient(transport: windowEnd, hello: .sample)
+        let seen = SeenOutputs(client)
+
+        session.close()
+
+        await waitUntil { seen.hasEnded }
+
+        #expect(client.loss == .unreachable)
+        #expect(client.isOnThisMac)
+    }
+
+    // MARK: What a window needs of its session
+
+    /// A window that leaves the choice of the shell to the session needs a session
+    /// that can choose. One that does not name it is of an older program: the tab
+    /// says so, and no shell was started.
+    @Test func sessionThatLacksWhatTheWindowNeedsIsLostAsOneOfAnOlderProgram() async {
+        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+        let session = WirePeer(sessionEnd)
+        let client = SessionClient(hello: .sample, requiring: [WireFeature.hostShell])
+        let seen = SeenOutputs(client)
+
+        client.connect(windowEnd) { _ in .connectionLost }
+
+        session.tell(.hello(.sample))
+        session.tell(.output(.appPrinted(bytes("never read"))))
+
+        await waitUntil { seen.hasEnded && session.hasEnded }
+
+        #expect(seen.outputs.isEmpty)
+        #expect(client.loss == .couldNotStart(.toolTooOld))
+    }
+
+    @Test func sessionThatNamesWhatTheWindowNeedsIsListenedTo() async {
+        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+        let session = WirePeer(sessionEnd)
+        let client = SessionClient(hello: .sample, requiring: [WireFeature.hostShell])
+        let seen = SeenOutputs(client)
+        var hello = WireHello.sample
+
+        hello.features = ["images", WireFeature.hostShell]
+        client.connect(windowEnd)
+
+        session.tell(.hello(hello))
+        session.tell(.output(.appPrinted(bytes("read"))))
+
+        await waitUntil { !seen.outputs.isEmpty }
+
+        #expect(seen.outputs == [.appPrinted(bytes("read"))])
+        #expect(client.loss == nil)
+
+        client.close()
+    }
+
+    /// A window that says everything itself needs nothing of the session beyond
+    /// the version, as before.
+    @Test func windowThatNeedsNothingTakesASessionThatNamesNoFeature() async {
+        let seen = SeenOutputs(client)
+
+        session.tell(.hello(WireHello(version: 1, minVersion: 1, features: [], emulator: "")))
+        session.tell(.output(.appPrinted(bytes("read"))))
+
+        await waitUntil { !seen.outputs.isEmpty }
+
+        #expect(client.loss == nil)
+    }
+
     // MARK: Versions
 
     /// The outputs bring nothing for it: what the tab says is worded from the loss,

@@ -12,9 +12,14 @@ protocol TabShell: AnyObject {
     /// Whether the shell was started and has not ended.
     var isRunning: Bool { get }
 
-    /// What the shell is to the system, which is asked about them for what the shell
-    /// runs and where it is. `nil` while the shell is not running.
+    /// What the shell is to the system it runs on. `nil` while the shell is not
+    /// running. For a shell on another machine these are that machine's processes:
+    /// whoever asks this Mac's system about a shell asks with `localProcesses`.
     var processes: ShellProcesses? { get }
+
+    /// Whether the shell runs on this Mac. One whose session is on another machine
+    /// does not.
+    var isOnThisMac: Bool { get }
 
     /// Whether a full-screen program, such as an editor, has the terminal: it draws on
     /// a screen of its own. Also when the terminal cannot tell.
@@ -63,4 +68,14 @@ protocol TabShell: AnyObject {
 
     /// Ends the shell and what runs in it, as closing a terminal window does.
     func terminate()
+}
+
+extension TabShell {
+    /// What the shell is to this Mac's system, which is asked about them for what the
+    /// shell runs and where it is. `nil` while the shell is not running, and always
+    /// for a shell on another machine: a process id from there names another process
+    /// here, or none, and nothing of this Mac's may be told as the tab's.
+    var localProcesses: ShellProcesses? {
+        isOnThisMac ? processes : nil
+    }
 }

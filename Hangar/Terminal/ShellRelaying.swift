@@ -46,6 +46,11 @@ protocol ShellRelaying: AnyObject {
     /// `nil` otherwise: while the session is there, and after the window let go.
     var loss: SessionLoss? { get }
 
+    /// Whether the session runs on this Mac. The processes of one that runs on
+    /// another machine are that machine's: this Mac's system is never asked about
+    /// them, because the same numbers name other processes here.
+    var isOnThisMac: Bool { get }
+
     /// Starts the shell, on a pty of the size last told with `resize(to:)`.
     ///
     /// - Parameter start: What the shell is started with. What it leaves out, the

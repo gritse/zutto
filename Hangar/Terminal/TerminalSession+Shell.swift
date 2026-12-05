@@ -9,23 +9,43 @@ import Foundation
 
 extension TerminalSession {
     /// The name of a process the shell is running, or `nil` when the shell is idle.
+    ///
+    /// Of a shell on another machine no name is known: this Mac's system is not
+    /// asked about that machine's processes. What its session says is whether a
+    /// program has the terminal's foreground, which is told as such, without a name.
+    /// A job in the background there is not seen (#19, #60).
     var runningProcess: String? {
-        shell.processes.flatMap(ProcessInspector.runningProcess(of:))
+        guard shell.isOnThisMac else {
+            return isProgramInForeground ? String(localized: "a program on the remote machine") : nil
+        }
+
+        return shell.localProcesses.flatMap(ProcessInspector.runningProcess(of:))
     }
 
-    /// The program in the terminal's foreground, or `nil` when the shell sits at its prompt.
+    /// The program in the terminal's foreground, or `nil` when the shell sits at its
+    /// prompt, and always for a shell on another machine.
     var foregroundProgram: RunningProgram? {
-        shell.processes.flatMap(ProcessInspector.foregroundProgram(of:))
+        shell.localProcesses.flatMap(ProcessInspector.foregroundProgram(of:))
     }
 
-    /// The directory the shell is in, or `nil` when that is not known, for example
-    /// because the shell has not started yet.
+    /// The directory the shell is in, or `nil` when that is not known: the shell has
+    /// not started yet, or runs on another machine.
     var currentDirectory: String? {
-        guard let processes = shell.processes else {
+        guard let processes = shell.localProcesses else {
             return nil
         }
 
         return ProcessInspector.currentDirectory(of: processes.shell)
+    }
+
+    /// Whether the shell runs and something else has the terminal's foreground, as
+    /// the shell's side says it, on whichever machine that is.
+    private var isProgramInForeground: Bool {
+        guard let processes = shell.processes, processes.shell > 0 else {
+            return false
+        }
+
+        return !processes.isShellInForeground
     }
 
     /// Whether the shell runs and has the terminal's foreground: it sits at its prompt

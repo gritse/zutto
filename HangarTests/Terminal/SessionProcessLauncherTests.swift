@@ -319,6 +319,35 @@ struct SessionProcessLauncherTests {
         }
     }
 
+    /// Why a socket could not be connected to, as the reason a tab is told. A
+    /// session that is there and takes no connection is never among these when a
+    /// tab looks for its session: it is a loss of its own, which is not read as
+    /// "gone" (`SessionLoss.noAnswer`).
+    @Test(arguments: [
+        (SessionSocketError.pathTooLong(110), SessionLaunchError.pathTooLong(bytes: 110)),
+        (.noSession(errno: ENOENT), .unreachable(errno: ENOENT)),
+        (.failed(call: "connect", errno: EACCES), .unreachable(errno: EACCES)),
+        (.inUse, .unreachable(errno: EADDRINUSE)),
+        (.folderNotOurs, .unreachable(errno: EACCES)),
+        (.folderOpenToOthers, .unreachable(errno: EACCES)),
+        (.notOurs, .unreachable(errno: EACCES)),
+    ])
+    func failureToConnectIsToldAsWhyTheSessionCouldNotBeReached(error: SessionSocketError, told: SessionLaunchError) {
+        #expect(SessionProcessLauncher.launchError(for: error) == told)
+    }
+
+    /// A session on this Mac is one whose processes this Mac's system can be asked
+    /// about, and one whose window needs nothing of it beyond the version.
+    @Test func sessionThatIsStartedHereIsOnThisMac() async throws {
+        try await SessionSandbox.run { sandbox in
+            let launcher = sandbox.makeLauncher()
+            let launched = sandbox.launch(for: tab, with: launcher)
+
+            #expect(launched.session.isOnThisMac)
+            #expect(launcher.rejoin(SessionID(build: .tests, uuid: UUID()), for: tab).isOnThisMac)
+        }
+    }
+
     // MARK: Ending a session by its process
 
     /// A session that cannot be told to end through the protocol is told with

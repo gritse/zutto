@@ -67,6 +67,16 @@ nonisolated final class SessionConnectionState: Sendable {
         current.withLock { $0 }
     }
 
+    /// Whether the window still speaks to its session: it has neither let go nor
+    /// lost it. Only then can the end of the connection be a loss.
+    var isOpen: Bool {
+        guard case .open = phase else {
+            return false
+        }
+
+        return true
+    }
+
     /// What the session last said the shell is to the system. `nil` once the
     /// connection is over, however it ended.
     var processes: ShellProcesses? {

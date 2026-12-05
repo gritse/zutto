@@ -16,11 +16,13 @@ import os
 ///       └── outputs ◄──────┴──────── pipe ◄──── (stdout) ─┘
 /// ```
 ///
-/// This is how a session on another host is reached (0.5): the program is `ssh`,
-/// which runs `hangar-session connect <socket>` there, and that passes the bytes on
-/// to the session's socket. The app does not call it yet: a session on the same Mac
-/// is connected to directly (`SessionProcessLauncher`). The tests start
-/// `hangar-session connect` with it, here.
+/// This is how a session on another machine is reached: the program is `ssh`, which
+/// runs `hangar-session connect <session>` there, and that passes the bytes on to the
+/// session's socket (`SystemSSH`). A session on the same Mac is connected to directly
+/// (`SessionProcessLauncher`). The tests start `hangar-session connect` with it, here.
+///
+/// What the program writes to standard error is kept in a file until the program
+/// ended, and handed out then: it is what tells why a connection never came to be.
 ///
 /// The program is the app's child, and ends when the app does: when the app quits or
 /// crashes, its ends of the pipes close, and the program reads the end of its input.
@@ -56,7 +58,24 @@ final class SessionBridgeLauncher {
         }
 
         let name = executable.lastPathComponent
-        let pipes = try SessionPipes()
+        let complaints: KeptOutput
+
+        do throws(ProcessRunError) {
+            complaints = try KeptOutput()
+        } catch {
+            throw .spawn(reason: error.message)
+        }
+
+        let pipes: SessionPipes
+
+        do throws(SessionLaunchError) {
+            pipes = try SessionPipes()
+        } catch {
+            complaints.discard()
+
+            throw error
+        }
+
         let process = Process()
         let (exits, exited) = AsyncStream.makeStream(of: Void.self)
 
@@ -65,6 +84,7 @@ final class SessionBridgeLauncher {
         process.environment = ShellEnvironment.ofASessionProgram(from: ProcessInfo.processInfo.environment)
         process.standardInput = FileHandle(fileDescriptor: pipes.childInput, closeOnDealloc: false)
         process.standardOutput = FileHandle(fileDescriptor: pipes.childOutput, closeOnDealloc: false)
+        process.standardError = complaints.handle
         process.qualityOfService = .userInitiated
 
         process.terminationHandler = { _ in
@@ -75,6 +95,7 @@ final class SessionBridgeLauncher {
             try process.run()
         } catch {
             pipes.closeAll()
+            complaints.discard()
 
             throw .spawn(reason: error.localizedDescription)
         }
@@ -88,18 +109,28 @@ final class SessionBridgeLauncher {
         logger.notice("\(name, privacy: .public) carries the session protocol, process \(pid)")
 
         // The task holds the process until it ended, which takes its end from the
-        // system: no process is left behind as one that nobody waited for.
-        let ended = Task {
+        // system: no process is left behind as one that nobody waited for. What the
+        // process complained of is read then, and its file removed.
+        let finished = Task {
             for await _ in exits {}
 
             let end = Self.end(of: process)
+            let said = (try? complaints.read()).map { String(decoding: $0, as: UTF8.self) } ?? ""
+
+            complaints.discard()
 
             self.log(end, of: pid, for: name)
 
-            return end
+            return (end: end, said: said)
         }
 
-        return SessionChild(reading: pipes.fromChild, writing: pipes.toChild, pid: pid, ended: ended)
+        return SessionChild(
+            reading: pipes.fromChild,
+            writing: pipes.toChild,
+            pid: pid,
+            ended: Task { await finished.value.end },
+            complaints: Task { await finished.value.said }
+        )
     }
 
     /// How a process that has ended did.

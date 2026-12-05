@@ -10,11 +10,21 @@ import Foundation
 // what finding a session again does at once.
 
 extension SessionProcessLauncher {
+    /// What came of a session that `hangar-session start` started.
+    enum Started {
+        /// The client has its connection, to the session of this process.
+        case connected(pid_t)
+
+        /// The tab closed while the session was being started: that session is
+        /// ended, and nobody connects to it.
+        case tabClosedMeanwhile
+
+        /// The session listens and takes no connection.
+        case doesNotAnswer
+    }
+
     /// Has `hangar-session start` start the session, and connects the client to it.
-    ///
-    /// - Returns: The session's process id, or `nil` when the tab closed while the
-    ///   session was being started: that session is ended, and nobody connects to it.
-    func start(_ id: SessionID, connecting client: SessionClient) async throws(SessionLaunchError) -> pid_t? {
+    func start(_ id: SessionID, connecting client: SessionClient) async throws(SessionLaunchError) -> Started {
         guard let executable else {
             throw .missingExecutable
         }
@@ -50,11 +60,13 @@ extension SessionProcessLauncher {
         guard !client.isClosed else {
             end(id)
 
-            return nil
+            return .tabClosedMeanwhile
         }
 
         do throws(SessionSocketError) {
-            return try connect(client, to: id)
+            return .connected(try connect(client, to: id))
+        } catch .noAnswer {
+            return .doesNotAnswer
         } catch {
             throw Self.launchError(for: error)
         }
@@ -82,7 +94,10 @@ extension SessionProcessLauncher {
         return pid
     }
 
-    /// A failure to connect, as the reason no session could be started or reached.
+    /// A failure to connect, as the reason no session could be started or reached. A
+    /// session that is there and takes no connection is no such failure: whoever
+    /// connects takes it as a loss of its own (`SessionLoss.noAnswer`), which is
+    /// never read as "the session is gone".
     static func launchError(for error: SessionSocketError) -> SessionLaunchError {
         switch error {
         case .pathTooLong(let bytes):

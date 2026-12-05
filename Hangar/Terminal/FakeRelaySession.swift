@@ -29,6 +29,10 @@ final class FakeRelaySession: ShellRelaying {
     var isRunning = false
     var processes: ShellProcesses?
 
+    /// Whether the fake stands for a session on this Mac. A test of a tab on another
+    /// machine says that it does not.
+    var isOnThisMac = true
+
     private(set) var loss: SessionLoss?
 
     private let continuation: AsyncStream<RelayOutput>.Continuation

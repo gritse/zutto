@@ -135,6 +135,10 @@ final class RelayedShell: TabShell {
         session.processes
     }
 
+    var isOnThisMac: Bool {
+        session.isOnThisMac
+    }
+
     var isShowingAlternateScreen: Bool {
         isAlternateScreen
     }

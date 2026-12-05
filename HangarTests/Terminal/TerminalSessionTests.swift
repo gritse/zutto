@@ -3,6 +3,7 @@
 //  HangarTests
 //
 
+import Foundation
 import Testing
 @testable import Hangar
 
@@ -91,6 +92,97 @@ struct TerminalSessionTests {
         session.apply(Config())
 
         #expect(session.relayed?.comparesRepaints == false)
+    }
+
+    // MARK: A shell on another machine
+
+    /// A session on another machine reports that machine's process ids. Here they
+    /// are the test's own process, about which this Mac's system has everything to
+    /// say: its name, its program and its folder. None of it is the tab's.
+    @Test func shellOnAnotherMachineIsNeverLookedUpOnThisMac() {
+        let remote = FakeRelaySession()
+        let session = TerminalSession(tab: tabID(1, 1), config: Config(), session: remote)
+        let ownProcess = ProcessInfo.processInfo.processIdentifier
+
+        remote.isOnThisMac = false
+        remote.isRunning = true
+        remote.processes = ShellProcesses(shell: getppid(), foreground: ownProcess)
+
+        // What this Mac's system would say of those numbers, were it asked.
+        #expect(ProcessInspector.foregroundProgram(of: ShellProcesses(shell: getppid(), foreground: ownProcess)) != nil)
+        #expect(ProcessInspector.runningProcess(of: ShellProcesses(shell: getppid(), foreground: ownProcess)) != nil)
+
+        #expect(session.shell.localProcesses == nil)
+        #expect(session.foregroundProgram == nil)
+        #expect(session.currentDirectory == nil)
+        #expect(session.runningProcess == "a program on the remote machine")
+    }
+
+    /// At its prompt nothing runs in it, as far as its session says: a job in the
+    /// background there is not seen.
+    @Test func shellOnAnotherMachineAtItsPromptRunsNothing() {
+        let remote = FakeRelaySession()
+        let session = TerminalSession(tab: tabID(1, 1), config: Config(), session: remote)
+
+        remote.isOnThisMac = false
+        remote.isRunning = true
+        remote.processes = ShellProcesses(shell: getpid(), foreground: getpid())
+
+        #expect(session.runningProcess == nil)
+        #expect(session.foregroundProgram == nil)
+        #expect(session.currentDirectory == nil)
+    }
+
+    @Test func shellOnAnotherMachineThatDoesNotRunRunsNothing() {
+        let remote = FakeRelaySession()
+        let session = TerminalSession(tab: tabID(1, 1), config: Config(), session: remote)
+
+        remote.isOnThisMac = false
+
+        #expect(session.runningProcess == nil)
+    }
+
+    /// The same session on this Mac is asked about, as before.
+    @Test func shellOnThisMacIsLookedUp() {
+        let local = FakeRelaySession()
+        let session = TerminalSession(tab: tabID(1, 1), config: Config(), session: local)
+        let ownProcess = ProcessInfo.processInfo.processIdentifier
+
+        local.isRunning = true
+        local.processes = ShellProcesses(shell: getppid(), foreground: ownProcess)
+
+        #expect(session.shell.localProcesses == local.processes)
+        #expect(session.foregroundProgram?.pid == ownProcess)
+        #expect(session.runningProcess != nil)
+        #expect(session.runningProcess != "a program on the remote machine")
+    }
+
+    /// A shell on another machine is chosen there: the window says what its
+    /// terminal is to a program, and nothing of this Mac's account, shell or folders,
+    /// also when it was handed a folder.
+    @Test func shellOnAnotherMachineIsStartedWithNothingOfThisMacs() throws {
+        let remote = FakeRelaySession()
+
+        remote.isOnThisMac = false
+
+        let session = TerminalSession(tab: tabID(1, 1), config: Config(), session: remote)
+
+        session.start(in: "/Users/me/Projects")
+
+        guard case .start(let start) = try #require(remote.calls.last) else {
+            Issue.record("The session was to be told to start the shell, but was told \(remote.calls)")
+            return
+        }
+
+        #expect(start.executable == nil)
+        #expect(start.environment == nil)
+        #expect(start.name == nil)
+        #expect(start.directory == nil)
+        #expect(start.terminalEnvironment?.contains("TERM=xterm-256color") == true)
+        #expect(start.terminalEnvironment?.contains("COLORTERM=truecolor") == true)
+        #expect(start.terminalEnvironment?.contains("TERM_PROGRAM=Hangar") == true)
+        #expect(start.terminalEnvironment?.count == 4)
+        #expect(session.shellStartedAt != nil)
     }
 
     @Test func movedSessionWithoutAReportThatWaitsSchedulesNone() {

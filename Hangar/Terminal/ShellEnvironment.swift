@@ -36,10 +36,7 @@ nonisolated enum ShellEnvironment {
         var variables = environment.filter { !isLeftBehind($0.key) }
 
         variables["SHELL"] = shell
-        variables["TERM"] = terminalType
-        variables["COLORTERM"] = "truecolor"
-        variables["TERM_PROGRAM"] = programName
-        variables["TERM_PROGRAM_VERSION"] = version
+        variables.merge(terminalVariables(version: version)) { _, ofTheTerminal in ofTheTerminal }
 
         let fallbacks = [
             "LOGNAME": account.name,
@@ -53,6 +50,24 @@ nonisolated enum ShellEnvironment {
         }
 
         return variables.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+    }
+
+    /// What tells a program which terminal it runs in, as `NAME=value` entries sorted
+    /// by name. A shell on another machine gets these and nothing else from here:
+    /// the rest of its environment is that machine's (`HostShell`).
+    ///
+    /// - Parameter version: The app's version, for `TERM_PROGRAM_VERSION`.
+    static func ofTheTerminal(version: String) -> [String] {
+        terminalVariables(version: version).sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+    }
+
+    private static func terminalVariables(version: String) -> [String: String] {
+        [
+            "TERM": terminalType,
+            "COLORTERM": "truecolor",
+            "TERM_PROGRAM": programName,
+            "TERM_PROGRAM_VERSION": version,
+        ]
     }
 
     /// What a program the app starts for a session is started with, `hangar-session`
