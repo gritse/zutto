@@ -69,9 +69,15 @@ Hangar/
 │                   "The session side")
 ├── Config/         terminal settings: the value, action, effect and reducer for reading
 │                   them, the loader protocol, file loader, fake, how
-│                   a line of the config and a `theme` setting are read, where the config
-│                   and the themes are in Hangar's folder, Themes/, the themes that
-│                   come with the app, and Fonts/, the font that comes with it
+│                   a line of the config and a `theme` setting are read, where the config,
+│                   the themes and `remotes.json` are in Hangar's folder, Themes/, the
+│                   themes that come with the app, and Fonts/, the font that comes with it
+├── Remotes/        the remote machines the person lists in `remotes.json`: the machine, its ssh
+│                   destination and why one is refused, what reading the file gives and what was
+│                   ignored in it, the file, an entry of it and why one is no machine, and the
+│                   name of a field, as they are written, its error, the loader protocol, file
+│                   loader, fake, and the state, action, effect and reducer for reading them,
+│                   with the handler that carries the effect out
 ├── GhosttyImport/  the offer, made once, to copy the person's Ghostty settings: phase, action,
 │                   effect, reducer, the handler that carries the effects out, the importer
 │                   protocol, file importer, fake, the alerts
