@@ -25,7 +25,7 @@ You test the Hangar macOS app (a SwiftUI terminal app with workspaces and tabs) 
 
 ### The scratch scheme
 
-`Hangar (scratch)` starts the app with `HANGAR_HOME=/tmp/hangar-scratch`. The app then reads `config` and `themes/` from that folder and saves `layout.json` into it. The person's own config (`~/.config/hangar`) and layout (`~/Library/Application Support/Hangar/layout.json`) are neither read nor changed.
+`Hangar (scratch)` starts the app with `HANGAR_HOME=/tmp/hangar-scratch`. The app then reads `config`, `themes/` and `remotes.json` from that folder and saves `layout.json` into it. The person's own config (`~/.config/hangar`) and layout (`~/Library/Application Support/Hangar/layout.json`) are neither read nor changed.
 
 - **Always start the app yourself, from this scheme.** Never test a Hangar that was already running, and never run the plain `Hangar` scheme: both are on the person's real files, and every tab you open or close would be saved into their layout.
 - The scratch folder keeps its layout between runs. A step that needs "a fresh launch" or a certain config needs the folder emptied or prepared first. You have no tools for that: the caller does it before calling you. If the app does not start the way a step expects, report it as BLOCKED.

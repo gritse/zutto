@@ -1,6 +1,6 @@
 # hangar-session on a Linux machine
 
-`hangar-session` is the program that holds the shell of a tab in a session, so that what runs in it keeps running when the connection drops or Hangar quits. For tabs on a Linux machine, the program has to be on that machine. Hangar installs nothing there: you copy one file, once per version.
+`hangar-session` is the program that holds the shell of a tab in a session, so that what runs in it keeps running when the connection drops or Hangar quits. For tabs on a Linux machine, the program has to be on that machine. Hangar installs nothing there: you copy one file, once per version. How Hangar is told which machines there are is in `remote-machines.md`.
 
 ## Which file
 

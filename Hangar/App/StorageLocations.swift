@@ -5,11 +5,13 @@
 
 import Foundation
 
-/// Where the app keeps its files: the settings it reads and the layout it saves.
+/// Where the app keeps its files: the settings and the remote machines it reads, and
+/// the layout it saves.
 ///
 /// They are the person's own places, unless the `HANGAR_HOME` environment variable
 /// names a folder. Then everything is read and written under that folder, so a launch
-/// for testing neither shows nor changes the person's config and layout.
+/// for testing neither shows nor changes the person's config and layout, and knows
+/// none of their machines.
 nonisolated struct StorageLocations: Equatable, Sendable {
     /// The environment variable that names one folder to keep everything in.
     static let homeVariable = "HANGAR_HOME"
@@ -20,7 +22,7 @@ nonisolated struct StorageLocations: Equatable, Sendable {
         layoutFile: URL.applicationSupportDirectory.appending(path: "Hangar/layout.json")
     )
 
-    /// The folder holding `config` and `themes`.
+    /// The folder holding `config`, `themes` and `remotes.json`.
     let configDirectory: URL
 
     /// The file the layout is kept in between launches.
@@ -28,7 +30,8 @@ nonisolated struct StorageLocations: Equatable, Sendable {
 }
 
 nonisolated extension StorageLocations {
-    /// Everything in one folder: `config` and `themes` at its top, `layout.json` beside them.
+    /// Everything in one folder: `config`, `themes` and `remotes.json` at its top,
+    /// `layout.json` beside them.
     init(home: URL) {
         self.init(configDirectory: home, layoutFile: home.appending(path: "layout.json"))
     }

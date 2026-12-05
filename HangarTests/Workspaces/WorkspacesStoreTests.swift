@@ -17,6 +17,7 @@ struct WorkspacesStoreTests {
     private let questions = FakeCloseQuestions()
     private let app = FakeAppTermination()
     private let ghostty = FakeGhosttyConfigImporter()
+    private let remotes = FakeRemoteMachinesLoader()
     private let config = Config(values: ["font-size": ["18"]])
     private let store: WorkspacesStore
 
@@ -31,6 +32,7 @@ struct WorkspacesStoreTests {
             app: app,
             ghosttyImporter: ghostty,
             claudeSessions: FakeClaudeSessionListing(),
+            remoteMachinesLoader: remotes,
             searchDelay: nil
         )
     }
@@ -576,6 +578,7 @@ struct WorkspacesStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: .milliseconds(20)
         )
 
@@ -612,6 +615,7 @@ struct WorkspacesStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 
@@ -691,6 +695,7 @@ struct WorkspacesStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 
@@ -966,6 +971,7 @@ struct WorkspacesStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 
@@ -1030,6 +1036,76 @@ struct WorkspacesStoreTests {
         store.ghosttyImportFailure = nil
 
         #expect(store.state.ghosttyImport == .idle)
+    }
+
+    // MARK: Remote machines
+
+    @Test func remoteMachinesAreKnownOnceTheWindowHasAppeared() {
+        let machines = [RemoteMachine.sample(name: "Playground"), .sample(name: "Build box", isEnabled: false)]
+
+        remotes.list = RemoteMachineList(machines: machines, problems: [.duplicateName("Playground")])
+
+        store.send(.windowAppeared)
+
+        #expect(store.state.remotes == RemotesState(machines: machines))
+        #expect(remotes.loadCount == 1)
+    }
+
+    @Test func windowThatAppearsAgainDoesNotReadTheRemoteMachinesAgain() {
+        store.send(.windowAppeared)
+        store.send(.windowAppeared)
+
+        #expect(remotes.loadCount == 1)
+    }
+
+    @Test func readingTheSettingsAgainReadsTheRemoteMachinesAgain() {
+        store.send(.windowAppeared)
+
+        remotes.list = RemoteMachineList(machines: [.sample(name: "Attic")])
+        store.send(.config(.reloadRequested))
+
+        #expect(store.state.remotes == RemotesState(machines: [.sample(name: "Attic")]))
+        #expect(remotes.loadCount == 2)
+    }
+
+    @Test func changeOfAppearanceDoesNotReadTheRemoteMachinesAgain() {
+        store.send(.windowAppeared)
+        store.send(.config(.appearanceChanged(isDark: true)))
+
+        #expect(remotes.loadCount == 1)
+    }
+
+    @Test func listThatCannotBeReadAtLaunchLeavesNoMachinesAndSaysWhy() {
+        remotes.error = .unreadable(reason: "not JSON")
+
+        store.send(.windowAppeared)
+
+        #expect(store.state.remotes == RemotesState(failure: "remotes.json could not be read: not JSON"))
+        #expect(store.state.workspaces.map(\.id) == [1])
+    }
+
+    @Test func listThatCannotBeReadAgainKeepsTheMachinesReadBefore() {
+        remotes.list = RemoteMachineList(machines: [.sample(name: "Playground")])
+        store.send(.windowAppeared)
+
+        remotes.error = .inaccessible(reason: "no permission")
+        store.send(.config(.reloadRequested))
+
+        #expect(store.state.remotes == RemotesState(
+            machines: [.sample(name: "Playground")],
+            failure: "remotes.json could not be opened: no permission"
+        ))
+    }
+
+    @Test func listThatCanBeReadAgainIsNoFailureAnyMore() {
+        remotes.error = .unreadable(reason: "not JSON")
+        store.send(.windowAppeared)
+
+        remotes.error = nil
+        remotes.list = RemoteMachineList(machines: [.sample(name: "Playground")])
+        store.send(.config(.reloadRequested))
+
+        #expect(store.state.remotes == RemotesState(machines: [.sample(name: "Playground")]))
     }
 
     // MARK: Search
@@ -1193,6 +1269,7 @@ struct WorkspacesStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 
@@ -1268,6 +1345,7 @@ struct WorkspacesStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 
@@ -1308,6 +1386,7 @@ struct WorkspacesStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 
@@ -1366,6 +1445,7 @@ struct WorkspacesStoreTests {
             app: app,
             ghosttyImporter: probe,
             claudeSessions: FakeClaudeSessionListing(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
             searchDelay: nil
         )
 

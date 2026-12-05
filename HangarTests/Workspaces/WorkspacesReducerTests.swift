@@ -9,13 +9,13 @@ import Testing
 struct WorkspacesReducerTests {
     // MARK: windowAppeared
 
-    @Test func windowAppearingAsksForTheSavedLayout() {
+    @Test func windowAppearingAsksForTheRemoteMachinesAndThenForTheSavedLayout() {
         var state = WorkspacesState()
 
         let effects = workspacesReduce(state: &state, action: .windowAppeared)
 
         #expect(state == WorkspacesState())
-        #expect(effects == [.layout(.load), .ghosttyImport(.check)])
+        #expect(effects == [.remotes(.load), .layout(.load), .ghosttyImport(.check)])
     }
 
     @Test func windowAppearingAgainChangesNothing() {
@@ -31,9 +31,28 @@ struct WorkspacesReducerTests {
         #expect(effects.isEmpty)
     }
 
+    // MARK: remotes
+
+    @Test func remoteMachinesThatWereReadAreKept() {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+        let machines = [RemoteMachine.sample(name: "Playground"), .sample(name: "Build box", isEnabled: false)]
+
+        expect(.remotes(.loaded(machines)), on: &state) {
+            $0.remotes.machines = machines
+        }
+    }
+
+    @Test func listOfRemoteMachinesThatCouldNotBeReadIsKeptAsAFailure() {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        expect(.remotes(.loadFailed(message: "not JSON")), on: &state) {
+            $0.remotes.failure = "not JSON"
+        }
+    }
+
     // MARK: appearanceChanged, configLoaded
 
-    @Test func appearanceChangeAsksForTheSettingsOfThatAppearance() {
+    @Test func appearanceChangeAsksForTheSettingsOfThatAppearanceAndForNothingElse() {
         var state = WorkspacesState()
 
         let effects = workspacesReduce(state: &state, action: .config(.appearanceChanged(isDark: true)))
