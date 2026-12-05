@@ -17,7 +17,10 @@ final class SSHConnections: RemoteConnecting {
     private let commands: (RemoteMachine) -> SSHCommandLine
 
     /// The connection to each machine, by where its socket is. A machine whose
-    /// destination changed is another connection: its socket is elsewhere.
+    /// destination changed is another connection: its socket is elsewhere. One that
+    /// was ended stays here: there is one gate for a socket, also while a try that
+    /// was given up is still under way, so that its end cannot take away a
+    /// connection that was asked for again meanwhile.
     private var connections: [String: SSHConnection] = [:]
 
     /// - Parameters:
@@ -39,6 +42,10 @@ final class SSHConnections: RemoteConnecting {
         return await connection.whenOpen()
     }
 
+    func doubt(_ machine: RemoteMachine) {
+        connections[commands(machine).controlPath.path]?.doubt()
+    }
+
     func disconnect(from machine: RemoteMachine) {
         let commands = commands(machine)
 
@@ -46,7 +53,7 @@ final class SSHConnections: RemoteConnecting {
 
         // One that is known ends itself, also when it is still being made. One that
         // is not may be there from a launch before, or from the person's login.
-        guard let connection = connections.removeValue(forKey: commands.controlPath.path) else {
+        guard let connection = connections[commands.controlPath.path] else {
             ssh.spawn(commands.close)
 
             return

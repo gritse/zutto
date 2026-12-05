@@ -37,18 +37,27 @@ final class SessionBridgeLauncher {
     /// Variables the program is started with beside the app's own.
     private let environment: [String: String]
 
+    /// The statuses the program ends with in the ordinary course of things, which
+    /// the log notes and does not call an error.
+    let ordinaryStatuses: Set<Int32>
+
     /// - Parameters:
     ///   - executable: The program to start. Without one, the `hangar-session` that
     ///     comes inside the app, beside the app's own program.
     ///   - environment: Variables the program is started with beside the app's own,
     ///     less what is about the app's own run. A test names the folder of its
     ///     sessions this way.
+    ///   - ordinaryStatuses: The statuses the program ends with in the ordinary
+    ///     course of things. Without any named, success alone: `ssh` has more, which
+    ///     whoever starts it knows.
     init(
         executable: URL? = Bundle.main.url(forAuxiliaryExecutable: "hangar-session"),
-        environment: [String: String] = [:]
+        environment: [String: String] = [:],
+        ordinaryStatuses: Set<Int32> = [EXIT_SUCCESS]
     ) {
         self.executable = executable
         self.environment = environment
+        self.ordinaryStatuses = ordinaryStatuses
     }
 
     /// The app's end of the connection through a program that was started, made of

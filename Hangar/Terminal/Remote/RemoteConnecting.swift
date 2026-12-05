@@ -18,6 +18,13 @@ protocol RemoteConnecting: AnyObject {
     /// - Returns: `nil` once it is there, or why it could not be made.
     func whenOpen(to machine: RemoteMachine) async -> SessionLaunchError?
 
+    /// Something that rode the connection to the machine got no answer: a command
+    /// had to be cut short, or a session said no `hello` in time. The connection may
+    /// be one whose network is gone, which `ssh` still keeps. Whoever asks next has
+    /// it made anew and not merely looked at, and a connection that then does not
+    /// answer either is ended.
+    func doubt(_ machine: RemoteMachine)
+
     /// Ends the shared connection to the machine, at once, also when it is still
     /// being made: it is ended the moment it is there. The sessions on the machine
     /// run on.

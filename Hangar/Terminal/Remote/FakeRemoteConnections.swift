@@ -10,6 +10,7 @@ final class FakeRemoteConnections: RemoteConnecting {
     /// One thing the fake was asked.
     enum Call: Equatable {
         case whenOpen(RemoteMachine)
+        case doubt(RemoteMachine)
         case disconnect(RemoteMachine)
         case loginCommand(RemoteMachine)
     }
@@ -24,6 +25,10 @@ final class FakeRemoteConnections: RemoteConnecting {
         calls.append(.whenOpen(machine))
 
         return failures[machine.id]
+    }
+
+    func doubt(_ machine: RemoteMachine) {
+        calls.append(.doubt(machine))
     }
 
     func disconnect(from machine: RemoteMachine) {

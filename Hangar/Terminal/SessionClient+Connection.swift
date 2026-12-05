@@ -22,6 +22,9 @@ extension SessionClient {
     ///     that says nothing cannot be spoken to. Over a link to another machine it
     ///     may only be slow, and is not answering: closing the tab must not end a
     ///     session for that.
+    ///   - helloTimedOut: Called when the session is lost for saying no `hello` in
+    ///     time, for whoever made the connection and can do something about what
+    ///     carried it.
     ///   - silentEnd: Asked when the connection ends without a word, for what the
     ///     tab has lost, with whether the session had said `hello`. Whoever started
     ///     a program to carry the connection knows more than the bytes say: how
@@ -31,6 +34,7 @@ extension SessionClient {
         _ transport: any WireTransport,
         helloTimeout: Duration? = nil,
         timeoutLoss: SessionLoss = .protocolError,
+        helloTimedOut: (@MainActor @Sendable () -> Void)? = nil,
         silentEnd: (@Sendable (_ greeted: Bool) async -> SessionLoss)? = nil
     ) {
         guard !isClosed, self.transport == nil, state.loss == nil else {
@@ -63,7 +67,7 @@ extension SessionClient {
         }
 
         if let helloTimeout {
-            loseUnlessGreeted(within: helloTimeout, as: timeoutLoss)
+            loseUnlessGreeted(within: helloTimeout, as: timeoutLoss, then: helloTimedOut)
         }
     }
 
@@ -93,7 +97,7 @@ extension SessionClient {
 
     /// Loses the session, should it not have said `hello` in time: a process that
     /// is stopped takes a connection and says nothing.
-    private func loseUnlessGreeted(within time: Duration, as loss: SessionLoss) {
+    private func loseUnlessGreeted(within time: Duration, as loss: SessionLoss, then tell: (@MainActor @Sendable () -> Void)?) {
         Task { [weak self, state] in
             do {
                 try await Task.sleep(for: time)
@@ -105,7 +109,14 @@ extension SessionClient {
                 return
             }
 
-            self?.lose(loss)
+            // Only a client that still waited is told of: one that was closed or
+            // lost meanwhile has nothing to say about its connection.
+            guard let self, !isClosed, state.loss == nil else {
+                return
+            }
+
+            lose(loss)
+            tell?()
         }
     }
 

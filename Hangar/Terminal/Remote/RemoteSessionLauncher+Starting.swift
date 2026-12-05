@@ -50,7 +50,9 @@ extension RemoteSessionLauncher {
         }
 
         if RemoteStatus.isOfSSHItself(ending) {
-            // Nothing came back, so a session may listen there all the same.
+            // Nothing came back: the connection it rode may be dead, and a session
+            // may listen there all the same.
+            connections.doubt(machine)
             ssh.spawn(commands.end(id))
         }
 

@@ -144,6 +144,71 @@ final class SSHConnectionTests {
         #expect(ssh.runs == [commands.open, commands.open])
     }
 
+    // MARK: A connection that is in doubt
+
+    /// ssh still keeps a connection whose network is gone, and says that it is
+    /// there: asked on this Mac, it knows no better. Whoever got no answer over it
+    /// says so, and the next try does not ask: it runs a command through the
+    /// connection.
+    @Test func connectionInDoubtIsNotAskedAboutButTriedThrough() async {
+        _ = await whenOpen()
+
+        connections.doubt(Self.playground)
+
+        #expect(await whenOpen() == nil)
+        #expect(ssh.calls == [.run(commands.open), .run(commands.open)])
+    }
+
+    /// A dead connection does not answer the command either: the try is cut short
+    /// at its limit, and that is what ends the connection. The next try makes one anew.
+    @Test func connectionInDoubtThatDoesNotAnswerIsEnded() async {
+        _ = await whenOpen()
+
+        connections.doubt(Self.playground)
+        ssh.runFailure = .timedOut
+
+        #expect(await whenOpen() == .hostNotReached(reason: "ssh did not answer in time"))
+        #expect(ssh.calls == [.run(commands.open), .run(commands.open), .spawn(commands.close)])
+
+        ssh.runFailure = nil
+
+        #expect(await whenOpen() == nil)
+        #expect(ssh.runs == [commands.open, commands.open, commands.open])
+    }
+
+    /// The doubt is about one try: a connection that answered is asked about on this
+    /// Mac again the next time.
+    @Test func doubtIsSettledByTheNextTry() async {
+        _ = await whenOpen()
+
+        connections.doubt(Self.playground)
+
+        _ = await whenOpen()
+
+        #expect(await whenOpen() == nil)
+        #expect(ssh.runs == [commands.open, commands.open, commands.check])
+    }
+
+    /// A try in doubt that fails by itself still ends nothing: a connection that
+    /// other tabs ride is theirs.
+    @Test func connectionInDoubtWhoseTryFailsByItselfIsNotEnded() async {
+        _ = await whenOpen()
+
+        connections.doubt(Self.playground)
+        ssh.answer = failing(with: 255, saying: "claude@playground: Permission denied (publickey,password).")
+
+        #expect(await whenOpen() == .hostNotReached(reason: "claude@playground: Permission denied (publickey,password)."))
+        #expect(ssh.spawns.isEmpty)
+    }
+
+    @Test func doubtAboutAMachineThatWasNeverAskedForDoesNothing() async {
+        connections.doubt(Self.playground)
+
+        #expect(ssh.calls.isEmpty)
+        #expect(await whenOpen() == nil)
+        #expect(ssh.calls == [.run(commands.open)])
+    }
+
     // MARK: A try that fails
 
     /// Everyone who waited is told why. Nothing is ended: ssh failed by itself and
@@ -242,6 +307,36 @@ final class SSHConnectionTests {
 
         #expect(await asking.value == nil)
         #expect(ssh.calls == [.run(commands.open), .spawn(commands.close)])
+    }
+
+    /// The machine is switched off and on again while its connection is still being
+    /// made: it is wanted after all, and the try that was given up does not end it.
+    /// There is one gate for the socket all along, so that no second try is made on
+    /// it either.
+    @Test func connectionGivenUpAndAskedForAgainWhileItIsBeingMadeIsKept() async {
+        let hold = Hold()
+
+        ssh.beforeAnswering = { await hold.wait() }
+
+        let first = Task { [connections] in await connections.whenOpen(to: Self.playground) }
+
+        await waitUntil { hold.count == 1 }
+
+        connections.disconnect(from: Self.playground)
+
+        let second = Task { [connections] in await connections.whenOpen(to: Self.playground) }
+
+        // The second has asked by now, and waits for the try that is under way.
+        try? await Task.sleep(for: .milliseconds(50))
+
+        #expect(ssh.calls == [.run(commands.open)])
+
+        hold.release()
+
+        #expect(await first.value == nil)
+        #expect(await second.value == nil)
+        #expect(ssh.calls == [.run(commands.open)])
+        #expect(ssh.spawns.isEmpty)
     }
 
     // MARK: Logging in

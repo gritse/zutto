@@ -255,8 +255,8 @@ struct RemoteSessionLauncherTests {
     }
 
     /// ssh fails while it runs `start`: nothing came back, so a session may listen
-    /// there all the same, and is told to end. The next tab asks whether the
-    /// connection is still there, and has it made again when it is not.
+    /// there all the same, and is told to end. The connection it rode is in doubt:
+    /// the next tab does not ask whether it is there, and has it tried through.
     @Test func sshThatFailsAtStartHasWhatMayHaveStartedEnded() async throws {
         try await SessionSandbox.run { sandbox in
             let made = make(in: sandbox)
@@ -273,14 +273,13 @@ struct RemoteSessionLauncherTests {
             ])
 
             made.ssh.scripted["start"] = nil
-            made.ssh.scripted["check"] = .init(status: 255, said: "Control socket connect: No such file or directory")
 
             let next = made.launcher.launch(for: tabID(1, 2), on: machine)
 
             sandbox.noteRemote(next.id)
 
             #expect(await hasGreeted(next.session))
-            #expect(made.ssh.runs.filter { $0 == made.commands.check }.count == 1)
+            #expect(made.ssh.runs.filter { $0 == made.commands.check }.isEmpty)
             #expect(made.ssh.runs.filter { $0 == made.commands.open }.count == 2)
 
             next.session.close()
@@ -340,9 +339,10 @@ struct RemoteSessionLauncherTests {
 
             await waitUntil(timeout: .seconds(20)) { again.processes?.shell == shell }
 
-            // The connection is asked about before it is counted on again, and is there.
+            // ssh failed over the connection, which put it in doubt: it is tried
+            // through before it is counted on again, and not merely asked about.
             #expect(again.processes?.shell == shell)
-            #expect(relaunched.ssh.runs == [relaunched.commands.open, relaunched.commands.check])
+            #expect(relaunched.ssh.runs == [relaunched.commands.open, relaunched.commands.open])
 
             again.terminate()
             again.close()
@@ -505,10 +505,46 @@ struct RemoteSessionLauncherTests {
 
             #expect(await loss(of: found) == .noAnswer)
 
+            // The session may be behind a connection whose network is gone: the
+            // next to need the machine has the connection tried through.
+            #expect(await made.connections.whenOpen(to: machine) == nil)
+            #expect(made.ssh.runs == [made.commands.open, made.commands.open])
+
             for descriptor in listener.acceptWaiting() {
                 close(descriptor)
             }
         }
+    }
+
+    /// A connection that a tab had and that ended as a session ends, or because no
+    /// session listened, puts nothing in doubt: the next tab asks on this Mac.
+    @Test func sessionThatIsGoneDoesNotPutTheConnectionInDoubt() async throws {
+        try await SessionSandbox.run { sandbox in
+            let made = make(in: sandbox)
+            let gone = SessionID(build: .tests, uuid: UUID())
+
+            #expect(await loss(of: made.launcher.rejoin(gone, for: tab, on: machine)) == .unreachable)
+            #expect(await made.connections.whenOpen(to: machine) == nil)
+            #expect(made.ssh.runs == [made.commands.open, made.commands.check])
+        }
+    }
+
+    /// What the log calls an error: what somebody has to mend, and a new tab that
+    /// did not come up. A machine that went away, a connection that was lost and a
+    /// session that is gone are what working on another machine brings, and are noted.
+    @Test func onlyWhatThePersonHasToMendIsLoggedAsAnError() {
+        let wrong: [SessionLoss] = [
+            .couldNotStart(.toolMissing), .couldNotReach(.toolTooOld), .couldNotReach(.toolNotRunnable),
+            .couldNotReach(.remoteFailed(command: "connect", status: 71)), .couldNotStart(.startFailed(status: 69, message: "")),
+            .couldNotStart(.hostNotReached(reason: "")), .protocolError, .otherVersion,
+        ]
+        let ordinary: [SessionLoss] = [
+            .connectionLost, .noAnswer, .unreachable, .sessionEnded, .replaced,
+            .couldNotReach(.hostNotReached(reason: "ssh: no route")),
+        ]
+
+        #expect(wrong.filter(RemoteSessionLauncher.isSomethingWrong) == wrong)
+        #expect(ordinary.filter(RemoteSessionLauncher.isSomethingWrong) == [])
     }
 
     // MARK: A tab that closes meanwhile

@@ -20,12 +20,13 @@ extension SessionBridgeLauncher {
         }
     }
 
-    /// Says in the log how the program ended. One that ends with success went as it
-    /// should: the connection through it was over.
+    /// Says in the log how the program ended. One that ends with a status that is
+    /// ordinary for it went as such a program goes: the connection through it was
+    /// over, and what that meant is said by whoever judges it.
     func log(_ end: SessionChildEnd, of pid: pid_t, for name: String) {
         switch end {
-        case .exited(EXIT_SUCCESS):
-            logger.notice("\(name, privacy: .public), process \(pid), ended with status 0")
+        case .exited(let status) where ordinaryStatuses.contains(status):
+            logger.notice("\(name, privacy: .public), process \(pid), ended with status \(status)")
 
         case .exited(let status):
             logger.error("\(name, privacy: .public), process \(pid), ended with status \(status)")

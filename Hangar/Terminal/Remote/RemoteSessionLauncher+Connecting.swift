@@ -34,7 +34,13 @@ extension RemoteSessionLauncher {
 
         let transport = DescriptorTransport(reading: child.reading, writing: child.writing, log: .app(logger, process: child.pid))
 
-        client.connect(transport, helloTimeout: helloTimeout, timeoutLoss: .noAnswer) { [weak self] greeted in
+        // A session that says nothing in time may be behind a connection whose
+        // network is gone: the next to need the machine has the connection made anew.
+        let helloTimedOut = { [connections] in
+            connections.doubt(machine)
+        }
+
+        client.connect(transport, helloTimeout: helloTimeout, timeoutLoss: .noAnswer, helloTimedOut: helloTimedOut) { [weak self] greeted in
             let ending = await Self.ending(of: child)
             let loss = RemoteStatus.loss(ofConnect: ending.how, greeted: greeted, isNew: isNew, said: ending.said)
 
@@ -42,7 +48,13 @@ extension RemoteSessionLauncher {
             // it be there: its tab starts another when it is tried again.
             let isLeftBehind = isNew && !greeted && ending.how != .exited(SessionExitStatus.noSession)
 
-            await self?.connectionEnded(as: loss, after: ending.how, name: name, ending: isLeftBehind ? commands.end(session) : nil)
+            await self?.connectionEnded(
+                as: loss,
+                after: ending.how,
+                on: machine,
+                name: name,
+                ending: isLeftBehind ? commands.end(session) : nil
+            )
 
             return loss
         }
@@ -68,22 +80,53 @@ extension RemoteSessionLauncher {
         }
     }
 
-    /// Says in the log how a connection ended without a word, and has a session
-    /// ended that was left behind. A machine that says its session is gone is no
-    /// failure: the tab gets a new one, or says so.
+    /// What follows here from a connection that ended without a word: the log says
+    /// how, a shared connection that `ssh` itself failed over is put in doubt, and a
+    /// session that was left behind is ended.
     ///
     /// - Parameter end: The `ssh` that ends the session that was left behind, if one was.
-    private func connectionEnded(as loss: SessionLoss, after ending: RemoteEnding, name: String, ending end: [String]?) {
+    private func connectionEnded(
+        as loss: SessionLoss,
+        after ending: RemoteEnding,
+        on machine: RemoteMachine,
+        name: String,
+        ending end: [String]?
+    ) {
         let words = "The connection to the session \(name) ended (\(ending)): \(loss)"
 
-        if loss.saysTheSessionIsGone {
-            logger.notice("\(words, privacy: .public)")
-        } else {
+        if Self.isSomethingWrong(loss) {
             logger.error("\(words, privacy: .public)")
+        } else {
+            logger.notice("\(words, privacy: .public)")
+        }
+
+        if RemoteStatus.isOfSSHItself(ending) {
+            connections.doubt(machine)
         }
 
         if let end {
             ssh.spawn(end)
+        }
+    }
+
+    /// Whether a loss is logged as an error: something is wrong that somebody has
+    /// to mend, or a tab that was asked for did not come up, as on this Mac. A
+    /// machine that went away from a tab that had its session, a connection that
+    /// was lost or ended, and a session that is gone or does not answer are what
+    /// working on another machine brings: they are told in the tab, and merely
+    /// noted in the log.
+    static func isSomethingWrong(_ loss: SessionLoss) -> Bool {
+        switch loss {
+        case .couldNotReach(.hostNotReached):
+            false
+
+        // A new tab without a session, whatever the reason. And a program there
+        // that is missing, too old, or failed in a way of its own.
+        case .couldNotStart, .couldNotReach, .protocolError, .otherVersion:
+            true
+
+        case .connectionLost, .noAnswer, .unreachable, .sessionEnded, .replaced:
+            false
         }
     }
 }

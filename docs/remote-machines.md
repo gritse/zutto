@@ -77,6 +77,8 @@ Hangar's own connections never ask you anything. When `ssh` needs a password, a 
 
 Nothing is retried by itself (#17). A tab that lost its connection says so, says that its session keeps running, and waits for Reconnect.
 
+After the Mac slept or changed networks, the shared connection can be one that `ssh` still keeps and that no longer reaches the machine. Tabs that are open look frozen until `ssh` notices, and a new tab says after about twenty seconds that the machine was not reached. Reconnect Tab then has the connection tried through and through, ends it when it does not answer within half a minute, and the next Reconnect makes a new one.
+
 A machine's `sshd` takes ten sessions on one connection unless its `MaxSessions` says otherwise. Past ten tabs on a machine, `ssh` makes a connection of its own for each further tab, which works with keys or an agent and fails where a password is needed: that tab says the machine was not reached, and the ten that ride the shared connection go on working. Raise `MaxSessions` there, or use a key.
 
 Hangar never ends a connection because a try failed. It ends one when the machine is switched off, removed or reached elsewhere, and `ssh` itself ends one that nothing used for ten minutes. A tab that is opened after that makes the connection again by itself where a key or an agent does it, and says that the machine was not reached where a password is needed: Log In… again.

@@ -67,8 +67,9 @@ nonisolated enum RemoteStatus {
     /// Whether it was `ssh` that ended this way, and not the command on the
     /// machine: nothing came back from there, so nothing is known of what the
     /// command did. A `start` may have left a session all the same, which whoever
-    /// started it has ended, to be safe. And the shared connection is not counted
-    /// on any more.
+    /// started it has ended, to be safe. And the shared connection the command rode
+    /// is in doubt: the next to need it has it made anew and not merely asked about
+    /// (`RemoteConnecting.doubt`). Nothing is ended for it.
     static func isOfSSHItself(_ ending: RemoteEnding) -> Bool {
         switch ending {
         case .exited(sshFailed), .cutShort, .unknown: true

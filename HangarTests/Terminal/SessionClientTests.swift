@@ -619,6 +619,49 @@ struct SessionClientTests {
         client.close()
     }
 
+    /// Whoever made the connection is told when the session is lost for saying no
+    /// `hello` in time, and only then: not for a session that spoke, and not for a
+    /// client that was let go of meanwhile.
+    @Test func whoeverMadeTheConnectionIsToldOfAHelloThatDidNotCome() async {
+        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+        let session = WirePeer(sessionEnd)
+        let client = SessionClient(hello: .sample, isOnThisMac: false)
+        let seen = SeenOutputs(client)
+        let told = Collected<Bool>()
+
+        client.connect(windowEnd, helloTimeout: .milliseconds(50), timeoutLoss: .noAnswer, helloTimedOut: { told.add(true) })
+
+        await waitUntil { seen.hasEnded && session.hasEnded }
+
+        #expect(client.loss == .noAnswer)
+        #expect(told.all == [true])
+    }
+
+    @Test(arguments: [true, false])
+    func nobodyIsToldOfATimeoutThatDidNotLoseTheSession(greets: Bool) async throws {
+        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+        let session = WirePeer(sessionEnd)
+        let client = SessionClient(hello: .sample, isOnThisMac: false)
+        let told = Collected<Bool>()
+
+        client.connect(windowEnd, helloTimeout: .milliseconds(200), timeoutLoss: .noAnswer, helloTimedOut: { told.add(true) })
+
+        if greets {
+            // The session speaks in time: nothing is lost.
+            session.tell(.hello(.sample))
+        } else {
+            // The tab closes before the time is up: nothing is lost either.
+            client.close()
+        }
+
+        try await Task.sleep(for: .milliseconds(600))
+
+        #expect(told.all.isEmpty)
+        #expect(client.loss == nil)
+
+        client.close()
+    }
+
     // MARK: A connection that a program carries
 
     /// A client whose connection ends without a word asks whoever knows how the

@@ -22,9 +22,15 @@ import Foundation
 /// again. A try first asks `ssh` whether the connection it made before is still there,
 /// which touches its socket on this Mac alone, and makes one only when it is not.
 ///
-/// A try that fails tells everyone who waited why. A connection that others ride is
-/// never ended for it: only a try that had to be cut short may have left something
-/// behind, and that is ended.
+/// That question is answered on this Mac, and says nothing of the network. A
+/// connection whose network is gone is still there to `ssh`, and everything that
+/// rides it waits in vain. So whoever got no answer over it says so (`doubt`), and
+/// the next try does not ask: it has `ssh` run a command through the connection,
+/// which a dead one does not answer, and what does not answer in time is ended.
+///
+/// A try that fails by itself tells everyone who waited why, and ends nothing: a
+/// connection that others ride is theirs. Only a try that had to be cut short ends
+/// what it may have left, which is also how a connection that is there and dead goes.
 final class SSHConnection {
     /// How long `ssh` has to make the connection. It gives up on a machine that
     /// does not answer after ten seconds by itself (`SSHCommandLine.connectTimeout`):
@@ -45,8 +51,12 @@ final class SSHConnection {
     private var wasOpen = false
 
     /// Whether the connection was given up while a try was under way: it is ended
-    /// the moment that try is over.
+    /// the moment that try is over, unless somebody asked for it again meanwhile.
     private var isGivenUp = false
+
+    /// Whether something that rode the connection got no answer: the next try does
+    /// not take `ssh`'s word that the connection is there.
+    private var isDoubted = false
 
     init(commands: SSHCommandLine, ssh: any SSHRunning) {
         self.commands = commands
@@ -57,6 +67,9 @@ final class SSHConnection {
     ///
     /// - Returns: `nil` once it is, or why it could not be made.
     func whenOpen() async -> SessionLaunchError? {
+        // Asked for again: what was given up while it is being made is wanted after all.
+        isGivenUp = false
+
         if let trying {
             return await trying.value
         }
@@ -81,8 +94,15 @@ final class SSHConnection {
         return await trying.value
     }
 
+    /// Something that rode the connection got no answer: the next try has it made
+    /// anew, through a command that a dead connection does not answer.
+    func doubt() {
+        isDoubted = true
+    }
+
     /// Ends the connection, at once. While it is still being made there is nothing
-    /// to end yet, and it is ended the moment it is there.
+    /// to end yet, and it is ended the moment it is there, unless it is asked for
+    /// again before that.
     func end() {
         guard trying == nil else {
             isGivenUp = true
@@ -101,7 +121,13 @@ final class SSHConnection {
             return .spawn(reason: String(localized: "The folder for ssh's shared connection is not this user's alone."))
         }
 
-        if wasOpen, await isStillThere() {
+        // Asked about on this Mac, unless it is in doubt: then only a command that
+        // goes through it tells.
+        let isTrusted = wasOpen && !isDoubted
+
+        isDoubted = false
+
+        if isTrusted, await isStillThere() {
             return nil
         }
 
@@ -116,7 +142,8 @@ final class SSHConnection {
 
             return nil
         } catch .timedOut {
-            // Cut short in the middle: what it may have left is ended.
+            // Cut short in the middle: what it may have left is ended, and so is a
+            // connection that was there and did not answer.
             ssh.spawn(commands.close)
 
             return .hostNotReached(reason: String(localized: "ssh did not answer in time"))

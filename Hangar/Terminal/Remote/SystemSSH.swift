@@ -16,7 +16,14 @@ final class SystemSSH: SSHRunning {
     private static let executable = URL(fileURLWithPath: "/usr/bin/ssh")
 
     private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Remote")
-    private let bridges = SessionBridgeLauncher(executable: SystemSSH.executable)
+    /// What `ssh` ends with in the ordinary course of working on another machine:
+    /// what it carried came to its end, no session listened there any more, or the
+    /// connection went, with the machine or because it was ended here. None of them
+    /// is an error by itself: what each means for a tab is `RemoteStatus`'s to say,
+    /// and the log of the sessions on other machines says it.
+    private static let ordinaryStatuses: Set<Int32> = [SessionExitStatus.done, SessionExitStatus.noSession, RemoteStatus.sshFailed]
+
+    private let bridges = SessionBridgeLauncher(executable: SystemSSH.executable, ordinaryStatuses: SystemSSH.ordinaryStatuses)
 
     /// The programs that were started and are waited for by nobody, each held until
     /// it ended, which takes its end from the system.
@@ -55,8 +62,8 @@ final class SystemSSH: SSHRunning {
 
             // Nobody waits for it. How it ended is in the log, for whoever looks
             // for a session that was to be ended and still runs.
-            if status == EXIT_SUCCESS {
-                logger.notice("ssh, process \(pid), which nobody waited for, ended with status 0")
+            if Self.ordinaryStatuses.contains(status) {
+                logger.notice("ssh, process \(pid), which nobody waited for, ended with status \(status)")
             } else {
                 logger.error("ssh, process \(pid), which nobody waited for, ended with status \(status)")
             }

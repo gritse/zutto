@@ -151,6 +151,15 @@ actor SessionClientListener {
             return
         }
 
+        // A connection that a program carried ends with that program, as when a
+        // machine goes away: whoever started the program has judged it, and says in
+        // its own log whether anything is wrong.
+        guard silentEnd == nil else {
+            Self.logger.notice("The connection to a tab's session ended with what carried it")
+
+            return
+        }
+
         if insideAFrame {
             Self.logger.error("The connection to a tab's session was lost in the middle of a frame")
         } else {
