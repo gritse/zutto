@@ -64,10 +64,10 @@ extension SystemByHand {
     static let descriptorsLsHasOfItsOwn = 6
 
     /// Whether what watches a descriptor here leaves one behind that a program
-    /// started meanwhile gets. `FileHandle` does on macOS: it watches a duplicate,
-    /// made without close-on-exec, of the listening socket and of a window's
-    /// connection. On Linux the session side watches the descriptor itself
-    /// (`DescriptorWatch`).
+    /// started meanwhile gets. `FileHandle` does on macOS (#102): it watches a
+    /// duplicate, made without close-on-exec, of the listening socket and of a
+    /// window's connection. On Linux the session side watches the descriptor
+    /// itself (`DescriptorWatch`).
     static let watchLeavesADescriptorToWhatIsStarted = true
 
     /// The process's parent, or `nil` when the process is gone.

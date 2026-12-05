@@ -305,9 +305,10 @@ struct SessionProgramTests {
     /// not close when it started the program is one more, and would keep a window
     /// from reading the session's end for as long as that program runs.
     ///
-    /// On macOS the program gets two more, and the test says so as a known issue:
-    /// `FileHandle` watches a duplicate of the listening socket and of the window's
-    /// connection, made without close-on-exec.
+    /// On macOS the program gets two more, and the test says so as a known issue
+    /// (#102): `FileHandle` watches a duplicate of the listening socket and of the
+    /// window's connection, made without close-on-exec. Once that is fixed the
+    /// known issue no longer happens, this test fails, and the marking goes.
     @Test func programInASessionHoldsNothingOfTheSessions() async throws {
         try await SessionSandbox.run { sandbox in
             let started = try await sandbox.start()
@@ -322,7 +323,7 @@ struct SessionProgramTests {
 
             #expect(window.outputs.last == .shellExited(code: 0))
 
-            withKnownIssue("FileHandle on macOS watches duplicates that a program started in the session inherits") {
+            withKnownIssue("#102: a shell in a session inherits the session's socket and the window's connection on macOS") {
                 #expect(listed.count == SystemByHand.descriptorsLsHasOfItsOwn, "ls printed \(window.printed.debugDescription)")
             } when: {
                 SystemByHand.watchLeavesADescriptorToWhatIsStarted
