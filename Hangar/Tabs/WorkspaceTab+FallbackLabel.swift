@@ -16,7 +16,7 @@ nonisolated extension WorkspaceTab {
     ///     this Mac. A tab on a machine shows that name where another shows its
     ///     directory: where its shell is there is not known here (#18), and a path
     ///     on this Mac would be wrong.
-    func fallbackLabel(position: Int, isNumbered: Bool, onMachine machine: RemoteMachine.ID? = nil) -> String {
+    func fallbackLabel(position: Int, isNumbered: Bool, onMachine machine: RemoteMachine.ID?) -> String {
         isNumbered ? position.formatted() : machine ?? directoryLabel
     }
 

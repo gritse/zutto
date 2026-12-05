@@ -197,15 +197,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return result.effects.map(WorkspacesEffect.claudeImport) + addWorkspaces(resuming: result.imported, in: &state)
 
     case .addWorkspace:
-        return addWorkspace(startingIn: nil, in: &state).effects
-
-    case .addRemoteWorkspace(let name):
-        // The list may have changed since the menu that offered the machine was drawn.
-        guard let machine = state.remotes.offered.first(where: { $0.id == name }) else {
-            return []
-        }
-
-        return addWorkspace(startingIn: nil, on: machine, in: &state).effects
+        return addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
 
     case .selectWorkspace(let id):
         state.selection = id
@@ -388,14 +380,15 @@ private nonisolated func apply(
     switch action {
     case .newWorkspace:
         guard let name = section.machine else {
-            return addWorkspace(startingIn: nil, in: &state).effects
+            return addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
         }
 
+        // The list may have changed since the header or the menu was drawn.
         guard let machine = state.remotes.offered.first(where: { $0.id == name }) else {
             return []
         }
 
-        return addWorkspace(startingIn: nil, on: machine, in: &state).effects
+        return addWorkspace(startingIn: nil, on: .machine(machine), in: &state).effects
 
     case .reconnect:
         return reconnectTabs(onMachineOf: section, in: &state)
@@ -407,7 +400,7 @@ private nonisolated func apply(
 
         // A tab on this Mac, in a workspace of its own, for `ssh` to ask the person
         // in. The line is entered once its shell shows its first prompt.
-        let added = addWorkspace(startingIn: nil, in: &state)
+        let added = addWorkspace(startingIn: nil, on: .thisMac, in: &state)
 
         guard let tab = added.workspace.selectedTab else {
             return added.effects
@@ -488,7 +481,7 @@ private nonisolated func follow(
         return effects + restore(layout, in: &state)
 
     case .startEmpty:
-        return effects + addWorkspace(startingIn: nil, in: &state).effects
+        return effects + addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
 
     case .save(let directories):
         setDirectories(directories, in: &state)
@@ -515,7 +508,7 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     // Claude Code sessions that run elsewhere. With the setting that brings sessions
     // back turned off, Claude Code is never run to ask, and so not for this either.
     guard let layout else {
-        let effects = addWorkspace(startingIn: nil, in: &state).effects
+        let effects = addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
 
         guard state.config.restoresClaudeSessions else {
             return effects
@@ -527,7 +520,7 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     }
 
     guard !layout.workspaces.isEmpty else {
-        return addWorkspace(startingIn: nil, in: &state).effects
+        return addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
     }
 
     let workspaces = layout.workspaces.map {
@@ -579,7 +572,7 @@ private nonisolated func connectTabs(of workspace: inout Workspace, on host: Wor
     for index in workspace.tabs.indices {
         let tab = workspace.tabs[index]
 
-        guard host.isAvailable else {
+        guard let place = host.place else {
             workspace.tabs[index].relay?.phase = .rejoining
 
             continue
@@ -588,20 +581,20 @@ private nonisolated func connectTabs(of workspace: inout Workspace, on host: Wor
         // Whatever ran in the tab runs there still, if the session does: nothing is
         // resumed. A session that is gone is replaced when that is known.
         if let session = tab.relay?.session {
-            effects.append(.tabs(.rejoinSession(tab.id, session, on: host.machine)))
+            effects.append(.tabs(.rejoinSession(tab.id, session, on: place)))
 
             continue
         }
 
         // A tab on another machine that waited without a session gets one now, and
         // with it a view, as a new tab does.
-        if host.isRemote {
+        if host.tabsAreAlwaysSessions {
             workspace.tabs[index].relay = TabRelay()
         }
 
-        effects.append(.tabs(.startSession(tab.id, workspace.tabs[index].shellKind, on: host.machine)))
+        effects.append(.tabs(.startSession(tab.id, workspace.tabs[index].shellKind, on: place)))
 
-        if let session = tab.claudeSession, !host.isRemote {
+        if let session = tab.claudeSession, host.tracksClaudeSessions {
             effects.append(.tabs(.checkClaudeSession(tab.id, session)))
         }
     }
@@ -659,7 +652,7 @@ private nonisolated func selectAWorkspaceInSight(in state: inout WorkspacesState
     }
 
     guard let first = state.shownWorkspaces.first else {
-        return addWorkspace(startingIn: nil, in: &state).effects
+        return addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
     }
 
     state.selection = first.id
@@ -676,19 +669,25 @@ private nonisolated func withdrawQuestionAboutWhatIsOutOfSight(in state: inout W
 /// Appends a workspace and selects it. It starts with one tab, whose shell starts in
 /// `directory`, or in the home directory without one.
 ///
-/// - Parameter machine: The machine the workspace is on, which has to be one that is
-///   listed and in use, or `nil` for this Mac. Its first tab is a session there.
+/// - Parameter place: Where the workspace is: on this Mac, or on a machine, which
+///   has to be one that is listed and in use. Its first tab is a session there.
 /// - Returns: The workspace as it was added, and the effects that start its tab.
 private nonisolated func addWorkspace(
     startingIn directory: String?,
-    on machine: RemoteMachine? = nil,
+    on place: SessionPlace,
     in state: inout WorkspacesState
 ) -> (workspace: Workspace, effects: [WorkspacesEffect]) {
     state.createdCount += 1
 
-    var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber, machine: machine?.id)
+    let host: WorkspaceHost
 
-    let host = machine.map(WorkspaceHost.machine) ?? .thisMac
+    switch place {
+    case .thisMac: host = .thisMac
+    case .machine(let machine): host = .machine(machine)
+    }
+
+    var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber, machine: host.name)
+
     let effects = addTab(to: &workspace, directory: directory, behindRelay: state.config.usesRelay, on: host)
 
     state.workspaces.append(workspace)
@@ -716,7 +715,7 @@ private nonisolated func addWorkspaces(
             continue
         }
 
-        let added = addWorkspace(startingIn: session.folder, in: &state)
+        let added = addWorkspace(startingIn: session.folder, on: .thisMac, in: &state)
 
         effects += added.effects
         first = first ?? added.workspace.id
@@ -847,7 +846,7 @@ private nonisolated func endSessionsNobodyWouldFindAgain(in state: WorkspacesSta
     state.workspaces.flatMap { workspace -> [WorkspacesEffect] in
         let host = state.host(of: workspace)
 
-        guard host.isAvailable else {
+        guard let place = host.place else {
             return []
         }
 
@@ -856,7 +855,7 @@ private nonisolated func endSessionsNobodyWouldFindAgain(in state: WorkspacesSta
                 return nil
             }
 
-            return .tabs(.endSessionNow(tab.id, session, on: host.machine))
+            return .tabs(.endSessionNow(tab.id, session, on: place))
         }
     }
 }

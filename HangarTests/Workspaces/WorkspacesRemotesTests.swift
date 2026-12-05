@@ -88,9 +88,9 @@ struct WorkspacesRemotesTests {
         #expect(!state.config.usesRelay)
 
         expect(
-            .addRemoteWorkspace(on: "Playground"),
+            .machine(.machine("Playground"), .newWorkspace),
             on: &state,
-            effects: [.tabs(.startSession(tabID(2, 1), .relayed, on: Self.playground))]
+            effects: [.tabs(.startSession(tabID(2, 1), .relayed, on: .machine(Self.playground)))]
         ) {
             var workspace = Workspace.sample(id: 2, tabs: [1], selected: 1, machine: "Playground")
 
@@ -107,7 +107,7 @@ struct WorkspacesRemotesTests {
     func workspaceOnAMachineThatIsNotOfferedIsNotMade(name: String) {
         var state = makeWindow(machines: [Self.playground, .sample(name: "Build box", isEnabled: false)])
 
-        expect(.addRemoteWorkspace(on: name), on: &state)
+        expect(.machine(.machine(name), .newWorkspace), on: &state)
     }
 
     /// The plain "New Workspace" stays on this Mac, with machines listed or not.
@@ -125,7 +125,7 @@ struct WorkspacesRemotesTests {
 
         state.config = Config(values: ["tab-inherit-working-directory": ["true"]])
 
-        expect(.tabs(.newTab, in: 2), on: &state, effects: [.tabs(.startSession(tabID(2, 3), .relayed, on: Self.playground))]) {
+        expect(.tabs(.newTab, in: 2), on: &state, effects: [.tabs(.startSession(tabID(2, 3), .relayed, on: .machine(Self.playground)))]) {
             $0.workspaces[1].tabs.append(WorkspaceTab(id: tabID(2, 3), relay: TabRelay()))
             $0.workspaces[1].selectedTab = tabID(2, 3)
             $0.workspaces[1].createdTabCount = 3
@@ -256,8 +256,8 @@ struct WorkspacesRemotesTests {
             list([Self.attic, Self.playground]),
             on: &state,
             effects: [
-                .tabs(.rejoinSession(tabID(2, 1), Self.first, on: Self.playground)),
-                .tabs(.rejoinSession(tabID(2, 2), Self.second, on: Self.playground)),
+                .tabs(.rejoinSession(tabID(2, 1), Self.first, on: .machine(Self.playground))),
+                .tabs(.rejoinSession(tabID(2, 2), Self.second, on: .machine(Self.playground))),
             ]
         ) {
             $0.remotes.machines = [Self.attic, Self.playground]
@@ -278,8 +278,8 @@ struct WorkspacesRemotesTests {
             list([Self.playground]),
             on: &state,
             effects: [
-                .tabs(.rejoinSession(tabID(2, 1), Self.first, on: Self.playground)),
-                .tabs(.startSession(tabID(2, 2), .relayed, on: Self.playground)),
+                .tabs(.rejoinSession(tabID(2, 1), Self.first, on: .machine(Self.playground))),
+                .tabs(.startSession(tabID(2, 2), .relayed, on: .machine(Self.playground))),
             ]
         ) {
             $0.remotes.machines = [Self.playground]
@@ -300,8 +300,8 @@ struct WorkspacesRemotesTests {
                 .tabs(.letGoOfSession(tabID(2, 1))),
                 .tabs(.letGoOfSession(tabID(2, 2))),
                 .remotes(.disconnect(Self.playground)),
-                .tabs(.rejoinSession(tabID(2, 1), Self.first, on: moved)),
-                .tabs(.rejoinSession(tabID(2, 2), Self.second, on: moved)),
+                .tabs(.rejoinSession(tabID(2, 1), Self.first, on: .machine(moved))),
+                .tabs(.rejoinSession(tabID(2, 2), Self.second, on: .machine(moved))),
             ]
         ) {
             $0.remotes.machines = [moved]
@@ -322,8 +322,8 @@ struct WorkspacesRemotesTests {
         let effects = workspacesReduce(state: &state, action: list([Self.playground]))
 
         #expect(effects == [
-            .tabs(.rejoinSession(tabID(2, 1), Self.first, on: Self.playground)),
-            .tabs(.rejoinSession(tabID(2, 2), Self.second, on: Self.playground)),
+            .tabs(.rejoinSession(tabID(2, 1), Self.first, on: .machine(Self.playground))),
+            .tabs(.rejoinSession(tabID(2, 2), Self.second, on: .machine(Self.playground))),
         ])
     }
 
@@ -365,9 +365,9 @@ struct WorkspacesRemotesTests {
             on: &state,
             effects: [
                 .tabs(.letGoOfSession(tabID(2, 1))),
-                .tabs(.rejoinSession(tabID(2, 1), Self.first, on: Self.playground)),
+                .tabs(.rejoinSession(tabID(2, 1), Self.first, on: .machine(Self.playground))),
                 .tabs(.letGoOfSession(tabID(3, 1))),
-                .tabs(.startSession(tabID(3, 1), .relayed, on: Self.playground)),
+                .tabs(.startSession(tabID(3, 1), .relayed, on: .machine(Self.playground))),
             ]
         ) {
             $0.workspaces[1].tabs[0].relay?.phase = .rejoining
@@ -449,8 +449,8 @@ struct WorkspacesRemotesTests {
 
         #expect(effects == [
             .tabs(.startSession(tabID(1, 1), .direct)),
-            .tabs(.rejoinSession(tabID(2, 1), Self.first, on: Self.playground)),
-            .tabs(.startSession(tabID(2, 2), .relayed, on: Self.playground)),
+            .tabs(.rejoinSession(tabID(2, 1), Self.first, on: .machine(Self.playground))),
+            .tabs(.startSession(tabID(2, 2), .relayed, on: .machine(Self.playground))),
         ])
         #expect(state.workspaces[1].machine == "Playground")
         #expect(state.workspaces[1].tabs.map(\.relay) == [TabRelay(session: Self.first, phase: .rejoining), TabRelay()])
@@ -475,8 +475,8 @@ struct WorkspacesRemotesTests {
         let later = workspacesReduce(state: &state, action: list([Self.playground]))
 
         #expect(later == [
-            .tabs(.rejoinSession(tabID(2, 1), Self.first, on: Self.playground)),
-            .tabs(.startSession(tabID(2, 2), .relayed, on: Self.playground)),
+            .tabs(.rejoinSession(tabID(2, 1), Self.first, on: .machine(Self.playground))),
+            .tabs(.startSession(tabID(2, 2), .relayed, on: .machine(Self.playground))),
         ])
     }
 
@@ -622,7 +622,7 @@ struct WorkspacesRemotesTests {
         #expect(effects == [
             .tabs(.endSession(tabID(2, 1))),
             .tabs(.endSession(tabID(2, 2))),
-            .tabs(.endSessionNow(tabID(2, 2), Self.second, on: Self.playground)),
+            .tabs(.endSessionNow(tabID(2, 2), Self.second, on: .machine(Self.playground))),
         ])
         #expect(state.workspaces.map(\.id) == [1])
         #expect(state.selection == 1)
@@ -719,8 +719,8 @@ struct WorkspacesRemotesTests {
         let effects = workspacesReduce(state: &state, action: .appWillQuit)
 
         #expect(effects == [
-            .tabs(.endSessionNow(tabID(2, 1), Self.first, on: Self.playground)),
-            .tabs(.endSessionNow(tabID(2, 2), Self.second, on: Self.playground)),
+            .tabs(.endSessionNow(tabID(2, 1), Self.first, on: .machine(Self.playground))),
+            .tabs(.endSessionNow(tabID(2, 2), Self.second, on: .machine(Self.playground))),
         ])
     }
 

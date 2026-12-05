@@ -18,7 +18,7 @@ struct NewWorkspaceOnMenu: View {
         if let store, !store.machinesOffered.isEmpty {
             Menu("New Workspace On") {
                 NewWorkspaceOnItems(machines: store.machinesOffered) { machine in
-                    store.send(.addRemoteWorkspace(on: machine))
+                    store.send(.machine(.machine(machine), .newWorkspace))
                 }
             }
         }

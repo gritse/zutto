@@ -17,7 +17,9 @@ nonisolated extension Workspace {
     /// of its sessions. No directory and no Claude Code session is kept for its tabs,
     /// whatever they hold: either would be this Mac's, and not the tab's (#18, #20).
     func saved(withDirectories: Bool, withClaudeSessions: Bool = true) -> SavedWorkspace {
-        let isOnThisMac = machine == nil
+        // What a tab on another machine cannot have yet (`WorkspaceHost`).
+        let keepsDirectories = machine == nil
+        let keepsClaudeSessions = machine == nil
 
         return SavedWorkspace(
             id: id,
@@ -30,8 +32,8 @@ nonisolated extension Workspace {
                 SavedTab(
                     number: tab.id.number,
                     name: tab.name,
-                    directory: withDirectories && isOnThisMac ? tab.directory : nil,
-                    claude: withClaudeSessions && isOnThisMac ? tab.claudeSession?.saved : nil,
+                    directory: withDirectories && keepsDirectories ? tab.directory : nil,
+                    claude: withClaudeSessions && keepsClaudeSessions ? tab.claudeSession?.saved : nil,
                     session: savedSession(of: tab)
                 )
             },
@@ -67,15 +69,19 @@ nonisolated extension Workspace {
         withClaudeSessions: Bool = true,
         behindRelay: Bool
     ) {
-        let isOnThisMac = saved.machine == nil
+        // What a tab on another machine cannot have yet, and what it always is
+        // (`WorkspaceHost`).
+        let keepsDirectories = saved.machine == nil
+        let keepsClaudeSessions = saved.machine == nil
+        let isAlwaysASession = saved.machine != nil
 
         let tabs = saved.tabs.map { tab in
             WorkspaceTab(
                 id: WorkspaceTab.ID(workspace: saved.id, number: tab.number),
                 name: tab.name,
-                directory: withDirectories && isOnThisMac ? tab.directory : nil,
-                claudeSession: withClaudeSessions && isOnThisMac ? tab.claude.map(ClaudeSession.init(saved:)) : nil,
-                relay: Self.relay(of: tab, behindRelay: behindRelay || !isOnThisMac, onMachine: saved.machine)
+                directory: withDirectories && keepsDirectories ? tab.directory : nil,
+                claudeSession: withClaudeSessions && keepsClaudeSessions ? tab.claude.map(ClaudeSession.init(saved:)) : nil,
+                relay: Self.relay(of: tab, behindRelay: behindRelay || isAlwaysASession, onMachine: saved.machine)
             )
         }
 

@@ -83,7 +83,7 @@ struct WorkspaceSidebar: View {
                     ToolbarNewWorkspaceButton(
                         machines: store.machinesOffered,
                         add: { store.send(.addWorkspace) },
-                        addOn: { store.send(.addRemoteWorkspace(on: $0)) }
+                        addOn: { store.send(.machine(.machine($0), .newWorkspace)) }
                     )
                 }
             }
@@ -94,7 +94,7 @@ struct WorkspaceSidebar: View {
                 machines: store.machinesOffered,
                 notice: store.remotesNotice,
                 add: { store.send(.addWorkspace) },
-                addOn: { store.send(.addRemoteWorkspace(on: $0)) }
+                addOn: { store.send(.machine(.machine($0), .newWorkspace)) }
             )
         }
     }

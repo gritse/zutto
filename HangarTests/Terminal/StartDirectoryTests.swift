@@ -10,14 +10,19 @@ import Testing
 /// Where a restored shell starts. The file system is replaced by closures, except in the
 /// last tests, which look at a temporary folder they create and remove.
 struct StartDirectoryTests {
+    /// How long a check may take in the tests where it answers at once: far longer
+    /// than a busy Mac takes to get to it. With the usual second, a test run that
+    /// keeps every core busy at its start has the limit decide first.
+    private static let patience = Duration.seconds(60)
+
     @Test func savedDirectoryThatIsStillThereIsUsed() async {
-        let directory = await StartDirectory.resolve("/saved", fallback: "/home") { _ in true }
+        let directory = await StartDirectory.resolve("/saved", fallback: "/home", limit: Self.patience) { _ in true }
 
         #expect(directory == "/saved")
     }
 
     @Test func savedDirectoryThatIsGoneFallsBack() async {
-        let directory = await StartDirectory.resolve("/saved", fallback: "/home") { _ in false }
+        let directory = await StartDirectory.resolve("/saved", fallback: "/home", limit: Self.patience) { _ in false }
 
         #expect(directory == "/home")
     }
@@ -41,7 +46,7 @@ struct StartDirectoryTests {
     }
 
     @Test func checkIsAskedAboutTheSavedDirectory() async {
-        let directory = await StartDirectory.resolve("/saved", fallback: "/home") { $0 == "/saved" }
+        let directory = await StartDirectory.resolve("/saved", fallback: "/home", limit: Self.patience) { $0 == "/saved" }
 
         #expect(directory == "/saved")
     }

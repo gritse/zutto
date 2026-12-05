@@ -129,6 +129,33 @@ struct RelayedShellLossTests {
         #expect(!SessionLoss.couldNotStart(.missingExecutable).leavesASessionNobodyCanSpeakTo)
     }
 
+    /// A terminal breaks a line that is too long wherever it ends, in the middle of
+    /// a word. What the tab says is broken between words, at the view's width.
+    @Test func whatTheTabSaysIsBrokenBetweenWordsAtTheViewsWidth() async throws {
+        let narrow = RelayedTerminalView(frame: CGRect(x: 0, y: 0, width: 420, height: 400))
+        let session = FakeRelaySession()
+        let shell = RelayedShell(terminal: narrow, session: session)
+        let loss = SessionLoss.couldNotStart(.hostNotReached(reason: "ssh: connect to host 192.0.2.1 port 22: Network is unreachable"))
+
+        narrow.config = Config()
+        session.isOnThisMac = false
+
+        let width = narrow.terminalSize.cols
+
+        try #require(width > 20 && width < 100)
+
+        session.lose(loss)
+
+        await waitUntil { shell.loss != nil }
+
+        let said = lines(of: narrow).filter { !$0.isEmpty }
+        let words = loss.message(onThisMac: false).split(separator: " ").map(String.init)
+
+        #expect(said == loss.message(onThisMac: false).wrapped(toWidth: width))
+        #expect(said.count > 1)
+        #expect(said.flatMap { $0.split(separator: " ").map(String.init) } == words)
+    }
+
     // MARK: What the tab's state is told
 
     /// The loss is reported once the view has said it, so that whoever follows the

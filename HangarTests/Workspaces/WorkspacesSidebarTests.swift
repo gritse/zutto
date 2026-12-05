@@ -115,11 +115,16 @@ struct WorkspacesSidebarTests {
 
         #expect(cellar.id == .machine("Cellar"))
         #expect(cellar.name == "Cellar")
+        #expect(cellar.status == .notListed)
         #expect(cellar.warning == "Cellar is not in remotes.json. Its workspaces wait until it is.")
         #expect(!cellar.takesNewWorkspaces)
-        #expect(state.sidebarSections[0].warning == nil)
-        #expect(state.sidebarSections[1].warning == nil)
-        #expect(state.sidebarSections[1].takesNewWorkspaces)
+        #expect(!cellar.offersConnecting)
+        #expect(state.sidebarSections.prefix(2).map(\.status) == [.ready, .ready])
+        #expect(state.sidebarSections.prefix(2).map(\.warning) == [nil, nil])
+        #expect(state.sidebarSections.prefix(2).map(\.takesNewWorkspaces) == [true, true])
+
+        // There is nothing to connect to or to log in to on this Mac.
+        #expect(state.sidebarSections.prefix(2).map(\.offersConnecting) == [false, true])
     }
 
     @Test func groupIsNamedAfterItsMachineAndHasItsIcon() {
@@ -156,7 +161,7 @@ struct WorkspacesSidebarTests {
 
         let effects = workspacesReduce(state: &state, action: .machine(.machine("Playground"), .newWorkspace))
 
-        #expect(effects == [.tabs(.startSession(tabID(2, 1), .relayed, on: Self.playground))])
+        #expect(effects == [.tabs(.startSession(tabID(2, 1), .relayed, on: .machine(Self.playground)))])
         #expect(state.workspaces.map(\.machine) == [nil, "Playground"])
         #expect(state.selection == 2)
     }
@@ -280,7 +285,7 @@ struct WorkspacesSidebarTests {
     func workspaceWhoseMachineIsNotListedSaysSoWhateverItsTabsAre(phase: TabRelayPhase) {
         let state = makeWindowWithARemoteTab(phase, listed: [Self.attic])
 
-        #expect(state.selectedWorkspaceNote == .notListed(machine: "Playground"))
+        #expect(state.selectedWorkspaceNote == .waiting(machine: "Playground", .notListed))
         #expect(state.selectedWorkspaceNote?.text == "Playground is not in remotes.json. Its sessions may still run there.")
     }
 

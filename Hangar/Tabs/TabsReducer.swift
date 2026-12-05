@@ -16,8 +16,7 @@ import Foundation
 ///
 /// - Parameters:
 ///   - config: The settings, which the reducer reads and never changes.
-///   - host: Where the workspace's tabs run, as the window knows it now. Without one,
-///     this Mac.
+///   - host: Where the workspace's tabs run, as the window knows it now.
 /// - Returns: The effects, and the tabs the person asked to close, when the action was
 ///   such a request. Those are for the window to close: it asks first when something
 ///   still runs in them.
@@ -25,7 +24,7 @@ import Foundation
 nonisolated func tabsReduce(
     workspace: inout Workspace,
     config: Config,
-    host: WorkspaceHost = .thisMac,
+    host: WorkspaceHost,
     action: TabsAction
 ) -> (effects: [TabsEffect], closeRequest: TabsCloseRequest?) {
     var closeRequest: TabsCloseRequest?
@@ -52,7 +51,7 @@ private nonisolated func reduce(
         // With inheriting off, or without a tab to inherit from, a new tab starts at
         // home. So does every tab on another machine: where the selected tab's
         // shell is there, this Mac cannot tell.
-        guard !host.isRemote, config.newTabsInheritDirectory, let selected = workspace.selectedTab else {
+        guard host.knowsTabDirectories, config.newTabsInheritDirectory, let selected = workspace.selectedTab else {
             return addTab(to: &workspace, directory: nil, behindRelay: config.usesRelay, on: host)
         }
 
@@ -104,7 +103,7 @@ private nonisolated func reduce(
         // The answer can come after Claude Code is gone from the tab, or after the
         // setting that keeps sessions was turned off. A tab on another machine is
         // never given one: whatever was found runs on this Mac, and is not the tab's.
-        guard !host.isRemote, config.restoresClaudeSessions, workspace.tabs[id: id]?.isRunningClaudeCode == true else {
+        guard host.tracksClaudeSessions, config.restoresClaudeSessions, workspace.tabs[id: id]?.isRunningClaudeCode == true else {
             return []
         }
 
@@ -114,7 +113,7 @@ private nonisolated func reduce(
 
     case .claudeSessionChecked(let id, let canResume):
         // Nothing is ever brought back in a tab on another machine.
-        guard !host.isRemote, config.restoresClaudeSessions, let tab = workspace.tabs[id: id] else {
+        guard host.tracksClaudeSessions, config.restoresClaudeSessions, let tab = workspace.tabs[id: id] else {
             return []
         }
 
@@ -271,14 +270,14 @@ private nonisolated func search(
 ///   - behindRelay: Whether the settings put a new tab's shell behind the relay. The
 ///     effect that starts the tab's session says which way its shell runs, as the tab
 ///     has it here.
-///   - host: Where the workspace's tabs run. Without one, this Mac.
+///   - host: Where the workspace's tabs run.
 nonisolated func addTab(
     to workspace: inout Workspace,
     directory: String?,
     behindRelay: Bool,
-    on host: WorkspaceHost = .thisMac
+    on host: WorkspaceHost
 ) -> [TabsEffect] {
-    guard host.isAvailable else {
+    guard let place = host.place else {
         return []
     }
 
@@ -286,14 +285,14 @@ nonisolated func addTab(
 
     let tab = WorkspaceTab(
         id: WorkspaceTab.ID(workspace: workspace.id, number: workspace.createdTabCount),
-        directory: host.isRemote ? nil : directory,
-        relay: behindRelay || host.isRemote ? TabRelay() : nil
+        directory: host.knowsTabDirectories ? directory : nil,
+        relay: behindRelay || host.tabsAreAlwaysSessions ? TabRelay() : nil
     )
 
     workspace.tabs.append(tab)
     workspace.selectedTab = tab.id
 
-    return [.startSession(tab.id, tab.shellKind, on: host.machine)]
+    return [.startSession(tab.id, tab.shellKind, on: place)]
 }
 
 /// Closes tabs without asking, and asks for their shells to end. The selection moves on
@@ -307,7 +306,7 @@ nonisolated func closeTabs(
     _ ids: [WorkspaceTab.ID],
     keeping kept: WorkspaceTab.ID?,
     in workspace: inout Workspace,
-    on host: WorkspaceHost = .thisMac
+    on host: WorkspaceHost
 ) -> [TabsEffect] {
     let effects = ids.flatMap { closeTab($0, in: &workspace, host: host) }
 
@@ -356,7 +355,7 @@ nonisolated func receiveTabs(
     _ tabs: [WorkspaceTab],
     in workspace: inout Workspace,
     config: Config,
-    host: WorkspaceHost = .thisMac
+    host: WorkspaceHost
 ) -> [TabsEffect] {
     var effects: [TabsEffect] = []
     var first: WorkspaceTab.ID?
@@ -370,7 +369,7 @@ nonisolated func receiveTabs(
         effects.append(.moveSession(tab.id, to: moved.id))
         first = first ?? moved.id
 
-        if !host.isRemote, config.restoresClaudeSessions, moved.isRunningClaudeCode {
+        if host.tracksClaudeSessions, config.restoresClaudeSessions, moved.isRunningClaudeCode {
             effects.append(.findClaudeSession(moved.id, known: moved.claudeSession))
         }
     }
@@ -405,20 +404,20 @@ private nonisolated func closeTab(_ id: WorkspaceTab.ID, in workspace: inout Wor
 ///
 /// No action does only this, so it is not private: the workspaces reducer ends the
 /// tabs of a workspace that closes with it.
-nonisolated func endSession(of tab: WorkspaceTab, on host: WorkspaceHost = .thisMac) -> [TabsEffect] {
+nonisolated func endSession(of tab: WorkspaceTab, on host: WorkspaceHost) -> [TabsEffect] {
     guard host.isRemote else {
         guard let session = tab.relay?.sessionOnlyItsProcessCanEnd else {
             return [.endSession(tab.id)]
         }
 
-        return [.endSession(tab.id), .endSessionNow(tab.id, session)]
+        return [.endSession(tab.id), .endSessionNow(tab.id, session, on: .thisMac)]
     }
 
     guard let machine = host.machine, let session = tab.relay?.sessionOnlyItsMachineCanEnd else {
         return [.endSession(tab.id)]
     }
 
-    return [.endSession(tab.id), .endSessionNow(tab.id, session, on: machine)]
+    return [.endSession(tab.id), .endSessionNow(tab.id, session, on: .machine(machine))]
 }
 
 /// A shell that ends sooner than this after it started did not end because the person
@@ -460,7 +459,7 @@ private nonisolated func apply(
     case .commandEntered(let directory):
         // A shell that cannot tell where it is leaves the tab the directory it had.
         // A tab on another machine has none: a path here says nothing about there.
-        if let directory, !host.isRemote {
+        if let directory, host.knowsTabDirectories {
             workspace.tabs[index].directory = directory
         }
 
@@ -536,8 +535,8 @@ private nonisolated func apply(
         // Only a session that is known to be gone is replaced: on another machine
         // that is one whose machine answered, and has no such session. And only
         // where a new one can be started.
-        if workspace.tabs[index].relay?.phase == .rejoining, loss.saysTheSessionIsGone, host.isAvailable {
-            return replaceSessionThatIsGone(ofTabAt: index, in: &workspace, config: config, host: host)
+        if workspace.tabs[index].relay?.phase == .rejoining, loss.saysTheSessionIsGone, let place = host.place {
+            return replaceSessionThatIsGone(ofTabAt: index, in: &workspace, config: config, host: host, on: place)
         }
 
         return loseSession(ofTabAt: index, in: &workspace, to: loss)
@@ -603,22 +602,26 @@ private nonisolated func replaceSessionThatIsGone(
     ofTabAt index: Int,
     in workspace: inout Workspace,
     config: Config,
-    host: WorkspaceHost
+    host: WorkspaceHost,
+    on place: SessionPlace
 ) -> [TabsEffect] {
     let id = workspace.tabs[index].id
 
-    workspace.tabs[index].relay = config.usesRelay || host.isRemote ? TabRelay() : nil
+    workspace.tabs[index].relay = config.usesRelay || host.tabsAreAlwaysSessions ? TabRelay() : nil
     workspace.tabs[index].title = nil
     workspace.tabs[index].status = nil
     workspace.tabs[index].outcomeWasSeen = false
 
-    if host.isRemote {
+    if !host.tracksClaudeSessions {
         workspace.tabs[index].claudeSession = nil
+    }
+
+    if !host.knowsTabDirectories {
         workspace.tabs[index].directory = nil
     }
 
     let tab = workspace.tabs[index]
-    var effects: [TabsEffect] = [.endSession(id), .startSession(id, tab.shellKind, on: host.machine)]
+    var effects: [TabsEffect] = [.endSession(id), .startSession(id, tab.shellKind, on: place)]
 
     if let session = tab.claudeSession {
         effects.append(.checkClaudeSession(id, session))
@@ -661,7 +664,7 @@ nonisolated func reconnect(tab id: WorkspaceTab.ID, in workspace: inout Workspac
 
     let effects = park(tabAt: index, in: &workspace)
 
-    return effects + [.rejoinSession(id, session, on: machine)]
+    return effects + [.rejoinSession(id, session, on: .machine(machine))]
 }
 
 /// Gives a tab on another machine a new session there in place of whatever it had,
@@ -675,7 +678,7 @@ private nonisolated func startAnew(tabAt index: Int, in workspace: inout Workspa
     workspace.tabs[index].status = nil
     workspace.tabs[index].outcomeWasSeen = false
 
-    return effects + [.letGoOfSession(id), .startSession(id, .relayed, on: machine)]
+    return effects + [.letGoOfSession(id), .startSession(id, .relayed, on: .machine(machine))]
 }
 
 /// Puts a tab on the relay back to where a tab is that comes back from the last
@@ -771,7 +774,7 @@ private nonisolated func followClaudeSession(
 
     // On another machine nothing is asked: Claude Code is listed on this Mac, and
     // what runs there is not on its list (#20).
-    guard !host.isRemote, config.restoresClaudeSessions, tab.isRunningClaudeCode else {
+    guard host.tracksClaudeSessions, config.restoresClaudeSessions, tab.isRunningClaudeCode else {
         workspace.tabs[index].claudeSession = nil
 
         return []

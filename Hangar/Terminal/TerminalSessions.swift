@@ -42,13 +42,13 @@ final class TerminalSessions: TerminalSessionManaging {
         self.remote = remote
     }
 
-    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?, on machine: RemoteMachine?) {
+    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?, on place: SessionPlace) {
         guard sessions[tab] == nil else {
             return
         }
 
         // A tab on another machine has nothing else to run in than a session there.
-        guard shell == .relayed || machine != nil else {
+        guard shell == .relayed || place != .thisMac else {
             let session = TerminalSession(tab: tab, config: config)
 
             keep(session, for: tab)
@@ -62,7 +62,7 @@ final class TerminalSessions: TerminalSessionManaging {
 
         logger.notice("The shell of \(name, privacy: .public) runs in a session of its own")
 
-        let launched = machine.map { remote.launch(for: tab, on: $0) } ?? launcher.launch(for: tab)
+        let launched = launch(for: tab, on: place)
         let session = TerminalSession(tab: tab, config: config, session: launched.session)
 
         keep(session, for: tab)
@@ -75,13 +75,12 @@ final class TerminalSessions: TerminalSessionManaging {
         session.start(in: directory)
     }
 
-    func rejoin(_ tab: WorkspaceTab.ID, session id: SessionID, config: Config, on machine: RemoteMachine?) {
+    func rejoin(_ tab: WorkspaceTab.ID, session id: SessionID, config: Config, on place: SessionPlace) {
         guard sessions[tab] == nil else {
             return
         }
 
-        let found = machine.map { remote.rejoin(id, for: tab, on: $0) } ?? launcher.rejoin(id, for: tab)
-        let session = TerminalSession(tab: tab, config: config, rejoining: found)
+        let session = TerminalSession(tab: tab, config: config, rejoining: rejoin(id, for: tab, on: place))
 
         keep(session, for: tab)
 
@@ -103,14 +102,27 @@ final class TerminalSessions: TerminalSessionManaging {
         sessions.removeValue(forKey: tab)?.end()
     }
 
-    func endNow(_ tab: WorkspaceTab.ID, session: SessionID, on machine: RemoteMachine?) {
-        guard let machine else {
-            launcher.end(session)
-
-            return
+    func endNow(_ tab: WorkspaceTab.ID, session: SessionID, on place: SessionPlace) {
+        switch place {
+        case .thisMac: launcher.end(session)
+        case .machine(let machine): remote.end(session, on: machine)
         }
+    }
 
-        remote.end(session, on: machine)
+    /// Has the launcher of the place start a session for the tab.
+    private func launch(for tab: WorkspaceTab.ID, on place: SessionPlace) -> LaunchedSession {
+        switch place {
+        case .thisMac: launcher.launch(for: tab)
+        case .machine(let machine): remote.launch(for: tab, on: machine)
+        }
+    }
+
+    /// Has the launcher of the place find a session a tab ran in before.
+    private func rejoin(_ session: SessionID, for tab: WorkspaceTab.ID, on place: SessionPlace) -> any ShellRelaying {
+        switch place {
+        case .thisMac: launcher.rejoin(session, for: tab)
+        case .machine(let machine): remote.rejoin(session, for: tab, on: machine)
+        }
     }
 
     func letGo(_ tab: WorkspaceTab.ID) {

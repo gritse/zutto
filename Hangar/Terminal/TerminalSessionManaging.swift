@@ -16,16 +16,16 @@ protocol TerminalSessionManaging: AnyObject {
     ///   - directory: Where the shell starts. `nil`, or a directory that is gone, means
     ///     the home directory. A shell on another machine starts in the home folder
     ///     there, whatever this says.
-    ///   - machine: The machine the tab's session runs on, or `nil` for this Mac. A
-    ///     tab on another machine is always behind the relay.
-    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?, on machine: RemoteMachine?)
+    ///   - place: Where the tab's session runs. A tab on another machine is always
+    ///     behind the relay.
+    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?, on place: SessionPlace)
 
     /// Connects the tab to a session it ran in before, which may still be there. The
     /// tab reports `attached` once the session has painted a view for it, or
     /// `sessionLost` when the session is gone or cannot be spoken to.
     ///
-    /// - Parameter machine: The machine the session is on, or `nil` for this Mac.
-    func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config, on machine: RemoteMachine?)
+    /// - Parameter place: Where the session is.
+    func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config, on place: SessionPlace)
 
     /// Ends the tab's shell and releases its terminal.
     func end(_ tab: WorkspaceTab.ID)
@@ -35,10 +35,9 @@ protocol TerminalSessionManaging: AnyObject {
     /// leaves for good. Which sessions those are is the reducer's to say. The tab's
     /// terminal is not touched by this.
     ///
-    /// - Parameter machine: The machine the session is on, or `nil` for this Mac. A
-    ///   machine is asked to end the session, and nobody waits for its answer: one
-    ///   that is not reached keeps it.
-    func endNow(_ tab: WorkspaceTab.ID, session: SessionID, on machine: RemoteMachine?)
+    /// - Parameter place: Where the session is. A machine is asked to end the
+    ///   session, and nobody waits for its answer: one that is not reached keeps it.
+    func endNow(_ tab: WorkspaceTab.ID, session: SessionID, on place: SessionPlace)
 
     /// Lets go of the tab's session without ending its shell, and releases the
     /// tab's terminal: the tab stays, and is connected again later, or started anew.
@@ -112,21 +111,4 @@ protocol TerminalSessionManaging: AnyObject {
     /// The view showing the tab's terminal, while its session is running. `nil` also
     /// while a tab behind the relay is detached.
     func terminal(for tab: WorkspaceTab.ID) -> (any TabTerminal)?
-}
-
-extension TerminalSessionManaging {
-    /// Starts a shell for a tab on this Mac.
-    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?) {
-        start(tab, shell: shell, config: config, directory: directory, on: nil)
-    }
-
-    /// Connects a tab to a session it ran in before on this Mac.
-    func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config) {
-        rejoin(tab, session: session, config: config, on: nil)
-    }
-
-    /// Ends a session on this Mac by its process.
-    func endNow(_ tab: WorkspaceTab.ID, session: SessionID) {
-        endNow(tab, session: session, on: nil)
-    }
 }

@@ -36,7 +36,7 @@ struct MachineHeader: View {
                     send(.newWorkspace)
                 }
 
-                if section.id != .thisMac {
+                if section.offersConnecting {
                     Button("Reconnect") {
                         send(.reconnect)
                     }
@@ -68,7 +68,7 @@ struct MachineHeader: View {
             Text("Workspace 3")
         } header: {
             MachineHeader(
-                section: SidebarSection(id: .machine("Attic"), warning: "Attic is not in remotes.json. Its workspaces wait until it is."),
+                section: SidebarSection(id: .machine("Attic"), status: .notListed),
                 send: { _ in }
             )
         }

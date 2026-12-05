@@ -29,10 +29,14 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
     /// without any has its header all the same.
     var workspaces: [Workspace] = []
 
-    /// What is wrong with the section's machine, in words, or `nil` when nothing is:
-    /// the list does not have it, so its workspaces wait. Nothing can be started
-    /// under a header that says this.
-    var warning: String?
+    /// How the section's machine stands with the list of machines.
+    var status = MachineStatus.ready
+
+    /// What is wrong with the section's machine, in words for its header, or `nil`
+    /// when nothing is.
+    var warning: String? {
+        status.problem(of: name).map { String(localized: "\($0) Its workspaces wait until it is.") }
+    }
 
     /// What the header says: "This Mac", or the machine's name as the person wrote it.
     var name: String {
@@ -47,6 +51,12 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
     /// Whether a workspace can be made in the section: it is this Mac's, or of a
     /// machine that is listed and in use.
     var takesNewWorkspaces: Bool {
-        warning == nil
+        status.takesNewWork
+    }
+
+    /// Whether the section's machine is one whose tabs can be tried again and that
+    /// can be logged in to: a machine that is not this Mac, listed and in use.
+    var offersConnecting: Bool {
+        id != .thisMac && status.takesNewWork
     }
 }

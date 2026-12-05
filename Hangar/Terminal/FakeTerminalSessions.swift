@@ -8,10 +8,10 @@
 final class FakeTerminalSessions: TerminalSessionManaging {
     /// One thing the fake was asked to do.
     enum Call: Equatable {
-        case start(WorkspaceTab.ID, shell: TabShellKind, directory: String?, on: RemoteMachine? = nil)
-        case rejoin(WorkspaceTab.ID, session: SessionID, on: RemoteMachine? = nil)
+        case start(WorkspaceTab.ID, shell: TabShellKind, directory: String?, on: SessionPlace)
+        case rejoin(WorkspaceTab.ID, session: SessionID, on: SessionPlace)
         case end(WorkspaceTab.ID)
-        case endNow(WorkspaceTab.ID, session: SessionID, on: RemoteMachine? = nil)
+        case endNow(WorkspaceTab.ID, session: SessionID, on: SessionPlace)
         case letGo(WorkspaceTab.ID)
         case move(WorkspaceTab.ID, to: WorkspaceTab.ID)
         case reattach(WorkspaceTab.ID)
@@ -48,20 +48,20 @@ final class FakeTerminalSessions: TerminalSessionManaging {
     /// has no selection.
     var selections: [WorkspaceTab.ID: String] = [:]
 
-    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?, on machine: RemoteMachine?) {
-        calls.append(.start(tab, shell: shell, directory: directory, on: machine))
+    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?, on place: SessionPlace) {
+        calls.append(.start(tab, shell: shell, directory: directory, on: place))
     }
 
-    func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config, on machine: RemoteMachine?) {
-        calls.append(.rejoin(tab, session: session, on: machine))
+    func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config, on place: SessionPlace) {
+        calls.append(.rejoin(tab, session: session, on: place))
     }
 
     func end(_ tab: WorkspaceTab.ID) {
         calls.append(.end(tab))
     }
 
-    func endNow(_ tab: WorkspaceTab.ID, session: SessionID, on machine: RemoteMachine?) {
-        calls.append(.endNow(tab, session: session, on: machine))
+    func endNow(_ tab: WorkspaceTab.ID, session: SessionID, on place: SessionPlace) {
+        calls.append(.endNow(tab, session: session, on: place))
     }
 
     func letGo(_ tab: WorkspaceTab.ID) {

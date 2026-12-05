@@ -253,7 +253,7 @@ struct TerminalSessionsTests {
         let reported = Reported()
 
         report(into: reported)
-        sessions.start(tab, shell: kind, config: Config(), directory: "/Users/me", on: Self.playground)
+        sessions.start(tab, shell: kind, config: Config(), directory: "/Users/me", on: .machine(Self.playground))
 
         let session = try #require(remote.sessions[tab])
         let id = try #require(remote.started[tab])
@@ -273,7 +273,7 @@ struct TerminalSessionsTests {
     }
 
     @Test func tabOnAnotherMachineFindsItsSessionThere() throws {
-        sessions.rejoin(tab, session: Self.saved, config: Config(), on: Self.playground)
+        sessions.rejoin(tab, session: Self.saved, config: Config(), on: .machine(Self.playground))
 
         #expect(remote.calls == [.rejoin(Self.saved, tab, on: Self.playground)])
         #expect(launcher.calls.isEmpty)
@@ -281,7 +281,7 @@ struct TerminalSessionsTests {
     }
 
     @Test func sessionOnAnotherMachineIsEndedThere() {
-        sessions.endNow(tab, session: Self.saved, on: Self.playground)
+        sessions.endNow(tab, session: Self.saved, on: .machine(Self.playground))
 
         #expect(remote.calls == [.end(Self.saved, on: Self.playground)])
         #expect(launcher.calls.isEmpty)
@@ -294,7 +294,7 @@ struct TerminalSessionsTests {
 
         remote.unreached = [Self.playground.id]
         report(into: reported)
-        sessions.start(tab, shell: .relayed, config: Config(), directory: nil, on: Self.playground)
+        sessions.start(tab, shell: .relayed, config: Config(), directory: nil, on: .machine(Self.playground))
 
         let loss = SessionLoss.couldNotStart(FakeRemoteSessionLauncher.notReached)
 
@@ -309,7 +309,7 @@ struct TerminalSessionsTests {
     /// told that the window lets go, and nothing ends. The tab has no terminal
     /// until it is connected again.
     @Test func lettingGoOfATabsSessionClosesItsConnectionAndEndsNothing() throws {
-        sessions.start(tab, shell: .relayed, config: Config(), directory: nil, on: Self.playground)
+        sessions.start(tab, shell: .relayed, config: Config(), directory: nil, on: .machine(Self.playground))
 
         let session = try #require(remote.sessions[tab])
 
@@ -321,7 +321,7 @@ struct TerminalSessionsTests {
         #expect(remote.calls == [.launch(tab, on: Self.playground)])
 
         // The tab can be connected again under the same id.
-        sessions.rejoin(tab, session: Self.saved, config: Config(), on: Self.playground)
+        sessions.rejoin(tab, session: Self.saved, config: Config(), on: .machine(Self.playground))
 
         #expect(remote.calls == [.launch(tab, on: Self.playground), .rejoin(Self.saved, tab, on: Self.playground)])
     }

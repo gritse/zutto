@@ -42,9 +42,7 @@ nonisolated extension WorkspacesState {
                 continue
             }
 
-            let warning = String(localized: "\(name) is not in remotes.json. Its workspaces wait until it is.")
-
-            sections.append(SidebarSection(id: .machine(name), workspaces: shown.filter { $0.machine == name }, warning: warning))
+            sections.append(SidebarSection(id: .machine(name), workspaces: shown.filter { $0.machine == name }, status: .notListed))
         }
 
         return sections
@@ -77,7 +75,7 @@ nonisolated extension WorkspacesState {
             return nil
 
         case .unavailable(let name, _):
-            return .notListed(machine: name)
+            return .waiting(machine: name, .notListed)
 
         case .machine(let machine):
             let selected = workspace.tabs.first { $0.id == workspace.selectedTab }

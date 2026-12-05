@@ -246,14 +246,14 @@ final class WorkspacesStore {
 
     private func execute(_ effect: WorkspacesEffect) {
         switch effect {
-        case .tabs(.startSession(let tab, let shell, let machine)):
-            sessions.start(tab, shell: shell, config: state.config, directory: state.directory(of: tab), on: machine)
+        case .tabs(.startSession(let tab, let shell, let place)):
+            sessions.start(tab, shell: shell, config: state.config, directory: state.directory(of: tab), on: place)
 
-        case .tabs(.rejoinSession(let tab, let session, let machine)):
-            sessions.rejoin(tab, session: session, config: state.config, on: machine)
+        case .tabs(.rejoinSession(let tab, let session, let place)):
+            sessions.rejoin(tab, session: session, config: state.config, on: place)
 
-        case .tabs(.endSessionNow(let tab, let session, let machine)):
-            sessions.endNow(tab, session: session, on: machine)
+        case .tabs(.endSessionNow(let tab, let session, let place)):
+            sessions.endNow(tab, session: session, on: place)
 
         case .tabs(.letGoOfSession(let tab)):
             sessions.letGo(tab)

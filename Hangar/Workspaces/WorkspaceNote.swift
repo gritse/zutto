@@ -12,16 +12,20 @@ nonisolated enum WorkspaceNote: Equatable, Sendable {
     /// The selected tab is connecting to its session on the machine of this name.
     case connecting(machine: String)
 
-    /// The list has no machine of this name, so nothing is connected.
-    case notListed(machine: String)
+    /// Nothing is connected on the machine of this name, for what its status says.
+    case waiting(machine: String, MachineStatus)
 
     var text: String {
         switch self {
         case .connecting(let machine):
-            String(localized: "Connecting to \(machine)…")
+            return String(localized: "Connecting to \(machine)…")
 
-        case .notListed(let machine):
-            String(localized: "\(machine) is not in remotes.json. Its sessions may still run there.")
+        case .waiting(let machine, let status):
+            guard let problem = status.problem(of: machine) else {
+                return String(localized: "Connecting to \(machine)…")
+            }
+
+            return String(localized: "\(problem) Its sessions may still run there.")
         }
     }
 }

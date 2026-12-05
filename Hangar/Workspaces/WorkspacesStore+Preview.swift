@@ -32,7 +32,7 @@ extension WorkspacesStore {
         store.send(.windowAppeared)
 
         if let machine = machines.first(where: \.isEnabled) {
-            store.send(.addRemoteWorkspace(on: machine.id))
+            store.send(.machine(.machine(machine.id), .newWorkspace))
         }
 
         return store

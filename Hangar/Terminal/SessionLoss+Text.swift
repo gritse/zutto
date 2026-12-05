@@ -12,7 +12,11 @@ import Foundation
 
 extension SessionLoss {
     /// What the tab says in its terminal.
-    var message: String {
+    ///
+    /// - Parameter onThisMac: Whether the tab's session is on this Mac. What the
+    ///   person can do about a loss differs: only a tab on another machine can be
+    ///   tried again, with a command the menu has for it alone.
+    func message(onThisMac: Bool) -> String {
         switch self {
         case .couldNotStart(let error) where error.isAboutAnotherMachine:
             String(localized: "This tab's session could not be started: \(Self.reason(of: error)) Choose Reconnect Tab to try again.")
@@ -25,6 +29,9 @@ extension SessionLoss {
 
         case .connectionLost:
             String(localized: "The connection to this tab's machine was lost. Its session keeps running there. Choose Reconnect Tab to connect again.")
+
+        case .noAnswer where onThisMac:
+            String(localized: "This tab's session does not answer. Closing the tab ends it.")
 
         case .noAnswer:
             String(localized: "This tab's session does not answer. It is left running. Choose Reconnect Tab to try again.")

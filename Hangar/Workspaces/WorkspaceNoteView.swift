@@ -28,6 +28,6 @@ struct WorkspaceNoteView: View {
 }
 
 #Preview("Not listed") {
-    WorkspaceNoteView(note: .notListed(machine: "Playground"), config: Config(values: ["background": ["#1f1f24"], "foreground": ["#dddddd"]]))
+    WorkspaceNoteView(note: .waiting(machine: "Playground", .notListed), config: Config(values: ["background": ["#1f1f24"], "foreground": ["#dddddd"]]))
         .frame(width: 500, height: 300)
 }

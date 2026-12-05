@@ -92,8 +92,8 @@ struct WorkspacesRemoteStoreTests {
 
         #expect(sessions.calls == [
             .start(tabID(1, 1), shell: .direct, directory: nil),
-            .rejoin(tabID(2, 1), session: Self.first, on: Self.playground),
-            .rejoin(tabID(2, 2), session: Self.second, on: Self.playground),
+            .rejoin(tabID(2, 1), session: Self.first, on: .machine(Self.playground)),
+            .rejoin(tabID(2, 2), session: Self.second, on: .machine(Self.playground)),
         ])
         #expect(store.state.selection == 2)
         #expect(store.state.host(ofWorkspace: 2) == .machine(Self.playground))
@@ -127,8 +127,8 @@ struct WorkspacesRemoteStoreTests {
         store.send(.config(.reloadRequested))
 
         #expect(calls(since: before).filter { $0 != .apply(Config()) } == [
-            .rejoin(tabID(2, 1), session: Self.first, on: Self.playground),
-            .rejoin(tabID(2, 2), session: Self.second, on: Self.playground),
+            .rejoin(tabID(2, 1), session: Self.first, on: .machine(Self.playground)),
+            .rejoin(tabID(2, 2), session: Self.second, on: .machine(Self.playground)),
         ])
     }
 
@@ -139,9 +139,9 @@ struct WorkspacesRemoteStoreTests {
 
         let before = sessions.calls.count
 
-        store.send(.addRemoteWorkspace(on: "Playground"))
+        store.send(.machine(.machine("Playground"), .newWorkspace))
 
-        #expect(calls(since: before) == [.start(tabID(2, 1), shell: .relayed, directory: nil, on: Self.playground)])
+        #expect(calls(since: before) == [.start(tabID(2, 1), shell: .relayed, directory: nil, on: .machine(Self.playground))])
         #expect(store.state.workspaces.map(\.machine) == [nil, "Playground"])
     }
 
@@ -149,7 +149,7 @@ struct WorkspacesRemoteStoreTests {
 
     private func openAWorkspaceOnThePlayground() -> Int {
         store.send(.windowAppeared)
-        store.send(.addRemoteWorkspace(on: "Playground"))
+        store.send(.machine(.machine("Playground"), .newWorkspace))
         sessions.onEvent(tabID(2, 1), .sessionStarted(Self.first))
 
         return sessions.calls.count
@@ -184,7 +184,7 @@ struct WorkspacesRemoteStoreTests {
         remotes.list = RemoteMachineList(machines: [Self.playground])
         store.send(.config(.reloadRequested))
 
-        #expect(calls(since: later).filter { $0 != .apply(Config()) } == [.rejoin(tabID(2, 1), session: Self.first, on: Self.playground)])
+        #expect(calls(since: later).filter { $0 != .apply(Config()) } == [.rejoin(tabID(2, 1), session: Self.first, on: .machine(Self.playground))])
         #expect(connections.calls == [.disconnect(Self.playground)])
         #expect(store.state.shownWorkspaces.map(\.id) == [1, 2])
     }
@@ -200,7 +200,7 @@ struct WorkspacesRemoteStoreTests {
 
         #expect(calls(since: before).filter { $0 != .apply(Config()) } == [
             .letGo(tabID(2, 1)),
-            .rejoin(tabID(2, 1), session: Self.first, on: moved),
+            .rejoin(tabID(2, 1), session: Self.first, on: .machine(moved)),
         ])
 
         // The connection to where the machine was, and not the one to where it is.
@@ -231,7 +231,7 @@ struct WorkspacesRemoteStoreTests {
 
         store.send(.tabs(.tab(tabID(2, 1), .closeRequested), in: 2))
 
-        #expect(calls(since: before) == [.end(tabID(2, 1)), .endNow(tabID(2, 1), session: Self.first, on: Self.playground)])
+        #expect(calls(since: before) == [.end(tabID(2, 1)), .endNow(tabID(2, 1), session: Self.first, on: .machine(Self.playground))])
         #expect(store.state.workspaces[1].tabs.map(\.id) == [tabID(2, 2)])
     }
 
@@ -255,7 +255,7 @@ struct WorkspacesRemoteStoreTests {
         sessions.onEvent(tabID(2, 1), .sessionLost(.connectionLost))
         store.send(.tabs(.tab(tabID(2, 1), .reconnect), in: 2))
 
-        #expect(calls(since: before) == [.letGo(tabID(2, 1)), .rejoin(tabID(2, 1), session: Self.first, on: Self.playground)])
+        #expect(calls(since: before) == [.letGo(tabID(2, 1)), .rejoin(tabID(2, 1), session: Self.first, on: .machine(Self.playground))])
         #expect(store.state.workspaces[1].tabs[0].relay?.phase == .rejoining)
     }
 
@@ -291,7 +291,7 @@ struct WorkspacesRemoteStoreTests {
     /// A drag that ends in a machine's group moves a workspace among that machine's.
     @Test func movingAWorkspaceWithinItsMachinesGroupReordersIt() {
         _ = openAWorkspaceOnThePlayground()
-        store.send(.addRemoteWorkspace(on: "Playground"))
+        store.send(.machine(.machine("Playground"), .newWorkspace))
 
         store.send(.moveWorkspaces([3], before: 2, in: .machine("Playground")))
 
@@ -310,7 +310,7 @@ struct WorkspacesRemoteStoreTests {
         sessions.onEvent(tabID(2, 1), .sessionLost(.couldNotReach(.hostNotReached(reason: "ssh: no route to host"))))
         store.send(.machine(.machine("Playground"), .reconnect))
 
-        #expect(calls(since: before) == [.letGo(tabID(2, 1)), .rejoin(tabID(2, 1), session: Self.first, on: Self.playground)])
+        #expect(calls(since: before) == [.letGo(tabID(2, 1)), .rejoin(tabID(2, 1), session: Self.first, on: .machine(Self.playground))])
     }
 
     /// The machine's login line is entered in the shell of a new tab on this Mac,
@@ -334,7 +334,7 @@ struct WorkspacesRemoteStoreTests {
 
         #expect(!store.showsRemoteCommands)
 
-        store.send(.addRemoteWorkspace(on: "Playground"))
+        store.send(.machine(.machine("Playground"), .newWorkspace))
 
         #expect(store.showsRemoteCommands)
         #expect(!store.enabledCommands.contains(.reconnectTab))

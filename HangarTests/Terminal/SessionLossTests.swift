@@ -31,8 +31,8 @@ struct SessionLossTests {
         (.remoteFailed(command: "start", status: 71), "On the machine, hangar-session start ended with status 71."),
     ])
     func whyASessionOnAnotherMachineCouldNotBeStartedOrReachedIsSaid(error: SessionLaunchError, words: String) {
-        let notStarted = SessionLoss.couldNotStart(error).message
-        let notReached = SessionLoss.couldNotReach(error).message
+        let notStarted = SessionLoss.couldNotStart(error).message(onThisMac: false)
+        let notReached = SessionLoss.couldNotReach(error).message(onThisMac: false)
 
         #expect(notStarted.hasPrefix("This tab's session could not be started: "))
         #expect(notStarted.contains(words))
@@ -45,16 +45,34 @@ struct SessionLossTests {
 
     /// A failure on this Mac is not one that trying again helps with.
     @Test func sessionOnThisMacThatCouldNotBeStartedDoesNotOfferToTryAgain() {
-        #expect(!SessionLoss.couldNotStart(.timedOut).message.contains("Reconnect"))
+        #expect(!SessionLoss.couldNotStart(.timedOut).message(onThisMac: true).contains("Reconnect"))
         #expect(!SessionLaunchError.timedOut.isAboutAnotherMachine)
         #expect(SessionLaunchError.toolMissing.isAboutAnotherMachine)
     }
 
     @Test func wordsOfASessionThatIsOutOfReachSayThatItRunsOn() {
-        #expect(SessionLoss.connectionLost.message
+        #expect(SessionLoss.connectionLost.message(onThisMac: false)
             == "The connection to this tab's machine was lost. Its session keeps running there. Choose Reconnect Tab to connect again.")
-        #expect(SessionLoss.noAnswer.message
+        #expect(SessionLoss.noAnswer.message(onThisMac: false)
             == "This tab's session does not answer. It is left running. Choose Reconnect Tab to try again.")
+    }
+
+    /// A tab on this Mac cannot be tried again: the menu has that command for a tab
+    /// on another machine alone. What the person can do there is close the tab,
+    /// which ends the session.
+    @Test func sessionOnThisMacThatDoesNotAnswerIsNotOfferedACommandItDoesNotHave() {
+        #expect(SessionLoss.noAnswer.message(onThisMac: true) == "This tab's session does not answer. Closing the tab ends it.")
+        #expect(SessionLoss.noAnswer.leavesASessionNobodyCanSpeakTo)
+    }
+
+    /// Every other loss is worded the same wherever the session is.
+    @Test func otherLossesAreWordedTheSameOnEitherSide() {
+        let losses: [SessionLoss] = [
+            .sessionEnded, .unreachable, .protocolError, .replaced, .otherVersion, .connectionLost,
+            .couldNotStart(.missingExecutable), .couldNotStart(.toolMissing), .couldNotReach(.hostNotReached(reason: "x")),
+        ]
+
+        #expect(losses.map { $0.message(onThisMac: true) } == losses.map { $0.message(onThisMac: false) })
     }
 
     /// A session on another machine that is out of reach runs on there: closing its

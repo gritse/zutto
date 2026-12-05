@@ -45,7 +45,7 @@ struct TabsRemoteTests {
         #expect(config.newTabsInheritDirectory)
         #expect(!config.usesRelay)
 
-        expect(.newTab, on: &workspace, config: config, host: host, effects: [.startSession(tabID(2), .relayed, on: Self.playground)]) {
+        expect(.newTab, on: &workspace, config: config, host: host, effects: [.startSession(tabID(2), .relayed, on: .machine(Self.playground))]) {
             $0.tabs.append(WorkspaceTab(id: tabID(2), relay: TabRelay()))
             $0.selectedTab = tabID(2)
             $0.createdTabCount = 2
@@ -62,7 +62,7 @@ struct TabsRemoteTests {
             on: &workspace,
             config: config,
             host: host,
-            effects: [.startSession(tabID(2), .relayed, on: Self.playground)]
+            effects: [.startSession(tabID(2), .relayed, on: .machine(Self.playground))]
         ) {
             $0.tabs.append(WorkspaceTab(id: tabID(2), relay: TabRelay()))
             $0.selectedTab = tabID(2)
@@ -146,7 +146,7 @@ struct TabsRemoteTests {
             on: &workspace,
             config: config,
             host: host,
-            effects: [.endSession(tabID(1)), .startSession(tabID(1), .relayed, on: Self.playground)]
+            effects: [.endSession(tabID(1)), .startSession(tabID(1), .relayed, on: .machine(Self.playground))]
         ) {
             $0.tabs[0].relay = TabRelay()
             $0.tabs[0].claudeSession = nil
@@ -211,7 +211,7 @@ struct TabsRemoteTests {
             effects: [
                 .search(.clear, in: tabID(1)),
                 .letGoOfSession(tabID(1)),
-                .rejoinSession(tabID(1), Self.session, on: Self.playground),
+                .rejoinSession(tabID(1), Self.session, on: .machine(Self.playground)),
             ]
         ) {
             $0.tabs[0].relay = TabRelay(session: Self.session, phase: .rejoining, outcomeSeenBefore: .done, viewCount: 2)
@@ -236,7 +236,7 @@ struct TabsRemoteTests {
             on: &workspace,
             config: config,
             host: host,
-            effects: [.letGoOfSession(tabID(1)), .startSession(tabID(1), .relayed, on: Self.playground)]
+            effects: [.letGoOfSession(tabID(1)), .startSession(tabID(1), .relayed, on: .machine(Self.playground))]
         ) {
             $0.tabs[0].relay = TabRelay()
         }
@@ -310,7 +310,7 @@ struct TabsRemoteTests {
             [tabID(1)],
             on: &workspace,
             host: host,
-            effects: [.endSession(tabID(1)), .endSessionNow(tabID(1), Self.session, on: Self.playground)]
+            effects: [.endSession(tabID(1)), .endSessionNow(tabID(1), Self.session, on: .machine(Self.playground))]
         ) {
             $0.tabs = []
             $0.selectedTab = nil
