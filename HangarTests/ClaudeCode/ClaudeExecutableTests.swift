@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// Where `claude` is looked for. No file is touched: the test says which paths are programs.
 struct ClaudeExecutableTests {

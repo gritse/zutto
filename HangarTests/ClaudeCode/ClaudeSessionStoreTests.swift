@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 @testable import HangarRelayTestSupport
 
 /// How the store finds the Claude Code session of a tab and brings it back. It runs

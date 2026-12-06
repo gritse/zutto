@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// What a workspace derives from its own values.
 struct WorkspaceTests {

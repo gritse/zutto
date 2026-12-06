@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// The losses of a session on another machine as values: what each is worded as, which
 /// of them say that a session is gone, and which leave one that closing the tab has

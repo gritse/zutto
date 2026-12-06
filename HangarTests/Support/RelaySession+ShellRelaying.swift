@@ -3,7 +3,7 @@
 //  HangarTests
 //
 
-@testable import HangarKit
+@testable import Hangar
 @testable import HangarRelay
 
 // The session side can be called by the window as it is, without the session protocol

@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HangarKit
+@testable import Hangar
 @testable import HangarRelayTestSupport
 
 /// Whether the daemon's program is this app's is asked of the files, not of the

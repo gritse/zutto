@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// What the find bar of a tab does to the tab's search, and what it asks of the terminal.
 struct SearchReducerTests {

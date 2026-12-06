@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// How the tabs of a workspace hand a search action on to the search of one tab, and
 /// what they add to it.

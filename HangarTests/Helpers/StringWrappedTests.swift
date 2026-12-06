@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// A text broken into lines between its words, for a terminal, which breaks a line
 /// that is too long wherever it ends.

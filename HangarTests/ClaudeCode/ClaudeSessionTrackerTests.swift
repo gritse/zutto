@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 @testable import HangarRelayTestSupport
 
 /// What the tracker asks Claude Code and what it answers with, by itself. How its

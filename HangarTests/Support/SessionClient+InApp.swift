@@ -3,7 +3,7 @@
 //  HangarTests
 //
 
-@testable import HangarKit
+@testable import Hangar
 @testable import HangarRelay
 @testable import HangarRelayTestSupport
 

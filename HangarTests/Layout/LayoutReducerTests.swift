@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// Where the window is with its saved layout: when it is read, when a change is saved,
 /// and what is handed to the window to do to its workspaces.

@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// Which signal is the more urgent one, and which signal a reason for attention gives.
 struct TabSignalTests {

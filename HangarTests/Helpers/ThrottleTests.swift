@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// These tests pass the time in, so they wait for nothing.
 struct ThrottleTests {

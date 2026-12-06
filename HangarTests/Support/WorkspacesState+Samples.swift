@@ -3,7 +3,7 @@
 //  HangarTests
 //
 
-@testable import HangarKit
+@testable import Hangar
 
 // A ready-made window state for tests. The workspaces in it come from `Workspace.sample`,
 // which lives beside the model because previews use it too.

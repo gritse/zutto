@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 struct ProcessInfoTests {
     /// The tests run inside the app. If the app stopped recognising that, launching it for

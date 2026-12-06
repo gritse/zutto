@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// A tab that runs in a session, which outlives the app: what the tab keeps of it,
 /// how it finds the session again at the next launch, what it takes from it, what

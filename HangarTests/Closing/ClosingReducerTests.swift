@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// Closing the window and what is in it, and quitting: what is asked first, the one
 /// question that is open at a time, and what is handed back to the window to close.

@@ -6,7 +6,7 @@
 import Foundation
 import ServiceManagement
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// The launch agent that is a build's daemon, as far as a test may go: its label, the
 /// file that describes it inside the built app, and what the system's statuses and

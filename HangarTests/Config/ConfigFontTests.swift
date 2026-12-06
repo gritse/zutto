@@ -5,7 +5,7 @@
 
 import AppKit
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// The font the terminal is drawn in. The tests run inside the app, so the font that
 /// comes with it is there as it is for the person.

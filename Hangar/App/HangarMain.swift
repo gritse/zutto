@@ -17,11 +17,9 @@ import SwiftUI
 /// It is not `async`: the app's own loop has to be the one the main thread runs, and
 /// a main function that waits would run it inside a job of the main queue, in which
 /// nothing else that belongs to the main actor could run again.
-///
-/// The program itself is a stub that only calls this (`HangarProgram/main.swift`):
-/// its UUID is the same in every build, and the code's is not.
-public enum HangarMain {
-    public static func main() {
+@main
+enum HangarMain {
+    static func main() {
         guard let mode = ProgramMode(arguments: CommandLine.arguments) else {
             HangarApp.main()
 

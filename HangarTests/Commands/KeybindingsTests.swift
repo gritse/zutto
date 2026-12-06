@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// Which key each command is on: the defaults, and what `keybind` lines do to them.
 struct KeybindingsTests {

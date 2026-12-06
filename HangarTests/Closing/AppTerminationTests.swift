@@ -5,7 +5,7 @@
 
 import AppKit
 import Testing
-@testable import HangarKit
+@testable import Hangar
 @testable import HangarRelayTestSupport
 
 /// What the app is told when it asks whether it may quit. The window answers at once

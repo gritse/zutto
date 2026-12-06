@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 struct TabsReducerTests {
     /// The settings with nothing changed: new tabs inherit the selected tab's directory.

@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// Tabs dropped on another workspace's row in the sidebar move there, with their shells
 /// running.

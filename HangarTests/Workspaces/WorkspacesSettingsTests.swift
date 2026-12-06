@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// What the settings of the config do to the workspaces reducer: keeping the layout,
 /// restoring and inheriting directories, and reading the config again.

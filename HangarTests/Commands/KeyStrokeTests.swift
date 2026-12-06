@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// Reading the keys of a `keybind` line: the part before the `=`.
 struct KeyStrokeTests {

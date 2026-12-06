@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// Where a restored shell starts. The file system is replaced by closures, except in the
 /// last tests, which look at a temporary folder they create and remove.

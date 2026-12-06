@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// What a `theme` setting names, for one appearance and for both.
 struct ThemeSettingTests {

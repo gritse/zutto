@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// Reading the list of sessions that `claude agents --json` prints.
 struct ClaudeAgentsOutputTests {

@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// How the workspaces reducer brings a saved layout back, and when it asks to save one.
 struct WorkspacesLayoutTests {

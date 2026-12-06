@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HangarKit
+@testable import Hangar
 @testable import HangarRelay
 @testable import HangarRelayTestSupport
 
@@ -140,34 +140,6 @@ struct DaemonValuesTests {
 
         #expect(ProgramBuild(executable: program.path) != first)
         #expect(ProgramBuild(executable: folder.url.appending(path: "Hangar.old").path) == first)
-    }
-
-    /// The program only loads Hangar's code from the framework in the app: a build
-    /// whose framework was written again is another build, also when the program
-    /// stayed the same file.
-    @Test func buildOfTheProgramFollowsTheFrameworkWithTheCode() throws {
-        let folder = try TemporaryFolder()
-        let macOS = folder.url.appending(path: "MacOS")
-        let program = macOS.appending(path: "Hangar")
-        let library = macOS.appending(path: ProgramBuild.codeFromProgramFolder).standardizedFileURL
-
-        try FileManager.default.createDirectory(at: macOS, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: library.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("stub".utf8).write(to: program)
-
-        let alone = try #require(ProgramBuild(executable: program.path))
-
-        try Data("code".utf8).write(to: library)
-
-        let first = try #require(ProgramBuild(executable: program.path))
-
-        try FileManager.default.removeItem(at: library)
-        try Data("newer code".utf8).write(to: library)
-
-        let second = try #require(ProgramBuild(executable: program.path))
-
-        #expect(first != alone)
-        #expect(second != first)
     }
 
     @Test func buildOfAProgramThatIsNotThereIsNotRead() throws {

@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// Where the app keeps its files, with and without `HANGAR_HOME`. Nothing here touches a file.
 struct StorageLocationsTests {

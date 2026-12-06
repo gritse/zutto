@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 @testable import HangarRelayTestSupport
 
 /// How Claude Code is asked for its sessions, for the import. It runs against a fake,

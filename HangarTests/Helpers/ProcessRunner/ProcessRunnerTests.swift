@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// These tests run small programs that come with the system: `echo`, `printenv` and
 /// `sleep`. No shell is started.

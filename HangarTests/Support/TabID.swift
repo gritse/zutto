@@ -3,7 +3,7 @@
 //  HangarTests
 //
 
-@testable import HangarKit
+@testable import Hangar
 
 // Short ways to name a tab in a test.
 

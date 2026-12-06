@@ -5,7 +5,7 @@
 
 import AppKit
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// The guard that asks before a window closes. It stands in front of a delegate that is
 /// not Hangar's, and finds out through key-value observing when it was replaced. AppKit

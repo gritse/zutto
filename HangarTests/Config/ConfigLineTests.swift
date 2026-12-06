@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import HangarKit
+@testable import Hangar
 
 /// One line of a config file in Ghostty's `key = value` format.
 struct ConfigLineTests {
