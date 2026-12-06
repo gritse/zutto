@@ -284,7 +284,7 @@ struct DaemonSessionStarterTests {
         agent.status = .notRegistered
         agent.registerError = nil
         daemon.hellos = []
-        made.readiness.daemonWentMissing()
+        made.readiness.daemonWentMissing(isGone: true)
 
         agent.whenStarted = { [daemon] in
             daemon.hellos = [.success(Self.same)]
@@ -719,10 +719,10 @@ struct DaemonSessionStarterTests {
         #expect(said.standings == [.daemon, .unknown, .daemon, .unknown, .daemon])
     }
 
-    /// The daemon that answered ended a moment after the system started it, and
-    /// the system starts it again no sooner than its hold is over: until then it
-    /// is waited for, also far beyond the time a daemon has to answer, and nothing
-    /// is done to it. Having it started by hand would only make it later.
+    /// The daemon that answered ended, maybe a moment after the system started it,
+    /// and the system starts it again no sooner than its hold is over: until then
+    /// it is waited for, also far beyond the time a daemon has to answer, and
+    /// nothing is done to it. Having it started by hand would only make it later.
     @Test func daemonThatDiedYoungIsWaitedForThroughTheSystemsHoldAndNothingIsDoneToIt() async throws {
         let made = make(settle: Self.short, systemHold: .seconds(60))
 
@@ -745,6 +745,32 @@ struct DaemonSessionStarterTests {
         #expect(starts == [.start(socket: "/t/a"), .start(socket: "/t/a")])
         #expect(ourselves.started.isEmpty)
         #expect(said.standings == [.daemon, .unknown, .daemon])
+    }
+
+    /// A daemon that took the connection and did not answer is not gone: the
+    /// system starts nothing in its place, and the next session waits no hold for
+    /// it before it has the system start it again.
+    @Test func daemonThatDidNotAnswerAStartIsNotWaitedForThroughAHold() async throws {
+        let made = make(settle: Self.short, systemHold: .seconds(60))
+
+        agent.status = .enabled
+        daemon.hellos = [.success(Self.same)]
+        daemon.startResults = [.failure(.noAnswer)]
+
+        try await made.starter.start(socket: "/t/a")
+
+        // It would answer in time for a session that waited through a hold.
+        daemon.hellos = Array(repeating: .failure(.noAnswer), count: 30) + [.success(Self.same)]
+
+        agent.whenStarted = { [daemon] in
+            daemon.hellos = [.success(Self.same)]
+        }
+
+        try await made.starter.start(socket: "/t/b")
+
+        #expect(agent.calls == [.kickstart])
+        #expect(starts == [.start(socket: "/t/a"), .start(socket: "/t/b")])
+        #expect(ourselves.started == ["/t/a"])
     }
 
     /// Every remedy was tried earlier in the life of the app, and the daemon came

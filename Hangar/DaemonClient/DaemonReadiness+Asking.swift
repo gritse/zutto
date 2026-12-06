@@ -39,10 +39,6 @@ extension DaemonReadiness {
             return .none
         }
 
-        if let pid = hello.pid, daemonSeen?.pid != pid {
-            daemonSeen = (pid, .now)
-        }
-
         // A daemon whose program is elsewhere starts sessions from there, or none
         // when nothing is there any more: whatever build it says it is.
         guard let executable, let theirs = hello.executable, files.isSameFile(executable, theirs) else {

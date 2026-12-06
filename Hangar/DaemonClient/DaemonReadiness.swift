@@ -3,7 +3,6 @@
 //  Hangar
 //
 
-import Darwin
 import os
 
 /// Whether Hangar's daemon can be used, found out and kept: the one fact is who starts
@@ -57,10 +56,6 @@ final class DaemonReadiness {
 
     /// When the daemon was last asked to start again.
     var restartAskedAt: ContinuousClock.Instant?
-
-    /// The daemon's process that answered last, and when it first answered: that
-    /// is when the system started it, or later.
-    var daemonSeen: (pid: pid_t, at: ContinuousClock.Instant)?
 
     /// Until when the system holds back the daemon that was found gone, while that
     /// is still to be looked into.
@@ -118,11 +113,18 @@ final class DaemonReadiness {
     }
 
     /// The daemon did not take a session it was asked for: it is not ready any
-    /// more. Nothing is said about why: the next session finds that out, and waits
-    /// for it until the system's hold is over, which comes ten seconds after the
-    /// system last started it, as early as the daemon first answered.
-    func daemonWentMissing() {
-        heldBackUntil = (daemonSeen?.at ?? .now) + times.systemHold
+    /// more. Nothing is said about why: the next session finds that out.
+    ///
+    /// - Parameter isGone: Whether nothing took the connection: the daemon ended,
+    ///   and the system starts it again once its hold is over, ten seconds after it
+    ///   last started it. The next session waits for it until then, which is at the
+    ///   latest ten seconds from now: the system may have started another daemon
+    ///   meanwhile that the app never heard from.
+    func daemonWentMissing(isGone: Bool) {
+        if isGone {
+            heldBackUntil = .now + times.systemHold
+        }
+
         say(.unknown)
     }
 
