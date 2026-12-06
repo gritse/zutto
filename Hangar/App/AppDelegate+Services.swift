@@ -61,13 +61,6 @@ extension AppDelegate {
         return (SessionProcessLauncher(starter: starter, build: build), readiness)
     }
 
-    /// What has the system ask about the local network when a session is first
-    /// started. A launch that hosts the unit tests must raise no question of the
-    /// system's.
-    static func makeLocalNetworkPrompt() -> any LocalNetworkAsking {
-        ProcessInfo.processInfo.isRunningTests ? FakeLocalNetworkPrompt() : BonjourLocalNetworkPrompt()
-    }
-
     /// Where the layout is kept between launches. Unit tests launch this app as their
     /// host, and that launch must neither bring back nor overwrite the person's layout.
     static func makeLayoutStore(file: URL) -> any LayoutStoring {

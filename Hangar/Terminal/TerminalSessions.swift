@@ -31,25 +31,14 @@ final class TerminalSessions: TerminalSessionManaging {
     /// Starts the session of a tab on another machine, and finds it again.
     private let remote: any RemoteSessionLaunching
 
-    /// Has the system ask whether Hangar may reach the local network, the first
-    /// time a session is started: a program in a session, and `ssh` to a machine
-    /// there, reach it with Hangar's permission.
-    private let localNetwork: any LocalNetworkAsking
-
     /// - Parameters:
     ///   - launcher: What starts the session of a tab on the relay on this Mac.
     ///   - remote: What starts the session of a tab on another machine. Whoever
     ///     makes this says what: nothing here starts a session by default, on
     ///     this Mac or on a machine.
-    ///   - localNetwork: What has the system ask about the local network.
-    init(
-        launcher: any SessionLaunching,
-        remote: any RemoteSessionLaunching,
-        localNetwork: any LocalNetworkAsking
-    ) {
+    init(launcher: any SessionLaunching, remote: any RemoteSessionLaunching) {
         self.launcher = launcher
         self.remote = remote
-        self.localNetwork = localNetwork
     }
 
     /// Whether a tab's shell runs in a session, and not in the tab's own view: a
@@ -72,9 +61,6 @@ final class TerminalSessions: TerminalSessionManaging {
 
             return
         }
-
-        // Before the first session ever: the person is asked once, by the system.
-        localNetwork.askOnce()
 
         // Nothing on screen tells a tab on the relay from another, so the log does.
         let name = String(describing: tab)

@@ -30,8 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store = WorkspacesStore(
             sessions: TerminalSessions(
                 launcher: local.launcher,
-                remote: remote.launcher,
-                localNetwork: AppDelegate.makeLocalNetworkPrompt()
+                remote: remote.launcher
             ),
             configLoader: FileConfigLoader(
                 directory: locations.configDirectory,

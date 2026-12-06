@@ -19,13 +19,12 @@ import Testing
 struct TerminalSessionsTests {
     private let launcher = FakeSessionLauncher()
     private let remote = FakeRemoteSessionLauncher()
-    private let localNetwork = FakeLocalNetworkPrompt()
     private let sessions: TerminalSessions
 
     private let tab = tabID(1, 1)
 
     init() {
-        sessions = TerminalSessions(launcher: launcher, remote: remote, localNetwork: localNetwork)
+        sessions = TerminalSessions(launcher: launcher, remote: remote)
     }
 
     /// Everything a view shows, with no break between its lines: a line that is
@@ -358,30 +357,8 @@ struct TerminalSessionsTests {
         #expect(sessions.terminal(for: tab) == nil)
     }
 
-    // MARK: The local network
-
-    /// A program in a session reaches the local network with Hangar's permission:
-    /// the system is to ask the person when a session is started, on this Mac or
-    /// on a machine. Whether it has asked before is for what asks to know.
-    @Test func startingASessionHasTheSystemAskAboutTheLocalNetwork() {
-        sessions.start(tab, shell: .relayed, config: Config(), directory: nil)
-
-        #expect(localNetwork.asks == 1)
-
-        sessions.start(tabID(1, 2), shell: .relayed, config: Config(), directory: nil, on: .machine(Self.playground))
-
-        #expect(localNetwork.asks == 2)
-    }
-
-    @Test func findingASessionAgainAsksNothing() {
-        sessions.rejoin(tab, session: Self.saved, config: Config())
-        sessions.rejoin(tabID(1, 2), session: Self.saved, config: Config(), on: .machine(Self.playground))
-
-        #expect(localNetwork.asks == 0)
-    }
-
-    /// A tab whose view runs its shell has no session, and nothing is asked for
-    /// it: only that tab on this Mac is none.
+    /// A tab whose view runs its shell has no session: only that tab on this Mac is
+    /// none.
     @Test func onlyATabWhoseViewRunsItsShellOnThisMacHasNoSession() {
         #expect(!TerminalSessions.runsInASession(.direct, on: .thisMac))
         #expect(TerminalSessions.runsInASession(.relayed, on: .thisMac))
