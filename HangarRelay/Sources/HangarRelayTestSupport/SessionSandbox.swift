@@ -44,9 +44,9 @@ final class SessionSandbox {
     /// `hangar-session` target (the session side's tests, which run in no app).
     let tool: String
 
-    /// The processes to end afterwards, each with the program it has to be running
-    /// to be ended: a number can be another process's by then.
-    private var processes: [pid_t: String] = [:]
+    /// The processes to end afterwards, each with the programs one of which it has
+    /// to be running to be ended: a number can be another process's by then.
+    private var processes: [pid_t: Set<String>] = [:]
 
     /// The sockets to remove afterwards.
     var sockets: [String] = []
@@ -55,7 +55,14 @@ final class SessionSandbox {
     /// something in a way of its own lets go of it here.
     var afterwards: [() -> Void] = []
 
-    static let sessionProgram = "hangar-session"
+    /// The tool's name.
+    static let sessionProgram = SessionProgram.toolName
+
+    /// The names of the programs a session can be: the tool, and the app's own
+    /// program, which is a session when it is asked with `session`. What listens on
+    /// a socket of the tests' is ended when it runs one of these, and is never this
+    /// process, whose program in the app's tests has the app's name too.
+    static let sessionPrograms: Set = [sessionProgram, "Hangar"]
 
     private init() throws {
         if let named = ProcessInfo.processInfo.environment[Self.toolVariable], !named.isEmpty {
@@ -140,7 +147,7 @@ final class SessionSandbox {
 
         let pid = try #require(pid_t(printed.trimmingCharacters(in: .newlines)))
 
-        processes[pid] = Self.sessionProgram
+        processes[pid] = Self.sessionPrograms
 
         return Started(pid: pid, socket: socket)
     }
@@ -153,7 +160,7 @@ final class SessionSandbox {
         let descriptor = try SessionSocket.connect(to: socket)
 
         if let peer = SessionSocket.peer(of: descriptor) {
-            processes[peer.pid] = Self.sessionProgram
+            processes[peer.pid] = Self.sessionPrograms
         }
 
         return descriptor
@@ -168,7 +175,13 @@ final class SessionSandbox {
     ///
     /// - Parameter program: The name of the program that stands for the shell.
     func note(shell pid: pid_t, running program: String) {
-        processes[pid] = program
+        processes[pid] = [program]
+    }
+
+    /// Keeps a session's process to be ended afterwards, when the test started it
+    /// in a way of its own.
+    func note(session pid: pid_t) {
+        processes[pid] = Self.sessionPrograms
     }
 
     /// Whether a process is there.
@@ -193,7 +206,7 @@ final class SessionSandbox {
             }
 
             if let peer = SessionSocket.peer(of: descriptor) {
-                processes[peer.pid] = Self.sessionProgram
+                processes[peer.pid] = Self.sessionPrograms
             }
 
             close(descriptor)

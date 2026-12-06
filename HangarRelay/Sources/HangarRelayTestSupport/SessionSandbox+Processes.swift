@@ -18,15 +18,19 @@ extension SessionSandbox {
     /// may be the live session of a test process that runs beside this one.
     private static let leftBehindAfter: TimeInterval = 300
 
-    /// Kills the processes that are still there and run the program they were noted
-    /// with, and waits until they are gone.
-    static func kill(_ processes: [pid_t: String]) async {
-        for (pid, program) in processes where isRunning(pid, program: program) {
+    /// Kills the processes that are still there and run a program they were noted
+    /// with, and waits until they are gone. This process is never among them: a
+    /// test that listens on a socket of the sandbox's itself is what the socket
+    /// leads to.
+    static func kill(_ processes: [pid_t: Set<String>]) async {
+        let others = processes.filter { $0.key != getpid() }
+
+        for (pid, programs) in others where isRunning(pid, oneOf: programs) {
             SystemByHand.kill(pid, SIGKILL)
         }
 
         await waitUntil(timeout: endTimeout) {
-            !processes.keys.contains(where: isAlive)
+            !others.keys.contains(where: isAlive)
         }
     }
 
@@ -35,7 +39,7 @@ extension SessionSandbox {
     /// session behind it killed, and the file removed.
     static let sweptOnce = Task { @MainActor in
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
-        var left: [pid_t: String] = [:]
+        var left: [pid_t: Set<String>] = [:]
 
         for name in names {
             let socket = folder + "/" + name
@@ -46,7 +50,7 @@ extension SessionSandbox {
 
             if let descriptor = try? SessionSocket.connect(to: socket) {
                 if let peer = SessionSocket.peer(of: descriptor) {
-                    left[peer.pid] = sessionProgram
+                    left[peer.pid] = sessionPrograms
                 }
 
                 close(descriptor)
@@ -71,13 +75,18 @@ extension SessionSandbox {
         SystemByHand.isAlive(pid)
     }
 
-    /// Whether the process of this id is there and runs the program of this name.
-    nonisolated static func isRunning(_ pid: pid_t, program: String) -> Bool {
+    /// Whether the process of this id is there and runs a program of one of these
+    /// names.
+    nonisolated static func isRunning(_ pid: pid_t, oneOf programs: Set<String>) -> Bool {
         guard isAlive(pid), let path = SystemByHand.executablePath(of: pid) else {
             return false
         }
 
-        return path.split(separator: "/").last.map(String.init) == program
+        guard let name = path.split(separator: "/").last else {
+            return false
+        }
+
+        return programs.contains(String(name))
     }
 
     /// The process's parent, or `nil` when the process is gone.

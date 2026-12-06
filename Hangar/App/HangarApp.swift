@@ -1,6 +1,7 @@
 import SwiftUI
 
-@main
+/// The app with its window. It is started from `HangarMain`, and only when Hangar's
+/// program was started to be the app.
 struct HangarApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
 
