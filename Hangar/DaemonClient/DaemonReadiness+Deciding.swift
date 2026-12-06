@@ -31,7 +31,20 @@ extension DaemonReadiness {
         situation.wasFoundGone = heldBackUntil != nil
 
         while true {
-            situation.registration = DaemonRoute.Registration(status: agent.status, refusal: refusal)
+            let status = agent.status
+
+            // A refusal is about an agent the system does not have: once it has one,
+            // the refusal is over, also when the agent is unregistered later.
+            if status != .notRegistered {
+                refusal = nil
+                isRefusalStale = false
+            }
+
+            // A look tells nothing of a refusal the person may have mended since:
+            // the next session asks the system again.
+            let kept = isForASession || !isRefusalStale ? refusal : nil
+
+            situation.registration = DaemonRoute.Registration(status: status, refusal: kept)
             situation.answer = situation.registration == .enabled
                 ? await answer(waiting: waitsForTheDaemon, heldBackUntil: heldBackUntil)
                 : .none
@@ -129,8 +142,12 @@ extension DaemonReadiness {
             return nil
         } catch .alreadyRegistered {
             return nil
-        } catch .deniedByThePerson {
-            logger.notice("The agent is registered, and the person has turned Hangar's background activity off")
+        } catch .deniedByThePerson(let reason) {
+            logger.notice("The agent is registered, and the person has turned Hangar's background activity off: \(reason, privacy: .public)")
+
+            return .needsApproval
+        } catch .notPermitted(let reason) {
+            logger.notice("The agent could not be registered: the system did not permit it, as it does not while the person has Hangar's background activity turned off: \(reason, privacy: .public)")
 
             return .needsApproval
         } catch {

@@ -183,10 +183,16 @@ struct DaemonSessionStarterTests {
         #expect(said.standings == [.app(.needsApproval), .daemon])
     }
 
-    @Test func registrationThePersonDeniedIsToldAsNeedingApproval() async throws {
+    /// The system refuses an agent the person turned off, registered or not: the
+    /// window then offers the switch.
+    @Test(arguments: [
+        LaunchAgentError.deniedByThePerson(reason: "No. (SMAppServiceErrorDomain 6)"),
+        .notPermitted(reason: "Operation not permitted (SMAppServiceErrorDomain 1)"),
+    ])
+    func registrationThePersonDeniedIsToldAsNeedingApproval(refusal: LaunchAgentError) async throws {
         let made = make()
 
-        agent.registerError = .deniedByThePerson
+        agent.registerError = refusal
 
         try await made.starter.start(socket: "/t/a")
 
@@ -212,14 +218,85 @@ struct DaemonSessionStarterTests {
         #expect(ourselves.started == ["/t/a", "/t/b"])
         #expect(said.standings == [.app(.failed(reason: "The signature is not valid."))])
 
-        // Looking keeps what is known, and says nothing new.
+        // Looking registers nothing, and no longer tells what the person may have
+        // mended: the next session asks the system again.
         made.readiness.check()
+
+        await waitUntil(timeout: .seconds(60)) { said.standings.count == 2 }
+
+        #expect(agent.calls == [.register])
+        #expect(said.standings == [.app(.failed(reason: "The signature is not valid.")), .unknown])
 
         try await made.starter.start(socket: "/t/c")
 
         #expect(agent.calls == [.register, .register])
         #expect(ourselves.started == ["/t/a", "/t/b", "/t/c"])
-        #expect(said.standings == [.app(.failed(reason: "The signature is not valid."))])
+        #expect(said.standings == [.app(.failed(reason: "The signature is not valid.")), .unknown, .app(.failed(reason: "The signature is not valid."))])
+    }
+
+    /// The person turned Hangar's background activity on again while the system's
+    /// refusal was kept: when they come back to the window, the warning goes, and
+    /// the next session registers the agent.
+    @Test func refusalThePersonMendedIsNotToldWhenTheyComeBackAndTheNextSessionRegisters() async throws {
+        let made = make()
+
+        agent.registerError = .notPermitted(reason: "Operation not permitted (SMAppServiceErrorDomain 1)")
+
+        try await made.starter.start(socket: "/t/a")
+
+        agent.registerError = nil
+
+        agent.whenStarted = { [daemon] in
+            daemon.hellos = [.success(Self.same)]
+        }
+
+        made.readiness.check()
+
+        await waitUntil(timeout: .seconds(60)) { said.standings.count == 2 }
+
+        #expect(said.standings == [.app(.needsApproval), .unknown])
+        #expect(agent.calls == [.register])
+
+        try await made.starter.start(socket: "/t/b")
+
+        #expect(agent.calls == [.register, .register])
+        #expect(starts == [.start(socket: "/t/b")])
+        #expect(ourselves.started == ["/t/a"])
+        #expect(said.standings == [.app(.needsApproval), .unknown, .daemon])
+    }
+
+    /// A refusal is over once the system has the agent: when the agent is
+    /// unregistered later, the next session registers it, and the old refusal does
+    /// not come back.
+    @Test func refusalDoesNotComeBackAfterTheSystemHadTheAgent() async throws {
+        let made = make()
+
+        agent.registerError = .failed(reason: "The signature is not valid.")
+
+        try await made.starter.start(socket: "/t/a")
+
+        // Mended without a look: the next session finds the agent enabled.
+        agent.status = .enabled
+        daemon.hellos = [.success(Self.same)]
+
+        try await made.starter.start(socket: "/t/b")
+
+        // `Hangar agent unregister`, and the daemon with it.
+        agent.status = .notRegistered
+        agent.registerError = nil
+        daemon.hellos = []
+        made.readiness.daemonWentMissing()
+
+        agent.whenStarted = { [daemon] in
+            daemon.hellos = [.success(Self.same)]
+        }
+
+        try await made.starter.start(socket: "/t/c")
+
+        #expect(agent.calls == [.register, .register])
+        #expect(starts == [.start(socket: "/t/b"), .start(socket: "/t/c")])
+        #expect(ourselves.started == ["/t/a"])
+        #expect(said.standings == [.app(.failed(reason: "The signature is not valid.")), .daemon, .unknown, .daemon])
     }
 
     /// A refusal that was kept does not outlive the person's fix: once the system

@@ -69,7 +69,8 @@ final class DaemonReadiness {
 
     /// Where the agent stands after the system refused to register it. It is kept,
     /// so that a system that refuses is not asked again for every tab, until the
-    /// person has been back to the window (`isRefusalStale`).
+    /// person has been back to the window (`isRefusalStale`), and it is over once
+    /// the system has the agent.
     var refusal: DaemonRoute.Registration?
 
     /// Whether the person came to the window since the system refused the agent:

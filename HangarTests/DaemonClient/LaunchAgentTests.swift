@@ -95,22 +95,24 @@ struct LaunchAgentTests {
 
     @Test func systemsErrorsAreToldApartByWhatTheAppDoesAboutThem() {
         let already = NSError(domain: SMAppServiceErrorDomain, code: kSMErrorAlreadyRegistered)
-        let denied = NSError(domain: SMAppServiceErrorDomain, code: kSMErrorLaunchDeniedByUser)
+        let denied = NSError(domain: SMAppServiceErrorDomain, code: kSMErrorLaunchDeniedByUser, userInfo: [NSLocalizedDescriptionKey: "Not allowed."])
         let other = NSError(domain: SMAppServiceErrorDomain, code: kSMErrorInvalidSignature, userInfo: [NSLocalizedDescriptionKey: "The signature is not valid."])
 
         #expect(LaunchAgentError(already) == .alreadyRegistered)
-        #expect(LaunchAgentError(denied) == .deniedByThePerson)
+        #expect(LaunchAgentError(denied) == .deniedByThePerson(reason: "Not allowed. (\(SMAppServiceErrorDomain) \(kSMErrorLaunchDeniedByUser))"))
         #expect(LaunchAgentError(other) == .failed(reason: "The signature is not valid. (\(SMAppServiceErrorDomain) \(kSMErrorInvalidSignature))"))
     }
 
     /// With Hangar turned off under Background App Activity, the system refuses to
     /// register an agent it does not have with "Operation not permitted", code 1,
-    /// and not with the code it has a name for (seen on macOS 27.2). It is the
-    /// person's refusal all the same: the window then offers the switch.
-    @Test func registrationThatIsNotPermittedIsThePersonsRefusal() {
+    /// and not with the code it has a name for (seen on macOS 27.2). The agent is
+    /// not registered then, and the system's words are kept for the log.
+    @Test func registrationThatIsNotPermittedIsToldApartWithTheSystemsWords() {
         let notPermitted = NSError(domain: SMAppServiceErrorDomain, code: 1, userInfo: [NSLocalizedDescriptionKey: "Operation not permitted"])
+        let error = LaunchAgentError(notPermitted)
 
-        #expect(LaunchAgentError(notPermitted) == .deniedByThePerson)
+        #expect(error == .notPermitted(reason: "Operation not permitted (\(SMAppServiceErrorDomain) 1)"))
+        #expect(error.message.hasSuffix("Operation not permitted (\(SMAppServiceErrorDomain) 1)"))
         #expect(Int(EPERM) == 1)
     }
 
