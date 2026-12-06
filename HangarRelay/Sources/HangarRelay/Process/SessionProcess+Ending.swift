@@ -14,8 +14,8 @@ import Foundation
 // ignores the hangup runs in this process (`ShellPty`).
 //
 // SIGTERM is what macOS sends every process an app left behind when the person stops
-// the app's background activity, or force quits the app (`docs/server-research.md`,
-// section 12.7). It means "end the session", shell included.
+// the app's background activity, or force quits the app. It means "end the session",
+// shell included.
 
 extension SessionProcess {
     /// Comes to the end.

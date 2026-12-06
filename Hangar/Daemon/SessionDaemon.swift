@@ -17,7 +17,7 @@ import HangarRelay
 ///               └─ shell ─ programs
 /// ```
 ///
-/// Why it is there (`docs/server-research.md`, section 12.10): a session the app
+/// Why it is there: a session the app
 /// starts belongs to the app for macOS. Force Quit and the Background App Activity
 /// switch end it with the app, and once the app has quit, its programs answer for
 /// themselves to the system's privacy and lose what Hangar was granted, as reaching

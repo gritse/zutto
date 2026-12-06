@@ -91,13 +91,13 @@ extension SessionLoss {
             String(localized: "The machine was not reached (\(reason)). If ssh has to ask for a password or about the machine's key, choose Log In… on the machine in the sidebar.")
 
         case .toolMissing:
-            String(localized: "The program hangar-session was not found on the machine. Copy it there, into a folder on the PATH that a command run through ssh sees: docs/hangar-session-on-linux.md says how.")
+            String(localized: "The program hangar-session was not found on the machine. Copy it there, into a folder on the PATH that a command run through ssh sees.")
 
         case .toolNotRunnable:
-            String(localized: "The program hangar-session on the machine cannot be run there. It may be the build for another kind of processor: docs/hangar-session-on-linux.md says which file a machine needs.")
+            String(localized: "The program hangar-session on the machine cannot be run there. It may be the build for another kind of processor.")
 
         case .toolTooOld:
-            String(localized: "The program hangar-session on the machine is older than this Hangar needs. Copy the one that came with this Hangar there, as docs/hangar-session-on-linux.md says.")
+            String(localized: "The program hangar-session on the machine is older than this Hangar needs. Copy the one that came with this Hangar there.")
 
         case .remoteFailed(let command, let status):
             String(localized: "On the machine, hangar-session \(command) ended with status \(status).")

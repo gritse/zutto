@@ -28,8 +28,7 @@ import SwiftTerm
 /// The rows come first because `ansiRepresentation()` writes them for a terminal that
 /// wraps, has no margins, and neither inserts nor counts from a margin.
 ///
-/// What SwiftTerm does not let be read is not in the paint, and is lost: see
-/// `docs/server-research.md`, section 12.3.
+/// What SwiftTerm does not let be read is not in the paint, and is lost.
 nonisolated struct RelayPainter {
     /// What brings any parser to ground and drops half a character it holds. `SUB`
     /// cancels every sequence, which `CAN` does not, and `ESC` drops the bytes of a

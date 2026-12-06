@@ -20,7 +20,7 @@
 ///
 /// A session has to be this program and no helper beside it: what macOS grants
 /// Hangar, it grants by the program that answers for a process, and a helper is
-/// another program to it (`docs/server-research.md`, section 12.10).
+/// another program to it.
 ///
 /// Only the first argument decides whether this is the app. Whatever comes after
 /// `session` is read by the session's own code, which also says how it is started

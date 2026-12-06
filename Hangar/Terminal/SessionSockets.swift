@@ -19,7 +19,7 @@ import HangarRelay
 ///
 /// No file is kept beside a socket. macOS removes regular files from the temporary
 /// folder after three days without use, also while a session still runs, and leaves
-/// sockets alone (`docs/server-research.md`, section 12.7).
+/// sockets alone.
 nonisolated struct SessionSockets: Equatable, Sendable {
     /// The folder the builds' folders are in, with its last slash.
     let base: String

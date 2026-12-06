@@ -10,12 +10,11 @@ import PackageDescription
 // compiles `HangarSession/` beside the package, is the tool for Linux machines and for
 // the tests. `Sources/HangarSession` is a link to that folder, for the Linux build.
 //
-// The same manifest builds `hangar-session` for Linux (`build.sh`,
-// `docs/server-research.md` section 12.8), which sets `HANGAR_LINUX_BUILD`. Only then
-// does the package have the program as a target of its own: in Xcode the program is
-// Xcode's target, and a second product of the same name would be built into the same
-// folder. And only then does Swift Testing come as a
-// package: the static Linux SDK has no testing library, and Xcode has its own.
+// The same manifest builds `hangar-session` for Linux (`build.sh`), which sets
+// `HANGAR_LINUX_BUILD`. Only then does the package have the program as a target of
+// its own: in Xcode the program is Xcode's target, and a second product of the same
+// name would be built into the same folder. And only then does Swift Testing come as
+// a package: the static Linux SDK has no testing library, and Xcode has its own.
 
 let isLinuxBuild = Context.environment["HANGAR_LINUX_BUILD"] != nil
 

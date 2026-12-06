@@ -11,8 +11,7 @@
 /// Why Hangar asks itself: a program in a session reaches the local network with
 /// Hangar's permission, and so does `ssh` to a machine there. macOS asks about that
 /// only when an app looks for services, never when a program merely connects: an app
-/// the person was never asked about is refused without a word
-/// (`docs/server-research.md`, section 12.10).
+/// the person was never asked about is refused without a word.
 protocol LocalNetworkAsking: AnyObject {
     /// Has the system ask, unless it was asked for before. It returns at once.
     func askOnce()

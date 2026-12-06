@@ -10,7 +10,7 @@ import SwiftUI
 ///
 /// This is decided before anything of the app exists. A session must never become an
 /// application to the system: one that did would be taken for the running Hangar, and
-/// opening Hangar would then fail (`docs/server-research.md`, section 12.10). So
+/// opening Hangar would then fail. So
 /// `HangarApp.main()`, which makes the application object, is called for the app
 /// alone.
 ///

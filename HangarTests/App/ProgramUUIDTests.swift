@@ -15,7 +15,7 @@ import Testing
 /// macOS grants the local network by that UUID, and keeps only the one of the program
 /// that is in the app now. A session that was started before an update of the app runs
 /// the older program: with a UUID that changes from build to build, every program in it
-/// is refused from the update on (`docs/server-research.md`, section 12.10). The app
+/// is refused from the update on. The app
 /// that hosts the tests is the built program, the stub that loads Hangar's code from
 /// its framework, which has a UUID of its own in every build.
 struct ProgramUUIDTests {

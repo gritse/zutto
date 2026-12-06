@@ -9,8 +9,8 @@ import Testing
 @testable import HangarRelayTestSupport
 
 /// Which questions the headless terminal answers, and with what, and which go on to the
-/// window. This is the table in `docs/server-research.md`, section 12.2: a test that
-/// fails here after SwiftTerm was updated means the table has to be looked at again.
+/// window: a test that fails here after SwiftTerm was updated means these answers
+/// have to be looked at again.
 ///
 /// The screen has 100 columns and 33 rows of cells that are 16 by 36 pixels, a
 /// foreground of `#a0b0c0`, a background of `#102030`, and `#cc0000` as its red.

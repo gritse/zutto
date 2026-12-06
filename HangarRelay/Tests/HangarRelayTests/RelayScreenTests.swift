@@ -309,9 +309,8 @@ struct RelayScreenTests {
 
     // MARK: Without a window's terminal
 
-    /// The last six rows of the table in `docs/server-research.md`, section 12.2: what
-    /// the window's terminal answers while there is one. Without one, the headless
-    /// terminal's answer is the only one, and goes to the shell.
+    /// What the window's terminal answers while there is one. Without one, the
+    /// headless terminal's answer is the only one, and goes to the shell.
     @Test(arguments: [
         // A kitty graphics query.
         ("\u{1B}_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\u{1B}\\", "\u{1B}_Gi=31;OK\u{1B}\\"),

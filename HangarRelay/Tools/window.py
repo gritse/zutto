@@ -21,7 +21,6 @@ When the commands end it leaves without a word. Every frame that arrives is prin
 a message as its JSON, data as a count and what it looks like. Each piece of the
 shell's output is answered with its credit, without which a session stops sending.
 
-The protocol is in docs/server-research.md, section 12.4.
 """
 
 import argparse

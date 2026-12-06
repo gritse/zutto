@@ -13,7 +13,7 @@ import ServiceManagement
 /// with `daemon` as what to run. Registering it needs no password and no approval:
 /// the system tells the person once that Hangar can run in the background, and lists
 /// Hangar under System Settings ▸ General ▸ Login Items & Extensions, where they can
-/// turn it off (`docs/server-research.md`, section 12.10).
+/// turn it off.
 ///
 /// Nothing here is called by a launch that hosts the unit tests: that launch is
 /// handed a fake, and should it get here all the same, nothing is registered.

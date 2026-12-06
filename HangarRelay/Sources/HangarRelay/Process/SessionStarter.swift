@@ -33,10 +33,9 @@ import Foundation
 ///   system's privacy goes by for everything that runs in it, whoever started it and
 ///   whatever becomes of them.
 ///
-/// Whether macOS lets the session outlive the app is decided by who starts it
-/// (`docs/server-research.md`, sections 12.7 and 12.10). It is started with
-/// `posix_spawn`, never with `fork`: a Swift program has threads, and a forked copy
-/// of one has only the thread that forked.
+/// Whether macOS lets the session outlive the app is decided by who starts it. It is
+/// started with `posix_spawn`, never with `fork`: a Swift program has threads, and a
+/// forked copy of one has only the thread that forked.
 ///
 /// The session is not waited for. Once `hangar-session start` has exited, the session
 /// is nobody's child. A daemon that stays is its parent and never asks about its end.

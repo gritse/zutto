@@ -14,9 +14,9 @@
 ///
 /// On a Mac a session has to be the app's own program: what macOS grants the app, as
 /// reaching the local network, it grants by the program that answers for a process,
-/// and a helper beside the app is another program to it
-/// (`docs/server-research.md`, section 12.10). So the app's program is asked with a
-/// word before the command, which tells it that it is not started to be the app.
+/// and a helper beside the app is another program to it. So the app's program is
+/// asked with a word before the command, which tells it that it is not started to
+/// be the app.
 ///
 /// Whoever runs `SessionProcess` says which program it is, and `start` then starts
 /// that program a second time, as the session.

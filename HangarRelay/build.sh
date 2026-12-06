@@ -13,8 +13,7 @@
 #
 # It needs the swift.org toolchain of Xcode's Swift version under
 # ~/Library/Developer/Toolchains, because Xcode's own cannot use the static Linux SDK,
-# and that version's SDK. docs/server-research.md, section 12.8, says where both come
-# from and why each flag below is there.
+# and that version's SDK.
 #
 # Xcode builds the same package for the app, so the library and its tests are the same
 # code with the same settings in both builds. What is still said twice is compared: the
@@ -79,7 +78,7 @@ sdks=$(swift sdk list)
 
 case $sdks in
 *"$SDK"*) ;;
-*) fail "the static Linux SDK $SDK is not installed (swift sdk install, as section 12.8 has it)" ;;
+*) fail "the static Linux SDK $SDK is not installed (swift sdk install)" ;;
 esac
 
 # What the package repeats, compared with where it is said first.

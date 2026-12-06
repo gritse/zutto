@@ -24,10 +24,8 @@ struct SessionLossTests {
         (.hostNotReached(reason: "Host key verification failed."), "choose Log In… on the machine in the sidebar."),
         (.hostNotReached(reason: ""), "The machine was not reached. If ssh has to ask"),
         (.toolMissing, "hangar-session was not found on the machine."),
-        (.toolMissing, "docs/hangar-session-on-linux.md"),
         (.toolNotRunnable, "hangar-session on the machine cannot be run there."),
         (.toolTooOld, "hangar-session on the machine is older than this Hangar needs."),
-        (.toolTooOld, "docs/hangar-session-on-linux.md"),
         (.remoteFailed(command: "start", status: 71), "On the machine, hangar-session start ended with status 71."),
     ])
     func whyASessionOnAnotherMachineCouldNotBeStartedOrReachedIsSaid(error: SessionLaunchError, words: String) {

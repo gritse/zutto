@@ -15,8 +15,7 @@ extension DaemonReadiness {
 
         /// How long after the daemon was asked to start again the system is left
         /// to it: the system holds back for ten seconds a daemon that ran for less,
-        /// and one that is started by hand meanwhile takes twice as long to come
-        /// (`docs/server-research.md`, section 12.10).
+        /// and one that is started by hand meanwhile takes twice as long to come.
         var restartHold = Duration.seconds(15)
 
         /// How long after the system last started the daemon it holds back one

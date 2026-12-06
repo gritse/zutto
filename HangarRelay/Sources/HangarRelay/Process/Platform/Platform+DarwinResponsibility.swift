@@ -22,7 +22,7 @@ import Darwin
 // A session that is its own stays what it is to the system when whoever started it is
 // gone: the daemon restarted, switched off, or replaced by an update. One that is not
 // has its programs become their own once the daemon is gone, each a program the person
-// never granted anything (`docs/server-research.md`, section 12.10).
+// never granted anything.
 //
 // The system has no public call for it. `responsibility_spawnattrs_setdisclaim` is
 // what Apple's own programs and other terminals use, and is looked up by name, so that

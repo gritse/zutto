@@ -10,8 +10,7 @@
 // for every build of a bundle identifier (`Scripts/pin-program-uuid.py`). The system
 // keeps the format strings of a log line by the UUID of the image that holds them, and
 // of a debugger and a crash report the symbols too: so this file holds no code that
-// logs or fails, and the framework has a UUID of its own in every build
-// (`docs/server-research.md`, section 12.10).
+// logs or fails, and the framework has a UUID of its own in every build.
 
 import HangarKit
 

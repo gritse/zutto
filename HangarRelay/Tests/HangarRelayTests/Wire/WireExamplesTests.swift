@@ -7,11 +7,9 @@ import Testing
 @testable import HangarRelay
 @testable import HangarRelayTestSupport
 
-/// The messages of the session protocol as `docs/server-research.md`, section 12.4,
-/// writes them. Each text here is the one in the doc, is read as the value beside it,
-/// and is what that value is written as, byte for byte: so the doc, the reader and the
-/// writer cannot drift apart unnoticed. Only the palette of `restyle` is whole here
-/// and cut short in the doc.
+/// The messages of the session protocol as they are written. Each text here is read
+/// as the value beside it, and is what that value is written as, byte for byte: so
+/// the reader and the writer cannot drift apart unnoticed.
 struct WireExamplesTests {
     private static let hello = #"{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":["paint-1"],"min_version":1,"version":1},"type":"hello"}"#
 
@@ -153,7 +151,7 @@ struct WireExamplesTests {
             == .restyle(Self.colors, ifChanged: false))
     }
 
-    /// The frames that are not JSON, as the doc's table has them.
+    /// The frames that are not JSON.
     @Test func bytesTravelOnTheChannelsTheDocNames() {
         #expect(WindowRequest.write([0x6C]).frames.map(\.encoded) == [[1, 0, 0, 0, 0, 1, 0, 0, 0, 0x6C]])
         #expect(WindowRequest.show([0x21]).frames.map(\.encoded) == [[3, 0, 0, 0, 0, 1, 0, 0, 0, 0x21]])

@@ -60,8 +60,7 @@ nonisolated extension Platform {
 
     /// Whether the system's cleaner of temporary files takes a session's socket
     /// unless it is kept away. Not on macOS: what cleans the temporary folders
-    /// there leaves sockets and folders alone (`docs/server-research.md`, section
-    /// 12.7).
+    /// there leaves sockets and folders alone.
     static let cleanersTakeSockets = false
 
     /// Keeps the system's cleaner of temporary files away from a folder, for as

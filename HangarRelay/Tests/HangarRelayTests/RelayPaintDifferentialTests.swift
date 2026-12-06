@@ -78,7 +78,7 @@ struct RelayPaintDifferentialTests {
     ]
 
     /// What a stream may hold only where the paint can carry it over. Each stands for a
-    /// loss that is known, and written down in `docs/server-research.md`, section 12.3:
+    /// loss that is known:
     ///
     /// - The kitty keyboard flags are kept in a stack for each screen, and only the
     ///   flags in force on the screen that is shown can be read. So a stream pushes
