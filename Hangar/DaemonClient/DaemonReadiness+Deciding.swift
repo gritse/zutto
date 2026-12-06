@@ -24,10 +24,17 @@ extension DaemonReadiness {
         var situation = DaemonRoute.Situation(registration: .notRegistered, hasWaited: hasWaited, isForASession: isForASession)
         var waitsForTheDaemon = false
 
-        // Looked into once, here: the daemon is waited for once.
-        let heldBackUntil = self.heldBackUntil
+        // Looked into once, here: the daemon is waited for once. One that was found
+        // gone so long ago that its time to answer is over, and nobody looked into it
+        // then, is not on its way back any more: it is not waited for again.
+        var heldBackUntil = self.heldBackUntil
 
         self.heldBackUntil = nil
+
+        if let until = heldBackUntil, until + times.settle < .now {
+            heldBackUntil = nil
+        }
+
         situation.wasFoundGone = heldBackUntil != nil
 
         while true {

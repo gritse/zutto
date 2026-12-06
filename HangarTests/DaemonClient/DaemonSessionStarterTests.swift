@@ -773,6 +773,31 @@ struct DaemonSessionStarterTests {
         #expect(ourselves.started == ["/t/a"])
     }
 
+    /// A daemon that was found gone long ago, and that nobody looked into then, is
+    /// not on its way back any more: with every remedy tried, the next session is
+    /// started by the app after one question, and nobody waits for the daemon.
+    @Test func daemonFoundGoneLongAgoIsNotWaitedForAgain() async throws {
+        let made = make(settle: Self.short)
+
+        agent.status = .enabled
+
+        try await made.starter.start(socket: "/t/a")
+
+        #expect(agent.calls == [.kickstart, .unregister, .register])
+
+        made.readiness.daemonWentMissing(isGone: true)
+
+        // Long against the time the daemon has to answer.
+        try await Task.sleep(for: .milliseconds(500))
+
+        let hellosBefore = count(.hello)
+
+        try await made.starter.start(socket: "/t/b")
+
+        #expect(count(.hello) == hellosBefore + 1)
+        #expect(ourselves.started == ["/t/a", "/t/b"])
+    }
+
     /// Every remedy was tried earlier in the life of the app, and the daemon came
     /// back since: when it is found gone again, it is waited for all the same, and
     /// starts the session.
