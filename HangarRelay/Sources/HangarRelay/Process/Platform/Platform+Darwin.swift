@@ -51,8 +51,22 @@ nonisolated extension Platform {
 
     /// A local stream socket, or -1. It is not closed when a program is started
     /// until it is told to be: macOS cannot make it so in one step.
+    ///
+    /// Writing to it once nobody reads at its other end sends this process no
+    /// SIGPIPE, from the moment it is made, and a connection that is accepted on it
+    /// has that from the socket that listens. Later is too late: of a connection
+    /// whose other end has closed meanwhile, macOS refuses the option (`EINVAL`),
+    /// and the first write to it ends a process that does not ignore the signal,
+    /// as the app with its window does not.
     static func makeStreamSocket() -> Int32 {
-        socket(AF_UNIX, SOCK_STREAM, 0)
+        let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+        var on: Int32 = 1
+
+        if descriptor >= 0 {
+            setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+        }
+
+        return descriptor
     }
 
     /// A local socket's address without its path. macOS wants its length in it.
@@ -99,9 +113,22 @@ nonisolated extension Platform {
     /// Writing to the descriptor once nobody reads at its other end fails with an
     /// error, and sends this process no SIGPIPE. macOS sets that on the descriptor.
     ///
-    /// - Returns: Whether it was set.
+    /// A socket of ours has it from the moment it was made (`makeStreamSocket`),
+    /// and macOS refuses to set it again once the other end is closed: that is
+    /// no failure.
+    ///
+    /// - Returns: Whether it is set.
     static func keepWritesFromRaisingSIGPIPE(_ descriptor: Int32) -> Bool {
-        fcntl(descriptor, F_SETNOSIGPIPE, 1) >= 0
+        fcntl(descriptor, F_SETNOSIGPIPE, 1) >= 0 || raisesNoSIGPIPE(descriptor)
+    }
+
+    /// Whether a socket is set to send this process no SIGPIPE when it is written
+    /// to with nobody reading at its other end.
+    static func raisesNoSIGPIPE(_ descriptor: Int32) -> Bool {
+        var value: Int32 = 0
+        var size = socklen_t(MemoryLayout<Int32>.size)
+
+        return getsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &value, &size) == 0 && value != 0
     }
 
     /// Gives the file at one path another name, unless something has that name

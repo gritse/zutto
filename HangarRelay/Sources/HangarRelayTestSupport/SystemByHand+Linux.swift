@@ -48,6 +48,13 @@ extension SystemByHand {
     /// itself (`DescriptorWatch`), so it does not.
     static let watchLeavesADescriptorToWhatIsStarted = false
 
+    /// Whether writing to a socket with nobody reading at its other end leaves
+    /// this process alone. Linux has nothing to set on a socket for it: the
+    /// process ignores the signal, which the transport sees to.
+    static func isSafeFromSIGPIPE(_ descriptor: Int32) -> Bool {
+        true
+    }
+
     /// The process that answers for a process to the system's privacy: nobody on
     /// Linux, which has no such thing.
     static func responsible(of pid: pid_t) -> pid_t? {

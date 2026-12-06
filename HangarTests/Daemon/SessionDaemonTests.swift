@@ -52,7 +52,10 @@ struct SessionDaemonTests {
             self.folder = folder
             self.signals = signalled
             path = folder.url.path + "/d"
-            connection = SessionDaemonConnection(path: path)
+
+            // Long: at the start of a full run the main actor is busy for seconds,
+            // and an answer that is late is none of these tests' failures.
+            connection = SessionDaemonConnection(path: path, limits: .patient)
 
             let listener = try SessionListener(path: path)
 

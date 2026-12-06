@@ -45,6 +45,49 @@ struct PlatformTests {
         #expect(SocketByHand.isSocket(at: temporary))
     }
 
+    // MARK: Writing to a connection that is gone
+
+    /// A window connects, says something, and is gone by the time the session gets
+    /// to it: the connection was accepted, and the session then answers into one
+    /// nobody reads. That must end no process, also one that does not ignore
+    /// SIGPIPE, as the app does not. On macOS a socket is made safe when it is
+    /// made, and an accepted connection has that from the socket that listens: a
+    /// connection whose other end is closed already cannot be made safe any more.
+    @Test func connectionWhoseOtherEndClosedBeforeItWasServedIsWrittenToWithoutASignal() async throws {
+        let folder = try TemporaryFolder()
+        let path = folder.url.path + "/s"
+        let listener = try SessionListener(path: path)
+
+        defer {
+            listener.close()
+        }
+
+        let window = try SessionSocket.connect(to: path)
+
+        #expect(SystemByHand.isSafeFromSIGPIPE(window))
+
+        DescriptorPipes.write([UInt8(ascii: "x")], to: window)
+
+        let taken = listener.acceptWaiting()
+
+        #expect(taken.count == 1)
+
+        // The window goes between the accepting and the serving.
+        close(window)
+
+        for descriptor in taken {
+            #expect(SystemByHand.isSafeFromSIGPIPE(descriptor))
+
+            // What a session does with it: the transport writes, finds nobody
+            // reading, and gives the connection up. The test is still here then.
+            let transport = try #require(DescriptorTransport(socket: descriptor))
+
+            transport.send(Array("an answer nobody reads".utf8))
+            await transport.drained()
+            transport.close()
+        }
+    }
+
     // MARK: Whether something listens
 
     /// Whoever asks whether a session listens takes it from nobody: the session

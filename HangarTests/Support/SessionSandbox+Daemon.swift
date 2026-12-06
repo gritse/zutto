@@ -13,6 +13,11 @@ import Testing
 // socket in the tests' folder, as the test's child. It is never the daemon of a build,
 // which the system starts: no test registers, starts or stops that one.
 
+extension SessionDaemonConnection.Limits {
+    /// Limits no busy test run reaches.
+    static let patient = SessionDaemonConnection.Limits(hello: .seconds(60), start: .seconds(60), restart: .seconds(60))
+}
+
 extension SessionSandbox {
     /// A daemon a test started.
     struct StartedDaemon {
@@ -23,9 +28,10 @@ extension SessionSandbox {
             process.processIdentifier
         }
 
-        /// Asks this daemon.
+        /// Asks this daemon, and waits long for its answers: at the start of a
+        /// full run every core is busy for seconds.
         @MainActor var connection: SessionDaemonConnection {
-            SessionDaemonConnection(path: socket)
+            SessionDaemonConnection(path: socket, limits: .patient)
         }
 
         /// Waits for the daemon's end, and says what it exited with, or `nil` when

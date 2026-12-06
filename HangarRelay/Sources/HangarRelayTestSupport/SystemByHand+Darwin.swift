@@ -61,6 +61,12 @@ extension SystemByHand {
     /// itself (`DescriptorWatch`).
     static let watchLeavesADescriptorToWhatIsStarted = true
 
+    /// Whether writing to a socket with nobody reading at its other end leaves
+    /// this process alone. On macOS that is set on each socket.
+    static func isSafeFromSIGPIPE(_ descriptor: Int32) -> Bool {
+        Platform.raisesNoSIGPIPE(descriptor)
+    }
+
     /// The process's parent, or `nil` when the process is gone.
     static func parent(of pid: pid_t) -> pid_t? {
         var info = proc_bsdinfo()
