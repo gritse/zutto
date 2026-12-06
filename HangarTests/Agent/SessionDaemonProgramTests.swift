@@ -10,7 +10,7 @@ import Testing
 @testable import HangarRelay
 @testable import HangarRelayTestSupport
 
-/// The real daemon: the app's own program started with `daemon --socket`, asked over
+/// The real daemon: Hangar Agent's program started with `daemon --socket`, asked over
 /// its socket as the app asks it, and the sessions it starts.
 ///
 /// It is a daemon of the test's own, on a socket in the tests' folder and the test's
@@ -48,7 +48,7 @@ struct SessionDaemonProgramTests {
     @Test func helloNamesTheBuildAndTheProgramTheDaemonRuns() async throws {
         try await SessionSandbox.run { sandbox in
             let daemon = try await sandbox.startDaemon()
-            let program = try SessionSandbox.appProgram
+            let program = SessionSandbox.agentProgram
             let hello = try await daemon.connection.hello()
 
             #expect(hello.pid == daemon.pid)
@@ -59,7 +59,7 @@ struct SessionDaemonProgramTests {
         }
     }
 
-    @Test func startGivesASessionThatIsTheDaemonsChildRunsTheAppsProgramAndAnswersForItself() async throws {
+    @Test func startGivesASessionThatIsTheDaemonsChildRunsTheAgentsProgramAndAnswersForItself() async throws {
         try await SessionSandbox.run { sandbox in
             let daemon = try await sandbox.startDaemon()
             let session = try await startSession(with: daemon, in: sandbox)
@@ -70,7 +70,7 @@ struct SessionDaemonProgramTests {
             #expect(getsid(session.pid) == session.pid)
             #expect(getpgid(session.pid) == session.pid)
             #expect(SystemByHand.responsible(of: session.pid) == session.pid)
-            #expect(resolved(SystemByHand.executablePath(of: session.pid)) == resolved(try SessionSandbox.appProgram))
+            #expect(resolved(SystemByHand.executablePath(of: session.pid)) == resolved(SessionSandbox.agentProgram))
             #expect(SocketByHand.mode(of: session.socket).map { $0 & 0o777 } == 0o600)
         }
     }
@@ -192,7 +192,7 @@ struct SessionDaemonProgramTests {
     @Test func secondDaemonOnTheSameSocketExitsAndLeavesTheFirst() async throws {
         try await SessionSandbox.run { sandbox in
             let daemon = try await sandbox.startDaemon()
-            let second = try await sandbox.runApp(["daemon", "--socket", daemon.socket])
+            let second = try await sandbox.runAgent(["daemon", "--socket", daemon.socket])
 
             #expect(second.status == SessionDaemon.Status.socketTaken)
             #expect(try await daemon.connection.hello().pid == daemon.pid)
@@ -202,7 +202,7 @@ struct SessionDaemonProgramTests {
     @Test(arguments: [["daemon", "--bogus"], ["daemon", "--socket"], ["daemon", "--socket", "relative"], ["daemon", "start"]])
     func daemonWithWordsItCannotReadSaysHowItIsStartedAndDoesNothing(arguments: [String]) async throws {
         try await SessionSandbox.run { sandbox in
-            let run = try await sandbox.runApp(arguments)
+            let run = try await sandbox.runAgent(arguments)
 
             #expect(run.status == EX_USAGE)
             #expect(run.output.isEmpty)

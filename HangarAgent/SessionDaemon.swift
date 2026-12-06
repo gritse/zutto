@@ -1,6 +1,6 @@
 //
 //  SessionDaemon.swift
-//  Hangar
+//  Hangar Agent
 //
 
 import Darwin
@@ -39,6 +39,7 @@ import HangarRelay
 ///
 /// How it serves is in `SessionDaemon+Serving.swift`, and how it answers one
 /// connection in `SessionDaemon+Answering.swift`.
+@MainActor
 enum SessionDaemon {
     /// What the daemon exits with. None is 0.
     nonisolated enum Status {

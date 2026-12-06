@@ -1,6 +1,6 @@
 //
 //  SessionDaemon+Serving.swift
-//  Hangar
+//  Hangar Agent
 //
 
 import Darwin

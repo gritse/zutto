@@ -9,7 +9,7 @@ import Testing
 @testable import HangarRelay
 @testable import HangarRelayTestSupport
 
-// A daemon in the sandbox: the app's own program started with `daemon --socket`, on a
+// A daemon in the sandbox: Hangar Agent's program started with `daemon --socket`, on a
 // socket in the tests' folder, as the test's child. It is never the daemon of a build,
 // which the system starts: no test registers, starts or stops that one.
 
@@ -54,8 +54,8 @@ extension SessionSandbox {
         let socket = newSocket()
         let process = Process()
 
-        process.executableURL = URL(fileURLWithPath: try Self.appProgram)
-        process.arguments = [ProgramMode.daemonWord, ProgramMode.socketOption, socket]
+        process.executableURL = URL(fileURLWithPath: Self.agentProgram)
+        process.arguments = [DaemonProgram.daemonWord, DaemonProgram.socketOption, socket]
         process.environment = ToolRun.usualEnvironment
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice

@@ -1,0 +1,72 @@
+//
+//  BackgroundProgram.swift
+//  Hangar Agent
+//
+
+import Foundation
+import HangarRelay
+
+/// Hangar Agent's program: it does what its mode says, and exits with the status that
+/// came of it.
+///
+/// Nothing here, and nothing it calls, imports AppKit or SwiftUI, and no application
+/// object is ever made: the process stays one the system does not list among the apps.
+///
+/// What it does is `async`, and belongs to the main actor. So it runs in a task, and
+/// the main thread runs the run loop that task is served by, as the main thread of
+/// `hangar-session` does.
+enum BackgroundProgram {
+    /// Does what the mode says, and exits. It does not return.
+    static func run(_ mode: ProgramMode) -> Never {
+        Task {
+            exit(await status(of: mode))
+        }
+
+        CFRunLoopRun()
+
+        // The run loop does not return while the task runs. Should it ever, the
+        // main queue is served this way instead.
+        dispatchMain()
+    }
+
+    /// Does what the mode says.
+    ///
+    /// - Returns: The status to exit with.
+    private static func status(of mode: ProgramMode) async -> Int32 {
+        switch mode {
+        case .session(let arguments):
+            return await SessionProcess.run(arguments: arguments, program: thisProgram, log: .ofTheSession)
+
+        case .daemon(let socket):
+            return await daemon(socket: socket)
+
+        case .usage:
+            SessionProcess.say(ProgramMode.usageText)
+
+            return EX_USAGE
+        }
+    }
+
+    /// This program as a session's program, or `nil` when it does not know where it
+    /// is.
+    private static var thisProgram: SessionProgram? {
+        Bundle.main.executablePath.map(DaemonProgram.session(executable:))
+    }
+
+    /// Becomes the daemon, on the socket that was named or on this copy's.
+    private static func daemon(socket: String?) async -> Int32 {
+        let log = SessionLog.ofTheDaemon
+
+        guard let program = thisProgram else {
+            log.error("The daemon does not know where its program is, and cannot start sessions")
+
+            return EX_SOFTWARE
+        }
+
+        // Read before anything else: later the file at the path can be another build's.
+        let build = ProgramBuild(executable: program.executable)
+        let path = socket ?? SessionBuild.ofThisApp.daemonSocket
+
+        return await SessionDaemon.run(socket: path, program: program, build: build, log: log)
+    }
+}

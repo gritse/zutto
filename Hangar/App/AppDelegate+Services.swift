@@ -45,14 +45,14 @@ extension AppDelegate {
         }
 
         let build = SessionBuild.ofThisApp
-        let program = SessionProgram.thisApp
+        let program = SessionProgram.agentInThisApp
         let daemon = SessionDaemonConnection(path: build.daemonSocket)
 
         let readiness = DaemonReadiness(
             agent: SystemLaunchAgent(label: build.launchAgentLabel),
             daemon: daemon,
-            build: program.flatMap { ProgramBuild(executable: $0.executable) },
-            executable: program?.executable,
+            build: ProgramBuild(executable: program.executable),
+            executable: program.executable,
             files: SystemProgramFiles()
         )
 

@@ -10,15 +10,15 @@ import HangarRelay
 /// app that exits once the session listens.
 ///
 /// ```
-/// app ── Process ──► Hangar session start <socket> ──► Hangar session serve (stays)
+/// app ── Process ──► Hangar Agent session start <socket> ──► Hangar Agent session serve (stays)
 ///                          exits 0
 /// ```
 ///
 /// This is how the app starts a session itself, when its daemon cannot be used: the
-/// program is then the app's own (`SessionProgram.thisApp`). Such a session belongs
-/// to the app for macOS, unlike one the daemon starts: Force Quit ends it with the
-/// app, and so does the Background App Activity switch. The tests start
-/// `hangar-session` this way.
+/// program is then Hangar Agent's in this app (`SessionProgram.agentInThisApp`).
+/// Such a session belongs to the app for macOS, unlike one the daemon starts: Force
+/// Quit ends it with the app, and so does the Background App Activity switch. The
+/// tests start `hangar-session` this way.
 final class ProgramSessionStarter: SessionStarting {
     /// The program whose `start` is run, or `nil` when the app does not know where
     /// its own program is.

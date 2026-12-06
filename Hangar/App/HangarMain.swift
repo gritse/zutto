@@ -3,29 +3,34 @@
 //  Hangar
 //
 
+import Darwin
 import SwiftUI
 
-/// Where Hangar's program starts: as the app, or as something that runs without a
-/// window (`ProgramMode`).
+/// Where Hangar's program starts. It is the app and nothing else: the daemon and the
+/// sessions on this Mac are Hangar Agent's (`DaemonProgram`).
 ///
-/// This is decided before anything of the app exists. A session must never become an
-/// application to the system: one that did would be taken for the running Hangar, and
-/// opening Hangar would then fail. So
-/// `HangarApp.main()`, which makes the application object, is called for the app
-/// alone.
+/// An older Hangar was its own daemon and the program of its sessions, started with
+/// `daemon` or `session` first, and the system may still start this program so: the
+/// launch agent an older Hangar registered names the app's program, which an update
+/// replaced with this one. Such a start must not become the app, which the system
+/// would take for a second Hangar: it exits at once, with success, after which the
+/// agent is not started again.
 ///
 /// It is not `async`: the app's own loop has to be the one the main thread runs, and
 /// a main function that waits would run it inside a job of the main queue, in which
 /// nothing else that belongs to the main actor could run again.
 @main
 enum HangarMain {
-    static func main() {
-        guard let mode = ProgramMode(arguments: CommandLine.arguments) else {
-            HangarApp.main()
+    /// The first words of an older Hangar's modes.
+    static let formerModes: Set<String> = ["daemon", "session", "agent"]
 
-            return
+    static func main() {
+        let arguments = CommandLine.arguments
+
+        guard arguments.count < 2 || !formerModes.contains(arguments[1]) else {
+            exit(EXIT_SUCCESS)
         }
 
-        BackgroundProgram.run(mode)
+        HangarApp.main()
     }
 }

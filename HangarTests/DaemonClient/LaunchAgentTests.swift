@@ -47,18 +47,17 @@ struct LaunchAgentTests {
 
     /// What the file says is what the system then runs: this app's own program,
     /// with `daemon`, under the label the app registers and looks for.
-    @Test func agentInTheBuiltAppRunsTheAppsOwnProgramAsItsDaemon() throws {
+    @Test func agentInTheBuiltAppRunsHangarAgentAsItsDaemon() throws {
         let identifier = try #require(Bundle.main.bundleIdentifier)
         let build = SessionBuild(bundleIdentifier: identifier)
         let file = Self.agentsFolder.appending(path: build.launchAgentPlistName)
         let read = try PropertyListSerialization.propertyList(from: try Data(contentsOf: file), format: nil)
         let agent = try #require(read as? [String: Any])
-        let program = try #require(Bundle.main.executableURL)
 
         #expect(agent["Label"] as? String == identifier + ".daemon")
         #expect(agent["Label"] as? String == build.launchAgentLabel)
-        #expect(agent["BundleProgram"] as? String == "Contents/MacOS/" + program.lastPathComponent)
-        #expect(agent["ProgramArguments"] as? [String] == [program.lastPathComponent, ProgramMode.daemonWord])
+        #expect(agent["BundleProgram"] as? String == DaemonProgram.executable(inBundle: DaemonProgram.bundleInApp))
+        #expect(agent["ProgramArguments"] as? [String] == ["Hangar Agent", DaemonProgram.daemonWord])
         #expect(agent["AssociatedBundleIdentifiers"] as? [String] == [identifier])
         #expect(agent["RunAtLoad"] as? Bool == true)
         #expect(agent["KeepAlive"] as? [String: Bool] == ["SuccessfulExit": false])
