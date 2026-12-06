@@ -48,6 +48,12 @@ extension SystemByHand {
     /// itself (`DescriptorWatch`), so it does not.
     static let watchLeavesADescriptorToWhatIsStarted = false
 
+    /// The process that answers for a process to the system's privacy: nobody on
+    /// Linux, which has no such thing.
+    static func responsible(of pid: pid_t) -> pid_t? {
+        nil
+    }
+
     /// The process's parent, or `nil` when the process is gone: the fourth field
     /// of the system's record of it, counted from behind the program's name, which
     /// may hold spaces.

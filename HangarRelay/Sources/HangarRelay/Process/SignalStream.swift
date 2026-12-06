@@ -23,14 +23,14 @@ import Dispatch
 /// and a signal that is ignored and arrives before that is gone: seen on Linux, where
 /// one sent right after the source was made never came out. So the stream is handed
 /// out once every source watches.
-nonisolated enum SignalStream {
+public nonisolated enum SignalStream {
     /// The signals of these numbers, each time one arrives. It returns once all of
     /// them are watched: a signal that arrives after that comes out of the stream.
     ///
     /// The signals are watched until the stream ends: when the task that reads it is
     /// cancelled. A stream that is only dropped goes on watching, because what it is
     /// fed by holds it. A session process makes one, for as long as it runs.
-    static func of(_ signals: [Int32]) async -> AsyncStream<Int32> {
+    public static func of(_ signals: [Int32]) async -> AsyncStream<Int32> {
         let (stream, continuation) = AsyncStream.makeStream(of: Int32.self)
         let (watched, watching) = AsyncStream.makeStream(of: Void.self)
 

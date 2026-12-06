@@ -99,7 +99,7 @@ struct SessionCommandTests {
     func anythingElseIsAnsweredWithTheUsage(arguments: [String]) async {
         let log = LogLines()
 
-        #expect(await SessionProcess.run(arguments: arguments, executable: nil, log: log.log) == EX_USAGE)
+        #expect(await SessionProcess.run(arguments: arguments, program: nil, log: log.log) == EX_USAGE)
         #expect(log.lines.isEmpty)
     }
 
@@ -110,7 +110,7 @@ struct SessionCommandTests {
         let log = LogLines()
         let path = SocketByHand.path(of: SessionSocket.maxPathLength + 1, in: "/tmp")
 
-        #expect(await SessionProcess.run(arguments: ["hangar-session", command, path], executable: nil, log: log.log) == EX_USAGE)
+        #expect(await SessionProcess.run(arguments: ["hangar-session", command, path], program: nil, log: log.log) == EX_USAGE)
         #expect(log.lines.isEmpty)
     }
 
@@ -122,7 +122,7 @@ struct SessionCommandTests {
         let command = SessionCommand(arguments: ["hangar-session", "start", name], folder: folder)
 
         #expect(command?.socket.utf8.count == SessionSocket.maxPathLength + 1)
-        #expect(await SessionProcess.run(arguments: ["hangar-session", "start", command?.socket ?? ""], executable: nil, log: log.log) == EX_USAGE)
+        #expect(await SessionProcess.run(arguments: ["hangar-session", "start", command?.socket ?? ""], program: nil, log: log.log) == EX_USAGE)
         #expect(log.lines.isEmpty)
     }
 

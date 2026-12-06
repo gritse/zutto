@@ -5,9 +5,10 @@
 
 import Foundation
 
-/// What `hangar-session` does, from its arguments to the status it exits with. The
-/// program's `main` only calls `run` and exits with what it returns, so that all of it
-/// is here, where tests reach it.
+/// What a session program does, from its arguments to the status it exits with:
+/// `hangar-session`, and the app's own program when it is asked with `session`
+/// (`SessionProgram`). The program's `main` only calls `run` and exits with what it
+/// returns, so that all of it is here, where tests reach it.
 ///
 /// A session process holds one tab's shell behind a Unix socket, and serves one window
 /// after another over it. It is nobody's child, and outlives the app that had it
@@ -33,19 +34,25 @@ public nonisolated enum SessionProcess {
     ///
     /// It changes the whole process it is called in: it ignores signals, changes the
     /// folder it is in, and with `connect` takes the protocol off the standard
-    /// descriptors. So with a command it is for `hangar-session` alone. The
-    /// app and the tests never call it that way: a test serves over a listener of
-    /// its own, with `serve(listener:session:signals:times:log:)`.
+    /// descriptors. So with a command it is for a session program alone. The
+    /// app with its window and the tests never call it that way: a test serves over
+    /// a listener of its own, with `serve(listener:session:signals:times:log:)`.
     ///
     /// - Parameters:
-    ///   - arguments: The command line, with the program's own name first.
-    ///   - executable: Where this program is, which `start` starts a second copy of.
+    ///   - arguments: The command line, with one word first that is not read: the
+    ///     program's own name, or the word the app's program is asked with
+    ///     (`SessionProgram.words`).
+    ///   - program: Which program this is: what `start` starts a second time as the
+    ///     session, and the name it prints. `nil` when the program does not know
+    ///     where it is: it is then called by the tool's name, and starts nothing.
     ///   - log: Takes what happens: reasons and numbers, never what was typed or
     ///     printed, nor the environment.
     /// - Returns: The status to exit with.
-    public static func run(arguments: [String], executable: String?, log: SessionLog) async -> Int32 {
+    public static func run(arguments: [String], program: SessionProgram?, log: SessionLog) async -> Int32 {
+        let name = program?.name ?? SessionProgram.toolName
+
         guard let command = SessionCommand(arguments: arguments) else {
-            say(SessionCommand.usage)
+            say(SessionCommand.usage(of: name))
 
             return SessionExitStatus.usage
         }
@@ -53,44 +60,44 @@ public nonisolated enum SessionProcess {
         do throws(SessionSocketError) {
             _ = try SessionSocket.address(for: command.socket)
         } catch {
-            say("hangar-session: \(error.message)\n")
+            say("\(name): \(error.message)\n")
 
             return SessionExitStatus.usage
         }
 
         switch command {
         case .start(let socket):
-            return await start(socket: socket, executable: executable)
+            return await start(socket: socket, program: program, name: name)
 
         case .serve(let socket, let readyDescriptor):
             return await serve(socket: socket, readyDescriptor: readyDescriptor, log: log)
 
         case .connect(let socket):
             guard !hasTerminalOnItsStreams else {
-                say(SessionCommand.usage)
+                say(SessionCommand.usage(of: name))
 
                 return SessionExitStatus.usage
             }
 
-            return await connect(to: socket, log: log)
+            return await connect(to: socket, name: name, log: log)
 
         case .end(let socket):
-            return end(socket: socket)
+            return end(socket: socket, name: name)
         }
     }
 
     /// Starts a session, and prints what came of it.
-    private static func start(socket: String, executable: String?) async -> Int32 {
-        guard let executable else {
-            say("hangar-session: the program does not know where it is\n")
+    private static func start(socket: String, program: SessionProgram?, name: String) async -> Int32 {
+        guard let program else {
+            say("\(name): the program does not know where it is\n")
 
             return SessionExitStatus.endedEarly
         }
 
-        let outcome = await SessionStarter.start(socket: socket, executable: executable)
+        let outcome = await SessionStarter.start(socket: socket, program: program)
 
         answer(outcome.output)
-        say(outcome.errors)
+        say(outcome.errors(saidBy: name))
 
         return outcome.status
     }

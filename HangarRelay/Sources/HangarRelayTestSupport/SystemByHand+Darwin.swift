@@ -85,6 +85,26 @@ extension SystemByHand {
         return String(cString: path)
     }
 
+    /// The process that answers for a process to macOS's privacy, or `nil` when the
+    /// system does not say: itself, or the app it was started from, however many
+    /// steps back. The system's call for it is not in the SDK, and is looked up by
+    /// name, as the one that starts a process answering for itself is
+    /// (`Platform+DarwinResponsibility.swift`).
+    static func responsible(of pid: pid_t) -> pid_t? {
+        typealias Responsible = @convention(c) (pid_t) -> pid_t
+
+        // `RTLD_DEFAULT`, which the SDK makes with a macro Swift does not read.
+        let everyImage = UnsafeMutableRawPointer(bitPattern: -2)
+
+        guard let symbol = dlsym(everyImage, "responsibility_get_pid_responsible_for_pid") else {
+            return nil
+        }
+
+        let responsible = unsafeBitCast(symbol, to: Responsible.self)(pid)
+
+        return responsible > 0 ? responsible : nil
+    }
+
     /// When the file at a path last changed, in seconds since 1970, or `nil` when
     /// nothing is there. For a socket nobody touched, that is when it was made.
     static func changeTime(of path: String) -> TimeInterval? {

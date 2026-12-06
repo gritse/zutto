@@ -72,13 +72,15 @@ extension SessionStarter {
 
     /// Starts the program as a session of its own that inherits nothing but the
     /// descriptor it says `ready` on. How a program is kept from inheriting what
-    /// this one holds differs between systems (`Platform`).
-    static func spawn(_ executable: String, serving socket: String, saying ready: Int32) -> Spawned {
+    /// this one holds differs between systems, and only macOS knows a process that
+    /// answers for itself (`Platform`).
+    static func spawn(_ program: SessionProgram, serving socket: String, saying ready: Int32) -> Spawned {
         Platform.spawnSession(
-            executable,
-            arguments: [executable, "serve", socket, SessionCommand.readyOption, String(ready)],
+            program.executable,
+            arguments: program.serveCommandLine(socket: socket, ready: ready),
             keeping: ready,
-            signalsAtDefault: signalsAtDefault
+            signalsAtDefault: signalsAtDefault,
+            answeringForItself: program.answersForItself
         )
     }
 }

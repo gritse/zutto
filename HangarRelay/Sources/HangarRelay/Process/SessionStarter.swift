@@ -5,9 +5,10 @@
 
 import Foundation
 
-/// What `hangar-session start` does: it starts a second copy of the program that
-/// becomes the session, cut loose from whoever asked, and waits until that session
-/// listens on its socket.
+/// What `start` does: it starts a second copy of the session program that becomes the
+/// session, cut loose from whoever asked, and waits until that session listens on its
+/// socket. `hangar-session start` does it and exits. On a Mac the app's daemon does it
+/// for each tab, and stays (`SessionProgram`).
 ///
 /// ```
 /// app ── Process ──► hangar-session start ── posix_spawn ──► hangar-session serve
@@ -27,54 +28,70 @@ import Foundation
 ///   before the session exists and stays so: the session never has a moment in which
 ///   one would end it. The shell does not inherit that: SwiftTerm resets every signal
 ///   before it starts the shell (`Pty.swift` 113–131 at `6d86d9f`).
+/// - **Answering for itself**, on macOS, for a program that is asked to
+///   (`SessionProgram.answersForItself`): the session is then the process the
+///   system's privacy goes by for everything that runs in it, whoever started it and
+///   whatever becomes of them.
 ///
-/// None of this decides whether macOS lets the session outlive the app
-/// (`docs/server-research.md`, section 12.7). It is started with `posix_spawn`, never
-/// with `fork`: a Swift program has threads, and a forked copy of one has only the
-/// thread that forked.
+/// Whether macOS lets the session outlive the app is decided by who starts it
+/// (`docs/server-research.md`, sections 12.7 and 12.10). It is started with
+/// `posix_spawn`, never with `fork`: a Swift program has threads, and a forked copy
+/// of one has only the thread that forked.
 ///
-/// The session is not waited for. Once this program has exited, the session is
-/// nobody's child.
+/// The session is not waited for. Once `hangar-session start` has exited, the session
+/// is nobody's child. A daemon that stays is its parent and never asks about its end.
 ///
 /// How the session's process is started is in `SessionStarter+Spawning.swift`, and
 /// how its line is waited for in `SessionStarter+Waiting.swift`.
-nonisolated enum SessionStarter {
-    /// How starting a session went: what the program exits with, and what it prints.
-    struct Outcome: Equatable, Sendable {
+public nonisolated enum SessionStarter {
+    /// How starting a session went.
+    public struct Outcome: Equatable, Sendable {
         /// The exit status: 0 when the session listens, and otherwise the one that
         /// says where it went wrong (`SessionExitStatus`).
-        let status: Int32
+        public let status: Int32
+
+        /// The session's process, when it listens.
+        public let pid: pid_t?
+
+        /// What went wrong, in words, and nothing when the session listens.
+        public let message: String
 
         /// What goes to standard output: the session's process id on a line, when
         /// it listens.
-        let output: String
+        var output: String {
+            pid.map { "\($0)\n" } ?? ""
+        }
 
-        /// What goes to standard error: a line that says what went wrong.
-        let errors: String
+        /// What goes to standard error: a line that says what went wrong, with the
+        /// name of the program that says it.
+        func errors(saidBy name: String) -> String {
+            message.isEmpty ? "" : "\(name): \(message)\n"
+        }
 
         static func started(_ pid: pid_t) -> Outcome {
-            Outcome(status: SessionExitStatus.done, output: "\(pid)\n", errors: "")
+            Outcome(status: SessionExitStatus.done, pid: pid, message: "")
         }
 
         static func failed(_ status: Int32, _ message: String) -> Outcome {
-            Outcome(status: status, output: "", errors: "hangar-session: \(message)\n")
+            Outcome(status: status, pid: nil, message: message)
         }
     }
 
     /// How long a session has to say that it listens. It takes less than a tenth of
     /// a second.
-    static let usualTimeout = Duration.seconds(5)
+    public static let usualTimeout = Duration.seconds(5)
 
     /// Starts a session that listens on the socket.
     ///
     /// It changes the process it is called in: the hangup is ignored from here on.
-    /// So it is for `hangar-session` alone.
+    /// So it is for a session program and the app's daemon, never for the app with
+    /// its window.
     ///
     /// - Parameters:
     ///   - socket: The absolute path of the session's socket.
-    ///   - executable: The program to start as the session: this program's own path.
+    ///   - program: The program to start as the session.
     ///   - timeout: How long the session has to say that it listens.
-    static func start(socket: String, executable: String, timeout: Duration = usualTimeout) async -> Outcome {
+    public static func start(socket: String, program: SessionProgram, timeout: Duration = usualTimeout) async -> Outcome {
         // Inherited by the session as it is, also through its start.
         signal(SIGHUP, SIG_IGN)
 
@@ -82,7 +99,7 @@ nonisolated enum SessionStarter {
             return .failed(SessionExitStatus.systemFailure, "no pipe could be made: \(String(cString: strerror(errno)))")
         }
 
-        let spawned = spawn(executable, serving: socket, saying: writing)
+        let spawned = spawn(program, serving: socket, saying: writing)
 
         // The session alone holds the end it writes to: when it is gone, the pipe ends.
         close(writing)

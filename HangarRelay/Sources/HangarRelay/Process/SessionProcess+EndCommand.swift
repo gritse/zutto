@@ -19,9 +19,10 @@ nonisolated extension SessionProcess {
     /// that was, on a line. It does not wait for the session's end, which follows
     /// within a moment: its window is told, its shell ended and its socket removed.
     ///
+    /// - Parameter name: What the program calls itself in what it prints.
     /// - Returns: The status to exit with (`SessionExitStatus`): `noSession` when
     ///   nothing listens there, which whoever wanted the session gone takes as done.
-    static func end(socket path: String) -> Int32 {
+    static func end(socket path: String, name: String) -> Int32 {
         do throws(SessionSocketError) {
             let pid = try SessionSocket.tellSessionToEnd(at: path)
 
@@ -29,19 +30,19 @@ nonisolated extension SessionProcess {
 
             return SessionExitStatus.done
         } catch .noSession {
-            say("hangar-session: no session listens on \(path)\n")
+            say("\(name): no session listens on \(path)\n")
 
             return SessionExitStatus.noSession
         } catch .noAnswer {
-            say("hangar-session: the session on \(path) does not answer, and could not be told to end\n")
+            say("\(name): the session on \(path) does not answer, and could not be told to end\n")
 
             return SessionExitStatus.noAnswer
         } catch .notOurs {
-            say("hangar-session: what listens on \(path) is another user's, and is left alone\n")
+            say("\(name): what listens on \(path) is another user's, and is left alone\n")
 
             return SessionExitStatus.notOurs
         } catch {
-            say("hangar-session: \(error.message)\n")
+            say("\(name): \(error.message)\n")
 
             return SessionExitStatus.systemFailure
         }

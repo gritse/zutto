@@ -45,20 +45,29 @@ nonisolated enum SessionCommand: Equatable, Sendable {
     /// that no window can tell to end, and what a person ends one by hand with.
     case end(socket: String)
 
-    /// What the program prints when it is started any other way.
-    static let usage = """
-        usage: hangar-session start <session>
-               hangar-session serve <session>
-               hangar-session connect <session>
-               hangar-session end <session>
+    /// What `hangar-session` prints when it is started any other way.
+    static let usage = usage(of: SessionProgram.toolName)
 
-        <session> is the absolute path of the session's socket, or a name: at most
-        \(SessionFolder.maxNameLength) letters, digits, ".", "_" and "-", with no dot at the start. A name stands
-        for the socket of that name in
-          \(SessionFolder.usual)
-        or in the folder that \(SessionFolder.variable) names by its absolute path.
+    /// What a program of this name prints when it is started any other way: the
+    /// tool, or the app's own program asked with a word before the command
+    /// (`SessionProgram`).
+    static func usage(of name: String) -> String {
+        let indent = String(repeating: " ", count: "usage: ".count)
 
-        """
+        return """
+            usage: \(name) start <session>
+            \(indent)\(name) serve <session>
+            \(indent)\(name) connect <session>
+            \(indent)\(name) end <session>
+
+            <session> is the absolute path of the session's socket, or a name: at most
+            \(SessionFolder.maxNameLength) letters, digits, ".", "_" and "-", with no dot at the start. A name stands
+            for the socket of that name in
+              \(SessionFolder.usual)
+            or in the folder that \(SessionFolder.variable) names by its absolute path.
+
+            """
+    }
 
     /// The option `start` hands the session the descriptor with.
     static let readyOption = "--ready-fd"

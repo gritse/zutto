@@ -20,11 +20,16 @@ nonisolated extension Platform {
     ///   - ready: The one descriptor the program gets beside the standard three.
     ///   - signalsAtDefault: The signals the program gets back as a new program has
     ///     them, whatever this one inherited. Any other stays as it is here.
+    ///   - answeringForItself: Whether the program is started as the process that
+    ///     answers for itself to the system's privacy
+    ///     (`Platform+DarwinResponsibility.swift`). Where the system cannot be
+    ///     asked for that, the program is started all the same, without it.
     static func spawnSession(
         _ executable: String,
         arguments: [String],
         keeping ready: Int32,
-        signalsAtDefault: [Int32]
+        signalsAtDefault: [Int32],
+        answeringForItself: Bool
     ) -> SessionStarter.Spawned {
         var actions: posix_spawn_file_actions_t?
         var attributes: posix_spawnattr_t?
@@ -58,6 +63,10 @@ nonisolated extension Platform {
         posix_spawnattr_setflags(&attributes, Int16(flags))
         posix_spawnattr_setsigmask(&attributes, &blocked)
         posix_spawnattr_setsigdefault(&attributes, &atDefault)
+
+        if answeringForItself {
+            makeAnswerForItself(&attributes)
+        }
 
         let words: [UnsafeMutablePointer<CChar>?] = arguments.map { strdup($0) } + [nil]
 

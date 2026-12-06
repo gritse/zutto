@@ -33,7 +33,10 @@ import Synchronization
 /// folder and of what is at its path in `SessionListener+Folder.swift`, and how a
 /// connection is accepted in `SessionListener+Accepting.swift`, which is why what
 /// those files use here is not private.
-nonisolated final class SessionListener: Sendable {
+///
+/// The app's daemon listens the same way, on a socket of its own, for whoever asks
+/// it to start a session: what it uses here is `public` for that.
+public nonisolated final class SessionListener: Sendable {
     /// The socket as it is bound now.
     struct Bound {
         /// Says when a connection waits, and closes the descriptor.
@@ -67,7 +70,7 @@ nonisolated final class SessionListener: Sendable {
 
     /// Yields when a connection may be waiting. More than one may be, and none: whoever
     /// reads this takes what `acceptWaiting` returns.
-    let readable: AsyncStream<Void>
+    public let readable: AsyncStream<Void>
 
     let waiting: AsyncStream<Void>.Continuation
     let bound: Mutex<Bound?>
@@ -83,7 +86,7 @@ nonisolated final class SessionListener: Sendable {
     ///
     /// - Throws: `SessionSocketError`: the path is too long, a session listens there,
     ///   the folder is somebody else's or open to others, or a system call failed.
-    init(path: String, log: SessionLog = .none) throws(SessionSocketError) {
+    public init(path: String, log: SessionLog = .none) throws(SessionSocketError) {
         let (readable, waiting) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
 
         self.path = path
@@ -103,7 +106,7 @@ nonisolated final class SessionListener: Sendable {
     /// - Returns: Their descriptors, each closed when a program is started, and the
     ///   caller's from here on. A connection from another user's process is closed
     ///   and not among them.
-    func acceptWaiting() -> [Int32] {
+    public func acceptWaiting() -> [Int32] {
         bound.withLock { bound in
             guard let listening = bound else {
                 return []
@@ -143,7 +146,7 @@ nonisolated final class SessionListener: Sendable {
     ///
     /// - Returns: Whether it was made again.
     @discardableResult
-    func restoreIfLost() -> Bool {
+    public func restoreIfLost() -> Bool {
         bound.withLock { bound in
             guard let old = bound else {
                 return false
@@ -180,7 +183,7 @@ nonisolated final class SessionListener: Sendable {
 
     /// Stops listening, and removes the socket's file if it is still this listener's.
     /// The connections that were accepted are not touched. `readable` ends.
-    func close() {
+    public func close() {
         let old = bound.withLock { bound in
             let old = bound
 

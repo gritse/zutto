@@ -17,10 +17,13 @@ import HangarRelay
 // Where the program is, is asked once, here: `start` starts a second copy of it. A
 // session never starts itself again, and loads nothing from the app later: after an
 // update of the app its own file is gone.
+//
+// This is the tool, asked with the command alone. On a Mac the sessions of the app's
+// tabs are the app's own program (`SessionProgram`).
 
 let status = await SessionProcess.run(
     arguments: CommandLine.arguments,
-    executable: Bundle.main.executablePath,
+    program: Bundle.main.executablePath.map { SessionProgram.tool(at: $0) },
     log: .ofTheProgram
 )
 
