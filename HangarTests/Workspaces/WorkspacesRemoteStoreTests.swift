@@ -6,6 +6,7 @@
 import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
 
 /// The store with machines in the list: what the sessions are asked when a workspace
 /// on a machine is made, comes back at a launch, and when the list is read again. The

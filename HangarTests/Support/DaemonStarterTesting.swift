@@ -5,6 +5,7 @@
 
 import Foundation
 @testable import Hangar
+@testable import HangarRelay
 
 /// What the tests of what has the sessions on this Mac started share, and what finds
 /// out whether the daemon can be used: a fake agent, a fake daemon and a fake of the

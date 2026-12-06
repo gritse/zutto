@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import HangarRelay
+
 // Asking the daemon who it is, and reading its answer against this app: which build
 // it runs, and from where.
 

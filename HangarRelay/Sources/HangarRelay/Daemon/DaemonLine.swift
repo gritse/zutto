@@ -4,19 +4,18 @@
 //
 
 import Foundation
-import HangarRelay
 
 /// How the daemon and whoever asks it write to each other: a message is one line of
 /// JSON, ended by a newline, and a connection carries one line each way.
 ///
 /// A line has a limit, so that nobody is made to keep what never ends, and is waited
 /// for no longer than a while.
-nonisolated enum DaemonLine {
+public nonisolated enum DaemonLine {
     /// How many bytes a line may have, without its end.
-    static let maxLength = 4096
+    public static let maxLength = 4096
 
     /// What came of reading a line.
-    enum Read: Equatable, Sendable {
+    public enum Read: Equatable, Sendable {
         /// A whole line, without its end.
         case line([UInt8])
 
@@ -30,7 +29,7 @@ nonisolated enum DaemonLine {
     }
 
     /// A message as its line, with the newline.
-    static func encoded<Message: Encodable>(_ message: Message) -> [UInt8] {
+    public static func encoded<Message: Encodable>(_ message: Message) -> [UInt8] {
         let encoder = JSONEncoder()
 
         // The same message is the same line every time, and a path reads as one.
@@ -44,7 +43,7 @@ nonisolated enum DaemonLine {
     }
 
     /// A line read as a message, or `nil` when it is not one.
-    static func decoded<Message: Decodable>(_ type: Message.Type, from line: [UInt8]) -> Message? {
+    public static func decoded<Message: Decodable>(_ type: Message.Type, from line: [UInt8]) -> Message? {
         try? JSONDecoder().decode(type, from: Data(line))
     }
 
@@ -52,7 +51,7 @@ nonisolated enum DaemonLine {
     ///
     /// Whoever waited goes on when the time is up, and the reading ends when the
     /// connection does: the caller closes it.
-    static func read(from received: AsyncStream<[UInt8]>, within limit: Duration) async -> Read {
+    public static func read(from received: AsyncStream<[UInt8]>, within limit: Duration) async -> Read {
         let read = await TimeLimit.result(within: limit) {
             await line(in: received)
         }

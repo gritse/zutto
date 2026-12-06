@@ -6,6 +6,7 @@
 import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
 
 /// Workspaces on other machines, in the window's reducer: making one, bringing one
 /// back, what a change to the list of machines does to those that are open, which

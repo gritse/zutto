@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import HangarRelay
 
 /// Stands in for the starting of sessions on other machines, in tests, in previews and
 /// in the app while it hosts the unit tests: it runs no `ssh`, records what it was

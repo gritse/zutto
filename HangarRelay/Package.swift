@@ -49,9 +49,12 @@ var dependencies: [Package.Dependency] = [
 ]
 
 var targets: [Target] = [
+    // `Daemon/` is what Hangar's daemon on a Mac and the app speak to each other,
+    // and is left out of the Linux build, as are its tests.
     .target(
         name: "HangarRelay",
         dependencies: [swiftTerm],
+        exclude: isLinuxBuild ? ["Daemon"] : [],
         swiftSettings: settings
     ),
 
@@ -65,6 +68,7 @@ var targets: [Target] = [
     .testTarget(
         name: "HangarRelayTests",
         dependencies: ["HangarRelay", "HangarRelayTestSupport", swiftTerm] + testing,
+        exclude: isLinuxBuild ? ["Daemon"] : [],
         swiftSettings: settings
     ),
 ]

@@ -4,6 +4,7 @@
 //
 
 import Darwin
+import HangarRelay
 
 /// Asks Hangar's daemon on this Mac: who it is, to start a session, to start itself
 /// again. The live one connects to the daemon's socket for each question

@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import HangarRelay
 
 // Both directions between a tab's session in the state and the one kept between
 // launches.

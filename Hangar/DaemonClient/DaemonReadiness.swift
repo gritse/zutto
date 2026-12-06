@@ -4,6 +4,7 @@
 //
 
 import os
+import HangarRelay
 
 /// Whether Hangar's daemon can be used, found out and kept: the one fact is who starts
 /// the sessions on this Mac (`DaemonStanding`), which the window is told and what has

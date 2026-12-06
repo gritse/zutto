@@ -5,13 +5,12 @@
 
 import Foundation
 
-// A build's daemon: which build this app is, the label of the launch agent that is its
-// daemon, the file in the app that describes the agent to the system (`LaunchAgents/`
-// beside `Hangar/`, copied into the app's `Contents/Library/LaunchAgents`), and the
-// socket the daemon listens on. This is the one place that works them out: the app,
-// the daemon and `Hangar agent` all ask here.
+// A build's daemon: which build this program is, the label of the launch agent that is
+// its daemon, the file in the app that describes the agent to the system, and the
+// socket the daemon listens on. This is the one place that works them out: the app and
+// the daemon both ask here.
 
-extension SessionBuild {
+public nonisolated extension SessionBuild {
     /// The build this program is, going by its bundle identifier.
     static let ofThisApp = SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier)
 

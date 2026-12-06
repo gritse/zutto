@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import HangarRelay
 
 /// Stands in for the starting of sessions in tests, and in the app while it hosts the
 /// unit tests: it starts nothing, records what it was asked, and hands out session

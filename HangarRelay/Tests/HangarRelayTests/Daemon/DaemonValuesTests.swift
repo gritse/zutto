@@ -1,11 +1,10 @@
 //
 //  DaemonValuesTests.swift
-//  HangarTests
+//  HangarRelayTests
 //
 
 import Foundation
 import Testing
-@testable import Hangar
 @testable import HangarRelay
 @testable import HangarRelayTestSupport
 
@@ -115,10 +114,10 @@ struct DaemonValuesTests {
     // MARK: The socket
 
     @Test func daemonOfABuildListensInThatBuildsFolder() {
-        let sockets = SessionSockets(base: "/var/folders/ab/cdef/T")
+        let base = "/var/folders/ab/cdef/T/"
 
-        #expect(DaemonSocket.path(of: .release, in: sockets) == "/var/folders/ab/cdef/T/hangar/daemon")
-        #expect(DaemonSocket.path(of: .debug, in: sockets) == "/var/folders/ab/cdef/T/hangar-debug/daemon")
+        #expect(DaemonSocket.path(of: .release, in: base) == "/var/folders/ab/cdef/T/hangar/daemon")
+        #expect(DaemonSocket.path(of: .debug, in: base) == "/var/folders/ab/cdef/T/hangar-debug/daemon")
         #expect(DaemonSocket.path(of: .debug).utf8.count <= SessionSocket.maxPathLength)
     }
 

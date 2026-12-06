@@ -4,6 +4,7 @@
 //
 
 import Darwin
+import HangarRelay
 
 /// A daemon that answers what a test tells it to, and records what it was asked.
 final class FakeSessionDaemon: SessionDaemonAsking {

@@ -18,19 +18,19 @@ import Darwin
 ///
 /// It is read once, when the program starts: later the file at the path can be
 /// another build's.
-nonisolated struct ProgramBuild: Equatable, Sendable {
+public nonisolated struct ProgramBuild: Equatable, Sendable {
     /// What is compared, and what the daemon says in its `hello`.
-    let text: String
+    public let text: String
 
     /// A build that says this of itself, as a daemon's `hello` carries it.
-    init(text: String) {
+    public init(text: String) {
         self.text = text
     }
 
     /// Reads which build the program at a path is.
     ///
     /// - Returns: `nil` when nothing can be read at the path.
-    init?(executable path: String) {
+    public init?(executable path: String) {
         guard let program = Self.identity(of: path) else {
             return nil
         }

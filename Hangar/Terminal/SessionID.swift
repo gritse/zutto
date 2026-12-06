@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import HangarRelay
 
 /// Which session a tab runs in: what the tab keeps between launches to find its
 /// session again.
