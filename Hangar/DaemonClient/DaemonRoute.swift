@@ -16,6 +16,7 @@
 /// | enabled | another build at this app's path | ask it to restart, once, and wait. After that the app starts sessions itself |
 /// | enabled | a program at another path, whatever its build | ask it to restart, once; then register this copy's agent in its place, once; then the app starts sessions itself |
 /// | enabled | none, a moment after a restart was asked for | nothing: the system is about to start it |
+/// | enabled | none, found gone after it answered | give it its time to answer, which lasts until the system's hold is over, also when every remedy was tried; then as below |
 /// | enabled | none | give it its time to answer; then have the system start it again, once; then register the agent anew, once; then the app starts sessions itself |
 ///
 /// Each remedy is tried once in the life of the app. Whoever only looks, at launch and
@@ -81,6 +82,13 @@ nonisolated enum DaemonRoute {
     private static func unanswered(_ situation: Situation) -> Step {
         guard !situation.wasRestartedLately else {
             return .leaveItForNow
+        }
+
+        // A daemon that answered is on its way back: the system starts it again
+        // when its hold is over, and having it started by hand meanwhile only
+        // makes it later. It is waited for first, whatever was tried before.
+        guard !situation.wasFoundGone || situation.hasWaited else {
+            return .wait
         }
 
         let remedies: [Remedy] = [.kickstart, .registerAgain]

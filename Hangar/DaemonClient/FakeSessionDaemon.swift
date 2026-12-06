@@ -33,10 +33,16 @@ final class FakeSessionDaemon: SessionDaemonAsking {
     /// holds a start back here, or counts how many are asked at once.
     var whileStarting: ((String) async -> Void)?
 
+    /// Called while a `hello` is asked, before it answers: a test holds a question
+    /// back here, or notes who asked it.
+    var whileGreeting: (() async -> Void)?
+
     private var nextPid: pid_t = 1000
 
     func hello() async throws(DaemonAskError) -> DaemonHello {
         calls.append(.hello)
+
+        await whileGreeting?()
 
         guard let next = hellos.first else {
             throw .notReached(reason: "no daemon")

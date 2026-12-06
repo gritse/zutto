@@ -129,6 +129,17 @@ struct DaemonRouteTests {
         (Situation(registration: .enabled, tried: [.restart], wasRestartedLately: true), .leaveItForNow),
         (Situation(registration: .enabled, hasWaited: true, tried: [.restart], wasRestartedLately: true), .leaveItForNow),
         (Situation(registration: .enabled, hasWaited: true, tried: everything, wasRestartedLately: true), .leaveItForNow),
+
+        // One that answered and was found gone since is on its way back: it is
+        // waited for first, also when every remedy was tried, and by looking.
+        // After that, as any daemon that does not answer.
+        (Situation(registration: .enabled, wasFoundGone: true), .wait),
+        (Situation(registration: .enabled, tried: [.kickstart, .registerAgain], wasFoundGone: true), .wait),
+        (Situation(registration: .enabled, tried: everything, wasFoundGone: true), .wait),
+        (Situation(registration: .enabled, isForASession: false, wasFoundGone: true), .wait),
+        (Situation(registration: .enabled, hasWaited: true, wasFoundGone: true), .kickstart),
+        (Situation(registration: .enabled, hasWaited: true, tried: [.kickstart, .registerAgain], wasFoundGone: true), .startOurselves(.noAnswer)),
+        (Situation(registration: .enabled, tried: [.restart], wasRestartedLately: true, wasFoundGone: true), .leaveItForNow),
     ])
     func daemonThatDoesNotAnswerIsWaitedForThenStartedAgainThenRegisteredAnew(situation: Situation, step: Step) {
         #expect(DaemonRoute.next(situation) == step)

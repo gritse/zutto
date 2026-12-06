@@ -24,9 +24,17 @@ extension DaemonReadiness {
         var situation = DaemonRoute.Situation(registration: .notRegistered, hasWaited: hasWaited, isForASession: isForASession)
         var waitsForTheDaemon = false
 
+        // Looked into once, here: the daemon is waited for once.
+        let heldBackUntil = self.heldBackUntil
+
+        self.heldBackUntil = nil
+        situation.wasFoundGone = heldBackUntil != nil
+
         while true {
             situation.registration = DaemonRoute.Registration(status: agent.status, refusal: refusal)
-            situation.answer = situation.registration == .enabled ? await answer(waiting: waitsForTheDaemon) : .none
+            situation.answer = situation.registration == .enabled
+                ? await answer(waiting: waitsForTheDaemon, heldBackUntil: heldBackUntil)
+                : .none
             situation.hasWaited = situation.hasWaited || waitsForTheDaemon
             situation.tried = tried
             situation.wasRestartedLately = wasRestartedLately
@@ -50,7 +58,9 @@ extension DaemonReadiness {
                 return situation.hasWaited
 
             case .wait:
-                break
+                if situation.wasFoundGone {
+                    logger.notice("The daemon was found gone, and is waited for: the system starts it again no sooner than ten seconds after it last started it")
+                }
 
             case .register:
                 situation.hasRegistered = true

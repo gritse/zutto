@@ -11,11 +11,15 @@ import Darwin
 extension DaemonReadiness {
     /// Asks the daemon which build it is.
     ///
-    /// - Parameter waiting: Whether a daemon of this build is waited for, for as
-    ///   long as one has to answer: asked again and again until one does or the
-    ///   time is up.
-    func answer(waiting: Bool) async -> DaemonRoute.Answer {
-        let deadline = ContinuousClock.now + (waiting ? times.settle : .zero)
+    /// - Parameters:
+    ///   - waiting: Whether a daemon of this build is waited for, for as long as
+    ///     one has to answer: asked again and again until one does or the time is
+    ///     up.
+    ///   - heldBackUntil: Until when the system holds the daemon back, when it was
+    ///     found gone: the time it has to answer begins then.
+    func answer(waiting: Bool, heldBackUntil: ContinuousClock.Instant? = nil) async -> DaemonRoute.Answer {
+        let now = ContinuousClock.now
+        let deadline = waiting ? max(now, heldBackUntil ?? now) + times.settle : now
 
         while true {
             let answer = await askOnce()
@@ -35,6 +39,10 @@ extension DaemonReadiness {
             hello = try await daemon.hello()
         } catch {
             return .none
+        }
+
+        if let pid = hello.pid, daemonSeen?.pid != pid {
+            daemonSeen = (pid, .now)
         }
 
         // A daemon whose program is elsewhere starts sessions from there, or none

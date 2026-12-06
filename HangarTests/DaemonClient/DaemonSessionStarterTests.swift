@@ -33,6 +33,9 @@ struct DaemonSessionStarterTests {
     /// was moved: what it says of its build is the same.
     private static let leftBehind = DaemonHello(build: "this-build", executable: "/Users/me/Downloads/Hangar.app/Contents/MacOS/Hangar", pid: 200)
 
+    /// The daemon of this build that the system started again after one ended.
+    private static let reborn = DaemonHello(build: "this-build", executable: program, pid: 501, disclaims: true)
+
     /// What the starter said about who starts the sessions, in order.
     @MainActor
     private final class Said {
@@ -58,13 +61,16 @@ struct DaemonSessionStarterTests {
     ///     about it: long, unless the test is about one that does not.
     ///   - restartHold: How long after a restart was asked for the system is
     ///     left to start the daemon.
-    private func make(settle: Duration = .seconds(60), restartHold: Duration = .seconds(60)) -> Made {
+    ///   - systemHold: How long after it last started a daemon the system holds
+    ///     back one that ended: none, unless the test is about a daemon that ended
+    ///     young.
+    private func make(settle: Duration = .seconds(60), restartHold: Duration = .seconds(60), systemHold: Duration = .zero) -> Made {
         let readiness = DaemonReadiness(
             agent: agent,
             daemon: daemon,
             build: Self.build,
             executable: Self.program,
-            times: DaemonReadiness.Times(settle: settle, pause: .milliseconds(5), restartHold: restartHold),
+            times: DaemonReadiness.Times(settle: settle, pause: .milliseconds(5), restartHold: restartHold, systemHold: systemHold),
             // The programs of these tests are no files: their paths are compared.
             isSameProgram: ==
         )
@@ -637,6 +643,67 @@ struct DaemonSessionStarterTests {
         #expect(said.standings == [.daemon, .unknown, .daemon, .unknown, .daemon])
     }
 
+    /// The daemon that answered ended a moment after the system started it, and
+    /// the system starts it again no sooner than its hold is over: until then it
+    /// is waited for, also far beyond the time a daemon has to answer, and nothing
+    /// is done to it. Having it started by hand would only make it later.
+    @Test func daemonThatDiedYoungIsWaitedForThroughTheSystemsHoldAndNothingIsDoneToIt() async throws {
+        let made = make(settle: Self.short, systemHold: .seconds(60))
+
+        agent.status = .enabled
+        daemon.hellos = [.success(Self.same)]
+        daemon.startResults = [.failure(.notReached(reason: "Connection refused"))]
+
+        // Thirty questions take six times as long as a daemon has to answer: it
+        // comes back within the hold, but not within that time.
+        daemon.whileStarting = { [daemon] _ in
+            if daemon.calls.filter({ $0 == .start(socket: "/t/a") }).count == 1 {
+                daemon.hellos = Array(repeating: .failure(.notReached(reason: "Connection refused")), count: 30) + [.success(Self.reborn)]
+            }
+        }
+
+        try await made.starter.start(socket: "/t/a")
+
+        #expect(agent.calls.isEmpty)
+        #expect(count(.hello) == 32)
+        #expect(starts == [.start(socket: "/t/a"), .start(socket: "/t/a")])
+        #expect(ourselves.started.isEmpty)
+        #expect(said.standings == [.daemon, .unknown, .daemon])
+    }
+
+    /// Every remedy was tried earlier in the life of the app, and the daemon came
+    /// back since: when it is found gone again, it is waited for all the same, and
+    /// starts the session.
+    @Test func daemonThatDiedAfterEveryRemedyWasTriedIsWaitedForAllTheSame() async throws {
+        let made = make(settle: Self.short, systemHold: .seconds(60))
+
+        agent.status = .enabled
+
+        try await made.starter.start(socket: "/t/a")
+
+        #expect(agent.calls == [.kickstart, .unregister, .register])
+        #expect(ourselves.started == ["/t/a"])
+
+        daemon.hellos = [.success(Self.same)]
+
+        try await made.starter.start(socket: "/t/b")
+
+        daemon.startResults = [.failure(.notReached(reason: "Connection refused"))]
+
+        daemon.whileStarting = { [daemon] socket in
+            if socket == "/t/c", daemon.calls.filter({ $0 == .start(socket: "/t/c") }).count == 1 {
+                daemon.hellos = Array(repeating: .failure(.notReached(reason: "Connection refused")), count: 30) + [.success(Self.reborn)]
+            }
+        }
+
+        try await made.starter.start(socket: "/t/c")
+
+        #expect(agent.calls == [.kickstart, .unregister, .register])
+        #expect(starts == [.start(socket: "/t/b"), .start(socket: "/t/c"), .start(socket: "/t/c")])
+        #expect(ourselves.started == ["/t/a"])
+        #expect(said.standings == [.app(.noAnswer), .daemon, .unknown, .daemon])
+    }
+
     /// A daemon that stays gone through its wait and every remedy leaves the
     /// session to the app after all.
     @Test func daemonThatDiedAndStaysGoneLeavesTheSessionToTheApp() async throws {
@@ -910,11 +977,21 @@ struct DaemonSessionStarterTests {
         #expect(said.standings == [.daemon])
     }
 
-    /// A session that is asked for while a look is under way waits for the look,
-    /// and when that gave the daemon its time to answer, the session does not give
-    /// it the same time again before it has the system start the daemon.
-    @Test func sessionBehindALookThatWaitedDoesNotWaitASecondTime() async throws {
-        let made = make(settle: Self.short)
+    /// Who asked each `hello` of a look and a session behind it.
+    @MainActor
+    private final class Greetings {
+        /// For each question, whether a session's finding out asked it, or a look's.
+        var bySession: [Bool] = []
+
+        var isLookReleased = false
+        var hasSessionBegun = false
+    }
+
+    /// A look at a daemon that does not answer, held at its first question until a
+    /// session was asked for and waits behind it, and the session: the agent is
+    /// enabled, and a daemon of this build answers once the system started it.
+    private func sessionDuringALook(_ made: Made) async throws -> Greetings {
+        let greetings = Greetings()
 
         agent.status = .enabled
 
@@ -922,32 +999,63 @@ struct DaemonSessionStarterTests {
             daemon.hellos = [.success(Self.same)]
         }
 
-        // What a session's finding out does when the look before it has waited:
-        // one question, and then the remedy.
-        _ = await made.readiness.decide(isForASession: true, hasWaited: true)
+        daemon.whileGreeting = { [daemon] in
+            greetings.bySession.append(made.readiness.passUnderWay?.isForASession == true)
 
-        #expect(daemon.calls == [.hello, .hello])
-        #expect(agent.calls == [.kickstart])
-        #expect(said.standings == [.daemon])
-    }
-
-    @Test func sessionThatIsAskedForDuringALookWaitsForItAndThenActs() async throws {
-        let made = make(settle: Self.short)
-
-        agent.status = .enabled
-
-        agent.whenStarted = { [daemon] in
-            daemon.hellos = [.success(Self.same)]
+            if daemon.calls.count == 1 {
+                await waitUntil(timeout: .seconds(60)) { greetings.isLookReleased }
+            }
         }
 
         made.readiness.check()
 
-        try await made.starter.start(socket: "/t/a")
+        await waitUntil(timeout: .seconds(60)) { count(.hello) == 1 }
 
+        // Until its first wait, a start runs without a pause: once it began, it
+        // waits behind the look.
+        let session = Task {
+            greetings.hasSessionBegun = true
+
+            try await made.starter.start(socket: "/t/a")
+        }
+
+        await waitUntil(timeout: .seconds(60)) { greetings.hasSessionBegun }
+
+        greetings.isLookReleased = true
+
+        try await session.value
+
+        return greetings
+    }
+
+    /// A session that is asked for while a look is under way waits for the look,
+    /// and then does what the look could not: it has the system start the daemon,
+    /// which then starts the session.
+    @Test func sessionThatIsAskedForDuringALookWaitsForItAndThenActs() async throws {
+        let made = make(settle: Self.short)
+        let greetings = try await sessionDuringALook(made)
+
+        // Every question of the look came before the session's first.
+        let firstOfTheSession = try #require(greetings.bySession.firstIndex(of: true))
+
+        #expect(firstOfTheSession > 0)
+        #expect(!greetings.bySession[firstOfTheSession...].contains(false))
         #expect(agent.calls == [.kickstart])
         #expect(starts == [.start(socket: "/t/a")])
         #expect(ourselves.started.isEmpty)
         #expect(said.standings == [.daemon])
+    }
+
+    /// When the look before it gave the daemon its time to answer, the session
+    /// does not give it that time again: one question, the remedy, and one
+    /// question that finds the daemon.
+    @Test func sessionBehindALookThatWaitedDoesNotWaitASecondTime() async throws {
+        let made = make(settle: Self.short)
+        let greetings = try await sessionDuringALook(made)
+
+        #expect(greetings.bySession.filter { !$0 }.count > 1)
+        #expect(greetings.bySession.filter { $0 }.count == 2)
+        #expect(agent.calls == [.kickstart])
     }
 
     /// Looking may ask a daemon to start again, and registers nothing: another

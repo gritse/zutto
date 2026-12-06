@@ -77,5 +77,10 @@ nonisolated extension DaemonRoute {
         /// back for ten seconds a daemon that ran for less, and one that is started
         /// by hand meanwhile takes twice as long to come.
         var wasRestartedLately = false
+
+        /// Whether the daemon answered, and was found gone since: the system starts
+        /// it again, no sooner than ten seconds after it last started it, and it is
+        /// on its way back until then.
+        var wasFoundGone = false
     }
 }
