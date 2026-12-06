@@ -8,7 +8,9 @@ import HangarRelay
 
 /// Why no session could be started for a tab, or reached once it was.
 nonisolated enum SessionLaunchError: Error, Equatable {
-    /// `hangar-session` is not where the app keeps it.
+    /// Hangar does not know where its own program is, which is what a session on
+    /// this Mac is started from. For a program that carries the protocol
+    /// (`SessionBridgeLauncher`): no program was named.
     case missingExecutable
 
     /// The path of the session's socket has this many bytes, more than an address
@@ -18,10 +20,12 @@ nonisolated enum SessionLaunchError: Error, Equatable {
     /// The program could not be started, for this reason.
     case spawn(reason: String)
 
-    /// `hangar-session start` ended with this status, and said this.
+    /// Starting the session ended with this status, and this was said: by the
+    /// daemon, or by the session's program when the app ran it itself
+    /// (`SessionExitStatus`).
     case startFailed(status: Int32, message: String)
 
-    /// `hangar-session start` did not end in time, and was ended.
+    /// The session's program did not end its start in time, and was ended.
     case timedOut
 
     /// The session was started and could not be connected to, with the system's
@@ -69,7 +73,7 @@ nonisolated enum SessionLaunchError: Error, Equatable {
     var message: String {
         switch self {
         case .missingExecutable:
-            "hangar-session is missing from the app"
+            "Hangar does not know where its own program is"
 
         case .pathTooLong(let bytes):
             "the socket's path is \(bytes) bytes long, and at most \(SessionSocket.maxPathLength) fit"
@@ -78,10 +82,10 @@ nonisolated enum SessionLaunchError: Error, Equatable {
             reason
 
         case .startFailed(let status, let message):
-            "hangar-session start ended with status \(status): \(message)"
+            "starting the session ended with status \(status): \(message)"
 
         case .timedOut:
-            "hangar-session start did not end in time"
+            "starting the session did not end in time"
 
         case .unreachable(let code):
             "the session could not be connected to: \(String(cString: strerror(code)))"

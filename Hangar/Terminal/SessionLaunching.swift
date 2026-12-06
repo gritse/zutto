@@ -4,9 +4,9 @@
 //
 
 /// Starts the session of a tab on the relay, finds it again after a launch, and ends
-/// one that cannot be told to end. The live one has `hangar-session` start a session
-/// that outlives the app, and connects to its socket (`SessionProcessLauncher`). A test
-/// hands in one that starts nothing.
+/// one that cannot be told to end. The live one has a session started that outlives
+/// the app, by Hangar's daemon, and connects to its socket (`SessionProcessLauncher`).
+/// A test hands in one that starts nothing.
 ///
 /// Where a session runs is known here and nowhere above: the tab's session is told
 /// that its shell runs behind the relay, and is handed what this returns.

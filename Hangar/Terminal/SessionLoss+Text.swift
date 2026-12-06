@@ -63,7 +63,7 @@ extension SessionLoss {
     private static func reason(of error: SessionLaunchError) -> String {
         switch error {
         case .missingExecutable:
-            String(localized: "The program hangar-session is missing from the app.")
+            String(localized: "Hangar does not know where its own program is.")
 
         case .pathTooLong:
             String(localized: "Its socket's path is too long.")
@@ -76,10 +76,10 @@ extension SessionLoss {
             reason
 
         case .startFailed(let status, _):
-            String(localized: "The session's program ended with status \(status).")
+            String(localized: "Starting it ended with status \(status).")
 
         case .timedOut:
-            String(localized: "The session's program did not answer in time.")
+            String(localized: "Starting it took too long.")
 
         case .unreachable(let code):
             String(localized: "The session could not be reached (\(String(cString: strerror(code)))).")

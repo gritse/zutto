@@ -32,12 +32,12 @@ final class TerminalSessions: TerminalSessionManaging {
     private let remote: any RemoteSessionLaunching
 
     /// - Parameters:
-    ///   - launcher: What starts the session of a tab on the relay. Without one,
-    ///     each gets a session that `hangar-session` starts.
+    ///   - launcher: What starts the session of a tab on the relay on this Mac.
     ///   - remote: What starts the session of a tab on another machine. Whoever
-    ///     makes this says what: nothing here reaches a machine by default.
+    ///     makes this says what: nothing here starts a session by default, on
+    ///     this Mac or on a machine.
     init(
-        launcher: any SessionLaunching = SessionProcessLauncher(),
+        launcher: any SessionLaunching,
         remote: any RemoteSessionLaunching
     ) {
         self.launcher = launcher

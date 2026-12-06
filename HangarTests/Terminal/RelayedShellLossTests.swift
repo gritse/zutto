@@ -86,11 +86,11 @@ struct RelayedShellLossTests {
     /// made from it here, on the window's side.
     @Test(arguments: [
         (SessionLaunchError.spawn(reason: "its program is not in the app"), "its program is not in the app"),
-        (.missingExecutable, "hangar-session is missing from the app."),
+        (.missingExecutable, "Hangar does not know where its own program is."),
         (.pipes(errno: EMFILE), "Too many open files"),
         (.pathTooLong(bytes: 110), "Its socket's path is too long."),
-        (.startFailed(status: 69, message: "hangar-session: a session listens there already"), "The session's program ended with status 69."),
-        (.timedOut, "The session's program did not answer in time."),
+        (.startFailed(status: 69, message: "hangar-session: a session listens there already"), "Starting it ended with status 69."),
+        (.timedOut, "Starting it took too long."),
         (.unreachable(errno: ECONNREFUSED), "The session could not be reached (Connection refused)."),
     ])
     func whyASessionCouldNotBeStartedIsPartOfWhatTheTabSays(error: SessionLaunchError, words: String) {

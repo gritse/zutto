@@ -11,7 +11,7 @@ import HangarRelay
 // what finding a session again does at once.
 
 extension SessionProcessLauncher {
-    /// What came of a session that `hangar-session start` started.
+    /// What came of a session that was started.
     enum Started {
         /// The client has its connection, to the session of this process.
         case connected(pid_t)
@@ -24,36 +24,15 @@ extension SessionProcessLauncher {
         case doesNotAnswer
     }
 
-    /// Has `hangar-session start` start the session, and connects the client to it.
+    /// Has the session started, and connects the client to it.
     func start(_ id: SessionID, connecting client: SessionClient) async throws(SessionLaunchError) -> Started {
-        guard let executable else {
-            throw .missingExecutable
-        }
-
         let path = sockets.path(of: id)
 
         guard path.utf8.count <= SessionSocket.maxPathLength else {
             throw .pathTooLong(bytes: path.utf8.count)
         }
 
-        let run: ProcessRun
-
-        do throws(ProcessRunError) {
-            run = try await ProcessRunner.result(
-                of: executable.path,
-                arguments: ["start", path],
-                environment: ShellEnvironment.ofASessionProgram(from: ProcessInfo.processInfo.environment),
-                timeout: Self.startTimeout
-            )
-        } catch {
-            throw error == .timedOut ? .timedOut : .spawn(reason: error.message)
-        }
-
-        guard run.status == EXIT_SUCCESS else {
-            let said = String(decoding: run.errors, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-
-            throw .startFailed(status: run.status, message: said)
-        }
+        try await starter.start(socket: path)
 
         // The tab closed meanwhile, so its client takes no connection. The session
         // would wait for a window that never comes, half a minute long: it is told

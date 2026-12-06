@@ -8,18 +8,22 @@ import Foundation
 import os
 import HangarRelay
 
-/// Starts the session of a tab on the relay with `hangar-session`, and speaks the
-/// session protocol to it over the session's Unix socket.
+/// Has the session of a tab on the relay started on this Mac, and speaks the session
+/// protocol to it over the session's Unix socket.
 ///
 /// ```
-/// launch ── Process ──► hangar-session start ──► hangar-session serve (stays)
-///    │                        exits 0                    │ listens
-///    └── connect ──► socket ◄───────────────────────────┘
+/// launch ── has it started ──► daemon ──► Hangar session serve (stays)
+///    │       (`SessionStarting`)                 │ listens
+///    └── connect ──► socket ◄────────────────────┘
 /// ```
 ///
-/// The session is not the app's child, and outlives the app: nothing here holds its
-/// process, waits for its end, or hears of it. The app has its connection, and at the
-/// next launch connects again to the session a tab was saved with (`rejoin`).
+/// Who starts the session is not known here (`SessionStarting`): the daemon, or the
+/// app itself while the daemon cannot be used. Either way the session outlives the
+/// app: nothing here holds its process, waits for its end, or hears of it. The app
+/// has its connection, and at the next launch connects again to the session a tab
+/// was saved with (`rejoin`), whoever started it and whichever program it is: a
+/// session from before there was a daemon is `hangar-session`, and is found and
+/// ended the same way.
 ///
 /// Starting takes about a tenth of a second, and a launch with many tabs starts many.
 /// So `launch` returns at once, with a client that has no connection yet
@@ -37,8 +41,8 @@ import HangarRelay
 final class SessionProcessLauncher: SessionLaunching {
     let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Terminal")
 
-    /// Where `hangar-session` is, or `nil` when the app does not have it.
-    let executable: URL?
+    /// What has a session started that listens on a socket.
+    let starter: any SessionStarting
 
     /// Where the sockets are.
     let sockets: SessionSockets
@@ -70,24 +74,20 @@ final class SessionProcessLauncher: SessionLaunching {
     /// session is not started, connected to or given up yet.
     private(set) var launchesUnderWay = 0
 
-    /// How long `hangar-session start` has to end. It takes a tenth of a second,
-    /// and gives up by itself after five.
-    static let startTimeout = Duration.seconds(10)
-
     /// - Parameters:
-    ///   - executable: The program to start. Without one, the `hangar-session` that
-    ///     comes inside the app, beside the app's own program.
+    ///   - starter: What has a session started. Whoever makes the launcher says
+    ///     what: nothing is started by default.
     ///   - sockets: Where the sockets are.
     ///   - build: The build new sessions belong to. Without one, this app's, going
     ///     by its bundle identifier.
     ///   - helloTimeout: How long a session has to say `hello`. A test shortens it.
     init(
-        executable: URL? = Bundle.main.url(forAuxiliaryExecutable: "hangar-session"),
+        starter: any SessionStarting,
         sockets: SessionSockets = SessionSockets(),
         build: SessionBuild = SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier),
         helloTimeout: Duration = .seconds(10)
     ) {
-        self.executable = executable
+        self.starter = starter
         self.sockets = sockets
         self.build = build
         self.helloTimeout = helloTimeout

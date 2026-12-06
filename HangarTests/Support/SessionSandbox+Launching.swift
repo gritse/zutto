@@ -15,6 +15,25 @@ import Foundation
 // This is apart from the sandbox itself, which the session side's tests use where the
 // app is not built.
 
+extension SessionProcessLauncher {
+    /// A launcher whose sessions are started by running a tool's `start`, as the
+    /// app started them before it had a daemon, and as the tests start
+    /// `hangar-session`. Without a tool, the launcher has no program to run.
+    convenience init(
+        executable: URL?,
+        sockets: SessionSockets = SessionSockets(),
+        build: SessionBuild,
+        helloTimeout: Duration = .seconds(10)
+    ) {
+        self.init(
+            starter: ProgramSessionStarter(program: executable.map { SessionProgram.tool(at: $0.path) }),
+            sockets: sockets,
+            build: build,
+            helloTimeout: helloTimeout
+        )
+    }
+}
+
 extension SessionSandbox {
     /// Where the sockets of sessions are, as the app has it. The tests' build has
     /// its folder there, which is the sandbox's.
@@ -25,6 +44,24 @@ extension SessionSandbox {
     /// starts it through `launch(for:with:)` here, or says so with `note(_:)`.
     func makeLauncher() -> SessionProcessLauncher {
         SessionProcessLauncher(executable: URL(fileURLWithPath: tool), sockets: Self.places, build: .tests)
+    }
+
+    /// A launcher as the app has one, whose sessions are started by a daemon of
+    /// the sandbox's own (`startDaemon`), in the tests' folder, with nothing to
+    /// start one when that daemon cannot.
+    func makeLauncher(asking daemon: StartedDaemon) -> SessionProcessLauncher {
+        let agent = FakeSessionAgent(status: .enabled)
+        let program = try? Self.appProgram
+
+        let starter = DaemonSessionStarter(
+            agent: agent,
+            daemon: daemon.connection,
+            fallback: FakeSessionStarter(),
+            build: program.flatMap { ProgramBuild(executable: $0) },
+            executable: program
+        )
+
+        return SessionProcessLauncher(starter: starter, sockets: Self.places, build: .tests)
     }
 
     /// Has a launcher start a session for a tab, as the app does, and keeps the

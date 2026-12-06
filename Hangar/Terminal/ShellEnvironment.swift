@@ -72,11 +72,12 @@ nonisolated enum ShellEnvironment {
         ]
     }
 
-    /// What a program the app starts for a session is started with, `hangar-session`
-    /// or one that carries the protocol: the app's environment without what is about
-    /// the app's own run, such as the libraries Xcode injects for debugging. A
-    /// session that is started this way keeps it for good. The shell's environment
-    /// does not come from here: it travels in the protocol's `start`, made by `make`.
+    /// What a program the app starts for a session is started with, its own program
+    /// as a session's or one that carries the protocol: the app's environment
+    /// without what is about the app's own run, such as the libraries Xcode injects
+    /// for debugging. A session that is started this way keeps it for good. One the
+    /// daemon starts has the daemon's, which is the system's. The shell's environment
+    /// does not come from either: it travels in the protocol's `start`, made by `make`.
     static func ofASessionProgram(from environment: [String: String]) -> [String: String] {
         environment.filter { !isLeftBehind($0.key) }
     }

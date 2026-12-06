@@ -7,7 +7,7 @@ import Darwin
 
 /// A daemon that answers what a test tells it to, and records what it was asked.
 final class FakeSessionDaemon: SessionDaemonAsking {
-    enum Call: Equatable {
+    enum Call: Hashable {
         case hello
         case start(socket: String)
         case restart
@@ -24,6 +24,10 @@ final class FakeSessionDaemon: SessionDaemonAsking {
 
     /// What `restart` fails with, if it does.
     var restartError: DaemonAskError?
+
+    /// Called when the daemon was told to restart: a test says here what answers
+    /// from then on.
+    var whenRestarted: (() -> Void)?
 
     /// Called while a `start` is asked, before it answers: a test holds a start
     /// back here, or counts how many are asked at once.
@@ -65,5 +69,7 @@ final class FakeSessionDaemon: SessionDaemonAsking {
         if let restartError {
             throw restartError
         }
+
+        whenRestarted?()
     }
 }

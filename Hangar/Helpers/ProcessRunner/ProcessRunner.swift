@@ -30,7 +30,7 @@ nonisolated enum ProcessRunner {
     /// program runs, and that reading ends only when every process holding the pipe
     /// has let go of it, which a helper the program leaves behind may never do. With a
     /// file, the end of the program itself is the end, and a kill always brings it.
-    /// `hangar-session start` is such a program: it leaves a session behind, on purpose.
+    /// A session program's `start` is such a program: it leaves a session behind, on purpose.
     ///
     /// The program is killed when it does not end in time, and when the task that waits
     /// for it is cancelled. Either way this returns only once the program has ended.

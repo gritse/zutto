@@ -1,0 +1,97 @@
+//
+//  TaskGateTests.swift
+//  HangarTests
+//
+
+import Testing
+@testable import Hangar
+@testable import HangarRelayTestSupport
+
+/// A gate lets no more than its number of tasks work at once, takes the others in the
+/// order they came, and makes room also when the work throws.
+@MainActor
+struct TaskGateTests {
+    private struct Refused: Error {}
+
+    /// Work that is held until a test lets it go.
+    @MainActor
+    private final class Held {
+        private(set) var started: [Int] = []
+        private(set) var finished: [Int] = []
+        private var waiting: [Int: CheckedContinuation<Void, Never>] = [:]
+
+        func work(_ number: Int) async {
+            started.append(number)
+
+            await withCheckedContinuation { waiting[number] = $0 }
+
+            finished.append(number)
+        }
+
+        func letGo(_ number: Int) {
+            waiting.removeValue(forKey: number)?.resume()
+        }
+    }
+
+    @Test func noMoreThanTheLimitWorkAtOnceAndTheOthersFollowInOrder() async {
+        let gate = TaskGate(limit: 2)
+        let held = Held()
+
+        let tasks = (1...5).map { number in
+            Task {
+                await gate.run {
+                    await held.work(number)
+                }
+            }
+        }
+
+        await waitUntil { held.started.count == 2 }
+
+        // Nothing more starts while both places are taken.
+        try? await Task.sleep(for: .milliseconds(50))
+
+        #expect(held.started == [1, 2])
+        #expect(gate.inside == 2)
+
+        held.letGo(2)
+
+        await waitUntil { held.started.count == 3 }
+
+        #expect(held.started == [1, 2, 3])
+        #expect(gate.inside == 2)
+
+        for number in [1, 3, 4, 5] {
+            await waitUntil { held.started.contains(number) }
+
+            held.letGo(number)
+        }
+
+        for task in tasks {
+            await task.value
+        }
+
+        #expect(held.started == [1, 2, 3, 4, 5])
+        #expect(held.finished.count == 5)
+        #expect(gate.inside == 0)
+    }
+
+    @Test func workThatThrowsMakesRoomForTheNext() async throws {
+        let gate = TaskGate(limit: 1)
+
+        await #expect(throws: Refused.self) {
+            try await gate.run { () async throws(Refused) -> Void in
+                throw Refused()
+            }
+        }
+
+        #expect(gate.inside == 0)
+        #expect(await gate.run { 7 } == 7)
+    }
+
+    @Test func gateWithNoPlaceStillLetsOneIn() async {
+        let gate = TaskGate(limit: 0)
+
+        #expect(gate.limit == 1)
+        #expect(await gate.run { "in" } == "in")
+    }
+}

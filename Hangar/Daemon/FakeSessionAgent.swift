@@ -35,6 +35,11 @@ final class FakeSessionAgent: SessionAgentManaging {
     func register() throws(SessionAgentError) {
         calls.append(.register)
 
+        // The system has it already: its status says so from here on.
+        if registerError == .alreadyRegistered {
+            status = statusAfterRegistering
+        }
+
         if let registerError {
             throw registerError
         }

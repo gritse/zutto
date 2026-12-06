@@ -5,6 +5,7 @@
 
 import AppKit
 import os
+import HangarRelay
 
 /// Handles what only the application object is told about: the request to quit, and the
 /// window closing. It owns the store of the app's one window, which decides whether the
@@ -75,8 +76,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let ssh = SystemSSH()
         let connections = SSHConnections(ssh: ssh)
+        let local = SessionProcessLauncher(starter: makeSessionStarter())
 
-        return (SessionProcessLauncher(), RemoteSessionLauncher(ssh: ssh, connections: connections), connections)
+        return (local, RemoteSessionLauncher(ssh: ssh, connections: connections), connections)
+    }
+
+    /// What has the sessions on this Mac started: Hangar's daemon, which the system
+    /// runs as a launch agent of this build, and the app's own program when the
+    /// daemon cannot be used. Which build this app is, is read here, at launch: the
+    /// file at the program's path can be another build's later.
+    private static func makeSessionStarter() -> any SessionStarting {
+        let build = SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier)
+        let program = SessionProgram.thisApp
+        let ourselves = ProgramSessionStarter(program: program)
+
+        guard let label = build.agentLabel else {
+            return ourselves
+        }
+
+        return DaemonSessionStarter(
+            agent: SystemSessionAgent(label: label),
+            daemon: SessionDaemonConnection(path: DaemonSocket.path(of: build)),
+            fallback: ourselves,
+            build: program.flatMap { ProgramBuild(executable: $0.executable) },
+            executable: program?.executable
+        )
     }
 
     /// Where the layout is kept between launches. Unit tests launch this app as their
