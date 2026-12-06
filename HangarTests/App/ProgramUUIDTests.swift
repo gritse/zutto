@@ -55,15 +55,20 @@ struct ProgramUUIDTests {
         image { $0 == Bundle.main.executablePath }
     }
 
+    /// The framework with Hangar's code, by the name the program finds it under. A
+    /// test run has it loaded from the build's folder, not from the app's.
     private var framework: UnsafePointer<mach_header_64>? {
-        image { $0.hasSuffix("/HangarKit.framework/Versions/A/HangarKit") }
+        let code = URL(filePath: ProgramBuild.codeFromProgramFolder)
+        let bundle = "/" + code.deletingLastPathComponent().lastPathComponent + "/"
+
+        return image { $0.contains(bundle) && $0.hasSuffix("/" + code.lastPathComponent) }
     }
 
-    /// How many bytes of the formats of log lines an image holds.
-    private func logFormats(in header: UnsafePointer<mach_header_64>) -> UInt {
+    /// How many bytes a section of an image's `__TEXT` holds.
+    private func size(of section: String, in header: UnsafePointer<mach_header_64>) -> UInt {
         var size: UInt = 0
 
-        return getsectiondata(header, "__TEXT", "__oslogstring", &size) == nil ? 0 : size
+        return getsectiondata(header, "__TEXT", section, &size) == nil ? 0 : size
     }
 
     /// The UUID in the program this process runs, and the kind of processor it is
@@ -105,8 +110,19 @@ struct ProgramUUIDTests {
         let program = try #require(program)
         let framework = try #require(framework)
 
-        #expect(logFormats(in: program) == 0)
-        #expect(logFormats(in: framework) > 0)
+        #expect(size(of: "__oslogstring", in: program) == 0)
+        #expect(size(of: "__oslogstring", in: framework) > 0)
+    }
+
+    /// Nor does the program hold a Swift type or protocol, which would be code
+    /// under the UUID that stays: a type added to `HangarProgram/` fails here.
+    @Test func builtProgramHoldsNoSwiftTypeAndTheFrameworkDoes() throws {
+        let program = try #require(program)
+        let framework = try #require(framework)
+
+        #expect(size(of: "__swift5_types", in: program) == 0)
+        #expect(size(of: "__swift5_protos", in: program) == 0)
+        #expect(size(of: "__swift5_types", in: framework) > 0)
     }
 
     /// A debug and a release build are apart to the system, as their daemons, their

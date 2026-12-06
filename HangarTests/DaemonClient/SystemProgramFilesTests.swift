@@ -1,5 +1,5 @@
 //
-//  ProgramFileTests.swift
+//  SystemProgramFilesTests.swift
 //  HangarTests
 //
 
@@ -11,7 +11,7 @@ import Testing
 /// Whether the daemon's program is this app's is asked of the files, not of the
 /// paths: `SystemProgramFiles`.
 @MainActor
-struct ProgramFileTests {
+struct SystemProgramFilesTests {
     private let files = SystemProgramFiles()
     private let folder: TemporaryFolder
     private let program: String
