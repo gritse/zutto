@@ -81,10 +81,10 @@ removes it.
 **Do not use `killall Hangar` or `pkill -x Hangar`** to quit a stuck Hangar: the daemon
 and every session have that name, and all of them would end. Quit the app with ⌘Q or
 Force Quit, which leave the sessions alone, or kill the one process whose command line is
-the app alone:
+the app alone, with nothing after the program but options that start with a dash:
 
 ```sh
-pkill -f 'Hangar\.app/Contents/MacOS/Hangar$'
+pkill -f 'Hangar\.app/Contents/MacOS/Hangar( -|$)'
 ```
 
 To see what runs:
@@ -94,8 +94,16 @@ ps -axo pid,ppid,command | grep '[H]angar'
 ```
 
 `Hangar daemon` is the daemon, `…/Hangar session serve <socket>` a session, with the
-daemon as its parent, and the line that ends in `/Hangar` the app. To end one session,
+daemon as its parent, and the line that ends in `/Hangar`, or goes on with an option
+that starts with a dash, the app. To end one session,
 close its tab, or `kill` that one process.
+
+## Moving the app
+
+Move Hangar to another folder while it is quit, and the next launch finds a daemon that
+still starts sessions from where the app was. Hangar notices by the daemon's path, has
+it start again, and registers the agent anew from where the app is now: the first new
+tab may take a few seconds. Tabs that were running keep running.
 
 ## Developers
 

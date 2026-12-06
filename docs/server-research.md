@@ -1276,7 +1276,7 @@ Hangar.app ── "start" ──────────► daemon     one line 
            ── session protocol ──► session    the session's own socket, as since #57
 ```
 
-- **One program, three things** (`HangarMain`, `ProgramMode`). The first argument decides before anything of the app exists: `daemon`, `session <command>`, `agent status|unregister`, or the app. A mode never makes an application object. The spike's daemon that checked in with AppKit as herdr's holders do (`platform/macos_appkit.rs` at `f3add5c`) was taken by LaunchServices for the running app: `open` of the app then failed with error -600.
+- **One program, three things** (`HangarMain`, `ProgramMode`). The first argument decides before anything of the app exists: `daemon`, `session <command>`, `agent status|unregister`, or the app. A mode never makes an application object, which two tests hold: for the daemon and for a session that serves a window, the system has no running application of that process. The spike's daemon that checked in with AppKit as herdr's holders do (`platform/macos_appkit.rs` at `f3add5c`) was taken by LaunchServices for the running app: `open` of the app then failed with error -600.
 - **`Hangar session`** is `SessionProcess.run` with the word `session` where a program's name is: `start`, `serve`, `connect` and `end`, as `hangar-session` has them (`SessionProgram`).
 - **A session per tab stays.** A pty the daemon owned itself ended with every end of the daemon: a crash, a restart, an update, the switch, an unregistration. A session process lived through all of them.
 - **The daemon only starts sessions.** It keeps no list, never ends one and never speaks to one. The app connects to each session's socket, finds it again by the layout, and ends it by its process, as before. So a daemon that is gone takes nothing with it.
@@ -1324,36 +1324,44 @@ Each launch agent has a coalition of its own, unlike a session the app starts.
 | `{"ask":"restart"}` | `{"status":0}` | stops listening and exits with 75, and launchd starts the program that is in the app now |
 | anything else | `{"status":64}` | nothing |
 
-- **The line, `hello` with `build`, and `restart` are frozen:** they are what an app speaks to a daemon of another version. A field that is not known is skipped.
+- **What keeps its meaning between versions.** A daemon outlives the app that registered it, and an update replaces the app under it, so two versions meet, both ways round:
+  - the line itself, `hello` with `build` and `executable`, and `restart`: with them an app finds out that the daemon is another build, and has it start again;
+  - `start` with `socket`, answered with `status` and `pid`: an app that was replaced while it runs asks the daemon of the newer build for its sessions;
+  - `session serve <socket> --ready-fd N` and the one line a session says on that descriptor (`SessionCommand`, `SessionReadiness`): a daemon that still runs the older program starts the program that is at the path now.
+
+  A field that is not known is skipped. An `ask` that is not known is answered with 64, after which the app starts that session itself and looks at the daemon again.
 - **A request names a socket and nothing else.** What is started is always Hangar. Any process of the same user can ask, and so can run a program with Hangar's grants: the socket's folder and the peer's user are checked, the peer's code signature is not.
 - **It exits with** 143 at SIGTERM, 75 when asked to restart, 73 when a daemon listens on its socket already, 69 when it cannot listen. `daemon --socket <path>` is a daemon on a socket of its own, for tests and by hand.
+- **Its socket's file** can be deleted under it, by a cleaner or the person. It looks once a minute, and at SIGUSR1, and makes the socket again, as a session does.
+- **A session that cannot be started answering for itself** is started once more without (`Platform.spawnSession`), and the daemon's log says so: `disclaims` in `hello` only says that the system has the call.
 
 **A connection that goes before it is served.** Found by the tests, on a busy run: whoever asked the daemon gave up and closed, between the daemon's `accept` and its first write. macOS refuses to turn SIGPIPE off on a socket whose other end is closed (`fcntl(F_SETNOSIGPIPE)` gives `EINVAL`), so that write raised the signal. The daemon and a session ignore it; the app with its window does not, and it holds the other end of every such connection. So a socket is told when it is made (`SO_NOSIGPIPE` in `Platform.makeStreamSocket`), and a connection that is accepted has it from the socket that listens: measured, the option is inherited.
 
 **Which build.** The daemon outlives the app, and an update replaces the files under it. `hello` carries the identity of the program's file (`ProgramBuild`): device, inode, size and time of writing, and the same of `Hangar.debug.dylib` beside it, where Xcode keeps a debug build's code while the program itself can stay the same file from one build to the next. It is read when a process starts. A Mach-O UUID would not do: a debug build's program is a stub.
 
-**How the app decides** (`DaemonSessionStarter`, with the table in `DaemonRoute`), the first time a session is asked for and again whenever the daemon is not known to be ready:
+**How the app decides** (`DaemonReadiness`, which carries out what the table in `DaemonRoute` names, and nothing else), when a session is asked for and the daemon is not known to be ready:
 
 | The agent | The daemon's `hello` | Next |
 |---|---|---|
 | not registered | | register, and ask the daemon until it answers, for up to five seconds |
 | turned off by the person, or refused by the system | | the app starts the session itself |
-| enabled | this build | use the daemon, and keep that |
-| enabled | another build | ask it to restart, once, and wait |
-| enabled | still another build, at another path | unregister and register this copy's agent, once, and wait |
-| enabled | still another build | the app starts the session itself |
-| enabled | none | `launchctl kickstart -k`, once, and wait |
-| enabled | still none | the app starts the session itself |
+| enabled | this build, from this app's program | use the daemon, and keep that |
+| enabled | another build, at this app's path | ask it to restart, once, and wait; after that the app starts sessions itself |
+| enabled | a program at another path, whatever its build | ask it to restart, once; then unregister and register this copy's agent, once; then the app starts sessions itself |
+| enabled | none, within fifteen seconds of a restart | nothing: launchd is about to start it. The app starts that session itself, and nothing is called trouble |
+| enabled | none | ask again for up to five seconds; then `launchctl kickstart -k`, once; then unregister and register, once; then the app starts sessions itself |
 
-- **Each remedy once in the life of the app.** That the daemon is not ready is never kept: the next start looks again, which costs one status read and one connection.
+- **Each remedy once in the life of the app.** That the daemon is not ready is never kept: the next start looks again, which costs one status read and one connection. A registration the system refused is kept, so that it is not asked again for every tab, until the person has been back to the window.
+- **Looking is not doing.** When the window appears and each time it comes to the front, in a window that has to do with sessions on this Mac, the app looks: with the agent enabled it asks `hello`, and may ask a daemon of another build to restart, so that an update's old daemon is replaced before the first new tab. It never registers, registers anew or kickstarts by looking: those wait for a session.
+- **A program at another path** is what another copy of the app leaves, and what moving the app leaves: the build's identity is the file's, which a move on the same volume does not change, so such a daemon says it is this build and starts sessions from where the app was. The path decides, not the build. Seen with the built app on the VM: after a `mv` of the app, `SMAppService.status` still said `enabled` from the new place, the daemon ran on and named the old path; asked to restart at the next launch, it was started by launchd from where the app was then, and the next tab's session ran the program there. So the restart was enough, and the registration anew is for a system that does not follow the move.
+- **A daemon that is only just starting**, at login or after a crash, is waited for before anything is done: `kickstart -k` would end it, and launchd would then hold it back.
 - **The app starting a session itself** is `Hangar session start` (`ProgramSessionStarter`): the same program, disclaimed, but the app's child, so it is the app's to macOS as in §12.7. The window says so while that is the case (below).
-- **A daemon that goes while it is asked** has that one session started by the app. A session the daemon tried to start and could not is told to the tab: the same program would fail the same way.
-- **At launch** the app only looks, and never registers. With the agent enabled it asks `hello` at once, so that an update's old daemon is replaced before the first new tab.
-- **launchd's hold.** A daemon that ran ten seconds or more was back 0.12 s after a restart. One that had run for less was held back for ten seconds (`minimum runtime = 10`), and a `kickstart -k` in that time made it nineteen. So for fifteen seconds after a restart was asked for, the app does not kickstart: it starts that session itself, and the next one finds the daemon.
+- **A daemon that goes while it is asked**, or that answers that it could not start its program at all (status 71, as when nothing is at its path any more), has that one session started by the app, and is looked at again by the next. Starts that waited for their turn meanwhile do not ask it again. A session whose program ran and could not listen is told to the tab: the same program would fail the same way.
+- **launchd's hold.** launchd starts a job again no sooner than ten seconds after it last started it (`minimum runtime = 10`): a daemon that ran ten seconds or more was back 0.12 s after a restart, one that had run for a moment after ten seconds, one that got SIGTERM after four seconds after six, one that ran nine seconds after one, however it ended. A `kickstart -k` inside that time made it nineteen. So for fifteen seconds after a restart was asked for, nothing is done about a daemon that does not answer.
 - **No more than four `start`s at once** (`TaskGate`): a launch brings back every tab in the same moment, and the socket's queue holds eight.
 - **Sessions from before #79** are found by their sockets and ended by their processes as they were, `hangar-session` under nobody. They are not moved under the daemon.
 
-**Telling the person** (`AgentNotice`). While the app starts sessions itself, a warning is at the bottom of the sidebar of a window that has to do with sessions on this Mac, with why in a popover: background activity is off for Hangar, with a button to Login Items & Extensions, or the agent was refused, another copy of Hangar has it, or it does not answer. The window looks again each time it comes to the front.
+**Telling the person** (`DaemonNotice`). While the app starts sessions itself for a reason that stays, a warning is at the bottom of the sidebar of a window that has to do with sessions on this Mac, with why in a popover: background activity is off for Hangar, with a button to Login Items & Extensions, or the agent was refused, the daemon is another build that did not start again, another copy of Hangar has it, or it does not answer. A daemon that is on its way back, after a restart or a loss, brings no warning. The window looks again each time it comes to the front.
 
 **Privacy texts and entitlements.** A question that a program in a session raises names Hangar, and needs a usage text from Hangar's Info.plist: the app brings one for every kind herdr lists (`distribution/macos-Info.plist` 12–28 at `f3add5c`), as `INFOPLIST_KEY_…` build settings, and a release build, which has the hardened runtime, has the entitlements for Apple Events, the camera, contacts, calendars and photos beside audio input.
 
