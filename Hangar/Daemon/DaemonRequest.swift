@@ -12,11 +12,20 @@
 /// {"ask":"restart"}
 /// ```
 ///
-/// This is what an app speaks to a daemon of another version, which an update leaves
-/// running: the line, `hello` and `restart` keep their meaning for good, so that any
-/// app can find out that the daemon is another build and have it start again. A field
-/// that is not known is skipped, and an `ask` that is not known is answered with the
-/// status for it.
+/// A daemon outlives the app that registered it, and an update replaces the app under
+/// it. So two versions meet here, both ways round, and what they say to each other
+/// keeps its meaning for good:
+///
+/// - **The line itself, `hello` with `build` and `executable`, and `restart`:** an app
+///   finds out with them that the daemon is another build, and has it start again.
+/// - **`start` with `socket`, answered with `status` and `pid`:** an app that was
+///   replaced while it runs asks the daemon of the newer build for its sessions.
+/// - **`session serve <socket> --ready-fd N` and the one line a session says on that
+///   descriptor** (`SessionCommand`, `SessionReadiness`): a daemon that still runs the
+///   older program starts the program that is at the path now, the newer one.
+///
+/// A field that is not known is skipped, and an `ask` that is not known is answered
+/// with the status for it, after which the app starts that session itself.
 nonisolated struct DaemonRequest: Codable, Equatable, Sendable {
     /// What is asked for.
     let ask: String

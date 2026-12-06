@@ -3,6 +3,7 @@
 //  HangarTests
 //
 
+import AppKit
 import Foundation
 import Testing
 @testable import Hangar
@@ -70,6 +71,9 @@ struct SessionModeTests {
             #expect(seen.printed.contains("hangar\r\nhangar"))
             // A program in the session has the session answer for it.
             #expect(SystemByHand.responsible(of: cat) == started.pid)
+            // A session that serves a window is past where an application would
+            // be made, and is none to the system.
+            #expect(NSRunningApplication(processIdentifier: started.pid) == nil)
 
             let end = try await sandbox.runApp(["session", "end", started.socket])
 

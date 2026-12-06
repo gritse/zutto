@@ -37,7 +37,8 @@ import HangarRelay
 /// It never exits with 0: the system starts it again after any end it did not ask
 /// for itself.
 ///
-/// How it serves is in `SessionDaemon+Serving.swift`.
+/// How it serves is in `SessionDaemon+Serving.swift`, and how it answers one
+/// connection in `SessionDaemon+Answering.swift`.
 enum SessionDaemon {
     /// What the daemon exits with. None is 0.
     nonisolated enum Status {

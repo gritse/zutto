@@ -3,6 +3,7 @@
 //  HangarTests
 //
 
+import AppKit
 import Foundation
 import Testing
 @testable import Hangar
@@ -71,6 +72,30 @@ struct SessionDaemonProgramTests {
             #expect(SystemByHand.responsible(of: session.pid) == session.pid)
             #expect(resolved(SystemByHand.executablePath(of: session.pid)) == resolved(try SessionSandbox.appProgram))
             #expect(SocketByHand.mode(of: session.socket).map { $0 & 0o777 } == 0o600)
+        }
+    }
+
+    /// Neither the daemon nor a session ever becomes an application to the system,
+    /// though both are the app's own program: one that did would be taken for the
+    /// running Hangar, and opening Hangar would fail. The app that hosts the tests
+    /// is one, which shows that the question is answered here.
+    @Test func neitherTheDaemonNorASessionIsAnApplicationToTheSystem() async throws {
+        try await SessionSandbox.run { sandbox in
+            let daemon = try await sandbox.startDaemon()
+            let session = try await startSession(with: daemon, in: sandbox)
+
+            // Both answered, so both are past where an application would be made.
+            #expect(try await daemon.connection.hello().pid == daemon.pid)
+
+            let descriptor = try sandbox.connect(to: session.socket)
+
+            await waitUntil(timeout: .seconds(20)) { DescriptorPipes.bytesWaiting(on: descriptor) > 0 }
+
+            close(descriptor)
+
+            #expect(NSRunningApplication(processIdentifier: getpid()) != nil)
+            #expect(NSRunningApplication(processIdentifier: daemon.pid) == nil)
+            #expect(NSRunningApplication(processIdentifier: session.pid) == nil)
         }
     }
 

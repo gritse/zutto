@@ -45,7 +45,7 @@ struct SessionDaemonTests {
         /// The status the daemon exits with, once it has.
         private(set) var exit: Task<Int32, Never>?
 
-        init(requestTime: Duration = .seconds(5)) throws {
+        init(requestTime: Duration = .seconds(5), socketLook: Duration = .seconds(600)) throws {
             let folder = try TemporaryFolder()
             let (signals, signalled) = AsyncStream.makeStream(of: Int32.self)
 
@@ -60,7 +60,14 @@ struct SessionDaemonTests {
             let listener = try SessionListener(path: path)
 
             exit = Task {
-                await SessionDaemon.serve(listener: listener, signals: signals, hello: Self.hello, requestTime: requestTime, log: .none) { socket in
+                await SessionDaemon.serve(
+                    listener: listener,
+                    signals: signals,
+                    hello: Self.hello,
+                    requestTime: requestTime,
+                    socketLook: socketLook,
+                    log: .none
+                ) { socket in
                     self.asked.append(socket)
 
                     await self.whileStarting?()
@@ -262,6 +269,20 @@ struct SessionDaemonTests {
 
         unlink(daemon.path)
         daemon.signals.yield(SIGUSR1)
+
+        await waitUntil { SocketByHand.isSocket(at: daemon.path) }
+
+        #expect(try await daemon.connection.hello().pid == 77)
+
+        await daemon.end()
+    }
+
+    /// The daemon stays for weeks: it looks by itself whether its socket's file is
+    /// still there, and nobody has to tell it.
+    @Test func socketWhoseFileWasDeletedIsMadeAgainWithoutBeingTold() async throws {
+        let daemon = try Served(socketLook: .milliseconds(20))
+
+        unlink(daemon.path)
 
         await waitUntil { SocketByHand.isSocket(at: daemon.path) }
 
