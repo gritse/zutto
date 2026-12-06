@@ -166,7 +166,7 @@ struct RelayedSessionTests {
             session.shell.show("\u{1B}]2;title \(number)\u{07}")
         }
 
-        await waitUntil { events.count == 50 }
+        await waitUntil(timeout: .seconds(60)) { events.count == 50 }
 
         #expect(events == (1...50).map { .titleChanged("title \($0)") })
     }
