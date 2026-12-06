@@ -22,10 +22,9 @@ struct SessionDaemonTests {
     @MainActor
     private final class Served {
         static let hello = DaemonReply.hello(
-            build: ProgramBuild(text: "1.2.3.4.5"),
+            build: ProgramBuild(text: "bc945e6c102b83b836e3e92d5a008b9c773810b5"),
             pid: 77,
-            executable: "/Applications/Hangar.app/Contents/MacOS/Hangar",
-            disclaims: true
+            executable: "/Users/me/Library/Application Support/Hangar/Agents/bc94/Hangar Agent.app/Contents/MacOS/Hangar Agent"
         )
 
         let folder: TemporaryFolder
@@ -38,6 +37,9 @@ struct SessionDaemonTests {
 
         /// What starting a session comes to.
         var outcome = SessionStarter.Outcome.started(4321)
+
+        /// How many sessions it says it holds.
+        var sessions = 0
 
         /// Held before a start answers, when a test wants one to take its time.
         var whileStarting: (() async -> Void)?
@@ -66,14 +68,20 @@ struct SessionDaemonTests {
                     hello: Self.hello,
                     requestTime: requestTime,
                     socketLook: socketLook,
-                    log: .none
-                ) { socket in
-                    self.asked.append(socket)
+                    log: .none,
+                    work: DaemonWork(
+                        start: { @MainActor socket in
+                            self.asked.append(socket)
 
-                    await self.whileStarting?()
+                            await self.whileStarting?()
 
-                    return self.outcome
-                }
+                            return self.outcome
+                        },
+                        sessions: { @MainActor in
+                            self.sessions
+                        }
+                    )
+                )
             }
         }
 
@@ -109,11 +117,23 @@ struct SessionDaemonTests {
         let daemon = try Served()
 
         #expect(try await daemon.connection.hello() == DaemonHello(
-            build: "1.2.3.4.5",
-            executable: "/Applications/Hangar.app/Contents/MacOS/Hangar",
-            pid: 77,
-            disclaims: true
+            build: "bc945e6c102b83b836e3e92d5a008b9c773810b5",
+            executable: "/Users/me/Library/Application Support/Hangar/Agents/bc94/Hangar Agent.app/Contents/MacOS/Hangar Agent",
+            pid: 77
         ))
+        #expect(daemon.asked.isEmpty)
+
+        await daemon.end()
+    }
+
+    @Test func sessionsAreAnsweredAsHowManyItHolds() async throws {
+        let daemon = try Served()
+
+        #expect(try await daemon.connection.sessions() == 0)
+
+        daemon.sessions = 3
+
+        #expect(try await daemon.connection.sessions() == 3)
         #expect(daemon.asked.isEmpty)
 
         await daemon.end()
@@ -159,7 +179,7 @@ struct SessionDaemonTests {
         await daemon.end()
     }
 
-    @Test(arguments: ["{\"ask\":\"list\"}", "{\"ask\":\"end\",\"socket\":\"/t/s\"}", "{\"ask\":\"\"}"])
+    @Test(arguments: ["{\"ask\":\"list\"}", "{\"ask\":\"restart\"}", "{\"ask\":\"end\",\"socket\":\"/t/s\"}", "{\"ask\":\"\"}"])
     func askThatIsNotKnownIsAnsweredWithTheStatusForIt(line: String) async throws {
         let daemon = try Served()
 
@@ -238,16 +258,6 @@ struct SessionDaemonTests {
 
     // MARK: Its end
 
-    @Test func restartIsAnsweredAndThenTheDaemonExitsWithAStatusThatHasItStartedAgain() async throws {
-        let daemon = try Served()
-
-        try await daemon.connection.restart()
-
-        #expect(await daemon.exit?.value == SessionDaemon.Status.restartAsked)
-        #expect(SessionDaemon.Status.restartAsked == 75)
-        #expect(!FileManager.default.fileExists(atPath: daemon.path))
-    }
-
     @Test func sigtermEndsTheDaemonAndRemovesItsSocket() async throws {
         let daemon = try Served()
 
@@ -296,10 +306,10 @@ struct SessionDaemonTests {
     @Test func noStatusOfTheDaemonIsSuccess() {
         let statuses = [
             SessionDaemon.Status.socketTaken, SessionDaemon.Status.cannotListen,
-            SessionDaemon.Status.restartAsked, SessionDaemon.Status.terminated,
+            SessionDaemon.Status.noBuild, SessionDaemon.Status.terminated,
         ]
 
-        #expect(statuses == [73, 69, 75, 143])
+        #expect(statuses == [73, 69, 70, 143])
     }
 
     // MARK: Listening

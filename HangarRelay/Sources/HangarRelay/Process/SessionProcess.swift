@@ -6,7 +6,7 @@
 import Foundation
 
 /// What a session program does, from its arguments to the status it exits with:
-/// `hangar-session`, and the app's own program when it is asked with `session`
+/// `hangar-session`, and Hangar Agent's program when it is asked with `session`
 /// (`SessionProgram`). The program's `main` only calls `run` and exits with what it
 /// returns, so that all of it is here, where tests reach it.
 ///
@@ -40,7 +40,7 @@ public nonisolated enum SessionProcess {
     ///
     /// - Parameters:
     ///   - arguments: The command line, with one word first that is not read: the
-    ///     program's own name, or the word the app's program is asked with
+    ///     program's own name, or the word Hangar Agent's program is asked with
     ///     (`SessionProgram.words`).
     ///   - program: Which program this is: what `start` starts a second time as the
     ///     session, and the name it prints. `nil` when the program does not know

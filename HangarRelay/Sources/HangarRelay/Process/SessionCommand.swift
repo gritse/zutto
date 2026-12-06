@@ -49,7 +49,7 @@ nonisolated enum SessionCommand: Equatable, Sendable {
     static let usage = usage(of: SessionProgram.toolName)
 
     /// What a program of this name prints when it is started any other way: the
-    /// tool, or the app's own program asked with a word before the command
+    /// tool, or Hangar Agent's program asked with a word before the command
     /// (`SessionProgram`).
     static func usage(of name: String) -> String {
         let indent = String(repeating: " ", count: "usage: ".count)

@@ -11,11 +11,8 @@ protocol DaemonWatching: AnyObject {
     /// Called when the standing changed.
     var onStanding: (DaemonStanding) -> Void { get set }
 
-    /// Looks where the agent stands now, and says so through `onStanding`. It
-    /// returns at once. It never registers the agent: that happens when a session
+    /// Looks where the daemon stands now, and says so through `onStanding`. It
+    /// returns at once. It never installs the agent: that happens when a session
     /// is first asked for.
     func check()
-
-    /// Shows the person where they turn Hangar's background activity on and off.
-    func openSettings()
 }

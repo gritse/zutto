@@ -1,0 +1,71 @@
+//
+//  DaemonCleanup+Verdict.swift
+//  Hangar
+//
+
+import HangarRelay
+
+// What becomes of an old copy, decided from what its daemon says it holds and whether
+// the system has its launch agent. Whether a process runs from it is asked last,
+// before anything is removed.
+
+nonisolated extension DaemonCleanup {
+    /// What an old copy's daemon says of its sessions.
+    enum Holding: Equatable, Sendable {
+        /// It holds this many.
+        case sessions(Int)
+
+        /// It answered, and cannot say: it does not know the question, or its
+        /// answer cannot be read. It counts as holding some.
+        case unknown
+
+        /// No daemon was reached.
+        case noDaemon
+    }
+
+    /// What is done with an old copy.
+    enum Verdict: Equatable, Sendable {
+        case keep
+
+        /// Boot its launch agent out, and remove the copy once no process runs
+        /// from it.
+        case bootOutAndRemove
+
+        /// Remove the copy once no process runs from it.
+        case remove
+    }
+
+    /// | Its daemon says | Its launch agent | Verdict |
+    /// |---|---|---|
+    /// | some sessions | | keep |
+    /// | no sessions | | boot it out, and remove the copy |
+    /// | it cannot say | | keep |
+    /// | nothing: no daemon | loaded | keep: its daemon may be on its way |
+    /// | nothing: no daemon | not loaded | remove the copy |
+    static func verdict(_ holding: Holding, isLoaded: Bool) -> Verdict {
+        switch holding {
+        case .sessions(let count):
+            count > 0 ? .keep : .bootOutAndRemove
+
+        case .unknown:
+            .keep
+
+        case .noDaemon:
+            isLoaded ? .keep : .remove
+        }
+    }
+
+    /// What asking a daemon `sessions` came to.
+    static func holding(_ answer: Result<Int, DaemonAskError>) -> Holding {
+        switch answer {
+        case .success(let count):
+            .sessions(count)
+
+        case .failure(.notReached):
+            .noDaemon
+
+        case .failure:
+            .unknown
+        }
+    }
+}

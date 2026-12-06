@@ -11,8 +11,5 @@ nonisolated func daemonReduce(standing: inout DaemonStanding, action: DaemonActi
         standing = found
 
         return []
-
-    case .settingsRequested:
-        return [.openSettings]
     }
 }

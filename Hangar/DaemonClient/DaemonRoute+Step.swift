@@ -7,14 +7,12 @@
 
 nonisolated extension DaemonRoute {
     enum Step: Equatable, Sendable {
-        /// Register the agent, then wait for the daemon to answer.
-        case register
+        /// Copy the agent unless it is there, write its launch agent's file, and
+        /// bootstrap it, then wait for the daemon to answer.
+        case install
 
-        /// Ask the daemon to exit, so that the system starts this build's, then wait.
-        case askRestart
-
-        /// Unregister the agent and register this copy's, then wait.
-        case registerAgain
+        /// Boot the launch agent out and install it again, then wait.
+        case installAgain
 
         /// Have the system end the daemon and start it again, then wait.
         case kickstart

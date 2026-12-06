@@ -3,23 +3,26 @@
 //  Hangar
 //
 
-import Darwin
+import Foundation
+import Security
 
-/// Which build of Hangar's program a process runs, as a text two processes compare:
-/// the app and the daemon it finds running.
+/// Which build of Hangar Agent a bundle is: the hash of its code signature (its
+/// cdhash), as hexadecimal text.
 ///
-/// The daemon outlives the app, and an update replaces the app's files under it: the
-/// daemon then still runs the old program. The app tells by this, and has the daemon
-/// start again from the file that is there now.
+/// ```
+/// bc945e6c102b83b836e3e92d5a008b9c773810b5
+/// ```
 ///
-/// It is the identity of the program's file, not of its code: the device and number
-/// of the file, its size and when it was written. A file that was replaced differs
-/// in all of them.
+/// The signature covers the program, the `Info.plist` and every other file of the
+/// bundle, so a build whose agent changed in anything has another, and two builds of
+/// Hangar with the same agent have the same: an update of Hangar that left the agent
+/// as it was keeps its copy and its daemon. A copy of the bundle keeps the signature,
+/// and so its build. Ad hoc and team signatures both have one.
 ///
-/// It is read once, when the program starts: later the file at the path can be
-/// another build's.
-public nonisolated struct ProgramBuild: Equatable, Sendable {
-    /// What is compared, and what the daemon says in its `hello`.
+/// It names the copy's folder, its launch agent and its daemon's socket, and the
+/// daemon says it in its `hello`.
+public nonisolated struct ProgramBuild: Hashable, Sendable {
+    /// The hash as text: lowercase hexadecimal digits.
     public let text: String
 
     /// A build that says this of itself, as a daemon's `hello` carries it.
@@ -27,27 +30,36 @@ public nonisolated struct ProgramBuild: Equatable, Sendable {
         self.text = text
     }
 
-    /// Reads which build the program at a path is.
+    /// Reads which build the bundle at a path is, from its signature.
     ///
-    /// - Returns: `nil` when nothing can be read at the path.
-    public init?(executable path: String) {
-        guard let program = Self.identity(of: path) else {
+    /// - Returns: `nil` when nothing is at the path, or it has no signature.
+    public init?(bundle path: String) {
+        var code: SecStaticCode?
+
+        guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: path) as CFURL, [], &code) == errSecSuccess, let code else {
             return nil
         }
 
-        text = program
+        var information: CFDictionary?
+
+        guard SecCodeCopySigningInformation(code, [], &information) == errSecSuccess,
+              let read = information as? [String: Any],
+              let hash = read[kSecCodeInfoUnique as String] as? Data,
+              !hash.isEmpty
+        else {
+            return nil
+        }
+
+        text = hash.map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Which file is at a path, and how it was last written, or `nil` when none is.
-    private static func identity(of path: String) -> String? {
-        var status = stat()
+    /// Whether a text can be a build: what a folder of copies may be named. Forty
+    /// hexadecimal digits for a hash of 20 bytes, and up to 64 for a longer one.
+    public static func isBuild(_ text: String) -> Bool {
+        let digits = text.utf8
 
-        guard stat(path, &status) == 0 else {
-            return nil
+        return (40...64).contains(digits.count) && digits.allSatisfy { byte in
+            (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte) || (UInt8(ascii: "a")...UInt8(ascii: "f")).contains(byte)
         }
-
-        let written = status.st_mtimespec
-
-        return "\(status.st_dev).\(status.st_ino).\(status.st_size).\(written.tv_sec).\(written.tv_nsec)"
     }
 }

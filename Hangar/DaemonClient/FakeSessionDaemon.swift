@@ -11,7 +11,7 @@ final class FakeSessionDaemon: SessionDaemonAsking {
     enum Call: Hashable {
         case hello
         case start(socket: String)
-        case restart
+        case sessions
     }
 
     private(set) var calls: [Call] = []
@@ -23,12 +23,8 @@ final class FakeSessionDaemon: SessionDaemonAsking {
     /// What `start` comes to. Without one, a session of process 1000 and up.
     var startResults: [Result<pid_t, DaemonAskError>] = []
 
-    /// What `restart` fails with, if it does.
-    var restartError: DaemonAskError?
-
-    /// Called when the daemon was told to restart: a test says here what answers
-    /// from then on.
-    var whenRestarted: (() -> Void)?
+    /// What `sessions` answers. Without one, no daemon is reached.
+    var sessionsResult: Result<Int, DaemonAskError>?
 
     /// Called while a `start` is asked, with its socket, before it answers: a test
     /// holds a start back here, or counts how many are asked at once.
@@ -70,13 +66,13 @@ final class FakeSessionDaemon: SessionDaemonAsking {
         return try startResults.removeFirst().get()
     }
 
-    func restart() async throws(DaemonAskError) {
-        calls.append(.restart)
+    func sessions() async throws(DaemonAskError) -> Int {
+        calls.append(.sessions)
 
-        if let restartError {
-            throw restartError
+        guard let sessionsResult else {
+            throw .notReached(reason: "no daemon")
         }
 
-        whenRestarted?()
+        return try sessionsResult.get()
     }
 }

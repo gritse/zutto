@@ -20,40 +20,11 @@ nonisolated extension Platform {
     ///   - ready: The one descriptor the program gets beside the standard three.
     ///   - signalsAtDefault: The signals the program gets back as a new program has
     ///     them, whatever this one inherited. Any other stays as it is here.
-    ///   - answeringForItself: Whether the program is started as the process that
-    ///     answers for itself to the system's privacy
-    ///     (`Platform+DarwinResponsibility.swift`). Where the system cannot be
-    ///     asked for that, or refuses to start a program that way, the program is
-    ///     started all the same, without it, and what comes back says so.
     static func spawnSession(
         _ executable: String,
         arguments: [String],
         keeping ready: Int32,
-        signalsAtDefault: [Int32],
-        answeringForItself: Bool
-    ) -> SessionStarter.Spawned {
-        guard answeringForItself else {
-            return spawn(executable, arguments: arguments, keeping: ready, signalsAtDefault: signalsAtDefault, answeringForItself: false)
-        }
-
-        let own = spawn(executable, arguments: arguments, keeping: ready, signalsAtDefault: signalsAtDefault, answeringForItself: true)
-
-        guard case .failure = own else {
-            return own
-        }
-
-        // The call for it is private to the system, which may refuse a start that
-        // asks for it. A program that is not there fails this way a second time.
-        return spawn(executable, arguments: arguments, keeping: ready, signalsAtDefault: signalsAtDefault, answeringForItself: false)
-    }
-
-    /// Starts the program once.
-    private static func spawn(
-        _ executable: String,
-        arguments: [String],
-        keeping ready: Int32,
-        signalsAtDefault: [Int32],
-        answeringForItself: Bool
+        signalsAtDefault: [Int32]
     ) -> SessionStarter.Spawned {
         var actions: posix_spawn_file_actions_t?
         var attributes: posix_spawnattr_t?
@@ -88,8 +59,6 @@ nonisolated extension Platform {
         posix_spawnattr_setsigmask(&attributes, &blocked)
         posix_spawnattr_setsigdefault(&attributes, &atDefault)
 
-        let answersForItself = answeringForItself && makeAnswerForItself(&attributes)
-
         let words: [UnsafeMutablePointer<CChar>?] = arguments.map { strdup($0) } + [nil]
 
         defer {
@@ -101,7 +70,7 @@ nonisolated extension Platform {
         var pid: pid_t = 0
         let code = posix_spawn(&pid, executable, &actions, &attributes, words, environ)
 
-        return code == 0 ? .success(pid, answersForItself: answersForItself) : .failure(code)
+        return code == 0 ? .success(pid) : .failure(code)
     }
 }
 

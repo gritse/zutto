@@ -29,34 +29,34 @@ extension AppDelegate {
     }
 
     /// What starts the sessions behind the tabs on this Mac, and what says who
-    /// starts them: Hangar's daemon, which the system runs as a launch agent of
-    /// this build, or the app's own program while the daemon cannot be used.
+    /// starts them: the daemon of this app's Hangar Agent, copied out of the app
+    /// and run as a launch agent, or the agent inside the app while the daemon
+    /// cannot be used. Copies of older agents that hold no session any more are
+    /// taken away, at once, in the background.
     ///
     /// A session outlives the app: a launch that hosts the unit tests reads the
     /// person's own settings, and with sessions turned on there it would leave one
-    /// behind at every test run. So that launch starts none, and asks the system
-    /// nothing about a launch agent.
-    ///
-    /// Which build this app is, is read here, at launch: the file at the program's
-    /// path can be another build's later.
+    /// behind at every test run. So that launch starts none, copies nothing and
+    /// asks `launchctl` nothing.
     static func makeLocal() -> (launcher: any SessionLaunching, daemon: any DaemonWatching) {
         guard !ProcessInfo.processInfo.isRunningTests else {
             return (FakeSessionLauncher(), FakeDaemonWatcher())
         }
 
         let build = SessionBuild.ofThisApp
-        let program = SessionProgram.agentInThisApp
-        let daemon = SessionDaemonConnection(path: build.daemonSocket)
+        let agent = Bundle.main.bundlePath + "/" + DaemonProgram.bundleInApp
+        let agents = DaemonPlace.agentsFolder(of: build)
+        let agentBuild = ProgramBuild(bundle: agent)
+        let place = agentBuild.map { DaemonPlace(build: build, agent: $0, agents: agents) }
+        let jobs = SystemDaemonJobs(source: agent, build: build, agents: agents)
+        let daemon = SessionDaemonConnection(path: place?.socket ?? "")
+        let readiness = DaemonReadiness(jobs: jobs, daemon: daemon, place: place)
+        let cleanup = DaemonCleanup(jobs: jobs, current: agentBuild) { SessionDaemonConnection(path: $0) }
+        let starter = DaemonSessionStarter(readiness: readiness, daemon: daemon, fallback: ProgramSessionStarter(program: .agentInThisApp))
 
-        let readiness = DaemonReadiness(
-            agent: SystemLaunchAgent(label: build.launchAgentLabel),
-            daemon: daemon,
-            build: ProgramBuild(executable: program.executable),
-            executable: program.executable,
-            files: SystemProgramFiles()
-        )
-
-        let starter = DaemonSessionStarter(readiness: readiness, daemon: daemon, fallback: ProgramSessionStarter(program: program))
+        Task {
+            await cleanup.run()
+        }
 
         return (SessionProcessLauncher(starter: starter, build: build), readiness)
     }

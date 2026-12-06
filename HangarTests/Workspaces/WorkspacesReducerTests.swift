@@ -100,21 +100,13 @@ struct WorkspacesReducerTests {
     @Test func whoStartsTheSessionsIsKeptAsItWasFoundOut() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        expect(.daemon(.standingChanged(.app(.needsApproval))), on: &state) {
-            $0.daemon = .app(.needsApproval)
+        expect(.daemon(.standingChanged(.app(.noAnswer))), on: &state) {
+            $0.daemon = .app(.noAnswer)
         }
 
         expect(.daemon(.standingChanged(.daemon)), on: &state) {
             $0.daemon = .daemon
         }
-    }
-
-    @Test func askingForTheSettingsOpensThemAndChangesNothing() {
-        var state = WorkspacesState.sample(ids: [1], selection: 1)
-
-        state.daemon = .app(.needsApproval)
-
-        expect(.daemon(.settingsRequested), on: &state, effects: [.daemon(.openSettings)])
     }
 
     /// The warning is for whoever has to do with sessions on this Mac: the settings
@@ -143,15 +135,14 @@ struct WorkspacesReducerTests {
     @Test func noticeIsThereForATabOnTheRelayAlsoAfterTheSettingWasTurnedOff() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        state.daemon = .app(.needsApproval)
+        state.daemon = .app(.noAnswer)
         state.workspaces = [.sample(id: 1, tabs: [1, 2])]
 
         #expect(state.daemonNotice == nil)
 
         state.workspaces[0].tabs[1].relay = TabRelay()
 
-        #expect(state.daemonNotice == DaemonNotice(trouble: .needsApproval))
-        #expect(state.daemonNotice?.isAboutApproval == true)
+        #expect(state.daemonNotice == DaemonNotice(trouble: .noAnswer))
     }
 
     /// A tab on another machine is always a session, there: it says nothing about
@@ -159,7 +150,7 @@ struct WorkspacesReducerTests {
     @Test func tabsOnAnotherMachineBringNoNoticeAboutThisMac() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        state.daemon = .app(.needsApproval)
+        state.daemon = .app(.noAnswer)
         state.workspaces = [.sample(id: 1, tabs: [1], machine: "Playground")]
         state.workspaces[0].tabs[0].relay = TabRelay()
 

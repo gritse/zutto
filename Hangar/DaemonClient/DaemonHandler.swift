@@ -25,9 +25,6 @@ final class DaemonHandler {
         switch effect {
         case .check:
             watcher.check()
-
-        case .openSettings:
-            watcher.openSettings()
         }
     }
 }

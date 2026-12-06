@@ -28,11 +28,6 @@ import Foundation
 ///   before the session exists and stays so: the session never has a moment in which
 ///   one would end it. The shell does not inherit that: SwiftTerm resets every signal
 ///   before it starts the shell (`Pty.swift` 113–131 at `6d86d9f`).
-/// - **Answering for itself**, on macOS, for a program that is asked to
-///   (`SessionProgram.answersForItself`): the session is then the process the
-///   system's privacy goes by for everything that runs in it, whoever started it and
-///   whatever becomes of them.
-///
 /// Whether macOS lets the session outlive the app is decided by who starts it. It is
 /// started with `posix_spawn`, never with `fork`: a Swift program has threads, and a
 /// forked copy of one has only the thread that forked.
@@ -55,11 +50,6 @@ public nonisolated enum SessionStarter {
         /// What went wrong, in words, and nothing when the session listens.
         public let message: String
 
-        /// Whether the session was started as the process that answers for itself
-        /// to the system's privacy. Always `false` for a program that does not ask
-        /// for it, and on a system that has no such thing or refused it.
-        public let answersForItself: Bool
-
         /// What goes to standard output: the session's process id on a line, when
         /// it listens.
         var output: String {
@@ -72,12 +62,12 @@ public nonisolated enum SessionStarter {
             message.isEmpty ? "" : "\(name): \(message)\n"
         }
 
-        static func started(_ pid: pid_t, answersForItself: Bool = false) -> Outcome {
-            Outcome(status: SessionExitStatus.done, pid: pid, message: "", answersForItself: answersForItself)
+        static func started(_ pid: pid_t) -> Outcome {
+            Outcome(status: SessionExitStatus.done, pid: pid, message: "")
         }
 
         static func failed(_ status: Int32, _ message: String) -> Outcome {
-            Outcome(status: status, pid: nil, message: message, answersForItself: false)
+            Outcome(status: status, pid: nil, message: message)
         }
     }
 
@@ -108,7 +98,7 @@ public nonisolated enum SessionStarter {
         // The session alone holds the end it writes to: when it is gone, the pipe ends.
         close(writing)
 
-        guard case .success(let pid, let answersForItself) = spawned else {
+        guard case .success(let pid) = spawned else {
             close(reading)
 
             return .failed(SessionExitStatus.systemFailure, "the session could not be started: \(String(cString: strerror(spawned.code)))")
@@ -118,7 +108,7 @@ public nonisolated enum SessionStarter {
         case .line(let line):
             switch SessionReadiness(line: line) {
             case .ready:
-                return .started(pid, answersForItself: answersForItself)
+                return .started(pid)
 
             case .listensAlready:
                 return .failed(SessionExitStatus.listensAlready, SessionSocketError.inUse.message)

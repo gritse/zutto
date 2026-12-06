@@ -14,20 +14,14 @@ extension DaemonNotice {
     /// What is the matter, and what it means for the sessions that are started now.
     var message: String {
         switch trouble {
-        case .needsApproval:
-            String(localized: "Background activity is off for Hangar. Sessions started now end when Hangar quits. Turn Hangar on under System Settings ▸ General ▸ Login Items & Extensions.")
-
         case .failed(let reason):
-            String(localized: "Hangar's background agent is not in use (the system refused it: \(reason)). Sessions started now are started by Hangar itself, and Force Quit ends them.")
+            String(localized: "Hangar Agent is not in use (\(reason)). Sessions started now are started by Hangar itself, and Force Quit ends them.")
 
         case .otherBuild:
-            String(localized: "Hangar's background agent is not in use (it is another build of Hangar, and did not start again). Sessions started now are started by Hangar itself, and Force Quit ends them.")
-
-        case .otherCopy:
-            String(localized: "Hangar's background agent is not in use (another copy of Hangar has it). Sessions started now are started by Hangar itself, and Force Quit ends them.")
+            String(localized: "Hangar Agent is not in use (another program answers in its place). Sessions started now are started by Hangar itself, and Force Quit ends them.")
 
         case .noAnswer:
-            String(localized: "Hangar's background agent is not in use (it does not answer). Sessions started now are started by Hangar itself, and Force Quit ends them.")
+            String(localized: "Hangar Agent is not in use (it does not answer). Sessions started now are started by Hangar itself, and Force Quit ends them.")
         }
     }
 }

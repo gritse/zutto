@@ -11,11 +11,11 @@ import Testing
 
 // A daemon in the sandbox: Hangar Agent's program started with `daemon --socket`, on a
 // socket in the tests' folder, as the test's child. It is never the daemon of a build,
-// which the system starts: no test registers, starts or stops that one.
+// which the system starts: no test bootstraps, starts or stops that one.
 
 extension SessionDaemonConnection.Limits {
     /// Limits no busy test run reaches.
-    static let patient = SessionDaemonConnection.Limits(hello: .seconds(60), start: .seconds(60), restart: .seconds(60))
+    static let patient = SessionDaemonConnection.Limits(hello: .seconds(60), start: .seconds(60), sessions: .seconds(60))
 }
 
 extension SessionSandbox {

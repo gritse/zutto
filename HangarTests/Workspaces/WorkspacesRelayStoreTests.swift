@@ -60,20 +60,15 @@ struct WorkspacesRelayStoreTests {
         #expect(daemon.calls == [.check])
         #expect(store.daemonNotice == nil)
 
-        daemon.standing = .app(.needsApproval)
+        daemon.standing = .app(.noAnswer)
         store.send(.windowActivityChanged(isActive: false))
         store.send(.windowActivityChanged(isActive: true))
 
         #expect(daemon.calls == [.check, .check])
-        #expect(store.state.daemon == .app(.needsApproval))
-        #expect(store.daemonNotice == DaemonNotice(trouble: .needsApproval))
+        #expect(store.state.daemon == .app(.noAnswer))
+        #expect(store.daemonNotice == DaemonNotice(trouble: .noAnswer))
 
-        store.send(.daemon(.settingsRequested))
-
-        #expect(daemon.calls == [.check, .check, .openSettings])
-
-        // The person turned it on again: a session is started, and the daemon
-        // says that it is in use.
+        // A session is started later, and the daemon says that it is in use.
         daemon.onStanding(.daemon)
 
         #expect(store.state.daemon == .daemon)

@@ -19,7 +19,7 @@ import HangarRelay
 // update of the app its own file is gone.
 //
 // This is the tool, asked with the command alone. On a Mac the sessions of the app's
-// tabs are the app's own program (`SessionProgram`).
+// tabs are Hangar Agent's program (`SessionProgram`).
 
 let status = await SessionProcess.run(
     arguments: CommandLine.arguments,

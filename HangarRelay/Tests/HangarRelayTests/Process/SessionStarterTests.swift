@@ -10,23 +10,21 @@ import Testing
 
 /// Which program becomes a session and how it is asked: the command line a session is
 /// started with, for the tool and for a program that is asked with a word first, the
-/// name in what a program prints, and a session that is started to answer for itself
-/// to the system's privacy.
+/// name in what a program prints, and the process a session is.
 @MainActor
 struct SessionStarterTests {
     private static let app = SessionProgram(
         executable: "/Applications/Hangar.app/Contents/MacOS/Hangar",
         words: ["session"],
-        name: "Hangar session",
-        answersForItself: true
+        name: "Hangar session"
     )
 
     // MARK: The command line
 
-    @Test func toolIsAskedWithTheCommandAloneAndAnswersForNobody() {
+    @Test func toolIsAskedWithTheCommandAlone() {
         let tool = SessionProgram.tool(at: "/usr/local/bin/hangar-session")
 
-        #expect(tool == SessionProgram(executable: "/usr/local/bin/hangar-session", words: [], name: "hangar-session", answersForItself: false))
+        #expect(tool == SessionProgram(executable: "/usr/local/bin/hangar-session", words: [], name: "hangar-session"))
         #expect(tool.serveCommandLine(socket: "/t/s", ready: 5) == ["/usr/local/bin/hangar-session", "serve", "/t/s", "--ready-fd", "5"])
     }
 
@@ -70,28 +68,23 @@ struct SessionStarterTests {
     @Test func sessionThatListensIsPrintedAsItsProcessAndNothingElse() {
         let started = SessionStarter.Outcome.started(4321)
 
-        #expect(started == SessionStarter.Outcome(status: SessionExitStatus.done, pid: 4321, message: "", answersForItself: false))
-        #expect(SessionStarter.Outcome.started(4321, answersForItself: true).answersForItself)
+        #expect(started == SessionStarter.Outcome(status: SessionExitStatus.done, pid: 4321, message: ""))
         #expect(started.output == "4321\n")
         #expect(started.errors(saidBy: "hangar-session").isEmpty)
     }
 
-    // MARK: Answering for itself
+    // MARK: The session's process
 
     /// A program that cannot be started is said so, with the status for what the
-    /// system refused, whichever way it was to be started: asked to answer for
-    /// itself, it is tried a second time without, and fails the same way. Only
-    /// where a test's own process can start a session: on Linux starting one marks
-    /// every descriptor of the process that starts it.
-    @Test(.enabled(if: Platform.makesSessionsAnswerForThemselves), arguments: [true, false])
-    func programThatIsNotThereIsNotStartedEitherWay(answersForItself: Bool) async throws {
+    /// system refused. Only where a test's own process can start a session.
+    @Test(.enabled(if: SystemByHand.startingASessionLeavesDescriptorsAsTheyAre))
+    func programThatIsNotThereIsNotStarted() async throws {
         try await SessionSandbox.run { sandbox in
-            let missing = SessionProgram(executable: "/nonexistent/Hangar", words: ["session"], name: "Hangar session", answersForItself: answersForItself)
+            let missing = SessionProgram(executable: "/nonexistent/Hangar Agent", words: ["session"], name: "Hangar Agent session")
             let outcome = await SessionStarter.start(socket: sandbox.newSocket(), program: missing)
 
             #expect(outcome.status == SessionExitStatus.systemFailure)
             #expect(outcome.pid == nil)
-            #expect(!outcome.answersForItself)
             #expect(outcome.message.hasPrefix("the session could not be started: "))
         }
     }
@@ -109,34 +102,21 @@ struct SessionStarterTests {
         }
     }
 
-    /// A session that is started to answer for itself is the process the system's
-    /// privacy goes by, and one that is not has whoever answers for the process that
-    /// had it started. Only where the system can be asked for it: macOS.
-    @Test(.enabled(if: Platform.makesSessionsAnswerForThemselves))
-    func sessionStartedToAnswerForItselfIsTheProcessTheSystemGoesBy() async throws {
+    /// A session is a session of its own, the child of whoever started it for as
+    /// long as that process stays, and has whoever answers for that process answer
+    /// for it to the system's privacy: on a Mac the daemon, which is Hangar Agent's
+    /// launch agent and answers for itself.
+    @Test(.enabled(if: SystemByHand.startingASessionLeavesDescriptorsAsTheyAre))
+    func sessionIsTheChildOfWhoeverStartedItAndHasItsResponsibleProcess() async throws {
         try await SessionSandbox.run { sandbox in
-            let itself = SessionProgram(executable: sandbox.tool, words: [], name: SessionProgram.toolName, answersForItself: true)
-            let own = await SessionStarter.start(socket: sandbox.newSocket(), program: itself)
-            let ownPid = try #require(own.pid, "start said: \(own.message)")
+            let started = await SessionStarter.start(socket: sandbox.newSocket(), program: .tool(at: sandbox.tool))
+            let pid = try #require(started.pid, "start said: \(started.message)")
 
-            endAfterwards(ownPid, in: sandbox)
+            endAfterwards(pid, in: sandbox)
 
-            let usual = await SessionStarter.start(socket: sandbox.newSocket(), program: .tool(at: sandbox.tool))
-            let usualPid = try #require(usual.pid, "start said: \(usual.message)")
-
-            endAfterwards(usualPid, in: sandbox)
-
-            // What starting it says is what the system then says of it.
-            #expect(own.answersForItself)
-            #expect(!usual.answersForItself)
-            #expect(SystemByHand.responsible(of: ownPid) == ownPid)
-            #expect(SystemByHand.responsible(of: usualPid) == SystemByHand.responsible(of: getpid()))
-            #expect(SystemByHand.responsible(of: usualPid) != usualPid)
-
-            // Started either way it is a session of its own, and the child of
-            // whoever started it for as long as that process stays.
-            #expect(getsid(ownPid) == ownPid)
-            #expect(SessionSandbox.parent(of: ownPid) == getpid())
+            #expect(getsid(pid) == pid)
+            #expect(SessionSandbox.parent(of: pid) == getpid())
+            #expect(SystemByHand.responsible(of: pid) == SystemByHand.responsible(of: getpid()))
         }
     }
 }

@@ -53,10 +53,9 @@ extension SessionStarter {
         return (reading, writing)
     }
 
-    /// How starting the program went: its process id, and whether it was started
-    /// to answer for itself to the system's privacy, or the system's error.
+    /// How starting the program went: its process id, or the system's error.
     enum Spawned {
-        case success(pid_t, answersForItself: Bool)
+        case success(pid_t)
         case failure(Int32)
 
         var code: Int32 {
@@ -73,15 +72,13 @@ extension SessionStarter {
 
     /// Starts the program as a session of its own that inherits nothing but the
     /// descriptor it says `ready` on. How a program is kept from inheriting what
-    /// this one holds differs between systems, and only macOS knows a process that
-    /// answers for itself (`Platform`).
+    /// this one holds differs between systems (`Platform`).
     static func spawn(_ program: SessionProgram, serving socket: String, saying ready: Int32) -> Spawned {
         Platform.spawnSession(
             program.executable,
             arguments: program.serveCommandLine(socket: socket, ready: ready),
             keeping: ready,
-            signalsAtDefault: signalsAtDefault,
-            answeringForItself: program.answersForItself
+            signalsAtDefault: signalsAtDefault
         )
     }
 }

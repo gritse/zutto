@@ -14,7 +14,7 @@ struct DaemonNoticeTests {
     // MARK: The reducer
 
     @Test(arguments: [
-        DaemonStanding.unknown, .daemon, .app(.needsApproval), .app(.noAnswer), .app(.otherBuild), .app(.otherCopy), .app(.failed(reason: "no")),
+        DaemonStanding.unknown, .daemon, .app(.noAnswer), .app(.otherBuild), .app(.failed(reason: "no")),
     ])
     func standingThatWasFoundOutReplacesTheOneBefore(found: DaemonStanding) {
         var standing = DaemonStanding.app(.noAnswer)
@@ -23,24 +23,16 @@ struct DaemonNoticeTests {
         #expect(standing == found)
     }
 
-    @Test func askingForTheSettingsOpensThemAndLeavesTheStanding() {
-        var standing = DaemonStanding.app(.needsApproval)
-
-        #expect(daemonReduce(standing: &standing, action: .settingsRequested) == [.openSettings])
-        #expect(standing == .app(.needsApproval))
-    }
-
     // MARK: The handler
 
-    @Test func handlerLooksAndOpensTheSettingsThroughTheWatcher() {
+    @Test func handlerLooksThroughTheWatcher() {
         let watcher = FakeDaemonWatcher()
         let handler = DaemonHandler(watcher: watcher)
 
         handler.execute(.check)
-        handler.execute(.openSettings)
         handler.execute(.check)
 
-        #expect(watcher.calls == [.check, .openSettings, .check])
+        #expect(watcher.calls == [.check, .check])
     }
 
     @Test func handlerReportsWhatTheWatcherFindsAsActions() {
@@ -49,42 +41,32 @@ struct DaemonNoticeTests {
         var actions: [DaemonAction] = []
 
         handler.onAction = { actions.append($0) }
-        watcher.standing = .app(.needsApproval)
+        watcher.standing = .app(.noAnswer)
         handler.execute(.check)
 
         // Also what is found out later, when nobody asked: a session was started.
         watcher.onStanding(.daemon)
 
-        #expect(actions == [.standingChanged(.app(.needsApproval)), .standingChanged(.daemon)])
+        #expect(actions == [.standingChanged(.app(.noAnswer)), .standingChanged(.daemon)])
     }
 
     // MARK: The notice
 
-    @Test func onlyBackgroundActivityThatIsOffIsAboutThePersonsApproval() {
-        #expect(DaemonNotice(trouble: .needsApproval).isAboutApproval)
-        #expect(!DaemonNotice(trouble: .noAnswer).isAboutApproval)
-        #expect(!DaemonNotice(trouble: .otherBuild).isAboutApproval)
-        #expect(!DaemonNotice(trouble: .otherCopy).isAboutApproval)
-        #expect(!DaemonNotice(trouble: .failed(reason: "no")).isAboutApproval)
-    }
-
     @Test func noticeSaysWhatIsTheMatterAndWhatItMeansForNewSessions() {
-        #expect(DaemonNotice(trouble: .needsApproval).message.contains("Background activity is off for Hangar."))
-        #expect(DaemonNotice(trouble: .needsApproval).message.contains("Login Items & Extensions"))
         #expect(DaemonNotice(trouble: .noAnswer).message.contains("(it does not answer)"))
-        #expect(DaemonNotice(trouble: .otherCopy).message.contains("(another copy of Hangar has it)"))
-        #expect(DaemonNotice(trouble: .otherBuild).message.contains("(it is another build of Hangar, and did not start again)"))
-        #expect(DaemonNotice(trouble: .failed(reason: "The signature is not valid.")).message.contains("The signature is not valid."))
+        #expect(DaemonNotice(trouble: .otherBuild).message.contains("(another program answers in its place)"))
+        #expect(DaemonNotice(trouble: .failed(reason: "launchctl bootstrap ended with status 5")).message.contains("(launchctl bootstrap ended with status 5)"))
 
-        for trouble in [DaemonTrouble.noAnswer, .otherBuild, .otherCopy, .failed(reason: "no")] {
+        for trouble in [DaemonTrouble.noAnswer, .otherBuild, .failed(reason: "no")] {
+            #expect(DaemonNotice(trouble: trouble).message.hasPrefix("Hangar Agent is not in use"))
             #expect(DaemonNotice(trouble: trouble).message.hasSuffix("Force Quit ends them."))
         }
     }
 
     // MARK: The app that hosts the tests
 
-    /// A launch that hosts the unit tests starts no session and asks the system
-    /// nothing about a launch agent: it is handed fakes.
+    /// A launch that hosts the unit tests starts no session, copies no agent and
+    /// runs no `launchctl`: it is handed fakes.
     @Test func appThatHostsTheTestsIsHandedFakes() {
         let local = AppDelegate.makeLocal()
         let remote = AppDelegate.makeRemote()

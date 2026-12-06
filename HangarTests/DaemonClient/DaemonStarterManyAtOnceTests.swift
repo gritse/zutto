@@ -13,7 +13,7 @@ import Testing
 /// and none of a daemon that went meanwhile.
 @MainActor
 struct DaemonStarterManyAtOnceTests: DaemonStarterTesting {
-    let agent = FakeLaunchAgent()
+    let jobs = FakeDaemonJobs()
     let daemon = FakeSessionDaemon()
     let ourselves = FakeSessionStarter()
     let said = DaemonStandingsSaid()
@@ -51,7 +51,7 @@ struct DaemonStarterManyAtOnceTests: DaemonStarterTesting {
         let made = make()
         let held = Held()
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
         daemon.hellos = [.success(Self.same)]
         daemon.whileStarting = held.hold
 
@@ -93,7 +93,7 @@ struct DaemonStarterManyAtOnceTests: DaemonStarterTesting {
         let made = make()
         let held = Held()
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
         daemon.hellos = [.success(Self.same)]
         daemon.startResults = [.failure(.notReached(reason: "the daemon is gone"))]
         daemon.whileStarting = held.hold
@@ -145,7 +145,7 @@ struct DaemonStarterManyAtOnceTests: DaemonStarterTesting {
         let made = make(settle: Self.short)
         let held = Held()
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
         daemon.hellos = [.success(Self.same)]
         daemon.startResults = [.failure(.notReached(reason: "the daemon is gone"))]
         daemon.whileStarting = held.hold
@@ -166,7 +166,7 @@ struct DaemonStarterManyAtOnceTests: DaemonStarterTesting {
         await waitUntil(timeout: .seconds(60)) { ourselves.started.count == 3 }
 
         #expect(self.starts.count == 4)
-        #expect(agent.calls == [.kickstart, .unregister, .register])
+        #expect(jobs.calls == [.kickstart(Self.label), .bootout(Self.label), .install(Self.label)])
         #expect(Set(ourselves.started).count == 3)
         #expect(ourselves.started.contains(lost))
 

@@ -10,7 +10,7 @@ import HangarRelay
 /// there and one back (`DaemonLine`).
 ///
 /// ```
-/// app ── connect ──► <temp>/hangar/daemon ── {"ask":"start","socket":…} ──► daemon
+/// app ── connect ──► <temp>/hangar/daemon-<build> ── {"ask":"start","socket":…} ──► daemon
 ///     ◄──────────────────────────────────── {"status":0,"pid":4321} ───────
 /// ```
 ///
@@ -26,7 +26,7 @@ final class SessionDaemonConnection: SessionDaemonAsking {
     nonisolated struct Limits: Equatable, Sendable {
         var hello = Duration.seconds(2)
         var start = Duration.seconds(10)
-        var restart = Duration.seconds(2)
+        var sessions = Duration.seconds(2)
     }
 
     private let limits: Limits
@@ -53,12 +53,14 @@ final class SessionDaemonConnection: SessionDaemonAsking {
         return pid
     }
 
-    func restart() async throws(DaemonAskError) {
-        let reply = try await ask(.restart, within: limits.restart)
+    func sessions() async throws(DaemonAskError) -> Int {
+        let reply = try await ask(.sessions, within: limits.sessions)
 
-        guard reply.status == SessionExitStatus.done else {
+        guard reply.status == SessionExitStatus.done, let sessions = reply.sessions else {
             throw Self.failure(in: reply)
         }
+
+        return sessions
     }
 
     /// What a reply that does not say "done" means.

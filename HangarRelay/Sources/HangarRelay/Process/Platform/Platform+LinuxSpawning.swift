@@ -32,14 +32,11 @@ nonisolated extension Platform {
     ///   - ready: The one descriptor the program gets beside the standard three.
     ///   - signalsAtDefault: The signals the program gets back as a new program has
     ///     them, whatever this one inherited. Any other stays as it is here.
-    ///   - answeringForItself: Not read: Linux has no process that answers for
-    ///     another to a privacy of the system's.
     static func spawnSession(
         _ executable: String,
         arguments: [String],
         keeping ready: Int32,
-        signalsAtDefault: [Int32],
-        answeringForItself: Bool
+        signalsAtDefault: [Int32]
     ) -> SessionStarter.Spawned {
         for descriptor in descriptorsAboveTheStandardThree() where descriptor != ready {
             DescriptorFlags.setCloseOnExec(descriptor)
@@ -91,7 +88,7 @@ nonisolated extension Platform {
         var pid: pid_t = 0
         let code = posix_spawn(&pid, executable, &actions, &attributes, words, environ)
 
-        return code == 0 ? .success(pid, answersForItself: false) : .failure(code)
+        return code == 0 ? .success(pid) : .failure(code)
     }
 
     /// The descriptors this process holds beside the standard three, as the system
@@ -115,10 +112,6 @@ nonisolated extension Platform {
 
         return names.compactMap { Int32($0) }.filter { $0 >= lowest }
     }
-
-    /// Whether a session can be started as the process that answers for itself to
-    /// the system's privacy. Never on Linux, which has no such thing.
-    public static let makesSessionsAnswerForThemselves = false
 }
 
 #endif

@@ -16,12 +16,7 @@ extension DaemonReadiness {
     ///   moment ago, by a look this followed at once.
     /// - Returns: Whether the daemon was given its time to answer.
     func decide(isForASession: Bool, hasWaited: Bool) async -> Bool {
-        if isForASession, isRefusalStale {
-            refusal = nil
-            isRefusalStale = false
-        }
-
-        var situation = DaemonRoute.Situation(registration: .notRegistered, hasWaited: hasWaited, isForASession: isForASession)
+        var situation = DaemonRoute.Situation(knowsTheAgent: place != nil, hasWaited: hasWaited, isForASession: isForASession)
         var waitsForTheDaemon = false
 
         // Looked into once, here: the daemon is waited for once. One that was found
@@ -38,28 +33,17 @@ extension DaemonReadiness {
         situation.wasFoundGone = heldBackUntil != nil
 
         while true {
-            let status = agent.status
-
-            // A refusal is about an agent the system does not have: once it has one,
-            // the refusal is over, also when the agent is unregistered later.
-            if status != .notRegistered {
-                refusal = nil
-                isRefusalStale = false
+            if let place {
+                situation.answer = await answer(waiting: waitsForTheDaemon, heldBackUntil: heldBackUntil)
+                situation.isLoaded = situation.answer == .none ? await jobs.isLoaded(place) : true
             }
 
-            // A look tells nothing of a refusal the person may have mended since:
-            // the next session asks the system again.
-            let kept = isForASession || !isRefusalStale ? refusal : nil
-
-            situation.registration = DaemonRoute.Registration(status: status, refusal: kept)
-            situation.answer = situation.registration == .enabled
-                ? await answer(waiting: waitsForTheDaemon, heldBackUntil: heldBackUntil)
-                : .none
             situation.hasWaited = situation.hasWaited || waitsForTheDaemon
             situation.tried = tried
-            situation.wasRestartedLately = wasRestartedLately
 
-            switch DaemonRoute.next(situation) {
+            let step = DaemonRoute.next(situation)
+
+            switch step {
             case .useDaemon:
                 say(.daemon)
 
@@ -82,43 +66,8 @@ extension DaemonReadiness {
                     logger.notice("The daemon was found gone, and is waited for: the system starts it again no sooner than ten seconds after it last started it")
                 }
 
-            case .register:
-                situation.hasRegistered = true
-                refusal = register()
-
-            case .askRestart:
-                tried.insert(.restart)
-                restartAskedAt = .now
-                logger.notice("The daemon is another build, or runs a program at another path, and is asked to start again")
-
-                do throws(DaemonAskError) {
-                    try await daemon.restart()
-                } catch {
-                    logger.error("The daemon could not be asked to start again: \(error.message, privacy: .public)")
-                }
-
-            case .registerAgain:
-                tried.insert(.registerAgain)
-                situation.hasRegistered = true
-                logger.notice("The daemon is not this copy's, or is not started by the system: this copy's agent is registered anew")
-
-                do throws(LaunchAgentError) {
-                    try await agent.unregister()
-                } catch {
-                    logger.error("The agent could not be unregistered: \(error.message, privacy: .public)")
-                }
-
-                refusal = register()
-
-            case .kickstart:
-                tried.insert(.kickstart)
-                logger.notice("The daemon does not answer, and the system is asked to start it again")
-
-                do throws(LaunchAgentError) {
-                    try await agent.kickstart()
-                } catch {
-                    logger.error("The daemon could not be started again: \(error.message, privacy: .public)")
-                }
+            case .install, .installAgain, .kickstart:
+                await carryOut(step, in: &situation)
             }
 
             // Whatever was done, the daemon is given its time to answer.
@@ -126,41 +75,43 @@ extension DaemonReadiness {
         }
     }
 
-    /// Whether the daemon was asked to start again a moment ago, so that the
-    /// system may be holding it back.
-    private var wasRestartedLately: Bool {
-        guard let restartAskedAt else {
-            return false
+    /// Installs the agent, installs it again or has its daemon started again.
+    private func carryOut(_ step: DaemonRoute.Step, in situation: inout DaemonRoute.Situation) async {
+        guard let place else {
+            return
         }
 
-        return ContinuousClock.now - restartAskedAt < times.restartHold
-    }
+        do throws(DaemonJobError) {
+            switch step {
+            case .install:
+                situation.hasInstalled = true
+                logger.notice("Hangar Agent's launch agent is not loaded, and is installed: \(place.label, privacy: .public)")
 
-    /// Registers the agent.
-    ///
-    /// - Returns: Where the agent stands when the system refused it, or `nil` when
-    ///   the system's status now says so.
-    private func register() -> DaemonRoute.Registration? {
-        do throws(LaunchAgentError) {
-            try agent.register()
+                try await jobs.install(place)
 
-            logger.notice("The agent was registered: the daemon starts the sessions from here on")
+            case .installAgain:
+                tried.insert(.installAgain)
+                situation.hasInstalled = true
+                logger.notice("The daemon does not answer: its launch agent is booted out and installed anew")
 
-            return nil
-        } catch .alreadyRegistered {
-            return nil
-        } catch .deniedByThePerson(let reason) {
-            logger.notice("The agent is registered, and the person has turned Hangar's background activity off: \(reason, privacy: .public)")
+                try? await jobs.bootout(place)
+                try await jobs.install(place)
 
-            return .needsApproval
-        } catch .notPermitted(let reason) {
-            logger.notice("The agent could not be registered: the system did not permit it, as it does not while the person has Hangar's background activity turned off: \(reason, privacy: .public)")
+            case .kickstart:
+                tried.insert(.kickstart)
+                logger.notice("The daemon does not answer, and the system is asked to start it again")
 
-            return .needsApproval
+                try await jobs.kickstart(place)
+
+            default:
+                break
+            }
         } catch {
-            logger.error("The agent could not be registered: \(error.message, privacy: .public)")
+            logger.error("Hangar Agent's launch agent: \(error.message, privacy: .public)")
 
-            return .failed(reason: error.message)
+            if step != .kickstart {
+                situation.installFailure = error.message
+            }
         }
     }
 }

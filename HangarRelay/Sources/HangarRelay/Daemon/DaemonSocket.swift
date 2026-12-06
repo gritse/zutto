@@ -5,18 +5,25 @@
 
 import Foundation
 
-/// Where the daemon of a build of Hangar listens: a socket named `daemon` in the
-/// folder that build's sessions have their sockets in.
+/// Where the daemon of a build of Hangar Agent listens: a socket named `daemon-` and
+/// the start of the agent's build (`ProgramBuild`), in the folder the sessions of
+/// Hangar's build have their sockets in.
 ///
 /// ```
-/// /var/folders/…/T/hangar-debug/daemon
+/// /var/folders/…/T/hangar-debug/daemon-bc945e6c102b83b8
 /// ```
 ///
-/// A session's socket is named by a UUID, so no session's can have this name. A debug
-/// build and a release build each have a daemon of their own, as each has its
-/// sessions. The path is 68 bytes of the 103 an address holds.
+/// Each copy of the agent has a daemon of its own, so the daemons of an older and a
+/// newer agent listen side by side. A session's socket is named by a UUID, so no
+/// session's can have such a name. The path is 85 bytes of the 103 an address holds:
+/// so the name has the first 16 digits of the build, which tell builds apart as well
+/// as all of them.
 public nonisolated enum DaemonSocket {
-    static let name = "daemon"
+    /// What every daemon's socket's name begins with.
+    static let prefix = "daemon-"
+
+    /// How many digits of the build the name has.
+    static let buildDigits = 16
 
     /// The user's temporary folder as the system names it, with its last slash: asked
     /// of the system, not read from `TMPDIR`, and not resolved (`Platform`). The
@@ -25,10 +32,13 @@ public nonisolated enum DaemonSocket {
         Platform.userTemporaryFolder ?? NSTemporaryDirectory()
     }
 
-    /// The path of the socket of a build's daemon.
+    /// The path of the socket of the daemon of an agent's build.
     ///
-    /// - Parameter base: The folder the builds' folders are in, with its last slash.
-    public static func path(of build: SessionBuild, in base: String = userTemporaryFolder) -> String {
-        base + build.folder + "/" + name
+    /// - Parameters:
+    ///   - build: Hangar's build, which decides the folder.
+    ///   - agent: The build of the agent whose daemon it is.
+    ///   - base: The folder the builds' folders are in, with its last slash.
+    public static func path(of build: SessionBuild, agent: ProgramBuild, in base: String = userTemporaryFolder) -> String {
+        base + build.folder + "/" + prefix + agent.text.prefix(buildDigits)
     }
 }

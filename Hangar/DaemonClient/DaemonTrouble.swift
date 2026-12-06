@@ -3,24 +3,17 @@
 //  Hangar
 //
 
-/// Why Hangar's daemon is not in use, and the app starts sessions itself.
+/// Why Hangar Agent's daemon is not in use, and the app starts sessions itself.
 nonisolated enum DaemonTrouble: Equatable, Sendable {
-    /// The person has turned Hangar off under Login Items & Extensions, so the
-    /// system does not run the daemon.
-    case needsApproval
-
-    /// The system would not register the agent, for this reason.
+    /// The agent could not be copied out or its launch agent started, for this
+    /// reason, or its build cannot be read.
     case failed(reason: String)
 
-    /// The daemon that answers is another build of this app's own program, as an
-    /// update leaves it, and did not start again when it was asked to.
+    /// What answers on the daemon's socket is not the daemon of the agent in this
+    /// app.
     case otherBuild
 
-    /// The daemon that answers runs the program of another copy of the app, and
-    /// registering this copy's agent in its place did not change that.
-    case otherCopy
-
-    /// The agent is registered and the daemon does not answer, also after the
-    /// system was asked to start it again and the agent was registered anew.
+    /// The launch agent is loaded and the daemon does not answer, also after the
+    /// system was asked to start it again and the agent was installed anew.
     case noAnswer
 }

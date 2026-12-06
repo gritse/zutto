@@ -9,8 +9,8 @@ import Testing
 @testable import HangarRelayTestSupport
 
 /// What the daemon and whoever asks it write to each other, as values: the requests
-/// and the replies as their lines, the line itself with its limit, where a build's
-/// daemon listens, and what tells one build of the program from another.
+/// and the replies as their lines, the line itself with its limit, where the daemon of
+/// an agent's build listens, and what tells one build of the agent from another.
 struct DaemonValuesTests {
     private func text(_ bytes: [UInt8]) -> String {
         String(decoding: bytes, as: UTF8.self)
@@ -34,7 +34,7 @@ struct DaemonValuesTests {
 
     @Test func requestsAreOneLineEachWithTheirNamesWrittenOut() {
         #expect(text(DaemonLine.encoded(DaemonRequest.hello)) == "{\"ask\":\"hello\"}\n")
-        #expect(text(DaemonLine.encoded(DaemonRequest.restart)) == "{\"ask\":\"restart\"}\n")
+        #expect(text(DaemonLine.encoded(DaemonRequest.sessions)) == "{\"ask\":\"sessions\"}\n")
         #expect(text(DaemonLine.encoded(DaemonRequest.start(socket: "/t/hangar/s 1"))) == "{\"ask\":\"start\",\"socket\":\"/t/hangar/s 1\"}\n")
     }
 
@@ -53,13 +53,19 @@ struct DaemonValuesTests {
 
     /// A whole answer to `hello`, as a daemon of this version writes it: the names
     /// in it are what every later app reads.
-    @Test func helloIsWrittenWithTheNamesAnOlderDaemonUses() {
-        let hello = DaemonReply.hello(build: ProgramBuild(text: "1.2.3.4.5"), pid: 412, executable: "/Applications/Hangar.app/Contents/MacOS/Hangar", disclaims: true)
-        let line = "{\"build\":\"1.2.3.4.5\",\"daemon\":1,\"disclaims\":true,\"executable\":\"/Applications/Hangar.app/Contents/MacOS/Hangar\",\"pid\":412}"
+    @Test func helloIsWrittenWithTheNamesEveryLaterAppReads() {
+        let program = "/Users/me/Library/Application Support/Hangar/Agents/bc94/Hangar Agent.app/Contents/MacOS/Hangar Agent"
+        let hello = DaemonReply.hello(build: ProgramBuild(text: "bc94"), pid: 412, executable: program)
+        let line = "{\"build\":\"bc94\",\"daemon\":2,\"executable\":\"\(program)\",\"pid\":412}"
 
         #expect(text(DaemonLine.encoded(hello)) == line + "\n")
         #expect(DaemonLine.decoded(DaemonReply.self, from: Array(line.utf8)) == hello)
-        #expect(DaemonHello(hello) == DaemonHello(build: "1.2.3.4.5", executable: "/Applications/Hangar.app/Contents/MacOS/Hangar", pid: 412, disclaims: true))
+        #expect(DaemonHello(hello) == DaemonHello(build: "bc94", executable: program, pid: 412))
+    }
+
+    @Test func sessionsAreAnsweredAsHowManyWithTheStatusForDone() {
+        #expect(text(DaemonLine.encoded(DaemonReply.holding(3))) == "{\"sessions\":3,\"status\":0}\n")
+        #expect(DaemonLine.decoded(DaemonReply.self, from: Array("{\"sessions\":0,\"status\":0}".utf8)) == .holding(0))
     }
 
     @Test func emptyReplyIsReadWithNothingInIt() {
@@ -70,7 +76,7 @@ struct DaemonValuesTests {
     }
 
     @Test func replyWithFieldsThatAreNotKnownIsRead() {
-        let line = Array("{\"status\":0,\"pid\":4321,\"sessions\":[1,2],\"daemon\":9,\"uptime\":12.5}".utf8)
+        let line = Array("{\"status\":0,\"pid\":4321,\"windows\":[1,2],\"daemon\":9,\"uptime\":12.5}".utf8)
 
         #expect(DaemonLine.decoded(DaemonReply.self, from: line) == DaemonReply(daemon: 9, pid: 4321, status: 0))
     }
@@ -113,37 +119,49 @@ struct DaemonValuesTests {
 
     // MARK: The socket
 
-    @Test func daemonOfABuildListensInThatBuildsFolder() {
+    @Test func daemonOfAnAgentsBuildListensInHangarsBuildsFolderUnderItsBuild() {
         let base = "/var/folders/ab/cdef/T/"
+        let agent = ProgramBuild(text: "bc945e6c102b83b836e3e92d5a008b9c773810b5")
 
-        #expect(DaemonSocket.path(of: .release, in: base) == "/var/folders/ab/cdef/T/hangar/daemon")
-        #expect(DaemonSocket.path(of: .debug, in: base) == "/var/folders/ab/cdef/T/hangar-debug/daemon")
-        #expect(DaemonSocket.path(of: .debug).utf8.count <= SessionSocket.maxPathLength)
+        #expect(DaemonSocket.path(of: .release, agent: agent, in: base) == "/var/folders/ab/cdef/T/hangar/daemon-bc945e6c102b83b8")
+        #expect(DaemonSocket.path(of: .debug, agent: agent, in: base) == "/var/folders/ab/cdef/T/hangar-debug/daemon-bc945e6c102b83b8")
+    }
+
+    /// The longest: a debug build's folder, and a build of a hash of 32 bytes.
+    @Test func socketOfAnyDaemonFitsAnAddress() {
+        let longest = ProgramBuild(text: String(repeating: "f", count: 64))
+
+        #expect(DaemonSocket.path(of: .debug, agent: longest).utf8.count <= SessionSocket.maxPathLength)
     }
 
     // MARK: The build
 
-    @Test func buildIsTheSameForTheSameFileAndAnotherOnceTheFileIsReplaced() throws {
-        let folder = try TemporaryFolder()
-        let program = folder.url.appending(path: "Hangar")
-
-        try Data("one".utf8).write(to: program)
-
-        let first = try #require(ProgramBuild(executable: program.path))
-
-        #expect(ProgramBuild(executable: program.path) == first)
-
-        // An update: the old file is moved aside, and a new one is at the path.
-        try FileManager.default.moveItem(at: program, to: folder.url.appending(path: "Hangar.old"))
-        try Data("two".utf8).write(to: program)
-
-        #expect(ProgramBuild(executable: program.path) != first)
-        #expect(ProgramBuild(executable: folder.url.appending(path: "Hangar.old").path) == first)
+    @Test(arguments: [
+        ("bc945e6c102b83b836e3e92d5a008b9c773810b5", true),
+        (String(repeating: "0", count: 64), true),
+        ("bc945e6c", false),
+        ("BC945E6C102B83B836E3E92D5A008B9C773810B5", false),
+        (".bc945e6c102b83b836e3e92d5a008b9c773810b5", false),
+        ("bc945e6c102b83b836e3e92d5a008b9c773810b5-x", false),
+        ("", false),
+    ])
+    func folderOfACopyIsNamedByABuildAndNothingElse(name: String, isBuild: Bool) {
+        #expect(ProgramBuild.isBuild(name) == isBuild)
     }
 
-    @Test func buildOfAProgramThatIsNotThereIsNotRead() throws {
+    @Test func buildOfWhatHasNoSignatureIsNotRead() throws {
         let folder = try TemporaryFolder()
 
-        #expect(ProgramBuild(executable: folder.url.appending(path: "Hangar").path) == nil)
+        #expect(ProgramBuild(bundle: folder.url.appending(path: "Nothing.app").path) == nil)
+        #expect(ProgramBuild(bundle: folder.url.path) == nil)
+    }
+
+    /// A program of the system's, which every Mac has, signed.
+    @Test func buildOfASignedProgramIsItsSignaturesHash() throws {
+        let build = try #require(ProgramBuild(bundle: "/bin/ls"))
+
+        #expect(ProgramBuild.isBuild(build.text))
+        #expect(ProgramBuild(bundle: "/bin/ls") == build)
+        #expect(ProgramBuild(bundle: "/bin/cat") != build)
     }
 }

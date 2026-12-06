@@ -13,8 +13,9 @@ import Testing
 /// launcher asks a daemon of the sandbox's own for the session, connects to the
 /// session's socket, and finds the session again as a launch of the app would.
 ///
-/// The daemon is the app's own program with `daemon --socket`, the test's child. The
-/// agent the starter is handed is a fake: nothing is registered with the system.
+/// The daemon is Hangar Agent's program with `daemon --socket`, the test's child. The
+/// copies and launch agents the starter is handed are a fake: nothing is copied or
+/// bootstrapped.
 @Suite(.serialized)
 @MainActor
 struct DaemonLauncherTests {
@@ -45,8 +46,8 @@ struct DaemonLauncherTests {
             let session = try #require(launcher.connected[launched.id]?.mark?.pid)
 
             #expect(SessionSandbox.parent(of: session) == daemon.pid)
-            #expect(SystemByHand.responsible(of: session) == session)
-            #expect(SystemByHand.responsible(of: cat) == session)
+            #expect(SystemByHand.responsible(of: session) == SystemByHand.responsible(of: daemon.pid))
+            #expect(SystemByHand.responsible(of: cat) == SystemByHand.responsible(of: daemon.pid))
 
             // A launch of the app later, with the daemon gone: the session is
             // found by its socket, whoever started it.

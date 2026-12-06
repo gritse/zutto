@@ -11,8 +11,8 @@ import Testing
 @testable import HangarRelayTestSupport
 
 /// Hangar Agent's program as a session's program: `Hangar Agent session start` leaves a
-/// session that runs the agent's program and answers for itself to the system's
-/// privacy, a window speaks the protocol to it, and `Hangar Agent session end` ends it.
+/// session that runs the agent's program, a window speaks the protocol to it, and
+/// `Hangar Agent session end` ends it.
 ///
 /// The program is the one inside the app the tests run in. It never becomes an
 /// application: it makes no window and reads nothing of the person's.
@@ -35,14 +35,14 @@ struct SessionModeTests {
         path.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }
     }
 
-    @Test func startLeavesASessionThatRunsTheAgentsProgramAndAnswersForItself() async throws {
+    @Test func startLeavesASessionThatRunsTheAgentsProgramForWhoeverStartedIt() async throws {
         try await SessionSandbox.run { sandbox in
             let started = try await sandbox.startWithAgent()
 
             #expect(SessionSandbox.isAlive(started.pid))
             #expect(getsid(started.pid) == started.pid)
             #expect(resolved(SystemByHand.executablePath(of: started.pid)) == resolved(SessionSandbox.agentProgram))
-            #expect(SystemByHand.responsible(of: started.pid) == started.pid)
+            #expect(SystemByHand.responsible(of: started.pid) == SystemByHand.responsible(of: getpid()))
             #expect(SessionSandbox.parent(of: started.pid) != getpid())
         }
     }
@@ -68,8 +68,8 @@ struct SessionModeTests {
             await waitUntil(timeout: .seconds(20)) { seen.printed.contains("hangar\r\nhangar") }
 
             #expect(seen.printed.contains("hangar\r\nhangar"))
-            // A program in the session has the session answer for it.
-            #expect(SystemByHand.responsible(of: cat) == started.pid)
+            // A program in the session has whoever started the session answer for it.
+            #expect(SystemByHand.responsible(of: cat) == SystemByHand.responsible(of: getpid()))
             // A session that serves a window is past where an application would
             // be made, and is none to the system.
             #expect(NSRunningApplication(processIdentifier: started.pid) == nil)

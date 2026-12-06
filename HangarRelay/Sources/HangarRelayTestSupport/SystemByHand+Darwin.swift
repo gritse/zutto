@@ -61,6 +61,10 @@ extension SystemByHand {
     /// itself (`DescriptorWatch`).
     static let watchLeavesADescriptorToWhatIsStarted = true
 
+    /// Whether a test's own process may start a session: starting one marks no
+    /// descriptor of the process that starts it.
+    static let startingASessionLeavesDescriptorsAsTheyAre = true
+
     /// Whether writing to a socket with nobody reading at its other end leaves
     /// this process alone. On macOS that is set on each socket.
     static func isSafeFromSIGPIPE(_ descriptor: Int32) -> Bool {
@@ -93,9 +97,8 @@ extension SystemByHand {
 
     /// The process that answers for a process to macOS's privacy, or `nil` when the
     /// system does not say: itself, or the app it was started from, however many
-    /// steps back. The system's call for it is not in the SDK, and is looked up by
-    /// name, as the one that starts a process answering for itself is
-    /// (`Platform+DarwinResponsibility.swift`).
+    /// steps back: a launch agent is its own. The system's call for it is not in
+    /// the SDK, and is looked up by name.
     static func responsible(of pid: pid_t) -> pid_t? {
         typealias Responsible = @convention(c) (pid_t) -> pid_t
 

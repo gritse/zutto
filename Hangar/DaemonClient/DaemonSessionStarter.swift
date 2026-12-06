@@ -7,20 +7,20 @@ import Darwin
 import os
 import HangarRelay
 
-/// Has the sessions on this Mac started by Hangar's daemon, and by the app itself
+/// Has the sessions on this Mac started by Hangar Agent's daemon, and by the app itself
 /// while the daemon cannot be used.
 ///
 /// ```
 /// start ── is the daemon ready? ──► yes ──► ask the daemon ──► session, the daemon's child
 ///            ▲   │                              │ it is gone, or cannot start its program:
 ///            └───┼──────── once more ───────────┘ looked into again
-///                └──► no ──────────────────────────► Hangar session start, the app's child
+///                └──► no ─────────────────────────► Hangar Agent session start, the app's child
 /// ```
 ///
 /// Whether the daemon is ready, and what is done to get it there, is `DaemonReadiness`,
 /// which also tells the window when it is not. A session the app starts itself is the
-/// same program, started to answer for itself (`ProgramSessionStarter`). It works, but
-/// it is the app's to macOS: a Force Quit ends it.
+/// same program, the agent inside the app (`ProgramSessionStarter`). It works, but it
+/// is the app's to macOS: a Force Quit ends it.
 ///
 /// No more than a few sessions are asked of the daemon at once: a launch brings back
 /// every tab in the same moment, and the daemon's socket holds only so many
@@ -31,7 +31,7 @@ final class DaemonSessionStarter: SessionStarting {
     private let readiness: DaemonReadiness
     private let daemon: any SessionDaemonAsking
 
-    /// Starts a session when the daemon cannot: the app's own program.
+    /// Starts a session when the daemon cannot: the agent inside the app.
     private let fallback: any SessionStarting
 
     /// How many sessions are asked of the daemon at once: fewer than its socket
@@ -112,7 +112,7 @@ final class DaemonSessionStarter: SessionStarting {
         }
     }
 
-    /// Has the app's own program start the session.
+    /// Has the agent inside the app start the session.
     ///
     /// - Parameter afterTheDaemonWasAsked: Whether the daemon was asked for this
     ///   session and did not answer. It may have started it all the same: a

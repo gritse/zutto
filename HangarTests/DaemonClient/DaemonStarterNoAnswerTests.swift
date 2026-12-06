@@ -10,10 +10,10 @@ import Testing
 @testable import HangarRelayTestSupport
 
 /// A daemon that does not answer: waited for, then started again by the system, then
-/// registered anew, each once.
+/// its launch agent installed anew, each once.
 @MainActor
 struct DaemonStarterNoAnswerTests: DaemonStarterTesting {
-    let agent = FakeLaunchAgent()
+    let jobs = FakeDaemonJobs()
     let daemon = FakeSessionDaemon()
     let ourselves = FakeSessionStarter()
     let said = DaemonStandingsSaid()
@@ -23,12 +23,12 @@ struct DaemonStarterNoAnswerTests: DaemonStarterTesting {
     @Test func daemonThatIsOnlyJustStartingIsWaitedForAndNotStartedAgain() async throws {
         let made = make()
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
         daemon.hellos = [.failure(.notReached(reason: "not yet")), .failure(.noAnswer), .success(Self.same)]
 
         try await made.starter.start(socket: "/t/a")
 
-        #expect(agent.calls.isEmpty)
+        #expect(jobs.calls.isEmpty)
         #expect(daemon.calls == [.hello, .hello, .hello, .start(socket: "/t/a")])
         #expect(ourselves.started.isEmpty)
         #expect(said.standings == [.daemon])
@@ -37,29 +37,28 @@ struct DaemonStarterNoAnswerTests: DaemonStarterTesting {
     @Test func daemonThatDoesNotAnswerInItsTimeIsStartedAgainByTheSystemAndThenUsed() async throws {
         let made = make(settle: Self.short)
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
 
-        agent.whenStarted = { [daemon] in
+        jobs.whenStarted = { [daemon] _ in
             daemon.hellos = [.success(Self.same)]
         }
 
         try await made.starter.start(socket: "/t/a")
 
-        #expect(agent.calls == [.kickstart])
+        #expect(jobs.calls == [.kickstart(Self.label)])
         #expect(starts == [.start(socket: "/t/a")])
         #expect(count(.hello) >= 3)
         #expect(ourselves.started.isEmpty)
         #expect(said.standings == [.daemon])
     }
 
-    /// Started again and still silent: the system may not find the program the
-    /// agent was registered with, as after the app was moved and the Mac
-    /// restarted. The agent is registered anew, once, and then the daemon is done
-    /// without, with no more waiting for it.
-    @Test func daemonThatNeverAnswersIsStartedAgainOnceRegisteredAnewOnceAndThenDoneWithout() async throws {
+    /// Started again and still silent: its copy may be broken. Its launch agent is
+    /// booted out and installed anew, once, and then the daemon is done without,
+    /// with no more waiting for it.
+    @Test func daemonThatNeverAnswersIsStartedAgainOnceInstalledAnewOnceAndThenDoneWithout() async throws {
         let made = make(settle: Self.short)
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
 
         try await made.starter.start(socket: "/t/a")
 
@@ -67,8 +66,7 @@ struct DaemonStarterNoAnswerTests: DaemonStarterTesting {
 
         try await made.starter.start(socket: "/t/b")
 
-        #expect(agent.calls == [.kickstart, .unregister, .register])
-        #expect(count(.restart) == 0)
+        #expect(jobs.calls == [.kickstart(Self.label), .bootout(Self.label), .install(Self.label)])
         #expect(count(.hello) == asked + 1)
         #expect(ourselves.started == ["/t/a", "/t/b"])
         #expect(said.standings == [.app(.noAnswer)])
@@ -78,12 +76,12 @@ struct DaemonStarterNoAnswerTests: DaemonStarterTesting {
         let made = make(settle: Self.short)
         var started = 0
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
 
-        agent.whenStarted = { [daemon] in
+        jobs.whenStarted = { [daemon] _ in
             started += 1
 
-            // The kickstart starts nothing; the registration does.
+            // The kickstart starts nothing; installing it anew does.
             if started == 2 {
                 daemon.hellos = [.success(Self.same)]
             }
@@ -91,7 +89,7 @@ struct DaemonStarterNoAnswerTests: DaemonStarterTesting {
 
         try await made.starter.start(socket: "/t/a")
 
-        #expect(agent.calls == [.kickstart, .unregister, .register])
+        #expect(jobs.calls == [.kickstart(Self.label), .bootout(Self.label), .install(Self.label)])
         #expect(starts == [.start(socket: "/t/a")])
         #expect(ourselves.started.isEmpty)
         #expect(said.standings == [.daemon])
@@ -102,7 +100,7 @@ struct DaemonStarterNoAnswerTests: DaemonStarterTesting {
     @Test func daemonThatComesBackIsFoundByTheNextSession() async throws {
         let made = make(settle: Self.short)
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
 
         try await made.starter.start(socket: "/t/a")
 

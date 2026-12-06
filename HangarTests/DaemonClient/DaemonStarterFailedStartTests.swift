@@ -13,7 +13,7 @@ import Testing
 /// or whose session cannot listen.
 @MainActor
 struct DaemonStarterFailedStartTests: DaemonStarterTesting {
-    let agent = FakeLaunchAgent()
+    let jobs = FakeDaemonJobs()
     let daemon = FakeSessionDaemon()
     let ourselves = FakeSessionStarter()
     let said = DaemonStandingsSaid()
@@ -24,7 +24,7 @@ struct DaemonStarterFailedStartTests: DaemonStarterTesting {
     @Test func daemonThatDoesNotAnswerAStartHasThatSessionStartedByTheApp() async throws {
         let made = make()
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
         daemon.hellos = [.success(Self.same)]
         daemon.startResults = [.failure(.noAnswer)]
 
@@ -49,7 +49,7 @@ struct DaemonStarterFailedStartTests: DaemonStarterTesting {
     @Test func daemonThatDiedIsWaitedForAndStartsTheSessionThatFoundItGone() async throws {
         let made = make()
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
         daemon.hellos = [.success(Self.same)]
         daemon.startResults = [.failure(.notReached(reason: "Connection refused"))]
 
@@ -66,7 +66,7 @@ struct DaemonStarterFailedStartTests: DaemonStarterTesting {
 
         try await made.starter.start(socket: "/t/b")
 
-        #expect(agent.calls.isEmpty)
+        #expect(jobs.calls.isEmpty)
         #expect(starts == [.start(socket: "/t/a"), .start(socket: "/t/a"), .start(socket: "/t/b"), .start(socket: "/t/b")])
         #expect(ourselves.started.isEmpty)
         #expect(said.standings == [.daemon, .unknown, .daemon, .unknown, .daemon])
@@ -79,7 +79,7 @@ struct DaemonStarterFailedStartTests: DaemonStarterTesting {
     @Test func daemonThatDiedYoungIsWaitedForThroughTheSystemsHoldAndNothingIsDoneToIt() async throws {
         let made = make(settle: Self.short, systemHold: .seconds(60))
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
         daemon.hellos = [.success(Self.same)]
         daemon.startResults = [.failure(.notReached(reason: "Connection refused"))]
 
@@ -93,7 +93,7 @@ struct DaemonStarterFailedStartTests: DaemonStarterTesting {
 
         try await made.starter.start(socket: "/t/a")
 
-        #expect(agent.calls.isEmpty)
+        #expect(jobs.calls.isEmpty)
         #expect(count(.hello) == 32)
         #expect(starts == [.start(socket: "/t/a"), .start(socket: "/t/a")])
         #expect(ourselves.started.isEmpty)
@@ -106,7 +106,7 @@ struct DaemonStarterFailedStartTests: DaemonStarterTesting {
     @Test func daemonThatDidNotAnswerAStartIsNotWaitedForThroughAHold() async throws {
         let made = make(settle: Self.short, systemHold: .seconds(60))
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
         daemon.hellos = [.success(Self.same)]
         daemon.startResults = [.failure(.noAnswer)]
 
@@ -115,13 +115,13 @@ struct DaemonStarterFailedStartTests: DaemonStarterTesting {
         // It would answer in time for a session that waited through a hold.
         daemon.hellos = Array(repeating: .failure(.noAnswer), count: 30) + [.success(Self.same)]
 
-        agent.whenStarted = { [daemon] in
+        jobs.whenStarted = { [daemon] _ in
             daemon.hellos = [.success(Self.same)]
         }
 
         try await made.starter.start(socket: "/t/b")
 
-        #expect(agent.calls == [.kickstart])
+        #expect(jobs.calls == [.kickstart(Self.label)])
         #expect(starts == [.start(socket: "/t/a"), .start(socket: "/t/b")])
         #expect(ourselves.started == ["/t/a"])
     }
@@ -132,11 +132,11 @@ struct DaemonStarterFailedStartTests: DaemonStarterTesting {
     @Test func daemonFoundGoneLongAgoIsNotWaitedForAgain() async throws {
         let made = make(settle: Self.short)
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
 
         try await made.starter.start(socket: "/t/a")
 
-        #expect(agent.calls == [.kickstart, .unregister, .register])
+        #expect(jobs.calls == [.kickstart(Self.label), .bootout(Self.label), .install(Self.label)])
 
         made.readiness.daemonWentMissing(isGone: true)
 
@@ -157,11 +157,11 @@ struct DaemonStarterFailedStartTests: DaemonStarterTesting {
     @Test func daemonThatDiedAfterEveryRemedyWasTriedIsWaitedForAllTheSame() async throws {
         let made = make(settle: Self.short, systemHold: .seconds(60))
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
 
         try await made.starter.start(socket: "/t/a")
 
-        #expect(agent.calls == [.kickstart, .unregister, .register])
+        #expect(jobs.calls == [.kickstart(Self.label), .bootout(Self.label), .install(Self.label)])
         #expect(ourselves.started == ["/t/a"])
 
         daemon.hellos = [.success(Self.same)]
@@ -178,7 +178,7 @@ struct DaemonStarterFailedStartTests: DaemonStarterTesting {
 
         try await made.starter.start(socket: "/t/c")
 
-        #expect(agent.calls == [.kickstart, .unregister, .register])
+        #expect(jobs.calls == [.kickstart(Self.label), .bootout(Self.label), .install(Self.label)])
         #expect(starts == [.start(socket: "/t/b"), .start(socket: "/t/c"), .start(socket: "/t/c")])
         #expect(ourselves.started == ["/t/a"])
         #expect(said.standings == [.app(.noAnswer), .daemon, .unknown, .daemon])
@@ -189,7 +189,7 @@ struct DaemonStarterFailedStartTests: DaemonStarterTesting {
     @Test func daemonThatDiedAndStaysGoneLeavesTheSessionToTheApp() async throws {
         let made = make(settle: Self.short)
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
         daemon.hellos = [.success(Self.same)]
         daemon.startResults = [.failure(.notReached(reason: "Connection refused"))]
 
@@ -199,7 +199,7 @@ struct DaemonStarterFailedStartTests: DaemonStarterTesting {
 
         try await made.starter.start(socket: "/t/a")
 
-        #expect(agent.calls == [.kickstart, .unregister, .register])
+        #expect(jobs.calls == [.kickstart(Self.label), .bootout(Self.label), .install(Self.label)])
         #expect(starts == [.start(socket: "/t/a")])
         #expect(ourselves.started == ["/t/a"])
         #expect(said.standings == [.daemon, .unknown, .app(.noAnswer)])
@@ -210,7 +210,7 @@ struct DaemonStarterFailedStartTests: DaemonStarterTesting {
     @Test func sessionTheDaemonCouldNotStartIsNotStartedAnotherWay() async throws {
         let made = make()
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
         daemon.hellos = [.success(Self.same)]
         daemon.startResults = [.failure(.refused(status: SessionExitStatus.noAnswer, message: "the session did not listen in time"))]
 
@@ -227,7 +227,7 @@ struct DaemonStarterFailedStartTests: DaemonStarterTesting {
     @Test func sessionThatListensAfterAllIsTheOneThatWasAskedFor() async throws {
         let made = make()
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
         daemon.hellos = [.success(Self.same)]
         daemon.startResults = [.failure(.noAnswer)]
         ourselves.failure = .startFailed(status: SessionExitStatus.listensAlready, message: "a session listens there already")
@@ -240,7 +240,7 @@ struct DaemonStarterFailedStartTests: DaemonStarterTesting {
     @Test func sessionTheAppCannotStartItselfIsToldAsItFailed() async throws {
         let made = make()
 
-        agent.status = .requiresApproval
+        jobs.installError = .launchctl(reason: "launchctl bootstrap ended with status 5")
         ourselves.failure = .startFailed(status: SessionExitStatus.listensAlready, message: "a session listens there already")
 
         await #expect(throws: SessionLaunchError.startFailed(status: SessionExitStatus.listensAlready, message: "a session listens there already")) {

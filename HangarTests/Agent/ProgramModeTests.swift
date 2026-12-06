@@ -55,11 +55,4 @@ struct ProgramModeTests {
     func anythingElseOnlySaysHowItIsStarted(arguments: [String]) {
         #expect(ProgramMode(arguments: arguments) == .usage)
     }
-
-    /// An older Hangar was its own daemon and the program of its sessions, and the
-    /// launch agent it registered may start the app's program so: the app is not
-    /// opened for it.
-    @Test func appTakesTheWordsOfItsFormerModesForNoLaunch() {
-        #expect(HangarMain.formerModes == ["daemon", "session", "agent"])
-    }
 }

@@ -5,35 +5,33 @@
 
 import Foundation
 
-// A build's daemon: which build this program is, the label of the launch agent that is
-// its daemon, the file in the app that describes the agent to the system, and the
-// socket the daemon listens on. This is the one place that works them out: the app and
-// the daemon both ask here.
+// Which build this program is, Hangar or the Hangar Agent inside it, and the names
+// that follow from it for the agent's copies and their launch agents. This is the one
+// place that works them out.
 
 public nonisolated extension SessionBuild {
-    /// The build this program is, going by its bundle identifier.
+    /// The build this program is, going by its bundle identifier: Hangar's, or that
+    /// of the Hangar that holds this agent, which has the same build.
     static let ofThisApp = SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier)
 
-    /// The label of the launch agent that is this build's daemon: the app's bundle
-    /// identifier with `.daemon`. A debug build and a release build each have one,
-    /// as each has its sessions and its permissions. The tests' label names an
-    /// agent that does not exist: the app holds no file for it, and no test
-    /// registers an agent.
-    var launchAgentLabel: String {
+    /// The folder in Application Support that has this build's copies of Hangar
+    /// Agent in `Agents/`. The tests' build names one that no build uses: no test
+    /// copies an agent there.
+    var supportFolder: String {
         switch self {
-        case .release: "com.secfolder.Hangar.daemon"
-        case .debug: "com.secfolder.Hangar.debug.daemon"
-        case .tests: "com.secfolder.Hangar.tests.daemon"
+        case .release: "Hangar"
+        case .debug: "Hangar.debug"
+        case .tests: "Hangar.tests"
         }
     }
 
-    /// The name of the file in the app that describes this build's agent.
-    var launchAgentPlistName: String {
-        launchAgentLabel + ".plist"
-    }
-
-    /// The socket this build's daemon listens on (`DaemonSocket`).
-    var daemonSocket: String {
-        DaemonSocket.path(of: self)
+    /// The label of the launch agent of a copy of Hangar Agent of this build, before
+    /// the agent's build: Hangar Agent's bundle identifier and a dot.
+    var agentLabelPrefix: String {
+        switch self {
+        case .release: "com.secfolder.Hangar.agent."
+        case .debug: "com.secfolder.Hangar.debug.agent."
+        case .tests: "com.secfolder.Hangar.tests.agent."
+        }
     }
 }

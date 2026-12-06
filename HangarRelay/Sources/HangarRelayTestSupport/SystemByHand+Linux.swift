@@ -48,6 +48,11 @@ extension SystemByHand {
     /// itself (`DescriptorWatch`), so it does not.
     static let watchLeavesADescriptorToWhatIsStarted = false
 
+    /// Whether a test's own process may start a session: on Linux starting one marks
+    /// every descriptor of the process that starts it, to be closed when it starts
+    /// a program.
+    static let startingASessionLeavesDescriptorsAsTheyAre = false
+
     /// Whether writing to a socket with nobody reading at its other end leaves
     /// this process alone. Linux has nothing to set on a socket for it: the
     /// process ignores the signal, which the transport sees to.

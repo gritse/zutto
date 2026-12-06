@@ -4,8 +4,9 @@ import PackageDescription
 
 // The session side of a tab on the relay: what holds the shell behind the relay, the
 // session protocol, and what makes a session a process of its own. The app links
-// `HangarRelay` and speaks the protocol to its sessions, and is itself the program of
-// a session on a Mac, started as `Hangar session`. Xcode's `hangar-session` target, which
+// `HangarRelay` and speaks the protocol to its sessions; Hangar Agent, the app inside
+// it, links it too and is the daemon and the program of a session on a Mac, started as
+// `Hangar Agent session`. Xcode's `hangar-session` target, which
 // compiles `HangarSession/` beside the package, is the tool for Linux machines and for
 // the tests. `Sources/HangarSession` is a link to that folder, for the Linux build.
 //

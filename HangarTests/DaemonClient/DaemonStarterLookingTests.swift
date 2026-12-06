@@ -13,14 +13,14 @@ import Testing
 /// front: what it may do, and what a session behind it does.
 @MainActor
 struct DaemonStarterLookingTests: DaemonStarterTesting {
-    let agent = FakeLaunchAgent()
+    let jobs = FakeDaemonJobs()
     let daemon = FakeSessionDaemon()
     let ourselves = FakeSessionStarter()
     let said = DaemonStandingsSaid()
 
-    /// At launch the app only looks: an agent that was never registered is not
-    /// registered by looking, and nobody is asked anything.
-    @Test func lookingNeverRegistersTheAgent() async throws {
+    /// At launch the app only looks: an agent whose launch agent is not loaded is
+    /// not installed by looking, and only the daemon is asked who it is.
+    @Test func lookingNeverInstallsTheAgent() async throws {
         let made = make()
 
         made.readiness.check()
@@ -28,8 +28,8 @@ struct DaemonStarterLookingTests: DaemonStarterTesting {
         // Nothing is to happen, so there is nothing to wait for.
         try await Task.sleep(for: .milliseconds(100))
 
-        #expect(agent.calls.isEmpty)
-        #expect(daemon.calls.isEmpty)
+        #expect(jobs.calls.isEmpty)
+        #expect(daemon.calls == [.hello])
         #expect(said.standings.isEmpty)
         #expect(made.readiness.standing == .unknown)
     }
@@ -39,7 +39,7 @@ struct DaemonStarterLookingTests: DaemonStarterTesting {
     @Test func lookingAtADaemonThatDoesNotAnswerStartsNothingAndLeavesItToASession() async throws {
         let made = make(settle: Self.short)
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
         made.readiness.check()
 
         await waitUntil(timeout: .seconds(60)) { count(.hello) >= 2 }
@@ -47,17 +47,16 @@ struct DaemonStarterLookingTests: DaemonStarterTesting {
         // Nothing more is to happen: long against the wait for the daemon.
         try await Task.sleep(for: .milliseconds(300))
 
-        #expect(agent.calls.isEmpty)
-        #expect(count(.restart) == 0)
+        #expect(jobs.calls.isEmpty)
         #expect(said.standings.isEmpty)
 
-        agent.whenStarted = { [daemon] in
+        jobs.whenStarted = { [daemon] _ in
             daemon.hellos = [.success(Self.same)]
         }
 
         try await made.starter.start(socket: "/t/a")
 
-        #expect(agent.calls == [.kickstart])
+        #expect(jobs.calls == [.kickstart(Self.label)])
         #expect(said.standings == [.daemon])
     }
 
@@ -77,9 +76,9 @@ struct DaemonStarterLookingTests: DaemonStarterTesting {
     private func sessionDuringALook(_ made: Made) async throws -> Greetings {
         let greetings = Greetings()
 
-        agent.status = .enabled
+        jobs.loaded = [Self.label]
 
-        agent.whenStarted = { [daemon] in
+        jobs.whenStarted = { [daemon] _ in
             daemon.hellos = [.success(Self.same)]
         }
 
@@ -124,7 +123,7 @@ struct DaemonStarterLookingTests: DaemonStarterTesting {
 
         #expect(firstOfTheSession > 0)
         #expect(!greetings.bySession[firstOfTheSession...].contains(false))
-        #expect(agent.calls == [.kickstart])
+        #expect(jobs.calls == [.kickstart(Self.label)])
         #expect(starts == [.start(socket: "/t/a")])
         #expect(ourselves.started.isEmpty)
         #expect(said.standings == [.daemon])
@@ -139,89 +138,48 @@ struct DaemonStarterLookingTests: DaemonStarterTesting {
 
         #expect(greetings.bySession.filter { !$0 }.count > 1)
         #expect(greetings.bySession.filter { $0 }.count == 2)
-        #expect(agent.calls == [.kickstart])
+        #expect(jobs.calls == [.kickstart(Self.label)])
     }
 
-    /// Looking may ask a daemon to start again, and registers nothing: another
-    /// copy's daemon is replaced by this copy's when a session is asked for.
-    @Test func lookingAtAnotherCopysDaemonRegistersNothingAndLeavesItToASession() async throws {
-        let made = make(settle: Self.short)
-
-        agent.status = .enabled
-        daemon.hellos = [.success(Self.otherCopy)]
-        made.readiness.check()
-
-        await waitUntil(timeout: .seconds(60)) { count(.restart) == 1 }
-
-        try await Task.sleep(for: .milliseconds(300))
-
-        #expect(agent.calls.isEmpty)
-        #expect(count(.restart) == 1)
-        #expect(said.standings.isEmpty)
-
-        agent.whenStarted = { [daemon] in
-            daemon.hellos = [.success(Self.same)]
-        }
-
-        try await made.starter.start(socket: "/t/a")
-
-        #expect(agent.calls == [.unregister, .register])
-        #expect(count(.restart) == 1)
-        #expect(said.standings == [.daemon])
-    }
-
-    /// An agent that is registered is asked at launch, so that an update of the
-    /// app replaces the old daemon before the first new tab.
-    @Test func lookingAtAnEnabledAgentReplacesADaemonOfAnotherBuild() async throws {
+    /// A daemon that answers is found by a look, and what was found out is kept:
+    /// looking again asks nobody.
+    @Test func lookingFindsTheDaemonAndKeepsIt() async throws {
         let made = make()
 
-        agent.status = .enabled
-        daemon.hellos = [.success(Self.older), .success(Self.same)]
+        daemon.hellos = [.success(Self.same)]
 
         made.readiness.check()
 
         await waitUntil(timeout: .seconds(60)) { said.standings == [.daemon] }
 
         #expect(said.standings == [.daemon])
-        #expect(daemon.calls == [.hello, .restart, .hello])
-        #expect(agent.calls.isEmpty)
+        #expect(daemon.calls == [.hello])
+        #expect(jobs.calls.isEmpty)
 
-        // What was found out is kept: looking again asks nobody.
         made.readiness.check()
 
+        // Nothing is to happen: long against a question to the fake.
         try await Task.sleep(for: .milliseconds(50))
 
-        #expect(daemon.calls == [.hello, .restart, .hello])
+        #expect(daemon.calls == [.hello])
     }
 
-    /// The person turns Hangar's background activity off while the app runs: the
-    /// next look says so, and the next session is started by the app.
-    @Test func lookingAfterBackgroundActivityWasTurnedOffSaysSo() async throws {
+    /// Something else on the daemon's socket is said as such, by a look too, and
+    /// the app starts the sessions itself.
+    @Test func lookingAtAnotherBuildOnTheSocketSaysSo() async throws {
         let made = make()
 
-        agent.status = .enabled
-        daemon.hellos = [.success(Self.same)]
+        daemon.hellos = [.success(Self.other)]
+
+        made.readiness.check()
+
+        await waitUntil(timeout: .seconds(60)) { !said.standings.isEmpty }
+
+        #expect(said.standings == [.app(.otherBuild)])
 
         try await made.starter.start(socket: "/t/a")
 
-        agent.status = .requiresApproval
-        made.readiness.check()
-
-        await waitUntil(timeout: .seconds(60)) { said.standings.count == 2 }
-
-        #expect(said.standings == [.daemon, .app(.needsApproval)])
-
-        try await made.starter.start(socket: "/t/b")
-
-        #expect(ourselves.started == ["/t/b"])
-        #expect(agent.calls.isEmpty)
-    }
-
-    @Test func settingsAreOpenedWhereTheAgentIsTurnedOnAndOff() {
-        let made = make()
-
-        made.readiness.openSettings()
-
-        #expect(agent.calls == [.openLoginItemsSettings])
+        #expect(ourselves.started == ["/t/a"])
+        #expect(jobs.calls.isEmpty)
     }
 }

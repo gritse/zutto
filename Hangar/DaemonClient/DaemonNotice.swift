@@ -8,10 +8,4 @@
 /// it.
 nonisolated struct DaemonNotice: Equatable, Sendable {
     let trouble: DaemonTrouble
-
-    /// Whether turning Hangar on under Login Items & Extensions is what helps: the
-    /// person turned its background activity off there.
-    var isAboutApproval: Bool {
-        trouble == .needsApproval
-    }
 }

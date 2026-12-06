@@ -8,7 +8,7 @@ import Testing
 @testable import HangarRelay
 
 /// Where a test starts real sessions, with the `hangar-session` that was built with the
-/// tests, or with the app's own program, and what ends them afterwards.
+/// tests, or with Hangar Agent's program, and what ends them afterwards.
 ///
 /// A session is nobody's child and outlives whoever started it: the test, and the
 /// test process too. So every test that starts one runs inside `run`, which keeps the
@@ -71,7 +71,7 @@ final class SessionSandbox {
     /// the tests' bundle of the session side too. So it is looked for beside the
     /// app the tests run in (the app's tests), and beside the tests' bundle (the
     /// session side's tests, which run in no app). It is not inside the app: a
-    /// session on a Mac is the app's own program.
+    /// session on a Mac is Hangar Agent's program.
     static func toolPath() throws -> String {
         if let named = ProcessInfo.processInfo.environment[toolVariable], !named.isEmpty {
             return named

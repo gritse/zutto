@@ -3,60 +3,38 @@
 //  Hangar
 //
 
-// What the route decides from: where the agent stands, what the daemon answered, and
-// what was done about it already.
+// What the route decides from: where the copy's launch agent stands, what the daemon
+// answered, and what was done about it already.
 
 nonisolated extension DaemonRoute {
-    /// Where the launch agent stands, with a registration the system refused.
-    enum Registration: Equatable, Sendable {
-        case notRegistered
-        case enabled
-        case needsApproval
-        case failed(reason: String)
-
-        /// Where the agent stands, from what the system says of it now and what
-        /// it said when it last refused to register it. What the system says now
-        /// wins whenever it says that it has the agent: the person may have
-        /// mended what it refused for. A refusal counts only for an agent the
-        /// system still does not have, of which its status says no more.
-        init(status: LaunchAgentStatus, refusal: Registration?) {
-            switch status {
-            case .enabled: self = .enabled
-            case .requiresApproval: self = .needsApproval
-            case .notRegistered: self = refusal ?? .notRegistered
-            }
-        }
-    }
-
     /// What the daemon answered to `hello`.
     enum Answer: Equatable, Sendable {
-        /// It runs this build, from this app's own program.
+        /// It runs the build of the agent in this app.
         case thisBuild
 
-        /// Its program is at this app's path, and is another build: an update of
-        /// this copy left it running.
+        /// It runs another build, or says none: whatever listens on the socket is
+        /// not this agent's daemon.
         case otherBuild
-
-        /// Its program is at another path, whatever its build: another copy of the
-        /// app has the agent, or this copy was moved since the agent was registered.
-        /// What it starts is not this app's program, or nothing at all.
-        case otherCopy
 
         /// Nothing: no daemon was reached, or it did not answer.
         case none
     }
 
-    /// What is tried once to get a daemon of this build to answer.
+    /// What is tried once to get the daemon to answer.
     enum Remedy: Hashable, Sendable {
-        case restart
-        case registerAgain
         case kickstart
+        case installAgain
     }
 
     struct Situation: Equatable, Sendable {
-        var registration: Registration
+        /// Whether the build of the agent in this app was read: without it there is
+        /// no copy, no launch agent and no socket.
+        var knowsTheAgent = true
 
-        /// Read only while the agent is enabled.
+        /// Whether the system has the copy's launch agent. Read only while no
+        /// daemon answers.
+        var isLoaded = false
+
         var answer = Answer.none
 
         /// Whether the daemon was given its time to answer since this was last
@@ -67,16 +45,14 @@ nonisolated extension DaemonRoute {
         var tried: Set<Remedy> = []
 
         /// Whether a session is asked for. Otherwise the app only looks, and may
-        /// neither register the agent nor have the system start the daemon.
+        /// neither install the agent nor have the system start the daemon.
         var isForASession = true
 
-        /// Whether the agent was registered since this was last looked into.
-        var hasRegistered = false
+        /// Whether the agent was installed since this was last looked into.
+        var hasInstalled = false
 
-        /// Whether the daemon was asked to restart a moment ago: the system holds
-        /// back for ten seconds a daemon that ran for less, and one that is started
-        /// by hand meanwhile takes twice as long to come.
-        var wasRestartedLately = false
+        /// Why installing the agent failed, since this was last looked into.
+        var installFailure: String?
 
         /// Whether the daemon answered, and was found gone since: the system starts
         /// it again, no sooner than ten seconds after it last started it, and it is

@@ -215,8 +215,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
     case .windowActivityChanged(let isActive):
         state.isWindowActive = isActive
 
-        // The person may come back from System Settings, where Hangar's
-        // background activity is turned on and off.
+        // The daemon may have come or gone while the person was elsewhere.
         return isActive ? daemonCheck(in: state) : []
 
     case .daemon(let action):

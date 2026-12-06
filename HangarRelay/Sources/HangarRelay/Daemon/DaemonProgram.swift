@@ -36,9 +36,13 @@ public nonisolated enum DaemonProgram {
     }
 
     /// Hangar Agent's program at a path as a session's program, asked with
-    /// `session` before the command, whose sessions answer for themselves to the
-    /// system's privacy.
+    /// `session` before the command.
     public static func session(executable: String) -> SessionProgram {
-        SessionProgram(executable: executable, words: [sessionWord], name: sessionName, answersForItself: true)
+        SessionProgram(executable: executable, words: [sessionWord], name: sessionName)
+    }
+
+    /// The program of Hangar Agent's bundle that is inside the app at a path.
+    public static func executable(inApp app: String) -> String {
+        executable(inBundle: app + "/" + bundleInApp)
     }
 }

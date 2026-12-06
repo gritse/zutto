@@ -63,9 +63,20 @@ enum BackgroundProgram {
             return EX_SOFTWARE
         }
 
-        // Read before anything else: later the file at the path can be another build's.
-        let build = ProgramBuild(executable: program.executable)
-        let path = socket ?? SessionBuild.ofThisApp.daemonSocket
+        // Read before anything else: which build this copy is decides its socket.
+        let build = ProgramBuild(bundle: Bundle.main.bundlePath)
+
+        if let path = socket {
+            return await SessionDaemon.run(socket: path, program: program, build: build, log: log)
+        }
+
+        guard let build else {
+            log.error("The daemon cannot read its own build from \(Bundle.main.bundlePath), and so not its socket")
+
+            return SessionDaemon.Status.noBuild
+        }
+
+        let path = DaemonSocket.path(of: .ofThisApp, agent: build)
 
         return await SessionDaemon.run(socket: path, program: program, build: build, log: log)
     }

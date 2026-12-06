@@ -6,9 +6,9 @@
 import os
 import HangarRelay
 
-/// Whether Hangar's daemon can be used, found out and kept: the one fact is who starts
-/// the sessions on this Mac (`DaemonStanding`), which the window is told and what has
-/// sessions started goes by.
+/// Whether Hangar Agent's daemon can be used, found out and kept: the one fact is who
+/// starts the sessions on this Mac (`DaemonStanding`), which the window is told and what
+/// has sessions started goes by.
 ///
 /// It is found out when a session is asked for (`settle`), and looked at when the
 /// window appears or comes to the front (`check`, in `DaemonReadiness+Watching.swift`).
@@ -16,28 +16,20 @@ import HangarRelay
 /// `DaemonReadiness+Deciding.swift`, one finding out at a time
 /// (`DaemonReadiness+Passing.swift`).
 /// That the daemon is in use is kept. That it is not is never kept for a session:
-/// the next one looks again, which costs one question to the system and one
-/// connection.
+/// the next one looks again, which costs one connection and one question to
+/// `launchctl`.
 ///
-/// Looking changes nothing but a daemon of another build, which is asked to start
-/// again, so that an update of the app replaces it before the first new tab. The
-/// agent is registered, registered anew and the daemon started again only for a
-/// session.
+/// Looking changes nothing. The agent is copied out and its launch agent bootstrapped,
+/// and the daemon started again, only for a session.
 final class DaemonReadiness {
     let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Daemon")
 
-    let agent: any LaunchAgentManaging
+    let jobs: any DaemonJobManaging
     let daemon: any SessionDaemonAsking
 
-    /// Which build this app is, as the daemon says its own, or `nil` when it could
-    /// not be read: no daemon is then taken for this build.
-    let build: ProgramBuild?
-
-    /// Where this app's program is, as the daemon says where its own is.
-    let executable: String?
-
-    /// Whether the daemon's program is this app's: the files, not the paths.
-    let files: any ProgramFileComparing
+    /// Where the copy of the agent in this app goes, or `nil` when its build could
+    /// not be read: no daemon is then used.
+    let place: DaemonPlace?
 
     /// How long is waited for the daemon (`DaemonReadiness+Times.swift`).
     let times: Times
@@ -47,7 +39,7 @@ final class DaemonReadiness {
     /// Who starts the sessions, as it was last found out and said.
     private(set) var standing = DaemonStanding.unknown
 
-    /// Whether a daemon of this build answered, and nothing since said otherwise.
+    /// Whether the daemon of this agent answered, and nothing since said otherwise.
     var isReady: Bool {
         standing == .daemon
     }
@@ -55,22 +47,9 @@ final class DaemonReadiness {
     /// The remedies that were tried in the life of this app (`DaemonRoute`).
     var tried: Set<DaemonRoute.Remedy> = []
 
-    /// When the daemon was last asked to start again.
-    var restartAskedAt: ContinuousClock.Instant?
-
     /// Until when the system holds back the daemon that was found gone, while that
     /// is still to be looked into.
     var heldBackUntil: ContinuousClock.Instant?
-
-    /// Where the agent stands after the system refused to register it. It is kept,
-    /// so that a system that refuses is not asked again for every tab, until the
-    /// person has been back to the window (`isRefusalStale`), and it is over once
-    /// the system has the agent.
-    var refusal: DaemonRoute.Registration?
-
-    /// Whether the person came to the window since the system refused the agent:
-    /// they may have mended what it refused for, and the next session asks again.
-    var isRefusalStale = false
 
     /// The finding out that is under way, which whoever else asks waits for, and
     /// whether it is one for a session. It comes to whether the daemon was given
@@ -78,23 +57,15 @@ final class DaemonReadiness {
     var passUnderWay: (task: Task<Bool, Never>, isForASession: Bool)?
 
     /// - Parameters:
-    ///   - build: Which build this app is, read when it started.
-    ///   - executable: Where this app's program is.
+    ///   - jobs: The copies of the agent and their launch agents.
+    ///   - daemon: The daemon of the copy at `place`, as it is asked.
+    ///   - place: Where the agent in this app is copied to, or `nil` when its build
+    ///     could not be read.
     ///   - times: How long is waited for the daemon. A test shortens them.
-    ///   - files: Whether two paths lead to the same program.
-    init(
-        agent: any LaunchAgentManaging,
-        daemon: any SessionDaemonAsking,
-        build: ProgramBuild?,
-        executable: String?,
-        files: any ProgramFileComparing,
-        times: Times = Times()
-    ) {
-        self.agent = agent
+    init(jobs: any DaemonJobManaging, daemon: any SessionDaemonAsking, place: DaemonPlace?, times: Times = Times()) {
+        self.jobs = jobs
         self.daemon = daemon
-        self.build = build
-        self.executable = executable
-        self.files = files
+        self.place = place
         self.times = times
     }
 

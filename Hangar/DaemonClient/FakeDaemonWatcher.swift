@@ -8,7 +8,6 @@
 final class FakeDaemonWatcher: DaemonWatching {
     enum Call: Equatable {
         case check
-        case openSettings
     }
 
     private(set) var calls: [Call] = []
@@ -24,9 +23,5 @@ final class FakeDaemonWatcher: DaemonWatching {
         if let standing {
             onStanding(standing)
         }
-    }
-
-    func openSettings() {
-        calls.append(.openSettings)
     }
 }

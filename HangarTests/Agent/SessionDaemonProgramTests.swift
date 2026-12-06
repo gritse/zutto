@@ -15,7 +15,7 @@ import Testing
 ///
 /// It is a daemon of the test's own, on a socket in the tests' folder and the test's
 /// child. The daemon of a build, which the system starts as a launch agent, is never
-/// touched: no test registers, starts or stops it.
+/// touched: no test bootstraps, starts or stops it.
 ///
 /// A session outlives the test that started it, so every test runs inside
 /// `SessionSandbox.run`, which ends what the test started and removes its sockets.
@@ -53,13 +53,15 @@ struct SessionDaemonProgramTests {
 
             #expect(hello.pid == daemon.pid)
             #expect(hello.executable == program)
-            #expect(hello.build == ProgramBuild(executable: program)?.text)
+            #expect(hello.build == ProgramBuild(bundle: Bundle.main.bundlePath + "/" + DaemonProgram.bundleInApp)?.text)
             #expect(hello.build != nil)
-            #expect(hello.disclaims == true)
         }
     }
 
-    @Test func startGivesASessionThatIsTheDaemonsChildRunsTheAgentsProgramAndAnswersForItself() async throws {
+    /// The session is the daemon's child, and has whoever answers for the daemon
+    /// answer for it to the system's privacy: a launch agent answers for itself, and
+    /// a daemon a test started has the app the tests run in.
+    @Test func startGivesASessionThatIsTheDaemonsChildRunsTheAgentsProgramAndHasItsResponsibleProcess() async throws {
         try await SessionSandbox.run { sandbox in
             let daemon = try await sandbox.startDaemon()
             let session = try await startSession(with: daemon, in: sandbox)
@@ -69,16 +71,16 @@ struct SessionDaemonProgramTests {
             // daemon's reaches.
             #expect(getsid(session.pid) == session.pid)
             #expect(getpgid(session.pid) == session.pid)
-            #expect(SystemByHand.responsible(of: session.pid) == session.pid)
+            #expect(SystemByHand.responsible(of: session.pid) == SystemByHand.responsible(of: daemon.pid))
             #expect(resolved(SystemByHand.executablePath(of: session.pid)) == resolved(SessionSandbox.agentProgram))
             #expect(SocketByHand.mode(of: session.socket).map { $0 & 0o777 } == 0o600)
         }
     }
 
     /// Neither the daemon nor a session ever becomes an application to the system,
-    /// though both are the app's own program: one that did would be taken for the
-    /// running Hangar, and opening Hangar would fail. The app that hosts the tests
-    /// is one, which shows that the question is answered here.
+    /// though both are an app's program: one that did would show in the Dock and be
+    /// taken for a running app. The app that hosts the tests is one, which shows
+    /// that the question is answered here.
     @Test func neitherTheDaemonNorASessionIsAnApplicationToTheSystem() async throws {
         try await SessionSandbox.run { sandbox in
             let daemon = try await sandbox.startDaemon()
@@ -119,8 +121,8 @@ struct SessionDaemonProgramTests {
             await waitUntil(timeout: .seconds(20)) { seen.printed.contains("hangar\r\nhangar") }
 
             #expect(seen.printed.contains("hangar\r\nhangar"))
-            // The session answers for the program in it, not the daemon.
-            #expect(SystemByHand.responsible(of: cat) == session.pid)
+            // Whoever answers for the daemon answers for the program in it.
+            #expect(SystemByHand.responsible(of: cat) == SystemByHand.responsible(of: daemon.pid))
         }
     }
 
@@ -137,7 +139,6 @@ struct SessionDaemonProgramTests {
 
             #expect(SessionSandbox.isAlive(session.pid))
             #expect(SessionSandbox.parent(of: session.pid) == 1)
-            #expect(SystemByHand.responsible(of: session.pid) == session.pid)
 
             let descriptor = try sandbox.connect(to: session.socket)
 
@@ -163,16 +164,23 @@ struct SessionDaemonProgramTests {
         }
     }
 
-    @Test func restartIsAnsweredAndTheDaemonExitsWithAStatusThatIsNotSuccess() async throws {
+    /// The daemon says how many of the sessions it started still run: what the app
+    /// goes by before it takes an older copy away.
+    @Test func sessionsAreTheOnesItStartedThatStillRun() async throws {
         try await SessionSandbox.run { sandbox in
             let daemon = try await sandbox.startDaemon()
-            let session = try await startSession(with: daemon, in: sandbox)
 
-            try await daemon.connection.restart()
+            #expect(try await daemon.connection.sessions() == 0)
 
-            #expect(await daemon.exitStatus() == SessionDaemon.Status.restartAsked)
-            #expect(!FileManager.default.fileExists(atPath: daemon.socket))
-            #expect(SessionSandbox.isAlive(session.pid))
+            let first = try await startSession(with: daemon, in: sandbox)
+            _ = try await startSession(with: daemon, in: sandbox)
+
+            #expect(try await daemon.connection.sessions() == 2)
+
+            #expect(SessionSocket.endSession(at: first.socket) == first.pid)
+            // Nobody waits for a session, so one that ended is no child any more.
+            #expect(await isGone(first.pid))
+            #expect(try await daemon.connection.sessions() == 1)
         }
     }
 
