@@ -20,8 +20,10 @@ nonisolated extension DaemonRoute {
         case none
     }
 
-    /// What is tried once to get the daemon to answer.
+    /// What is tried once to get the daemon to answer, and installing by a look,
+    /// which is done once too.
     enum Remedy: Hashable, Sendable {
+        case install
         case kickstart
         case installAgain
     }
@@ -45,7 +47,7 @@ nonisolated extension DaemonRoute {
         var tried: Set<Remedy> = []
 
         /// Whether a session is asked for. Otherwise the app only looks, and may
-        /// neither install the agent nor have the system start the daemon.
+        /// install the agent once, and never have the system start the daemon.
         var isForASession = true
 
         /// Whether the agent was installed since this was last looked into.

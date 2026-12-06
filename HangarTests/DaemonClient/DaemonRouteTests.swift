@@ -45,8 +45,10 @@ struct DaemonRouteTests {
         (Situation(tried: everything), .install),
         (Situation(hasWaited: true), .install),
 
-        // Looking installs nothing.
-        (Situation(isForASession: false), .leaveItForNow),
+        // The first look installs it too, and no later one.
+        (Situation(isForASession: false), .install),
+        (Situation(tried: [.install], isForASession: false), .leaveItForNow),
+        (Situation(tried: [.install]), .install),
 
         // Installed a moment ago and still not loaded, or the install failed: the
         // app starts the session itself.
@@ -106,7 +108,10 @@ struct DaemonRouteTests {
             steps.append(step)
 
             switch step {
-            case .install: situation.hasInstalled = true
+            case .install:
+                situation.hasInstalled = true
+                situation.tried.insert(.install)
+
             case .installAgain: situation.tried.insert(.installAgain)
             case .kickstart: situation.tried.insert(.kickstart)
             case .wait: situation.hasWaited = true
@@ -128,9 +133,9 @@ struct DaemonRouteTests {
         #expect(Set(steps.map { String(describing: $0) }).count == steps.count)
         #expect(steps.last == .leaveItForNow || steps.last.map(Self.isGivingUp) == true)
 
-        // Looking installs nothing and has the system start nothing.
+        // Looking has the system start nothing, and installs once at most.
         if !isForASession {
-            #expect(!steps.contains(.install))
+            #expect(steps.filter { $0 == .install }.count <= 1)
             #expect(!steps.contains(.installAgain))
             #expect(!steps.contains(.kickstart))
         }

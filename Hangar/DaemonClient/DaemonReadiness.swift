@@ -19,8 +19,8 @@ import HangarRelay
 /// the next one looks again, which costs one connection and one question to
 /// `launchctl`.
 ///
-/// Looking changes nothing. The agent is copied out and its launch agent bootstrapped,
-/// and the daemon started again, only for a session.
+/// The first look copies the agent out and bootstraps its launch agent, if they are
+/// not there, as a session does; no look has the daemon started again.
 final class DaemonReadiness {
     let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Daemon")
 
@@ -33,6 +33,9 @@ final class DaemonReadiness {
 
     /// How long is waited for the daemon (`DaemonReadiness+Times.swift`).
     let times: Times
+
+    /// Why the daemon is not used when the system does not keep its launch agent.
+    nonisolated static let staysUnloaded = "the launch agent stays unloaded"
 
     var onStanding: (DaemonStanding) -> Void = { _ in }
 

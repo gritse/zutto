@@ -14,14 +14,16 @@
 /// | | the agent's build cannot be read | the app starts sessions itself |
 /// | | this agent's build | use the daemon |
 /// | | another build | the app starts sessions itself: something else has the socket |
-/// | not loaded | none | install it: copy, write its file, bootstrap; then wait for the daemon. Not while only looking; once that failed, or left it unloaded, the app starts sessions itself |
+/// | not loaded | none | install it: copy, write its file, bootstrap; then wait for the daemon. Looking does it once in the life of the app; once that failed, or left it unloaded, the app starts sessions itself |
 /// | loaded | none, found gone after it answered | give it its time to answer, which lasts until the system's hold is over; then as below |
 /// | loaded | none | give it its time to answer; then have the system start it again, once; then boot it out and install it again, once; then the app starts sessions itself |
 ///
-/// Each remedy is tried once in the life of the app; installing an agent that is not
-/// loaded is not a remedy, and is done whenever a session finds it so. Whoever only
-/// looks, at launch and when the window comes to the front, changes nothing:
-/// installing, and starting the daemon again, wait for a session to be asked for.
+/// Each remedy is tried once in the life of the app. Installing an agent that is not
+/// loaded is done whenever a session finds it so, and by the first look: the window
+/// looks when it appears, if it uses sessions on this Mac, so that a launch of a new
+/// version has its agent running before the first tab asks. Whoever looks later,
+/// when the window comes to the front, installs nothing, and never has the system
+/// start the daemon again: that waits for a session to be asked for.
 nonisolated enum DaemonRoute {
     static func next(_ situation: Situation) -> Step {
         guard situation.knowsTheAgent else {
@@ -52,13 +54,13 @@ nonisolated enum DaemonRoute {
 
     /// The system does not have the copy's launch agent.
     private static func notLoaded(_ situation: Situation) -> Step {
-        guard situation.isForASession else {
-            return .leaveItForNow
-        }
-
         // Installed a moment ago, and the system still does not have it.
         guard !situation.hasInstalled else {
-            return .startOurselves(.failed(reason: "the launch agent stays unloaded"))
+            return .startOurselves(.failed(reason: DaemonReadiness.staysUnloaded))
+        }
+
+        guard situation.isForASession || !situation.tried.contains(.install) else {
+            return .leaveItForNow
         }
 
         return .install

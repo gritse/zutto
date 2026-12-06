@@ -12,7 +12,7 @@ protocol DaemonWatching: AnyObject {
     var onStanding: (DaemonStanding) -> Void { get set }
 
     /// Looks where the daemon stands now, and says so through `onStanding`. It
-    /// returns at once. It never installs the agent: that happens when a session
-    /// is first asked for.
+    /// returns at once. The first look installs the agent when it is not there;
+    /// none has the system start the daemon again.
     func check()
 }

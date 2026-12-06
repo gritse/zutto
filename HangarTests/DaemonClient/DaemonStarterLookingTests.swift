@@ -18,20 +18,41 @@ struct DaemonStarterLookingTests: DaemonStarterTesting {
     let ourselves = FakeSessionStarter()
     let said = DaemonStandingsSaid()
 
-    /// At launch the app only looks: an agent whose launch agent is not loaded is
-    /// not installed by looking, and only the daemon is asked who it is.
-    @Test func lookingNeverInstallsTheAgent() async throws {
+    /// The window looks when it appears: an agent whose launch agent is not loaded
+    /// is installed then, so that a new version's agent runs before a tab asks.
+    @Test func firstLookInstallsTheAgent() async throws {
         let made = make()
+
+        jobs.whenStarted = { [daemon] _ in
+            daemon.hellos = [.success(Self.same)]
+        }
 
         made.readiness.check()
 
-        // Nothing is to happen, so there is nothing to wait for.
+        await waitUntil(timeout: .seconds(60)) { said.standings == [.daemon] }
+
+        #expect(jobs.calls == [.install(Self.label)])
+        #expect(said.standings == [.daemon])
+    }
+
+    /// A later look installs nothing: a launch agent that went is installed again
+    /// by the next session.
+    @Test func laterLookInstallsNothing() async throws {
+        let made = make(settle: Self.short)
+
+        jobs.installLoads = false
+
+        made.readiness.check()
+
+        await waitUntil(timeout: .seconds(60)) { !said.standings.isEmpty }
+
+        made.readiness.check()
+
+        // Nothing more is to happen: long against a question to the fake.
         try await Task.sleep(for: .milliseconds(100))
 
-        #expect(jobs.calls.isEmpty)
-        #expect(daemon.calls == [.hello])
-        #expect(said.standings.isEmpty)
-        #expect(made.readiness.standing == .unknown)
+        #expect(jobs.calls == [.install(Self.label)])
+        #expect(said.standings == [.app(.failed(reason: "the launch agent stays unloaded")), .unknown])
     }
 
     /// Looking has the system start nothing: a daemon that does not answer is

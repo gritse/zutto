@@ -70,8 +70,9 @@ extension DaemonReadiness {
                 await carryOut(step, in: &situation)
             }
 
-            // Whatever was done, the daemon is given its time to answer.
-            waitsForTheDaemon = true
+            // Whatever was done, the daemon is given its time to answer, unless
+            // nothing is there to start it.
+            waitsForTheDaemon = situation.installFailure == nil
         }
     }
 
@@ -84,10 +85,12 @@ extension DaemonReadiness {
         do throws(DaemonJobError) {
             switch step {
             case .install:
+                tried.insert(.install)
                 situation.hasInstalled = true
                 logger.notice("Hangar Agent's launch agent is not loaded, and is installed: \(place.label, privacy: .public)")
 
                 try await jobs.install(place)
+                try await stayedLoaded(place)
 
             case .installAgain:
                 tried.insert(.installAgain)
@@ -96,6 +99,7 @@ extension DaemonReadiness {
 
                 try? await jobs.bootout(place)
                 try await jobs.install(place)
+                try await stayedLoaded(place)
 
             case .kickstart:
                 tried.insert(.kickstart)
@@ -112,6 +116,14 @@ extension DaemonReadiness {
             if step != .kickstart {
                 situation.installFailure = error.message
             }
+        }
+    }
+
+    /// Fails when the system does not have the launch agent that was just
+    /// installed: no daemon is then on its way, and none is waited for.
+    private func stayedLoaded(_ place: DaemonPlace) async throws(DaemonJobError) {
+        guard await jobs.isLoaded(place) else {
+            throw .launchctl(reason: Self.staysUnloaded)
         }
     }
 }
