@@ -111,7 +111,9 @@ struct WorkspaceSidebar: View {
             SidebarBottomBar(
                 showsNewWorkspaceButton: !store.config.showsToolbar,
                 notice: store.remotesNotice,
-                add: { store.send(.addWorkspace) }
+                agentNotice: store.agentNotice,
+                add: { store.send(.addWorkspace) },
+                openAgentSettings: { store.send(.agent(.settingsRequested)) }
             )
         }
     }

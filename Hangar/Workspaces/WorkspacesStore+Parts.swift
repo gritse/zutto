@@ -45,6 +45,11 @@ extension WorkspacesStore {
         observed(\.remotesNotice, as: \.remotesNotice)
     }
 
+    /// What the sidebar tells while Hangar's daemon is not in use, or `nil`.
+    var agentNotice: AgentNotice? {
+        observed(\.agentNotice, as: \.agentNotice)
+    }
+
     /// What the window says in place of the selected tab's terminal, if anything.
     var selectedWorkspaceNote: WorkspaceNote? {
         observed(\.selectedWorkspaceNote, as: \.selectedWorkspaceNote)

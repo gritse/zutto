@@ -70,10 +70,7 @@ enum BackgroundProgram {
     /// Asks the system about this build's launch agent, or takes the agent away
     /// from it, and prints what came of it.
     private static func agent(_ command: ProgramMode.AgentCommand) async -> Int32 {
-        guard let label = SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier).agentLabel else {
-            return EX_SOFTWARE
-        }
-
+        let label = SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier).agentLabel
         let agent = SystemSessionAgent(label: label)
 
         switch command {

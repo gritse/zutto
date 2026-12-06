@@ -7,7 +7,8 @@ import Foundation
 
 // What the sidebar shows of the workspaces and the machines, worked out from the state:
 // whether it groups the workspaces by machine, the groups, the machines a workspace
-// can be made on, and what is wrong with the list.
+// can be made on, what is wrong with the list, and what stands in the way of sessions
+// that run in the background.
 
 nonisolated extension WorkspacesState {
     /// The machines a workspace can be made on, in the order the list has them: what
@@ -56,6 +57,23 @@ nonisolated extension WorkspacesState {
         }
 
         return RemotesNotice(failure: remotes.failure, ignored: remotes.problems.map(\.message))
+    }
+
+    /// What the sidebar tells while Hangar's daemon is not in use, or `nil`: the
+    /// app starts sessions itself, and the window has to do with sessions on this
+    /// Mac. Whoever uses none is told nothing about them.
+    var agentNotice: AgentNotice? {
+        guard case .app(let trouble) = agent, usesSessionsOnThisMac else {
+            return nil
+        }
+
+        return AgentNotice(trouble: trouble)
+    }
+
+    /// Whether the window has to do with sessions on this Mac: the settings put new
+    /// tabs on the relay, or a tab of a workspace on this Mac is on it.
+    var usesSessionsOnThisMac: Bool {
+        config.usesRelay || workspaces.contains { $0.machine == nil && $0.tabs.contains { $0.relay != nil } }
     }
 
     /// What the window says in place of the selected tab's terminal, or `nil` when

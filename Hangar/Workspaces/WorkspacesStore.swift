@@ -44,6 +44,7 @@ final class WorkspacesStore {
     private let closing: ClosingHandler
     private let ghosttyImport: GhosttyImportHandler
     private let remotes: RemotesHandler
+    private let agent: AgentHandler
     private let claudeSessions: ClaudeSessionTracker
     private let claudeImports: ClaudeImportLister
 
@@ -64,15 +65,18 @@ final class WorkspacesStore {
     ///   - remoteMachinesLoader: What reads the remote machines the person listed.
     ///   - remoteConnections: What keeps the shared connection to each machine, which
     ///     the sessions on it ride.
+    ///   - agent: What says who starts the sessions on this Mac, Hangar's daemon or
+    ///     the app itself.
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
     ///   - searchDelay: How long after the last keystroke in a find bar the terminal is
     ///     searched. With `nil` it is searched at once, as tests want it.
     ///
-    /// None of the eleven has a default, so that no test or preview starts a shell,
+    /// None of the twelve has a default, so that no test or preview starts a shell,
     /// reaches the person's real config or layout, makes a sound, shows an alert, quits
-    /// the app, copies settings, runs Claude Code, reads the person's list of machines
-    /// or connects to one by accident, and the app decides in one place what they are.
+    /// the app, copies settings, runs Claude Code, reads the person's list of machines,
+    /// connects to one or asks the system about a launch agent by accident, and the app
+    /// decides in one place what they are.
     init(
         sessions: any TerminalSessionManaging,
         configLoader: any ConfigLoading,
@@ -85,6 +89,7 @@ final class WorkspacesStore {
         claudeSessions: any ClaudeSessionListing,
         remoteMachinesLoader: any RemoteMachinesLoading,
         remoteConnections: any RemoteConnecting,
+        agent: any AgentWatching,
         claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay,
         searchDelay: Duration? = SearchHandler.usualDelay
     ) {
@@ -96,6 +101,7 @@ final class WorkspacesStore {
         closing = ClosingHandler(questions: closeQuestions, app: app, runningProcess: sessions.runningProcess(in:))
         ghosttyImport = GhosttyImportHandler(importer: ghosttyImporter)
         remotes = RemotesHandler(loader: remoteMachinesLoader, connections: remoteConnections, enter: sessions.enter(_:in:))
+        self.agent = AgentHandler(watcher: agent)
 
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,
@@ -123,6 +129,10 @@ final class WorkspacesStore {
 
         remotes.onAction = { [weak self] action in
             self?.send(.remotes(action))
+        }
+
+        self.agent.onAction = { [weak self] action in
+            self?.send(.agent(action))
         }
 
         search.onAction = { [weak self] action, tab in
@@ -323,6 +333,9 @@ final class WorkspacesStore {
 
         case .remotes(let effect):
             remotes.execute(effect)
+
+        case .agent(let effect):
+            agent.execute(effect)
 
         case .playSound(let sound, let tab):
             sounds.play(sound, for: tab)

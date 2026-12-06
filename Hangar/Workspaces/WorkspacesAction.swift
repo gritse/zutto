@@ -8,11 +8,13 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     // MARK: Window
 
     /// The window came on screen. The first time, it asks for the remote machines the
-    /// person listed and for the layout saved by the last launch.
+    /// person listed and for the layout saved by the last launch, and has a look at
+    /// where Hangar's daemon stands.
     case windowAppeared
 
     /// The person started or stopped working in the window: it, or the app, came to
-    /// the front or went behind another.
+    /// the front or went behind another. Coming back, it looks at the daemon again:
+    /// the person may come from System Settings, where they turn it on and off.
     case windowActivityChanged(isActive: Bool)
 
     /// The app is about to quit. The layout is saved one last time, at once, and from
@@ -42,6 +44,13 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
 
     /// The list of remote machines was read, or could not be.
     case remotes(RemotesAction)
+
+    // MARK: Background sessions
+
+    /// Something happened to what the window knows of Hangar's daemon: it was found
+    /// out who starts the sessions on this Mac, or the person asked for the
+    /// settings that decide it.
+    case agent(AgentAction)
 
     // MARK: Workspaces
 

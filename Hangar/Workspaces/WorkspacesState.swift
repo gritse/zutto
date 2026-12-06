@@ -48,6 +48,10 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// The remote machines the person listed, and whether the list could be read.
     var remotes = RemotesState()
 
+    /// Who starts the sessions on this Mac, as far as it was found out: Hangar's
+    /// daemon, or the app itself and why.
+    var agent = AgentStanding.unknown
+
     /// The import whose sheet is on screen. On a first launch that also offers Ghostty's
     /// settings, the settings are asked about first, and the sheet waits for the answer.
     /// An import that still asks whether there is anything to offer has no sheet.

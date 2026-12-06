@@ -12,6 +12,7 @@ import Testing
 @MainActor
 struct WorkspacesRelayStoreTests {
     private let sessions = FakeTerminalSessions()
+    private let agent = FakeAgentWatcher()
     private let store: WorkspacesStore
 
     private let tab = tabID(1, 1)
@@ -30,6 +31,7 @@ struct WorkspacesRelayStoreTests {
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
+            agent: agent,
             searchDelay: nil
         )
 
@@ -47,6 +49,35 @@ struct WorkspacesRelayStoreTests {
         #expect(store.state.config.usesRelay)
         #expect(store.state.workspaces[0].tabs.map(\.relay) == [TabRelay()])
         #expect(sessions.running == [tab])
+    }
+
+    // MARK: The daemon
+
+    /// The window looks at the daemon when it appears and each time the person
+    /// comes back to it, and shows what was found while the app starts sessions
+    /// itself.
+    @Test func windowLooksAtTheDaemonAndTellsWhileItIsNotInUse() {
+        #expect(agent.calls == [.check])
+        #expect(store.agentNotice == nil)
+
+        agent.standing = .app(.needsApproval)
+        store.send(.windowActivityChanged(isActive: false))
+        store.send(.windowActivityChanged(isActive: true))
+
+        #expect(agent.calls == [.check, .check])
+        #expect(store.state.agent == .app(.needsApproval))
+        #expect(store.agentNotice == AgentNotice(trouble: .needsApproval))
+
+        store.send(.agent(.settingsRequested))
+
+        #expect(agent.calls == [.check, .check, .openSettings])
+
+        // The person turned it on again: a session is started, and the daemon
+        // says that it is in use.
+        agent.onStanding(.daemon)
+
+        #expect(store.state.agent == .daemon)
+        #expect(store.agentNotice == nil)
     }
 
     /// The store hands on what the state decided, and reads no setting for it.

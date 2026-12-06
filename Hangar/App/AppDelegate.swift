@@ -45,7 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ghosttyImporter: AppDelegate.makeGhosttyImporter(configDirectory: locations.configDirectory),
             claudeSessions: AppDelegate.makeClaudeSessionListing(),
             remoteMachinesLoader: AppDelegate.makeRemoteMachinesLoader(directory: locations.configDirectory),
-            remoteConnections: remote.connections
+            remoteConnections: remote.connections,
+            agent: remote.agent
         )
 
         super.init()
@@ -63,45 +64,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// What starts the sessions behind the tabs, on this Mac and on other machines,
-    /// and what keeps the connections to those machines, which the two that reach a
-    /// machine share with one `ssh`.
+    /// what keeps the connections to those machines, which the two that reach a
+    /// machine share with one `ssh`, and what says who starts the sessions here.
     ///
     /// A session of a tab outlives the app: a launch that hosts the unit tests reads
     /// the person's own settings, and with sessions turned on there it would leave
-    /// one behind at every test run. So that launch starts none, and runs no `ssh`.
-    private static func makeRemote() -> (
+    /// one behind at every test run. So that launch starts none, runs no `ssh`, and
+    /// asks the system nothing about a launch agent.
+    static func makeRemote() -> (
         local: any SessionLaunching,
         launcher: any RemoteSessionLaunching,
-        connections: any RemoteConnecting
+        connections: any RemoteConnecting,
+        agent: any AgentWatching
     ) {
         guard !ProcessInfo.processInfo.isRunningTests else {
-            return (FakeSessionLauncher(), FakeRemoteSessionLauncher(), FakeRemoteConnections())
+            return (FakeSessionLauncher(), FakeRemoteSessionLauncher(), FakeRemoteConnections(), FakeAgentWatcher())
         }
 
         let ssh = SystemSSH()
         let connections = SSHConnections(ssh: ssh)
-        let local = SessionProcessLauncher(starter: makeSessionStarter())
+        let starter = makeSessionStarter()
+        let local = SessionProcessLauncher(starter: starter)
 
-        return (local, RemoteSessionLauncher(ssh: ssh, connections: connections), connections)
+        return (local, RemoteSessionLauncher(ssh: ssh, connections: connections), connections, starter)
     }
 
-    /// What has the sessions on this Mac started: Hangar's daemon, which the system
-    /// runs as a launch agent of this build, and the app's own program when the
-    /// daemon cannot be used. Which build this app is, is read here, at launch: the
-    /// file at the program's path can be another build's later.
-    private static func makeSessionStarter() -> any SessionStarting {
+    /// What has the sessions on this Mac started, and says who does: Hangar's
+    /// daemon, which the system runs as a launch agent of this build, and the app's
+    /// own program when the daemon cannot be used. Which build this app is, is read
+    /// here, at launch: the file at the program's path can be another build's later.
+    private static func makeSessionStarter() -> DaemonSessionStarter {
         let build = SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier)
         let program = SessionProgram.thisApp
-        let ourselves = ProgramSessionStarter(program: program)
-
-        guard let label = build.agentLabel else {
-            return ourselves
-        }
 
         return DaemonSessionStarter(
-            agent: SystemSessionAgent(label: label),
+            agent: SystemSessionAgent(label: build.agentLabel),
             daemon: SessionDaemonConnection(path: DaemonSocket.path(of: build)),
-            fallback: ourselves,
+            fallback: ProgramSessionStarter(program: program),
             build: program.flatMap { ProgramBuild(executable: $0.executable) },
             executable: program?.executable
         )

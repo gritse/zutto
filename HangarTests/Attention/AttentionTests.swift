@@ -201,7 +201,7 @@ struct AttentionTests {
         workspacesReduce(state: &state, action: report(.done, from: tabID(1, 1)))
         workspacesReduce(state: &state, action: report(.done, from: tabID(1, 2)))
 
-        expect(.windowActivityChanged(isActive: true), on: &state) {
+        expect(.windowActivityChanged(isActive: true), on: &state, effects: [.agent(.check)]) {
             $0.isWindowActive = true
             $0.workspaces[0].tabs[0].outcomeWasSeen = true
         }

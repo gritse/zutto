@@ -9,13 +9,15 @@ import Testing
 struct WorkspacesReducerTests {
     // MARK: windowAppeared
 
-    @Test func windowAppearingAsksForTheRemoteMachinesAndThenForTheSavedLayout() {
+    /// The daemon is looked at before the saved layout is, so that one an update of
+    /// the app left behind is replaced before a tab asks it for a session.
+    @Test func windowAppearingAsksForTheRemoteMachinesLooksAtTheDaemonAndThenAsksForTheSavedLayout() {
         var state = WorkspacesState()
 
         let effects = workspacesReduce(state: &state, action: .windowAppeared)
 
         #expect(state == WorkspacesState())
-        #expect(effects == [.remotes(.load), .layout(.load), .ghosttyImport(.check)])
+        #expect(effects == [.remotes(.load), .agent(.check), .layout(.load), .ghosttyImport(.check)])
     }
 
     @Test func windowAppearingAgainChangesNothing() {
@@ -29,6 +31,97 @@ struct WorkspacesReducerTests {
 
         #expect(state == before)
         #expect(effects.isEmpty)
+    }
+
+    // MARK: The daemon
+
+    /// The person may come back from System Settings, where Hangar's background
+    /// activity is turned on and off: the daemon is looked at again.
+    @Test func comingBackToTheWindowLooksAtTheDaemonAgain() {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.isWindowActive = false
+
+        expect(.windowActivityChanged(isActive: true), on: &state, effects: [.agent(.check)]) {
+            $0.isWindowActive = true
+        }
+    }
+
+    @Test func leavingTheWindowLooksAtNothing() {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        expect(.windowActivityChanged(isActive: false), on: &state) {
+            $0.isWindowActive = false
+        }
+    }
+
+    @Test func whoStartsTheSessionsIsKeptAsItWasFoundOut() {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        expect(.agent(.standingChanged(.app(.needsApproval))), on: &state) {
+            $0.agent = .app(.needsApproval)
+        }
+
+        expect(.agent(.standingChanged(.daemon)), on: &state) {
+            $0.agent = .daemon
+        }
+    }
+
+    @Test func askingForTheSettingsOpensThemAndChangesNothing() {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.agent = .app(.needsApproval)
+
+        expect(.agent(.settingsRequested), on: &state, effects: [.agent(.openSettings)])
+    }
+
+    /// The warning is for whoever has to do with sessions on this Mac: the settings
+    /// put new tabs on the relay, or a tab of a workspace here is on it. Whoever
+    /// uses none is told nothing about them.
+    @Test func noticeIsThereOnlyWhileTheAppStartsSessionsItselfAndTheWindowUsesSessionsHere() {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.agent = .app(.noAnswer)
+
+        #expect(state.agentNotice == nil)
+
+        state.config = Config(values: ["experimental-relay": ["true"]])
+
+        #expect(state.agentNotice == AgentNotice(trouble: .noAnswer))
+
+        state.agent = .daemon
+
+        #expect(state.agentNotice == nil)
+
+        state.agent = .unknown
+
+        #expect(state.agentNotice == nil)
+    }
+
+    @Test func noticeIsThereForATabOnTheRelayAlsoAfterTheSettingWasTurnedOff() {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.agent = .app(.needsApproval)
+        state.workspaces = [.sample(id: 1, tabs: [1, 2])]
+
+        #expect(state.agentNotice == nil)
+
+        state.workspaces[0].tabs[1].relay = TabRelay()
+
+        #expect(state.agentNotice == AgentNotice(trouble: .needsApproval))
+        #expect(state.agentNotice?.isAboutApproval == true)
+    }
+
+    /// A tab on another machine is always a session, there: it says nothing about
+    /// sessions on this Mac.
+    @Test func tabsOnAnotherMachineBringNoNoticeAboutThisMac() {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.agent = .app(.needsApproval)
+        state.workspaces = [.sample(id: 1, tabs: [1], machine: "Playground")]
+        state.workspaces[0].tabs[0].relay = TabRelay()
+
+        #expect(state.agentNotice == nil)
     }
 
     // MARK: remotes

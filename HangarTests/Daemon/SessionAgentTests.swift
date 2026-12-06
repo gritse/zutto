@@ -22,9 +22,13 @@ struct SessionAgentTests {
         #expect(SessionBuild.debug.agentPlistName == "com.secfolder.Hangar.debug.daemon.plist")
     }
 
-    @Test func testsHaveNoAgent() {
-        #expect(SessionBuild.tests.agentLabel == nil)
-        #expect(SessionBuild.tests.agentPlistName == nil)
+    /// The tests' label is one no build of the app has a file for: there is no such
+    /// agent to register.
+    @Test func testsLabelNamesNoAgentTheAppHolds() {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: Self.agentsFolder.path)) ?? []
+
+        #expect(SessionBuild.tests.agentLabel == "com.secfolder.Hangar.tests.daemon")
+        #expect(!names.contains(SessionBuild.tests.agentPlistName))
     }
 
     // MARK: The file in the app
@@ -37,7 +41,7 @@ struct SessionAgentTests {
         let build = SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier)
         let names = try FileManager.default.contentsOfDirectory(atPath: Self.agentsFolder.path)
 
-        #expect(names == [try #require(build.agentPlistName)])
+        #expect(names == [build.agentPlistName])
     }
 
     /// What the file says is what the system then runs: this app's own program,
@@ -45,7 +49,7 @@ struct SessionAgentTests {
     @Test func agentInTheBuiltAppRunsTheAppsOwnProgramAsItsDaemon() throws {
         let identifier = try #require(Bundle.main.bundleIdentifier)
         let build = SessionBuild(bundleIdentifier: identifier)
-        let file = Self.agentsFolder.appending(path: try #require(build.agentPlistName))
+        let file = Self.agentsFolder.appending(path: build.agentPlistName)
         let read = try PropertyListSerialization.propertyList(from: try Data(contentsOf: file), format: nil)
         let agent = try #require(read as? [String: Any])
         let program = try #require(Bundle.main.executableURL)

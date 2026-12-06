@@ -38,6 +38,7 @@ struct ClaudeSessionStoreTests {
             claudeSessions: listing,
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
+            agent: FakeAgentWatcher(),
             claudeSessionDelay: Self.delay
         )
     }
@@ -69,6 +70,7 @@ struct ClaudeSessionStoreTests {
             claudeSessions: listing,
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
+            agent: FakeAgentWatcher(),
             searchDelay: nil
         )
 

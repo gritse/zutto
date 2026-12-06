@@ -183,8 +183,10 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         let result = beginLayout(phase: &state.layoutPhase, keepingLayout: state.config.savesWindowState)
 
         // The machines are asked for first, so that they are known by the time the
-        // saved layout is brought back: its answer is taken after theirs.
-        return [.remotes(.load)] + follow(result, in: &state) + [.ghosttyImport(.check)]
+        // saved layout is brought back: its answer is taken after theirs. The
+        // daemon is looked at before any tab asks it for a session, so that one an
+        // update of the app left behind is replaced first.
+        return [.remotes(.load), .agent(.check)] + follow(result, in: &state) + [.ghosttyImport(.check)]
 
     case .appWillQuit:
         // A session outlives the app, and is found again through the layout. With no
@@ -203,7 +205,12 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
     case .windowActivityChanged(let isActive):
         state.isWindowActive = isActive
 
-        return []
+        // The person may come back from System Settings, where Hangar's
+        // background activity is turned on and off.
+        return isActive ? [.agent(.check)] : []
+
+    case .agent(let action):
+        return agentReduce(standing: &state.agent, action: action).map(WorkspacesEffect.agent)
 
     case .config(let action):
         let result = configReduce(config: &state.config, isDark: &state.isDark, action: action)
