@@ -1,5 +1,5 @@
 //
-//  SystemSessionAgent.swift
+//  SystemLaunchAgent.swift
 //  Hangar
 //
 
@@ -17,7 +17,7 @@ import ServiceManagement
 ///
 /// Nothing here is called by a launch that hosts the unit tests: that launch is
 /// handed a fake, and should it get here all the same, nothing is registered.
-final class SystemSessionAgent: SessionAgentManaging {
+final class SystemLaunchAgent: LaunchAgentManaging {
     /// The agent's label, which is also how `launchctl` names it.
     let label: String
 
@@ -33,31 +33,31 @@ final class SystemSessionAgent: SessionAgentManaging {
         service = SMAppService.agent(plistName: label + ".plist")
     }
 
-    var status: SessionAgentStatus {
-        SessionAgentStatus(service.status)
+    var status: LaunchAgentStatus {
+        LaunchAgentStatus(service.status)
     }
 
-    func register() throws(SessionAgentError) {
+    func register() throws(LaunchAgentError) {
         try refuseInTests()
 
         do {
             try service.register()
         } catch {
-            throw SessionAgentError(error)
+            throw LaunchAgentError(error)
         }
     }
 
-    func unregister() async throws(SessionAgentError) {
+    func unregister() async throws(LaunchAgentError) {
         try refuseInTests()
 
         do {
             try await service.unregister()
         } catch {
-            throw SessionAgentError(error)
+            throw LaunchAgentError(error)
         }
     }
 
-    func kickstart() async throws(SessionAgentError) {
+    func kickstart() async throws(LaunchAgentError) {
         try refuseInTests()
 
         let run: ProcessRun
@@ -84,7 +84,7 @@ final class SystemSessionAgent: SessionAgentManaging {
         SMAppService.openSystemSettingsLoginItems()
     }
 
-    private func refuseInTests() throws(SessionAgentError) {
+    private func refuseInTests() throws(LaunchAgentError) {
         guard !ProcessInfo.processInfo.isRunningTests else {
             throw .failed(reason: "a launch that hosts the unit tests registers and starts no agent")
         }

@@ -44,7 +44,7 @@ final class WorkspacesStore {
     private let closing: ClosingHandler
     private let ghosttyImport: GhosttyImportHandler
     private let remotes: RemotesHandler
-    private let agent: AgentHandler
+    private let daemon: DaemonHandler
     private let claudeSessions: ClaudeSessionTracker
     private let claudeImports: ClaudeImportLister
 
@@ -65,7 +65,7 @@ final class WorkspacesStore {
     ///   - remoteMachinesLoader: What reads the remote machines the person listed.
     ///   - remoteConnections: What keeps the shared connection to each machine, which
     ///     the sessions on it ride.
-    ///   - agent: What says who starts the sessions on this Mac, Hangar's daemon or
+    ///   - daemon: What says who starts the sessions on this Mac, Hangar's daemon or
     ///     the app itself.
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
@@ -89,7 +89,7 @@ final class WorkspacesStore {
         claudeSessions: any ClaudeSessionListing,
         remoteMachinesLoader: any RemoteMachinesLoading,
         remoteConnections: any RemoteConnecting,
-        agent: any AgentWatching,
+        daemon: any DaemonWatching,
         claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay,
         searchDelay: Duration? = SearchHandler.usualDelay
     ) {
@@ -101,7 +101,7 @@ final class WorkspacesStore {
         closing = ClosingHandler(questions: closeQuestions, app: app, runningProcess: sessions.runningProcess(in:))
         ghosttyImport = GhosttyImportHandler(importer: ghosttyImporter)
         remotes = RemotesHandler(loader: remoteMachinesLoader, connections: remoteConnections, enter: sessions.enter(_:in:))
-        self.agent = AgentHandler(watcher: agent)
+        self.daemon = DaemonHandler(watcher: daemon)
 
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,
@@ -131,8 +131,8 @@ final class WorkspacesStore {
             self?.send(.remotes(action))
         }
 
-        self.agent.onAction = { [weak self] action in
-            self?.send(.agent(action))
+        self.daemon.onAction = { [weak self] action in
+            self?.send(.daemon(action))
         }
 
         search.onAction = { [weak self] action, tab in
@@ -334,8 +334,8 @@ final class WorkspacesStore {
         case .remotes(let effect):
             remotes.execute(effect)
 
-        case .agent(let effect):
-            agent.execute(effect)
+        case .daemon(let effect):
+            daemon.execute(effect)
 
         case .playSound(let sound, let tab):
             sounds.play(sound, for: tab)

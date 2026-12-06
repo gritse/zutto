@@ -31,10 +31,10 @@ struct DaemonSessionStarterTests {
     /// What the starter said about who starts the sessions, in order.
     @MainActor
     private final class Said {
-        var standings: [AgentStanding] = []
+        var standings: [DaemonStanding] = []
     }
 
-    private let agent = FakeSessionAgent()
+    private let agent = FakeLaunchAgent()
     private let daemon = FakeSessionDaemon()
     private let ourselves = FakeSessionStarter()
     private let said = Said()

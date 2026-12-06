@@ -19,16 +19,16 @@ struct SidebarBottomBar: View {
 
     /// Why Hangar's daemon is not in use, or `nil` when it is, or when the window
     /// has nothing to do with sessions on this Mac.
-    var agentNotice: AgentNotice?
+    var daemonNotice: DaemonNotice?
 
     /// Adds a workspace on this Mac.
     let add: () -> Void
 
     /// Shows where Hangar's background activity is turned on and off.
-    var openAgentSettings: () -> Void = {}
+    var openDaemonSettings: () -> Void = {}
 
     var body: some View {
-        if showsNewWorkspaceButton || notice != nil || agentNotice != nil {
+        if showsNewWorkspaceButton || notice != nil || daemonNotice != nil {
             HStack(spacing: 0) {
                 if showsNewWorkspaceButton {
                     SidebarNewWorkspaceButton(action: add)
@@ -36,8 +36,8 @@ struct SidebarBottomBar: View {
 
                 Spacer(minLength: 0)
 
-                if let agentNotice {
-                    AgentNoticeButton(notice: agentNotice, openSettings: openAgentSettings)
+                if let daemonNotice {
+                    DaemonNoticeButton(notice: daemonNotice, openSettings: openDaemonSettings)
                 }
 
                 if let notice {
@@ -66,7 +66,7 @@ struct SidebarBottomBar: View {
     SidebarBottomBar(
         showsNewWorkspaceButton: true,
         notice: RemotesNotice(failure: "remotes.json could not be read: not JSON"),
-        agentNotice: AgentNotice(trouble: .needsApproval),
+        daemonNotice: DaemonNotice(trouble: .needsApproval),
         add: {}
     )
     .frame(width: 220)

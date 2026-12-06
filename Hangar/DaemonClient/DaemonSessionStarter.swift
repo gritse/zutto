@@ -25,16 +25,16 @@ import HangarRelay
 ///
 /// A session the app starts itself is the same program, started to answer for itself
 /// (`ProgramSessionStarter`). It works, but it is the app's to macOS: a Force Quit
-/// ends it. So what stands in the daemon's way is said (`AgentWatching`), and the
+/// ends it. So what stands in the daemon's way is said (`DaemonWatching`), and the
 /// window shows it.
 ///
 /// No more than a few sessions are asked of the daemon at once: a launch brings back
 /// every tab in the same moment, and the daemon's socket holds only so many
 /// connections that wait.
-final class DaemonSessionStarter: SessionStarting, AgentWatching {
+final class DaemonSessionStarter: SessionStarting, DaemonWatching {
     let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Daemon")
 
-    let agent: any SessionAgentManaging
+    let agent: any LaunchAgentManaging
     let daemon: any SessionDaemonAsking
 
     /// Starts a session when the daemon cannot: the app's own program.
@@ -71,10 +71,10 @@ final class DaemonSessionStarter: SessionStarting, AgentWatching {
 
     private let gate = TaskGate(limit: DaemonSessionStarter.startsAtOnce)
 
-    var onStanding: (AgentStanding) -> Void = { _ in }
+    var onStanding: (DaemonStanding) -> Void = { _ in }
 
     /// Who starts the sessions, as it was last found out and said.
-    private(set) var standing = AgentStanding.unknown
+    private(set) var standing = DaemonStanding.unknown
 
     /// Whether a daemon of this build answered, and nothing since said otherwise.
     var isReady = false
@@ -94,7 +94,7 @@ final class DaemonSessionStarter: SessionStarting, AgentWatching {
     ///   - executable: Where this app's program is.
     ///   - times: How long is waited for the daemon. A test shortens them.
     init(
-        agent: any SessionAgentManaging,
+        agent: any LaunchAgentManaging,
         daemon: any SessionDaemonAsking,
         fallback: any SessionStarting,
         build: ProgramBuild?,
@@ -155,7 +155,7 @@ final class DaemonSessionStarter: SessionStarting, AgentWatching {
         logger.notice("A session was started by the app itself on \(socket, privacy: .public)")
     }
 
-    // MARK: AgentWatching
+    // MARK: DaemonWatching
 
     func check() {
         // Asked of the system each time, which costs next to nothing: the person
@@ -180,7 +180,7 @@ final class DaemonSessionStarter: SessionStarting, AgentWatching {
     }
 
     /// Says who starts the sessions, when that changed.
-    func say(_ standing: AgentStanding) {
+    func say(_ standing: DaemonStanding) {
         guard standing != self.standing else {
             return
         }

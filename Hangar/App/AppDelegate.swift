@@ -46,7 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             claudeSessions: AppDelegate.makeClaudeSessionListing(),
             remoteMachinesLoader: AppDelegate.makeRemoteMachinesLoader(directory: locations.configDirectory),
             remoteConnections: remote.connections,
-            agent: remote.agent
+            daemon: remote.daemon
         )
 
         super.init()
@@ -75,10 +75,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         local: any SessionLaunching,
         launcher: any RemoteSessionLaunching,
         connections: any RemoteConnecting,
-        agent: any AgentWatching
+        daemon: any DaemonWatching
     ) {
         guard !ProcessInfo.processInfo.isRunningTests else {
-            return (FakeSessionLauncher(), FakeRemoteSessionLauncher(), FakeRemoteConnections(), FakeAgentWatcher())
+            return (FakeSessionLauncher(), FakeRemoteSessionLauncher(), FakeRemoteConnections(), FakeDaemonWatcher())
         }
 
         let ssh = SystemSSH()
@@ -98,7 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let program = SessionProgram.thisApp
 
         return DaemonSessionStarter(
-            agent: SystemSessionAgent(label: build.agentLabel),
+            agent: SystemLaunchAgent(label: build.launchAgentLabel),
             daemon: SessionDaemonConnection(path: DaemonSocket.path(of: build)),
             fallback: ProgramSessionStarter(program: program),
             build: program.flatMap { ProgramBuild(executable: $0.executable) },

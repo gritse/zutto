@@ -27,7 +27,7 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
     case remotes(RemotesEffect)
 
     /// A side effect of knowing where Hangar's daemon stands.
-    case agent(AgentEffect)
+    case daemon(DaemonEffect)
 
     /// Play the sound of a tab that started asking for attention. A tab that was heard
     /// a moment ago is not heard again so soon.

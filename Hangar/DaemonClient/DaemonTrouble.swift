@@ -1,10 +1,10 @@
 //
-//  AgentTrouble.swift
+//  DaemonTrouble.swift
 //  Hangar
 //
 
 /// Why Hangar's daemon is not in use, and the app starts sessions itself.
-nonisolated enum AgentTrouble: Equatable, Sendable {
+nonisolated enum DaemonTrouble: Equatable, Sendable {
     /// The person has turned Hangar off under Login Items & Extensions, so the
     /// system does not run the daemon.
     case needsApproval

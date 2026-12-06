@@ -1,5 +1,5 @@
 //
-//  SessionBuild+Agent.swift
+//  SessionBuild+Daemon.swift
 //  Hangar
 //
 
@@ -13,7 +13,7 @@ extension SessionBuild {
     /// as each has its sessions and its permissions. The tests' label names an
     /// agent that does not exist: the app holds no file for it, and no test
     /// registers an agent.
-    var agentLabel: String {
+    var launchAgentLabel: String {
         switch self {
         case .release: "com.secfolder.Hangar.daemon"
         case .debug: "com.secfolder.Hangar.debug.daemon"
@@ -22,7 +22,7 @@ extension SessionBuild {
     }
 
     /// The name of the file in the app that describes this build's agent.
-    var agentPlistName: String {
-        agentLabel + ".plist"
+    var launchAgentPlistName: String {
+        launchAgentLabel + ".plist"
     }
 }

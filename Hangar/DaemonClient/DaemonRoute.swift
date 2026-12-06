@@ -81,7 +81,7 @@ nonisolated enum DaemonRoute {
         case useDaemon
 
         /// Give up on the daemon for now: the app starts the session itself.
-        case startOurselves(AgentTrouble)
+        case startOurselves(DaemonTrouble)
     }
 
     static func next(_ situation: Situation) -> Step {

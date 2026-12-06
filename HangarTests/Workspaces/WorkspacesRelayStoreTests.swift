@@ -12,7 +12,7 @@ import Testing
 @MainActor
 struct WorkspacesRelayStoreTests {
     private let sessions = FakeTerminalSessions()
-    private let agent = FakeAgentWatcher()
+    private let daemon = FakeDaemonWatcher()
     private let store: WorkspacesStore
 
     private let tab = tabID(1, 1)
@@ -31,7 +31,7 @@ struct WorkspacesRelayStoreTests {
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
-            agent: agent,
+            daemon: daemon,
             searchDelay: nil
         )
 
@@ -57,27 +57,27 @@ struct WorkspacesRelayStoreTests {
     /// comes back to it, and shows what was found while the app starts sessions
     /// itself.
     @Test func windowLooksAtTheDaemonAndTellsWhileItIsNotInUse() {
-        #expect(agent.calls == [.check])
-        #expect(store.agentNotice == nil)
+        #expect(daemon.calls == [.check])
+        #expect(store.daemonNotice == nil)
 
-        agent.standing = .app(.needsApproval)
+        daemon.standing = .app(.needsApproval)
         store.send(.windowActivityChanged(isActive: false))
         store.send(.windowActivityChanged(isActive: true))
 
-        #expect(agent.calls == [.check, .check])
-        #expect(store.state.agent == .app(.needsApproval))
-        #expect(store.agentNotice == AgentNotice(trouble: .needsApproval))
+        #expect(daemon.calls == [.check, .check])
+        #expect(store.state.daemon == .app(.needsApproval))
+        #expect(store.daemonNotice == DaemonNotice(trouble: .needsApproval))
 
-        store.send(.agent(.settingsRequested))
+        store.send(.daemon(.settingsRequested))
 
-        #expect(agent.calls == [.check, .check, .openSettings])
+        #expect(daemon.calls == [.check, .check, .openSettings])
 
         // The person turned it on again: a session is started, and the daemon
         // says that it is in use.
-        agent.onStanding(.daemon)
+        daemon.onStanding(.daemon)
 
-        #expect(store.state.agent == .daemon)
-        #expect(store.agentNotice == nil)
+        #expect(store.state.daemon == .daemon)
+        #expect(store.daemonNotice == nil)
     }
 
     /// The store hands on what the state decided, and reads no setting for it.

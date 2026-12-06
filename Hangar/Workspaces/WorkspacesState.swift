@@ -50,7 +50,7 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
 
     /// Who starts the sessions on this Mac, as far as it was found out: Hangar's
     /// daemon, or the app itself and why.
-    var agent = AgentStanding.unknown
+    var daemon = DaemonStanding.unknown
 
     /// The import whose sheet is on screen. On a first launch that also offers Ghostty's
     /// settings, the settings are asked about first, and the sheet waits for the answer.

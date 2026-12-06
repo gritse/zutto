@@ -50,7 +50,7 @@ extension SessionSandbox {
     /// the sandbox's own (`startDaemon`), in the tests' folder, with nothing to
     /// start one when that daemon cannot.
     func makeLauncher(asking daemon: StartedDaemon) -> SessionProcessLauncher {
-        let agent = FakeSessionAgent(status: .enabled)
+        let agent = FakeLaunchAgent(status: .enabled)
         let program = try? Self.appProgram
 
         let starter = DaemonSessionStarter(

@@ -1,5 +1,5 @@
 //
-//  AgentNoticeView.swift
+//  DaemonNoticeView.swift
 //  Hangar
 //
 
@@ -7,8 +7,8 @@ import SwiftUI
 
 /// Why Hangar's daemon is not in use, spelled out, and what that means for the
 /// sessions that are started now. It is what the notice button's popover shows.
-struct AgentNoticeView: View {
-    let notice: AgentNotice
+struct DaemonNoticeView: View {
+    let notice: DaemonNotice
 
     /// Shows where Hangar's background activity is turned on and off.
     let openSettings: () -> Void
@@ -29,13 +29,13 @@ struct AgentNoticeView: View {
 }
 
 #Preview("Background activity is off") {
-    AgentNoticeView(notice: AgentNotice(trouble: .needsApproval), openSettings: {})
+    DaemonNoticeView(notice: DaemonNotice(trouble: .needsApproval), openSettings: {})
 }
 
 #Preview("The daemon does not answer") {
-    AgentNoticeView(notice: AgentNotice(trouble: .noAnswer), openSettings: {})
+    DaemonNoticeView(notice: DaemonNotice(trouble: .noAnswer), openSettings: {})
 }
 
 #Preview("The system refused the agent") {
-    AgentNoticeView(notice: AgentNotice(trouble: .failed(reason: "The signature is not valid.")), openSettings: {})
+    DaemonNoticeView(notice: DaemonNotice(trouble: .failed(reason: "The signature is not valid.")), openSettings: {})
 }

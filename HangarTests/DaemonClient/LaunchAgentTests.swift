@@ -1,5 +1,5 @@
 //
-//  SessionAgentTests.swift
+//  LaunchAgentTests.swift
 //  HangarTests
 //
 
@@ -12,14 +12,14 @@ import Testing
 /// file that describes it inside the built app, and what the system's statuses and
 /// errors mean to Hangar. No agent is registered, unregistered or started here, and
 /// no object of the system's service management is made.
-struct SessionAgentTests {
+struct LaunchAgentTests {
     // MARK: The label
 
     @Test func eachBuildOfTheAppHasAnAgentOfItsOwnNamedAfterItsBundleIdentifier() {
-        #expect(SessionBuild(bundleIdentifier: "com.secfolder.Hangar").agentLabel == "com.secfolder.Hangar.daemon")
-        #expect(SessionBuild(bundleIdentifier: "com.secfolder.Hangar.debug").agentLabel == "com.secfolder.Hangar.debug.daemon")
-        #expect(SessionBuild.release.agentPlistName == "com.secfolder.Hangar.daemon.plist")
-        #expect(SessionBuild.debug.agentPlistName == "com.secfolder.Hangar.debug.daemon.plist")
+        #expect(SessionBuild(bundleIdentifier: "com.secfolder.Hangar").launchAgentLabel == "com.secfolder.Hangar.daemon")
+        #expect(SessionBuild(bundleIdentifier: "com.secfolder.Hangar.debug").launchAgentLabel == "com.secfolder.Hangar.debug.daemon")
+        #expect(SessionBuild.release.launchAgentPlistName == "com.secfolder.Hangar.daemon.plist")
+        #expect(SessionBuild.debug.launchAgentPlistName == "com.secfolder.Hangar.debug.daemon.plist")
     }
 
     /// The tests' label is one no build of the app has a file for: there is no such
@@ -27,8 +27,8 @@ struct SessionAgentTests {
     @Test func testsLabelNamesNoAgentTheAppHolds() {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: Self.agentsFolder.path)) ?? []
 
-        #expect(SessionBuild.tests.agentLabel == "com.secfolder.Hangar.tests.daemon")
-        #expect(!names.contains(SessionBuild.tests.agentPlistName))
+        #expect(SessionBuild.tests.launchAgentLabel == "com.secfolder.Hangar.tests.daemon")
+        #expect(!names.contains(SessionBuild.tests.launchAgentPlistName))
     }
 
     // MARK: The file in the app
@@ -41,7 +41,7 @@ struct SessionAgentTests {
         let build = SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier)
         let names = try FileManager.default.contentsOfDirectory(atPath: Self.agentsFolder.path)
 
-        #expect(names == [build.agentPlistName])
+        #expect(names == [build.launchAgentPlistName])
     }
 
     /// What the file says is what the system then runs: this app's own program,
@@ -49,13 +49,13 @@ struct SessionAgentTests {
     @Test func agentInTheBuiltAppRunsTheAppsOwnProgramAsItsDaemon() throws {
         let identifier = try #require(Bundle.main.bundleIdentifier)
         let build = SessionBuild(bundleIdentifier: identifier)
-        let file = Self.agentsFolder.appending(path: build.agentPlistName)
+        let file = Self.agentsFolder.appending(path: build.launchAgentPlistName)
         let read = try PropertyListSerialization.propertyList(from: try Data(contentsOf: file), format: nil)
         let agent = try #require(read as? [String: Any])
         let program = try #require(Bundle.main.executableURL)
 
         #expect(agent["Label"] as? String == identifier + ".daemon")
-        #expect(agent["Label"] as? String == build.agentLabel)
+        #expect(agent["Label"] as? String == build.launchAgentLabel)
         #expect(agent["BundleProgram"] as? String == "Contents/MacOS/" + program.lastPathComponent)
         #expect(agent["ProgramArguments"] as? [String] == [program.lastPathComponent, ProgramMode.daemonWord])
         #expect(agent["AssociatedBundleIdentifiers"] as? [String] == [identifier])
@@ -77,20 +77,20 @@ struct SessionAgentTests {
     // MARK: The system's statuses and errors
 
     @Test(arguments: [
-        (SMAppService.Status.notRegistered, SessionAgentStatus.notRegistered),
+        (SMAppService.Status.notRegistered, LaunchAgentStatus.notRegistered),
         // What the system says before the first registration.
         (.notFound, .notRegistered),
         (.enabled, .enabled),
         (.requiresApproval, .requiresApproval),
     ])
-    func systemsStatusIsReadAsWhereTheAgentStands(status: SMAppService.Status, expected: SessionAgentStatus) {
-        #expect(SessionAgentStatus(status) == expected)
+    func systemsStatusIsReadAsWhereTheAgentStands(status: SMAppService.Status, expected: LaunchAgentStatus) {
+        #expect(LaunchAgentStatus(status) == expected)
     }
 
     @Test func statusIsPrintedInWords() {
-        #expect(SessionAgentStatus.notRegistered.words == "not registered")
-        #expect(SessionAgentStatus.enabled.words == "enabled")
-        #expect(SessionAgentStatus.requiresApproval.words == "requires approval")
+        #expect(LaunchAgentStatus.notRegistered.words == "not registered")
+        #expect(LaunchAgentStatus.enabled.words == "enabled")
+        #expect(LaunchAgentStatus.requiresApproval.words == "requires approval")
     }
 
     @Test func systemsErrorsAreToldApartByWhatTheAppDoesAboutThem() {
@@ -99,15 +99,15 @@ struct SessionAgentTests {
         let denied = NSError(domain: domain, code: kSMErrorLaunchDeniedByUser)
         let other = NSError(domain: domain, code: kSMErrorInvalidSignature, userInfo: [NSLocalizedDescriptionKey: "The signature is not valid."])
 
-        #expect(SessionAgentError(already) == .alreadyRegistered)
-        #expect(SessionAgentError(denied) == .deniedByThePerson)
-        #expect(SessionAgentError(other) == .failed(reason: "The signature is not valid. (\(domain) \(kSMErrorInvalidSignature))"))
+        #expect(LaunchAgentError(already) == .alreadyRegistered)
+        #expect(LaunchAgentError(denied) == .deniedByThePerson)
+        #expect(LaunchAgentError(other) == .failed(reason: "The signature is not valid. (\(domain) \(kSMErrorInvalidSignature))"))
     }
 
     // MARK: The fake
 
     @Test func fakeAgentIsEnabledOnceItWasRegisteredAndGoneOnceItWasUnregistered() async throws {
-        let agent = FakeSessionAgent()
+        let agent = FakeLaunchAgent()
 
         #expect(agent.status == .notRegistered)
 

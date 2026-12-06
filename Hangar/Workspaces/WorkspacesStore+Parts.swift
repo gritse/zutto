@@ -46,8 +46,8 @@ extension WorkspacesStore {
     }
 
     /// What the sidebar tells while Hangar's daemon is not in use, or `nil`.
-    var agentNotice: AgentNotice? {
-        observed(\.agentNotice, as: \.agentNotice)
+    var daemonNotice: DaemonNotice? {
+        observed(\.daemonNotice, as: \.daemonNotice)
     }
 
     /// What the window says in place of the selected tab's terminal, if anything.

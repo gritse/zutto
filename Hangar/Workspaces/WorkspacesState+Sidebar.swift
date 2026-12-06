@@ -62,12 +62,12 @@ nonisolated extension WorkspacesState {
     /// What the sidebar tells while Hangar's daemon is not in use, or `nil`: the
     /// app starts sessions itself, and the window has to do with sessions on this
     /// Mac. Whoever uses none is told nothing about them.
-    var agentNotice: AgentNotice? {
-        guard case .app(let trouble) = agent, usesSessionsOnThisMac else {
+    var daemonNotice: DaemonNotice? {
+        guard case .app(let trouble) = daemon, usesSessionsOnThisMac else {
             return nil
         }
 
-        return AgentNotice(trouble: trouble)
+        return DaemonNotice(trouble: trouble)
     }
 
     /// Whether the window has to do with sessions on this Mac: the settings put new

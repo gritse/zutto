@@ -1,12 +1,12 @@
 //
-//  SessionAgentStatus.swift
+//  LaunchAgentStatus.swift
 //  Hangar
 //
 
 import ServiceManagement
 
 /// Where the launch agent that is Hangar's daemon stands with the system.
-nonisolated enum SessionAgentStatus: Equatable, Sendable {
+nonisolated enum LaunchAgentStatus: Equatable, Sendable {
     /// The system does not have it: it was never registered, or was unregistered.
     case notRegistered
 

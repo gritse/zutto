@@ -26,7 +26,7 @@ extension WorkspacesStore {
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: remotes,
             remoteConnections: FakeRemoteConnections(),
-            agent: FakeAgentWatcher(),
+            daemon: FakeDaemonWatcher(),
             searchDelay: nil
         )
 

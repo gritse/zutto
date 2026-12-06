@@ -34,7 +34,7 @@ struct WorkspacesStoreTests {
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: remotes,
             remoteConnections: FakeRemoteConnections(),
-            agent: FakeAgentWatcher(),
+            daemon: FakeDaemonWatcher(),
             searchDelay: nil
         )
     }
@@ -582,7 +582,7 @@ struct WorkspacesStoreTests {
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
-            agent: FakeAgentWatcher(),
+            daemon: FakeDaemonWatcher(),
             searchDelay: .milliseconds(20)
         )
 
@@ -621,7 +621,7 @@ struct WorkspacesStoreTests {
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
-            agent: FakeAgentWatcher(),
+            daemon: FakeDaemonWatcher(),
             searchDelay: nil
         )
 
@@ -703,7 +703,7 @@ struct WorkspacesStoreTests {
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
-            agent: FakeAgentWatcher(),
+            daemon: FakeDaemonWatcher(),
             searchDelay: nil
         )
 
@@ -981,7 +981,7 @@ struct WorkspacesStoreTests {
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
-            agent: FakeAgentWatcher(),
+            daemon: FakeDaemonWatcher(),
             searchDelay: nil
         )
 
@@ -1281,7 +1281,7 @@ struct WorkspacesStoreTests {
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
-            agent: FakeAgentWatcher(),
+            daemon: FakeDaemonWatcher(),
             searchDelay: nil
         )
 
@@ -1359,7 +1359,7 @@ struct WorkspacesStoreTests {
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
-            agent: FakeAgentWatcher(),
+            daemon: FakeDaemonWatcher(),
             searchDelay: nil
         )
 
@@ -1418,7 +1418,7 @@ struct WorkspacesStoreTests {
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
-            agent: FakeAgentWatcher(),
+            daemon: FakeDaemonWatcher(),
             searchDelay: nil
         )
 
@@ -1479,7 +1479,7 @@ struct WorkspacesStoreTests {
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
-            agent: FakeAgentWatcher(),
+            daemon: FakeDaemonWatcher(),
             searchDelay: nil
         )
 

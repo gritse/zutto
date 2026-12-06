@@ -1,5 +1,5 @@
 //
-//  AgentWatching.swift
+//  DaemonWatching.swift
 //  Hangar
 //
 
@@ -7,9 +7,9 @@
 /// window to tell the person when it is not the daemon. The live one is what has the
 /// sessions started (`DaemonSessionStarter`); a test and the app that hosts the tests
 /// are handed a fake.
-protocol AgentWatching: AnyObject {
+protocol DaemonWatching: AnyObject {
     /// Called when the standing changed.
-    var onStanding: (AgentStanding) -> Void { get set }
+    var onStanding: (DaemonStanding) -> Void { get set }
 
     /// Looks where the agent stands now, and says so through `onStanding`. It
     /// returns at once. It never registers the agent: that happens when a session

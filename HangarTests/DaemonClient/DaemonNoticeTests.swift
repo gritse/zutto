@@ -1,5 +1,5 @@
 //
-//  AgentNoticeTests.swift
+//  DaemonNoticeTests.swift
 //  HangarTests
 //
 
@@ -10,31 +10,31 @@ import Testing
 /// keeps it, the handler that looks and reports, what the notice says, and that the
 /// app that hosts the tests asks the system nothing.
 @MainActor
-struct AgentNoticeTests {
+struct DaemonNoticeTests {
     // MARK: The reducer
 
     @Test(arguments: [
-        AgentStanding.unknown, .daemon, .app(.needsApproval), .app(.noAnswer), .app(.otherCopy), .app(.failed(reason: "no")),
+        DaemonStanding.unknown, .daemon, .app(.needsApproval), .app(.noAnswer), .app(.otherCopy), .app(.failed(reason: "no")),
     ])
-    func standingThatWasFoundOutReplacesTheOneBefore(found: AgentStanding) {
-        var standing = AgentStanding.app(.noAnswer)
+    func standingThatWasFoundOutReplacesTheOneBefore(found: DaemonStanding) {
+        var standing = DaemonStanding.app(.noAnswer)
 
-        #expect(agentReduce(standing: &standing, action: .standingChanged(found)).isEmpty)
+        #expect(daemonReduce(standing: &standing, action: .standingChanged(found)).isEmpty)
         #expect(standing == found)
     }
 
     @Test func askingForTheSettingsOpensThemAndLeavesTheStanding() {
-        var standing = AgentStanding.app(.needsApproval)
+        var standing = DaemonStanding.app(.needsApproval)
 
-        #expect(agentReduce(standing: &standing, action: .settingsRequested) == [.openSettings])
+        #expect(daemonReduce(standing: &standing, action: .settingsRequested) == [.openSettings])
         #expect(standing == .app(.needsApproval))
     }
 
     // MARK: The handler
 
     @Test func handlerLooksAndOpensTheSettingsThroughTheWatcher() {
-        let watcher = FakeAgentWatcher()
-        let handler = AgentHandler(watcher: watcher)
+        let watcher = FakeDaemonWatcher()
+        let handler = DaemonHandler(watcher: watcher)
 
         handler.execute(.check)
         handler.execute(.openSettings)
@@ -44,9 +44,9 @@ struct AgentNoticeTests {
     }
 
     @Test func handlerReportsWhatTheWatcherFindsAsActions() {
-        let watcher = FakeAgentWatcher()
-        let handler = AgentHandler(watcher: watcher)
-        var actions: [AgentAction] = []
+        let watcher = FakeDaemonWatcher()
+        let handler = DaemonHandler(watcher: watcher)
+        var actions: [DaemonAction] = []
 
         handler.onAction = { actions.append($0) }
         watcher.standing = .app(.needsApproval)
@@ -61,21 +61,21 @@ struct AgentNoticeTests {
     // MARK: The notice
 
     @Test func onlyBackgroundActivityThatIsOffIsAboutThePersonsApproval() {
-        #expect(AgentNotice(trouble: .needsApproval).isAboutApproval)
-        #expect(!AgentNotice(trouble: .noAnswer).isAboutApproval)
-        #expect(!AgentNotice(trouble: .otherCopy).isAboutApproval)
-        #expect(!AgentNotice(trouble: .failed(reason: "no")).isAboutApproval)
+        #expect(DaemonNotice(trouble: .needsApproval).isAboutApproval)
+        #expect(!DaemonNotice(trouble: .noAnswer).isAboutApproval)
+        #expect(!DaemonNotice(trouble: .otherCopy).isAboutApproval)
+        #expect(!DaemonNotice(trouble: .failed(reason: "no")).isAboutApproval)
     }
 
     @Test func noticeSaysWhatIsTheMatterAndWhatItMeansForNewSessions() {
-        #expect(AgentNotice(trouble: .needsApproval).message.contains("Background activity is off for Hangar."))
-        #expect(AgentNotice(trouble: .needsApproval).message.contains("Login Items & Extensions"))
-        #expect(AgentNotice(trouble: .noAnswer).message.contains("(it does not answer)"))
-        #expect(AgentNotice(trouble: .otherCopy).message.contains("(another copy of Hangar has it)"))
-        #expect(AgentNotice(trouble: .failed(reason: "The signature is not valid.")).message.contains("The signature is not valid."))
+        #expect(DaemonNotice(trouble: .needsApproval).message.contains("Background activity is off for Hangar."))
+        #expect(DaemonNotice(trouble: .needsApproval).message.contains("Login Items & Extensions"))
+        #expect(DaemonNotice(trouble: .noAnswer).message.contains("(it does not answer)"))
+        #expect(DaemonNotice(trouble: .otherCopy).message.contains("(another copy of Hangar has it)"))
+        #expect(DaemonNotice(trouble: .failed(reason: "The signature is not valid.")).message.contains("The signature is not valid."))
 
-        for trouble in [AgentTrouble.noAnswer, .otherCopy, .failed(reason: "no")] {
-            #expect(AgentNotice(trouble: trouble).message.hasSuffix("Force Quit ends them."))
+        for trouble in [DaemonTrouble.noAnswer, .otherCopy, .failed(reason: "no")] {
+            #expect(DaemonNotice(trouble: trouble).message.hasSuffix("Force Quit ends them."))
         }
     }
 
@@ -89,6 +89,6 @@ struct AgentNoticeTests {
         #expect(made.local is FakeSessionLauncher)
         #expect(made.launcher is FakeRemoteSessionLauncher)
         #expect(made.connections is FakeRemoteConnections)
-        #expect(made.agent is FakeAgentWatcher)
+        #expect(made.daemon is FakeDaemonWatcher)
     }
 }

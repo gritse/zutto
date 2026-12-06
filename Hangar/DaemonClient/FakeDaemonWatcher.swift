@@ -1,11 +1,11 @@
 //
-//  FakeAgentWatcher.swift
+//  FakeDaemonWatcher.swift
 //  Hangar
 //
 
 /// Stands in for what watches the daemon, in tests and in the app while it hosts the
 /// unit tests: it looks at nothing, and records what it was asked.
-final class FakeAgentWatcher: AgentWatching {
+final class FakeDaemonWatcher: DaemonWatching {
     enum Call: Equatable {
         case check
         case openSettings
@@ -13,10 +13,10 @@ final class FakeAgentWatcher: AgentWatching {
 
     private(set) var calls: [Call] = []
 
-    var onStanding: (AgentStanding) -> Void = { _ in }
+    var onStanding: (DaemonStanding) -> Void = { _ in }
 
     /// What a check finds, if anything: it is said at once.
-    var standing: AgentStanding?
+    var standing: DaemonStanding?
 
     func check() {
         calls.append(.check)

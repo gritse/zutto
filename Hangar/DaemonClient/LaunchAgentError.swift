@@ -1,5 +1,5 @@
 //
-//  SessionAgentError.swift
+//  LaunchAgentError.swift
 //  Hangar
 //
 
@@ -7,7 +7,7 @@ import Foundation
 import ServiceManagement
 
 /// Why the launch agent could not be registered, unregistered or started again.
-nonisolated enum SessionAgentError: Error, Equatable {
+nonisolated enum LaunchAgentError: Error, Equatable {
     /// The system has it registered already.
     case alreadyRegistered
 

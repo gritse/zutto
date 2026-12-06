@@ -1,19 +1,19 @@
 //
-//  AgentHandler.swift
+//  DaemonHandler.swift
 //  Hangar
 //
 
 /// Carries out what knowing where the daemon stands asks for, and reports what is
 /// found out as actions.
-final class AgentHandler {
+final class DaemonHandler {
     /// Receives what was found out, as the action that tells the window.
-    var onAction: (AgentAction) -> Void = { _ in }
+    var onAction: (DaemonAction) -> Void = { _ in }
 
-    private let watcher: any AgentWatching
+    private let watcher: any DaemonWatching
 
     /// - Parameter watcher: What looks where the agent stands, and says when that
     ///   changed.
-    init(watcher: any AgentWatching) {
+    init(watcher: any DaemonWatching) {
         self.watcher = watcher
 
         watcher.onStanding = { [weak self] standing in
@@ -21,7 +21,7 @@ final class AgentHandler {
         }
     }
 
-    func execute(_ effect: AgentEffect) {
+    func execute(_ effect: DaemonEffect) {
         switch effect {
         case .check:
             watcher.check()

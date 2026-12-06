@@ -70,15 +70,15 @@ enum BackgroundProgram {
     /// Asks the system about this build's launch agent, or takes the agent away
     /// from it, and prints what came of it.
     private static func agent(_ command: ProgramMode.AgentCommand) async -> Int32 {
-        let label = SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier).agentLabel
-        let agent = SystemSessionAgent(label: label)
+        let label = SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier).launchAgentLabel
+        let agent = SystemLaunchAgent(label: label)
 
         switch command {
         case .status:
             break
 
         case .unregister:
-            do throws(SessionAgentError) {
+            do throws(LaunchAgentError) {
                 try await agent.unregister()
             } catch {
                 SessionProcess.say("Hangar agent: \(label) could not be unregistered: \(error.message)\n")

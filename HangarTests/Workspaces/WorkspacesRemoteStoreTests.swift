@@ -39,7 +39,7 @@ struct WorkspacesRemoteStoreTests {
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: remotes,
             remoteConnections: connections,
-            agent: FakeAgentWatcher(),
+            daemon: FakeDaemonWatcher(),
             searchDelay: nil
         )
 

@@ -18,7 +18,7 @@ extension DaemonSessionStarter {
         case daemon
 
         /// The daemon cannot be used, for this reason: the app starts sessions.
-        case ourselves(AgentTrouble)
+        case ourselves(DaemonTrouble)
 
         /// The agent is not registered, and whoever asked may not register it.
         case notRegistered
@@ -62,7 +62,7 @@ extension DaemonSessionStarter {
         return await pass.value
     }
 
-    private static func standing(for verdict: Verdict) -> AgentStanding {
+    private static func standing(for verdict: Verdict) -> DaemonStanding {
         switch verdict {
         case .daemon: .daemon
         case .ourselves(let trouble): .app(trouble)
@@ -120,7 +120,7 @@ extension DaemonSessionStarter {
                 tried.insert(.registerAgain)
                 logger.notice("The daemon is another copy of Hangar's, and this copy's agent is registered in its place")
 
-                do throws(SessionAgentError) {
+                do throws(LaunchAgentError) {
                     try await self.agent.unregister()
                 } catch {
                     logger.error("The agent could not be unregistered: \(error.message, privacy: .public)")
@@ -139,7 +139,7 @@ extension DaemonSessionStarter {
                 tried.insert(.kickstart)
                 logger.notice("The daemon does not answer, and the system is asked to start it again")
 
-                do throws(SessionAgentError) {
+                do throws(LaunchAgentError) {
                     try await self.agent.kickstart()
                 } catch {
                     logger.error("The daemon could not be started again: \(error.message, privacy: .public)")
@@ -175,7 +175,7 @@ extension DaemonSessionStarter {
     /// - Returns: Where the agent stands when the system refused it, or `nil` when
     ///   the system's status now says so.
     private func register() -> DaemonRoute.Agent? {
-        do throws(SessionAgentError) {
+        do throws(LaunchAgentError) {
             try agent.register()
 
             logger.notice("The agent was registered: the daemon starts the sessions from here on")

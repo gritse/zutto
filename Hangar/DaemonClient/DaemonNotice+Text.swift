@@ -1,5 +1,5 @@
 //
-//  AgentNotice+Text.swift
+//  DaemonNotice+Text.swift
 //  Hangar
 //
 
@@ -7,7 +7,7 @@ import Foundation
 
 // What the person is told while the daemon is not in use, in words.
 
-extension AgentNotice {
+extension DaemonNotice {
     /// What the warning's button is called, and says to whoever points at it.
     static let title = String(localized: "Sessions do not run in the background")
 

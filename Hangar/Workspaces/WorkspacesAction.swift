@@ -50,7 +50,7 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// Something happened to what the window knows of Hangar's daemon: it was found
     /// out who starts the sessions on this Mac, or the person asked for the
     /// settings that decide it.
-    case agent(AgentAction)
+    case daemon(DaemonAction)
 
     // MARK: Workspaces
 
