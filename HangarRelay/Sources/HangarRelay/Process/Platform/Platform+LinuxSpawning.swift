@@ -91,7 +91,7 @@ nonisolated extension Platform {
         var pid: pid_t = 0
         let code = posix_spawn(&pid, executable, &actions, &attributes, words, environ)
 
-        return code == 0 ? .success(pid) : .failure(code)
+        return code == 0 ? .success(pid, answersForItself: false) : .failure(code)
     }
 
     /// The descriptors this process holds beside the standard three, as the system

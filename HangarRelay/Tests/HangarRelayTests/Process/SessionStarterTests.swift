@@ -70,12 +70,31 @@ struct SessionStarterTests {
     @Test func sessionThatListensIsPrintedAsItsProcessAndNothingElse() {
         let started = SessionStarter.Outcome.started(4321)
 
-        #expect(started == SessionStarter.Outcome(status: SessionExitStatus.done, pid: 4321, message: ""))
+        #expect(started == SessionStarter.Outcome(status: SessionExitStatus.done, pid: 4321, message: "", answersForItself: false))
+        #expect(SessionStarter.Outcome.started(4321, answersForItself: true).answersForItself)
         #expect(started.output == "4321\n")
         #expect(started.errors(saidBy: "hangar-session").isEmpty)
     }
 
     // MARK: Answering for itself
+
+    /// A program that cannot be started is said so, with the status for what the
+    /// system refused, whichever way it was to be started: asked to answer for
+    /// itself, it is tried a second time without, and fails the same way. Only
+    /// where a test's own process can start a session: on Linux starting one marks
+    /// every descriptor of the process that starts it.
+    @Test(.enabled(if: Platform.makesSessionsAnswerForThemselves), arguments: [true, false])
+    func programThatIsNotThereIsNotStartedEitherWay(answersForItself: Bool) async throws {
+        try await SessionSandbox.run { sandbox in
+            let missing = SessionProgram(executable: "/nonexistent/Hangar", words: ["session"], name: "Hangar session", answersForItself: answersForItself)
+            let outcome = await SessionStarter.start(socket: sandbox.newSocket(), program: missing)
+
+            #expect(outcome.status == SessionExitStatus.systemFailure)
+            #expect(outcome.pid == nil)
+            #expect(!outcome.answersForItself)
+            #expect(outcome.message.hasPrefix("the session could not be started: "))
+        }
+    }
 
     /// Has a session that this test's own process started ended afterwards, and its
     /// end asked about. It is this process's child, unlike a session that
@@ -107,6 +126,9 @@ struct SessionStarterTests {
 
             endAfterwards(usualPid, in: sandbox)
 
+            // What starting it says is what the system then says of it.
+            #expect(own.answersForItself)
+            #expect(!usual.answersForItself)
             #expect(SystemByHand.responsible(of: ownPid) == ownPid)
             #expect(SystemByHand.responsible(of: usualPid) == SystemByHand.responsible(of: getpid()))
             #expect(SystemByHand.responsible(of: usualPid) != usualPid)

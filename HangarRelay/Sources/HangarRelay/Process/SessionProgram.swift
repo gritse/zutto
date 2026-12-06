@@ -45,7 +45,7 @@ public nonisolated struct SessionProgram: Equatable, Sendable {
     }
 
     /// What the tool calls itself.
-    public static let toolName = "hangar-session"
+    static let toolName = "hangar-session"
 
     /// The tool, `hangar-session`, at a path: asked with the command alone, and
     /// started as it always was.

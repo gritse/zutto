@@ -54,7 +54,7 @@ public nonisolated enum SessionExitStatus {
 
     /// The system refused something: a pipe, a process, a connection to something
     /// that is there, a signal.
-    static let systemFailure = EX_OSERR
+    public static let systemFailure = EX_OSERR
 
     /// `start`: a session listens on that socket already, and is left as it is.
     /// Whoever asked can connect to it.

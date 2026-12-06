@@ -23,8 +23,32 @@ nonisolated extension Platform {
     ///   - answeringForItself: Whether the program is started as the process that
     ///     answers for itself to the system's privacy
     ///     (`Platform+DarwinResponsibility.swift`). Where the system cannot be
-    ///     asked for that, the program is started all the same, without it.
+    ///     asked for that, or refuses to start a program that way, the program is
+    ///     started all the same, without it, and what comes back says so.
     static func spawnSession(
+        _ executable: String,
+        arguments: [String],
+        keeping ready: Int32,
+        signalsAtDefault: [Int32],
+        answeringForItself: Bool
+    ) -> SessionStarter.Spawned {
+        guard answeringForItself else {
+            return spawn(executable, arguments: arguments, keeping: ready, signalsAtDefault: signalsAtDefault, answeringForItself: false)
+        }
+
+        let own = spawn(executable, arguments: arguments, keeping: ready, signalsAtDefault: signalsAtDefault, answeringForItself: true)
+
+        guard case .failure = own else {
+            return own
+        }
+
+        // The call for it is private to the system, which may refuse a start that
+        // asks for it. A program that is not there fails this way a second time.
+        return spawn(executable, arguments: arguments, keeping: ready, signalsAtDefault: signalsAtDefault, answeringForItself: false)
+    }
+
+    /// Starts the program once.
+    private static func spawn(
         _ executable: String,
         arguments: [String],
         keeping ready: Int32,
@@ -64,9 +88,7 @@ nonisolated extension Platform {
         posix_spawnattr_setsigmask(&attributes, &blocked)
         posix_spawnattr_setsigdefault(&attributes, &atDefault)
 
-        if answeringForItself {
-            makeAnswerForItself(&attributes)
-        }
+        let answersForItself = answeringForItself && makeAnswerForItself(&attributes)
 
         let words: [UnsafeMutablePointer<CChar>?] = arguments.map { strdup($0) } + [nil]
 
@@ -79,7 +101,7 @@ nonisolated extension Platform {
         var pid: pid_t = 0
         let code = posix_spawn(&pid, executable, &actions, &attributes, words, environ)
 
-        return code == 0 ? .success(pid) : .failure(code)
+        return code == 0 ? .success(pid, answersForItself: answersForItself) : .failure(code)
     }
 }
 
