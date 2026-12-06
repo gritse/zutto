@@ -28,7 +28,7 @@ is Hangar's own program, started as `Hangar daemon`, and so is each session,
 |---|---|
 | You quit Hangar, or it crashes | run on, and the next launch finds them |
 | You force quit Hangar (⌘⌥Esc) | run on |
-| Hangar is updated | run on, with the program they were started from; new tabs get the new one |
+| Hangar is updated | run on, with the program they were started from and with Hangar's permissions; new tabs get the new one |
 | You turn Hangar off under Background App Activity | the ones that run stay; see below for new ones |
 | You restart the Mac | end. The tabs come back with new shells, and Claude Code is resumed |
 | You close a tab | that tab's session ends, as before |
