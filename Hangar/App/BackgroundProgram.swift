@@ -40,6 +40,9 @@ enum BackgroundProgram {
         case .daemon(let socket):
             return await daemon(socket: socket)
 
+        case .agent(let command):
+            return await agent(command)
+
         case .usage:
             SessionProcess.say(ProgramMode.usageText)
 
@@ -62,5 +65,38 @@ enum BackgroundProgram {
         let path = socket ?? DaemonSocket.path(of: SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier))
 
         return await SessionDaemon.run(socket: path, program: program, build: build, log: log)
+    }
+
+    /// Asks the system about this build's launch agent, or takes the agent away
+    /// from it, and prints what came of it.
+    private static func agent(_ command: ProgramMode.AgentCommand) async -> Int32 {
+        guard let label = SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier).agentLabel else {
+            return EX_SOFTWARE
+        }
+
+        let agent = SystemSessionAgent(label: label)
+
+        switch command {
+        case .status:
+            break
+
+        case .unregister:
+            do throws(SessionAgentError) {
+                try await agent.unregister()
+            } catch {
+                SessionProcess.say("Hangar agent: \(label) could not be unregistered: \(error.message)\n")
+
+                return EX_UNAVAILABLE
+            }
+        }
+
+        answer("\(label): \(agent.status.words)\n")
+
+        return EXIT_SUCCESS
+    }
+
+    /// Says what whoever started the program asked for, on standard output.
+    private static func answer(_ text: String) {
+        try? FileHandle.standardOutput.write(contentsOf: Data(text.utf8))
     }
 }

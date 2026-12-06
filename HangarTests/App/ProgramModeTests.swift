@@ -55,6 +55,11 @@ struct ProgramModeTests {
         #expect(ProgramMode(arguments: [Self.program, "daemon", "--socket", "/t/hangar-tests/d"]) == .daemon(socket: "/t/hangar-tests/d"))
     }
 
+    @Test func agentWordAsksAboutTheLaunchAgent() {
+        #expect(ProgramMode(arguments: [Self.program, "agent", "status"]) == .agent(.status))
+        #expect(ProgramMode(arguments: [Self.program, "agent", "unregister"]) == .agent(.unregister))
+    }
+
     /// A mode's word with something after it that cannot be read is never the app:
     /// a mistake on a command line must not open a window.
     @Test(arguments: [
@@ -64,8 +69,13 @@ struct ProgramModeTests {
         ["daemon", "/t/d"],
         ["daemon", "--help"],
         ["daemon", "start"],
+        ["agent"],
+        // The app registers the agent itself, when a session is first asked for.
+        ["agent", "register"],
+        ["agent", "status", "now"],
+        ["agent", "Status"],
     ])
-    func daemonWordWithWhatCannotBeReadOnlySaysHowItIsStarted(words: [String]) {
+    func modesWordWithWhatCannotBeReadOnlySaysHowItIsStarted(words: [String]) {
         #expect(ProgramMode(arguments: [Self.program] + words) == .usage)
     }
 }

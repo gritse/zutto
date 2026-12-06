@@ -14,7 +14,9 @@
 /// | `Hangar session start\|serve\|connect\|end <session>` | A session's program, as `hangar-session` is on Linux |
 /// | `Hangar daemon` | The daemon of this build, which starts the sessions (`SessionDaemon`) |
 /// | `Hangar daemon --socket <absolute path>` | A daemon on a socket of its own, for tests and by hand |
-/// | `daemon` with anything else | Nothing: it says how it is started |
+/// | `Hangar agent status` | Prints where this build's launch agent stands with the system |
+/// | `Hangar agent unregister` | Takes this build's launch agent away from the system |
+/// | `daemon` or `agent` with anything else | Nothing: it says how it is started |
 ///
 /// A session has to be this program and no helper beside it: what macOS grants
 /// Hangar, it grants by the program that answers for a process, and a helper is
@@ -34,15 +36,33 @@ nonisolated enum ProgramMode: Equatable, Sendable {
     ///   build (`DaemonSocket`).
     case daemon(socket: String?)
 
+    /// Something about the launch agent that is this build's daemon, asked for
+    /// on a command line: the app itself registers the agent and never
+    /// unregisters it.
+    case agent(AgentCommand)
+
     /// A mode's word with something after it that cannot be read: the program
     /// says how it is started, and does nothing.
     case usage
+
+    /// What `agent` is asked.
+    enum AgentCommand: String, Equatable, Sendable {
+        /// Print where the agent stands with the system.
+        case status
+
+        /// Take the agent away from the system, which ends the daemon. The
+        /// sessions it started run on.
+        case unregister
+    }
 
     /// The word that asks for a session's program.
     static let sessionWord = "session"
 
     /// The word that asks for the daemon.
     static let daemonWord = "daemon"
+
+    /// The word that asks about the launch agent.
+    static let agentWord = "agent"
 
     /// The option that names the socket a daemon listens on.
     static let socketOption = "--socket"
@@ -51,6 +71,7 @@ nonisolated enum ProgramMode: Equatable, Sendable {
     /// read. A session's program has a usage of its own (`SessionCommand`).
     static let usageText = """
         usage: Hangar daemon [--socket <absolute path>]
+               Hangar agent status|unregister
                Hangar session start|serve|connect|end <session>
 
         """
@@ -73,6 +94,9 @@ nonisolated enum ProgramMode: Equatable, Sendable {
         case Self.daemonWord:
             self = Self.daemon(options: options)
 
+        case Self.agentWord:
+            self = Self.agent(options: options)
+
         default:
             return nil
         }
@@ -89,5 +113,14 @@ nonisolated enum ProgramMode: Equatable, Sendable {
         }
 
         return .daemon(socket: options[1])
+    }
+
+    /// What `agent` with these words after it means.
+    private static func agent(options: [String]) -> ProgramMode {
+        guard options.count == 1, let command = AgentCommand(rawValue: options[0]) else {
+            return .usage
+        }
+
+        return .agent(command)
     }
 }

@@ -36,6 +36,14 @@
       ],
     },
     { "path": "HangarRelay" },
+    {
+      "kind": "group",
+      "path": "LaunchAgents",
+      "children": [
+        { "path": "com.secfolder.Hangar.daemon.plist", "target-membership": [ { "build-phase": "Hangar/copy/Embed Launch Agent" } ] },
+        { "path": "com.secfolder.Hangar.debug.daemon.plist", "target-membership": [ { "build-phase": "Hangar/copy/Embed Launch Agent" } ] },
+      ],
+    },
     { "kind": "folder", "path": "HangarSession", "target-membership": [ "hangar-session" ] },
     { "kind": "folder", "path": "HangarTests", "target-membership": [ "HangarTests" ] },
     {
@@ -66,6 +74,12 @@
           "name": "Embed Session Program",
           "bundle-base-path": "executables-directory",
         },
+        {
+          "kind": "copy",
+          "name": "Embed Launch Agent",
+          "bundle-base-path": "contents-directory",
+          "relative-path": "Library/LaunchAgents",
+        },
       ],
       "package-product-members": [
         {
@@ -89,6 +103,8 @@
         "ENABLE_HARDENED_RUNTIME[config=Release]": "YES",
         "ENABLE_PREVIEWS": "YES",
         "ENABLE_RESOURCE_ACCESS_AUDIO_INPUT": "YES",
+        "EXCLUDED_SOURCE_FILE_NAMES[config=Debug]": "com.secfolder.Hangar.daemon.plist",
+        "EXCLUDED_SOURCE_FILE_NAMES[config=Release]": "com.secfolder.Hangar.debug.daemon.plist",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "Hangar/Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName": "Hangar",
