@@ -31,17 +31,32 @@ final class TerminalSessions: TerminalSessionManaging {
     /// Starts the session of a tab on another machine, and finds it again.
     private let remote: any RemoteSessionLaunching
 
+    /// Has the system ask whether Hangar may reach the local network, the first
+    /// time a session is started: a program in a session, and `ssh` to a machine
+    /// there, reach it with Hangar's permission.
+    private let localNetwork: any LocalNetworkAsking
+
     /// - Parameters:
     ///   - launcher: What starts the session of a tab on the relay on this Mac.
     ///   - remote: What starts the session of a tab on another machine. Whoever
     ///     makes this says what: nothing here starts a session by default, on
     ///     this Mac or on a machine.
+    ///   - localNetwork: What has the system ask about the local network.
     init(
         launcher: any SessionLaunching,
-        remote: any RemoteSessionLaunching
+        remote: any RemoteSessionLaunching,
+        localNetwork: any LocalNetworkAsking
     ) {
         self.launcher = launcher
         self.remote = remote
+        self.localNetwork = localNetwork
+    }
+
+    /// Whether a tab's shell runs in a session, and not in the tab's own view: a
+    /// tab on the relay, and every tab on another machine, which has nothing else
+    /// to run in.
+    nonisolated static func runsInASession(_ shell: TabShellKind, on place: SessionPlace) -> Bool {
+        shell == .relayed || place != .thisMac
     }
 
     func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?, on place: SessionPlace) {
@@ -49,8 +64,7 @@ final class TerminalSessions: TerminalSessionManaging {
             return
         }
 
-        // A tab on another machine has nothing else to run in than a session there.
-        guard shell == .relayed || place != .thisMac else {
+        guard Self.runsInASession(shell, on: place) else {
             let session = TerminalSession(tab: tab, config: config)
 
             keep(session, for: tab)
@@ -58,6 +72,9 @@ final class TerminalSessions: TerminalSessionManaging {
 
             return
         }
+
+        // Before the first session ever: the person is asked once, by the system.
+        localNetwork.askOnce()
 
         // Nothing on screen tells a tab on the relay from another, so the log does.
         let name = String(describing: tab)

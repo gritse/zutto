@@ -28,7 +28,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.termination = termination
 
         store = WorkspacesStore(
-            sessions: TerminalSessions(launcher: remote.local, remote: remote.launcher),
+            sessions: TerminalSessions(
+                launcher: remote.local,
+                remote: remote.launcher,
+                localNetwork: AppDelegate.makeLocalNetworkPrompt()
+            ),
             configLoader: FileConfigLoader(
                 directory: locations.configDirectory,
                 bundledThemes: Bundle.main.url(forResource: "GhosttyThemes", withExtension: "bundle")
@@ -101,6 +105,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             build: program.flatMap { ProgramBuild(executable: $0.executable) },
             executable: program?.executable
         )
+    }
+
+    /// What has the system ask about the local network when a session is first
+    /// started. A launch that hosts the unit tests must raise no question of the
+    /// system's.
+    static func makeLocalNetworkPrompt() -> any LocalNetworkAsking {
+        ProcessInfo.processInfo.isRunningTests ? FakeLocalNetworkPrompt() : BonjourLocalNetworkPrompt()
     }
 
     /// Where the layout is kept between launches. Unit tests launch this app as their
