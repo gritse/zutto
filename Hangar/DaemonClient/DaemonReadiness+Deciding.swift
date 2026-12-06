@@ -11,17 +11,21 @@ import os
 
 extension DaemonReadiness {
     /// Carries out what the route names, one step after the other.
-    func decide(isForASession: Bool) async {
+    ///
+    /// - Parameter hasWaited: Whether the daemon was given its time to answer a
+    ///   moment ago, by a look this followed at once.
+    /// - Returns: Whether the daemon was given its time to answer.
+    func decide(isForASession: Bool, hasWaited: Bool) async -> Bool {
         if isForASession, isRefusalStale {
             refusal = nil
             isRefusalStale = false
         }
 
-        var situation = DaemonRoute.Situation(registration: .notRegistered, isForASession: isForASession)
+        var situation = DaemonRoute.Situation(registration: .notRegistered, hasWaited: hasWaited, isForASession: isForASession)
         var waitsForTheDaemon = false
 
         while true {
-            situation.registration = refusal ?? registration()
+            situation.registration = DaemonRoute.Registration(status: agent.status, refusal: refusal)
             situation.answer = situation.registration == .enabled ? await answer(waiting: waitsForTheDaemon) : .none
             situation.hasWaited = situation.hasWaited || waitsForTheDaemon
             situation.tried = tried
@@ -31,19 +35,19 @@ extension DaemonReadiness {
             case .useDaemon:
                 say(.daemon)
 
-                return
+                return situation.hasWaited
 
             case .startOurselves(let trouble):
                 logger.error("The daemon is not used, and the app starts sessions itself: \(String(describing: trouble), privacy: .public)")
 
                 say(.app(trouble))
 
-                return
+                return situation.hasWaited
 
             case .leaveItForNow:
                 say(.unknown)
 
-                return
+                return situation.hasWaited
 
             case .wait:
                 break
@@ -100,15 +104,6 @@ extension DaemonReadiness {
         }
 
         return ContinuousClock.now - restartAskedAt < times.restartHold
-    }
-
-    /// Where the agent stands with the system, read now.
-    private func registration() -> DaemonRoute.Registration {
-        switch agent.status {
-        case .enabled: .enabled
-        case .requiresApproval: .needsApproval
-        case .notRegistered: .notRegistered
-        }
     }
 
     /// Registers the agent.

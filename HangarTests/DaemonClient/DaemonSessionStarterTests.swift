@@ -64,7 +64,9 @@ struct DaemonSessionStarterTests {
             daemon: daemon,
             build: Self.build,
             executable: Self.program,
-            times: DaemonReadiness.Times(settle: settle, pause: .milliseconds(5), restartHold: restartHold)
+            times: DaemonReadiness.Times(settle: settle, pause: .milliseconds(5), restartHold: restartHold),
+            // The programs of these tests are no files: their paths are compared.
+            isSameProgram: ==
         )
 
         readiness.onStanding = { [said] in
@@ -212,6 +214,41 @@ struct DaemonSessionStarterTests {
         #expect(agent.calls == [.register, .register])
         #expect(ourselves.started == ["/t/a", "/t/b", "/t/c"])
         #expect(said.standings == [.app(.failed(reason: "The signature is not valid."))])
+    }
+
+    /// A refusal that was kept does not outlive the person's fix: once the system
+    /// says that it has the agent, that is what holds, also for a mere look.
+    @Test func refusalIsOverruledOnceTheSystemSaysThatItHasTheAgent() async throws {
+        let made = make()
+
+        agent.registerError = .failed(reason: "The signature is not valid.")
+
+        try await made.starter.start(socket: "/t/a")
+
+        agent.status = .enabled
+        daemon.hellos = [.success(Self.same)]
+        made.readiness.check()
+
+        await waitUntil(timeout: .seconds(60)) { said.standings.count == 2 }
+
+        #expect(said.standings == [.app(.failed(reason: "The signature is not valid.")), .daemon])
+        #expect(agent.calls == [.register])
+    }
+
+    @Test func refusalGivesWayToBackgroundActivityThatIsTurnedOff() async throws {
+        let made = make()
+
+        agent.registerError = .failed(reason: "The signature is not valid.")
+
+        try await made.starter.start(socket: "/t/a")
+
+        agent.status = .requiresApproval
+        made.readiness.check()
+
+        await waitUntil(timeout: .seconds(60)) { said.standings.count == 2 }
+
+        #expect(said.standings == [.app(.failed(reason: "The signature is not valid.")), .app(.needsApproval)])
+        #expect(agent.calls == [.register])
     }
 
     /// The system says the agent is registered already: its status then says where
@@ -398,26 +435,51 @@ struct DaemonSessionStarterTests {
     }
 
     /// A daemon that cannot start its program at all, as one whose app was moved
-    /// from under it, or that does not know what it is asked, leaves the session
-    /// to the app, and is looked into again by the next one.
+    /// from under it, or that does not know what it is asked, is looked into again
+    /// for that very session: it turns out to be another copy's, is replaced, and
+    /// the new one starts the session.
     @Test(arguments: [SessionExitStatus.systemFailure, SessionExitStatus.usage])
-    func sessionTheDaemonCouldNotEvenTryIsStartedByTheApp(status: Int32) async throws {
-        let made = make()
+    func daemonThatCouldNotEvenTryIsLookedIntoAgainAndReplacedForThatSession(status: Int32) async throws {
+        let made = make(settle: Self.short)
 
         agent.status = .enabled
         daemon.hellos = [.success(Self.same)]
         daemon.startResults = [.failure(.refused(status: status, message: "the session could not be started: No such file or directory"))]
 
+        // What it says of itself once it is asked again: its program is elsewhere.
+        daemon.whileStarting = { [daemon] _ in
+            if daemon.calls.filter({ $0 == .start(socket: "/t/a") }).count == 1 {
+                daemon.hellos = [.success(Self.leftBehind)]
+            }
+        }
+
+        agent.whenStarted = { [daemon] in
+            daemon.hellos = [.success(Self.same)]
+        }
+
         try await made.starter.start(socket: "/t/a")
 
-        #expect(daemon.calls == [.hello, .start(socket: "/t/a")])
-        #expect(ourselves.started == ["/t/a"])
-        #expect(said.standings == [.daemon, .unknown])
-
-        try await made.starter.start(socket: "/t/b")
-
-        #expect(daemon.calls == [.hello, .start(socket: "/t/a"), .hello, .start(socket: "/t/b")])
+        #expect(agent.calls == [.unregister, .register])
+        #expect(count(.restart) == 1)
+        #expect(starts == [.start(socket: "/t/a"), .start(socket: "/t/a")])
+        #expect(ourselves.started.isEmpty)
         #expect(said.standings == [.daemon, .unknown, .daemon])
+    }
+
+    /// And when it cannot be replaced either, the app starts that session.
+    @Test func daemonThatCouldNotEvenTryTwiceLeavesTheSessionToTheApp() async throws {
+        let made = make()
+        let refusal = DaemonAskError.refused(status: SessionExitStatus.systemFailure, message: "the session could not be started: No such file or directory")
+
+        agent.status = .enabled
+        daemon.hellos = [.success(Self.same)]
+        daemon.startResults = [.failure(refusal), .failure(refusal)]
+
+        try await made.starter.start(socket: "/t/a")
+
+        #expect(starts == [.start(socket: "/t/a"), .start(socket: "/t/a")])
+        #expect(ourselves.started == ["/t/a"])
+        #expect(said.standings == [.daemon, .unknown, .daemon, .unknown])
     }
 
     // MARK: No answer
@@ -521,9 +583,10 @@ struct DaemonSessionStarterTests {
 
     // MARK: A start that fails
 
-    /// The daemon goes while it is asked: that session is started by the app, and
-    /// nothing is called trouble before the next session has looked into it.
-    @Test func daemonThatGoesWhileItIsAskedHasThatSessionStartedByTheApp() async throws {
+    /// The daemon took the connection and did not answer: it may have started the
+    /// session all the same, so nothing more is asked of it for this one, and the
+    /// app starts it. Nothing is called trouble before the next session has looked.
+    @Test func daemonThatDoesNotAnswerAStartHasThatSessionStartedByTheApp() async throws {
         let made = make()
 
         agent.status = .enabled
@@ -542,6 +605,57 @@ struct DaemonSessionStarterTests {
         #expect(daemon.calls == [.hello, .start(socket: "/t/a"), .hello, .start(socket: "/t/b")])
         #expect(ourselves.started == ["/t/a"])
         #expect(said.standings == [.daemon, .unknown, .daemon])
+    }
+
+    /// The daemon died a moment ago, and the app still took it for ready: the
+    /// first session after that finds nobody listening. The system starts a daemon
+    /// again within moments, so it is waited for, and it starts that session: one
+    /// the app started would end with a Force Quit for as long as it lives.
+    @Test func daemonThatDiedIsWaitedForAndStartsTheSessionThatFoundItGone() async throws {
+        let made = make()
+
+        agent.status = .enabled
+        daemon.hellos = [.success(Self.same)]
+        daemon.startResults = [.failure(.notReached(reason: "Connection refused"))]
+
+        try await made.starter.start(socket: "/t/a")
+
+        daemon.startResults = [.failure(.notReached(reason: "Connection refused"))]
+
+        // launchd is at it: the daemon answers again after a moment.
+        daemon.whileStarting = { [daemon] _ in
+            if daemon.calls.filter({ $0 == .start(socket: "/t/b") }).count == 1 {
+                daemon.hellos = [.failure(.notReached(reason: "Connection refused")), .failure(.notReached(reason: "Connection refused")), .success(Self.same)]
+            }
+        }
+
+        try await made.starter.start(socket: "/t/b")
+
+        #expect(agent.calls.isEmpty)
+        #expect(starts == [.start(socket: "/t/a"), .start(socket: "/t/a"), .start(socket: "/t/b"), .start(socket: "/t/b")])
+        #expect(ourselves.started.isEmpty)
+        #expect(said.standings == [.daemon, .unknown, .daemon, .unknown, .daemon])
+    }
+
+    /// A daemon that stays gone through its wait and every remedy leaves the
+    /// session to the app after all.
+    @Test func daemonThatDiedAndStaysGoneLeavesTheSessionToTheApp() async throws {
+        let made = make(settle: Self.short)
+
+        agent.status = .enabled
+        daemon.hellos = [.success(Self.same)]
+        daemon.startResults = [.failure(.notReached(reason: "Connection refused"))]
+
+        daemon.whileStarting = { [daemon] _ in
+            daemon.hellos = []
+        }
+
+        try await made.starter.start(socket: "/t/a")
+
+        #expect(agent.calls == [.kickstart, .unregister, .register])
+        #expect(starts == [.start(socket: "/t/a")])
+        #expect(ourselves.started == ["/t/a"])
+        #expect(said.standings == [.daemon, .unknown, .app(.noAnswer)])
     }
 
     /// The session's program ran and could not listen: it would fail the same way
@@ -658,7 +772,8 @@ struct DaemonSessionStarterTests {
 
     /// The daemon goes under a start while others wait for their turn: those do
     /// not ask a daemon that is known to be gone, each to find that out for
-    /// itself, and are started by the app at once.
+    /// itself. All of them wait for the one look into it, and when the daemon is
+    /// back, it starts every one of them.
     @Test func startsThatWaitedForTheirTurnDoNotAskADaemonThatWentMeanwhile() async throws {
         let made = make()
         let held = Held()
@@ -678,14 +793,67 @@ struct DaemonSessionStarterTests {
 
         let lost = try #require(held.entered.first)
 
-        // The first one's daemon is gone, and the two that waited get their turn.
+        #expect(self.starts.count == 4)
+
+        // The first one's daemon is gone. It is looked into once, for all three
+        // that have no session yet, and then asked again as places come free:
+        // three are still held, so one more is asked for now.
+        held.letGo(lost)
+
+        await waitUntil(timeout: .seconds(60)) { held.entered.count == 5 }
+
+        #expect(count(.hello) == 2)
+        #expect(held.inFlight == 4)
+        #expect(ourselves.started.isEmpty)
+
+        while held.entered.count < 7 || held.inFlight > 0 {
+            held.letAllGo()
+
+            try await Task.sleep(for: .milliseconds(5))
+        }
+
+        for start in starts {
+            try await start.value
+        }
+
+        #expect(self.starts.count == 7)
+        #expect(self.starts.filter { $0 == .start(socket: lost) }.count == 2)
+        #expect(count(.hello) == 2)
+        #expect(ourselves.started.isEmpty)
+        #expect(held.most == 4)
+        #expect(said.standings == [.daemon, .unknown, .daemon])
+    }
+
+    /// And when the daemon stays gone, they are started by the app, after the one
+    /// look into it.
+    @Test func startsThatWaitedForADaemonThatStaysGoneAreStartedByTheApp() async throws {
+        let made = make(settle: Self.short)
+        let held = Held()
+
+        agent.status = .enabled
+        daemon.hellos = [.success(Self.same)]
+        daemon.startResults = [.failure(.notReached(reason: "the daemon is gone"))]
+        daemon.whileStarting = held.hold
+
+        let starts = (1...6).map { number in
+            Task {
+                try await made.starter.start(socket: "/t/\(number)")
+            }
+        }
+
+        await waitUntil(timeout: .seconds(60)) { held.inFlight == DaemonSessionStarter.startsAtOnce }
+
+        let lost = try #require(held.entered.first)
+
+        daemon.hellos = []
         held.letGo(lost)
 
         await waitUntil(timeout: .seconds(60)) { ourselves.started.count == 3 }
 
         #expect(self.starts.count == 4)
-        #expect(ourselves.started.first == lost)
-        #expect(said.standings == [.daemon, .unknown])
+        #expect(agent.calls == [.kickstart, .unregister, .register])
+        #expect(Set(ourselves.started).count == 3)
+        #expect(ourselves.started.contains(lost))
 
         held.letAllGo()
 
@@ -695,7 +863,6 @@ struct DaemonSessionStarterTests {
 
         #expect(self.starts.count == 4)
         #expect(ourselves.started.count == 3)
-        #expect(held.most == 4)
     }
 
     // MARK: Looking, without a session
@@ -740,6 +907,46 @@ struct DaemonSessionStarterTests {
         try await made.starter.start(socket: "/t/a")
 
         #expect(agent.calls == [.kickstart])
+        #expect(said.standings == [.daemon])
+    }
+
+    /// A session that is asked for while a look is under way waits for the look,
+    /// and when that gave the daemon its time to answer, the session does not give
+    /// it the same time again before it has the system start the daemon.
+    @Test func sessionBehindALookThatWaitedDoesNotWaitASecondTime() async throws {
+        let made = make(settle: Self.short)
+
+        agent.status = .enabled
+
+        agent.whenStarted = { [daemon] in
+            daemon.hellos = [.success(Self.same)]
+        }
+
+        // What a session's finding out does when the look before it has waited:
+        // one question, and then the remedy.
+        _ = await made.readiness.decide(isForASession: true, hasWaited: true)
+
+        #expect(daemon.calls == [.hello, .hello])
+        #expect(agent.calls == [.kickstart])
+        #expect(said.standings == [.daemon])
+    }
+
+    @Test func sessionThatIsAskedForDuringALookWaitsForItAndThenActs() async throws {
+        let made = make(settle: Self.short)
+
+        agent.status = .enabled
+
+        agent.whenStarted = { [daemon] in
+            daemon.hellos = [.success(Self.same)]
+        }
+
+        made.readiness.check()
+
+        try await made.starter.start(socket: "/t/a")
+
+        #expect(agent.calls == [.kickstart])
+        #expect(starts == [.start(socket: "/t/a")])
+        #expect(ourselves.started.isEmpty)
         #expect(said.standings == [.daemon])
     }
 

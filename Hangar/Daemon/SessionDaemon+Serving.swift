@@ -70,7 +70,9 @@ extension SessionDaemon {
                 }
             },
             Task {
-                while (try? await Task.sleep(for: socketLook)) != nil {
+                // When exactly it looks does not matter: the system may put the
+                // look together with whatever else wakes the Mac.
+                while (try? await Task.sleep(for: socketLook, tolerance: socketLook / 6)) != nil {
                     happened.yield(.socketLookDue)
                 }
             },

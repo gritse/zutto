@@ -18,20 +18,21 @@ nonisolated enum LaunchAgentError: Error, Equatable {
     /// Anything else, as the system worded it.
     case failed(reason: String)
 
-    /// The domain the system's service management reports its errors in. The SDK
-    /// has no constant for it.
-    static let serviceManagementDomain = "SMAppServiceErrorDomain"
-
     /// What an error of the system's service management means here. A code is
     /// read only in that domain: the same number means something else in another.
+    ///
+    /// With Hangar turned off under Background App Activity, registering an agent
+    /// the system does not have fails with code 1, "Operation not permitted" (seen
+    /// on macOS 27.2): the system's `EPERM`, for which the service management has
+    /// no name of its own. It is the person's refusal as the named code is.
     init(_ error: any Error) {
         let error = error as NSError
 
         switch (error.domain, error.code) {
-        case (Self.serviceManagementDomain, kSMErrorAlreadyRegistered):
+        case (SMAppServiceErrorDomain, kSMErrorAlreadyRegistered):
             self = .alreadyRegistered
 
-        case (Self.serviceManagementDomain, kSMErrorLaunchDeniedByUser):
+        case (SMAppServiceErrorDomain, kSMErrorLaunchDeniedByUser), (SMAppServiceErrorDomain, Int(EPERM)):
             self = .deniedByThePerson
 
         default:

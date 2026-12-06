@@ -13,6 +13,19 @@ nonisolated extension DaemonRoute {
         case enabled
         case needsApproval
         case failed(reason: String)
+
+        /// Where the agent stands, from what the system says of it now and what
+        /// it said when it last refused to register it. What the system says now
+        /// wins whenever it says that it has the agent: the person may have
+        /// mended what it refused for. A refusal counts only for an agent the
+        /// system still does not have, of which its status says no more.
+        init(status: LaunchAgentStatus, refusal: Registration?) {
+            switch status {
+            case .enabled: self = .enabled
+            case .requiresApproval: self = .needsApproval
+            case .notRegistered: self = refusal ?? .notRegistered
+            }
+        }
     }
 
     /// What the daemon answered to `hello`.

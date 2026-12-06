@@ -12,8 +12,9 @@ import HangarRelay
 ///
 /// ```
 /// start ── is the daemon ready? ──► yes ──► ask the daemon ──► session, the daemon's child
-///                │                              │ it is gone, or cannot start its program
-///                └──► no ───────────────────────┴──► Hangar session start, the app's child
+///            ▲   │                              │ it is gone, or cannot start its program:
+///            └───┼──────── once more ───────────┘ looked into again
+///                └──► no ──────────────────────────► Hangar session start, the app's child
 /// ```
 ///
 /// Whether the daemon is ready, and what is done to get it there, is `DaemonReadiness`,
@@ -50,15 +51,55 @@ final class DaemonSessionStarter: SessionStarting {
     }
 
     func start(socket: String) async throws(SessionLaunchError) {
-        guard await readiness.settle() else {
-            try await startOurselves(on: socket)
+        // A daemon that turns out to be gone, or unable to start anything, is
+        // looked into once more for this session: launchd starts one that died
+        // again within moments, and a session the daemon starts lives through a
+        // Force Quit, which one the app starts does not.
+        var mayLookAgain = true
 
-            return
+        while await readiness.settle() {
+            switch await ask(for: socket) {
+            case .success(let pid):
+                logger.notice("A session was started by the daemon on \(socket, privacy: .public), process \(pid)")
+
+                return
+
+            case .failure(let error) where error.leavesTheSessionToTheApp:
+                logger.error("The daemon could not be asked for a session: \(error.message, privacy: .public)")
+                readiness.daemonWentMissing()
+
+                guard mayLookAgain, !error.mayHaveStartedTheSession else {
+                    try await startOurselves(on: socket, afterTheDaemonWasAsked: error.mayHaveStartedTheSession)
+
+                    return
+                }
+
+            case .failure(let error):
+                // The session's program ran and could not listen: it would fail the
+                // same way for the app.
+                throw Self.launchError(for: error)
+
+            case nil:
+                // The daemon went under a start before this one's turn came.
+                guard mayLookAgain else {
+                    try await startOurselves(on: socket)
+
+                    return
+                }
+            }
+
+            mayLookAgain = false
         }
 
-        let asked: Result<pid_t, DaemonAskError>? = await gate.run {
-            // Whoever waited for its turn may find that the daemon went under
-            // the one before it, and asks no more of it.
+        try await startOurselves(on: socket)
+    }
+
+    /// Asks the daemon for the session, when its turn has come.
+    ///
+    /// - Returns: `nil` when the daemon was found gone meanwhile, by a start that
+    ///   had its turn before: it is not asked again by each that waited.
+    private func ask(for socket: String) async -> Result<pid_t, DaemonAskError>? {
+        await gate.run {
             guard readiness.isReady else {
                 return nil
             }
@@ -68,27 +109,6 @@ final class DaemonSessionStarter: SessionStarting {
             } catch {
                 return .failure(error)
             }
-        }
-
-        switch asked {
-        case .success(let pid):
-            logger.notice("A session was started by the daemon on \(socket, privacy: .public), process \(pid)")
-
-        case nil:
-            try await startOurselves(on: socket)
-
-        case .failure(let error) where error.leavesTheSessionToTheApp:
-            // The daemon went, or cannot start its program. This session is
-            // started by the app, and the next one looks for the daemon again.
-            logger.error("The daemon could not be asked for a session: \(error.message, privacy: .public)")
-            readiness.daemonWentMissing()
-
-            try await startOurselves(on: socket, afterTheDaemonWasAsked: true)
-
-        case .failure(let error):
-            // The session's program ran and could not listen: it would fail the
-            // same way for the app.
-            throw Self.launchError(for: error)
         }
     }
 

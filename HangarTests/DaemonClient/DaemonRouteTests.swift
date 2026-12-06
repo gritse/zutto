@@ -43,6 +43,29 @@ struct DaemonRouteTests {
         #expect(DaemonRoute.next(situation) == step)
     }
 
+    // MARK: What the system says, and what it said when it refused
+
+    /// What the system says of the agent now wins over a refusal that was kept,
+    /// whenever it says that it has the agent: the person may have mended what it
+    /// refused for. A refusal counts for an agent the system still does not have.
+    @Test(arguments: [
+        (LaunchAgentStatus.enabled, DaemonRoute.Registration?.none, DaemonRoute.Registration.enabled),
+        (.requiresApproval, nil, .needsApproval),
+        (.notRegistered, nil, .notRegistered),
+        (.enabled, .failed(reason: "no"), .enabled),
+        (.enabled, .needsApproval, .enabled),
+        (.requiresApproval, .failed(reason: "no"), .needsApproval),
+        (.notRegistered, .failed(reason: "no"), .failed(reason: "no")),
+        (.notRegistered, .needsApproval, .needsApproval),
+    ])
+    func registrationIsWhatTheSystemSaysNowUnlessItOnlySaysThatItHasNoAgent(
+        status: LaunchAgentStatus,
+        refusal: DaemonRoute.Registration?,
+        expected: DaemonRoute.Registration
+    ) {
+        #expect(DaemonRoute.Registration(status: status, refusal: refusal) == expected)
+    }
+
     // MARK: A daemon that answers
 
     @Test(arguments: [

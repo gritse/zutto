@@ -94,14 +94,24 @@ struct LaunchAgentTests {
     }
 
     @Test func systemsErrorsAreToldApartByWhatTheAppDoesAboutThem() {
-        let domain = "SMAppServiceErrorDomain"
-        let already = NSError(domain: domain, code: kSMErrorAlreadyRegistered)
-        let denied = NSError(domain: domain, code: kSMErrorLaunchDeniedByUser)
-        let other = NSError(domain: domain, code: kSMErrorInvalidSignature, userInfo: [NSLocalizedDescriptionKey: "The signature is not valid."])
+        let already = NSError(domain: SMAppServiceErrorDomain, code: kSMErrorAlreadyRegistered)
+        let denied = NSError(domain: SMAppServiceErrorDomain, code: kSMErrorLaunchDeniedByUser)
+        let other = NSError(domain: SMAppServiceErrorDomain, code: kSMErrorInvalidSignature, userInfo: [NSLocalizedDescriptionKey: "The signature is not valid."])
 
         #expect(LaunchAgentError(already) == .alreadyRegistered)
         #expect(LaunchAgentError(denied) == .deniedByThePerson)
-        #expect(LaunchAgentError(other) == .failed(reason: "The signature is not valid. (\(domain) \(kSMErrorInvalidSignature))"))
+        #expect(LaunchAgentError(other) == .failed(reason: "The signature is not valid. (\(SMAppServiceErrorDomain) \(kSMErrorInvalidSignature))"))
+    }
+
+    /// With Hangar turned off under Background App Activity, the system refuses to
+    /// register an agent it does not have with "Operation not permitted", code 1,
+    /// and not with the code it has a name for (seen on macOS 27.2). It is the
+    /// person's refusal all the same: the window then offers the switch.
+    @Test func registrationThatIsNotPermittedIsThePersonsRefusal() {
+        let notPermitted = NSError(domain: SMAppServiceErrorDomain, code: 1, userInfo: [NSLocalizedDescriptionKey: "Operation not permitted"])
+
+        #expect(LaunchAgentError(notPermitted) == .deniedByThePerson)
+        #expect(Int(EPERM) == 1)
     }
 
     /// A code is read only in the service management's own domain: the same number
@@ -109,10 +119,11 @@ struct LaunchAgentTests {
     @Test func sameCodeFromAnotherDomainIsAFailureLikeAnyOther() {
         let elsewhere = NSError(domain: NSPOSIXErrorDomain, code: kSMErrorAlreadyRegistered, userInfo: [NSLocalizedDescriptionKey: "Bad address"])
         let denied = NSError(domain: NSCocoaErrorDomain, code: kSMErrorLaunchDeniedByUser, userInfo: [NSLocalizedDescriptionKey: "No."])
+        let notPermitted = NSError(domain: NSPOSIXErrorDomain, code: Int(EPERM), userInfo: [NSLocalizedDescriptionKey: "Operation not permitted"])
 
         #expect(LaunchAgentError(elsewhere) == .failed(reason: "Bad address (\(NSPOSIXErrorDomain) \(kSMErrorAlreadyRegistered))"))
         #expect(LaunchAgentError(denied) == .failed(reason: "No. (\(NSCocoaErrorDomain) \(kSMErrorLaunchDeniedByUser))"))
-        #expect(LaunchAgentError.serviceManagementDomain == "SMAppServiceErrorDomain")
+        #expect(LaunchAgentError(notPermitted) == .failed(reason: "Operation not permitted (\(NSPOSIXErrorDomain) 1)"))
     }
 
     // MARK: The fake

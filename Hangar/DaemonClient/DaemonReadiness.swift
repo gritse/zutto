@@ -12,7 +12,8 @@ import os
 /// It is found out when a session is asked for (`settle`), and looked at when the
 /// window appears or comes to the front (`check`, in `DaemonReadiness+Watching.swift`).
 /// What is done to get there is decided by `DaemonRoute` alone and carried out in
-/// `DaemonReadiness+Deciding.swift`.
+/// `DaemonReadiness+Deciding.swift`, one finding out at a time
+/// (`DaemonReadiness+Passing.swift`).
 /// That the daemon is in use is kept. That it is not is never kept for a session:
 /// the next one looks again, which costs one question to the system and one
 /// connection.
@@ -33,6 +34,10 @@ final class DaemonReadiness {
 
     /// Where this app's program is, as the daemon says where its own is.
     let executable: String?
+
+    /// Whether two paths lead to the same program (`isSameFile`). A test, whose
+    /// programs are no files, compares the paths.
+    let isSameProgram: (String, String) -> Bool
 
     /// How long is waited for the daemon (`DaemonReadiness+Times.swift`).
     let times: Times
@@ -63,25 +68,30 @@ final class DaemonReadiness {
     var isRefusalStale = false
 
     /// The finding out that is under way, which whoever else asks waits for, and
-    /// whether it is one for a session.
-    private var passUnderWay: (task: Task<Void, Never>, isForASession: Bool)?
+    /// whether it is one for a session. It comes to whether the daemon was given
+    /// its time to answer.
+    var passUnderWay: (task: Task<Bool, Never>, isForASession: Bool)?
 
     /// - Parameters:
     ///   - build: Which build this app is, read when it started.
     ///   - executable: Where this app's program is.
     ///   - times: How long is waited for the daemon. A test shortens them.
+    ///   - isSameProgram: Whether two paths lead to the same program. Without one,
+    ///     whether they lead to the same file.
     init(
         agent: any LaunchAgentManaging,
         daemon: any SessionDaemonAsking,
         build: ProgramBuild?,
         executable: String?,
-        times: Times = Times()
+        times: Times = Times(),
+        isSameProgram: ((String, String) -> Bool)? = nil
     ) {
         self.agent = agent
         self.daemon = daemon
         self.build = build
         self.executable = executable
         self.times = times
+        self.isSameProgram = isSameProgram ?? Self.isSameFile
     }
 
     /// Finds out, for a session that is asked for, whether the daemon is to start
@@ -113,30 +123,5 @@ final class DaemonReadiness {
 
         self.standing = standing
         onStanding(standing)
-    }
-
-    /// Finds out where the daemon stands. One finding out runs at a time, and
-    /// whoever asks meanwhile waits for it. One that only looked decides nothing
-    /// for a session, which then looks into it itself.
-    func pass(isForASession: Bool) async {
-        while let running = passUnderWay {
-            await running.task.value
-
-            if running.isForASession || !isForASession {
-                return
-            }
-        }
-
-        let task = Task {
-            await decide(isForASession: isForASession)
-
-            // Before anybody goes on: whoever asks from here on starts a pass
-            // of their own.
-            passUnderWay = nil
-        }
-
-        passUnderWay = (task, isForASession)
-
-        await task.value
     }
 }

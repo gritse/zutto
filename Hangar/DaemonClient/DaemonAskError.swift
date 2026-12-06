@@ -38,6 +38,16 @@ nonisolated enum DaemonAskError: Error, Equatable {
         }
     }
 
+    /// Whether the daemon may have started the session all the same: it took the
+    /// connection, and its answer did not come or could not be read. When it was
+    /// not reached, or said that it started nothing, it did not.
+    var mayHaveStartedTheSession: Bool {
+        switch self {
+        case .noAnswer, .unreadable: true
+        case .notReached, .refused: false
+        }
+    }
+
     /// The failure in words, for the log.
     var message: String {
         switch self {
