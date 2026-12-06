@@ -35,7 +35,32 @@ enum BackgroundProgram {
     private static func status(of mode: ProgramMode) async -> Int32 {
         switch mode {
         case .session(let arguments):
-            await SessionProcess.run(arguments: arguments, program: .thisApp, log: .ofTheSession)
+            return await SessionProcess.run(arguments: arguments, program: .thisApp, log: .ofTheSession)
+
+        case .daemon(let socket):
+            return await daemon(socket: socket)
+
+        case .usage:
+            SessionProcess.say(ProgramMode.usageText)
+
+            return EX_USAGE
         }
+    }
+
+    /// Becomes the daemon, on the socket that was named or on this build's.
+    private static func daemon(socket: String?) async -> Int32 {
+        let log = SessionLog.ofTheDaemon
+
+        guard let program = SessionProgram.thisApp else {
+            log.error("The daemon does not know where Hangar's program is, and cannot start sessions")
+
+            return EX_SOFTWARE
+        }
+
+        // Read before anything else: later the file at the path can be another build's.
+        let build = ProgramBuild(executable: program.executable)
+        let path = socket ?? DaemonSocket.path(of: SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier))
+
+        return await SessionDaemon.run(socket: path, program: program, build: build, log: log)
     }
 }

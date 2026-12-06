@@ -23,6 +23,8 @@ struct ProgramModeTests {
         [program, "/Users/me/project"],
         [program, "Session"],
         [program, "sessions"],
+        [program, "Daemon"],
+        [program, "--daemon"],
         [program, ""],
     ])
     func anythingButAModesWordFirstIsTheApp(arguments: [String]) {
@@ -43,5 +45,27 @@ struct ProgramModeTests {
         let mode = ProgramMode(arguments: [Self.program, "session"] + words)
 
         #expect(mode == .session(arguments: ["session"] + words))
+    }
+
+    @Test func daemonWordAloneIsTheDaemonOfThisBuild() {
+        #expect(ProgramMode(arguments: [Self.program, "daemon"]) == .daemon(socket: nil))
+    }
+
+    @Test func daemonWithASocketByItsAbsolutePathListensThere() {
+        #expect(ProgramMode(arguments: [Self.program, "daemon", "--socket", "/t/hangar-tests/d"]) == .daemon(socket: "/t/hangar-tests/d"))
+    }
+
+    /// A mode's word with something after it that cannot be read is never the app:
+    /// a mistake on a command line must not open a window.
+    @Test(arguments: [
+        ["daemon", "--socket"],
+        ["daemon", "--socket", "relative/socket"],
+        ["daemon", "--socket", "/t/d", "more"],
+        ["daemon", "/t/d"],
+        ["daemon", "--help"],
+        ["daemon", "start"],
+    ])
+    func daemonWordWithWhatCannotBeReadOnlySaysHowItIsStarted(words: [String]) {
+        #expect(ProgramMode(arguments: [Self.program] + words) == .usage)
     }
 }

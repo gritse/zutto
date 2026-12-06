@@ -1,0 +1,108 @@
+//
+//  SessionDaemonConnection.swift
+//  Hangar
+//
+
+import Darwin
+import HangarRelay
+
+/// Asks the daemon over its Unix socket: a connection for each question, one line
+/// there and one back (`DaemonLine`).
+///
+/// ```
+/// app ── connect ──► <temp>/hangar/daemon ── {"ask":"start","socket":…} ──► daemon
+///     ◄──────────────────────────────────── {"status":0,"pid":4321} ───────
+/// ```
+///
+/// The socket is connected to on the main actor, where the app starts the shells of
+/// the tabs whose views run them, as a session's socket is (`SessionSocket.connect`).
+/// Connecting never waits, and an answer is waited for no longer than its limit.
+final class SessionDaemonConnection: SessionDaemonAsking {
+    /// The daemon's socket.
+    let path: String
+
+    /// How long the daemon has to answer each question. A session takes about a
+    /// tenth of a second to listen, and the daemon gives up on one after five.
+    nonisolated struct Limits: Equatable, Sendable {
+        var hello = Duration.seconds(2)
+        var start = Duration.seconds(10)
+        var restart = Duration.seconds(2)
+    }
+
+    private let limits: Limits
+
+    /// - Parameters:
+    ///   - path: The absolute path of the daemon's socket.
+    ///   - limits: How long the daemon has to answer. A test shortens them.
+    init(path: String, limits: Limits = Limits()) {
+        self.path = path
+        self.limits = limits
+    }
+
+    func hello() async throws(DaemonAskError) -> DaemonHello {
+        DaemonHello(try await ask(.hello, within: limits.hello))
+    }
+
+    func start(socket: String) async throws(DaemonAskError) -> pid_t {
+        let reply = try await ask(.start(socket: socket), within: limits.start)
+
+        guard reply.status == SessionExitStatus.done, let pid = reply.pid else {
+            throw Self.failure(in: reply)
+        }
+
+        return pid
+    }
+
+    func restart() async throws(DaemonAskError) {
+        let reply = try await ask(.restart, within: limits.restart)
+
+        guard reply.status == SessionExitStatus.done else {
+            throw Self.failure(in: reply)
+        }
+    }
+
+    /// What a reply that does not say "done" means.
+    private static func failure(in reply: DaemonReply) -> DaemonAskError {
+        guard let status = reply.status, status != SessionExitStatus.done else {
+            return .unreadable
+        }
+
+        return .refused(status: status, message: reply.message ?? "")
+    }
+
+    /// Sends one request on a connection of its own, and reads the answer.
+    private func ask(_ request: DaemonRequest, within limit: Duration) async throws(DaemonAskError) -> DaemonReply {
+        let descriptor: Int32
+
+        do throws(SessionSocketError) {
+            descriptor = try SessionSocket.connect(to: path)
+        } catch {
+            throw .notReached(reason: error.message)
+        }
+
+        guard let transport = DescriptorTransport(socket: descriptor, log: .ofTheDaemon) else {
+            throw .notReached(reason: "no descriptor is left for the connection")
+        }
+
+        defer {
+            transport.close()
+        }
+
+        transport.send(DaemonLine.encoded(request))
+
+        switch await DaemonLine.read(from: transport.received, within: limit) {
+        case .line(let line):
+            guard let reply = DaemonLine.decoded(DaemonReply.self, from: line) else {
+                throw .unreadable
+            }
+
+            return reply
+
+        case .tooLong:
+            throw .unreadable
+
+        case .ended, .nothingInTime:
+            throw .noAnswer
+        }
+    }
+}

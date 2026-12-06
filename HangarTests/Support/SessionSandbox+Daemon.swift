@@ -1,0 +1,72 @@
+//
+//  SessionSandbox+Daemon.swift
+//  HangarTests
+//
+
+import Foundation
+import Testing
+@testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
+
+// A daemon in the sandbox: the app's own program started with `daemon --socket`, on a
+// socket in the tests' folder, as the test's child. It is never the daemon of a build,
+// which the system starts: no test registers, starts or stops that one.
+
+extension SessionSandbox {
+    /// A daemon a test started.
+    struct StartedDaemon {
+        let process: Process
+        let socket: String
+
+        var pid: pid_t {
+            process.processIdentifier
+        }
+
+        /// Asks this daemon.
+        @MainActor var connection: SessionDaemonConnection {
+            SessionDaemonConnection(path: socket)
+        }
+
+        /// Waits for the daemon's end, and says what it exited with, or `nil` when
+        /// it has not ended in time or was ended by a signal.
+        @MainActor func exitStatus() async -> Int32? {
+            await waitUntil(timeout: .seconds(20)) { !process.isRunning }
+
+            guard !process.isRunning, process.terminationReason == .exit else {
+                return nil
+            }
+
+            return process.terminationStatus
+        }
+    }
+
+    /// Starts a daemon on a new socket in the tests' folder, waits until it
+    /// listens, and has it killed afterwards. The sessions it starts are the
+    /// test's to note, or are found through their sockets.
+    func startDaemon() async throws -> StartedDaemon {
+        let socket = newSocket()
+        let process = Process()
+
+        process.executableURL = URL(fileURLWithPath: try Self.appProgram)
+        process.arguments = [ProgramMode.daemonWord, ProgramMode.socketOption, socket]
+        process.environment = ToolRun.usualEnvironment
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+
+        try process.run()
+
+        let pid = process.processIdentifier
+
+        afterwards.append {
+            SystemByHand.kill(pid, SIGKILL)
+        }
+
+        await waitUntil(timeout: .seconds(20)) { SocketByHand.isSocket(at: socket) }
+
+        try #require(SocketByHand.isSocket(at: socket), "the daemon does not listen")
+
+        return StartedDaemon(process: process, socket: socket)
+    }
+}

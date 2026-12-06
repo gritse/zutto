@@ -1,0 +1,187 @@
+//
+//  SessionDaemonProgramTests.swift
+//  HangarTests
+//
+
+import Foundation
+import Testing
+@testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
+
+/// The real daemon: the app's own program started with `daemon --socket`, asked over
+/// its socket as the app asks it, and the sessions it starts.
+///
+/// It is a daemon of the test's own, on a socket in the tests' folder and the test's
+/// child. The daemon of a build, which the system starts as a launch agent, is never
+/// touched: no test registers, starts or stops it.
+///
+/// A session outlives the test that started it, so every test runs inside
+/// `SessionSandbox.run`, which ends what the test started and removes its sockets.
+///
+/// The tests run one after the other: each starts processes.
+@Suite(.serialized)
+@MainActor
+struct SessionDaemonProgramTests {
+    private func isGone(_ pid: pid_t) async -> Bool {
+        await waitUntil(timeout: .seconds(20)) { !SessionSandbox.isAlive(pid) }
+
+        return !SessionSandbox.isAlive(pid)
+    }
+
+    /// The file a path leads to, with every link on the way followed.
+    private func resolved(_ path: String?) -> String? {
+        path.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }
+    }
+
+    /// Has a daemon start a session on a new socket, and keeps it to be ended.
+    private func startSession(with daemon: SessionSandbox.StartedDaemon, in sandbox: SessionSandbox) async throws -> SessionSandbox.Started {
+        let socket = sandbox.newSocket()
+        let pid = try await daemon.connection.start(socket: socket)
+
+        sandbox.note(session: pid)
+
+        return SessionSandbox.Started(pid: pid, socket: socket)
+    }
+
+    @Test func helloNamesTheBuildAndTheProgramTheDaemonRuns() async throws {
+        try await SessionSandbox.run { sandbox in
+            let daemon = try await sandbox.startDaemon()
+            let program = try SessionSandbox.appProgram
+            let hello = try await daemon.connection.hello()
+
+            #expect(hello.pid == daemon.pid)
+            #expect(hello.executable == program)
+            #expect(hello.build == ProgramBuild(executable: program)?.text)
+            #expect(hello.build != nil)
+            #expect(hello.disclaims == true)
+        }
+    }
+
+    @Test func startGivesASessionThatIsTheDaemonsChildRunsTheAppsProgramAndAnswersForItself() async throws {
+        try await SessionSandbox.run { sandbox in
+            let daemon = try await sandbox.startDaemon()
+            let session = try await startSession(with: daemon, in: sandbox)
+
+            #expect(SessionSandbox.parent(of: session.pid) == daemon.pid)
+            // A session and a process group of its own, which no signal to the
+            // daemon's reaches.
+            #expect(getsid(session.pid) == session.pid)
+            #expect(getpgid(session.pid) == session.pid)
+            #expect(SystemByHand.responsible(of: session.pid) == session.pid)
+            #expect(resolved(SystemByHand.executablePath(of: session.pid)) == resolved(try SessionSandbox.appProgram))
+            #expect(SocketByHand.mode(of: session.socket).map { $0 & 0o777 } == 0o600)
+        }
+    }
+
+    @Test func windowTypesIntoAProgramInASessionTheDaemonStarted() async throws {
+        try await SessionSandbox.run { sandbox in
+            let daemon = try await sandbox.startDaemon()
+            let session = try await startSession(with: daemon, in: sandbox)
+            let client = SessionClient(transport: try sandbox.transport(to: session.socket), hello: .current)
+            let seen = SeenOutputs(client)
+
+            client.resize(to: .sample)
+            client.start(executable: "/bin/cat", environment: ["LANG=en_US.UTF-8"], name: "cat", directory: "/")
+
+            await waitUntil(timeout: .seconds(20)) { (client.processes?.shell ?? 0) > 0 }
+
+            let cat = try #require(client.processes?.shell)
+
+            sandbox.note(shell: cat, running: "cat")
+            client.write(Array("hangar\n".utf8)[...])
+
+            await waitUntil(timeout: .seconds(20)) { seen.printed.contains("hangar\r\nhangar") }
+
+            #expect(seen.printed.contains("hangar\r\nhangar"))
+            // The session answers for the program in it, not the daemon.
+            #expect(SystemByHand.responsible(of: cat) == session.pid)
+        }
+    }
+
+    /// The daemon can be killed, crash or be stopped by the system: its sessions
+    /// run on, as nobody's children, and still answer.
+    @Test func sessionOutlivesADaemonThatIsKilledAndStillAnswers() async throws {
+        try await SessionSandbox.run { sandbox in
+            let daemon = try await sandbox.startDaemon()
+            let session = try await startSession(with: daemon, in: sandbox)
+
+            SystemByHand.kill(daemon.pid, SIGKILL)
+
+            await waitUntil(timeout: .seconds(20)) { !daemon.process.isRunning && SessionSandbox.parent(of: session.pid) != daemon.pid }
+
+            #expect(SessionSandbox.isAlive(session.pid))
+            #expect(SessionSandbox.parent(of: session.pid) == 1)
+            #expect(SystemByHand.responsible(of: session.pid) == session.pid)
+
+            let descriptor = try sandbox.connect(to: session.socket)
+
+            // Its hello: it took the connection.
+            await waitUntil(timeout: .seconds(20)) { DescriptorPipes.bytesWaiting(on: descriptor) > 0 }
+
+            #expect(DescriptorPipes.bytesWaiting(on: descriptor) > 0)
+
+            close(descriptor)
+        }
+    }
+
+    /// Nobody asks about a session's end, and the daemon is its parent: a session
+    /// that ended must not keep its number until the daemon does.
+    @Test func sessionThatEndedLeavesNothingWithTheDaemon() async throws {
+        try await SessionSandbox.run { sandbox in
+            let daemon = try await sandbox.startDaemon()
+            let session = try await startSession(with: daemon, in: sandbox)
+
+            #expect(SessionSocket.endSession(at: session.socket) == session.pid)
+            #expect(await isGone(session.pid))
+            #expect(daemon.process.isRunning)
+        }
+    }
+
+    @Test func restartIsAnsweredAndTheDaemonExitsWithAStatusThatIsNotSuccess() async throws {
+        try await SessionSandbox.run { sandbox in
+            let daemon = try await sandbox.startDaemon()
+            let session = try await startSession(with: daemon, in: sandbox)
+
+            try await daemon.connection.restart()
+
+            #expect(await daemon.exitStatus() == SessionDaemon.Status.restartAsked)
+            #expect(!FileManager.default.fileExists(atPath: daemon.socket))
+            #expect(SessionSandbox.isAlive(session.pid))
+        }
+    }
+
+    @Test func sigtermEndsTheDaemonWithItsStatusAndLeavesItsSessions() async throws {
+        try await SessionSandbox.run { sandbox in
+            let daemon = try await sandbox.startDaemon()
+            let session = try await startSession(with: daemon, in: sandbox)
+
+            SystemByHand.kill(daemon.pid, SIGTERM)
+
+            #expect(await daemon.exitStatus() == SessionDaemon.Status.terminated)
+            #expect(!FileManager.default.fileExists(atPath: daemon.socket))
+            #expect(SessionSandbox.isAlive(session.pid))
+        }
+    }
+
+    @Test func secondDaemonOnTheSameSocketExitsAndLeavesTheFirst() async throws {
+        try await SessionSandbox.run { sandbox in
+            let daemon = try await sandbox.startDaemon()
+            let second = try await sandbox.runApp(["daemon", "--socket", daemon.socket])
+
+            #expect(second.status == SessionDaemon.Status.socketTaken)
+            #expect(try await daemon.connection.hello().pid == daemon.pid)
+        }
+    }
+
+    @Test(arguments: [["daemon", "--bogus"], ["daemon", "--socket"], ["daemon", "--socket", "relative"], ["daemon", "start"]])
+    func daemonWithWordsItCannotReadSaysHowItIsStartedAndDoesNothing(arguments: [String]) async throws {
+        try await SessionSandbox.run { sandbox in
+            let run = try await sandbox.runApp(arguments)
+
+            #expect(run.status == EX_USAGE)
+            #expect(run.output.isEmpty)
+            #expect(String(decoding: run.errors, as: UTF8.self) == ProgramMode.usageText)
+        }
+    }
+}

@@ -11,11 +11,15 @@ import HangarRelay
 // numbers, never what was typed or printed, nor the environment.
 //
 // Read with Console, or
-// `log show --predicate 'subsystem == "com.secfolder.Hangar" && category == "Session"'`.
+// `log show --predicate 'subsystem == "com.secfolder.Hangar" && category == "Daemon"'`
+// (or `"Session"`).
 
 extension SessionLog {
     /// The log of a session's program.
     nonisolated static let ofTheSession = SessionLog.system(category: "Session")
+
+    /// The log of the daemon, and of the app's connections to it.
+    nonisolated static let ofTheDaemon = SessionLog.system(category: "Daemon")
 
     /// A log that writes to the system's under the app's subsystem.
     nonisolated static func system(category: String) -> SessionLog {
