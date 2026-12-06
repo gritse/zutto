@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import HangarRelay
+
 /// Why asking the daemon came to nothing.
 nonisolated enum DaemonAskError: Error, Equatable {
     /// No daemon could be connected to: none listens, or its socket cannot be
@@ -20,13 +22,19 @@ nonisolated enum DaemonAskError: Error, Equatable {
     /// `SessionExitStatus` and what it said. A session it could not start is this.
     case refused(status: Int32, message: String)
 
-    /// Whether the daemon itself was not there to answer. A session that was asked
-    /// of it can then be started another way. One that the daemon tried to start
-    /// and could not, cannot: the same program would fail the same way.
-    var isAboutReachingTheDaemon: Bool {
+    /// Whether the app starts the session itself after this: the daemon was not
+    /// there to answer, could not start its program at all, as when the app was
+    /// moved since the daemon started and nothing is at its path any more, or did
+    /// not know what it was asked, as a daemon of another version may not. A
+    /// session whose program ran and could not listen is none of these: the same
+    /// program would fail the same way for the app.
+    var leavesTheSessionToTheApp: Bool {
         switch self {
-        case .notReached, .noAnswer, .unreadable: true
-        case .refused: false
+        case .notReached, .noAnswer, .unreadable:
+            true
+
+        case .refused(let status, _):
+            status == SessionExitStatus.systemFailure || status == SessionExitStatus.usage
         }
     }
 

@@ -38,7 +38,7 @@ struct LaunchAgentTests {
     /// The app holds the file of its own build and no other: a debug build that
     /// carried the release build's agent could register that one.
     @Test func builtAppHoldsTheAgentOfItsOwnBuildAndNoOther() throws {
-        let build = SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier)
+        let build = SessionBuild.ofThisApp
         let names = try FileManager.default.contentsOfDirectory(atPath: Self.agentsFolder.path)
 
         #expect(names == [build.launchAgentPlistName])
@@ -102,6 +102,17 @@ struct LaunchAgentTests {
         #expect(LaunchAgentError(already) == .alreadyRegistered)
         #expect(LaunchAgentError(denied) == .deniedByThePerson)
         #expect(LaunchAgentError(other) == .failed(reason: "The signature is not valid. (\(domain) \(kSMErrorInvalidSignature))"))
+    }
+
+    /// A code is read only in the service management's own domain: the same number
+    /// from elsewhere means something else, and is no reason to carry on.
+    @Test func sameCodeFromAnotherDomainIsAFailureLikeAnyOther() {
+        let elsewhere = NSError(domain: NSPOSIXErrorDomain, code: kSMErrorAlreadyRegistered, userInfo: [NSLocalizedDescriptionKey: "Bad address"])
+        let denied = NSError(domain: NSCocoaErrorDomain, code: kSMErrorLaunchDeniedByUser, userInfo: [NSLocalizedDescriptionKey: "No."])
+
+        #expect(LaunchAgentError(elsewhere) == .failed(reason: "Bad address (\(NSPOSIXErrorDomain) \(kSMErrorAlreadyRegistered))"))
+        #expect(LaunchAgentError(denied) == .failed(reason: "No. (\(NSCocoaErrorDomain) \(kSMErrorLaunchDeniedByUser))"))
+        #expect(LaunchAgentError.serviceManagementDomain == "SMAppServiceErrorDomain")
     }
 
     // MARK: The fake

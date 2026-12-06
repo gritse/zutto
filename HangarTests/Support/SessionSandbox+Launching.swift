@@ -50,16 +50,17 @@ extension SessionSandbox {
     /// the sandbox's own (`startDaemon`), in the tests' folder, with nothing to
     /// start one when that daemon cannot.
     func makeLauncher(asking daemon: StartedDaemon) -> SessionProcessLauncher {
-        let agent = FakeLaunchAgent(status: .enabled)
         let program = try? Self.appProgram
+        let connection = daemon.connection
 
-        let starter = DaemonSessionStarter(
-            agent: agent,
-            daemon: daemon.connection,
-            fallback: FakeSessionStarter(),
+        let readiness = DaemonReadiness(
+            agent: FakeLaunchAgent(status: .enabled),
+            daemon: connection,
             build: program.flatMap { ProgramBuild(executable: $0) },
             executable: program
         )
+
+        let starter = DaemonSessionStarter(readiness: readiness, daemon: connection, fallback: FakeSessionStarter())
 
         return SessionProcessLauncher(starter: starter, sockets: Self.places, build: .tests)
     }

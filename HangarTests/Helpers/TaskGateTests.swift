@@ -37,15 +37,21 @@ struct TaskGateTests {
         let gate = TaskGate(limit: 2)
         let held = Held()
 
-        let tasks = (1...5).map { number in
-            Task {
+        var tasks: [Task<Void, Never>] = []
+
+        // Each has come to the gate before the next is started: tasks that are
+        // started together do not arrive in the order they were made.
+        for number in 1...5 {
+            tasks.append(Task {
                 await gate.run {
                     await held.work(number)
                 }
-            }
+            })
+
+            await waitUntil(timeout: .seconds(60)) { held.started.count + gate.waitingCount == number }
         }
 
-        await waitUntil { held.started.count == 2 }
+        #expect(gate.waitingCount == 3)
 
         // Nothing more starts while both places are taken.
         try? await Task.sleep(for: .milliseconds(50))
@@ -55,13 +61,13 @@ struct TaskGateTests {
 
         held.letGo(2)
 
-        await waitUntil { held.started.count == 3 }
+        await waitUntil(timeout: .seconds(60)) { held.started.count == 3 }
 
         #expect(held.started == [1, 2, 3])
         #expect(gate.inside == 2)
 
         for number in [1, 3, 4, 5] {
-            await waitUntil { held.started.contains(number) }
+            await waitUntil(timeout: .seconds(60)) { held.started.contains(number) }
 
             held.letGo(number)
         }

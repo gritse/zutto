@@ -62,7 +62,7 @@ enum BackgroundProgram {
 
         // Read before anything else: later the file at the path can be another build's.
         let build = ProgramBuild(executable: program.executable)
-        let path = socket ?? DaemonSocket.path(of: SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier))
+        let path = socket ?? SessionBuild.ofThisApp.daemonSocket
 
         return await SessionDaemon.run(socket: path, program: program, build: build, log: log)
     }
@@ -70,7 +70,7 @@ enum BackgroundProgram {
     /// Asks the system about this build's launch agent, or takes the agent away
     /// from it, and prints what came of it.
     private static func agent(_ command: ProgramMode.AgentCommand) async -> Int32 {
-        let label = SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier).launchAgentLabel
+        let label = SessionBuild.ofThisApp.launchAgentLabel
         let agent = SystemLaunchAgent(label: label)
 
         switch command {

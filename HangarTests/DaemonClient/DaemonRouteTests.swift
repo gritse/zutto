@@ -7,56 +7,120 @@ import Testing
 @testable import Hangar
 
 /// What the app does next to have its sessions started by the daemon, as a table:
-/// where the agent stands, what the daemon answered, and what was tried already.
+/// where the agent stands, what the daemon answered, what was tried already, and
+/// whether a session is asked for or the app only looks. Every row of the route's
+/// own table is here.
 struct DaemonRouteTests {
     typealias Situation = DaemonRoute.Situation
     typealias Step = DaemonRoute.Step
 
+    private static let everything: Set<DaemonRoute.Remedy> = [.restart, .registerAgain, .kickstart]
+
+    // MARK: An agent the system does not have, or does not run
+
     @Test(arguments: [
-        // An agent the system does not have is registered, whatever was tried.
-        (Situation(agent: .notRegistered), Step.register),
-        (Situation(agent: .notRegistered, tried: [.restart, .registerAgain, .kickstart]), .register),
+        // It is registered for a session, whatever was tried about a daemon.
+        (Situation(registration: .notRegistered), Step.register),
+        (Situation(registration: .notRegistered, tried: everything), .register),
+        (Situation(registration: .notRegistered, wasRestartedLately: true), .register),
 
-        // One the person turned off, or the system refused, is left alone.
-        (Situation(agent: .needsApproval), .startOurselves(.needsApproval)),
-        (Situation(agent: .needsApproval, answer: .sameBuild), .startOurselves(.needsApproval)),
-        (Situation(agent: .failed(reason: "no"), answer: .sameBuild), .startOurselves(.failed(reason: "no"))),
+        // Never by looking.
+        (Situation(registration: .notRegistered, isForASession: false), .leaveItForNow),
+        (Situation(registration: .notRegistered, isForASession: false, hasRegistered: true), .leaveItForNow),
 
-        // A daemon of this build is used, whatever was tried to get there.
-        (Situation(agent: .enabled, answer: .sameBuild), .useDaemon),
-        (Situation(agent: .enabled, answer: .sameBuild, tried: [.restart, .registerAgain, .kickstart]), .useDaemon),
+        // Registered a moment ago, and the system still does not have it.
+        (Situation(registration: .notRegistered, hasRegistered: true), .startOurselves(.failed(reason: "the agent stays unregistered"))),
 
-        // Another build at this app's path: an update left it. It is asked to
-        // start again, once, and nothing else helps.
-        (Situation(agent: .enabled, answer: .otherBuild(sameProgram: true)), .askRestart),
-        (Situation(agent: .enabled, answer: .otherBuild(sameProgram: true), tried: [.kickstart]), .askRestart),
-        (Situation(agent: .enabled, answer: .otherBuild(sameProgram: true), tried: [.restart]), .startOurselves(.otherCopy)),
-
-        // Another copy of the app has the agent: after the restart, this copy's
-        // is registered in its place, once.
-        (Situation(agent: .enabled, answer: .otherBuild(sameProgram: false)), .askRestart),
-        (Situation(agent: .enabled, answer: .otherBuild(sameProgram: false), tried: [.restart]), .registerAgain),
-        (Situation(agent: .enabled, answer: .otherBuild(sameProgram: false), tried: [.restart, .registerAgain]), .startOurselves(.otherCopy)),
-
-        // No answer: the system is asked to start the daemon again, once.
-        (Situation(agent: .enabled, answer: .none), .kickstart),
-        (Situation(agent: .enabled, answer: .none, tried: [.restart, .registerAgain]), .kickstart),
-        (Situation(agent: .enabled, answer: .none, tried: [.kickstart]), .startOurselves(.noAnswer)),
+        // One the person turned off, or the system refused, is left alone, also
+        // when a daemon still answers.
+        (Situation(registration: .needsApproval), .startOurselves(.needsApproval)),
+        (Situation(registration: .needsApproval, answer: .thisBuild), .startOurselves(.needsApproval)),
+        (Situation(registration: .needsApproval, isForASession: false), .startOurselves(.needsApproval)),
+        (Situation(registration: .failed(reason: "no"), answer: .thisBuild), .startOurselves(.failed(reason: "no"))),
+        (Situation(registration: .failed(reason: "no"), isForASession: false), .startOurselves(.failed(reason: "no"))),
     ])
-    func nextStepFollowsFromWhereTheAgentStandsAndWhatTheDaemonAnswered(situation: Situation, step: Step) {
+    func agentThatIsNotEnabledIsRegisteredForASessionOrLeftAlone(situation: Situation, step: Step) {
         #expect(DaemonRoute.next(situation) == step)
     }
 
-    /// Whatever the daemon answers, following the route comes to an end: every
-    /// remedy is named once at most.
+    // MARK: A daemon that answers
+
     @Test(arguments: [
-        DaemonRoute.Answer.otherBuild(sameProgram: true), .otherBuild(sameProgram: false), .none,
+        // This build, from this app's program: used, whatever it took, and also
+        // by looking.
+        (Situation(registration: .enabled, answer: .thisBuild), Step.useDaemon),
+        (Situation(registration: .enabled, answer: .thisBuild, tried: everything), .useDaemon),
+        (Situation(registration: .enabled, answer: .thisBuild, isForASession: false), .useDaemon),
+        (Situation(registration: .enabled, answer: .thisBuild, wasRestartedLately: true), .useDaemon),
+
+        // Another build at this app's path: an update left it. It is asked to
+        // start again, once, also by looking, and nothing else helps.
+        (Situation(registration: .enabled, answer: .otherBuild), .askRestart),
+        (Situation(registration: .enabled, answer: .otherBuild, isForASession: false), .askRestart),
+        (Situation(registration: .enabled, answer: .otherBuild, tried: [.kickstart, .registerAgain]), .askRestart),
+        (Situation(registration: .enabled, answer: .otherBuild, tried: [.restart]), .startOurselves(.otherBuild)),
+        (Situation(registration: .enabled, answer: .otherBuild, tried: [.restart], isForASession: false), .startOurselves(.otherBuild)),
+
+        // A program at another path: another copy has the agent, or this one was
+        // moved. After the restart, this copy's agent is registered in its place,
+        // once, and only for a session.
+        (Situation(registration: .enabled, answer: .otherCopy), .askRestart),
+        (Situation(registration: .enabled, answer: .otherCopy, isForASession: false), .askRestart),
+        (Situation(registration: .enabled, answer: .otherCopy, tried: [.restart]), .registerAgain),
+        (Situation(registration: .enabled, answer: .otherCopy, tried: [.restart, .kickstart]), .registerAgain),
+        (Situation(registration: .enabled, answer: .otherCopy, tried: [.restart], isForASession: false), .leaveItForNow),
+        (Situation(registration: .enabled, answer: .otherCopy, tried: [.restart, .registerAgain]), .startOurselves(.otherCopy)),
+        (Situation(registration: .enabled, answer: .otherCopy, tried: [.restart, .registerAgain], isForASession: false), .startOurselves(.otherCopy)),
     ])
-    func routeEndsWhenNothingChangesTheDaemonsAnswer(answer: DaemonRoute.Answer) {
-        var situation = Situation(agent: .enabled, answer: answer)
+    func daemonThatAnswersIsUsedOrReplacedByWhatFitsWhatItIs(situation: Situation, step: Step) {
+        #expect(DaemonRoute.next(situation) == step)
+    }
+
+    // MARK: No answer
+
+    @Test(arguments: [
+        // A daemon that is only just starting is waited for before anything is
+        // done to it, also by looking.
+        (Situation(registration: .enabled), Step.wait),
+        (Situation(registration: .enabled, isForASession: false), .wait),
+        (Situation(registration: .enabled, tried: [.restart]), .wait),
+
+        // Waited for, the system is asked to start it again, once, for a session.
+        (Situation(registration: .enabled, hasWaited: true), .kickstart),
+        (Situation(registration: .enabled, hasWaited: true, tried: [.restart]), .kickstart),
+        (Situation(registration: .enabled, hasWaited: true, isForASession: false), .leaveItForNow),
+
+        // Then the agent is registered anew, once: the system may not find the
+        // program it was registered with any more.
+        (Situation(registration: .enabled, tried: [.kickstart]), .wait),
+        (Situation(registration: .enabled, hasWaited: true, tried: [.kickstart]), .registerAgain),
+        (Situation(registration: .enabled, hasWaited: true, tried: [.kickstart], isForASession: false), .leaveItForNow),
+
+        // With nothing left to try, nothing is waited for either.
+        (Situation(registration: .enabled, tried: [.kickstart, .registerAgain]), .startOurselves(.noAnswer)),
+        (Situation(registration: .enabled, hasWaited: true, tried: everything), .startOurselves(.noAnswer)),
+        (Situation(registration: .enabled, tried: [.kickstart, .registerAgain], isForASession: false), .startOurselves(.noAnswer)),
+
+        // A moment after a restart was asked for, the system is about to start
+        // it: nothing is done and nothing is said, waited or not.
+        (Situation(registration: .enabled, tried: [.restart], wasRestartedLately: true), .leaveItForNow),
+        (Situation(registration: .enabled, hasWaited: true, tried: [.restart], wasRestartedLately: true), .leaveItForNow),
+        (Situation(registration: .enabled, hasWaited: true, tried: everything, wasRestartedLately: true), .leaveItForNow),
+    ])
+    func daemonThatDoesNotAnswerIsWaitedForThenStartedAgainThenRegisteredAnew(situation: Situation, step: Step) {
+        #expect(DaemonRoute.next(situation) == step)
+    }
+
+    // MARK: The whole way
+
+    /// Whatever the daemon answers, following the route comes to an end, and names
+    /// every remedy once at most: for a session, and by looking.
+    @Test(arguments: [DaemonRoute.Answer.otherBuild, .otherCopy, .none], [true, false])
+    func routeEndsWhenNothingChangesTheDaemonsAnswer(answer: DaemonRoute.Answer, isForASession: Bool) {
+        var situation = Situation(registration: .enabled, answer: answer, isForASession: isForASession)
         var steps: [Step] = []
 
-        for _ in 0..<10 {
+        while steps.count < 10 {
             let step = DaemonRoute.next(situation)
 
             steps.append(step)
@@ -65,21 +129,32 @@ struct DaemonRouteTests {
             case .askRestart: situation.tried.insert(.restart)
             case .registerAgain: situation.tried.insert(.registerAgain)
             case .kickstart: situation.tried.insert(.kickstart)
-            case .register, .useDaemon, .startOurselves: break
+            case .wait: situation.hasWaited = true
+            case .register, .useDaemon, .startOurselves, .leaveItForNow: break
             }
 
-            if case .startOurselves = step {
+            if step == .leaveItForNow || steps.last.map(Self.isGivingUp) == true {
                 break
             }
         }
 
-        #expect(steps.count <= 3)
+        #expect(steps.count <= 4)
         #expect(Set(steps.map { String(describing: $0) }).count == steps.count)
+        #expect(steps.last == .leaveItForNow || steps.last.map(Self.isGivingUp) == true)
 
-        guard case .startOurselves = steps.last else {
-            Issue.record("the route did not end with the app starting sessions itself")
-
-            return
+        // Looking registers nothing and has the system start nothing.
+        if !isForASession {
+            #expect(!steps.contains(.registerAgain))
+            #expect(!steps.contains(.kickstart))
+            #expect(!steps.contains(.register))
         }
+    }
+
+    private static func isGivingUp(_ step: Step) -> Bool {
+        if case .startOurselves = step {
+            return true
+        }
+
+        return false
     }
 }

@@ -1,0 +1,137 @@
+//
+//  DaemonReadiness+Deciding.swift
+//  Hangar
+//
+
+import os
+
+// Getting the daemon ready: the situation is read, `DaemonRoute` names the next step,
+// the step is carried out, and the situation is read again, until the route says to
+// use the daemon or to do without it. Nothing is decided here.
+
+extension DaemonReadiness {
+    /// Carries out what the route names, one step after the other.
+    func decide(isForASession: Bool) async {
+        if isForASession, isRefusalStale {
+            refusal = nil
+            isRefusalStale = false
+        }
+
+        var situation = DaemonRoute.Situation(registration: .notRegistered, isForASession: isForASession)
+        var waitsForTheDaemon = false
+
+        while true {
+            situation.registration = refusal ?? registration()
+            situation.answer = situation.registration == .enabled ? await answer(waiting: waitsForTheDaemon) : .none
+            situation.hasWaited = situation.hasWaited || waitsForTheDaemon
+            situation.tried = tried
+            situation.wasRestartedLately = wasRestartedLately
+
+            switch DaemonRoute.next(situation) {
+            case .useDaemon:
+                say(.daemon)
+
+                return
+
+            case .startOurselves(let trouble):
+                logger.error("The daemon is not used, and the app starts sessions itself: \(String(describing: trouble), privacy: .public)")
+
+                say(.app(trouble))
+
+                return
+
+            case .leaveItForNow:
+                say(.unknown)
+
+                return
+
+            case .wait:
+                break
+
+            case .register:
+                situation.hasRegistered = true
+                refusal = register()
+
+            case .askRestart:
+                tried.insert(.restart)
+                restartAskedAt = .now
+                logger.notice("The daemon is another build, or runs a program at another path, and is asked to start again")
+
+                do throws(DaemonAskError) {
+                    try await daemon.restart()
+                } catch {
+                    logger.error("The daemon could not be asked to start again: \(error.message, privacy: .public)")
+                }
+
+            case .registerAgain:
+                tried.insert(.registerAgain)
+                situation.hasRegistered = true
+                logger.notice("The daemon is not this copy's, or is not started by the system: this copy's agent is registered anew")
+
+                do throws(LaunchAgentError) {
+                    try await agent.unregister()
+                } catch {
+                    logger.error("The agent could not be unregistered: \(error.message, privacy: .public)")
+                }
+
+                refusal = register()
+
+            case .kickstart:
+                tried.insert(.kickstart)
+                logger.notice("The daemon does not answer, and the system is asked to start it again")
+
+                do throws(LaunchAgentError) {
+                    try await agent.kickstart()
+                } catch {
+                    logger.error("The daemon could not be started again: \(error.message, privacy: .public)")
+                }
+            }
+
+            // Whatever was done, the daemon is given its time to answer.
+            waitsForTheDaemon = true
+        }
+    }
+
+    /// Whether the daemon was asked to start again a moment ago, so that the
+    /// system may be holding it back.
+    private var wasRestartedLately: Bool {
+        guard let restartAskedAt else {
+            return false
+        }
+
+        return ContinuousClock.now - restartAskedAt < times.restartHold
+    }
+
+    /// Where the agent stands with the system, read now.
+    private func registration() -> DaemonRoute.Registration {
+        switch agent.status {
+        case .enabled: .enabled
+        case .requiresApproval: .needsApproval
+        case .notRegistered: .notRegistered
+        }
+    }
+
+    /// Registers the agent.
+    ///
+    /// - Returns: Where the agent stands when the system refused it, or `nil` when
+    ///   the system's status now says so.
+    private func register() -> DaemonRoute.Registration? {
+        do throws(LaunchAgentError) {
+            try agent.register()
+
+            logger.notice("The agent was registered: the daemon starts the sessions from here on")
+
+            return nil
+        } catch .alreadyRegistered {
+            return nil
+        } catch .deniedByThePerson {
+            logger.notice("The agent is registered, and the person has turned Hangar's background activity off")
+
+            return .needsApproval
+        } catch {
+            logger.error("The agent could not be registered: \(error.message, privacy: .public)")
+
+            return .failed(reason: error.message)
+        }
+    }
+}

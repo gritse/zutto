@@ -16,6 +16,11 @@ final class TaskGate {
 
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
+    /// How many wait for their turn.
+    var waitingCount: Int {
+        waiting.count
+    }
+
     init(limit: Int) {
         self.limit = max(limit, 1)
     }

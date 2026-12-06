@@ -9,14 +9,27 @@ import Testing
 struct WorkspacesReducerTests {
     // MARK: windowAppeared
 
-    /// The daemon is looked at before the saved layout is, so that one an update of
-    /// the app left behind is replaced before a tab asks it for a session.
-    @Test func windowAppearingAsksForTheRemoteMachinesLooksAtTheDaemonAndThenAsksForTheSavedLayout() {
+    @Test func windowAppearingAsksForTheRemoteMachinesAndThenForTheSavedLayout() {
         var state = WorkspacesState()
 
         let effects = workspacesReduce(state: &state, action: .windowAppeared)
 
         #expect(state == WorkspacesState())
+        #expect(effects == [.remotes(.load), .layout(.load), .ghosttyImport(.check)])
+    }
+
+    /// With sessions in use, the daemon is looked at before the saved layout is, so
+    /// that one an update of the app left behind is replaced before a tab asks it
+    /// for a session.
+    @Test func windowThatUsesSessionsLooksAtTheDaemonWhenItAppears() {
+        var state = WorkspacesState()
+
+        state.config = Config(values: ["experimental-relay": ["true"]])
+
+        let before = state
+        let effects = workspacesReduce(state: &state, action: .windowAppeared)
+
+        #expect(state == before)
         #expect(effects == [.remotes(.load), .daemon(.check), .layout(.load), .ghosttyImport(.check)])
     }
 
@@ -36,13 +49,42 @@ struct WorkspacesReducerTests {
     // MARK: The daemon
 
     /// The person may come back from System Settings, where Hangar's background
-    /// activity is turned on and off: the daemon is looked at again.
-    @Test func comingBackToTheWindowLooksAtTheDaemonAgain() {
+    /// activity is turned on and off: the daemon is looked at again, in a window
+    /// that has to do with sessions on this Mac.
+    @Test func comingBackToAWindowThatUsesSessionsLooksAtTheDaemonAgain() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
+        state.config = Config(values: ["experimental-relay": ["true"]])
         state.isWindowActive = false
 
         expect(.windowActivityChanged(isActive: true), on: &state, effects: [.daemon(.check)]) {
+            $0.isWindowActive = true
+        }
+    }
+
+    @Test func comingBackToAWindowWithATabOnTheRelayLooksAtTheDaemonAlsoWithoutTheSetting() {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.workspaces = [.sample(id: 1, tabs: [1])]
+        state.workspaces[0].tabs[0].relay = TabRelay()
+        state.isWindowActive = false
+
+        expect(.windowActivityChanged(isActive: true), on: &state, effects: [.daemon(.check)]) {
+            $0.isWindowActive = true
+        }
+    }
+
+    /// Whoever uses no sessions on this Mac has nothing asked of the system about
+    /// a launch agent: not with tabs on the old view, and not with tabs on
+    /// another machine alone.
+    @Test func comingBackToAWindowWithoutSessionsHereLooksAtNothing() {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+
+        state.workspaces = [.sample(id: 1, tabs: [1], machine: "Playground")]
+        state.workspaces[0].tabs[0].relay = TabRelay()
+        state.isWindowActive = false
+
+        expect(.windowActivityChanged(isActive: true), on: &state) {
             $0.isWindowActive = true
         }
     }

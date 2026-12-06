@@ -29,9 +29,9 @@ final class FakeSessionDaemon: SessionDaemonAsking {
     /// from then on.
     var whenRestarted: (() -> Void)?
 
-    /// Called while a `start` is asked, before it answers: a test holds a start
-    /// back here, or counts how many are asked at once.
-    var whileStarting: (() async -> Void)?
+    /// Called while a `start` is asked, with its socket, before it answers: a test
+    /// holds a start back here, or counts how many are asked at once.
+    var whileStarting: ((String) async -> Void)?
 
     private var nextPid: pid_t = 1000
 
@@ -52,7 +52,7 @@ final class FakeSessionDaemon: SessionDaemonAsking {
     func start(socket: String) async throws(DaemonAskError) -> pid_t {
         calls.append(.start(socket: socket))
 
-        await whileStarting?()
+        await whileStarting?(socket)
 
         guard !startResults.isEmpty else {
             nextPid += 1

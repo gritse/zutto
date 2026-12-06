@@ -12,58 +12,26 @@ import HangarRelay
 ///
 /// ```
 /// start ── is the daemon ready? ──► yes ──► ask the daemon ──► session, the daemon's child
-///                │                              │ it is gone
-///                └──► no: why is said ──────────┴──► Hangar session start, the app's child
+///                │                              │ it is gone, or cannot start its program
+///                └──► no ───────────────────────┴──► Hangar session start, the app's child
 /// ```
 ///
-/// Whether the daemon is ready is found out the first time a session is asked for,
-/// and then kept: the agent is registered if it never was, the daemon is asked which
-/// build it is, and one that is another build is replaced
-/// (`DaemonSessionStarter+Readiness.swift`, `DaemonRoute`). That the daemon is not
-/// ready is never kept: the next start looks again, which costs one question to the
-/// system and one connection.
-///
-/// A session the app starts itself is the same program, started to answer for itself
-/// (`ProgramSessionStarter`). It works, but it is the app's to macOS: a Force Quit
-/// ends it. So what stands in the daemon's way is said (`DaemonWatching`), and the
-/// window shows it.
+/// Whether the daemon is ready, and what is done to get it there, is `DaemonReadiness`,
+/// which also tells the window when it is not. A session the app starts itself is the
+/// same program, started to answer for itself (`ProgramSessionStarter`). It works, but
+/// it is the app's to macOS: a Force Quit ends it.
 ///
 /// No more than a few sessions are asked of the daemon at once: a launch brings back
 /// every tab in the same moment, and the daemon's socket holds only so many
 /// connections that wait.
-final class DaemonSessionStarter: SessionStarting, DaemonWatching {
-    let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Daemon")
+final class DaemonSessionStarter: SessionStarting {
+    private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Daemon")
 
-    let agent: any LaunchAgentManaging
-    let daemon: any SessionDaemonAsking
+    private let readiness: DaemonReadiness
+    private let daemon: any SessionDaemonAsking
 
     /// Starts a session when the daemon cannot: the app's own program.
     private let fallback: any SessionStarting
-
-    /// Which build this app is, as the daemon says its own, or `nil` when it could
-    /// not be read: no daemon is then taken for this build.
-    let build: ProgramBuild?
-
-    /// Where this app's program is, as the daemon says where its own is.
-    let executable: String?
-
-    /// How long is waited for the daemon.
-    nonisolated struct Times: Equatable, Sendable {
-        /// How long the daemon has to answer after it was registered, asked to
-        /// start again, or started again.
-        var settle = Duration.seconds(5)
-
-        /// How long is waited between two questions meanwhile.
-        var pause = Duration.milliseconds(100)
-
-        /// How long after the daemon was asked to start again the system is not
-        /// asked to start it: the system holds back for ten seconds a daemon that
-        /// ran for less, and one that is started again by hand meanwhile takes
-        /// twice as long to come (`docs/server-research.md`, section 12.10).
-        var restartHold = Duration.seconds(15)
-    }
-
-    let times: Times
 
     /// How many sessions are asked of the daemon at once: fewer than its socket
     /// holds connections that wait.
@@ -71,70 +39,56 @@ final class DaemonSessionStarter: SessionStarting, DaemonWatching {
 
     private let gate = TaskGate(limit: DaemonSessionStarter.startsAtOnce)
 
-    var onStanding: (DaemonStanding) -> Void = { _ in }
-
-    /// Who starts the sessions, as it was last found out and said.
-    private(set) var standing = DaemonStanding.unknown
-
-    /// Whether a daemon of this build answered, and nothing since said otherwise.
-    var isReady = false
-
-    /// The remedies that were tried in the life of this app (`DaemonRoute`).
-    var tried: Set<DaemonRoute.Remedy> = []
-
-    /// When the daemon was last asked to start again.
-    var restartAskedAt: ContinuousClock.Instant?
-
-    /// The finding out that is under way, which whoever else asks waits for.
-    var passUnderWay: Task<Verdict, Never>?
-
     /// - Parameters:
+    ///   - readiness: Whether the daemon can be used.
+    ///   - daemon: The daemon, as it is asked for a session.
     ///   - fallback: What starts a session when the daemon cannot.
-    ///   - build: Which build this app is, read when it started.
-    ///   - executable: Where this app's program is.
-    ///   - times: How long is waited for the daemon. A test shortens them.
-    init(
-        agent: any LaunchAgentManaging,
-        daemon: any SessionDaemonAsking,
-        fallback: any SessionStarting,
-        build: ProgramBuild?,
-        executable: String?,
-        times: Times = Times()
-    ) {
-        self.agent = agent
+    init(readiness: DaemonReadiness, daemon: any SessionDaemonAsking, fallback: any SessionStarting) {
+        self.readiness = readiness
         self.daemon = daemon
         self.fallback = fallback
-        self.build = build
-        self.executable = executable
-        self.times = times
     }
 
     func start(socket: String) async throws(SessionLaunchError) {
-        guard await verdict(mayRegister: true) == .daemon else {
+        guard await readiness.settle() else {
             try await startOurselves(on: socket)
 
             return
         }
 
-        do throws(DaemonAskError) {
-            let pid = try await gate.run { () async throws(DaemonAskError) -> pid_t in
-                try await daemon.start(socket: socket)
+        let asked: Result<pid_t, DaemonAskError>? = await gate.run {
+            // Whoever waited for its turn may find that the daemon went under
+            // the one before it, and asks no more of it.
+            guard readiness.isReady else {
+                return nil
             }
 
-            logger.notice("A session was started by the daemon on \(socket, privacy: .public), process \(pid)")
-        } catch .refused(let status, let message) {
-            // The daemon tried and could not: the same program would fail the
-            // same way for the app.
-            throw .startFailed(status: status, message: message)
-        } catch {
-            // The daemon went meanwhile. This session is started by the app, and
-            // the next one looks for the daemon again.
-            logger.error("The daemon could not be asked for a session: \(error.message, privacy: .public)")
+            do throws(DaemonAskError) {
+                return .success(try await daemon.start(socket: socket))
+            } catch {
+                return .failure(error)
+            }
+        }
 
-            isReady = false
-            say(.app(.noAnswer))
+        switch asked {
+        case .success(let pid):
+            logger.notice("A session was started by the daemon on \(socket, privacy: .public), process \(pid)")
+
+        case nil:
+            try await startOurselves(on: socket)
+
+        case .failure(let error) where error.leavesTheSessionToTheApp:
+            // The daemon went, or cannot start its program. This session is
+            // started by the app, and the next one looks for the daemon again.
+            logger.error("The daemon could not be asked for a session: \(error.message, privacy: .public)")
+            readiness.daemonWentMissing()
 
             try await startOurselves(on: socket, afterTheDaemonWasAsked: true)
+
+        case .failure(let error):
+            // The session's program ran and could not listen: it would fail the
+            // same way for the app.
+            throw Self.launchError(for: error)
         }
     }
 
@@ -155,37 +109,12 @@ final class DaemonSessionStarter: SessionStarting, DaemonWatching {
         logger.notice("A session was started by the app itself on \(socket, privacy: .public)")
     }
 
-    // MARK: DaemonWatching
-
-    func check() {
-        // Asked of the system each time, which costs next to nothing: the person
-        // can turn Hangar's background activity off at any moment.
-        if agent.status != .enabled {
-            isReady = false
+    /// What a session the daemon tried to start and could not is told to the tab as.
+    private static func launchError(for error: DaemonAskError) -> SessionLaunchError {
+        guard case .refused(let status, let message) = error else {
+            return .startFailed(status: SessionExitStatus.noAnswer, message: error.message)
         }
 
-        guard !isReady else {
-            say(.daemon)
-
-            return
-        }
-
-        Task {
-            _ = await verdict(mayRegister: false)
-        }
-    }
-
-    func openSettings() {
-        agent.openLoginItemsSettings()
-    }
-
-    /// Says who starts the sessions, when that changed.
-    func say(_ standing: DaemonStanding) {
-        guard standing != self.standing else {
-            return
-        }
-
-        self.standing = standing
-        onStanding(standing)
+        return .startFailed(status: status, message: message)
     }
 }

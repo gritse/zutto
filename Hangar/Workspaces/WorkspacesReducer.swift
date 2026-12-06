@@ -171,6 +171,12 @@ private nonisolated func followingMoves(
     return attentions
 }
 
+/// A look at where Hangar's daemon stands, in a window that has to do with sessions on
+/// this Mac. Whoever uses none has nothing asked of the system about a launch agent.
+private nonisolated func daemonCheck(in state: WorkspacesState) -> [WorkspacesEffect] {
+    state.usesSessionsOnThisMac ? [.daemon(.check)] : []
+}
+
 private nonisolated func reduce(state: inout WorkspacesState, action: WorkspacesAction) -> [WorkspacesEffect] {
     switch action {
     case .windowAppeared:
@@ -186,7 +192,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         // saved layout is brought back: its answer is taken after theirs. The
         // daemon is looked at before any tab asks it for a session, so that one an
         // update of the app left behind is replaced first.
-        return [.remotes(.load), .daemon(.check)] + follow(result, in: &state) + [.ghosttyImport(.check)]
+        return [.remotes(.load)] + daemonCheck(in: state) + follow(result, in: &state) + [.ghosttyImport(.check)]
 
     case .appWillQuit:
         // A session outlives the app, and is found again through the layout. With no
@@ -207,7 +213,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         // The person may come back from System Settings, where Hangar's
         // background activity is turned on and off.
-        return isActive ? [.daemon(.check)] : []
+        return isActive ? daemonCheck(in: state) : []
 
     case .daemon(let action):
         return daemonReduce(standing: &state.daemon, action: action).map(WorkspacesEffect.daemon)

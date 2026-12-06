@@ -84,7 +84,7 @@ final class SessionProcessLauncher: SessionLaunching {
     init(
         starter: any SessionStarting,
         sockets: SessionSockets = SessionSockets(),
-        build: SessionBuild = SessionBuild(bundleIdentifier: Bundle.main.bundleIdentifier),
+        build: SessionBuild = .ofThisApp,
         helloTimeout: Duration = .seconds(10)
     ) {
         self.starter = starter

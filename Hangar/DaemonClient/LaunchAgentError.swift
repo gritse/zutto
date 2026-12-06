@@ -18,15 +18,20 @@ nonisolated enum LaunchAgentError: Error, Equatable {
     /// Anything else, as the system worded it.
     case failed(reason: String)
 
-    /// What an error of the system's service management means here.
+    /// The domain the system's service management reports its errors in. The SDK
+    /// has no constant for it.
+    static let serviceManagementDomain = "SMAppServiceErrorDomain"
+
+    /// What an error of the system's service management means here. A code is
+    /// read only in that domain: the same number means something else in another.
     init(_ error: any Error) {
         let error = error as NSError
 
-        switch error.code {
-        case kSMErrorAlreadyRegistered:
+        switch (error.domain, error.code) {
+        case (Self.serviceManagementDomain, kSMErrorAlreadyRegistered):
             self = .alreadyRegistered
 
-        case kSMErrorLaunchDeniedByUser:
+        case (Self.serviceManagementDomain, kSMErrorLaunchDeniedByUser):
             self = .deniedByThePerson
 
         default:

@@ -25,11 +25,11 @@ final class BonjourLocalNetworkPrompt: LocalNetworkAsking {
 
     /// - Parameters:
     ///   - defaults: Where it is kept that the system was made to ask.
-    ///   - browse: What makes the system ask. A test hands in something that
-    ///     looks for nothing.
-    init(defaults: UserDefaults = .standard, browse: @escaping () -> Void = BonjourLocalNetworkPrompt.browseForAMoment) {
+    ///   - browse: What makes the system ask. Without one, a look for services on
+    ///     the local network. A test hands in something that looks for nothing.
+    init(defaults: UserDefaults = .standard, browse: (() -> Void)? = nil) {
         self.defaults = defaults
-        self.browse = browse
+        self.browse = browse ?? Self.browseForAMoment
     }
 
     func askOnce() {

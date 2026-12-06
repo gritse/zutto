@@ -20,6 +20,9 @@ extension DaemonNotice {
         case .failed(let reason):
             String(localized: "Hangar's background agent is not in use (the system refused it: \(reason)). Sessions started now are started by Hangar itself, and Force Quit ends them.")
 
+        case .otherBuild:
+            String(localized: "Hangar's background agent is not in use (it is another build of Hangar, and did not start again). Sessions started now are started by Hangar itself, and Force Quit ends them.")
+
         case .otherCopy:
             String(localized: "Hangar's background agent is not in use (another copy of Hangar has it). Sessions started now are started by Hangar itself, and Force Quit ends them.")
 

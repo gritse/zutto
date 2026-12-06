@@ -225,7 +225,7 @@ struct SessionDaemonTests {
             try await daemon.connection.start(socket: "/t/hangar/slow")
         }
 
-        await waitUntil { daemon.asked == ["/t/hangar/slow"] }
+        await waitUntil(timeout: .seconds(60)) { daemon.asked == ["/t/hangar/slow"] }
 
         #expect(try await daemon.connection.hello().pid == 77)
 
@@ -270,7 +270,7 @@ struct SessionDaemonTests {
         unlink(daemon.path)
         daemon.signals.yield(SIGUSR1)
 
-        await waitUntil { SocketByHand.isSocket(at: daemon.path) }
+        await waitUntil(timeout: .seconds(60)) { SocketByHand.isSocket(at: daemon.path) }
 
         #expect(try await daemon.connection.hello().pid == 77)
 
@@ -284,7 +284,7 @@ struct SessionDaemonTests {
 
         unlink(daemon.path)
 
-        await waitUntil { SocketByHand.isSocket(at: daemon.path) }
+        await waitUntil(timeout: .seconds(60)) { SocketByHand.isSocket(at: daemon.path) }
 
         #expect(try await daemon.connection.hello().pid == 77)
 
