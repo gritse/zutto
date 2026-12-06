@@ -134,6 +134,7 @@ struct WorkspacesSessionsTests {
         let effects = workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
         #expect(effects == [
+            .daemon(.check),
             .tabs(.rejoinSession(tabID(1, 1), Self.first)),
             .tabs(.rejoinSession(tabID(1, 2), Self.second)),
             .tabs(.startSession(tabID(1, 3), .direct)),
@@ -144,6 +145,61 @@ struct WorkspacesSessionsTests {
             nil,
         ])
         #expect(state.workspaces[0].tabs[0].claudeSession == ClaudeSession(id: "abc"))
+    }
+
+    // MARK: The daemon, for a layout that brings sessions
+
+    /// With the setting off, a window knows of no session on this Mac when it
+    /// appears, and looks at nothing then. A saved layout whose tabs ran in sessions
+    /// makes it one that has to do with them: the daemon is looked at once the
+    /// layout is back, before anything else of it is done.
+    @Test func layoutThatBringsTheWindowsOnlySessionsHasTheDaemonLookedAt() {
+        var state = WorkspacesState()
+
+        #expect(workspacesReduce(state: &state, action: .windowAppeared) == [.remotes(.load), .layout(.load), .ghosttyImport(.check)])
+
+        let effects = workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
+
+        #expect(effects.first == .daemon(.check))
+        #expect(effects.filter { $0 == .daemon(.check) }.count == 1)
+    }
+
+    /// A window that uses sessions by its settings looked when it appeared: the
+    /// layout's coming back is no reason to look again.
+    @Test func layoutOfAWindowThatLookedWhenItAppearedHasNothingLookedAtAgain() {
+        var state = WorkspacesState()
+
+        state.config = Config(values: ["experimental-relay": ["true"]])
+
+        #expect(workspacesReduce(state: &state, action: .windowAppeared).contains(.daemon(.check)))
+
+        let effects = workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
+
+        #expect(!effects.contains(.daemon(.check)))
+    }
+
+    /// A layout with no session on this Mac leaves the window as one that has
+    /// nothing to do with them, and nothing is asked of the system: not with tabs
+    /// on the old view alone, and not with nothing saved.
+    @Test func layoutWithoutSessionsHereHasNothingLookedAt() {
+        var plain = WorkspacesState()
+        var empty = WorkspacesState()
+        let layout = SavedLayout(
+            workspaces: [SavedWorkspace(id: 1, tabs: [SavedTab(number: 1, directory: "/work")], selectedTab: 1, createdTabCount: 1)],
+            selection: 1,
+            createdCount: 1
+        )
+
+        #expect(!workspacesReduce(state: &plain, action: .layout(.loaded(layout))).contains(.daemon(.check)))
+        #expect(!workspacesReduce(state: &empty, action: .layout(.loaded(nil))).contains(.daemon(.check)))
+    }
+
+    /// Once the window has to do with sessions, what else the layout does, as its
+    /// saving, looks at nothing.
+    @Test func savingTheLayoutOfAWindowWithSessionsLooksAtNothing() {
+        var state = makeRestoredState()
+
+        #expect(!workspacesReduce(state: &state, action: .layout(.saveDue)).contains(.daemon(.check)))
     }
 
     /// The session runs, so the tab is on the relay whatever the setting says now. A

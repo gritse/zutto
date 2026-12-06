@@ -204,9 +204,13 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return endLayout(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id)).map(WorkspacesEffect.layout) + unclaimed
 
     case .layout(let action):
+        let usedSessionsHere = state.usesSessionsOnThisMac
         let result = layoutReduce(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id), action: action)
+        let effects = follow(result, in: &state)
 
-        return follow(result, in: &state)
+        // A window whose only sessions on this Mac come from the saved layout knew
+        // of none when it appeared, and looked at nothing then: it looks now.
+        return (usedSessionsHere ? [] : daemonCheck(in: state)) + effects
 
     case .windowActivityChanged(let isActive):
         state.isWindowActive = isActive
