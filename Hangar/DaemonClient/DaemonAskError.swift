@@ -48,6 +48,16 @@ nonisolated enum DaemonAskError: Error, Equatable {
         }
     }
 
+    /// Whether no daemon is there: nothing took the connection. The system starts
+    /// one again when its hold is over.
+    var isGone: Bool {
+        if case .notReached = self {
+            return true
+        }
+
+        return false
+    }
+
     /// The failure in words, for the log.
     var message: String {
         switch self {

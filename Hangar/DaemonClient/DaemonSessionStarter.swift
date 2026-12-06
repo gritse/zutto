@@ -66,7 +66,7 @@ final class DaemonSessionStarter: SessionStarting {
 
             case .failure(let error) where error.leavesTheSessionToTheApp:
                 logger.error("The daemon could not be asked for a session: \(error.message, privacy: .public)")
-                readiness.daemonWentMissing(isGone: !error.mayHaveStartedTheSession)
+                readiness.daemonWentMissing(isGone: error.isGone)
 
                 guard mayLookAgain, !error.mayHaveStartedTheSession else {
                     try await startOurselves(on: socket, afterTheDaemonWasAsked: error.mayHaveStartedTheSession)
