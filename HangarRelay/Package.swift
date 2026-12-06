@@ -3,17 +3,17 @@
 import PackageDescription
 
 // The session side of a tab on the relay: what holds the shell behind the relay, the
-// session protocol, and what makes a session a process of its own (`hangar-session`).
-// The app links `HangarRelay` and speaks the protocol to its sessions, and so does
-// Xcode's `hangar-session` target, which compiles `HangarSession/` beside the package and
-// is the program inside Hangar.app. `Sources/HangarSession` is a link to that folder, for
-// the Linux build.
+// session protocol, and what makes a session a process of its own. The app links
+// `HangarRelay`, speaks the protocol to its sessions, and is itself the program of a
+// session on a Mac, started as `Hangar session`. Xcode's `hangar-session` target, which
+// compiles `HangarSession/` beside the package, is the tool for Linux machines and for
+// the tests. `Sources/HangarSession` is a link to that folder, for the Linux build.
 //
 // The same manifest builds `hangar-session` for Linux (`build.sh`,
 // `docs/server-research.md` section 12.8), which sets `HANGAR_LINUX_BUILD`. Only then
 // does the package have the program as a target of its own: in Xcode the program is
-// Xcode's target, which signs it as part of the app, and a second product of the same
-// name would be built into the same folder. And only then does Swift Testing come as a
+// Xcode's target, and a second product of the same name would be built into the same
+// folder. And only then does Swift Testing come as a
 // package: the static Linux SDK has no testing library, and Xcode has its own.
 
 let isLinuxBuild = Context.environment["HANGAR_LINUX_BUILD"] != nil

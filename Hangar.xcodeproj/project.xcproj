@@ -52,7 +52,7 @@
       "children": [
         { "path": "<PRODUCTS>/Hangar.app", "id": "69733DCA30B6200B000E9CE1", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/HangarTests.xctest", "id": "69733E1430B63636000E9CE1", "type": "wrapper.cfbundle", "index": false },
-        { "path": "<PRODUCTS>/hangar-session", "id": "69733E2030B64000000E9CE1", "type": "compiled.mach-o.executable", "index": false, "target-membership": [ { "build-phase": "Hangar/copy/Embed Session Program", "code-sign-on-copy": true } ] },
+        { "path": "<PRODUCTS>/hangar-session", "id": "69733E2030B64000000E9CE1", "type": "compiled.mach-o.executable", "index": false },
       ],
     },
   ],
@@ -62,18 +62,10 @@
       "id": "69733DC930B6200B000E9CE1",
       "product": "Products/Hangar.app",
       "product-type": "application",
-      "dependencies": [
-        "hangar-session",
-      ],
       "build-phases": [
         "compile-sources",
         "frameworks",
         "resources",
-        {
-          "kind": "copy",
-          "name": "Embed Session Program",
-          "bundle-base-path": "executables-directory",
-        },
         {
           "kind": "copy",
           "name": "Embed Launch Agent",
@@ -157,6 +149,7 @@
       "test-host-target": "Hangar",
       "dependencies": [
         "Hangar",
+        "hangar-session",
       ],
       "build-phases": [
         "compile-sources",

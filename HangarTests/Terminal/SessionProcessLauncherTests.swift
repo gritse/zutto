@@ -9,8 +9,8 @@ import Testing
 @testable import HangarRelay
 @testable import HangarRelayTestSupport
 
-/// The whole way a tab on the relay takes, with the real `hangar-session` from the app
-/// the tests run in: the launcher has a session started that is nobody's child,
+/// The whole way a tab on the relay takes, with the real `hangar-session` that is built
+/// beside the app the tests run in: the launcher has a session started that is nobody's child,
 /// connects to its socket, finds it again as a launch of the app would, and ends one
 /// that cannot be told to end. The test is the window.
 ///
@@ -183,7 +183,7 @@ struct SessionProcessLauncherTests {
     /// nothing is started, and the tab is told why.
     @Test func socketWhosePathDoesNotFitIsNotStarted() async throws {
         let deep = "/tmp/" + String(repeating: "d", count: 80)
-        let program = try #require(Bundle.main.url(forAuxiliaryExecutable: "hangar-session"))
+        let program = URL(fileURLWithPath: try SessionSandbox.toolPath())
         let launcher = SessionProcessLauncher(executable: program, sockets: SessionSockets(base: deep), build: .tests)
 
         guard case .couldNotStart(.pathTooLong(let bytes)) = await lossOfALaunch(with: launcher) else {
@@ -304,8 +304,7 @@ struct SessionProcessLauncherTests {
                 listener.close()
             }
 
-            let program = try #require(Bundle.main.url(forAuxiliaryExecutable: "hangar-session"))
-            let launcher = SessionProcessLauncher(executable: program, build: .tests, helloTimeout: .milliseconds(100))
+            let launcher = SessionProcessLauncher(executable: URL(fileURLWithPath: sandbox.tool), build: .tests, helloTimeout: .milliseconds(100))
             let found = launcher.rejoin(silent, for: tab)
             let seen = SeenOutputs(found)
 
@@ -430,15 +429,16 @@ struct SessionProcessLauncherTests {
         }
     }
 
-    /// The app's own program is where the tests run, and `hangar-session` beside it.
-    @Test func programComesInsideTheApp() throws {
-        let program = try #require(Bundle.main.url(forAuxiliaryExecutable: "hangar-session"))
+    /// The app holds one program, its own: a session on this Mac is that program,
+    /// and `hangar-session`, which the tests start, is built beside the app.
+    @Test func toolIsBuiltBesideTheAppAndNotInsideIt() throws {
         let app = try #require(Bundle.main.executableURL)
+        let programs = try FileManager.default.contentsOfDirectory(atPath: app.deletingLastPathComponent().path)
+        let tool = try SessionSandbox.toolPath()
 
-        let folder = program.deletingLastPathComponent().resolvingSymlinksInPath().path
-        let appFolder = app.deletingLastPathComponent().resolvingSymlinksInPath().path
-
-        #expect(folder == appFolder, "hangar-session is in \(folder), and the app's program in \(appFolder)")
-        #expect(FileManager.default.isExecutableFile(atPath: program.path))
+        #expect(Bundle.main.url(forAuxiliaryExecutable: "hangar-session") == nil)
+        #expect(!programs.contains("hangar-session"))
+        #expect(FileManager.default.isExecutableFile(atPath: tool))
+        #expect(!tool.hasPrefix(Bundle.main.bundlePath + "/"))
     }
 }

@@ -8,7 +8,7 @@ import Testing
 @testable import HangarRelay
 
 /// Where a test starts real sessions, with the `hangar-session` that was built with the
-/// tests, and what ends them afterwards.
+/// tests, or with the app's own program, and what ends them afterwards.
 ///
 /// A session is nobody's child and outlives whoever started it: the test, and the
 /// test process too. So every test that starts one runs inside `run`, which keeps the
@@ -39,9 +39,7 @@ final class SessionSandbox {
     /// no build put it: the Linux build's, and `swift test` on a Mac.
     static let toolVariable = "HANGAR_SESSION_TOOL"
 
-    /// Where `hangar-session` is: where the variable says, inside the app the tests
-    /// run in (the app's tests), or beside the tests' bundle, where Xcode builds its
-    /// `hangar-session` target (the session side's tests, which run in no app).
+    /// Where `hangar-session` is (`toolPath`).
     let tool: String
 
     /// The processes to end afterwards, each with the programs one of which it has
@@ -65,23 +63,33 @@ final class SessionSandbox {
     static let sessionPrograms: Set = [sessionProgram, "Hangar"]
 
     private init() throws {
-        if let named = ProcessInfo.processInfo.environment[Self.toolVariable], !named.isEmpty {
-            tool = named
-        } else if let inTheApp = Bundle.main.url(forAuxiliaryExecutable: Self.sessionProgram) {
-            tool = inTheApp.path
-        } else {
-            let besideTheTests = Bundle(for: SessionSandbox.self).bundleURL
-                .deletingLastPathComponent()
-                .appendingPathComponent(Self.sessionProgram)
-                .path
+        tool = try Self.toolPath()
+    }
 
-            try #require(
-                FileManager.default.isExecutableFile(atPath: besideTheTests),
-                "hangar-session is neither in the app nor beside the tests' bundle: \(Self.toolVariable) has to say where it is"
-            )
-
-            tool = besideTheTests
+    /// Where `hangar-session` is: where the variable says, or where Xcode builds
+    /// its `hangar-session` target, which is the folder the app is built into and
+    /// the tests' bundle of the session side too. So it is looked for beside the
+    /// app the tests run in (the app's tests), and beside the tests' bundle (the
+    /// session side's tests, which run in no app). It is not inside the app: a
+    /// session on a Mac is the app's own program.
+    static func toolPath() throws -> String {
+        if let named = ProcessInfo.processInfo.environment[toolVariable], !named.isEmpty {
+            return named
         }
+
+        let folders = [
+            Bundle.main.bundleURL.deletingLastPathComponent(),
+            Bundle(for: SessionSandbox.self).bundleURL.deletingLastPathComponent(),
+        ]
+
+        let built = folders
+            .map { $0.appendingPathComponent(sessionProgram).path }
+            .first { FileManager.default.isExecutableFile(atPath: $0) }
+
+        return try #require(
+            built,
+            "hangar-session is neither beside the app nor beside the tests' bundle: \(toolVariable) has to say where it is"
+        )
     }
 
     /// Runs a test that starts sessions, and ends them afterwards.

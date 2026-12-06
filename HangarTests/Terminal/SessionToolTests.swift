@@ -9,7 +9,7 @@ import Testing
 @testable import HangarRelay
 @testable import HangarRelayTestSupport
 
-/// The real `hangar-session`, from the app the tests run in: `start` leaves a session
+/// The real `hangar-session`, built beside the app the tests run in: `start` leaves a session
 /// that is nobody's child, the test connects to its socket as one window after
 /// another, and `connect` carries the protocol over its standard input and output.
 ///
@@ -479,7 +479,7 @@ struct SessionToolTests {
 
     // MARK: The bridge
 
-    private let launcher = SessionBridgeLauncher()
+    private let launcher = SessionBridgeLauncher(executable: (try? SessionSandbox.toolPath()).map { URL(fileURLWithPath: $0) })
 
     /// `hangar-session connect` carries the protocol between its standard input and
     /// output and a session's socket: what the window shows comes back through it,

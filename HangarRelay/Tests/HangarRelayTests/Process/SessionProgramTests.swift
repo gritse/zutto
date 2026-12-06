@@ -15,7 +15,7 @@ import Testing
 /// standard input and output.
 ///
 /// Nothing of the app is here, so these run wherever the session side builds: on
-/// macOS with the tool inside the app, on Linux with the one the tests are pointed at.
+/// macOS with the tool that is built beside the tests, on Linux with the one the tests are pointed at.
 /// The same program with a tab's client as the window is in `SessionToolTests`.
 ///
 /// A session outlives the test that started it, so every test runs inside
