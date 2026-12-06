@@ -70,6 +70,8 @@ Once the file lists a machine that is in use, the sidebar groups the workspaces 
 
 Hangar runs the system's `ssh`, so everything in your `~/.ssh/config` applies: keys, the agent, jump hosts. All tabs of a machine share one connection, which `ssh` keeps for ten minutes after its last use (`ControlPersist`): a launch soon after a quit asks nothing again. Its socket is in `hangar-ssh/` inside your temporary folder (`getconf DARWIN_USER_TEMP_DIR`).
 
+**A machine on your own network** is reached with Hangar's permission for the local network, which macOS asks about once, the first time a session is started: "Allow “Hangar” to find devices on local networks?". Without it, `ssh` to such a machine fails with "No route to host", though the same line works in Terminal. Turn Hangar on under System Settings ▸ Privacy & Security ▸ Local Network (`docs/background-sessions.md`).
+
 Hangar's own connections never ask you anything. When `ssh` needs a password, a passphrase or an answer about the machine's key, the tab says that the machine was not reached, with what `ssh` said. Then:
 
 1. Right-click the machine's header and choose **Log In…**. A tab on this Mac opens with the `ssh` line that logs in, and `ssh` asks you there.

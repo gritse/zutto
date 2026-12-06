@@ -13,6 +13,7 @@ How Hangar could move its shells into a server process: one that keeps running w
 - **Extended on 2026-12-03** with §12.5, after the session process was built (#59): the program, how its descriptors are set up, the transport over them, signals and exit statuses, how the app starts it and why quitting leaves nothing, and what a tab does when its session is gone. §12.4 says in places that both ends of the protocol run inside the app, with a pipe in memory between them: since #59 the session's end runs in `hangar-session`, and the pipe in memory is for tests.
 - **Extended on 2026-12-04** with §12.6 and §12.7, after sessions were made to outlive the app (#57, #75): the three commands of `hangar-session`, the socket, the server that serves one window after another, when a session is done, what a tab keeps of its session and how it finds it again, and what the #75 spike saw of macOS. §12.5 describes the step before: where it says `stdio`, that a session ends with the app, or that the session process is the app's child, §12.6 is what holds now. Its own "since #57" notes say where.
 - **Extended on 2026-12-05** with §12.8, after `hangar-session` was built for Linux (#101): the package, what macOS and Linux do differently and where that is kept, the watch on a descriptor, the folder of named sessions and its lock, the log, and what was seen on a Linux machine. §12.1 to §12.6 describe the program on macOS: where they say that it does not build for Linux, or name a call that only macOS has, §12.8 says what stands there now.
+- **Extended on 2026-12-06** with §12.10, after the daemon was built (#79): why a session on a Mac has to be Hangar's own program, the launch agent and how it is registered, the daemon and what it is asked, how the app decides between the daemon and starting a session itself, what a program in a session is to macOS's privacy, and what was seen on the QA VM. §12.5 to §12.7 describe the step before: where they say that `hangar-session` is inside Hangar.app, that the app has `hangar-session start` start a session, that a session is nobody's child, or that Force Quit and the Background App Activity switch end every session, §12.10 says what holds now. `hangar-session` is the tool for Linux machines and for tests.
 - **The tmux findings in §10 were tested** locally in Hangar and on throwaway tmux servers (tmux 3.8, Claude Code 2.1.332). Nothing else in this file was run.
 - **Nothing was built or run**: not the herdr projects, not SwiftTerm, not Hangar. The three herdr repos were cloned and only read. Points that depend on running code are marked **Check first**.
 - **Of herdr-core, only the parts about viewers, the holder, queries, resume and machines were read.** Its CLI, templates and agent messaging were not.
@@ -48,7 +49,7 @@ Agreed on 2026-12-02. Instead of building the full server first, the relay is bu
 | 2 | 0.4 | The PTY and the headless terminal move into `hangar-session`, one process per tab, which the app talks to over stdin and stdout. Only the transport changes | #59, #58 |
 | 3 | 0.4 | `hangar-session` is detached like a tmux session and listens on a Unix socket. Quitting leaves it running, and the app attaches again at launch. Built as §12.6: the app has `hangar-session start` start each session, which is then nobody's child, and a tab keeps its session's id in the layout. Force Quit, the Dock's "Stop Running in Background" and the Background App Activity switch end every session (§12.7), which is accepted for 0.4. What the quit and close questions say of sessions is #61 | #57, #75, #61 |
 | 4 | 0.5 | The same over ssh: `ssh host hangar-session connect <socket>`. Process and Claude tracking run next to the shells | #16, #60, #62 |
-| 5 | later | One daemon per machine instead of a process per session, only if needed | #79 |
+| 5 | 0.4.1 | On this Mac, one daemon that the system keeps (a launch agent registered with `SMAppService`) starts the sessions, each still a process of its own. Built as §12.10: sessions live through Force Quit, and their programs keep Hangar's privacy permissions after Hangar has quit. A daemon on a remote machine, and work done once per machine, stay for later | #79 |
 
 What this changes from the plan above:
 
@@ -1004,7 +1005,7 @@ Run by the planner on 2026-12-04 on the QA VM: macOS 27.2 (26B123), arm64, Xcode
 
 1. **Accept it**, which is what 0.4 does (decided 2026-12-04). Sessions live while the person leaves Background App Activity on, and end on the Dock's stop and on Force Quit. The next launch finds them gone, starts new ones and resumes Claude Code.
 2. **A one-shot launchd job, as herdr does.** It survives all three and shows nothing, and works against what Apple's article asks for.
-3. **A launch agent registered with `SMAppService`**, the route Apple names. Not tested. This is #79.
+3. **A launch agent registered with `SMAppService`**, the route Apple names. Not tested then. It was taken in 0.4.1: §12.10 (#79).
 
 **Sources.** The report is `75-spike.md` beside the plans, and the helper, the app, the scripts and the results are in `~/work/spikes/75/` on the machine the work is done on: `helper/main.swift` has `start` with the spawn flags and the ready pipe, `common.swift` the socket calls and `LOCAL_PEERPID`.
 
@@ -1242,4 +1243,132 @@ After `hello`, a `connect` that ended with 0 had a session that ended, and anyth
 - **Not built:** a passphrase sheet, collapsible sections, moving a workspace between machines, a `version` and a `list` command.
 - **A session with no shell can be rejoined:** quit between `start` returning and the window's `start` arriving, and relaunch within the session's half minute of waiting for a window. The tab then attaches to a blank terminal (#17).
 - **Known sharp edge:** a remote shell's start-up file that prints for a command through `ssh` puts bytes in front of the protocol, as it breaks `scp` and `rsync`. The tab then says that its session cannot be spoken to.
+
+### 12.10 One daemon, as built (#79)
+
+Since 0.4.1 the sessions on this Mac are started by one daemon that the system keeps, and both the daemon and every session are Hangar's own program. It was measured first, in a spike on the QA VM on 2026-12-06 (macOS 27.2, 26B123, arm64, SIP off), with a test app whose launch agents were registered through `SMAppService`; the report is `79-spike.md` beside the plans, with its sources in `~/work/spikes/79/`. What is said here as measured comes from that report, or was seen with the built app on the same VM, where it says so.
+
+**Why.** Two things were wrong with a session that the app starts (§12.6, §12.7):
+
+- **macOS counts it as the app.** Force Quit, the Dock's "Stop Running in Background" and the Background App Activity switch end every session.
+- **Its programs lose Hangar's privacy permissions when Hangar quits.** While the app runs, the app is the process responsible for a session. Once it has quit, every process in the session is responsible for itself, the ones that run already and the new ones, and a launch of the app does not take them back. Local Network is granted to an app: a program that is not Apple's then gets `No route to host` (errno 65) in 0 ms on the local network, in a session that worked a minute before. Apple's own `/usr/bin/ssh` and `curl` are let through, which is why this looked like "plain ssh fails, curl works": the same `ssh` re-signed, as one from Homebrew is, fails with and without `ConnectTimeout`, and a blocking `connect` fails as a non-blocking one does.
+
+**What decides the identity.** Measured with a daemon in three forms, each with and without a per-session process under it:
+
+| The daemon is | Local Network | Apple Events |
+|---|---|---|
+| the app's own program, `Contents/MacOS/<App>`, started with an argument | **the app's grant applies**, through quit, launch, Force Quit, `kill -9`, a crash and an update of the app; turning the app's switch off denies the sessions | the app's grant applies |
+| a helper in `Contents/MacOS`, signed with the app's identifier, ad hoc and with a Developer ID | **its own prompt and its own grant**, keyed by identifier and path, listed in Settings under the helper's name; denied until then | the app's grant applies: tccd takes any program in the bundle for the app |
+| a helper with an identifier of its own | its own prompt, with the system's text | the app's grant applies |
+
+So a session on a Mac cannot be `hangar-session`: it has to be the file `Contents/MacOS/Hangar`.
+
+**The shape.**
+
+```
+launchd (gui/<uid>) ── com.secfolder.Hangar[.debug].daemon
+   └─ Hangar daemon                        Contents/MacOS/Hangar, no AppKit
+        │  listens on <temp>/hangar[-debug]/daemon
+        └─ Hangar session serve <socket> --ready-fd N    one for each tab, its own session, disclaimed
+              └─ shell ─ programs                         responsible process: the session
+
+Hangar.app ── "start" ──────────► daemon     one line of JSON each way
+           ── session protocol ──► session    the session's own socket, as since #57
+```
+
+- **One program, three things** (`HangarMain`, `ProgramMode`). The first argument decides before anything of the app exists: `daemon`, `session <command>`, `agent status|unregister`, or the app. A mode never makes an application object. The spike's daemon that checked in with AppKit as herdr's holders do (`platform/macos_appkit.rs` at `f3add5c`) was taken by LaunchServices for the running app: `open` of the app then failed with error -600.
+- **`Hangar session`** is `SessionProcess.run` with the word `session` where a program's name is: `start`, `serve`, `connect` and `end`, as `hangar-session` has them (`SessionProgram`).
+- **A session per tab stays.** A pty the daemon owned itself ended with every end of the daemon: a crash, a restart, an update, the switch, an unregistration. A session process lived through all of them.
+- **The daemon only starts sessions.** It keeps no list, never ends one and never speaks to one. The app connects to each session's socket, finds it again by the layout, and ends it by its process, as before. So a daemon that is gone takes nothing with it.
+
+**Answering for itself.** The daemon starts each session with the private `responsibility_spawnattrs_setdisclaim`, looked up by name (`Platform+DarwinResponsibility.swift`), as herdr starts its holders (`platform/macos_responsibility.rs` at `f3add5c`). The session is then its own responsible process, and everything in its shell has the session. Without it a session's programs have the daemon, which is the same program, so nothing differs while the daemon lives: but when the daemon was gone, the spike's programs under a session that had not disclaimed became their own and lost Local Network, and those under one that had kept it. Programs never disclaim. A system without the call starts the session all the same, and the daemon's log says so. Seen with the built app: the daemon's responsible process is itself, a session's is itself, and a shell's is its session.
+
+**The launch agent.** `LaunchAgents/com.secfolder.Hangar.daemon.plist` and `….debug.daemon.plist`, of which a build carries its own in `Contents/Library/LaunchAgents`:
+
+| Key | Value | Why |
+|---|---|---|
+| `Label` | the bundle identifier with `.daemon` | a debug and a release build each have a daemon, as each has its sessions and its grants |
+| `BundleProgram` | `Contents/MacOS/Hangar` | the app's own program, relative to the bundle |
+| `ProgramArguments` | `Hangar`, `daemon` | `ps` shows these, not the path |
+| `AssociatedBundleIdentifiers` | the bundle identifier | the row in Settings is the app's |
+| `RunAtLoad` | true | it runs from login, idle |
+| `KeepAlive` | `SuccessfulExit` false | started again after any exit that is not 0, and the daemon never exits with 0 |
+| `ProcessType` | `Interactive` | not throttled as a background job |
+| `AbandonProcessGroup` | true | what it started is left alone when it ends |
+
+- **Registering** (`SMAppService.agent(plistName:).register()`) needed no password and no approval on the VM, from a build folder as from `/Applications`, signed ad hoc or with a Developer ID. The status was `notFound` before the first registration and `enabled` right after. With the built app the daemon listened 40 ms after the registration, and the first tab had its session 290 ms after it opened.
+- **What the person sees:** one notification the first time, "App Background Activity: “Hangar” can run in the background", and one row for Hangar under System Settings ▸ General ▸ Login Items & Extensions ▸ Background App Activity, with a switch. No Dock tile and no dot while only the daemon and sessions run, so nothing offers "Stop Running in Background".
+- **The switch off:** the status becomes `requiresApproval`, launchd sends the daemon SIGTERM and removes the service. Sessions run on, with parent 1. The switch on starts the daemon again. `unregister()` does the same and leaves `notRegistered`.
+- **It is registered when a session is first asked for**, never at launch, so whoever uses no sessions gets no agent and no notification. The app never unregisters it: `Hangar agent unregister` does, and `Hangar agent status` prints where it stands.
+- **Reading the status** costs next to nothing: the whole of `Hangar agent status` took 22 ms. So the app reads it on the main actor, each time a session is asked for and each time its window comes to the front.
+
+**What a session lives through**, measured in the spike with the daemon as the app's own program. "Lives" means the same pid, and Local Network still allowed.
+
+| Event | The daemon | A session |
+|---|---|---|
+| Quit, `kill -9`, a crash of the app | lives | lives |
+| Force Quit window | lives: no signal reached it | lives |
+| The Background App Activity switch off, `unregister()` | SIGTERM, and the service is removed | lives, parent 1 |
+| `kill -9` of the daemon | started again by launchd | lives |
+| The app's bundle replaced | runs on from the deleted file | lives; the daemon could not start a session from its own gone path, which is why sessions are started from the bundle's path as a path |
+| Logout | not tested | not tested |
+
+Each launch agent has a coalition of its own, unlike a session the app starts.
+
+**The daemon** (`SessionDaemon`). It changes to the root folder, ignores SIGPIPE, SIGHUP and SIGCHLD, so that a session that ended leaves nothing with it, watches SIGTERM and SIGUSR1, and listens on `<temp>/hangar[-debug]/daemon` with the listener a session has (`SessionListener`): the folder is the person's alone, the socket is `0600`, and a connection of another user is refused. A connection carries one line of JSON each way, at most 4096 bytes, sent within five seconds, and each is answered in a task of its own.
+
+| Asked | Answered | What it does |
+|---|---|---|
+| `{"ask":"hello"}` | `{"daemon":1,"build":"…","pid":N,"executable":"…","disclaims":true}` | nothing else |
+| `{"ask":"start","socket":"<absolute path>"}` | `{"status":0,"pid":N}`, or `{"status":S,"message":"…"}` with a number of `SessionExitStatus` | `SessionStarter.start` with Hangar's program at the path the daemon had when it started |
+| `{"ask":"restart"}` | `{"status":0}` | stops listening and exits with 75, and launchd starts the program that is in the app now |
+| anything else | `{"status":64}` | nothing |
+
+- **The line, `hello` with `build`, and `restart` are frozen:** they are what an app speaks to a daemon of another version. A field that is not known is skipped.
+- **A request names a socket and nothing else.** What is started is always Hangar. Any process of the same user can ask, and so can run a program with Hangar's grants: the socket's folder and the peer's user are checked, the peer's code signature is not.
+- **It exits with** 143 at SIGTERM, 75 when asked to restart, 73 when a daemon listens on its socket already, 69 when it cannot listen. `daemon --socket <path>` is a daemon on a socket of its own, for tests and by hand.
+
+**A connection that goes before it is served.** Found by the tests, on a busy run: whoever asked the daemon gave up and closed, between the daemon's `accept` and its first write. macOS refuses to turn SIGPIPE off on a socket whose other end is closed (`fcntl(F_SETNOSIGPIPE)` gives `EINVAL`), so that write raised the signal. The daemon and a session ignore it; the app with its window does not, and it holds the other end of every such connection. So a socket is told when it is made (`SO_NOSIGPIPE` in `Platform.makeStreamSocket`), and a connection that is accepted has it from the socket that listens: measured, the option is inherited.
+
+**Which build.** The daemon outlives the app, and an update replaces the files under it. `hello` carries the identity of the program's file (`ProgramBuild`): device, inode, size and time of writing, and the same of `Hangar.debug.dylib` beside it, where Xcode keeps a debug build's code while the program itself can stay the same file from one build to the next. It is read when a process starts. A Mach-O UUID would not do: a debug build's program is a stub.
+
+**How the app decides** (`DaemonSessionStarter`, with the table in `DaemonRoute`), the first time a session is asked for and again whenever the daemon is not known to be ready:
+
+| The agent | The daemon's `hello` | Next |
+|---|---|---|
+| not registered | | register, and ask the daemon until it answers, for up to five seconds |
+| turned off by the person, or refused by the system | | the app starts the session itself |
+| enabled | this build | use the daemon, and keep that |
+| enabled | another build | ask it to restart, once, and wait |
+| enabled | still another build, at another path | unregister and register this copy's agent, once, and wait |
+| enabled | still another build | the app starts the session itself |
+| enabled | none | `launchctl kickstart -k`, once, and wait |
+| enabled | still none | the app starts the session itself |
+
+- **Each remedy once in the life of the app.** That the daemon is not ready is never kept: the next start looks again, which costs one status read and one connection.
+- **The app starting a session itself** is `Hangar session start` (`ProgramSessionStarter`): the same program, disclaimed, but the app's child, so it is the app's to macOS as in §12.7. The window says so while that is the case (below).
+- **A daemon that goes while it is asked** has that one session started by the app. A session the daemon tried to start and could not is told to the tab: the same program would fail the same way.
+- **At launch** the app only looks, and never registers. With the agent enabled it asks `hello` at once, so that an update's old daemon is replaced before the first new tab.
+- **launchd's hold.** A daemon that ran ten seconds or more was back 0.12 s after a restart. One that had run for less was held back for ten seconds (`minimum runtime = 10`), and a `kickstart -k` in that time made it nineteen. So for fifteen seconds after a restart was asked for, the app does not kickstart: it starts that session itself, and the next one finds the daemon.
+- **No more than four `start`s at once** (`TaskGate`): a launch brings back every tab in the same moment, and the socket's queue holds eight.
+- **Sessions from before #79** are found by their sockets and ended by their processes as they were, `hangar-session` under nobody. They are not moved under the daemon.
+
+**Telling the person** (`AgentNotice`). While the app starts sessions itself, a warning is at the bottom of the sidebar of a window that has to do with sessions on this Mac, with why in a popover: background activity is off for Hangar, with a button to Login Items & Extensions, or the agent was refused, another copy of Hangar has it, or it does not answer. The window looks again each time it comes to the front.
+
+**Privacy texts and entitlements.** A question that a program in a session raises names Hangar, and needs a usage text from Hangar's Info.plist: the app brings one for every kind herdr lists (`distribution/macos-Info.plist` 12–28 at `f3add5c`), as `INFOPLIST_KEY_…` build settings, and a release build, which has the hardened runtime, has the entitlements for Apple Events, the camera, contacts, calendars and photos beside audio input.
+
+**The Local Network question.** macOS asks about the local network only when an app looks for services, never when a program merely connects: an app whose rule is undecided was denied without a word. So the first time a session is started, here or on a machine, the app browses for `_ssh._tcp` for three seconds (`BonjourLocalNetworkPrompt`), which raised the question on macOS 27.2 without `NSBonjourServices`. That it did is kept in the user defaults (`localNetworkWasAskedFor`).
+
+- **The gateway of the subnet was exempt** in the spike: it answered whatever the app's switch said. A test needs another host there.
+- **The rule is matched by the Mach-O UUID** of the program, which `nehelper` keeps for each bundle identifier. With the built debug app on the VM its cache held a UUID that no built copy had any more (`Received UUID 6D4935AA… does not match cached UUIDs (FE5C5BAB…)`), so the app's own program was taken for a helper at a new path: a second question came at the first connection from a session, with the system's text, and its "Allow" made a second rule, by path. Both questions showed the system's text and not Hangar's, though the built Info.plist has it; the VM has several copies of the debug app under one identifier. After both were allowed, everything below held, because the app, the daemon and every session are one file. Whether an update on a Mac with one copy raises the question again was not measured.
+
+**Seen with the built app** on the VM (debug build, ad hoc, scratch folder, both rules allowed), with a program that is not Apple's connecting to port 22 of another host on the subnet every three seconds from a session tab: connected while the app ran, through twenty seconds with the app quit, and after the launch and the reattach, with the session as its responsible process, the same pid throughout. The re-signed `ssh` in the reattached tab was refused by the closed port, plain and with `ConnectTimeout=5`, which is what "allowed" looks like. With the switch off: the daemon ended, the sessions ran on, the warning came when the window came back, a new tab's session was started by the app, and with the switch on again the next was the daemon's.
+
+**Not measured.**
+
+- **Files and Folders, the microphone and the camera.** The VM has SIP off and enforces none of them, and has no such hardware. Apple Events says that tccd takes a program in the bundle for the app; folders go through the sandbox extension and may differ.
+- **Logout**, and whether sessions live through the switch and an unregistration on a Mac with SIP on as they did on the VM.
+- **A universal binary**, which has two UUIDs, and two copies of the app registering one label.
+
+**What follows for whoever tests or scripts.** The daemon and every session are processes named `Hangar`: `killall Hangar` and `pkill -x Hangar` end all of them. The app is the one whose command line is the program alone.
 

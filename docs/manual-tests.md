@@ -8,24 +8,39 @@ Conventions:
 
 - "Shell count" means the number of shells the app is running. Check it from another terminal:
   ```bash
-  pgrep -lP "$(pgrep -nx Hangar)" zsh
+  pgrep -lP "$(pgrep -nf 'Hangar\.app/Contents/MacOS/Hangar$')" zsh
   ```
-  `pgrep -nx Hangar` picks the newest Hangar process, which skips Xcode's preview host.
+  The pattern finds the app alone: the process whose command line is the app's program
+  with nothing after it, and the newest of them, which skips Xcode's preview host. Since
+  #79 Hangar's daemon (`Hangar daemon`) and every session (`…/Hangar session serve
+  <socket>`) are processes named `Hangar` too. So `pgrep -x Hangar` finds all of them,
+  and **`pkill -x Hangar` and `killall Hangar` end every session and the daemon: never
+  use them.** To end the app alone from a terminal:
+  `pkill -f 'Hangar\.app/Contents/MacOS/Hangar$'`.
 
   That line finds the shells of tabs whose terminal view runs them. The shell of a tab on
   the relay (see Relay) is not the app's child: it is the child of the tab's session,
-  a `hangar-session` process that is nobody's child and outlives the app. So nothing is
-  found under the app for such a tab. Count the sessions by their sockets, and look at
-  each one's shell:
+  a process that outlives the app. On this Mac a session is Hangar's own program, started
+  by Hangar's daemon as `Hangar session serve <socket>`, and the daemon's child (#79). A
+  session from a build before that is `hangar-session serve <socket>`, with the parent
+  1. So nothing is found under the app for such a tab. Count the sessions by their
+  sockets, and look at each one's shell:
   ```bash
-  pgrep -lf "hangar-session serve"                                   # every session, with its socket
-  pgrep -f "hangar-session serve ${TMPDIR}hangar-debug/" | wc -l     # this build's; "hangar/" for a release build
-  pgrep -lP <pid of one session>                                     # that session's shell
+  pgrep -lf "session serve"                                   # every session, of either kind, with its socket
+  pgrep -f "session serve ${TMPDIR}hangar-debug/" | wc -l     # this build's; "hangar/" for a release build
+  pgrep -lP <pid of one session>                              # that session's shell
+  ps -axo pid,ppid,command | grep '[H]angar'                  # the app, the daemon and the sessions, each with its parent
   ```
-  One `hangar-session` for each tab on the relay, and one `zsh` under each. In a case
-  about tabs on the relay, "shell count" means the second line: the number of sessions
-  of the build under test. A debug build keeps its sockets in `$TMPDIR/hangar-debug/`
-  and a release build in `$TMPDIR/hangar/`.
+  One session for each tab on the relay, and one `zsh` under each. In a case about tabs
+  on the relay, "shell count" means the second line: the number of sessions of the build
+  under test. A debug build keeps its sockets in `$TMPDIR/hangar-debug/` and a release
+  build in `$TMPDIR/hangar/`. The folder also holds `daemon`, the socket of the build's
+  daemon, which is no session.
+- The daemon is a launch agent the app registers the first time a session is started
+  (Background sessions). It stays between cases, and between launches. Where it stands:
+  `<the app>/Contents/MacOS/Hangar agent status`. To take it away, which the cases about
+  a first session need: `<the app>/Contents/MacOS/Hangar agent unregister`. Never
+  `sfltool resetbtm`, which resets every app's.
 - Anything typed into a test terminal is harmless (`sleep`, `echo`, `top`). Nothing here
   needs test data or cleanup, except C-3, which says how to undo it.
 - The app brings back the workspaces and tabs of the last launch. They are kept in
@@ -40,11 +55,13 @@ Conventions:
   with the setting on also means ending them first, after the quit and before the
   layout is removed:
   ```bash
-  pkill -TERM -f "hangar-session serve ${TMPDIR}hangar-debug/"
+  pkill -TERM -f "session serve ${TMPDIR}hangar-debug/"
   ```
-  Afterwards the count above is 0 and `ls -A "${TMPDIR}hangar-debug/"` prints nothing.
-  The path in the pattern keeps the sessions of a release build, and of your own
-  Hangar, out of it. `pkill hangar-session` without it stays forbidden.
+  Afterwards the count above is 0, and `ls -A "${TMPDIR}hangar-debug/"` prints `daemon`
+  alone, or nothing when the daemon is not registered. The path in the pattern keeps the
+  sessions of a release build, and of your own Hangar, out of it, and the word `serve`
+  keeps the daemon out. `pkill hangar-session` and `pkill -x Hangar` without it stay
+  forbidden.
 - A workspace is called after its first tab unless you named it (W-16 to W-21). Cases
   that say "Workspace 1" or "Workspace 2" for a workspace with tabs mean the first or the
   second workspace in the sidebar, which shows `~` or its tab's title. A workspace shows
@@ -686,8 +703,9 @@ a release build) makes Hangar ask again.
 ## Relay (experimental)
 
 With `experimental-relay = true` in the config, a new tab's shell runs behind the relay
-(#77), in a session of its own (#59, #57): the app has a `hangar-session` started for
-the tab, which holds the shell's pty, is nobody's child, and outlives the app. A
+(#77), in a session of its own (#59, #57, #79): the app has Hangar's daemon start a
+session for the tab, a process of Hangar's own program (`Hangar session serve`), which
+holds the shell's pty, is the daemon's child, and outlives the app. A
 headless terminal in that process reads the output first and answers the questions
 programs ask the terminal, and the window's terminal gets what is left to show. A tab
 on the relay has to work as any other tab does, so most cases here repeat a case from
@@ -728,8 +746,8 @@ Before you start:
   ends", "The shell ended, and no window is connected: the session ends", or "Signal
   15 arrived: the session ends, and its shell with it". So does the Window menu: "Reattach Tab" is greyed out unless the selected
   tab is on the relay (X-48).
-- The session process writes to the same log under its own name, `hangar-session`, in
-  category `Session`: who its window is, how the connection ended, a signal that
+- The session process writes to the same log, as a process named `Hangar` with a pid
+  of its own (`hangar-session` for a session from before #79), in category `Session`: who its window is, how the connection ended, a signal that
   arrived, "No window is connected: the shell runs on" when Hangar quits. What went
   wrong there is written as an error, as in the app (type `E` in
   the compact style, where a notice is `Df`). To read both together from a terminal:
@@ -739,10 +757,12 @@ Before you start:
 - A line in the log that says "The session sent what cannot be read", "The window sent
   what cannot be read", "The session ended the connection", "The connection to a tab's
   session was lost", "is given up" or "could not be started" is a failure of whatever
-  case was running, unless the case is about that. So is any line of type error from
-  `hangar-session`. "Nothing reads the connection any more" from a `hangar-session`
-  whose tab was just closed is a notice, and no failure: its window stopped reading
-  while it was still writing.
+  case was running, unless the case is about that. So is any line of type error in
+  category `Session`. "Nothing reads the connection any more" from a session whose tab
+  was just closed is a notice, and no failure: its window stopped reading while it was
+  still writing. The daemon writes in category `Daemon`, and so does the app about it:
+  "A session was started by the daemon on …" is the ordinary line, and "by the app
+  itself" says that the daemon was not used (Background sessions).
 - "Ask" means: run `printf '<question>'; sleep 1; cat -v`, press Return after a second,
   then ⌃C. The line `cat -v` prints then is what a program got back from the terminal,
   with `^[` for Escape. The same text one line above is the terminal's echo of it. An
@@ -794,7 +814,7 @@ Before you start:
 | X-39 | On macOS 27, repeat T-47 with a tab on the relay.                                       | The moved tab keeps running, and its dot moves with it to the other workspace.             |
 | X-40 | Run `tmux`, split its window, run `ls -G` in a pane, and detach.                        | `tmux` starts without a delay, draws its panes and status line, and takes the keys, as without the relay. |
 | X-41 | Change the line to `experimental-relay = yes`, press ⇧⌘, and press ⌘T.                  | The new tab writes no relay line: the setting is off. The log names the line (category `Config`), as in G-15. |
-| X-42 | Remove the line and do a fresh launch. Repeat L-1 to L-3, S-11, S-13, K-2 and A-1, and ask `\e[c`. | No session line in the log, no `hangar-session` process, and no `$TMPDIR/hangar-debug/` made by this launch (X-114). Everything is as it was before the setting existed, and the question gets one answer. |
+| X-42 | Remove the line and do a fresh launch. Repeat L-1 to L-3, S-11, S-13, K-2 and A-1, and ask `\e[c`. | No session line in the log, no `session serve` process, no daemon registered by this launch, and no `$TMPDIR/hangar-debug/` made by it (X-114). Everything is as it was before the setting existed, and the question gets one answer. |
 | X-43 | Add `background = #102030` to the config, press ⇧⌘,. In a tab on the relay run `printf '\e]11;#ff0000\a'` and ask `\e]11;?\a`. Switch the system between light and dark appearance, and ask again. Remove the line afterwards. | The terminal turns red, and the first answer is `rgb:ffff/0000/0000`. With the new appearance the terminal is dark blue again, and the answer is `rgb:1010/2020/3030`: what is on screen, not what the program had set. |
 | X-44 | Ask `\e[5\x18n`, then `\e]11;?\x18` followed by `\e[5n`.                              | The first gets one `^[[0n`: a cancel character does not end a control sequence. The second gets one `^[[0n` and no colour: it does cancel a command. |
 | X-45 | Run `sh -c 'seq -f %.0f 1 3000000; echo LAST'`. Then press ⌘T and run `exec sh -c 'seq -f %.0f 1 3000000; echo LAST'` in the new tab. Check the shell count afterwards. | In the first tab `3000000` and `LAST` are the last lines above the prompt. The second tab closes by itself when the output is through, the app keeps running, and the shell count is down by one. |
@@ -821,7 +841,7 @@ Before you start:
   scrollback and the screen, the screen of the full-screen program, the cursor, the
   modes, the colors. A line that says "differs" is a failure of the case, whatever the
   screen looks like. So is "The repaint was not compared with the headless terminal":
-  the app and its `hangar-session` are then not built from the same SwiftTerm.
+  the app and the session are then not built from the same SwiftTerm.
 - "As before" means: as on a screenshot taken right before the Reattach.
 
 | ID   | Steps                                                                                   | Expected                                                                                   |
@@ -872,30 +892,33 @@ the cases above, which all pass through it too.
 
 What changes because a tab's session is a process of its own (#59), beyond the cases
 above, which all run in one now. `kill` a session process only by its pid, as these
-cases say, and never by name: `pkill hangar-session` would also end the sessions of a
-Hangar that is not under test.
+cases say, and never by name: `pkill -x Hangar` would end the app, the daemon and every
+session, also those of a Hangar that is not under test.
+
+Since #79 the process is Hangar's own program, `…/Hangar session serve <socket>`, and the
+daemon's child: where a case below says "its session process", that is what `ps` shows.
 
 | ID   | Steps                                                                                   | Expected                                                                                   |
 |------|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| X-81 | Do a fresh launch with the setting on, and press ⌘T. Read the log. Run `pgrep -lf "hangar-session serve"`, then `ps -o ppid= -p <pid>` and `pgrep -lP <pid>` for each pid it prints, then `pgrep -lP "$(pgrep -nx Hangar)"`, `ls -la "${TMPDIR}hangar-debug/"` and `grep -A3 session /tmp/hangar-scratch/layout.json`. | For each of the two tabs the log has "runs in a session of its own", "The session ‹id› of … was started, process N" and "The session speaks protocol 1". Each `hangar-session` also wrote "The session listens on …" and "The window speaks protocol 1 to 1 with SwiftTerm+…, and version 1 is spoken" (category `Session`). There are two `hangar-session serve` processes, with the pids the log names. Each has the parent 1 and one `zsh`. The app has no child: neither a session nor a shell. The folder is `drwx------` and holds two sockets, `srw-------`, named by the ids the log and `layout.json` have under `session`, beside `"folder" : "hangar-debug"`. |
-| X-82 | With two tabs at their prompts, note the pid of one tab's session (the log names it when the tab opens) and press ⌘W in that tab. Then run `ps -p <pid>` and the lines of X-81. | The tab closes at once. Within three seconds its `hangar-session` and its `zsh` are gone, with its socket, and the other tab's are there. The app's log has "The connection to a tab's session ended", and no "was lost" and no "cannot be read". The session's own log says how it ended: "The window let go of the session", then "The shell ended, and no window is connected: the session ends" or "The window is gone, and no shell runs: the session ends". The app logs no status: the session is not its child. |
-| X-83 | Type `exit` in a tab on the relay, with a second tab open.                              | The tab closes and its neighbour has the keyboard (X-26). Its `hangar-session` is gone within three seconds, with its socket, and its own log says "The window is gone, and no shell runs: the session ends". |
+| X-81 | Do a fresh launch with the setting on, and press ⌘T. Read the log. Run `pgrep -lf "session serve"`, then `ps -o ppid= -p <pid>` and `pgrep -lP <pid>` for each pid it prints, then `pgrep -lP "$(pgrep -nf 'Hangar\.app/Contents/MacOS/Hangar$')"`, `ls -la "${TMPDIR}hangar-debug/"` and `grep -A3 session /tmp/hangar-scratch/layout.json`. | For each of the two tabs the log has "runs in a session of its own", "The session ‹id› of … was started, process N" and "The session speaks protocol 1". Each session also wrote "The session listens on …" and "The window speaks protocol 1 to 1 with SwiftTerm+…, and version 1 is spoken" (category `Session`), and the log has "A session was started by the daemon on …" for each (category `Daemon`). There are two `…/Hangar session serve` processes, with the pids the log names. Each has the daemon (`Hangar daemon`) as its parent and one `zsh`. The app has no child: neither a session nor a shell. The folder is `drwx------` and holds two sockets, `srw-------`, named by the ids the log and `layout.json` have under `session`, beside `"folder" : "hangar-debug"`, and the daemon's socket, `daemon`. |
+| X-82 | With two tabs at their prompts, note the pid of one tab's session (the log names it when the tab opens) and press ⌘W in that tab. Then run `ps -p <pid>` and the lines of X-81. | The tab closes at once. Within three seconds its session process and its `zsh` are gone, with its socket, and the other tab's are there. The app's log has "The connection to a tab's session ended", and no "was lost" and no "cannot be read". The session's own log says how it ended: "The window let go of the session", then "The shell ended, and no window is connected: the session ends" or "The window is gone, and no shell runs: the session ends". The app logs no status: the session is not its child. |
+| X-83 | Type `exit` in a tab on the relay, with a second tab open.                              | The tab closes and its neighbour has the keyboard (X-26). Its session process is gone within three seconds, with its socket, and its own log says "The window is gone, and no shell runs: the session ends". |
 | X-84 | Moved to X-100: quitting leaves the sessions running.                                   | See X-100. Before #57 nothing was left ten seconds after a quit.                           |
 | X-85 | Moved to X-101: killing the app leaves the sessions running.                            | See X-101. Before #57 an app that was killed left no session process behind.               |
-| X-86 | With two tabs on the relay, run `printf '\e]7501;state=working:app=test\a'; sleep 300` in one and note its session's pid. From another terminal: `kill -9 <pid>`. Then type in that tab and press Return, select the other tab and type there, press ⌘W in the first tab, and press ⌘T. | The first tab stays open and shows, under what it showed before: "This tab's session ended unexpectedly. Close the tab and open a new one." Its blue dot goes. Typing in it does nothing, and the app goes on running. The log has, as an error, "The connection to a tab's session was lost". The app logs no signal: the session is not its child. Window ▸ Reattach Tab and Detach Tab are greyed out on that tab. Its socket's file stays in the folder until the next launch that looks for it, or until you remove it. Its `zsh` and its `sleep` are gone within ten seconds. The other tab works as before. ⌘W closes the first tab without asking. ⌘T opens a tab that works, with a new `hangar-session`. |
-| X-87 | Run `sleep 300` in a tab on the relay and note its session's pid. From another terminal: `kill -TERM <pid>`. Then `pgrep -l sleep` and `pgrep -lf "hangar-session serve"`. | The tab shows the same line as in X-86 and stays open. Its `hangar-session`, its shell and its `sleep` are gone within five seconds, and so is its socket. The session's log has "Signal 15 arrived: the session ends, and its shell with it". The app's log has "The session ended the connection (terminated)", and no status. |
-| X-88 | With one tab on the relay running `sleep 300`, quit. In the built app, rename `Hangar.app/Contents/MacOS/hangar-session` to `hangar-session.off`. Launch with the setting on and press ⌘T. Then remove the relay line from the config, press ⇧⌘, and press ⌘T. Quit and rename the program back. | The tab that was there reattaches, with its `sleep`: a session that runs does not need the program in the app. The new tab on the relay opens and shows "This tab's session could not be started:" with the reason, that the program is missing. The log says the same as an error, and has no "was started" line for it. The third tab, opened without the setting, has a prompt and works: tabs on the old view do not need the program. If the app refuses to launch with the program renamed, put it back and take its execute permission away instead (`chmod -x`): the reason then is the system's. |
+| X-86 | With two tabs on the relay, run `printf '\e]7501;state=working:app=test\a'; sleep 300` in one and note its session's pid. From another terminal: `kill -9 <pid>`. Then type in that tab and press Return, select the other tab and type there, press ⌘W in the first tab, and press ⌘T. | The first tab stays open and shows, under what it showed before: "This tab's session ended unexpectedly. Close the tab and open a new one." Its blue dot goes. Typing in it does nothing, and the app goes on running. The log has, as an error, "The connection to a tab's session was lost". The app logs no signal: the session is not its child. Window ▸ Reattach Tab and Detach Tab are greyed out on that tab. Its socket's file stays in the folder until the next launch that looks for it, or until you remove it. Its `zsh` and its `sleep` are gone within ten seconds. The other tab works as before. ⌘W closes the first tab without asking. ⌘T opens a tab that works, with a new session. |
+| X-87 | Run `sleep 300` in a tab on the relay and note its session's pid. From another terminal: `kill -TERM <pid>`. Then `pgrep -l sleep` and `pgrep -lf "session serve"`. | The tab shows the same line as in X-86 and stays open. Its session process, its shell and its `sleep` are gone within five seconds, and so is its socket. The session's log has "Signal 15 arrived: the session ends, and its shell with it". The app's log has "The session ended the connection (terminated)", and no status. |
+| X-88 | Changed by #79: the app holds no `hangar-session` to rename, and a session is the app's own program. With one tab on the relay running `sleep 300`, quit. Run `ls <the app>/Contents/MacOS`. Then turn Hangar off under Background App Activity, launch, and press ⌘T. Turn the switch on again. | The folder holds the app's program and, in a debug build, its two libraries: no `hangar-session`. The tab that was there reattaches, with its `sleep`. The new tab works, its session started by the app itself (X-156): a tab on the relay still has a session when the daemon cannot be used. |
 | X-89 | In a tab on the relay, run `echo before`. Detach the tab (Window ▸ Detach Tab), note its session's pid and `kill -9 <pid>`. Then Reattach. Do the same in another tab, but Reattach first and kill after. | The first tab gets a view at once, without a Reattach, which shows the line of X-86 and nothing else: its screen went with the session. Reattach is greyed out on it. The second tab keeps the view it was reattached with, shows `before` and the line below it, and Reattach and Detach are greyed out. Neither tab can be typed in, both close with ⌘W without a question, and the app goes on running. |
 | X-90 | In a tab on the relay, run `printf "\e[1'z"`, then `echo ok`.                           | `ok` is printed, and the log has no "cannot be read" line. SwiftTerm prints a line of its own for that sequence, to standard output: in a session process that goes where errors go, and not in between the frames of the protocol. |
 | X-91 | Repeat X-78 for the socket: in a release build, run `time sh -c 'seq -f %.0f 1 3000000'` in a tab on the relay, three times. Do the same in a release build of the commit before sessions outlived the app, `8ad0fe5`, with the setting on, where the session was reached over two pipes. | `3000000` is the last line in both. Record the times. A session over a socket that is slower by more than a quarter is a finding. |
-| X-92 | Repeat X-30 and X-76 in a tab on the relay, with Activity Monitor showing Hangar and the tab's `hangar-session`. | `seq` ends with `1000000`; `yes` stops within a second of ⌃C, and while it runs neither process sits at a whole core for longer than the output lasts; the paste of two megabytes arrives whole. The memory of neither process keeps growing. |
-| X-93 | Repeat X-77: twenty tabs with ⌘T, closed with ⌘W, twice. Before closing the first twenty, run `pgrep -f "hangar-session serve ${TMPDIR}hangar-debug/" \| wc -l` and, for one of them, `ps -o rss= -p <pid>`. After each round, run the count again, and `ls "${TMPDIR}hangar-debug/" \| wc -l`. | Twenty-one sessions with the twenty tabs open, and the number from before the round after each: none is left behind, and the folder holds one socket for each session. Record the memory of one session process, in megabytes. All twenty prompts come without the window stalling while ⌘T is held. |
+| X-92 | Repeat X-30 and X-76 in a tab on the relay, with Activity Monitor showing Hangar and the tab's session process, which is named Hangar too: tell them apart by their pids. | `seq` ends with `1000000`; `yes` stops within a second of ⌃C, and while it runs neither process sits at a whole core for longer than the output lasts; the paste of two megabytes arrives whole. The memory of neither process keeps growing. |
+| X-93 | Repeat X-77: twenty tabs with ⌘T, closed with ⌘W, twice. Before closing the first twenty, run `pgrep -f "session serve ${TMPDIR}hangar-debug/" \| wc -l` and, for one of them, `ps -o rss= -p <pid>`. After each round, run the count again, and `ls "${TMPDIR}hangar-debug/" \| wc -l`. | Twenty-one sessions with the twenty tabs open, and the number from before the round after each: none is left behind, and the folder holds one socket for each session, beside `daemon`. Record the memory of one session process, in megabytes. All twenty prompts come without the window stalling while ⌘T is held. |
 | X-94 | In a tab on the relay: repeat X-24 (`sleep 300`, ⌘W, the alert) and X-80 (`sleep 1; cat`). Then `cd /tmp` and press ⌘T. Then run `claude` in a tab, give it a task, and `/exit`. | The alerts name `sleep` and `cat`: the app asks the system about the pids its session process reports. The new tab starts in `/private/tmp`. Claude Code's logo and its dots come and go as in X-17. |
 | X-95 | Launch the app from Xcode (⌘R, scheme "Hangar (scratch)"), with the setting on. Quit. Launch the same built app from Finder or with `open`. | Both ways each tab gets its session process and a prompt, and the log has no "could not be started". In a tab started from Xcode, `env \| grep -c DYLD_` prints 0: what Xcode injects into the app reaches neither the session process nor the shell. |
-| X-96 | In a terminal, run `…/Hangar.app/Contents/MacOS/hangar-session`, then the same with `stdio` after it, then with `start relative/path`, then with `connect /tmp/x` (in the terminal), and `echo $?` after each. | All four print the three lines of the usage, `usage: hangar-session start <socket>`, `hangar-session serve <socket>` and `hangar-session connect <socket>`, and exit with 64. `stdio` is no command any more. `connect` with a terminal on its standard input or on its standard output does nothing: frames are never read from a terminal, nor written to one. |
-| X-97 | For a release build: `codesign --verify --deep --strict Hangar.app`, then `codesign -dvv Hangar.app/Contents/MacOS/hangar-session`. | The first prints nothing and exits with 0. The second shows a signature with the same team as the app's and `flags=0x10000(runtime)`: the program is signed with the hardened runtime, as the app is. |
+| X-96 | In a terminal, run `<the app>/Contents/MacOS/Hangar session`, then the same with `stdio` after `session`, then with `start relative/path`, then with `connect /tmp/x` (in the terminal), and `echo $?` after each. Then `<the app>/Contents/MacOS/Hangar daemon --bogus; echo $?` and `… Hangar agent bogus; echo $?`. | The first four print the usage of a session's program, which begins `usage: Hangar session start <session>` and names `serve`, `connect` and `end`, and exit with 64. No window opens. `connect` with a terminal on its standard input or on its standard output does nothing: frames are never read from a terminal, nor written to one. The last two print three lines, `usage: Hangar daemon [--socket <absolute path>]`, `Hangar agent status\|unregister` and `Hangar session start\|serve\|connect\|end <session>`, and exit with 64. |
+| X-97 | For a release build: `codesign --verify --deep --strict Hangar.app`, `codesign -dvv Hangar.app`, `codesign -d --entitlements - Hangar.app`, `ls Hangar.app/Contents/MacOS Hangar.app/Contents/Library/LaunchAgents` and `plutil -p Hangar.app/Contents/Library/LaunchAgents/*.plist`. | The first prints nothing and exits with 0. The signature has `flags=0x10000(runtime)`. The entitlements list `com.apple.security.automation.apple-events`, `device.audio-input`, `device.camera`, `personal-information.addressbook`, `personal-information.calendars` and `personal-information.photos-library`. `MacOS` holds `Hangar` alone: no `hangar-session`. `LaunchAgents` holds `com.secfolder.Hangar.daemon.plist` alone, with `BundleProgram` `Contents/MacOS/Hangar`, `ProgramArguments` `Hangar`, `daemon`, and `AssociatedBundleIdentifiers` `com.secfolder.Hangar`. A debug build holds `com.secfolder.Hangar.debug.daemon.plist` alone. |
 | X-98 | In a tab on the relay, run `ls`, then `vim`, type a few lines, and enter `:set mouse=a`. Note the tab's session pid and, from another terminal, `kill -9 <pid>`. Then click in the terminal and turn the wheel. In a second tab, run `ls`, then `printf '\e[?25l\e[?1047h\e[5;1Hon the other screen'; sleep 300`, and kill that tab's session the same way. | `vim`'s screen is gone, and the shell's screen from before it is back: the `ls` and the `vim` command, and under them the line of X-86, in the terminal's own colors, not in `vim`'s. Clicking and scrolling type nothing and move the scrollback as in a tab at its prompt: the view no longer reports the mouse. In the second tab the other screen is gone too, and the line can be read, with nothing written across it and the cursor showing: that program took the screen without saving the cursor, so the line stands near the top, under the first row of what the shell had shown, and the rows below it are blank. |
-| X-99 | Run `head -c 15000000 /dev/urandom \| base64 -b 76 \| pbcopy`, which copies twenty megabytes of text. In a tab on the relay run `stty -echo; cat > /tmp/paste.txt; stty echo`, paste with ⌘V, and wait until `ls -l /tmp/paste.txt` from another terminal stops growing, a few seconds. Press ⌃D, run `pbpaste \| cmp - /tmp/paste.txt` and `echo here`, then `rm /tmp/paste.txt`. | `cmp` prints nothing: the paste arrived whole. `here` is printed, in the same tab with the same `hangar-session`: one send larger than what may wait to be sent does not lose the session. The log has no "is given up" line, and the tab does not read "ended unexpectedly". |
+| X-99 | Run `head -c 15000000 /dev/urandom \| base64 -b 76 \| pbcopy`, which copies twenty megabytes of text. In a tab on the relay run `stty -echo; cat > /tmp/paste.txt; stty echo`, paste with ⌘V, and wait until `ls -l /tmp/paste.txt` from another terminal stops growing, a few seconds. Press ⌃D, run `pbpaste \| cmp - /tmp/paste.txt` and `echo here`, then `rm /tmp/paste.txt`. | `cmp` prints nothing: the paste arrived whole. `here` is printed, in the same tab with the same session process: one send larger than what may wait to be sent does not lose the session. The log has no "is given up" line, and the tab does not read "ended unexpectedly". |
 
 To run again with the session process, because they pass through it: the cases of this
 section above, at least X-1, X-7, X-10, X-24, X-29, X-30, X-42, X-48, X-49, X-55 to
@@ -907,8 +930,9 @@ microphone must name Hangar (X-124).
 
 ### Sessions that outlive the app
 
-What changes because a tab's session is nobody's child (#57): quitting leaves it
-running, and the next launch connects to it again and paints the tab as it is by then.
+What changes because a tab's session is not the app's child (#57), and since #79 the
+child of Hangar's daemon: quitting leaves it running, and the next launch connects to
+it again and paints the tab as it is by then.
 A session that is gone by then is replaced by a new one, and a Claude Code session is
 resumed in it as in a tab on the old view. Closing a tab still ends its session.
 
@@ -916,47 +940,114 @@ Before you start:
 
 - The setting is on unless a case says otherwise, and every case starts from a fresh
   launch as the conventions say it for this setting. End each case the same way.
-- "Count the sessions" is `pgrep -f "hangar-session serve ${TMPDIR}hangar-debug/" | wc -l`,
-  and "the pids" are what `pgrep -lf "hangar-session serve"` prints.
+- "Count the sessions" is `pgrep -f "session serve ${TMPDIR}hangar-debug/" | wc -l`,
+  and "the pids" are what `pgrep -lf "session serve"` prints.
 - "Launch" after a quit is a launch that keeps the layout: the scratch scheme again,
   without removing `/tmp/hangar-scratch`.
-- macOS shows Hangar as running in the background while sessions run without it
-  (X-121). Force Quit, the Dock's "Stop Running in Background" and the Background App
-  Activity switch end every session of the app, also those of earlier launches (X-108
-  to X-110). Leave the switch on when you are done.
+- Since #79 a session is the daemon's, and macOS no longer ends it with the app: Force
+  Quit leaves the sessions running, the Dock offers no "Stop Running in Background",
+  and turning Hangar off under Background App Activity stops the daemon and leaves the
+  sessions that run (X-108 to X-110, changed, and Background sessions). A session the
+  app started itself, because the daemon could not be used, still ends as before #79.
+  Leave the switch on when you are done.
 
 | ID    | Steps                                                                                  | Expected                                                                                   |
 |-------|----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
 | X-100 | Open three tabs on the relay: run `sleep 300` in one, `top` in one, and `for i in $(seq 1 200); do echo $i; sleep 1; done` in one. Note the pids. Press ⌘Q. Count the sessions. Launch after 20 seconds, and visit every tab. | No question comes before the quit: nothing runs in a tab on the old view. The count is 3 after the quit. Each tab comes back with its screen and its scrollback, also the two that are not selected; the numbers went on while Hangar was closed, by about twenty; `top` redraws; the pids are the same. The log has "was found, process N" for each and one "The repaint was read" line each, at launch, and no "runs in a session of its own". |
-| X-101 | The same three tabs. From another terminal: `kill -9 "$(pgrep -nx Hangar)"`. Count the sessions. Launch. | The same as X-100. Each session's log has "The connection to the window ended" and "No window is connected: the shell runs on". |
-| X-102 | The same three tabs. `kill -SEGV "$(pgrep -nx Hangar)"`, and dismiss the "quit unexpectedly" dialog. Launch. | The same as X-100.                                                              |
+| X-101 | The same three tabs. From another terminal: `kill -9 "$(pgrep -nf 'Hangar\.app/Contents/MacOS/Hangar$')"`. Count the sessions. Launch. | The same as X-100. Each session's log has "The connection to the window ended" and "No window is connected: the shell runs on". |
+| X-102 | The same three tabs. `kill -SEGV "$(pgrep -nf 'Hangar\.app/Contents/MacOS/Hangar$')"`, and dismiss the "quit unexpectedly" dialog. Launch. | The same as X-100.                                                              |
 | X-103 | Run `claude` in a tab on the relay and give it a task that takes a minute. Quit while it works. Launch. | Claude Code is there, at work or done. Nothing was typed into it: no `claude --resume` on screen or in its input. The dot and the logo are back within seconds. |
 | X-104 | Run `claude` in a tab, give it a task, and quit. Wait until the task must be done. Launch with another tab selected. | The tab is marked as if Hangar had been open: the dot of a program that finished, and the mark on its workspace. No sound at the launch. Selecting the tab takes the mark away. The same with a task that ends in a question: the tab asks for input, in silence. Then quit and launch again, twice: once after having selected the tab, and once without. After having looked, the tab is not marked again, at this launch and at every later one: what the person has seen is no news. Without having looked, it is marked again. A tab that asks for input is marked at every launch, for as long as it waits. `layout.json` has `"seen" : "done"` under the tab's `session` once the tab was looked at. |
 | X-105 | Run `claude` in a tab, give it a prompt, then `/exit`. Quit. Launch.                   | A plain shell as it was left, with nothing typed. After the next save, `/tmp/hangar-scratch/layout.json` has no `claude` entry for the tab. |
 | X-106 | A tab on the relay with `claude` and a prompt. Quit. From a terminal, find the session's shell (`pgrep -lP <session pid>`) and `kill -HUP` it. Count the sessions. Launch. | The session and its socket were gone before the launch. The tab gets a new session in the same folder, with no line about a lost session, and `claude --resume <id>` is entered once at its first prompt. The log has "is gone" and then "was started". `layout.json` has a new id under `session`. |
 | X-107 | Two tabs on the relay. Quit. `kill -9` one session. `ls "${TMPDIR}hangar-debug/"`. Launch. | Before the launch the folder still has both sockets. The killed tab gets a new session and a prompt, the other reattaches with what it showed. The stale socket file is gone, and the folder has two sockets. |
-| X-108 | Three tabs, one running `sleep 300`. Open the Force Quit window (⌘⌥Esc), choose Hangar and force quit it. Count the sessions and `pgrep -l sleep`. Launch. | No session, no shell and no `sleep` is left within 15 seconds, and the folder has no sockets. Each session logged "Signal 15 arrived". Every tab gets a new session and a fresh prompt; a tab that ran Claude Code is resumed (A-42). |
-| X-109 | The same tabs. Quit. In the Dock, right-click Hangar and choose "Stop Running in Background". Count the sessions. Launch. | The same as X-108.                                                            |
-| X-110 | System Settings ▸ General ▸ Login Items & Extensions ▸ Background App Activity: turn Hangar off. With the same tabs, quit. Count the sessions after 5 seconds. Launch. Turn the switch on again. | The same as X-108; the sessions end about a second after the quit.                   |
+| X-108 | Changed by #79. Three tabs, one running `sleep 300`. Open the Force Quit window (⌘⌥Esc), choose Hangar and force quit it. Count the sessions and `pgrep -l sleep`. Launch. | The count is 3 and the `sleep` runs: a Force Quit ends the app and leaves the daemon and its sessions. No session logged "Signal 15 arrived". Every tab reattaches as in X-100, with the same pids. (Before #79 every session ended. A session the app started itself, X-156, still does.) |
+| X-109 | Changed by #79. The same tabs. Quit. Look at the Dock, and right-click where Hangar's tile was. Count the sessions. Launch. | No tile and no dot is left for Hangar after the quit, so nothing offers "Stop Running in Background". The count is 3, and every tab reattaches. |
+| X-110 | Changed by #79. System Settings ▸ General ▸ Login Items & Extensions ▸ Background App Activity: turn Hangar off. With the same tabs, quit. Count the sessions after 5 seconds. Launch. Turn the switch on again. | The daemon is gone at once (`pgrep -f "Hangar daemon"` prints nothing, `Hangar agent status` says "requires approval"). The three sessions run on, with parent 1, through the quit, and every tab reattaches at the launch. Record it if they end instead: that was seen on the VM alone. The sidebar has the warning of X-156 until the switch is on again. |
 | X-111 | With a tab on the relay at work (`top`), delete its socket's file. Type in the tab. Quit, wait a minute, launch. Then the same with the whole folder `$TMPDIR/hangar-debug` deleted, and once with `kill -USR1 <session pid>` right after deleting. | The tab works without its socket's file. The socket is back within 45 seconds of the quit, or at once after the signal, with its folder (session log: "The socket was gone and is made again"). The tab reattaches at the launch, with the same pid. |
-| X-112 | Quit with sessions running. Move the built app aside, delete it, and move another build of the same branch in (build again into another folder first; do not copy over the app). Launch. | Every tab reattaches. `ps` shows the old sessions, whose program is gone from the disk. A new tab starts a session from the new build. With `experimental-relay-compare = true`, a Reattach says "matches", or "was not compared" when the two builds differ in SwiftTerm or in the paint. |
+| X-112 | Quit with sessions running. Move the built app aside, delete it, and move another build of the same branch in (build again into another folder first; do not copy over the app). Launch. | Every tab reattaches. `ps` shows the old sessions, whose program is gone from the disk. A new tab starts a session from the new build, by a daemon of the new build: the log says that the daemon was another build and was asked to start again (X-158). With `experimental-relay-compare = true`, a Reattach says "matches", or "was not compared" when the two builds differ in SwiftTerm or in the paint. |
 | X-113 | Launch without the setting, open a tab and run `sleep 300` in it. Add the setting, press ⇧⌘, and ⌘T, and run `sleep 300` in the new tab. Press ⌘Q. | "Quit Hangar?" names one `sleep`. After "Quit" the old-view shell and its `sleep` are gone, and the session with its `sleep` is there. At the launch the old-view tab has a fresh shell, and the session tab its `sleep`. |
-| X-114 | Without the setting: do a fresh launch, open tabs, quit, launch.                       | No `hangar-session` process at any time, no folder `$TMPDIR/hangar-debug` made, fresh shells after the launch: as before #57. |
+| X-114 | Without the setting, and with the agent not registered (`Hangar agent unregister`): do a fresh launch, open tabs, quit, launch. | No `session serve` process and no `Hangar daemon` at any time, `Hangar agent status` still says "not registered", no notification about background activity, no question about the local network, no folder `$TMPDIR/hangar-debug` made, fresh shells after the launch: as before #57. |
 | X-115 | With two tabs on the relay, start a second copy of the same build on the same layout: `open -n --env HANGAR_HOME=/tmp/hangar-scratch <the app>`. Then close one such tab in the first copy. | In the first copy, each tab on the relay says "This tab's session is now shown in another Hangar. Closing this tab leaves it running." under what it showed; Reattach and Detach are greyed out there. The second copy shows both tabs and works. Closing the tab in the first copy asks nothing and leaves its session: the count stays 2, and the tab still works in the second copy. |
 | X-116 | In a tab on the relay and in a tab on the old view: `python3 -c 'import signal; print(signal.getsignal(signal.SIGHUP), signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGUSR1))'`. | `Handlers.SIG_DFL` three times, or `0 0 0`, the same in both tabs: a program in the shell did not inherit an ignored hangup, SIGTERM or SIGUSR1 from its session, which ignores all three. (`ps` on macOS has no column for ignored signals.) |
-| X-117 | By hand, in a terminal: `<the app>/Contents/MacOS/hangar-session start "${TMPDIR}hangar-debug/x1"; echo $?`. `ps -o pid=,ppid= -p <the pid it printed>`, and again after 40 seconds. Then `start` with a path of 104 bytes, and `start` on the socket of a tab that is open, and look at that tab. | A pid and 0. The process is there, with parent 1. After 40 seconds it is gone, and so is the socket: nobody connected (session log: "No window came, and no shell was started: the session ends"). The long path gives 64 and "the socket's path is 104 bytes long, and at most 103 fit". The open tab's socket gives 73 and "a session listens there already", and the tab goes on working. |
-| X-125 | By hand: `mkdir -m 755 /tmp/hangar-x125`, then `<the app>/Contents/MacOS/hangar-session start /tmp/hangar-x125/s; echo $?; ls -ld /tmp/hangar-x125`. Then `chmod 700 /tmp/hangar-x125` and the same `start`. End that session with `kill -TERM <pid>` and remove the folder. | The first `start` gives 69 and says that the socket's folder can be used by others and is left as it is, and the folder is still `drwxr-xr-x`: a session never changes a folder it did not make. With the folder the person's alone, `start` prints a pid and 0. |
-| X-118 | `<the app>/Contents/MacOS/hangar-session connect <the socket of an open tab> < /dev/null \| xxd \| head`, and the same in a terminal without the redirections. Then `connect` on a path nothing listens on, with `< /dev/null`, and `echo $?`. | Frames, beginning with the session's `hello` as JSON. If the bridge stays connected for a moment, the tab in the app says that its session is now shown in another Hangar: a second connection takes a session from its window, also one that says nothing. In a terminal: the usage, and 64. On no socket: "no session listens on …" and 69. |
+| X-117 | By hand, in a terminal: `<the app>/Contents/MacOS/Hangar session start "${TMPDIR}hangar-debug/x1"; echo $?`. `ps -o pid=,ppid= -p <the pid it printed>`, and again after 40 seconds. Then `start` with a path of 104 bytes, and `start` on the socket of a tab that is open, and look at that tab. | A pid and 0. The process is there, `…/Hangar session serve …`, with parent 1: started by hand, it is nobody's child. After 40 seconds it is gone, and so is the socket: nobody connected (session log: "No window came, and no shell was started: the session ends"). The long path gives 64 and "the socket's path is 104 bytes long, and at most 103 fit". The open tab's socket gives 73 and "a session listens there already", and the tab goes on working. |
+| X-125 | By hand: `mkdir -m 755 /tmp/hangar-x125`, then `<the app>/Contents/MacOS/Hangar session start /tmp/hangar-x125/s; echo $?; ls -ld /tmp/hangar-x125`. Then `chmod 700 /tmp/hangar-x125` and the same `start`. End that session with `kill -TERM <pid>` and remove the folder. | The first `start` gives 69 and says that the socket's folder can be used by others and is left as it is, and the folder is still `drwxr-xr-x`: a session never changes a folder it did not make. With the folder the person's alone, `start` prints a pid and 0. |
+| X-118 | `<the app>/Contents/MacOS/Hangar session connect <the socket of an open tab> < /dev/null \| xxd \| head`, and the same in a terminal without the redirections. Then `connect` on a path nothing listens on, with `< /dev/null`, and `echo $?`. | Frames, beginning with the session's `hello` as JSON. If the bridge stays connected for a moment, the tab in the app says that its session is now shown in another Hangar: a second connection takes a session from its window, also one that says nothing. In a terminal: the usage, and 64. On no socket: "no session listens on …" and 69. |
 | X-119 | With sessions running, quit, remove the setting from the config, and launch. Press ⌘T. | The tabs that ran in sessions reattach as in X-100; the new tab is on the old view; Reattach Tab is in the Window menu while a session tab is open, and greyed out on the new tab. |
 | X-120 | Twenty tabs on the relay, each after `seq 1 5000`. Quit, launch. Read the log's times. | Record the time from the first "was found" to the last "The repaint was read" line, the bytes and the milliseconds those lines name, and whether the window stalls. |
-| X-121 | After a quit with sessions running: look at the Dock, Notification Centre, System Settings ▸ General ▸ Login Items & Extensions, and Activity Monitor. | The Dock tile keeps its dot, and its menu has "Stop Running in Background". The first time, about half a minute after the quit, one notification says "App Running in Background". The switch for Hangar is in Settings, on. Activity Monitor has a `hangar-session` row for each session. |
+| X-121 | Changed by #79. After a quit with sessions running: look at the Dock, Notification Centre, System Settings ▸ General ▸ Login Items & Extensions, and Activity Monitor. | No Dock tile and no dot for Hangar, and no "Stop Running in Background". Record whether a notification "App Running in Background" comes. Under Background App Activity there is one row for Hangar, "Running in background", with its switch on. Activity Monitor has a row named Hangar for the daemon and one for each session. |
 | X-122 | Put `window-save-state = never` in the config beside the setting, launch, open two tabs on the relay, and quit. Count the sessions, and read the log. | No session is left within a few seconds, and the folder has no sockets: without a layout nobody would find them again, so quitting ends them. The app's log has "The session ‹id› was told to end, process N" for each, as a notice, and no error for it: an end the app asked for is none. (After a Force Quit or a `kill -TERM` by hand, the same end is logged as an error, "The session ended the connection (terminated)", X-87.) |
 | X-123 | A tab on the relay in a debug build, running `sleep 300`. Quit. Launch a release build on the same layout (`HANGAR_HOME=/tmp/hangar-scratch`), and press ⌘T. | The tab reattaches to the session in `hangar-debug/`, with its `sleep`. The new tab's session is in `$TMPDIR/hangar/`. `layout.json` names each tab's folder. End both kinds of session afterwards, each by its folder's pattern. |
-| X-124 | On a real Mac: quit and launch, then use the microphone from a program in a reattached tab (S-17). | The question names Hangar. If it names nobody, or the program is denied without a question, record what was seen: the session is its own responsible process once the app that started it is gone. |
+| X-124 | On a real Mac: quit and launch, then use the microphone from a program in a reattached tab (S-17). | The question names Hangar, with "A program running in Hangar would like to use your microphone.", once, and the answer holds in every tab: since #79 the session answers for itself as Hangar's own program, also after the app that asked for it is gone. If it names nobody, or the program is denied without a question, record what was seen (X-166). |
 
 To run again, because they pass through what changed: X-1 to X-80, Reattach and Detach
 in full, X-86 to X-89, X-93, S-10, and P-1, P-2, S-9, the K-cases on quitting and A-42
 to A-52 both ways, as the Restoring section says.
+
+### Background sessions: the daemon
+
+What changes because the sessions on this Mac are started by Hangar's daemon, a launch
+agent, and are Hangar's own program (#79): a session lives through a Force Quit, and a
+program in it keeps Hangar's privacy permissions after Hangar has quit. `docs/background-sessions.md`
+says it for the person, and `docs/server-research.md`, section 12.10, how it is built.
+
+Before you start:
+
+- The scratch scheme, with `experimental-relay = true` in `/tmp/hangar-scratch/config`,
+  and every case from a fresh launch as the conventions say it for this setting.
+- "The app" is the built `Hangar.app`, and `H` its program,
+  `<the app>/Contents/MacOS/Hangar`. "The label" is `com.secfolder.Hangar.debug.daemon`
+  for a debug build, and without `.debug` for a release build.
+- Find the three kinds of process with `ps -axo pid,ppid,command | grep '[H]angar'`: the
+  app is the line that ends in `/Hangar`, the daemon `Hangar daemon`, a session
+  `…/Hangar session serve <socket> --ready-fd N`. **Never `pkill -x Hangar` or
+  `killall Hangar`.**
+- Clean up after the section: quit the app, end the sessions with the conventions' line,
+  `H agent unregister`, and leave the Background App Activity switch on.
+- **Local Network.** Hangar has to be allowed under Privacy & Security ▸ Local Network
+  for the cases about the network (X-150 to X-152): answer "Allow" in X-149, or turn its
+  switch on. On a Mac that has several builds of Hangar under one bundle identifier, as
+  a test Mac has, the system can ask a second time, at the first connection from a
+  session, with its own text: allow that too, and record it.
+- **The probes** are programs that are not Apple's, which is what the system refuses:
+  ```sh
+  cp /usr/bin/ssh /tmp/ssh-copy && codesign --remove-signature /tmp/ssh-copy && codesign -f -s - /tmp/ssh-copy
+  cc -o /tmp/netprobe netprobe.c        # ~/work/spikes/79/netprobe.c: one connect, and who answers for the program
+  ```
+  `<host>` is a machine on the Mac's own subnet that is not its gateway, which is always
+  let through: on the QA VM `10.6.1.100`. `/tmp/ssh-copy -p 9 x@<host>` says "Connection
+  refused" when the network is allowed and "No route to host" when it is not, and never
+  logs in. `/tmp/netprobe <host> 22 both` prints "connected" or "No route to host", and
+  the pid of the process that answers for it. Apple's own `ssh` and `curl` are let
+  through either way, and prove nothing.
+- The log: `/usr/bin/log show --last 5m --style compact --predicate 'subsystem == "com.secfolder.Hangar" AND (category == "Daemon" OR category == "Session" OR category == "Terminal")'`.
+
+| ID    | Steps                                                                                  | Expected                                                                                   |
+|-------|----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| X-147 | With the agent not registered (`H agent status`), launch, and let the first tab open. Then `H agent status`, `launchctl print gui/$UID/<the label> \| head -20`, the `ps` line, and the log. | Before: "not registered". One notification, "App Background Activity", says that Hangar can run in the background; nothing asks for approval. Afterwards "enabled". `launchctl` shows the service running, `program identifier = Contents/MacOS/Hangar`, managed by ServiceManagement. `ps` has `Hangar daemon` with parent 1 and `…/Hangar session serve <socket>` with the daemon as parent. Under Login Items & Extensions ▸ Background App Activity there is one row for Hangar, on. The log has "The agent was registered", "The daemon listens on …" and "A session was started by the daemon on …". |
+| X-148 | Remove the setting from the config, `H agent unregister`, do a fresh launch, open tabs, quit. | `H agent status` says "not registered" throughout, no notification comes, and `ps` has no `Hangar daemon` and no session: whoever uses no sessions gets no agent (X-114). |
+| X-149 | Before the first session ever on this build: `defaults delete com.secfolder.Hangar.debug localNetworkWasAskedFor`, and Hangar not yet listed under Privacy & Security ▸ Local Network. Launch with the setting, and let the first tab open. Answer "Allow". Quit, launch, ⌘T. | Within a few seconds of the first session macOS asks: "Allow “Hangar” to find devices on local networks?", with "A program running in Hangar would like to connect to devices on your local network." After "Allow", Hangar is listed under Local Network, on. Nothing asks again at the next launch or the next tab. If the question shows the system's own text instead of Hangar's, record it, with whether the Mac has more than one build of Hangar under this bundle identifier. |
+| X-150 | **The bug of #79.** In a session tab: `while :; do /tmp/netprobe <host> 22 both >> /tmp/x150.log; sleep 5; done`. Quit Hangar (⌘Q), wait 30 seconds, launch, and let the tab reattach. Stop the loop with ⌃C. In that tab and in a new one: `/tmp/ssh-copy -p 9 x@<host>`, and the same with `-o ConnectTimeout=5`. Read `/tmp/x150.log`, then remove it. | Every line of the log says "connected", before the quit, while Hangar was quit and after the launch, and names the same responsible pid throughout, the tab's session. `ssh-copy` says "Connection refused" all four times. Before #79 every line after the quit said "No route to host". |
+| X-151 | The control for X-150: turn Hangar off under Privacy & Security ▸ Local Network, run both probes in a session tab, and turn it on again. | "No route to host" from both while it is off, and "connected" and "Connection refused" again once it is on: the sessions use Hangar's own switch. |
+| X-152 | Three session tabs, one running the loop of X-150. Force quit Hangar (⌘⌥Esc). Launch. | The count stays 3 with the same pids, every tab reattaches, and the loop's log has no "No route to host". |
+| X-153 | Quit with sessions running. Look at the Dock and Notification Centre, now and after a minute. | No tile and no dot for Hangar, and nothing offers "Stop Running in Background". Record whether "App Running in Background" appears. |
+| X-154 | With three session tabs: `kill -9` the app (by the pid the conventions' pattern finds), then launch; `kill -SEGV` it and dismiss the dialog, then launch; and run it from Xcode and press the stop button, then launch. | The sessions survive each, with the same pids, and every tab reattaches, as in X-101 and X-102. |
+| X-155 | With two session tabs, note the daemon's pid (`launchctl print gui/$UID/<the label> \| grep "pid ="`). `kill -9` it. After a few seconds `kill -TERM` the new one. Then ⌘T. | launchd starts the daemon again each time, with a new pid; one that had run for less than ten seconds comes back after ten. The two sessions are untouched, with parent 1 from then on. The new tab gets a session under the daemon that runs now. If ⌘T was pressed while no daemon ran, that tab's session was started by the app itself, and the log says so. |
+| X-156 | Two session tabs. System Settings ▸ General ▸ Login Items & Extensions: turn Hangar off under Background App Activity. Come back to Hangar, press ⌘T, and run `/tmp/netprobe <host> 22 both` in an old tab. Click the warning at the bottom of the sidebar, and its button. Quit, launch. Turn the switch on, come back to Hangar, press ⌘T. | With the switch off, `H agent status` says "requires approval", the daemon is gone and both sessions run on, with parent 1; the probe says "connected". When the window comes back, a yellow sign is at the bottom of the sidebar; its popover says "Background activity is off for Hangar. Sessions started now end when Hangar quits. Turn Hangar on under System Settings ▸ General ▸ Login Items & Extensions.", and "Open Login Items Settings…" opens that pane. The new tab works, and the log has "A session was started by the app itself". After the quit that one session ends within seconds, and the two old ones are there at the launch: record it if they are not. With the switch on, the sign goes when the window comes back, and the next tab's session is the daemon's child. |
+| X-157 | `H agent unregister`. Turn Hangar off under Background App Activity, if the row is there. Do a fresh launch with the setting. | Tabs get sessions, started by the app itself. The warning shows. `H agent status` does not say "enabled", and no daemon runs: nothing is turned on behind the person's back. |
+| X-158 | Quit with two sessions running. Build the same branch again into another folder. Move the app aside, delete it, and move the other build in at the same path. Launch, press ⌘T, and run the probes in an old tab and in the new one. | Both tabs reattach to sessions whose program is gone from the disk. The log has "The daemon is another build, and is asked to start again", the old daemon's "was asked to start again, and exits", and a new "The daemon listens on …" with another pid and another build. The new tab's session runs the new file. The probes connect in old and new tabs. Record it if macOS asks about the local network again. |
+| X-159 | With a build of `main` from before #79 (`dd36f36`): two session tabs, quit. Launch this build on the same layout, close one of the two tabs, and press ⌘T. | Both tabs reattach, to `hangar-session serve …` processes with parent 1. Closing one ends its session. The new tab's session is `…/Hangar session serve …` under the daemon. |
+| X-160 | With a session tab open, `kill -STOP` the daemon, and press ⌘T. Then `kill -CONT` it. | The new tab has a session within about ten seconds, started by the app itself after the daemon did not answer: record what the log says. No tab is left without a session. The sign of X-156 may show, with "(it does not answer)", and goes once a later tab found the daemon. |
+| X-161 | With the daemon and sessions running and the app quit: `open <the app>`, then `lsappinfo list \| grep -c '"Hangar"'`. | The app opens (no error -600), there is one Hangar among the apps and one Dock icon: neither the daemon nor a session is an application to the system. |
+| X-162 | In a session tab that was reattached after a quit: `osascript -e 'tell application "Finder" to get name of startup disk'`, then `echo hello \| pbcopy; pbpaste`, then `open .`. | One question, "“Hangar” wants access to control “Finder”", with Hangar's text, and none the second time; the disk's name, `hello`, and a Finder window. |
+| X-163 | `env \| sort > /tmp/env-session.txt; ulimit -a` in a session tab, and the same into `/tmp/env-old.txt` in a tab on the old view. `diff` the two. | The same, but for what is about the terminal (`TERM_SESSION_ID` and the like) and the shell's own. In particular `PATH`, `HOME`, `LANG`, `SHELL`, `SSH_AUTH_SOCK` and `TMPDIR` are the same, and so are the limits: the shell's environment comes from the app, not from the daemon. |
+| X-164 | With two sessions running: `H agent unregister`, then `H agent status`, then ⌘T twice. | "not registered" both times, the daemon gone within about five seconds, and the two sessions running on. The agent is registered again by a new tab, and `H agent status` says "enabled" after the second at the latest. When Hangar's window came to the front between the unregistration and ⌘T, as it does when the command was typed in another app, the first new tab already registers it and is the daemon's child. Otherwise the daemon went under an app that took it for ready: the first tab's session is then started by the app itself, and the second tab registers. |
+| X-165 | Twenty session tabs with ⌘T. End all sessions (the conventions' line), launch, and read the log. | Every tab gets a session, with no more than four asked of the daemon at once. Record the time from the first to the last "was started, process N", and the memory of one session process (`ps -o rss= -p <pid>`): a session is now the whole app's program. Before #79 a start took about 150 ms. |
+| X-166 | On a real Mac, with SIP on: from a reattached session tab after a quit, `ls ~/Desktop`, the microphone (X-124) and the camera. Then log out and in. | Each question names Hangar, with Hangar's text, once. Record what a logout does to the daemon and the sessions. Cannot be run on the VM: with SIP off it enforces none of them. |
+
+To run again, because they pass through what changed: X-81 to X-83, X-86, X-87, X-93,
+X-100 to X-123, X-114 for a window without the setting, the K-cases on quitting, and
+V-19 to V-21 for tabs on another machine, whose sessions are started as before.
 
 ### hangar-session on Linux
 
@@ -997,7 +1088,7 @@ Before you start:
 | X-138 | `ssh -t <machine> hangar-session connect a1`. Then rename the program on the machine and `ssh <machine> hangar-session connect a1 < /dev/null; echo $?`. Rename it back. | With a terminal: the usage, and 64. Renamed away: "command not found", and 127. |
 | X-139 | A session with bash in it whose folder is inside one of yours: `HANGAR_SESSION_FOLDER=/tmp/hx/in hangar-session start a1` after `mkdir -m 700 /tmp/hx`. Beside it a socket in a folder nobody locks: `mkdir /tmp/hx/control`, and in it a socket that something listens on. Put `e /tmp/hx - - - 1s` into `~/.config/user-tmpfiles.d/x139.conf`, wait three seconds, `systemd-tmpfiles --user --clean`. Then `kill -9 $S`, wait, and clean again. Remove the line and the folders. | The session's socket stays, held by the session's lock on its folder, while the control's socket and folder go. With the session killed, its stale socket goes too. The cleaner has to meet the session's folder as a subfolder, as the system's own does under `/tmp`: a line that names the session's folder itself empties it, lock or not. |
 | X-140 | Twenty sessions with bash in each. `ps -o rss= -p <the pids>`, and `Pss` from `/proc/<pid>/smaps_rollup`. | Record the resident memory of one, and what of it is its own. |
-| X-141 | On the machine, with a session listening: `timeout 5 hangar-session connect a1 < /dev/null; echo $?`. The same on a Mac with the app's `hangar-session` and a socket's path. | 0, at once, on both: `connect` sees that its input has ended. 124 is the timeout, and means that it stayed. Whether the session's `hello` came through, and whether the session took the connection for a window, is a matter of a moment. |
+| X-141 | On the machine, with a session listening: `timeout 5 hangar-session connect a1 < /dev/null; echo $?`. The same on a Mac with `<the app>/Contents/MacOS/Hangar session connect` and a socket's path. | 0, at once, on both: `connect` sees that its input has ended. 124 is the timeout, and means that it stayed. Whether the session's `hello` came through, and whether the session took the connection for a window, is a matter of a moment. |
 | X-142 | On the machine: `kill -STOP $S`, then hold nine connections to the session's socket open (a few lines of Python with `socket.connect`), and with them open `hangar-session connect a1 < /dev/null; echo $?` and `hangar-session start a1; echo $?`. Then `kill -CONT $S` and end the session. | `connect` says "the session on /tmp/hangar-1000/a1 does not answer" and ends with 75, at once: it does not wait with the others. `start` says "a session listens there already" and ends with 73. |
 | X-143 | A session with bash in it. `ssh <machine> hangar-session end a1; echo $?`, then `pgrep -f "hangar-session serve"` and `ls /tmp/hangar-1000/` on the machine. Then the same `end` again. | The session's pid on a line, and 0. Within a second no session, no bash and no socket is left. The journal has "Signal 15 arrived: the session ends, and its shell with it". The second `end` says "no session listens on /tmp/hangar-1000/a1" and ends with 69. |
 | X-144 | `hangar-session start a1` twice. Then on the machine: `mkdir -m 000 /tmp/hx144`, `HANGAR_SESSION_FOLDER=/tmp/hx144 hangar-session connect a1 < /dev/null; echo $?`, and the same with `end`. Remove the folder and end the session. | The second `start` ends with 73 and "a session listens there already", and the first session is untouched: the same pid. `connect` and `end` into the folder that may not be entered say "connect failed: Permission denied" and end with 71, not 69: nothing says that no session is there. |
@@ -1142,13 +1233,18 @@ Running the tests launches the real app as their host, so one real shell starts 
 moment. It ends with the test run. That launch keeps its layout in memory: it does not
 bring back your workspaces and does not change `layout.json`.
 
-The tests also start `hangar-session` from the built app a few dozen times, for a
-moment each, and speak the protocol to it. A session outlives whoever started it, so
-those tests keep their sockets in a folder of their own, `$TMPDIR/hangar-tests/`, and
-end what they started. Some have a session run `/bin/pwd` or `/bin/cat` where a shell
-would be. Afterwards `pgrep -lf "hangar-session serve"` finds none of the tests', and
+The tests also start `hangar-session`, which is built beside the app, a few dozen times,
+for a moment each, and speak the protocol to it. Since #79 they start the app's own
+program too, as a session (`Hangar session …`) and as a daemon on a socket of their own
+(`Hangar daemon --socket …`), which starts sessions in turn. A session outlives whoever
+started it, so those tests keep their sockets in a folder of their own,
+`$TMPDIR/hangar-tests/`, and end what they started. Some have a session run `/bin/pwd`
+or `/bin/cat` where a shell would be. Afterwards `pgrep -lf "session serve"` and
+`pgrep -lf "Hangar daemon --socket"` find none of the tests', and
 `ls -A "${TMPDIR}hangar-tests/"` prints nothing. The app that hosts the tests starts no
-session of its own, whatever your config says.
+session of its own, whatever your config says, registers no launch agent, asks the
+system nothing about one, and raises no question about the local network: `Hangar agent
+status` says the same before and after a run.
 
 The session side's tests also run on Linux, as one static program built with the tool.
 
@@ -1174,22 +1270,44 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
   without `experimental-relay = true`. The workspaces and tabs come back, each tab with
   a new shell in the directory of its last one; running programs and scrollback do not.
   A Claude Code session is the exception: it is resumed, as a new process.
-- With the setting, a tab's session outlives the app, but not everything: Force Quit
-  (⌘⌥Esc), the Dock's "Stop Running in Background" and Hangar's Background App Activity
-  switch being off end every session, and so does a restart of the Mac. The tabs then
-  come back with new sessions, as on the old view. What a logout does was not tested.
-- While sessions run without the app, macOS shows Hangar as running in the background:
-  the Dock tile keeps its dot, and one notification says so the first time. Nothing in
-  Hangar explains it yet, and nothing in Hangar lists or ends the sessions that run
-  (#61). A session whose tab is in no layout any more runs until its shell ends.
+- With the setting, a tab's session outlives the app, and since #79 a Force Quit too,
+  but not a restart of the Mac: the tabs then come back with new sessions, as on the
+  old view. What a logout does was not tested (X-166).
+- A session from a build before #79 is not moved under the daemon: it runs on as it
+  was started, and ends with a Force Quit and the Background App Activity switch as
+  before, until its tab is closed.
+- With Hangar turned off under Background App Activity, the sessions that run stay, and
+  nothing in Hangar ends them. That was seen on a VM with SIP off (X-110, X-156): on a
+  real Mac macOS may end them. A session that is started while the switch is off is the
+  app's, and ends when Hangar quits.
+- `killall Hangar` and `pkill -x Hangar` end the daemon and every session: all of them
+  are processes named Hangar. A second name for the session's process is not possible
+  without losing what the name is for: macOS grants Local Network by the program's file.
+- Whose name a question about the Desktop, Documents and Downloads folders, the
+  microphone or the camera carries when a program in a session raises it was not seen:
+  the VM, with SIP off, enforces none of them. Apple Events and the local network were
+  seen (X-150, X-162). X-166 is for a real Mac.
+- On a Mac with several builds of Hangar under one bundle identifier, macOS can take the
+  build under test for a helper of another: it then asks about the local network a
+  second time, with its own text and not Hangar's, at the first connection from a
+  session (seen on the VM, `docs/server-research.md` section 12.10). Whether an update
+  of the one copy on a person's Mac asks again was not measured (X-158).
+- Any process of the same user can ask the daemon for a session, and so run a program
+  with Hangar's permissions. The daemon's socket is the person's alone and the peer's
+  user is checked; its code signature is not.
+- While sessions run without the app, nothing in the Dock or the menu bar says so, and
+  nothing in Hangar lists or ends the sessions that run (#61). A session whose tab is in
+  no layout any more runs until its shell ends. The agent is never unregistered by the
+  app: `Hangar agent unregister` does that.
 - "Quit Hangar?" does not name what runs in a tab on the relay, which quitting leaves
   running, and its text still says that quitting ends what is running (#61).
 - A tab that is closed within a few milliseconds of opening can leave its session,
   which has no shell yet, for up to half a minute: a connection that is closed before
   the session took it is never seen by the session, which then ends when the time for
   a first window has run out.
-- Stopping the app from Xcode was not tried: whether Xcode's stop button, or a debugger
-  that detaches, ends the sessions as Force Quit does.
+- Stopping the app from Xcode is X-154. Xcode's debugger is attached to the app and not
+  to the daemon or a session: attach to those by pid, or run `Hangar daemon --socket
+  <path>` by hand.
 - Whether a session has a conversation is read from Claude Code's own files: a transcript
   named after the session id, in a folder under `projects` in its config folder. Without
   that `projects` folder Hangar cannot tell, enters `claude --resume` anyway, and Claude
@@ -1354,3 +1472,4 @@ Not failures of these cases, but behaviour that is missing on purpose for now:
 | 2026-12-05 | Remote machines (V-1 to V-10) | 10 of 10 | none | Run by Claude in the VM while doing #15, debug build, scratch folder, with the log read through `log show`; ⇧⌘, was pressed through VNC. V-2: "Unexpected character '/' around line 3, column 5." V-3: "Expected to decode Dictionary<String, Any> but found an array instead." V-9: "Unexpected character '\"' in object around line 3, column 23." Also seen: after a reload with a folder where the file should be, "remotes.json could not be opened: The file “remotes.json” couldn’t be opened." The "Ignored" lines are warnings, which `log show` marks as errors (`E`). After the run no Hangar and no `hangar-session` was left. |
 | 2026-12-05 | Remote machines, after the reviews of #15: V-11 to V-15 | 5 of 5 | none | Run by Claude in the VM, debug build of `e933d8e`, scratch folder, as above. V-12: `log show` prints the emoji's joiners as `\040\^M`. V-13: it prints the backslash the app wrote as `\134`, so the line reads `en\134u{A}able\134u{1B}[31m`; the long name came as its first 40 characters and "…". V-14: "It is a link to a file that is not there." at launch and at the reload, "The file “remotes.json” couldn’t be opened because you don’t have permission to view it. Permission denied." and "The file “remotes.json” couldn’t be opened. Is a directory." V-1 to V-10 were not run again on screen; their wording has unit tests. |
 | 2026-12-05 | Remote workspaces, while building #16: X-145 in part, V-17 and V-18 in part | 3 of 3 | none | Run by Claude, the developer, one short try each to settle the plan's risks, not case by case: QA runs the cases. X-145 from the sandbox with `window.py`: `hello` listed `host-shell-1`, and the shell said `-bash /bin/bash xterm-256color /home/claude`, `0`, `[]`, with `~/.local/bin` first on `PATH`. V-17 and V-18 in the VM, debug build, scratch folder with Playground, a switched-off machine and a duplicate: the two headers, the "+" with its arrow at the bottom and the warning sign drew; header ▸ New Workspace gave a prompt within about two seconds, `-bash xterm-256color Hangar`, one `hangar-debug-<UUID>` socket on the playground and one master on the VM. Through ssh by hand: five `start`s at once over a fresh master all 0; of twelve commands at once ten rode the master and two made connections of their own ("Session open refused by peer"); `end` of a gone session 69, a missing program 127, the #101 build asked to `end` 64. |
+| 2026-12-06 | Background sessions, while building #79: X-147, X-149, X-150, X-156 and X-161 in part | 5 of 5 | none | Run by Claude, the developer, in the VM, one short try each to settle the plan's risks, not case by case: QA runs the cases. Debug build, ad hoc, scratch folder. X-147: status "not registered" then "enabled"; the daemon listened 40 ms after the registration and the first tab had its session 290 ms after it opened; `ps` had `Hangar daemon` under 1 and the session under the daemon; the daemon answered for itself, the session for itself, the shell had the session. No new "App Background Activity" banner was seen for Hangar among the old ones on that screen. X-149: the question came without `NSBonjourServices`, but with the system's text, "This will allow the app to discover, connect to, and collect data from devices on your networks.", and a second one came at the first connection from a session: `nehelper` logged "Received UUID 6D4935AA… for com.secfolder.Hangar.debug does not match cached UUIDs (FE5C5BAB…)" and "allowing creation of a new rule" for the session's path. The VM has three builds under that identifier, none with the cached UUID. Until the second was allowed, `netprobe` in a session got "No route to host". X-150 after that: "connected" in every line while the app ran, through 20 s with the app quit and after the launch and the reattach, the same responsible pid, the session's; `ssh-copy` "Connection refused" plain and with `ConnectTimeout=5`. X-156: switch off gave "requires approval", the daemon logged "was told to end, by signal 15", the session ran on; the yellow sign and its popover with the button came when the window came back; ⌘T logged "A session was started by the app itself"; with the switch on the sign went and the next session was the daemon's. X-161: after a quit `open` worked and `lsappinfo` listed one Hangar. Also measured: a daemon asked to restart was back in 0.12 s when it had run ten seconds, after 10 s when it had not, and after 19 s when `launchctl kickstart -k` was run in that time; `Hangar agent status` took 22 ms. |
