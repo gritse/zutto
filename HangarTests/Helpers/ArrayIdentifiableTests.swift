@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 struct ArrayIdentifiableTests {
     private let tabs = Workspace.sample(tabs: [1, 2, 3]).tabs

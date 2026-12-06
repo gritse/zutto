@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 @testable import HangarRelayTestSupport
 
 /// When a tab's terminal is searched: once the typing pauses, and at once for

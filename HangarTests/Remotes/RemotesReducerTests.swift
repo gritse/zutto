@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// What the window knows of the remote machines after the list was read, or could not
 /// be, and which machines it is told came and went.

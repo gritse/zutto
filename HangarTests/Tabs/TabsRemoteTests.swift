@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// The tabs of a workspace on another machine. Each is a session there, and what this
 /// Mac knows of a tab's shell is not about it: no directory is asked for or recorded,

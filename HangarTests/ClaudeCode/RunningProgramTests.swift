@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// Which programs Hangar takes for Claude Code's own executable, and so may run.
 struct RunningProgramTests {

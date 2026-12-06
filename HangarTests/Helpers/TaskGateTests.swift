@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 @testable import HangarRelayTestSupport
 
 /// A gate lets no more than its number of tasks work at once, takes the others in the

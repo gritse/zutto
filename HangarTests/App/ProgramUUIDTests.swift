@@ -7,7 +7,7 @@ import CryptoKit
 import Foundation
 import MachO
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// The app's program has the same Mach-O UUID in every build of one bundle identifier,
 /// which a build phase sets (`Scripts/pin-program-uuid.py`).
@@ -16,8 +16,8 @@ import Testing
 /// that is in the app now. A session that was started before an update of the app runs
 /// the older program: with a UUID that changes from build to build, every program in it
 /// is refused from the update on (`docs/server-research.md`, section 12.10). The app
-/// that hosts the tests is the built program, a debug build's small one that loads the
-/// code from a library, which is the file the system looks at.
+/// that hosts the tests is the built program, the stub that loads Hangar's code from
+/// its framework, which has a UUID of its own in every build.
 struct ProgramUUIDTests {
     /// The UUID the build phase gives a program: a name-based one (version 5), in
     /// the URL namespace, of the bundle identifier and the kind of processor.
@@ -35,17 +35,41 @@ struct ProgramUUIDTests {
         return NSUUID(uuidBytes: bytes) as UUID
     }
 
-    /// The UUID in the program this process runs, and the kind of processor it is
-    /// built for, read from the program as the system loaded it. It is found by
-    /// its path among what is loaded: libraries that are injected come before it.
-    private func programUUID() -> (uuid: UUID, cpuType: cpu_type_t)? {
+    /// An image this process loaded, as the system loaded it, found by its path:
+    /// libraries that are injected come before the program.
+    private func image(where isIt: (String) -> Bool) -> UnsafePointer<mach_header_64>? {
         let images = 0..<_dyld_image_count()
 
-        let program = images.first { index in
-            _dyld_get_image_name(index).map { String(cString: $0) } == Bundle.main.executablePath
+        let found = images.first { index in
+            _dyld_get_image_name(index).map { isIt(String(cString: $0)) } ?? false
         }
 
-        guard let program, let header = _dyld_get_image_header(program) else {
+        guard let found, let header = _dyld_get_image_header(found) else {
+            return nil
+        }
+
+        return UnsafeRawPointer(header).assumingMemoryBound(to: mach_header_64.self)
+    }
+
+    private var program: UnsafePointer<mach_header_64>? {
+        image { $0 == Bundle.main.executablePath }
+    }
+
+    private var framework: UnsafePointer<mach_header_64>? {
+        image { $0.hasSuffix("/HangarKit.framework/Versions/A/HangarKit") }
+    }
+
+    /// How many bytes of the formats of log lines an image holds.
+    private func logFormats(in header: UnsafePointer<mach_header_64>) -> UInt {
+        var size: UInt = 0
+
+        return getsectiondata(header, "__TEXT", "__oslogstring", &size) == nil ? 0 : size
+    }
+
+    /// The UUID in the program this process runs, and the kind of processor it is
+    /// built for.
+    private func programUUID() -> (uuid: UUID, cpuType: cpu_type_t)? {
+        guard let header = program else {
             return nil
         }
 
@@ -71,6 +95,18 @@ struct ProgramUUIDTests {
         let program = try #require(programUUID())
 
         #expect(program.uuid == pinnedUUID(bundleIdentifier: identifier, cpuType: program.cpuType))
+    }
+
+    /// The system keeps the formats of a log line by the UUID of the image they are
+    /// in, once: in a program whose UUID stays, a later build's lines would be read
+    /// with an earlier build's formats. So the program logs nothing, and the code,
+    /// which does, is in the framework.
+    @Test func builtProgramHoldsNoFormatOfALogLineAndTheFrameworkDoes() throws {
+        let program = try #require(program)
+        let framework = try #require(framework)
+
+        #expect(logFormats(in: program) == 0)
+        #expect(logFormats(in: framework) > 0)
     }
 
     /// A debug and a release build are apart to the system, as their daemons, their

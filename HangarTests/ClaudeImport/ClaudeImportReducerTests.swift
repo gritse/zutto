@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// The import of Claude Code sessions running elsewhere: its list, and the ticks in its sheet.
 struct ClaudeImportReducerTests {

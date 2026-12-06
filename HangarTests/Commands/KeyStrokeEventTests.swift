@@ -6,7 +6,7 @@
 import AppKit
 import Carbon.HIToolbox
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// Turning a key press into the stroke a binding names. Only named keys are tried: which
 /// character another key gives depends on the keyboard layout of the Mac running the tests.

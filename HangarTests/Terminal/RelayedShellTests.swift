@@ -6,7 +6,7 @@
 import AppKit
 import SwiftTerm
 import Testing
-@testable import Hangar
+@testable import HangarKit
 @testable import HangarRelay
 @testable import HangarRelayTestSupport
 

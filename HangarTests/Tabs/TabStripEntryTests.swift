@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// A workspace's tabs as its tab strip shows them.
 struct TabStripEntryTests {

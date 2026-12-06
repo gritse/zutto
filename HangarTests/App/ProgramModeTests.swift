@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// What Hangar's program was started to be, by its command line: only the first
 /// argument decides, and anything it does not know means the app.

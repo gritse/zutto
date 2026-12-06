@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// What it means for a tab how a command ended on another machine: the table the app
 /// goes by. Only one row says that a session is gone.

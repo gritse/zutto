@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// Which tabs the state records as on the relay: the ones that were opened while the
 /// settings said so, however they were opened.

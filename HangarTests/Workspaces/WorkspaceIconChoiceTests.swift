@@ -5,7 +5,7 @@
 
 import AppKit
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 @MainActor
 struct WorkspaceIconChoiceTests {

@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// What the app does next to have its sessions started by the daemon, as a table:
 /// where the agent stands, what the daemon answered, what was tried already, and

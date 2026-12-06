@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// What the import of Claude Code sessions does to the window: what the window tells
 /// it, and the workspaces "Import" adds.

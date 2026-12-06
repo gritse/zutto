@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// What a tab derives from its own values.
 struct WorkspaceTabTests {

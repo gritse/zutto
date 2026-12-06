@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// A program in a tab asks macOS for what Hangar is asked about: the question then
 /// names Hangar, with a text Hangar has to bring. Without the text for a kind of

@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// How what was left out of `remotes.json` is worded for the log, after "Ignored in
 /// remotes.json:".

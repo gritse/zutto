@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import Hangar
+@testable import HangarKit
 @testable import HangarRelay
 @testable import HangarRelayTestSupport
 
@@ -142,13 +142,17 @@ struct DaemonValuesTests {
         #expect(ProgramBuild(executable: folder.url.appending(path: "Hangar.old").path) == first)
     }
 
-    /// A debug build from Xcode keeps its code in a library beside a program that
-    /// only loads it: a build whose library was written again is another build.
-    @Test func buildOfAProgramWithItsCodeInALibraryBesideItFollowsThatLibrary() throws {
+    /// The program only loads Hangar's code from the framework in the app: a build
+    /// whose framework was written again is another build, also when the program
+    /// stayed the same file.
+    @Test func buildOfTheProgramFollowsTheFrameworkWithTheCode() throws {
         let folder = try TemporaryFolder()
-        let program = folder.url.appending(path: "Hangar")
-        let library = folder.url.appending(path: "Hangar.debug.dylib")
+        let macOS = folder.url.appending(path: "MacOS")
+        let program = macOS.appending(path: "Hangar")
+        let library = macOS.appending(path: ProgramBuild.codeFromProgramFolder).standardizedFileURL
 
+        try FileManager.default.createDirectory(at: macOS, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: library.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("stub".utf8).write(to: program)
 
         let alone = try #require(ProgramBuild(executable: program.path))

@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// The store carries out the effects the reducer returns. These tests run it against
 /// fakes, so no shell is started and no file is read.

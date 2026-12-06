@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 struct ShellEnvironmentTests {
     private let account = UserAccount(name: "me", home: "/Users/me", shell: "/bin/zsh")

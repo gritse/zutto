@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// What has macOS ask about the local network looks for services once, also across
 /// launches, and the app that hosts the tests never does. Nothing here looks for a

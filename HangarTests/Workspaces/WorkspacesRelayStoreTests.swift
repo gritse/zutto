@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// The store with the relay turned on in the settings: what Reattach and Detach ask of
 /// the sessions, and what the window is told when a tab's terminal reports back. The

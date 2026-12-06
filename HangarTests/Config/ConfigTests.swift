@@ -5,7 +5,7 @@
 
 import AppKit
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// The settings that turn a behaviour on or off, and the padding around the terminal.
 struct ConfigTests {

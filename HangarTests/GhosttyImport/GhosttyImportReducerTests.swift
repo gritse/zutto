@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 struct GhosttyImportReducerTests {
     /// Applies one action to a phase and returns the phase after it with the effects.

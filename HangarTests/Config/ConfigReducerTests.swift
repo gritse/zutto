@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// When the settings are read, and what is done with them once they are.
 struct ConfigReducerTests {

@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// These tests wait for real time to pass, with delays far shorter than the app's and
 /// waits far longer than the delays. They assert what ran, not how long it took.

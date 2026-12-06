@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// What is taken as where `ssh` connects, and what is refused before `ssh` ever sees it.
 struct RemoteDestinationTests {

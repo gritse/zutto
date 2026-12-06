@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// When a tab asks for attention, and when it stops: its program asks, and having the tab
 /// on screen answers.

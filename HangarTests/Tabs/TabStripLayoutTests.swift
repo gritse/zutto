@@ -5,7 +5,7 @@
 
 import CoreGraphics
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 struct TabStripLayoutTests {
     @Test func tabsThatFitShareTheWidthEqually() {

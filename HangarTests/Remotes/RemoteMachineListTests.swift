@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// What reading the content of `remotes.json` gives: the machines, what was left out,
 /// and when nothing can be read at all.

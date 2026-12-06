@@ -7,10 +7,16 @@ now. An update brings a new UUID, and programs in sessions whose holder still ru
 older executable are refused ("No route to host") until the session ends. With one
 UUID for every build, the older holders stay Hangar to the system.
 
+The program is a stub that holds none of Hangar's code (HangarProgram/main.swift): the
+system keeps the formats of log lines, and a debugger finds symbols, by the UUID of the
+image they are in, so an image whose UUID stays has to stay the same too. Hangar's code
+is in its framework, with a UUID of its own in every build.
+
     pin-program-uuid.py EXECUTABLE BUNDLE_IDENTIFIER [DSYM_DWARF_FILE]
 
-Rewrites LC_UUID in every slice of EXECUTABLE (and of the dSYM's DWARF file, when it is
-there, so that the two still match). Run after linking and before signing.
+Rewrites LC_UUID in every slice of EXECUTABLE, and of the dSYM's DWARF file when one is
+named, so that the two still match: a dSYM that was named and is not there is an error.
+Run after linking and before signing. The linker's signature no longer holds afterwards.
 """
 import struct
 import sys
@@ -65,7 +71,7 @@ def main():
         try:
             pin(sys.argv[3], bundle_identifier)
         except FileNotFoundError:
-            pass
+            sys.exit(f'{sys.argv[3]}: no dSYM, which this build makes: its UUID would not be the program\'s')
 
 
 main()

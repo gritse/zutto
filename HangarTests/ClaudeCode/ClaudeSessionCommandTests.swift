@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// The command that brings a Claude Code session back. It is typed into a shell from
 /// what a file holds, so these tests are also about what must never get there.

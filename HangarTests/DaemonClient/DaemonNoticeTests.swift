@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// What the window knows of who starts the sessions on this Mac: the reducer that
 /// keeps it, the handler that looks and reports, what the notice says, and that the

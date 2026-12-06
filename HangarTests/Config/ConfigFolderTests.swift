@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 struct ConfigFolderTests {
     @Test func settingsAndThemesAreAtTheTopOfTheFolder() {

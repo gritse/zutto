@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// Which Claude Code session a tab is kept with, when the tab forgets it, and how it
 /// comes back after a relaunch.

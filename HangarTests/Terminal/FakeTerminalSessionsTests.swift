@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// The fake keeps the promises of the protocol it stands in for, so that store tests that
 /// use it say what real sessions do.

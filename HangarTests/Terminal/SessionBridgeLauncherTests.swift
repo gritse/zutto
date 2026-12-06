@@ -5,7 +5,7 @@
 
 import Foundation
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 /// What starts a program that carries the session protocol on its standard input and
 /// output, when the program cannot be started. With a program that can,

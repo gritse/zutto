@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 struct WorkspacesReducerTests {
     // MARK: windowAppeared

@@ -3,7 +3,7 @@
 //  Hangar
 //
 
-import Darwin
+import Foundation
 
 /// Which build of Hangar's program a process runs, as a text two processes compare:
 /// the app and the daemon it finds running.
@@ -12,11 +12,11 @@ import Darwin
 /// daemon then still runs the old program. The app tells by this, and has the daemon
 /// start again from the file that is there now.
 ///
-/// It is the identity of the program's file, not of its code: the device and number
-/// of the file, its size and when it was written. A file that was replaced differs
-/// in all of them. A debug build from Xcode has its code in a library beside a small
-/// program that only loads it, and that program can stay the same file from one
-/// build to the next, so the library is read too.
+/// It is the identity of the files, not of the code: the device and number of each
+/// file, its size and when it was written. A file that was replaced differs in all of
+/// them. The program is a small stub that only loads Hangar's code from the framework
+/// in the app (`HangarProgram/main.swift`), and it can stay the same file from one
+/// build to the next, so the framework's is read too.
 ///
 /// It is read once, when the program starts: later the file at the path can be
 /// another build's.
@@ -24,9 +24,8 @@ nonisolated struct ProgramBuild: Equatable, Sendable {
     /// What is compared, and what the daemon says in its `hello`.
     let text: String
 
-    /// What Xcode calls the library with a debug build's code, after the program's
-    /// own name.
-    private static let debugLibrarySuffix = ".debug.dylib"
+    /// Where the framework with Hangar's code is, from the folder the program is in.
+    static let codeFromProgramFolder = "../Frameworks/HangarKit.framework/HangarKit"
 
     /// A build that says this of itself, as a daemon's `hello` carries it.
     init(text: String) {
@@ -41,9 +40,10 @@ nonisolated struct ProgramBuild: Equatable, Sendable {
             return nil
         }
 
-        let library = Self.identity(of: path + Self.debugLibrarySuffix)
+        let folder = (path as NSString).deletingLastPathComponent
+        let code = Self.identity(of: (folder as NSString).appendingPathComponent(Self.codeFromProgramFolder))
 
-        text = [program, library].compactMap(\.self).joined(separator: "+")
+        text = [program, code].compactMap(\.self).joined(separator: "+")
     }
 
     /// Which file is at a path, and how it was last written, or `nil` when none is.

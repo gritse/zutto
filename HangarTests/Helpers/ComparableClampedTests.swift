@@ -4,7 +4,7 @@
 //
 
 import Testing
-@testable import Hangar
+@testable import HangarKit
 
 struct ComparableClampedTests {
     @Test(arguments: [(-5, 0), (0, 0), (4, 4), (10, 10), (12, 10)])
