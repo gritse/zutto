@@ -52,7 +52,8 @@ extension AppDelegate {
             agent: SystemLaunchAgent(label: build.launchAgentLabel),
             daemon: daemon,
             build: program.flatMap { ProgramBuild(executable: $0.executable) },
-            executable: program?.executable
+            executable: program?.executable,
+            files: SystemProgramFiles()
         )
 
         let starter = DaemonSessionStarter(readiness: readiness, daemon: daemon, fallback: ProgramSessionStarter(program: program))

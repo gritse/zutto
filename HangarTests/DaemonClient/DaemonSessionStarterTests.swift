@@ -70,9 +70,8 @@ struct DaemonSessionStarterTests {
             daemon: daemon,
             build: Self.build,
             executable: Self.program,
-            times: DaemonReadiness.Times(settle: settle, pause: .milliseconds(5), restartHold: restartHold, systemHold: systemHold),
-            // The programs of these tests are no files: their paths are compared.
-            isSameProgram: ==
+            files: FakeProgramFiles(),
+            times: DaemonReadiness.Times(settle: settle, pause: .milliseconds(5), restartHold: restartHold, systemHold: systemHold)
         )
 
         readiness.onStanding = { [said] in

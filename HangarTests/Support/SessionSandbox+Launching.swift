@@ -57,7 +57,8 @@ extension SessionSandbox {
             agent: FakeLaunchAgent(status: .enabled),
             daemon: connection,
             build: program.flatMap { ProgramBuild(executable: $0) },
-            executable: program
+            executable: program,
+            files: SystemProgramFiles()
         )
 
         let starter = DaemonSessionStarter(readiness: readiness, daemon: connection, fallback: FakeSessionStarter())

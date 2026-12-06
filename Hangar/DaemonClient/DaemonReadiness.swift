@@ -36,9 +36,8 @@ final class DaemonReadiness {
     /// Where this app's program is, as the daemon says where its own is.
     let executable: String?
 
-    /// Whether two paths lead to the same program (`isSameFile`). A test, whose
-    /// programs are no files, compares the paths.
-    let isSameProgram: (String, String) -> Bool
+    /// Whether the daemon's program is this app's: the files, not the paths.
+    let files: any ProgramFileComparing
 
     /// How long is waited for the daemon (`DaemonReadiness+Times.swift`).
     let times: Times
@@ -86,22 +85,21 @@ final class DaemonReadiness {
     ///   - build: Which build this app is, read when it started.
     ///   - executable: Where this app's program is.
     ///   - times: How long is waited for the daemon. A test shortens them.
-    ///   - isSameProgram: Whether two paths lead to the same program. Without one,
-    ///     whether they lead to the same file.
+    ///   - files: Whether two paths lead to the same program.
     init(
         agent: any LaunchAgentManaging,
         daemon: any SessionDaemonAsking,
         build: ProgramBuild?,
         executable: String?,
-        times: Times = Times(),
-        isSameProgram: ((String, String) -> Bool)? = nil
+        files: any ProgramFileComparing,
+        times: Times = Times()
     ) {
         self.agent = agent
         self.daemon = daemon
         self.build = build
         self.executable = executable
+        self.files = files
         self.times = times
-        self.isSameProgram = isSameProgram ?? Self.isSameFile
     }
 
     /// Finds out, for a session that is asked for, whether the daemon is to start

@@ -9,9 +9,10 @@ import Testing
 @testable import HangarRelayTestSupport
 
 /// Whether the daemon's program is this app's is asked of the files, not of the
-/// paths: `DaemonReadiness.isSameFile`.
+/// paths: `SystemProgramFiles`.
 @MainActor
 struct ProgramFileTests {
+    private let files = SystemProgramFiles()
     private let folder: TemporaryFolder
     private let program: String
 
@@ -23,7 +24,7 @@ struct ProgramFileTests {
     }
 
     @Test func pathIsTheSameFileAsItself() {
-        #expect(DaemonReadiness.isSameFile(program, program))
+        #expect(files.isSameFile(program, program))
     }
 
     /// A link on the way, as `/tmp` is one, makes another path of the same file.
@@ -38,8 +39,8 @@ struct ProgramFileTests {
             try? FileManager.default.removeItem(atPath: linkedFolder)
         }
 
-        #expect(DaemonReadiness.isSameFile(program, link))
-        #expect(DaemonReadiness.isSameFile(linkedFolder + "/Hangar", program))
+        #expect(files.isSameFile(program, link))
+        #expect(files.isSameFile(linkedFolder + "/Hangar", program))
     }
 
     /// The same name in another case is the same file exactly where the disk finds
@@ -47,7 +48,7 @@ struct ProgramFileTests {
     @Test func pathInAnotherCaseIsTheSameFileWhereTheDiskTakesItForOne() {
         let shouted = folder.url.path + "/HANGAR"
 
-        #expect(DaemonReadiness.isSameFile(program, shouted) == FileManager.default.fileExists(atPath: shouted))
+        #expect(files.isSameFile(program, shouted) == FileManager.default.fileExists(atPath: shouted))
     }
 
     /// Another file is another program, also with the same contents.
@@ -55,7 +56,7 @@ struct ProgramFileTests {
         let other = folder.url.path + "/Other"
 
         #expect(FileManager.default.createFile(atPath: other, contents: Data("one".utf8)))
-        #expect(!DaemonReadiness.isSameFile(program, other))
+        #expect(!files.isSameFile(program, other))
     }
 
     /// A moved app's daemon names the place its program was: nothing is there, and
@@ -63,8 +64,8 @@ struct ProgramFileTests {
     @Test func pathThatLeadsToNothingIsTheSameFileAsNothing() {
         let gone = folder.url.path + "/moved/Hangar"
 
-        #expect(!DaemonReadiness.isSameFile(program, gone))
-        #expect(!DaemonReadiness.isSameFile(gone, program))
-        #expect(!DaemonReadiness.isSameFile(gone, gone))
+        #expect(!files.isSameFile(program, gone))
+        #expect(!files.isSameFile(gone, program))
+        #expect(!files.isSameFile(gone, gone))
     }
 }
