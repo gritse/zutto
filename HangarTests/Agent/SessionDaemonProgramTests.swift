@@ -172,7 +172,7 @@ struct SessionDaemonProgramTests {
         let build = try #require(ProgramBuild(bundle: agent))
         let place = DaemonPlace(build: .tests, agent: build, agents: folder.url.path + "/Agents")
 
-        try await DaemonCopy.make(place, from: agent)
+        try await DaemonCopy.make(place, from: agent, isInUse: { _ in false })
 
         return place.executable
     }

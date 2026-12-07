@@ -21,6 +21,13 @@ struct DaemonPlaceTests {
         Bundle.main.bundlePath + "/" + DaemonProgram.bundleInApp
     }
 
+    /// Where the agent in the app goes, in a folder of the test's own.
+    private static func placeOfTheAgent(in folder: TemporaryFolder) throws -> DaemonPlace {
+        let build = try #require(ProgramBuild(bundle: agentInTheApp))
+
+        return DaemonPlace(build: .tests, agent: build, agents: folder.url.path + "/Agents")
+    }
+
     @Test func copyOfABuildIsInItsOwnFolderWithItsLaunchAgentsFile() {
         let support = URL(fileURLWithPath: "/Users/me/Library/Application Support")
         let place = DaemonPlace(build: .release, agent: Self.build, agents: DaemonPlace.agentsFolder(of: .release, in: support))
@@ -76,7 +83,7 @@ struct DaemonPlaceTests {
         let build = try #require(ProgramBuild(bundle: Self.agentInTheApp))
         let place = DaemonPlace(build: .tests, agent: build, agents: folder.url.path + "/Agents")
 
-        try await DaemonCopy.make(place, from: Self.agentInTheApp)
+        try await DaemonCopy.make(place, from: Self.agentInTheApp, isInUse: { _ in false })
         try DaemonCopy.writeJob(of: place)
 
         #expect(ProgramBuild(bundle: place.bundle) == build)
@@ -89,8 +96,51 @@ struct DaemonPlaceTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: place.agents) == [build.text])
     }
 
-    /// A copy that is there is kept as it is.
-    @Test func copyThatIsThereIsNotMadeAgain() async throws {
+    /// A copy of the agent's build that is there is kept as it is.
+    @Test func soundCopyThatIsThereIsNotMadeAgain() async throws {
+        let folder = try TemporaryFolder()
+        let place = try Self.placeOfTheAgent(in: folder)
+        let mark = place.folder + "/mark"
+
+        try await DaemonCopy.make(place, from: Self.agentInTheApp, isInUse: { _ in false })
+        try Data("kept".utf8).write(to: URL(fileURLWithPath: mark))
+        try await DaemonCopy.make(place, from: Self.agentInTheApp, isInUse: { _ in false })
+
+        #expect(FileManager.default.fileExists(atPath: mark))
+    }
+
+    /// A copy whose program is gone is not the agent's build any more: it is
+    /// removed and copied again.
+    @Test func damagedCopyIsCopiedAgain() async throws {
+        let folder = try TemporaryFolder()
+        let place = try Self.placeOfTheAgent(in: folder)
+
+        try await DaemonCopy.make(place, from: Self.agentInTheApp, isInUse: { _ in false })
+        try FileManager.default.removeItem(atPath: place.executable)
+        try await DaemonCopy.make(place, from: Self.agentInTheApp, isInUse: { _ in false })
+
+        #expect(ProgramBuild(bundle: place.bundle) == place.agent)
+        #expect(FileManager.default.isExecutableFile(atPath: place.executable))
+    }
+
+    /// A folder that lost its bundle and kept its launch agent's file is copied
+    /// into anew: the rename would fail on it for good.
+    @Test func folderWithNoBundleIsCopiedInto() async throws {
+        let folder = try TemporaryFolder()
+        let place = try Self.placeOfTheAgent(in: folder)
+
+        try FileManager.default.createDirectory(atPath: place.folder, withIntermediateDirectories: true)
+        try DaemonCopy.writeJob(of: place)
+        try await DaemonCopy.make(place, from: Self.agentInTheApp, isInUse: { _ in false })
+
+        #expect(ProgramBuild(bundle: place.bundle) == place.agent)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: place.agents) == [place.agent.text])
+    }
+
+    /// A copy that is not the agent's build and that a process runs from is left
+    /// as it is: Local Network lets that process through only while its program
+    /// stays where it is.
+    @Test func damagedCopyAProcessRunsFromIsLeftAndTheCopyFails() async throws {
         let folder = try TemporaryFolder()
         let place = DaemonPlace(build: .tests, agent: Self.build, agents: folder.url.path + "/Agents")
         let mark = place.bundle + "/mark"
@@ -98,10 +148,34 @@ struct DaemonPlaceTests {
         try FileManager.default.createDirectory(atPath: place.bundle, withIntermediateDirectories: true)
         try Data("kept".utf8).write(to: URL(fileURLWithPath: mark))
 
-        try await DaemonCopy.make(place, from: Self.agentInTheApp)
+        await #expect(throws: DaemonJobError.self) {
+            try await DaemonCopy.make(place, from: Self.agentInTheApp, isInUse: { _ in true })
+        }
 
         #expect(FileManager.default.fileExists(atPath: mark))
-        #expect(!FileManager.default.fileExists(atPath: place.executable))
+    }
+
+    /// A downloaded Hangar is quarantined, and so is the agent inside it: the copy
+    /// is not.
+    @Test func copyLeavesTheQuarantineOut() async throws {
+        let folder = try TemporaryFolder()
+        let place = try Self.placeOfTheAgent(in: folder)
+        let downloaded = folder.url.path + "/Downloaded/" + DaemonPlace.bundleName
+        let quarantine = "com.apple.quarantine"
+        let value = "0081;00000000;Safari;"
+
+        try FileManager.default.createDirectory(atPath: folder.url.path + "/Downloaded", withIntermediateDirectories: true)
+        try FileManager.default.copyItem(atPath: Self.agentInTheApp, toPath: downloaded)
+
+        for path in [downloaded, DaemonProgram.executable(inBundle: downloaded)] {
+            #expect(setxattr(path, quarantine, value, value.utf8.count, 0, 0) == 0)
+        }
+
+        try await DaemonCopy.make(place, from: downloaded, isInUse: { _ in false })
+
+        #expect(FileManager.default.isExecutableFile(atPath: place.executable))
+        #expect(getxattr(place.bundle, quarantine, nil, 0, 0, 0) == -1)
+        #expect(getxattr(place.executable, quarantine, nil, 0, 0, 0) == -1)
     }
 
     @Test func agentThatCannotBeCopiedIsSaidSoAndLeavesNothing() async throws {
@@ -109,7 +183,7 @@ struct DaemonPlaceTests {
         let place = DaemonPlace(build: .tests, agent: Self.build, agents: folder.url.path + "/Agents")
 
         await #expect(throws: DaemonJobError.self) {
-            try await DaemonCopy.make(place, from: folder.url.path + "/Nothing.app")
+            try await DaemonCopy.make(place, from: folder.url.path + "/Nothing.app", isInUse: { _ in false })
         }
 
         #expect(try FileManager.default.contentsOfDirectory(atPath: place.agents).isEmpty)

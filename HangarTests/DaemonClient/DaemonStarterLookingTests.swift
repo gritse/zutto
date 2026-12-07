@@ -48,6 +48,8 @@ struct DaemonStarterLookingTests: DaemonStarterTesting {
 
         made.readiness.check()
 
+        await waitUntil(timeout: .seconds(60)) { said.standings.count >= 2 }
+
         // Nothing more is to happen: long against a question to the fake.
         try await Task.sleep(for: .milliseconds(100))
 

@@ -10,7 +10,9 @@ final class FakeDaemonJobs: DaemonJobManaging {
         case install(String)
         case kickstart(String)
         case bootout(String)
+        case bootOutRetiredDaemon
         case remove(String)
+        case removeUnfinishedCopies
     }
 
     private(set) var calls: [Call] = []
@@ -23,6 +25,13 @@ final class FakeDaemonJobs: DaemonJobManaging {
 
     /// The folders of the copies a process runs from.
     var running: Set<String> = []
+
+    /// The folders of the copies another app may be installing.
+    var fresh: Set<String> = []
+
+    /// What `bootout` fails with, if it does. Without a failure the agent is
+    /// unloaded.
+    var bootoutError: DaemonJobError?
 
     /// What `install` fails with, if it does. Without a failure it loads the agent.
     var installError: DaemonJobError?
@@ -67,11 +76,24 @@ final class FakeDaemonJobs: DaemonJobManaging {
 
     func bootout(_ place: DaemonPlace) async throws(DaemonJobError) {
         calls.append(.bootout(place.label))
+
+        if let bootoutError {
+            throw bootoutError
+        }
+
         loaded.remove(place.label)
+    }
+
+    func bootOutRetiredDaemon() async {
+        calls.append(.bootOutRetiredDaemon)
     }
 
     func copies() -> [DaemonPlace] {
         places
+    }
+
+    func isFresh(_ place: DaemonPlace) -> Bool {
+        fresh.contains(place.folder)
     }
 
     func isRunning(from place: DaemonPlace) -> Bool {
@@ -81,5 +103,9 @@ final class FakeDaemonJobs: DaemonJobManaging {
     func remove(_ place: DaemonPlace) throws(DaemonJobError) {
         calls.append(.remove(place.label))
         places.removeAll { $0 == place }
+    }
+
+    func removeUnfinishedCopies() {
+        calls.append(.removeUnfinishedCopies)
     }
 }

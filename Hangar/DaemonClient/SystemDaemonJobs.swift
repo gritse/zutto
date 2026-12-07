@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import os
 import HangarRelay
 
 /// The copies of Hangar Agent in Application Support, and their launch agents as
@@ -14,8 +15,13 @@ import HangarRelay
 /// sessions run, as Local Network wants of a process it lets through.
 ///
 /// A launch that hosts the unit tests is handed a fake, and should it get here all the
-/// same, `launchctl` is not run.
+/// same, `launchctl` is not run and no copy in Application Support is touched. A test
+/// of this class hands it a folder of its own and a `launchctl` that runs nothing.
 final class SystemDaemonJobs: DaemonJobManaging {
+    /// Runs `launchctl` with these arguments, and fails with what it said when it
+    /// did not end well.
+    typealias Launchctl = ([String]) async throws(DaemonJobError) -> Void
+
     /// Hangar Agent inside this app, which is copied.
     let source: String
 
@@ -25,13 +31,26 @@ final class SystemDaemonJobs: DaemonJobManaging {
     /// The folder the copies are in.
     let agents: String
 
+    let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Daemon")
+
+    private let launchctl: Launchctl
+
+    /// How long a launch agent that was booted out is waited for to be gone.
+    private let bootoutWait: Duration
+
     /// How long `launchctl` has to end.
     private static let launchctlTimeout = Duration.seconds(10)
 
-    init(source: String, build: SessionBuild, agents: String) {
+    /// - Parameters:
+    ///   - launchctl: Runs `launchctl`. A test hands in one that runs nothing.
+    ///   - bootoutWait: How long a launch agent that was booted out is waited for
+    ///     to be gone. A test shortens it.
+    init(source: String, build: SessionBuild, agents: String, launchctl: @escaping Launchctl = SystemDaemonJobs.launchctl, bootoutWait: Duration = .seconds(5)) {
         self.source = source
         self.build = build
         self.agents = agents
+        self.launchctl = launchctl
+        self.bootoutWait = bootoutWait
     }
 
     /// The person's login session, where the launch agents are.
@@ -40,24 +59,38 @@ final class SystemDaemonJobs: DaemonJobManaging {
     }
 
     func isLoaded(_ place: DaemonPlace) async -> Bool {
-        (try? await launchctl(["print", domain + "/" + place.label])) != nil
+        await isLoaded(label: place.label)
     }
 
+    /// Copies the agent unless a sound copy is there, writes its launch agent's
+    /// file and bootstraps it. A bootstrap that fails while the system has the
+    /// launch agent all the same is no failure: another Hangar with the same agent
+    /// loaded it, or it was loaded since it was looked at.
     func install(_ place: DaemonPlace) async throws(DaemonJobError) {
         try refuseInTests()
-        try await DaemonCopy.make(place, from: source)
+        try await DaemonCopy.make(place, from: source, isInUse: isRunning(from:))
         try DaemonCopy.writeJob(of: place)
-        try await launchctl(["bootstrap", domain, place.plist])
+
+        do {
+            try await launchctl(["bootstrap", domain, place.plist])
+        } catch {
+            guard await isLoaded(place) else {
+                throw error
+            }
+
+            logger.notice("Hangar Agent's launch agent was loaded already: \(place.label, privacy: .public)")
+        }
     }
 
     func kickstart(_ place: DaemonPlace) async throws(DaemonJobError) {
-        try refuseInTests()
         try await launchctl(["kickstart", "-k", domain + "/" + place.label])
     }
 
+    /// Boots a launch agent out, and waits until the system has it no more, for a
+    /// while: `launchctl` may end before it is gone, and bootstrapping it meanwhile
+    /// fails.
     func bootout(_ place: DaemonPlace) async throws(DaemonJobError) {
-        try refuseInTests()
-        try await launchctl(["bootout", domain + "/" + place.label])
+        try await bootout(label: place.label)
     }
 
     func copies() -> [DaemonPlace] {
@@ -69,12 +102,12 @@ final class SystemDaemonJobs: DaemonJobManaging {
     }
 
     func isRunning(from place: DaemonPlace) -> Bool {
-        let folder = URL(fileURLWithPath: place.folder).resolvingSymlinksInPath().path
-
-        return ProgramProcesses.isAnyRunning(inside: folder)
+        ProgramProcesses.isAnyRunning(inside: place.folder)
     }
 
     func remove(_ place: DaemonPlace) throws(DaemonJobError) {
+        try refuseInTests()
+
         do {
             try FileManager.default.removeItem(atPath: place.folder)
         } catch {
@@ -82,13 +115,35 @@ final class SystemDaemonJobs: DaemonJobManaging {
         }
     }
 
-    /// Runs `launchctl`, and fails with what it said when it did not end well.
-    @discardableResult
-    private func launchctl(_ arguments: [String]) async throws(DaemonJobError) -> ProcessRun {
+    func isLoaded(label: String) async -> Bool {
+        (try? await launchctl(["print", domain + "/" + label])) != nil
+    }
+
+    func bootout(label: String) async throws(DaemonJobError) {
+        try await launchctl(["bootout", domain + "/" + label])
+
+        let deadline = ContinuousClock.now + bootoutWait
+
+        while await isLoaded(label: label) {
+            guard ContinuousClock.now < deadline else {
+                throw .launchctl(reason: "\(label) is still loaded after it was booted out")
+            }
+
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
+    /// Runs `launchctl`, and fails with what it said when it did not end well. A
+    /// launch that hosts the unit tests never runs it.
+    static func launchctl(_ arguments: [String]) async throws(DaemonJobError) {
+        guard !ProcessInfo.processInfo.isRunningTests else {
+            throw .launchctl(reason: "a launch that hosts the unit tests runs no launchctl")
+        }
+
         let run: ProcessRun
 
         do throws(ProcessRunError) {
-            run = try await ProcessRunner.result(of: "/bin/launchctl", arguments: arguments, environment: [:], timeout: Self.launchctlTimeout)
+            run = try await ProcessRunner.result(of: "/bin/launchctl", arguments: arguments, environment: [:], timeout: launchctlTimeout)
         } catch {
             throw .launchctl(reason: error.message)
         }
@@ -98,13 +153,13 @@ final class SystemDaemonJobs: DaemonJobManaging {
 
             throw .launchctl(reason: "launchctl \(arguments[0]) ended with status \(run.status): \(said.prefix(300))")
         }
-
-        return run
     }
 
-    private func refuseInTests() throws(DaemonJobError) {
-        guard !ProcessInfo.processInfo.isRunningTests else {
-            throw .launchctl(reason: "a launch that hosts the unit tests starts no launch agent")
+    /// A launch that hosts the unit tests touches no copy in Application Support:
+    /// only one in a folder a test made.
+    func refuseInTests() throws(DaemonJobError) {
+        guard !ProcessInfo.processInfo.isRunningTests || !agents.hasPrefix(URL.applicationSupportDirectory.path + "/") else {
+            throw .copy(reason: "a launch that hosts the unit tests touches no copy in Application Support")
         }
     }
 }

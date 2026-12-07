@@ -16,6 +16,9 @@ struct DaemonCleanupTests {
     private static let old = ProgramBuild(text: String(repeating: "a", count: 40))
     private static let older = ProgramBuild(text: String(repeating: "b", count: 40))
 
+    /// What every clean-up does before it looks at the copies.
+    private static let before: [FakeDaemonJobs.Call] = [.bootOutRetiredDaemon, .removeUnfinishedCopies]
+
     private static func place(_ build: ProgramBuild) -> DaemonPlace {
         DaemonPlace(build: .tests, agent: build, agents: "/a/Agents", socketBase: "/t/")
     }
@@ -30,8 +33,9 @@ struct DaemonCleanupTests {
         // A daemon that cannot say counts as busy.
         (.unknown, true, .keep),
         (.unknown, false, .keep),
-        // No daemon: one whose launch agent is loaded may be on its way.
-        (.noDaemon, true, .keep),
+        // No daemon: one whose launch agent is loaded goes if nothing runs from it
+        // after a while.
+        (.noDaemon, true, .bootOutAndRemoveUnlessItRuns),
         (.noDaemon, false, .remove),
     ])
     func oldCopyIsKeptWhileItHoldsSessionsOrCannotSay(holding: DaemonCleanup.Holding, isLoaded: Bool, verdict: DaemonCleanup.Verdict) {
@@ -62,7 +66,7 @@ struct DaemonCleanupTests {
         idle.sessionsResult = .success(0)
         busy.sessionsResult = .success(2)
 
-        let cleanup = DaemonCleanup(jobs: jobs, current: Self.current) { socket in
+        let cleanup = DaemonCleanup(jobs: jobs, current: Self.current, grace: .zero) { socket in
             asked.append(socket)
 
             return socket == Self.place(Self.old).socket ? idle : busy
@@ -71,7 +75,7 @@ struct DaemonCleanupTests {
         await cleanup.run()
 
         #expect(asked == [Self.place(Self.old).socket, Self.place(Self.older).socket])
-        #expect(jobs.calls == [.bootout(Self.place(Self.old).label), .remove(Self.place(Self.old).label)])
+        #expect(jobs.calls == Self.before + [.bootout(Self.place(Self.old).label), .remove(Self.place(Self.old).label)])
         #expect(jobs.places == [Self.place(Self.older), Self.place(Self.current)])
     }
 
@@ -85,9 +89,9 @@ struct DaemonCleanupTests {
         jobs.running = [Self.place(Self.old).folder]
         daemon.sessionsResult = .success(0)
 
-        await DaemonCleanup(jobs: jobs, current: Self.current) { _ in daemon }.run()
+        await DaemonCleanup(jobs: jobs, current: Self.current, grace: .zero) { _ in daemon }.run()
 
-        #expect(jobs.calls == [.bootout(Self.place(Self.old).label)])
+        #expect(jobs.calls == Self.before + [.bootout(Self.place(Self.old).label)])
         #expect(jobs.places == [Self.place(Self.old)])
     }
 
@@ -99,24 +103,93 @@ struct DaemonCleanupTests {
 
         jobs.places = [Self.place(Self.old)]
 
-        await DaemonCleanup(jobs: jobs, current: Self.current) { _ in daemon }.run()
+        await DaemonCleanup(jobs: jobs, current: Self.current, grace: .zero) { _ in daemon }.run()
 
-        #expect(jobs.calls == [.remove(Self.place(Self.old).label)])
+        #expect(jobs.calls == Self.before + [.remove(Self.place(Self.old).label)])
         #expect(jobs.places.isEmpty)
     }
 
     /// An app that cannot read its own agent's build keeps nothing for itself, and
-    /// still takes away what holds no session.
+    /// still takes away what holds no session: every copy is asked, the idle one
+    /// goes and the busy one stays.
     @Test func appWithoutItsAgentsBuildStillTakesAwayIdleCopies() async {
+        let jobs = FakeDaemonJobs(loaded: [Self.place(Self.old).label, Self.place(Self.current).label])
+        let idle = FakeSessionDaemon()
+        let busy = FakeSessionDaemon()
+
+        jobs.places = [Self.place(Self.old), Self.place(Self.current)]
+        idle.sessionsResult = .success(0)
+        busy.sessionsResult = .success(1)
+
+        await DaemonCleanup(jobs: jobs, current: nil, grace: .zero) { socket in
+            socket == Self.place(Self.old).socket ? idle : busy
+        }.run()
+
+        #expect(idle.calls == [.sessions])
+        #expect(busy.calls == [.sessions])
+        #expect(jobs.calls == Self.before + [.bootout(Self.place(Self.old).label), .remove(Self.place(Self.old).label)])
+        #expect(jobs.places == [Self.place(Self.current)])
+    }
+
+    /// A copy another app may be installing now is not looked at: two versions of
+    /// Hangar that start at once do not take each other's new copy away.
+    @Test func copyThatChangedAMomentAgoIsNotLookedAt() async {
         let jobs = FakeDaemonJobs()
         let daemon = FakeSessionDaemon()
 
         jobs.places = [Self.place(Self.old)]
-        daemon.sessionsResult = .failure(.refused(status: SessionExitStatus.usage, message: ""))
+        jobs.fresh = [Self.place(Self.old).folder]
+        daemon.sessionsResult = .success(0)
 
-        await DaemonCleanup(jobs: jobs, current: nil) { _ in daemon }.run()
+        await DaemonCleanup(jobs: jobs, current: Self.current, grace: .zero) { _ in daemon }.run()
 
-        #expect(jobs.calls.isEmpty)
-        #expect(daemon.calls == [.sessions])
+        #expect(daemon.calls.isEmpty)
+        #expect(jobs.calls == Self.before)
+        #expect(jobs.places == [Self.place(Self.old)])
+    }
+
+    /// A copy whose launch agent could not be booted out stays, as it is.
+    @Test func copyWhoseLaunchAgentCannotBeBootedOutIsKept() async {
+        let jobs = FakeDaemonJobs(loaded: [Self.place(Self.old).label])
+        let daemon = FakeSessionDaemon()
+
+        jobs.places = [Self.place(Self.old)]
+        jobs.bootoutError = .launchctl(reason: "launchctl bootout ended with status 5")
+        daemon.sessionsResult = .success(0)
+
+        await DaemonCleanup(jobs: jobs, current: Self.current, grace: .zero) { _ in daemon }.run()
+
+        #expect(jobs.calls == Self.before + [.bootout(Self.place(Self.old).label)])
+        #expect(jobs.places == [Self.place(Self.old)])
+    }
+
+    /// A launch agent with no daemon and nothing running from its copy, as one
+    /// whose daemon ends again and again, is booted out and its copy removed.
+    @Test func loadedCopyWithNoDaemonAndNothingRunningGoes() async {
+        let jobs = FakeDaemonJobs(loaded: [Self.place(Self.old).label])
+        let daemon = FakeSessionDaemon()
+
+        jobs.places = [Self.place(Self.old)]
+
+        await DaemonCleanup(jobs: jobs, current: Self.current, grace: .zero) { _ in daemon }.run()
+
+        #expect(daemon.calls == [.sessions, .sessions])
+        #expect(jobs.calls == Self.before + [.bootout(Self.place(Self.old).label), .remove(Self.place(Self.old).label)])
+        #expect(jobs.places.isEmpty)
+    }
+
+    /// A launch agent with no daemon whose copy something runs from stays: its
+    /// launch agent too.
+    @Test func loadedCopyWithNoDaemonThatSomethingRunsFromIsKept() async {
+        let jobs = FakeDaemonJobs(loaded: [Self.place(Self.old).label])
+        let daemon = FakeSessionDaemon()
+
+        jobs.places = [Self.place(Self.old)]
+        jobs.running = [Self.place(Self.old).folder]
+
+        await DaemonCleanup(jobs: jobs, current: Self.current, grace: .zero) { _ in daemon }.run()
+
+        #expect(jobs.calls == Self.before)
+        #expect(jobs.places == [Self.place(Self.old)])
     }
 }

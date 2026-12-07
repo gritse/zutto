@@ -16,24 +16,35 @@ protocol DaemonJobManaging: AnyObject {
     /// Whether the system has the launch agent of a copy.
     func isLoaded(_ place: DaemonPlace) async -> Bool
 
-    /// Copies the agent into its place unless it is there, writes the file that
-    /// describes its launch agent, and has the system load it, which starts its
-    /// daemon.
+    /// Copies the agent into its place unless a copy of its build is there, writes
+    /// the file that describes its launch agent, and has the system load it, which
+    /// starts its daemon. A launch agent the system has already counts as loaded.
     func install(_ place: DaemonPlace) async throws(DaemonJobError)
 
     /// Has the system end the daemon of a copy and start it again.
     func kickstart(_ place: DaemonPlace) async throws(DaemonJobError)
 
-    /// Takes the launch agent of a copy away from the system, which ends its daemon.
-    /// The sessions it started run on.
+    /// Takes the launch agent of a copy away from the system, which ends its daemon,
+    /// and returns once the system has it no more. The sessions it started run on.
     func bootout(_ place: DaemonPlace) async throws(DaemonJobError)
+
+    /// Takes away the launch agent of the daemon Hangar had before Hangar Agent, if
+    /// the system has it.
+    func bootOutRetiredDaemon() async
 
     /// The copies there are, of every build of the agent.
     func copies() -> [DaemonPlace]
+
+    /// Whether a copy's folder or its launch agent's file changed so lately that
+    /// another app may be installing it now.
+    func isFresh(_ place: DaemonPlace) -> Bool
 
     /// Whether any process runs a program from inside a copy's folder.
     func isRunning(from place: DaemonPlace) -> Bool
 
     /// Removes a copy's folder, with its launch agent's file.
     func remove(_ place: DaemonPlace) throws(DaemonJobError)
+
+    /// Removes the folders of copies that were cut short long ago.
+    func removeUnfinishedCopies()
 }

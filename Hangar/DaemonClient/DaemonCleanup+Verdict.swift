@@ -31,6 +31,11 @@ nonisolated extension DaemonCleanup {
         /// from it.
         case bootOutAndRemove
 
+        /// Boot its launch agent out and remove the copy, if nothing runs from it
+        /// and no daemon answers, now and after a while: a daemon that keeps
+        /// ending, or one the system holds back.
+        case bootOutAndRemoveUnlessItRuns
+
         /// Remove the copy once no process runs from it.
         case remove
     }
@@ -40,7 +45,7 @@ nonisolated extension DaemonCleanup {
     /// | some sessions | | keep |
     /// | no sessions | | boot it out, and remove the copy |
     /// | it cannot say | | keep |
-    /// | nothing: no daemon | loaded | keep: its daemon may be on its way |
+    /// | nothing: no daemon | loaded | boot it out, and remove the copy, if nothing runs from it now and after a while |
     /// | nothing: no daemon | not loaded | remove the copy |
     static func verdict(_ holding: Holding, isLoaded: Bool) -> Verdict {
         switch holding {
@@ -51,7 +56,7 @@ nonisolated extension DaemonCleanup {
             .keep
 
         case .noDaemon:
-            isLoaded ? .keep : .remove
+            isLoaded ? .bootOutAndRemoveUnlessItRuns : .remove
         }
     }
 
