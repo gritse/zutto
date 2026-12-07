@@ -1,0 +1,123 @@
+//
+//  CatalogReply.swift
+//  Hangar
+//
+
+import Darwin
+
+/// What Hangar Agent answers a request on its socket, as it is written: one line of
+/// JSON, with the request's `id`. What changed is not in it: that comes as events,
+/// to the asker as to everyone who subscribed.
+///
+/// ```
+/// {"agent":7,"build":"bc945e6c…","catalog":{"min_version":1,"version":1},"daemon":3,"executable":"/Users/…/Hangar Agent","pid":412}
+/// {"id":2,"revision":13,"status":0}
+/// {"id":3,"message":"no workspace 0C1D…","status":65}
+/// {"id":4,"revision":13,"sessions":[…],"status":0,"workspaces":[…]}
+/// ```
+///
+/// Every field can be missing: an agent of another version says what it knows, and
+/// what a Hangar does not know is skipped. `status` is 0, 64 for a request that is
+/// not known or cannot be read, or 65 for one that does not fit the catalog.
+public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
+    /// The request's `id`.
+    public var id: Int?
+
+    /// How the request went: 0, or what went wrong.
+    public var status: Int32?
+
+    /// What went wrong, in words, for the log.
+    public var message: String?
+
+    /// The catalog's revision once the request was applied.
+    public var revision: Int?
+
+    /// In the answer to `list`: the catalog.
+    public var workspaces: [CatalogWorkspace]?
+    public var sessions: [CatalogSession]?
+
+    /// In the answer to `hello`: what the daemon speaks on its per-build socket
+    /// (`DaemonReply.daemon`), which build of Hangar Agent it runs, its process and
+    /// its program, as `DaemonReply` says them.
+    public var daemon: Int?
+    public var build: String?
+    public var pid: Int32?
+    public var executable: String?
+
+    /// In the answer to `hello`: the agent's build number (`CFBundleVersion`), which
+    /// decides who keeps the catalog when two agents meet.
+    public var agent: Int?
+
+    /// In the answer to `hello`: which versions of the catalog's protocol it speaks.
+    public var catalog: CatalogVersion?
+
+    public init(id: Int? = nil, status: Int32? = nil, message: String? = nil, revision: Int? = nil) {
+        self.id = id
+        self.status = status
+        self.message = message
+        self.revision = revision
+    }
+
+    /// The status of a request that names what the catalog does not have, or asks
+    /// for what does not fit it.
+    public static let notApplicableStatus = EX_DATAERR
+
+    /// What `daemon` says in the answer to a `hello` on the agent's socket.
+    public static let daemonVersion = 3
+
+    public static func hello(build: ProgramBuild?, pid: pid_t, executable: String, agent: Int) -> CatalogReply {
+        var reply = CatalogReply()
+
+        reply.daemon = daemonVersion
+        reply.build = build?.text
+        reply.pid = pid
+        reply.executable = executable
+        reply.agent = agent
+        reply.catalog = .current
+
+        return reply
+    }
+
+    /// The answer to a request that was done, with the revision it left the catalog
+    /// at.
+    public static func done(id: Int?, revision: Int) -> CatalogReply {
+        CatalogReply(id: id, status: SessionExitStatus.done, revision: revision)
+    }
+
+    /// The answer to `list`.
+    public static func list(id: Int?, _ catalog: Catalog) -> CatalogReply {
+        var reply = done(id: id, revision: catalog.revision)
+
+        reply.workspaces = catalog.workspaces
+        reply.sessions = catalog.sessions
+
+        return reply
+    }
+
+    /// The answer to what cannot be read, or asks for something the agent does not
+    /// know.
+    public static func refused(id: Int?, _ message: String? = nil) -> CatalogReply {
+        CatalogReply(id: id, status: SessionExitStatus.usage, message: message)
+    }
+
+    /// The answer to what names something the catalog does not have, or does not
+    /// fit it.
+    public static func notApplicable(id: Int?, _ message: String) -> CatalogReply {
+        CatalogReply(id: id, status: notApplicableStatus, message: message)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case status
+        case message
+        case revision
+        case workspaces
+        case sessions
+        case daemon
+        case build
+        case pid
+        case executable
+        case agent
+        case catalog
+    }
+}

@@ -1,0 +1,154 @@
+//
+//  CatalogRequest+Asking.swift
+//  Hangar
+//
+
+// The words a request is asked with, and a request of each kind. These words keep
+// their meaning for good: they are only ever added to.
+
+public nonisolated extension CatalogRequest {
+    static let helloWord = "hello"
+    static let listWord = "list"
+    static let subscribeWord = "subscribe"
+    static let createWord = "create"
+    static let renameWord = "rename"
+    static let setWord = "set"
+    static let moveWord = "move"
+    static let closeWord = "close"
+    static let restartWord = "restart"
+    static let pingWord = "ping"
+    static let endWord = "end"
+    static let retireWord = "retire"
+
+    /// The first line on a connection: which versions of the protocol the asker
+    /// speaks.
+    static func hello(_ version: CatalogVersion = .current) -> CatalogRequest {
+        var request = CatalogRequest(ask: helloWord)
+
+        request.version = version.version
+        request.minVersion = version.minVersion
+
+        return request
+    }
+
+    /// The whole catalog, once.
+    static func list(id: Int) -> CatalogRequest {
+        CatalogRequest(ask: listWord, id: id)
+    }
+
+    /// Every change from the asker's revision on, and then each as it is made.
+    static func subscribe(id: Int, since: Int) -> CatalogRequest {
+        var request = CatalogRequest(ask: subscribeWord, id: id)
+
+        request.since = since
+
+        return request
+    }
+
+    static func create(id: Int, _ workspace: CatalogWorkspace, at index: Int? = nil) -> CatalogRequest {
+        var request = CatalogRequest(ask: createWord, id: id)
+
+        request.workspace = workspace.id
+        request.number = workspace.number
+        request.name = workspace.name
+        request.icon = workspace.icon
+        request.color = workspace.color
+        request.index = index
+
+        return request
+    }
+
+    static func create(id: Int, session: String, in workspace: String, name: String? = nil, directory: String? = nil, at index: Int? = nil) -> CatalogRequest {
+        var request = named(createWord, id: id, session: session, workspace: workspace)
+
+        request.name = name
+        request.directory = directory
+        request.index = index
+
+        return request
+    }
+
+    static func rename(id: Int, workspace: String? = nil, session: String? = nil, to name: String?) -> CatalogRequest {
+        var request = named(renameWord, id: id, session: session, workspace: workspace)
+
+        request.name = name
+
+        return request
+    }
+
+    /// Changes what it carries of a workspace's look, and puts back what `clear`
+    /// names.
+    static func set(id: Int, workspace: String, icon: String? = nil, color: String? = nil, clear: [String]? = nil) -> CatalogRequest {
+        var request = named(setWord, id: id, workspace: workspace)
+
+        request.icon = icon
+        request.color = color
+        request.clear = clear
+
+        return request
+    }
+
+    /// Changes or clears the Claude Code session of a session.
+    static func set(id: Int, session: String, claude: CatalogClaude?) -> CatalogRequest {
+        var request = named(setWord, id: id, session: session)
+
+        request.claude = claude
+        request.clear = claude == nil ? ["claude"] : nil
+
+        return request
+    }
+
+    /// Moves a workspace to a place, or a session to a place in a workspace.
+    static func move(id: Int, workspace: String, session: String? = nil, to index: Int) -> CatalogRequest {
+        var request = named(moveWord, id: id, session: session, workspace: workspace)
+
+        request.index = index
+
+        return request
+    }
+
+    /// Closes a workspace with its sessions, or one session.
+    static func close(id: Int, workspace: String? = nil, session: String? = nil) -> CatalogRequest {
+        named(closeWord, id: id, session: session, workspace: workspace)
+    }
+
+    /// Gives a session whose holder ended a new one.
+    static func restart(id: Int, session: String, input: String? = nil) -> CatalogRequest {
+        var request = named(restartWord, id: id, session: session)
+
+        request.input = input
+
+        return request
+    }
+
+    static func ping(id: Int) -> CatalogRequest {
+        CatalogRequest(ask: pingWord, id: id)
+    }
+
+    /// Ends the holder of a session, or of every session, and keeps them as ended.
+    static func end(id: Int, session: String? = nil, all: Bool? = nil) -> CatalogRequest {
+        var request = named(endWord, id: id, session: session)
+
+        request.all = all
+
+        return request
+    }
+
+    /// Asks the agent that holds the catalog to hand it over to a newer one.
+    static func retire(id: Int, agent: Int) -> CatalogRequest {
+        var request = CatalogRequest(ask: retireWord, id: id)
+
+        request.agent = agent
+
+        return request
+    }
+
+    private static func named(_ ask: String, id: Int, session: String? = nil, workspace: String? = nil) -> CatalogRequest {
+        var request = CatalogRequest(ask: ask, id: id)
+
+        request.session = session
+        request.workspace = workspace
+
+        return request
+    }
+}
