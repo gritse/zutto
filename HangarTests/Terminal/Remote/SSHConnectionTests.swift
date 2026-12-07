@@ -281,6 +281,22 @@ final class SSHConnectionTests {
         #expect(ssh.runs == [commands.open, commands.open])
     }
 
+    /// A connection left running when the app quits is the app's own process, and
+    /// keeps it in the Dock as one that still runs.
+    @Test func quittingEndsEveryConnectionThisLaunchMade() async {
+        _ = await whenOpen()
+
+        connections.disconnectAll()
+
+        #expect(ssh.calls == [.run(commands.open), .spawn(commands.close)])
+    }
+
+    @Test func quittingWithNoConnectionEndsNothing() {
+        connections.disconnectAll()
+
+        #expect(ssh.calls.isEmpty)
+    }
+
     /// A connection nothing here made may be there all the same, from a launch
     /// before or from the person's login: it is ended too.
     @Test func disconnectingAMachineThatWasNeverAskedForEndsWhatMayBeThere() {

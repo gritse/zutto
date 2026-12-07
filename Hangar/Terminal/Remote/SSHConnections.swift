@@ -62,6 +62,18 @@ final class SSHConnections: RemoteConnecting {
         connection.end()
     }
 
+    func disconnectAll() {
+        guard !connections.isEmpty else {
+            return
+        }
+
+        logger.notice("The app quits: its \(self.connections.count, privacy: .public) connection(s) to machines are ended")
+
+        for connection in connections.values {
+            connection.end()
+        }
+    }
+
     func loginCommand(for machine: RemoteMachine) -> String {
         let commands = commands(machine)
 

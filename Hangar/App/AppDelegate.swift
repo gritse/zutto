@@ -17,6 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// What quits the app for the store, and tells the app what the store answered.
     private let termination: AppTermination
 
+    /// The shared connections to remote machines, ended when the app quits.
+    private let remoteConnections: any RemoteConnecting
+
     /// Decides where the app keeps its files, once, and hands the places to the services.
     /// Nothing above the services knows where they are.
     override init() {
@@ -26,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let local = AppDelegate.makeLocal()
 
         self.termination = termination
+        remoteConnections = remote.connections
 
         store = WorkspacesStore(
             sessions: TerminalSessions(
@@ -82,5 +86,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// once, with the directory every shell is in, and then stops the saving.
     func applicationWillTerminate(_ notification: Notification) {
         store.send(.appWillQuit)
+        remoteConnections.disconnectAll()
     }
 }

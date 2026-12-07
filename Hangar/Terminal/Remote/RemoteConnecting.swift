@@ -30,6 +30,12 @@ protocol RemoteConnecting: AnyObject {
     /// run on.
     func disconnect(from machine: RemoteMachine)
 
+    /// Ends every shared connection this launch made, when the app quits: a connection
+    /// left running is the app's own process, and keeps the app in the Dock as one that
+    /// still runs. The sessions on the machines run on, and the next launch connects
+    /// again.
+    func disconnectAll()
+
     /// The line a person enters in a terminal to log in to the machine, after which
     /// its tabs connect without being asked anything.
     func loginCommand(for machine: RemoteMachine) -> String
