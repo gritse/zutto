@@ -1,0 +1,66 @@
+//
+//  CatalogLock.swift
+//  Hangar Agent
+//
+
+import Darwin
+import Foundation
+import HangarRelay
+
+/// The lock that the agent that keeps a catalog holds for as long as it runs: an
+/// exclusive `flock` on the file `lock` beside the catalog (`CatalogPlace`). There is
+/// never a stale lock: the system lets it go when the descriptor is closed, also when
+/// the process ends in any way. The descriptor is closed on `exec`, so no holder the
+/// agent starts keeps it.
+///
+/// A lock that another process holds is not waited for: whoever finds it held asks
+/// the agent on the socket instead.
+nonisolated final class CatalogLock: Sendable {
+    /// Why the lock was not taken.
+    nonisolated enum Failure: Error, Equatable {
+        /// Another descriptor holds it.
+        case held
+
+        /// The file could not be made or opened, with the system's error.
+        case cannotOpen(Int32)
+    }
+
+    /// The open file the lock is on.
+    let descriptor: Int32
+
+    private init(descriptor: Int32) {
+        self.descriptor = descriptor
+    }
+
+    /// Takes the lock at a path, making its folder when it is not there, or says
+    /// why it cannot.
+    static func take(at path: String) throws(Failure) -> CatalogLock {
+        let folder = (path as NSString).deletingLastPathComponent
+
+        try? FileManager.default.createDirectory(
+            atPath: folder,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+
+        let descriptor = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
+
+        guard descriptor >= 0 else {
+            throw .cannotOpen(errno)
+        }
+
+        guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
+            let error = errno
+
+            close(descriptor)
+
+            throw error == EWOULDBLOCK ? .held : .cannotOpen(error)
+        }
+
+        return CatalogLock(descriptor: descriptor)
+    }
+
+    deinit {
+        close(descriptor)
+    }
+}
