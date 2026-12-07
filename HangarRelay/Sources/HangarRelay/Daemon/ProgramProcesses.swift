@@ -5,32 +5,58 @@
 
 import Darwin
 
-/// What the system says of the processes of this user: which are a process's
-/// children, and whether any runs a program from inside a folder.
+/// What the system says of the processes of this user: which run a program as a
+/// session, and whether any runs a program from inside a folder.
 ///
-/// The daemon says how many sessions it holds by its children: it starts each
-/// session as one, and nobody waits for them, so one that ended is gone from the
-/// list. The app removes a copy of Hangar Agent only once no process runs from it.
+/// The daemon says how many sessions it holds by the processes that run its program
+/// as a session: those it started, and those a daemon of the same copy started before
+/// it, which run on as nobody's children. The app removes a copy of Hangar Agent only
+/// once no process runs from it.
+///
+/// A path is compared with its links followed, on both sides (`resolved`): the system
+/// says where a process's program is as the file is, `/private/var/…`, where whoever
+/// asks may know it as `/var/…`.
 public nonisolated enum ProgramProcesses {
-    /// The processes whose parent is this one.
-    public static func children(of parent: pid_t) -> [pid_t] {
-        list { buffer, size in
-            proc_listpids(UInt32(PROC_PPID_ONLY), UInt32(parent), buffer, size)
+    /// The processes, but this one, that run a program as a session: its program,
+    /// with nothing but the words of a session (`SessionProgram.sessionWords`) after
+    /// it. What the program is started as otherwise, its daemon among it, is no
+    /// session.
+    public static func sessions(of program: SessionProgram) -> [pid_t] {
+        let executable = resolved(program.executable)
+        let words = program.sessionWords
+
+        return all().filter { pid in
+            pid != getpid()
+                && self.executable(of: pid).map(resolved) == executable
+                && arguments(of: pid)?.dropFirst().starts(with: words) == true
         }
     }
 
     /// Whether a process runs a program that is inside a folder.
     ///
-    /// - Parameter folder: The folder's absolute path, with its links followed.
+    /// - Parameter folder: The folder's absolute path.
     public static func isAnyRunning(inside folder: String) -> Bool {
-        let inside = folder.hasSuffix("/") ? folder : folder + "/"
-        let all = list { buffer, size in
-            proc_listpids(UInt32(PROC_ALL_PIDS), 0, buffer, size)
+        let resolvedFolder = resolved(folder)
+        let inside = resolvedFolder.hasSuffix("/") ? resolvedFolder : resolvedFolder + "/"
+
+        return all().contains { pid in
+            executable(of: pid).map(resolved)?.hasPrefix(inside) == true
+        }
+    }
+
+    /// A path with every link on the way followed, as the system has the file
+    /// (`realpath(3)`), or the path as it is when that cannot be found: nothing is
+    /// there.
+    public static func resolved(_ path: String) -> String {
+        guard let real = realpath(path, nil) else {
+            return path
         }
 
-        return all.contains { pid in
-            executable(of: pid)?.hasPrefix(inside) == true
+        defer {
+            free(real)
         }
+
+        return String(cString: real)
     }
 
     /// The path of the program a process runs, or `nil` when it cannot be read.
@@ -42,6 +68,66 @@ public nonisolated enum ProgramProcesses {
         }
 
         return String(cString: path)
+    }
+
+    /// What a process was started with, its program's name first, or `nil` when
+    /// the system does not say: the process is gone, or not this user's.
+    public static func arguments(of pid: pid_t) -> [String]? {
+        var size = maximumArguments()
+        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+        var buffer = [UInt8](repeating: 0, count: size)
+
+        guard pid > 0, size > 0, sysctl(&mib, 3, &buffer, &size, nil, 0) == 0, size > MemoryLayout<Int32>.size else {
+            return nil
+        }
+
+        // How many arguments there are, the program's path, the padding after it,
+        // and then the arguments, each ended by a zero.
+        let count = buffer.withUnsafeBytes { $0.loadUnaligned(as: Int32.self) }
+        var index = MemoryLayout<Int32>.size
+
+        while index < size, buffer[index] != 0 {
+            index += 1
+        }
+
+        while index < size, buffer[index] == 0 {
+            index += 1
+        }
+
+        var arguments: [String] = []
+
+        while arguments.count < count, index < size {
+            let start = index
+
+            while index < size, buffer[index] != 0 {
+                index += 1
+            }
+
+            arguments.append(String(decoding: buffer[start..<index], as: UTF8.self))
+            index += 1
+        }
+
+        return arguments
+    }
+
+    /// The most a process's arguments and environment take up.
+    private static func maximumArguments() -> Int {
+        var mib: [Int32] = [CTL_KERN, KERN_ARGMAX]
+        var maximum: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+
+        guard sysctl(&mib, 2, &maximum, &size, nil, 0) == 0 else {
+            return 0
+        }
+
+        return Int(maximum)
+    }
+
+    /// Every process of the system.
+    private static func all() -> [pid_t] {
+        list { buffer, size in
+            proc_listpids(UInt32(PROC_ALL_PIDS), 0, buffer, size)
+        }
     }
 
     /// Asks the system for a list of processes, with room for more than it had a

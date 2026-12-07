@@ -10,9 +10,9 @@ import HangarRelay
 // as long as it is not told to end.
 //
 // Everything that happens to it arrives in one stream and is taken one at a time: a
-// connection waits, a signal arrives, a look at the socket is due. Each connection is answered in a task of its own
-// (`SessionDaemon+Answering.swift`), so that a session that is slow to listen holds up
-// nobody else's.
+// connection waits, a signal arrives, a look at the socket is due. Each connection is
+// answered in a task of its own (`SessionDaemon+Answering.swift`), so that a session
+// that is slow to listen holds up nobody else's.
 //
 // A test calls `serve` in its own process, with a listener in a folder of its own,
 // signals it feeds, and work that starts nothing.

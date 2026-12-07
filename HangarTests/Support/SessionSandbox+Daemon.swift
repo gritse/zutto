@@ -50,11 +50,14 @@ extension SessionSandbox {
     /// Starts a daemon on a new socket in the tests' folder, waits until it
     /// listens, and has it killed afterwards. The sessions it starts are the
     /// test's to note, or are found through their sockets.
-    func startDaemon() async throws -> StartedDaemon {
+    ///
+    /// - Parameter program: Hangar Agent's program to start: a copy a test made in
+    ///   a folder of its own, or with `nil` the one inside the app the tests run in.
+    func startDaemon(program: String? = nil) async throws -> StartedDaemon {
         let socket = newSocket()
         let process = Process()
 
-        process.executableURL = URL(fileURLWithPath: Self.agentProgram)
+        process.executableURL = URL(fileURLWithPath: program ?? Self.agentProgram)
         process.arguments = [DaemonProgram.daemonWord, DaemonProgram.socketOption, socket]
         process.environment = ToolRun.usualEnvironment
         process.standardInput = FileHandle.nullDevice

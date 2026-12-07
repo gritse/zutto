@@ -52,6 +52,12 @@ public nonisolated struct SessionProgram: Equatable, Sendable {
     ///
     /// - Parameter ready: The descriptor the session says on that it listens.
     func serveCommandLine(socket: String, ready: Int32) -> [String] {
-        [executable] + words + ["serve", socket, SessionCommand.readyOption, String(ready)]
+        [executable] + sessionWords + [socket, SessionCommand.readyOption, String(ready)]
+    }
+
+    /// What stands between the program and the socket on a session's command line:
+    /// what tells a session of this program from whatever else the program runs as.
+    public var sessionWords: [String] {
+        words + ["serve"]
     }
 }

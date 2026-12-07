@@ -9,7 +9,6 @@ import HangarRelay
 // Answering one connection to the daemon: a line is read, what it asks is done, and a
 // line is written back (`DaemonRequest`, `DaemonReply`, `DaemonLine`).
 
-
 extension SessionDaemon {
     /// Answers one connection: reads its line, does what it asks, and writes a line
     /// back. A connection that sends no line in time, or goes, gets none.

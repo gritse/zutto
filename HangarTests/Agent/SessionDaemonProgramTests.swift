@@ -164,11 +164,26 @@ struct SessionDaemonProgramTests {
         }
     }
 
-    /// The daemon says how many of the sessions it started still run: what the app
-    /// goes by before it takes an older copy away.
-    @Test func sessionsAreTheOnesItStartedThatStillRun() async throws {
+    /// A copy of Hangar Agent in a folder of the test's own, as the app makes one
+    /// for its daemon: the sessions of its program are the test's alone, where
+    /// other tests start sessions of the agent inside the app meanwhile.
+    private func copyOfTheAgent(in folder: TemporaryFolder) async throws -> String {
+        let agent = Bundle.main.bundlePath + "/" + DaemonProgram.bundleInApp
+        let build = try #require(ProgramBuild(bundle: agent))
+        let place = DaemonPlace(build: .tests, agent: build, agents: folder.url.path + "/Agents")
+
+        try await DaemonCopy.make(place, from: agent)
+
+        return place.executable
+    }
+
+    /// The daemon says how many sessions run from its copy: what the app goes by
+    /// before it takes an older copy away.
+    @Test func sessionsAreTheOnesOfItsCopyThatStillRun() async throws {
+        let folder = try TemporaryFolder()
+
         try await SessionSandbox.run { sandbox in
-            let daemon = try await sandbox.startDaemon()
+            let daemon = try await sandbox.startDaemon(program: try await copyOfTheAgent(in: folder))
 
             #expect(try await daemon.connection.sessions() == 0)
 
@@ -178,9 +193,31 @@ struct SessionDaemonProgramTests {
             #expect(try await daemon.connection.sessions() == 2)
 
             #expect(SessionSocket.endSession(at: first.socket) == first.pid)
-            // Nobody waits for a session, so one that ended is no child any more.
             #expect(await isGone(first.pid))
             #expect(try await daemon.connection.sessions() == 1)
+        }
+    }
+
+    /// A daemon that ended and was started again, as the system does after a
+    /// crash, still counts the sessions the one before it started, which run on as
+    /// nobody's children: an app must not take their copy away.
+    @Test func daemonStartedAgainCountsTheSessionsOfTheOneBefore() async throws {
+        let folder = try TemporaryFolder()
+
+        try await SessionSandbox.run { sandbox in
+            let program = try await copyOfTheAgent(in: folder)
+            let first = try await sandbox.startDaemon(program: program)
+            let session = try await startSession(with: first, in: sandbox)
+
+            SystemByHand.kill(first.pid, SIGKILL)
+
+            await waitUntil(timeout: .seconds(20)) { SessionSandbox.parent(of: session.pid) == 1 }
+
+            #expect(SessionSandbox.parent(of: session.pid) == 1)
+
+            let second = try await sandbox.startDaemon(program: program)
+
+            #expect(try await second.connection.sessions() == 1)
         }
     }
 

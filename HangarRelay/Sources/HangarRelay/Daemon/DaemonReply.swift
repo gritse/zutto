@@ -34,7 +34,7 @@ public nonisolated struct DaemonReply: Codable, Equatable, Sendable {
     /// sessions from.
     public var executable: String?
 
-    /// In the answer to `sessions`: how many it holds.
+    /// In the answer to `sessions`: how many it holds (`DaemonRequest.sessions`).
     public var sessions: Int?
 
     /// How what was asked went: 0, or the status that says what went wrong.
@@ -60,9 +60,6 @@ public nonisolated struct DaemonReply: Codable, Equatable, Sendable {
     public static func holding(_ sessions: Int) -> DaemonReply {
         DaemonReply(sessions: sessions, status: SessionExitStatus.done)
     }
-
-    /// The answer to what was done and needs no more said.
-    public static let done = DaemonReply(status: SessionExitStatus.done)
 
     /// The answer to what cannot be read, or asks for something the daemon does
     /// not know.

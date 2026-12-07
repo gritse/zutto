@@ -41,7 +41,13 @@ public nonisolated struct DaemonRequest: Codable, Equatable, Sendable {
         DaemonRequest(ask: startWord, socket: socket)
     }
 
-    /// How many sessions do you hold? Those it started that still run.
+    /// How many sessions do you hold? The processes, but the daemon, that run the
+    /// daemon's own program (the one `hello` names, with its links followed) with
+    /// the words of a session, `session serve`, after it: those it started and those
+    /// a daemon of the same copy started before it, which run on after it ended as
+    /// nobody's children. A fallback session the app started from the agent inside
+    /// it runs another program, and is not counted. What this means is part of the
+    /// protocol: an app removes a copy whose daemon says 0.
     public static let sessions = DaemonRequest(ask: sessionsWord)
 
     private enum CodingKeys: String, CodingKey {

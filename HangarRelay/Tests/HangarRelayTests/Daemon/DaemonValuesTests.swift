@@ -88,7 +88,6 @@ struct DaemonValuesTests {
                 == "{\"message\":\"the session did not listen in time\",\"status\":75}\n"
         )
         #expect(text(DaemonLine.encoded(DaemonReply.refused())) == "{\"status\":64}\n")
-        #expect(text(DaemonLine.encoded(DaemonReply.done)) == "{\"status\":0}\n")
     }
 
     // MARK: The line

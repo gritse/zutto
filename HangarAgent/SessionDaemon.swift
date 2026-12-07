@@ -26,7 +26,8 @@ import HangarRelay
 /// copy that stays where it is for as long as any of its sessions runs.
 ///
 /// It does two things: start a session's process when asked, and say when it listens;
-/// and say how many of the sessions it started still run. It keeps no list of
+/// and say how many sessions run from its copy: the processes that run its program as
+/// a session, also those a daemon of the copy started before it. It keeps no list of
 /// sessions, never ends one and never speaks to one: the app connects to each
 /// session's own socket, and ends a session by its process. So a daemon that is gone
 /// takes nothing with it: its sessions run on.
@@ -73,8 +74,7 @@ enum SessionDaemon {
 
         // Writing to whoever asked and is gone must not end it, and a hangup ends
         // nothing. Its sessions are its children, and nobody asks about their end:
-        // with the signal for it ignored, the system keeps nothing of one that ended,
-        // so the children it has are the sessions that run.
+        // with the signal for it ignored, the system keeps nothing of one that ended.
         signal(SIGPIPE, SIG_IGN)
         signal(SIGHUP, SIG_IGN)
         signal(SIGCHLD, SIG_IGN)
@@ -102,7 +102,7 @@ enum SessionDaemon {
                 await SessionStarter.start(socket: socket, program: program)
             },
             sessions: {
-                ProgramProcesses.children(of: getpid()).count
+                ProgramProcesses.sessions(of: program).count
             }
         )
 
