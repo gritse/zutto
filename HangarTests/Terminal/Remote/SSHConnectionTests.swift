@@ -291,6 +291,29 @@ final class SSHConnectionTests {
         #expect(ssh.calls == [.run(commands.open), .spawn(commands.close)])
     }
 
+    /// A connection still being made when the app quits is ended at once all the
+    /// same: the app is gone before the try is over. The try is cut short, and `ssh`
+    /// is told to end what listens on the socket, which does nothing when nothing
+    /// does yet.
+    @Test func quittingWhileTheConnectionIsBeingMadeEndsItAtOnce() async {
+        ssh.beforeAnswering = {
+            try? await Task.sleep(for: .seconds(600))
+        }
+
+        let asking = Task { [connections] in await connections.whenOpen(to: Self.playground) }
+
+        await waitUntil { ssh.calls == [.run(commands.open)] }
+
+        connections.disconnectAll()
+
+        #expect(ssh.calls == [.run(commands.open), .spawn(commands.close)])
+
+        // The try was cancelled: it does not wait out its `ssh`.
+        _ = await asking.value
+
+        #expect(ssh.spawns.allSatisfy { $0 == commands.close })
+    }
+
     @Test func quittingWithNoConnectionEndsNothing() {
         connections.disconnectAll()
 

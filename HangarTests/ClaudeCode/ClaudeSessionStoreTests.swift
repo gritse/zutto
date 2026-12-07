@@ -39,6 +39,7 @@ struct ClaudeSessionStoreTests {
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
+            daemonCleanup: FakeDaemonCleanup(),
             claudeSessionDelay: Self.delay
         )
     }
@@ -71,6 +72,7 @@ struct ClaudeSessionStoreTests {
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
+            daemonCleanup: FakeDaemonCleanup(),
             searchDelay: nil
         )
 

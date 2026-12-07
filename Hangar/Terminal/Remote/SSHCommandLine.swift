@@ -23,8 +23,8 @@ import Foundation
 /// ```
 ///
 /// - **One connection per machine.** Only `open` makes it (`ControlMaster=auto`), and
-///   it stays for ten minutes after its last use (`ControlPersist`), so that a launch
-///   soon after a quit asks the person nothing again. The others ride it, and fall
+///   it stays for ten minutes after its last use (`ControlPersist`), unless the
+///   machine is given up or the app quits, which end it. The others ride it, and fall
 ///   back to a connection of their own when it is not there.
 /// - **Nothing is ever asked** of the person by these (`BatchMode=yes`): a password,
 ///   a passphrase or a new host key makes `ssh` fail, and the person answers it in

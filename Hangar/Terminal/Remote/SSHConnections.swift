@@ -70,7 +70,7 @@ final class SSHConnections: RemoteConnecting {
         logger.notice("The app quits: its \(self.connections.count, privacy: .public) connection(s) to machines are ended")
 
         for connection in connections.values {
-            connection.end()
+            connection.endNow()
         }
     }
 

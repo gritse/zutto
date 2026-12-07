@@ -41,6 +41,7 @@ struct WorkspacesRemoteStoreTests {
             remoteMachinesLoader: remotes,
             remoteConnections: connections,
             daemon: FakeDaemonWatcher(),
+            daemonCleanup: FakeDaemonCleanup(),
             searchDelay: nil
         )
 
@@ -329,6 +330,16 @@ struct WorkspacesRemoteStoreTests {
         #expect(connections.calls == [.loginCommand(Self.playground)])
         #expect(store.state.workspaces.map(\.machine) == [nil, "Playground", nil])
         #expect(store.state.selection == 3)
+    }
+
+    /// Quitting ends every shared connection, through the store: the app delegate
+    /// does nothing of its own.
+    @Test func quittingEndsEveryConnection() {
+        store.send(.windowAppeared)
+        store.send(.appWillQuit)
+
+        #expect(connections.calls.last == .disconnectAll)
+        #expect(connections.calls.filter { $0 == .disconnectAll }.count == 1)
     }
 
     @Test func menuShowsTheRemoteCommandOnceAWorkspaceIsOnAMachine() {

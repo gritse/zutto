@@ -36,12 +36,12 @@ final class FakeRemoteConnections: RemoteConnecting {
         calls.append(.disconnect(machine))
     }
 
-    /// The line the fake hands out names the machine, so that a test sees which
-    /// machine's line was entered.
     func disconnectAll() {
         calls.append(.disconnectAll)
     }
 
+    /// The line the fake hands out names the machine, so that a test sees which
+    /// machine's line was entered.
     func loginCommand(for machine: RemoteMachine) -> String {
         calls.append(.loginCommand(machine))
 

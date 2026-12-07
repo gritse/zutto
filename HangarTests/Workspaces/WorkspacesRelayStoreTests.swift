@@ -13,6 +13,7 @@ import Testing
 struct WorkspacesRelayStoreTests {
     private let sessions = FakeTerminalSessions()
     private let daemon = FakeDaemonWatcher()
+    private let cleanup = FakeDaemonCleanup()
     private let store: WorkspacesStore
 
     private let tab = tabID(1, 1)
@@ -32,6 +33,7 @@ struct WorkspacesRelayStoreTests {
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
             daemon: daemon,
+            daemonCleanup: cleanup,
             searchDelay: nil
         )
 
@@ -56,6 +58,14 @@ struct WorkspacesRelayStoreTests {
     /// The window looks at the daemon when it appears and each time the person
     /// comes back to it, and shows what was found while the app starts sessions
     /// itself.
+    /// The old copies of the agent are looked at once, when the window first
+    /// appears, and not again when it appears another time.
+    @Test func windowHasTheOldCopiesCleanedUpOnceAtLaunch() {
+        store.send(.windowAppeared)
+
+        #expect(cleanup.calls == [.start])
+    }
+
     @Test func windowLooksAtTheDaemonAndTellsWhileItIsNotInUse() {
         #expect(daemon.calls == [.check])
         #expect(store.daemonNotice == nil)

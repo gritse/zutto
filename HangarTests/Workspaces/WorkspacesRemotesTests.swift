@@ -722,6 +722,7 @@ struct WorkspacesRemotesTests {
         #expect(effects == [
             .tabs(.endSessionNow(tabID(2, 1), Self.first, on: .machine(Self.playground))),
             .tabs(.endSessionNow(tabID(2, 2), Self.second, on: .machine(Self.playground))),
+            .remotes(.disconnectAll),
         ])
     }
 

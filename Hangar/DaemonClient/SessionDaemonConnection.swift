@@ -18,8 +18,9 @@ import HangarRelay
 /// the tabs whose views run them, as a session's socket is (`SessionSocket.connect`).
 /// Connecting never waits, and an answer is waited for no longer than its limit.
 final class SessionDaemonConnection: SessionDaemonAsking {
-    /// The daemon's socket.
-    let path: String
+    /// The daemon's socket, or `nil` when there is none to ask: the build of the
+    /// agent in the app could not be read, which names it.
+    let path: String?
 
     /// How long the daemon has to answer each question. A session takes about a
     /// tenth of a second to listen, and the daemon gives up on one after five.
@@ -32,9 +33,10 @@ final class SessionDaemonConnection: SessionDaemonAsking {
     private let limits: Limits
 
     /// - Parameters:
-    ///   - path: The absolute path of the daemon's socket.
+    ///   - path: The absolute path of the daemon's socket, or `nil` when there is
+    ///     none: every question is then not reached.
     ///   - limits: How long the daemon has to answer. A test shortens them.
-    init(path: String, limits: Limits = Limits()) {
+    init(path: String?, limits: Limits = Limits()) {
         self.path = path
         self.limits = limits
     }
@@ -74,6 +76,10 @@ final class SessionDaemonConnection: SessionDaemonAsking {
 
     /// Sends one request on a connection of its own, and reads the answer.
     private func ask(_ request: DaemonRequest, within limit: Duration) async throws(DaemonAskError) -> DaemonReply {
+        guard let path else {
+            throw .notReached(reason: "the build of Hangar Agent in the app could not be read, so it has no daemon")
+        }
+
         let descriptor: Int32
 
         do throws(SessionSocketError) {

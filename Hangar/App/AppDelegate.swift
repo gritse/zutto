@@ -17,19 +17,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// What quits the app for the store, and tells the app what the store answered.
     private let termination: AppTermination
 
-    /// The shared connections to remote machines, ended when the app quits.
-    private let remoteConnections: any RemoteConnecting
-
     /// Decides where the app keeps its files, once, and hands the places to the services.
     /// Nothing above the services knows where they are.
     override init() {
         let locations = StorageLocations(environment: ProcessInfo.processInfo.environment)
         let termination = AppTermination()
         let remote = AppDelegate.makeRemote()
-        let local = AppDelegate.makeLocal()
+        let local = LocalSessionServices.make()
 
         self.termination = termination
-        remoteConnections = remote.connections
 
         store = WorkspacesStore(
             sessions: TerminalSessions(
@@ -49,7 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             claudeSessions: AppDelegate.makeClaudeSessionListing(),
             remoteMachinesLoader: AppDelegate.makeRemoteMachinesLoader(directory: locations.configDirectory),
             remoteConnections: remote.connections,
-            daemon: local.daemon
+            daemon: local.daemon,
+            daemonCleanup: local.cleanup
         )
 
         super.init()
@@ -83,9 +80,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// The layout is saved a moment after it changes. Quitting saves it once more, at
-    /// once, with the directory every shell is in, and then stops the saving.
+    /// once, with the directory every shell is in, and then stops the saving. The
+    /// shared connections to machines end with it.
     func applicationWillTerminate(_ notification: Notification) {
         store.send(.appWillQuit)
-        remoteConnections.disconnectAll()
     }
 }

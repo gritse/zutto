@@ -12,7 +12,7 @@ import HangarRelay
 /// protocol to it over the session's Unix socket.
 ///
 /// ```
-/// launch ── has it started ──► daemon ──► Hangar session serve (stays)
+/// launch ── has it started ──► daemon ──► Hangar Agent session serve (stays)
 ///    │       (`SessionStarting`)                 │ listens
 ///    └── connect ──► socket ◄────────────────────┘
 /// ```

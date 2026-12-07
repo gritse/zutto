@@ -191,17 +191,23 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         // The machines are asked for first, so that they are known by the time the
         // saved layout is brought back: its answer is taken after theirs. The
         // daemon is looked at before any tab asks it for a session, so that one an
-        // update of the app left behind is replaced first.
-        return [.remotes(.load)] + daemonCheck(in: state) + follow(result, in: &state) + [.ghosttyImport(.check)]
+        // update of the app left behind is replaced first. The copies of the agent
+        // that are of no use any more are taken away at every launch, whatever this
+        // one uses.
+        return [.remotes(.load)] + daemonCheck(in: state) + follow(result, in: &state) + [.ghosttyImport(.check), .daemon(.cleanUp)]
 
     case .appWillQuit:
         // A session outlives the app, and is found again through the layout. With no
         // layout kept, nobody would find it: it ends with the app. That is decided
         // by where the layout was before this, so a second notice that the app
-        // quits, which finds the saving over, ends nothing.
+        // quits, which finds the saving over, ends nothing. The shared connections
+        // to the machines end with the app at the first notice, also one still being
+        // made: left running, one is the app's own process, and keeps it in the Dock.
+        let isFirstNotice = state.layoutPhase != .closing && state.layoutPhase != .closed
         let unclaimed = state.layoutPhase.keepsNoLayout ? endSessionsNobodyWouldFindAgain(in: state) : []
+        let connections: [WorkspacesEffect] = isFirstNotice ? [.remotes(.disconnectAll)] : []
 
-        return endLayout(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id)).map(WorkspacesEffect.layout) + unclaimed
+        return endLayout(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id)).map(WorkspacesEffect.layout) + unclaimed + connections
 
     case .layout(let action):
         let usedSessionsHere = state.usesSessionsOnThisMac

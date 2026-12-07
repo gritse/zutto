@@ -346,7 +346,7 @@ struct WorkspacesLayoutTests {
         let effects = workspacesReduce(state: &state, action: .appWillQuit)
 
         #expect(state.layoutPhase == .closing)
-        #expect(effects == [.layout(.cancelSave), .layout(.checkDirectories(allTabs(of: state)))])
+        #expect(effects == [.layout(.cancelSave), .layout(.checkDirectories(allTabs(of: state))), .remotes(.disconnectAll)])
     }
 
     @Test func quittingBeforeTheLayoutWasBroughtBackSavesNothing() {
@@ -355,7 +355,7 @@ struct WorkspacesLayoutTests {
         let effects = workspacesReduce(state: &state, action: .appWillQuit)
 
         #expect(state.layoutPhase == .closed)
-        #expect(effects.isEmpty)
+        #expect(effects == [.remotes(.disconnectAll)])
     }
 
     @Test func tabClosingWhileTheAppQuitsIsNotSaved() {
@@ -427,7 +427,7 @@ struct WorkspacesLayoutTests {
         let effects = workspacesReduce(state: &state, action: .appWillQuit)
 
         #expect(state.layoutPhase == .closed)
-        #expect(effects.isEmpty)
+        #expect(effects == [.remotes(.disconnectAll)])
     }
 
     @Test func readingTheConfigAgainDoesNotStartSavingOverALayoutLeftAlone() {

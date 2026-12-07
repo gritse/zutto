@@ -17,4 +17,8 @@ nonisolated enum RemotesEffect: Equatable, Sendable {
     /// switched off, gone from the list, or reached elsewhere from now on. The
     /// sessions on it run on.
     case disconnect(RemoteMachine)
+
+    /// End every shared connection this launch knows, whatever it is doing: the
+    /// app quits. The sessions on the machines run on.
+    case disconnectAll
 }

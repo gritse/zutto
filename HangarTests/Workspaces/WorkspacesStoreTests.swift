@@ -35,6 +35,7 @@ struct WorkspacesStoreTests {
             remoteMachinesLoader: remotes,
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
+            daemonCleanup: FakeDaemonCleanup(),
             searchDelay: nil
         )
     }
@@ -583,6 +584,7 @@ struct WorkspacesStoreTests {
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
+            daemonCleanup: FakeDaemonCleanup(),
             searchDelay: .milliseconds(20)
         )
 
@@ -622,6 +624,7 @@ struct WorkspacesStoreTests {
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
+            daemonCleanup: FakeDaemonCleanup(),
             searchDelay: nil
         )
 
@@ -704,6 +707,7 @@ struct WorkspacesStoreTests {
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
+            daemonCleanup: FakeDaemonCleanup(),
             searchDelay: nil
         )
 
@@ -982,6 +986,7 @@ struct WorkspacesStoreTests {
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
+            daemonCleanup: FakeDaemonCleanup(),
             searchDelay: nil
         )
 
@@ -1282,6 +1287,7 @@ struct WorkspacesStoreTests {
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
+            daemonCleanup: FakeDaemonCleanup(),
             searchDelay: nil
         )
 
@@ -1360,6 +1366,7 @@ struct WorkspacesStoreTests {
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
+            daemonCleanup: FakeDaemonCleanup(),
             searchDelay: nil
         )
 
@@ -1419,6 +1426,7 @@ struct WorkspacesStoreTests {
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
+            daemonCleanup: FakeDaemonCleanup(),
             searchDelay: nil
         )
 
@@ -1480,6 +1488,7 @@ struct WorkspacesStoreTests {
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
+            daemonCleanup: FakeDaemonCleanup(),
             searchDelay: nil
         )
 

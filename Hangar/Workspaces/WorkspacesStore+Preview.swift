@@ -27,6 +27,7 @@ extension WorkspacesStore {
             remoteMachinesLoader: remotes,
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
+            daemonCleanup: FakeDaemonCleanup(),
             searchDelay: nil
         )
 

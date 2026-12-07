@@ -30,10 +30,11 @@ protocol RemoteConnecting: AnyObject {
     /// run on.
     func disconnect(from machine: RemoteMachine)
 
-    /// Ends every shared connection this launch made, when the app quits: a connection
-    /// left running is the app's own process, and keeps the app in the Dock as one that
-    /// still runs. The sessions on the machines run on, and the next launch connects
-    /// again.
+    /// Ends every shared connection this launch knows, when the app quits, whatever
+    /// it is doing: one still being made is cut short, and `ssh` is told to end what
+    /// listens on its socket all the same. A connection left running is the app's own
+    /// process, and keeps the app in the Dock as one that still runs. The sessions on
+    /// the machines run on, and the next launch connects again.
     func disconnectAll()
 
     /// The line a person enters in a terminal to log in to the machine, after which

@@ -39,6 +39,9 @@ final class RemotesHandler {
         case .disconnect(let machine):
             connections.disconnect(from: machine)
 
+        case .disconnectAll:
+            connections.disconnectAll()
+
         case .logIn(let machine, let tab):
             enter(connections.loginCommand(for: machine), tab)
         }

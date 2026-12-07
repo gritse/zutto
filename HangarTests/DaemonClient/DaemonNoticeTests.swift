@@ -27,17 +27,30 @@ struct DaemonNoticeTests {
 
     @Test func handlerLooksThroughTheWatcher() {
         let watcher = FakeDaemonWatcher()
-        let handler = DaemonHandler(watcher: watcher)
+        let cleanup = FakeDaemonCleanup()
+        let handler = DaemonHandler(watcher: watcher, cleanup: cleanup)
 
         handler.execute(.check)
         handler.execute(.check)
 
         #expect(watcher.calls == [.check, .check])
+        #expect(cleanup.calls.isEmpty)
+    }
+
+    @Test func handlerHasTheOldCopiesCleanedUp() {
+        let watcher = FakeDaemonWatcher()
+        let cleanup = FakeDaemonCleanup()
+        let handler = DaemonHandler(watcher: watcher, cleanup: cleanup)
+
+        handler.execute(.cleanUp)
+
+        #expect(cleanup.calls == [.start])
+        #expect(watcher.calls.isEmpty)
     }
 
     @Test func handlerReportsWhatTheWatcherFindsAsActions() {
         let watcher = FakeDaemonWatcher()
-        let handler = DaemonHandler(watcher: watcher)
+        let handler = DaemonHandler(watcher: watcher, cleanup: FakeDaemonCleanup())
         var actions: [DaemonAction] = []
 
         handler.onAction = { actions.append($0) }
@@ -65,14 +78,15 @@ struct DaemonNoticeTests {
 
     // MARK: The app that hosts the tests
 
-    /// A launch that hosts the unit tests starts no session, copies no agent and
-    /// runs no `launchctl`: it is handed fakes.
+    /// A launch that hosts the unit tests starts no session, copies no agent,
+    /// removes no copy and runs no `launchctl`: it is handed fakes.
     @Test func appThatHostsTheTestsIsHandedFakes() {
-        let local = AppDelegate.makeLocal()
+        let local = LocalSessionServices.make()
         let remote = AppDelegate.makeRemote()
 
         #expect(local.launcher is FakeSessionLauncher)
         #expect(local.daemon is FakeDaemonWatcher)
+        #expect(local.cleanup is FakeDaemonCleanup)
         #expect(remote.launcher is FakeRemoteSessionLauncher)
         #expect(remote.connections is FakeRemoteConnections)
     }

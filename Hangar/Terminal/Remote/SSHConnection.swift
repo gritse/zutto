@@ -114,6 +114,17 @@ final class SSHConnection {
         ssh.spawn(commands.close)
     }
 
+    /// Ends the connection as the app quits, whatever it is doing: `ssh` is told
+    /// to end what listens on its socket, which does nothing when no connection is
+    /// there, and a try under way is cut short, which kills the `ssh` it waits for.
+    /// The app is gone a moment later: nothing is waited for.
+    func endNow() {
+        isGivenUp = true
+        wasOpen = false
+        trying?.cancel()
+        ssh.spawn(commands.close)
+    }
+
     /// Sees that the connection is there: the one from before, when `ssh` says it
     /// still is, or one that is made now.
     private func open() async -> SessionLaunchError? {

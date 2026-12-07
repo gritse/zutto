@@ -48,7 +48,7 @@ struct WorkspacesSettingsTests {
 
         #expect(state.layoutPhase == .off)
         #expect(state.workspaces.map(\.id) == [1])
-        #expect(effects == [.remotes(.load), .tabs(.startSession(tabID(1, 1), .direct)), .ghosttyImport(.check)])
+        #expect(effects == [.remotes(.load), .tabs(.startSession(tabID(1, 1), .direct)), .ghosttyImport(.check), .daemon(.cleanUp)])
     }
 
     @Test func windowWithLayoutKeepingOffThatAppearsAgainReadsNothing() {
@@ -78,7 +78,7 @@ struct WorkspacesSettingsTests {
         let effects = workspacesReduce(state: &state, action: .appWillQuit)
 
         #expect(state.layoutPhase == .closed)
-        #expect(effects.isEmpty)
+        #expect(effects == [.remotes(.disconnectAll)])
     }
 
     @Test func turningLayoutKeepingOffStopsTheSaving() {

@@ -15,7 +15,7 @@ struct WorkspacesReducerTests {
         let effects = workspacesReduce(state: &state, action: .windowAppeared)
 
         #expect(state == WorkspacesState())
-        #expect(effects == [.remotes(.load), .layout(.load), .ghosttyImport(.check)])
+        #expect(effects == [.remotes(.load), .layout(.load), .ghosttyImport(.check), .daemon(.cleanUp)])
     }
 
     /// With sessions in use, the daemon is looked at before the saved layout is, so
@@ -30,7 +30,7 @@ struct WorkspacesReducerTests {
         let effects = workspacesReduce(state: &state, action: .windowAppeared)
 
         #expect(state == before)
-        #expect(effects == [.remotes(.load), .daemon(.check), .layout(.load), .ghosttyImport(.check)])
+        #expect(effects == [.remotes(.load), .daemon(.check), .layout(.load), .ghosttyImport(.check), .daemon(.cleanUp)])
     }
 
     @Test func windowAppearingAgainChangesNothing() {

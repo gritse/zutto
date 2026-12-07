@@ -8,7 +8,8 @@ import HangarRelay
 
 // The services the app hands its window's store, decided in one place: the live ones,
 // and for a launch that hosts the unit tests the ones that start nothing, read nothing
-// of the person's and ask the system nothing.
+// of the person's and ask the system nothing. Those of the sessions on this Mac are
+// made by `LocalSessionServices`, beside the daemon they go through.
 
 extension AppDelegate {
     /// What starts the sessions behind the tabs on other machines, and what keeps
@@ -26,39 +27,6 @@ extension AppDelegate {
         let connections = SSHConnections(ssh: ssh)
 
         return (RemoteSessionLauncher(ssh: ssh, connections: connections), connections)
-    }
-
-    /// What starts the sessions behind the tabs on this Mac, and what says who
-    /// starts them: the daemon of this app's Hangar Agent, copied out of the app
-    /// and run as a launch agent, or the agent inside the app while the daemon
-    /// cannot be used. Copies of older agents that hold no session any more are
-    /// taken away, at once, in the background.
-    ///
-    /// A session outlives the app: a launch that hosts the unit tests reads the
-    /// person's own settings, and with sessions turned on there it would leave one
-    /// behind at every test run. So that launch starts none, copies nothing and
-    /// asks `launchctl` nothing.
-    static func makeLocal() -> (launcher: any SessionLaunching, daemon: any DaemonWatching) {
-        guard !ProcessInfo.processInfo.isRunningTests else {
-            return (FakeSessionLauncher(), FakeDaemonWatcher())
-        }
-
-        let build = SessionBuild.ofThisApp
-        let agent = Bundle.main.bundlePath + "/" + DaemonProgram.bundleInApp
-        let agents = DaemonPlace.agentsFolder(of: build)
-        let agentBuild = ProgramBuild(bundle: agent)
-        let place = agentBuild.map { DaemonPlace(build: build, agent: $0, agents: agents) }
-        let jobs = SystemDaemonJobs(source: agent, build: build, agents: agents)
-        let daemon = SessionDaemonConnection(path: place?.socket ?? "")
-        let readiness = DaemonReadiness(jobs: jobs, daemon: daemon, place: place)
-        let cleanup = DaemonCleanup(jobs: jobs, current: agentBuild) { SessionDaemonConnection(path: $0) }
-        let starter = DaemonSessionStarter(readiness: readiness, daemon: daemon, fallback: ProgramSessionStarter(program: .agentInThisApp))
-
-        Task {
-            await cleanup.run()
-        }
-
-        return (SessionProcessLauncher(starter: starter, build: build), readiness)
     }
 
     /// Where the layout is kept between launches. Unit tests launch this app as their

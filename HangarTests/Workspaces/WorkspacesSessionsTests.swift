@@ -157,7 +157,7 @@ struct WorkspacesSessionsTests {
     @Test func layoutThatBringsTheWindowsOnlySessionsHasTheDaemonLookedAt() {
         var state = WorkspacesState()
 
-        #expect(workspacesReduce(state: &state, action: .windowAppeared) == [.remotes(.load), .layout(.load), .ghosttyImport(.check)])
+        #expect(workspacesReduce(state: &state, action: .windowAppeared) == [.remotes(.load), .layout(.load), .ghosttyImport(.check), .daemon(.cleanUp)])
 
         let effects = workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
@@ -538,7 +538,7 @@ struct WorkspacesSessionsTests {
 
         let effects = workspacesReduce(state: &state, action: .appWillQuit)
 
-        #expect(effects == [.layout(.cancelSave), .layout(.checkDirectories([tabID(1, 1), tabID(1, 2), tabID(1, 3)]))])
+        #expect(effects == [.layout(.cancelSave), .layout(.checkDirectories([tabID(1, 1), tabID(1, 2), tabID(1, 3)])), .remotes(.disconnectAll)])
     }
 
     /// With no layout kept, nobody would find the sessions again: quitting ends
@@ -551,7 +551,7 @@ struct WorkspacesSessionsTests {
 
         let effects = workspacesReduce(state: &state, action: .appWillQuit)
 
-        #expect(effects == [.tabs(.endSessionNow(tabID(1, 1), Self.first)), .tabs(.endSessionNow(tabID(1, 2), Self.second))])
+        #expect(effects == [.tabs(.endSessionNow(tabID(1, 1), Self.first)), .tabs(.endSessionNow(tabID(1, 2), Self.second)), .remotes(.disconnectAll)])
         #expect(state.layoutPhase == .closed)
     }
 
@@ -564,7 +564,7 @@ struct WorkspacesSessionsTests {
 
         let effects = workspacesReduce(state: &state, action: .appWillQuit)
 
-        #expect(effects == [.layout(.cancelSave), .layout(.checkDirectories([tabID(1, 1), tabID(1, 2), tabID(1, 3)]))])
+        #expect(effects == [.layout(.cancelSave), .layout(.checkDirectories([tabID(1, 1), tabID(1, 2), tabID(1, 3)])), .remotes(.disconnectAll)])
     }
 
     /// The app is told twice that it quits, or once more while its last save is
@@ -613,7 +613,7 @@ struct WorkspacesSessionsTests {
 
         let effects = workspacesReduce(state: &state, action: .appWillQuit)
 
-        #expect(effects == (ends ? [.tabs(.endSessionNow(tabID(1, 1), Self.first))] : []))
+        #expect(effects == (ends ? [.tabs(.endSessionNow(tabID(1, 1), Self.first))] : []) + [.remotes(.disconnectAll)])
     }
 
     /// A tab on the relay that was told of no session has none to end.
@@ -624,7 +624,7 @@ struct WorkspacesSessionsTests {
         state.workspaces[0].tabs[0].relay = TabRelay()
         state.workspaces[0].tabs[1].relay = nil
 
-        #expect(workspacesReduce(state: &state, action: .appWillQuit).isEmpty)
+        #expect(workspacesReduce(state: &state, action: .appWillQuit) == [.remotes(.disconnectAll)])
     }
 
     // MARK: Closing

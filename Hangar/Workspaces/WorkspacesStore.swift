@@ -67,12 +67,14 @@ final class WorkspacesStore {
     ///     the sessions on it ride.
     ///   - daemon: What says who starts the sessions on this Mac, Hangar's daemon or
     ///     the app itself.
+    ///   - daemonCleanup: What takes away the copies of Hangar Agent that are of no
+    ///     use any more.
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
     ///   - searchDelay: How long after the last keystroke in a find bar the terminal is
     ///     searched. With `nil` it is searched at once, as tests want it.
     ///
-    /// None of the twelve has a default, so that no test or preview starts a shell,
+    /// None of the thirteen has a default, so that no test or preview starts a shell,
     /// reaches the person's real config or layout, makes a sound, shows an alert, quits
     /// the app, copies settings, runs Claude Code, reads the person's list of machines,
     /// connects to one or asks the system about a launch agent by accident, and the app
@@ -90,6 +92,7 @@ final class WorkspacesStore {
         remoteMachinesLoader: any RemoteMachinesLoading,
         remoteConnections: any RemoteConnecting,
         daemon: any DaemonWatching,
+        daemonCleanup: any DaemonCleaning,
         claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay,
         searchDelay: Duration? = SearchHandler.usualDelay
     ) {
@@ -101,7 +104,7 @@ final class WorkspacesStore {
         closing = ClosingHandler(questions: closeQuestions, app: app, runningProcess: sessions.runningProcess(in:))
         ghosttyImport = GhosttyImportHandler(importer: ghosttyImporter)
         remotes = RemotesHandler(loader: remoteMachinesLoader, connections: remoteConnections, enter: sessions.enter(_:in:))
-        self.daemon = DaemonHandler(watcher: daemon)
+        self.daemon = DaemonHandler(watcher: daemon, cleanup: daemonCleanup)
 
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,
