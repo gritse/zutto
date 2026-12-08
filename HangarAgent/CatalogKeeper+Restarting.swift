@@ -38,7 +38,7 @@ extension CatalogKeeper {
             return
         }
 
-        log.notice("\(lost.count) lost sessions are started again")
+        log.notice("\(lost.count) sessions lost, or ended as asked, are started again")
 
         lostRestarts.task = Task { [weak self] in
             var pause: Duration?
@@ -89,7 +89,7 @@ extension CatalogKeeper {
         }
 
         guard outcome.pid != nil else {
-            log.error("The lost session \(id) could not be started again: status \(outcome.status), \(outcome.message)")
+            log.error("The session \(id) could not be started again: status \(outcome.status), \(outcome.message)")
 
             return false
         }
@@ -103,7 +103,7 @@ extension CatalogKeeper {
         var changed = catalog
 
         if !isClosed, let event = changed.restart(session: id), commit(changed, events: [event]) {
-            log.notice("The lost session \(id) was started again")
+            log.notice("The session \(id) was started again")
         }
 
         return shell.input != nil
