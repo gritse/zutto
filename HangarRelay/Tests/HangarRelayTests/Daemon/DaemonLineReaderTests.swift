@@ -5,9 +5,11 @@
 
 import Testing
 @testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// Many lines on one connection, as the agent's socket carries them: in whatever
 /// pieces they arrive, each whole, with a limit that can be raised.
+@MainActor
 struct DaemonLineReaderTests {
     private func received(_ chunks: [String]) -> AsyncStream<[UInt8]> {
         AsyncStream { continuation in
@@ -44,6 +46,41 @@ struct DaemonLineReaderTests {
         continuation.yield(Array("12345".utf8))
 
         #expect(await reader.next() == .tooLong)
+    }
+
+    /// A peer that sends faster than it is read is given up, with what it sent
+    /// before still read.
+    @Test func peerThatSendsMoreThanTheBacklogIsGivenUp() async {
+        let (stream, continuation) = AsyncStream.makeStream(of: [UInt8].self)
+        let overflowed = Flag()
+        var reader = DaemonLineReader(stream, backlog: 8) {
+            overflowed.raise()
+        }
+
+        continuation.yield(Array("1234\n".utf8))
+        continuation.yield(Array("5678\n".utf8))
+
+        await waitUntil(timeout: .seconds(60)) { overflowed.isRaised }
+
+        #expect(overflowed.isRaised)
+        #expect(text(await reader.next()) == "1234")
+        #expect(await reader.next() == .ended)
+    }
+
+    @Test func backlogThatIsReadInTimeIsNoOverflow() async {
+        let (stream, continuation) = AsyncStream.makeStream(of: [UInt8].self)
+        let overflowed = Flag()
+        var reader = DaemonLineReader(stream, backlog: 8) {
+            overflowed.raise()
+        }
+
+        for number in 0..<20 {
+            continuation.yield(Array("\(number % 10)\n".utf8))
+
+            #expect(text(await reader.next()) == "\(number % 10)")
+        }
+
+        #expect(!overflowed.isRaised)
     }
 
     @Test func raisedLimitTakesALongerLine() async {

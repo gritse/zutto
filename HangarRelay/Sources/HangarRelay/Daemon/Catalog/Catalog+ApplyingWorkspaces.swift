@@ -49,6 +49,10 @@ nonisolated extension Catalog {
             return nil
         }
 
+        guard workspaces.count < CatalogLimits.workspaces else {
+            return .notApplicable(id: request.id, "a catalog has at most \(CatalogLimits.workspaces) workspaces")
+        }
+
         let workspace = CatalogWorkspace(
             id: id,
             number: number,

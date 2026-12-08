@@ -117,11 +117,13 @@ struct CatalogServingTests {
     /// one is taken.
     @Test func longLineIsTakenAfterTheHelloAndRefusedBeforeIt() async throws {
         let daemon = try ServedCatalog()
-        let name = String(repeating: "n", count: 2 * DaemonLine.maxLength)
         let peer = try await daemon.peer()
 
-        #expect(await peer.ask(Self.create(id: 1, name: name))?.status == SessionExitStatus.done)
-        #expect(daemon.kept.workspaces.first?.name == name)
+        peer.send(line: "{\"ask\":\"ping\",\"id\":1,\"pad\":\"" + String(repeating: "p", count: 2 * DaemonLine.maxLength) + "\"}")
+
+        await waitUntil(timeout: .seconds(60)) { peer.replies.count == 2 || peer.hasEnded }
+
+        #expect(peer.replies.last == .done(id: 1, revision: 0))
 
         let early = try CatalogPeer(socket: daemon.agentSocket)
 

@@ -51,6 +51,10 @@ nonisolated extension Catalog {
             return nil
         }
 
+        guard sessions.count < CatalogLimits.sessions else {
+            return .notApplicable(id: request.id, "a catalog has at most \(CatalogLimits.sessions) sessions")
+        }
+
         guard self.workspace(workspace) != nil else {
             return .notApplicable(id: request.id, "no workspace \(workspace)")
         }

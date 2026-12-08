@@ -126,7 +126,7 @@ public nonisolated enum SessionSocket {
 
     /// The folder a socket at this path is in: the path without its last part, as
     /// the system reads paths. Of a path without a folder it is empty.
-    static func folder(of path: String) -> String {
+    public static func folder(of path: String) -> String {
         var parts = path.split(separator: "/", omittingEmptySubsequences: true)
 
         guard !parts.isEmpty else {

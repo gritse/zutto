@@ -30,7 +30,9 @@ public nonisolated extension Catalog {
         var events: [CatalogEvent] = []
         let refusal: CatalogReply?
 
-        if request.session != nil {
+        if let overLong = CatalogLimits.overLong(request) {
+            refusal = .notApplicable(id: request.id, overLong)
+        } else if request.session != nil {
             refusal = changed.applyToSession(request, socketFolder: socketFolder, events: &events)
         } else if request.workspace != nil {
             refusal = changed.applyToWorkspace(request, events: &events)
