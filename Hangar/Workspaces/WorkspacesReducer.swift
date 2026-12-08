@@ -216,9 +216,9 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         let isFirstNotice = state.layoutPhase != .closing && state.layoutPhase != .closed
         let unclaimed = state.layoutPhase.keepsNoLayout ? endSessionsNobodyWouldFindAgain(in: state) : []
         let connections: [WorkspacesEffect] = isFirstNotice ? [.remotes(.disconnectAll)] : []
-        let agent: [WorkspacesEffect] = isFirstNotice && state.usesCatalogOnThisMac ? [.catalog(.disconnect(.thisMac))] : []
+        let agents: [WorkspacesEffect] = isFirstNotice ? state.catalog.machines.keys.map { .catalog(.disconnect($0)) } : []
 
-        return endLayout(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id)).map(WorkspacesEffect.layout) + unclaimed + connections + agent
+        return endLayout(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id)).map(WorkspacesEffect.layout) + unclaimed + connections + agents
 
     case .layout(let action):
         let result = layoutReduce(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id), action: action)
@@ -245,9 +245,9 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         let changes = catalogReduce(catalog: &state.catalog, action: action)
         let effects = follow(changes, in: &state)
 
-        // The person asked to try the agent again: whatever keeps it from running is
-        // tried again too.
-        return changes.retried ? effects + [.daemon(.prepare)] : effects
+        // The person asked to try this Mac's agent again: whatever keeps it from
+        // running is tried again too.
+        return changes.retried && action.machine == .thisMac ? effects + [.daemon(.prepare)] : effects
 
     case .config(let action):
         let result = configReduce(config: &state.config, isDark: &state.isDark, action: action)
@@ -518,6 +518,11 @@ private nonisolated func apply(
             return addWorkspaceOnThisMac(in: &state)
         }
 
+        // A Mac's workspace is its agent's.
+        if let machine = state.catalogMachine(ofSection: section) {
+            return state.askForCatalogWorkspace(on: machine)
+        }
+
         // The list may have changed since the header or the menu was drawn.
         guard let machine = state.remotes.offered.first(where: { $0.id == name }) else {
             return []
@@ -526,7 +531,12 @@ private nonisolated func apply(
         return addWorkspace(startingIn: nil, on: .machine(machine), in: &state).effects
 
     case .reconnect:
-        return reconnectTabs(onMachineOf: section, in: &state)
+        // A Mac's agent that was not reached is tried again, and its tabs with it.
+        guard let machine = state.catalogMachine(ofSection: section), machine != .thisMac else {
+            return reconnectTabs(onMachineOf: section, in: &state)
+        }
+
+        return follow(catalogReduce(catalog: &state.catalog, action: .retry(machine)), in: &state) + reconnectTabs(onMachineOf: section, in: &state)
 
     case .logIn:
         guard let machine = state.remotes.offered.first(where: { $0.id == section.machine }) else {
@@ -604,7 +614,8 @@ private nonisolated func moveWorkspaces(
         return []
     }
 
-    if let machine = members.first.flatMap(state.catalogMachine(of:)) {
+    // The group's machine says whose catalog it shows, and not its first workspace.
+    if let machine = state.catalogMachine(ofSection: section) {
         return moving.isEmpty ? [] : state.askToMoveCatalogWorkspaces(moving, before: target, on: machine)
     }
 
@@ -642,10 +653,10 @@ private nonisolated func follow(
 
     case .startEmpty:
         guard state.usesCatalogOnThisMac else {
-            return effects + addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
+            return effects + addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects + mirrorCatalogsAfterLayout(in: &state)
         }
 
-        return effects + mirrorCatalogAfterLayout(in: &state)
+        return effects + mirrorCatalogsAfterLayout(in: &state)
 
     case .save(let directories):
         setDirectories(directories, in: &state)
@@ -677,19 +688,28 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     // are set aside, as they are, and kept for a window that uses the old view again.
     // A tab of this Mac's that ran in a session is the catalog's to keep now, and
     // none of the window's (`withoutThisMacsSessions`), whatever store read it.
+    // A Mac in the list (`"kind": "mac"`) is its agent's too: the workspaces the
+    // layout kept of it from before are set aside the same way, and come back when it
+    // is listed as a Linux machine again.
     let all = layout?.withoutThisMacsSessions().layout.workspaces ?? []
+    let macs = Set(state.remotes.machines.filter(\.isMac).map(\.id))
+    let usesCatalogOnThisMac = state.usesCatalogOnThisMac
 
-    state.setAside = state.usesCatalogOnThisMac ? all.filter { $0.machine == nil } : []
+    let isSetAside = { (saved: SavedWorkspace) in
+        saved.machine.map(macs.contains) ?? usesCatalogOnThisMac
+    }
+
+    state.setAside = all.filter(isSetAside)
     state.createdCount = max(state.createdCount, state.setAside.map(\.id).max() ?? 0)
 
-    let saved = state.usesCatalogOnThisMac ? all.filter { $0.machine != nil } : all
+    let saved = all.filter { !isSetAside($0) }
 
     guard !state.usesCatalogOnThisMac || !saved.isEmpty else {
-        return mirrorCatalogAfterLayout(in: &state)
+        return mirrorCatalogsAfterLayout(in: &state)
     }
 
     guard let layout else {
-        let effects = addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
+        let effects = addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects + mirrorCatalogsAfterLayout(in: &state)
 
         guard state.config.restoresClaudeSessions else {
             return effects
@@ -701,7 +721,7 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     }
 
     guard !saved.isEmpty else {
-        return addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
+        return addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects + mirrorCatalogsAfterLayout(in: &state)
     }
 
     let workspaces = saved.map {
@@ -731,7 +751,7 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     }
 
     // The workspace that was selected may be on a machine that is switched off now.
-    return effects + mirrorCatalogAfterLayout(in: &state) + selectAWorkspaceInSight(in: &state)
+    return effects + mirrorCatalogsAfterLayout(in: &state) + selectAWorkspaceInSight(in: &state)
 }
 
 /// Connects the tabs of a workspace that came back from the last launch, or whose
@@ -807,6 +827,11 @@ private nonisolated func follow(
     var effects: [WorkspacesEffect] = []
 
     for machine in changes.gone {
+        // A Mac's workspaces are its catalog's, which the window stops showing.
+        if machine.isMac {
+            effects += state.endCatalog(of: .mac(machine.id))
+        }
+
         for workspace in state.workspaces.indices where state.workspaces[workspace].machine == machine.id {
             for tab in state.workspaces[workspace].tabs.indices {
                 effects += park(tabAt: tab, in: &state.workspaces[workspace]).map(WorkspacesEffect.tabs)
@@ -817,6 +842,15 @@ private nonisolated func follow(
     }
 
     for machine in changes.back {
+        // A Mac's agent is connected to, and its catalog shown: what the window kept
+        // of it from before it was a Mac is set aside.
+        if machine.isMac {
+            state.setAsideWorkspaces(of: machine.id)
+            effects += beginCatalog(of: .mac(machine.id), in: &state.catalog).map(WorkspacesEffect.catalog)
+
+            continue
+        }
+
         for workspace in state.workspaces.indices where state.workspaces[workspace].machine == machine.id {
             effects += connectTabs(of: &state.workspaces[workspace], on: .machine(machine))
         }
@@ -897,15 +931,16 @@ private nonisolated func addWorkspaceOnThisMac(in state: inout WorkspacesState) 
 private nonisolated func follow(_ changes: CatalogChanges, in state: inout WorkspacesState) -> [WorkspacesEffect] {
     var effects = changes.effects.map(WorkspacesEffect.catalog)
 
-    if changes.changed != nil {
-        effects += mirrorCatalogAfterLayout(in: &state)
+    if let machine = changes.changed {
+        effects += mirrorCatalogAfterLayout(of: machine, in: &state)
     }
 
-    state.loseCatalogTabs(refused: changes.refused)
-    effects += state.attachCatalogTabs(started: changes.started)
+    state.loseCatalogTabs(refused: changes.refused, on: changes.machine)
+    effects += state.attachCatalogTabs(started: changes.started, on: changes.machine)
 
-    if let machine = changes.turnedReady {
-        effects += state.askForFirstCatalogWorkspace(on: machine)
+    // Only this Mac's: a window always shows this Mac's group.
+    if changes.turnedReady == .thisMac {
+        effects += state.askForFirstCatalogWorkspace(on: .thisMac)
     }
 
     for tab in changes.reattach {
@@ -917,19 +952,31 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
     return effects
 }
 
-/// Mirrors this Mac's catalog into the window, once the layout of the last launch was
-/// brought back, and asks for a first workspace when one is due; a window with none
-/// selected selects the first in sight, which is this Mac's. A question about closing
-/// what the mirror took away goes with it.
-private nonisolated func mirrorCatalogAfterLayout(in state: inout WorkspacesState) -> [WorkspacesEffect] {
-    guard state.usesCatalogOnThisMac, state.layoutPhase != .idle else {
+/// Mirrors every catalog the window knows into it, once the layout of the last launch
+/// was brought back: this Mac's first.
+private nonisolated func mirrorCatalogsAfterLayout(in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    let machines = state.catalog.machines.keys.sorted { ($0.remoteName ?? "") < ($1.remoteName ?? "") }
+
+    return machines.flatMap { mirrorCatalogAfterLayout(of: $0, in: &state) }
+}
+
+/// Mirrors a machine's catalog into the window, once the layout of the last launch was
+/// brought back, and, for this Mac's, asks for a first workspace when one is due; a
+/// window with none selected selects the first in sight once this Mac's catalog is
+/// known. A question about closing what the mirror took away goes with it.
+private nonisolated func mirrorCatalogAfterLayout(of machine: CatalogMachine, in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    guard state.catalog.machines[machine] != nil, state.layoutPhase != .idle else {
         return []
     }
 
-    let effects = state.mirrorCatalog(of: .thisMac) + state.askForFirstCatalogWorkspace(on: .thisMac)
+    var effects = state.mirrorCatalog(of: machine)
 
-    // Once the catalog is known, so that this Mac's come first.
-    if state.selection == nil, state.catalog.machines[.thisMac]?.view != nil {
+    if machine == .thisMac {
+        effects += state.askForFirstCatalogWorkspace(on: .thisMac)
+    }
+
+    // Once this Mac's catalog is known, so that this Mac's come first.
+    if state.selection == nil, state.catalog.machines[.thisMac]?.view != nil || !state.usesCatalogOnThisMac {
         state.selection = state.shownWorkspaces.first?.id
     }
 

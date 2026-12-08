@@ -47,6 +47,12 @@ final class WorkspacesStore {
     private let remotes: RemotesHandler
     private let daemon: DaemonHandler
     private let catalog: CatalogHandler
+
+    /// The handler of each Mac in the list whose catalog the window shows, made when
+    /// it is first connected to, and dropped when its connection is ended.
+    @ObservationIgnored private var macCatalogs: [RemoteMachine.ID: CatalogHandler] = [:]
+
+    private let remoteConnections: any RemoteConnecting
     private let claudeSessions: ClaudeSessionTracker
     private let claudeImports: ClaudeImportLister
 
@@ -113,6 +119,7 @@ final class WorkspacesStore {
         remotes = RemotesHandler(loader: remoteMachinesLoader, connections: remoteConnections, enter: sessions.enter(_:in:))
         self.daemon = DaemonHandler(watcher: daemon, cleanup: daemonCleanup)
         catalog = CatalogHandler(agent: agent, build: .ofThisApp, times: catalogTimes)
+        self.remoteConnections = remoteConnections
 
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,
@@ -275,6 +282,10 @@ final class WorkspacesStore {
         case .tabs(.startSession(let tab, let shell, let place)):
             sessions.start(tab, shell: shell, config: state.config, directory: state.directory(of: tab), on: place)
 
+        // A Mac's holder is attached to by its socket, as its catalog has it.
+        case .tabs(.rejoinSession(let tab, let session, .machine(let machine))) where machine.isMac:
+            sessions.attach(tab, socket: state.catalogSocket(of: session, on: machine), config: state.config, on: machine)
+
         case .tabs(.rejoinSession(let tab, let session, let place)):
             sessions.rejoin(tab, session: session, config: state.config, on: place)
 
@@ -356,11 +367,44 @@ final class WorkspacesStore {
         case .daemon(let effect):
             daemon.execute(effect)
 
+        case .catalog(.disconnect(.mac(let name))):
+            macCatalogs.removeValue(forKey: name)?.stop()
+
         case .catalog(let effect):
-            catalog.execute(effect)
+            handler(of: effect.machine)?.execute(effect)
 
         case .playSound(let sound, let tab):
             sounds.play(sound, for: tab)
         }
+    }
+}
+
+extension WorkspacesStore {
+    /// The handler of a machine's catalog: this Mac's, or a Mac's of the list, made
+    /// with a connection to its agent through `ssh` when the window first connects to
+    /// it, while the list has it.
+    fileprivate func handler(of machine: CatalogMachine) -> CatalogHandler? {
+        guard case .mac(let name) = machine else {
+            return catalog
+        }
+
+        if let known = macCatalogs[name] {
+            return known
+        }
+
+        guard let listed = state.remotes.machine(named: name), listed.isMac else {
+            return nil
+        }
+
+        let agent = remoteConnections.agentChannel(to: listed, build: .ofThisApp)
+        let handler = CatalogHandler(agent: agent, build: .ofThisApp, times: .remoteMac, machine: machine)
+
+        handler.onAction = { [weak self] action in
+            self?.send(.catalog(action))
+        }
+
+        macCatalogs[name] = handler
+
+        return handler
     }
 }

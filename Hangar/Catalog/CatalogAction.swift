@@ -34,3 +34,16 @@ nonisolated enum CatalogAction: Equatable, Sendable {
     /// A tab whose holder did not listen a moment ago is to attach again now.
     case reattachDue(WorkspaceTab.ID)
 }
+
+nonisolated extension CatalogAction {
+    /// The machine the action is about, or `nil` for one about a tab.
+    var machine: CatalogMachine? {
+        switch self {
+        case .retry(let machine), .connected(let machine, _, _), .told(let machine, _), .replied(let machine, _), .unreachable(let machine, _):
+            machine
+
+        case .reattachDue:
+            nil
+        }
+    }
+}

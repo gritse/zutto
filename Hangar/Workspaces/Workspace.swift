@@ -87,6 +87,17 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
         tabs.first { $0.id == selectedTab }?.relay?.phase == .detached
     }
 
+    /// The selected tab, when it is a catalog's and another Hangar took its session:
+    /// the window offers to take it back in place of its terminal. It is not taken
+    /// back by itself, so that two Hangars never take a tab from each other in turn.
+    var selectedTabTakenByAnotherHangar: WorkspaceTab.ID? {
+        guard catalog != nil, let tab = tabs.first(where: { $0.id == selectedTab }), tab.relay?.phase == .lost(.replaced) else {
+            return nil
+        }
+
+        return tab.id
+    }
+
     /// Whether "Close Other Tabs" on a tab would close anything: the workspace has that
     /// tab, and another one.
     func canCloseTabs(otherThan tab: WorkspaceTab.ID) -> Bool {

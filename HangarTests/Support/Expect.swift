@@ -232,7 +232,8 @@ func expect(
 /// it did.
 ///
 /// - Parameters:
-///   - changes: What the action must hand back, effects included. Left out, nothing.
+///   - changes: What the action must hand back, effects included, but for the
+///     machine it names, which is the action's. Left out, nothing.
 ///   - state: Turns the part before the action into the one expected after it. Left
 ///     out, the action must change nothing.
 func expect(
@@ -248,6 +249,12 @@ func expect(
 
     let changes = catalogReduce(catalog: &catalog, action: action)
 
+    // The changes name the machine the action is about, always: two Macs' catalogs
+    // may have the same sessions (`CatalogChanges.machine`).
+    var named = expected
+
+    named.machine = action.machine
+
     #expect(catalog == expectedCatalog, sourceLocation: sourceLocation)
-    #expect(changes == expected, sourceLocation: sourceLocation)
+    #expect(changes == named, sourceLocation: sourceLocation)
 }

@@ -18,3 +18,13 @@ nonisolated enum CatalogEffect: Equatable, Sendable {
     /// End the connection to the machine's agent, and try no more: the app quits.
     case disconnect(CatalogMachine)
 }
+
+nonisolated extension CatalogEffect {
+    /// The machine whose agent the effect is for.
+    var machine: CatalogMachine {
+        switch self {
+        case .connect(let machine), .send(let machine, _), .disconnect(let machine):
+            machine
+        }
+    }
+}

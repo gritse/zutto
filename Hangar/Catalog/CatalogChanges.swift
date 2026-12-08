@@ -8,6 +8,10 @@
 nonisolated struct CatalogChanges: Equatable, Sendable {
     var effects: [CatalogEffect] = []
 
+    /// The machine the action was about, whose sessions `started` and `refused` are:
+    /// two Macs may have sessions of the same ids.
+    var machine: CatalogMachine?
+
     /// The machine whose catalog, as the window shows it, changed: the window
     /// mirrors it into its workspaces.
     var changed: CatalogMachine?

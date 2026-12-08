@@ -11,9 +11,22 @@ nonisolated extension WorkspacesState {
         catalog.machines[.thisMac] != nil
     }
 
-    /// The catalog whose workspace this is, or `nil` for one the window keeps itself.
+    /// The catalog whose workspace this is, or `nil` for one the window keeps itself:
+    /// this Mac's for one without a machine, and the Mac's of its name otherwise.
     func catalogMachine(of workspace: Workspace) -> CatalogMachine? {
-        workspace.catalog != nil && workspace.machine == nil ? .thisMac : nil
+        guard workspace.catalog != nil else {
+            return nil
+        }
+
+        return workspace.machine.map(CatalogMachine.mac) ?? .thisMac
+    }
+
+    /// The catalog whose workspaces a group of the sidebar shows, or `nil` for a
+    /// group whose workspaces the window keeps itself.
+    func catalogMachine(ofSection section: SidebarSection.ID) -> CatalogMachine? {
+        let machine = section.machine.map(CatalogMachine.mac) ?? .thisMac
+
+        return catalog.machines[machine] != nil ? machine : nil
     }
 
     /// Whether changes to a catalog's workspace can be asked now: its agent answered.

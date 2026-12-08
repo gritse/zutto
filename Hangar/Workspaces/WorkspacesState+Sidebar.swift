@@ -35,7 +35,7 @@ nonisolated extension WorkspacesState {
         var sections = [SidebarSection(id: .thisMac, workspaces: shown.filter { $0.machine == nil })]
 
         for machine in machinesOffered {
-            sections.append(SidebarSection(id: .machine(machine.id), workspaces: shown.filter { $0.machine == machine.id }, logInUnavailable: logInUnavailable))
+            sections.append(SidebarSection(id: .machine(machine.id), workspaces: shown.filter { $0.machine == machine.id }, status: status(of: machine), logInUnavailable: logInUnavailable))
         }
 
         for workspace in shown {
@@ -47,6 +47,20 @@ nonisolated extension WorkspacesState {
         }
 
         return sections
+    }
+
+    /// How a machine in use stands: a Linux machine is ready, and a Mac as far as its
+    /// agent answered.
+    func status(of machine: RemoteMachine) -> MachineStatus {
+        guard machine.isMac else {
+            return .ready
+        }
+
+        switch catalog.machines[.mac(machine.id)]?.phase {
+        case .ready: return .ready
+        case .connecting, nil: return .connecting
+        case .unreachable(let trouble): return .agentUnreachable(trouble)
+        }
     }
 
     /// Why "Log In…" cannot be used now, or `nil` when it can: in a window that
@@ -91,6 +105,13 @@ nonisolated extension WorkspacesState {
 
         case .machine(let machine):
             let selected = workspace.tabs.first { $0.id == workspace.selectedTab }
+            let status = status(of: machine)
+
+            // A Mac whose agent is not reached: a tab that is connected goes on, as
+            // its holder runs without the agent.
+            if case .agentUnreachable = status, selected?.relay?.phase.isConnected != true {
+                return .waiting(machine: machine.name, status)
+            }
 
             return selected?.relay?.phase == .rejoining ? .connecting(machine: machine.name) : nil
         }

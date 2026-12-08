@@ -73,10 +73,14 @@ nonisolated extension WorkspacesState {
     /// Attaches the tabs of the sessions whose holders were started at the window's
     /// request, now that they listen, and enters the line to log in to a machine in
     /// the one that was asked for it ("Log In…").
-    mutating func attachCatalogTabs(started sessions: [String]) -> [WorkspacesEffect] {
+    mutating func attachCatalogTabs(started sessions: [String], on machine: CatalogMachine?) -> [WorkspacesEffect] {
+        guard let machine, !sessions.isEmpty else {
+            return []
+        }
+
         var effects: [WorkspacesEffect] = []
 
-        for (workspace, tab) in catalogTabs(of: sessions) {
+        for (workspace, tab) in catalogTabs(of: sessions, on: machine) {
             guard let place = host(of: workspaces[workspace]).place, let relay = workspaces[workspace].tabs[tab].relay, let session = relay.session else {
                 continue
             }
@@ -89,12 +93,12 @@ nonisolated extension WorkspacesState {
                 effects.append(.tabs(.rejoinSession(attached.id, session, on: place)))
             }
 
-            if let machine = catalogMachine(of: workspaces[workspace]), let logIn = catalog.machines[machine]?.logIns.removeValue(forKey: session.name) {
+            if let logIn = catalog.machines[machine]?.logIns.removeValue(forKey: session.name) {
                 effects.append(.remotes(.logIn(logIn, inTab: attached.id)))
             }
         }
 
-        forgetLogIns(of: sessions)
+        forgetLogIns(of: sessions, on: machine)
 
         return effects
     }
@@ -102,10 +106,14 @@ nonisolated extension WorkspacesState {
     /// Says in the tabs of the sessions whose holders could not be started that no
     /// session is there: the snapshot that follows takes away one the agent does not
     /// have.
-    mutating func loseCatalogTabs(refused sessions: [String]) {
-        forgetLogIns(of: sessions)
+    mutating func loseCatalogTabs(refused sessions: [String], on machine: CatalogMachine?) {
+        guard let machine, !sessions.isEmpty else {
+            return
+        }
 
-        for (workspace, tab) in catalogTabs(of: sessions) {
+        forgetLogIns(of: sessions, on: machine)
+
+        for (workspace, tab) in catalogTabs(of: sessions, on: machine) {
             guard let phase = workspaces[workspace].tabs[tab].relay?.phase, phase == .unattached || phase == .rejoining else {
                 continue
             }
@@ -119,19 +127,18 @@ nonisolated extension WorkspacesState {
 
     /// Forgets the lines to log in that were waiting for these sessions: their
     /// holders were started, or refused.
-    private mutating func forgetLogIns(of sessions: [String]) {
-        for machine in catalog.machines.keys {
-            for session in sessions {
-                catalog.machines[machine]?.logIns[session] = nil
-            }
+    private mutating func forgetLogIns(of sessions: [String], on machine: CatalogMachine) {
+        for session in sessions {
+            catalog.machines[machine]?.logIns[session] = nil
         }
     }
 
-    /// Where the tabs of these sessions are, among the catalogs' workspaces.
-    private func catalogTabs(of sessions: [String]) -> [(workspace: Int, tab: Int)] {
+    /// Where the tabs of these sessions are, among the workspaces of a machine's
+    /// catalog: another Mac's catalog may have sessions of the same ids.
+    private func catalogTabs(of sessions: [String], on machine: CatalogMachine) -> [(workspace: Int, tab: Int)] {
         var places: [(workspace: Int, tab: Int)] = []
 
-        for workspace in workspaces.indices where catalogMachine(of: workspaces[workspace]) != nil {
+        for workspace in workspaces.indices where catalogMachine(of: workspaces[workspace]) == machine {
             for tab in workspaces[workspace].tabs.indices {
                 if let session = workspaces[workspace].tabs[tab].relay?.session?.name, sessions.contains(session) {
                     places.append((workspace, tab))

@@ -19,6 +19,15 @@ import HangarRelay
 /// that were not answered: the one list of them is the state's.
 @discardableResult
 nonisolated func catalogReduce(catalog: inout CatalogState, action: CatalogAction) -> CatalogChanges {
+    var changes = reduce(catalog: &catalog, action: action)
+
+    // Whatever came of it is of that machine's catalog.
+    changes.machine = action.machine
+
+    return changes
+}
+
+private nonisolated func reduce(catalog: inout CatalogState, action: CatalogAction) -> CatalogChanges {
     var changes = CatalogChanges()
 
     switch action {

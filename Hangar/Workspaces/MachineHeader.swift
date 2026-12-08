@@ -6,7 +6,8 @@
 import SwiftUI
 
 /// The header of one group of workspaces in the sidebar: the machine's name, and a
-/// warning beside it when the list of machines does not have the machine.
+/// warning beside it when the list of machines does not have the machine or a Mac's
+/// agent was not reached, or a small spinner while a Mac's agent is connected to.
 /// A right-click offers what can be done on the machine: a new workspace there, and
 /// for a machine that is not this Mac, trying its tabs again and logging in to it.
 struct MachineHeader: View {
@@ -19,6 +20,12 @@ struct MachineHeader: View {
         HStack(spacing: 4) {
             Text(section.name)
                 .lineLimit(1)
+
+            if section.isConnecting {
+                ProgressView()
+                    .controlSize(.mini)
+                    .help(String(localized: "Connecting to Hangar on \(section.name)…"))
+            }
 
             if let warning = section.warning {
                 Image(systemName: "exclamationmark.triangle")
@@ -40,20 +47,22 @@ struct MachineHeader: View {
                 Button("New Workspace") {
                     send(.newWorkspace)
                 }
+            }
 
-                if section.offersConnecting {
-                    Button("Reconnect") {
-                        send(.reconnect)
-                    }
+            // Also for a Mac whose agent is not reached: trying it again is what
+            // there is to do.
+            if section.offersConnecting {
+                Button("Reconnect") {
+                    send(.reconnect)
+                }
 
-                    Button("Log In…") {
-                        send(.logIn)
-                    }
-                    .disabled(section.logInUnavailable != nil)
+                Button("Log In…") {
+                    send(.logIn)
+                }
+                .disabled(section.logInUnavailable != nil)
 
-                    if let reason = section.logInUnavailable {
-                        Text(reason)
-                    }
+                if let reason = section.logInUnavailable {
+                    Text(reason)
                 }
             }
         }

@@ -41,7 +41,7 @@ nonisolated extension WorkspacesState {
         var mirrored: [Workspace] = []
 
         for entry in view.workspaces {
-            var workspace = old.first { $0.catalog?.workspace == entry.id } ?? newWorkspace(mirroring: entry)
+            var workspace = old.first { $0.catalog?.workspace == entry.id } ?? newWorkspace(mirroring: entry, on: machine)
             let before = workspace.tabs
             var tabs: [WorkspaceTab] = []
 
@@ -84,10 +84,11 @@ nonisolated extension WorkspacesState {
         return effects
     }
 
-    /// A workspace of the window for one of the catalog, under the next id.
-    private mutating func newWorkspace(mirroring entry: CatalogWorkspace) -> Workspace {
+    /// A workspace of the window for one of the catalog, under the next id, on the
+    /// catalog's machine.
+    private mutating func newWorkspace(mirroring entry: CatalogWorkspace, on machine: CatalogMachine) -> Workspace {
         createdCount += 1
 
-        return Workspace(id: createdCount, number: entry.number, machine: nil, catalog: CatalogRef(workspace: entry.id))
+        return Workspace(id: createdCount, number: entry.number, machine: machine.remoteName, catalog: CatalogRef(workspace: entry.id))
     }
 }

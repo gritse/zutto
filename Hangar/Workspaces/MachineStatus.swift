@@ -17,17 +17,46 @@ nonisolated enum MachineStatus: Equatable, Sendable {
     /// started on it.
     case notListed
 
+    /// A Mac whose agent is being connected to: what it showed stays, and nothing of
+    /// it is changed or closed until it answers.
+    case connecting
+
+    /// A Mac whose agent was not reached, for this reason, and is tried again when the
+    /// person asks: what it showed stays, and nothing of it is changed or closed.
+    case agentUnreachable(CatalogTrouble)
+
     /// What is wrong with the machine of this name, as one sentence, or `nil` when
     /// nothing is.
     func problem(of name: String) -> String? {
         switch self {
-        case .ready: nil
+        case .ready, .connecting: nil
         case .notListed: String(localized: "\(name) is not in remotes.json.")
+        case .agentUnreachable(let trouble): String(localized: "Hangar on \(name) could not be reached: \(trouble.reason).")
+        }
+    }
+
+    /// What the header warns of, or `nil`: the problem, and what comes of it.
+    func warning(of name: String) -> String? {
+        switch self {
+        case .ready, .connecting:
+            nil
+
+        case .notListed:
+            problem(of: name).map { String(localized: "\($0) Its workspaces wait until it is.") }
+
+        case .agentUnreachable:
+            problem(of: name).map { String(localized: "\($0) Its workspaces and tabs cannot be changed until it is. Choose Reconnect to try again.") }
         }
     }
 
     /// Whether workspaces can be made on the machine, and its tabs tried again.
     var takesNewWork: Bool {
         self == .ready
+    }
+
+    /// Whether the machine is listed and in use, reached or not: it can be tried
+    /// again, and logged in to.
+    var isListed: Bool {
+        self != .notListed
     }
 }

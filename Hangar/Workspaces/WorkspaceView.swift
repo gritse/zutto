@@ -62,6 +62,10 @@ struct WorkspaceView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if workspace.isSelectedTabDetached {
                 DetachedTabView(config: config)
+            } else if let taken = workspace.selectedTabTakenByAnotherHangar {
+                TakenTabView(config: config) {
+                    send(.tab(taken, .reconnect))
+                }
             } else {
                 ShellView(terminal: terminal, config: config)
             }
