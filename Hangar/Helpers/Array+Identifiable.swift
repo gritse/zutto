@@ -33,8 +33,12 @@ nonisolated extension Array where Element: Identifiable {
     /// Removes the element with `id` and returns what `selection` should be afterwards.
     ///
     /// The selection is unchanged unless it pointed at the removed element. In that case it
-    /// moves to the element that took the removed one's place, or to the last element.
-    mutating func remove(id: Element.ID, selection: Element.ID?) -> Element.ID? {
+    /// returns to the element selected before it that is still in the list, the most
+    /// recent first, and without one moves to the element that took the removed one's
+    /// place, or to the last element.
+    ///
+    /// - Parameter recent: What was selected, the most recent first.
+    mutating func remove(id: Element.ID, selection: Element.ID?, recent: [Element.ID] = []) -> Element.ID? {
         guard let index = firstIndex(id: id) else {
             return selection
         }
@@ -43,6 +47,10 @@ nonisolated extension Array where Element: Identifiable {
 
         guard selection == id else {
             return selection
+        }
+
+        if let previous = recent.first(where: { $0 != id && self[id: $0] != nil }) {
+            return previous
         }
 
         let neighbor = Swift.min(index, count - 1)

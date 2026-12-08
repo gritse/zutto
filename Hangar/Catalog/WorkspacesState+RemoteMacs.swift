@@ -63,7 +63,7 @@ nonisolated extension WorkspacesState {
         var effects: [WorkspacesEffect] = gone.flatMap(\.tabs).map { .tabs(.letGoOfSession($0.id)) }
 
         for workspace in gone {
-            selection = inSight.remove(id: workspace.id, selection: selection)
+            selection = inSight.remove(id: workspace.id, selection: selection, recent: recentWorkspaces.ids)
         }
 
         let ids = Set(gone.map(\.id))
@@ -94,7 +94,7 @@ nonisolated extension WorkspacesState {
         var inSight = shownWorkspaces
 
         for workspace in own {
-            selection = inSight.remove(id: workspace.id, selection: selection)
+            selection = inSight.remove(id: workspace.id, selection: selection, recent: recentWorkspaces.ids)
         }
 
         setAside += own.map { $0.saved(withDirectories: config.restoresTabDirectories, withClaudeSessions: config.restoresClaudeSessions) }

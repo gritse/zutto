@@ -16,6 +16,9 @@ import Foundation
 /// did while the app was closed, nor a catalog's tab for what its agent tells in a
 /// snapshot or right after the window subscribed: see `takeAgentReports`.
 ///
+/// Whatever the action did, the workspace and tabs selected afterwards are noted, for
+/// the selection to return to when the selected one closes: see `noteSelections(movedBy:)`.
+///
 /// Whatever the action did, the tab in front, when it is a catalog's and not attached
 /// yet, is attached: see `attachTabInFrontOfCatalog`.
 ///
@@ -46,6 +49,7 @@ nonisolated func workspacesReduce(
 
     expandGroupOfNewSelection(in: &state, selectedBefore: selectedBefore, collapsedBefore: collapsedBefore)
     attendToTabInFront(in: &state)
+    state.noteSelections(movedBy: effects)
 
     let asked = followingMoves(askingBefore, in: effects)
 
@@ -1284,8 +1288,8 @@ private nonisolated func workspace(closedBy target: CloseTarget) -> Workspace.ID
 }
 
 /// Takes a workspace out of the window and ends the shells of its tabs. The selection
-/// moves on if it was on that workspace: to the one that takes its place in the
-/// sidebar, among those in sight.
+/// moves on if it was on that workspace: back to the one selected before it, or else to
+/// the one that takes its place in the sidebar, among those in sight.
 ///
 /// The sessions of a workspace on another machine are ended there, where the tabs can
 /// say so or the machine can be asked. A workspace whose machine cannot be worked on
@@ -1301,7 +1305,7 @@ private nonisolated func closeWorkspace(_ id: Workspace.ID, in state: inout Work
     let host = state.host(of: closed)
     var inSight = state.shownWorkspaces
 
-    state.selection = inSight.remove(id: id, selection: state.selection)
+    state.selection = inSight.remove(id: id, selection: state.selection, recent: state.recentWorkspaces.ids)
     state.workspaces.removeAll { $0.id == id }
 
     // The agent ends a catalog's sessions, when it is asked to close the workspace.

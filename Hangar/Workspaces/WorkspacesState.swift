@@ -9,6 +9,10 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
 
     var selection: Workspace.ID?
 
+    /// The workspaces it had selected, for the selection to return to when the selected
+    /// one goes. Kept in step by `noteSelections(movedBy:)`.
+    var recentWorkspaces = RecentSelections<Workspace.ID>()
+
     /// Whether the sidebar is out of sight, leaving the whole window to the workspace.
     var isSidebarHidden = false
 

@@ -405,7 +405,7 @@ nonisolated func takeTabs(
 
         effects += searchEffects.map { TabsEffect.search($0, in: tab.id) }
 
-        workspace.selectedTab = workspace.tabs.remove(id: tab.id, selection: workspace.selectedTab)
+        workspace.selectedTab = workspace.tabs.remove(id: tab.id, selection: workspace.selectedTab, recent: workspace.recentTabs.ids)
         taken.append(tab)
     }
 
@@ -448,13 +448,14 @@ nonisolated func receiveTabs(
     return effects
 }
 
-/// Removes a tab and asks for its shell to end. The selection moves on if it was on that tab.
+/// Removes a tab and asks for its shell to end. The selection moves on if it was on that
+/// tab: back to the one selected before it, or else to its neighbour.
 private nonisolated func closeTab(_ id: WorkspaceTab.ID, in workspace: inout Workspace, host: WorkspaceHost) -> [TabsEffect] {
     guard let tab = workspace.tabs[id: id] else {
         return []
     }
 
-    workspace.selectedTab = workspace.tabs.remove(id: id, selection: workspace.selectedTab)
+    workspace.selectedTab = workspace.tabs.remove(id: id, selection: workspace.selectedTab, recent: workspace.recentTabs.ids)
 
     // The agent ends a catalog's session, when the window asks it to close it.
     guard workspace.catalog == nil else {

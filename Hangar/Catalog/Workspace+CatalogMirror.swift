@@ -73,14 +73,20 @@ nonisolated extension Workspace {
         return tab
     }
 
-    /// The tab a workspace has selected once its tabs are these: the one it had, a
-    /// neighbour of it when it went, or the first.
-    static func selection(among tabs: [WorkspaceTab], before: [WorkspaceTab], selected: WorkspaceTab.ID?) -> WorkspaceTab.ID? {
+    /// The tab a workspace has selected once its tabs are these: the one it had, the
+    /// one it had before when it went (of `recent`, the most recent first), else a
+    /// neighbour of it, or the first.
+    static func selection(
+        among tabs: [WorkspaceTab],
+        before: [WorkspaceTab],
+        selected: WorkspaceTab.ID?,
+        recent: [WorkspaceTab.ID]
+    ) -> WorkspaceTab.ID? {
         var remaining = before
         var selected = selected
 
         for tab in before where tabs[id: tab.id] == nil {
-            selected = remaining.remove(id: tab.id, selection: selected)
+            selected = remaining.remove(id: tab.id, selection: selected, recent: recent)
         }
 
         guard let selected, tabs[id: selected] != nil else {

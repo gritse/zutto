@@ -48,6 +48,10 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
 
     var selectedTab: WorkspaceTab.ID?
 
+    /// The tabs it had selected, for the selection to return to when the selected one
+    /// goes. Kept in step by `noteSelections(movedBy:)`.
+    var recentTabs = RecentSelections<WorkspaceTab.ID>()
+
     /// How many tabs this workspace has created so far. New tab ids are numbered from it,
     /// and so are those of the tabs that are moved in from another workspace.
     var createdTabCount = 0

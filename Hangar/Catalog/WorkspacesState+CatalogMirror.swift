@@ -14,7 +14,8 @@ nonisolated extension WorkspacesState {
     /// what it knows, and a tab whose session moved to another workspace moves along
     /// with its session. A new session is a tab that is not attached yet (`unattached`):
     /// it is, once it is shown. A tab whose session is gone lets go of it; the agent
-    /// ends it. The window's selection moves to a neighbour when its workspace went.
+    /// ends it. The window's selection returns to the one before, or moves to a neighbour,
+    /// when its workspace went.
     ///
     /// Nothing is done before the layout of the last launch was brought back: the
     /// ids of the workspaces it brings are the window's to hand out first, and it says
@@ -62,7 +63,12 @@ nonisolated extension WorkspacesState {
                 }
             }
 
-            workspace.selectedTab = Workspace.selection(among: tabs, before: before, selected: workspace.selectedTab)
+            workspace.selectedTab = Workspace.selection(
+                among: tabs,
+                before: before,
+                selected: workspace.selectedTab,
+                recent: workspace.recentTabs.ids
+            )
             workspace.tabs = tabs
             mirrored.append(workspace)
         }
@@ -74,7 +80,7 @@ nonisolated extension WorkspacesState {
         var inSight = shownWorkspaces
 
         for workspace in old where mirrored[id: workspace.id] == nil {
-            selection = inSight.remove(id: workspace.id, selection: selection)
+            selection = inSight.remove(id: workspace.id, selection: selection, recent: recentWorkspaces.ids)
         }
 
         workspaces = mirrored + workspaces.filter { catalogMachine(of: $0) != machine }
