@@ -70,9 +70,16 @@ final class DaemonCatalog {
     /// Has the sessions and the agent's holders kept in step (`CatalogReconciler`):
     /// at each `look`, and whenever the holders say that one ended or did not start.
     ///
-    /// - Parameter scan: What lists the holders, or `nil` for the system's.
-    func reconcile(with holders: Holders, scan: (@MainActor (String) -> [HolderProcess]?)? = nil) {
-        let reconciler = CatalogReconciler(keeper: keeper, holders: holders, log: log, scan: scan)
+    /// - Parameters:
+    ///   - scan: What lists the holders, or `nil` for the system's.
+    ///   - copyDaemonAnswers: Whether another copy's daemon answers, by its build,
+    ///     or `nil` for one that always does (`CatalogReconciler`).
+    func reconcile(
+        with holders: Holders,
+        scan: (@MainActor (String) -> [HolderProcess]?)? = nil,
+        copyDaemonAnswers: (@MainActor (String) -> Bool)? = nil
+    ) {
+        let reconciler = CatalogReconciler(keeper: keeper, holders: holders, log: log, scan: scan, copyDaemonAnswers: copyDaemonAnswers)
 
         holders.whenChanged = { [weak reconciler] in
             reconciler?.run()
@@ -87,12 +94,6 @@ final class DaemonCatalog {
     func look() {
         listener.restoreIfLost()
         reconciler?.run()
-    }
-
-    /// Starts a session for the per-build socket's `start`, which the catalog has
-    /// without a workspace.
-    func startUnfiled(socket: String) async -> SessionStarter.Outcome {
-        await keeper.startUnfiled(socket: socket)
     }
 
     /// Stops listening, ends every connection and lets the lock go, after the

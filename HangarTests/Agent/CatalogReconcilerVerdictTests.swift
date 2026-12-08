@@ -12,7 +12,7 @@ import Testing
 struct CatalogReconcilerVerdictTests {
     private typealias R = CatalogReconciler
 
-    private static let entries: [R.Entry] = [.none, .running, .runningUnfiled, .ended]
+    private static let entries: [R.Entry] = [.none, .running, .ended]
     private static let files: [R.SocketFile] = [.none, .young, .inUse, .stale]
 
     private static func verdict(_ entry: R.Entry, _ holder: R.Holder, _ file: R.SocketFile = .inUse, withoutFile: Bool = false) -> R.Verdict {
@@ -39,10 +39,8 @@ struct CatalogReconcilerVerdictTests {
     }
 
     @Test func holderOfASessionThatRunsIsAdoptedYoungOrSettled() {
-        for entry: R.Entry in [.running, .runningUnfiled] {
-            #expect(Self.verdict(entry, .young) == .adopt)
-            #expect(Self.verdict(entry, .settled) == .adopt)
-        }
+        #expect(Self.verdict(.running, .young) == .adopt)
+        #expect(Self.verdict(.running, .settled) == .adopt)
     }
 
     @Test func sessionThatRunsWithoutAHolderEndsUnlessAnotherServesItsSocket() {
@@ -50,14 +48,6 @@ struct CatalogReconcilerVerdictTests {
         #expect(Self.verdict(.running, .none, .young) == .endSession)
         #expect(Self.verdict(.running, .none, .stale) == .endSession)
         #expect(Self.verdict(.running, .none, .inUse) == .leave)
-    }
-
-    /// Nothing starts an unfiled session again: it goes.
-    @Test func unfiledSessionWithoutAHolderIsClosedUnlessAnotherServesItsSocket() {
-        #expect(Self.verdict(.runningUnfiled, .none, .none) == .closeSession)
-        #expect(Self.verdict(.runningUnfiled, .none, .young) == .closeSession)
-        #expect(Self.verdict(.runningUnfiled, .none, .stale) == .closeSession)
-        #expect(Self.verdict(.runningUnfiled, .none, .inUse) == .leave)
     }
 
     @Test func endedSessionWhoseHolderRunsRunsAgainOnceTheHolderIsSettled() {
@@ -90,15 +80,38 @@ struct CatalogReconcilerVerdictTests {
 
     @Test func entryIsReadFromTheSession() {
         let session = CatalogSession(id: "A", socket: "/s/A", workspace: "W")
-        var unfiled = session
         var ended = session
 
-        unfiled.workspace = nil
         ended.state = .ended
 
         #expect(R.entry(nil) == .none)
         #expect(R.entry(session) == .running)
-        #expect(R.entry(unfiled) == .runningUnfiled)
         #expect(R.entry(ended) == .ended)
+    }
+
+    /// Whose a holder is, row by row: another copy's that the catalog does not
+    /// have is left while its copy's daemon answers, and ended (as one that no
+    /// session has) once none does; one of no copy, as the agent inside an app's,
+    /// never.
+    @Test(arguments: [
+        (isOwn: true, copy: nil, isFiled: false, answers: false, isTheAgents: true),
+        (isOwn: true, copy: nil, isFiled: true, answers: true, isTheAgents: true),
+        (isOwn: false, copy: "B", isFiled: true, answers: true, isTheAgents: true),
+        (isOwn: false, copy: "B", isFiled: false, answers: true, isTheAgents: false),
+        (isOwn: false, copy: "B", isFiled: false, answers: false, isTheAgents: true),
+        (isOwn: false, copy: nil, isFiled: false, answers: false, isTheAgents: false),
+        (isOwn: false, copy: nil, isFiled: true, answers: false, isTheAgents: false),
+    ] as [(isOwn: Bool, copy: String?, isFiled: Bool, answers: Bool, isTheAgents: Bool)])
+    func holderIsTheAgentsByItsCopyAndItsCopysDaemon(row: (isOwn: Bool, copy: String?, isFiled: Bool, answers: Bool, isTheAgents: Bool)) {
+        var asked: [String] = []
+        let isTheAgents = R.isTheAgents(isOwn: row.isOwn, copy: row.copy, isFiled: row.isFiled) { build in
+            asked.append(build)
+
+            return row.answers
+        }
+
+        #expect(isTheAgents == row.isTheAgents)
+        // Only another copy's holder that the catalog does not have asks.
+        #expect(asked == (!row.isOwn && !row.isFiled ? row.copy.map { [$0] } ?? [] : []))
     }
 }

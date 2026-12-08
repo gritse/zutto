@@ -44,54 +44,24 @@ struct CatalogKeepingTests {
         #expect(T.keeping { $0.set(claude: claude, session: T.new) }.event == nil)
     }
 
-    /// A session the per-build socket's `start` made has no workspace, until a
-    /// Hangar moves it into one.
-    @Test func unfiledSessionIsAddedMovedIntoAWorkspaceAndClosed() {
-        let (unfiled, added) = T.keeping { $0.addUnfiled(session: T.new, socketFolder: T.folder) }
-        let (filed, _, moved) = T.applying(.move(id: 1, workspace: T.b, session: T.new, to: 0), to: unfiled)
-        let (closed, _, _) = T.applying(.close(id: 2, session: T.new), to: unfiled)
+    /// The sessions an older agent's per-build `start` made, which no workspace
+    /// has, are taken away at once, as one revision; a catalog without them is
+    /// left as it is.
+    @Test func sessionsNoWorkspaceHasAreTakenAway() {
+        var unfiled = T.start
 
-        #expect(added == .session(CatalogEvent.sessionAddedWord, T.session(T.new, in: nil), at: 0, revision: 6))
-        #expect(unfiled.sessions.last?.id == T.new)
-        #expect(T.order(in: nil, unfiled) == [T.new])
-        #expect(T.order(in: T.b, filed) == [T.new, T.b1])
-        #expect(T.order(in: nil, filed) == [])
-        #expect(moved.map(\.index) == [0])
-        #expect(closed.sessions == T.start.sessions)
-        #expect(T.keeping(unfiled) { $0.addUnfiled(session: T.new, socketFolder: T.folder) }.event == nil)
-        #expect(T.keeping { $0.addUnfiled(session: "../agent", socketFolder: T.folder) }.event == nil)
-    }
+        unfiled.sessions.append(T.session(T.new, in: nil))
+        unfiled.sessions.insert(T.session(CatalogSamples.sessionID, in: nil), at: 0)
 
-    /// An unfiled session moves among the unfiled ones when no workspace is named.
-    @Test func unfiledSessionMovesAmongTheUnfiled() {
-        let one = T.keeping { $0.addUnfiled(session: T.new, socketFolder: T.folder) }.catalog
-        let two = T.keeping(one) { $0.addUnfiled(session: CatalogSamples.sessionID, socketFolder: T.folder) }.catalog
-        var request = CatalogRequest.move(id: 1, workspace: T.a, session: CatalogSamples.sessionID, to: 0)
+        var removed = unfiled
+        var untouched = T.start
+        let hadUnfiled = removed.removeUnfiled()
+        let hadNone = !untouched.removeUnfiled()
 
-        request.workspace = nil
-
-        #expect(T.order(in: nil, T.applying(request, to: two).catalog) == [CatalogSamples.sessionID, T.new])
-    }
-
-    /// One more than the catalog has room for adds nothing, as a Hangar's `create`
-    /// would not fit either.
-    @Test func unfiledSessionIsNotAddedToAFullCatalog() {
-        var full = T.start
-
-        while full.sessions.count < CatalogLimits.sessions {
-            full.sessions.append(T.session(UUID().uuidString, in: nil))
-        }
-
-        #expect(T.keeping(full) { $0.addUnfiled(session: T.new, socketFolder: T.folder) }.event == nil)
-    }
-
-    /// An unfiled session whose holder is gone is removed, as a close would, once.
-    @Test func removalOfAnUnfiledSessionClosesIt() {
-        let unfiled = T.keeping { $0.addUnfiled(session: T.new, socketFolder: T.folder) }.catalog
-        let (removed, event) = T.keeping(unfiled) { $0.remove(session: T.new) }
-
-        #expect(event == .session(CatalogEvent.sessionClosedWord, T.session(T.new, in: nil), revision: 7))
+        #expect(hadUnfiled)
         #expect(removed.sessions == T.start.sessions)
-        #expect(T.keeping(removed) { $0.remove(session: T.new) }.event == nil)
+        #expect(removed.revision == unfiled.revision + 1)
+        #expect(hadNone)
+        #expect(untouched == T.start)
     }
 }

@@ -41,4 +41,10 @@ public nonisolated enum DaemonSocket {
     public static func path(of build: SessionBuild, agent: ProgramBuild, in base: String = userTemporaryFolder) -> String {
         base + build.folder + "/" + prefix + agent.text.prefix(buildDigits)
     }
+
+    /// The socket of another copy's daemon, of the build named by its copy's folder,
+    /// beside a daemon's socket: in the same folder, as both are of one kind of build.
+    public static func path(ofCopy build: String, besideDaemon daemon: String) -> String {
+        SessionSocket.folder(of: daemon) + "/" + prefix + build.prefix(buildDigits)
+    }
 }

@@ -28,21 +28,20 @@ import HangarRelay
 /// the daemon is gone, from a copy that stays where it is for as long as any of its
 /// sessions runs.
 ///
-/// On its per-build socket it does two things: start a session's process when asked,
-/// and say when it listens; and say how many sessions run from its copy: the
-/// processes that run its program as a session, also those a daemon of the copy
-/// started before it. What it starts is always its own program: a request names a
-/// socket and nothing else. The app connects to each session's own socket, and ends
-/// a session by its process. So a daemon that is gone takes nothing with it: its
-/// sessions run on.
+/// On its per-build socket it says who it is (`hello`) and how many sessions run from
+/// its copy (`sessions`): the processes that run its program as a session, also those
+/// a daemon of the copy started before it. `start`, which an app before the catalog
+/// asked, is answered with a refusal (`startRefusedStatus`): its sessions are the
+/// catalog's, started when a Hangar asks for one on the agent's socket, and an older
+/// app asks its own copy's daemon only. The app connects to each session's own socket.
+/// So a daemon that is gone takes nothing with it: its sessions run on.
 ///
 /// It also keeps the catalog of the build's workspaces and sessions (0.6), when it
 /// can take the catalog's lock, and serves it on the agent's socket beside its own
 /// (`DaemonCatalog`). Then the sessions it starts are the catalog's: each has its
 /// session in the catalog before its holder starts, is started disclaimed, and is
 /// watched for its end, also one a daemon before it started, and the catalog and
-/// the holders that run are kept in step (`Holders`, `CatalogReconciler`); a session
-/// its per-build socket's `start` asks for is in it without a workspace. When
+/// the holders that run are kept in step (`Holders`, `CatalogReconciler`). When
 /// another agent holds the lock, it has it hand the catalog over if it is newer
 /// (`CatalogHandover`), and otherwise leaves at once, with 0; once it handed the
 /// catalog over itself, it ends with 0 too (`DaemonCatalog+Retiring.swift`). It
@@ -101,15 +100,14 @@ enum SessionDaemon {
         let signals = await SignalStream.of([SIGTERM, SIGUSR1])
         let listener: SessionListener
         var catalog: DaemonCatalog?
-        var refusesStarts = false
 
         if let place {
             switch await startCatalog(place, besideDaemon: path, program: program, build: build, order: order, link: link, holderShell: holderShell, log: log) {
             case .served(let served):
                 catalog = served
 
-            case .refusesStarts:
-                refusesStarts = true
+            case .unserved:
+                break
 
             case .exits(let status):
                 return status
@@ -128,22 +126,12 @@ enum SessionDaemon {
 
         let hello = DaemonReply.hello(build: build, pid: getpid(), executable: program.executable)
 
-        let served = catalog
-        let refuses = refusesStarts
-
-        // A session it starts answers for itself to the system's privacy, so that it
-        // keeps what the person granted the agent after the daemon is gone.
+        // A session is started for the catalog only, asked on the agent's socket:
+        // no app of this version asks `start`, and an older app asks its own
+        // copy's daemon (0.6).
         let work = DaemonWork(
-            start: { socket in
-                if let served {
-                    return await served.startUnfiled(socket: socket)
-                }
-
-                if refuses {
-                    return .failed(SessionExitStatus.noSession, "the catalog cannot be kept, and a session that it would not have is not started")
-                }
-
-                return await SessionStarter.start(socket: socket, program: program, disclaimed: true)
+            start: { _ in
+                .failed(Self.startRefusedStatus, Self.startRefused)
             },
             sessions: {
                 ProgramProcesses.sessions(of: program).count

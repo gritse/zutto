@@ -44,11 +44,14 @@ final class ServedCatalog {
     ///     reconciler, or `nil` for holders that start nothing.
     ///   - scan: What lists the holders for the reconciler, or `nil` for the
     ///     system's.
+    ///   - copyDaemonAnswers: Whether another copy's daemon answers, by its build,
+    ///     for the reconciler, or `nil` for one that always does.
     init(
         in folder: TemporaryFolder? = nil,
         limits: CatalogServingLimits = patient,
         holders: (@MainActor (String) -> Holders)? = nil,
-        scan: (@MainActor (String) -> [HolderProcess]?)? = nil
+        scan: (@MainActor (String) -> [HolderProcess]?)? = nil,
+        copyDaemonAnswers: (@MainActor (String) -> Bool)? = nil
     ) throws {
         let folder = try folder ?? TemporaryFolder()
         let (signals, signalled) = AsyncStream.makeStream(of: Int32.self)
@@ -75,7 +78,7 @@ final class ServedCatalog {
         self.catalog = catalog
 
         if let real {
-            catalog.reconcile(with: real, scan: scan)
+            catalog.reconcile(with: real, scan: scan, copyDaemonAnswers: copyDaemonAnswers)
         }
 
         exit = Task {

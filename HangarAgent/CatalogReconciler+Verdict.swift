@@ -18,10 +18,6 @@ nonisolated extension CatalogReconciler {
         /// A session of a workspace, whose holder runs.
         case running
 
-        /// A session that no workspace has, which the per-build socket's `start`
-        /// made, and that nothing can start again.
-        case runningUnfiled
-
         /// A session whose holder ended: its tab is kept.
         case ended
     }
@@ -68,9 +64,6 @@ nonisolated extension CatalogReconciler {
         /// The session's holder is gone: `session_ended`.
         case endSession
 
-        /// An unfiled session's holder is gone: `session_closed`.
-        case closeSession
-
         /// The session was ended, and its holder runs: `session_restarted`, and
         /// the holder is watched.
         case restartSession
@@ -87,11 +80,9 @@ nonisolated extension CatalogReconciler {
     /// | Catalog | Holder | File | Verdict |
     /// |---|---|---|---|
     /// | any | starting or ending | | leave |
-    /// | running, or unfiled | young or settled | | adopt |
+    /// | running | young or settled | | adopt |
     /// | running | none | in use by another | leave |
     /// | running | none | none, young or stale | end the session |
-    /// | unfiled | none | in use by another | leave |
-    /// | unfiled | none | none, young or stale | close the session |
     /// | ended | settled | | restart the session, and adopt |
     /// | ended | none or young | | leave |
     /// | none | settled | | end the holder; spare it when the catalog started without a file |
@@ -101,14 +92,11 @@ nonisolated extension CatalogReconciler {
         case (_, .starting), (_, .ending):
             .leave
 
-        case (.running, .young), (.running, .settled), (.runningUnfiled, .young), (.runningUnfiled, .settled):
+        case (.running, .young), (.running, .settled):
             .adopt
 
         case (.running, .none):
             file == .inUse ? .leave : .endSession
-
-        case (.runningUnfiled, .none):
-            file == .inUse ? .leave : .closeSession
 
         case (.ended, .settled):
             .restartSession

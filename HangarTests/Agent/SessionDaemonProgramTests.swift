@@ -35,10 +35,28 @@ struct SessionDaemonProgramTests {
         path.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }
     }
 
-    /// Has a daemon start a session on a new socket, and keeps it to be ended.
-    private func startSession(with daemon: SessionSandbox.StartedDaemon, in sandbox: SessionSandbox) async throws -> SessionSandbox.Started {
-        let socket = sandbox.newSocket()
-        let pid = try await daemon.connection.start(socket: socket)
+    /// A daemon that keeps a catalog of its own, its sockets in a folder with a
+    /// short path, where its sessions' sockets go too.
+    private struct CatalogDaemon {
+        let daemon: SessionSandbox.StartedDaemon
+        let folder: TemporaryFolder
+        let catalog: TemporaryFolder
+    }
+
+    private func startDaemon(in sandbox: SessionSandbox, program: String? = nil, folder: TemporaryFolder? = nil, catalog: TemporaryFolder? = nil, socket: String = "d") async throws -> CatalogDaemon {
+        let folder = try folder ?? TemporaryFolder.short()
+        let catalog = try catalog ?? TemporaryFolder()
+        let daemon = try await sandbox.startDaemon(program: program, catalog: catalog.url.path, socket: folder.url.path + "/" + socket)
+
+        return CatalogDaemon(daemon: daemon, folder: folder, catalog: catalog)
+    }
+
+    /// Has a daemon start a session, asked of its catalog as a Hangar asks (its
+    /// per-build socket's `start` starts none), and keeps it to be ended.
+    private func startSession(with started: CatalogDaemon, in sandbox: SessionSandbox) async throws -> SessionSandbox.Started {
+        let peer = try await HolderTests.subscriber(of: started.daemon)
+        let socket = try await HolderTests.newSession(peer, in: started.folder, sandbox).socket
+        let pid = try #require(HolderTests.holders(in: started.folder).first { $0.socket == socket }?.pid)
 
         sandbox.note(session: pid)
 
@@ -61,10 +79,11 @@ struct SessionDaemonProgramTests {
     /// The session is the daemon's child, and has whoever answers for the daemon
     /// answer for it to the system's privacy: a launch agent answers for itself, and
     /// a daemon a test started has the app the tests run in.
-    @Test func startGivesASessionThatIsTheDaemonsChildRunsTheAgentsProgramAndAnswersForItself() async throws {
+    @Test func sessionIsTheDaemonsChildRunsTheAgentsProgramAndAnswersForItself() async throws {
         try await SessionSandbox.run { sandbox in
-            let daemon = try await sandbox.startDaemon()
-            let session = try await startSession(with: daemon, in: sandbox)
+            let started = try await startDaemon(in: sandbox)
+            let daemon = started.daemon
+            let session = try await startSession(with: started, in: sandbox)
 
             #expect(SessionSandbox.parent(of: session.pid) == daemon.pid)
             // A session and a process group of its own, which no signal to the
@@ -83,8 +102,9 @@ struct SessionDaemonProgramTests {
     /// that the question is answered here.
     @Test func neitherTheDaemonNorASessionIsAnApplicationToTheSystem() async throws {
         try await SessionSandbox.run { sandbox in
-            let daemon = try await sandbox.startDaemon()
-            let session = try await startSession(with: daemon, in: sandbox)
+            let started = try await startDaemon(in: sandbox)
+            let daemon = started.daemon
+            let session = try await startSession(with: started, in: sandbox)
 
             // Both answered, so both are past where an application would be made.
             #expect(try await daemon.connection.hello().pid == daemon.pid)
@@ -103,8 +123,9 @@ struct SessionDaemonProgramTests {
 
     @Test func windowTypesIntoAProgramInASessionTheDaemonStarted() async throws {
         try await SessionSandbox.run { sandbox in
-            let daemon = try await sandbox.startDaemon()
-            let session = try await startSession(with: daemon, in: sandbox)
+            let started = try await startDaemon(in: sandbox)
+            let daemon = started.daemon
+            let session = try await startSession(with: started, in: sandbox)
             let client = SessionClient(transport: try sandbox.transport(to: session.socket), hello: .current)
             let seen = SeenOutputs(client)
 
@@ -130,8 +151,9 @@ struct SessionDaemonProgramTests {
     /// run on, as nobody's children, and still answer.
     @Test func sessionOutlivesADaemonThatIsKilledAndStillAnswers() async throws {
         try await SessionSandbox.run { sandbox in
-            let daemon = try await sandbox.startDaemon()
-            let session = try await startSession(with: daemon, in: sandbox)
+            let started = try await startDaemon(in: sandbox)
+            let daemon = started.daemon
+            let session = try await startSession(with: started, in: sandbox)
 
             SystemByHand.kill(daemon.pid, SIGKILL)
 
@@ -155,8 +177,9 @@ struct SessionDaemonProgramTests {
     /// that ended must not keep its number until the daemon does.
     @Test func sessionThatEndedLeavesNothingWithTheDaemon() async throws {
         try await SessionSandbox.run { sandbox in
-            let daemon = try await sandbox.startDaemon()
-            let session = try await startSession(with: daemon, in: sandbox)
+            let started = try await startDaemon(in: sandbox)
+            let daemon = started.daemon
+            let session = try await startSession(with: started, in: sandbox)
 
             #expect(SessionSocket.endSession(at: session.socket) == session.pid)
             #expect(await isGone(session.pid))
@@ -183,12 +206,13 @@ struct SessionDaemonProgramTests {
         let folder = try TemporaryFolder()
 
         try await SessionSandbox.run { sandbox in
-            let daemon = try await sandbox.startDaemon(program: try await copyOfTheAgent(in: folder))
+            let started = try await startDaemon(in: sandbox, program: try await copyOfTheAgent(in: folder))
+            let daemon = started.daemon
 
             #expect(try await daemon.connection.sessions() == 0)
 
-            let first = try await startSession(with: daemon, in: sandbox)
-            _ = try await startSession(with: daemon, in: sandbox)
+            let first = try await startSession(with: started, in: sandbox)
+            _ = try await startSession(with: started, in: sandbox)
 
             #expect(try await daemon.connection.sessions() == 2)
 
@@ -206,8 +230,9 @@ struct SessionDaemonProgramTests {
 
         try await SessionSandbox.run { sandbox in
             let program = try await copyOfTheAgent(in: folder)
-            let first = try await sandbox.startDaemon(program: program)
-            let session = try await startSession(with: first, in: sandbox)
+            let started = try await startDaemon(in: sandbox, program: program)
+            let first = started.daemon
+            let session = try await startSession(with: started, in: sandbox)
 
             SystemByHand.kill(first.pid, SIGKILL)
 
@@ -215,7 +240,7 @@ struct SessionDaemonProgramTests {
 
             #expect(SessionSandbox.parent(of: session.pid) == 1)
 
-            let second = try await sandbox.startDaemon(program: program)
+            let second = try await startDaemon(in: sandbox, program: program, folder: started.folder, catalog: started.catalog, socket: "d2").daemon
 
             #expect(try await second.connection.sessions() == 1)
         }
@@ -223,8 +248,9 @@ struct SessionDaemonProgramTests {
 
     @Test func sigtermEndsTheDaemonWithItsStatusAndLeavesItsSessions() async throws {
         try await SessionSandbox.run { sandbox in
-            let daemon = try await sandbox.startDaemon()
-            let session = try await startSession(with: daemon, in: sandbox)
+            let started = try await startDaemon(in: sandbox)
+            let daemon = started.daemon
+            let session = try await startSession(with: started, in: sandbox)
 
             SystemByHand.kill(daemon.pid, SIGTERM)
 

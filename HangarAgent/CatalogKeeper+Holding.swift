@@ -3,7 +3,6 @@
 //  Hangar Agent
 //
 
-import Foundation
 import HangarRelay
 
 // The holders of the catalog's sessions, as the keeper has them started: once a
@@ -12,10 +11,6 @@ import HangarRelay
 // awaited after the commit, and what it comes to is decided by the catalog as it is
 // then: the holders ask for a look when one did not start, and the reconciler ends
 // its session unless a holder serves it after all.
-//
-// The per-build socket's `start`, which today's relay tabs ask, makes a session that
-// no workspace has, so that the reconciler never takes its holder for one the
-// catalog does not have.
 
 extension CatalogKeeper {
     /// Starts the holder of the session that committed events added or restarted,
@@ -37,46 +32,5 @@ extension CatalogKeeper {
         }
 
         return CatalogReply(id: reply.id, status: outcome.status, message: outcome.message)
-    }
-
-    /// Starts a session for the per-build socket's `start`: it is in the catalog
-    /// first, without a workspace, or restarted when it is there and ended. One
-    /// whose socket is not a session's of the catalog, a UUID in the sessions'
-    /// folder, one the catalog has no room for (65), or whose session the file did
-    /// not take (74), is not started: no holder runs without its session.
-    func startUnfiled(socket: String) async -> SessionStarter.Outcome {
-        guard !isClosed else {
-            return .failed(CatalogReply.handingOverStatus, "the agent hands the catalog over to a newer one")
-        }
-
-        return await underWay {
-            await fileAndStart(socket: socket)
-        }
-    }
-
-    private func fileAndStart(socket: String) async -> SessionStarter.Outcome {
-        let name = socket.split(separator: "/").last.map(String.init) ?? ""
-
-        guard UUID(uuidString: name)?.uuidString == name, socket == SessionFolder.socket(named: name, in: socketFolder) else {
-            return .failed(CatalogReply.notApplicableStatus, "a session's socket is named by a UUID in \(socketFolder)")
-        }
-
-        var changed = catalog
-        let event: CatalogEvent?
-
-        if changed.session(name) != nil {
-            event = changed.restart(session: name)
-        } else if let added = changed.addUnfiled(session: name, socketFolder: socketFolder) {
-            event = added
-        } else {
-            return .failed(CatalogReply.notApplicableStatus, "the catalog has no room for another session")
-        }
-
-        if let event, !commit(changed, events: [event]) {
-            return .failed(CatalogReply.cannotWriteStatus, "the catalog's file could not be written")
-        }
-
-        // Its window starts its shell, as before the catalog.
-        return await holding.start(socket: socket, shell: nil)
     }
 }

@@ -71,7 +71,8 @@ final class CatalogKeeper {
 
     /// Reads the catalog from its file, and writes a new one at once, so that it
     /// keeps the id it was made with from its first day. A file that is there is
-    /// not written again: the one before it stays `catalog.json.old`.
+    /// not written again, unless it had sessions that no workspace has
+    /// (`Catalog.removeUnfiled`): the one before it stays `catalog.json.old`.
     ///
     /// - Parameters:
     ///   - socketFolder: The folder a new session's socket goes in, without its last
@@ -85,10 +86,17 @@ final class CatalogKeeper {
         replayLength: Int = usualReplayLength,
         log: SessionLog
     ) throws(CatalogFile.Failure) {
-        let (catalog, isNew) = try file.load()
+        var (catalog, isNew) = try file.load()
 
-        if isNew {
+        // The sessions an older agent's per-build `start` made are nobody's tabs.
+        let hadUnfiled = catalog.removeUnfiled()
+
+        if isNew || hadUnfiled {
             try file.write(catalog)
+        }
+
+        if hadUnfiled {
+            log.notice("The sessions that no workspace had were taken out of the catalog: their holders are ended")
         }
 
         self.catalog = catalog

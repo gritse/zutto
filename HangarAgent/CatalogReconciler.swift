@@ -41,13 +41,41 @@ final class CatalogReconciler {
     /// What lists the holders in a folder: the system's, or a test's.
     let scan: @MainActor (String) -> [HolderProcess]?
 
-    init(keeper: CatalogKeeper, holders: Holders, log: SessionLog, scan: (@MainActor (String) -> [HolderProcess]?)? = nil) {
+    /// Whether a daemon answers on the per-build socket of the copy of this build,
+    /// whose holders are its own while it does.
+    let copyDaemonAnswers: @MainActor (String) -> Bool
+
+    /// - Parameters:
+    ///   - scan: What lists the holders, or `nil` for the system's.
+    ///   - copyDaemonAnswers: Whether another copy's daemon answers, by the build
+    ///     of the copy; `nil` for one that always does, so that no other copy's
+    ///     holder that the catalog does not have is ever ended.
+    init(
+        keeper: CatalogKeeper,
+        holders: Holders,
+        log: SessionLog,
+        scan: (@MainActor (String) -> [HolderProcess]?)? = nil,
+        copyDaemonAnswers: (@MainActor (String) -> Bool)? = nil
+    ) {
         self.keeper = keeper
         self.holders = holders
         self.log = log
         self.scan = scan ?? { folder in
             ProgramProcesses.holders(inside: folder)
         }
+        self.copyDaemonAnswers = copyDaemonAnswers ?? { _ in true }
+    }
+
+    /// Whether a daemon listens on a copy's per-build socket beside this daemon's:
+    /// connecting to it is enough, and takes no time on this Mac.
+    static func daemonAnswers(ofCopy build: String, besideDaemon daemon: String) -> Bool {
+        guard let descriptor = try? SessionSocket.connect(to: DaemonSocket.path(ofCopy: build, besideDaemon: daemon)) else {
+            return false
+        }
+
+        close(descriptor)
+
+        return true
     }
 
     /// Looks once, and puts right what differs.
@@ -76,9 +104,6 @@ final class CatalogReconciler {
             case .endSession:
                 event = place.session.flatMap { changed.end(session: $0.id) }
 
-            case .closeSession:
-                event = place.session.flatMap { changed.remove(session: $0.id) }
-
             case .restartSession:
                 event = place.session.flatMap { changed.restart(session: $0.id) }
 
@@ -101,7 +126,7 @@ final class CatalogReconciler {
                 case .spareHolder:
                     spareNow.insert(process)
 
-                case .leave, .endSession, .closeSession:
+                case .leave, .endSession:
                     break
                 }
             }

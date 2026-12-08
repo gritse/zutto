@@ -36,7 +36,7 @@ struct HolderTests {
     }
 
     /// A new session in a new workspace, whose holder listens once it is answered.
-    private static func newSession(_ peer: CatalogPeer, in folder: TemporaryFolder, _ sandbox: SessionSandbox) async throws -> (id: String, socket: String) {
+    static func newSession(_ peer: CatalogPeer, in folder: TemporaryFolder, _ sandbox: SessionSandbox) async throws -> (id: String, socket: String) {
         let id = UUID().uuidString
         let socket = folder.url.path + "/" + id
 

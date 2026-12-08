@@ -3,41 +3,32 @@
 //  Hangar
 //
 
-// What the agent changes in the catalog by itself, not asked by a Hangar: a
-// session that the per-build socket's `start` made, the end of a holder, a restart,
-// an unfiled session whose holder is gone, and what the agent learns of a session. Each counts as a change with the next
-// revision and returns its event, or `nil` when nothing changed.
+// What the agent changes in the catalog by itself, not asked by a Hangar: the end of
+// a holder, a restart, and what the agent learns of a session. Each counts as a
+// change with the next revision and returns its event, or `nil` when nothing
+// changed. And the sessions no workspace has, which an older agent made, taken away.
 
 public nonisolated extension Catalog {
-    /// A session that no workspace has, last among those, as the per-build socket's
-    /// `start` makes one. One that is there, whose id is no UUID, or one more than
-    /// the catalog has room for (`CatalogLimits.sessions`), adds nothing.
-    mutating func addUnfiled(session id: String, socketFolder: String) -> CatalogEvent? {
-        guard Self.isID(id), session(id) == nil, sessions.count < CatalogLimits.sessions else {
-            return nil
+    /// Takes away the sessions that no workspace has, which an agent's per-build
+    /// socket's `start` made before Hangar stopped asking it (0.6): no Hangar shows
+    /// them, and nothing starts them again. Their holders are none of the catalog's
+    /// then, and the reconciler ends them. One change with the next revision and no
+    /// event, as whoever subscribes to a daemon that just opened the catalog gets a
+    /// snapshot. Whether there were any.
+    mutating func removeUnfiled() -> Bool {
+        guard sessions.contains(where: { $0.workspace == nil }) else {
+            return false
         }
 
-        let session = CatalogSession(id: id, socket: SessionFolder.socket(named: id, in: socketFolder), workspace: nil)
-        let index = insert(session, at: nil)
+        sessions.removeAll { $0.workspace == nil }
+        _ = nextRevision()
 
-        return .session(CatalogEvent.sessionAddedWord, session, at: index, revision: nextRevision())
+        return true
     }
 
     /// The holder of a session ended: the session stays, as ended.
     mutating func end(session id: String) -> CatalogEvent? {
         change(session: id, CatalogEvent.sessionEndedWord) { $0.state = .ended }
-    }
-
-    /// A session that no workspace has, and that nothing can start again, goes once
-    /// its holder is gone: the app that asked for it starts a new one in its place.
-    mutating func remove(session id: String) -> CatalogEvent? {
-        guard let session = session(id) else {
-            return nil
-        }
-
-        sessions.removeAll { $0.id == id }
-
-        return .session(CatalogEvent.sessionClosedWord, session, revision: nextRevision())
     }
 
     /// A session that ended has a holder again.

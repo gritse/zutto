@@ -74,7 +74,6 @@ struct CatalogRetiringTests {
 
         #expect(await late.ask(.rename(id: 1, workspace: Self.workspace.id, to: "late"))?.status == CatalogReply.handingOverStatus)
         #expect(await late.ask(.retire(id: 2, agent: 9))?.status == CatalogReply.handingOverStatus)
-        #expect(await served.catalog.startUnfiled(socket: served.folder.url.path + "/" + UUID().uuidString).status == CatalogReply.handingOverStatus)
         #expect(!newer.replies.contains { $0.id == 1 })
 
         holding.releaseStarts()

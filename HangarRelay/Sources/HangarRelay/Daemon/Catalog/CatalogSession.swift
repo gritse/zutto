@@ -17,8 +17,9 @@ public nonisolated struct CatalogSession: Codable, Equatable, Sendable {
     /// The absolute path of the socket its holder listens on, which the agent chose.
     public var socket: String
 
-    /// The workspace it is a tab of, or `nil` for a session that no workspace has,
-    /// as one started by the per-build socket's `start`.
+    /// The workspace it is a tab of. `nil` only in a file an agent before 0.6's
+    /// last step wrote, for a session its per-build socket's `start` made, which the
+    /// agent takes away when it opens the file (`removeUnfiled`).
     public var workspace: String?
 
     /// The name the person gave the tab, or `nil`.

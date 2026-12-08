@@ -11,15 +11,23 @@ import HangarRelay
 // Hangar on another Mac reaches whoever keeps the catalog (`StableLink`).
 
 extension SessionDaemon {
+    /// The status the per-build socket's `start` is answered with: a session is
+    /// started for the catalog only, asked on the agent's socket (`create`). The word
+    /// keeps its meaning, a session that could not be started (`SessionExitStatus.noSession`),
+    /// so that whoever asks it takes the answer as an older daemon's whose catalog
+    /// could not be served.
+    nonisolated static let startRefusedStatus = SessionExitStatus.noSession
+
+    /// What the log of whoever asked `start` says.
+    nonisolated static let startRefused = "this agent starts sessions for its catalog only: ask its socket"
+
     /// What came of starting to keep the catalog.
     enum CatalogStart {
         /// It is served.
         case served(DaemonCatalog)
 
-        /// It cannot be served: the daemon starts no session, as a holder it started
-        /// would be none of the catalog's, which a later daemon that can read it
-        /// would end.
-        case refusesStarts
+        /// It cannot be served: the per-build socket is served alone.
+        case unserved
 
         /// The daemon ends with this status.
         case exits(Int32)
@@ -45,7 +53,11 @@ extension SessionDaemon {
 
         switch await openTakingOver(place, socket: socket, hello: hello, holding: holders, order: order, log: log) {
         case .served(let served):
-            served.reconcile(with: holders)
+            // Another copy's holder that the catalog does not have is an orphan
+            // once no daemon answers on that copy's socket beside this one's.
+            served.reconcile(with: holders, copyDaemonAnswers: { build in
+                CatalogReconciler.daemonAnswers(ofCopy: build, besideDaemon: path)
+            })
 
             if let link {
                 point(link, at: program.executable, log: log)
@@ -61,7 +73,7 @@ extension SessionDaemon {
             return .exits(Status.notTakenOver)
 
         case .unavailable:
-            return .refusesStarts
+            return .unserved
         }
     }
 

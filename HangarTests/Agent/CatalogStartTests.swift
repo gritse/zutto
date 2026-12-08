@@ -100,7 +100,9 @@ struct CatalogStartTests {
         await second.end()
     }
 
-    /// Local relay tabs ask the per-build socket as before, one line each way.
+    /// The per-build socket answers its three words beside the catalog, one line
+    /// each way, `start` as the daemon's work says (`PerBuildStartTests` for the
+    /// agent's refusal).
     @Test func perBuildSocketStillAnswersHelloSessionsAndStart() async throws {
         let daemon = try ServedCatalog()
 

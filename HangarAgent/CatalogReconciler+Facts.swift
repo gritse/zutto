@@ -40,14 +40,30 @@ extension CatalogReconciler {
         let now = HolderProcess.now()
         let filed = Set(catalog.sessions.map(\.socket))
 
-        // Another copy's holder is the agent's only for a session the catalog has:
-        // one of a daemon before the catalog's, or nobody's, is left as it is until
-        // the old local sessions are gone (0.6, step 8), and counted in the log.
-        let agents = listed.filter { holders.isOwn($0) || holders.isCopy($0) && filed.contains($0.socket) }
-        let unknownCopies = listed.filter { !holders.isOwn($0) && holders.isCopy($0) && !filed.contains($0.socket) }
+        var answering: [String: Bool] = [:]
 
-        if !unknownCopies.isEmpty {
-            log.notice("\(unknownCopies.count) holders of other copies of the agent that the catalog does not have are left alone: \(unknownCopies.map(\.pid))")
+        // Another copy's holder that the catalog does not have is its daemon's
+        // while one answers on that copy's socket, and an orphan otherwise.
+        let agents = listed.filter { holder in
+            let copy = holders.isOwn(holder) ? nil : holders.copy(of: holder)
+
+            return Self.isTheAgents(isOwn: holders.isOwn(holder), copy: copy, isFiled: filed.contains(holder.socket)) { build in
+                if let known = answering[build] {
+                    return known
+                }
+
+                let answers = copyDaemonAnswers(build)
+
+                answering[build] = answers
+
+                return answers
+            }
+        }
+
+        let leftToCopies = listed.filter { !agents.contains($0) && holders.copy(of: $0) != nil }
+
+        if !leftToCopies.isEmpty {
+            log.notice("\(leftToCopies.count) holders of other copies of the agent that the catalog does not have are left to their daemons: \(leftToCopies.map(\.pid))")
         }
 
         let own = agents.filter { !holders.isGone($0) }
@@ -71,17 +87,40 @@ extension CatalogReconciler {
         }
     }
 
+    /// Whether a holder is the agent's to keep in step with the catalog: adopted,
+    /// ended, or watched. Ending one of another program's is never asked here: the
+    /// holders listed are this user's, with the words of a session, in the
+    /// sessions' folder (`ProgramProcesses.holders(inside:)`).
+    ///
+    /// | Its program | The catalog has its socket | Its copy's daemon answers | The agent's |
+    /// |---|---|---|---|
+    /// | this agent's | | | yes |
+    /// | another copy's | yes | | yes, adopted |
+    /// | another copy's | no | yes | no: its daemon's, from before the catalog |
+    /// | another copy's | no | no | yes: an orphan, which the verdict ends |
+    /// | no copy's: the agent in an app, another program | | | no |
+    ///
+    /// - Parameter copy: The build of the copy whose program it runs, for one of
+    ///   another copy beside this one's.
+    nonisolated static func isTheAgents(isOwn: Bool, copy: String?, isFiled: Bool, copyDaemonAnswers: (String) -> Bool) -> Bool {
+        if isOwn {
+            return true
+        }
+
+        guard let copy else {
+            return false
+        }
+
+        return isFiled || !copyDaemonAnswers(copy)
+    }
+
     /// What the catalog has of a session.
     nonisolated static func entry(_ session: CatalogSession?) -> Entry {
         guard let session else {
             return .none
         }
 
-        guard session.state == .running else {
-            return .ended
-        }
-
-        return session.workspace == nil ? .runningUnfiled : .running
+        return session.state == .running ? .running : .ended
     }
 
     /// The holder of this agent's at a socket: the one it watches while it runs,
