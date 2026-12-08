@@ -23,8 +23,8 @@ nonisolated extension SessionEvent {
         case .closed(let close):
             [WireFrame(.control, kind: WireFrame.close, payload: WireJSON.encode(close))]
 
-        case .window(let isThere):
-            Self.message(.window) { $0.active = isThere }
+        case .window(let hangar):
+            Self.message(.window) { $0.hangar = hangar }
         }
     }
 

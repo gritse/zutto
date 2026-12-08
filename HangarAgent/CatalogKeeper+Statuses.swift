@@ -7,7 +7,7 @@ import HangarRelay
 
 // What the holders tell the agent as their watcher (`HolderStatusWatch`): what the
 // program in each session reported of itself, the title, bounded as the snapshot
-// needs (`CatalogLimits.kept`), and whether a window shows it, kept in memory, put in
+// needs (`CatalogLimits.kept`), and whose window shows it, kept in memory, put in
 // a snapshot, and told in `status` events, the changes of a moment gathered in one, a
 // title alone after a longer while;
 // and the end of a shell, which closes its session once its holder ended too, as a
@@ -47,13 +47,26 @@ extension CatalogKeeper {
             reports.titles[session.id] = title.isEmpty ? nil : title
             changed(session.id, .title)
 
-        case .window(let isThere):
-            guard reports.windows[session.id] != isThere else {
+        case .window(let told):
+            let hangar = CatalogLimits.kept(told, bytes: CatalogLimits.titleBytes)
+
+            reports.windowLeaving.removeValue(forKey: session.id)?.cancel()
+
+            // No window is told once that has held a while: a Hangar whose
+            // connection is lost for a moment does not free the tab it took.
+            if hangar.isEmpty, reports.windows[session.id] != "" {
+                reports.windowLeaving[session.id] = Task { [weak self, pause = reports.windowPause] in
+                    try? await Task.sleep(for: pause)
+
+                    if !Task.isCancelled {
+                        self?.windowLeft(session.id)
+                    }
+                }
+
                 return
             }
 
-            reports.windows[session.id] = isThere
-            changed(session.id, .window)
+            shown(session.id, by: hangar)
 
         case .shellEnded:
             closeIfItsShellEnded(session)
@@ -64,17 +77,47 @@ extension CatalogKeeper {
                 changed(session.id, .status)
             }
 
-            // A holder that ended shows no window.
-            if holding.holder(at: socket) == nil, reports.windows[session.id] == true {
-                reports.windows[session.id] = false
-                changed(session.id, .window)
+            reports.windowLeaving.removeValue(forKey: session.id)?.cancel()
+
+            // A holder that ended shows no window, at once. One whose watch was
+            // lost while it runs is not known until it is watched again, and
+            // nothing is told meanwhile.
+            if holding.holder(at: socket) == nil {
+                if reports.windows[session.id] != nil {
+                    shown(session.id, by: "")
+                }
+            } else {
+                reports.windows[session.id] = nil
+                reports.windowChanged.remove(session.id)
             }
 
             closeIfItsShellEnded(session)
         }
     }
 
+    /// Keeps whose window shows a session, empty for none, and tells it when it changed.
+    private func shown(_ id: String, by hangar: String) {
+        guard reports.windows[id] != hangar else {
+            return
+        }
+
+        reports.windows[id] = hangar
+        changed(id, .window)
+    }
+
+    /// No window has shown a session for the while that is waited.
+    private func windowLeft(_ id: String) {
+        reports.windowLeaving[id] = nil
+
+        guard !isClosed, catalog.session(id) != nil else {
+            return
+        }
+
+        shown(id, by: "")
+    }
+
     /// The `status` event that names every session: after a replay, which has none.
+    /// Of the windows, it names only the sessions whose holders told them.
     var everyStatus: CatalogEvent {
         .status(
             catalog.sessions.reduce(into: [:]) { $0[$1.id] = reports.statuses[$1.id] ?? [] },
@@ -99,6 +142,7 @@ extension CatalogKeeper {
         reports.statuses[id] = nil
         reports.titles[id] = nil
         reports.windows[id] = nil
+        reports.windowLeaving.removeValue(forKey: id)?.cancel()
         reports.facts[id] = nil
         reports.statusChanged.remove(id)
         reports.titleChanged.remove(id)

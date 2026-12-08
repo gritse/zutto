@@ -1026,6 +1026,7 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
 
     state.loseCatalogTabs(refused: changes.refused, on: changes.machine)
     effects += freeTakenTabs(unshown: changes.unshown, on: changes.machine, in: &state)
+    effects += state.yieldTabsShownElsewhere(changes.shownElsewhere, on: changes.machine)
     effects += state.attachCatalogTabs(started: changes.started, on: changes.machine)
 
     // Only this Mac's: a window always shows this Mac's group.

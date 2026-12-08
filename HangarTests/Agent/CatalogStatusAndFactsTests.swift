@@ -90,33 +90,95 @@ struct CatalogStatusAndFactsTests {
         await served.daemon.end()
     }
 
-    /// Whether a window shows a session is told at each change, soon, and is in a
-    /// later snapshot; a session whose holder never told it is not named.
-    @Test func whetherAWindowShowsASessionIsToldAtEachChange() async throws {
+    /// Whose window shows a session is told at once when one comes; that none does
+    /// only once it has held a while, so a window back in time tells nothing. A later
+    /// snapshot has it.
+    @Test func whoseWindowShowsASessionIsToldAndNoWindowOnlyOnceItHeld() async throws {
         let served = try await served()
 
+        served.keeper.reports.windowPause = .milliseconds(300)
         await subscribe(served.peer)
 
-        let windows: () -> [[String: Bool]] = {
+        let windows: () -> [[String: String]] = {
             served.peer.events.compactMap { $0.event == CatalogEvent.statusWord ? $0.windows : nil }
         }
 
-        served.keeper.heard(.window(true), on: served.socket)
+        served.keeper.heard(.window("A"), on: served.socket)
 
         await waitUntil { windows().count == 1 }
 
-        served.keeper.heard(.window(true), on: served.socket)
-        served.keeper.heard(.window(false), on: served.socket)
+        // Gone and back within the pause: nothing.
+        served.keeper.heard(.window(""), on: served.socket)
+        served.keeper.heard(.window("A"), on: served.socket)
+        try await Task.sleep(for: .milliseconds(500))
+
+        #expect(windows() == [[served.session: "A"]])
+
+        served.keeper.heard(.window(""), on: served.socket)
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(windows().count == 1)
 
         await waitUntil { windows().count == 2 }
 
-        #expect(windows() == [[served.session: true], [served.session: false]])
+        #expect(windows().last == [served.session: ""])
 
         let later = try await served.daemon.peer()
 
         await subscribe(later)
 
-        #expect(later.events.first?.windows == [served.session: false])
+        #expect(later.events.first?.windows == [served.session: ""])
+
+        await served.daemon.end()
+    }
+
+    /// A holder that had a window and ended shows none, told at once. A watch lost
+    /// while its holder runs leaves it not known, and tells nothing; the status that
+    /// follows a replay names only the sessions whose windows are known; a closed
+    /// session is forgotten with its window.
+    @Test func windowOfAHolderThatEndedOrIsNotWatchedAnyMore() async throws {
+        let served = try await served()
+
+        served.keeper.reports.windowPause = .seconds(30)
+        await subscribe(served.peer)
+
+        let windows: () -> [[String: String]] = {
+            served.peer.events.compactMap { $0.event == CatalogEvent.statusWord ? $0.windows : nil }
+        }
+
+        served.keeper.heard(.window("A"), on: served.socket)
+        await waitUntil { windows().count == 1 }
+
+        // The watch is lost, the holder runs.
+        served.keeper.heard(.over, on: served.socket)
+        try await Task.sleep(for: .milliseconds(200))
+
+        #expect(served.keeper.reports.windows[served.session] == nil)
+        #expect(windows().count == 1)
+        #expect(served.keeper.everyStatus.windows == nil)
+
+        // Watched again; then the holder ends.
+        served.keeper.heard(.window("A"), on: served.socket)
+
+        #expect(served.keeper.everyStatus.windows == [served.session: "A"])
+
+        served.daemon.fakeHolding?.running[served.socket] = nil
+        served.keeper.heard(.over, on: served.socket)
+
+        await waitUntil { windows().count == 2 }
+
+        #expect(windows().last == [served.session: ""])
+
+        // A pending "none" goes with its session.
+        served.keeper.heard(.window("B"), on: served.socket)
+        served.keeper.heard(.window(""), on: served.socket)
+
+        #expect(served.keeper.reports.windowLeaving[served.session] != nil)
+
+        _ = await served.peer.ask(.close(id: 3, session: served.session))
+
+        #expect(served.keeper.reports.windows.isEmpty)
+        #expect(served.keeper.reports.windowLeaving.isEmpty)
 
         await served.daemon.end()
     }

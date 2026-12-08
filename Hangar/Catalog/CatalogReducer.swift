@@ -122,8 +122,17 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
             changes.reportedQuietly = isSnapshot || known.subscription != nil
         }
 
-        // Told, not kept: only a tab another Hangar took asks, as it happens.
-        changes.unshown = (event.windows ?? [:]).filter { !$0.value }.map(\.key).sorted()
+        // Told, not kept. What a holder tells is acted on as it comes: a tab
+        // another Hangar took is freed by the event that says no window shows its
+        // session, and a tab that waits for its Mac yields to the one that says
+        // another's does. A value kept from before could be about this window's own
+        // connection, which the holder had not seen go yet; missing an event
+        // instead only leaves a tab as it was before this, waiting for its Take
+        // Back or attaching again, which is the safe side.
+        let windows = event.windows ?? [:]
+
+        changes.unshown = windows.filter { $0.value.isEmpty }.map(\.key).sorted()
+        changes.shownElsewhere = windows.filter { !$0.value.isEmpty && $0.value != catalog.hangar }.map(\.key).sorted()
 
         catalog.machines[machine] = known
         changes.changed = changed(machine, from: before, to: known.view)

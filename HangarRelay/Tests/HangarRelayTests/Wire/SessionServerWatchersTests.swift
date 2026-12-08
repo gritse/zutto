@@ -121,7 +121,7 @@ struct SessionServerWatchersTests {
             Array(heard.prefix(6)) == [
                 .hello(.session),
                 .output(.programStatusChanged([])),
-                .window(true),
+                .window("window-1"),
                 .output(.titleChanged("build")),
                 .output(.programStatusChanged([working])),
                 .output(.shellExited(code: 0)),
@@ -159,7 +159,7 @@ struct SessionServerWatchersTests {
 
         let heard = try await events(of: watcher, count: 4)
 
-        #expect(heard == [.hello(.session), .output(.programStatusChanged([working])), .window(false), .output(.titleChanged("vim"))])
+        #expect(heard == [.hello(.session), .output(.programStatusChanged([working])), .window(""), .output(.titleChanged("vim"))])
         #expect(hosted.events.all.isEmpty)
 
         watcher.peer.close()
@@ -193,9 +193,14 @@ struct SessionServerWatchersTests {
         await second.serving.value
     }
 
-    /// A watcher is told when a window comes where none was and when the one there
-    /// goes with none in its place; a window that replaces another is no news.
-    @Test func watcherIsToldWhenAWindowComesAndGoes() async throws {
+    private func windows(_ events: [SessionEvent]) -> [SessionEvent] {
+        events.filter { if case .window = $0 { true } else { false } }
+    }
+
+    /// A watcher is told whose window is there whenever one comes, also in another's
+    /// place, and when the one there goes with none in its place; a window that names
+    /// no Hangar is named after its connection.
+    @Test func watcherIsToldWhoseWindowComesAndGoes() async throws {
         let hosted = host()
 
         defer {
@@ -204,16 +209,40 @@ struct SessionServerWatchersTests {
 
         let watcher = await greet(hosted, hello: .watcher)
         let first = await greet(hosted)
-        let second = await greet(hosted)
+        let second = await greet(hosted, hello: .current.naming(hangar: "H"))
 
         await first.serving.value
 
         second.peer.send(.close)
         await second.serving.value
 
+        let heard = try await events(of: watcher, count: 6)
+
+        #expect(windows(heard) == [.window(""), .window("window-2"), .window("H"), .window("")])
+
+        watcher.peer.close()
+
+        await watcher.serving.value
+    }
+
+    /// A window ended from outside, as the session's end does when its process is
+    /// told to end (`SessionProcess+Ending`), leaves no window: the watcher is told so.
+    @Test func watcherIsToldNoWindowWhenTheConnectionIsEndedFromOutside() async throws {
+        let hosted = host()
+
+        defer {
+            hosted.session.close()
+        }
+
+        let watcher = await greet(hosted, hello: .watcher)
+        let window = await greet(hosted, hello: .current.naming(hangar: "H"))
+
+        await hosted.server.endConnection(.sessionTerminated)
+        await window.serving.value
+
         let heard = try await events(of: watcher, count: 5)
 
-        #expect(heard.filter { if case .window = $0 { true } else { false } } == [.window(false), .window(true), .window(false)])
+        #expect(windows(heard) == [.window(""), .window("H"), .window("")])
 
         watcher.peer.close()
 

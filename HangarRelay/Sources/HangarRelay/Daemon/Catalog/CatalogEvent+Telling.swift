@@ -28,7 +28,7 @@ public nonisolated extension CatalogEvent {
         _ catalog: Catalog,
         statuses: [String: [CatalogProgramStatus]] = [:],
         titles: [String: String] = [:],
-        windows: [String: Bool] = [:]
+        windows: [String: String] = [:]
     ) -> CatalogEvent {
         var event = CatalogEvent(event: snapshotWord, revision: catalog.revision)
 
@@ -83,7 +83,7 @@ public nonisolated extension CatalogEvent {
     static func status(
         _ statuses: [String: [CatalogProgramStatus]],
         titles: [String: String] = [:],
-        windows: [String: Bool] = [:]
+        windows: [String: String] = [:]
     ) -> CatalogEvent {
         var event = CatalogEvent(event: statusWord)
 

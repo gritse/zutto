@@ -15,17 +15,19 @@
 /// {"event":"workspace_added","index":0,"revision":13,"workspace":{"id":"0C1D…","number":3}}
 /// {"event":"session_closed","revision":14,"session":{"id":"8F3A…",…}}
 /// {"event":"status","statuses":{"8F3A…":[{"app":"claude","id":"","state":"done"}]},"titles":{"8F3A…":"vim"}}
-/// {"event":"status","statuses":{},"windows":{"8F3A…":false}}
+/// {"event":"status","statuses":{},"windows":{"8F3A…":""}}
 /// ```
 ///
 /// What programs report and what runs in a session are told without a revision,
 /// and mean this: in a `snapshot`, a session that `statuses` does not name reported
 /// nothing, and one `titles` does not name has no title; in a `status` event, a
 /// session they do not name is as it was, one with an empty list reported nothing
-/// any more, and one with an empty title has none any more; `windows` says whether
-/// a window shows a session now, as its holder tells, and a session it does not
-/// name is not known in a `snapshot` (a holder before this tells nothing of it) and
-/// as it was in a `status` event; in a `facts` event,
+/// any more, and one with an empty title has none any more; `windows` says which
+/// Hangar's window shows a session now (the window's `hello` names it, `WireHello.hangar`),
+/// empty for none, as its holder tells, none told until it has held a few seconds,
+/// and a session it does not name is not known in a `snapshot` or after a replay (a
+/// holder before this tells nothing of it) and as it was in a `status` event; in a
+/// `facts` event,
 /// what a session has replaces what it had, whole. After a `subscribe` that replays changes and
 /// sends no snapshot, the agent sends a `status` and a `facts` event that name
 /// every session.
@@ -63,9 +65,9 @@ public nonisolated struct CatalogEvent: Codable, Equatable, Sendable {
     /// gave each session's terminal, by the session's id; empty for none.
     public var titles: [String: String]?
 
-    /// In a `snapshot` and a `status` event: whether a window, of any Hangar, shows
-    /// each session now, by the session's id, as its holder tells.
-    public var windows: [String: Bool]?
+    /// In a `snapshot` and a `status` event: which Hangar's window shows each session
+    /// now, empty for none, by the session's id, as its holder tells.
+    public var windows: [String: String]?
 
     /// In a `facts` event: what runs in sessions now, by the session's id, each
     /// whole.

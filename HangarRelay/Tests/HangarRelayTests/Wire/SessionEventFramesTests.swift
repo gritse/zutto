@@ -56,8 +56,9 @@ struct SessionEventFramesTests {
         .output(.programStatusChanged([])),
         .output(.alternateScreenChanged(true)),
         .output(.alternateScreenChanged(false)),
-        .window(true),
-        .window(false),
+        .window("6B1F0C2D-0000-4000-8000-000000000001"),
+        .window("window-3"),
+        .window(""),
         .closed(WireClose(reason: WireClose.version, message: "another version")),
     ]
 

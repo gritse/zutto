@@ -39,11 +39,12 @@ nonisolated struct SessionMessage: Codable, Equatable, Sendable {
     var title: String?
     var programStatus: [WireProgramStatus]?
     var active: Bool?
+    var hangar: String?
 
     private enum CodingKeys: String, CodingKey {
         case type, hello, processes, reason, code, paint, title
         case programStatus = "program_status"
-        case active
+        case active, hangar
     }
 
     init(_ kind: Kind) {

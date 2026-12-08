@@ -19,9 +19,14 @@ final class SessionReports {
     /// The titles of the sessions' terminals, by the session's id.
     var titles: [String: String] = [:]
 
-    /// Whether a window shows each session, by the session's id: only for holders
-    /// that tell it.
-    var windows: [String: Bool] = [:]
+    /// Which Hangar's window shows each session, empty for none, by the session's
+    /// id: only for holders that tell it, and only while they are watched.
+    var windows: [String: String] = [:]
+
+    /// How long no window has to have shown a session before that is told, and the
+    /// waits for it, by the session's id.
+    var windowPause = Duration.seconds(5)
+    var windowLeaving: [String: Task<Void, Never>] = [:]
 
     /// What runs in sessions now, by the session's id.
     var facts: [String: CatalogFacts] = [:]
@@ -69,6 +74,12 @@ final class SessionReports {
     /// Stops every wait and look, and ends what a look started.
     func close() {
         statusTelling?.cancel()
+
+        for leaving in windowLeaving.values {
+            leaving.cancel()
+        }
+
+        windowLeaving = [:]
         factsWatcher.watch(false)
         lookups.cancelAll()
     }

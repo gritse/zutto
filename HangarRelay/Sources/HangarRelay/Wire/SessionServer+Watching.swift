@@ -6,9 +6,8 @@
 // Watchers: connections that said in their `hello` that they watch (`WireFeature.watch`).
 // A watcher is no window. It replaces nobody, counts for nothing in how long the
 // session lives, and gets no output, only what the program in the session reported
-// of itself, the title, whether a window is there, and the shell's end: first as
-// they are when it says `hello`, then each change, in order with what the window
-// gets. Hangar Agent watches the holders of its catalog so, whether a window is
+// of itself, the title, whose window is there, and the shell's end: first as they
+// are when it says `hello`, then each change, in order with what the window gets. Hangar Agent watches the holders of its catalog so, whether a window is
 // there or not.
 
 extension SessionServer {
@@ -18,7 +17,7 @@ extension SessionServer {
 
     /// Takes a connection that said it watches, and tells it what it watches as it is.
     func watch(on transport: any WireTransport, number: Int) {
-        log.notice("A watcher connected: it is told the program's status, the title and the shell's end")
+        log.notice("A watcher connected: it is told the program's status, the window, the title and the shell's end")
 
         watchers[number] = transport
 
@@ -87,12 +86,13 @@ extension SessionServer {
         }
     }
 
-    /// Tells every watcher whether a window is there now: when one came where none
-    /// was, and when the one there went with none in its place. A Hangar whose
-    /// window another one replaced learns so, through the agent, that nobody shows
-    /// the session any more.
+    /// Tells every watcher which Hangar's window is there now: when one came, also in
+    /// another's place, and when the one there went with none in its place. A Hangar
+    /// whose window another one replaced learns so, through the agent, when nobody
+    /// shows the session any more, and one whose connection was lost, whether another
+    /// Hangar took the session meanwhile.
     func tellWatchersOfTheWindow() {
-        let bytes = WireFrame.encoded(SessionEvent.window(connection != nil).frames)
+        let bytes = WireFrame.encoded(SessionEvent.window(connection?.hangar ?? "").frames)
 
         for watcher in watchers.values {
             watcher.send(bytes)
@@ -131,10 +131,10 @@ extension SessionServer {
     }
 
     /// What a watcher is told when it connects: the program's status, even none,
-    /// whether a window is there, the title, if there is one, and the shell's end,
-    /// if it came.
+    /// whose window is there, the title, if there is one, and the shell's end, if it
+    /// came.
     private var watchedNow: [SessionEvent] {
-        var events: [SessionEvent] = [.output(.programStatusChanged(programStatus)), .window(connection != nil)]
+        var events: [SessionEvent] = [.output(.programStatusChanged(programStatus)), .window(connection?.hangar ?? "")]
 
         if let title {
             events.append(.output(.titleChanged(title)))

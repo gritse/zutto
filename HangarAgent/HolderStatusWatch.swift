@@ -22,8 +22,10 @@ final class HolderStatusWatch {
         case status([CatalogProgramStatus])
 
         case title(String)
-        /// Whether a window shows the session now. An older holder never tells it.
-        case window(Bool)
+
+        /// Which Hangar's window shows the session now, empty for none. An older
+        /// holder never tells it.
+        case window(String)
 
         /// The shell ended: by itself, with an exit status, or not (`normally`
         /// false), killed by a signal or never started.
@@ -100,8 +102,8 @@ final class HolderStatusWatch {
                     case .output(.titleChanged(let title)):
                         heard(.title(title))
 
-                    case .window(let isThere):
-                        heard(.window(isThere))
+                    case .window(let hangar):
+                        heard(.window(hangar))
 
                     case .output(.shellExited(let code)):
                         heard(.shellEnded(normally: code != nil))

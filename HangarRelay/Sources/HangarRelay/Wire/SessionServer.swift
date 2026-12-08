@@ -54,6 +54,9 @@ actor SessionServer {
 
         /// Whether the window was told that the shell ended.
         var knowsTheShellEnded = false
+        /// Which Hangar the window belongs to, as watchers are told it: what its
+        /// `hello` said, or a name of the connection's when it said none.
+        var hangar = ""
     }
 
     let session: RelaySession

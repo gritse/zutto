@@ -54,4 +54,9 @@ nonisolated struct CatalogChanges: Equatable, Sendable {
     /// this event: a tab another Hangar had taken from this window is free again
     /// (`freeTakenTabs`).
     var unshown: [String] = []
+
+    /// The sessions of `machine` that another Hangar's window shows now, as their
+    /// holders told in this event: a tab that waits for its Mac leaves them to it
+    /// (`yieldTabsShownElsewhere`).
+    var shownElsewhere: [String] = []
 }

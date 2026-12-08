@@ -104,7 +104,7 @@ struct RemoteMacEditingTests {
         state.workspaces[id: workspace.id]?.tabs[id: tab]?.relay?.phase = .lost(.replaced)
         state.workspaces[id: mine.id]?.tabs[0].relay?.phase = .lost(.replaced)
 
-        let gone = CatalogEvent.status([:], windows: [CatalogSamples.sessionID: false])
+        let gone = CatalogEvent.status([:], windows: [CatalogSamples.sessionID: ""])
         let effects = workspacesReduce(state: &state, action: .catalog(.told(M.mac, gone)))
 
         #expect(effects.contains(.tabs(.attachSession(tab, socket: CatalogSamples.session.socket, on: M.work))))
@@ -121,7 +121,7 @@ struct RemoteMacEditingTests {
         state.selection = try #require(M.thisMacsWorkspace(state)).id
         state.workspaces[id: workspace.id]?.tabs[id: tab]?.relay?.phase = .lost(.replaced)
 
-        let snapshot = CatalogEvent.snapshot(CatalogSamples.catalog(revision: 3), windows: [CatalogSamples.sessionID: false])
+        let snapshot = CatalogEvent.snapshot(CatalogSamples.catalog(revision: 3), windows: [CatalogSamples.sessionID: ""])
         let freed = workspacesReduce(state: &state, action: .catalog(.told(M.mac, snapshot)))
 
         #expect(!freed.contains { if case .tabs(.attachSession) = $0 { true } else { false } })
@@ -142,7 +142,7 @@ struct RemoteMacEditingTests {
         state.selection = workspace.id
         state.workspaces[id: workspace.id]?.tabs[id: tab]?.relay?.phase = .lost(.replaced)
 
-        let shown = CatalogEvent.status([:], windows: [CatalogSamples.sessionID: true])
+        let shown = CatalogEvent.status([:], windows: [CatalogSamples.sessionID: "another Hangar"])
         let older = CatalogEvent.status([CatalogSamples.sessionID: []], titles: [CatalogSamples.sessionID: "vim"])
 
         for event in [shown, older, CatalogEvent.snapshot(CatalogSamples.catalog(revision: 3))] {
@@ -151,6 +151,75 @@ struct RemoteMacEditingTests {
             #expect(!effects.contains { if case .tabs(.attachSession) = $0 { true } else { false } })
             #expect(state.selectedWorkspace?.selectedTabTakenByAnotherHangar == tab)
         }
+    }
+
+    /// No window says nothing to a tab that is attached, attaching or waiting for its
+    /// Mac: only a taken tab is freed.
+    @Test(arguments: [TabRelayPhase.attached, .rejoining, .reconnecting(hasView: true)])
+    func noWindowChangesNothingForATabThatWasNotTaken(phase: TabRelayPhase) throws {
+        var state = M.both()
+        let workspace = try #require(M.macWorkspace(state))
+        let tab = try #require(workspace.selectedTab)
+
+        state.selection = workspace.id
+        state.workspaces[id: workspace.id]?.tabs[id: tab]?.relay?.phase = phase
+
+        let gone = CatalogEvent.status([:], windows: [CatalogSamples.sessionID: ""])
+        let effects = workspacesReduce(state: &state, action: .catalog(.told(M.mac, gone)))
+
+        #expect(effects.isEmpty)
+        #expect(M.macWorkspace(state)?.tabs[id: tab]?.relay?.phase == phase)
+    }
+
+    /// Two taken tabs on two Macs, with the same session id: each is freed by what its
+    /// own Mac's agent tells.
+    @Test func takenTabsOfTwoMacsAreEachFreedByTheirOwnAgent() throws {
+        var state = M.both()
+        let theirs = try #require(M.macWorkspace(state))
+        let mine = try #require(M.thisMacsWorkspace(state))
+        let gone = CatalogEvent.status([:], windows: [CatalogSamples.sessionID: ""])
+
+        state.workspaces[id: theirs.id]?.tabs[0].relay?.phase = .lost(.replaced)
+        state.workspaces[id: mine.id]?.tabs[0].relay?.phase = .lost(.replaced)
+
+        workspacesReduce(state: &state, action: .catalog(.told(M.mac, gone)))
+
+        #expect(M.macWorkspace(state)?.tabs[0].relay?.phase != .lost(.replaced))
+        #expect(M.thisMacsWorkspace(state)?.tabs[0].relay?.phase == .lost(.replaced))
+
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, gone)))
+
+        #expect(M.thisMacsWorkspace(state)?.tabs[0].relay?.phase != .lost(.replaced))
+    }
+
+    /// A tab waiting for its Mac does not take its session back from another Hangar
+    /// that shows it now (decision 4): it says so, with Take Back, and does not attach
+    /// when the Mac is reached. A window the agent names as this Hangar's is the tab's
+    /// own, whose connection the holder had not seen go: the tab attaches again.
+    @Test func tabWaitingForItsMacYieldsToAnotherHangarsWindow() throws {
+        var state = M.both()
+        let workspace = try #require(M.macWorkspace(state))
+        let tab = try #require(workspace.selectedTab)
+
+        state.selection = workspace.id
+        state.workspaces[id: workspace.id]?.tabs[id: tab]?.relay?.phase = .reconnecting(hasView: true)
+
+        let own = CatalogEvent.status([:], windows: [CatalogSamples.sessionID: state.catalog.hangar])
+
+        #expect(workspacesReduce(state: &state, action: .catalog(.told(M.mac, own))).isEmpty)
+        #expect(M.macWorkspace(state)?.tabs[id: tab]?.relay?.phase == .reconnecting(hasView: true))
+
+        var reached = state
+
+        #expect(reached.attachReconnectingTabs(on: M.mac).contains { if case .tabs(.rejoinSession) = $0 { true } else { false } })
+
+        let another = CatalogEvent.status([:], windows: [CatalogSamples.sessionID: "another Hangar"])
+        let effects = workspacesReduce(state: &state, action: .catalog(.told(M.mac, another)))
+
+        #expect(effects.contains(.tabs(.letGoOfSession(tab))))
+        #expect(state.selectedWorkspace?.selectedTabTakenByAnotherHangar == tab)
+
+        #expect(state.attachReconnectingTabs(on: M.mac).isEmpty)
     }
 
     /// Reconnect on the header tries the agent and the tabs again, and leaves a tab

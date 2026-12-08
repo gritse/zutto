@@ -16,8 +16,10 @@ public nonisolated enum SessionEvent: Equatable, Sendable {
     /// The session ends the connection, for this reason. The last thing it sends.
     case closed(WireClose)
 
-    /// Whether a window is there now: told to a watcher only, when it connects and
-    /// at each change (a window that replaces another is none). A session before
-    /// this tells nothing of it, and a reader that does not know it skips it.
-    case window(Bool)
+    /// Which Hangar's window is there now: its `hello`'s `hangar`, or a name the
+    /// session makes up for a window that said none (`window-<n>`), and empty for no
+    /// window. Told to a watcher only, when it connects and whenever a window comes,
+    /// goes or replaces another. A session before this tells nothing of it, and a
+    /// reader that does not know it skips it.
+    case window(String)
 }

@@ -8,4 +8,8 @@
 /// workspaces in the window's layout, as before.
 nonisolated struct CatalogState: Equatable, Sendable {
     var machines: [CatalogMachine: MachineCatalog] = [:]
+
+    /// What the windows of this run of the app say they are, which an agent then
+    /// says shows a session (`windows`).
+    var hangar = ThisHangar.id
 }

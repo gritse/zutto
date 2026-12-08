@@ -69,6 +69,30 @@ nonisolated extension WorkspacesState {
         return effects
     }
 
+    /// Leaves the sessions another Hangar's window shows now to it: a tab of them that
+    /// waits for its Mac does not attach again by itself, which would take the session
+    /// back (decision 4), but says that another Hangar shows it, with Take Back
+    /// (`lost(.replaced)`). Only a tab that waits: one that is not attached attaches
+    /// when it is shown, as always.
+    mutating func yieldTabsShownElsewhere(_ sessions: [String], on machine: CatalogMachine?) -> [WorkspacesEffect] {
+        guard let machine, !sessions.isEmpty else {
+            return []
+        }
+
+        var effects: [WorkspacesEffect] = []
+
+        for (workspace, tab) in macTabs(on: machine) {
+            guard let relay = workspaces[workspace].tabs[tab].relay, relay.phase.isReconnecting, let session = relay.session?.name, sessions.contains(session) else {
+                continue
+            }
+
+            workspaces[workspace].tabs[tab].relay?.phase = .lost(.replaced)
+            effects.append(.tabs(.letGoOfSession(workspaces[workspace].tabs[tab].id)))
+        }
+
+        return effects
+    }
+
     /// The machine of the catalog a tab is in, when the tab waits for its Mac.
     func reconnectingMac(of tab: WorkspaceTab.ID) -> CatalogMachine? {
         guard let workspace = workspaces[id: tab.workspace], workspace.tabs[id: tab]?.relay?.phase.isReconnecting == true else {

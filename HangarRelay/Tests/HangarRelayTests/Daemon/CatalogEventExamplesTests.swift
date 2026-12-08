@@ -86,7 +86,8 @@ struct CatalogEventExamplesTests {
             #"{"event":"status","statuses":{"\#(id)":[]},"titles":{"\#(id)":"vim"}}"#,
             .status([id: []], titles: [id: "vim"])
         ),
-        (#"{"event":"status","statuses":{},"windows":{"\#(id)":false}}"#, .status([:], windows: [id: false])),
+        (#"{"event":"status","statuses":{},"windows":{"\#(id)":""}}"#, .status([:], windows: [id: ""])),
+        (#"{"event":"status","statuses":{},"windows":{"\#(id)":"H"}}"#, .status([:], windows: [id: "H"])),
     ]
 
     @Test(arguments: events.indices)

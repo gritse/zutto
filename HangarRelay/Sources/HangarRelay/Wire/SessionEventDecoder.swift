@@ -131,7 +131,7 @@ public nonisolated struct SessionEventDecoder {
             return .output(.programStatusChanged(records.compactMap(\.record)))
 
         case .alternateScreen: return try .output(.alternateScreenChanged(Self.body(message.active, of: kind)))
-        case .window: return try .window(Self.body(message.active, of: kind))
+        case .window: return try .window(Self.body(message.hangar, of: kind))
         }
     }
 

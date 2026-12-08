@@ -108,12 +108,21 @@ struct WireExamplesTests {
         #expect(SessionEvent.output(output).frames == [controlFrame(json)])
     }
 
-    /// Told to a watcher only: whether a window is there now.
-    @Test func windowMessageIsReadAndWrittenAsDocumented() throws {
-        let json = #"{"active":false,"type":"window"}"#
+    /// Told to a watcher only: which Hangar's window is there now, empty for none.
+    @Test(arguments: ["", "6B1F0C2D-0000-4000-8000-000000000001"])
+    func windowMessageIsReadAndWrittenAsDocumented(hangar: String) throws {
+        let json = #"{"hangar":"\#(hangar)","type":"window"}"#
 
-        #expect(try [controlFrame(Self.hello), controlFrame(json)].events() == [.hello(.sample), .window(false)])
-        #expect(SessionEvent.window(false).frames == [controlFrame(json)])
+        #expect(try [controlFrame(Self.hello), controlFrame(json)].events() == [.hello(.sample), .window(hangar)])
+        #expect(SessionEvent.window(hangar).frames == [controlFrame(json)])
+    }
+
+    /// A window names its Hangar in its `hello`; one that does not is read as before.
+    @Test func windowsHelloNamesItsHangar() throws {
+        let hello = WireHello.current.naming(hangar: "H")
+
+        #expect(try WireJSON.decode(WireHello.self, from: WireJSON.encode(hello)) == hello)
+        #expect(String(decoding: WireJSON.encode(WireHello.current), as: UTF8.self).contains("hangar") == false)
     }
 
     @Test func helloOfTheSessionIsTheSameMessageAsTheWindows() {

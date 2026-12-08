@@ -32,10 +32,16 @@ public nonisolated struct WireHello: Codable, Equatable, Sendable {
     /// equal to no emulator.
     public var emulator: String
 
+    /// Which Hangar a window belongs to: the same for every window of one app while it
+    /// runs, and another for the next run. A session says it to its watchers, so that
+    /// a Hangar can tell its own window from another's (`SessionEvent.window`). Absent
+    /// from a session's and a watcher's `hello`, and from an older window's.
+    public var hangar: String?
+
     private enum CodingKeys: String, CodingKey {
         case version
         case minVersion = "min_version"
-        case features, emulator
+        case features, emulator, hangar
     }
 
     init(version: Int, minVersion: Int, features: [String], emulator: String) {
@@ -53,6 +59,16 @@ public nonisolated struct WireHello: Codable, Equatable, Sendable {
         minVersion = try container.decode(Int.self, forKey: .minVersion)
         features = try container.decodeIfPresent([String].self, forKey: .features) ?? []
         emulator = try container.decodeIfPresent(String.self, forKey: .emulator) ?? ""
+        hangar = try container.decodeIfPresent(String.self, forKey: .hangar)
+    }
+
+    /// The same, said by a window of this Hangar.
+    public func naming(hangar: String) -> WireHello {
+        var hello = self
+
+        hello.hangar = hangar
+
+        return hello
     }
 
     /// What this build says of itself as a window.
