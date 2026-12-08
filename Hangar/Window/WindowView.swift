@@ -38,6 +38,7 @@ struct WindowView: View {
                     WorkspaceView(
                         workspace: workspace,
                         note: store.selectedWorkspaceNote,
+                        ended: store.selectedEndedTab,
                         terminal: store.selectedTerminal,
                         config: store.config,
                         tabStrip: store.tabStrip,

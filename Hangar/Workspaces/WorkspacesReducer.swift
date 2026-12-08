@@ -258,8 +258,14 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return changes.retried && action.machine == .thisMac ? effects + [.daemon(.prepare)] : effects
 
     case .config(let action):
+        let resumedClaude = state.config.restoresClaudeSessions
         let result = configReduce(config: &state.config, isDark: &state.isDark, action: action)
-        let effects = result.effects.map(WorkspacesEffect.config)
+        var effects = result.effects.map(WorkspacesEffect.config)
+
+        // This Mac's agent has the setting for what it starts again by itself.
+        if state.config.restoresClaudeSessions != resumedClaude, state.catalog.machines[.thisMac]?.phase == .ready {
+            effects.append(.catalog(.send(.thisMac, MachineCatalog.settings(of: state.config))))
+        }
 
         // The layout is saved for as long as the settings say so.
         state.layoutPhase = layoutPhase(state.layoutPhase, keepingLayout: state.config.savesWindowState)
@@ -334,6 +340,11 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         // A tab that waits for its Mac is tried again with its Mac.
         if case .tab(let tab, .reconnect) = action, let machine = state.reconnectingMac(of: tab) {
             return follow(catalogReduce(catalog: &state.catalog, action: .retry(machine)), in: &state)
+        }
+
+        // A catalog's session is started again by its agent.
+        if case .tab(let tab, .startAgain) = action {
+            return state.restartCatalogTab(tab)
         }
 
         var closeRequest: TabsCloseRequest?
@@ -965,6 +976,7 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
 
     // Only this Mac's: a window always shows this Mac's group.
     if changes.turnedReady == .thisMac {
+        effects += [.catalog(.send(.thisMac, MachineCatalog.settings(of: state.config)))]
         effects += state.askForFirstCatalogWorkspace(on: .thisMac)
     }
 

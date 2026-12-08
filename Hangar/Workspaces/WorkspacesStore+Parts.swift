@@ -50,6 +50,11 @@ extension WorkspacesStore {
         observed(\.selectedWorkspaceNote, as: \.selectedWorkspaceNote)
     }
 
+    /// The selected tab, when it is a catalog's whose session ended.
+    var selectedEndedTab: EndedTab? {
+        observed(\.selectedEndedTab, as: \.selectedEndedTab)
+    }
+
     /// What the window says about this Mac's agent in place of a terminal, if anything.
     var catalogNote: CatalogNote? {
         observed(\.catalogNote, as: \.catalogNote)

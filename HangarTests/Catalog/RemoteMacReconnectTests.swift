@@ -91,8 +91,9 @@ struct RemoteMacReconnectTests {
         #expect(Self.phase(of: tab, in: state) == .attached)
     }
 
-    /// The Mac restarted: the session ended, and the tab waits to be shown, which
-    /// starts it again, as any tab whose session ended.
+    /// The Mac restarted: the session ended, and the tab waits for the Mac's agent
+    /// to start it again, which it does by itself at its start, or for the person:
+    /// the window starts nothing.
     @Test func aTabWhoseSessionEndedMeanwhileIsNotAttachedAgain() throws {
         var (state, tab) = try Self.attached()
         var ended = CatalogSamples.catalog(revision: 4)
@@ -109,8 +110,8 @@ struct RemoteMacReconnectTests {
 
         #expect(back.contains(.tabs(.letGoOfSession(tab))))
         #expect(!back.contains { if case .tabs(.attachSession(tab, _, _)) = $0 { true } else { false } })
-        #expect(Self.phase(of: tab, in: state) == .rejoining)
-        #expect(back.contains { if case .catalog(.send(M.mac, let request)) = $0 { request.ask == CatalogRequest.restartWord } else { false } })
+        #expect(Self.phase(of: tab, in: state) == .unattached)
+        #expect(!back.contains { if case .catalog(.send(M.mac, let request)) = $0 { request.ask == CatalogRequest.restartWord } else { false } })
     }
 
     @Test func aTabWaitingStaysWaitingWhenItsOldConnectionEndsToo() throws {

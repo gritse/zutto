@@ -37,6 +37,10 @@ nonisolated enum TabAction: Equatable, Sendable {
     /// is started anew. Nothing happens for any other tab.
     case reconnect
 
+    /// The person asked to start a catalog's tab's session again, which its agent
+    /// says ended (`EndedTab`). Nothing happens for any other tab.
+    case startAgain
+
     /// The person asked to leave the tab without a terminal view, while its shell runs
     /// on. Only a tab on the relay that has a view can. The tab changes when its
     /// terminal reports that the view is gone, not now.

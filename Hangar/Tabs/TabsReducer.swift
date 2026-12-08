@@ -184,6 +184,10 @@ private nonisolated func apply(
     case .reconnect:
         return reconnect(tab: id, in: &workspace, host: host)
 
+    // The catalog's, which the window asks its agent for.
+    case .startAgain:
+        return []
+
     case .select:
         workspace.selectedTab = id
 

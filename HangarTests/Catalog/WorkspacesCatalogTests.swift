@@ -103,7 +103,8 @@ struct WorkspacesCatalogTests {
         let effects = workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .done(id: 1, revision: 1))))
         let ids = MachineCatalog(mirror: empty).firstIDs
 
-        #expect(effects.prefix(2) == [
+        #expect(effects.prefix(3) == [
+            .catalog(.send(.thisMac, MachineCatalog.settings(of: state.config))),
             .catalog(.send(.thisMac, .create(id: 2, CatalogWorkspace(id: ids?.workspace ?? "", number: 1)))),
             .catalog(.send(.thisMac, .create(id: 3, session: ids?.session ?? "", in: ids?.workspace ?? ""))),
         ])

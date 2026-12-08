@@ -195,9 +195,9 @@ struct WorkspacesAgentReportsTests {
         #expect(state.workspaces[0].tabs[0].attention == .needsInput)
     }
 
-    /// With the setting that brings Claude Code sessions back turned off, a restart
-    /// asks the agent to resume nothing.
-    @Test func restartSaysResumeNothingWithTheSettingOff() {
+    /// With the setting that brings Claude Code sessions back turned off, this Mac's
+    /// agent is told so, and a restart carries no `resume` of its own.
+    @Test func theSettingOffIsToldToTheAgentAndNotOnRestarts() {
         var catalog = CatalogSamples.catalog(revision: 3)
 
         catalog.sessions[0].state = .ended
@@ -208,8 +208,12 @@ struct WorkspacesAgentReportsTests {
 
         workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .snapshot(catalog))))
 
-        let effects = workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .done(id: 1, revision: 3))))
+        let ready = workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .done(id: 1, revision: 3))))
 
-        #expect(CatalogWindowSamples.sent(effects).first { $0.ask == CatalogRequest.restartWord }?.resume == false)
+        #expect(CatalogWindowSamples.sent(ready).first { $0.ask == CatalogRequest.settingsWord }?.settings == CatalogSettings(resumeClaude: false))
+
+        let effects = workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 1), .startAgain), in: 1))
+
+        #expect(CatalogWindowSamples.sent(effects).first { $0.ask == CatalogRequest.restartWord }?.resume == nil)
     }
 }

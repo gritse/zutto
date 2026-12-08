@@ -15,6 +15,10 @@ struct WorkspaceView: View {
     /// has none to show: its tab is connecting, or its machine is not in the list.
     var note: WorkspaceNote?
 
+    /// The selected tab, when it is a catalog's whose session ended: why, with a
+    /// button that starts it again, in place of its terminal.
+    var ended: EndedTab?
+
     /// The terminal of the selected tab, while its session is running.
     let terminal: (any TabTerminal)?
 
@@ -75,6 +79,10 @@ struct WorkspaceView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if workspace.isSelectedTabDetached {
                 DetachedTabView(config: config)
+            } else if let ended {
+                EndedTabView(ended: ended, config: config) {
+                    send(.tab(ended.tab, .startAgain))
+                }
             } else if let taken = workspace.selectedTabTakenByAnotherHangar {
                 TakenTabView(config: config) {
                     send(.tab(taken, .reconnect))
