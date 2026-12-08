@@ -17,35 +17,46 @@ import Foundation
 /// While nobody listens on the socket and somebody holds the catalog's lock, the agent
 /// is handing the catalog over, or starting: it tries again for a while, without
 /// reading anything, so that the client's `hello` waits in the pipe and reaches the
-/// agent at once, within the agent's time for it.
+/// agent at once (`AgentBridge+Reaching`).
 ///
 /// | Status | Meaning |
 /// |---|---|
-/// | 0 | The client's input ended, and the agent then ended the connection |
+/// | 0 | The client's input ended, and the agent then ended the connection, or did not within a while |
 /// | 64 `EX_USAGE` | Started by hand with a terminal on its streams |
-/// | 69 `EX_UNAVAILABLE` | No agent: nobody listens and nobody holds the lock |
-/// | 71 `EX_OSERR` | Something is there that cannot be connected to |
+/// | 69 `EX_UNAVAILABLE` | No agent: nobody listens, and nobody held the lock for a second, also a daemon that runs but could not open its catalog |
+/// | 71 `EX_OSERR` | Something is there that cannot be connected to, or the program's descriptors could not be set up |
 /// | 75 `EX_TEMPFAIL` | The lock is held and nobody listened all the while |
-/// | 76 `EX_PROTOCOL` | The agent ended the connection first, as after `retiring`: connect again |
+/// | 76 `EX_PROTOCOL` | The agent ended the connection first, for whatever reason: `retiring`, its end, a `hello` too late or refused, a reader too slow. The client reads the last line before the end, and connects again a limited number of times |
 /// | 77 `EX_NOPERM` | What listens there is another user's |
 public nonisolated enum AgentBridge {
     /// How long it tries, and how often.
     public struct Times: Sendable {
         /// How long it tries while the lock is held: a hand-over's own limits, the
         /// answers under way and the holders being ended, are 10 seconds each.
-        public var handover: Duration = .seconds(30)
+        public var handover: Duration
 
-        /// How long it tries while nobody holds the lock either: the moment between
-        /// an agent that lets it go and one that takes it.
-        public var grace: Duration = .seconds(1)
+        /// How long it tries once nobody holds the lock either, from when it was
+        /// last seen held: the moment between an agent that lets it go and one that
+        /// takes it.
+        public var grace: Duration
 
         /// The pause between two tries.
-        public var pause: Duration = .milliseconds(100)
+        public var pause: Duration
 
-        public init(handover: Duration = .seconds(30), grace: Duration = .seconds(1), pause: Duration = .milliseconds(100)) {
+        /// How long the agent has to end the connection after the client's input
+        /// ended.
+        public var afterInput: Duration
+
+        public init(
+            handover: Duration = .seconds(30),
+            grace: Duration = .seconds(1),
+            pause: Duration = .milliseconds(100),
+            afterInput: Duration = .seconds(30)
+        ) {
             self.handover = handover
             self.grace = grace
             self.pause = pause
+            self.afterInput = afterInput
         }
     }
 
@@ -71,7 +82,7 @@ public nonisolated enum AgentBridge {
         // The lines a person types are read off a terminal no better than frames,
         // and the terminal would keep the flag that has it not wait.
         guard isatty(STDIN_FILENO) == 0, isatty(STDOUT_FILENO) == 0 else {
-            SessionProcess.say("usage: \(name) connect, with its input and output on pipes, as through ssh\n")
+            SessionProcess.say(usage(of: name))
 
             return SessionExitStatus.usage
         }
@@ -88,72 +99,30 @@ public nonisolated enum AgentBridge {
             return status
         }
 
-        // Asked before anything is passed on: nothing is said to a stranger.
-        guard let peer = SessionSocket.peer(of: descriptor), peer.uid == getuid() else {
+        let streams: StandardStreams
+
+        do {
+            streams = try StandardStreams.take()
+        } catch {
             close(descriptor)
-            SessionProcess.say("\(name): what listens on \(socket) is not this user's agent, and is not connected to\n")
+            SessionProcess.say("\(name): \(error.message)\n")
 
-            return SessionExitStatus.notOurs
+            return SessionExitStatus.systemFailure
         }
 
-        return await pass(descriptor, name: name, log: log)
+        let input = SessionProcess.endedIfADevice(streams.input)
+
+        return await pass(descriptor, input: input, output: streams.output, name: name, times: times, log: log)
     }
 
-    /// The agent's connection, or why there is none.
-    enum Reached {
-        case connected(Int32)
-        case failed(Int32, String)
-    }
+    /// How the program is started through the link, for a person who started it
+    /// with a terminal on its streams.
+    public static func usage(of name: String) -> String {
+        """
+        usage: \(name) connect
+               \(name) attach <absolute path of a session's socket>
+        with the input and output on pipes, as through ssh
 
-    /// Connects, trying again while the lock is held, or for a grace while not.
-    static func reach(_ socket: String, lock: String, times: Times) async -> Reached {
-        let clock = ContinuousClock()
-        let start = clock.now
-
-        while true {
-            do throws(SessionSocketError) {
-                return .connected(try SessionSocket.connect(to: socket))
-            } catch .noSession {
-                // Nobody listens: asked about below.
-            } catch .noAnswer {
-                // Listening and not taking connections now: tried again.
-            } catch {
-                return .failed(SessionExitStatus.systemFailure, error.message)
-            }
-
-            let waited = clock.now - start
-            let held = isHeld(lock)
-
-            guard waited < (held ? times.handover : times.grace) else {
-                return held
-                    ? .failed(SessionExitStatus.noAnswer, "Hangar Agent keeps the catalog and does not answer on \(socket): try again")
-                    : .failed(noAgent, "Hangar Agent is not running: nobody listens on \(socket)")
-            }
-
-            try? await Task.sleep(for: times.pause)
-        }
-    }
-
-    /// Whether an agent holds the catalog's lock. Asked with a shared lock taken and
-    /// let go at once, which an agent that takes the lock in that moment takes for
-    /// held, and tries again a moment later, as it does in a hand-over.
-    static func isHeld(_ lock: String) -> Bool {
-        let file = open(lock, O_RDONLY | O_CLOEXEC)
-
-        guard file >= 0 else {
-            return false
-        }
-
-        defer {
-            close(file)
-        }
-
-        guard flock(file, LOCK_SH | LOCK_NB) == 0 else {
-            return errno == EWOULDBLOCK
-        }
-
-        flock(file, LOCK_UN)
-
-        return false
+        """
     }
 }

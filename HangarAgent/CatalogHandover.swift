@@ -51,6 +51,11 @@ nonisolated enum CatalogHandover {
         var rounds = 5
         var roundPause = Duration.milliseconds(500)
 
+        /// How long after the lock was found held it is tried once more before
+        /// anyone is asked: `hangar-session connect` holds it shared for a moment to
+        /// see whether an agent keeps it.
+        var lockAgain = Duration.milliseconds(10)
+
         static let usual = Times()
     }
 

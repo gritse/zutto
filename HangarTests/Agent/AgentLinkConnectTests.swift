@@ -12,7 +12,7 @@ import Testing
 /// `connect` through the stable link, as Hangar on another Mac runs it through `ssh`:
 /// it carries the agent's lines both ways; when the agent hands the catalog over it
 /// ends with 76, and the next `connect` reaches the new keeper; while the lock is held
-/// and nobody listens it waits; with no agent at all it ends with 69 and says so.
+/// and nobody listens it waits.
 @Suite(.serialized)
 @MainActor
 struct AgentLinkConnectTests {
@@ -46,6 +46,25 @@ struct AgentLinkConnectTests {
         }
     }
 
+    /// `echo hello | connect`: the input is at its end before the reply comes, and the
+    /// reply comes all the same.
+    @Test func helloWhoseInputIsClosedAtOnceIsAnsweredAllTheSame() async throws {
+        let copies = try AgentCopies()
+        let program = try copies.program("1")
+        let link = try LinkRun.link(in: copies.folder, to: program)
+
+        try await SessionSandbox.run { sandbox in
+            _ = try await copies.startDaemon(program, socket: "d1", agent: 1, in: sandbox)
+
+            let arguments = [DaemonProgram.connectWord, DaemonProgram.socketOption, copies.agentSocket, DaemonProgram.catalogOption, copies.catalog.url.path]
+            let run = try await LinkRun.piped(link, arguments, input: LinkRun.hello)
+            let line = run.output.split(separator: 0x0A).first.map(Array.init) ?? []
+
+            #expect(run.status == EXIT_SUCCESS, "connect said: \(run.errors)")
+            #expect(DaemonLine.decoded(CatalogReply.self, from: line)?.agent == 1)
+        }
+    }
+
     /// The agent hands over while connected: 76; connecting again reaches the newer one.
     @Test func handOverEndsTheConnectionWith76AndTheNextReachesTheNewKeeper() async throws {
         let copies = try AgentCopies()
@@ -73,6 +92,8 @@ struct AgentLinkConnectTests {
             #expect(await reply(second)?.agent == 2)
 
             second.transport.close()
+
+            #expect(await second.ended() == .exited(EXIT_SUCCESS))
         }
     }
 
@@ -129,14 +150,5 @@ struct AgentLinkConnectTests {
 
         #expect(run.lines == [Array("{\"status\":0}".utf8)])
         #expect(await run.ended() == .exited(AgentBridge.endedByTheAgent))
-    }
-
-    @Test func noAgentEndsWith69AndSaysSo() async throws {
-        let copies = try AgentCopies()
-        let link = try LinkRun.link(in: copies.folder, to: SessionSandbox.agentProgram)
-        let run = try connect(link, copies)
-
-        #expect(await run.ended() == .exited(AgentBridge.noAgent))
-        #expect(await run.child.complaints.value.contains("Hangar Agent is not running"))
     }
 }

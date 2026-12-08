@@ -70,4 +70,35 @@ final class LinkRun {
     func ended() async -> SessionChildEnd {
         await child.ended.value
     }
+
+    /// Runs the program through a link with its input on a pipe that has these bytes
+    /// and is closed, as `echo … | hangar-session connect` has it, to its end.
+    static func piped(_ link: String, _ arguments: [String], input bytes: [UInt8]) async throws -> (status: Int32, output: [UInt8], errors: String) {
+        let program = Process()
+        let (pipe, output, errors) = (Pipe(), Pipe(), Pipe())
+        let (exits, exited) = AsyncStream.makeStream(of: Void.self)
+
+        try pipe.fileHandleForWriting.write(contentsOf: Data(bytes))
+        try pipe.fileHandleForWriting.close()
+
+        program.executableURL = URL(fileURLWithPath: link)
+        program.arguments = arguments
+        program.environment = ToolRun.usualEnvironment
+        program.standardInput = pipe
+        program.standardOutput = output
+        program.standardError = errors
+
+        program.terminationHandler = { _ in
+            exited.finish()
+        }
+
+        try program.run()
+
+        for await _ in exits {}
+
+        let printed = try output.fileHandleForReading.readToEnd() ?? Data()
+        let said = try errors.fileHandleForReading.readToEnd() ?? Data()
+
+        return (program.terminationStatus, Array(printed), String(decoding: said, as: UTF8.self))
+    }
 }

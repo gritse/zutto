@@ -32,10 +32,8 @@ extension SessionDaemon {
         }
 
         for _ in 0..<times.rounds {
-            let opening = open()
-
-            guard case .held = opening else {
-                return opening
+            if let taken = await retake(open, tries: 2, pause: times.lockAgain) {
+                return taken
             }
 
             switch await CatalogHandover.ask(socket: socket, order: order, times: times, log: log) {
@@ -43,11 +41,16 @@ extension SessionDaemon {
                 return .held
 
             case .handedOver, .retireUnanswered:
-                if let taken = await retake(open, times: times) {
+                if let taken = await retake(open, tries: times.retakes, pause: times.retakePause) {
                     return taken
                 }
 
             case .askAgain, .noAnswer:
+                // Whoever held the lock may have let it go meanwhile: tried at once.
+                if let taken = await retake(open, tries: 1, pause: .zero) {
+                    return taken
+                }
+
                 try? await Task.sleep(for: times.roundPause)
             }
         }
@@ -57,17 +60,19 @@ extension SessionDaemon {
         return .notTakenOver
     }
 
-    /// Tries the lock for a moment after a hand-over: what came of opening the
+    /// Tries the lock a number of times, a pause apart: what came of opening the
     /// catalog, or `nil` when it is still held.
-    private static func retake(_ open: () -> DaemonCatalog.Opening, times: CatalogHandover.Times) async -> DaemonCatalog.Opening? {
-        for _ in 0..<times.retakes {
+    private static func retake(_ open: () -> DaemonCatalog.Opening, tries: Int, pause: Duration) async -> DaemonCatalog.Opening? {
+        for attempt in 0..<tries {
+            if attempt > 0 {
+                try? await Task.sleep(for: pause)
+            }
+
             let opening = open()
 
             guard case .held = opening else {
                 return opening
             }
-
-            try? await Task.sleep(for: times.retakePause)
         }
 
         return nil

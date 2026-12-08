@@ -54,6 +54,29 @@ struct StableLinkTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: (link as NSString).deletingLastPathComponent) == [DaemonProgram.linkName])
     }
 
+    /// A link being made that one cut short left behind is removed when the link is
+    /// next made; one made a moment ago is left to its maker.
+    @Test func linksLeftBehindAreSweptAway() throws {
+        let folder = try TemporaryFolder()
+        let program = try Self.copy(in: folder, named: "1")
+        let link = folder.url.appending(path: "bin/hangar-session").path
+        let bin = folder.url.appending(path: "bin").path
+        let old = bin + "/" + StableLink.madePrefix + "old"
+        let young = bin + "/" + StableLink.madePrefix + "young"
+
+        try FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
+        #expect(symlink(program, old) == 0)
+        #expect(symlink(program, young) == 0)
+
+        var times = [timeval(tv_sec: 1000, tv_usec: 0), timeval(tv_sec: 1000, tv_usec: 0)]
+
+        #expect(lutimes(old, &times) == 0)
+
+        try StableLink.point(link, at: program)
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: bin).sorted() == [StableLink.madePrefix + "young", DaemonProgram.linkName].sorted())
+    }
+
     @Test func noLinkLeadsNowhere() throws {
         let folder = try TemporaryFolder()
 
@@ -71,7 +94,7 @@ struct StableLinkTests {
 
         #expect(StableLink.bundle(ofProgram: link)?.hasSuffix("/Agents/1/Hangar Agent.app") == true)
         #expect(StableLink.build(ofProgram: link) == .debug)
-        #expect(StableLink.build(ofProgram: notAProgram) == .release)
-        #expect(StableLink.build(ofProgram: nil) == .release)
+        #expect(StableLink.build(ofProgram: notAProgram) == nil)
+        #expect(StableLink.build(ofProgram: nil) == nil)
     }
 }

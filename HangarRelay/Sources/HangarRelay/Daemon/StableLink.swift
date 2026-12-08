@@ -71,8 +71,10 @@ public nonisolated enum StableLink {
             throw .folder(errno)
         }
 
+        sweep(folder)
+
         // A dot first, as a copy being made has: nothing takes it for the link.
-        let made = folder + "/." + DaemonProgram.linkName + "-" + UUID().uuidString
+        let made = folder + "/" + madePrefix + UUID().uuidString
 
         guard symlink(target, made) == 0 else {
             throw .making(errno)
@@ -87,62 +89,31 @@ public nonisolated enum StableLink {
         }
     }
 
+    /// How a link being made begins.
+    static let madePrefix = "." + DaemonProgram.linkName + "-"
+
+    /// How long a link being made may be there before it counts as left behind by
+    /// one that was cut short.
+    static let madeLimit: TimeInterval = 60
+
+    /// Removes the links being made that were left behind.
+    static func sweep(_ folder: String) {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+
+        for name in names where name.hasPrefix(madePrefix) {
+            let path = folder + "/" + name
+            var status = stat()
+
+            guard lstat(path, &status) == 0, Date().timeIntervalSince1970 - TimeInterval(status.st_mtimespec.tv_sec) > madeLimit else {
+                continue
+            }
+
+            unlink(path)
+        }
+    }
+
     /// Where the link points, as it says, or `nil` when there is no link.
     public static func target(of link: String) -> String? {
         try? FileManager.default.destinationOfSymbolicLink(atPath: link)
-    }
-
-    /// The bundle of Hangar Agent whose program is at a path, the path being the
-    /// link or the program itself: `nil` when the path, with every link in it
-    /// followed, is not the program of a bundle.
-    public static func bundle(ofProgram path: String) -> String? {
-        guard let real = realpath(path, nil) else {
-            return nil
-        }
-
-        defer {
-            free(real)
-        }
-
-        let program = String(cString: real)
-        let ending = "/" + DaemonProgram.executableInBundle
-
-        guard program.hasSuffix(ending) else {
-            return nil
-        }
-
-        return String(program.dropLast(ending.count))
-    }
-}
-
-public nonisolated extension StableLink {
-    /// This program's path as the system started it: the link's, when it was
-    /// started through it. `nil` when the system does not say.
-    static var thisProgram: String? {
-        var size: UInt32 = 0
-
-        _ = _NSGetExecutablePath(nil, &size)
-
-        var path = [CChar](repeating: 0, count: Int(size) + 1)
-
-        guard _NSGetExecutablePath(&path, &size) == 0 else {
-            return nil
-        }
-
-        return String(cString: path)
-    }
-
-    /// Hangar's build that the copy of the agent whose program is at a path belongs
-    /// to, its links followed, by the bundle's identifier; a release build when the
-    /// path leads to no bundle, as for a program without an identifier.
-    static func build(ofProgram path: String?) -> SessionBuild {
-        let bundle = path.flatMap(Self.bundle(ofProgram:))
-
-        return SessionBuild(bundleIdentifier: bundle.flatMap { Bundle(path: $0)?.bundleIdentifier })
-    }
-
-    /// Hangar's build of this program, which may have been started through the link.
-    static var buildOfThisProgram: SessionBuild {
-        build(ofProgram: thisProgram)
     }
 }

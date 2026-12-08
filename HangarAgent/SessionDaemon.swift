@@ -101,32 +101,15 @@ enum SessionDaemon {
         var refusesStarts = false
 
         if let place {
-            // `open` names the catalog in it.
-            let hello = CatalogReply.hello(build: build, pid: getpid(), executable: program.executable, order: order, catalog: "")
-
-            let socket = AgentSocket.path(besideDaemon: path)
-            let holders = Holders(program: program, folder: SessionSocket.folder(of: socket), log: log)
-
-            switch await openTakingOver(place, socket: socket, hello: hello, holding: holders, order: order, log: log) {
+            switch await startCatalog(place, besideDaemon: path, program: program, build: build, order: order, link: link, log: log) {
             case .served(let served):
-                served.reconcile(with: holders)
                 catalog = served
 
-                if let link {
-                    point(link, at: program.executable, log: log)
-                }
-
-            case .held:
-                return Status.catalogKept
-
-            case .notTakenOver:
-                // Not 0: the system starts it again a little later, to try again.
-                return Status.notTakenOver
-
-            case .unavailable:
-                // A holder it started would be none of the catalog's, which a
-                // later daemon that can read it would end.
+            case .refusesStarts:
                 refusesStarts = true
+
+            case .exits(let status):
+                return status
             }
         }
 
@@ -167,16 +150,5 @@ enum SessionDaemon {
         log.notice("The daemon listens on \(path): process \(getpid()), build \(build?.text ?? "unknown"), sessions from \(program.executable)")
 
         return await serve(listener: listener, signals: signals, hello: hello, log: log, work: work, catalog: catalog)
-    }
-
-    /// Points the stable link at its program: whoever keeps the catalog is reached
-    /// through it. One that cannot be pointed is said in the log, and serves all
-    /// the same.
-    private static func point(_ link: String, at program: String, log: SessionLog) {
-        do throws(StableLink.Failure) {
-            try StableLink.point(link, at: program)
-        } catch {
-            log.error("The link \(link) could not be pointed at \(program): \(error.message)")
-        }
     }
 }

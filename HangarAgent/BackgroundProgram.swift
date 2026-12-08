@@ -44,6 +44,12 @@ enum BackgroundProgram {
             return await connect(socket: socket, catalog: catalog)
 
         case .attach(let socket):
+            guard isatty(STDIN_FILENO) == 0, isatty(STDOUT_FILENO) == 0 else {
+                SessionProcess.say(AgentBridge.usage(of: DaemonProgram.linkName))
+
+                return SessionExitStatus.usage
+            }
+
             // The session's own `connect`, by the name of the link.
             return await SessionProcess.run(arguments: [DaemonProgram.attachWord, "connect", socket], program: nil, log: .ofTheSession)
 
@@ -59,11 +65,19 @@ enum BackgroundProgram {
     /// finds by its own path, with the link it may have been started through
     /// followed (`Bundle.main` is the link's folder then).
     private static func connect(socket: String?, catalog: String?) async -> Int32 {
-        let build = StableLink.buildOfThisProgram
-        let path = socket ?? AgentSocket.path(of: build)
-        let place = catalog.map(CatalogPlace.init(folder:)) ?? CatalogPlace(of: build)
+        if let socket, let catalog {
+            return await AgentBridge.connect(to: socket, lock: CatalogPlace(folder: catalog).lock, name: DaemonProgram.linkName, log: .ofTheSession)
+        }
 
-        return await AgentBridge.connect(to: path, lock: place.lock, name: DaemonProgram.linkName, log: .ofTheSession)
+        guard let build = StableLink.buildOfThisProgram else {
+            SessionProcess.say("\(DaemonProgram.linkName): the program's bundle cannot be read through \(StableLink.thisProgram ?? "its path"), and so not which Hangar's agent to connect to\n")
+
+            return SessionExitStatus.systemFailure
+        }
+
+        let path = AgentSocket.path(of: build)
+
+        return await AgentBridge.connect(to: path, lock: CatalogPlace(of: build).lock, name: DaemonProgram.linkName, log: .ofTheSession)
     }
 
     /// This program as a session's program, or `nil` when it does not know where it
