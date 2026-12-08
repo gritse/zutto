@@ -31,6 +31,21 @@ final class FileConfigLoaderTests {
         try text.write(to: directory.appending(path: path), atomically: true, encoding: .utf8)
     }
 
+    @Test func configToEditIsTheDefaultOneWhereThereIsNone() throws {
+        let file = try loader.fileToEdit()
+
+        #expect(file == directory.appending(path: "config"))
+        #expect(try String(contentsOf: file, encoding: .utf8) == DefaultConfig.text)
+    }
+
+    @Test func configToEditThatIsThereIsLeftAsItIs() throws {
+        try write("font-size = 11", to: "config")
+
+        let file = try loader.fileToEdit()
+
+        #expect(try String(contentsOf: file, encoding: .utf8) == "font-size = 11")
+    }
+
     @Test func missingConfigFileGivesDefaults() {
         #expect(loader.load(isDark: false) == Config())
     }

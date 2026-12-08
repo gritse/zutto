@@ -34,6 +34,10 @@ nonisolated enum AppCommand: Hashable, Sendable {
     case previousWorkspace
     case reloadConfig
 
+    /// Opens Hangar's config file in the person's text editor, written first with the
+    /// defaults when there is none: the app's "Settings…".
+    case openConfig
+
     /// Opens the sheet that imports Claude Code sessions running elsewhere.
     case importClaudeSessions
 
@@ -112,6 +116,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "next_workspace": .nextWorkspace,
         "previous_workspace": .previousWorkspace,
         "reload_config": .reloadConfig,
+        "open_config": .openConfig,
         "import_claude_sessions": .importClaudeSessions,
         "start_search": .startSearch,
         "end_search": .endSearch,
@@ -152,6 +157,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .nextWorkspace: "Select Next Workspace"
         case .previousWorkspace: "Select Previous Workspace"
         case .reloadConfig: "Reload Configuration"
+        case .openConfig: "Settings…"
         case .importClaudeSessions: "Import Claude Code Sessions…"
         case .startSearch: "Find…"
         case .endSearch: "Hide Find Bar"

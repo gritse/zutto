@@ -10,7 +10,8 @@ import Foundation
 nonisolated enum DefaultConfig {
     static let header = """
         # Hangar's config. Each line is `key = value`, as in Ghostty's config, and a line
-        # that starts with `#` is a comment. Reload Configuration (⇧⌘,) reads it again.
+        # that starts with `#` is a comment. Hangar ▸ Settings… (⌘,) opens this file, and
+        # Reload Configuration (⇧⌘,) reads it again after a change.
 
         """
 

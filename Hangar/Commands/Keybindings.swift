@@ -40,6 +40,7 @@ nonisolated struct Keybindings: Equatable, Sendable {
         "cmd+alt+down=next_workspace",
         "cmd+alt+up=previous_workspace",
         "cmd+shift+,=reload_config",
+        "cmd+,=open_config",
 
         // Finding text in the terminal, on Ghostty's keys, which are the system's too.
         "cmd+f=start_search",

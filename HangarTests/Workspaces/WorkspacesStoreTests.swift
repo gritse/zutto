@@ -19,12 +19,14 @@ struct WorkspacesStoreTests {
     private let ghostty = FakeGhosttyConfigImporter()
     private let remotes = FakeRemoteMachinesLoader()
     private let config = Config(values: ["font-size": ["18"]])
+    private let configLoader: FixedConfigLoader
     private let store: WorkspacesStore
 
     init() {
+        configLoader = FixedConfigLoader(config: config)
         store = WorkspacesStore(
             sessions: sessions,
-            configLoader: FixedConfigLoader(config: config),
+            configLoader: configLoader,
             layoutStore: layouts,
             layoutSaves: layoutSaves,
             sounds: sounds,
@@ -40,6 +42,15 @@ struct WorkspacesStoreTests {
             remoteAgents: { _ in FakeAgentChannel() },
             searchDelay: nil
         )
+    }
+
+    // MARK: Settings
+
+    @Test func settingsCommandOpensTheConfigOnce() {
+        store.send(.windowAppeared)
+        store.perform(.openConfig)
+
+        #expect(configLoader.openedForEditing == 1)
     }
 
     // MARK: Attention
@@ -1702,6 +1713,8 @@ private final class ChangingConfigLoader: ConfigLoading {
 
         return config
     }
+
+    func openForEditing() {}
 }
 
 /// A Ghostty importer that tells what the window looked like at the moment it was asked.

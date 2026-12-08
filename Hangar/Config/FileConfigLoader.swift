@@ -51,6 +51,21 @@ struct FileConfigLoader: ConfigLoading {
         return config
     }
 
+    func openForEditing() {
+        do {
+            ConfigFileOpener.open(try fileToEdit())
+        } catch {
+            Self.logger.error("The default config could not be written: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// The config file, with the default config written there first when there is none.
+    func fileToEdit() throws -> URL {
+        try DefaultConfig.writeIfMissing(to: folder.config)
+
+        return folder.config
+    }
+
     /// The file of a theme: the person's own, or else the one that comes with the app.
     /// A name with a path in it is looked for in the person's folder only.
     private func themeFile(named name: String) -> URL {

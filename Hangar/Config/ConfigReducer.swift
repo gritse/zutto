@@ -30,6 +30,9 @@ private nonisolated func reduce(config: inout Config, isDark: inout Bool, action
     case .reloadRequested:
         return [.load(isDark: isDark)]
 
+    case .editRequested:
+        return [.edit]
+
     case .loaded(let loaded):
         config = loaded
 

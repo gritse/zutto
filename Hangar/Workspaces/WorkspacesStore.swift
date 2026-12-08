@@ -364,6 +364,9 @@ final class WorkspacesStore {
         case .config(.load(let isDark)):
             send(.config(.loaded(configLoader.load(isDark: isDark))))
 
+        case .config(.edit):
+            configLoader.openForEditing()
+
         case .config(.apply(let config)):
             sessions.apply(config)
 

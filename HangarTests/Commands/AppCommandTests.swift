@@ -28,6 +28,7 @@ struct AppCommandTests {
         ("next_workspace", .nextWorkspace),
         ("previous_workspace", .previousWorkspace),
         ("reload_config", .reloadConfig),
+        ("open_config", .openConfig),
         ("import_claude_sessions", .importClaudeSessions),
         ("start_search", .startSearch),
         ("end_search", .endSearch),
@@ -79,6 +80,7 @@ struct AppCommandTests {
         (.nextWorkspace, .selectNextWorkspace),
         (.previousWorkspace, .selectPreviousWorkspace),
         (.reloadConfig, .config(.reloadRequested)),
+        (.openConfig, .config(.editRequested)),
         (.importClaudeSessions, .claudeImport(.requested)),
         (.startSearch, .tabs(.search(.start, in: tabID(2, 2)), in: 2)),
         (.endSearch, .tabs(.search(.end, in: tabID(2, 2)), in: 2)),
@@ -151,7 +153,7 @@ struct AppCommandTests {
         let named: Set<AppCommand> = [
             .newTab, .newWorkspace, .closeTab, .closeOtherTabs, .closeTabsToTheRight, .closeWorkspace, .closeWindow,
             .toggleSidebar, .clearScreen, .nextTab, .previousTab, .lastTab, .nextWorkspace, .previousWorkspace,
-            .reloadConfig, .importClaudeSessions, .startSearch, .endSearch, .searchSelection,
+            .reloadConfig, .openConfig, .importClaudeSessions, .startSearch, .endSearch, .searchSelection,
             .navigateSearch(.next), .navigateSearch(.previous), .reattachTab, .detachTab, .reconnectTab,
             .endEverything,
         ]
@@ -176,7 +178,7 @@ struct AppCommandTests {
         return WorkspacesState(workspaces: [workspace], selection: 1)
     }
 
-    @Test(arguments: [AppCommand.newTab, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig])
+    @Test(arguments: [AppCommand.newTab, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig, .openConfig])
     func commandThatAlwaysDoesSomethingIsAlwaysEnabled(command: AppCommand) {
         #expect(command.isEnabled(in: WorkspacesState()))
         #expect(command.isEnabled(in: makeState(tabs: 3)))

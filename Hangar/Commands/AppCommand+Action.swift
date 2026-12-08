@@ -37,6 +37,7 @@ nonisolated extension AppCommand {
         case .nextWorkspace: return .selectNextWorkspace
         case .previousWorkspace: return .selectPreviousWorkspace
         case .reloadConfig: return .config(.reloadRequested)
+        case .openConfig: return .config(.editRequested)
         case .importClaudeSessions: return .claudeImport(.requested)
         case .startSearch: return tab.map { Self.search(.start, in: $0) }
         case .endSearch: return tab.map { Self.search(.end, in: $0) }
@@ -85,7 +86,7 @@ nonisolated extension AppCommand {
         let relay = tabs.first { $0.id == selected }?.relay
 
         return switch self {
-        case .newTab, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig: true
+        case .newTab, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig, .openConfig: true
         case .newWorkspace: state.canAddWorkspace
         case .importClaudeSessions: state.claudeImport?.hasSheet != true
         case .closeOtherTabs: state.selectedWorkspace?.canCloseOtherTabs ?? false

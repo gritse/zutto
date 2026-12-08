@@ -31,6 +31,17 @@ struct ConfigReducerTests {
         #expect(result.wasAskedToReload)
     }
 
+    @Test func editingOpensTheConfigAndReadsNothingYet() {
+        var config = Config()
+        var isDark = true
+
+        let result = configReduce(config: &config, isDark: &isDark, action: .editRequested)
+
+        #expect(config == Config())
+        #expect(result.effects == [.edit])
+        #expect(!result.wasAskedToReload)
+    }
+
     @Test func settingsThatWereReadAreKeptAndGivenToTheTerminals() {
         var config = Config()
         var isDark = false

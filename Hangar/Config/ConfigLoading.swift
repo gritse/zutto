@@ -8,4 +8,8 @@ protocol ConfigLoading {
     /// The settings for the light or the dark appearance. Whatever cannot be read
     /// comes back as defaults.
     func load(isDark: Bool) -> Config
+
+    /// Opens the config file in the person's text editor, after writing the default
+    /// config there when there is none.
+    func openForEditing()
 }

@@ -12,6 +12,9 @@ nonisolated enum ConfigAction: Equatable, Sendable {
     /// The person asked to read the settings again, after changing the config file.
     case reloadRequested
 
+    /// The person asked to edit the settings: the config file is opened in their editor.
+    case editRequested
+
     /// The settings for the current appearance were read.
     case loaded(Config)
 }

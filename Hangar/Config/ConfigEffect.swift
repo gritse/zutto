@@ -9,6 +9,10 @@ nonisolated enum ConfigEffect: Equatable, Sendable {
     /// as `loaded`.
     case load(isDark: Bool)
 
+    /// Open the config file in the person's text editor, writing the default config
+    /// first when there is none. Hangar reads what they change when they ask it to.
+    case edit
+
     /// Restyle every running terminal.
     case apply(Config)
 }
