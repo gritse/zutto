@@ -48,3 +48,16 @@ nonisolated enum CatalogTrouble: Error, Equatable, Sendable {
     /// The link ended with another status, saying this.
     case linkFailed(status: Int32, said: String)
 }
+
+nonisolated extension CatalogTrouble {
+    /// Whether it says that the Mac itself, or the connection to it, is not there: the
+    /// tabs' connections, which ride the same, are taken for lost too. An agent that
+    /// is not running, not installed, of another version or handing over is on a Mac
+    /// that was reached, whose holders still answer.
+    var saysTheMacIsNotReached: Bool {
+        switch self {
+        case .notReached, .noReply, .noAnswer: true
+        default: false
+        }
+    }
+}

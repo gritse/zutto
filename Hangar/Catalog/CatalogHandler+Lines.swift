@@ -5,8 +5,10 @@
 
 import HangarRelay
 
-// What the handler does with one connection: hands on what the agent sends, and
-// gives the connection up when a request goes unanswered for too long.
+// What the handler does with one connection: hands on what the agent sends, sends a
+// `ping` when the connection is quiet for a while (`Times.heartbeat`), says when it
+// stayed long enough to count as a good one, and gives the connection up when a
+// request or a `ping` goes unanswered for too long.
 
 /// What one connection came to, once its lines ended.
 nonisolated struct FollowedConnection: Equatable, Sendable {
@@ -20,6 +22,9 @@ nonisolated struct FollowedConnection: Equatable, Sendable {
     /// Whether the agent said it hands the catalog over (`retiring`).
     var saidRetiring = false
 
+    /// Whether the handler gave it up for a request or a `ping` left unanswered.
+    var gaveUp = false
+
     /// Whether it ended because the agent handed the catalog over.
     var isHandOver: Bool {
         saidRetiring || ending == .handingOver
@@ -29,19 +34,35 @@ nonisolated struct FollowedConnection: Equatable, Sendable {
 extension CatalogHandler {
     /// Takes the lines of a connection until it ends.
     func follow(_ lines: AsyncStream<AgentLine>) async -> FollowedConnection {
+        heard = .now
+        pingSentAt = nil
+        gaveUp = false
+
         let watch = Task {
             await giveUpWhenUnanswered()
         }
 
+        let health = Task { [times, machine] in
+            try? await Task.sleep(for: times.healthy)
+
+            if !Task.isCancelled {
+                onAction(.stayedConnected(machine))
+            }
+        }
+
         defer {
             watch.cancel()
+            health.cancel()
         }
 
         var followed = FollowedConnection()
 
         for await line in lines {
+            heard = .now
             take(line, into: &followed)
         }
+
+        followed.gaveUp = gaveUp
 
         return followed
     }
@@ -63,6 +84,13 @@ extension CatalogHandler {
         case .reply(let reply):
             followed.delivered = true
 
+            // The heartbeat's, which is nobody else's business.
+            guard reply.id != Self.pingID else {
+                pingSentAt = nil
+
+                return
+            }
+
             // Asked again of the next agent, with its id: the window keeps it.
             guard reply.status != CatalogReply.handingOverStatus else {
                 return
@@ -79,18 +107,35 @@ extension CatalogHandler {
             followed.ending = trouble
         }
     }
-    /// Ends the connection once a request was sent longer ago than an answer takes.
-    private func giveUpWhenUnanswered() async {
-        while !Task.isCancelled {
-            try? await Task.sleep(for: times.answer / 4)
 
-            guard let oldest = sentAt.values.min(), oldest + times.answer < .now else {
-                continue
+    /// Ends the connection once a request was sent longer ago than an answer takes,
+    /// or a `ping` longer ago than its answer takes, and sends a `ping` when the agent
+    /// said nothing for `times.heartbeat`.
+    private func giveUpWhenUnanswered() async {
+        let step = min(times.answer, times.pingAnswer, times.heartbeat ?? times.answer) / 4
+
+        while !Task.isCancelled {
+            try? await Task.sleep(for: step)
+
+            guard !Task.isCancelled else {
+                return
             }
 
-            agent.disconnect()
+            let now = ContinuousClock.now
+            let isRequestLate = sentAt.values.min().map { $0 + times.answer < now } ?? false
+            let isPingLate = pingSentAt.map { $0 + times.pingAnswer < now } ?? false
 
-            return
+            if isRequestLate || isPingLate {
+                gaveUp = true
+                agent.giveUp()
+
+                return
+            }
+
+            if let heartbeat = times.heartbeat, pingSentAt == nil, heard + heartbeat <= now {
+                pingSentAt = now
+                agent.send(.ping(id: Self.pingID))
+            }
         }
     }
 }

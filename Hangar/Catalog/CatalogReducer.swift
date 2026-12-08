@@ -35,13 +35,29 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
 
     switch action {
     case .retry(let machine):
-        guard case .unreachable = catalog.machines[machine]?.phase else {
+        guard catalog.machines[machine]?.phase.trouble != nil else {
             return changes
+        }
+
+        catalog.machines[machine]?.forgetRetries()
+        catalog.machines[machine]?.phase = .connecting
+        changes.effects = [.connect(machine)]
+        changes.retried = true
+
+    case .retryDue(let machine), .woke(let machine):
+        guard case .reconnecting = catalog.machines[machine]?.phase else {
+            return changes
+        }
+
+        if case .woke = action {
+            catalog.machines[machine]?.retries = 0
         }
 
         catalog.machines[machine]?.phase = .connecting
         changes.effects = [.connect(machine)]
-        changes.retried = true
+
+    case .stayedConnected(let machine):
+        catalog.machines[machine]?.forgetRetries()
 
     case .connected(let machine, let seed, let build):
         guard var known = catalog.machines[machine] else {
@@ -112,13 +128,22 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
 
         let before = known.view
 
-        changes.refused = known.pending.keys.sorted().compactMap { known.pending[$0] }.filter(isStart).compactMap(\.session)
-        known.phase = .unreachable(trouble)
-        known.pending = [:]
+        // Tried again by itself, it asks again what was not answered, with the same
+        // ids; otherwise that is given up.
+        if let wait = known.planRetry(after: trouble, on: machine) {
+            known.phase = .reconnecting(trouble)
+            changes.effects = [.retryLater(machine, after: wait)]
+        } else {
+            changes.refused = known.pending.keys.sorted().compactMap { known.pending[$0] }.filter(isStart).compactMap(\.session)
+            known.phase = .unreachable(trouble)
+            known.pending = [:]
+        }
+
         known.subscription = nil
         known.awaitsSnapshot = false
         catalog.machines[machine] = known
         changes.changed = changed(machine, from: before, to: known.view)
+        changes.notReached = machine != .thisMac && trouble.saysTheMacIsNotReached ? machine : nil
 
     case .reattachDue(let tab):
         changes.reattach = [tab]

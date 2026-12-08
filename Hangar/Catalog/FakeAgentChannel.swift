@@ -29,6 +29,10 @@ final class FakeAgentChannel: AgentConnecting {
     /// stopped answering.
     var answersChanges = true
 
+    /// Whether a `ping` is answered, or left without a reply, as on a connection
+    /// whose network went.
+    var answersPings = true
+
     /// How often a connection was asked for.
     private(set) var connects = 0
 
@@ -125,6 +129,14 @@ final class FakeAgentChannel: AgentConnecting {
     }
 
     private func answer(_ request: CatalogRequest) {
+        if request.ask == CatalogRequest.pingWord {
+            if answersPings {
+                reply(.done(id: request.id, revision: agent.catalog?.revision ?? 0))
+            }
+
+            return
+        }
+
         guard var catalog = agent.catalog else {
             return
         }

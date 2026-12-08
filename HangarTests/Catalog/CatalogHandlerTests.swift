@@ -144,14 +144,4 @@ struct CatalogHandlerTests {
         #expect(run.connections == 1)
         #expect(run.agent.connects == 1)
     }
-
-    @Test func aTabIsDueToAttachAgainAMomentLater() async {
-        let run = Run(FakeAgentChannel())
-
-        run.handler.reattachLater(tabID(1, 2))
-
-        await waitUntil(timeout: .seconds(30)) { !run.actions.isEmpty }
-
-        #expect(run.actions == [.reattachDue(tabID(1, 2))])
-    }
 }

@@ -60,6 +60,10 @@ nonisolated extension WorkspacesState {
         case .ready: return .ready
         case .connecting, nil: return .connecting
         case .unreachable(let trouble): return .agentUnreachable(trouble)
+
+        // A hand-over is over in a moment, and is no news.
+        case .reconnecting(.handingOver): return .connecting
+        case .reconnecting(let trouble): return .reconnecting(trouble)
         }
     }
 
@@ -109,7 +113,7 @@ nonisolated extension WorkspacesState {
 
             // A Mac whose agent is not reached: a tab that is connected goes on, as
             // its holder runs without the agent.
-            if case .agentUnreachable = status, selected?.relay?.phase.isConnected != true {
+            if status.isAgentUnreachable, selected?.relay?.phase.isConnected != true {
                 return .waiting(machine: machine.name, status)
             }
 

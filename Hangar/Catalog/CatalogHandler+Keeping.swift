@@ -10,8 +10,9 @@ import HangarRelay
 
 extension CatalogHandler {
     /// Connects, follows the connection to its end, and connects again, until no
-    /// agent is reached for `times.tries` tries in a row, the connection ended in a
-    /// way that is not tried again by itself, or the handler is stopped.
+    /// agent is reached for `times.tries` tries in a row, the connection ended and is
+    /// not made again by the handler itself (`Reconnecting.never`), or the handler is
+    /// stopped. Then it says why the agent is not reached any more, once.
     func keepConnected() async {
         var failed = 0
         var trouble = CatalogTrouble.connectionEnded
@@ -34,24 +35,11 @@ extension CatalogHandler {
                 let followed = await follow(lines)
 
                 failed = followed.delivered ? 1 : failed + 1
+                trouble = Self.trouble(endingWith: followed)
 
-                // A connection given up for a request left unanswered is that, however
-                // `ssh` ended after it.
-                trouble = sentAt.isEmpty ? followed.ending ?? .connectionEnded : .noReply
-
-                guard times.reconnects == .afterHandOver else {
-                    continue
-                }
-
-                guard followed.isHandOver, mayReconnectAfterHandOver() else {
-                    trouble = followed.isHandOver ? .handingOver : trouble
-
+                guard times.reconnects == .always else {
                     break
                 }
-
-                try? await Task.sleep(for: times.handOverPause)
-
-                failed = 0
             } catch {
                 failed += 1
                 trouble = error
@@ -65,20 +53,18 @@ extension CatalogHandler {
         onAction(.unreachable(machine, trouble))
     }
 
-    /// Whether a connection that ended with a hand-over is made again by itself: not
-    /// more than `times.handOversAtMost` times in `times.handOverWindow`. Counts it
-    /// when it is.
-    private func mayReconnectAfterHandOver() -> Bool {
-        let now = ContinuousClock.now
-
-        handOvers.removeAll { $0 + times.handOverWindow < now }
-
-        guard handOvers.count < times.handOversAtMost else {
-            return false
+    /// Why a connection that was made ended: given up for a request or a `ping` left
+    /// unanswered, whatever `ssh` said after it; handed over, when the agent said it
+    /// retires; or as its channel said it.
+    static func trouble(endingWith followed: FollowedConnection) -> CatalogTrouble {
+        if followed.gaveUp {
+            return .noReply
         }
 
-        handOvers.append(now)
+        if followed.isHandOver {
+            return .handingOver
+        }
 
-        return true
+        return followed.ending ?? .connectionEnded
     }
 }

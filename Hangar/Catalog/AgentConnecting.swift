@@ -26,4 +26,14 @@ protocol AgentConnecting: AnyObject {
 
     /// Ends the open connection, if there is one.
     func disconnect()
+
+    /// Ends the open connection because a request or a `ping` went unanswered on it:
+    /// what it rode may be gone.
+    func giveUp()
+}
+
+extension AgentConnecting {
+    func giveUp() {
+        disconnect()
+    }
 }

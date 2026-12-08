@@ -21,32 +21,37 @@ extension CatalogHandler {
         /// longer than a holder takes to start, which a `create` waits for.
         var answer = Duration.seconds(30)
 
-        /// When a connection that ended is made again by itself.
+        /// When a connection that ended is made again by the handler itself.
         var reconnects = Reconnecting.always
 
-        /// How long the handler waits before it connects again by itself after a
-        /// hand-over, so that a newer agent has the catalog.
-        var handOverPause = Duration.seconds(1)
+        /// How long the connection may be quiet before a `ping` is sent on it, or
+        /// `nil` for none: a connection whose network went says nothing, and looks
+        /// open until something is asked of it.
+        var heartbeat: Duration?
 
-        /// How many connections may be made again by themselves after a hand-over
-        /// within `handOverWindow`: an agent that keeps ending them is said.
-        var handOversAtMost = 3
+        /// How long a `ping` may go unanswered before the connection is given up:
+        /// longer than the agent takes for a `create` it answers first, as it answers
+        /// one request at a time.
+        var pingAnswer = Duration.seconds(10)
 
-        var handOverWindow = Duration.seconds(600)
+        /// How long a connection has to stay before it counts as a good one, which
+        /// lets the next one that ends be tried again at once (`stayedConnected`).
+        var healthy = Duration.seconds(60)
 
-        /// What another Mac's agent is tried with: once, and again by itself only
-        /// after a hand-over.
-        static let remoteMac = Times(tries: 1, reconnects: .afterHandOver)
+        /// What another Mac's agent is tried with: once, with a heartbeat. Whether and
+        /// when it is tried again is the window's (`CatalogRetry`).
+        static let remoteMac = Times(tries: 1, reconnects: .never, heartbeat: .seconds(5))
     }
 
-    /// When a connection that ended is made again by itself.
+    /// When a connection that ended is made again by the handler itself.
     nonisolated enum Reconnecting: Equatable, Sendable {
         /// Whatever ended it, a limited number of tries in a row: this Mac's agent,
         /// on its socket, which a hand-over takes away for a while.
         case always
 
-        /// Only when the agent ended it as handing over, once in a row: another
-        /// Mac's, whose connection lasts as long as `ssh`'s.
-        case afterHandOver
+        /// Never: its end is reported at once, with why, and the window decides when
+        /// to try again (`CatalogRetry`). Another Mac's, whose connection lasts as
+        /// long as `ssh`'s.
+        case never
     }
 }

@@ -123,6 +123,13 @@ final class RemoteAgentChannel: AgentConnecting {
         transport = nil
     }
 
+    /// The shared connection it rode answered nothing either: the next try has it
+    /// made anew, through a command that a dead connection does not answer.
+    func giveUp() {
+        connections.doubt(machine)
+        disconnect()
+    }
+
     /// Why `ssh` could not reach the machine, in words.
     static func reason(of error: SessionLaunchError) -> String {
         guard case .hostNotReached(let reason) = error else {

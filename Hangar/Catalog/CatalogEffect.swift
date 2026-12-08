@@ -17,13 +17,18 @@ nonisolated enum CatalogEffect: Equatable, Sendable {
 
     /// End the connection to the machine's agent, and try no more: the app quits.
     case disconnect(CatalogMachine)
+
+    /// Try the machine's agent again after this wait, or at once when this Mac wakes
+    /// from sleep before it is over: the answer comes back as `retryDue`. A later one
+    /// for the same machine takes its place.
+    case retryLater(CatalogMachine, after: Duration)
 }
 
 nonisolated extension CatalogEffect {
     /// The machine whose agent the effect is for.
     var machine: CatalogMachine {
         switch self {
-        case .connect(let machine), .send(let machine, _), .disconnect(let machine):
+        case .connect(let machine), .send(let machine, _), .disconnect(let machine), .retryLater(let machine, _):
             machine
         }
     }

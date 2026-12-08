@@ -74,6 +74,8 @@ final class WorkspacesStore {
     ///   - agent: The connection to the agent that keeps this Mac's catalog.
     ///   - remoteAgents: Makes the connection to the agent of a Mac in the list.
     ///   - catalogTimes: How long and how often the agent is tried. Tests shorten it.
+    ///   - retryTiming: What the window's retries wait on, and what says this Mac
+    ///     woke. Tests play it.
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
     ///   - searchDelay: How long after the last keystroke in a find bar the terminal is
@@ -102,6 +104,7 @@ final class WorkspacesStore {
         agent: any AgentConnecting,
         remoteAgents: @escaping (RemoteMachine) -> any AgentConnecting,
         catalogTimes: CatalogHandler.Times = CatalogHandler.Times(),
+        retryTiming: any RetryTiming = SystemRetryTiming(),
         claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay,
         searchDelay: Duration? = SearchHandler.usualDelay
     ) {
@@ -114,7 +117,7 @@ final class WorkspacesStore {
         ghosttyImport = GhosttyImportHandler(importer: ghosttyImporter)
         remotes = RemotesHandler(loader: remoteMachinesLoader, connections: remoteConnections, enter: sessions.enter(_:in:))
         self.daemon = DaemonHandler(watcher: daemon, cleanup: daemonCleanup)
-        catalogs = CatalogHandlers(agent: agent, remoteAgent: remoteAgents, build: .ofThisApp, times: catalogTimes)
+        catalogs = CatalogHandlers(agent: agent, remoteAgent: remoteAgents, build: .ofThisApp, timing: retryTiming, times: catalogTimes)
 
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,

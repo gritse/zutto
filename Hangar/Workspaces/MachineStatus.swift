@@ -25,13 +25,18 @@ nonisolated enum MachineStatus: Equatable, Sendable {
     /// person asks: what it showed stays, and nothing of it is changed or closed.
     case agentUnreachable(CatalogTrouble)
 
+    /// A Mac whose agent was not reached, or whose connection ended, for this reason,
+    /// and is tried again by itself a while later: what it showed stays, and nothing
+    /// of it is changed or closed meanwhile.
+    case reconnecting(CatalogTrouble)
+
     /// What is wrong with the machine of this name, as one sentence, or `nil` when
     /// nothing is.
     func problem(of name: String) -> String? {
         switch self {
         case .ready, .connecting: nil
         case .notListed: String(localized: "\(name) is not in remotes.json.")
-        case .agentUnreachable(let trouble): String(localized: "Hangar on \(name) could not be reached: \(trouble.reason).")
+        case .agentUnreachable(let trouble), .reconnecting(let trouble): String(localized: "Hangar on \(name) could not be reached: \(trouble.reason).")
         }
     }
 
@@ -46,6 +51,18 @@ nonisolated enum MachineStatus: Equatable, Sendable {
 
         case .agentUnreachable:
             problem(of: name).map { String(localized: "\($0) Its workspaces and tabs cannot be changed until it is. Choose Reconnect to try again.") }
+
+        case .reconnecting:
+            problem(of: name).map { String(localized: "\($0) Hangar tries again by itself; until then its workspaces and tabs cannot be changed. Choose Reconnect to try now.") }
+        }
+    }
+
+    /// Whether the Mac's agent is not reached now, whether or not it is tried again by
+    /// itself.
+    var isAgentUnreachable: Bool {
+        switch self {
+        case .agentUnreachable, .reconnecting: true
+        case .ready, .notListed, .connecting: false
         }
     }
 

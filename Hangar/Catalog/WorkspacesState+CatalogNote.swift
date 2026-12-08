@@ -13,7 +13,7 @@ nonisolated extension WorkspacesState {
         }
 
         switch known.phase {
-        case .unreachable(let reason):
+        case .unreachable(let reason), .reconnecting(let reason):
             return .unreachable(reason)
 
         case .connecting:

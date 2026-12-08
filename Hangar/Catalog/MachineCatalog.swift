@@ -31,6 +31,11 @@ nonisolated struct MachineCatalog: Equatable, Sendable {
     var titles: [String: String] = [:]
     var facts: [String: CatalogFacts] = [:]
 
+    /// How many times in a row the agent was tried again by itself after a wait that
+    /// grows, and after a hand-over, since a connection last stayed (`CatalogRetry`).
+    var retries = 0
+    var handOvers = 0
+
     /// The changes asked for and not answered yet, by the request's id.
     var pending: [Int: CatalogRequest] = [:]
 

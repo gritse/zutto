@@ -11,7 +11,7 @@ import HangarRelay
 /// reports what the agent tells and answers as actions, through one closure. Each
 /// machine has one: this Mac's, and one for each Mac in the list.
 ///
-/// The connection outlives one agent. When it ends, because the agent hands the
+/// This Mac's connection outlives one agent. When it ends, because the agent hands the
 /// catalog over to a newer one (`retiring`, or the end of the connection without it,
 /// which is taken the same way) or for any other reason, the handler connects again,
 /// a limited number of times with a pause between them, and says `connected`: the
@@ -22,10 +22,12 @@ import HangarRelay
 /// is then made again. When no agent is reached, the handler says so once
 /// (`unreachable`), and waits for the window to ask again.
 ///
-/// Another Mac's agent, reached through `ssh`, is tried once, and connected to again
-/// by itself only after it handed over (`retiring`, or its link's 76), once in a row:
-/// any other end of the connection is said at once, with why, and the person asks
-/// for the next try (`Times.reconnects`).
+/// Another Mac's agent, reached through `ssh`, is connected to once: the end of the
+/// connection, or why none was made, is said at once (`unreachable`), and the window
+/// decides whether and when to try again (`CatalogRetry`, `CatalogRetrying`). While it
+/// is connected, a `ping` goes out when it was quiet for a while, and a `ping` left
+/// unanswered gives the connection up (`Times.heartbeat`): a network that went says
+/// nothing by itself.
 final class CatalogHandler {
     var onAction: (CatalogAction) -> Void = { _ in }
 
@@ -41,9 +43,20 @@ final class CatalogHandler {
     /// answers nothing any more.
     var sentAt: [Int: ContinuousClock.Instant] = [:]
 
-    /// When the connections made again by themselves after a hand-over were made,
-    /// within the last `Times.handOverWindow`.
-    var handOvers: [ContinuousClock.Instant] = []
+    /// When the agent last sent a line on the connection: a `ping` goes out once it
+    /// is quiet for `Times.heartbeat`.
+    var heard = ContinuousClock.now
+
+    /// When the `ping` on its way was sent, if one is.
+    var pingSentAt: ContinuousClock.Instant?
+
+    /// Whether the handler gave the connection up for a request or a `ping` left
+    /// unanswered.
+    var gaveUp = false
+
+    /// The id of the heartbeat's `ping`: below every id the window makes, which count
+    /// up from 1, so that its reply is told apart.
+    static let pingID = -1
 
     /// The task that keeps the connection, while there is one.
     private var keeping: Task<Void, Never>?
@@ -92,6 +105,10 @@ final class CatalogHandler {
 
         case .disconnect:
             stop()
+
+        // The window's to wait for (`CatalogRetrying`).
+        case .retryLater:
+            return
         }
     }
 
@@ -101,14 +118,5 @@ final class CatalogHandler {
         keeping?.cancel()
         keeping = nil
         agent.disconnect()
-    }
-
-    /// Attaches a tab again a moment from now.
-    func reattachLater(_ tab: WorkspaceTab.ID) {
-        Task { [times] in
-            try? await Task.sleep(for: times.reattach)
-
-            onAction(.reattachDue(tab))
-        }
     }
 }

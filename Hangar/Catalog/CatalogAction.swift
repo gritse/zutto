@@ -20,6 +20,18 @@ nonisolated enum CatalogAction: Equatable, Sendable {
     ///   - build: The build whose folder the sessions' sockets are in.
     case connected(CatalogMachine, seed: UUID, build: SessionBuild)
 
+    /// The wait before the next try of an agent the window tries again by itself is
+    /// over (`CatalogEffect.retryLater`), or this Mac woke from sleep meanwhile.
+    case retryDue(CatalogMachine)
+
+    /// This Mac woke from sleep while the agent was waited for to try again: it is
+    /// tried at once, and the waits grow again from the first.
+    case woke(CatalogMachine)
+
+    /// The connection to the agent stayed for a while (`CatalogHandler.Times.healthy`):
+    /// the next one that ends is tried again at once, as a first.
+    case stayedConnected(CatalogMachine)
+
     /// The agent told an event.
     case told(CatalogMachine, CatalogEvent)
 
@@ -27,8 +39,9 @@ nonisolated enum CatalogAction: Equatable, Sendable {
     /// next agent and never answered here (`CatalogHandler`).
     case replied(CatalogMachine, CatalogReply)
 
-    /// The agent could not be reached, after a few tries, for this reason. What was
-    /// asked and not answered is given up.
+    /// The agent could not be reached, after a few tries, or the connection to it
+    /// ended, for this reason. The window decides whether it is tried again by itself
+    /// (`CatalogRetry`); what was asked and not answered is given up when it is not.
     case unreachable(CatalogMachine, CatalogTrouble)
 
     /// A tab whose holder did not listen a moment ago is to attach again now.
@@ -39,7 +52,8 @@ nonisolated extension CatalogAction {
     /// The machine the action is about, or `nil` for one about a tab.
     var machine: CatalogMachine? {
         switch self {
-        case .retry(let machine), .connected(let machine, _, _), .told(let machine, _), .replied(let machine, _), .unreachable(let machine, _):
+        case .retry(let machine), .retryDue(let machine), .woke(let machine), .stayedConnected(let machine), .connected(let machine, _, _), .told(let machine, _),
+             .replied(let machine, _), .unreachable(let machine, _):
             machine
 
         case .reattachDue:
