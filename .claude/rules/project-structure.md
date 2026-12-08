@@ -16,7 +16,8 @@ Hangar/
 │                   window's store, and where the app keeps its files
 ├── Window/         the window's root view and the guard that asks before the window closes
 ├── Workspaces/     the window's state: model, state, action, effect, reducer, store, the parts
-│                   of the state the views read and bind to, what the person does to one
+│                   of the state the views read and bind to, what was selected before (the
+│                   window's and each workspace's), what the person does to one
 │                   workspace, the machine a workspace is on and where its tabs run as
 │                   the list of machines has it now, with what a tab there cannot do
 │                   yet, the sidebar's groups by machine, a machine's standing with the
@@ -158,7 +159,7 @@ Hangar/
 │                   when a layout that changed is saved: the protocol, the delayed save, fake
 ├── Renaming/       the rename popover shared by workspaces and tabs
 └── Helpers/        what belongs to no feature: extensions of standard types, the debouncer, the throttle,
-                    the drag-to-reorder wrappers, the round glass button, MiddleClick/, middle-button clicks for SwiftUI views,
+                    the drag-to-reorder wrappers, the short list of what a list had selected (`RecentSelections`), the round glass button, MiddleClick/, middle-button clicks for SwiftUI views,
                     RowPointer/, middle-button clicks anywhere on a list row, ListKeyboard/,
                     keeping a list from taking the keyboard, ProcessRunner/,
                     running a program for what it prints and how it ended, and the gate
