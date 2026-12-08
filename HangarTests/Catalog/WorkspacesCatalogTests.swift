@@ -162,10 +162,4 @@ struct WorkspacesCatalogTests {
 
         #expect(state.layout.workspaces.isEmpty)
     }
-
-    @Test func aCatalogsWorkspaceIsNotRenamedInTheWindow() {
-        var state = Self.mirrored()
-
-        expect(.workspace(1, .rename("Elsewhere")), on: &state)
-    }
 }

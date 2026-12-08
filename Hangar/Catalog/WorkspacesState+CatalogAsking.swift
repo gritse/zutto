@@ -45,8 +45,9 @@ nonisolated extension WorkspacesState {
         return ask(ids.workspace, with: ids.session, on: machine)
     }
 
-    /// Asks for a tab at the end of a catalog's workspace, and selects it.
-    mutating func askForCatalogTab(_ tab: NewCatalogTab, in id: Workspace.ID) -> [WorkspacesEffect] {
+    /// Asks for a tab at the end of a catalog's workspace, its shell in a directory, or
+    /// in the home folder with `nil`, and selects it.
+    mutating func askForCatalogTab(in id: Workspace.ID, directory: String?) -> [WorkspacesEffect] {
         guard let workspace = workspaces[id: id], let ref = workspace.catalog, let machine = catalogMachine(of: workspace) else {
             return []
         }
@@ -55,7 +56,7 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        let request = known.ask { .create(id: $0, session: session, in: ref.workspace, directory: tab.directory) }
+        let request = known.ask { .create(id: $0, session: session, in: ref.workspace, directory: directory) }
 
         catalog.machines[machine] = known
 

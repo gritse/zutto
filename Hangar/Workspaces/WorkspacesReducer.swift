@@ -317,9 +317,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return []
 
     case .moveWorkspaces(let ids, let target, let section):
-        moveWorkspaces(ids, before: target, in: section, state: &state)
-
-        return []
+        return moveWorkspaces(ids, before: target, in: section, state: &state)
 
     case .workspace(let id, let action):
         return apply(action, toWorkspace: id, in: &state)
@@ -329,19 +327,19 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
     case .tabs(let action, let id):
         var closeRequest: TabsCloseRequest?
-        var newCatalogTab: NewCatalogTab?
+        var catalogChange: CatalogTabChange?
 
         var effects = changeTabs(ofWorkspace: id, in: &state) { workspace, config, host in
             let result = tabsReduce(workspace: &workspace, config: config, host: host, action: action)
 
             closeRequest = result.closeRequest
-            newCatalogTab = result.newCatalogTab
+            catalogChange = result.catalogChange
 
             return result.effects
         }
 
-        if let newCatalogTab {
-            effects += state.askForCatalogTab(newCatalogTab, in: id)
+        if let catalogChange {
+            effects += state.askForCatalogTabChange(catalogChange, in: id)
         }
 
         // The tabs close nothing on a request: the window asks first.
@@ -378,9 +376,9 @@ private nonisolated func apply(
     toWorkspace id: Workspace.ID,
     in state: inout WorkspacesState
 ) -> [WorkspacesEffect] {
-    // How a catalog's workspace is named and looks is the agent's (0.6, step 7).
+    // How a catalog's workspace is named and looks is the agent's, which the window asks.
     if state.workspaces[id: id]?.catalog != nil, action.changesTheWorkspace {
-        return []
+        return state.askToChangeCatalogWorkspace(id, action)
     }
 
     switch action {
@@ -443,9 +441,13 @@ private nonisolated func moveTabs(
     to target: Workspace.ID,
     in state: inout WorkspacesState
 ) -> [WorkspacesEffect] {
-    // A catalog's tab moves through the agent (0.6, step 7).
-    guard let targetWorkspace = state.workspaces[id: target], targetWorkspace.catalog == nil, state.closing.confirmation == nil else {
+    guard let targetWorkspace = state.workspaces[id: target], state.closing.confirmation == nil else {
         return []
+    }
+
+    // A catalog's tab moves through the agent, from another workspace of the catalog.
+    guard targetWorkspace.catalog == nil else {
+        return moveCatalogTabs(ids, to: target, in: &state)
     }
 
     let host = state.host(of: targetWorkspace)
@@ -481,6 +483,28 @@ private nonisolated func moveTabs(
     }
 
     return effects + receiveTabs(taken, in: &state.workspaces[index], config: state.config, host: host).map(WorkspacesEffect.tabs)
+}
+
+/// Asks for tabs of a catalog's workspaces to move to the end of another of the same
+/// catalog, and shows them there. A workspace they leave without tabs is closed or
+/// kept as when its last tab closes. Nothing is asked of an agent that is not reached.
+private nonisolated func moveCatalogTabs(
+    _ ids: [WorkspaceTab.ID],
+    to target: Workspace.ID,
+    in state: inout WorkspacesState
+) -> [WorkspacesEffect] {
+    guard let targetWorkspace = state.workspaces[id: target], state.canAskCatalog(of: targetWorkspace) else {
+        return []
+    }
+
+    let asked = state.askToMoveCatalogTabs(ids, to: target)
+    var effects = asked.effects
+
+    for source in asked.sources where state.workspaces[id: source]?.tabs.isEmpty == true && closesWhenEmpty(in: state) {
+        effects += closeWorkspace(source, in: &state)
+    }
+
+    return effects
 }
 
 /// What the person did to one machine, on its header in the sidebar. A machine that
@@ -561,23 +585,32 @@ private nonisolated func reconnectTabs(onMachineOf section: SidebarSection.ID, i
 ///
 /// A workspace of another machine is not moved: it was dragged into a group it is not
 /// of. Nothing moves in front of a workspace that is not in the group either.
+///
+/// The order of a catalog's workspaces is the agent's, which the window asks: they
+/// come first in their group, so one moved in front of a workspace that is not the
+/// catalog's goes after the catalog's last, and one that is not the catalog's stays
+/// where it is in such a group.
 private nonisolated func moveWorkspaces(
     _ ids: [Workspace.ID],
     before target: Workspace.ID?,
     in section: SidebarSection.ID,
     state: inout WorkspacesState
-) {
+) -> [WorkspacesEffect] {
     let places = state.workspaces.indices.filter { state.workspaces[$0].machine == section.machine }
     var members = places.map { state.workspaces[$0] }
-
-    // The order of a catalog's workspaces is the agent's (0.6, step 7).
-    guard !members.contains(where: { $0.catalog != nil }) else {
-        return
-    }
     let moving = ids.filter { members[id: $0] != nil }
 
     if let target, members[id: target] == nil {
-        return
+        return []
+    }
+
+    let catalogs = members.filter { $0.catalog != nil }
+
+    if let machine = catalogs.first.flatMap(state.catalogMachine(of:)) {
+        let moved = moving.filter { catalogs[id: $0] != nil }
+        let anchor = target.flatMap { catalogs[id: $0]?.id }
+
+        return moved.isEmpty ? [] : state.askToMoveCatalogWorkspaces(moved, before: anchor, on: machine)
     }
 
     members.move(ids: moving, before: target)
@@ -585,6 +618,8 @@ private nonisolated func moveWorkspaces(
     for (place, member) in zip(places, members) {
         state.workspaces[place] = member
     }
+
+    return []
 }
 
 /// Gives the keyboard to the terminal of the selected tab in the selected workspace,

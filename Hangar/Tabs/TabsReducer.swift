@@ -18,15 +18,15 @@ import Foundation
 ///   - config: The settings, which the reducer reads and never changes.
 ///   - host: Where the workspace's tabs run, as the window knows it now.
 /// A workspace of a catalog (`Workspace.catalog`) has tabs that are the catalog's
-/// sessions: a new tab is the window's to ask of the agent, and handed back; a tab
-/// that closes lets go of its session, which the agent ends when the window asks it
-/// to close it; its tabs are not renamed or moved here (0.6, step 7); and a tab whose
-/// holder does not listen yet attaches again a moment later, a few times, and is
-/// never given a session of another kind.
+/// sessions: a new tab, a name and a new order are the window's to ask of the agent,
+/// and handed back, the tabs as they were; a tab that closes lets go of its session,
+/// which the agent ends when the window asks it to close it; and a tab whose holder
+/// does not listen yet attaches again a moment later, a few times, and is never
+/// given a session of another kind.
 ///
 /// - Returns: The effects; the tabs the person asked to close, when the action was
 ///   such a request, which are for the window to close: it asks first when something
-///   still runs in them; and the new tab of a catalog's workspace, for the window to
+///   still runs in them; and what was asked of a catalog's tabs, for the window to
 ///   ask the agent for.
 @discardableResult
 nonisolated func tabsReduce(
@@ -34,9 +34,9 @@ nonisolated func tabsReduce(
     config: Config,
     host: WorkspaceHost,
     action: TabsAction
-) -> (effects: [TabsEffect], closeRequest: TabsCloseRequest?, newCatalogTab: NewCatalogTab?) {
+) -> (effects: [TabsEffect], closeRequest: TabsCloseRequest?, catalogChange: CatalogTabChange?) {
     var closeRequest: TabsCloseRequest?
-    var newCatalogTab: NewCatalogTab?
+    var catalogChange: CatalogTabChange?
 
     let effects = reduce(
         workspace: &workspace,
@@ -44,10 +44,10 @@ nonisolated func tabsReduce(
         host: host,
         action: action,
         closeRequest: &closeRequest,
-        newCatalogTab: &newCatalogTab
+        catalogChange: &catalogChange
     )
 
-    return (effects, closeRequest, newCatalogTab)
+    return (effects, closeRequest, catalogChange)
 }
 
 private nonisolated func reduce(
@@ -56,7 +56,7 @@ private nonisolated func reduce(
     host: WorkspaceHost,
     action: TabsAction,
     closeRequest: inout TabsCloseRequest?,
-    newCatalogTab: inout NewCatalogTab?
+    catalogChange: inout CatalogTabChange?
 ) -> [TabsEffect] {
     switch action {
     case .newTab:
@@ -69,7 +69,7 @@ private nonisolated func reduce(
         // home. So does every tab on another machine: where the selected tab's
         // shell is there, this Mac cannot tell.
         guard host.knowsTabDirectories, config.newTabsInheritDirectory, let selected = workspace.selectedTab else {
-            return addTab(to: &workspace, directory: nil, config: config, host: host, catalogTab: &newCatalogTab)
+            return addTab(to: &workspace, directory: nil, config: config, host: host, catalogTab: &catalogChange)
         }
 
         return [.checkDirectoryForNewTab(selected)]
@@ -79,10 +79,10 @@ private nonisolated func reduce(
             return []
         }
 
-        return addTab(to: &workspace, directory: directory, config: config, host: host, catalogTab: &newCatalogTab)
+        return addTab(to: &workspace, directory: directory, config: config, host: host, catalogTab: &catalogChange)
 
     case .tab(let id, let action):
-        return apply(action, toTab: id, in: &workspace, host: host, closeRequest: &closeRequest)
+        return apply(action, toTab: id, in: &workspace, host: host, closeRequest: &closeRequest, catalogChange: &catalogChange)
 
     case .goToTab(let position):
         guard workspace.tabs.indices.contains(position - 1) else {
@@ -109,8 +109,10 @@ private nonisolated func reduce(
         return []
 
     case .moveTabs(let ids, let target):
-        // The order of a catalog's tabs is the agent's (step 7).
+        // The order of a catalog's tabs is the agent's, which the window asks.
         guard workspace.catalog == nil else {
+            catalogChange = .move(ids, before: target)
+
             return []
         }
 
@@ -170,7 +172,8 @@ private nonisolated func apply(
     toTab id: WorkspaceTab.ID,
     in workspace: inout Workspace,
     host: WorkspaceHost,
-    closeRequest: inout TabsCloseRequest?
+    closeRequest: inout TabsCloseRequest?,
+    catalogChange: inout CatalogTabChange?
 ) -> [TabsEffect] {
     switch action {
     case .reconnect:
@@ -182,14 +185,19 @@ private nonisolated func apply(
         return []
 
     case .rename(let name):
-        // A catalog's tab is named by the agent (step 7).
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let named = name.isEmpty ? nil : name
+
+        // A catalog's tab is named by the agent, which the window asks.
         guard workspace.catalog == nil else {
+            if workspace.tabs[id: id] != nil {
+                catalogChange = .rename(id, to: named)
+            }
+
             return []
         }
 
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        workspace.tabs[id: id]?.name = name.isEmpty ? nil : name
+        workspace.tabs[id: id]?.name = named
 
         return []
 
@@ -290,10 +298,10 @@ private nonisolated func addTab(
     directory: String?,
     config: Config,
     host: WorkspaceHost,
-    catalogTab: inout NewCatalogTab?
+    catalogTab: inout CatalogTabChange?
 ) -> [TabsEffect] {
     guard workspace.catalog == nil else {
-        catalogTab = NewCatalogTab(directory: directory)
+        catalogTab = .newTab(directory: directory)
 
         return []
     }
