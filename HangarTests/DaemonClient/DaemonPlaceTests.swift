@@ -194,7 +194,7 @@ struct DaemonPlaceTests {
     @Test func copiesAreTheFoldersNamedByABuild() throws {
         let folder = try TemporaryFolder()
         let agents = folder.url.path + "/Agents"
-        let jobs = SystemDaemonJobs(source: Self.agentInTheApp, build: .tests, agents: agents)
+        let jobs = SystemDaemonJobs(source: Self.agentInTheApp, build: .tests, agents: agents, loginJobs: folder.url.path + "/LaunchAgents")
 
         for name in [Self.build.text, "." + Self.build.text + "-1234", "notes", String(repeating: "a", count: 40)] {
             try FileManager.default.createDirectory(atPath: agents + "/" + name, withIntermediateDirectories: true)

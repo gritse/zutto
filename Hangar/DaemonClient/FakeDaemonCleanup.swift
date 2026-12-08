@@ -7,12 +7,12 @@
 /// while it hosts the unit tests: it takes nothing away, and records what it was asked.
 final class FakeDaemonCleanup: DaemonCleaning {
     enum Call: Equatable {
-        case start
+        case start(keepsLoginJob: Bool)
     }
 
     private(set) var calls: [Call] = []
 
-    func start() {
-        calls.append(.start)
+    func start(keepsLoginJob: Bool) {
+        calls.append(.start(keepsLoginJob: keepsLoginJob))
     }
 }

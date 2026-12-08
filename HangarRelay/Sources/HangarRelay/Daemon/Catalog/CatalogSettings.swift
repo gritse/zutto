@@ -33,6 +33,9 @@ public nonisolated struct CatalogSettings: Codable, Equatable, Sendable {
         CatalogSettings(resumeClaude: told.resumeClaude ?? resumeClaude)
     }
 
+    /// The name of `resumeClaude` in the file and in a request.
+    public static let resumeClaudeKey = "resume_claude"
+
     private enum CodingKeys: String, CodingKey {
         case resumeClaude = "resume_claude"
     }

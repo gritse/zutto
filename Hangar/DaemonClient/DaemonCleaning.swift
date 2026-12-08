@@ -8,5 +8,8 @@
 /// hosts the tests are handed a fake.
 protocol DaemonCleaning: AnyObject {
     /// Starts the clean-up in the background, and returns at once.
-    func start()
+    ///
+    /// - Parameter keepsLoginJob: Whether sessions are switched on
+    ///   (`experimental-relay`): otherwise no copy is left to start at login.
+    func start(keepsLoginJob: Bool)
 }

@@ -17,8 +17,15 @@ nonisolated struct EndedTab: Equatable, Sendable {
     /// Why the session ended, as its agent says, or `nil` when it says nothing.
     let reason: CatalogEndReason?
 
+    /// Whether the last Start Again failed: the agent refused it, or its holder
+    /// never listened.
+    var startFailed = false
+
+    /// Whether Start Again can be asked: its agent answers.
+    var canStartAgain = true
+
     var text: String {
-        switch reason {
+        let ended = switch reason {
         case .lost?:
             String(localized: "This tab's session was lost: its Mac restarted, or its process was ended.")
 
@@ -31,5 +38,12 @@ nonisolated struct EndedTab: Equatable, Sendable {
         default:
             String(localized: "This tab's session ended.")
         }
+
+        return startFailed ? ended + " " + String(localized: "Starting it again failed.") : ended
+    }
+
+    /// Why Start Again cannot be asked now, or `nil` when it can.
+    var waitText: String? {
+        canStartAgain ? nil : String(localized: "Start Again waits until Hangar Agent there answers.")
     }
 }

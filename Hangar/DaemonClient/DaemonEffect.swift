@@ -15,6 +15,7 @@ nonisolated enum DaemonEffect: Equatable, Sendable {
     case prepare
 
     /// Take away the copies of Hangar Agent that are of no use any more, in the
-    /// background. Nothing comes back.
-    case cleanUp
+    /// background, and the login jobs too unless sessions are switched on. Nothing
+    /// comes back.
+    case cleanUp(keepsLoginJob: Bool)
 }

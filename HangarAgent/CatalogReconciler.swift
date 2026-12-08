@@ -45,6 +45,10 @@ final class CatalogReconciler {
     /// keeper starts the lost sessions again (`CatalogKeeper+Restarting.swift`).
     private var hasLooked = false
 
+    /// Whether the first look has the lost sessions started again: not in a
+    /// catalog taken over from an agent that ran (`DaemonCatalog.wasTakenOver`).
+    var restartsLost = true
+
     /// What lists the holders in a folder: the system's, or a test's.
     let scan: @MainActor (String) -> [HolderProcess]?
 
@@ -87,56 +91,6 @@ final class CatalogReconciler {
         }
         self.copyDaemonIsGone = copyDaemonIsGone ?? { _, _ in false }
         self.copyGoneAfter = copyGoneAfter
-    }
-
-    /// Whether the daemon of another copy is gone: nothing listens on its socket
-    /// beside this daemon's (`socketIsGone`), and no process runs that copy's
-    /// program as a daemon.
-    static func daemonIsGone(ofCopy build: String, besideDaemon daemon: String, program: String) -> Bool {
-        socketIsGone(at: DaemonSocket.path(ofCopy: build, besideDaemon: daemon)) && !ProgramProcesses.isDaemonRunning(program)
-    }
-
-    /// Whether nothing listens on a socket: nothing is at the path, or a file is
-    /// left that nobody listens on (`SessionSocketError.noSession`). Whatever else
-    /// keeps a connection from being made, a socket that takes none now (EAGAIN), no
-    /// descriptor left, no right to it, says nothing of that, and counts as one that
-    /// listens. A daemon whose queue is full is refused as one that is not there on
-    /// this Mac (ECONNREFUSED): `daemonIsGone` asks the processes too, and a look
-    /// counts nothing as gone alone. Connecting takes no time on this Mac.
-    static func socketIsGone(at path: String) -> Bool {
-        do throws(SessionSocketError) {
-            close(try SessionSocket.connect(to: path))
-
-            return false
-        } catch {
-            if case .noSession = error {
-                return true
-            }
-
-            return false
-        }
-    }
-
-    /// Whether another copy's daemon counts as gone at a look, and when it was first
-    /// found gone after it: only when two looks at least `after` apart found it
-    /// gone, and none between them found it there.
-    ///
-    /// | Found gone now | Found gone first | Counts as gone |
-    /// |---|---|---|
-    /// | no | | no, and forgotten |
-    /// | yes | never | no, and remembered from now |
-    /// | yes | less than `after` ago | no |
-    /// | yes | `after` ago or more | yes |
-    nonisolated static func copyCountsAsGone(isGoneNow: Bool, since: UInt64?, now: UInt64, after: Duration) -> (counts: Bool, since: UInt64?) {
-        guard isGoneNow else {
-            return (false, nil)
-        }
-
-        guard let since else {
-            return (false, now)
-        }
-
-        return (Duration.microseconds(now > since ? now - since : 0) >= after, since)
     }
 
     /// Looks once, and puts right what differs.
@@ -219,10 +173,9 @@ final class CatalogReconciler {
         }
 
         // Lost while no agent ran, as when the Mac restarted, or before: started
-        // again. A Mac that shuts down may end a holder before its agent, which then
-        // tells its session lost itself.
-        if isFirst {
-            keeper.restartLost(keeper.catalog.sessions.filter { $0.state == .ended && $0.endReason == .lost }.map(\.id))
+        // again at a start, not at a hand-over.
+        if isFirst, restartsLost {
+            restartLost(besides: Set(places.filter { $0.holder != .none }.map(\.socket)))
         }
 
         for process in adopted {
@@ -239,5 +192,14 @@ final class CatalogReconciler {
         }
 
         spared = spareNow
+    }
+
+    /// Has the keeper start again every session ended as `lost` whose socket no
+    /// holder serves: a Mac that shuts down may end a holder before its agent, which
+    /// then tells its session lost itself.
+    private func restartLost(besides held: Set<String>) {
+        let lost = keeper.catalog.sessions.filter { $0.state == .ended && $0.endReason == .lost && !held.contains($0.socket) }
+
+        keeper.restartLost(lost.map(\.id))
     }
 }

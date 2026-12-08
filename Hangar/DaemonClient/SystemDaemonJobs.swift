@@ -31,6 +31,9 @@ final class SystemDaemonJobs: DaemonJobManaging {
     /// The folder the copies are in.
     let agents: String
 
+    /// The folder of the launch agents that start at login (`LoginJob`).
+    let loginJobs: String
+
     let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Daemon")
 
     private let launchctl: Launchctl
@@ -45,10 +48,19 @@ final class SystemDaemonJobs: DaemonJobManaging {
     ///   - launchctl: Runs `launchctl`. A test hands in one that runs nothing.
     ///   - bootoutWait: How long a launch agent that was booted out is waited for
     ///     to be gone. A test shortens it.
-    init(source: String, build: SessionBuild, agents: String, launchctl: @escaping Launchctl = SystemDaemonJobs.launchctl, bootoutWait: Duration = .seconds(5)) {
+    ///   - loginJobs: The folder of the login jobs. A test hands in one of its own.
+    init(
+        source: String,
+        build: SessionBuild,
+        agents: String,
+        launchctl: @escaping Launchctl = SystemDaemonJobs.launchctl,
+        bootoutWait: Duration = .seconds(5),
+        loginJobs: String = LoginJob.usualFolder
+    ) {
         self.source = source
         self.build = build
         self.agents = agents
+        self.loginJobs = loginJobs
         self.launchctl = launchctl
         self.bootoutWait = bootoutWait
     }
@@ -117,6 +129,19 @@ final class SystemDaemonJobs: DaemonJobManaging {
         } catch {
             throw .removal(reason: error.localizedDescription)
         }
+
+        LoginJob.remove(label: place.label, in: loginJobs)
+    }
+
+    func removeLoginJobs() {
+        guard (try? refuseInTests()) != nil else {
+            return
+        }
+
+        for file in LoginJob.files(prefix: build.agentLabelPrefix, in: loginJobs) {
+            try? FileManager.default.removeItem(atPath: file)
+            logger.notice("Hangar Agent no longer starts at login: \(file, privacy: .public)")
+        }
     }
 
     func isLoaded(label: String) async -> Bool {
@@ -159,10 +184,12 @@ final class SystemDaemonJobs: DaemonJobManaging {
         }
     }
 
-    /// A launch that hosts the unit tests touches no copy in Application Support:
-    /// only one in a folder a test made.
+    /// A launch that hosts the unit tests touches no copy in Application Support,
+    /// and no login job of the person's: only those in a folder a test made.
     func refuseInTests() throws(DaemonJobError) {
-        guard !ProcessInfo.processInfo.isRunningTests || !agents.hasPrefix(URL.applicationSupportDirectory.path + "/") else {
+        let isPersons = agents.hasPrefix(URL.applicationSupportDirectory.path + "/") || loginJobs == LoginJob.usualFolder
+
+        guard !ProcessInfo.processInfo.isRunningTests || !isPersons else {
             throw .copy(reason: "a launch that hosts the unit tests touches no copy in Application Support")
         }
     }

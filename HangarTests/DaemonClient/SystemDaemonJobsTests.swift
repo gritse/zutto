@@ -62,7 +62,8 @@ struct SystemDaemonJobsTests {
             launchctl: { arguments throws(DaemonJobError) in
                 try launchctl.run(arguments)
             },
-            bootoutWait: bootoutWait
+            bootoutWait: bootoutWait,
+            loginJobs: folder.url.path + "/LaunchAgents"
         )
     }
 
@@ -140,6 +141,33 @@ struct SystemDaemonJobsTests {
         #expect(gone.asked == [["print", label]])
         #expect(SystemDaemonJobs.retiredDaemonLabel(of: .release) == "com.secfolder.Hangar.daemon")
         #expect(SystemDaemonJobs.retiredDaemonLabel(of: .debug) == "com.secfolder.Hangar.debug.daemon")
+    }
+
+    /// A copy that is removed takes its login job with it; with sessions switched
+    /// off every login job of the build is taken away, files alone, and another
+    /// build's and anything else in the folder stay.
+    @Test func loginJobsGoWithTheirCopyAndWhenSessionsAreOff() throws {
+        let folder = try TemporaryFolder()
+        let jobs = jobs(in: folder, launchctl: FakeLaunchctl())
+        let first = DaemonPlace(build: .tests, agent: ProgramBuild(text: String(repeating: "a", count: 40)), agents: jobs.agents)
+        let second = DaemonPlace(build: .tests, agent: ProgramBuild(text: String(repeating: "b", count: 40)), agents: jobs.agents)
+        let other = jobs.loginJobs + "/" + SessionBuild.release.agentLabelPrefix + "cccc.plist"
+
+        try FileManager.default.createDirectory(atPath: first.folder, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(atPath: jobs.loginJobs, withIntermediateDirectories: true)
+
+        for path in [jobs.loginJobs + "/" + first.label + ".plist", jobs.loginJobs + "/" + second.label + ".plist", other] {
+            try Data().write(to: URL(fileURLWithPath: path))
+        }
+
+        try jobs.remove(first)
+
+        #expect(LoginJob.files(prefix: SessionBuild.tests.agentLabelPrefix, in: jobs.loginJobs) == [jobs.loginJobs + "/" + second.label + ".plist"])
+
+        jobs.removeLoginJobs()
+
+        #expect(LoginJob.files(prefix: SessionBuild.tests.agentLabelPrefix, in: jobs.loginJobs).isEmpty)
+        #expect(FileManager.default.fileExists(atPath: other))
     }
 
     /// A folder a copy was being made in, which an app that was ended left, is

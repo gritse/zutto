@@ -31,6 +31,15 @@ struct LoginJobTests {
         return job
     }
 
+    /// The file the agent copies is the one the app writes beside the copy.
+    @Test func theCopysFileIsTheOneTheAppWrites() {
+        let place = DaemonPlace(build: .debug, agent: ProgramBuild(text: "aaaa"), agents: "/x/Agents")
+        let job = LoginJob.ofCopy(bundle: place.bundle, build: place.agent, of: .debug, in: "/x/LaunchAgents")
+
+        #expect(job.copyJob == place.plist)
+        #expect(job.file == "/x/LaunchAgents/" + place.label + ".plist")
+    }
+
     @Test func theCopysOwnFileStartsAtLogin() throws {
         let folder = try TemporaryFolder()
         let job = try Self.copy("aaaa", in: folder)
@@ -84,5 +93,39 @@ struct LoginJobTests {
             try newer.point()
         }
         #expect(newer.files == [older.file])
+    }
+
+    /// The daemon points the login job at its copy only once it serves the catalog:
+    /// not when another agent keeps it.
+    @Test func onlyTheDaemonThatServesTheCatalogPointsTheLoginJob() async throws {
+        let folder = try TemporaryFolder.short()
+        let place = CatalogPlace(folder: folder.url.path + "/c")
+        let daemon = folder.url.path + "/d"
+        let job = try Self.copy("aaaa", in: folder)
+
+        let keeper = try FakeKeeper(place: place, socket: AgentSocket.path(besideDaemon: daemon), order: AgentOrder(number: 9, installed: 1), retire: .neverAnswered)
+        let held = await SessionDaemon.startCatalog(place, besideDaemon: daemon, program: .agentInThisApp, build: nil, order: AgentOrder(number: 1, installed: 1), link: nil, loginJob: job, holderShell: "/bin/cat", log: .none)
+
+        keeper.close()
+
+        guard case .exits = held else {
+            Issue.record("the catalog was served while another agent kept it")
+
+            return
+        }
+
+        #expect(job.files.isEmpty)
+
+        let served = await SessionDaemon.startCatalog(place, besideDaemon: daemon, program: .agentInThisApp, build: nil, order: AgentOrder(number: 1, installed: 1), link: nil, loginJob: job, holderShell: "/bin/cat", log: .none)
+
+        guard case .served(let catalog) = served else {
+            Issue.record("the catalog was not served")
+
+            return
+        }
+
+        #expect(job.files == [job.file])
+
+        catalog.close()
     }
 }

@@ -93,7 +93,7 @@ struct HolderReconcilingSessionTests {
         try await SessionSandbox.run { _ in
             let daemon = try ServedCatalog(in: folder, holders: HolderReconcilingTests.holders)
 
-            daemon.catalog.keeper.pause = { _ in }
+            daemon.catalog.keeper.lostRestarts.pause = { _ in }
 
             // Ended as lost, then restarted.
             await waitUntil(timeout: .seconds(20)) { daemon.kept.revision == 4 }
@@ -113,6 +113,23 @@ struct HolderReconcilingSessionTests {
             peer.close()
             await daemon.end()
         }
+    }
+
+    /// In a catalog taken over from an agent that ran, a session lost meanwhile is
+    /// ended and waits for the person: it was lost under that agent.
+    @Test func sessionLostInACatalogTakenOverStaysEnded() async throws {
+        let id = UUID().uuidString
+        let folder = try await Self.catalog(withSession: id)
+        let daemon = try ServedCatalog(in: folder, holders: HolderReconcilingTests.holders)
+
+        daemon.catalog.reconciler?.restartsLost = false
+        daemon.catalog.look()
+
+        #expect(daemon.kept.session(id)?.state == .ended)
+        #expect(daemon.catalog.keeper.isDoneRestarting)
+        #expect(ProgramProcesses.holders(inside: folder.url.path)?.isEmpty == true)
+
+        await daemon.end()
     }
 
     /// A look that cannot tell what runs decides nothing: a session without a

@@ -84,7 +84,7 @@ struct WorkspacesRelayStoreTests {
     @Test func windowHasTheOldCopiesCleanedUpOnceAtLaunch() {
         store.send(.windowAppeared)
 
-        #expect(cleanup.calls == [.start])
+        #expect(cleanup.calls == [.start(keepsLoginJob: true)])
     }
 
     /// What is wrong is the catalog's note: no session is started by the app itself.

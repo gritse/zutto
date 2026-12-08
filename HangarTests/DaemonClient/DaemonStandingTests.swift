@@ -42,9 +42,9 @@ struct DaemonStandingTests {
         let cleanup = FakeDaemonCleanup()
         let handler = DaemonHandler(watcher: watcher, cleanup: cleanup)
 
-        handler.execute(.cleanUp)
+        handler.execute(.cleanUp(keepsLoginJob: true))
 
-        #expect(cleanup.calls == [.start])
+        #expect(cleanup.calls == [.start(keepsLoginJob: true)])
         #expect(watcher.calls.isEmpty)
     }
 

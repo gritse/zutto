@@ -11,7 +11,8 @@ import HangarRelay
 // asking: they are kept in a file of their own beside the catalog
 // (`CatalogPlace.settings`), not in it, so that they are no change of the catalog and
 // an agent that does not know them leaves them as they are. A file that is missing
-// or cannot be read is the settings as they are when never told.
+// or cannot be read is the settings as they are when never told (on), and one that
+// cannot be read is written anew at the next tell.
 
 extension CatalogKeeper {
     /// The settings in their file, or those never told.
@@ -31,22 +32,28 @@ extension CatalogKeeper {
 
     /// Takes what a `settings` request tells, and writes it when it changes
     /// anything: done, or 74 when the file did not take it, which then changes
-    /// nothing.
+    /// nothing. What it tells is put into the file's object as it is, so that a
+    /// setting this agent does not know, which a newer one wrote, stays.
     func take(settingsOf request: CatalogRequest) -> CatalogReply {
-        let changed = settings.taking(request.settings ?? CatalogSettings())
+        let told = request.settings ?? CatalogSettings()
+        let changed = settings.taking(told)
 
         guard changed != settings else {
             return .done(id: request.id, revision: catalog.revision)
         }
 
-        let encoder = JSONEncoder()
+        let path = file.place.settings
+        let kept = FileManager.default.contents(atPath: path).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        var object = kept ?? [:]
 
-        encoder.outputFormatting = .sortedKeys
+        if let resume = told.resumeClaude {
+            object[CatalogSettings.resumeClaudeKey] = resume
+        }
 
         do {
-            try encoder.encode(changed).write(to: URL(fileURLWithPath: file.place.settings), options: .atomic)
+            try JSONSerialization.data(withJSONObject: object, options: .sortedKeys).write(to: URL(fileURLWithPath: path), options: .atomic)
         } catch {
-            log.error("The settings were not changed: \(file.place.settings) could not be written (\(error))")
+            log.error("The settings were not changed: \(path) could not be written (\(error))")
 
             return .cannotWrite(id: request.id)
         }

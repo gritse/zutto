@@ -45,6 +45,10 @@ final class DaemonCatalog {
     /// holders of its own.
     var reconciler: CatalogReconciler?
 
+    /// Whether it was taken over from an agent that kept it: its lost sessions are
+    /// then not started again, as they were lost under an agent that ran.
+    var wasTakenOver = false
+
     /// The connections being served, by themselves.
     var connections: [ObjectIdentifier: CatalogConnection] = [:]
 
@@ -82,6 +86,8 @@ final class DaemonCatalog {
         copyGoneAfter: Duration = CatalogReconciler.usualCopyGoneAfter
     ) {
         let reconciler = CatalogReconciler(keeper: keeper, holders: holders, log: log, scan: scan, copyDaemonIsGone: copyDaemonIsGone, copyGoneAfter: copyGoneAfter)
+
+        reconciler.restartsLost = !wasTakenOver
 
         holders.whenChanged = { [weak reconciler] in
             reconciler?.run()

@@ -24,7 +24,14 @@ struct EndedTabView: View {
                 .foregroundStyle(Color(nsColor: config.foreground).opacity(0.6))
                 .multilineTextAlignment(.center)
 
+            if let wait = ended.waitText {
+                Text(wait)
+                    .font(.callout)
+                    .foregroundStyle(Color(nsColor: config.foreground).opacity(0.6))
+            }
+
             Button("Start Again", action: startAgain)
+                .disabled(!ended.canStartAgain)
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)

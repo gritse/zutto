@@ -134,4 +134,15 @@ struct DaemonCleanupTests {
         #expect(jobs.calls == Self.before + [.bootout(Self.place(Self.old).label)])
         #expect(jobs.places == [Self.place(Self.old)])
     }
+
+    /// With sessions switched off the login jobs are taken away, before the copies
+    /// are looked at; with them on they stay.
+    @Test(arguments: [false, true])
+    func loginJobsGoWhileSessionsAreOff(keepsLoginJob: Bool) async {
+        let jobs = FakeDaemonJobs()
+
+        await DaemonCleanup(jobs: jobs, agent: FakeAgent(), current: Self.current, grace: .zero) { _ in FakeSessionDaemon() }.run(keepsLoginJob: keepsLoginJob)
+
+        #expect(jobs.calls == Self.before + (keepsLoginJob ? [] : [.removeLoginJobs]))
+    }
 }

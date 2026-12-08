@@ -27,7 +27,8 @@ import HangarRelay
 /// through only while its program is on disk where it started. One that is kept is
 /// looked at again at the next launch. Before the copies, the launch agent of the
 /// daemon Hangar had before Hangar Agent is booted out, and the folders of copies that
-/// were cut short are removed.
+/// were cut short are removed, and, while sessions are switched off, every login job
+/// (`LoginJob`): a copy that is removed takes its own with it.
 final class DaemonCleanup: DaemonCleaning {
     let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Daemon")
 
@@ -57,16 +58,22 @@ final class DaemonCleanup: DaemonCleaning {
         self.daemon = daemon
     }
 
-    func start() {
+    func start(keepsLoginJob: Bool) {
         Task {
-            await run()
+            await run(keepsLoginJob: keepsLoginJob)
         }
     }
 
-    /// Looks at every old copy, and takes away what is no longer of use.
-    func run() async {
+    /// Looks at every old copy, and takes away what is no longer of use; with
+    /// sessions switched off, the login jobs too, so that nothing outlives the
+    /// opt-in (their agents run on until they end).
+    func run(keepsLoginJob: Bool = true) async {
         await jobs.bootOutRetiredDaemon()
         jobs.removeUnfinishedCopies()
+
+        if !keepsLoginJob {
+            jobs.removeLoginJobs()
+        }
 
         let keeper = try? await agent.hello()
 

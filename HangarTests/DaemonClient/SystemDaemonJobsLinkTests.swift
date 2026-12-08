@@ -16,7 +16,7 @@ struct SystemDaemonJobsLinkTests {
     private static let build = ProgramBuild(text: String(repeating: "a", count: 40))
 
     private func jobs(in folder: TemporaryFolder) -> SystemDaemonJobs {
-        SystemDaemonJobs(source: "/nowhere", build: .tests, agents: folder.url.path + "/Agents", launchctl: { _ throws(DaemonJobError) in })
+        SystemDaemonJobs(source: "/nowhere", build: .tests, agents: folder.url.path + "/Agents", launchctl: { _ throws(DaemonJobError) in }, loginJobs: folder.url.path + "/LaunchAgents")
     }
 
     /// A copy's folder with an empty program in its bundle.

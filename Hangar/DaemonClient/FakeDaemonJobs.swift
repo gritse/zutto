@@ -15,6 +15,7 @@ final class FakeDaemonJobs: DaemonJobManaging {
         case bootOutRetiredDaemon
         case remove(String)
         case removeUnfinishedCopies
+        case removeLoginJobs
     }
 
     private(set) var calls: [Call] = []
@@ -120,6 +121,10 @@ final class FakeDaemonJobs: DaemonJobManaging {
     func remove(_ place: DaemonPlace) throws(DaemonJobError) {
         calls.append(.remove(place.label))
         places.removeAll { $0 == place }
+    }
+
+    func removeLoginJobs() {
+        calls.append(.removeLoginJobs)
     }
 
     func removeUnfinishedCopies() {

@@ -44,54 +44,6 @@ nonisolated extension WorkspacesState {
         return [.tabs(.rejoinSession(selected, session, on: place))]
     }
 
-    /// Has the agent start the session of a catalog's tab again, when the person
-    /// asks and the catalog says it ended; the tab attaches once the agent answers
-    /// that its holder listens. A session's new shell brings back what ran in it as
-    /// the settings of the Hangar on its Mac say, which the agent has.
-    mutating func restartCatalogTab(_ id: WorkspaceTab.ID) -> [WorkspacesEffect] {
-        guard let index = workspaces.firstIndex(id: id.workspace), let relay = workspaces[index].tabs[id: id]?.relay, let session = relay.session else {
-            return []
-        }
-
-        guard relay.phase == .unattached || relay.phase.loss != nil, let machine = catalogMachine(of: workspaces[index]) else {
-            return []
-        }
-
-        // A holder is started only by an agent that answers.
-        guard var known = catalog.machines[machine], known.phase == .ready, let view = known.view, !known.isStarting(session.name), view.session(session.name)?.state == .ended else {
-            return []
-        }
-
-        let request = known.ask { .restart(id: $0, session: session.name) }
-
-        catalog.machines[machine] = known
-        workspaces[index].tabs[id: id]?.relay?.phase = .rejoining
-        workspaces[index].tabs[id: id]?.relay?.attachTries = 0
-
-        let letGo: [WorkspacesEffect] = relay.phase.loss != nil ? [.tabs(.letGoOfSession(id))] : []
-
-        return letGo + [.catalog(.send(machine, request))]
-    }
-
-    /// The selected tab of the selected workspace, when it is a catalog's whose
-    /// session ended and it is not attached: the window says why, and offers to
-    /// start it again.
-    var selectedEndedTab: EndedTab? {
-        guard let workspace = selectedWorkspace, let id = workspace.selectedTab, let machine = catalogMachine(of: workspace) else {
-            return nil
-        }
-
-        guard let relay = workspace.tabs[id: id]?.relay, let session = relay.session, relay.phase == .unattached || relay.phase.loss != nil else {
-            return nil
-        }
-
-        guard let ended = catalog.machines[machine]?.view?.session(session.name), ended.state == .ended else {
-            return nil
-        }
-
-        return EndedTab(tab: id, reason: ended.endReason)
-    }
-
     /// Attaches the tabs of the sessions whose holders were started at the window's
     /// request, now that they listen, and enters the line to log in to a machine in
     /// the one that was asked for it ("Log In…").

@@ -89,6 +89,33 @@ struct CatalogTakeOverTests {
             return
         }
 
+        // Its lost sessions were lost under an agent that ran: not started again.
+        #expect(catalog.wasTakenOver)
+
+        catalog.close()
+    }
+
+    /// A lock nobody holds is a start, not a take-over.
+    @Test func catalogNobodyKeepsIsNotTakenOver() async throws {
+        let folder = try TemporaryFolder()
+        let opening = await SessionDaemon.openTakingOver(
+            CatalogPlace(folder: folder.url.path + "/c"),
+            socket: folder.url.path + "/a",
+            hello: ServedCatalog.hello(catalog: ""),
+            holding: FakeHolding(),
+            order: Self.newer,
+            times: Self.times,
+            log: .none
+        )
+
+        guard case .served(let catalog) = opening else {
+            Issue.record("the catalog was not served: \(opening.word)")
+
+            return
+        }
+
+        #expect(!catalog.wasTakenOver)
+
         catalog.close()
     }
 }

@@ -34,8 +34,8 @@ final class DaemonHandler {
         case .prepare:
             watcher.prepare()
 
-        case .cleanUp:
-            cleanup.start()
+        case .cleanUp(let keepsLoginJob):
+            cleanup.start(keepsLoginJob: keepsLoginJob)
         }
     }
 }

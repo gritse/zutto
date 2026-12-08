@@ -212,7 +212,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         // update of the app left behind is replaced first. The copies of the agent
         // that are of no use any more are taken away at every launch, whatever this
         // one uses.
-        return [.remotes(.load)] + daemonCheck(in: state) + catalog + follow(result, in: &state) + [.ghosttyImport(.check), .daemon(.cleanUp)]
+        return [.remotes(.load)] + daemonCheck(in: state) + catalog + follow(result, in: &state) + [.ghosttyImport(.check), .daemon(.cleanUp(keepsLoginJob: state.config.usesRelay))]
 
     case .appWillQuit:
         // A session outlives the app, and is found again through the layout. With no
@@ -250,8 +250,9 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return effects + follow(catalogReduce(catalog: &state.catalog, action: .retry(.thisMac)), in: &state)
 
     case .catalog(let action):
+        let before = action.machine.flatMap { state.catalog.machines[$0]?.view }
         let changes = catalogReduce(catalog: &state.catalog, action: action)
-        let effects = follow(changes, in: &state)
+        let effects = state.letRestartedSessionsBack(on: action.machine, before: before) + follow(changes, in: &state)
 
         // The person asked to try this Mac's agent again: whatever keeps it from
         // running is tried again too.

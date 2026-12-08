@@ -31,9 +31,10 @@ extension SessionDaemon {
             DaemonCatalog.open(place, socket: socket, hello: hello, holding: holding, log: log)
         }
 
-        for _ in 0..<times.rounds {
+        for round in 0..<times.rounds {
             if let taken = await retake(open, tries: 2, pause: times.lockAgain) {
-                return taken
+                // Held by nobody when first tried: a start, not a hand-over.
+                return round == 0 ? taken : takenOver(taken)
             }
 
             switch await CatalogHandover.ask(socket: socket, order: order, times: times, log: log) {
@@ -42,13 +43,13 @@ extension SessionDaemon {
 
             case .handedOver, .retireUnanswered:
                 if let taken = await retake(open, tries: times.retakes, pause: times.retakePause) {
-                    return taken
+                    return takenOver(taken)
                 }
 
             case .askAgain, .noAnswer:
                 // Whoever held the lock may have let it go meanwhile: tried at once.
                 if let taken = await retake(open, tries: 1, pause: .zero) {
-                    return taken
+                    return takenOver(taken)
                 }
 
                 try? await Task.sleep(for: times.roundPause)
@@ -58,6 +59,16 @@ extension SessionDaemon {
         log.error("The catalog was not handed over to this agent, which is newer than the one that keeps it or could not tell: the system starts this one again")
 
         return .notTakenOver
+    }
+
+    /// A catalog opened after another agent was asked for it: one it kept, whose
+    /// lost sessions are its own to have started again, not this one's.
+    private static func takenOver(_ opening: DaemonCatalog.Opening) -> DaemonCatalog.Opening {
+        if case .served(let catalog) = opening {
+            catalog.wasTakenOver = true
+        }
+
+        return opening
     }
 
     /// Tries the lock a number of times, a pause apart: what came of opening the

@@ -58,14 +58,8 @@ final class CatalogKeeper {
     /// catalog (`CatalogKeeper+Settings.swift`).
     var settings: CatalogSettings
 
-    /// The sessions lost before the agent started, being started again one at a
-    /// time (`CatalogKeeper+Restarting.swift`).
-    var restarting: Task<Void, Never>?
-
-    /// What waits between two of those: the clock's, or a test's.
-    var pause: @MainActor (Duration) async -> Void = { duration in
-        try? await Task.sleep(for: duration)
-    }
+    /// The lost sessions being started again (`CatalogKeeper+Restarting.swift`).
+    var lostRestarts = LostRestarts()
 
     /// Reads the catalog from its file, and writes a new one at once, so that it
     /// keeps the id it was made with from its first day; a file that is there is
@@ -153,8 +147,7 @@ final class CatalogKeeper {
         }
 
         reports.close()
-        restarting?.cancel()
-        restarting = nil
+        lostRestarts.cancel()
         isClosed = true
     }
 

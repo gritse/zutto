@@ -50,8 +50,14 @@ protocol DaemonJobManaging: AnyObject {
     /// A copy's place in `AgentOrder`, or `nil` when its number cannot be read.
     func order(of place: DaemonPlace) -> AgentOrder?
 
-    /// Removes a copy's folder, with its launch agent's file.
+    /// Removes a copy's folder, with its launch agent's file and its login job's
+    /// (`LoginJob`), should it have one.
     func remove(_ place: DaemonPlace) throws(DaemonJobError)
+
+    /// Takes away the login jobs of every copy of this build of Hangar, the files
+    /// alone: an agent that runs is not booted out, and only the next login does
+    /// not start it.
+    func removeLoginJobs()
 
     /// Removes the folders of copies that were cut short long ago.
     func removeUnfinishedCopies()
