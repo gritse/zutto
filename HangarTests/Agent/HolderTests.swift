@@ -129,6 +129,11 @@ struct HolderTests {
 
             #expect(again.socket == session.socket)
             #expect(again != holder)
+
+            // Its shell stays: the session is closed, and the daemon ends its holder.
+            _ = await peer.ask(.close(id: 6, session: session.id))
+
+            await waitUntil(timeout: .seconds(30)) { Self.holders(in: folder).isEmpty }
         }
     }
 
