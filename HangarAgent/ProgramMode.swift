@@ -10,7 +10,8 @@ import HangarRelay
 /// | Command line | What it is |
 /// |---|---|
 /// | `Hangar Agent daemon` | The daemon of this copy, which starts the sessions (`SessionDaemon`) |
-/// | `Hangar Agent daemon --socket <absolute path>` | A daemon on a socket of its own, for tests and by hand |
+/// | `Hangar Agent daemon --socket <absolute path>` | A daemon on a socket of its own, for tests and by hand, which keeps no catalog |
+/// | `Hangar Agent daemon --socket <absolute path> --catalog <absolute path>` | The same, which keeps the catalog in a folder of its own, served on `agent` beside its socket |
 /// | `Hangar Agent session start\|serve\|connect\|end <session>` | A session's program, as `hangar-session` is on Linux |
 /// | anything else | Nothing: it says how it is started |
 ///
@@ -26,9 +27,12 @@ nonisolated enum ProgramMode: Equatable, Sendable {
 
     /// The daemon.
     ///
-    /// - Parameter socket: The socket it listens on, or `nil` for the one of this
-    ///   copy (`DaemonSocket`).
-    case daemon(socket: String?)
+    /// - Parameters:
+    ///   - socket: The socket it listens on, or `nil` for the one of this copy
+    ///     (`DaemonSocket`).
+    ///   - catalog: The folder of the catalog it keeps when it is on a socket of its
+    ///     own, or `nil` for none then. The daemon of a copy keeps its build's.
+    case daemon(socket: String?, catalog: String? = nil)
 
     /// Anything that cannot be read: the program says how it is started, and does
     /// nothing.
@@ -37,7 +41,7 @@ nonisolated enum ProgramMode: Equatable, Sendable {
     /// What the program prints when it cannot read what it was asked. A session's
     /// program has a usage of its own (`SessionCommand`).
     static let usageText = """
-        usage: Hangar Agent daemon [--socket <absolute path>]
+        usage: Hangar Agent daemon [--socket <absolute path> [--catalog <absolute path>]]
                Hangar Agent session start|serve|connect|end <session>
 
         """
@@ -72,10 +76,22 @@ nonisolated enum ProgramMode: Equatable, Sendable {
             return .daemon(socket: nil)
         }
 
-        guard options.count == 2, options[0] == DaemonProgram.socketOption, options[1].hasPrefix("/") else {
+        guard options.count == 2 || options.count == 4, options.allSatisfy({ !$0.isEmpty }) else {
             return .usage
         }
 
-        return .daemon(socket: options[1])
+        guard options[0] == DaemonProgram.socketOption, options[1].hasPrefix("/") else {
+            return .usage
+        }
+
+        guard options.count == 4 else {
+            return .daemon(socket: options[1])
+        }
+
+        guard options[2] == DaemonProgram.catalogOption, options[3].hasPrefix("/") else {
+            return .usage
+        }
+
+        return .daemon(socket: options[1], catalog: options[3])
     }
 }

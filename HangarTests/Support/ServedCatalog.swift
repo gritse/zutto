@@ -1,0 +1,106 @@
+//
+//  ServedCatalog.swift
+//  HangarTests
+//
+
+import Foundation
+import Testing
+@testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
+
+/// A daemon that serves the catalog inside the test's process, as the agent's does:
+/// its per-build socket, `d`, and the agent's, `a`, in a folder of the test's, with
+/// the catalog in `c` beside them. Its `start` starts nothing and records what it was
+/// asked. A second one on the same folder is the daemon after a restart.
+@MainActor
+final class ServedCatalog {
+    let folder: TemporaryFolder
+    let daemonSocket: String
+    let agentSocket: String
+    let place: CatalogPlace
+    let catalog: DaemonCatalog
+
+    /// The sockets it was asked to start a session on, in order.
+    private(set) var started: [String] = []
+
+    private let signals: AsyncStream<Int32>.Continuation
+    private var exit: Task<Int32, Never>?
+
+    /// What `hello` on the agent's socket says, but the catalog's id.
+    static func hello(catalog: String) -> CatalogReply {
+        CatalogReply.hello(build: nil, pid: 77, executable: "/t/Hangar Agent", agent: 7, catalog: catalog)
+    }
+
+    /// - Parameters:
+    ///   - folder: The folder of a daemon that served before, or `nil` for a new one.
+    ///   - replayLength: How many of the last events it keeps.
+    init(in folder: TemporaryFolder? = nil, replayLength: Int = CatalogKeeper.usualReplayLength) throws {
+        let folder = try folder ?? TemporaryFolder()
+        let (signals, signalled) = AsyncStream.makeStream(of: Int32.self)
+
+        self.folder = folder
+        self.signals = signalled
+        daemonSocket = folder.url.path + "/d"
+        agentSocket = folder.url.path + "/a"
+        place = CatalogPlace(folder: folder.url.path + "/c")
+
+        let listener = try SessionListener(path: daemonSocket)
+        let opening = DaemonCatalog.open(place, socket: agentSocket, helloTime: .seconds(60), replayLength: replayLength, log: .none) {
+            Self.hello(catalog: $0)
+        }
+
+        guard case .served(let catalog) = opening else {
+            listener.close()
+            throw CatalogNotServed()
+        }
+
+        self.catalog = catalog
+
+        exit = Task {
+            await SessionDaemon.serve(
+                listener: listener,
+                signals: signals,
+                hello: DaemonReply.hello(build: nil, pid: 77, executable: "/t/Hangar Agent"),
+                log: .none,
+                work: DaemonWork(
+                    start: { @MainActor socket in
+                        self.started.append(socket)
+
+                        return .started(4321)
+                    },
+                    sessions: { 0 }
+                ),
+                catalog: catalog
+            )
+        }
+    }
+
+    /// The catalog as the daemon keeps it.
+    var kept: Catalog {
+        catalog.keeper.catalog
+    }
+
+    /// Asks the daemon's per-build socket, as the app does.
+    var connection: SessionDaemonConnection {
+        SessionDaemonConnection(path: daemonSocket, limits: .patient)
+    }
+
+    /// A Hangar on the agent's socket that said `hello` and was answered.
+    func peer() async throws -> CatalogPeer {
+        let peer = try CatalogPeer(socket: agentSocket)
+
+        #expect(await peer.hello()?.catalogID == kept.id)
+
+        return peer
+    }
+
+    /// Stops the daemon, as the system does.
+    func end() async {
+        signals.yield(SIGTERM)
+
+        _ = await exit?.value
+    }
+
+    struct CatalogNotServed: Error {}
+}

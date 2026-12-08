@@ -36,6 +36,12 @@ struct ProgramModeTests {
         #expect(ProgramMode(arguments: [Self.program, "daemon", "--socket", "/t/hangar-tests/d"]) == .daemon(socket: "/t/hangar-tests/d"))
     }
 
+    @Test func daemonWithASocketAndACatalogKeepsTheCatalogInThatFolder() {
+        let mode = ProgramMode(arguments: [Self.program, "daemon", "--socket", "/t/hangar-tests/d", "--catalog", "/t/catalog"])
+
+        #expect(mode == .daemon(socket: "/t/hangar-tests/d", catalog: "/t/catalog"))
+    }
+
     /// Opened from the Finder, with what the system adds, or asked what it does not
     /// know, it only says how it is started.
     @Test(arguments: [
@@ -51,6 +57,11 @@ struct ProgramModeTests {
         [program, "daemon", "/t/d"],
         [program, "daemon", "--help"],
         [program, "daemon", "start"],
+        [program, "daemon", "--catalog", "/t/c"],
+        [program, "daemon", "--catalog", "/t/c", "--socket", "/t/d"],
+        [program, "daemon", "--socket", "/t/d", "--catalog", "relative"],
+        [program, "daemon", "--socket", "/t/d", "--catalog"],
+        [program, "daemon", "--socket", "/t/d", "--socket", "/t/e"],
     ])
     func anythingElseOnlySaysHowItIsStarted(arguments: [String]) {
         #expect(ProgramMode(arguments: arguments) == .usage)

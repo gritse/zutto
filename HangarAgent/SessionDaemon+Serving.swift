@@ -6,13 +6,15 @@
 import Darwin
 import HangarRelay
 
-// Being the daemon: answering whoever connects to its socket, one line each way, for
-// as long as it is not told to end.
+// Being the daemon: answering whoever connects to its per-build socket, one line each
+// way, and serving the catalog on the agent's socket when it keeps it, for as long
+// as it is not told to end.
 //
 // Everything that happens to it arrives in one stream and is taken one at a time: a
-// connection waits, a signal arrives, a look at the socket is due. Each connection is
-// answered in a task of its own (`SessionDaemon+Answering.swift`), so that a session
-// that is slow to listen holds up nobody else's.
+// connection waits on either socket, a signal arrives, a look at the sockets is due.
+// Each connection is answered in a task of its own (`SessionDaemon+Answering.swift`,
+// `CatalogConnection`), so that a session that is slow to listen holds up nobody
+// else's.
 //
 // A test calls `serve` in its own process, with a listener in a folder of its own,
 // signals it feeds, and work that starts nothing.
@@ -21,6 +23,7 @@ extension SessionDaemon {
     /// What happens to the daemon.
     private enum Happening: Sendable {
         case connectionWaits
+        case catalogConnectionWaits
         case signalled(Int32)
         case socketLookDue
     }
@@ -44,6 +47,7 @@ extension SessionDaemon {
     ///   - requestTime: How long whoever connected has to send its line.
     ///   - socketLook: How often it looks whether its socket's file is still there.
     ///   - work: What it does for whoever asks.
+    ///   - catalog: The catalog it serves, or `nil` when it serves none.
     /// - Returns: The status to exit with.
     static func serve(
         listener: SessionListener,
@@ -52,11 +56,12 @@ extension SessionDaemon {
         requestTime: Duration = usualRequestTime,
         socketLook: Duration = usualSocketLook,
         log: SessionLog,
-        work: DaemonWork
+        work: DaemonWork,
+        catalog: DaemonCatalog? = nil
     ) async -> Int32 {
         let (happenings, happened) = AsyncStream.makeStream(of: Happening.self)
 
-        let watching = [
+        var watching = [
             Task {
                 for await _ in listener.readable {
                     happened.yield(.connectionWaits)
@@ -76,6 +81,14 @@ extension SessionDaemon {
             },
         ]
 
+        if let catalog {
+            watching.append(Task {
+                for await _ in catalog.listener.readable {
+                    happened.yield(.catalogConnectionWaits)
+                }
+            })
+        }
+
         defer {
             for task in watching {
                 task.cancel()
@@ -91,12 +104,17 @@ extension SessionDaemon {
                     }
                 }
 
+            case .catalogConnectionWaits:
+                catalog?.acceptWaiting()
+
             case .signalled(SIGUSR1), .socketLookDue:
                 listener.restoreIfLost()
+                catalog?.restoreIfLost()
 
             case .signalled(let number):
                 log.notice("The daemon was told to end, by signal \(number). Its sessions run on")
                 listener.close()
+                catalog?.close()
 
                 return Status.terminated
             }

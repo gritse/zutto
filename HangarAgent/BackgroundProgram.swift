@@ -37,8 +37,8 @@ enum BackgroundProgram {
         case .session(let arguments):
             return await SessionProcess.run(arguments: arguments, program: thisProgram, log: .ofTheSession)
 
-        case .daemon(let socket):
-            return await daemon(socket: socket)
+        case .daemon(let socket, let catalog):
+            return await daemon(socket: socket, catalog: catalog)
 
         case .usage:
             SessionProcess.say(ProgramMode.usageText)
@@ -53,8 +53,14 @@ enum BackgroundProgram {
         Bundle.main.executablePath.map(DaemonProgram.session(executable:))
     }
 
-    /// Becomes the daemon, on the socket that was named or on this copy's.
-    private static func daemon(socket: String?) async -> Int32 {
+    /// This copy's build number (`CFBundleVersion`), or 0 when it has none.
+    private static var agentNumber: Int {
+        (Bundle.main.object(forInfoDictionaryKey: kCFBundleVersionKey as String) as? String).flatMap { Int($0) } ?? 0
+    }
+
+    /// Becomes the daemon, on the socket that was named, keeping the catalog in the
+    /// folder that was named, or on this copy's socket, keeping its build's catalog.
+    private static func daemon(socket: String?, catalog: String?) async -> Int32 {
         let log = SessionLog.ofTheDaemon
 
         guard let program = thisProgram else {
@@ -67,7 +73,9 @@ enum BackgroundProgram {
         let build = ProgramBuild(bundle: Bundle.main.bundlePath)
 
         if let path = socket {
-            return await SessionDaemon.run(socket: path, program: program, build: build, log: log)
+            let place = catalog.map(CatalogPlace.init(folder:))
+
+            return await SessionDaemon.run(socket: path, program: program, build: build, catalog: place, agent: agentNumber, log: log)
         }
 
         guard let build else {
@@ -78,6 +86,6 @@ enum BackgroundProgram {
 
         let path = DaemonSocket.path(of: .ofThisApp, agent: build)
 
-        return await SessionDaemon.run(socket: path, program: program, build: build, log: log)
+        return await SessionDaemon.run(socket: path, program: program, build: build, catalog: CatalogPlace(of: .ofThisApp), agent: agentNumber, log: log)
     }
 }

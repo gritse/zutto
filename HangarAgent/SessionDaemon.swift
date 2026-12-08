@@ -35,15 +35,23 @@ import HangarRelay
 /// What it starts is always its own program: a request names a socket and nothing
 /// else.
 ///
-/// It never exits with 0: the system starts it again after any end it did not ask
-/// for itself.
+/// It also keeps the catalog of the build's sessions (0.6), when it can take the
+/// catalog's lock, and serves it on the agent's socket beside its own
+/// (`DaemonCatalog`). When another agent holds the lock, it leaves at once.
+///
+/// It never exits with 0 but then: the system starts it again after any end it did
+/// not ask for itself.
 ///
 /// How it serves is in `SessionDaemon+Serving.swift`, and how it answers one
 /// connection in `SessionDaemon+Answering.swift`.
 @MainActor
 enum SessionDaemon {
-    /// What the daemon exits with. None is 0.
+    /// What the daemon exits with. None is 0 but `catalogKept`.
     nonisolated enum Status {
+        /// Another agent keeps the catalog: the system does not start this one
+        /// again.
+        static let catalogKept = EX_OK
+
         /// A daemon listens on the socket already.
         static let socketTaken = EX_CANTCREAT
 
@@ -67,8 +75,11 @@ enum SessionDaemon {
     ///   - path: The absolute path of the socket to listen on.
     ///   - program: The program a session is started from.
     ///   - build: Which build of Hangar Agent this process runs.
+    ///   - catalog: Where the catalog it keeps is, or `nil` for a daemon that keeps
+    ///     none. Its socket is beside the daemon's (`AgentSocket`).
+    ///   - agent: The agent's build number, which `hello` on the agent's socket says.
     /// - Returns: The status to exit with.
-    static func run(socket path: String, program: SessionProgram, build: ProgramBuild?, log: SessionLog) async -> Int32 {
+    static func run(socket path: String, program: SessionProgram, build: ProgramBuild?, catalog place: CatalogPlace?, agent: Int, log: SessionLog) async -> Int32 {
         // It holds no folder, as a session holds none.
         chdir("/")
 
@@ -86,6 +97,24 @@ enum SessionDaemon {
 
         let signals = await SignalStream.of([SIGTERM, SIGUSR1])
         let listener: SessionListener
+        var catalog: DaemonCatalog?
+
+        if let place {
+            let opening = DaemonCatalog.open(place, socket: AgentSocket.path(besideDaemon: path), log: log) { id in
+                CatalogReply.hello(build: build, pid: getpid(), executable: program.executable, agent: agent, catalog: id)
+            }
+
+            switch opening {
+            case .served(let served):
+                catalog = served
+
+            case .held:
+                return Status.catalogKept
+
+            case .unavailable:
+                catalog = nil
+            }
+        }
 
         switch listen(on: path, log: log) {
         case .success(let listening):
@@ -108,7 +137,7 @@ enum SessionDaemon {
 
         log.notice("The daemon listens on \(path): process \(getpid()), build \(build?.text ?? "unknown"), sessions from \(program.executable)")
 
-        return await serve(listener: listener, signals: signals, hello: hello, log: log, work: work)
+        return await serve(listener: listener, signals: signals, hello: hello, log: log, work: work, catalog: catalog)
     }
 
     /// Why the daemon cannot listen, as the status it exits with.
