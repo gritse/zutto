@@ -79,6 +79,11 @@ struct SSHCommandLineTests {
         #expect(try macCommands().attach("/tmp/it's", of: .release).last == #"'/tmp/it'\''s'"#)
     }
 
+    @Test func aMacsLoginLineKeepsItsConnectionAlive() throws {
+        #expect(try macCommands().login.contains(" -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "))
+        #expect(try !commands().login.contains("ServerAlive"))
+    }
+
     @Test func aMachineIsKeptAliveOnlyWhenItIsAMac() throws {
         let linux = RemoteMachine(name: "Playground", destination: try RemoteDestination("playground"), isEnabled: true)
         let mac = RemoteMachine(name: "Work", destination: try RemoteDestination("work-mac"), isEnabled: true, kind: .mac)

@@ -149,4 +149,29 @@ struct RemoteStatusTests {
 
         #expect(reason == String(repeating: "x", count: 200) + "…")
     }
+
+    /// The machine's `sshd` refusing one more session on the shared connection
+    /// (`MaxSessions`): told as such, and the connection is not in doubt.
+    @Test func aSessionRefusedByTheMachinesSSHServerIsToldAndPutsNothingInDoubt() {
+        let said = "mux_client_request_session: session request failed: Session open refused by peer\r\n"
+
+        #expect(RemoteStatus.loss(ofConnect: .exited(255), greeted: false, isNew: false, said: said) == .couldNotReach(.sessionsRefused))
+        #expect(!RemoteStatus.putsConnectionInDoubt(.exited(255), said: said))
+        #expect(RemoteStatus.putsConnectionInDoubt(.exited(255), said: "ssh: connect to host x port 22: Connection refused"))
+    }
+
+    /// No route to a machine adds the hint about Local Network, for Linux machines too.
+    @Test func noRouteToAMachineSaysWhereLocalNetworkIsAllowed() {
+        let loss = SessionLoss.couldNotReach(.hostNotReached(reason: "ssh: connect to host 10.0.0.2 port 22: No route to host"))
+
+        #expect(loss.message(onThisMac: false).contains("Local Network"))
+        #expect(!SessionLoss.couldNotReach(.hostNotReached(reason: "Connection refused")).message(onThisMac: false).contains("Local Network"))
+    }
+
+    /// A Mac's tab runs the agent's link: no program there is Hangar's to install.
+    @Test func aMacsMissingLinkIsWordedForAMac() {
+        #expect(RemoteStatus.onAMac(.couldNotReach(.toolMissing)) == .couldNotReach(.agentMissing))
+        #expect(RemoteStatus.onAMac(.couldNotReach(.toolTooOld)) == .couldNotReach(.agentTooOld))
+        #expect(RemoteStatus.onAMac(.connectionLost) == .connectionLost)
+    }
 }

@@ -84,6 +84,9 @@ extension SessionLoss {
         case .unreachable(let code):
             String(localized: "The session could not be reached (\(String(cString: strerror(code)))).")
 
+        case .hostNotReached(let reason) where RemoteStatus.saysNoRoute(reason):
+            String(localized: "The machine was not reached (\(reason)). \(RemoteStatus.localNetworkHint)")
+
         case .hostNotReached(let reason) where reason.isEmpty:
             String(localized: "The machine was not reached. If ssh has to ask for a password or about the machine's key, choose Log In… on the machine in the sidebar.")
 
@@ -101,6 +104,15 @@ extension SessionLoss {
 
         case .remoteFailed(let command, let status):
             String(localized: "On the machine, hangar-session \(command) ended with status \(status).")
+
+        case .sessionsRefused:
+            String(localized: "The machine's ssh server refused one more session for its tabs (MaxSessions in its sshd_config). Close or switch away from some of the machine's tabs, or raise MaxSessions there.")
+
+        case .agentMissing:
+            String(localized: "Hangar was not found on the Mac: it is not installed there, was never opened there, or sessions are not switched on there.")
+
+        case .agentTooOld:
+            String(localized: "Hangar on the Mac is older than this Hangar needs. Update it there.")
         }
     }
 }

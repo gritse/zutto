@@ -22,6 +22,8 @@ extension RemoteSessionLauncher {
     ///     left behind, or `nil`.
     ///   - isNew: Whether the session was started for the tab just now.
     func connect(_ client: SessionClient, running arguments: [String], ending end: [String]?, on machine: RemoteMachine, isNew: Bool, name: String) {
+        let onAMac = machine.isMac
+
         let child: SessionChild
 
         do throws(SessionLaunchError) {
@@ -47,7 +49,8 @@ extension RemoteSessionLauncher {
 
         client.connect(transport, helloTimeout: helloTimeout, timeoutLoss: .noAnswer, helloTimedOut: helloTimedOut) { [weak self] greeted in
             let ending = await RemoteEnding.of(child, within: Self.endTimeout)
-            let loss = RemoteStatus.loss(ofConnect: ending.how, greeted: greeted, isNew: isNew, said: ending.said)
+            let found = RemoteStatus.loss(ofConnect: ending.how, greeted: greeted, isNew: isNew, said: ending.said)
+            let loss = onAMac ? RemoteStatus.onAMac(found) : found
 
             // A session that was started just now and never spoke is ended, should
             // it be there: its tab starts another when it is tried again.
@@ -56,6 +59,7 @@ extension RemoteSessionLauncher {
             self?.connectionEnded(
                 as: loss,
                 after: ending.how,
+                said: ending.said,
                 on: machine,
                 name: name,
                 ending: isLeftBehind ? end : nil
@@ -73,6 +77,7 @@ extension RemoteSessionLauncher {
     private func connectionEnded(
         as loss: SessionLoss,
         after ending: RemoteEnding,
+        said: String,
         on machine: RemoteMachine,
         name: String,
         ending end: [String]?
@@ -85,7 +90,7 @@ extension RemoteSessionLauncher {
             logger.notice("\(words, privacy: .public)")
         }
 
-        if RemoteStatus.isOfSSHItself(ending) {
+        if RemoteStatus.putsConnectionInDoubt(ending, said: said) {
             connections.doubt(machine)
         }
 
@@ -107,6 +112,9 @@ extension RemoteSessionLauncher {
 
         // A new tab without a session, whatever the reason. And a program there
         // that is missing, too old, or failed in a way of its own.
+        case .couldNotReach(.sessionsRefused):
+            false
+
         case .couldNotStart, .couldNotReach, .protocolError, .otherVersion:
             true
 

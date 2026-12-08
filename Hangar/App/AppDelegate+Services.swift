@@ -12,21 +12,24 @@ import HangarRelay
 // made by `LocalSessionServices`, beside the daemon they go through.
 
 extension AppDelegate {
-    /// What starts the sessions behind the tabs on other machines, and what keeps
-    /// the connections to those machines, which the two share with one `ssh`.
+    /// What reaches the machines in the list: what starts the sessions behind the tabs
+    /// there, what keeps the connections to them, and what makes the connection to a
+    /// Mac's agent, which the three share with one `ssh`.
     ///
     /// A launch that hosts the unit tests reads the person's own settings, and with
     /// machines listed there it would connect to them at every test run. So that
     /// launch runs no `ssh`.
-    static func makeRemote() -> (launcher: any RemoteSessionLaunching, connections: any RemoteConnecting) {
+    static func makeRemote() -> RemoteServices {
         guard !ProcessInfo.processInfo.isRunningTests else {
-            return (FakeRemoteSessionLauncher(), FakeRemoteConnections())
+            return RemoteServices(launcher: FakeRemoteSessionLauncher(), connections: FakeRemoteConnections()) { _ in FakeAgentChannel() }
         }
 
         let ssh = SystemSSH()
         let connections = SSHConnections(ssh: ssh)
 
-        return (RemoteSessionLauncher(ssh: ssh, connections: connections), connections)
+        return RemoteServices(launcher: RemoteSessionLauncher(ssh: ssh, connections: connections), connections: connections) { machine in
+            RemoteAgentChannel(machine: machine, ssh: ssh, connections: connections, commands: SSHCommandLine(for: machine), build: .ofThisApp)
+        }
     }
 
     /// Where the layout is kept between launches. Unit tests launch this app as their

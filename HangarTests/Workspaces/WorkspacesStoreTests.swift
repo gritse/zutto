@@ -37,6 +37,7 @@ struct WorkspacesStoreTests {
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
+            remoteAgents: { _ in FakeAgentChannel() },
             searchDelay: nil
         )
     }
@@ -587,6 +588,7 @@ struct WorkspacesStoreTests {
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
+            remoteAgents: { _ in FakeAgentChannel() },
             searchDelay: .milliseconds(20)
         )
 
@@ -628,6 +630,7 @@ struct WorkspacesStoreTests {
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
+            remoteAgents: { _ in FakeAgentChannel() },
             searchDelay: nil
         )
 
@@ -712,6 +715,7 @@ struct WorkspacesStoreTests {
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
+            remoteAgents: { _ in FakeAgentChannel() },
             searchDelay: nil
         )
 
@@ -992,6 +996,7 @@ struct WorkspacesStoreTests {
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
+            remoteAgents: { _ in FakeAgentChannel() },
             searchDelay: nil
         )
 
@@ -1294,6 +1299,7 @@ struct WorkspacesStoreTests {
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
+            remoteAgents: { _ in FakeAgentChannel() },
             searchDelay: nil
         )
 
@@ -1374,6 +1380,7 @@ struct WorkspacesStoreTests {
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
+            remoteAgents: { _ in FakeAgentChannel() },
             searchDelay: nil
         )
 
@@ -1435,6 +1442,7 @@ struct WorkspacesStoreTests {
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
+            remoteAgents: { _ in FakeAgentChannel() },
             searchDelay: nil
         )
 
@@ -1498,6 +1506,7 @@ struct WorkspacesStoreTests {
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
+            remoteAgents: { _ in FakeAgentChannel() },
             searchDelay: nil
         )
 

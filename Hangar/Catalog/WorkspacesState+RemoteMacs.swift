@@ -10,6 +10,37 @@ import HangarRelay
 // set aside.
 
 nonisolated extension WorkspacesState {
+    /// A machine that went from the list as it was: a Mac's catalog is no longer
+    /// shown (`endCatalog`).
+    mutating func macGone(_ machine: RemoteMachine) -> [WorkspacesEffect] {
+        machine.isMac ? endCatalog(of: .mac(machine.id)) : []
+    }
+
+    /// A Mac that came into the list as it is: what the window kept of it from
+    /// before it was a Mac is set aside, and its agent is connected to.
+    mutating func macBack(_ machine: RemoteMachine) -> [WorkspacesEffect] {
+        setAsideWorkspaces(of: machine.id)
+
+        return beginCatalog(of: .mac(machine.id), in: &catalog).map(WorkspacesEffect.catalog)
+    }
+
+    /// Brings back the workspaces set aside of a machine while it was a Mac, as they
+    /// were kept, now that it is listed as a Linux machine: their tabs find their
+    /// sessions as a launch's do.
+    mutating func bringBackSetAside(of machine: RemoteMachine.ID) {
+        let back = setAside.filter { $0.machine == machine }
+
+        guard !back.isEmpty else {
+            return
+        }
+
+        setAside.removeAll { $0.machine == machine }
+        workspaces += back.map { saved in
+            Workspace(saved: saved, withDirectories: config.restoresTabDirectories, withClaudeSessions: config.restoresClaudeSessions)
+        }
+        createdCount = max(createdCount, back.map(\.id).max() ?? 0)
+    }
+
     /// Stops showing a machine's catalog: the machine was switched off, taken out of
     /// the list, or is reached elsewhere or as another kind now. How the window
     /// showed it is kept, as the layout keeps it, for when it is back; its tabs let go
@@ -72,15 +103,5 @@ nonisolated extension WorkspacesState {
         if let selected = selection, workspaces[id: selected] == nil {
             selection = shownWorkspaces.first?.id
         }
-    }
-}
-
-nonisolated extension WorkspacesState {
-    /// The socket of a Mac's session, as its agent told it, or `nil` when the agent
-    /// did not tell the session yet: a change on its way has no socket.
-    func catalogSocket(of session: SessionID, on machine: RemoteMachine) -> String? {
-        let socket = catalog.machines[.mac(machine.id)]?.mirror?.session(session.name)?.socket
-
-        return socket?.isEmpty == false ? socket : nil
     }
 }

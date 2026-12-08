@@ -39,6 +39,7 @@ nonisolated func workspacesReduce(
     var effects = reduce(state: &state, action: action)
 
     effects += state.attachTabInFrontOfCatalog()
+    effects = state.attachingOnMacs(effects)
 
     expandGroupOfNewSelection(in: &state, selectedBefore: selectedBefore, collapsedBefore: collapsedBefore)
     attendToTabInFront(in: &state)
@@ -573,7 +574,8 @@ private nonisolated func apply(
 
 /// Tries every tab on a machine again that said it lost its session there, or could
 /// not start one, each as "Reconnect Tab" tries one. A tab that has its session, or
-/// lost it for good, is left alone, and so is everything on this Mac.
+/// lost it for good, is left alone, and so is everything on this Mac, and a tab
+/// another Hangar took, which only its Take Back takes back.
 private nonisolated func reconnectTabs(onMachineOf section: SidebarSection.ID, in state: inout WorkspacesState) -> [WorkspacesEffect] {
     guard let name = section.machine else {
         return []
@@ -582,7 +584,8 @@ private nonisolated func reconnectTabs(onMachineOf section: SidebarSection.ID, i
     var effects: [WorkspacesEffect] = []
 
     for workspace in state.workspaces where workspace.machine == name {
-        for tab in workspace.tabs {
+        // A tab another Hangar took is taken back with its own button only.
+        for tab in workspace.tabs where tab.relay?.phase != .lost(.replaced) {
             effects += changeTabs(ofWorkspace: workspace.id, in: &state) { workspace, _, host in
                 reconnect(tab: tab.id, in: &workspace, host: host)
             }
@@ -827,10 +830,7 @@ private nonisolated func follow(
     var effects: [WorkspacesEffect] = []
 
     for machine in changes.gone {
-        // A Mac's workspaces are its catalog's, which the window stops showing.
-        if machine.isMac {
-            effects += state.endCatalog(of: .mac(machine.id))
-        }
+        effects += state.macGone(machine)
 
         for workspace in state.workspaces.indices where state.workspaces[workspace].machine == machine.id {
             for tab in state.workspaces[workspace].tabs.indices {
@@ -842,14 +842,15 @@ private nonisolated func follow(
     }
 
     for machine in changes.back {
-        // A Mac's agent is connected to, and its catalog shown: what the window kept
-        // of it from before it was a Mac is set aside.
-        if machine.isMac {
-            state.setAsideWorkspaces(of: machine.id)
-            effects += beginCatalog(of: .mac(machine.id), in: &state.catalog).map(WorkspacesEffect.catalog)
+        // A Mac's agent is connected to, and its catalog shown.
+        guard !machine.isMac else {
+            effects += state.macBack(machine)
 
             continue
         }
+
+        // What was set aside of a machine while it was a Mac is back.
+        state.bringBackSetAside(of: machine.id)
 
         for workspace in state.workspaces.indices where state.workspaces[workspace].machine == machine.id {
             effects += connectTabs(of: &state.workspaces[workspace], on: .machine(machine))

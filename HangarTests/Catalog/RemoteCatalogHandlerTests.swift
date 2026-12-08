@@ -20,11 +20,13 @@ struct RemoteCatalogHandlerTests {
         let handler: CatalogHandler
         var actions: [CatalogAction] = []
 
-        init(_ agent: FakeAgentChannel) {
+        init(_ agent: FakeAgentChannel, handOversAtMost: Int = 3, answer: Duration = .seconds(300)) {
             var times = CatalogHandler.Times.remoteMac
 
             times.pause = .milliseconds(10)
-            times.answer = .seconds(300)
+            times.handOverPause = .milliseconds(10)
+            times.handOversAtMost = handOversAtMost
+            times.answer = answer
 
             self.agent = agent
             handler = CatalogHandler(agent: agent, build: .tests, times: times, machine: RemoteCatalogHandlerTests.machine)
@@ -99,10 +101,10 @@ struct RemoteCatalogHandlerTests {
         run.handler.stop()
     }
 
-    /// A second hand-over in a row, with nothing said on the connection between,
-    /// is said: the person asks for the next try.
-    @Test func aSecondHandOverInARowIsReported() async {
-        let run = Run(FakeAgentChannel())
+    /// Hand-overs that keep coming are followed by themselves only so often in a
+    /// while: then they are said, and the person asks for the next try.
+    @Test func handOversBeyondTheirNumberInAWhileAreReported() async {
+        let run = Run(FakeAgentChannel(), handOversAtMost: 2)
 
         run.handler.execute(.connect(Self.machine))
         await waitUntil(timeout: .seconds(30)) { run.connections == 1 }
@@ -111,9 +113,28 @@ struct RemoteCatalogHandlerTests {
         await waitUntil(timeout: .seconds(30)) { run.connections == 2 }
 
         run.agent.end(.handingOver)
+        await waitUntil(timeout: .seconds(30)) { run.connections == 3 }
+
+        run.agent.end(.handingOver)
         await waitUntil(timeout: .seconds(30)) { !run.handler.isConnecting }
 
         #expect(run.unreachable == [.handingOver])
-        #expect(run.agent.connects == 2)
+        #expect(run.agent.connects == 3)
+    }
+
+    /// The handler gave a connection up for a request left unanswered: it says so,
+    /// whatever `ssh` said of the end after it.
+    @Test func aConnectionGivenUpForNoReplySaysSo() async {
+        let agent = FakeAgentChannel(catalog: CatalogSamples.catalog(revision: 3))
+        let run = Run(agent, answer: .milliseconds(200))
+
+        agent.answersChanges = false
+        run.handler.execute(.connect(Self.machine))
+        await waitUntil(timeout: .seconds(30)) { run.connections == 1 }
+
+        run.handler.execute(.send(Self.machine, .close(id: 2, workspace: CatalogSamples.workspaceID)))
+        await waitUntil(timeout: .seconds(30)) { !run.handler.isConnecting }
+
+        #expect(run.unreachable == [.noReply])
     }
 }

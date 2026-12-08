@@ -132,7 +132,7 @@
         "INFOPLIST_KEY_NSDocumentsFolderUsageDescription": "A program running in Hangar would like to access files in your Documents folder.",
         "INFOPLIST_KEY_NSDownloadsFolderUsageDescription": "A program running in Hangar would like to access files in your Downloads folder.",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "",
-        "INFOPLIST_KEY_NSLocalNetworkUsageDescription": "A program running in Hangar would like to connect to devices on your local network.",
+        "INFOPLIST_KEY_NSLocalNetworkUsageDescription": "A program running in Hangar would like to connect to devices on your local network, or Hangar itself would, to reach a machine you listed in remotes.json.",
         "INFOPLIST_KEY_NSMicrophoneUsageDescription": "A program running in Hangar would like to use your microphone.",
         "INFOPLIST_KEY_NSNetworkVolumesUsageDescription": "A program running in Hangar would like to access files on a network volume.",
         "INFOPLIST_KEY_NSPhotoLibraryUsageDescription": "A program running in Hangar would like to access your photos.",

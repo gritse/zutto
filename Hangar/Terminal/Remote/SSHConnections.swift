@@ -4,7 +4,6 @@
 //
 
 import os
-import HangarRelay
 
 /// The shared connections to the machines, each made, kept and ended by the system's
 /// `ssh` through a socket of its own (`SSHConnection`, `SSHControlPath`).
@@ -73,10 +72,6 @@ final class SSHConnections: RemoteConnecting {
         for connection in connections.values {
             connection.endNow()
         }
-    }
-
-    func agentChannel(to machine: RemoteMachine, build: SessionBuild) -> any AgentConnecting {
-        RemoteAgentChannel(machine: machine, ssh: ssh, connections: self, commands: commands(machine), build: build)
     }
 
     func loginCommand(for machine: RemoteMachine) -> String {

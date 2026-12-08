@@ -38,6 +38,7 @@ struct CatalogStoreTests {
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
             agent: agent,
+            remoteAgents: { _ in FakeAgentChannel() },
             catalogTimes: CatalogHandler.Times(pause: .milliseconds(10), tries: 3, reattach: .milliseconds(10)),
             searchDelay: nil
         )
@@ -186,6 +187,7 @@ struct CatalogStoreTests {
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
             agent: agent.joined(),
+            remoteAgents: { _ in FakeAgentChannel() },
             searchDelay: nil
         )
 
@@ -237,6 +239,7 @@ struct CatalogStoreTests {
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
             agent: failing,
+            remoteAgents: { _ in FakeAgentChannel() },
             catalogTimes: CatalogHandler.Times(pause: .milliseconds(10), tries: 2, reattach: .milliseconds(10)),
             searchDelay: nil
         )
@@ -276,6 +279,7 @@ struct CatalogStoreTests {
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
             agent: agent,
+            remoteAgents: { _ in FakeAgentChannel() },
             searchDelay: nil
         )
 

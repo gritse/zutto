@@ -37,4 +37,12 @@ struct PrivacyStringsTests {
         #expect(text.hasPrefix("A program running in Hangar would like to "))
         #expect(text.hasSuffix("."))
     }
+
+    /// Hangar's own `ssh` reaches the machines in the list, a Mac on the local network
+    /// among them: macOS asks about it as Hangar, with this text.
+    @Test func localNetworkTextSaysHangarReachesTheMachinesItLists() throws {
+        let text = try #require(Bundle.main.object(forInfoDictionaryKey: "NSLocalNetworkUsageDescription") as? String)
+
+        #expect(text.contains("remotes.json"))
+    }
 }

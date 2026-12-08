@@ -29,6 +29,7 @@ extension WorkspacesStore {
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
+            remoteAgents: { _ in FakeAgentChannel() },
             searchDelay: nil
         )
 

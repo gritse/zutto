@@ -32,8 +32,11 @@ import HangarRelay
 /// ends, and a machine that runs another command in its place, as a `ForceCommand`
 /// does, ends so too. A session that is really gone answers 69 the next time.
 ///
-/// What `ssh` wrote to standard error is read for one thing: its last line is quoted
-/// as why the machine was not reached.
+/// What `ssh` wrote to standard error is read for three things: its last line is
+/// quoted as why the machine was not reached; "No route to host" adds the hint about
+/// Local Network, which macOS may refuse Hangar's own `ssh`; and "Session open refused
+/// by peer" is the machine's `sshd` refusing one more session on the shared connection
+/// (`MaxSessions`), which puts nothing in doubt.
 nonisolated enum RemoteStatus {
     /// What the machine's shell ends with when it finds a file it may not run.
     static let notRunnable: Int32 = 126
@@ -71,6 +74,13 @@ nonisolated enum RemoteStatus {
     /// started it has ended, to be safe. And the shared connection the command rode
     /// is in doubt: the next to need it has it made anew and not merely asked about
     /// (`RemoteConnecting.doubt`). Nothing is ended for it.
+    /// Whether the shared connection the command rode is in doubt after it ended
+    /// this way: `ssh` itself ended it, and not because the machine's `sshd` refused
+    /// one more session, which a connection that works does.
+    static func putsConnectionInDoubt(_ ending: RemoteEnding, said: String) -> Bool {
+        isOfSSHItself(ending) && !isSessionRefused(said)
+    }
+
     static func isOfSSHItself(_ ending: RemoteEnding) -> Bool {
         switch ending {
         case .exited(sshFailed), .cutShort, .unknown: true
@@ -133,6 +143,7 @@ nonisolated enum RemoteStatus {
     /// it, or the program does not know the command. `nil` for any other status.
     private static func failure(ofAProgramThatDidNotRun status: Int32, said: String) -> SessionLaunchError? {
         switch status {
+        case sshFailed where isSessionRefused(said): .sessionsRefused
         case sshFailed: .hostNotReached(reason: reason(in: said))
         case notFound: .toolMissing
         case notRunnable: .toolNotRunnable

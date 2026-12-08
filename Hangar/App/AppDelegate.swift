@@ -47,7 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             remoteConnections: remote.connections,
             daemon: local.daemon,
             daemonCleanup: local.cleanup,
-            agent: local.agent
+            agent: local.agent,
+            remoteAgents: remote.agent
         )
 
         super.init()

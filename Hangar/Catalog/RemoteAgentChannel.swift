@@ -20,11 +20,12 @@ import HangarRelay
 /// the line while it waits for an agent that is handing over: the answer may take
 /// that wait and the time `ssh` takes to reach the machine (`helloLimit`).
 ///
-/// How `ssh` ended says why a Mac was not reached, or why a connection ended
-/// (`trouble(of:said:)`): the link's statuses are its contract. The connection's lines
-/// end with that reason (`AgentLine.ended`).
+/// How `ssh` ended says why a Mac was not reached, when no answer came, or why a
+/// connection ended (`RemoteAgentChannel+Ending`): the link's statuses are its
+/// contract. A connection's lines end with that reason when there is one
+/// (`AgentLine.ended`).
 final class RemoteAgentChannel: AgentConnecting {
-    private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Remote")
+    let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Remote")
 
     let machine: RemoteMachine
 
@@ -35,11 +36,12 @@ final class RemoteAgentChannel: AgentConnecting {
     /// an agent that hands over, and `ssh` up to 10 to reach the machine.
     let helloLimit: Duration
 
-    /// How long `ssh` has to end once its pipes did, for its end to say why.
-    static let endLimit = Duration.seconds(2)
+    /// How long `ssh` has to end once its pipes did, for its end to say why. Not
+    /// ended by then, nothing is known of it.
+    let endLimit: Duration
 
-    private let ssh: any SSHRunning
-    private let connections: any RemoteConnecting
+    let ssh: any SSHRunning
+    let connections: any RemoteConnecting
     private var transport: DescriptorTransport?
 
     init(
@@ -48,12 +50,14 @@ final class RemoteAgentChannel: AgentConnecting {
         connections: any RemoteConnecting,
         commands: SSHCommandLine,
         build: SessionBuild,
-        helloLimit: Duration = .seconds(45)
+        helloLimit: Duration = .seconds(45),
+        endLimit: Duration = .seconds(2)
     ) {
         self.machine = machine
         self.ssh = ssh
         self.connections = connections
         self.helloLimit = helloLimit
+        self.endLimit = endLimit
         arguments = commands.connectAgent(of: build)
     }
 
@@ -81,18 +85,14 @@ final class RemoteAgentChannel: AgentConnecting {
         } catch {
             transport.close()
 
-            // How `ssh` ended says more than an answer that did not come.
-            let ending = await RemoteEnding.of(child, within: Self.endLimit)
-
-            throw Self.trouble(of: ending.how, said: ending.said) ?? error
+            throw await troubleBeforeHello(error, of: child)
         }
 
         self.transport = transport
 
-        let name = machine.name
         let (lines, continuation) = AsyncStream.makeStream(of: AgentLine.self)
 
-        Task { [logger] in
+        Task {
             var reader = DaemonLineReader(transport.received, maxLength: DaemonLineReader.longLength)
 
             while case .line(let line) = await reader.next() {
@@ -103,12 +103,11 @@ final class RemoteAgentChannel: AgentConnecting {
 
             transport.close()
 
-            let ending = await RemoteEnding.of(child, within: Self.endLimit)
-            let trouble = Self.trouble(of: ending.how, said: ending.said) ?? .connectionEnded
+            // Said only when `ssh`'s end says something: else the handler knows best.
+            if let trouble = await troubleAtEnd(of: child) {
+                continuation.yield(.ended(trouble))
+            }
 
-            logger.notice("The connection to Hangar Agent on \"\(name, privacy: .public)\" ended (\(String(describing: ending.how), privacy: .public))")
-
-            continuation.yield(.ended(trouble))
             continuation.finish()
         }
 
@@ -124,32 +123,8 @@ final class RemoteAgentChannel: AgentConnecting {
         transport = nil
     }
 
-    /// What the way `ssh` ended says of the agent, as the link's statuses have it, or
-    /// `nil` when it says nothing: it ended because its input did.
-    nonisolated static func trouble(of ending: RemoteEnding, said: String) -> CatalogTrouble? {
-        switch ending {
-        case .exited(SessionExitStatus.done):
-            nil
-
-        case .exited(RemoteStatus.notFound), .exited(RemoteStatus.notRunnable):
-            .notInstalled
-
-        case .exited(SessionExitStatus.noSession):
-            .agentNotRunning
-
-        case .exited(SessionExitStatus.noAnswer), .exited(AgentBridge.endedByTheAgent):
-            .handingOver
-
-        case .exited(RemoteStatus.sshFailed), .cutShort, .unknown:
-            .notReached(RemoteStatus.reason(in: said))
-
-        case .exited(let status):
-            .linkFailed(status: status, said: RemoteStatus.reason(in: said))
-        }
-    }
-
     /// Why `ssh` could not reach the machine, in words.
-    private static func reason(of error: SessionLaunchError) -> String {
+    static func reason(of error: SessionLaunchError) -> String {
         guard case .hostNotReached(let reason) = error else {
             return error.message
         }

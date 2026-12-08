@@ -58,12 +58,23 @@ nonisolated enum SessionLaunchError: Error, Equatable {
     /// it failed.
     case remoteFailed(command: String, status: Int32)
 
+    /// The machine's `sshd` refused one more session on the shared connection: it
+    /// takes only so many (`MaxSessions`). The connection is as good as it was.
+    case sessionsRefused
+
+    /// The Mac was reached, and has no link to an agent of this build kind: Hangar is
+    /// not installed there, was never opened there, or sessions are not switched on.
+    case agentMissing
+
+    /// The agent's program on the Mac is older than this app needs.
+    case agentTooOld
+
     /// Whether the failure is one of reaching a session on another machine, or of
     /// the program there. Trying again can help with those: the machine comes back,
     /// the person logs in, or copies the program there.
     var isAboutAnotherMachine: Bool {
         switch self {
-        case .hostNotReached, .toolMissing, .toolNotRunnable, .toolTooOld, .remoteFailed: true
+        case .hostNotReached, .toolMissing, .toolNotRunnable, .toolTooOld, .remoteFailed, .sessionsRefused, .agentMissing, .agentTooOld: true
         case .missingExecutable, .pathTooLong, .spawn, .startFailed, .timedOut, .unreachable, .pipes: false
         }
     }
@@ -107,6 +118,15 @@ nonisolated enum SessionLaunchError: Error, Equatable {
 
         case .remoteFailed(let command, let status):
             "hangar-session \(command) ended with status \(status) on the machine"
+
+        case .sessionsRefused:
+            "the machine's ssh server refused one more session on the shared connection (MaxSessions)"
+
+        case .agentMissing:
+            "the Mac has no link to Hangar Agent of this build kind"
+
+        case .agentTooOld:
+            "Hangar Agent on the Mac is older than this app needs"
         }
     }
 }

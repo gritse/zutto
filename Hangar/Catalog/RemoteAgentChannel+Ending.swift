@@ -1,0 +1,74 @@
+//
+//  RemoteAgentChannel+Ending.swift
+//  Hangar
+//
+
+import os
+import HangarRelay
+
+// What the end of the `ssh` that carried a Mac's agent says: why the Mac was not
+// reached, as the link's statuses have it, and whether the shared connection it rode
+// is in doubt.
+
+extension RemoteAgentChannel {
+    /// Why the agent did not answer `hello`. Only an answer that did not come is
+    /// replaced by what `ssh`'s end says: an agent that answered and refused, or
+    /// answered what cannot be read, is that, whatever the link exits with after it.
+    /// No answer in time with `ssh` still there puts the shared connection in doubt.
+    func troubleBeforeHello(_ error: CatalogTrouble, of child: SessionChild) async -> CatalogTrouble {
+        let ending = await RemoteEnding.of(child, within: endLimit)
+
+        doubtTheConnection(after: ending)
+
+        guard error == .noAnswer else {
+            return error
+        }
+
+        return Self.trouble(of: ending.how, said: ending.said) ?? error
+    }
+
+    /// Why a connection that was made ended, as `ssh`'s end says it, or `nil` when it
+    /// says nothing.
+    func troubleAtEnd(of child: SessionChild) async -> CatalogTrouble? {
+        let ending = await RemoteEnding.of(child, within: endLimit)
+        let name = machine.name
+
+        logger.notice("The connection to Hangar Agent on \"\(name, privacy: .public)\" ended (\(String(describing: ending.how), privacy: .public))")
+        doubtTheConnection(after: ending)
+
+        return Self.trouble(of: ending.how, said: ending.said)
+    }
+
+    /// `ssh` itself failed, or its end is not known: the shared connection it rode may
+    /// be one whose network is gone, which the next to need it has made anew.
+    private func doubtTheConnection(after ending: (how: RemoteEnding, said: String)) {
+        if RemoteStatus.putsConnectionInDoubt(ending.how, said: ending.said) {
+            connections.doubt(machine)
+        }
+    }
+
+    /// What the way `ssh` ended says of the agent, as the link's statuses have it, or
+    /// `nil` when it says nothing: it ended because its input did, or how it ended is
+    /// not known.
+    nonisolated static func trouble(of ending: RemoteEnding, said: String) -> CatalogTrouble? {
+        switch ending {
+        case .exited(SessionExitStatus.done), .unknown:
+            nil
+
+        case .exited(RemoteStatus.notFound), .exited(RemoteStatus.notRunnable):
+            .notInstalled
+
+        case .exited(SessionExitStatus.noSession):
+            .agentNotRunning
+
+        case .exited(SessionExitStatus.noAnswer), .exited(AgentBridge.endedByTheAgent):
+            .handingOver
+
+        case .exited(RemoteStatus.sshFailed), .cutShort:
+            .notReached(RemoteStatus.reason(in: said))
+
+        case .exited(let status):
+            .linkFailed(status: status, said: RemoteStatus.reason(in: said))
+        }
+    }
+}

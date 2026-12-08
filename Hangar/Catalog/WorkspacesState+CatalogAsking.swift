@@ -127,7 +127,7 @@ nonisolated extension WorkspacesState {
 
         let effects = mirrorCatalog(of: machine)
 
-        if let added = workspaces.first(where: { $0.catalog?.workspace == workspace }) {
+        if let added = workspaces.first(where: { $0.catalog?.workspace == workspace && catalogMachine(of: $0) == machine }) {
             selection = added.id
         }
 

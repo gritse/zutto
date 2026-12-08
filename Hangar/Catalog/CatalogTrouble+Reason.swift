@@ -28,6 +28,9 @@ nonisolated extension CatalogTrouble {
         case .noReply:
             String(localized: "it stopped answering")
 
+        case .notReached(let said) where RemoteStatus.saysNoRoute(said):
+            String(localized: "the Mac was not reached (\(said)); if it is on your local network, allow Hangar in System Settings › Privacy & Security › Local Network")
+
         case .notReached(let said) where said.isEmpty:
             String(localized: "the Mac was not reached")
 
@@ -35,10 +38,10 @@ nonisolated extension CatalogTrouble {
             String(localized: "the Mac was not reached (\(said))")
 
         case .notInstalled:
-            String(localized: "Hangar is not installed there, or was never opened there")
+            String(localized: "Hangar is not installed there, was never opened there, or sessions are not switched on there")
 
         case .agentNotRunning:
-            String(localized: "Hangar Agent is not running there")
+            String(localized: "Hangar Agent is not running there, or sessions are not switched on there")
 
         case .otherVersion:
             String(localized: "it speaks another version of Hangar's protocol")

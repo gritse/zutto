@@ -3,8 +3,6 @@
 //  Hangar
 //
 
-import HangarRelay
-
 /// Keeps the one connection to each machine that everything for its tabs rides. The
 /// live one has the system's `ssh` make and end it (`SSHConnections`). A test, a
 /// preview and the app while it hosts the unit tests hand in one that connects to
@@ -42,8 +40,4 @@ protocol RemoteConnecting: AnyObject {
     /// The line a person enters in a terminal to log in to the machine, after which
     /// its tabs connect without being asked anything.
     func loginCommand(for machine: RemoteMachine) -> String
-
-    /// The connection to the agent of a Mac in the list, which rides the machine's
-    /// shared connection: to the agent of this build kind there.
-    func agentChannel(to machine: RemoteMachine, build: SessionBuild) -> any AgentConnecting
 }

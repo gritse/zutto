@@ -20,6 +20,11 @@ nonisolated enum TabsEffect: Equatable, Sendable {
     /// - Parameter on: Where the session is: on this Mac, or on a machine.
     case rejoinSession(WorkspaceTab.ID, SessionID, on: SessionPlace)
 
+    /// Connect a tab of a Mac in the list to its session's holder there, by the
+    /// socket its agent told, `nil` when it told none: what the window makes of a
+    /// `rejoinSession` on a Mac (`WorkspacesState.attachingOnMacs`).
+    case attachSession(WorkspaceTab.ID, socket: String?, on: RemoteMachine)
+
     /// End this session, which the tab ran in, by its process and without speaking
     /// to it, shell included. It is for a session nobody can tell otherwise: one the
     /// tab that closes cannot speak to, and one the app leaves for good when it quits

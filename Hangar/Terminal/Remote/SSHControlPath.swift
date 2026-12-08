@@ -52,7 +52,10 @@ nonisolated struct SSHControlPath: Equatable, Sendable {
         temporaryFolder: String = SessionSockets.userTemporaryFolder,
         user: uid_t = getuid()
     ) {
-        let digest = SHA256.hash(data: Data((machine.name + "\0" + machine.destination.text).utf8))
+        // A Mac's connection is another one than the same destination's as Linux, with
+        // options of its own: a machine whose kind changes never rides the other's.
+        let kind = machine.isMac ? "\0mac" : ""
+        let digest = SHA256.hash(data: Data((machine.name + "\0" + machine.destination.text + kind).utf8))
 
         name = digest.prefix(8).map { byte in
             let digits = String(byte, radix: 16)

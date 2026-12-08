@@ -10,28 +10,32 @@ import Testing
 @testable import HangarRelayTestSupport
 
 /// The connection to another Mac's agent and the attaching of its tabs, against a
-/// real daemon of the test's, reached through a stable link in `ssh`'s place
-/// (`LinkSSH`): `hello`, a snapshot, a session made and attached to by its socket,
-/// and how the link's statuses read.
+/// real daemon of the test's, reached through the agent's link in a home folder of
+/// the test's, by the words `ssh` would run there, through a real shell (`LinkSSH`):
+/// `hello`, a snapshot, a session made and attached to by its socket, and a Mac
+/// without Hangar.
 @Suite(.serialized)
 @MainActor
 struct RemoteAgentChannelTests {
-    private static let mac = RemoteMachine.sampleMac()
-    private static let tab = WorkspaceTab.ID(workspace: 1, number: 1)
+    static let mac = RemoteMachine.sampleMac()
+    static let tab = WorkspaceTab.ID(workspace: 1, number: 1)
 
-    private func channel(_ ssh: LinkSSH) -> RemoteAgentChannel {
-        RemoteAgentChannel(machine: Self.mac, ssh: ssh, connections: FakeRemoteConnections(), commands: SSHCommandLine(for: Self.mac), build: .tests)
+    static func channel(_ ssh: LinkSSH, connections: FakeRemoteConnections = FakeRemoteConnections()) -> RemoteAgentChannel {
+        RemoteAgentChannel(machine: mac, ssh: ssh, connections: connections, commands: SSHCommandLine(for: mac), build: .tests, endLimit: .seconds(20))
     }
 
     /// The lines a connection got, read in a task as they come.
-    private final class Lines {
+    final class Lines {
         var all: [AgentLine] = []
+        var hasEnded = false
 
         init(_ lines: AsyncStream<AgentLine>) {
             Task {
                 for await line in lines {
                     self.all.append(line)
                 }
+
+                self.hasEnded = true
             }
         }
 
@@ -44,16 +48,22 @@ struct RemoteAgentChannelTests {
         }
     }
 
-    @Test func theAgentIsGreetedThroughTheLinkAndSubscribedTo() async throws {
+    /// A daemon of the test's, and `ssh` to a Mac whose home has the link to it.
+    private static func mac(in sandbox: SessionSandbox) async throws -> (copies: AgentCopies, ssh: LinkSSH, home: TemporaryFolder) {
         let copies = try AgentCopies()
         let program = try copies.program("1")
-        let link = try LinkRun.link(in: copies.folder, to: program)
+        let home = try TemporaryFolder()
 
+        try LinkSSH.link(inHome: home.url.path, to: program)
+        _ = try await copies.startDaemon(program, socket: "d1", agent: 1, in: sandbox)
+
+        return (copies, LinkSSH(home: home.url.path, agentSocket: copies.agentSocket, catalog: copies.catalog.url.path), home)
+    }
+
+    @Test func theAgentIsGreetedThroughTheLinkAndSubscribedTo() async throws {
         try await SessionSandbox.run { sandbox in
-            _ = try await copies.startDaemon(program, socket: "d1", agent: 1, in: sandbox)
-
-            let ssh = LinkSSH(link: link, agentSocket: copies.agentSocket, catalog: copies.catalog.url.path)
-            let channel = channel(ssh)
+            let made = try await Self.mac(in: sandbox)
+            let channel = Self.channel(made.ssh)
             let lines = Lines(try await channel.connect())
 
             channel.send(.subscribe(id: 1, since: 0))
@@ -62,29 +72,24 @@ struct RemoteAgentChannelTests {
 
             #expect(lines.reply(1)?.status == SessionExitStatus.done)
             #expect(lines.events.first?.event == CatalogEvent.snapshotWord)
-            #expect(ssh.calls == [.bridge(SSHCommandLine(for: Self.mac).connectAgent(of: .tests))])
+            #expect(made.ssh.calls == [.bridge(SSHCommandLine(for: Self.mac).connectAgent(of: .tests))])
 
-            // The app closes its end: the link ends with 0, which says nothing.
+            // The app closes its end: the link ends with 0, which says nothing, and
+            // the lines end without a reason.
             channel.disconnect()
 
-            await waitUntil(timeout: .seconds(30)) { lines.all.last == .ended(.connectionEnded) }
+            await waitUntil(timeout: .seconds(30)) { lines.hasEnded }
 
-            #expect(lines.all.last == .ended(.connectionEnded))
+            #expect(!lines.all.contains { if case .ended = $0 { true } else { false } })
         }
     }
 
     /// A tab of the Mac attaches to its holder by the socket the catalog has, through
-    /// the link's `attach`.
+    /// the link's `attach`, the socket quoted for the Mac's shell.
     @Test func aSessionMadeThroughTheLinkIsAttachedToByItsSocket() async throws {
-        let copies = try AgentCopies()
-        let program = try copies.program("1")
-        let link = try LinkRun.link(in: copies.folder, to: program)
-
         try await SessionSandbox.run { sandbox in
-            _ = try await copies.startDaemon(program, socket: "d1", agent: 1, in: sandbox)
-
-            let ssh = LinkSSH(link: link, agentSocket: copies.agentSocket, catalog: copies.catalog.url.path)
-            let channel = channel(ssh)
+            let made = try await Self.mac(in: sandbox)
+            let channel = Self.channel(made.ssh)
             let lines = Lines(try await channel.connect())
             let session = UUID().uuidString
 
@@ -101,7 +106,7 @@ struct RemoteAgentChannelTests {
 
             sandbox.sockets.append(socket)
 
-            let launcher = RemoteSessionLauncher(ssh: ssh, connections: FakeRemoteConnections(), build: .tests)
+            let launcher = RemoteSessionLauncher(ssh: made.ssh, connections: FakeRemoteConnections(), build: .tests)
             let attached = launcher.attach(socket, for: Self.tab, on: Self.mac)
 
             await waitUntil(timeout: .seconds(30)) { (attached.processes?.shell ?? 0) > 0 || attached.loss != nil }
@@ -111,16 +116,38 @@ struct RemoteAgentChannelTests {
             sandbox.note(shell: shell, running: "cat")
 
             #expect(attached.loss == nil)
-            #expect(ssh.calls.last == .bridge(SSHCommandLine(for: Self.mac).attach(socket, of: .tests)))
+            #expect(made.ssh.calls.last == .bridge(SSHCommandLine(for: Self.mac).attach(socket, of: .tests)))
 
             attached.close()
             channel.disconnect()
         }
     }
 
+    /// A home without the link: the Mac's shell finds no program (127).
+    @Test func aMacWithoutTheLinkHasNoHangarInstalled() async throws {
+        let home = try TemporaryFolder()
+        let ssh = LinkSSH(home: home.url.path, agentSocket: "", catalog: "")
+
+        await #expect(throws: CatalogTrouble.notInstalled) {
+            _ = try await Self.channel(ssh).connect()
+        }
+    }
+
+    /// A Mac tab whose link is missing says so as of a Mac, not of `hangar-session`.
+    @Test func aMacTabWithoutTheLinkSaysHangarWasNotFoundOnTheMac() async throws {
+        let home = try TemporaryFolder()
+        let ssh = LinkSSH(home: home.url.path, agentSocket: "", catalog: "")
+        let launcher = RemoteSessionLauncher(ssh: ssh, connections: FakeRemoteConnections(), build: .tests)
+        let attached = launcher.attach("/tmp/8F3A1C02-77E4-4B19-9C55-0D2E6A7B8C91", for: Self.tab, on: Self.mac)
+
+        await waitUntil(timeout: .seconds(30)) { attached.loss != nil }
+
+        #expect(attached.loss == .couldNotReach(.agentMissing))
+    }
+
     /// A socket the catalog has not told yet is no session to attach to.
     @Test func aSocketNotKnownIsLostAsUnreachable() async {
-        let ssh = LinkSSH(link: "/nonexistent", agentSocket: "", catalog: "")
+        let ssh = LinkSSH(home: "/nonexistent", agentSocket: "", catalog: "")
         let launcher = RemoteSessionLauncher(ssh: ssh, connections: FakeRemoteConnections(), build: .tests)
         let attached = launcher.attach(nil, for: Self.tab, on: Self.mac)
 
@@ -128,45 +155,5 @@ struct RemoteAgentChannelTests {
 
         #expect(attached.loss == .unreachable)
         #expect(ssh.calls.isEmpty)
-    }
-
-    /// The link's statuses say why a Mac was not reached, as the header words it.
-    @Test(arguments: [
-        (Int32(127), CatalogTrouble.notInstalled),
-        (126, .notInstalled),
-        (69, .agentNotRunning),
-        (75, .handingOver),
-        (76, .handingOver),
-        (255, .notReached("ssh: connect to host work-mac port 22: Connection refused")),
-        (77, .linkFailed(status: 77, said: "ssh: connect to host work-mac port 22: Connection refused")),
-    ])
-    func aLinkThatEndsBeforeHelloSaysWhy(status: Int32, trouble: CatalogTrouble) async {
-        let ssh = LinkSSH(link: "/nonexistent", agentSocket: "", catalog: "")
-
-        ssh.scripted[DaemonProgram.connectWord] = .init(status: status, said: "ssh: connect to host work-mac port 22: Connection refused")
-
-        await #expect(throws: trouble) {
-            _ = try await channel(ssh).connect()
-        }
-    }
-
-    @Test func aMacWhoseSharedConnectionCannotBeMadeIsNotReached() async {
-        let connections = FakeRemoteConnections()
-        let ssh = LinkSSH(link: "/nonexistent", agentSocket: "", catalog: "")
-
-        connections.failures[Self.mac.id] = .hostNotReached(reason: "Permission denied (publickey)")
-
-        let channel = RemoteAgentChannel(machine: Self.mac, ssh: ssh, connections: connections, commands: SSHCommandLine(for: Self.mac), build: .tests)
-
-        await #expect(throws: CatalogTrouble.notReached("Permission denied (publickey)")) {
-            _ = try await channel.connect()
-        }
-
-        #expect(ssh.calls.isEmpty)
-    }
-
-    @Test func aLinkThatEndsWithZeroSaysNothingOfTheAgent() {
-        #expect(RemoteAgentChannel.trouble(of: .exited(0), said: "") == nil)
-        #expect(RemoteAgentChannel.trouble(of: .cutShort, said: "") == .notReached(""))
     }
 }

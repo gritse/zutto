@@ -59,6 +59,10 @@ nonisolated struct MachineCatalog: Equatable, Sendable {
     /// attached.
     var logIns: [String: RemoteMachine] = [:]
 
+    /// The sessions of a Mac's tabs that are attached, the one attached last at the
+    /// end: the first is let go of when too many are (`attachingOnMacs`).
+    var attachOrder: [String] = []
+
     /// The catalog the window shows: the agent's, with the changes on their way laid
     /// over it in the order they were asked. `nil` until the first snapshot.
     var view: Catalog? {

@@ -48,6 +48,7 @@ struct WorkspacesRelayStoreTests {
             daemon: daemon,
             daemonCleanup: cleanup,
             agent: agent,
+            remoteAgents: { _ in FakeAgentChannel() },
             catalogTimes: CatalogHandler.Times(pause: .milliseconds(10), tries: 3, reattach: .milliseconds(10)),
             searchDelay: nil
         )

@@ -1,0 +1,88 @@
+//
+//  WorkspacesState+MacAttaching.swift
+//  Hangar
+//
+
+import HangarRelay
+
+// How a tab of a Mac in the list attaches: by the socket its agent told, through the
+// machine's shared connection, which takes only so many sessions at once (`MaxSessions`
+// in the Mac's `sshd_config`, 10 unless raised). The window keeps no more of a Mac's
+// tabs attached than that leaves room for beside its agent's connection: the one shown
+// longest ago lets go, its holder runs on, and it attaches again, painted anew, when
+// it is shown again.
+
+nonisolated extension WorkspacesState {
+    /// How many tabs of one Mac are attached at most.
+    static let macTabsAttachedAtMost = 8
+
+    /// The effects with each `rejoinSession` of a Mac's tab made an `attachSession` by
+    /// its socket, followed by what lets go of the tab of that Mac shown longest ago
+    /// when one too many is attached.
+    mutating func attachingOnMacs(_ effects: [WorkspacesEffect]) -> [WorkspacesEffect] {
+        var result: [WorkspacesEffect] = []
+
+        for effect in effects {
+            guard case .tabs(.rejoinSession(let tab, let session, .machine(let machine))) = effect, machine.isMac else {
+                result.append(effect)
+
+                continue
+            }
+
+            result.append(.tabs(.attachSession(tab, socket: catalogSocket(of: session, on: machine), on: machine)))
+            result += keepFewAttached(on: machine.id, newest: session.name)
+        }
+
+        return result
+    }
+
+    /// The socket of a Mac's session, as its agent told it, or `nil` when the agent
+    /// did not tell the session yet: a change on its way has no socket.
+    func catalogSocket(of session: SessionID, on machine: RemoteMachine) -> String? {
+        let socket = catalog.machines[.mac(machine.id)]?.mirror?.session(session.name)?.socket
+
+        return socket?.isEmpty == false ? socket : nil
+    }
+
+    /// Puts a session last among the attached ones of its Mac, and lets go of the
+    /// first ones while there are too many.
+    private mutating func keepFewAttached(on name: RemoteMachine.ID, newest: String) -> [WorkspacesEffect] {
+        let machine = CatalogMachine.mac(name)
+        let attached = attachedTabs(on: machine)
+        var order = (catalog.machines[machine]?.attachOrder ?? []).filter { $0 != newest && attached[$0] != nil }
+        var effects: [WorkspacesEffect] = []
+
+        order.append(newest)
+
+        while order.count > Self.macTabsAttachedAtMost {
+            let oldest = order.removeFirst()
+
+            guard let tab = attached[oldest] else {
+                continue
+            }
+
+            workspaces[id: tab.workspace]?.tabs[id: tab]?.relay?.phase = .unattached
+            workspaces[id: tab.workspace]?.tabs[id: tab]?.relay?.attachTries = 0
+            effects.append(.tabs(.letGoOfSession(tab)))
+        }
+
+        catalog.machines[machine]?.attachOrder = order
+
+        return effects
+    }
+
+    /// The tabs of a machine's catalog that are attached or attaching, by session.
+    private func attachedTabs(on machine: CatalogMachine) -> [String: WorkspaceTab.ID] {
+        var tabs: [String: WorkspaceTab.ID] = [:]
+
+        for workspace in workspaces where catalogMachine(of: workspace) == machine {
+            for tab in workspace.tabs {
+                if let relay = tab.relay, let session = relay.session, relay.phase.isConnected || relay.phase == .rejoining {
+                    tabs[session.name] = tab.id
+                }
+            }
+        }
+
+        return tabs
+    }
+}

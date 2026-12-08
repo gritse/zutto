@@ -88,28 +88,8 @@ nonisolated struct SSHCommandLine: Equatable, Sendable {
         self.keepsAlive = keepsAlive
     }
 
-    /// How many seconds a Mac's connection may be silent before `ssh` asks whether
-    /// the machine is there, and how many questions may go unanswered.
-    static let aliveInterval = 15
-    static let aliveCountMax = 3
-
-    /// What keeps a Mac's connection alive, and nothing for Linux.
-    private var alive: [String] {
-        guard keepsAlive else {
-            return []
-        }
-
-        return ["-o", "ServerAliveInterval=\(Self.aliveInterval)", "-o", "ServerAliveCountMax=\(Self.aliveCountMax)"]
-    }
-
-    /// The agent's link on a Mac, for the machine's shell: in Application Support of
-    /// the build kind that asks, so that a debug build reaches the debug agent.
-    static func agentLink(of build: SessionBuild) -> String {
-        "\"$HOME/Library/Application Support/\(build.supportFolder)/bin/\(DaemonProgram.linkName)\""
-    }
-
     /// What every command that may not ask the person anything starts with.
-    private var common: [String] {
+    var common: [String] {
         [
             "-S", controlPath.argument,
             "-o", "BatchMode=yes",
@@ -163,17 +143,6 @@ nonisolated struct SSHCommandLine: Equatable, Sendable {
         common + ["-o", "ControlMaster=no", "--", destination.text, Self.tool, command, session.remoteName]
     }
 
-    /// Carries the catalog's protocol to a Mac's agent, through its link.
-    func connectAgent(of build: SessionBuild) -> [String] {
-        common + alive + ["-o", "ControlMaster=no", "--", destination.text, Self.agentLink(of: build), DaemonProgram.connectWord]
-    }
-
-    /// Carries the session protocol to a holder on a Mac, by its socket as the
-    /// machine's catalog has it, through the agent's link.
-    func attach(_ socket: String, of build: SessionBuild) -> [String] {
-        common + alive + ["-o", "ControlMaster=no", "--", destination.text, Self.agentLink(of: build), DaemonProgram.attachWord, socket.shellQuoted]
-    }
-
     /// The line a person enters in a terminal to log in to the machine: `ssh` may
     /// ask them there for a password, a passphrase or about the machine's key, and
     /// leaves the shared connection behind for the tabs.
@@ -187,7 +156,7 @@ nonisolated struct SSHCommandLine: Equatable, Sendable {
             "-o", "ControlMaster=auto",
             "-o", "ControlPersist=\(Self.persistence)",
             "-o", "ClearAllForwardings=yes",
-        ] + Self.ordinarySession + [
+        ] + alive + Self.ordinarySession + [
             "-a", "-x",
             "--", destination.text.shellQuoted,
             "true",
