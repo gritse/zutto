@@ -61,7 +61,7 @@ struct SessionDaemonProgramTests {
     /// The session is the daemon's child, and has whoever answers for the daemon
     /// answer for it to the system's privacy: a launch agent answers for itself, and
     /// a daemon a test started has the app the tests run in.
-    @Test func startGivesASessionThatIsTheDaemonsChildRunsTheAgentsProgramAndHasItsResponsibleProcess() async throws {
+    @Test func startGivesASessionThatIsTheDaemonsChildRunsTheAgentsProgramAndAnswersForItself() async throws {
         try await SessionSandbox.run { sandbox in
             let daemon = try await sandbox.startDaemon()
             let session = try await startSession(with: daemon, in: sandbox)
@@ -71,7 +71,7 @@ struct SessionDaemonProgramTests {
             // daemon's reaches.
             #expect(getsid(session.pid) == session.pid)
             #expect(getpgid(session.pid) == session.pid)
-            #expect(SystemByHand.responsible(of: session.pid) == SystemByHand.responsible(of: daemon.pid))
+            #expect(SystemByHand.responsible(of: session.pid) == session.pid)
             #expect(resolved(SystemByHand.executablePath(of: session.pid)) == resolved(SessionSandbox.agentProgram))
             #expect(SocketByHand.mode(of: session.socket).map { $0 & 0o777 } == 0o600)
         }
@@ -121,8 +121,8 @@ struct SessionDaemonProgramTests {
             await waitUntil(timeout: .seconds(20)) { seen.printed.contains("hangar\r\nhangar") }
 
             #expect(seen.printed.contains("hangar\r\nhangar"))
-            // Whoever answers for the daemon answers for the program in it.
-            #expect(SystemByHand.responsible(of: cat) == SystemByHand.responsible(of: daemon.pid))
+            // The session, started disclaimed, answers for the program in it.
+            #expect(SystemByHand.responsible(of: cat) == session.pid)
         }
     }
 

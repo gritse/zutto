@@ -46,8 +46,9 @@ struct DaemonLauncherTests {
             let session = try #require(launcher.connected[launched.id]?.mark?.pid)
 
             #expect(SessionSandbox.parent(of: session) == daemon.pid)
-            #expect(SystemByHand.responsible(of: session) == SystemByHand.responsible(of: daemon.pid))
-            #expect(SystemByHand.responsible(of: cat) == SystemByHand.responsible(of: daemon.pid))
+            // Started disclaimed: the session answers for itself and its programs.
+            #expect(SystemByHand.responsible(of: session) == session)
+            #expect(SystemByHand.responsible(of: cat) == session)
 
             // A launch of the app later, with the daemon gone: the session is
             // found by its socket, whoever started it.

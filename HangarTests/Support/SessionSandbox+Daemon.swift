@@ -55,8 +55,12 @@ extension SessionSandbox {
     ///   - program: Hangar Agent's program to start: a copy a test made in a folder
     ///     of its own, or with `nil` the one inside the app the tests run in.
     ///   - catalog: The folder of the catalog it keeps, or `nil` for none.
-    func startDaemon(program: String? = nil, catalog: String? = nil) async throws -> StartedDaemon {
-        let socket = newSocket()
+    ///   - socket: Where it listens, or `nil` for a new socket in the tests' folder.
+    ///     A daemon that keeps a catalog has its sessions there too, and looks at
+    ///     every holder in that folder: one in a folder of the test's own
+    ///     (`TemporaryFolder.short()`) leaves other tests' sessions alone.
+    func startDaemon(program: String? = nil, catalog: String? = nil, socket: String? = nil) async throws -> StartedDaemon {
+        let socket = socket ?? newSocket()
         let process = Process()
 
         process.executableURL = URL(fileURLWithPath: program ?? Self.agentProgram)

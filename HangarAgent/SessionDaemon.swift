@@ -23,8 +23,10 @@ import HangarRelay
 /// and the Background App Activity switch end it with the app, and its programs ask
 /// the system's privacy as the app, whose program an update replaces. A session the
 /// daemon starts is the system's to keep, and its programs answer to the system's
-/// privacy as Hangar Agent, by its launch agent, which is responsible for itself: a
-/// copy that stays where it is for as long as any of its sessions runs.
+/// privacy as Hangar Agent: each session is started disclaimed, as the process that
+/// answers for itself, so that what runs in it keeps what the person granted after
+/// the daemon is gone, from a copy that stays where it is for as long as any of its
+/// sessions runs.
 ///
 /// On its per-build socket it does two things: start a session's process when asked,
 /// and say when it listens; and say how many sessions run from its copy: the
@@ -36,7 +38,12 @@ import HangarRelay
 ///
 /// It also keeps the catalog of the build's workspaces and sessions (0.6), when it
 /// can take the catalog's lock, and serves it on the agent's socket beside its own
-/// (`DaemonCatalog`). When another agent holds the lock, it leaves at once, with 0;
+/// (`DaemonCatalog`). Then the sessions it starts are the catalog's: each has its
+/// session in the catalog before its holder starts, is started disclaimed, and is
+/// watched for its end, also one a daemon before it started, and the catalog and
+/// the holders that run are kept in step (`Holders`, `CatalogReconciler`); a session
+/// its per-build socket's `start` asks for is in it without a workspace. When
+/// another agent holds the lock, it leaves at once, with 0;
 /// it never exits with 0 otherwise, so that the system starts it again after any
 /// end it did not ask for itself.
 ///
@@ -82,7 +89,10 @@ enum SessionDaemon {
             // `open` names the catalog in it.
             let hello = CatalogReply.hello(build: build, pid: getpid(), executable: program.executable, agent: agent, catalog: "")
 
-            switch DaemonCatalog.open(place, socket: AgentSocket.path(besideDaemon: path), hello: hello, log: log) {
+            let socket = AgentSocket.path(besideDaemon: path)
+            let holders = Holders(program: program, folder: SessionSocket.folder(of: socket), log: log)
+
+            switch DaemonCatalog.open(place, socket: socket, hello: hello, holding: holders, log: log) {
             case .served(let served):
                 catalog = served
 
@@ -106,9 +116,17 @@ enum SessionDaemon {
 
         let hello = DaemonReply.hello(build: build, pid: getpid(), executable: program.executable)
 
+        let served = catalog
+
+        // A session it starts answers for itself to the system's privacy, so that it
+        // keeps what the person granted the agent after the daemon is gone.
         let work = DaemonWork(
             start: { socket in
-                await SessionStarter.start(socket: socket, program: program)
+                if let served {
+                    return await served.startUnfiled(socket: socket)
+                }
+
+                return await SessionStarter.start(socket: socket, program: program, disclaimed: true)
             },
             sessions: {
                 ProgramProcesses.sessions(of: program).count

@@ -12,7 +12,9 @@ import Testing
 /// A daemon that serves the catalog inside the test's process, as the agent's does:
 /// its per-build socket, `d`, and the agent's, `a`, in a folder of the test's, with
 /// the catalog in `c` beside them. Its `start` starts nothing and records what it was
-/// asked. A second one on the same folder is the daemon after a restart.
+/// asked. A second one on the same folder is the daemon after a restart. Its holders
+/// start nothing either (`FakeHolding`), unless a test hands it real ones, which
+/// need a folder with a short path (`TemporaryFolder.short()`).
 @MainActor
 final class ServedCatalog {
     let folder: TemporaryFolder
@@ -20,6 +22,7 @@ final class ServedCatalog {
     let agentSocket: String
     let place: CatalogPlace
     let catalog: DaemonCatalog
+    let holding: any SessionHolding
 
     /// The sockets it was asked to start a session on, in order.
     private(set) var started: [String] = []
@@ -37,7 +40,13 @@ final class ServedCatalog {
 
     /// - Parameters:
     ///   - folder: The folder of a daemon that served before, or `nil` for a new one.
-    init(in folder: TemporaryFolder? = nil, limits: CatalogServingLimits = patient) throws {
+    ///   - holding: What starts the holders, made for the sessions' folder, or
+    ///     `nil` for holders that start nothing.
+    init(
+        in folder: TemporaryFolder? = nil,
+        limits: CatalogServingLimits = patient,
+        holding: (@MainActor (String) -> any SessionHolding)? = nil
+    ) throws {
         let folder = try folder ?? TemporaryFolder()
         let (signals, signalled) = AsyncStream.makeStream(of: Int32.self)
 
@@ -47,8 +56,12 @@ final class ServedCatalog {
         agentSocket = folder.url.path + "/a"
         place = CatalogPlace(folder: folder.url.path + "/c")
 
+        let holding = holding?(folder.url.path) ?? FakeHolding()
+
+        self.holding = holding
+
         let listener = try SessionListener(path: daemonSocket)
-        let opening = DaemonCatalog.open(place, socket: agentSocket, hello: Self.hello(catalog: ""), limits: limits, log: .none)
+        let opening = DaemonCatalog.open(place, socket: agentSocket, hello: Self.hello(catalog: ""), holding: holding, limits: limits, log: .none)
 
         guard case .served(let catalog) = opening else {
             listener.close()
@@ -79,6 +92,11 @@ final class ServedCatalog {
     /// The catalog as the daemon keeps it.
     var kept: Catalog {
         catalog.keeper.catalog
+    }
+
+    /// The holders that start nothing, when it has them.
+    var fakeHolding: FakeHolding? {
+        holding as? FakeHolding
     }
 
     /// Asks the daemon's per-build socket, as the app does.

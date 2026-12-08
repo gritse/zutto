@@ -42,10 +42,12 @@ extension SessionDaemon {
     ///
     /// - Parameters:
     ///   - signals: SIGTERM, which ends the daemon, and SIGUSR1, at which it looks
-    ///     whether its socket's file is still there, as they arrive.
+    ///     whether its socket's file is still there, and whether the catalog's
+    ///     sessions and their holders agree, as they arrive.
     ///   - hello: What it answers to `hello`.
     ///   - requestTime: How long whoever connected has to send its line.
-    ///   - socketLook: How often it looks whether its socket's file is still there.
+    ///   - socketLook: How often it looks whether its socket's file is still there,
+    ///     and whether the catalog's sessions and their holders agree.
     ///   - work: What it does for whoever asks.
     ///   - catalog: The catalog it serves, or `nil` when it serves none.
     /// - Returns: The status to exit with.
@@ -95,6 +97,8 @@ extension SessionDaemon {
             }
         }
 
+        catalog?.startHolding()
+
         for await happening in happenings {
             switch happening {
             case .connectionWaits:
@@ -109,7 +113,7 @@ extension SessionDaemon {
 
             case .signalled(SIGUSR1), .socketLookDue:
                 listener.restoreIfLost()
-                catalog?.restoreIfLost()
+                catalog?.look()
 
             case .signalled(let number):
                 log.notice("The daemon was told to end, by signal \(number). Its sessions run on")

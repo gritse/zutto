@@ -26,7 +26,6 @@ struct CatalogServingTests {
         let peer = try await daemon.peer()
 
         #expect(await peer.ask(CatalogRequest(ask: "fly", id: 4))?.status == SessionExitStatus.usage)
-        #expect(await peer.ask(.restart(id: 5, session: "8F3A1C02-0000-4000-8000-000000000001"))?.status == SessionExitStatus.usage)
         #expect(await peer.ask(.ping(id: 6)) == .done(id: 6, revision: 0))
 
         await daemon.end()
@@ -44,17 +43,61 @@ struct CatalogServingTests {
         await daemon.end()
     }
 
-    /// Sessions come with holders: until then a change that names one is not known.
-    @Test func changeThatNamesASessionIsRefused() async throws {
+    /// A new session is in the catalog, written and told, before its holder is
+    /// asked for, and is answered for once the holder listens; its close ends it.
+    @Test func sessionIsCommittedBeforeItsHolderStartsAndItsCloseEndsIt() async throws {
         let daemon = try ServedCatalog()
+        let holding = try #require(daemon.fakeHolding)
         let peer = try await daemon.peer()
+        let session = "8F3A1C02-0000-4000-8000-000000000001"
+        let socket = daemon.folder.url.path + "/" + session
 
+        _ = await peer.ask(.subscribe(id: 1, since: 0))
+        _ = await peer.ask(Self.create(id: 2))
+
+        #expect(await peer.ask(.create(id: 3, session: session, in: Self.workspace)) == .done(id: 3, revision: 2))
+        #expect(holding.started == [socket])
+        #expect(peer.events.last?.event == CatalogEvent.sessionAddedWord)
+        #expect(try CatalogFile(place: daemon.place).read().session(session)?.state == .running)
+
+        #expect(await peer.ask(.close(id: 4, session: session)) == .done(id: 4, revision: 3))
+        #expect(holding.ended == [socket])
+        #expect(daemon.kept.sessions.isEmpty)
+
+        await daemon.end()
+    }
+
+    /// A holder that does not start is answered with why, and the reconciler is
+    /// asked to look, which ends the session (`HolderTests`).
+    @Test func holderThatDoesNotStartIsAnsweredWithItsStatus() async throws {
+        let daemon = try ServedCatalog()
+        let holding = try #require(daemon.fakeHolding)
+        let peer = try await daemon.peer()
+        let looks = holding.looks
+
+        holding.outcome = .failed(SessionExitStatus.noAnswer, "the session did not listen in time")
         _ = await peer.ask(Self.create(id: 1))
 
         let reply = await peer.ask(.create(id: 2, session: "8F3A1C02-0000-4000-8000-000000000001", in: Self.workspace))
 
-        #expect(reply?.status == SessionExitStatus.usage)
-        #expect(daemon.kept.sessions.isEmpty)
+        #expect(reply?.status == SessionExitStatus.noAnswer)
+        #expect(holding.looks == looks + 1)
+
+        await daemon.end()
+    }
+
+    /// A restart of a session that runs is done with no event and no holder.
+    @Test func restartOfARunningSessionStartsNoHolder() async throws {
+        let daemon = try ServedCatalog()
+        let holding = try #require(daemon.fakeHolding)
+        let peer = try await daemon.peer()
+        let session = "8F3A1C02-0000-4000-8000-000000000001"
+
+        _ = await peer.ask(Self.create(id: 1))
+        _ = await peer.ask(.create(id: 2, session: session, in: Self.workspace))
+
+        #expect(await peer.ask(.restart(id: 3, session: session)) == .done(id: 3, revision: 2))
+        #expect(holding.started.count == 1)
 
         await daemon.end()
     }

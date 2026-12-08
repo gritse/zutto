@@ -22,7 +22,7 @@ struct CatalogStartTests {
     @Test func secondDaemonFindsTheLockHeldAndServesNothing() async throws {
         let daemon = try ServedCatalog()
         let second = daemon.folder.url.path + "/b"
-        let opening = DaemonCatalog.open(daemon.place, socket: second, hello: ServedCatalog.hello(catalog: ""), log: .none)
+        let opening = DaemonCatalog.open(daemon.place, socket: second, hello: ServedCatalog.hello(catalog: ""), holding: FakeHolding(), log: .none)
 
         guard case .held = opening else {
             Issue.record("a second daemon serves the catalog: \(opening)")

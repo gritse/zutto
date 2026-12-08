@@ -76,7 +76,7 @@ final class CatalogConnection: CatalogSubscriber {
         while true {
             switch await reader.next() {
             case .line(let line):
-                answer(line)
+                await answer(line)
 
             case .tooLong:
                 send(.refused(id: nil, "a request has at most \(DaemonLineReader.longLength) bytes"))
@@ -127,14 +127,20 @@ final class CatalogConnection: CatalogSubscriber {
     }
 
     /// Answers a line after the hello.
-    private func answer(_ line: [UInt8]) {
+    private func answer(_ line: [UInt8]) async {
         guard let request = DaemonLine.decoded(CatalogRequest.self, from: line) else {
             send(.refused(id: nil))
 
             return
         }
 
-        send(request.ask == CatalogRequest.helloWord ? hello(to: request) : keeper.answer(request, from: self))
+        guard request.ask != CatalogRequest.helloWord else {
+            send(hello(to: request))
+
+            return
+        }
+
+        send(await keeper.answer(request, from: self))
     }
 
     /// The answer to a `hello`, with its `id`.

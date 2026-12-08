@@ -53,10 +53,12 @@ final class DaemonCatalog {
     /// - Parameters:
     ///   - socket: The agent's socket.
     ///   - hello: What `hello` is answered with: its `catalog_id` is set here.
+    ///   - holding: What starts and ends the sessions' holders.
     static func open(
         _ place: CatalogPlace,
         socket: String,
         hello: CatalogReply,
+        holding: any SessionHolding,
         limits: CatalogServingLimits = .usual,
         log: SessionLog
     ) -> Opening {
@@ -79,7 +81,13 @@ final class DaemonCatalog {
         do throws(CatalogFile.Failure) {
             let folder = SessionSocket.folder(of: socket)
 
-            keeper = try CatalogKeeper(file: CatalogFile(place: place), socketFolder: folder, replayLength: limits.replayLength, log: log)
+            keeper = try CatalogKeeper(
+                file: CatalogFile(place: place),
+                socketFolder: folder,
+                holding: holding,
+                replayLength: limits.replayLength,
+                log: log
+            )
         } catch {
             log.error("The catalog in \(place.folder) cannot be kept (\(error)), and is not served")
 
@@ -131,9 +139,23 @@ final class DaemonCatalog {
         }
     }
 
-    /// Makes the socket again when its file was deleted.
-    func restoreIfLost() {
+    /// Starts keeping the sessions and their holders in step: holders that run are
+    /// adopted, and what differs is put right (`CatalogReconciler`).
+    func startHolding() {
+        keeper.holding.keep(keeper)
+    }
+
+    /// Makes the socket again when its file was deleted, and looks again whether
+    /// the sessions and their holders agree.
+    func look() {
         listener.restoreIfLost()
+        keeper.holding.look()
+    }
+
+    /// Starts a session for the per-build socket's `start`, which the catalog has
+    /// without a workspace.
+    func startUnfiled(socket: String) async -> SessionStarter.Outcome {
+        await keeper.startUnfiled(socket: socket)
     }
 
     /// Stops listening, ends every connection and lets the lock go, after the

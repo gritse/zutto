@@ -16,9 +16,11 @@ import HangarRelay
 /// a change the file did not take is not made. The asker of a change is told it
 /// before its reply, when it subscribed, as every subscriber is.
 ///
-/// It keeps no sessions yet: a request that names one is refused as one this agent
-/// does not know. What programs reported and what runs in a session are kept
-/// beside the catalog, in memory, and are empty until holders are kept.
+/// A session has a holder, which the keeper has started once the session is in the
+/// catalog, written and told, and ended once it is gone from it
+/// (`CatalogKeeper+Holding.swift`, `SessionHolding`). What programs reported and what
+/// runs in a session are kept beside the catalog, in memory, and are empty until the
+/// agent looks at the holders (0.6, step 10).
 @MainActor
 final class CatalogKeeper {
     /// How many of the last events are kept for a subscriber that comes back.
@@ -46,9 +48,15 @@ final class CatalogKeeper {
 
     let replayLength: Int
 
+    /// What starts and ends the sessions' holders.
+    let holding: any SessionHolding
+
+    /// The folder a new session's socket goes in, without its last slash.
+    let socketFolder: String
+
+    let log: SessionLog
+
     private let file: CatalogFile
-    private let socketFolder: String
-    private let log: SessionLog
 
     /// Reads the catalog from its file, and writes a new one at once, so that it
     /// keeps the id it was made with from its first day. A file that is there is
@@ -57,8 +65,15 @@ final class CatalogKeeper {
     /// - Parameters:
     ///   - socketFolder: The folder a new session's socket goes in, without its last
     ///     slash: the agent's socket's.
+    ///   - holding: What starts and ends the sessions' holders.
     ///   - replayLength: How many of the last events are kept.
-    init(file: CatalogFile, socketFolder: String, replayLength: Int = usualReplayLength, log: SessionLog) throws(CatalogFile.Failure) {
+    init(
+        file: CatalogFile,
+        socketFolder: String,
+        holding: any SessionHolding,
+        replayLength: Int = usualReplayLength,
+        log: SessionLog
+    ) throws(CatalogFile.Failure) {
         let (catalog, isNew) = try file.load()
 
         if isNew {
@@ -68,14 +83,16 @@ final class CatalogKeeper {
         self.catalog = catalog
         self.file = file
         self.socketFolder = socketFolder
+        self.holding = holding
         self.replayLength = replayLength
         self.log = log
         startedWithoutFile = isNew
     }
 
     /// Does what a request asks, tells subscribers what changed, and says what to
-    /// answer. `hello` is the connection's own to answer.
-    func answer(_ request: CatalogRequest, from subscriber: any CatalogSubscriber) -> CatalogReply {
+    /// answer. `hello` is the connection's own to answer. A session that a change
+    /// starts is answered for once its holder listens.
+    func answer(_ request: CatalogRequest, from subscriber: any CatalogSubscriber) async -> CatalogReply {
         switch request.ask {
         case CatalogRequest.listWord:
             return .list(id: request.id, catalog)
@@ -87,8 +104,8 @@ final class CatalogKeeper {
             return subscribe(subscriber, to: request)
 
         case CatalogRequest.createWord, CatalogRequest.renameWord, CatalogRequest.setWord,
-             CatalogRequest.moveWord, CatalogRequest.closeWord:
-            return change(request)
+             CatalogRequest.moveWord, CatalogRequest.closeWord, CatalogRequest.restartWord:
+            return await change(request)
 
         default:
             return .refused(id: request.id)
@@ -97,7 +114,8 @@ final class CatalogKeeper {
 
     /// Makes a changed catalog the catalog: writes it once, keeps its events for a
     /// subscriber that comes back, and tells them to every subscriber. When the file
-    /// does not take it, nothing changes and nobody is told.
+    /// does not take it, nothing changes and nobody is told. The holder of a session
+    /// it closes is told to end.
     ///
     /// - Parameter events: The events that led to it, one for each revision after
     ///   the catalog's.
@@ -122,6 +140,12 @@ final class CatalogKeeper {
             tellEverySubscriber(event)
         }
 
+        for event in events where event.event == CatalogEvent.sessionClosedWord {
+            if let session = event.session {
+                holding.end(socket: session.socket)
+            }
+        }
+
         return true
     }
 
@@ -133,12 +157,9 @@ final class CatalogKeeper {
         }
     }
 
-    /// Applies a change that was asked for and commits it, or answers why not.
-    private func change(_ request: CatalogRequest) -> CatalogReply {
-        guard request.session == nil else {
-            return .refused(id: request.id, "this agent keeps no sessions yet")
-        }
-
+    /// Applies a change that was asked for and commits it, or answers why not. A
+    /// session it adds or restarts gets its holder after that.
+    private func change(_ request: CatalogRequest) async -> CatalogReply {
         var changed = catalog
         let (reply, events) = changed.apply(request, socketFolder: socketFolder)
 
@@ -146,6 +167,10 @@ final class CatalogKeeper {
             return reply
         }
 
-        return commit(changed, events: events) ? reply : .cannotWrite(id: request.id)
+        guard commit(changed, events: events) else {
+            return .cannotWrite(id: request.id)
+        }
+
+        return await hold(events, answering: reply)
     }
 }

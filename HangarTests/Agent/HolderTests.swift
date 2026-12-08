@@ -1,0 +1,179 @@
+//
+//  HolderTests.swift
+//  HangarTests
+//
+
+import Foundation
+import Testing
+@testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
+
+/// The holders of the catalog's sessions, with a real daemon of the test's own and
+/// its real holders, in a folder of the test's own: a holder is started once its
+/// session is in the catalog, is its own to the system's privacy, ends with its
+/// session, and a holder that ends ends its session, also when a daemon before
+/// this one started it. The holders run no shell: no window comes.
+@Suite(.serialized)
+@MainActor
+struct HolderTests {
+    private static let workspace = "0C1D2E3F-0000-4000-8000-000000000001"
+
+    /// The holders that run in a folder.
+    private static func holders(in folder: TemporaryFolder) -> [HolderProcess] {
+        ProgramProcesses.holders(of: .agentInThisApp).filter { SessionSocket.folder(of: $0.socket) == folder.url.path }
+    }
+
+    /// A Hangar that said `hello` to a daemon's agent socket and subscribed.
+    private static func subscriber(of daemon: SessionSandbox.StartedDaemon) async throws -> CatalogPeer {
+        let peer = try CatalogPeer(socket: AgentSocket.path(besideDaemon: daemon.socket))
+
+        _ = await peer.hello()
+        _ = await peer.ask(.subscribe(id: 1, since: 0))
+
+        return peer
+    }
+
+    /// A new session in a new workspace, whose holder listens once it is answered.
+    private static func newSession(_ peer: CatalogPeer, in folder: TemporaryFolder, _ sandbox: SessionSandbox) async throws -> (id: String, socket: String) {
+        let id = UUID().uuidString
+        let socket = folder.url.path + "/" + id
+
+        sandbox.sockets.append(socket)
+
+        if peer.events.allSatisfy({ $0.event != CatalogEvent.workspaceAddedWord }) {
+            _ = await peer.ask(.create(id: 2, CatalogWorkspace(id: workspace, number: 1)))
+        }
+
+        #expect(await peer.ask(.create(id: 3, session: id, in: workspace))?.status == SessionExitStatus.done)
+
+        return (id, socket)
+    }
+
+    private static func told(_ peer: CatalogPeer, _ word: String, _ session: String) -> Bool {
+        peer.events.contains { $0.event == word && $0.session?.id == session }
+    }
+
+    @Test func systemCanBeAskedForADisclaimedStart() {
+        #expect(Platform.makesSessionsAnswerForThemselves)
+    }
+
+    /// A holder is its own to the system's privacy, and goes with its session: no
+    /// process and no socket are left.
+    @Test func sessionCreatedThenClosedLeavesNoHolderAndNoSocket() async throws {
+        let folder = try TemporaryFolder.short()
+        let catalog = try TemporaryFolder()
+
+        try await SessionSandbox.run { sandbox in
+            let daemon = try await sandbox.startDaemon(catalog: catalog.url.path, socket: folder.url.path + "/d")
+            let peer = try await Self.subscriber(of: daemon)
+            let session = try await Self.newSession(peer, in: folder, sandbox)
+            let holder = try #require(Self.holders(in: folder).first { $0.socket == session.socket })
+
+            #expect(SocketByHand.isSocket(at: session.socket))
+            #expect(SystemByHand.responsible(of: holder.pid) == holder.pid)
+            #expect(await peer.ask(.close(id: 4, session: session.id))?.status == SessionExitStatus.done)
+
+            await waitUntil(timeout: .seconds(30)) {
+                Self.holders(in: folder).isEmpty && !FileManager.default.fileExists(atPath: session.socket)
+            }
+
+            #expect(Self.holders(in: folder).isEmpty)
+            #expect(!FileManager.default.fileExists(atPath: session.socket))
+        }
+    }
+
+    /// A holder that is killed ends its session for every subscriber; a restart
+    /// gives the session a new one.
+    @Test func killedHolderEndsItsSessionAndARestartStartsANewOne() async throws {
+        let folder = try TemporaryFolder.short()
+        let catalog = try TemporaryFolder()
+
+        try await SessionSandbox.run { sandbox in
+            let daemon = try await sandbox.startDaemon(catalog: catalog.url.path, socket: folder.url.path + "/d")
+            let peer = try await Self.subscriber(of: daemon)
+            let session = try await Self.newSession(peer, in: folder, sandbox)
+            let holder = try #require(Self.holders(in: folder).first)
+
+            SystemByHand.kill(holder.pid, SIGKILL)
+
+            await waitUntil(timeout: .seconds(30)) { Self.told(peer, CatalogEvent.sessionEndedWord, session.id) }
+
+            #expect(Self.told(peer, CatalogEvent.sessionEndedWord, session.id))
+            #expect(await peer.ask(.restart(id: 5, session: session.id))?.status == SessionExitStatus.done)
+            #expect(Self.told(peer, CatalogEvent.sessionRestartedWord, session.id))
+
+            let again = try #require(Self.holders(in: folder).first)
+
+            #expect(again.socket == session.socket)
+            #expect(again != holder)
+        }
+    }
+
+    /// A daemon killed outright leaves its holders running; the next one adopts
+    /// them, and ends them with their sessions.
+    @Test func daemonStartedAgainAdoptsTheHoldersAndClosesThemCleanly() async throws {
+        let folder = try TemporaryFolder.short()
+        let catalog = try TemporaryFolder()
+
+        try await SessionSandbox.run { sandbox in
+            let socket = folder.url.path + "/d"
+            let first = try await sandbox.startDaemon(catalog: catalog.url.path, socket: socket)
+            let session = try await Self.newSession(try await Self.subscriber(of: first), in: folder, sandbox)
+            let holder = try #require(Self.holders(in: folder).first)
+
+            SystemByHand.kill(first.pid, SIGKILL)
+            _ = await first.exitStatus()
+            unlink(socket)
+
+            #expect(sandbox.isAlive(holder.pid))
+
+            let second = try await sandbox.startDaemon(catalog: catalog.url.path, socket: socket)
+            let peer = try await Self.subscriber(of: second)
+
+            #expect(peer.events.first?.sessions?.first { $0.id == session.id }?.state == .running)
+            #expect(await peer.ask(.close(id: 4, session: session.id))?.status == SessionExitStatus.done)
+
+            await waitUntil(timeout: .seconds(30)) {
+                !sandbox.isAlive(holder.pid) && !FileManager.default.fileExists(atPath: session.socket)
+            }
+
+            #expect(!sandbox.isAlive(holder.pid))
+            #expect(!FileManager.default.fileExists(atPath: session.socket))
+        }
+    }
+
+    /// Today's relay tabs ask the per-build socket: their session is in the
+    /// catalog without a workspace, a look leaves it, and it goes when its holder
+    /// does, as nothing starts it again.
+    @Test func legacyStartIsUnfiledAndNotReconciledAway() async throws {
+        let folder = try TemporaryFolder.short()
+        let catalog = try TemporaryFolder()
+
+        try await SessionSandbox.run { sandbox in
+            let daemon = try await sandbox.startDaemon(catalog: catalog.url.path, socket: folder.url.path + "/d")
+            let peer = try await Self.subscriber(of: daemon)
+            let id = UUID().uuidString
+            let socket = folder.url.path + "/" + id
+
+            sandbox.sockets.append(socket)
+
+            let pid = try await daemon.connection.start(socket: socket)
+
+            #expect(await peer.ask(.list(id: 2))?.sessions == [CatalogSession(id: id, socket: socket, workspace: nil)])
+
+            // A look, which has nothing to wait for: the holder stays.
+            SystemByHand.kill(daemon.pid, SIGUSR1)
+            try await Task.sleep(for: .seconds(1))
+
+            #expect(sandbox.isAlive(pid))
+            #expect(await peer.ask(.list(id: 3))?.sessions?.map(\.id) == [id])
+
+            SystemByHand.kill(pid, SIGKILL)
+
+            await waitUntil(timeout: .seconds(30)) { Self.told(peer, CatalogEvent.sessionClosedWord, id) }
+
+            #expect(Self.told(peer, CatalogEvent.sessionClosedWord, id))
+        }
+    }
+}
