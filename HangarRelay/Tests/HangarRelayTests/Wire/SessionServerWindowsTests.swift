@@ -176,9 +176,15 @@ struct SessionServerWindowsTests {
         #expect(!second.peer.hasEnded)
         #expect(try first.peer.events().count == 3)
 
+        // The session had a window all along: one whose shell ended is not ended by
+        // the newcomer (`SessionLifetime`).
+        #expect(hosted.events.all == [.windowConnected, .windowConnected])
+
         second.peer.close()
 
         await second.serving.value
+
+        #expect(hosted.events.all == [.windowConnected, .windowConnected, .windowGone])
     }
 
     /// What was told right after the window's `hello`, also when nothing changed

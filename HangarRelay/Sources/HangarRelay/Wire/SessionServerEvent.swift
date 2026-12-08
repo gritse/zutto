@@ -12,7 +12,9 @@ nonisolated enum SessionServerEvent: Equatable, Sendable {
     case windowConnected
 
     /// A connection ended, however it did, also one whose window never said `hello`:
-    /// the session has no window.
+    /// the session has no window. Not told of a window that another one replaced at
+    /// its `hello`: the session has a window all along, and one whose shell ended
+    /// is not ended by a newcomer.
     case windowGone
 
     /// A window had the shell started.

@@ -271,9 +271,13 @@ actor SessionServer {
     /// The connection is over, however it ended: the window is told why, if the
     /// session ends it, and the session has no window from here on. Its shell runs on.
     ///
-    /// - Parameter close: Why the session ends the connection, or `nil` when the
-    ///   window ended it.
-    func endConnection(telling close: WireClose?) {
+    /// - Parameters:
+    ///   - close: Why the session ends the connection, or `nil` when the window ended
+    ///     it.
+    ///   - isReplaced: Whether a window that said `hello` takes its place: the
+    ///     session has a window all along, and is not told that one went
+    ///     (`SessionLifetime` counts windows, not connections).
+    func endConnection(telling close: WireClose?, isReplaced: Bool = false) {
         guard let ended = connection else {
             return
         }
@@ -296,7 +300,10 @@ actor SessionServer {
         }
 
         ended.transport.close()
-        onEvent(.windowGone)
+
+        if !isReplaced {
+            onEvent(.windowGone)
+        }
     }
 
     /// Sends what the session tells to the window that is connected, if one is.

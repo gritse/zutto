@@ -11,6 +11,7 @@
 ///
 /// | What happens | What follows |
 /// |---|---|
+/// | A window replaces the one before at its `hello` | It goes on with a window: no window went |
 /// | A connection ends, and the shell runs | It goes on without a window |
 /// | A connection ends, and no shell runs | It ends |
 /// | The shell ends with no window connected | It ends |

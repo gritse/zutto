@@ -172,7 +172,7 @@ extension SessionServer {
 
         if connection != nil {
             log.notice("Another window connected: the one before is told so")
-            endConnection(telling: .replacedByAnotherWindow)
+            endConnection(telling: .replacedByAnotherWindow, isReplaced: true)
         }
 
         connection = Connection(number: number, transport: transport, agreement: agreement)
