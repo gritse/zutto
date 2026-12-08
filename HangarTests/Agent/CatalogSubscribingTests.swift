@@ -3,6 +3,7 @@
 //  HangarTests
 //
 
+import Foundation
 import Testing
 @testable import Hangar
 @testable import HangarRelay
@@ -46,11 +47,11 @@ struct CatalogSubscribingTests {
         _ = await two.ask(Self.create(id: 2, 2))
         _ = await one.ask(.rename(id: 3, workspace: Self.workspace(2), to: "Web"))
 
-        await one.waitForEvents(4)
-        await two.waitForEvents(4)
+        await one.waitForEvents(5)
+        await two.waitForEvents(5)
 
         #expect(one.events == two.events)
-        #expect(one.events.map(\.revision) == [0, 1, 2, 3])
+        #expect(one.events.map(\.revision) == [0, nil, 1, 2, 3])
         #expect(Self.followed(one.events) == daemon.kept)
 
         await daemon.end()
@@ -67,9 +68,9 @@ struct CatalogSubscribingTests {
 
         let lines = peer.lines
 
-        #expect(lines.count == 5)
-        #expect(lines[3].contains("\"event\":\"workspace_added\""))
-        #expect(lines[4] == "{\"id\":2,\"revision\":1,\"status\":0}")
+        #expect(lines.count == 6)
+        #expect(lines[4].contains("\"event\":\"workspace_added\""))
+        #expect(lines[5] == "{\"id\":2,\"revision\":1,\"status\":0}")
 
         await daemon.end()
     }
@@ -119,7 +120,7 @@ struct CatalogSubscribingTests {
         (since: 0, catalog: "kept"),
     ] as [(since: Int, catalog: String?)])
     func subscriberThatCannotBeToldWhatItMissedGetsASnapshot(since: Int, catalog: String?) async throws {
-        let daemon = try ServedCatalog(replayLength: 2)
+        let daemon = try ServedCatalog(limits: CatalogServingLimits(helloTime: .seconds(60), replayLength: 2))
         let peer = try await daemon.peer()
 
         for number in 1...4 {
@@ -130,24 +131,23 @@ struct CatalogSubscribingTests {
 
         _ = await peer.ask(.subscribe(id: 5, since: since, catalog: named))
 
-        #expect(peer.events == [.snapshot(daemon.kept)])
+        #expect(peer.events == [.snapshot(daemon.kept), .facts([:])])
 
         await daemon.end()
     }
 
-    @Test func subscriberThatLeftIsToldNothingMore() async throws {
-        let daemon = try ServedCatalog()
-        let gone = try await daemon.peer()
+    /// The oldest change the agent kept is the first it can replay.
+    @Test func subscriberAtTheOldestKeptChangeIsToldWhatItMissed() async throws {
+        let daemon = try ServedCatalog(limits: CatalogServingLimits(helloTime: .seconds(60), replayLength: 2))
         let peer = try await daemon.peer()
 
-        _ = await gone.ask(.subscribe(id: 1, since: 0))
+        for number in 1...4 {
+            _ = await peer.ask(Self.create(id: number, number))
+        }
 
-        gone.close()
+        _ = await peer.ask(.subscribe(id: 5, since: 2, catalog: daemon.kept.id))
 
-        await waitUntil(timeout: .seconds(60)) { daemon.catalog.keeper.subscribers.isEmpty }
-
-        #expect(await peer.ask(Self.create(id: 1, 1))?.status == SessionExitStatus.done)
-        #expect(daemon.catalog.keeper.subscribers.isEmpty)
+        #expect(peer.events.map(\.revision) == [3, 4, nil, nil])
 
         await daemon.end()
     }

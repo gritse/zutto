@@ -3,16 +3,18 @@
 //  Hangar Agent
 //
 
+import Darwin
 import HangarRelay
 
 /// The catalog as a daemon serves it: the lock it holds (`CatalogLock`), the keeper
 /// (`CatalogKeeper`), and the agent's socket (`AgentSocket`), on which every
 /// connection is served in a task of its own (`CatalogConnection`). The listener
-/// takes connections of this user's processes alone.
+/// takes connections of this user's processes alone, and no more than a few at a
+/// time.
 ///
 /// A daemon that finds the lock held leaves the catalog to the agent that holds it.
 /// One that cannot read the catalog, or listen on the socket, serves its per-build
-/// socket without it.
+/// socket without it, and lets the lock go.
 @MainActor
 final class DaemonCatalog {
     /// What came of opening the catalog.
@@ -26,26 +28,23 @@ final class DaemonCatalog {
         case unavailable
     }
 
-    /// How long a connection has to say `hello`.
-    nonisolated static let usualHelloTime = Duration.seconds(5)
-
     let listener: SessionListener
     let keeper: CatalogKeeper
+    let limits: CatalogServingLimits
 
     private let lock: CatalogLock
     private let hello: CatalogReply
-    private let helloTime: Duration
     private let log: SessionLog
 
     /// The connections being served, by themselves.
     private var connections: [ObjectIdentifier: CatalogConnection] = [:]
 
-    private init(listener: SessionListener, keeper: CatalogKeeper, lock: CatalogLock, hello: CatalogReply, helloTime: Duration, log: SessionLog) {
+    private init(listener: SessionListener, keeper: CatalogKeeper, lock: CatalogLock, hello: CatalogReply, limits: CatalogServingLimits, log: SessionLog) {
         self.listener = listener
         self.keeper = keeper
         self.lock = lock
         self.hello = hello
-        self.helloTime = helloTime
+        self.limits = limits
         self.log = log
     }
 
@@ -53,16 +52,13 @@ final class DaemonCatalog {
     ///
     /// - Parameters:
     ///   - socket: The agent's socket.
-    ///   - replayLength: How many of the last events are kept for a subscriber that
-    ///     comes back.
-    ///   - hello: What `hello` is answered with, for the catalog's id.
+    ///   - hello: What `hello` is answered with: its `catalog_id` is set here.
     static func open(
         _ place: CatalogPlace,
         socket: String,
-        helloTime: Duration = usualHelloTime,
-        replayLength: Int = CatalogKeeper.usualReplayLength,
-        log: SessionLog,
-        hello: (String) -> CatalogReply
+        hello: CatalogReply,
+        limits: CatalogServingLimits = .usual,
+        log: SessionLog
     ) -> Opening {
         let lock: CatalogLock
         let keeper: CatalogKeeper
@@ -81,7 +77,9 @@ final class DaemonCatalog {
         }
 
         do throws(CatalogFile.Failure) {
-            keeper = try CatalogKeeper(file: CatalogFile(place: place), socketFolder: folder(of: socket), replayLength: replayLength, log: log)
+            let folder = SessionSocket.folder(of: socket)
+
+            keeper = try CatalogKeeper(file: CatalogFile(place: place), socketFolder: folder, replayLength: limits.replayLength, log: log)
         } catch {
             log.error("The catalog in \(place.folder) cannot be kept (\(error)), and is not served")
 
@@ -96,35 +94,37 @@ final class DaemonCatalog {
             return .unavailable
         }
 
-        let catalog = DaemonCatalog(listener: listener, keeper: keeper, lock: lock, hello: hello(keeper.catalog.id), helloTime: helloTime, log: log)
+        var greeting = hello
 
-        log.notice("The catalog \(keeper.catalog.id) at revision \(keeper.catalog.revision) is served on \(socket)")
+        greeting.catalogID = keeper.catalog.id
 
-        return .served(catalog)
+        log.notice("The catalog \(keeper.catalog.id) at revision \(keeper.catalog.revision) is served on \(socket)\(keeper.startedWithoutFile ? ", new" : "")")
+
+        return .served(DaemonCatalog(listener: listener, keeper: keeper, lock: lock, hello: greeting, limits: limits, log: log))
     }
 
-    /// The folder a path is in, without its last slash.
-    private static func folder(of path: String) -> String {
-        guard let slash = path.lastIndex(of: "/") else {
-            return "."
-        }
-
-        return String(path[..<slash])
-    }
-
-    /// Serves every connection that waits, each in a task of its own.
+    /// Serves every connection that waits, each in a task of its own, up to the
+    /// most it serves at once: one more is closed at once.
     func acceptWaiting() {
         for descriptor in listener.acceptWaiting() {
-            guard let connection = CatalogConnection(descriptor, keeper: keeper, hello: hello, log: log) else {
+            guard connections.count < limits.connections else {
+                log.error("A connection to the catalog was refused: \(limits.connections) are served already")
+                Darwin.close(descriptor)
+
                 continue
             }
 
+            guard let transport = DescriptorTransport(socket: descriptor, sendLimit: limits.sendLimit, log: log) else {
+                continue
+            }
+
+            let connection = CatalogConnection(transport, keeper: keeper, hello: hello)
             let key = ObjectIdentifier(connection)
 
             connections[key] = connection
 
             Task {
-                await connection.serve(helloTime: helloTime)
+                await connection.serve(helloTime: limits.helloTime, backlog: limits.backlog)
 
                 self.connections[key] = nil
             }
@@ -136,7 +136,8 @@ final class DaemonCatalog {
         listener.restoreIfLost()
     }
 
-    /// Stops listening, ends every connection and lets the lock go.
+    /// Stops listening, ends every connection and lets the lock go, after the
+    /// socket's file is gone.
     func close() {
         listener.close()
 

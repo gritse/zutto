@@ -46,12 +46,18 @@ nonisolated struct CatalogFile: Sendable {
 
     /// The catalog in the file, or an empty one when there is no file.
     func read() throws(Failure) -> Catalog {
+        try load().catalog
+    }
+
+    /// The catalog in the file, and whether there was none: then it is a new,
+    /// empty catalog, which is not on the disk yet.
+    func load() throws(Failure) -> (catalog: Catalog, isNew: Bool) {
         let data: Data
 
         do {
             data = try Data(contentsOf: URL(fileURLWithPath: place.file))
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-            return .empty()
+            return (.empty(), true)
         } catch {
             throw .unreadable
         }
@@ -64,7 +70,7 @@ nonisolated struct CatalogFile: Sendable {
             throw .unknownFormat(contents.format)
         }
 
-        return contents.catalog
+        return (contents.catalog, false)
     }
 
     /// Writes the catalog over the file, after it read the file there: one it

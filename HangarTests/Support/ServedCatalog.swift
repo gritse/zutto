@@ -32,10 +32,12 @@ final class ServedCatalog {
         CatalogReply.hello(build: nil, pid: 77, executable: "/t/Hangar Agent", agent: 7, catalog: catalog)
     }
 
+    /// Limits no busy test run reaches: a test about one makes it small.
+    nonisolated static let patient = CatalogServingLimits(helloTime: .seconds(60))
+
     /// - Parameters:
     ///   - folder: The folder of a daemon that served before, or `nil` for a new one.
-    ///   - replayLength: How many of the last events it keeps.
-    init(in folder: TemporaryFolder? = nil, replayLength: Int = CatalogKeeper.usualReplayLength) throws {
+    init(in folder: TemporaryFolder? = nil, limits: CatalogServingLimits = patient) throws {
         let folder = try folder ?? TemporaryFolder()
         let (signals, signalled) = AsyncStream.makeStream(of: Int32.self)
 
@@ -46,9 +48,7 @@ final class ServedCatalog {
         place = CatalogPlace(folder: folder.url.path + "/c")
 
         let listener = try SessionListener(path: daemonSocket)
-        let opening = DaemonCatalog.open(place, socket: agentSocket, helloTime: .seconds(60), replayLength: replayLength, log: .none) {
-            Self.hello(catalog: $0)
-        }
+        let opening = DaemonCatalog.open(place, socket: agentSocket, hello: Self.hello(catalog: ""), limits: limits, log: .none)
 
         guard case .served(let catalog) = opening else {
             listener.close()

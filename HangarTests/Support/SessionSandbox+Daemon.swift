@@ -51,14 +51,17 @@ extension SessionSandbox {
     /// listens, and has it killed afterwards. The sessions it starts are the
     /// test's to note, or are found through their sockets.
     ///
-    /// - Parameter program: Hangar Agent's program to start: a copy a test made in
-    ///   a folder of its own, or with `nil` the one inside the app the tests run in.
-    func startDaemon(program: String? = nil) async throws -> StartedDaemon {
+    /// - Parameters:
+    ///   - program: Hangar Agent's program to start: a copy a test made in a folder
+    ///     of its own, or with `nil` the one inside the app the tests run in.
+    ///   - catalog: The folder of the catalog it keeps, or `nil` for none.
+    func startDaemon(program: String? = nil, catalog: String? = nil) async throws -> StartedDaemon {
         let socket = newSocket()
         let process = Process()
 
         process.executableURL = URL(fileURLWithPath: program ?? Self.agentProgram)
         process.arguments = [DaemonProgram.daemonWord, DaemonProgram.socketOption, socket]
+            + (catalog.map { [DaemonProgram.catalogOption, $0] } ?? [])
         process.environment = ToolRun.usualEnvironment
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice

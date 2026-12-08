@@ -7,11 +7,11 @@ import Foundation
 import Synchronization
 import Testing
 @testable import HangarRelay
-@testable import HangarRelayTestSupport
 
 /// Plays a Hangar on the agent's socket by hand, for a test of the agent: it sends
 /// requests as lines, and keeps every line that arrives, the replies apart from the
-/// events. A line that is an event has `event`; any other is a reply.
+/// events. A line that is an event has `event`; any other is a reply. The
+/// connection is closed when the peer goes.
 nonisolated final class CatalogPeer: Sendable {
     private let transport: DescriptorTransport
     private let arrived = Mutex<[[UInt8]]>([])
@@ -23,15 +23,19 @@ nonisolated final class CatalogPeer: Sendable {
 
         transport = try #require(DescriptorTransport(socket: descriptor))
 
-        Task { [transport] in
+        Task { [transport, weak self] in
             var reader = DaemonLineReader(transport.received, maxLength: DaemonLineReader.longLength)
 
             while case .line(let line) = await reader.next() {
-                self.arrived.withLock { $0.append(line) }
+                self?.arrived.withLock { $0.append(line) }
             }
 
-            self.ended.withLock { $0 = true }
+            self?.ended.withLock { $0 = true }
         }
+    }
+
+    deinit {
+        transport.close()
     }
 
     /// Every line that arrived so far, in order, without its end.

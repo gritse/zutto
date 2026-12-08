@@ -12,30 +12,32 @@ import HangarRelay
 // `status` and a `facts` event that name every session, as neither has a revision
 // to replay by. A Hangar that names another catalog, or none, a revision the keeper
 // does not have yet, or one older than the events it kept, gets a snapshot instead,
-// which replaces what it had. Either comes before the reply.
+// which replaces what it had and has the statuses, followed by a `facts` event that
+// names every session. Either comes before the reply.
 
 extension CatalogKeeper {
     /// Has a connection told every change from here on, after what it missed.
-    func subscribe(_ connection: CatalogConnection, to request: CatalogRequest) -> CatalogReply {
-        subscribers[ObjectIdentifier(connection)] = connection
+    func subscribe(_ subscriber: any CatalogSubscriber, to request: CatalogRequest) -> CatalogReply {
+        subscribers[ObjectIdentifier(subscriber)] = subscriber
 
         if let missed = missed(since: request.since, of: request.catalogID) {
             for event in missed {
-                connection.tell(event)
+                subscriber.tell(event)
             }
 
-            connection.tell(.status(catalog.sessions.reduce(into: [:]) { $0[$1.id] = statuses[$1.id] ?? [] }))
-            connection.tell(.facts(catalog.sessions.reduce(into: [:]) { $0[$1.id] = facts[$1.id] ?? CatalogFacts() }))
+            subscriber.tell(.status(catalog.sessions.reduce(into: [:]) { $0[$1.id] = statuses[$1.id] ?? [] }))
         } else {
-            connection.tell(.snapshot(catalog, statuses: statuses))
+            subscriber.tell(.snapshot(catalog, statuses: statuses))
         }
+
+        subscriber.tell(.facts(catalog.sessions.reduce(into: [:]) { $0[$1.id] = facts[$1.id] ?? CatalogFacts() }))
 
         return .done(id: request.id, revision: catalog.revision)
     }
 
-    /// Tells a connection nothing more.
-    func unsubscribe(_ connection: CatalogConnection) {
-        subscribers[ObjectIdentifier(connection)] = nil
+    /// Tells a subscriber nothing more.
+    func unsubscribe(_ subscriber: any CatalogSubscriber) {
+        subscribers[ObjectIdentifier(subscriber)] = nil
     }
 
     /// The events a subscriber with a revision of a catalog missed, in order, or
