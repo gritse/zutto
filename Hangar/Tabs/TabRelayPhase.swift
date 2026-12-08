@@ -38,11 +38,11 @@ nonisolated enum TabRelayPhase: Equatable, Sendable {
 
     /// A tab of a Mac in the list whose connection to its holder went on the way,
     /// with nothing said of the session, or whose Mac is not reached any more: the
-    /// holder is taken to run on. It keeps its last screen, dimmed, and takes no
-    /// typing, until it attaches again, once the Mac's agent answers again, painted
-    /// anew. It never becomes `lost` by a connection that ended without a word
-    /// (`SessionLoss.connectionLost`), and ends no session.
-    case reconnecting
+    /// holder is taken to run on, and nothing is ended. It keeps its last screen when
+    /// it had one (`hasView`), dimmed, and takes no typing, until it attaches again,
+    /// painted anew, once its Mac is reached; a tab that keeps failing to attach while
+    /// its Mac is reached is `lost` after a limited number of tries.
+    case reconnecting(hasView: Bool)
 
     /// The tab's session is gone, or cannot be spoken to, for this reason. The tab
     /// says so in a terminal view, and stays open.
@@ -52,7 +52,8 @@ nonisolated enum TabRelayPhase: Equatable, Sendable {
     /// why its session is gone.
     var hasView: Bool {
         switch self {
-        case .attached, .reconnecting, .lost: true
+        case .attached, .lost: true
+        case .reconnecting(let hasView): hasView
         case .unattached, .rejoining, .detached: false
         }
     }
@@ -64,6 +65,15 @@ nonisolated enum TabRelayPhase: Equatable, Sendable {
         }
 
         return loss
+    }
+
+    /// Whether the tab waits for its Mac to be reached again.
+    var isReconnecting: Bool {
+        if case .reconnecting = self {
+            return true
+        }
+
+        return false
     }
 
     /// Whether the tab's session can be asked for a fresh view, or to give its view

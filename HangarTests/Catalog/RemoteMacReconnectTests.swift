@@ -38,7 +38,7 @@ struct RemoteMacReconnectTests {
 
         let effects = workspacesReduce(state: &state, action: .tabs(.terminal(tab, .sessionLost(.connectionLost)), in: tab.workspace))
 
-        #expect(Self.phase(of: tab, in: state) == .reconnecting)
+        #expect(Self.phase(of: tab, in: state) == .reconnecting(hasView: true))
         #expect(effects == [.tabs(.refuseTyping(tab)), .tabs(.reattachLater(tab))])
         #expect(state.selectedWorkspaceNote == .reconnecting(machine: M.work.name))
     }
@@ -63,9 +63,9 @@ struct RemoteMacReconnectTests {
     @Test func aMacNotReachedHasItsTabsWaitUntilItsAgentAnswersAgain() throws {
         var (state, tab) = try Self.attached()
 
-        let lost = workspacesReduce(state: &state, action: .catalog(.unreachable(M.mac, .noReply)))
+        let lost = workspacesReduce(state: &state, action: .catalog(.unreachable(M.mac, .notReached("Network is unreachable"))))
 
-        #expect(Self.phase(of: tab, in: state) == .reconnecting)
+        #expect(Self.phase(of: tab, in: state) == .reconnecting(hasView: true))
         #expect(lost.contains(.tabs(.refuseTyping(tab))))
         #expect(lost.contains(.catalog(.retryLater(M.mac, after: .milliseconds(500)))))
         #expect(workspacesReduce(state: &state, action: .catalog(.reattachDue(tab))) == [])
@@ -116,12 +116,12 @@ struct RemoteMacReconnectTests {
     @Test func aTabWaitingStaysWaitingWhenItsOldConnectionEndsToo() throws {
         var (state, tab) = try Self.attached()
 
-        workspacesReduce(state: &state, action: .catalog(.unreachable(M.mac, .noReply)))
+        workspacesReduce(state: &state, action: .catalog(.unreachable(M.mac, .notReached("Network is unreachable"))))
 
         let effects = workspacesReduce(state: &state, action: .tabs(.terminal(tab, .sessionLost(.connectionLost)), in: tab.workspace))
 
         #expect(effects == [])
-        #expect(Self.phase(of: tab, in: state) == .reconnecting)
+        #expect(Self.phase(of: tab, in: state) == .reconnecting(hasView: true))
     }
 
     /// The Mac's status while it is tried again by itself, and while a hand-over is
@@ -138,5 +138,91 @@ struct RemoteMacReconnectTests {
         workspacesReduce(state: &state, action: .catalog(.unreachable(M.mac, .handingOver)))
 
         #expect(state.status(of: M.work) == .connecting)
+    }
+
+    /// An agent that stopped answering is not yet a Mac that is not reached: the tabs
+    /// go on until the next try, through a connection checked anew, says so.
+    @Test func anAgentThatStoppedAnsweringLeavesTheTabsAsTheyAre() throws {
+        var (state, tab) = try Self.attached()
+
+        workspacesReduce(state: &state, action: .catalog(.unreachable(M.mac, .noReply)))
+
+        #expect(Self.phase(of: tab, in: state) == .attached)
+    }
+
+    /// A view that comes while the tab waits keeps it waiting: it takes no typing.
+    @Test func aViewThatComesWhileTheTabWaitsKeepsItWaiting() throws {
+        var (state, tab) = try Self.attached()
+
+        workspacesReduce(state: &state, action: .catalog(.unreachable(M.mac, .notReached(""))))
+        workspacesReduce(state: &state, action: .tabs(.terminal(tab, .attached(title: nil, status: nil)), in: tab.workspace))
+
+        #expect(Self.phase(of: tab, in: state) == .reconnecting(hasView: true))
+    }
+
+    /// The Mac is reached, its agent not running: a tab whose own connection went
+    /// attaches again all the same, as its holder answers.
+    @Test func aTabAttachesAgainWhenTheMacIsReachedThoughItsAgentIsNot() throws {
+        var (state, tab) = try Self.attached()
+
+        workspacesReduce(state: &state, action: .catalog(.unreachable(M.mac, .agentNotRunning)))
+        workspacesReduce(state: &state, action: .tabs(.terminal(tab, .sessionLost(.connectionLost)), in: tab.workspace))
+
+        let effects = workspacesReduce(state: &state, action: .catalog(.reattachDue(tab)))
+
+        #expect(Self.phase(of: tab, in: state) == .rejoining)
+        #expect(effects.contains { if case .tabs(.attachSession(tab, _, M.work)) = $0 { true } else { false } })
+    }
+
+    /// Dimmed while the Mac was not reached, the tabs attach again as soon as a try
+    /// reaches it, though its agent is not running.
+    @Test func dimmedTabsAttachAgainOnceTheMacIsReached() throws {
+        var (state, tab) = try Self.attached()
+
+        workspacesReduce(state: &state, action: .catalog(.unreachable(M.mac, .notReached(""))))
+        workspacesReduce(state: &state, action: .catalog(.retryDue(M.mac)))
+
+        let back = workspacesReduce(state: &state, action: .catalog(.unreachable(M.mac, .agentNotRunning)))
+
+        #expect(Self.phase(of: tab, in: state) == .rejoining)
+        #expect(back.contains { if case .tabs(.attachSession(tab, _, M.work)) = $0 { true } else { false } })
+    }
+
+    /// The Mac is tried no more by itself: a dimmed tab says why, with Reconnect,
+    /// which tries the Mac.
+    @Test func aTabWaitingForAMacNotTriedAnyMoreOffersReconnect() throws {
+        var (state, tab) = try Self.attached()
+
+        workspacesReduce(state: &state, action: .catalog(.unreachable(M.mac, .notReached(""))))
+        workspacesReduce(state: &state, action: .catalog(.retryDue(M.mac)))
+        state.catalog.machines[M.mac]?.phase = .unreachable(.notReached("Host is down"))
+
+        #expect(state.selectedWorkspaceNote == .notTried(machine: M.work.name, .agentUnreachable(.notReached("Host is down"))))
+        #expect(state.selectedWorkspaceNote?.offersReconnect == true)
+
+        let effects = workspacesReduce(state: &state, action: .tabs(.tab(tab, .reconnect), in: tab.workspace))
+
+        #expect(effects.contains(.catalog(.connect(M.mac))))
+        #expect(state.catalog.machines[M.mac]?.phase == .connecting)
+    }
+
+    /// A tab that keeps failing to attach while its Mac is reached is lost after a
+    /// limited number of tries.
+    @Test func aTabThatKeepsFailingToAttachIsLostAfterItsTries() throws {
+        var (state, tab) = try Self.attached()
+
+        workspacesReduce(state: &state, action: .tabs(.terminal(tab, .sessionLost(.connectionLost)), in: tab.workspace))
+
+        for _ in 0..<TabRelay.attachTriesAtMost {
+            workspacesReduce(state: &state, action: .catalog(.reattachDue(tab)))
+            workspacesReduce(state: &state, action: .tabs(.terminal(tab, .sessionLost(.couldNotReach(.hostNotReached(reason: "x")))), in: tab.workspace))
+
+            #expect(Self.phase(of: tab, in: state) == .reconnecting(hasView: false))
+        }
+
+        workspacesReduce(state: &state, action: .catalog(.reattachDue(tab)))
+        workspacesReduce(state: &state, action: .tabs(.terminal(tab, .sessionLost(.couldNotReach(.hostNotReached(reason: "x")))), in: tab.workspace))
+
+        #expect(Self.phase(of: tab, in: state) == .lost(.couldNotReach(.hostNotReached(reason: "x"))))
     }
 }

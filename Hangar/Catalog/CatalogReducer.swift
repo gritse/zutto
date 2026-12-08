@@ -44,17 +44,28 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
         changes.effects = [.connect(machine)]
         changes.retried = true
 
-    case .retryDue(let machine), .woke(let machine):
+    // Tried while it stays `reconnecting`, as the person sees it, until the try says.
+    case .retryDue(let machine):
         guard case .reconnecting = catalog.machines[machine]?.phase else {
             return changes
         }
 
-        if case .woke = action {
-            catalog.machines[machine]?.retries = 0
-        }
-
-        catalog.machines[machine]?.phase = .connecting
         changes.effects = [.connect(machine)]
+
+    // A wake tries at once what waits, and the waits grow again from the first for
+    // one being tried too.
+    case .woke(let machine):
+        switch catalog.machines[machine]?.phase {
+        case .reconnecting:
+            catalog.machines[machine]?.retries = 0
+            changes.effects = [.connect(machine)]
+
+        case .connecting:
+            catalog.machines[machine]?.retries = 0
+
+        case .ready, .unreachable, nil:
+            break
+        }
 
     case .stayedConnected(let machine):
         catalog.machines[machine]?.forgetRetries()
@@ -128,22 +139,37 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
 
         let before = known.view
 
+        let wait = known.planRetry(after: trouble, on: machine)
+
         // Tried again by itself, it asks again what was not answered, with the same
-        // ids; otherwise that is given up.
-        if let wait = known.planRetry(after: trouble, on: machine) {
+        // ids, but only for about two minutes of tries: after a longer while what was
+        // asked is no longer what the person wants, and the snapshot settles it.
+        // Otherwise it is given up at once.
+        if wait == nil || wait == CatalogRetry.longestWait {
+            changes.refused = known.pending.keys.sorted().compactMap { known.pending[$0] }.filter(isStart).compactMap(\.session)
+            known.pending = [:]
+        }
+
+        if let wait {
             known.phase = .reconnecting(trouble)
             changes.effects = [.retryLater(machine, after: wait)]
         } else {
-            changes.refused = known.pending.keys.sorted().compactMap { known.pending[$0] }.filter(isStart).compactMap(\.session)
             known.phase = .unreachable(trouble)
-            known.pending = [:]
         }
 
         known.subscription = nil
         known.awaitsSnapshot = false
         catalog.machines[machine] = known
         changes.changed = changed(machine, from: before, to: known.view)
-        changes.notReached = machine != .thisMac && trouble.saysTheMacIsNotReached ? machine : nil
+
+        // Whether its tabs can be reached tells another Mac's what to do.
+        if machine != .thisMac {
+            if trouble.saysTheMacIsNotReached {
+                changes.notReached = machine
+            } else {
+                changes.reached = machine
+            }
+        }
 
     case .reattachDue(let tab):
         changes.reattach = [tab]
@@ -227,6 +253,7 @@ private nonisolated func answer(_ reply: CatalogReply, to id: Int, on machine: C
             known.phase = .ready
             known.firstWorkspaceDue = true
             changes.turnedReady = machine
+            changes.reached = machine == .thisMac ? nil : machine
         }
 
         catalog.machines[machine] = known

@@ -5,9 +5,9 @@
 
 /// The one driver of everything the window tries again a while later: a machine's
 /// agent the reducer tries again by itself (`CatalogEffect.retryLater`, then
-/// `retryDue`, or `woke` at once when this Mac wakes), and a tab whose holder did not
-/// listen yet (`reattachDue`). The reducer decides what and when (`CatalogRetry`);
-/// this only waits, on what `RetryTiming` says.
+/// `retryDue`), and a tab whose holder did not listen yet, or whose connection went
+/// (`reattachDue`). The reducer decides what and when (`CatalogRetry`); this only
+/// waits, on what `RetryTiming` says. A wake is `CatalogHandlers`'.
 final class CatalogRetrying {
     var onAction: (CatalogAction) -> Void = { _ in }
 
@@ -19,12 +19,12 @@ final class CatalogRetrying {
 
     private var waits = 0
 
+    /// The wait under way for each tab that attaches again.
+    private var reattaching: [WorkspaceTab.ID: Task<Void, Never>] = [:]
+
     init(timing: any RetryTiming) {
         self.timing = timing
 
-        timing.onWake = { [weak self] in
-            self?.woke()
-        }
     }
 
     /// Whether a machine's agent waits to be tried again.
@@ -62,24 +62,21 @@ final class CatalogRetrying {
         waiting.removeValue(forKey: machine)?.task.cancel()
     }
 
-    /// Attaches a tab again after the wait.
+    /// Attaches a tab again after the wait. A wait under way for it is given up.
     func reattachLater(_ tab: WorkspaceTab.ID, after wait: Duration) {
-        Task { [timing] in
-            guard (try? await timing.sleep(for: wait)) != nil else {
+        reattaching[tab]?.cancel()
+        reattaching[tab] = Task { [timing] in
+            guard (try? await timing.sleep(for: wait)) != nil, !Task.isCancelled else {
                 return
             }
 
+            reattaching[tab] = nil
             onAction(.reattachDue(tab))
         }
     }
 
-    /// This Mac woke: every machine whose agent waits is tried at once.
-    private func woke() {
-        let machines = waiting.keys.sorted { ($0.remoteName ?? "") < ($1.remoteName ?? "") }
-
-        for machine in machines {
-            cancel(machine)
-            onAction(.woke(machine))
-        }
+    /// How many tabs wait to attach again.
+    var reattachingCount: Int {
+        reattaching.count
     }
 }

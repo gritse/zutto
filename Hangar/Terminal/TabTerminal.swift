@@ -16,6 +16,11 @@ protocol TabTerminal: TerminalView {
     /// Command is a menu command, and is not reported.
     var keyPressed: () -> Void { get set }
 
+    /// Whether a key typed in the terminal is refused, with a beep: its tab waits for
+    /// its Mac (`TabRelayPhase.reconnecting`). A key with Command is a menu command,
+    /// and goes through.
+    var refusesTyping: Bool { get }
+
     /// Called when Return is pressed in the terminal: a command may have been entered.
     var returnPressed: () -> Void { get set }
 }

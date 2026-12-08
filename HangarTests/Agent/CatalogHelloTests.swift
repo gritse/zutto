@@ -29,6 +29,22 @@ struct CatalogHelloTests {
         await daemon.end()
     }
 
+    /// A client's own asks take ids below 1, as a window's heartbeat does: answered
+    /// with the id they came with.
+    @Test func aPingWithAnIdBelowOneIsAnsweredWithIt() async throws {
+        let daemon = try ServedCatalog()
+        let peer = try CatalogPeer(socket: daemon.agentSocket)
+
+        _ = await peer.hello()
+
+        let reply = await peer.ask(.ping(id: -1))
+
+        #expect(reply?.id == -1)
+        #expect(reply?.status == SessionExitStatus.done)
+
+        await daemon.end()
+    }
+
     /// The first line on the agent's socket is `hello` with a version: what else
     /// comes is refused, and the connection is closed.
     @Test(arguments: ["{\"ask\":\"list\",\"id\":1}", "{\"ask\":\"hello\"}", "not json"])

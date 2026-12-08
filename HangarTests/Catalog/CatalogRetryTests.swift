@@ -58,8 +58,8 @@ struct CatalogRetryTests {
 
     @Test func onlyTheMacItselfNotReachedTakesItsTabsForLost() {
         #expect(CatalogTrouble.notReached("").saysTheMacIsNotReached)
-        #expect(CatalogTrouble.noReply.saysTheMacIsNotReached)
-        #expect(CatalogTrouble.noAnswer.saysTheMacIsNotReached)
+        #expect(!CatalogTrouble.noReply.saysTheMacIsNotReached)
+        #expect(!CatalogTrouble.noAnswer.saysTheMacIsNotReached)
         #expect(!CatalogTrouble.agentNotRunning.saysTheMacIsNotReached)
         #expect(!CatalogTrouble.handingOver.saysTheMacIsNotReached)
         #expect(!CatalogTrouble.connectionEnded.saysTheMacIsNotReached)
@@ -70,9 +70,41 @@ struct CatalogRetryTests {
     @Test func aMacNotReachedIsTriedAgainAfterAWaitKeepingWhatWasAsked() {
         var catalog = Self.following()
 
-        expect(.unreachable(Self.work, .noReply), on: &catalog, changes: CatalogChanges(
+        expect(.unreachable(Self.work, .notReached("Network is unreachable")), on: &catalog, changes: CatalogChanges(
             effects: [.retryLater(Self.work, after: .milliseconds(500))],
             notReached: Self.work
+        )) {
+            $0.machines[Self.work]?.phase = .reconnecting(.notReached("Network is unreachable"))
+            $0.machines[Self.work]?.retries = 1
+        }
+    }
+
+    /// After about two minutes of tries what was asked is given up: the snapshot of
+    /// the connection that comes settles what the window shows.
+    @Test func whatWasAskedIsGivenUpAfterTwoMinutesOfTries() {
+        var catalog = Self.following()
+
+        catalog.machines[Self.work]?.retries = 8
+
+        expect(.unreachable(Self.work, .notReached("")), on: &catalog, changes: CatalogChanges(
+            effects: [.retryLater(Self.work, after: .seconds(120))],
+            changed: Self.work,
+            refused: [Self.other],
+            notReached: Self.work
+        )) {
+            $0.machines[Self.work]?.phase = .reconnecting(.notReached(""))
+            $0.machines[Self.work]?.retries = 9
+            $0.machines[Self.work]?.pending = [:]
+        }
+    }
+
+    /// An agent that stopped answering is tried again, and says nothing of the Mac.
+    @Test func anAgentThatStoppedAnsweringIsTriedAgainOnAMacThatCountsAsReached() {
+        var catalog = Self.following()
+
+        expect(.unreachable(Self.work, .noReply), on: &catalog, changes: CatalogChanges(
+            effects: [.retryLater(Self.work, after: .milliseconds(500))],
+            reached: Self.work
         )) {
             $0.machines[Self.work]?.phase = .reconnecting(.noReply)
             $0.machines[Self.work]?.retries = 1
@@ -86,7 +118,8 @@ struct CatalogRetryTests {
         catalog.machines[Self.work]?.retries = 3
 
         expect(.unreachable(Self.work, .agentNotRunning), on: &catalog, changes: CatalogChanges(
-            effects: [.retryLater(Self.work, after: .seconds(4))]
+            effects: [.retryLater(Self.work, after: .seconds(4))],
+            reached: Self.work
         )) {
             $0.machines[Self.work]?.phase = .reconnecting(.agentNotRunning)
             $0.machines[Self.work]?.retries = 4
@@ -99,7 +132,8 @@ struct CatalogRetryTests {
         var catalog = Self.following()
 
         expect(.unreachable(Self.work, .handingOver), on: &catalog, changes: CatalogChanges(
-            effects: [.retryLater(Self.work, after: .seconds(1))]
+            effects: [.retryLater(Self.work, after: .seconds(1))],
+            reached: Self.work
         )) {
             $0.machines[Self.work]?.phase = .reconnecting(.handingOver)
             $0.machines[Self.work]?.handOvers = 1
@@ -113,7 +147,7 @@ struct CatalogRetryTests {
 
         catalog.machines[Self.work]?.handOvers = CatalogRetry.handOversAtMost
 
-        expect(.unreachable(Self.work, .handingOver), on: &catalog, changes: CatalogChanges(changed: Self.work, refused: [Self.other])) {
+        expect(.unreachable(Self.work, .handingOver), on: &catalog, changes: CatalogChanges(changed: Self.work, refused: [Self.other], reached: Self.work)) {
             $0.machines[Self.work]?.phase = .unreachable(.handingOver)
             $0.machines[Self.work]?.pending = [:]
         }
@@ -122,7 +156,7 @@ struct CatalogRetryTests {
     @Test func aMacWithoutHangarIsNeverTriedByItself() {
         var catalog = Self.following()
 
-        expect(.unreachable(Self.work, .notInstalled), on: &catalog, changes: CatalogChanges(changed: Self.work, refused: [Self.other])) {
+        expect(.unreachable(Self.work, .notInstalled), on: &catalog, changes: CatalogChanges(changed: Self.work, refused: [Self.other], reached: Self.work)) {
             $0.machines[Self.work]?.phase = .unreachable(.notInstalled)
             $0.machines[Self.work]?.pending = [:]
         }
@@ -134,9 +168,8 @@ struct CatalogRetryTests {
         catalog.machines[Self.work]?.phase = .reconnecting(.noReply)
         catalog.machines[Self.work]?.retries = 4
 
-        expect(.retryDue(Self.work), on: &catalog, changes: CatalogChanges(effects: [.connect(Self.work)])) {
-            $0.machines[Self.work]?.phase = .connecting
-        }
+        // It stays `reconnecting` through the try, as the person sees it.
+        expect(.retryDue(Self.work), on: &catalog, changes: CatalogChanges(effects: [.connect(Self.work)]))
     }
 
     /// A wait that the person's Reconnect or a wake made late tries nothing.
@@ -155,9 +188,26 @@ struct CatalogRetryTests {
         catalog.machines[Self.work]?.retries = 7
 
         expect(.woke(Self.work), on: &catalog, changes: CatalogChanges(effects: [.connect(Self.work)])) {
-            $0.machines[Self.work]?.phase = .connecting
             $0.machines[Self.work]?.retries = 0
         }
+    }
+
+    /// A wake while a try is under way counts the waits anew for the next one.
+    @Test func aWakeWhileConnectingCountsTheWaitsAnew() {
+        var catalog = Self.following()
+
+        catalog.machines[Self.work]?.phase = .connecting
+        catalog.machines[Self.work]?.retries = 6
+
+        expect(.woke(Self.work), on: &catalog) {
+            $0.machines[Self.work]?.retries = 0
+        }
+    }
+
+    @Test func aWakeLeavesAMacThatAnswersAsItIs() {
+        var catalog = Self.following()
+
+        expect(.woke(Self.work), on: &catalog)
     }
 
     @Test func reconnectByThePersonTriesAMacWaitedForAtOnce() {

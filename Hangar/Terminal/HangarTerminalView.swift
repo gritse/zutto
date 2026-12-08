@@ -14,6 +14,11 @@ final class HangarTerminalView: LocalProcessTerminalView, TabTerminal {
     var keyPressed: () -> Void = {}
     var returnPressed: () -> Void = {}
 
+    /// A tab whose view runs its shell has nothing to wait for.
+    var refusesTyping: Bool {
+        false
+    }
+
     var config: Config? {
         didSet {
             guard let config, config != oldValue else {

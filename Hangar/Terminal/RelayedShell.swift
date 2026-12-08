@@ -88,9 +88,17 @@ final class RelayedShell: TabShell {
     /// Why the session is gone, once it went without the window letting go of it.
     var loss: SessionLoss?
 
-    /// Whether what is typed in the view is refused, with a beep, as the tab's
-    /// connection is gone or may be (`TabRelayPhase.reconnecting`).
-    var refusesTyping = false
+    /// Whether nothing reaches the session from the view, or from `type`, as the
+    /// tab's connection is gone or may be (`TabRelayPhase.reconnecting`): a key is
+    /// refused with a beep by the view (`TerminalKeyMonitor`), and what the view
+    /// answers by itself, a focus report or an answer to a query, is dropped
+    /// silently. For as long as the shell is the tab's: a tab that attaches again
+    /// lets go of it.
+    var refusesTyping = false {
+        didSet {
+            terminal?.refusesTyping = refusesTyping
+        }
+    }
 
     /// Whether a view that read a paint is compared with the session's headless
     /// terminal, for the log. It costs a pass over the view's whole scrollback.
@@ -182,6 +190,10 @@ final class RelayedShell: TabShell {
     /// knows of it as it knows of a key: it ends in `onInput`, and so at the session.
     /// Without a view it is written to the session as it is.
     func type(_ text: String) {
+        guard !refusesTyping else {
+            return
+        }
+
         guard let terminal else {
             session.write(Array(text.utf8)[...])
 

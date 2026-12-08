@@ -19,9 +19,22 @@ nonisolated enum WorkspaceNote: Equatable, Sendable {
     /// again once the Mac is reached: the note is over its last screen, dimmed.
     case reconnecting(machine: String)
 
+    /// The selected tab's connection to the Mac of this name is gone, and its Mac is
+    /// tried no more by itself, for what its status says: the note is over its last
+    /// screen, dimmed, with Reconnect.
+    case notTried(machine: String, MachineStatus)
+
     /// Whether the note is shown over the tab's terminal, dimmed, and not in its place.
     var isOverTheTerminal: Bool {
-        if case .reconnecting = self {
+        switch self {
+        case .reconnecting, .notTried: true
+        case .connecting, .waiting: false
+        }
+    }
+
+    /// Whether the note offers Reconnect.
+    var offersReconnect: Bool {
+        if case .notTried = self {
             return true
         }
 
@@ -34,7 +47,14 @@ nonisolated enum WorkspaceNote: Equatable, Sendable {
             return String(localized: "Connecting to \(machine)…")
 
         case .reconnecting(let machine):
-            return String(localized: "Reconnecting to \(machine)… What runs there goes on; typing waits until the tab is back.")
+            return String(localized: "Reconnecting to \(machine)… Typing waits until the tab is back.")
+
+        case .notTried(let machine, let status):
+            guard let problem = status.problem(of: machine) else {
+                return String(localized: "Reconnecting to \(machine)…")
+            }
+
+            return String(localized: "\(problem) Choose Reconnect to try again.")
 
         case .waiting(let machine, let status):
             guard let problem = status.problem(of: machine) else {

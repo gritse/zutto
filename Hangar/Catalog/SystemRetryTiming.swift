@@ -5,7 +5,7 @@
 
 import AppKit
 
-/// The retries' waits on the system's clock, and this Mac's wake as the workspace
+/// The catalogs' waits on the system's clock, and this Mac's wake as the workspace
 /// tells it (`NSWorkspace.didWakeNotification`).
 final class SystemRetryTiming: RetryTiming {
     var onWake: () -> Void = {}
@@ -24,6 +24,10 @@ final class SystemRetryTiming: RetryTiming {
         if let observer {
             NSWorkspace.shared.notificationCenter.removeObserver(observer)
         }
+    }
+
+    var now: ContinuousClock.Instant {
+        .now
     }
 
     func sleep(for wait: Duration) async throws {

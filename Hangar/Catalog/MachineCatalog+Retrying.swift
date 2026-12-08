@@ -35,4 +35,15 @@ nonisolated extension MachineCatalog {
         retries = 0
         handOvers = 0
     }
+
+    /// Whether the Mac is known to be reached: its agent answers, or said why it
+    /// does not through a connection that reached the Mac. While a first try is made,
+    /// it is not known.
+    var isMacReached: Bool {
+        switch phase {
+        case .ready: true
+        case .connecting: false
+        case .reconnecting(let trouble), .unreachable(let trouble): !trouble.saysTheMacIsNotReached
+        }
+    }
 }

@@ -30,6 +30,17 @@ struct WorkspaceView: View {
 
     let send: (TabsAction) -> Void
 
+    /// Has the selected tab tried again, when the note offers it.
+    private func reconnectSelectedTab(offered: Bool) -> (() -> Void)? {
+        guard offered, let tab = workspace.selectedTab else {
+            return nil
+        }
+
+        return {
+            send(.tab(tab, .reconnect))
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if let tabStrip {
@@ -50,7 +61,7 @@ struct WorkspaceView: View {
             }
 
             if let note, note.isOverTheTerminal {
-                ReconnectingTabView(note: note, terminal: terminal, config: config)
+                ReconnectingTabView(note: note, terminal: terminal, config: config, reconnect: reconnectSelectedTab(offered: note.offersReconnect))
             } else if let note {
                 WorkspaceNoteView(note: note, config: config)
             } else if workspace.tabs.isEmpty {

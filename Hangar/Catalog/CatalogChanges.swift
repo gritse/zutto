@@ -35,6 +35,10 @@ nonisolated struct CatalogChanges: Equatable, Sendable {
     /// says: its tabs' connections ride the same, and are taken for lost too.
     var notReached: CatalogMachine?
 
+    /// The Mac that is reached, its agent answering or saying why it does not: its
+    /// tabs that wait for it attach again.
+    var reached: CatalogMachine?
+
     /// The tabs to attach again now, whose holders did not listen a moment ago.
     var reattach: [WorkspaceTab.ID] = []
 

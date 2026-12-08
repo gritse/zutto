@@ -34,7 +34,7 @@ nonisolated struct FollowedConnection: Equatable, Sendable {
 extension CatalogHandler {
     /// Takes the lines of a connection until it ends.
     func follow(_ lines: AsyncStream<AgentLine>) async -> FollowedConnection {
-        heard = .now
+        heard = timing.now
         pingSentAt = nil
         gaveUp = false
 
@@ -42,13 +42,16 @@ extension CatalogHandler {
             await giveUpWhenUnanswered()
         }
 
-        let health = Task { [times, machine] in
-            try? await Task.sleep(for: times.healthy)
-
-            if !Task.isCancelled {
-                onAction(.stayedConnected(machine))
+        let health = Task { [timing, times, machine] in
+            guard (try? await timing.sleep(for: times.healthy)) != nil, !Task.isCancelled else {
+                return
             }
+
+            onAction(.stayedConnected(machine))
         }
+
+        endWatching()
+        watching = [watch, health]
 
         defer {
             watch.cancel()
@@ -58,7 +61,7 @@ extension CatalogHandler {
         var followed = FollowedConnection()
 
         for await line in lines {
-            heard = .now
+            heard = timing.now
             take(line, into: &followed)
         }
 
@@ -110,18 +113,17 @@ extension CatalogHandler {
 
     /// Ends the connection once a request was sent longer ago than an answer takes,
     /// or a `ping` longer ago than its answer takes, and sends a `ping` when the agent
-    /// said nothing for `times.heartbeat`.
+    /// said nothing for `times.heartbeat` and nothing asked is on its way: a request
+    /// has a limit of its own, and a `ping` behind it would wait for it.
     private func giveUpWhenUnanswered() async {
         let step = min(times.answer, times.pingAnswer, times.heartbeat ?? times.answer) / 4
 
         while !Task.isCancelled {
-            try? await Task.sleep(for: step)
-
-            guard !Task.isCancelled else {
+            guard (try? await timing.sleep(for: step)) != nil, !Task.isCancelled else {
                 return
             }
 
-            let now = ContinuousClock.now
+            let now = timing.now
             let isRequestLate = sentAt.values.min().map { $0 + times.answer < now } ?? false
             let isPingLate = pingSentAt.map { $0 + times.pingAnswer < now } ?? false
 
@@ -132,7 +134,7 @@ extension CatalogHandler {
                 return
             }
 
-            if let heartbeat = times.heartbeat, pingSentAt == nil, heard + heartbeat <= now {
+            if let heartbeat = times.heartbeat, pingSentAt == nil, sentAt.isEmpty, heard + heartbeat <= now {
                 pingSentAt = now
                 agent.send(.ping(id: Self.pingID))
             }

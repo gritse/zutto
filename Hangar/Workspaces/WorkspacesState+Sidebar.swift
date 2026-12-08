@@ -111,8 +111,13 @@ nonisolated extension WorkspacesState {
             let selected = workspace.tabs.first { $0.id == workspace.selectedTab }
             let status = status(of: machine)
 
-            // A tab that waits for its Mac shows its last screen, dimmed, with this.
-            if selected?.relay?.phase == .reconnecting {
+            // A tab that waits for its Mac shows its last screen, dimmed, with this:
+            // Reconnect when nothing is tried by itself.
+            if selected?.relay?.phase.isReconnecting == true {
+                if case .agentUnreachable = status {
+                    return .notTried(machine: machine.name, status)
+                }
+
                 return .reconnecting(machine: machine.name)
             }
 

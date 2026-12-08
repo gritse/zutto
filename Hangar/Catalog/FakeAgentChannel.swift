@@ -33,6 +33,11 @@ final class FakeAgentChannel: AgentConnecting {
     /// whose network went.
     var answersPings = true
 
+    /// Whether a connection waits to be made until the test says (`letConnect`).
+    var waitsToConnect = false
+
+    private var connectWaiters: [CheckedContinuation<Void, Never>] = []
+
     /// How often a connection was asked for.
     private(set) var connects = 0
 
@@ -73,6 +78,10 @@ final class FakeAgentChannel: AgentConnecting {
         disconnect()
         connects += 1
 
+        if waitsToConnect {
+            await withCheckedContinuation { connectWaiters.append($0) }
+        }
+
         let next = connections.first ?? nil
 
         if connections.count > 1 {
@@ -101,6 +110,14 @@ final class FakeAgentChannel: AgentConnecting {
 
     func disconnect() {
         end()
+    }
+
+    /// Lets the connections that wait be made.
+    func letConnect() {
+        let waiting = connectWaiters
+
+        connectWaiters = []
+        waiting.forEach { $0.resume() }
     }
 
     /// Tells an event on the open connection.

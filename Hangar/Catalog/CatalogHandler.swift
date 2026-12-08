@@ -33,6 +33,9 @@ final class CatalogHandler {
 
     let agent: any AgentConnecting
     let times: Times
+
+    /// What the handler's waits and its sense of time go by.
+    let timing: any RetryTiming
     let machine: CatalogMachine
     let build: SessionBuild
 
@@ -45,7 +48,7 @@ final class CatalogHandler {
 
     /// When the agent last sent a line on the connection: a `ping` goes out once it
     /// is quiet for `Times.heartbeat`.
-    var heard = ContinuousClock.now
+    var heard: ContinuousClock.Instant
 
     /// When the `ping` on its way was sent, if one is.
     var pingSentAt: ContinuousClock.Instant?
@@ -55,8 +58,12 @@ final class CatalogHandler {
     var gaveUp = false
 
     /// The id of the heartbeat's `ping`: below every id the window makes, which count
-    /// up from 1, so that its reply is told apart.
+    /// up from 1, so that its reply is told apart (a client's own asks take ids below 1).
     static let pingID = -1
+
+    /// What watches the connection that is followed: the heartbeat and the answers,
+    /// and the wait for it to count as a good one. Ended with it, and by `stop`.
+    var watching: [Task<Void, Never>] = []
 
     /// The task that keeps the connection, while there is one.
     private var keeping: Task<Void, Never>?
@@ -64,11 +71,19 @@ final class CatalogHandler {
     /// How many times the window asked to connect: which task keeps the connection.
     private var connection = 0
 
-    init(agent: any AgentConnecting, build: SessionBuild, times: Times = Times(), machine: CatalogMachine = .thisMac) {
+    init(
+        agent: any AgentConnecting,
+        build: SessionBuild,
+        times: Times = Times(),
+        timing: any RetryTiming = SystemRetryTiming(),
+        machine: CatalogMachine = .thisMac
+    ) {
         self.agent = agent
         self.build = build
         self.times = times
+        self.timing = timing
         self.machine = machine
+        heard = timing.now
     }
 
     /// Whether the handler is trying to reach the agent or is connected to it.
@@ -98,7 +113,7 @@ final class CatalogHandler {
 
         case .send(_, let request):
             if let id = request.id {
-                sentAt[id] = .now
+                sentAt[id] = timing.now
             }
 
             agent.send(request)
@@ -117,6 +132,18 @@ final class CatalogHandler {
         connection += 1
         keeping?.cancel()
         keeping = nil
+        endWatching()
         agent.disconnect()
+    }
+
+    /// This Mac woke from sleep: a connection that looks open is asked at once
+    /// whether it still is, with the next `ping`.
+    func wake() {
+        heard = timing.now - (times.heartbeat ?? .zero)
+    }
+
+    func endWatching() {
+        watching.forEach { $0.cancel() }
+        watching = []
     }
 }

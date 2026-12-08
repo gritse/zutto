@@ -25,6 +25,8 @@ final class CatalogHandlers {
     /// What waits to try an agent or a tab again.
     let retrying: CatalogRetrying
 
+    private let timing: any RetryTiming
+
     /// The handler of each Mac whose catalog is connected to, by its name.
     private var macs: [RemoteMachine.ID: CatalogHandler] = [:]
 
@@ -40,8 +42,9 @@ final class CatalogHandlers {
         times: CatalogHandler.Times = CatalogHandler.Times(),
         remoteTimes: CatalogHandler.Times = .remoteMac
     ) {
-        thisMac = CatalogHandler(agent: agent, build: build, times: times)
+        thisMac = CatalogHandler(agent: agent, build: build, times: times, timing: timing)
         retrying = CatalogRetrying(timing: timing)
+        self.timing = timing
         self.remoteAgent = remoteAgent
         self.build = build
         self.remoteTimes = remoteTimes
@@ -53,6 +56,23 @@ final class CatalogHandlers {
 
         retrying.onAction = { [weak self] action in
             self?.onAction(action)
+        }
+
+        timing.onWake = { [weak self] in
+            self?.woke()
+        }
+    }
+
+    /// This Mac woke from sleep: every Mac's agent is tried at once, one waited for
+    /// as one that is being tried, and one that looks connected is asked at once
+    /// whether it still is. This Mac's agent is on this Mac.
+    private func woke() {
+        for name in macs.keys.sorted() {
+            let machine = CatalogMachine.mac(name)
+
+            retrying.cancel(machine)
+            macs[name]?.wake()
+            onAction(.woke(machine))
         }
     }
 
@@ -68,10 +88,11 @@ final class CatalogHandlers {
 
             return
 
-        case .disconnect(let machine):
+        // A machine connected to, or no more, is waited for no more.
+        case .disconnect(let machine), .connect(let machine):
             retrying.cancel(machine)
 
-        case .connect, .send:
+        case .send:
             break
         }
 
@@ -109,7 +130,7 @@ final class CatalogHandlers {
             return nil
         }
 
-        let handler = CatalogHandler(agent: remoteAgent(listed), build: build, times: remoteTimes, machine: .mac(name))
+        let handler = CatalogHandler(agent: remoteAgent(listed), build: build, times: remoteTimes, timing: timing, machine: .mac(name))
 
         handler.onAction = { [weak self] action in
             self?.onAction(action)

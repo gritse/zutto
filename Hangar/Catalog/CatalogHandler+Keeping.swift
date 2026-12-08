@@ -19,7 +19,7 @@ extension CatalogHandler {
 
         while failed < times.tries {
             if failed > 0 {
-                try? await Task.sleep(for: times.pause)
+                try? await timing.sleep(for: times.pause)
             }
 
             guard !Task.isCancelled else {
@@ -28,6 +28,13 @@ extension CatalogHandler {
 
             do throws(CatalogTrouble) {
                 let lines = try await agent.connect()
+
+                // Stopped while it was being made: what was made goes, unsaid.
+                guard !Task.isCancelled else {
+                    agent.disconnect()
+
+                    return
+                }
 
                 sentAt = [:]
                 onAction(.connected(machine, seed: seed, build: build))

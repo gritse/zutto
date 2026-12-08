@@ -50,14 +50,18 @@ nonisolated enum CatalogTrouble: Error, Equatable, Sendable {
 }
 
 nonisolated extension CatalogTrouble {
-    /// Whether it says that the Mac itself, or the connection to it, is not there: the
-    /// tabs' connections, which ride the same, are taken for lost too. An agent that
-    /// is not running, not installed, of another version or handing over is on a Mac
-    /// that was reached, whose holders still answer.
+    /// Whether it says that the Mac itself, or the connection to it, is not there:
+    /// `ssh` could not reach it, or could not make the shared connection again after it
+    /// was put in doubt. The tabs' connections, which ride the same, are taken for lost
+    /// too. An agent that stopped answering may be the agent's own trouble (the next
+    /// try, through a connection checked anew, says which), and one that is not
+    /// running, not installed, of another version or handing over is on a Mac that
+    /// was reached, whose holders still answer.
     var saysTheMacIsNotReached: Bool {
-        switch self {
-        case .notReached, .noReply, .noAnswer: true
-        default: false
+        if case .notReached = self {
+            return true
         }
+
+        return false
     }
 }

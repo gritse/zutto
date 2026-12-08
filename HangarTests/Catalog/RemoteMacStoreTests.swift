@@ -27,6 +27,7 @@ struct RemoteMacStoreTests {
     }
 
     private let made = Made()
+    private let timing = FakeRetryTiming()
 
     init() {
         let made = made
@@ -53,6 +54,7 @@ struct RemoteMacStoreTests {
 
                 return agent
             },
+            retryTiming: timing,
             searchDelay: nil
         )
 
@@ -102,5 +104,24 @@ struct RemoteMacStoreTests {
         store.send(.appWillQuit)
 
         #expect(made.agents.allSatisfy { !$0.isConnected })
+    }
+
+    /// A Mac taken out of the list while its agent is waited for is tried no more.
+    @Test func aMacRemovedWhileItIsWaitedForIsNotTriedAgain() async throws {
+        await appearWithTheMacReady()
+
+        let first = try #require(made.agents.first)
+
+        first.end(.notReached("Network is unreachable"))
+        await waitUntil(timeout: .seconds(30)) {
+            if case .reconnecting = store.state.catalog.machines[M.mac]?.phase { true } else { false }
+        }
+
+        store.send(.remotes(.loaded(RemoteMachineList(machines: []))))
+        timing.elapse(.seconds(1))
+        try? await Task.sleep(for: .milliseconds(200))
+
+        #expect(made.agents.count == 1)
+        #expect(store.state.catalog.machines[M.mac] == nil)
     }
 }

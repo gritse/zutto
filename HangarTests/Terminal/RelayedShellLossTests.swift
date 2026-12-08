@@ -194,8 +194,9 @@ struct RelayedShellLossTests {
         #expect(!screen(of: terminal).contains(SessionLoss.connectionLost.message(onThisMac: false)))
     }
 
-    /// While a tab waits for its Mac, what is typed reaches nobody: it is refused,
-    /// with a beep, and not kept to arrive late.
+    /// While a tab waits for its Mac, nothing reaches the session and nothing is kept
+    /// to arrive late: a key is refused by the view, with a beep (`TerminalKeyMonitor`),
+    /// and what the view answers by itself or is typed into it is dropped silently.
     @Test func typingIsRefusedWhileTheTabWaits() {
         terminal.onInput(bytes("ls")[...])
 
@@ -203,9 +204,11 @@ struct RelayedShellLossTests {
 
         shell.refusesTyping = true
         terminal.onInput(bytes("rm -r build")[...])
+        shell.type("echo late\r")
 
         #expect(session.calls == typed)
         #expect(typed.contains(.write(bytes("ls"))))
+        #expect(terminal.refusesTyping)
     }
 
     /// A tab without a view reports its loss all the same: its state then asks for

@@ -22,6 +22,9 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
     var keyPressed: () -> Void = {}
     var returnPressed: () -> Void = {}
 
+    /// Whether a key typed here is refused, with a beep (`TerminalKeyMonitor`).
+    var refusesTyping = false
+
     /// Receives what the view sends to the shell: what is typed and pasted, what the
     /// mouse does in a program that reads it, and the terminal's answers to questions
     /// that reached it.
