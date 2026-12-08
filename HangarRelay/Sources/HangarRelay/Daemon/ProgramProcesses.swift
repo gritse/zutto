@@ -124,7 +124,7 @@ public nonisolated enum ProgramProcesses {
     }
 
     /// Every process of the system.
-    private static func all() -> [pid_t] {
+    static func all() -> [pid_t] {
         list { buffer, size in
             proc_listpids(UInt32(PROC_ALL_PIDS), 0, buffer, size)
         }

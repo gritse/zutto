@@ -3,6 +3,7 @@
 //  HangarRelayTests
 //
 
+import Foundation
 import Testing
 @testable import HangarRelay
 @testable import HangarRelayTestSupport
@@ -70,5 +71,27 @@ struct CatalogKeepingTests {
         request.workspace = nil
 
         #expect(T.order(in: nil, T.applying(request, to: two).catalog) == [CatalogSamples.sessionID, T.new])
+    }
+
+    /// One more than the catalog has room for adds nothing, as a Hangar's `create`
+    /// would not fit either.
+    @Test func unfiledSessionIsNotAddedToAFullCatalog() {
+        var full = T.start
+
+        while full.sessions.count < CatalogLimits.sessions {
+            full.sessions.append(T.session(UUID().uuidString, in: nil))
+        }
+
+        #expect(T.keeping(full) { $0.addUnfiled(session: T.new, socketFolder: T.folder) }.event == nil)
+    }
+
+    /// An unfiled session whose holder is gone is removed, as a close would, once.
+    @Test func removalOfAnUnfiledSessionClosesIt() {
+        let unfiled = T.keeping { $0.addUnfiled(session: T.new, socketFolder: T.folder) }.catalog
+        let (removed, event) = T.keeping(unfiled) { $0.remove(session: T.new) }
+
+        #expect(event == .session(CatalogEvent.sessionClosedWord, T.session(T.new, in: nil), revision: 7))
+        #expect(removed.sessions == T.start.sessions)
+        #expect(T.keeping(removed) { $0.remove(session: T.new) }.event == nil)
     }
 }

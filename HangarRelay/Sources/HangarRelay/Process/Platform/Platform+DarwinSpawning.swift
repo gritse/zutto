@@ -20,11 +20,35 @@ nonisolated extension Platform {
     ///   - ready: The one descriptor the program gets beside the standard three.
     ///   - signalsAtDefault: The signals the program gets back as a new program has
     ///     them, whatever this one inherited. Any other stays as it is here.
+    ///   - disclaimed: Whether the program is started as the process that answers
+    ///     for itself to the system's privacy (`Platform+DarwinResponsibility.swift`).
+    ///     Where the system cannot be asked for that, or refuses a start that asks
+    ///     for it, the program is started all the same, without it.
     static func spawnSession(
         _ executable: String,
         arguments: [String],
         keeping ready: Int32,
-        signalsAtDefault: [Int32]
+        signalsAtDefault: [Int32],
+        disclaimed: Bool
+    ) -> SessionStarter.Spawned {
+        let spawned = spawn(executable, arguments: arguments, keeping: ready, signalsAtDefault: signalsAtDefault, disclaimed: disclaimed)
+
+        guard disclaimed, case .failure = spawned else {
+            return spawned
+        }
+
+        // The call for it is private to the system, which may refuse a start that
+        // asks for it. A program that is not there fails this way a second time.
+        return spawn(executable, arguments: arguments, keeping: ready, signalsAtDefault: signalsAtDefault, disclaimed: false)
+    }
+
+    /// Starts the program once.
+    private static func spawn(
+        _ executable: String,
+        arguments: [String],
+        keeping ready: Int32,
+        signalsAtDefault: [Int32],
+        disclaimed: Bool
     ) -> SessionStarter.Spawned {
         var actions: posix_spawn_file_actions_t?
         var attributes: posix_spawnattr_t?
@@ -58,6 +82,10 @@ nonisolated extension Platform {
         posix_spawnattr_setflags(&attributes, Int16(flags))
         posix_spawnattr_setsigmask(&attributes, &blocked)
         posix_spawnattr_setsigdefault(&attributes, &atDefault)
+
+        if disclaimed {
+            makeAnswerForItself(&attributes)
+        }
 
         let words: [UnsafeMutablePointer<CChar>?] = arguments.map { strdup($0) } + [nil]
 

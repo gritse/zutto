@@ -32,11 +32,14 @@ nonisolated extension Platform {
     ///   - ready: The one descriptor the program gets beside the standard three.
     ///   - signalsAtDefault: The signals the program gets back as a new program has
     ///     them, whatever this one inherited. Any other stays as it is here.
+    ///   - disclaimed: Not for Linux, whose processes answer to no app: a macOS
+    ///     start asks for it (`Platform+DarwinSpawning.swift`).
     static func spawnSession(
         _ executable: String,
         arguments: [String],
         keeping ready: Int32,
-        signalsAtDefault: [Int32]
+        signalsAtDefault: [Int32],
+        disclaimed: Bool
     ) -> SessionStarter.Spawned {
         for descriptor in descriptorsAboveTheStandardThree() where descriptor != ready {
             DescriptorFlags.setCloseOnExec(descriptor)

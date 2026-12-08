@@ -66,7 +66,7 @@ public nonisolated enum SessionStarter {
             Outcome(status: SessionExitStatus.done, pid: pid, message: "")
         }
 
-        static func failed(_ status: Int32, _ message: String) -> Outcome {
+        public static func failed(_ status: Int32, _ message: String) -> Outcome {
             Outcome(status: status, pid: nil, message: message)
         }
     }
@@ -85,7 +85,11 @@ public nonisolated enum SessionStarter {
     ///   - socket: The absolute path of the session's socket.
     ///   - program: The program to start as the session.
     ///   - timeout: How long the session has to say that it listens.
-    public static func start(socket: String, program: SessionProgram, timeout: Duration = usualTimeout) async -> Outcome {
+    ///   - disclaimed: Whether the session is started, on macOS, as the process that
+    ///     answers for itself to the system's privacy, as Hangar Agent's daemon
+    ///     starts its holders: what runs in it then keeps what the person granted
+    ///     the agent after the daemon is gone (`Platform+DarwinResponsibility.swift`).
+    public static func start(socket: String, program: SessionProgram, timeout: Duration = usualTimeout, disclaimed: Bool = false) async -> Outcome {
         // Inherited by the session as it is, also through its start.
         signal(SIGHUP, SIG_IGN)
 
@@ -93,7 +97,7 @@ public nonisolated enum SessionStarter {
             return .failed(SessionExitStatus.systemFailure, "no pipe could be made: \(String(cString: strerror(errno)))")
         }
 
-        let spawned = spawn(program, serving: socket, saying: writing)
+        let spawned = spawn(program, serving: socket, saying: writing, disclaimed: disclaimed)
 
         // The session alone holds the end it writes to: when it is gone, the pipe ends.
         close(writing)

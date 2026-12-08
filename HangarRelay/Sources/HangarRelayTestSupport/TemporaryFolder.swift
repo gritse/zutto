@@ -12,8 +12,19 @@ import Foundation
 final class TemporaryFolder {
     let url: URL
 
-    init() throws {
-        url = FileManager.default.temporaryDirectory.appending(path: "HangarTests-\(UUID().uuidString)")
+    convenience init() throws {
+        try self.init(at: FileManager.default.temporaryDirectory.appending(path: "HangarTests-\(UUID().uuidString)"))
+    }
+
+    /// One with a short path, in `/tmp`, for the sockets of sessions, whose paths
+    /// have a hundred bytes at most: the system's temporary folder leaves too few
+    /// for a folder of a test's own and a session's name in it.
+    static func short() throws -> TemporaryFolder {
+        try TemporaryFolder(at: URL(fileURLWithPath: "/tmp/hangar-\(UUID().uuidString.prefix(8))"))
+    }
+
+    private init(at url: URL) throws {
+        self.url = url
 
         try FileManager.default.createDirectory(
             at: url,
