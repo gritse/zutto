@@ -56,18 +56,25 @@ struct SessionDaemonProgramTests {
     private func startSession(with started: CatalogDaemon, in sandbox: SessionSandbox) async throws -> SessionSandbox.Started {
         let peer = try await HolderTests.subscriber(of: started.daemon)
         let socket = try await HolderTests.newSession(peer, in: started.folder, sandbox).socket
-        let pid = try #require(HolderTests.holders(in: started.folder).first { $0.socket == socket }?.pid)
 
-        // A holder of the catalog's runs its shell and stays: it is killed afterwards,
-        // when it is still the agent's program (the sandbox's own clean-up knows the
-        // tool's and the app's names only).
+        // A holder of the catalog's runs its shell and stays: whatever serves its socket
+        // is killed afterwards, when it is still the agent's program (the sandbox's own
+        // clean-up knows the tool's and the app's names only). It is asked for by its
+        // socket then, so that a holder this test did not see in time is ended too.
         let program = URL(fileURLWithPath: SessionSandbox.agentProgram).lastPathComponent
 
         sandbox.afterwards.append {
-            if SessionSandbox.isRunning(pid, oneOf: [program]) {
-                SystemByHand.kill(pid, SIGKILL)
+            for holder in HolderTests.holders(in: started.folder) where holder.socket == socket {
+                if SessionSandbox.isRunning(holder.pid, oneOf: [program]) {
+                    SystemByHand.kill(holder.pid, SIGKILL)
+                }
             }
         }
+
+        // The list of processes may not have it at once on a busy Mac.
+        await waitUntil { HolderTests.holders(in: started.folder).contains { $0.socket == socket } }
+
+        let pid = try #require(HolderTests.holders(in: started.folder).first { $0.socket == socket }?.pid)
 
         return SessionSandbox.Started(pid: pid, socket: socket)
     }
