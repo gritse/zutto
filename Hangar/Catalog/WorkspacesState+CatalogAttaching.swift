@@ -60,7 +60,9 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        let request = known.ask { .restart(id: $0, session: session.name) }
+        // The agent brings back what ran in the session, unless the settings say not to.
+        let resume: Bool? = config.restoresClaudeSessions ? nil : false
+        let request = known.ask { .restart(id: $0, session: session.name, resume: resume) }
 
         catalog.machines[machine] = known
         workspaces[index].tabs[id: selected]?.relay?.phase = .rejoining

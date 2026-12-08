@@ -89,8 +89,9 @@ nonisolated extension WorkspacesState {
     }
 
     /// What the agents say runs in front of each of these tabs that is a catalog's:
-    /// the program's name, or `nil` for a shell at its prompt. A tab its agent did not
-    /// look at is not in it.
+    /// the program's name, "a program" when it is not known which, or `nil` for a
+    /// shell at its prompt. A tab its agent did not look at, or could not tell, is
+    /// not in it.
     func programsInFront(of ids: [WorkspaceTab.ID]) -> [WorkspaceTab.ID: String?] {
         var programs: [WorkspaceTab.ID: String?] = [:]
 
@@ -103,13 +104,18 @@ nonisolated extension WorkspacesState {
                 continue
             }
 
-            guard facts.atPrompt == false, let executable = facts.executable else {
+            switch facts.atPrompt {
+            case true?:
                 programs[id] = .some(nil)
 
+            case false?:
+                let name = facts.executable.map { ($0 as NSString).lastPathComponent }
+
+                programs[id] = .some(name ?? String(localized: "a program"))
+
+            case nil:
                 continue
             }
-
-            programs[id] = .some((executable as NSString).lastPathComponent)
         }
 
         return programs

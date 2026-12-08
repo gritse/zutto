@@ -10,7 +10,7 @@
 /// over a limit does not fit the catalog, and is answered with 65.
 ///
 /// What the agent writes itself, a session's Claude Code session, keeps to the
-/// limits of text too.
+/// limits of text too, and so do the statuses and titles it tells in a snapshot.
 public nonisolated enum CatalogLimits {
     /// The most bytes a name, a symbol or a colour has.
     public static let textBytes = 256
@@ -23,6 +23,59 @@ public nonisolated enum CatalogLimits {
 
     /// The most sessions a catalog has.
     public static let sessions = 256
+
+    /// The most records of a program's status the agent keeps of a session, and the
+    /// most bytes of a record's `id` and `app`: what a program reports is the agent's
+    /// to bound, as the snapshot that carries it, with the titles, has to fit its line.
+    public static let statusRecords = 4
+    public static let statusTextBytes = 16
+
+    /// The most bytes of a session's title the agent keeps.
+    public static let titleBytes = 96
+
+    /// A text a program or a shell chose, kept as the agent tells it: without control
+    /// characters, which would be written six times as long, and cut, at a character,
+    /// to so many bytes.
+    public static func kept(_ text: String, bytes limit: Int) -> String {
+        let shown = String(String.UnicodeScalarView(text.unicodeScalars.filter { $0.value >= 0x20 && $0.value != 0x7F }))
+
+        guard shown.utf8.count > limit else {
+            return shown
+        }
+
+        var cut = ""
+
+        for character in shown {
+            guard cut.utf8.count + String(character).utf8.count <= limit else {
+                break
+            }
+
+            cut.append(character)
+        }
+
+        return cut
+    }
+
+    /// What a program reported, bounded as the agent keeps it.
+    public static func kept(_ records: [CatalogProgramStatus]) -> [CatalogProgramStatus] {
+        records.prefix(statusRecords).map { record in
+            CatalogProgramStatus(
+                id: kept(record.id, bytes: statusTextBytes),
+                state: kept(record.state, bytes: statusTextBytes),
+                app: record.app.map { kept($0, bytes: statusTextBytes) }
+            )
+        }
+    }
+
+    /// What runs in a session, its paths bounded as a directory is.
+    public static func kept(_ facts: CatalogFacts) -> CatalogFacts {
+        var kept = facts
+
+        kept.directory = facts.directory.flatMap { $0.utf8.count <= directoryBytes ? $0 : nil }
+        kept.executable = facts.executable.flatMap { $0.utf8.count <= directoryBytes ? $0 : nil }
+
+        return kept
+    }
 
     /// What is too long in a request, in words, or `nil` when nothing is.
     static func overLong(_ request: CatalogRequest) -> String? {

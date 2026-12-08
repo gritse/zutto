@@ -17,7 +17,11 @@ struct CatalogKeepingTests {
     @Test func holdersEndKeepsTheSessionAsEndedOnce() {
         let (ended, event) = T.keeping { $0.end(session: T.a1) }
 
-        #expect(event == .session(CatalogEvent.sessionEndedWord, T.session(T.a1, in: T.a, state: .ended), revision: 6))
+        var told = T.session(T.a1, in: T.a, state: .ended)
+
+        told.endReason = .lost
+
+        #expect(event == .session(CatalogEvent.sessionEndedWord, told, revision: 6))
         #expect(T.keeping(ended) { $0.end(session: T.a1) }.event == nil)
         #expect(T.keeping { $0.end(session: T.new) }.event == nil)
     }

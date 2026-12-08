@@ -92,10 +92,11 @@ final class DaemonCatalog {
 
     /// Makes the socket again when its file was deleted, and looks whether the
     /// sessions and their holders agree: holders that run are adopted, and what
-    /// differs is put right.
+    /// differs is put right; a holder whose watch was lost is watched again.
     func look() {
         listener.restoreIfLost()
         reconciler?.run()
+        reconciler?.holders.watchAgain()
     }
 
     /// Stops listening, ends every connection and lets the lock go, after the

@@ -155,13 +155,20 @@ final class CatalogReconciler {
             let event: CatalogEvent?
 
             switch verdict {
+            // What the ended holder's watch still has to say decides: the look comes
+            // again at its end.
+            case .endSession where holders.isStillHeard(at: place.socket):
+                event = nil
+
             // A shell that ended by itself, with no window to show it, closes its
-            // session, as a window closes its tab.
+            // session, as a window closes its tab, unless it ended too soon.
             case .endSession where holders.shellEndedByItself(at: place.socket):
                 event = place.session.flatMap { changed.close(session: $0.id) }
 
             case .endSession:
-                event = place.session.flatMap { changed.end(session: $0.id) }
+                let reason: CatalogEndReason = holders.shellEndedEarly(at: place.socket) ? .exited : .lost
+
+                event = place.session.flatMap { changed.end(session: $0.id, because: reason) }
 
             case .restartSession:
                 event = place.session.flatMap { changed.restart(session: $0.id) }

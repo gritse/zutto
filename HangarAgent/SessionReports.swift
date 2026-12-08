@@ -1,0 +1,70 @@
+//
+//  SessionReports.swift
+//  Hangar Agent
+//
+
+import HangarRelay
+
+/// What the keeper keeps beside the catalog, in memory (`CatalogKeeper`): what the
+/// programs in the sessions last reported and the titles, as the holders tell them
+/// (`CatalogKeeper+Statuses.swift`), what runs in them while anyone subscribes
+/// (`CatalogKeeper+Facts.swift`), and the looks for the program each runs
+/// (`CatalogKeeper+Tracking.swift`), with the waits that gather each into one event.
+@MainActor
+final class SessionReports {
+    /// What programs in sessions last reported, by the session's id, bounded
+    /// (`CatalogLimits.kept`).
+    var statuses: [String: [CatalogProgramStatus]] = [:]
+
+    /// The titles of the sessions' terminals, by the session's id.
+    var titles: [String: String] = [:]
+
+    /// What runs in sessions now, by the session's id.
+    var facts: [String: CatalogFacts] = [:]
+
+    /// The sessions whose status, or title, changed since the last `status` event.
+    var statusChanged: Set<String> = []
+    var titleChanged: Set<String> = []
+
+    /// Tells the next `status` event, a moment after the first change not told: soon
+    /// for a status, later for a title alone, which a shell may change at every
+    /// prompt.
+    var statusTelling: Task<Void, Never>?
+    var statusPause = Duration.milliseconds(100)
+    var titlePause = Duration.seconds(1)
+
+    /// How long a subscriber's answer waits for the holders' watches to say what
+    /// their programs report, so that it comes with the statuses of now: what
+    /// arrives before the answer is no news to a Hangar.
+    var firstReportLimit = Duration.seconds(1)
+
+    /// The looks at what runs in the sessions, while anyone subscribes.
+    let factsWatcher = SessionFactsWatcher()
+
+    /// What tells what runs in a holder's terminal; a test hands in its own.
+    var lookAtHolder: @MainActor (HolderProcess) -> CatalogFacts? = { ProcessFacts.of(holder: $0.pid) }
+
+    /// How long after a session's directory changed the file is written, and the
+    /// wait for it.
+    var directoryPause = Duration.seconds(5)
+    var directoryWriting: Task<Void, Never>?
+
+    /// What tells the program that runs in a session, and brings it back.
+    var tracking: any SessionProgramTracking = ClaudeTracking()
+
+    /// The looks for the program in each session that are on their way.
+    let lookups = SessionLookups()
+
+    /// The directories were written with the catalog: nothing waits to be.
+    func directoriesWritten() {
+        directoryWriting?.cancel()
+        directoryWriting = nil
+    }
+
+    /// Stops every wait and look, and ends what a look started.
+    func close() {
+        statusTelling?.cancel()
+        factsWatcher.watch(false)
+        lookups.cancelAll()
+    }
+}

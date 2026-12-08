@@ -33,6 +33,9 @@ extension SessionServer {
         switch output {
         case .titleChanged(let title):
             self.title = title
+            tellWatchersTheTitle()
+
+            return
 
         case .programStatusChanged(let records):
             programStatus = records
@@ -48,6 +51,38 @@ extension SessionServer {
 
         for watcher in watchers.values {
             watcher.send(bytes)
+        }
+    }
+
+    /// Tells the watchers the title now, unless one was told within the interval:
+    /// then the title as it is at the interval's end.
+    private func tellWatchersTheTitle() {
+        guard titleWait == nil else {
+            titleWaits = true
+
+            return
+        }
+
+        if let title {
+            let bytes = WireFrame.encoded(SessionEvent.output(.titleChanged(title)).frames)
+
+            for watcher in watchers.values {
+                watcher.send(bytes)
+            }
+        }
+
+        titleWait = Task { [weak self, titleInterval] in
+            try? await Task.sleep(for: titleInterval)
+            await self?.titleWaitEnded()
+        }
+    }
+
+    private func titleWaitEnded() {
+        titleWait = nil
+
+        if titleWaits {
+            titleWaits = false
+            tellWatchersTheTitle()
         }
     }
 

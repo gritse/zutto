@@ -170,4 +170,46 @@ struct WorkspacesAgentReportsTests {
             ]
         )
     }
+
+    /// A program in front that the agent cannot name is still asked about.
+    @Test func programTheAgentCannotNameIsAskedAbout() {
+        var state = CatalogWindowSamples.mirrored()
+        let unnamed = CatalogEvent.facts([Self.session: CatalogFacts(directory: "/tmp", pid: 7, atPrompt: false)])
+
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, unnamed)))
+
+        #expect(state.programsInFront(of: [tabID(1, 1)]) == [tabID(1, 1): "a program"])
+    }
+
+    /// What the agent tells after the window subscribed again, before the answer,
+    /// happened while it did not hear: no sound.
+    @Test func replayedStatusMakesNoSound() {
+        var state = CatalogWindowSamples.mirrored()
+
+        state.isWindowActive = false
+        state.catalog.machines[.thisMac]?.subscription = 9
+
+        let effects = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, Self.status("blocked"))))
+
+        #expect(Self.sounds(effects) == 0)
+        #expect(state.workspaces[0].tabs[0].attention == .needsInput)
+    }
+
+    /// With the setting that brings Claude Code sessions back turned off, a restart
+    /// asks the agent to resume nothing.
+    @Test func restartSaysResumeNothingWithTheSettingOff() {
+        var catalog = CatalogSamples.catalog(revision: 3)
+
+        catalog.sessions[0].state = .ended
+
+        var state = CatalogWindowSamples.connected()
+
+        state.config = Config(values: ["tab-restore-claude-code-session": ["false"]])
+
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .snapshot(catalog))))
+
+        let effects = workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .done(id: 1, revision: 3))))
+
+        #expect(CatalogWindowSamples.sent(effects).first { $0.ask == CatalogRequest.restartWord }?.resume == false)
+    }
 }

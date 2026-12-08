@@ -45,9 +45,9 @@ struct CatalogStatusAndFactsTests {
         let keeper = daemon.catalog.keeper
 
         daemon.fakeHolding?.running[socket] = HolderProcess(pid: 4321, socket: socket, started: 1, executable: "/t/Hangar Agent")
-        keeper.lookAtHolder = { _ in facts }
-        keeper.factsWatcher.every = .milliseconds(50)
-        keeper.statusPause = .milliseconds(20)
+        keeper.reports.lookAtHolder = { _ in facts }
+        keeper.reports.factsWatcher.every = .milliseconds(50)
+        keeper.reports.statusPause = .milliseconds(20)
 
         return Served(daemon: daemon, peer: peer, session: session, socket: socket)
     }
@@ -78,8 +78,8 @@ struct CatalogStatusAndFactsTests {
 
         _ = await served.peer.ask(.close(id: 3, session: served.session))
 
-        #expect(served.keeper.statuses.isEmpty)
-        #expect(served.keeper.titles.isEmpty)
+        #expect(served.keeper.reports.statuses.isEmpty)
+        #expect(served.keeper.reports.titles.isEmpty)
 
         let later = try await served.daemon.peer()
 
@@ -94,7 +94,7 @@ struct CatalogStatusAndFactsTests {
     /// looks and hears what they find; when the last goes, they stop.
     @Test func sessionsAreLookedAtOnlyWhileAnyoneSubscribes() async throws {
         let served = try await served()
-        let watcher = served.keeper.factsWatcher
+        let watcher = served.keeper.reports.factsWatcher
 
         try await Task.sleep(for: .milliseconds(300))
 
@@ -118,7 +118,7 @@ struct CatalogStatusAndFactsTests {
 
         #expect(!watcher.isWatching)
         #expect(watcher.lookCount == looks)
-        #expect(served.keeper.facts.isEmpty)
+        #expect(served.keeper.reports.facts.isEmpty)
 
         await served.daemon.end()
     }
@@ -129,7 +129,7 @@ struct CatalogStatusAndFactsTests {
         let served = try await served(facts: CatalogFacts(directory: "/private/tmp", executable: "/bin/zsh", pid: 4321, atPrompt: true))
         let revision = served.daemon.kept.revision
 
-        served.keeper.directoryPause = .milliseconds(100)
+        served.keeper.reports.directoryPause = .milliseconds(100)
 
         await subscribe(served.peer)
 
@@ -195,7 +195,100 @@ struct CatalogStatusAndFactsTests {
 
         let fresh = CatalogClaude(id: "77777777-1111-4222-8333-944455556666", configFolder: folder.url.path)
 
-        #expect(await CatalogKeeper.resuming(fresh) == "CLAUDE_CONFIG_DIR='\(folder.url.path)' claude")
+        var freshSession = try #require(served.daemon.kept.session(served.session))
+
+        freshSession.claude = fresh
+
+        #expect(await ClaudeTracking().resumeLine(for: freshSession) == "CLAUDE_CONFIG_DIR='\(folder.url.path)' claude")
+
+        await served.daemon.end()
+    }
+
+    /// A tracker whose resume line waits until the test lets it go.
+    @MainActor
+    private final class HeldTracking: SessionProgramTracking {
+        var delay = Duration.milliseconds(10)
+        var asked = false
+        var release: CheckedContinuation<Void, Never>?
+
+        func asks(after records: [CatalogProgramStatus], isNew: Bool, in session: CatalogSession) -> Bool {
+            false
+        }
+
+        func find(looking look: @escaping @MainActor () -> TrackedSession?) async -> CatalogSession? {
+            nil
+        }
+
+        func resumeLine(for session: CatalogSession) async -> String? {
+            asked = true
+
+            await withCheckedContinuation { release = $0 }
+
+            return "resume it"
+        }
+    }
+
+    private func ended(_ served: Served) {
+        var changed = served.daemon.kept
+        let event = changed.end(session: served.session)
+
+        _ = served.keeper.commit(changed, events: [event].compactMap { $0 })
+    }
+
+    /// The line that resumes a session is worked out before its restart is made: no
+    /// look meanwhile finds it running without a holder.
+    @Test func resumeLineIsWorkedOutBeforeTheRestart() async throws {
+        let served = try await served()
+        let tracking = HeldTracking()
+
+        served.keeper.reports.tracking = tracking
+        ended(served)
+
+        let restart = Task {
+            await served.peer.ask(.restart(id: 4, session: served.session))
+        }
+
+        await waitUntil { tracking.release != nil }
+
+        #expect(served.daemon.kept.session(served.session)?.state == .ended)
+
+        tracking.release?.resume()
+
+        #expect(await restart.value?.status == SessionExitStatus.done)
+        #expect(served.daemon.fakeHolding?.shells.last?.input == "resume it")
+        #expect(served.daemon.kept.session(served.session)?.state == .running)
+
+        await served.daemon.end()
+    }
+
+    /// A Hangar told not to bring Claude Code sessions back restarts with nothing
+    /// typed.
+    @Test func restartWithoutResumeTypesNothing() async throws {
+        let served = try await served()
+        let tracking = HeldTracking()
+
+        served.keeper.reports.tracking = tracking
+        ended(served)
+
+        #expect(await served.peer.ask(.restart(id: 4, session: served.session, resume: false))?.status == SessionExitStatus.done)
+        #expect(!tracking.asked)
+        #expect(served.daemon.fakeHolding?.shells.last?.input == nil)
+
+        await served.daemon.end()
+    }
+
+    /// What the holders' watches say first comes before the answer to `subscribe`.
+    @Test func firstReportsComeBeforeTheAnswerToSubscribe() async throws {
+        let served = try await served()
+        let blocked = CatalogProgramStatus(id: "", state: "blocked", app: "test")
+
+        served.daemon.fakeHolding?.whileFirstReportsAwaited = {
+            served.keeper.heard(.status([blocked]), on: served.socket)
+        }
+
+        _ = await served.peer.ask(.subscribe(id: 10, since: 0))
+
+        #expect(served.peer.events.contains { $0.event == CatalogEvent.statusWord && $0.statuses?[served.session] == [blocked] })
 
         await served.daemon.end()
     }

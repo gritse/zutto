@@ -26,14 +26,20 @@ public nonisolated extension Catalog {
         return true
     }
 
-    /// The holder of a session ended: the session stays, as ended.
-    mutating func end(session id: String) -> CatalogEvent? {
-        change(session: id, CatalogEvent.sessionEndedWord) { $0.state = .ended }
+    /// The holder of a session ended: the session stays, as ended, with why.
+    mutating func end(session id: String, because reason: CatalogEndReason = .lost) -> CatalogEvent? {
+        change(session: id, CatalogEvent.sessionEndedWord) {
+            $0.state = .ended
+            $0.endReason = reason
+        }
     }
 
     /// A session that ended has a holder again.
     mutating func restart(session id: String) -> CatalogEvent? {
-        change(session: id, CatalogEvent.sessionRestartedWord) { $0.state = .running }
+        change(session: id, CatalogEvent.sessionRestartedWord) {
+            $0.state = .running
+            $0.endReason = nil
+        }
     }
 
     /// The directory a session's shell was last seen in.
@@ -69,26 +75,17 @@ public nonisolated extension Catalog {
     mutating func set(claude: CatalogClaude?, session id: String) -> CatalogEvent? {
         var claude = claude
 
-        if let name = claude?.name, name.utf8.count > CatalogLimits.textBytes {
-            claude?.name = Self.cut(name, toBytes: CatalogLimits.textBytes)
+        if let name = claude?.name {
+            claude?.name = CatalogLimits.kept(name, bytes: CatalogLimits.textBytes)
         }
 
         return change(session: id, CatalogEvent.sessionChangedWord) { [claude] in $0.claude = claude }
     }
 
-    /// The text cut to at most so many bytes, at the end of a character.
-    static func cut(_ text: String, toBytes limit: Int) -> String {
-        var cut = ""
-
-        for character in text {
-            guard cut.utf8.count + String(character).utf8.count <= limit else {
-                break
-            }
-
-            cut.append(character)
-        }
-
-        return cut
+    /// What a tracker of the program in a session found of it (`claude`), taken from
+    /// the session as the tracker hands it back; nothing else of it.
+    mutating func set(trackedIn tracked: CatalogSession) -> CatalogEvent? {
+        set(claude: tracked.claude, session: tracked.id)
     }
 
     private mutating func change(session id: String, _ word: String, _ changing: (inout CatalogSession) -> Void) -> CatalogEvent? {

@@ -119,8 +119,12 @@ public nonisolated extension CatalogRequest {
     }
 
     /// Gives a session whose holder ended a new one.
-    static func restart(id: Int, session: String) -> CatalogRequest {
-        named(restartWord, id: id, session: session)
+    static func restart(id: Int, session: String, resume: Bool? = nil) -> CatalogRequest {
+        var request = named(restartWord, id: id, session: session)
+
+        request.resume = resume
+
+        return request
     }
 
     static func ping(id: Int) -> CatalogRequest {

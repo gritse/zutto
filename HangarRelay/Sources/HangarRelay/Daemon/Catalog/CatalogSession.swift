@@ -34,6 +34,10 @@ public nonisolated struct CatalogSession: Codable, Equatable, Sendable {
     /// Whether its holder runs.
     public var state: CatalogSessionState
 
+    /// Why its holder ended, for a session that is `ended`; `nil` for one an agent
+    /// before 0.6's step 10 ended, and for one that runs.
+    public var endReason: CatalogEndReason?
+
     public init(
         id: String,
         socket: String,
@@ -41,7 +45,8 @@ public nonisolated struct CatalogSession: Codable, Equatable, Sendable {
         name: String? = nil,
         directory: String? = nil,
         claude: CatalogClaude? = nil,
-        state: CatalogSessionState = .running
+        state: CatalogSessionState = .running,
+        endReason: CatalogEndReason? = nil
     ) {
         self.id = id
         self.socket = socket
@@ -50,6 +55,7 @@ public nonisolated struct CatalogSession: Codable, Equatable, Sendable {
         self.directory = directory
         self.claude = claude
         self.state = state
+        self.endReason = endReason
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -60,5 +66,6 @@ public nonisolated struct CatalogSession: Codable, Equatable, Sendable {
         case directory
         case claude
         case state
+        case endReason = "end_reason"
     }
 }

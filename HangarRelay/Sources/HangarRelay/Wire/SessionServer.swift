@@ -115,6 +115,23 @@ actor SessionServer {
     /// (`SessionServer+Typing.swift`).
     var typing: ShellTyping?
 
+    /// The title watchers were told last is held this long before the next: a shell
+    /// that sets one at every prompt does not wake the agent each time, and the last
+    /// one wins (`SessionServer+Watching.swift`).
+    let titleInterval: Duration
+
+    /// Holds the next title back, and whether one waits.
+    var titleWait: Task<Void, Never>?
+    var titleWaits = false
+
+    /// How long a connection has to say `hello`, and how many may wait to: one that
+    /// does not is ended, and one beyond is not served.
+    let helloTime: Duration
+    static let unGreetedAtMost = 8
+
+    /// How long after the shell's start a line it is handed is typed at the latest.
+    let typingLastChance: Duration
+
     /// - Parameters:
     ///   - host: The machine the session runs on, as whoever made the session's
     ///     process read it from the system. A test says what the machine is.
@@ -126,8 +143,14 @@ actor SessionServer {
         hello: WireHello = .session,
         host: HostMachine,
         log: SessionLog = .none,
+        titleInterval: Duration = .seconds(1),
+        helloTime: Duration = .seconds(5),
+        typingLastChance: Duration = ShellTyping.lastChance,
         onEvent: @escaping @Sendable (SessionServerEvent) -> Void = { _ in }
     ) {
+        self.titleInterval = titleInterval
+        self.helloTime = helloTime
+        self.typingLastChance = typingLastChance
         self.session = session
         self.hello = hello
         self.host = host
@@ -152,6 +175,13 @@ actor SessionServer {
     /// Call it for each connection in a task of its own: the next call replaces the
     /// connection this one serves.
     func serve(_ transport: any WireTransport) async {
+        guard unGreeted.count < Self.unGreetedAtMost else {
+            log.error("A connection was not served: too many have not said hello")
+            transport.close()
+
+            return
+        }
+
         connectionCount += 1
 
         let number = connectionCount
@@ -159,7 +189,17 @@ actor SessionServer {
         unGreeted[number] = transport
         transport.send(WireFrame.encoded(SessionEvent.hello(hello).frames))
 
+        let deadline = Task { [weak self, helloTime] in
+            try? await Task.sleep(for: helloTime)
+
+            if !Task.isCancelled {
+                await self?.giveUp(unGreeted: number)
+            }
+        }
+
         let close = await readRequests(of: number, from: transport)
+
+        deadline.cancel()
 
         // One that never said `hello`, or that was refused at it, was nobody yet.
         // With no window there, it counts as a window that came and went, as any
@@ -194,6 +234,17 @@ actor SessionServer {
     /// window is told why, as the last thing it is sent.
     func endConnection(_ close: WireClose) {
         endConnection(telling: close)
+    }
+
+    /// Ends a connection that did not say `hello` in time: its reading ends with it.
+    func giveUp(unGreeted number: Int) {
+        guard let transport = unGreeted[number] else {
+            return
+        }
+
+        log.error("A connection did not say hello in time, and is ended")
+        transport.send(WireFrame.encoded(SessionEvent.closed(WireClose(.helloExpected)).frames))
+        transport.close()
     }
 
     /// Returns once what was sent last to the connection that ended last has left,

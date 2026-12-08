@@ -67,4 +67,51 @@ struct CatalogLimitsTests {
         #expect(reply.status == CatalogReply.notApplicableStatus)
         #expect(catalog == full)
     }
+
+    /// What a program reports is kept bounded: a few records, short words, no
+    /// control characters; a title is cut at a character.
+    @Test func reportsAreKeptBounded() {
+        let long = String(repeating: "x", count: 100)
+        let records = (0..<10).map { CatalogProgramStatus(id: "\($0)" + long, state: "working", app: long) }
+        let kept = CatalogLimits.kept(records)
+
+        #expect(kept.count == CatalogLimits.statusRecords)
+        #expect(kept.allSatisfy { $0.id.utf8.count <= CatalogLimits.statusTextBytes && ($0.app?.utf8.count ?? 0) <= CatalogLimits.statusTextBytes })
+        #expect(CatalogLimits.kept("vim\u{1B}[31m\u{07}", bytes: 256) == "vim[31m")
+        #expect(CatalogLimits.kept(String(repeating: "é", count: 200), bytes: 256) == String(repeating: "é", count: 128))
+        #expect(CatalogLimits.kept(CatalogFacts(directory: "/" + String(repeating: "d", count: 1100), executable: "/bin/sleep")).directory == nil)
+    }
+
+    /// The fullest catalog, with every session's status and title at their longest,
+    /// as quotes that are written twice, fits the line its snapshot goes in.
+    @Test func fullestSnapshotFitsItsLine() {
+        let text = String(repeating: "\"", count: CatalogLimits.textBytes)
+        let directory = "/" + String(repeating: "d", count: CatalogLimits.directoryBytes - 1)
+        let workspaces = (0..<CatalogLimits.workspaces).map { index in
+            CatalogWorkspace(id: UUID().uuidString, number: index, name: text, icon: text, color: text)
+        }
+        let sessions = (0..<CatalogLimits.sessions).map { index in
+            let id = UUID().uuidString
+
+            // A socket's path is at most 104 bytes.
+            return CatalogSession(
+                id: id,
+                socket: "/var/folders/xy/" + String(repeating: "z", count: 28) + "/T/hangar-debug/" + id,
+                workspace: workspaces[index % workspaces.count].id,
+                name: text,
+                directory: directory,
+                claude: CatalogClaude(id: UUID().uuidString, name: text),
+                state: .ended,
+                endReason: .lost
+            )
+        }
+        let catalog = Catalog(id: UUID().uuidString, revision: Int.max, workspaces: workspaces, sessions: sessions)
+        let word = String(repeating: "\"", count: CatalogLimits.statusTextBytes)
+        let records = CatalogLimits.kept((0..<10).map { _ in CatalogProgramStatus(id: word, state: word, app: word) })
+        let statuses = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, records) })
+        let titles = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, CatalogLimits.kept(text, bytes: CatalogLimits.titleBytes)) })
+        let line = CatalogSamples.line(CatalogEvent.snapshot(catalog, statuses: statuses, titles: titles))
+
+        #expect(line.utf8.count < DaemonLineReader.longLength)
+    }
 }

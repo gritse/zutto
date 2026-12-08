@@ -81,4 +81,11 @@ final class FakeHolding: SessionHolding {
     func shellEndedByItself(at socket: String) -> Bool {
         endedByThemselves.contains(socket)
     }
+
+    /// What happens while a subscriber's answer waits for the first reports.
+    var whileFirstReportsAwaited: (@MainActor () -> Void)?
+
+    func firstReports(within limit: Duration) async {
+        whileFirstReportsAwaited?()
+    }
 }

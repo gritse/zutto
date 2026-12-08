@@ -16,11 +16,33 @@ import HangarRelay
 // event that names every session. Either comes before the reply.
 //
 // What runs in the sessions is looked at only while anyone subscribes: the first
-// subscriber starts the looks, and the last one that goes stops them.
+// subscriber starts the looks, and the last one that goes stops them. The answer
+// waits a moment for the holders' watches to say what their programs report.
+
+/// The last events that changed the catalog, oldest first: the last has the
+/// catalog's revision, and each the one after the one before.
+struct ReplayLog {
+    private(set) var events: [CatalogEvent] = []
+
+    /// How many are kept.
+    let length: Int
+
+    init(length: Int) {
+        self.length = length
+    }
+
+    mutating func keep(_ new: [CatalogEvent]) {
+        events += new
+
+        if events.count > length {
+            events.removeFirst(events.count - length)
+        }
+    }
+}
 
 extension CatalogKeeper {
     /// Has a connection told every change from here on, after what it missed.
-    func subscribe(_ subscriber: any CatalogSubscriber, to request: CatalogRequest) -> CatalogReply {
+    func subscribe(_ subscriber: any CatalogSubscriber, to request: CatalogRequest) async -> CatalogReply {
         let isFirst = subscribers.isEmpty
 
         subscribers[ObjectIdentifier(subscriber)] = subscriber
@@ -32,16 +54,22 @@ extension CatalogKeeper {
 
             subscriber.tell(everyStatus)
         } else {
-            subscriber.tell(.snapshot(catalog, statuses: statuses, titles: titles))
+            subscriber.tell(.snapshot(catalog, statuses: reports.statuses, titles: reports.titles))
         }
 
-        subscriber.tell(.facts(catalog.sessions.reduce(into: [:]) { $0[$1.id] = facts[$1.id] ?? CatalogFacts() }))
+        subscriber.tell(.facts(catalog.sessions.reduce(into: [:]) { $0[$1.id] = reports.facts[$1.id] ?? CatalogFacts() }))
 
         // What runs in the sessions is looked at from here on, and the first look
         // is told after what the subscriber was told now.
         if isFirst {
-            whenSubscribedChanged?(true)
+            lookAtSessions(true)
         }
+
+        // What the holders' watches say first, after a new agent dialled them, comes
+        // before the answer, which a Hangar takes as no news.
+        await holding.firstReports(within: reports.firstReportLimit)
+
+        tellStatusNow()
 
         return .done(id: request.id, revision: catalog.revision)
     }
@@ -53,7 +81,7 @@ extension CatalogKeeper {
         }
 
         if subscribers.isEmpty {
-            whenSubscribedChanged?(false)
+            lookAtSessions(false)
         }
     }
 
@@ -68,10 +96,18 @@ extension CatalogKeeper {
             return []
         }
 
-        guard let oldest = recent.first?.revision, oldest <= revision + 1 else {
+        guard let oldest = recent.events.first?.revision, oldest <= revision + 1 else {
             return nil
         }
 
-        return recent.filter { ($0.revision ?? 0) > revision }
+        return recent.events.filter { ($0.revision ?? 0) > revision }
+    }
+
+    /// Tells every subscriber what changes nothing in the catalog (`status`,
+    /// `facts`): it is not kept for one that comes back.
+    func tellEverySubscriber(_ event: CatalogEvent) {
+        for subscriber in subscribers.values {
+            subscriber.tell(event)
+        }
     }
 }

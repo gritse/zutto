@@ -30,13 +30,27 @@ struct SessionServerWatchersTests {
     private let report = "\u{1B}]7501;state=working:app=test\u{07}"
     private let working = RelayProgramStatus(id: "", state: .working, app: "test")
 
-    private func host() -> Hosted {
+    /// A shell at its prompt: its own group has the terminal.
+    private nonisolated static let atPrompt = ShellProcesses(shell: 500, foreground: 500)
+
+    private func host(
+        processes: ShellProcesses? = atPrompt,
+        titleInterval: Duration = .seconds(1),
+        helloTime: Duration = .seconds(5),
+        typingLastChance: Duration = .seconds(5)
+    ) -> Hosted {
         let inbox = RelayInbox()
-        let shell = FakeShell()
+        let shell = FakeShell(processes: processes)
         let session = RelaySession(inbox: inbox, shell: shell)
         let events = Collected<SessionServerEvent>()
 
-        let server = SessionServer(session: session, host: .sample) { event in
+        let server = SessionServer(
+            session: session,
+            host: .sample,
+            titleInterval: titleInterval,
+            helloTime: helloTime,
+            typingLastChance: typingLastChance
+        ) { event in
             events.add(event)
         }
 
@@ -217,5 +231,133 @@ struct SessionServerWatchersTests {
         try await Task.sleep(for: .milliseconds(600))
 
         #expect(!hosted.shell.calls.contains { if case .write = $0 { true } else { false } })
+    }
+
+    /// A program that took the terminal is never typed into: at the last chance the
+    /// line is given up.
+    @Test func lineIsNotTypedWhileAProgramHasTheTerminal() async throws {
+        let hosted = host(processes: ShellProcesses(shell: 500, foreground: 612), typingLastChance: .milliseconds(800))
+
+        defer {
+            hosted.session.close()
+        }
+
+        await hosted.server.startShellOfItsOwn(.sample, typing: "claude --resume 5d6e")
+
+        print("a program of the start-up files", into: hosted.inbox)
+
+        try await Task.sleep(for: .milliseconds(1500))
+
+        #expect(!hosted.shell.calls.contains { if case .write = $0 { true } else { false } })
+        #expect(await hosted.server.typing == nil)
+    }
+
+    /// A shell that prints nothing is typed the line at the last chance.
+    @Test func quietShellIsTypedTheLineAtTheLastChance() async throws {
+        let hosted = host(typingLastChance: .milliseconds(500))
+
+        defer {
+            hosted.session.close()
+        }
+
+        await hosted.server.startShellOfItsOwn(.sample, typing: "claude")
+
+        let typed = FakeShell.Call.write(Array("claude\r".utf8))
+
+        await waitUntil { hosted.shell.calls.contains(typed) }
+
+        #expect(hosted.shell.calls.contains(typed))
+    }
+
+    /// Titles that follow each other are told a watcher once an interval, the last
+    /// one winning.
+    @Test func titlesAreToldOnceAnIntervalTheLastWinning() async throws {
+        let hosted = host(titleInterval: .milliseconds(400))
+
+        defer {
+            hosted.session.close()
+        }
+
+        let watcher = await greet(hosted, hello: .watcher)
+
+        for title in ["one", "two", "three", "four"] {
+            print("\u{1B}]0;\(title)\u{07}", into: hosted.inbox)
+
+            try await Task.sleep(for: .milliseconds(30))
+        }
+
+        try await Task.sleep(for: .milliseconds(900))
+
+        let titles = try watcher.peer.events().compactMap { event -> String? in
+            if case .output(.titleChanged(let title)) = event { title } else { nil }
+        }
+
+        #expect(titles == ["one", "four"])
+
+        watcher.peer.close()
+
+        await watcher.serving.value
+    }
+
+    /// A connection that does not say `hello` in time is ended.
+    @Test func connectionThatSaysNoHelloInTimeIsEnded() async throws {
+        let hosted = host(helloTime: .milliseconds(300))
+
+        defer {
+            hosted.session.close()
+        }
+
+        let silent = connect(to: hosted)
+
+        await silent.serving.value
+        await waitUntil { silent.peer.hasEnded }
+
+        #expect(try silent.peer.events().last == .closed(WireClose(.helloExpected)))
+    }
+
+    /// A watcher that reads nothing holds nobody up: the window is served all the
+    /// same.
+    @Test func watcherThatReadsNothingHoldsTheWindowNotUp() async throws {
+        let hosted = host(titleInterval: .milliseconds(10))
+
+        defer {
+            hosted.session.close()
+        }
+
+        // The watcher's end of the socket says hello and is never read.
+        let (deaf, other) = DescriptorPipes.socketPair()
+        let sessionEnd = try #require(DescriptorTransport(socket: other))
+
+        defer {
+            close(deaf)
+        }
+
+        let serving = Task {
+            await hosted.server.serve(sessionEnd)
+        }
+
+        DescriptorPipes.write(WireFrame.encoded(WindowRequest.hello(.watcher).frames), to: deaf)
+
+        let window = await greet(hosted)
+
+        for index in 0..<200 {
+            print("\u{1B}]0;title \(index)\u{07}line \(index)\r\n", into: hosted.inbox)
+        }
+
+        await waitUntil(timeout: .seconds(10)) {
+            ((try? window.peer.events()) ?? []).contains { event in
+                if case .output(.shellPrinted(let bytes, _)) = event { String(decoding: bytes, as: UTF8.self).contains("line 199") } else { false }
+            }
+        }
+
+        #expect(try window.peer.events().contains { event in
+            if case .output(.shellPrinted(let bytes, _)) = event { String(decoding: bytes, as: UTF8.self).contains("line 199") } else { false }
+        })
+
+        window.peer.close()
+        sessionEnd.close()
+
+        await window.serving.value
+        await serving.value
     }
 }

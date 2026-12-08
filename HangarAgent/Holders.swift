@@ -42,8 +42,17 @@ final class Holders: SessionHolding {
     /// The watchers of the holders that run and take one, by socket.
     var statusWatches: [String: HolderStatusWatch] = [:]
 
-    /// The sockets whose last holder's shell ended by itself, as its watcher heard.
-    var shellsEndedByThemselves: Set<String> = []
+    /// The holders whose shell ended by itself, with an exit status, as their watcher
+    /// heard: after it ran long enough for its session to be closed, or too soon.
+    var shellsEndedByThemselves: Set<HolderProcess> = []
+    var shellsEndedEarly: Set<HolderProcess> = []
+
+    /// The sockets whose watch has not said what its program reports yet.
+    var awaitingFirstReport: Set<String> = []
+
+    /// How long an ended holder's watch has to hear the rest, before the look decides
+    /// about its session without it.
+    var lastWordTime = Duration.seconds(2)
 
     /// What is known of each socket's holder.
     var records: [String: HolderRecord] = [:]
@@ -107,13 +116,13 @@ final class Holders: SessionHolding {
         }
 
         records[socket, default: HolderRecord()].phase = .starting(task, endWhenStarted: false)
-        shellsEndedByThemselves.remove(socket)
+        forgetShellsEnded(at: socket)
 
         return landed(await task.value, on: socket)
     }
 
     func end(socket: String) {
-        shellsEndedByThemselves.remove(socket)
+        forgetShellsEnded(at: socket)
 
         switch records[socket]?.phase {
         case .starting(let task, _):

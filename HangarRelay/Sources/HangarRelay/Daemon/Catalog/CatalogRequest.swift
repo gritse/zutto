@@ -85,6 +85,10 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// With `retire`: when the asking agent's copy was installed (`AgentOrder`).
     public var installed: Int?
 
+    /// On `restart`: `false` when the new shell is to resume nothing, as the Hangar
+    /// that asks was told not to bring Claude Code sessions back; left out, it does.
+    public var resume: Bool?
+
     public init(ask: String, id: Int? = nil) {
         self.ask = ask
         self.id = id
@@ -110,5 +114,6 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
         case all
         case agent
         case installed
+        case resume
     }
 }

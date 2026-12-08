@@ -9,6 +9,14 @@ import HangarRelay
 // whose holder is awaited after its commit is counted until its reply is handed to
 // its connection, so that an agent that hands the catalog over answers it first.
 
+/// How many changes, and starts for the per-build socket, are being answered, each
+/// awaiting its holder after its commit, and whoever waits until none is.
+@MainActor
+struct Answering {
+    var count = 0
+    var waiters: [CheckedContinuation<Void, Never>] = []
+}
+
 extension CatalogKeeper {
     /// Does what a request asks, tells subscribers what changed, and says what to
     /// answer. `hello` is the connection's own to answer. A session that a change
@@ -22,7 +30,7 @@ extension CatalogKeeper {
             return .done(id: request.id, revision: catalog.revision)
 
         case CatalogRequest.subscribeWord:
-            return subscribe(subscriber, to: request)
+            return await subscribe(subscriber, to: request)
 
         case CatalogRequest.createWord, CatalogRequest.renameWord, CatalogRequest.setWord,
              CatalogRequest.moveWord, CatalogRequest.closeWord, CatalogRequest.restartWord:
@@ -42,27 +50,27 @@ extension CatalogKeeper {
     /// Waits until no change is being answered: each answered, and its reply
     /// handed to its connection.
     func answersEnded() async {
-        guard answersUnderWay > 0 else {
+        guard answering.count > 0 else {
             return
         }
 
-        await withCheckedContinuation { answersEndedWaiters.append($0) }
+        await withCheckedContinuation { answering.waiters.append($0) }
     }
 
     /// Answers something that awaits a holder, counted as under way meanwhile.
-    func underWay<Answer>(_ answering: () async -> Answer) async -> Answer {
-        answersUnderWay += 1
+    func underWay<Answer>(_ answeringIt: () async -> Answer) async -> Answer {
+        answering.count += 1
 
-        let answer = await answering()
+        let answer = await answeringIt()
 
-        answersUnderWay -= 1
+        answering.count -= 1
 
-        if answersUnderWay == 0 {
-            for waiter in answersEndedWaiters {
+        if answering.count == 0 {
+            for waiter in answering.waiters {
                 waiter.resume()
             }
 
-            answersEndedWaiters = []
+            answering.waiters = []
         }
 
         return answer
@@ -71,6 +79,9 @@ extension CatalogKeeper {
     /// Applies a change that was asked for and commits it, or answers why not. A
     /// session it adds or restarts gets its holder after that.
     private func change(_ request: CatalogRequest) async -> CatalogReply {
+        // Before the change: after it, its holder is asked for at once.
+        let input = await resumeLine(for: request)
+
         var changed = catalog
         let (reply, events) = changed.apply(request, socketFolder: socketFolder)
 
@@ -82,6 +93,6 @@ extension CatalogKeeper {
             return .cannotWrite(id: request.id)
         }
 
-        return await hold(events, answering: reply)
+        return await hold(events, answering: reply, typing: input)
     }
 }

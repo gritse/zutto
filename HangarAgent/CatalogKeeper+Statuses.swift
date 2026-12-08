@@ -6,14 +6,16 @@
 import HangarRelay
 
 // What the holders tell the agent as their watcher (`HolderStatusWatch`): what the
-// program in each session reported of itself and the title, kept in memory, put in a
-// snapshot, and told in `status` events, the changes of a moment gathered in one;
+// program in each session reported of itself and the title, bounded as the snapshot
+// needs (`CatalogLimits.kept`), kept in memory, put in a snapshot, and told in `status`
+// events, the changes of a moment gathered in one, a title alone after a longer while;
 // and the end of a shell, which closes its session once its holder ended too, as a
 // window closes its tab when its shell exits.
 //
-// A holder that ended reported nothing any more. One that cannot be watched, a
-// holder of an agent before 0.6's step 10, reports nothing ever: its session has no
-// status, which is no fault.
+// A holder that ended reported nothing any more; a watch that was lost while its holder
+// runs changes nothing, and is dialled again. One that cannot be watched, a holder of
+// an agent before 0.6's step 10, reports nothing ever: its session has no status,
+// which is no fault.
 
 extension CatalogKeeper {
     /// Takes what the holder of a socket told.
@@ -23,35 +25,34 @@ extension CatalogKeeper {
         }
 
         switch heard {
-        case .status(let records):
-            let isNew = statuses[session.id, default: []] != records
+        case .status(let told):
+            let records = CatalogLimits.kept(told)
+            let isNew = reports.statuses[session.id, default: []] != records
 
             if isNew {
-                statuses[session.id] = records.isEmpty ? nil : records
-                changedStatus(of: session.id)
+                reports.statuses[session.id] = records.isEmpty ? nil : records
+                changed(session.id, isTitle: false)
             }
 
-            // Claude Code idle again may be in a new session: `/clear` starts one
-            // without changing what it reports.
-            if isNew || records.contains(where: { $0.id.isEmpty && $0.state == "idle" }) {
-                whenStatusHeard?(session.id)
-            }
+            track(after: records, isNew: isNew, in: session)
 
-        case .title(let title):
-            guard titles[session.id, default: ""] != title else {
+        case .title(let told):
+            let title = CatalogLimits.kept(told, bytes: CatalogLimits.titleBytes)
+
+            guard reports.titles[session.id, default: ""] != title else {
                 return
             }
 
-            titles[session.id] = title.isEmpty ? nil : title
-            changedStatus(of: session.id)
+            reports.titles[session.id] = title.isEmpty ? nil : title
+            changed(session.id, isTitle: true)
 
         case .shellEnded:
             closeIfItsShellEnded(session)
 
         case .over:
-            if statuses[session.id] != nil {
-                statuses[session.id] = nil
-                changedStatus(of: session.id)
+            if holding.holder(at: socket) == nil, reports.statuses[session.id] != nil {
+                reports.statuses[session.id] = nil
+                changed(session.id, isTitle: false)
             }
 
             closeIfItsShellEnded(session)
@@ -61,30 +62,51 @@ extension CatalogKeeper {
     /// The `status` event that names every session: after a replay, which has none.
     var everyStatus: CatalogEvent {
         .status(
-            catalog.sessions.reduce(into: [:]) { $0[$1.id] = statuses[$1.id] ?? [] },
-            titles: catalog.sessions.reduce(into: [:]) { $0[$1.id] = titles[$1.id] ?? "" }
+            catalog.sessions.reduce(into: [:]) { $0[$1.id] = reports.statuses[$1.id] ?? [] },
+            titles: catalog.sessions.reduce(into: [:]) { $0[$1.id] = reports.titles[$1.id] ?? "" }
         )
+    }
+
+    /// Ends the holders of the sessions that closed, and forgets what was kept of
+    /// them.
+    func letGo(ofWhatClosedIn events: [CatalogEvent]) {
+        for event in events where event.event == CatalogEvent.sessionClosedWord {
+            if let session = event.session {
+                holding.end(socket: session.socket)
+                forget(session.id)
+            }
+        }
     }
 
     /// Forgets what was kept beside the catalog of a session it closed.
     func forget(_ id: String) {
-        statuses[id] = nil
-        titles[id] = nil
-        facts[id] = nil
-        statusChanged.remove(id)
-        whenSessionClosed?(id)
+        reports.statuses[id] = nil
+        reports.titles[id] = nil
+        reports.facts[id] = nil
+        reports.statusChanged.remove(id)
+        reports.titleChanged.remove(id)
+        reports.lookups.forget(id)
     }
 
-    /// Tells the change of a session's status or title with the others of the moment.
-    private func changedStatus(of id: String) {
-        statusChanged.insert(id)
+    /// Tells the change of a session's status or title with the others of the moment:
+    /// a status soon, a title alone later.
+    private func changed(_ id: String, isTitle: Bool) {
+        if isTitle {
+            reports.titleChanged.insert(id)
+        } else {
+            reports.statusChanged.insert(id)
+        }
 
-        guard statusTelling == nil else {
+        let pause = isTitle ? reports.titlePause : reports.statusPause
+
+        // A status does not wait for a title's longer pause.
+        if reports.statusTelling != nil, isTitle || reports.statusChanged.count > 1 {
             return
         }
 
-        statusTelling = Task { [weak self, statusPause] in
-            try? await Task.sleep(for: statusPause)
+        reports.statusTelling?.cancel()
+        reports.statusTelling = Task { [weak self] in
+            try? await Task.sleep(for: pause)
 
             guard !Task.isCancelled else {
                 return
@@ -94,28 +116,36 @@ extension CatalogKeeper {
         }
     }
 
+    /// Tells the changes of status not told yet, at once.
+    func tellStatusNow() {
+        reports.statusTelling?.cancel()
+        tellStatus()
+    }
+
     private func tellStatus() {
-        statusTelling = nil
+        reports.statusTelling = nil
 
-        let changed = statusChanged.filter { catalog.session($0) != nil }
+        let statuses = reports.statusChanged.filter { catalog.session($0) != nil }
+        let titles = reports.titleChanged.filter { catalog.session($0) != nil }
 
-        statusChanged = []
+        reports.statusChanged = []
+        reports.titleChanged = []
 
-        guard !changed.isEmpty, !isClosed else {
+        guard !statuses.isEmpty || !titles.isEmpty, !isClosed else {
             return
         }
 
         tellEverySubscriber(
             .status(
-                changed.reduce(into: [:]) { $0[$1] = statuses[$1] ?? [] },
-                titles: changed.reduce(into: [:]) { $0[$1] = titles[$1] ?? "" }
+                statuses.reduce(into: [:]) { $0[$1] = reports.statuses[$1] ?? [] },
+                titles: titles.reduce(into: [:]) { $0[$1] = reports.titles[$1] ?? "" }
             )
         )
     }
 
     /// Closes a session whose holder ended after its shell had ended by itself, with
-    /// an exit status. A holder that ended for any other reason, as the Mac shutting
-    /// down, leaves its session ended, to be started again.
+    /// an exit status, and after it ran long enough. A holder that ended for any other
+    /// reason, as the Mac shutting down, leaves its session ended, to be started again.
     private func closeIfItsShellEnded(_ session: CatalogSession) {
         guard session.state == .ended, holding.shellEndedByItself(at: session.socket) else {
             return

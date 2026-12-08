@@ -94,6 +94,13 @@ extension Holders {
 
         records[holder.socket, default: HolderRecord()].ended = holder
         log.notice("The holder of \(holder.socket), process \(holder.pid), ended")
+
+        // What its watch still has to say decides its session: the look comes at
+        // the watch's end, or a while later at the latest.
+        guard !hearsTheLastWord(of: holder) else {
+            return
+        }
+
         whenChanged?()
     }
 }

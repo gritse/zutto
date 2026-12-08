@@ -41,4 +41,8 @@ protocol SessionHolding: AnyObject {
     /// Whether the shell of the last holder on a socket ended by itself, with an exit
     /// status, as its watcher heard: a session that ended so is closed.
     func shellEndedByItself(at socket: String) -> Bool
+
+    /// Waits until every holder's watch said what its program reports, a while at
+    /// most.
+    func firstReports(within limit: Duration) async
 }
