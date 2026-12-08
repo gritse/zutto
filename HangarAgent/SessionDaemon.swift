@@ -68,8 +68,18 @@ enum SessionDaemon {
     ///   - order: Where this copy stands against another that keeps the catalog,
     ///     which `hello` on the agent's socket says, or `nil` when its build number
     ///     cannot be read.
+    ///   - link: The stable link (`StableLink`) it points at its program once it
+    ///     keeps the catalog, or `nil` for none: a daemon on a socket of its own.
     /// - Returns: The status to exit with.
-    static func run(socket path: String, program: SessionProgram, build: ProgramBuild?, catalog place: CatalogPlace?, order: AgentOrder?, log: SessionLog) async -> Int32 {
+    static func run(
+        socket path: String,
+        program: SessionProgram,
+        build: ProgramBuild?,
+        catalog place: CatalogPlace?,
+        order: AgentOrder?,
+        link: String? = nil,
+        log: SessionLog
+    ) async -> Int32 {
         // It holds no folder, as a session holds none.
         chdir("/")
 
@@ -101,6 +111,10 @@ enum SessionDaemon {
             case .served(let served):
                 served.reconcile(with: holders)
                 catalog = served
+
+                if let link {
+                    point(link, at: program.executable, log: log)
+                }
 
             case .held:
                 return Status.catalogKept
@@ -153,5 +167,16 @@ enum SessionDaemon {
         log.notice("The daemon listens on \(path): process \(getpid()), build \(build?.text ?? "unknown"), sessions from \(program.executable)")
 
         return await serve(listener: listener, signals: signals, hello: hello, log: log, work: work, catalog: catalog)
+    }
+
+    /// Points the stable link at its program: whoever keeps the catalog is reached
+    /// through it. One that cannot be pointed is said in the log, and serves all
+    /// the same.
+    private static func point(_ link: String, at program: String, log: SessionLog) {
+        do throws(StableLink.Failure) {
+            try StableLink.point(link, at: program)
+        } catch {
+            log.error("The link \(link) could not be pointed at \(program): \(error.message)")
+        }
     }
 }

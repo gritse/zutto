@@ -18,6 +18,18 @@ public nonisolated enum DaemonProgram {
     /// The word that asks for the daemon.
     public static let daemonWord = "daemon"
 
+    /// The word that asks for the agent's socket on the standard input and output
+    /// (`AgentBridge`): how Hangar on another Mac speaks to this one's agent.
+    public static let connectWord = "connect"
+
+    /// The word that asks for a session's socket, named after it, on the standard
+    /// input and output: how Hangar on another Mac shows a session of this one.
+    public static let attachWord = "attach"
+
+    /// The name of the link to the program of the copy that keeps the catalog
+    /// (`StableLink`), which `connect` and `attach` are asked through.
+    public static let linkName = "hangar-session"
+
     /// The option that names the socket a daemon listens on.
     public static let socketOption = "--socket"
 

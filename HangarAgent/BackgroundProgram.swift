@@ -40,11 +40,30 @@ enum BackgroundProgram {
         case .daemon(let socket, let catalog, let agent):
             return await daemon(socket: socket, catalog: catalog, agent: agent)
 
+        case .connect(let socket, let catalog):
+            return await connect(socket: socket, catalog: catalog)
+
+        case .attach(let socket):
+            // The session's own `connect`, by the name of the link.
+            return await SessionProcess.run(arguments: [DaemonProgram.attachWord, "connect", socket], program: nil, log: .ofTheSession)
+
         case .usage:
             SessionProcess.say(ProgramMode.usageText)
 
             return EX_USAGE
         }
+    }
+
+    /// Passes bytes between the standard input and output and the agent's socket:
+    /// the one named, or the one of the build of the copy this program is, which it
+    /// finds by its own path, with the link it may have been started through
+    /// followed (`Bundle.main` is the link's folder then).
+    private static func connect(socket: String?, catalog: String?) async -> Int32 {
+        let build = StableLink.buildOfThisProgram
+        let path = socket ?? AgentSocket.path(of: build)
+        let place = catalog.map(CatalogPlace.init(folder:)) ?? CatalogPlace(of: build)
+
+        return await AgentBridge.connect(to: path, lock: place.lock, name: DaemonProgram.linkName, log: .ofTheSession)
     }
 
     /// This program as a session's program, or `nil` when it does not know where it
@@ -99,6 +118,14 @@ enum BackgroundProgram {
 
         let path = DaemonSocket.path(of: .ofThisApp, agent: build)
 
-        return await SessionDaemon.run(socket: path, program: program, build: build, catalog: CatalogPlace(of: .ofThisApp), order: order, log: log)
+        return await SessionDaemon.run(
+            socket: path,
+            program: program,
+            build: build,
+            catalog: CatalogPlace(of: .ofThisApp),
+            order: order,
+            link: StableLink.path(of: .ofThisApp),
+            log: log
+        )
     }
 }

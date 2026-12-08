@@ -53,6 +53,19 @@ struct ProgramModeTests {
         #expect(ProgramMode(arguments: [Self.program, "daemon", "--socket", "/t/d", "--catalog", "/t/c", "--number", "3"]) == .usage)
     }
 
+    /// Through the stable link, `connect` alone reaches this copy's agent, and a test
+    /// names the socket and catalog of an agent of its own.
+    @Test func connectWordReachesTheAgentsSocket() {
+        let link = "/Users/me/Library/Application Support/Hangar/bin/hangar-session"
+
+        #expect(ProgramMode(arguments: [link, "connect"]) == .connect(socket: nil, catalog: nil))
+        #expect(ProgramMode(arguments: [link, "connect", "--socket", "/t/agent", "--catalog", "/t/c"]) == .connect(socket: "/t/agent", catalog: "/t/c"))
+    }
+
+    @Test func attachWordWithAnAbsolutePathReachesThatSession() {
+        #expect(ProgramMode(arguments: ["hangar-session", "attach", "/t/hangar/8F3A"]) == .attach(socket: "/t/hangar/8F3A"))
+    }
+
     /// Opened from the Finder, with what the system adds, or asked what it does not
     /// know, it only says how it is started.
     @Test(arguments: [
@@ -73,6 +86,13 @@ struct ProgramModeTests {
         [program, "daemon", "--socket", "/t/d", "--catalog", "relative"],
         [program, "daemon", "--socket", "/t/d", "--catalog"],
         [program, "daemon", "--socket", "/t/d", "--socket", "/t/e"],
+        [program, "connect", "--socket", "/t/agent"],
+        [program, "connect", "--socket", "relative", "--catalog", "/t/c"],
+        [program, "connect", "--catalog", "/t/c", "--socket", "/t/agent"],
+        [program, "connect", "/t/agent"],
+        [program, "attach"],
+        [program, "attach", "8F3A"],
+        [program, "attach", "/t/s", "/t/e"],
     ])
     func anythingElseOnlySaysHowItIsStarted(arguments: [String]) {
         #expect(ProgramMode(arguments: arguments) == .usage)
