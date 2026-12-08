@@ -135,7 +135,7 @@ struct WorkspacesLayoutTests {
     @Test func newWorkspaceAfterRestoringNeverReusesANumber() {
         var state = makeRestoredState()
 
-        workspacesReduce(state: &state, action: .addWorkspace)
+        workspacesReduce(state: &state, action: .newWorkspaceDirectoryChecked(nil))
 
         #expect(state.workspaces.map(\.id) == [2, 5, 8])
     }
@@ -188,7 +188,7 @@ struct WorkspacesLayoutTests {
     @Test func newWorkspaceAfterRestoringTakesTheLowestFreeNumber() {
         var state = makeRestoredState()
 
-        workspacesReduce(state: &state, action: .addWorkspace)
+        workspacesReduce(state: &state, action: .newWorkspaceDirectoryChecked(nil))
 
         #expect(state.workspaces.map(\.title) == ["Workspace 2", "Workspace 5", "Workspace 1"])
     }
@@ -246,7 +246,7 @@ struct WorkspacesLayoutTests {
     // MARK: Saving
 
     @Test(arguments: [
-        WorkspacesAction.addWorkspace,
+        WorkspacesAction.newWorkspaceDirectoryChecked(nil),
         .closing(.runningProcessesChecked(target: .workspace(2), processNames: [])),
         .selectWorkspace(2),
         .moveWorkspaces([5], before: 2),
@@ -304,7 +304,7 @@ struct WorkspacesLayoutTests {
         var state = makeRestoredState()
 
         // Adding a workspace also adds its first tab.
-        let effects = workspacesReduce(state: &state, action: .addWorkspace)
+        let effects = workspacesReduce(state: &state, action: .newWorkspaceDirectoryChecked(nil))
 
         #expect(effects == [.tabs(.startSession(tabID(8, 1), .direct)), .layout(.scheduleSave)])
     }

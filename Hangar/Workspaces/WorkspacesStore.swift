@@ -343,6 +343,9 @@ final class WorkspacesStore {
         case .tabs(.checkDirectoryForNewTab(let tab)):
             send(.tabs(.newTabDirectoryChecked(sessions.currentDirectory(in: tab)), in: tab.workspace))
 
+        case .checkDirectoryForNewWorkspace(let tab):
+            send(.newWorkspaceDirectoryChecked(sessions.currentDirectory(in: tab)))
+
         case .closing(let effect):
             closing.execute(effect)
 

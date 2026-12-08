@@ -134,7 +134,7 @@ struct ClaudeImportWindowTests {
         var added = makeState()
 
         workspacesReduce(state: &imported, action: .claudeImport(.confirmed))
-        workspacesReduce(state: &added, action: .addWorkspace)
+        workspacesReduce(state: &added, action: .newWorkspaceDirectoryChecked(nil))
 
         added.workspaces[1].tabs[0].directory = build.folder
 

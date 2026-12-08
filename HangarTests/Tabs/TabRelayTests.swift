@@ -93,8 +93,8 @@ struct TabRelayTests {
         var relayed = makeState(config: Self.relayed)
         var plain = makeState(config: Config())
 
-        workspacesReduce(state: &relayed, action: .addWorkspace)
-        workspacesReduce(state: &plain, action: .addWorkspace)
+        workspacesReduce(state: &relayed, action: .newWorkspaceDirectoryChecked(nil))
+        workspacesReduce(state: &plain, action: .newWorkspaceDirectoryChecked(nil))
 
         #expect(relays(in: relayed) == [nil, nil, nil])
         #expect(relays(in: plain) == [nil, nil, nil])

@@ -966,12 +966,25 @@ struct WorkspacesStoreTests {
         #expect(sessions.startDirectories.isEmpty)
     }
 
-    @Test func newWorkspaceStartsAtHome() {
+    @Test func newWorkspaceStartsInTheSelectedTabsDirectory() {
         store.send(.windowAppeared)
         sessions.directories[tabID(1, 1)] = "/Users/me/src"
 
         store.send(.addWorkspace)
 
+        #expect(store.state.selection == 2)
+        #expect(sessions.startDirectories == [tabID(2, 1): "/Users/me/src"])
+    }
+
+    @Test func newWorkspaceStartsAtHomeWhenFollowingTheTabIsOff() {
+        let store = makeStore("workspace-inherit-working-directory", "false")
+
+        store.send(.windowAppeared)
+        sessions.directories[tabID(1, 1)] = "/Users/me/src"
+
+        store.send(.addWorkspace)
+
+        #expect(store.state.selection == 2)
         #expect(sessions.startDirectories.isEmpty)
     }
 

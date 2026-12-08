@@ -62,9 +62,15 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
 
     // MARK: Workspaces
 
-    /// The person asked for a workspace on this Mac. One on a machine they listed is
-    /// asked for as what is done to that machine: `machine(_, .newWorkspace)`.
+    /// The person asked for a workspace that names no machine (⌘N, a "+" without one):
+    /// on this Mac, or, with `workspace-inherit-working-directory`, where the selected
+    /// tab is. One on a machine they named is asked for as what is done to that
+    /// machine: `machine(_, .newWorkspace)`.
     case addWorkspace
+
+    /// The directory the selected tab's shell on this Mac is in was looked up for a new
+    /// workspace, which starts there, or at home with `nil`.
+    case newWorkspaceDirectoryChecked(String?)
 
     case selectWorkspace(Workspace.ID?)
 

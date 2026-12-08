@@ -15,9 +15,12 @@ import HangarRelay
 nonisolated extension WorkspacesState {
     /// Asks for a workspace in a machine's catalog, with one tab, and selects it.
     ///
-    /// - Parameter logIn: The machine whose line to log in is entered in the tab
-    ///   ("Log In…"), once its holder listens and the tab is attached, or `nil`.
-    mutating func askForCatalogWorkspace(on machine: CatalogMachine, loggingIn logIn: RemoteMachine? = nil) -> [WorkspacesEffect] {
+    /// - Parameters:
+    ///   - directory: Where the tab's shell starts, a path on that machine, or `nil`
+    ///     for its home folder.
+    ///   - logIn: The machine whose line to log in is entered in the tab
+    ///     ("Log In…"), once its holder listens and the tab is attached, or `nil`.
+    mutating func askForCatalogWorkspace(on machine: CatalogMachine, directory: String? = nil, loggingIn logIn: RemoteMachine? = nil) -> [WorkspacesEffect] {
         guard var known = catalog.machines[machine], known.phase == .ready, mayAskForSessions(on: machine) else {
             return []
         }
@@ -29,7 +32,7 @@ nonisolated extension WorkspacesState {
         known.logIns[session] = logIn
         catalog.machines[machine] = known
 
-        return ask(workspace, with: session, on: machine)
+        return ask(workspace, with: session, in: directory, on: machine)
     }
 
     /// Asks for a first workspace, once each time the agent turned `ready`, when the
@@ -113,15 +116,16 @@ nonisolated extension WorkspacesState {
         return [.catalog(.send(machine, request))]
     }
 
-    /// Asks for a workspace with a tab, shows it and selects it.
-    private mutating func ask(_ workspace: String, with session: String, on machine: CatalogMachine) -> [WorkspacesEffect] {
+    /// Asks for a workspace with a tab, its shell in a directory or at home, shows it
+    /// and selects it.
+    private mutating func ask(_ workspace: String, with session: String, in directory: String? = nil, on machine: CatalogMachine) -> [WorkspacesEffect] {
         guard var known = catalog.machines[machine] else {
             return []
         }
 
         let entry = CatalogWorkspace(id: workspace, number: freeWorkspaceNumber)
         let first = known.ask { .create(id: $0, entry) }
-        let second = known.ask { .create(id: $0, session: session, in: workspace) }
+        let second = known.ask { .create(id: $0, session: session, in: workspace, directory: directory) }
 
         catalog.machines[machine] = known
 
