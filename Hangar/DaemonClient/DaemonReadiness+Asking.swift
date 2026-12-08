@@ -36,9 +36,23 @@ extension DaemonReadiness {
         do throws(DaemonAskError) {
             hello = try await daemon.hello()
         } catch {
-            return .none
+            return await keeperOfTheCatalog()
         }
 
         return hello.build == place?.agent.text ? .thisBuild : .otherBuild
+    }
+
+    /// Whether another copy's daemon keeps the catalog, which this agent's daemon
+    /// leaves to it: one of a build number as high as this agent's, or higher.
+    private func keeperOfTheCatalog() async -> DaemonRoute.Answer {
+        guard let hello = try? await daemon.agentHello(), let build = hello.build, ProgramBuild.isBuild(build) else {
+            return .none
+        }
+
+        guard build != place?.agent.text, (hello.agent ?? 0) >= agentNumber else {
+            return .none
+        }
+
+        return .anotherAgent(build: build)
     }
 }

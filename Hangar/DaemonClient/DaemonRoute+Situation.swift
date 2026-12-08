@@ -16,6 +16,12 @@ nonisolated extension DaemonRoute {
         /// not this agent's daemon.
         case otherBuild
 
+        /// None on this agent's socket, and the daemon of another copy, of a build
+        /// number as high as this agent's or higher, answers on the agent's
+        /// socket: it keeps the catalog, and this agent's daemon leaves it to it.
+        /// Sessions are asked of it, on its own socket.
+        case anotherAgent(build: String)
+
         /// Nothing: no daemon was reached, or it did not answer.
         case none
     }

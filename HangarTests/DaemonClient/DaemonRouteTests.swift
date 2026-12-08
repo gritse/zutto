@@ -25,6 +25,12 @@ struct DaemonRouteTests {
         (Situation(isLoaded: true, answer: .thisBuild, tried: everything), .useDaemon),
         (Situation(answer: .thisBuild, installFailure: "no"), .useDaemon),
 
+        // Another copy's daemon keeps the catalog, as new as this agent or newer:
+        // this agent's leaves it to it, and that one is used.
+        (Situation(isLoaded: true, answer: .anotherAgent(build: "b")), .useDaemon),
+        (Situation(isLoaded: true, answer: .anotherAgent(build: "b"), tried: everything), .useDaemon),
+        (Situation(answer: .anotherAgent(build: "b"), isForASession: false), .useDaemon),
+
         // Something else on its socket is not used, and nothing is done about it.
         (Situation(answer: .otherBuild), .startOurselves(.otherBuild)),
         (Situation(isLoaded: true, answer: .otherBuild, isForASession: false), .startOurselves(.otherBuild)),

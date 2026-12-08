@@ -27,6 +27,18 @@ final class DaemonReadiness {
     let jobs: any DaemonJobManaging
     let daemon: any SessionDaemonAsking
 
+    /// The build number of the agent in this app (`CFBundleVersion`): another
+    /// copy's daemon that keeps the catalog, of this number or a higher one, is
+    /// used in place of this agent's, which leaves the catalog to it.
+    let agentNumber: Int
+
+    /// The daemon of another copy, on its own socket, as it is asked.
+    let otherDaemon: (String) -> any SessionDaemonAsking
+
+    /// The daemon that starts the sessions while one is used: this agent's, or
+    /// another copy's that keeps the catalog.
+    private(set) var servingDaemon: any SessionDaemonAsking
+
     /// Where the copy of the agent in this app goes, or `nil` when its build could
     /// not be read: no daemon is then used.
     let place: DaemonPlace?
@@ -65,11 +77,23 @@ final class DaemonReadiness {
     ///   - place: Where the agent in this app is copied to, or `nil` when its build
     ///     could not be read.
     ///   - times: How long is waited for the daemon. A test shortens them.
-    init(jobs: any DaemonJobManaging, daemon: any SessionDaemonAsking, place: DaemonPlace?, times: Times = Times()) {
+    ///   - agentNumber: The build number of the agent in this app.
+    ///   - otherDaemon: Another copy's daemon on its socket, as it is asked.
+    init(
+        jobs: any DaemonJobManaging,
+        daemon: any SessionDaemonAsking,
+        place: DaemonPlace?,
+        times: Times = Times(),
+        agentNumber: Int = 0,
+        otherDaemon: @escaping (String) -> any SessionDaemonAsking = { SessionDaemonConnection(path: $0) }
+    ) {
         self.jobs = jobs
         self.daemon = daemon
         self.place = place
         self.times = times
+        self.agentNumber = agentNumber
+        self.otherDaemon = otherDaemon
+        servingDaemon = daemon
     }
 
     /// Finds out, for a session that is asked for, whether the daemon is to start
@@ -101,6 +125,18 @@ final class DaemonReadiness {
         }
 
         say(.unknown)
+    }
+
+    /// Has sessions asked of the daemon that answered: this agent's, or another
+    /// copy's that keeps the catalog.
+    func use(_ answer: DaemonRoute.Answer) {
+        guard case .anotherAgent(let build) = answer, let place else {
+            servingDaemon = daemon
+
+            return
+        }
+
+        servingDaemon = otherDaemon(DaemonSocket.path(of: place.build, agent: ProgramBuild(text: build), in: place.socketBase))
     }
 
     /// Says who starts the sessions, when that changed.

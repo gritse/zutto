@@ -35,8 +35,9 @@ struct LocalSessionServices {
         let place = agentBuild.map { DaemonPlace(build: build, agent: $0, agents: agents) }
         let jobs = SystemDaemonJobs(source: agent, build: build, agents: agents)
         let daemon = SessionDaemonConnection(path: place?.socket)
-        let readiness = DaemonReadiness(jobs: jobs, daemon: daemon, place: place)
-        let starter = DaemonSessionStarter(readiness: readiness, daemon: daemon, fallback: ProgramSessionStarter(program: .agentInThisApp))
+        let number = (Bundle(path: agent)?.object(forInfoDictionaryKey: kCFBundleVersionKey as String) as? String).flatMap { Int($0) }
+        let readiness = DaemonReadiness(jobs: jobs, daemon: daemon, place: place, agentNumber: number ?? 0)
+        let starter = DaemonSessionStarter(readiness: readiness, fallback: ProgramSessionStarter(program: .agentInThisApp))
 
         let cleanup = DaemonCleanup(jobs: jobs, current: agentBuild) { socket in
             SessionDaemonConnection(path: socket)

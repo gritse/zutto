@@ -26,4 +26,9 @@ protocol SessionDaemonAsking: AnyObject {
     /// Asks the daemon how many of the sessions it started still run. A daemon
     /// that does not know the question refuses it, with the status for usage.
     func sessions() async throws(DaemonAskError) -> Int
+
+    /// Asks the agent that keeps the catalog, on the agent's socket beside the
+    /// daemon's (`AgentSocket`), who it is: any copy's daemon may hold it. One
+    /// whose versions have none in common with the app's is refused.
+    func agentHello() async throws(DaemonAskError) -> DaemonHello
 }

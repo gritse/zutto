@@ -68,19 +68,27 @@ extension DaemonStarterTesting {
     ///     back one that ended: none, unless the test is about a daemon that ended
     ///     young.
     ///   - knowsTheAgent: Whether the build of the agent in the app was read.
-    func make(settle: Duration = .seconds(60), systemHold: Duration = .zero, knowsTheAgent: Bool = true) -> Made {
+    func make(
+        settle: Duration = .seconds(60),
+        systemHold: Duration = .zero,
+        knowsTheAgent: Bool = true,
+        agentNumber: Int = 0,
+        otherDaemon: ((String) -> any SessionDaemonAsking)? = nil
+    ) -> Made {
         let readiness = DaemonReadiness(
             jobs: jobs,
             daemon: daemon,
             place: knowsTheAgent ? Self.place : nil,
-            times: DaemonReadiness.Times(settle: settle, pause: .milliseconds(5), systemHold: systemHold)
+            times: DaemonReadiness.Times(settle: settle, pause: .milliseconds(5), systemHold: systemHold),
+            agentNumber: agentNumber,
+            otherDaemon: otherDaemon ?? { _ in FakeSessionDaemon() }
         )
 
         readiness.onStanding = { [said] in
             said.standings.append($0)
         }
 
-        return Made(readiness: readiness, starter: DaemonSessionStarter(readiness: readiness, daemon: daemon, fallback: ourselves))
+        return Made(readiness: readiness, starter: DaemonSessionStarter(readiness: readiness, fallback: ourselves))
     }
 
     func count(_ call: FakeSessionDaemon.Call) -> Int {

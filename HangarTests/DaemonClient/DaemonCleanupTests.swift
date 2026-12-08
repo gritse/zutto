@@ -26,20 +26,25 @@ struct DaemonCleanupTests {
     // MARK: The table
 
     @Test(arguments: [
-        (DaemonCleanup.Holding.sessions(2), true, DaemonCleanup.Verdict.keep),
-        (.sessions(1), false, .keep),
-        (.sessions(0), true, .bootOutAndRemove),
-        (.sessions(0), false, .bootOutAndRemove),
+        (DaemonCleanup.Holding.sessions(2), true, false, DaemonCleanup.Verdict.keep),
+        (.sessions(1), false, false, .keep),
+        (.sessions(1), true, true, .keep),
+        (.sessions(0), true, false, .bootOutAndRemove),
+        (.sessions(0), false, false, .bootOutAndRemove),
         // A daemon that cannot say counts as busy.
-        (.unknown, true, .keep),
-        (.unknown, false, .keep),
+        (.unknown, true, false, .keep),
+        (.unknown, false, true, .keep),
         // No daemon: one whose launch agent is loaded goes if nothing runs from it
         // after a while.
-        (.noDaemon, true, .bootOutAndRemoveUnlessItRuns),
-        (.noDaemon, false, .remove),
+        (.noDaemon, true, false, .bootOutAndRemoveUnlessItRuns),
+        (.noDaemon, false, false, .remove),
+        // Retired: another copy keeps the catalog. Its launch agent goes at once,
+        // its files once nothing runs from them.
+        (.noDaemon, true, true, .bootOutAndRemove),
+        (.noDaemon, false, true, .remove),
     ])
-    func oldCopyIsKeptWhileItHoldsSessionsOrCannotSay(holding: DaemonCleanup.Holding, isLoaded: Bool, verdict: DaemonCleanup.Verdict) {
-        #expect(DaemonCleanup.verdict(holding, isLoaded: isLoaded) == verdict)
+    func oldCopyIsKeptWhileItHoldsSessionsOrCannotSay(holding: DaemonCleanup.Holding, isLoaded: Bool, isRetired: Bool, verdict: DaemonCleanup.Verdict) {
+        #expect(DaemonCleanup.verdict(holding, isLoaded: isLoaded, isRetired: isRetired) == verdict)
     }
 
     @Test func whatTheDaemonAnswersIsWhatItHolds() {
@@ -74,7 +79,9 @@ struct DaemonCleanupTests {
 
         await cleanup.run()
 
-        #expect(asked == [Self.place(Self.old).socket, Self.place(Self.older).socket])
+        // The first is asked twice: on the agent's socket beside it, who keeps the
+        // catalog, and then its sessions.
+        #expect(asked == [Self.place(Self.old).socket, Self.place(Self.old).socket, Self.place(Self.older).socket])
         #expect(jobs.calls == Self.before + [.bootout(Self.place(Self.old).label), .remove(Self.place(Self.old).label)])
         #expect(jobs.places == [Self.place(Self.older), Self.place(Self.current)])
     }
@@ -191,5 +198,28 @@ struct DaemonCleanupTests {
 
         #expect(jobs.calls == Self.before)
         #expect(jobs.places == [Self.place(Self.old)])
+    }
+
+    /// A copy that was retired, whose daemon left the catalog to another copy's and
+    /// exited, has its launch agent booted out at once, and keeps its files while
+    /// one of its sessions runs from them; once none does, it is removed.
+    @Test func retiredCopyIsBootedOutAtOnceAndRemovedOnceNothingRunsFromIt() async {
+        let jobs = FakeDaemonJobs(loaded: [Self.place(Self.old).label])
+        let daemon = FakeSessionDaemon()
+
+        jobs.places = [Self.place(Self.old)]
+        jobs.running = [Self.place(Self.old).folder]
+        daemon.agentHellos = [.success(DaemonHello(build: Self.current.text, agent: 2))]
+
+        await DaemonCleanup(jobs: jobs, current: Self.current, grace: .seconds(3600)) { _ in daemon }.run()
+
+        #expect(jobs.calls == Self.before + [.bootout(Self.place(Self.old).label)])
+        #expect(jobs.places == [Self.place(Self.old)])
+
+        jobs.running = []
+
+        await DaemonCleanup(jobs: jobs, current: Self.current, grace: .seconds(3600)) { _ in daemon }.run()
+
+        #expect(jobs.places.isEmpty)
     }
 }

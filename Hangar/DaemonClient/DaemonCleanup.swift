@@ -15,6 +15,7 @@ import HangarRelay
 ///                     ── sessions? ──► some, or cannot say ──► kept
 ///                                 └──► none ──► bootout ──► nothing runs from it? ──► removed
 ///                                 └──► no daemon, loaded ──► nothing runs from it, after a while? ──► bootout, removed
+///                                 └──► no daemon, another copy keeps the catalog ──► bootout ──► nothing runs from it? ──► removed
 /// ```
 ///
 /// A copy is never removed while a process runs from it: Local Network lets a process
@@ -58,22 +59,36 @@ final class DaemonCleanup: DaemonCleaning {
         await jobs.bootOutRetiredDaemon()
         jobs.removeUnfinishedCopies()
 
-        for place in jobs.copies() where place.agent != current {
+        let places = jobs.copies().filter { $0.agent != current }
+        let keeper = await keeperOfTheCatalog(asking: places.first)
+
+        for place in places {
             guard !jobs.isFresh(place) else {
                 logger.notice("An older Hangar Agent changed a moment ago, and is kept: \(place.label, privacy: .public)")
 
                 continue
             }
 
-            await clean(place)
+            await clean(place, isRetired: keeper != nil && keeper != place.agent.text)
         }
     }
 
-    private func clean(_ place: DaemonPlace) async {
+    /// The build of the copy whose daemon keeps the catalog, as the agent's socket
+    /// says, or `nil` when none answers there.
+    private func keeperOfTheCatalog(asking place: DaemonPlace?) async -> String? {
+        guard let place else {
+            return nil
+        }
+
+        return (try? await daemon(place.socket).agentHello())?.build
+    }
+
+    /// - Parameter isRetired: Whether another copy's daemon keeps the catalog.
+    private func clean(_ place: DaemonPlace, isRetired: Bool) async {
         let holding = await holding(of: place)
         let isLoaded = await jobs.isLoaded(place)
 
-        switch Self.verdict(holding, isLoaded: isLoaded) {
+        switch Self.verdict(holding, isLoaded: isLoaded, isRetired: isRetired) {
         case .keep:
             logger.notice("An older Hangar Agent is kept: \(place.label, privacy: .public), \(String(describing: holding), privacy: .public)")
 

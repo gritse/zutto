@@ -29,7 +29,6 @@ final class DaemonSessionStarter: SessionStarting {
     private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Daemon")
 
     private let readiness: DaemonReadiness
-    private let daemon: any SessionDaemonAsking
 
     /// Starts a session when the daemon cannot: the agent inside the app.
     private let fallback: any SessionStarting
@@ -42,11 +41,9 @@ final class DaemonSessionStarter: SessionStarting {
 
     /// - Parameters:
     ///   - readiness: Whether the daemon can be used.
-    ///   - daemon: The daemon, as it is asked for a session.
     ///   - fallback: What starts a session when the daemon cannot.
-    init(readiness: DaemonReadiness, daemon: any SessionDaemonAsking, fallback: any SessionStarting) {
+    init(readiness: DaemonReadiness, fallback: any SessionStarting) {
         self.readiness = readiness
-        self.daemon = daemon
         self.fallback = fallback
     }
 
@@ -105,7 +102,7 @@ final class DaemonSessionStarter: SessionStarting {
             }
 
             do throws(DaemonAskError) {
-                return .success(try await daemon.start(socket: socket))
+                return .success(try await readiness.servingDaemon.start(socket: socket))
             } catch {
                 return .failure(error)
             }

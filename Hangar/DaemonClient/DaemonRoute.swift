@@ -14,6 +14,7 @@
 /// | | the agent's build cannot be read | the app starts sessions itself |
 /// | | this agent's build | use the daemon |
 /// | | another build | the app starts sessions itself: something else has the socket |
+/// | | none, and another copy's daemon keeps the catalog, of a build number as high as this agent's or higher | use that daemon: this agent's never takes the catalog from it |
 /// | not loaded | none | install it: copy, write its file, bootstrap; then wait for the daemon. Looking does it once in the life of the app; once that failed, or left it unloaded, the app starts sessions itself |
 /// | loaded | none, found gone after it answered | give it its time to answer, which lasts until the system's hold is over; then as below |
 /// | loaded | none | give it its time to answer; then have the system start it again, once; then boot it out and install it again, once; then the app starts sessions itself |
@@ -31,7 +32,7 @@ nonisolated enum DaemonRoute {
         }
 
         switch situation.answer {
-        case .thisBuild:
+        case .thisBuild, .anotherAgent:
             return .useDaemon
 
         case .otherBuild:

@@ -40,14 +40,20 @@ nonisolated extension DaemonCleanup {
         case remove
     }
 
-    /// | Its daemon says | Its launch agent | Verdict |
-    /// |---|---|---|
-    /// | some sessions | | keep |
-    /// | no sessions | | boot it out, and remove the copy |
-    /// | it cannot say | | keep |
-    /// | nothing: no daemon | loaded | boot it out, and remove the copy, if nothing runs from it now and after a while |
-    /// | nothing: no daemon | not loaded | remove the copy |
-    static func verdict(_ holding: Holding, isLoaded: Bool) -> Verdict {
+    /// | Its daemon says | Its launch agent | Another copy keeps the catalog | Verdict |
+    /// |---|---|---|---|
+    /// | some sessions | | | keep |
+    /// | no sessions | | | boot it out, and remove the copy |
+    /// | it cannot say | | | keep |
+    /// | nothing: no daemon | loaded | yes | boot it out at once, and remove the copy once nothing runs from it |
+    /// | nothing: no daemon | loaded | no | boot it out, and remove the copy, if nothing runs from it now and after a while |
+    /// | nothing: no daemon | not loaded | | remove the copy |
+    ///
+    /// A copy with no daemon while another keeps the catalog was retired: its
+    /// daemon handed the catalog over, or left it to a newer one, and exited with 0,
+    /// so the system does not start it again, and it never takes the catalog back.
+    /// Its sessions run on from its files, which stay until the last one ends.
+    static func verdict(_ holding: Holding, isLoaded: Bool, isRetired: Bool) -> Verdict {
         switch holding {
         case .sessions(let count):
             count > 0 ? .keep : .bootOutAndRemove
@@ -55,8 +61,11 @@ nonisolated extension DaemonCleanup {
         case .unknown:
             .keep
 
+        case .noDaemon where isLoaded:
+            isRetired ? .bootOutAndRemove : .bootOutAndRemoveUnlessItRuns
+
         case .noDaemon:
-            isLoaded ? .bootOutAndRemoveUnlessItRuns : .remove
+            .remove
         }
     }
 

@@ -45,6 +45,7 @@ extension DaemonReadiness {
 
             switch step {
             case .useDaemon:
+                use(situation.answer)
                 say(.daemon)
 
                 return situation.hasWaited
