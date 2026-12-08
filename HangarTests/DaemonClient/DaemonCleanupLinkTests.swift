@@ -79,4 +79,30 @@ struct DaemonCleanupLinkTests {
         #expect(jobs.calls == [.bootOutRetiredDaemon, .removeUnfinishedCopies])
         #expect(jobs.places.contains(Self.place(Self.old)))
     }
+
+    /// A copy later in the order than the keeper that answered is about to take the
+    /// catalog over: the link that leads to it is not pointed back.
+    @Test func linkToACopyLaterThanTheKeeperIsLeft() async {
+        let jobs = FakeDaemonJobs()
+
+        jobs.places = [Self.place(Self.current), Self.place(Self.newer)]
+        jobs.linked = Self.newer
+        jobs.orders = [Self.place(Self.newer).label: AgentOrder(number: 3, installed: 9)]
+
+        await cleanUp(jobs, keeper: Self.current)
+
+        #expect(jobs.links.isEmpty)
+        #expect(jobs.linked == Self.newer)
+    }
+
+    /// The keeper's copy is not among this build's copies: the link is left.
+    @Test func keeperThatIsNoCopyLeavesTheLink() async {
+        let jobs = FakeDaemonJobs()
+
+        jobs.places = [Self.place(Self.current)]
+
+        await cleanUp(jobs, keeper: Self.newer)
+
+        #expect(jobs.links.isEmpty)
+    }
 }

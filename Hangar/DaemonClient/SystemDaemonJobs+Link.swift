@@ -16,11 +16,14 @@ extension SystemDaemonJobs {
     }
 
     func linkedCopy() -> ProgramBuild? {
-        guard let target = StableLink.target(of: link), FileManager.default.fileExists(atPath: target) else {
+        guard let target = StableLink.target(of: link), FileManager.default.fileExists(atPath: link) else {
             return nil
         }
 
-        return copies().first { $0.executable == target }?.agent
+        // Both with their links followed: the agents' folder may be named through one.
+        let resolved = ProgramProcesses.resolved(target.hasPrefix("/") ? target : (link as NSString).deletingLastPathComponent + "/" + target)
+
+        return copies().first { ProgramProcesses.resolved($0.executable) == resolved }?.agent
     }
 
     func link(to place: DaemonPlace) throws(DaemonJobError) {
