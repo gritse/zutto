@@ -58,7 +58,7 @@ struct CatalogBenchWorkspacesTests {
 
     @Test func changeToWhatAWorkspaceIsAlreadyMakesNoEvent() {
         #expect(T.applying(.rename(id: 1, workspace: T.b, to: "B")).events.isEmpty)
-        #expect(T.applying(.set(id: 2, workspace: T.a, clear: ["icon", "color"])).events.isEmpty)
+        #expect(T.applying(.set(id: 2, workspace: T.a, clear: [CatalogRequest.iconField, CatalogRequest.colorField])).events.isEmpty)
         #expect(T.applying(.move(id: 3, workspace: T.b, to: 1)).events.isEmpty)
         #expect(T.applying(.move(id: 4, workspace: T.b, to: 7)).events.isEmpty)
     }
@@ -66,7 +66,7 @@ struct CatalogBenchWorkspacesTests {
     @Test func setChangesWhatItCarriesClearsWhatItNamesAndKeepsTheRest() {
         let (colored, _, _) = T.applying(.set(id: 1, workspace: T.a, icon: "star", color: "red"))
         let (recolored, _, _) = T.applying(.set(id: 2, workspace: T.a, color: "blue"), to: colored)
-        let (cleared, _, events) = T.applying(.set(id: 3, workspace: T.a, clear: ["icon", "pattern"]), to: recolored)
+        let (cleared, _, events) = T.applying(.set(id: 3, workspace: T.a, clear: [CatalogRequest.iconField, "pattern"]), to: recolored)
 
         #expect(recolored.workspace(T.a) == CatalogWorkspace(id: T.a, number: 1, icon: "star", color: "blue"))
         #expect(cleared.workspace(T.a) == CatalogWorkspace(id: T.a, number: 1, color: "blue"))
@@ -105,6 +105,25 @@ struct CatalogBenchWorkspacesTests {
         #expect(events.map(\.session?.id) == [T.a1, T.a2, nil])
         #expect(events.map(\.revision) == [6, 7, 8])
         #expect(reply == .done(id: 1, revision: 8))
+    }
+
+    /// A workspace another Hangar put a session into is kept by a close that asks
+    /// for an empty one: done, with no event.
+    @Test func closeOnlyIfEmptyKeepsAWorkspaceWithASession() {
+        let (catalog, reply, events) = T.applying(.close(id: 1, workspace: T.b, onlyIfEmpty: true))
+
+        #expect(catalog == T.start)
+        #expect(reply == .done(id: 1, revision: 5))
+        #expect(events.isEmpty)
+    }
+
+    @Test func closeOnlyIfEmptyClosesAWorkspaceWithoutSessions() {
+        let (emptied, _, _) = T.applying(.close(id: 1, session: T.b1))
+        let (catalog, reply, events) = T.applying(.close(id: 2, workspace: T.b, onlyIfEmpty: true), to: emptied)
+
+        #expect(catalog.workspaces.map(\.id) == [T.a])
+        #expect(events.map(\.event) == [CatalogEvent.workspaceClosedWord])
+        #expect(reply == .done(id: 2, revision: 7))
     }
 
     @Test func closeOfAWorkspaceThatIsGoneIsDoneAndChangesNothing() {

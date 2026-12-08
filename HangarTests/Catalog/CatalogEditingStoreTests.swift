@@ -88,12 +88,12 @@ struct CatalogEditingStoreTests {
         await mirrored()
 
         first.send(.tabs(.moveTabs([tabID(1, 2)], before: tabID(1, 1)), in: 1))
-        second.send(.tabs(.moveTabs([tabID(1, 1)], before: tabID(1, 2)), in: 1))
+        second.send(.tabs(.moveTabs([tabID(1, 1)], before: nil), in: 1))
 
         await settled()
 
-        #expect(first.state.workspaces[0].tabs.map(\.name) == ["build", "test"])
-        #expect(second.state.workspaces[0].tabs.map(\.name) == ["build", "test"])
+        #expect(first.state.workspaces[0].tabs.map(\.name) == ["test", "build"])
+        #expect(second.state.workspaces[0].tabs.map(\.name) == ["test", "build"])
 
         quit()
     }

@@ -36,6 +36,7 @@ struct CatalogRequestExamplesTests {
         (#"{"ask":"move","id":11,"index":0,"session":"\#(s)","workspace":"\#(w)"}"#, .move(id: 11, workspace: w, session: s, to: 0)),
         (#"{"ask":"close","id":12,"workspace":"\#(w)"}"#, .close(id: 12, workspace: w)),
         (#"{"ask":"close","id":13,"session":"\#(s)"}"#, .close(id: 13, session: s)),
+        (#"{"ask":"close","id":9,"only_if_empty":true,"workspace":"\#(w)"}"#, .close(id: 9, workspace: w, onlyIfEmpty: true)),
         (#"{"ask":"restart","id":14,"session":"\#(s)"}"#, .restart(id: 14, session: s)),
         (#"{"ask":"ping","id":15}"#, .ping(id: 15)),
         (#"{"ask":"end","id":16,"session":"\#(s)"}"#, .end(id: 16, session: s)),

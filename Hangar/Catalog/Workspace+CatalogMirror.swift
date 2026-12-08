@@ -31,16 +31,7 @@ nonisolated extension Workspace {
         let id = WorkspaceTab.ID(workspace: workspace.id, number: workspace.createdTabCount)
 
         if let old {
-            var tab = old.moved(to: id)
-
-            tab.name = session.name
-
-            // A tab that was never attached has no session to move.
-            if old.relay?.phase != .unattached {
-                effects.append(.tabs(.moveSession(old.id, to: id)))
-            }
-
-            return tab
+            return moved(old, to: id, named: session.name, effects: &effects)
         }
 
         guard let uuid = UUID(uuidString: session.id) else {
@@ -53,6 +44,33 @@ nonisolated extension Workspace {
             directory: session.directory,
             relay: TabRelay(session: SessionID(build: build, uuid: uuid), phase: .unattached)
         )
+    }
+
+    /// A tab whose session moved to another workspace, under its id there. Its find
+    /// bar closes, as when a tab is dragged to another workspace. A tab that was
+    /// never attached has no session to move, and one still attaching starts again
+    /// as not attached, under its new id: the attaching it waited for was the old
+    /// id's. An attached one takes its session along.
+    private static func moved(_ old: WorkspaceTab, to id: WorkspaceTab.ID, named name: String?, effects: inout [WorkspacesEffect]) -> WorkspaceTab {
+        var tab = old.moved(to: id)
+
+        tab.name = name
+        effects += searchReduce(search: &tab.search, action: .end).map { .tabs(.search($0, in: old.id)) }
+
+        switch old.relay?.phase {
+        case .unattached, nil:
+            break
+
+        case .rejoining:
+            tab.relay?.phase = .unattached
+            tab.relay?.attachTries = 0
+            effects.append(.tabs(.letGoOfSession(old.id)))
+
+        case .attached, .detached, .lost:
+            effects.append(.tabs(.moveSession(old.id, to: id)))
+        }
+
+        return tab
     }
 
     /// The tab a workspace has selected once its tabs are these: the one it had, a

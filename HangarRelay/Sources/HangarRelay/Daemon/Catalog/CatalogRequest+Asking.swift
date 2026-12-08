@@ -20,6 +20,10 @@ public nonisolated extension CatalogRequest {
     static let endWord = "end"
     static let retireWord = "retire"
 
+    /// The fields of a workspace's look that `set` puts back to none (`clear`).
+    static let iconField = "icon"
+    static let colorField = "color"
+
     /// The `hello` an agent says to the one that holds the catalog, to have it
     /// handed over: version 1 and `min_version` 1, for good, whatever the agents
     /// speak otherwise, so that every agent that knows `retire` answers it.
@@ -104,9 +108,14 @@ public nonisolated extension CatalogRequest {
         return request
     }
 
-    /// Closes a workspace with its sessions, or one session.
-    static func close(id: Int, workspace: String? = nil, session: String? = nil) -> CatalogRequest {
-        named(closeWord, id: id, session: session, workspace: workspace)
+    /// Closes a workspace with its sessions, or one session. With `onlyIfEmpty`, a
+    /// workspace only when it has no session.
+    static func close(id: Int, workspace: String? = nil, session: String? = nil, onlyIfEmpty: Bool? = nil) -> CatalogRequest {
+        var request = named(closeWord, id: id, session: session, workspace: workspace)
+
+        request.onlyIfEmpty = onlyIfEmpty
+
+        return request
     }
 
     /// Gives a session whose holder ended a new one.

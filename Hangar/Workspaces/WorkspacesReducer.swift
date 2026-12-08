@@ -377,8 +377,8 @@ private nonisolated func apply(
     in state: inout WorkspacesState
 ) -> [WorkspacesEffect] {
     // How a catalog's workspace is named and looks is the agent's, which the window asks.
-    if state.workspaces[id: id]?.catalog != nil, action.changesTheWorkspace {
-        return state.askToChangeCatalogWorkspace(id, action)
+    if state.workspaces[id: id]?.catalog != nil, let change = action.catalogChange {
+        return state.askToChangeCatalogWorkspace(id, change)
     }
 
     switch action {
@@ -501,7 +501,7 @@ private nonisolated func moveCatalogTabs(
     var effects = asked.effects
 
     for source in asked.sources where state.workspaces[id: source]?.tabs.isEmpty == true && closesWhenEmpty(in: state) {
-        effects += closeWorkspace(source, in: &state)
+        effects += closeWorkspace(source, in: &state, onlyIfEmpty: true)
     }
 
     return effects
@@ -1074,7 +1074,10 @@ private nonisolated func workspace(closedBy target: CloseTarget) -> Workspace.ID
 /// The sessions of a workspace on another machine are ended there, where the tabs can
 /// say so or the machine can be asked. A workspace whose machine cannot be worked on
 /// closes all the same, and its sessions stay on that machine.
-private nonisolated func closeWorkspace(_ id: Workspace.ID, in state: inout WorkspacesState) -> [WorkspacesEffect] {
+///
+/// - Parameter onlyIfEmpty: Whether a catalog's workspace is closed only if the agent
+///   finds it empty: the window closes it because its last tab was moved away.
+private nonisolated func closeWorkspace(_ id: Workspace.ID, in state: inout WorkspacesState, onlyIfEmpty: Bool = false) -> [WorkspacesEffect] {
     guard let closed = state.workspaces[id: id] else {
         return []
     }
@@ -1094,7 +1097,7 @@ private nonisolated func closeWorkspace(_ id: Workspace.ID, in state: inout Work
 
     let letGo = closed.tabs.map { WorkspacesEffect.tabs(.letGoOfSession($0.id)) }
 
-    return letGo + state.askToCloseCatalogWorkspace(closed) + withdrawQuestionAboutWhatIsGone(in: &state)
+    return letGo + state.askToCloseCatalogWorkspace(closed, onlyIfEmpty: onlyIfEmpty) + withdrawQuestionAboutWhatIsGone(in: &state)
 }
 
 /// Drops an open question about closing what is no longer in the window.

@@ -67,6 +67,11 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// directory and its Claude Code session.
     public var clear: [String]?
 
+    /// With `close` of a workspace: close it only when it has no session, as after
+    /// its last tab was moved away, so that a session another Hangar just put into
+    /// it is never ended by it. Otherwise it is done with no event.
+    public var onlyIfEmpty: Bool?
+
     /// With `create` and `move`: the place among the workspaces, or among the
     /// sessions of the workspace; `nil` with `create` for the end.
     public var index: Int?
@@ -100,6 +105,7 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
         case color
         case directory
         case clear
+        case onlyIfEmpty = "only_if_empty"
         case index
         case all
         case agent

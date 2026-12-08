@@ -94,13 +94,15 @@ nonisolated extension WorkspacesState {
     }
 
     /// Asks for a catalog's workspace that the window closed to be closed, with its
-    /// sessions, whose holders the agent ends.
-    mutating func askToCloseCatalogWorkspace(_ closed: Workspace) -> [WorkspacesEffect] {
+    /// sessions, whose holders the agent ends. One the window closed because its last
+    /// tab was moved away is closed only if it is still empty when the agent comes to
+    /// it, so that a session another Hangar put into it meanwhile is never ended.
+    mutating func askToCloseCatalogWorkspace(_ closed: Workspace, onlyIfEmpty: Bool = false) -> [WorkspacesEffect] {
         guard let ref = closed.catalog, let machine = catalogMachine(of: closed), var known = catalog.machines[machine] else {
             return []
         }
 
-        let request = known.ask { .close(id: $0, workspace: ref.workspace) }
+        let request = known.ask { .close(id: $0, workspace: ref.workspace, onlyIfEmpty: onlyIfEmpty ? true : nil) }
 
         catalog.machines[machine] = known
 

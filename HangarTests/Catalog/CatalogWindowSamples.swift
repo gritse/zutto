@@ -53,6 +53,20 @@ enum CatalogWindowSamples {
         return state
     }
 
+    /// A window's state with one change asked, as request 2, and laid over the
+    /// catalog: what a reducer test expects after the first change it asks for.
+    static func asked(_ request: CatalogRequest, in state: inout WorkspacesState) {
+        state.catalog.machines[.thisMac]?.asked = 2
+        state.catalog.machines[.thisMac]?.pending = [2: request]
+    }
+
+    /// The requests among a reducer's effects that are sent to an agent.
+    static func sent(_ effects: [WorkspacesEffect]) -> [CatalogRequest] {
+        effects.compactMap { effect in
+            if case .catalog(.send(_, let request)) = effect { request } else { nil }
+        }
+    }
+
     /// The window once a catalog was mirrored and `subscribe` answered.
     static func mirrored(_ catalog: Catalog = CatalogSamples.catalog(revision: 3)) -> WorkspacesState {
         var state = connected()

@@ -17,6 +17,11 @@ nonisolated extension Catalog {
         }
 
         if request.ask == CatalogRequest.closeWord {
+            // A workspace another Hangar put a session into keeps it.
+            if request.onlyIfEmpty == true, !sessions(in: id).isEmpty {
+                return nil
+            }
+
             closeWorkspace(id, events: &events)
 
             return nil
@@ -118,11 +123,11 @@ private nonisolated extension CatalogWorkspace {
     mutating func set(_ request: CatalogRequest) {
         let clear = request.clear ?? []
 
-        if clear.contains("icon") {
+        if clear.contains(CatalogRequest.iconField) {
             icon = nil
         }
 
-        if clear.contains("color") {
+        if clear.contains(CatalogRequest.colorField) {
             color = nil
         }
 

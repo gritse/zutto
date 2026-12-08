@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import Foundation
+
 /// What the person does to one workspace, in its row of the sidebar.
 nonisolated enum WorkspaceAction: Equatable, Sendable {
     /// The person named the workspace. An empty name turns it back into an unnamed
@@ -33,11 +35,26 @@ nonisolated enum WorkspaceAction: Equatable, Sendable {
     /// any order: the tabs keep the order they had.
     case tabsDropped([WorkspaceTab.ID])
 
-    /// Whether it changes what the workspace is called or how it looks.
-    var changesTheWorkspace: Bool {
+    /// What it changes of how the workspace is named or looks, for a catalog's
+    /// workspace, whose look the agent keeps; `nil` for anything else.
+    var catalogChange: CatalogWorkspaceChange? {
         switch self {
-        case .rename, .iconPicked, .colorPicked, .iconReset: true
-        case .renameEnded, .closeRequested, .tabsDropped: false
+        case .rename(let name):
+            let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+
+            return .rename(name.isEmpty ? nil : name)
+
+        case .iconPicked(let icon):
+            return .icon(icon.symbol)
+
+        case .colorPicked(let color):
+            return .color(color?.rawValue)
+
+        case .iconReset:
+            return .resetLook
+
+        case .renameEnded, .closeRequested, .tabsDropped:
+            return nil
         }
     }
 }
