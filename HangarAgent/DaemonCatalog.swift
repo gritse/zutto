@@ -72,14 +72,16 @@ final class DaemonCatalog {
     ///
     /// - Parameters:
     ///   - scan: What lists the holders, or `nil` for the system's.
-    ///   - copyDaemonAnswers: Whether another copy's daemon answers, by its build,
-    ///     or `nil` for one that always does (`CatalogReconciler`).
+    ///   - copyDaemonIsGone: Whether another copy's daemon is gone now, by a holder
+    ///     of its and its build, or `nil` for one that never is (`CatalogReconciler`).
+    ///   - copyGoneAfter: How long it has to be found gone, by two looks.
     func reconcile(
         with holders: Holders,
         scan: (@MainActor (String) -> [HolderProcess]?)? = nil,
-        copyDaemonAnswers: (@MainActor (String) -> Bool)? = nil
+        copyDaemonIsGone: (@MainActor (HolderProcess, String) -> Bool)? = nil,
+        copyGoneAfter: Duration = CatalogReconciler.usualCopyGoneAfter
     ) {
-        let reconciler = CatalogReconciler(keeper: keeper, holders: holders, log: log, scan: scan, copyDaemonAnswers: copyDaemonAnswers)
+        let reconciler = CatalogReconciler(keeper: keeper, holders: holders, log: log, scan: scan, copyDaemonIsGone: copyDaemonIsGone, copyGoneAfter: copyGoneAfter)
 
         holders.whenChanged = { [weak reconciler] in
             reconciler?.run()

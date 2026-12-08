@@ -74,6 +74,12 @@ struct CatalogRetiringTests {
 
         #expect(await late.ask(.rename(id: 1, workspace: Self.workspace.id, to: "late"))?.status == CatalogReply.handingOverStatus)
         #expect(await late.ask(.retire(id: 2, agent: 9))?.status == CatalogReply.handingOverStatus)
+
+        // The per-build socket's `start` is refused as always, not as handing over.
+        await #expect(throws: PerBuildStartTests.refusal) {
+            try await served.connection.start(socket: "/t/hangar/" + UUID().uuidString)
+        }
+
         #expect(!newer.replies.contains { $0.id == 1 })
 
         holding.releaseStarts()

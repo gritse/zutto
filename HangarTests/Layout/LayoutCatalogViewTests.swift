@@ -1,5 +1,5 @@
 //
-//  LayoutVersion3Tests.swift
+//  LayoutCatalogViewTests.swift
 //  HangarTests
 //
 
@@ -9,13 +9,13 @@ import Testing
 @testable import HangarRelay
 @testable import HangarRelayTestSupport
 
-/// Layout version 3 (0.6): how the window shows this Mac's catalog, kept by the
-/// catalog's ids, beside the workspaces of other machines and this Mac's of the old
-/// view, unchanged; and a layout of an older version read without this Mac's tabs
-/// that ran in sessions, which the catalog does not take over, with a copy of the
-/// file kept beside it.
+/// The layout with the catalog (0.6), still a file of version 2: how the window shows
+/// this Mac's catalog, kept by the catalog's ids (`catalogs`, a key an older Hangar
+/// skips), beside the workspaces of other machines and this Mac's of the old view,
+/// unchanged; and a layout read without this Mac's tabs that ran in sessions, which
+/// the catalog does not take over, with a copy of the file kept beside it.
 @MainActor
-final class LayoutVersion3Tests {
+final class LayoutCatalogViewTests {
     private let folder: TemporaryFolder
     private let file: URL
 
@@ -81,14 +81,46 @@ final class LayoutVersion3Tests {
         // The file itself is left as it is until the next save.
         #expect(try Data(contentsOf: file) == data)
 
-        // A copy that is there is the older, and is kept.
+        // The same file read again is not copied again.
+        _ = try FileLayoutStore(file: file).load()
+
+        #expect(!FileManager.default.fileExists(atPath: FileLayoutStore.copy(1, of: file).path))
+
+        // An older Hangar wrote the file again, with other sessions of this Mac: a
+        // further copy, the first kept as it was; read once more, nothing new.
         var later = Self.version2
 
         later.workspaces.removeFirst()
-        _ = try write(later)
+
+        let laterData = try write(later)
+
+        _ = try FileLayoutStore(file: file).load()
         _ = try FileLayoutStore(file: file).load()
 
         #expect(try Data(contentsOf: copy) == data)
+        #expect(try Data(contentsOf: FileLayoutStore.copy(1, of: file)) == laterData)
+        #expect(!FileManager.default.fileExists(atPath: FileLayoutStore.copy(2, of: file).path))
+        #expect(FileLayoutStore.copy(1, of: file).lastPathComponent == "layout.json.v2.1")
+    }
+
+    /// No tab of this Mac's is dropped without a copy: when none can be written,
+    /// nothing is read, and the file is left alone.
+    @Test func fileThatCannotBeCopiedIsLeftAlone() throws {
+        let data = try write(Self.version2)
+        let folder = file.deletingLastPathComponent()
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        }
+
+        #expect(throws: LayoutError.self) {
+            try FileLayoutStore(file: self.file).load()
+        }
+
+        #expect(try Data(contentsOf: file) == data)
+        #expect(!FileManager.default.fileExists(atPath: copy.path))
     }
 
     @Test func layoutWithNothingOfThisMacsSessionsIsNotCopied() throws {
@@ -101,10 +133,10 @@ final class LayoutVersion3Tests {
         #expect(!FileManager.default.fileExists(atPath: copy.path))
     }
 
-    // MARK: Version 3
+    // MARK: The catalog's view
 
     /// A window that mirrors the catalog keeps what is selected in it by the
-    /// catalog's ids, as version 3; a fresh window with that layout shows the
+    /// catalog's ids, in a file of version 2; a fresh window with that layout shows the
     /// catalog as it was, once the catalog is there.
     @Test func catalogsViewGoesRoundTheFileAndComesBack() throws {
         var state = CatalogWindowSamples.mirrored(CatalogWindowSamples.twoWorkspaces())
@@ -116,7 +148,7 @@ final class LayoutVersion3Tests {
         let layout = state.layout
         let view = try #require(layout.catalogs?.first)
 
-        #expect(layout.version == SavedLayout.versionWithCatalogs)
+        #expect(layout.version == SavedLayout.versionWithMachines)
         #expect(layout.workspaces.isEmpty)
         #expect(layout.selection == nil)
         #expect(view.machine == nil)
@@ -167,7 +199,7 @@ final class LayoutVersion3Tests {
         workspacesReduce(state: &state, action: .layout(.loaded(SavedLayout(catalogs: [view]))))
 
         #expect(state.layout.catalogs == [view])
-        #expect(state.layout.version == SavedLayout.versionWithCatalogs)
+        #expect(state.layout.version == SavedLayout.versionWithMachines)
     }
 
     /// This Mac's workspaces of the old view are set aside while the window shows
@@ -210,5 +242,59 @@ final class LayoutVersion3Tests {
         #expect(state.setAside.isEmpty)
         #expect(state.catalog.machines.isEmpty)
         #expect(state.layout == layout)
+    }
+
+    // MARK: Beside other machines, and with the setting off
+
+    private static let playground = Workspace.sample(id: 3, tabs: [1], selected: 1, machine: "Playground").saved(withDirectories: true)
+
+    /// A file with the old view, a Linux workspace and a catalog's view, read by a
+    /// window without the setting: the old view and the Linux workspace as they were,
+    /// and the catalog's view kept for the next launch with it.
+    @Test func catalogsViewIsKeptByAWindowOfTheOldView() {
+        var state = WorkspacesState()
+        let view = SavedCatalogView(selection: "W", selectedTabs: ["W": "S"])
+        let layout = SavedLayout(
+            version: SavedLayout.versionWithMachines,
+            workspaces: [Workspace.sample(id: 1, tabs: [1], selected: 1).saved(withDirectories: true), Self.playground],
+            selection: 1,
+            createdCount: 3,
+            catalogs: [view]
+        )
+
+        workspacesReduce(state: &state, action: .windowAppeared)
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
+
+        #expect(state.workspaces.map(\.id) == [1, 3])
+        #expect(state.selection == 1)
+        #expect(state.setAside.isEmpty)
+        #expect(state.layout == layout)
+    }
+
+    /// The catalog's workspace that was selected is selected again beside a Linux
+    /// workspace; a Linux workspace that was selected stays so.
+    @Test(arguments: [true, false])
+    func selectionComesBackBesideALinuxWorkspace(wasTheCatalogs: Bool) {
+        var state = CatalogWindowSamples.connected()
+        let view = SavedCatalogView(selection: wasTheCatalogs ? CatalogWindowSamples.otherWorkspaceID : nil)
+        let layout = SavedLayout(
+            version: SavedLayout.versionWithMachines,
+            workspaces: [Self.playground],
+            selection: wasTheCatalogs ? nil : 3,
+            createdCount: 3,
+            catalogs: [view]
+        )
+
+        state.layoutPhase = .idle
+        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .snapshot(CatalogWindowSamples.twoWorkspaces()))))
+
+        if wasTheCatalogs {
+            #expect(state.selectedWorkspace?.catalog?.workspace == CatalogWindowSamples.otherWorkspaceID)
+        } else {
+            #expect(state.selection == 3)
+        }
+
+        #expect(state.workspaces.map(\.machine).filter { $0 != nil } == ["Playground"])
     }
 }

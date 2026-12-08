@@ -58,9 +58,9 @@ final class DaemonReadiness {
     var tried: Set<DaemonRoute.Remedy> = []
 
     /// The finding out that is under way, which whoever else asks waits for, and
-    /// whether it is one for a session. It comes to whether the daemon was given
+    /// whether it is one for a Retry. It comes to whether the daemon was given
     /// its time to answer.
-    var passUnderWay: (task: Task<Bool, Never>, isForASession: Bool)?
+    var passUnderWay: (task: Task<Bool, Never>, isRetried: Bool)?
 
     /// - Parameters:
     ///   - jobs: The copies of the agent and their launch agents.

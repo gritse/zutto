@@ -11,7 +11,7 @@ extension DaemonReadiness: DaemonWatching {
         tried = []
 
         Task {
-            await pass(isForASession: true)
+            await pass(isRetried: true)
         }
     }
 
@@ -21,7 +21,7 @@ extension DaemonReadiness: DaemonWatching {
         }
 
         Task {
-            await pass(isForASession: false)
+            await pass(isRetried: false)
         }
     }
 }

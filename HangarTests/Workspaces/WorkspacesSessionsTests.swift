@@ -39,13 +39,19 @@ struct WorkspacesSessionsTests {
         )
     }
 
-    /// The state after `makeLayout()` was brought back, with these settings.
-    private func makeRestoredState(config: Config = Config()) -> WorkspacesState {
+    /// The state as a launch before the catalog brought `makeLayout()` back, with
+    /// these settings: this Mac's tabs finding their sessions again, as a catalog's
+    /// and another machine's do. A layout no longer brings this Mac's sessions back
+    /// (`SavedLayout.withoutThisMacsSessions`), so the state is made as it was.
+    private func makeRestoredState(config: Config = Config(), layout: SavedLayout? = nil) -> WorkspacesState {
+        let layout = layout ?? makeLayout()
         var state = WorkspacesState()
 
         state.config = config
-
-        workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
+        state.layoutPhase = .loaded
+        state.createdCount = layout.createdCount
+        state.workspaces = layout.workspaces.map { Workspace(saved: $0) }
+        state.selection = layout.selection
 
         return state
     }
@@ -126,25 +132,19 @@ struct WorkspacesSessionsTests {
 
     // MARK: Coming back
 
-    /// A tab that was saved with its session connects to it again, and nothing is
-    /// started or resumed for it: whatever ran there runs there still. A tab without
-    /// one gets a fresh shell, as before.
-    @Test func restoredTabWithASessionFindsItAgainAndStartsNothing() {
+    /// This Mac's tabs that a layout of 0.5 kept with their sessions do not come back:
+    /// this Mac's sessions are its catalog's (0.6), which does not take them over. A
+    /// tab without one comes back with a fresh shell, as before; one that came back
+    /// with its session, as another machine's does, finds it again and starts
+    /// nothing (the rest of this suite, from `makeRestoredState`).
+    @Test func layoutsTabsOfThisMacWithSessionsDoNotComeBack() {
         var state = WorkspacesState()
 
         let effects = workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
-        #expect(effects == [
-            .tabs(.rejoinSession(tabID(1, 1), Self.first)),
-            .tabs(.rejoinSession(tabID(1, 2), Self.second)),
-            .tabs(.startSession(tabID(1, 3), .direct)),
-        ])
-        #expect(state.workspaces[0].tabs.map(\.relay) == [
-            TabRelay(session: Self.first, phase: .rejoining),
-            TabRelay(session: Self.second, phase: .rejoining),
-            nil,
-        ])
-        #expect(state.workspaces[0].tabs[0].claudeSession == ClaudeSession(id: "abc"))
+        #expect(effects == [.tabs(.startSession(tabID(1, 3), .direct))])
+        #expect(state.workspaces[0].tabs.map(\.id) == [tabID(1, 3)])
+        #expect(state.workspaces[0].tabs[0].relay == nil)
     }
 
     // MARK: The daemon
@@ -197,16 +197,12 @@ struct WorkspacesSessionsTests {
         #expect(state.workspaces[0].tabs.map(\.shellKind) == [.relayed, .relayed, .direct])
     }
 
-    @Test func tabWithASessionThatCannotBeReadComesBackWithAFreshShell() {
+    @Test func tabWithASessionThatCannotBeReadComesBackWithoutOne() {
         var layout = makeLayout()
-        var state = WorkspacesState()
 
         layout.workspaces[0].tabs[1].session = SavedSession(id: "garbled", folder: "hangar")
 
-        let effects = workspacesReduce(state: &state, action: .layout(.loaded(layout)))
-
-        #expect(effects.contains(.tabs(.startSession(tabID(1, 2), .direct))))
-        #expect(state.workspaces[0].tabs[1].relay == nil)
+        #expect(Workspace(saved: layout.workspaces[0]).tabs[1].relay == nil)
     }
 
     @Test func restoringTheLayoutOfAStateWithSessionsGivesTheSameLayout() {
@@ -296,7 +292,7 @@ struct WorkspacesSessionsTests {
         var state = WorkspacesState()
 
         layout.workspaces[0].tabs[0].session?.seen = activity.savedOutcome
-        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
+        state = makeRestoredState(layout: layout)
 
         #expect(state.workspaces[0].tabs[0].relay?.outcomeSeenBefore == activity)
 
@@ -319,7 +315,7 @@ struct WorkspacesSessionsTests {
         var state = WorkspacesState()
 
         layout.workspaces[0].tabs[0].session?.seen = seen.savedOutcome
-        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
+        state = makeRestoredState(layout: layout)
         workspacesReduce(state: &state, action: report(.attached(title: nil, status: .claudeCode(now)), from: tabID(1, 1)))
 
         #expect(state.workspaces[0].tabs[0].attention == attention)
@@ -361,7 +357,7 @@ struct WorkspacesSessionsTests {
         var state = WorkspacesState()
 
         layout.workspaces[0].tabs[0].session?.seen = "failed"
-        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
+        state = makeRestoredState(layout: layout)
 
         #expect(state.layout == layout)
     }
@@ -381,7 +377,7 @@ struct WorkspacesSessionsTests {
         var state = WorkspacesState()
 
         layout.workspaces[0].selectedTab = 1
-        workspacesReduce(state: &state, action: .layout(.loaded(layout)))
+        state = makeRestoredState(layout: layout)
         workspacesReduce(state: &state, action: report(.attached(title: nil, status: .claudeCode(.done)), from: tabID(1, 1)))
 
         #expect(state.workspaces[0].tabs[0].attention == nil)

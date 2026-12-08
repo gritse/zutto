@@ -61,7 +61,7 @@ nonisolated extension DaemonRoute {
         /// Whether the person asked to try again (Retry). Otherwise the app only
         /// looks, and may install the agent once, and never have the system start
         /// the daemon.
-        var isForASession = true
+        var isRetried = true
 
         /// Whether the agent was installed since this was last looked into.
         var hasInstalled = false

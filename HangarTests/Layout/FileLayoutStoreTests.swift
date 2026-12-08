@@ -136,7 +136,7 @@ final class FileLayoutStoreTests {
         var withSessions = layout
 
         // On a machine: this Mac's are its catalog's, and a file's are read without
-        // them (`LayoutVersion3Tests`).
+        // them (`LayoutCatalogViewTests`).
         withSessions.version = SavedLayout.versionWithMachines
         withSessions.workspaces[0].machine = "Playground"
         withSessions.workspaces[0].tabs[0].session = SavedSession(id: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE", folder: "hangar", machine: "Playground", seen: "done")

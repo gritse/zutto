@@ -15,6 +15,13 @@ import Testing
 // This is apart from the sandbox itself, which the session side's tests use where the
 // app is not built.
 
+extension SessionProgram {
+    /// Hangar Agent inside the app the tests run in, as a session's program.
+    nonisolated static var agentInThisApp: SessionProgram {
+        DaemonProgram.session(executable: DaemonProgram.executable(inBundle: Bundle.main.bundlePath + "/" + DaemonProgram.bundleInApp))
+    }
+}
+
 extension SessionSandbox {
     /// Where Hangar Agent's program is: the one inside the app the tests run in.
     static var agentProgram: String {

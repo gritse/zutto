@@ -675,7 +675,9 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     // back turned off, Claude Code is never run to ask, and so not for this either.
     // This Mac's workspaces are its agent's: those of the old view the layout kept
     // are set aside, as they are, and kept for a window that uses the old view again.
-    let all = layout?.workspaces ?? []
+    // A tab of this Mac's that ran in a session is the catalog's to keep now, and
+    // none of the window's (`withoutThisMacsSessions`), whatever store read it.
+    let all = layout?.withoutThisMacsSessions().layout.workspaces ?? []
 
     state.setAside = state.usesCatalogOnThisMac ? all.filter { $0.machine == nil } : []
     state.createdCount = max(state.createdCount, state.setAside.map(\.id).max() ?? 0)

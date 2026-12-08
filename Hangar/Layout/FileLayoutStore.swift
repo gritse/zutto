@@ -7,10 +7,13 @@ import Foundation
 
 /// Keeps the layout in a JSON file.
 ///
-/// A file of an older version with tabs of this Mac that ran in sessions is read
-/// without them (`SavedLayout.withoutThisMacsSessions`), and is first copied beside
-/// itself as `layout.json.v2`, unless a copy is there already: the next save
-/// replaces it, and nothing of it is lost without a copy.
+/// A file with tabs of this Mac that ran in sessions, as a Hangar from before the
+/// catalog writes it, is read without them (`SavedLayout.withoutThisMacsSessions`),
+/// and is first copied beside itself as `layout.json.v2` (the layout of 0.5, whatever
+/// its version), or `layout.json.v2.1`, `.v2.2` and on when a copy with other content
+/// is there: the next save replaces the file, and no tab goes without a copy. A file
+/// that is copied already is not copied again. When no copy can be written, nothing is
+/// read, and the file is left alone (`LayoutError.inaccessible`).
 ///
 /// The file may be a symbolic link, as it is when a dotfiles manager such as stow puts
 /// it in place. The link is followed, so the layout goes into the file it points to and
@@ -113,26 +116,50 @@ struct FileLayoutStore: LayoutStoring {
         let upgraded = layout.withoutThisMacsSessions()
 
         if upgraded.droppedAny {
-            keepCopy(of: data, beside: file)
+            try keepCopy(of: data, beside: file)
         }
 
         return upgraded.layout
     }
 
-    /// Writes a copy of a layout that is read with less than it holds beside it, as
-    /// `layout.json.v2`. One that is there already is the older, and is kept.
-    private static func keepCopy(of data: Data, beside file: URL) {
-        let copy = file.appendingPathExtension(Self.copyExtension)
+    /// Writes a copy of a layout that is read with less than it holds beside it:
+    /// `layout.json.v2`, or the first of `layout.json.v2.1`, `.v2.2`… that is free,
+    /// unless one of them holds the same already.
+    private static func keepCopy(of data: Data, beside file: URL) throws(LayoutError) {
+        for number in 0..<Self.copiesAtMost {
+            let copy = Self.copy(number, of: file)
 
-        guard !FileManager.default.fileExists(atPath: copy.path) else {
-            return
+            guard FileManager.default.fileExists(atPath: copy.path) else {
+                do {
+                    try data.write(to: copy, options: .withoutOverwriting)
+                } catch {
+                    throw .inaccessible(reason: "A copy of it could not be written before this Mac's sessions are taken out of it: \(error.localizedDescription)")
+                }
+
+                return
+            }
+
+            if (try? Data(contentsOf: copy)) == data {
+                return
+            }
         }
 
-        try? data.write(to: copy, options: .withoutOverwriting)
+        throw .inaccessible(reason: "It has \(Self.copiesAtMost) copies beside it already, and this Mac's sessions are not taken out of it without one more.")
     }
 
-    /// What the copy of a layout from before the catalog adds to its name.
+    /// The copy of this number of a file: `.v2`, then `.v2.1` and on.
+    static func copy(_ number: Int, of file: URL) -> URL {
+        let first = file.appendingPathExtension(Self.copyExtension)
+
+        return number == 0 ? first : first.appendingPathExtension(String(number))
+    }
+
+    /// What the copy of a layout from before the catalog adds to its name: it was
+    /// 0.5's layout, version 1 or 2.
     static let copyExtension = "v2"
+
+    /// How many copies are made at most.
+    static let copiesAtMost = 100
 
     /// The one key of a saved layout that every version can read.
     private struct VersionOnly: Decodable {

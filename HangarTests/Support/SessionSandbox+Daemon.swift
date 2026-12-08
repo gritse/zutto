@@ -15,7 +15,7 @@ import Testing
 
 extension SessionDaemonConnection.Limits {
     /// Limits no busy test run reaches.
-    static let patient = SessionDaemonConnection.Limits(hello: .seconds(60), start: .seconds(60), sessions: .seconds(60))
+    static let patient = SessionDaemonConnection.Limits(hello: .seconds(60), sessions: .seconds(60))
 }
 
 extension SessionSandbox {

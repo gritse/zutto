@@ -42,7 +42,7 @@ struct DaemonReadinessMade {
             return true
         }
 
-        await readiness.pass(isForASession: true)
+        await readiness.pass(isRetried: true)
 
         return readiness.isReady
     }
@@ -74,9 +74,6 @@ extension DaemonReadinessTesting {
     /// - Parameters:
     ///   - settle: How long the daemon has to answer after something was done
     ///     about it: long, unless the test is about one that does not.
-    ///   - systemHold: How long after it last started a daemon the system holds
-    ///     back one that ended: none, unless the test is about a daemon that ended
-    ///     young.
     ///   - knowsTheAgent: Whether the build of the agent in the app was read.
     func make(
         settle: Duration = .seconds(60),

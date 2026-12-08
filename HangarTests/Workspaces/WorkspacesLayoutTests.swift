@@ -733,7 +733,6 @@ struct WorkspacesLayoutTests {
 
         #expect(state.layout.version == 2)
         #expect(SavedLayout.versionWithMachines == 2)
-        #expect(SavedLayout.currentVersion == 3)
 
         state.workspaces.removeLast()
 

@@ -49,6 +49,11 @@ struct MachineHeader: View {
                     Button("Log In…") {
                         send(.logIn)
                     }
+                    .disabled(section.logInUnavailable != nil)
+
+                    if let reason = section.logInUnavailable {
+                        Text(reason)
+                    }
                 }
             }
         }

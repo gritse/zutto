@@ -37,11 +37,11 @@ struct HolderEndingTests {
                 return started.map { .started($0.pid, disclaimed: true) } ?? .failed(SessionExitStatus.noSession, "no start")
             }
 
-            let first = Task { await holders.start(socket: socket, shell: nil) }
+            let first = Task { await holders.start(socket: socket, shell: HolderShell(directory: nil)) }
 
             await waitUntil(timeout: .seconds(20)) { holders.known(at: socket) == .starting }
 
-            let second = Task { await holders.start(socket: socket, shell: nil) }
+            let second = Task { await holders.start(socket: socket, shell: HolderShell(directory: nil)) }
 
             holders.end(socket: socket)
             open.yield()
@@ -144,7 +144,7 @@ struct HolderEndingTests {
                 return started.map { .started($0.pid) } ?? .failed(SessionExitStatus.noSession, "no start")
             }
 
-            #expect(await holders.start(socket: folder.url.path + "/" + UUID().uuidString, shell: nil).pid != nil)
+            #expect(await holders.start(socket: folder.url.path + "/" + UUID().uuidString, shell: HolderShell(directory: nil)).pid != nil)
             #expect(log.errors.contains { $0.contains("does not answer for itself") })
         }
     }

@@ -17,7 +17,7 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct PerBuildStartTests {
-    private static let refusal = DaemonAskError.refused(status: SessionDaemon.startRefusedStatus, message: SessionDaemon.startRefused)
+    static let refusal = DaemonAskError.refused(status: DaemonReply.startRefusedStatus, message: DaemonReply.startRefusedMessage)
 
     @Test func startIsRefusedWithItsStatusAndStartsNothing() async throws {
         let folder = try TemporaryFolder.short()
@@ -34,7 +34,7 @@ struct PerBuildStartTests {
                 try await daemon.connection.start(socket: socket)
             }
 
-            #expect(SessionDaemon.startRefusedStatus == SessionExitStatus.noSession)
+            #expect(DaemonReply.startRefusedStatus == SessionExitStatus.noSession)
             #expect(await peer.ask(.list(id: 2))?.sessions == [])
             #expect(HolderTests.holders(in: folder).isEmpty)
         }

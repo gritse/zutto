@@ -101,15 +101,16 @@ struct CatalogStartTests {
     }
 
     /// The per-build socket answers its three words beside the catalog, one line
-    /// each way, `start` as the daemon's work says (`PerBuildStartTests` for the
-    /// agent's refusal).
+    /// each way: `start` with the agent's refusal.
     @Test func perBuildSocketStillAnswersHelloSessionsAndStart() async throws {
         let daemon = try ServedCatalog()
 
         #expect(try await daemon.connection.hello().pid == 77)
         #expect(try await daemon.connection.sessions() == 0)
-        #expect(try await daemon.connection.start(socket: "/t/hangar/one") == 4321)
-        #expect(daemon.started == ["/t/hangar/one"])
+
+        await #expect(throws: PerBuildStartTests.refusal) {
+            try await daemon.connection.start(socket: "/t/hangar/one")
+        }
 
         await daemon.end()
     }

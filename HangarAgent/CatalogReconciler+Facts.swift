@@ -40,25 +40,30 @@ extension CatalogReconciler {
         let now = HolderProcess.now()
         let filed = Set(catalog.sessions.map(\.socket))
 
-        var answering: [String: Bool] = [:]
+        var counted: [String: Bool] = [:]
 
         // Another copy's holder that the catalog does not have is its daemon's
-        // while one answers on that copy's socket, and an orphan otherwise.
+        // while that daemon is not found gone by two looks a while apart, and an
+        // orphan once it is.
         let agents = listed.filter { holder in
             let copy = holders.isOwn(holder) ? nil : holders.copy(of: holder)
 
             return Self.isTheAgents(isOwn: holders.isOwn(holder), copy: copy, isFiled: filed.contains(holder.socket)) { build in
-                if let known = answering[build] {
-                    return known
+                if let counts = counted[build] {
+                    return !counts
                 }
 
-                let answers = copyDaemonAnswers(build)
+                let decided = Self.copyCountsAsGone(isGoneNow: copyDaemonIsGone(holder, build), since: copyGoneSince[build], now: now, after: copyGoneAfter)
 
-                answering[build] = answers
+                copyGoneSince[build] = decided.since
+                counted[build] = decided.counts
 
-                return answers
+                return !decided.counts
             }
         }
+
+        // A copy no holder of which was looked at starts again from its first look.
+        copyGoneSince = copyGoneSince.filter { counted[$0.key] != nil }
 
         let leftToCopies = listed.filter { !agents.contains($0) && holders.copy(of: $0) != nil }
 
@@ -92,16 +97,18 @@ extension CatalogReconciler {
     /// holders listed are this user's, with the words of a session, in the
     /// sessions' folder (`ProgramProcesses.holders(inside:)`).
     ///
-    /// | Its program | The catalog has its socket | Its copy's daemon answers | The agent's |
+    /// | Its program | The catalog has its socket | Its copy's daemon | The agent's |
     /// |---|---|---|---|
     /// | this agent's | | | yes |
     /// | another copy's | yes | | yes, adopted |
-    /// | another copy's | no | yes | no: its daemon's, from before the catalog |
-    /// | another copy's | no | no | yes: an orphan, which the verdict ends |
+    /// | another copy's | no | there, or gone for one look only | no: its daemon's, from before the catalog |
+    /// | another copy's | no | gone, at two looks a while apart (`copyCountsAsGone`) | yes: an orphan, which the verdict ends |
     /// | no copy's: the agent in an app, another program | | | no |
     ///
-    /// - Parameter copy: The build of the copy whose program it runs, for one of
-    ///   another copy beside this one's.
+    /// - Parameters:
+    ///   - copy: The build of the copy whose program it runs, for one of another
+    ///     copy beside this one's.
+    ///   - copyDaemonAnswers: Whether that copy's daemon counts as there.
     nonisolated static func isTheAgents(isOwn: Bool, copy: String?, isFiled: Bool, copyDaemonAnswers: (String) -> Bool) -> Bool {
         if isOwn {
             return true

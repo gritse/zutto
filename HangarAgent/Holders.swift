@@ -76,7 +76,7 @@ final class Holders: SessionHolding {
         executable = ProgramProcesses.resolved(program.executable)
     }
 
-    func start(socket: String, shell: HolderShell?) async -> SessionStarter.Outcome {
+    func start(socket: String, shell: HolderShell) async -> SessionStarter.Outcome {
         switch records[socket]?.phase {
         case .starting(let task, _):
             return await task.value
@@ -90,8 +90,8 @@ final class Holders: SessionHolding {
 
         var shell = shell
 
-        if shell?.program == nil {
-            shell?.program = shellProgram
+        if shell.program == nil {
+            shell.program = shellProgram
         }
 
         let task = Task { [spawn, shell] in

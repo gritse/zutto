@@ -11,8 +11,9 @@ import Testing
 
 /// Holders of another copy of the agent, served in the test's own process with real
 /// holders, no grace and a list of processes the test gives: one whose session the
-/// catalog has is adopted; one the catalog does not have is its copy's daemon's while
-/// that daemon answers, and an orphan, ended, once none does (0.6). The processes are
+/// catalog has is adopted; one the catalog does not have is its copy's daemon's until
+/// two looks a while apart found that daemon gone, and an orphan, ended, then (0.6).
+/// The processes are
 /// `sleep`s, said to run another copy's program.
 @Suite(.serialized)
 @MainActor
@@ -46,10 +47,10 @@ struct HolderCopyAdoptingTests {
         }
 
         let asked = AskedBuilds()
-        let served = try ServedCatalog(in: folder, holders: HolderReconcilingTests.holders, scan: { _ in listed }, copyDaemonAnswers: { build in
+        let served = try ServedCatalog(in: folder, holders: HolderReconcilingTests.holders, scan: { _ in listed }, copyDaemonIsGone: { _, build in
             asked.builds.append(build)
 
-            return true
+            return false
         })
         let holders = try #require(served.holders)
 
@@ -67,7 +68,7 @@ struct HolderCopyAdoptingTests {
         await served.end()
     }
 
-    /// Once no daemon answers on its copy's socket, a holder of another copy that the
+    /// Once two looks found its copy's daemon gone, a holder of another copy that the
     /// catalog does not have is an orphan, and is ended; one of the agent inside an
     /// app (no copy) never is.
     @Test func anotherCopysHolderThatTheCatalogDoesNotHaveIsEndedOnceItsDaemonDoesNotAnswer() async throws {
@@ -89,9 +90,14 @@ struct HolderCopyAdoptingTests {
             HolderProcess(pid: sleep.processIdentifier, socket: folder.url.path + "/" + UUID().uuidString, started: try #require(ProgramProcesses.started(sleep.processIdentifier)), executable: program)
         }
 
-        let served = try ServedCatalog(in: folder, holders: HolderReconcilingTests.holders, scan: { _ in listed }, copyDaemonAnswers: { _ in false })
-
+        let served = try ServedCatalog(in: folder, holders: HolderReconcilingTests.holders, scan: { _ in listed }, copyDaemonIsGone: { _, _ in true }, copyGoneAfter: .zero)
         let holders = try #require(served.holders)
+
+        // One look that finds the daemon gone is not enough.
+        served.catalog.look()
+
+        #expect(holders.known(at: listed[0].socket) == nil)
+        #expect(sleeps[0].isRunning)
 
         served.catalog.look()
 

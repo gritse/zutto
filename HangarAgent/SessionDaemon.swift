@@ -31,7 +31,7 @@ import HangarRelay
 /// On its per-build socket it says who it is (`hello`) and how many sessions run from
 /// its copy (`sessions`): the processes that run its program as a session, also those
 /// a daemon of the copy started before it. `start`, which an app before the catalog
-/// asked, is answered with a refusal (`startRefusedStatus`): its sessions are the
+/// asked, is answered with a refusal (`DaemonReply.startRefusedStatus`): its sessions are the
 /// catalog's, started when a Hangar asks for one on the agent's socket, and an older
 /// app asks its own copy's daemon only. The app connects to each session's own socket.
 /// So a daemon that is gone takes nothing with it: its sessions run on.
@@ -130,9 +130,7 @@ enum SessionDaemon {
         // no app of this version asks `start`, and an older app asks its own
         // copy's daemon (0.6).
         let work = DaemonWork(
-            start: { _ in
-                .failed(Self.startRefusedStatus, Self.startRefused)
-            },
+            start: Self.refusedStart,
             sessions: {
                 ProgramProcesses.sessions(of: program).count
             }

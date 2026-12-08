@@ -7,9 +7,9 @@ import Testing
 @testable import Hangar
 @testable import HangarRelay
 
-/// What the app does next to have its sessions started by the daemon, as a table:
+/// What the app does next to have the daemon that keeps its catalog running, as a table:
 /// whether the copy's launch agent is loaded, what the daemon answered, what was tried
-/// already, and whether a session is asked for or the app only looks. Every row of the
+/// already, and whether the person asked to try again (Retry) or the app only looks. Every row of the
 /// route's own table is here.
 struct DaemonRouteTests {
     typealias Situation = DaemonRoute.Situation
@@ -30,16 +30,16 @@ struct DaemonRouteTests {
     @Test(arguments: [
         // The agent's own daemon is used, whatever else is the case.
         (Situation(answer: .thisBuild), Step.useDaemon),
-        (Situation(answer: .thisBuild, isForASession: false), .useDaemon),
+        (Situation(answer: .thisBuild, isRetried: false), .useDaemon),
         (Situation(isLoaded: true, answer: .thisBuild, tried: everything), .useDaemon),
         (Situation(answer: .thisBuild, installFailure: "no"), .useDaemon),
 
-        // Until step 8: another copy's daemon keeps the catalog and comes after this
-        // agent (a higher number, or the same one installed later), or this agent
-        // has no number: this agent's leaves the catalog to it, and that one is used.
+        // Another copy's daemon keeps the catalog and comes after this agent (a
+        // higher number, or the same one installed later), or this agent has no
+        // number: this agent's leaves the catalog to it, and that one is used.
         (Situation(isLoaded: true, answer: Self.keeper(2, 1), ownOrder: Self.own), .useDaemon),
         (Situation(isLoaded: true, answer: Self.keeper(1, 9), tried: everything, ownOrder: Self.own), .useDaemon),
-        (Situation(answer: Self.keeper(2, 1), isForASession: false, ownOrder: Self.own), .useDaemon),
+        (Situation(answer: Self.keeper(2, 1), isRetried: false, ownOrder: Self.own), .useDaemon),
         (Situation(isLoaded: true, answer: Self.keeper(1, 1)), .useDaemon),
 
         // One that comes before this agent, or says no number, is not used: this
@@ -51,11 +51,11 @@ struct DaemonRouteTests {
 
         // Something else on its socket is not used, and nothing is done about it.
         (Situation(answer: .otherBuild), .doWithout(.otherBuild)),
-        (Situation(isLoaded: true, answer: .otherBuild, isForASession: false), .doWithout(.otherBuild)),
+        (Situation(isLoaded: true, answer: .otherBuild, isRetried: false), .doWithout(.otherBuild)),
 
         // Without the agent's build there is nothing to install and no socket.
         (Situation(knowsTheAgent: false), .doWithout(.failed(reason: "the build of Hangar Agent in the app cannot be read"))),
-        (Situation(knowsTheAgent: false, isForASession: false), .doWithout(.failed(reason: "the build of Hangar Agent in the app cannot be read"))),
+        (Situation(knowsTheAgent: false, isRetried: false), .doWithout(.failed(reason: "the build of Hangar Agent in the app cannot be read"))),
     ])
     func whatAnswersDecidesFirst(situation: Situation, step: Step) {
         #expect(DaemonRoute.next(situation) == step)
@@ -64,18 +64,18 @@ struct DaemonRouteTests {
     // MARK: A launch agent the system does not have
 
     @Test(arguments: [
-        // It is installed for a session, whatever was tried about a daemon.
+        // It is installed for a Retry, whatever was tried about a daemon.
         (Situation(), Step.install),
         (Situation(tried: everything), .install),
         (Situation(hasWaited: true), .install),
 
         // The first look installs it too, and no later one.
-        (Situation(isForASession: false), .install),
-        (Situation(tried: [.install], isForASession: false), .leaveItForNow),
+        (Situation(isRetried: false), .install),
+        (Situation(tried: [.install], isRetried: false), .leaveItForNow),
         (Situation(tried: [.install]), .install),
 
         // Installed a moment ago and still not loaded, or the install failed: the
-        // app starts the session itself.
+        // daemon is done without.
         (Situation(hasInstalled: true), .doWithout(.failed(reason: "the launch agent stays unloaded"))),
         (Situation(hasInstalled: true, installFailure: "launchctl bootstrap ended with status 5"), .doWithout(.failed(reason: "launchctl bootstrap ended with status 5"))),
     ])
@@ -88,20 +88,20 @@ struct DaemonRouteTests {
     @Test(arguments: [
         // It is given its time to answer first.
         (Situation(isLoaded: true), Step.wait),
-        (Situation(isLoaded: true, isForASession: false), .wait),
+        (Situation(isLoaded: true, isRetried: false), .wait),
 
-        // Then the system starts it again, once, for a session.
+        // Then the system starts it again, once, for a Retry.
         (Situation(isLoaded: true, hasWaited: true), .kickstart),
-        (Situation(isLoaded: true, hasWaited: true, isForASession: false), .leaveItForNow),
+        (Situation(isLoaded: true, hasWaited: true, isRetried: false), .leaveItForNow),
 
         // Then it is booted out and installed anew, once.
         (Situation(isLoaded: true, tried: [.kickstart]), .wait),
         (Situation(isLoaded: true, hasWaited: true, tried: [.kickstart]), .installAgain),
-        (Situation(isLoaded: true, hasWaited: true, tried: [.kickstart], isForASession: false), .leaveItForNow),
+        (Situation(isLoaded: true, hasWaited: true, tried: [.kickstart], isRetried: false), .leaveItForNow),
 
         // Then the daemon is done without, with no more waiting.
         (Situation(isLoaded: true, tried: everything), .doWithout(.noAnswer)),
-        (Situation(isLoaded: true, tried: everything, isForASession: false), .doWithout(.noAnswer)),
+        (Situation(isLoaded: true, tried: everything, isRetried: false), .doWithout(.noAnswer)),
 
         // Installing it anew failed.
         (Situation(isLoaded: true, hasWaited: true, tried: everything, installFailure: "no"), .doWithout(.failed(reason: "no"))),
@@ -113,10 +113,10 @@ struct DaemonRouteTests {
     // MARK: The whole way
 
     /// When the daemon never answers, following the route comes to an end, and
-    /// names every remedy once at most: for a session, and by looking.
+    /// names every remedy once at most: for a Retry, and by looking.
     @Test(arguments: [true, false], [true, false])
-    func routeEndsWhenTheDaemonNeverAnswers(isLoaded: Bool, isForASession: Bool) {
-        var situation = Situation(isLoaded: isLoaded, isForASession: isForASession)
+    func routeEndsWhenTheDaemonNeverAnswers(isLoaded: Bool, isRetried: Bool) {
+        var situation = Situation(isLoaded: isLoaded, isRetried: isRetried)
         var steps: [Step] = []
 
         while steps.count < 10 {
@@ -151,7 +151,7 @@ struct DaemonRouteTests {
         #expect(steps.last == .leaveItForNow || steps.last.map(Self.isGivingUp) == true)
 
         // Looking has the system start nothing, and installs once at most.
-        if !isForASession {
+        if !isRetried {
             #expect(steps.filter { $0 == .install }.count <= 1)
             #expect(!steps.contains(.installAgain))
             #expect(!steps.contains(.kickstart))

@@ -32,6 +32,24 @@ public nonisolated enum ProgramProcesses {
         }
     }
 
+    /// Whether a process of this user runs a program as a daemon (`DaemonProgram.daemonWord`
+    /// after it), the program's links followed on both sides.
+    public static func isDaemonRunning(_ program: String) -> Bool {
+        let wanted = resolved(program)
+
+        for pid in all() ?? [] where pid != getpid() {
+            guard let executable = executable(of: pid), resolved(executable) == wanted else {
+                continue
+            }
+
+            if let arguments = arguments(of: pid), arguments.dropFirst().first == DaemonProgram.daemonWord {
+                return true
+            }
+        }
+
+        return false
+    }
+
     /// Whether a process runs a program that is inside a folder.
     ///
     /// - Parameter folder: The folder's absolute path.

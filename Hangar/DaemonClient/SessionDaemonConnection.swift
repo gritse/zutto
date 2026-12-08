@@ -10,8 +10,8 @@ import HangarRelay
 /// there and one back (`DaemonLine`).
 ///
 /// ```
-/// app ── connect ──► <temp>/hangar/daemon-<build> ── {"ask":"start","socket":…} ──► daemon
-///     ◄──────────────────────────────────── {"status":0,"pid":4321} ───────
+/// app ── connect ──► <temp>/hangar/daemon-<build> ── {"ask":"sessions"} ──► daemon
+///     ◄──────────────────────────── {"sessions":3,"status":0} ───────
 /// ```
 ///
 /// The socket is connected to on the main actor, where the app starts the shells of
@@ -22,11 +22,9 @@ final class SessionDaemonConnection: SessionDaemonAsking {
     /// agent in the app could not be read, which names it.
     let path: String?
 
-    /// How long the daemon has to answer each question. A session takes about a
-    /// tenth of a second to listen, and the daemon gives up on one after five.
+    /// How long the daemon has to answer each question.
     nonisolated struct Limits: Equatable, Sendable {
         var hello = Duration.seconds(2)
-        var start = Duration.seconds(10)
         var sessions = Duration.seconds(2)
     }
 
@@ -45,16 +43,6 @@ final class SessionDaemonConnection: SessionDaemonAsking {
         DaemonHello(try await ask(.hello, within: limits.hello))
     }
 
-    func start(socket: String) async throws(DaemonAskError) -> pid_t {
-        let reply = try await ask(.start(socket: socket), within: limits.start)
-
-        guard reply.status == SessionExitStatus.done, let pid = reply.pid else {
-            throw Self.failure(in: reply)
-        }
-
-        return pid
-    }
-
     func sessions() async throws(DaemonAskError) -> Int {
         let reply = try await ask(.sessions, within: limits.sessions)
 
@@ -66,7 +54,7 @@ final class SessionDaemonConnection: SessionDaemonAsking {
     }
 
     /// What a reply that does not say "done" means.
-    private static func failure(in reply: DaemonReply) -> DaemonAskError {
+    static func failure(in reply: DaemonReply) -> DaemonAskError {
         guard let status = reply.status, status != SessionExitStatus.done else {
             return .unreadable
         }
@@ -77,7 +65,7 @@ final class SessionDaemonConnection: SessionDaemonAsking {
     private static let noPath = DaemonAskError.notReached(reason: "the build of Hangar Agent in the app could not be read, so it has no daemon")
 
     /// Sends one request on a connection of its own, and reads the answer.
-    private func ask(_ request: DaemonRequest, within limit: Duration) async throws(DaemonAskError) -> DaemonReply {
+    func ask(_ request: DaemonRequest, within limit: Duration) async throws(DaemonAskError) -> DaemonReply {
         guard let path else {
             throw Self.noPath
         }

@@ -8,10 +8,10 @@
 /// change every time the state does.
 ///
 /// The file is written as the oldest format that can hold it. A layout that keeps how
-/// the window showed a machine's catalog is version 3 (0.6): a Hangar from before the
-/// catalog leaves it alone, and so does not bring back this Mac's workspaces of the
-/// old view without the catalog's beside them as if they were all. A layout with a
-/// workspace on another machine is version 2: a Hangar from before there were such
+/// the window showed a machine's catalog (0.6) is version 2, with `catalogs` as a key
+/// that a Hangar from before the catalog skips: it reads the file as before, and its
+/// next save leaves the key out, which costs only what the window chose in the
+/// catalog. A layout with a workspace on another machine is version 2: a Hangar from before there were such
 /// workspaces leaves a file of a newer version alone, and so cannot bring one back as
 /// a workspace on this Mac, with its sessions left on the machine and nobody to find
 /// them. Every other layout is version 1, which that Hangar reads as before.
@@ -21,13 +21,10 @@
 /// that tab (`withoutThisMacsSessions`): this Mac's sessions are its catalog's now.
 nonisolated struct SavedLayout: Codable, Equatable, Sendable {
     /// The newest file format this version of the app reads.
-    static let currentVersion = 3
+    static let currentVersion = 2
 
-    /// The format of a layout that keeps a catalog's view, and may have workspaces on
-    /// other machines.
-    static let versionWithCatalogs = 3
-
-    /// The format of a layout with a workspace on another machine.
+    /// The format of a layout with a workspace on another machine, or that keeps how
+    /// a catalog is shown.
     static let versionWithMachines = 2
 
     /// The format of a layout whose workspaces are all on this Mac.
@@ -55,6 +52,7 @@ nonisolated struct SavedLayout: Codable, Equatable, Sendable {
     var createdCount = 0
 
     /// How the window showed each machine's catalog, by the catalog's ids. Left out
-    /// while there is nothing to keep of one.
+    /// while there is nothing to keep of one. Added in 0.6 without a new version:
+    /// an older Hangar skips it.
     var catalogs: [SavedCatalogView]?
 }

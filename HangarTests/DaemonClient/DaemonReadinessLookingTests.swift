@@ -105,7 +105,7 @@ struct DaemonReadinessLookingTests: DaemonReadinessTesting {
         }
 
         daemon.whileGreeting = { [daemon] in
-            greetings.bySession.append(made.readiness.passUnderWay?.isForASession == true)
+            greetings.bySession.append(made.readiness.passUnderWay?.isRetried == true)
 
             if daemon.calls.count == 1 {
                 await waitUntil(timeout: .seconds(60)) { greetings.isLookReleased }

@@ -41,21 +41,36 @@ final class CatalogReconciler {
     /// What lists the holders in a folder: the system's, or a test's.
     let scan: @MainActor (String) -> [HolderProcess]?
 
-    /// Whether a daemon answers on the per-build socket of the copy of this build,
-    /// whose holders are its own while it does.
-    let copyDaemonAnswers: @MainActor (String) -> Bool
+    /// Whether the daemon of another copy is gone now, by a holder of that copy's
+    /// program and the copy's build: whose holders the catalog does not have are
+    /// that daemon's while it is not.
+    let copyDaemonIsGone: @MainActor (HolderProcess, String) -> Bool
+
+    /// How long after a look first found another copy's daemon gone it counts as
+    /// gone, when a look finds it so again: one look is never enough.
+    let copyGoneAfter: Duration
+
+    /// When a look first found each other copy's daemon gone, by build, in
+    /// microseconds since 1970, until a look finds it there again.
+    var copyGoneSince: [String: UInt64] = [:]
+
+    /// The usual time for `copyGoneAfter`.
+    static let usualCopyGoneAfter = Duration.seconds(60)
 
     /// - Parameters:
     ///   - scan: What lists the holders, or `nil` for the system's.
-    ///   - copyDaemonAnswers: Whether another copy's daemon answers, by the build
-    ///     of the copy; `nil` for one that always does, so that no other copy's
-    ///     holder that the catalog does not have is ever ended.
+    ///   - copyDaemonIsGone: Whether another copy's daemon is gone now; `nil` for
+    ///     one that never is, so that no other copy's holder that the catalog does
+    ///     not have is ever ended.
+    ///   - copyGoneAfter: How long another copy's daemon has to be found gone, by
+    ///     two looks, before its holders are the agent's to end.
     init(
         keeper: CatalogKeeper,
         holders: Holders,
         log: SessionLog,
         scan: (@MainActor (String) -> [HolderProcess]?)? = nil,
-        copyDaemonAnswers: (@MainActor (String) -> Bool)? = nil
+        copyDaemonIsGone: (@MainActor (HolderProcess, String) -> Bool)? = nil,
+        copyGoneAfter: Duration = usualCopyGoneAfter
     ) {
         self.keeper = keeper
         self.holders = holders
@@ -63,19 +78,58 @@ final class CatalogReconciler {
         self.scan = scan ?? { folder in
             ProgramProcesses.holders(inside: folder)
         }
-        self.copyDaemonAnswers = copyDaemonAnswers ?? { _ in true }
+        self.copyDaemonIsGone = copyDaemonIsGone ?? { _, _ in false }
+        self.copyGoneAfter = copyGoneAfter
     }
 
-    /// Whether a daemon listens on a copy's per-build socket beside this daemon's:
-    /// connecting to it is enough, and takes no time on this Mac.
-    static func daemonAnswers(ofCopy build: String, besideDaemon daemon: String) -> Bool {
-        guard let descriptor = try? SessionSocket.connect(to: DaemonSocket.path(ofCopy: build, besideDaemon: daemon)) else {
+    /// Whether the daemon of another copy is gone: nothing listens on its socket
+    /// beside this daemon's (`socketIsGone`), and no process runs that copy's
+    /// program as a daemon.
+    static func daemonIsGone(ofCopy build: String, besideDaemon daemon: String, program: String) -> Bool {
+        socketIsGone(at: DaemonSocket.path(ofCopy: build, besideDaemon: daemon)) && !ProgramProcesses.isDaemonRunning(program)
+    }
+
+    /// Whether nothing listens on a socket: nothing is at the path, or a file is
+    /// left that nobody listens on (`SessionSocketError.noSession`). Whatever else
+    /// keeps a connection from being made, a socket that takes none now (EAGAIN), no
+    /// descriptor left, no right to it, says nothing of that, and counts as one that
+    /// listens. A daemon whose queue is full is refused as one that is not there on
+    /// this Mac (ECONNREFUSED): `daemonIsGone` asks the processes too, and a look
+    /// counts nothing as gone alone. Connecting takes no time on this Mac.
+    static func socketIsGone(at path: String) -> Bool {
+        do throws(SessionSocketError) {
+            close(try SessionSocket.connect(to: path))
+
+            return false
+        } catch {
+            if case .noSession = error {
+                return true
+            }
+
             return false
         }
+    }
 
-        close(descriptor)
+    /// Whether another copy's daemon counts as gone at a look, and when it was first
+    /// found gone after it: only when two looks at least `after` apart found it
+    /// gone, and none between them found it there.
+    ///
+    /// | Found gone now | Found gone first | Counts as gone |
+    /// |---|---|---|
+    /// | no | | no, and forgotten |
+    /// | yes | never | no, and remembered from now |
+    /// | yes | less than `after` ago | no |
+    /// | yes | `after` ago or more | yes |
+    nonisolated static func copyCountsAsGone(isGoneNow: Bool, since: UInt64?, now: UInt64, after: Duration) -> (counts: Bool, since: UInt64?) {
+        guard isGoneNow else {
+            return (false, nil)
+        }
 
-        return true
+        guard let since else {
+            return (false, now)
+        }
+
+        return (Duration.microseconds(now > since ? now - since : 0) >= after, since)
     }
 
     /// Looks once, and puts right what differs.

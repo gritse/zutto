@@ -65,11 +65,9 @@ nonisolated extension Workspace {
         withDirectories: Bool = true,
         withClaudeSessions: Bool = true
     ) {
-        // What a tab on another machine cannot have yet, and what it always is
-        // (`WorkspaceHost`).
+        // What a tab on another machine cannot have yet (`WorkspaceHost`).
         let keepsDirectories = saved.machine == nil
         let keepsClaudeSessions = saved.machine == nil
-        let isAlwaysASession = saved.machine != nil
 
         let tabs = saved.tabs.map { tab in
             WorkspaceTab(
@@ -77,7 +75,7 @@ nonisolated extension Workspace {
                 name: tab.name,
                 directory: withDirectories && keepsDirectories ? tab.directory : nil,
                 claudeSession: withClaudeSessions && keepsClaudeSessions ? tab.claude.map(ClaudeSession.init(saved:)) : nil,
-                relay: Self.relay(of: tab, behindRelay: isAlwaysASession, onMachine: saved.machine)
+                relay: Self.relay(of: tab, onMachine: saved.machine)
             )
         }
 
@@ -104,14 +102,15 @@ nonisolated extension Workspace {
     ///   was saved on another one, or on none, is not the tab's: looked for on the
     ///   workspace's machine it would be found gone, and a session of that name
     ///   started beside the one that runs elsewhere.
-    private static func relay(of tab: SavedTab, behindRelay: Bool, onMachine machine: String?) -> TabRelay? {
+    private static func relay(of tab: SavedTab, onMachine machine: String?) -> TabRelay? {
         if let saved = tab.session, saved.machine == machine, let session = SessionID(saved: saved) {
             let seen = saved.seen.flatMap(ProgramActivity.init(savedOutcome:))
 
             return TabRelay(session: session, phase: .rejoining, outcomeSeenBefore: seen)
         }
 
-        return behindRelay ? TabRelay() : nil
+        // A tab on another machine is always a session there (`WorkspaceHost`).
+        return machine != nil ? TabRelay() : nil
     }
 
     /// The session a tab runs in as it is kept, with the machine it is on and what

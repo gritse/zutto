@@ -20,9 +20,8 @@ protocol SessionHolding: AnyObject {
     /// outcome.
     ///
     /// - Parameter shell: The shell the holder starts by itself before it listens,
-    ///   as a session of the catalog's has one from its start, or `nil` for one the
-    ///   first window starts (only tests start one so now).
-    func start(socket: String, shell: HolderShell?) async -> SessionStarter.Outcome
+    ///   as a session of the catalog's has one from its start.
+    func start(socket: String, shell: HolderShell) async -> SessionStarter.Outcome
 
     /// Ends the holder of a session the catalog no longer has, also one that is
     /// still being started, once it listens.

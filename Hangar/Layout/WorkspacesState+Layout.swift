@@ -13,8 +13,8 @@ nonisolated extension WorkspacesState {
     /// while it shows the catalog are in it as they were. A workspace that is out of
     /// sight because its machine is switched off is kept too: its sessions run on.
     ///
-    /// It is version 3 as soon as it keeps how a catalog is shown, version 2 as soon as
-    /// one workspace is on another machine, and version 1 otherwise (`SavedLayout`).
+    /// It is version 2 as soon as one workspace is on another machine or it keeps how
+    /// a catalog is shown, and version 1 otherwise (`SavedLayout`).
     var layout: SavedLayout {
         let own = workspaces.filter { $0.catalog == nil }.map { workspace in
             workspace.saved(
@@ -25,13 +25,8 @@ nonisolated extension WorkspacesState {
 
         let kept = setAside + own
         let catalogs = catalogViews
-        let version = if !catalogs.isEmpty {
-            SavedLayout.versionWithCatalogs
-        } else if kept.contains(where: { $0.machine != nil }) {
-            SavedLayout.versionWithMachines
-        } else {
-            SavedLayout.versionWithoutMachines
-        }
+        let hasMore = !catalogs.isEmpty || kept.contains { $0.machine != nil }
+        let version = hasMore ? SavedLayout.versionWithMachines : SavedLayout.versionWithoutMachines
 
         return SavedLayout(
             version: version,

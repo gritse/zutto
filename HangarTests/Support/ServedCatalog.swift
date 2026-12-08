@@ -11,8 +11,7 @@ import Testing
 
 /// A daemon that serves the catalog inside the test's process, as the agent's does:
 /// its per-build socket, `d`, and the agent's, `a`, in a folder of the test's, with
-/// the catalog in `c` beside them. Its `start` starts nothing and records what it was
-/// asked. A second one on the same folder is the daemon after a restart. Its holders
+/// the catalog in `c` beside them. Its `start` is refused, as the agent's is. A second one on the same folder is the daemon after a restart. Its holders
 /// start nothing either (`FakeHolding`), unless a test hands it real ones, which
 /// need a folder with a short path (`TemporaryFolder.short()`).
 @MainActor
@@ -23,9 +22,6 @@ final class ServedCatalog {
     let place: CatalogPlace
     let catalog: DaemonCatalog
     let holding: any SessionHolding
-
-    /// The sockets it was asked to start a session on, in order.
-    private(set) var started: [String] = []
 
     private let signals: AsyncStream<Int32>.Continuation
     private var exit: Task<Int32, Never>?
@@ -44,14 +40,16 @@ final class ServedCatalog {
     ///     reconciler, or `nil` for holders that start nothing.
     ///   - scan: What lists the holders for the reconciler, or `nil` for the
     ///     system's.
-    ///   - copyDaemonAnswers: Whether another copy's daemon answers, by its build,
-    ///     for the reconciler, or `nil` for one that always does.
+    ///   - copyDaemonIsGone: Whether another copy's daemon is gone now, for the
+    ///     reconciler, or `nil` for one that never is.
+    ///   - copyGoneAfter: How long it has to be found gone, by two looks.
     init(
         in folder: TemporaryFolder? = nil,
         limits: CatalogServingLimits = patient,
         holders: (@MainActor (String) -> Holders)? = nil,
         scan: (@MainActor (String) -> [HolderProcess]?)? = nil,
-        copyDaemonAnswers: (@MainActor (String) -> Bool)? = nil
+        copyDaemonIsGone: (@MainActor (HolderProcess, String) -> Bool)? = nil,
+        copyGoneAfter: Duration = CatalogReconciler.usualCopyGoneAfter
     ) throws {
         let folder = try folder ?? TemporaryFolder()
         let (signals, signalled) = AsyncStream.makeStream(of: Int32.self)
@@ -78,7 +76,7 @@ final class ServedCatalog {
         self.catalog = catalog
 
         if let real {
-            catalog.reconcile(with: real, scan: scan, copyDaemonAnswers: copyDaemonAnswers)
+            catalog.reconcile(with: real, scan: scan, copyDaemonIsGone: copyDaemonIsGone, copyGoneAfter: copyGoneAfter)
         }
 
         exit = Task {
@@ -87,14 +85,7 @@ final class ServedCatalog {
                 signals: signals,
                 hello: DaemonReply.hello(build: nil, pid: 77, executable: "/t/Hangar Agent"),
                 log: .none,
-                work: DaemonWork(
-                    start: { @MainActor socket in
-                        self.started.append(socket)
-
-                        return .started(4321)
-                    },
-                    sessions: { 0 }
-                ),
+                work: DaemonWork(start: SessionDaemon.refusedStart, sessions: { 0 }),
                 catalog: catalog
             )
         }

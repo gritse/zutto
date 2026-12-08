@@ -38,6 +38,11 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
     /// How the section's machine stands with the list of machines.
     var status = MachineStatus.ready
 
+    /// Why "Log In…" cannot be used now, or `nil` when it can: the tab it opens is
+    /// one of this Mac's catalog, which is asked of its agent, and the agent is not
+    /// reached yet (0.6).
+    var logInUnavailable: String?
+
     /// What is wrong with the section's machine, in words for its header, or `nil`
     /// when nothing is.
     var warning: String? {

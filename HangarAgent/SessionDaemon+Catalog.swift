@@ -11,15 +11,11 @@ import HangarRelay
 // Hangar on another Mac reaches whoever keeps the catalog (`StableLink`).
 
 extension SessionDaemon {
-    /// The status the per-build socket's `start` is answered with: a session is
-    /// started for the catalog only, asked on the agent's socket (`create`). The word
-    /// keeps its meaning, a session that could not be started (`SessionExitStatus.noSession`),
-    /// so that whoever asks it takes the answer as an older daemon's whose catalog
-    /// could not be served.
-    nonisolated static let startRefusedStatus = SessionExitStatus.noSession
-
-    /// What the log of whoever asked `start` says.
-    nonisolated static let startRefused = "this agent starts sessions for its catalog only: ask its socket"
+    /// What the per-build socket's `start` comes to, always, also while the catalog
+    /// is handed over: a refusal (`DaemonReply.startRefusedStatus`).
+    nonisolated static let refusedStart: @Sendable (String) async -> SessionStarter.Outcome = { _ in
+        .failed(DaemonReply.startRefusedStatus, DaemonReply.startRefusedMessage)
+    }
 
     /// What came of starting to keep the catalog.
     enum CatalogStart {
@@ -54,9 +50,10 @@ extension SessionDaemon {
         switch await openTakingOver(place, socket: socket, hello: hello, holding: holders, order: order, log: log) {
         case .served(let served):
             // Another copy's holder that the catalog does not have is an orphan
-            // once no daemon answers on that copy's socket beside this one's.
-            served.reconcile(with: holders, copyDaemonAnswers: { build in
-                CatalogReconciler.daemonAnswers(ofCopy: build, besideDaemon: path)
+            // once that copy's daemon is gone: nothing on its socket beside this
+            // one's, and no process of its program as a daemon.
+            served.reconcile(with: holders, copyDaemonIsGone: { holder, build in
+                CatalogReconciler.daemonIsGone(ofCopy: build, besideDaemon: path, program: holder.executable)
             })
 
             if let link {

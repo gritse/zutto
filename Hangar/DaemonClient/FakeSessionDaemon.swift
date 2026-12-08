@@ -10,7 +10,6 @@ import HangarRelay
 final class FakeSessionDaemon: SessionDaemonAsking {
     enum Call: Hashable {
         case hello
-        case start(socket: String)
         case sessions
     }
 
@@ -20,21 +19,12 @@ final class FakeSessionDaemon: SessionDaemonAsking {
     /// question after it. Empty means that no daemon is reached.
     var hellos: [Result<DaemonHello, DaemonAskError>] = []
 
-    /// What `start` comes to. Without one, a session of process 1000 and up.
-    var startResults: [Result<pid_t, DaemonAskError>] = []
-
     /// What `sessions` answers. Without one, no daemon is reached.
     var sessionsResult: Result<Int, DaemonAskError>?
-
-    /// Called while a `start` is asked, with its socket, before it answers: a test
-    /// holds a start back here, or counts how many are asked at once.
-    var whileStarting: ((String) async -> Void)?
 
     /// Called while a `hello` is asked, before it answers: a test holds a question
     /// back here, or notes who asked it.
     var whileGreeting: (() async -> Void)?
-
-    private var nextPid: pid_t = 1000
 
     func hello() async throws(DaemonAskError) -> DaemonHello {
         calls.append(.hello)
@@ -50,20 +40,6 @@ final class FakeSessionDaemon: SessionDaemonAsking {
         }
 
         return try next.get()
-    }
-
-    func start(socket: String) async throws(DaemonAskError) -> pid_t {
-        calls.append(.start(socket: socket))
-
-        await whileStarting?(socket)
-
-        guard !startResults.isEmpty else {
-            nextPid += 1
-
-            return nextPid
-        }
-
-        return try startResults.removeFirst().get()
     }
 
     func sessions() async throws(DaemonAskError) -> Int {

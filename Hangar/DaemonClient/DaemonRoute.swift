@@ -84,7 +84,7 @@ nonisolated enum DaemonRoute {
             return .doWithout(.failed(reason: DaemonReadiness.staysUnloaded))
         }
 
-        guard situation.isForASession || !situation.tried.contains(.install) else {
+        guard situation.isRetried || !situation.tried.contains(.install) else {
             return .leaveItForNow
         }
 
@@ -105,7 +105,7 @@ nonisolated enum DaemonRoute {
             return .wait
         }
 
-        guard situation.isForASession else {
+        guard situation.isRetried else {
             return .leaveItForNow
         }
 

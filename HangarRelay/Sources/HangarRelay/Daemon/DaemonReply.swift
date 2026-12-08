@@ -56,6 +56,17 @@ public nonisolated struct DaemonReply: Codable, Equatable, Sendable {
         DaemonReply(pid: outcome.pid, status: outcome.status, message: outcome.message.isEmpty ? nil : outcome.message)
     }
 
+    /// The status the per-build socket's `start` is answered with by an agent from
+    /// 0.6's last step on, whether it keeps the catalog, cannot, or is handing it
+    /// over: its sessions are the catalog's, started when a Hangar asks for one on the
+    /// agent's socket, and no app of that version asks `start`. The word keeps its
+    /// meaning, a session that could not be started (`SessionExitStatus.noSession`),
+    /// which an older daemon whose catalog could not be served answered too.
+    public static let startRefusedStatus = SessionExitStatus.noSession
+
+    /// What that refusal says, for the log of whoever asked.
+    public static let startRefusedMessage = "this agent starts sessions for its catalog only: ask its socket"
+
     /// The answer to `sessions`.
     public static func holding(_ sessions: Int) -> DaemonReply {
         DaemonReply(sessions: sessions, status: SessionExitStatus.done)

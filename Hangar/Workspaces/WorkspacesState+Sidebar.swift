@@ -35,7 +35,7 @@ nonisolated extension WorkspacesState {
         var sections = [SidebarSection(id: .thisMac, workspaces: shown.filter { $0.machine == nil })]
 
         for machine in machinesOffered {
-            sections.append(SidebarSection(id: .machine(machine.id), workspaces: shown.filter { $0.machine == machine.id }))
+            sections.append(SidebarSection(id: .machine(machine.id), workspaces: shown.filter { $0.machine == machine.id }, logInUnavailable: logInUnavailable))
         }
 
         for workspace in shown {
@@ -47,6 +47,17 @@ nonisolated extension WorkspacesState {
         }
 
         return sections
+    }
+
+    /// Why "Log In…" cannot be used now, or `nil` when it can: in a window that
+    /// mirrors this Mac's catalog, the tab to log in from is the catalog's, and a
+    /// catalog is asked nothing before its agent answers.
+    var logInUnavailable: String? {
+        guard let known = catalog.machines[.thisMac], known.phase != .ready else {
+            return nil
+        }
+
+        return String(localized: "Hangar Agent on this Mac is not reached yet: see the note on This Mac.")
     }
 
     /// What is wrong with `remotes.json`, for the sidebar to tell, or `nil` when

@@ -81,14 +81,13 @@ nonisolated extension WorkspacesState {
                 continue
             }
 
-            guard relay.phase == .unattached || relay.phase == .rejoining else {
-                continue
-            }
-
             let attached = workspaces[workspace].tabs[tab]
 
-            workspaces[workspace].tabs[tab].relay?.phase = .rejoining
-            effects.append(.tabs(.rejoinSession(attached.id, session, on: place)))
+            // One that was attached meanwhile, as the tab in front, stays as it is.
+            if relay.phase == .unattached || relay.phase == .rejoining {
+                workspaces[workspace].tabs[tab].relay?.phase = .rejoining
+                effects.append(.tabs(.rejoinSession(attached.id, session, on: place)))
+            }
 
             if let machine = catalogMachine(of: workspaces[workspace]), let logIn = catalog.machines[machine]?.logIns.removeValue(forKey: session.name) {
                 effects.append(.remotes(.logIn(logIn, inTab: attached.id)))

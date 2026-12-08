@@ -16,8 +16,8 @@ extension DaemonReadiness {
     /// - Parameter hasWaited: Whether the daemon was given its time to answer a
     ///   moment ago, by a look this followed at once.
     /// - Returns: Whether the daemon was given its time to answer.
-    func decide(isForASession: Bool, hasWaited: Bool) async -> Bool {
-        var situation = DaemonRoute.Situation(knowsTheAgent: place != nil, hasWaited: hasWaited, isForASession: isForASession)
+    func decide(isRetried: Bool, hasWaited: Bool) async -> Bool {
+        var situation = DaemonRoute.Situation(knowsTheAgent: place != nil, hasWaited: hasWaited, isRetried: isRetried)
         var waitsForTheDaemon = false
 
         while true {
