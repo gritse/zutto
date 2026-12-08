@@ -19,7 +19,7 @@ import Testing
 struct HolderReconcilingTests {
     /// Holders with no grace, which a look at once takes for settled.
     static func holders(_ folder: String) -> Holders {
-        Holders(program: .agentInThisApp, folder: folder, grace: .zero, log: .none)
+        Holders(program: .agentInThisApp, folder: folder, grace: .zero, shellProgram: "/bin/cat", log: .none)
     }
 
     /// A catalog that has its file already, as one does after its first start.

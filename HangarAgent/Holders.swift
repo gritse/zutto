@@ -45,30 +45,38 @@ final class Holders: SessionHolding {
 
     let log: SessionLog
 
-    private let spawn: @Sendable (String) async -> SessionStarter.Outcome
+    private let spawn: @Sendable (String, HolderShell?) async -> SessionStarter.Outcome
 
-    /// - Parameter spawn: What starts a holder on a socket, or `nil` for the
-    ///   program, disclaimed (`SessionStarter`); a test hands in its own.
+    /// What the holders start in place of the account's shell, for tests.
+    private let shellProgram: String?
+
+    /// - Parameters:
+    ///   - shellProgram: What the holders start in place of the account's shell, for
+    ///     tests; `nil` for the account's.
+    ///   - spawn: What starts a holder on a socket, or `nil` for the program,
+    ///     disclaimed (`SessionStarter`); a test hands in its own.
     init(
         program: SessionProgram,
         folder: String,
         grace: Duration = usualGrace,
         endTime: Duration = HolderProcess.endTime,
+        shellProgram: String? = nil,
         log: SessionLog,
-        spawn: (@Sendable (String) async -> SessionStarter.Outcome)? = nil
+        spawn: (@Sendable (String, HolderShell?) async -> SessionStarter.Outcome)? = nil
     ) {
         self.program = program
         self.folder = folder
         self.grace = grace
         self.endTime = endTime
         self.log = log
-        self.spawn = spawn ?? { socket in
-            await SessionStarter.start(socket: socket, program: program, disclaimed: true)
+        self.shellProgram = shellProgram
+        self.spawn = spawn ?? { socket, shell in
+            await SessionStarter.start(socket: socket, program: program, disclaimed: true, shell: shell)
         }
         executable = ProgramProcesses.resolved(program.executable)
     }
 
-    func start(socket: String) async -> SessionStarter.Outcome {
+    func start(socket: String, shell: HolderShell?) async -> SessionStarter.Outcome {
         switch records[socket]?.phase {
         case .starting(let task, _):
             return await task.value
@@ -80,8 +88,14 @@ final class Holders: SessionHolding {
             break
         }
 
-        let task = Task { [spawn] in
-            await spawn(socket)
+        var shell = shell
+
+        if shell?.program == nil {
+            shell?.program = shellProgram
+        }
+
+        let task = Task { [spawn, shell] in
+            await spawn(socket, shell)
         }
 
         records[socket, default: HolderRecord()].phase = .starting(task, endWhenStarted: false)

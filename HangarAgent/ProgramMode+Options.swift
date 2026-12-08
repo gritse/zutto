@@ -10,6 +10,15 @@ import HangarRelay
 nonisolated extension ProgramMode {
     /// What `daemon` with these words after it means.
     static func daemon(options: [String]) -> ProgramMode {
+        // A test's holders' program comes last, after a socket.
+        if options.count >= 4, options[options.count - 2] == DaemonProgram.holderShellOption, options.last?.hasPrefix("/") == true {
+            guard case .daemon(let socket?, let catalog, let agent, nil) = daemon(options: Array(options.dropLast(2))) else {
+                return .usage
+            }
+
+            return .daemon(socket: socket, catalog: catalog, agent: agent, holderShell: options.last)
+        }
+
         if options.isEmpty {
             return .daemon(socket: nil)
         }

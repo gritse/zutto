@@ -51,7 +51,7 @@ struct SessionProcessTests {
         return times
     }
 
-    private func serve(times: SessionTimes = SessionProcessTests.patient) throws -> Served {
+    private func serve(times: SessionTimes = SessionProcessTests.patient, shell start: ShellStart? = nil) throws -> Served {
         let folder = try TemporaryFolder()
         let path = folder.url.path + "/s"
         let inbox = RelayInbox()
@@ -68,7 +68,8 @@ struct SessionProcessTests {
                 session: session,
                 signals: signals,
                 times: times,
-                log: log.log
+                log: log.log,
+                shell: start
             )
 
             // A process would exit here. In a test the session is let go of.
@@ -284,6 +285,31 @@ struct SessionProcessTests {
 
         #expect(await served.serving.value == EXIT_SUCCESS)
         #expect(!FileManager.default.fileExists(atPath: served.path))
+        #expect(served.log.contains("The shell ended, and no window is connected: the session ends"))
+    }
+
+    // MARK: A holder of the catalog's
+
+    /// A session handed its shell at its start has it before any window comes, so
+    /// the time for a first window does not end it; its shell's end does, as with
+    /// no window connected.
+    @Test func sessionThatStartedItsOwnShellOutlivesTheTimeForAFirstWindowUntilTheShellEnds() async throws {
+        var times = Self.patient
+
+        times.firstWindow = .milliseconds(100)
+
+        let served = try serve(times: times, shell: ShellStart(executable: "/bin/cat", environment: [], name: "cat", directory: "/"))
+
+        await waitUntil { served.log.contains("The shell is started by the session itself") }
+
+        try await Task.sleep(for: .milliseconds(500))
+
+        #expect(!served.isOver.isRaised)
+        #expect(served.shell.calls.contains(.start(executable: "/bin/cat", environment: [], name: "cat", directory: "/")))
+
+        endTheShell(of: served)
+
+        #expect(await served.serving.value == EXIT_SUCCESS)
         #expect(served.log.contains("The shell ended, and no window is connected: the session ends"))
     }
 

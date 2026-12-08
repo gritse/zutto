@@ -39,7 +39,7 @@ struct WorkspacesCatalogTests {
         var state = Self.connected()
 
         expect(.catalog(.told(.thisMac, .snapshot(CatalogSamples.catalog(revision: 3)))), on: &state, effects: [
-            .tabs(.attachSession(tabID(1, 1), Self.session, directory: "/Users/me/work", on: .thisMac)),
+            .tabs(.rejoinSession(tabID(1, 1), Self.session, on: .thisMac)),
             // The selection and the count of workspaces are the layout's.
             .layout(.scheduleSave),
         ]) {

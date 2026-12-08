@@ -41,6 +41,10 @@ public nonisolated enum DaemonProgram {
     /// number than its bundle's: for tests of the catalog's hand-over.
     public static let agentOption = "--agent"
 
+    /// After `daemon --socket <path>`, for tests: the program the holders of its
+    /// catalog start in place of the account's shell (`HolderShell.program`).
+    public static let holderShellOption = "--holder-shell"
+
     /// What the program calls itself in what it prints as a session's program.
     public static let sessionName = "Hangar Agent session"
 

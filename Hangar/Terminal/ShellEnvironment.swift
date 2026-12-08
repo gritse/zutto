@@ -11,12 +11,6 @@ import HangarRelay
 /// This is the one place that builds it, so that everything that starts a shell for
 /// Hangar gives it the same environment.
 nonisolated enum ShellEnvironment {
-    /// The name programs find in `TERM_PROGRAM`.
-    static let programName = "Hangar"
-
-    /// The terminal type programs find in `TERM`, the one SwiftTerm answers to.
-    static let terminalType = "xterm-256color"
-
     /// The language a shell gets when the app's environment names none, as SwiftTerm
     /// set it: without one, programs such as vi write text that is not UTF-8.
     static let fallbackLanguage = "en_US.UTF-8"
@@ -64,12 +58,7 @@ nonisolated enum ShellEnvironment {
     }
 
     private static func terminalVariables(version: String) -> [String: String] {
-        [
-            "TERM": terminalType,
-            "COLORTERM": "truecolor",
-            "TERM_PROGRAM": programName,
-            "TERM_PROGRAM_VERSION": version,
-        ]
+        TerminalVariables.entries(version: version)
     }
 
     /// What a program the app starts for a session is started with, its own program

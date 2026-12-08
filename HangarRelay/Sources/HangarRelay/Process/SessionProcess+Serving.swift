@@ -28,13 +28,19 @@ extension SessionProcess {
     ///   - signals: SIGTERM, which ends the session, and SIGUSR1, at which it looks
     ///     whether its socket's file is still there, as they arrive.
     ///   - times: How long the session waits for what decides its life.
+    ///   - shell: The shell the session starts by itself, before `ready`, as a holder
+    ///     of the catalog's does; `nil` for one a window starts. A window's `start`
+    ///     is ignored then, as a second one always is.
+    ///   - ready: Says that the session listens, once its shell was started.
     /// - Returns: The status to exit with.
     static func serve(
         listener: SessionListener,
         session: RelaySession,
         signals: AsyncStream<Int32>,
         times: SessionTimes = .usual,
-        log: SessionLog
+        log: SessionLog,
+        shell: ShellStart? = nil,
+        ready: () -> Void = {}
     ) async -> Int32 {
         let (happenings, happened) = AsyncStream.makeStream(of: SessionHappening.self)
 
@@ -59,6 +65,12 @@ extension SessionProcess {
         Task {
             await server.run()
         }
+
+        if let shell {
+            await server.startShellOfItsOwn(shell)
+        }
+
+        ready()
 
         let watching = [
             Task {

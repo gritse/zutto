@@ -761,7 +761,7 @@ private nonisolated func attachAgain(tab id: WorkspaceTab.ID, in workspace: inou
         return []
     }
 
-    let attach = TabsEffect.attachSession(id, session, directory: workspace.tabs[index].directory, on: place)
+    let attach = TabsEffect.rejoinSession(id, session, on: place)
 
     switch relay.phase {
     case .rejoining:

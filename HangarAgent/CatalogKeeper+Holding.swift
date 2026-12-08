@@ -29,7 +29,8 @@ extension CatalogKeeper {
             return reply
         }
 
-        let outcome = await holding.start(socket: session.socket)
+        // A session of the catalog has its shell from the start, in its directory.
+        let outcome = await holding.start(socket: session.socket, shell: HolderShell(directory: session.directory))
 
         guard outcome.pid == nil, catalog.session(session.id)?.state != .running else {
             return reply
@@ -75,6 +76,7 @@ extension CatalogKeeper {
             return .failed(CatalogReply.cannotWriteStatus, "the catalog's file could not be written")
         }
 
-        return await holding.start(socket: socket)
+        // Its window starts its shell, as before the catalog.
+        return await holding.start(socket: socket, shell: nil)
     }
 }

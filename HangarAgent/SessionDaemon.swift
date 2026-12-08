@@ -70,6 +70,8 @@ enum SessionDaemon {
     ///     cannot be read.
     ///   - link: The stable link (`StableLink`) it points at its program once it
     ///     keeps the catalog, or `nil` for none: a daemon on a socket of its own.
+    ///   - holderShell: What its holders start in place of the account's shell, for
+    ///     tests; `nil` for the account's.
     /// - Returns: The status to exit with.
     static func run(
         socket path: String,
@@ -78,6 +80,7 @@ enum SessionDaemon {
         catalog place: CatalogPlace?,
         order: AgentOrder?,
         link: String? = nil,
+        holderShell: String? = nil,
         log: SessionLog
     ) async -> Int32 {
         // It holds no folder, as a session holds none.
@@ -101,7 +104,7 @@ enum SessionDaemon {
         var refusesStarts = false
 
         if let place {
-            switch await startCatalog(place, besideDaemon: path, program: program, build: build, order: order, link: link, log: log) {
+            switch await startCatalog(place, besideDaemon: path, program: program, build: build, order: order, link: link, holderShell: holderShell, log: log) {
             case .served(let served):
                 catalog = served
 

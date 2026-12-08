@@ -34,7 +34,7 @@ nonisolated enum SessionCommand: Equatable, Sendable {
     /// - Parameter readyDescriptor: A descriptor `start` handed down, on which the
     ///   session says that it listens, or why it cannot. Without one it serves in
     ///   the foreground, as started by hand to look at it.
-    case serve(socket: String, readyDescriptor: Int32?)
+    case serve(socket: String, readyDescriptor: Int32?, shell: HolderShell? = nil)
 
     /// Pass bytes between the standard input and output and a session's socket: what
     /// carries the protocol to a session on another host, through `ssh` (0.5).
@@ -106,12 +106,19 @@ nonisolated enum SessionCommand: Equatable, Sendable {
         case ("serve", 0):
             self = .serve(socket: socket, readyDescriptor: nil)
 
-        case ("serve", 2):
+        case ("serve", 2...):
             guard options[0] == Self.readyOption, let descriptor = Int32(options[1]), descriptor >= 0 else {
                 return nil
             }
 
-            self = .serve(socket: socket, readyDescriptor: descriptor)
+            // A holder of the catalog's starts its shell by itself.
+            let rest = Array(options.dropFirst(2))
+
+            guard rest.isEmpty || HolderShell(words: rest) != nil else {
+                return nil
+            }
+
+            self = .serve(socket: socket, readyDescriptor: descriptor, shell: HolderShell(words: rest))
 
         default:
             return nil
@@ -135,7 +142,7 @@ nonisolated enum SessionCommand: Equatable, Sendable {
     /// The socket the command is about.
     var socket: String {
         switch self {
-        case .start(let socket), .serve(let socket, _), .connect(let socket), .end(let socket):
+        case .start(let socket), .serve(let socket, _, _), .connect(let socket), .end(let socket):
             socket
         }
     }

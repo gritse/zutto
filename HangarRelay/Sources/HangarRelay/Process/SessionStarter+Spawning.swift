@@ -77,10 +77,10 @@ extension SessionStarter {
     ///
     /// - Parameter disclaimed: Whether it is started as the process that answers for
     ///   itself to macOS's privacy.
-    static func spawn(_ program: SessionProgram, serving socket: String, saying ready: Int32, disclaimed: Bool) -> Spawned {
+    static func spawn(_ program: SessionProgram, serving socket: String, saying ready: Int32, disclaimed: Bool, shell: HolderShell?) -> Spawned {
         Platform.spawnSession(
             program.executable,
-            arguments: program.serveCommandLine(socket: socket, ready: ready),
+            arguments: program.serveCommandLine(socket: socket, ready: ready, shell: shell),
             keeping: ready,
             signalsAtDefault: signalsAtDefault,
             disclaimed: disclaimed

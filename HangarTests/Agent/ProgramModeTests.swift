@@ -53,6 +53,17 @@ struct ProgramModeTests {
         #expect(ProgramMode(arguments: [Self.program, "daemon", "--socket", "/t/d", "--catalog", "/t/c", "--number", "3"]) == .usage)
     }
 
+    /// A test's daemon has its holders start a program of the test's in place of the
+    /// account's shell.
+    @Test func daemonOfATestCanNameItsHoldersShell() {
+        let words = [Self.program, "daemon", "--socket", "/t/d", "--catalog", "/t/c"]
+
+        #expect(ProgramMode(arguments: words + ["--holder-shell", "/bin/cat"]) == .daemon(socket: "/t/d", catalog: "/t/c", holderShell: "/bin/cat"))
+        #expect(ProgramMode(arguments: words + ["--agent", "2", "--holder-shell", "/bin/cat"]) == .daemon(socket: "/t/d", catalog: "/t/c", agent: 2, holderShell: "/bin/cat"))
+        #expect(ProgramMode(arguments: words + ["--holder-shell", "cat"]) == .usage)
+        #expect(ProgramMode(arguments: [Self.program, "daemon", "--holder-shell", "/bin/cat"]) == .usage)
+    }
+
     /// Through the stable link, `connect` alone reaches this copy's agent, and a test
     /// names the socket and catalog of an agent of its own.
     @Test func connectWordReachesTheAgentsSocket() {

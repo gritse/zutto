@@ -34,13 +34,14 @@ extension SessionDaemon {
         build: ProgramBuild?,
         order: AgentOrder?,
         link: String?,
+        holderShell: String?,
         log: SessionLog
     ) async -> CatalogStart {
         // `open` names the catalog in it.
         let hello = CatalogReply.hello(build: build, pid: getpid(), executable: program.executable, order: order, catalog: "")
 
         let socket = AgentSocket.path(besideDaemon: path)
-        let holders = Holders(program: program, folder: SessionSocket.folder(of: socket), log: log)
+        let holders = Holders(program: program, folder: SessionSocket.folder(of: socket), shellProgram: holderShell, log: log)
 
         switch await openTakingOver(place, socket: socket, hello: hello, holding: holders, order: order, log: log) {
         case .served(let served):

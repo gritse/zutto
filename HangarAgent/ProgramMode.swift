@@ -42,7 +42,7 @@ nonisolated enum ProgramMode: Equatable, Sendable {
     ///     own, or `nil` for none then. The daemon of a copy keeps its build's.
     ///   - agent: The build number it says it is, in place of its bundle's, or
     ///     `nil` for its bundle's.
-    case daemon(socket: String?, catalog: String? = nil, agent: Int? = nil)
+    case daemon(socket: String?, catalog: String? = nil, agent: Int? = nil, holderShell: String? = nil)
 
     /// The agent's socket on the standard input and output.
     ///

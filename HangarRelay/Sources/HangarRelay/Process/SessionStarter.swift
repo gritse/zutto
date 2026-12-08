@@ -93,7 +93,15 @@ public nonisolated enum SessionStarter {
     ///     answers for itself to the system's privacy, as Hangar Agent's daemon
     ///     starts its holders: what runs in it then keeps what the person granted
     ///     the agent after the daemon is gone (`Platform+DarwinResponsibility.swift`).
-    public static func start(socket: String, program: SessionProgram, timeout: Duration = usualTimeout, disclaimed: Bool = false) async -> Outcome {
+    ///   - shell: The shell the session starts by itself before it says that it
+    ///     listens, as a holder of the catalog's does; `nil` for one a window starts.
+    public static func start(
+        socket: String,
+        program: SessionProgram,
+        timeout: Duration = usualTimeout,
+        disclaimed: Bool = false,
+        shell: HolderShell? = nil
+    ) async -> Outcome {
         // Inherited by the session as it is, also through its start.
         signal(SIGHUP, SIG_IGN)
 
@@ -101,7 +109,7 @@ public nonisolated enum SessionStarter {
             return .failed(SessionExitStatus.systemFailure, "no pipe could be made: \(String(cString: strerror(errno)))")
         }
 
-        let spawned = spawn(program, serving: socket, saying: writing, disclaimed: disclaimed)
+        let spawned = spawn(program, serving: socket, saying: writing, disclaimed: disclaimed, shell: shell)
 
         // The session alone holds the end it writes to: when it is gone, the pipe ends.
         close(writing)

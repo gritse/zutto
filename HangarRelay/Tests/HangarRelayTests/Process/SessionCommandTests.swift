@@ -15,6 +15,11 @@ struct SessionCommandTests {
         (["hangar-session", "start", "/t/s"], SessionCommand.start(socket: "/t/s")),
         (["hangar-session", "serve", "/t/s"], .serve(socket: "/t/s", readyDescriptor: nil)),
         (["hangar-session", "serve", "/t/s", "--ready-fd", "5"], .serve(socket: "/t/s", readyDescriptor: 5)),
+        (["hangar-session", "serve", "/t/s", "--ready-fd", "5", "--shell"], .serve(socket: "/t/s", readyDescriptor: 5, shell: HolderShell())),
+        (
+            ["hangar-session", "serve", "/t/s", "--ready-fd", "5", "--shell", "--shell-in", "/Users/me/a b", "--shell-program", "/bin/cat"],
+            .serve(socket: "/t/s", readyDescriptor: 5, shell: HolderShell(directory: "/Users/me/a b", program: "/bin/cat"))
+        ),
         (["hangar-session", "connect", "/t/s"], .connect(socket: "/t/s")),
         (["hangar-session", "end", "/t/s"], .end(socket: "/t/s")),
         (["/Applications/Hangar.app/Contents/MacOS/hangar-session", "start", "/t/a b"], .start(socket: "/t/a b")),

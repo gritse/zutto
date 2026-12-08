@@ -19,8 +19,10 @@ extension SessionProcess {
     ///   - path: The socket's absolute path.
     ///   - readyDescriptor: Where the session says that it listens, or why it cannot,
     ///     to whoever started it. Without one it says so in its log alone.
+    ///   - shell: The shell a holder of the catalog's starts by itself before it says
+    ///     that it listens (`HolderShell`), or `nil` for one a window starts.
     /// - Returns: The status to exit with.
-    static func serve(socket path: String, readyDescriptor: Int32?, log: SessionLog) async -> Int32 {
+    static func serve(socket path: String, readyDescriptor: Int32?, shell: HolderShell? = nil, log: SessionLog) async -> Int32 {
         // The descriptor was handed down for the one line, and is not the shell's.
         if let readyDescriptor {
             DescriptorFlags.setCloseOnExec(readyDescriptor)
@@ -65,10 +67,19 @@ extension SessionProcess {
             return SessionExitStatus.noSession
         }
 
-        say(.ready, on: readyDescriptor)
-        log.notice("The session listens on \(path)")
+        // Chosen before anything is said: the directory is looked for a moment at most.
+        let start = await shell?.start(on: .thisOne, version: Self.version)
 
-        return await serve(listener: listener, session: RelaySession(), signals: signals, log: log)
+        return await serve(listener: listener, session: RelaySession(), signals: signals, log: log, shell: start) {
+            say(.ready, on: readyDescriptor)
+            log.notice("The session listens on \(path)")
+        }
+    }
+
+    /// The version of the program a session is, for the terminal's variables of the
+    /// shell it starts by itself: the agent's on a Mac, none where there is no bundle.
+    private static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
     /// Says to whoever started the session that it listens, or why it cannot, and

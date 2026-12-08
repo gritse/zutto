@@ -18,7 +18,7 @@ struct CatalogRetiringHoldersTests {
     @Test func holderThatIgnoresTheTermSignalIsKilledBeforeTheHandOver() async throws {
         let limits = CatalogServingLimits(helloTime: .seconds(60), handover: .milliseconds(300))
         let served = try ServedCatalog(limits: limits, holders: { folder in
-            Holders(program: .agentInThisApp, folder: folder, endTime: .seconds(600), log: .none)
+            Holders(program: .agentInThisApp, folder: folder, endTime: .seconds(600), shellProgram: "/bin/cat", log: .none)
         })
         let holders = try #require(served.holders)
         let stubborn = Process()

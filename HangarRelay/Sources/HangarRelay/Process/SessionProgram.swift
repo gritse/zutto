@@ -50,9 +50,11 @@ public nonisolated struct SessionProgram: Equatable, Sendable {
     /// The command line that starts this program as the session on a socket, with
     /// the program's path first.
     ///
-    /// - Parameter ready: The descriptor the session says on that it listens.
-    func serveCommandLine(socket: String, ready: Int32) -> [String] {
-        [executable] + sessionWords + [socket, SessionCommand.readyOption, String(ready)]
+    /// - Parameters:
+    ///   - ready: The descriptor the session says on that it listens.
+    ///   - shell: The shell a holder of the catalog's starts by itself, if any.
+    func serveCommandLine(socket: String, ready: Int32, shell: HolderShell? = nil) -> [String] {
+        [executable] + sessionWords + [socket, SessionCommand.readyOption, String(ready)] + (shell?.words ?? [])
     }
 
     /// What stands between the program and the socket on a session's command line:

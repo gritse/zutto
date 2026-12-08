@@ -27,14 +27,6 @@ protocol TerminalSessionManaging: AnyObject {
     /// - Parameter place: Where the session is.
     func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config, on place: SessionPlace)
 
-    /// Connects the tab to its session in a catalog, as `rejoin` does, and starts the
-    /// shell, in `directory`, which the session takes only when it has none: a holder
-    /// the agent started runs no shell until a window starts one, and one that runs a
-    /// shell ignores a second start.
-    ///
-    /// - Parameter place: Where the session is.
-    func attach(_ tab: WorkspaceTab.ID, session: SessionID, config: Config, directory: String?, on place: SessionPlace)
-
     /// Ends the tab's shell and releases its terminal.
     func end(_ tab: WorkspaceTab.ID)
 

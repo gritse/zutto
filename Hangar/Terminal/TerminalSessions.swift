@@ -94,18 +94,6 @@ final class TerminalSessions: TerminalSessionManaging {
         session.reattach()
     }
 
-    func attach(_ tab: WorkspaceTab.ID, session id: SessionID, config: Config, directory: String?, on place: SessionPlace) {
-        guard sessions[tab] == nil else {
-            return
-        }
-
-        let session = TerminalSession(tab: tab, config: config, rejoining: rejoin(id, for: tab, on: place))
-
-        keep(session, for: tab)
-        session.reattach()
-        session.start(in: directory)
-    }
-
     /// Keeps a tab's session, and hands on what it reports.
     private func keep(_ session: TerminalSession, for tab: WorkspaceTab.ID) {
         session.onEvent = { [weak self] tab, event in

@@ -13,7 +13,8 @@ import Testing
 /// its real holders, in a folder of the test's own: a holder is started once its
 /// session is in the catalog, is its own to the system's privacy, ends with its
 /// session, and a holder that ends ends its session, also when a daemon before
-/// this one started it. The holders run no shell: no window comes.
+/// this one started it. Each holder starts its shell by itself, `cat` here, and no
+/// window comes.
 @Suite(.serialized)
 @MainActor
 struct HolderTests {
@@ -52,6 +53,31 @@ struct HolderTests {
 
     static func told(_ peer: CatalogPeer, _ word: String, _ session: String) -> Bool {
         peer.events.contains { $0.event == word && $0.session?.id == session }
+    }
+
+    /// A session of the catalog has its shell from its start, without a window: the
+    /// holder runs it in the session's directory, and its end ends the session.
+    @Test func holderStartsItsShellAndItsEndEndsTheSession() async throws {
+        let folder = try TemporaryFolder.short()
+        let catalog = try TemporaryFolder()
+
+        try await SessionSandbox.run { sandbox in
+            let daemon = try await sandbox.startDaemon(catalog: catalog.url.path, socket: folder.url.path + "/d", holderShell: "/bin/pwd")
+            let peer = try await Self.subscriber(of: daemon)
+            let id = UUID().uuidString
+
+            sandbox.sockets.append(folder.url.path + "/" + id)
+            _ = await peer.ask(.create(id: 2, CatalogWorkspace(id: Self.workspace, number: 1)))
+
+            // `pwd` prints and ends at once: the holder, with no window, ends with it,
+            // as soon as it listens, or a moment after.
+            _ = await peer.ask(.create(id: 3, session: id, in: Self.workspace))
+
+            await waitUntil(timeout: .seconds(30)) { Self.told(peer, CatalogEvent.sessionEndedWord, id) }
+
+            #expect(Self.told(peer, CatalogEvent.sessionAddedWord, id))
+            #expect(Self.told(peer, CatalogEvent.sessionEndedWord, id))
+        }
     }
 
     /// A holder is its own to the system's privacy, and goes with its session: no

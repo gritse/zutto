@@ -63,12 +63,15 @@ extension SessionSandbox {
     ///     its bundle's.
     ///   - listens: Whether it is waited for until it listens: one that leaves the
     ///     catalog to a newer agent never does.
+    ///   - holderShell: What the holders of a daemon with a catalog start as their
+    ///     shell: `cat`, which stays, unless a test says otherwise.
     func startDaemon(
         program: String? = nil,
         catalog: String? = nil,
         socket: String? = nil,
         agent: Int? = nil,
-        listens: Bool = true
+        listens: Bool = true,
+        holderShell: String = "/bin/cat"
     ) async throws -> StartedDaemon {
         let socket = socket ?? newSocket()
         let process = Process()
@@ -77,6 +80,8 @@ extension SessionSandbox {
         process.arguments = [DaemonProgram.daemonWord, DaemonProgram.socketOption, socket]
             + (catalog.map { [DaemonProgram.catalogOption, $0] } ?? [])
             + (agent.map { [DaemonProgram.agentOption, String($0)] } ?? [])
+            // Its holders run `cat`, as a test's shells do, not the account's shell.
+            + (catalog == nil ? [] : [DaemonProgram.holderShellOption, holderShell])
         process.environment = ToolRun.usualEnvironment
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice

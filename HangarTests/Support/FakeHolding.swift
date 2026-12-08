@@ -33,7 +33,7 @@ final class FakeHolding: SessionHolding {
         waiting.count
     }
 
-    func start(socket: String) async -> SessionStarter.Outcome {
+    func start(socket: String, shell: HolderShell?) async -> SessionStarter.Outcome {
         started.append(socket)
 
         if holdsStarts {

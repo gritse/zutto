@@ -164,6 +164,13 @@ extension SessionServer {
         return .goOn
     }
 
+    /// Starts the shell the session was handed when it was started, before any
+    /// window: a holder of the catalog's has a shell whether a window comes or not.
+    func startShellOfItsOwn(_ shell: ShellStart) {
+        log.notice("The shell is started by the session itself")
+        start(shell)
+    }
+
     /// Starts the shell, once: a session has one shell, and a second request, as a
     /// window that connected later might send, starts no second one beside it.
     ///

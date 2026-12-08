@@ -27,7 +27,7 @@ struct HolderEndingTests {
         try await SessionSandbox.run { sandbox in
             let socket = folder.url.path + "/" + UUID().uuidString
             let (gate, open) = AsyncStream.makeStream(of: Void.self)
-            let holders = Holders(program: .agentInThisApp, folder: folder.url.path, log: .none) { socket in
+            let holders = Holders(program: .agentInThisApp, folder: folder.url.path, log: .none) { socket, _ in
                 for await _ in gate {
                     break
                 }
@@ -37,11 +37,11 @@ struct HolderEndingTests {
                 return started.map { .started($0.pid, disclaimed: true) } ?? .failed(SessionExitStatus.noSession, "no start")
             }
 
-            let first = Task { await holders.start(socket: socket) }
+            let first = Task { await holders.start(socket: socket, shell: nil) }
 
             await waitUntil(timeout: .seconds(20)) { holders.known(at: socket) == .starting }
 
-            let second = Task { await holders.start(socket: socket) }
+            let second = Task { await holders.start(socket: socket, shell: nil) }
 
             holders.end(socket: socket)
             open.yield()
@@ -61,7 +61,7 @@ struct HolderEndingTests {
     @Test func holderThatIgnoresTheTermSignalIsKilled() async throws {
         let folder = try TemporaryFolder.short()
         let log = LogLines()
-        let holders = Holders(program: .agentInThisApp, folder: folder.url.path, endTime: .milliseconds(300), log: log.log)
+        let holders = Holders(program: .agentInThisApp, folder: folder.url.path, endTime: .milliseconds(300), shellProgram: "/bin/cat", log: log.log)
         let stubborn = Process()
         let said = Pipe()
 
@@ -109,7 +109,7 @@ struct HolderEndingTests {
     /// system no longer lists it.
     @Test func adoptedHolderThatEndsIsKnownAsGone() async throws {
         let folder = try TemporaryFolder.short()
-        let holders = Holders(program: .agentInThisApp, folder: folder.url.path, log: .none)
+        let holders = Holders(program: .agentInThisApp, folder: folder.url.path, shellProgram: "/bin/cat", log: .none)
 
         try await SessionSandbox.run { sandbox in
             let started = try await sandbox.start(on: folder.url.path + "/" + UUID().uuidString)
@@ -138,13 +138,13 @@ struct HolderEndingTests {
         let log = LogLines()
 
         try await SessionSandbox.run { sandbox in
-            let holders = Holders(program: .agentInThisApp, folder: folder.url.path, log: log.log) { socket in
+            let holders = Holders(program: .agentInThisApp, folder: folder.url.path, log: log.log) { socket, _ in
                 let started = try? await sandbox.start(on: socket)
 
                 return started.map { .started($0.pid) } ?? .failed(SessionExitStatus.noSession, "no start")
             }
 
-            #expect(await holders.start(socket: folder.url.path + "/" + UUID().uuidString).pid != nil)
+            #expect(await holders.start(socket: folder.url.path + "/" + UUID().uuidString, shell: nil).pid != nil)
             #expect(log.errors.contains { $0.contains("does not answer for itself") })
         }
     }

@@ -69,8 +69,8 @@ public nonisolated enum SessionProcess {
         case .start(let socket):
             return await start(socket: socket, program: program, name: name)
 
-        case .serve(let socket, let readyDescriptor):
-            return await serve(socket: socket, readyDescriptor: readyDescriptor, log: log)
+        case .serve(let socket, let readyDescriptor, let shell):
+            return await serve(socket: socket, readyDescriptor: readyDescriptor, shell: shell, log: log)
 
         case .connect(let socket):
             guard !hasTerminalOnItsStreams else {

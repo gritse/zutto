@@ -9,8 +9,7 @@ import HangarRelay
 // that a window with many tabs does not connect to every holder at once. A tab is
 // shown when it is the selected tab of its workspace: the one the window shows when
 // the workspace is selected. Attaching is what a tab that comes back from the last
-// launch does, with the shell started should the holder have none yet
-// (`attachSession`), and a holder that does not listen yet is attached to
+// launch does (`rejoinSession`): the holder runs its shell from its start. A holder that does not listen yet is attached to
 // again a moment later (`tabsReduce`).
 
 nonisolated extension WorkspacesState {
@@ -51,7 +50,7 @@ nonisolated extension WorkspacesState {
                 catalog.machines[machine] = known
                 effects.append(.catalog(.send(machine, request)))
             } else {
-                effects.append(.tabs(.attachSession(selected, session, directory: workspace.tabs[id: selected]?.directory, on: place)))
+                effects.append(.tabs(.rejoinSession(selected, session, on: place)))
             }
 
             workspaces[index].tabs[id: selected]?.relay?.phase = .rejoining
@@ -77,7 +76,7 @@ nonisolated extension WorkspacesState {
             let attached = workspaces[workspace].tabs[tab]
 
             workspaces[workspace].tabs[tab].relay?.phase = .rejoining
-            effects.append(.tabs(.attachSession(attached.id, session, directory: attached.directory, on: place)))
+            effects.append(.tabs(.rejoinSession(attached.id, session, on: place)))
         }
 
         return effects
