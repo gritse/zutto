@@ -16,7 +16,7 @@ struct ConfigTests {
         #expect(config.restoresTabDirectories)
         #expect(config.restoresClaudeSessions)
         #expect(config.newTabsInheritDirectory)
-        #expect(config.newWorkspacesFollowSelectedTab)
+        #expect(config.newWorkspacesInheritDirectory)
     }
 
     @Test func tabsAreNotNumberedWithoutAConfig() {
@@ -45,7 +45,7 @@ struct ConfigTests {
 
     @Test(arguments: [("true", true), ("false", false)])
     func workspaceInheritWorkingDirectoryIsRead(value: String, expected: Bool) {
-        #expect(Config(values: ["workspace-inherit-working-directory": [value]]).newWorkspacesFollowSelectedTab == expected)
+        #expect(Config(values: ["workspace-inherit-working-directory": [value]]).newWorkspacesInheritDirectory == expected)
     }
 
     @Test(arguments: [("true", true), ("false", false)])

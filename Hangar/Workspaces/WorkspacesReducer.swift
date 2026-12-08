@@ -308,10 +308,14 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return result.effects.map(WorkspacesEffect.claudeImport) + addWorkspaces(resuming: result.imported, in: &state)
 
     case .addWorkspace:
-        return addWorkspaceFollowingSelectedTab(in: &state)
+        return addWorkspaceWhereSelected(in: &state)
 
-    case .newWorkspaceDirectoryChecked(let directory):
-        return addWorkspaceOnThisMac(startingIn: directory, in: &state)
+    case .newWorkspaceDirectoryChecked(let directory, let tab):
+        // A shell that cannot say where it is yet, as one just started, leaves the
+        // directory the tab is known to be in.
+        let known = state.workspaces[id: tab.workspace]?.tabs[id: tab]?.directory
+
+        return addWorkspaceOnThisMac(startingIn: directory ?? known, in: &state)
 
     case .selectWorkspace(let id):
         state.selection = id
@@ -1021,29 +1025,33 @@ private nonisolated func addWorkspaceOnThisMac(startingIn directory: String? = n
     return state.askForCatalogWorkspace(on: .thisMac, directory: directory)
 }
 
-/// Adds the workspace the person asked for without naming a machine. With
-/// `workspace-inherit-working-directory` on it follows the selected tab of the
-/// selected workspace, as a new tab follows it (`TabsAction.newTab`): it is made on
-/// that tab's machine, its shell in that tab's directory where the window knows it,
-/// and at home there otherwise. A Mac's is asked of its agent, and none is made while
-/// the agent is not reached, which the Mac's header says, nor on a machine that
-/// cannot be worked on. With the setting off, or no tab selected, it is made on this
-/// Mac, at home.
-private nonisolated func addWorkspaceFollowingSelectedTab(in state: inout WorkspacesState) -> [WorkspacesEffect] {
-    guard state.config.newWorkspacesFollowSelectedTab, let workspace = state.selectedWorkspace, let selected = workspace.selectedTab else {
+/// Adds the workspace the person asked for without naming a machine, on the machine
+/// of the selected workspace, or on this Mac without a selection. A Mac's is asked of
+/// its agent, and none is made where `canAddWorkspace` says no. With
+/// `workspace-inherit-working-directory` on, its shell starts in the directory of the
+/// selected tab where the window knows it, as a new tab's does (`TabsAction.newTab`);
+/// otherwise, without a tab, or on a Linux machine, whose shells this Mac cannot
+/// look into, in the home folder there.
+private nonisolated func addWorkspaceWhereSelected(in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    guard let workspace = state.selectedWorkspace else {
         return addWorkspaceOnThisMac(in: &state)
     }
 
+    let selected = state.config.newWorkspacesInheritDirectory ? workspace.selectedTab : nil
+
     // A catalog's agent says where each of its shells is, on this Mac or another.
     if let machine = state.catalogMachine(of: workspace) {
-        return state.askForCatalogWorkspace(on: machine, directory: workspace.tabs[id: selected]?.directory)
+        return state.askForCatalogWorkspace(on: machine, directory: selected.flatMap { workspace.tabs[id: $0]?.directory })
     }
 
     switch state.host(of: workspace) {
     case .thisMac:
+        guard let selected else {
+            return addWorkspaceOnThisMac(in: &state)
+        }
+
         return [.checkDirectoryForNewWorkspace(selected)]
 
-    // Where a shell is on another machine, this Mac cannot tell.
     case .machine(let machine):
         return addWorkspace(startingIn: nil, on: .machine(machine), in: &state).effects
 

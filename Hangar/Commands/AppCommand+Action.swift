@@ -85,7 +85,8 @@ nonisolated extension AppCommand {
         let relay = tabs.first { $0.id == selected }?.relay
 
         return switch self {
-        case .newTab, .newWorkspace, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig: true
+        case .newTab, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig: true
+        case .newWorkspace: state.canAddWorkspace
         case .importClaudeSessions: state.claudeImport?.hasSheet != true
         case .closeOtherTabs: state.selectedWorkspace?.canCloseOtherTabs ?? false
         case .closeTabsToTheRight: state.selectedWorkspace?.canCloseTabsToTheRight ?? false

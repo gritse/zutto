@@ -63,7 +63,7 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        let request = known.ask { .create(id: $0, session: session, in: ref.workspace, directory: directory) }
+        let request = known.ask { .create(id: $0, session: session, in: ref.workspace, directory: Self.fitting(directory)) }
 
         catalog.machines[machine] = known
 
@@ -116,6 +116,12 @@ nonisolated extension WorkspacesState {
         return [.catalog(.send(machine, request))]
     }
 
+    /// A directory the agent takes, or `nil`, for the home folder, for one longer than
+    /// it takes, which would have the whole request refused.
+    private static func fitting(_ directory: String?) -> String? {
+        directory.flatMap { $0.utf8.count <= CatalogLimits.directoryBytes ? $0 : nil }
+    }
+
     /// Asks for a workspace with a tab, its shell in a directory or at home, shows it
     /// and selects it.
     private mutating func ask(_ workspace: String, with session: String, in directory: String? = nil, on machine: CatalogMachine) -> [WorkspacesEffect] {
@@ -125,7 +131,7 @@ nonisolated extension WorkspacesState {
 
         let entry = CatalogWorkspace(id: workspace, number: freeWorkspaceNumber)
         let first = known.ask { .create(id: $0, entry) }
-        let second = known.ask { .create(id: $0, session: session, in: workspace, directory: directory) }
+        let second = known.ask { .create(id: $0, session: session, in: workspace, directory: Self.fitting(directory)) }
 
         catalog.machines[machine] = known
 

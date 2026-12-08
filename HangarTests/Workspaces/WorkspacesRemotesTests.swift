@@ -111,8 +111,8 @@ struct WorkspacesRemotesTests {
         expect(.machine(.machine(name), .newWorkspace), on: &state)
     }
 
-    /// The plain "New Workspace" stays on this Mac, with machines listed or not, when
-    /// it does not follow the selected tab.
+    /// The plain "New Workspace" stays on this Mac while a workspace of this Mac is
+    /// selected, with machines listed or not (at home, without the tab's directory).
     @Test func plainNewWorkspaceIsOnThisMac() {
         var state = makeWindow()
         state.config = Config(values: ["workspace-inherit-working-directory": ["false"]])

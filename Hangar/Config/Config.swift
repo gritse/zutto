@@ -41,11 +41,11 @@ nonisolated struct Config: Equatable, Sendable {
     /// Whether a new tab starts in the directory of the selected tab's shell.
     var newTabsInheritDirectory: Bool { bool("tab-inherit-working-directory") }
 
-    /// Whether a new workspace that names no machine (⌘N, a "+" without one) follows the
-    /// selected tab of the selected workspace: it is made on that tab's machine, its
-    /// shell in that tab's directory where the window knows it. On unless
-    /// `workspace-inherit-working-directory = false`: then it is made on this Mac, at home.
-    var newWorkspacesFollowSelectedTab: Bool { bool("workspace-inherit-working-directory") }
+    /// Whether a new workspace that names no machine (⌘N, a "+" without one) starts its
+    /// shell in the directory of the selected tab's shell, where the window knows it.
+    /// It is made on the selected workspace's machine either way. On unless
+    /// `workspace-inherit-working-directory = false`: then it starts at home there.
+    var newWorkspacesInheritDirectory: Bool { bool("workspace-inherit-working-directory") }
 
     /// Whether a tab without a name or a terminal title shows its position in the strip.
     /// With numbering off it shows the directory its shell is in. Off unless

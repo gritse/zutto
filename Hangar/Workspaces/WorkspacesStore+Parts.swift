@@ -40,6 +40,11 @@ extension WorkspacesStore {
         observed(\.machinesOffered, as: \.machinesOffered)
     }
 
+    /// Whether a workspace that names no machine can be made where the selected one is.
+    var canAddWorkspace: Bool {
+        observed(\.canAddWorkspace, as: \.canAddWorkspace)
+    }
+
     /// What is wrong with `remotes.json`, or `nil` when nothing is.
     var remotesNotice: RemotesNotice? {
         observed(\.remotesNotice, as: \.remotesNotice)

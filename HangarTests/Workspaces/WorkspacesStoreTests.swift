@@ -976,7 +976,7 @@ struct WorkspacesStoreTests {
         #expect(sessions.startDirectories == [tabID(2, 1): "/Users/me/src"])
     }
 
-    @Test func newWorkspaceStartsAtHomeWhenFollowingTheTabIsOff() {
+    @Test func newWorkspaceStartsAtHomeWhenInheritingIsOff() {
         let store = makeStore("workspace-inherit-working-directory", "false")
 
         store.send(.windowAppeared)

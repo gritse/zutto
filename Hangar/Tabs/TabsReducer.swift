@@ -84,7 +84,11 @@ private nonisolated func reduce(
             return []
         }
 
-        return addTab(to: &workspace, directory: directory, host: host, catalogTab: &catalogChange)
+        // A shell that cannot say where it is yet, as one just started, leaves the
+        // directory the selected tab is known to be in.
+        let known = workspace.selectedTab.flatMap { workspace.tabs[id: $0]?.directory }
+
+        return addTab(to: &workspace, directory: directory ?? known, host: host, catalogTab: &catalogChange)
 
     case .tab(let id, let action):
         return apply(action, toTab: id, in: &workspace, host: host, closeRequest: &closeRequest, catalogChange: &catalogChange)

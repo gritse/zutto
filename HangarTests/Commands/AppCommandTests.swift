@@ -176,7 +176,7 @@ struct AppCommandTests {
         return WorkspacesState(workspaces: [workspace], selection: 1)
     }
 
-    @Test(arguments: [AppCommand.newTab, .newWorkspace, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig])
+    @Test(arguments: [AppCommand.newTab, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig])
     func commandThatAlwaysDoesSomethingIsAlwaysEnabled(command: AppCommand) {
         #expect(command.isEnabled(in: WorkspacesState()))
         #expect(command.isEnabled(in: makeState(tabs: 3)))

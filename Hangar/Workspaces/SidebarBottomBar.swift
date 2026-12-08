@@ -17,7 +17,11 @@ struct SidebarBottomBar: View {
     /// What is wrong with `remotes.json`, or `nil` when nothing is.
     var notice: RemotesNotice?
 
-    /// Adds a workspace on this Mac.
+    /// Whether a workspace can be made where the selected one is: the "+" is greyed
+    /// out otherwise.
+    var canAdd = true
+
+    /// Adds a workspace where the selected one is.
     let add: () -> Void
 
     var body: some View {
@@ -25,6 +29,7 @@ struct SidebarBottomBar: View {
             HStack(spacing: 0) {
                 if showsNewWorkspaceButton {
                     SidebarNewWorkspaceButton(action: add)
+                        .disabled(!canAdd)
                 }
 
                 Spacer(minLength: 0)

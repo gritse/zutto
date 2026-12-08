@@ -101,8 +101,9 @@ struct WorkspaceSidebar: View {
                 ToolbarItem {
                     ToolbarNewWorkspaceButton(
                         machines: store.machinesOffered,
+                        canAdd: store.canAddWorkspace,
                         add: { store.send(.addWorkspace) },
-                        addOn: { store.send(.machine(.machine($0), .newWorkspace)) }
+                        addOn: { store.send(.machine($0, .newWorkspace)) }
                     )
                 }
             }
@@ -111,6 +112,7 @@ struct WorkspaceSidebar: View {
             SidebarBottomBar(
                 showsNewWorkspaceButton: !store.config.showsToolbar,
                 notice: store.remotesNotice,
+                canAdd: store.canAddWorkspace,
                 add: { store.send(.addWorkspace) }
             )
         }
