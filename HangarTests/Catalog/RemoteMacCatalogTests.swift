@@ -75,6 +75,49 @@ struct RemoteMacCatalogTests {
         #expect(!effects.contains { if case .tabs(.rejoinSession) = $0 { true } else { false } })
     }
 
+    // MARK: Labels
+
+    /// An unnamed tab of a Mac in the list is called as one of this Mac's is: after
+    /// the agent's title, or else the directory the agent says its shell is in; never
+    /// after the machine. This Mac's tab keeps its label; a Linux machine's tab is
+    /// still called after its machine.
+    @Test func unnamedTabOfAMacIsCalledAfterItsTitleElseItsDirectory() throws {
+        var state = M.both()
+        var unnamed = CatalogSamples.session
+
+        unnamed.name = nil
+
+        workspacesReduce(state: &state, action: .catalog(.told(M.mac, .session(CatalogEvent.sessionChangedWord, unnamed, revision: 4))))
+
+        let session = CatalogSamples.sessionID
+        let facts = CatalogEvent.facts([session: CatalogFacts(directory: "/Users/work/src/app", executable: "/bin/zsh", pid: 7, atPrompt: true)])
+
+        workspacesReduce(state: &state, action: .catalog(.told(M.mac, facts)))
+
+        let tab = try #require(M.macWorkspace(state)?.tabStripEntries(isNumbered: false).first)
+
+        #expect(tab.label == "/Users/work/src/app")
+        #expect(tab.isFallbackLabel)
+        #expect(M.macWorkspace(state)?.windowTitle(.tab, numbersTabs: false, workspaceTitle: .tab) == "/Users/work/src/app")
+        #expect(M.macWorkspace(state)?.tabStripEntries(isNumbered: true).first?.label == "1")
+
+        let index = try #require(state.workspaces.firstIndex { $0.machine == M.work.id })
+
+        state.workspaces[index].tabs[0].relay?.phase = .unattached
+        workspacesReduce(state: &state, action: .catalog(.told(M.mac, .status([:], titles: [session: "work job"]))))
+
+        #expect(M.macWorkspace(state)?.tabStripEntries(isNumbered: false).first?.label == "work job")
+        #expect(M.thisMacsWorkspace(state)?.tabStripEntries(isNumbered: false).first?.label == "build")
+
+        var linux = Workspace.sample(tabs: [1], selected: 1)
+
+        linux.machine = "Playground"
+        linux.tabs[0].directory = "/home/me"
+
+        #expect(linux.tabStripEntries(isNumbered: false).first?.label == "Playground")
+        #expect(linux.tabStripEntries(isNumbered: false).first?.isFallbackLabel == false)
+    }
+
     // MARK: Standing
 
     @Test func theHeaderSaysWhereTheWindowIsWithTheMacsAgent() {

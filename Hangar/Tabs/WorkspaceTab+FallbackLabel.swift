@@ -12,10 +12,12 @@ nonisolated extension WorkspaceTab {
     ///   - position: Where the tab is in the strip, counted from 1.
     ///   - isNumbered: Whether such tabs show their position. Otherwise they show the
     ///     directory their shell is in.
-    ///   - machine: The name of the machine the tab's workspace is on, or `nil` for
-    ///     this Mac. A tab on a machine shows that name where another shows its
-    ///     directory: where its shell is there is not known here (#18), and a path
-    ///     on this Mac would be wrong.
+    ///   - machine: The name of the machine the tab's workspace is on when the tab
+    ///     shows it, or `nil` (`Workspace.machineNamingTabs`). A tab on a machine
+    ///     outside any catalog shows that name where another shows its directory:
+    ///     where its shell is there is not known here (#18), and a path on this Mac
+    ///     would be wrong. A catalog's tab on another Mac has its directory from the
+    ///     agent there, or from its terminal while it is attached.
     func fallbackLabel(position: Int, isNumbered: Bool, onMachine machine: RemoteMachine.ID?) -> String {
         isNumbered ? position.formatted() : machine ?? directoryLabel
     }

@@ -34,6 +34,14 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// to it, and to its tabs, is asked of the agent.
     var catalog: CatalogRef?
 
+    /// The machine whose name a tab without a name or a terminal title shows in place
+    /// of its directory: a machine outside any catalog, where the shell's directory is
+    /// not known here (#18). A catalog's tab shows its directory, which its agent tells,
+    /// on another Mac as on this one.
+    var machineNamingTabs: RemoteMachine.ID? {
+        catalog == nil ? machine : nil
+    }
+
     var tabs: [WorkspaceTab] = []
 
     var selectedTab: WorkspaceTab.ID?
@@ -178,6 +186,6 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
 
         let tab = tabs[index]
 
-        return tab.label ?? tab.fallbackLabel(position: index + 1, isNumbered: numbersTabs, onMachine: machine)
+        return tab.label ?? tab.fallbackLabel(position: index + 1, isNumbered: numbersTabs, onMachine: machineNamingTabs)
     }
 }
