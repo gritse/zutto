@@ -5,11 +5,15 @@
 
 import Darwin
 
-/// A process of this user that runs a program as a session, a holder of Hangar
-/// Agent's catalog (0.6), with the socket it serves, which is what it is known by:
-/// the catalog keeps no process ids. With the moment it started, its id names this
-/// one process and no other that has the number later (`ProcessBirth`).
-public nonisolated struct HolderProcess: Equatable, Hashable, Sendable {
+/// A process of this user that serves a socket as a session of a Hangar: a holder of
+/// Hangar Agent's catalog (0.6), or a session of another copy or program. It is known
+/// by its socket, which the catalog keeps, never by its process id; with the moment
+/// it started, its id names this one process and no other that has the number later
+/// (`ProcessBirth`).
+///
+/// Two are the same process when their id and start are: the path the system says
+/// a program is at does not count.
+public nonisolated struct HolderProcess: Hashable, Sendable {
     public let pid: pid_t
 
     /// The socket it was started to serve, as its command line has it.
@@ -18,10 +22,24 @@ public nonisolated struct HolderProcess: Equatable, Hashable, Sendable {
     /// When it started, in microseconds since 1970.
     public let started: UInt64
 
-    public init(pid: pid_t, socket: String, started: UInt64) {
+    /// Its program's path, as the system has it.
+    public let executable: String
+
+    public init(pid: pid_t, socket: String, started: UInt64, executable: String) {
         self.pid = pid
         self.socket = socket
         self.started = started
+        self.executable = executable
+    }
+
+    public static func == (one: HolderProcess, other: HolderProcess) -> Bool {
+        one.pid == other.pid && one.started == other.started && one.socket == other.socket
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(pid)
+        hasher.combine(started)
+        hasher.combine(socket)
     }
 
     /// How long a holder that was told to end (SIGTERM) has before it is killed: as
@@ -31,6 +49,11 @@ public nonisolated struct HolderProcess: Equatable, Hashable, Sendable {
     /// How long ago it started, at a moment in microseconds since 1970.
     public func age(at now: UInt64) -> Duration {
         .microseconds(now > started ? now - started : 0)
+    }
+
+    /// Whether the process that has its id now is still this one.
+    public var runs: Bool {
+        ProgramProcesses.started(pid) == started
     }
 
     /// Now, in microseconds since 1970, as a process's start is counted.
@@ -44,18 +67,50 @@ public nonisolated struct HolderProcess: Equatable, Hashable, Sendable {
 }
 
 public nonisolated extension ProgramProcesses {
-    /// The processes of this user, but this one, that run a program as a session,
-    /// each with its socket (`sessions(of:)`).
-    static func holders(of program: SessionProgram) -> [HolderProcess] {
-        let words = program.sessionWords
+    /// The processes of this user, but this one, that serve a socket in a folder as a
+    /// session of any Hangar: a program with "hangar" in its name, started with
+    /// `serve <socket>` or `session serve <socket>` (`Hangar Agent`, the app's own
+    /// program before it, `hangar-session`). Any other word, as `attach <socket>`,
+    /// serves nothing. Only such programs' arguments are read, so that a look does
+    /// not read every process's.
+    ///
+    /// - Parameter folder: The folder's path, without its last slash, as the
+    ///   arguments have it.
+    /// - Returns: `nil` when the system cannot say: the list of processes cannot be
+    ///   read, or the arguments of a Hangar program that still runs.
+    static func holders(inside folder: String) -> [HolderProcess]? {
+        guard let pids = all() else {
+            return nil
+        }
 
-        return sessions(of: program).compactMap { pid in
-            guard let arguments = arguments(of: pid), arguments.count > words.count + 1, let started = started(pid) else {
-                return nil
+        var holders: [HolderProcess] = []
+
+        for pid in pids where pid != getpid() {
+            // A process that is gone, or is another user's, is none of these.
+            guard let birth = Platform.birth(of: pid), birth.uid == getuid(), let program = executable(of: pid) else {
+                continue
             }
 
-            return HolderProcess(pid: pid, socket: arguments[words.count + 1], started: started)
+            guard program.split(separator: "/").last?.lowercased().contains("hangar") == true else {
+                continue
+            }
+
+            // One that ended between the two questions, or ended and waits for its
+            // parent, has none; one that runs on and does not say cannot be told.
+            guard let arguments = arguments(of: pid) else {
+                if !hasEnded(pid), Platform.birth(of: pid) == birth {
+                    return nil
+                }
+
+                continue
+            }
+
+            if let socket = servedSocket(in: arguments), SessionSocket.folder(of: socket) == folder {
+                holders.append(HolderProcess(pid: pid, socket: socket, started: birth.moment, executable: program))
+            }
         }
+
+        return holders
     }
 
     /// When a process of this user started, in microseconds since 1970, or `nil`
@@ -68,27 +123,31 @@ public nonisolated extension ProgramProcesses {
         return birth.moment
     }
 
-    /// The paths inside a folder that a process of this user, of a program with
-    /// "hangar" in its name, has among its arguments: the sockets that a session of
-    /// any Hangar serves, whichever program and copy it runs (`Hangar Agent`, the
-    /// app's own program before it, `hangar-session`). Only such processes are
-    /// asked, so that a look does not read every process's arguments.
-    ///
-    /// - Parameter folder: The folder's path, without its last slash, as the
-    ///   arguments have it.
-    static func servedPaths(inside folder: String) -> Set<String> {
-        var paths: Set<String> = []
+    /// Whether a process is gone, or ended and is not waited for yet (a zombie).
+    private static func hasEnded(_ pid: pid_t) -> Bool {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
 
-        for pid in all() where pid != getpid() {
-            guard let program = executable(of: pid), program.split(separator: "/").last?.lowercased().contains("hangar") == true else {
-                continue
-            }
-
-            for argument in arguments(of: pid) ?? [] where SessionSocket.folder(of: argument) == folder {
-                paths.insert(argument)
-            }
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else {
+            return true
         }
 
-        return paths
+        return info.pbi_status == SZOMB
+    }
+
+    /// The socket a command line serves as a session: `<program> serve <socket> …`
+    /// or `<program> session serve <socket> …`.
+    internal static func servedSocket(in arguments: [String]) -> String? {
+        let words = Array(arguments.dropFirst())
+
+        if words.count > 1, words[0] == "serve" {
+            return words[1]
+        }
+
+        if words.count > 2, words[0] == "session", words[1] == "serve" {
+            return words[2]
+        }
+
+        return nil
     }
 }

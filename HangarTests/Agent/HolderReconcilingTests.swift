@@ -18,7 +18,7 @@ import Testing
 @MainActor
 struct HolderReconcilingTests {
     /// Holders with no grace, which a look at once takes for settled.
-    private static func holders(_ folder: String) -> any SessionHolding {
+    static func holders(_ folder: String) -> Holders {
         Holders(program: .agentInThisApp, folder: folder, grace: .zero, log: .none)
     }
 
@@ -32,8 +32,8 @@ struct HolderReconcilingTests {
     }
 
     /// A session that no daemon asked for, in the folder.
-    private static func plant(in folder: TemporaryFolder, _ sandbox: SessionSandbox) async throws -> SessionSandbox.Started {
-        let socket = folder.url.path + "/" + UUID().uuidString
+    static func plant(in folder: TemporaryFolder, named name: String = UUID().uuidString, _ sandbox: SessionSandbox) async throws -> SessionSandbox.Started {
+        let socket = folder.url.path + "/" + name
 
         sandbox.sockets.append(socket)
 
@@ -50,7 +50,7 @@ struct HolderReconcilingTests {
 
         try await SessionSandbox.run { sandbox in
             let orphan = try await Self.plant(in: folder, sandbox)
-            let daemon = try ServedCatalog(in: folder, holding: Self.holders)
+            let daemon = try ServedCatalog(in: folder, holders: Self.holders)
 
             #expect(!daemon.catalog.keeper.startedWithoutFile)
 
@@ -72,13 +72,11 @@ struct HolderReconcilingTests {
 
         try await SessionSandbox.run { sandbox in
             let orphan = try await Self.plant(in: folder, sandbox)
-            let daemon = try ServedCatalog(in: folder, holding: Self.holders)
+            let daemon = try ServedCatalog(in: folder, holders: Self.holders)
 
             #expect(daemon.catalog.keeper.startedWithoutFile)
 
-            // Nothing is on its way: the look at the start was made.
-            daemon.holding.look()
-            try await Task.sleep(for: .seconds(1))
+            daemon.catalog.look()
 
             #expect(sandbox.isAlive(orphan.pid))
             #expect(SocketByHand.isSocket(at: orphan.socket))
@@ -97,7 +95,7 @@ struct HolderReconcilingTests {
         try SocketByHand.leaveStaleSocket(at: stale)
         try SocketByHand.leaveStaleSocket(at: other)
 
-        let daemon = try ServedCatalog(in: folder, holding: Self.holders)
+        let daemon = try ServedCatalog(in: folder, holders: Self.holders)
 
         await waitUntil(timeout: .seconds(30)) { !FileManager.default.fileExists(atPath: stale) }
 

@@ -50,6 +50,10 @@ public nonisolated enum SessionStarter {
         /// What went wrong, in words, and nothing when the session listens.
         public let message: String
 
+        /// Whether the session was started disclaimed, answering for itself to
+        /// macOS's privacy: asked for, and taken by the system.
+        public let disclaimed: Bool
+
         /// What goes to standard output: the session's process id on a line, when
         /// it listens.
         var output: String {
@@ -62,12 +66,12 @@ public nonisolated enum SessionStarter {
             message.isEmpty ? "" : "\(name): \(message)\n"
         }
 
-        static func started(_ pid: pid_t) -> Outcome {
-            Outcome(status: SessionExitStatus.done, pid: pid, message: "")
+        public static func started(_ pid: pid_t, disclaimed: Bool = false) -> Outcome {
+            Outcome(status: SessionExitStatus.done, pid: pid, message: "", disclaimed: disclaimed)
         }
 
         public static func failed(_ status: Int32, _ message: String) -> Outcome {
-            Outcome(status: status, pid: nil, message: message)
+            Outcome(status: status, pid: nil, message: message, disclaimed: false)
         }
     }
 
@@ -102,7 +106,7 @@ public nonisolated enum SessionStarter {
         // The session alone holds the end it writes to: when it is gone, the pipe ends.
         close(writing)
 
-        guard case .success(let pid) = spawned else {
+        guard case .success(let pid, let disclaimed) = spawned else {
             close(reading)
 
             return .failed(SessionExitStatus.systemFailure, "the session could not be started: \(String(cString: strerror(spawned.code)))")
@@ -112,7 +116,7 @@ public nonisolated enum SessionStarter {
         case .line(let line):
             switch SessionReadiness(line: line) {
             case .ready:
-                return .started(pid)
+                return .started(pid, disclaimed: disclaimed)
 
             case .listensAlready:
                 return .failed(SessionExitStatus.listensAlready, SessionSocketError.inUse.message)

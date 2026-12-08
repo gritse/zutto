@@ -11,169 +11,135 @@ import HangarRelay
 /// disclaimed, so that it answers for itself to the system's privacy and keeps what
 /// the person granted Hangar Agent after the daemon is gone or replaced.
 ///
-/// Each holder that runs is watched for its end (`HolderWatch`), those this daemon
-/// started and those a daemon before it did, which it adopts; after any end, and at
-/// every `look`, the reconciler puts the catalog right (`CatalogReconciler`). A
-/// holder is ended with SIGTERM, which ends its shell too, and is killed when it is
-/// still there after as long as a shell has (`HolderProcess.endTime`); its socket's
-/// file goes once it is gone.
+/// What it knows of each socket is one record (`HolderRecord`). A holder that runs
+/// is watched for its end (`HolderEndWatch`), one this daemon started and one a
+/// daemon before it did, which it adopts; after any end, and after a start that
+/// failed, it asks for a look (`whenChanged`), which the reconciler takes
+/// (`CatalogReconciler`). What a look asks of it is in `Holders+Looking.swift`, how a
+/// holder is watched and ended in `Holders+Ending.swift`.
 @MainActor
 final class Holders: SessionHolding {
     /// How young a holder or a socket is when a look leaves it alone: one whose
     /// start may be on its way, longer than a start may take.
     nonisolated static let usualGrace = Duration.seconds(15)
 
-    /// The program a holder runs.
+    /// The program a holder runs, and its path with every link followed.
     let program: SessionProgram
+    let executable: String
 
     /// The sessions' folder, without its last slash.
     let folder: String
 
     let grace: Duration
 
-    /// The sockets whose holders are being started.
-    private(set) var starting: Set<String> = []
+    /// How long a holder told to end has before it is killed.
+    let endTime: Duration
 
-    /// The holders that are watched, by their socket.
-    private var watched: [String: HolderWatch] = [:]
+    var whenChanged: (@MainActor () -> Void)?
 
-    /// The sockets whose holder is to be ended once it was started.
-    private var endWhenStarted: Set<String> = []
+    /// What is known of each socket's holder.
+    var records: [String: HolderRecord] = [:]
 
-    /// The holders that were told to end, whose socket goes with them.
-    private var ending: Set<HolderProcess> = []
+    let log: SessionLog
 
-    /// The last holders seen to end, which the system may list for a moment more.
-    private var gone: [HolderProcess] = []
+    private let spawn: @Sendable (String) async -> SessionStarter.Outcome
 
-    private var reconciler: CatalogReconciler?
-    private let log: SessionLog
-
-    /// How many ended holders are kept in `gone`.
-    private static let goneLength = 64
-
-    init(program: SessionProgram, folder: String, grace: Duration = usualGrace, log: SessionLog) {
+    /// - Parameter spawn: What starts a holder on a socket, or `nil` for the
+    ///   program, disclaimed (`SessionStarter`); a test hands in its own.
+    init(
+        program: SessionProgram,
+        folder: String,
+        grace: Duration = usualGrace,
+        endTime: Duration = HolderProcess.endTime,
+        log: SessionLog,
+        spawn: (@Sendable (String) async -> SessionStarter.Outcome)? = nil
+    ) {
         self.program = program
         self.folder = folder
         self.grace = grace
+        self.endTime = endTime
         self.log = log
+        self.spawn = spawn ?? { socket in
+            await SessionStarter.start(socket: socket, program: program, disclaimed: true)
+        }
+        executable = ProgramProcesses.resolved(program.executable)
     }
 
     func start(socket: String) async -> SessionStarter.Outcome {
-        starting.insert(socket)
+        switch records[socket]?.phase {
+        case .starting(let task, _):
+            return await task.value
 
-        let outcome = await SessionStarter.start(socket: socket, program: program, disclaimed: true)
+        case .running, .ending:
+            return .failed(SessionExitStatus.listensAlready, "a holder serves \(socket) already")
 
-        starting.remove(socket)
-
-        let endsAtOnce = endWhenStarted.remove(socket) != nil
-
-        if let pid = outcome.pid {
-            log.notice("A holder was started on \(socket), process \(pid)")
-
-            if let started = ProgramProcesses.started(pid) {
-                let holder = HolderProcess(pid: pid, socket: socket, started: started)
-
-                watch(holder)
-
-                if endsAtOnce {
-                    terminate(holder)
-                }
-            } else {
-                look()
-            }
-        } else {
-            log.error("No holder could be started on \(socket): status \(outcome.status), \(outcome.message)")
+        case nil:
+            break
         }
 
-        return outcome
+        let task = Task { [spawn] in
+            await spawn(socket)
+        }
+
+        records[socket, default: HolderRecord()].phase = .starting(task, endWhenStarted: false)
+
+        return landed(await task.value, on: socket)
     }
 
     func end(socket: String) {
-        if starting.contains(socket) {
-            endWhenStarted.insert(socket)
+        switch records[socket]?.phase {
+        case .starting(let task, _):
+            records[socket]?.phase = .starting(task, endWhenStarted: true)
 
-            return
+        case .running(let watch):
+            terminate(watch.holder)
+
+        case .ending, nil:
+            break
+        }
+    }
+
+    /// Waits until no start is under way.
+    func startsEnded() async {
+        for record in records.values {
+            if case .starting(let task, _) = record.phase {
+                _ = await task.value
+            }
+        }
+    }
+
+    /// The outcome of a start, once it came: the holder is watched, and ended at
+    /// once when its session was closed meanwhile.
+    private func landed(_ outcome: SessionStarter.Outcome, on socket: String) -> SessionStarter.Outcome {
+        var endsAtOnce = false
+
+        if case .starting(_, let ends)? = records[socket]?.phase {
+            endsAtOnce = ends
         }
 
-        if let holder = watched[socket]?.holder {
+        records[socket]?.phase = nil
+
+        guard let pid = outcome.pid, let started = ProgramProcesses.started(pid) else {
+            log.error("No holder runs on \(socket): status \(outcome.status), \(outcome.message)")
+            whenChanged?()
+
+            return outcome
+        }
+
+        let holder = HolderProcess(pid: pid, socket: socket, started: started, executable: executable)
+
+        log.notice("A holder was started on \(socket), process \(pid)")
+
+        if !outcome.disclaimed {
+            log.error("The holder on \(socket), process \(pid), does not answer for itself: the system refused it, and its programs lose what was granted once the daemon is gone")
+        }
+
+        records[socket, default: HolderRecord()].phase = .running(watch(holder))
+
+        if endsAtOnce {
             terminate(holder)
         }
-    }
 
-    func keep(_ keeper: CatalogKeeper) {
-        reconciler = CatalogReconciler(keeper: keeper, holders: self, log: log)
-        look()
-    }
-
-    func look() {
-        reconciler?.run()
-    }
-
-    /// The holders that run in the sessions' folder: this user's processes of the
-    /// agent's program as `session serve`, but those seen to end.
-    func found() -> [HolderProcess] {
-        ProgramProcesses.holders(of: program).filter { holder in
-            SessionSocket.folder(of: holder.socket) == folder && !gone.contains(holder)
-        }
-    }
-
-    /// Watches a holder a daemon before this one started.
-    func adopt(_ holder: HolderProcess) {
-        guard watched[holder.socket]?.holder != holder else {
-            return
-        }
-
-        log.notice("The holder of \(holder.socket), process \(holder.pid), is adopted")
-        watch(holder)
-    }
-
-    /// Tells a holder to end, and kills it when it is still there after as long as
-    /// a shell has. Its socket's file goes once it is gone.
-    func terminate(_ holder: HolderProcess) {
-        if watched[holder.socket]?.holder != holder {
-            watch(holder)
-        }
-
-        ending.insert(holder)
-        kill(holder.pid, SIGTERM)
-
-        Task { [weak self] in
-            try? await Task.sleep(for: HolderProcess.endTime)
-
-            guard ProgramProcesses.started(holder.pid) == holder.started else {
-                return
-            }
-
-            self?.log.error("The holder of \(holder.socket), process \(holder.pid), did not end in time, and is killed")
-            kill(holder.pid, SIGKILL)
-        }
-    }
-
-    private func watch(_ holder: HolderProcess) {
-        watched[holder.socket]?.cancel()
-        watched[holder.socket] = HolderWatch(holder) { [weak self] ended in
-            self?.holderEnded(ended)
-        }
-    }
-
-    private func holderEnded(_ holder: HolderProcess) {
-        if watched[holder.socket]?.holder == holder {
-            watched[holder.socket] = nil
-        }
-
-        gone.append(holder)
-
-        if gone.count > Self.goneLength {
-            gone.removeFirst()
-        }
-
-        log.notice("The holder of \(holder.socket), process \(holder.pid), ended")
-
-        if ending.remove(holder) != nil, watched[holder.socket] == nil, !starting.contains(holder.socket) {
-            unlink(holder.socket)
-        }
-
-        look()
+        return outcome
     }
 }

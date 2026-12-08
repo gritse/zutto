@@ -67,21 +67,76 @@ struct CatalogServingTests {
         await daemon.end()
     }
 
-    /// A holder that does not start is answered with why, and the reconciler is
-    /// asked to look, which ends the session (`HolderTests`).
-    @Test func holderThatDoesNotStartIsAnsweredWithItsStatus() async throws {
+    /// A holder that does not start asks for a look; when the look ends the
+    /// session, the request is answered with why, after the event.
+    @Test func holderThatDoesNotStartIsAnsweredWithItsStatusOnceTheSessionEnded() async throws {
         let daemon = try ServedCatalog()
         let holding = try #require(daemon.fakeHolding)
         let peer = try await daemon.peer()
-        let looks = holding.looks
+        let session = "8F3A1C02-0000-4000-8000-000000000001"
 
         holding.outcome = .failed(SessionExitStatus.noAnswer, "the session did not listen in time")
+        holding.whenChanged = {
+            var changed = daemon.kept
+
+            if let ended = changed.end(session: session) {
+                _ = daemon.catalog.keeper.commit(changed, events: [ended])
+            }
+        }
+
+        _ = await peer.ask(.subscribe(id: 1, since: 0))
+        _ = await peer.ask(Self.create(id: 2))
+
+        let reply = await peer.ask(.create(id: 3, session: session, in: Self.workspace))
+
+        #expect(reply?.status == SessionExitStatus.noAnswer)
+        #expect(peer.events.map(\.event).suffix(2) == [CatalogEvent.sessionAddedWord, CatalogEvent.sessionEndedWord])
+
+        await daemon.end()
+    }
+
+    /// A session that the look leaves running, as one a holder serves after all,
+    /// is answered as done.
+    @Test func holderThatDoesNotStartWhileOneServesTheSessionIsAnsweredAsDone() async throws {
+        let daemon = try ServedCatalog()
+        let holding = try #require(daemon.fakeHolding)
+        let peer = try await daemon.peer()
+
+        holding.outcome = .failed(SessionExitStatus.listensAlready, "a holder serves it already")
         _ = await peer.ask(Self.create(id: 1))
 
         let reply = await peer.ask(.create(id: 2, session: "8F3A1C02-0000-4000-8000-000000000001", in: Self.workspace))
 
-        #expect(reply?.status == SessionExitStatus.noAnswer)
-        #expect(holding.looks == looks + 1)
+        #expect(reply == .done(id: 2, revision: 2))
+
+        await daemon.end()
+    }
+
+    /// While a `create` waits for its holder, another connection's change is made
+    /// and answered; the subscriber is told both in the order they were made.
+    @Test func otherConnectionsChangeIsAnsweredWhileACreateWaitsForItsHolder() async throws {
+        let daemon = try ServedCatalog()
+        let holding = try #require(daemon.fakeHolding)
+        let asker = try await daemon.peer()
+        let other = try await daemon.peer()
+        let session = "8F3A1C02-0000-4000-8000-000000000001"
+
+        _ = await other.ask(.subscribe(id: 1, since: 0))
+        _ = await other.ask(Self.create(id: 2))
+        holding.holdsStarts = true
+        asker.send(.create(id: 1, session: session, in: Self.workspace))
+
+        await waitUntil(timeout: .seconds(20)) { holding.startsWaiting == 1 }
+
+        #expect(await other.ask(.rename(id: 3, workspace: Self.workspace, to: "Web")) == .done(id: 3, revision: 3))
+        #expect(asker.replies.count == 1)
+
+        holding.releaseStarts()
+
+        #expect(await asker.ask(.ping(id: 2)) == .done(id: 2, revision: 3))
+        #expect(asker.replies.map(\.id) == [nil, 1, 2])
+        #expect(other.events.compactMap(\.revision).suffix(2) == [2, 3])
+        #expect(other.events.map(\.event).suffix(2) == [CatalogEvent.sessionAddedWord, CatalogEvent.workspaceChangedWord])
 
         await daemon.end()
     }

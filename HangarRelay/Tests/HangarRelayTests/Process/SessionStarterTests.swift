@@ -68,7 +68,7 @@ struct SessionStarterTests {
     @Test func sessionThatListensIsPrintedAsItsProcessAndNothingElse() {
         let started = SessionStarter.Outcome.started(4321)
 
-        #expect(started == SessionStarter.Outcome(status: SessionExitStatus.done, pid: 4321, message: ""))
+        #expect(started == SessionStarter.Outcome(status: SessionExitStatus.done, pid: 4321, message: "", disclaimed: false))
         #expect(started.output == "4321\n")
         #expect(started.errors(saidBy: "hangar-session").isEmpty)
     }

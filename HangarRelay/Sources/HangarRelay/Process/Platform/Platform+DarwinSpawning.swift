@@ -23,7 +23,8 @@ nonisolated extension Platform {
     ///   - disclaimed: Whether the program is started as the process that answers
     ///     for itself to the system's privacy (`Platform+DarwinResponsibility.swift`).
     ///     Where the system cannot be asked for that, or refuses a start that asks
-    ///     for it, the program is started all the same, without it.
+    ///     for it, the program is started all the same, without it, and what comes
+    ///     back says so.
     static func spawnSession(
         _ executable: String,
         arguments: [String],
@@ -83,9 +84,7 @@ nonisolated extension Platform {
         posix_spawnattr_setsigmask(&attributes, &blocked)
         posix_spawnattr_setsigdefault(&attributes, &atDefault)
 
-        if disclaimed {
-            makeAnswerForItself(&attributes)
-        }
+        let disclaims = disclaimed && makeAnswerForItself(&attributes)
 
         let words: [UnsafeMutablePointer<CChar>?] = arguments.map { strdup($0) } + [nil]
 
@@ -98,7 +97,7 @@ nonisolated extension Platform {
         var pid: pid_t = 0
         let code = posix_spawn(&pid, executable, &actions, &attributes, words, environ)
 
-        return code == 0 ? .success(pid) : .failure(code)
+        return code == 0 ? .success(pid, disclaimed: disclaims) : .failure(code)
     }
 }
 

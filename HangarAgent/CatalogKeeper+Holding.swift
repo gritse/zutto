@@ -10,8 +10,8 @@ import HangarRelay
 // session is in the catalog, on the disk and told, never before, so that a holder
 // is never without its session, whatever ends the daemon meanwhile. The start is
 // awaited after the commit, and what it comes to is decided by the catalog as it is
-// then: a holder that did not start is left to the reconciler, which ends its
-// session unless a holder serves it after all.
+// then: the holders ask for a look when one did not start, and the reconciler ends
+// its session unless a holder serves it after all.
 //
 // The per-build socket's `start`, which today's relay tabs ask, makes a session that
 // no workspace has, so that the reconciler never takes its holder for one the
@@ -19,7 +19,9 @@ import HangarRelay
 
 extension CatalogKeeper {
     /// Starts the holder of the session that committed events added or restarted,
-    /// and answers once it listens, or with why it did not start.
+    /// and answers once it listens, or with why it did not start when the look that
+    /// followed ended the session; one a holder serves after all is answered as
+    /// done.
     func hold(_ events: [CatalogEvent], answering reply: CatalogReply) async -> CatalogReply {
         let starts = [CatalogEvent.sessionAddedWord, CatalogEvent.sessionRestartedWord]
 
@@ -29,24 +31,23 @@ extension CatalogKeeper {
 
         let outcome = await holding.start(socket: session.socket)
 
-        guard outcome.pid == nil else {
+        guard outcome.pid == nil, catalog.session(session.id)?.state != .running else {
             return reply
         }
-
-        holding.look()
 
         return CatalogReply(id: reply.id, status: outcome.status, message: outcome.message)
     }
 
-    /// Starts a session for the per-build socket's `start`: one on a socket in the
-    /// sessions' folder, named by a UUID, is in the catalog first, without a
-    /// workspace, or restarted when it is there and ended. One the catalog has no
-    /// room for, or whose session the file did not take, is not started.
+    /// Starts a session for the per-build socket's `start`: it is in the catalog
+    /// first, without a workspace, or restarted when it is there and ended. One
+    /// whose socket is not a session's of the catalog, a UUID in the sessions'
+    /// folder, one the catalog has no room for (65), or whose session the file did
+    /// not take (74), is not started: no holder runs without its session.
     func startUnfiled(socket: String) async -> SessionStarter.Outcome {
         let name = socket.split(separator: "/").last.map(String.init) ?? ""
 
-        guard SessionSocket.folder(of: socket) == socketFolder, UUID(uuidString: name)?.uuidString == name else {
-            return await holding.start(socket: socket)
+        guard UUID(uuidString: name)?.uuidString == name, socket == SessionFolder.socket(named: name, in: socketFolder) else {
+            return .failed(CatalogReply.notApplicableStatus, "a session's socket is named by a UUID in \(socketFolder)")
         }
 
         var changed = catalog
@@ -64,12 +65,6 @@ extension CatalogKeeper {
             return .failed(CatalogReply.cannotWriteStatus, "the catalog's file could not be written")
         }
 
-        let outcome = await holding.start(socket: socket)
-
-        if outcome.pid == nil {
-            holding.look()
-        }
-
-        return outcome
+        return await holding.start(socket: socket)
     }
 }

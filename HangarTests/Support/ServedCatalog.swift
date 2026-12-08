@@ -40,12 +40,15 @@ final class ServedCatalog {
 
     /// - Parameters:
     ///   - folder: The folder of a daemon that served before, or `nil` for a new one.
-    ///   - holding: What starts the holders, made for the sessions' folder, or
-    ///     `nil` for holders that start nothing.
+    ///   - holders: The agent's holders, made for the sessions' folder, with the
+    ///     reconciler, or `nil` for holders that start nothing.
+    ///   - scan: What lists the holders for the reconciler, or `nil` for the
+    ///     system's.
     init(
         in folder: TemporaryFolder? = nil,
         limits: CatalogServingLimits = patient,
-        holding: (@MainActor (String) -> any SessionHolding)? = nil
+        holders: (@MainActor (String) -> Holders)? = nil,
+        scan: (@MainActor (String) -> [HolderProcess]?)? = nil
     ) throws {
         let folder = try folder ?? TemporaryFolder()
         let (signals, signalled) = AsyncStream.makeStream(of: Int32.self)
@@ -56,7 +59,8 @@ final class ServedCatalog {
         agentSocket = folder.url.path + "/a"
         place = CatalogPlace(folder: folder.url.path + "/c")
 
-        let holding = holding?(folder.url.path) ?? FakeHolding()
+        let real = holders?(folder.url.path)
+        let holding: any SessionHolding = real ?? FakeHolding()
 
         self.holding = holding
 
@@ -69,6 +73,10 @@ final class ServedCatalog {
         }
 
         self.catalog = catalog
+
+        if let real {
+            catalog.reconcile(with: real, scan: scan)
+        }
 
         exit = Task {
             await SessionDaemon.serve(
@@ -92,6 +100,11 @@ final class ServedCatalog {
     /// The catalog as the daemon keeps it.
     var kept: Catalog {
         catalog.keeper.catalog
+    }
+
+    /// The agent's holders, when it has them.
+    var holders: Holders? {
+        holding as? Holders
     }
 
     /// The holders that start nothing, when it has them.

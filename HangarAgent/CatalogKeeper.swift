@@ -51,6 +51,10 @@ final class CatalogKeeper {
     /// What starts and ends the sessions' holders.
     let holding: any SessionHolding
 
+    /// Whether the keeper was closed: it changes nothing any more, so that what
+    /// comes back from an await after the daemon let the catalog go is harmless.
+    private(set) var isClosed = false
+
     /// The folder a new session's socket goes in, without its last slash.
     let socketFolder: String
 
@@ -121,6 +125,10 @@ final class CatalogKeeper {
     ///   the catalog's.
     /// - Returns: Whether the change was made.
     func commit(_ changed: Catalog, events: [CatalogEvent]) -> Bool {
+        guard !isClosed else {
+            return false
+        }
+
         do {
             try file.write(changed)
         } catch {
@@ -147,6 +155,11 @@ final class CatalogKeeper {
         }
 
         return true
+    }
+
+    /// Changes nothing from here on.
+    func close() {
+        isClosed = true
     }
 
     /// Tells every subscriber what changes nothing in the catalog (`status`,

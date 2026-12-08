@@ -1,5 +1,5 @@
 //
-//  HolderWatch.swift
+//  HolderEndWatch.swift
 //  Hangar Agent
 //
 
@@ -16,7 +16,7 @@ import HangarRelay
 /// (`ProgramProcesses.started`), which a process of the same number later would not
 /// have.
 @MainActor
-final class HolderWatch {
+final class HolderEndWatch {
     let holder: HolderProcess
 
     private let source: any DispatchSourceProcess

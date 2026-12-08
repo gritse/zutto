@@ -20,12 +20,12 @@ struct HolderTests {
     private static let workspace = "0C1D2E3F-0000-4000-8000-000000000001"
 
     /// The holders that run in a folder.
-    private static func holders(in folder: TemporaryFolder) -> [HolderProcess] {
-        ProgramProcesses.holders(of: .agentInThisApp).filter { SessionSocket.folder(of: $0.socket) == folder.url.path }
+    static func holders(in folder: TemporaryFolder) -> [HolderProcess] {
+        ProgramProcesses.holders(inside: folder.url.path) ?? []
     }
 
     /// A Hangar that said `hello` to a daemon's agent socket and subscribed.
-    private static func subscriber(of daemon: SessionSandbox.StartedDaemon) async throws -> CatalogPeer {
+    static func subscriber(of daemon: SessionSandbox.StartedDaemon) async throws -> CatalogPeer {
         let peer = try CatalogPeer(socket: AgentSocket.path(besideDaemon: daemon.socket))
 
         _ = await peer.hello()
@@ -50,12 +50,8 @@ struct HolderTests {
         return (id, socket)
     }
 
-    private static func told(_ peer: CatalogPeer, _ word: String, _ session: String) -> Bool {
+    static func told(_ peer: CatalogPeer, _ word: String, _ session: String) -> Bool {
         peer.events.contains { $0.event == word && $0.session?.id == session }
-    }
-
-    @Test func systemCanBeAskedForADisclaimedStart() {
-        #expect(Platform.makesSessionsAnswerForThemselves)
     }
 
     /// A holder is its own to the system's privacy, and goes with its session: no
@@ -122,6 +118,17 @@ struct HolderTests {
             let session = try await Self.newSession(try await Self.subscriber(of: first), in: folder, sandbox)
             let holder = try #require(Self.holders(in: folder).first)
 
+            // A window with a shell, so that the holder does not end by itself
+            // however long the daemons take.
+            let window = SessionClient(transport: try sandbox.transport(to: session.socket), hello: .current)
+
+            window.resize(to: .sample)
+            window.start(executable: "/bin/cat", environment: ["LANG=en_US.UTF-8"], name: "cat", directory: "/")
+
+            await waitUntil(timeout: .seconds(20)) { (window.processes?.shell ?? 0) > 0 }
+
+            sandbox.note(shell: try #require(window.processes?.shell), running: "cat")
+
             SystemByHand.kill(first.pid, SIGKILL)
             _ = await first.exitStatus()
             unlink(socket)
@@ -140,40 +147,6 @@ struct HolderTests {
 
             #expect(!sandbox.isAlive(holder.pid))
             #expect(!FileManager.default.fileExists(atPath: session.socket))
-        }
-    }
-
-    /// Today's relay tabs ask the per-build socket: their session is in the
-    /// catalog without a workspace, a look leaves it, and it goes when its holder
-    /// does, as nothing starts it again.
-    @Test func legacyStartIsUnfiledAndNotReconciledAway() async throws {
-        let folder = try TemporaryFolder.short()
-        let catalog = try TemporaryFolder()
-
-        try await SessionSandbox.run { sandbox in
-            let daemon = try await sandbox.startDaemon(catalog: catalog.url.path, socket: folder.url.path + "/d")
-            let peer = try await Self.subscriber(of: daemon)
-            let id = UUID().uuidString
-            let socket = folder.url.path + "/" + id
-
-            sandbox.sockets.append(socket)
-
-            let pid = try await daemon.connection.start(socket: socket)
-
-            #expect(await peer.ask(.list(id: 2))?.sessions == [CatalogSession(id: id, socket: socket, workspace: nil)])
-
-            // A look, which has nothing to wait for: the holder stays.
-            SystemByHand.kill(daemon.pid, SIGUSR1)
-            try await Task.sleep(for: .seconds(1))
-
-            #expect(sandbox.isAlive(pid))
-            #expect(await peer.ask(.list(id: 3))?.sessions?.map(\.id) == [id])
-
-            SystemByHand.kill(pid, SIGKILL)
-
-            await waitUntil(timeout: .seconds(30)) { Self.told(peer, CatalogEvent.sessionClosedWord, id) }
-
-            #expect(Self.told(peer, CatalogEvent.sessionClosedWord, id))
         }
     }
 }

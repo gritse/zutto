@@ -84,6 +84,7 @@ enum SessionDaemon {
         let signals = await SignalStream.of([SIGTERM, SIGUSR1])
         let listener: SessionListener
         var catalog: DaemonCatalog?
+        var refusesStarts = false
 
         if let place {
             // `open` names the catalog in it.
@@ -94,13 +95,16 @@ enum SessionDaemon {
 
             switch DaemonCatalog.open(place, socket: socket, hello: hello, holding: holders, log: log) {
             case .served(let served):
+                served.reconcile(with: holders)
                 catalog = served
 
             case .held:
                 return Status.catalogKept
 
             case .unavailable:
-                catalog = nil
+                // A holder it started would be none of the catalog's, which a
+                // later daemon that can read it would end.
+                refusesStarts = true
             }
         }
 
@@ -117,6 +121,7 @@ enum SessionDaemon {
         let hello = DaemonReply.hello(build: build, pid: getpid(), executable: program.executable)
 
         let served = catalog
+        let refuses = refusesStarts
 
         // A session it starts answers for itself to the system's privacy, so that it
         // keeps what the person granted the agent after the daemon is gone.
@@ -124,6 +129,10 @@ enum SessionDaemon {
             start: { socket in
                 if let served {
                     return await served.startUnfiled(socket: socket)
+                }
+
+                if refuses {
+                    return .failed(SessionExitStatus.noSession, "the catalog cannot be kept, and a session that it would not have is not started")
                 }
 
                 return await SessionStarter.start(socket: socket, program: program, disclaimed: true)

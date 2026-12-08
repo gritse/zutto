@@ -19,7 +19,7 @@ import Foundation
 ///
 /// A variable in the environment names another folder. That is for trying things out
 /// and for tests, so that nothing of theirs lands among the person's sessions.
-nonisolated enum SessionFolder {
+public nonisolated enum SessionFolder {
     /// The variable that names another folder than the usual one. Its value has to
     /// be an absolute path.
     static let variable = "HANGAR_SESSION_FOLDER"
@@ -64,7 +64,7 @@ nonisolated enum SessionFolder {
     }
 
     /// The path of the socket of the session of this name in a folder.
-    static func socket(named name: String, in folder: String) -> String {
+    public static func socket(named name: String, in folder: String) -> String {
         folder.hasSuffix("/") ? folder + name : folder + "/" + name
     }
 

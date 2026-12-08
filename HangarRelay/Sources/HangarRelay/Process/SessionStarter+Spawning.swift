@@ -53,9 +53,10 @@ extension SessionStarter {
         return (reading, writing)
     }
 
-    /// How starting the program went: its process id, or the system's error.
+    /// How starting the program went: its process id, with whether it was started
+    /// disclaimed, or the system's error.
     enum Spawned {
-        case success(pid_t)
+        case success(pid_t, disclaimed: Bool)
         case failure(Int32)
 
         var code: Int32 {

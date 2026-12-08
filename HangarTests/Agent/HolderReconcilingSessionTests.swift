@@ -1,0 +1,98 @@
+//
+//  HolderReconcilingSessionTests.swift
+//  HangarTests
+//
+
+import Foundation
+import Testing
+@testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
+
+/// What the reconciler does to a session the catalog has, served in the test's own
+/// process with real holders and no grace (`HolderReconcilingTests`): a socket
+/// another program serves, an ended session whose holder runs, and a look that
+/// cannot tell what runs.
+@Suite(.serialized)
+@MainActor
+struct HolderReconcilingSessionTests {
+    /// A catalog with one session, running or ended, whose holder is gone.
+    private static func catalog(withSession id: String, ended: Bool = false) async throws -> TemporaryFolder {
+        let folder = try TemporaryFolder.short()
+        let daemon = try ServedCatalog(in: folder)
+        let peer = try await daemon.peer()
+        let workspace = "0C1D2E3F-0000-4000-8000-000000000001"
+
+        _ = await peer.ask(.create(id: 1, CatalogWorkspace(id: workspace, number: 1)))
+        _ = await peer.ask(.create(id: 2, session: id, in: workspace))
+
+        var changed = daemon.kept
+
+        if ended, let event = changed.end(session: id) {
+            _ = daemon.catalog.keeper.commit(changed, events: [event])
+        }
+
+        await daemon.end()
+
+        return folder
+    }
+
+    /// A socket that another program serves, `hangar-session` here, is not this
+    /// agent's to judge: its session stays running and the process is left.
+    @Test func sessionWhoseSocketAnotherProgramServesIsLeft() async throws {
+        let id = UUID().uuidString
+        let folder = try await Self.catalog(withSession: id)
+
+        try await SessionSandbox.run { sandbox in
+            let other = try await sandbox.start(on: folder.url.path + "/" + id)
+            let daemon = try ServedCatalog(in: folder, holders: HolderReconcilingTests.holders)
+
+            daemon.catalog.look()
+
+            #expect(ProgramProcesses.holders(inside: folder.url.path)?.map(\.pid) == [other.pid])
+            #expect(daemon.kept.session(id)?.state == .running)
+            #expect(sandbox.isAlive(other.pid))
+            #expect(SocketByHand.isSocket(at: other.socket))
+
+            await daemon.end()
+        }
+    }
+
+    /// An ended session whose holder runs after all runs again, and its holder is
+    /// watched.
+    @Test func endedSessionWhoseHolderRunsIsRestartedAndAdopted() async throws {
+        let id = UUID().uuidString
+        let folder = try await Self.catalog(withSession: id, ended: true)
+
+        try await SessionSandbox.run { sandbox in
+            let holder = try await HolderReconcilingTests.plant(in: folder, named: id, sandbox)
+            let daemon = try ServedCatalog(in: folder, holders: HolderReconcilingTests.holders)
+
+            daemon.catalog.look()
+
+            #expect(daemon.kept.session(id)?.state == .running)
+            let found = try #require(ProgramProcesses.holders(inside: folder.url.path)?.first)
+
+            #expect(found.pid == holder.pid)
+            #expect(daemon.holders?.known(at: holder.socket) == .running(found))
+            #expect(sandbox.isAlive(holder.pid))
+
+            await daemon.end()
+        }
+    }
+
+    /// A look that cannot tell what runs decides nothing: a session without a
+    /// holder is not ended.
+    @Test func lookThatCannotTellWhatRunsChangesNothing() async throws {
+        let id = UUID().uuidString
+        let folder = try await Self.catalog(withSession: id)
+        let daemon = try ServedCatalog(in: folder, holders: HolderReconcilingTests.holders) { _ in nil }
+
+        daemon.catalog.look()
+
+        #expect(daemon.kept.session(id)?.state == .running)
+        #expect(daemon.kept.revision == 2)
+
+        await daemon.end()
+    }
+}

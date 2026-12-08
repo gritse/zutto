@@ -33,6 +33,9 @@ nonisolated extension CatalogReconciler {
         /// The agent is starting it now.
         case starting
 
+        /// The agent told it to end, and waits for its end.
+        case ending
+
         /// One that started within the grace: one whose start is on its way.
         case young
 
@@ -47,7 +50,8 @@ nonisolated extension CatalogReconciler {
         /// Made within the grace: a holder may be making it.
         case young
 
-        /// A holder of this agent's, or a session of any Hangar, serves it.
+        /// A holder of this agent's, or a session of another Hangar's program,
+        /// serves it, whether its file is there or not. Asked before its age.
         case inUse
 
         /// Nothing serves it.
@@ -82,7 +86,7 @@ nonisolated extension CatalogReconciler {
 
     /// | Catalog | Holder | File | Verdict |
     /// |---|---|---|---|
-    /// | any | starting | | leave |
+    /// | any | starting or ending | | leave |
     /// | running, or unfiled | young or settled | | adopt |
     /// | running | none | in use by another | leave |
     /// | running | none | none, young or stale | end the session |
@@ -94,7 +98,7 @@ nonisolated extension CatalogReconciler {
     /// | none | none or young | | leave |
     static func verdict(_ entry: Entry, _ holder: Holder, file: SocketFile, startedWithoutFile: Bool) -> Verdict {
         switch (entry, holder) {
-        case (_, .starting):
+        case (_, .starting), (_, .ending):
             .leave
 
         case (.running, .young), (.running, .settled), (.runningUnfiled, .young), (.runningUnfiled, .settled):

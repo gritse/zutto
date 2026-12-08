@@ -50,4 +50,30 @@ struct ProgramProcessesTests {
         #expect(ProgramProcesses.resolved("/tmp") == "/private/tmp")
         #expect(ProgramProcesses.resolved("/tmp/nothing-is-here-\(UUID().uuidString)").hasPrefix("/tmp/"))
     }
+
+    /// A session is served by `serve <socket>` or `session serve <socket>`; any
+    /// other word, as `attach <socket>`, serves nothing.
+    @Test func socketIsServedOnlyByTheWordsOfASession() {
+        #expect(ProgramProcesses.servedSocket(in: ["/a/hangar-session", "serve", "/t/A", "--ready-fd", "3"]) == "/t/A")
+        #expect(ProgramProcesses.servedSocket(in: ["/a/Hangar Agent", "session", "serve", "/t/A", "--ready-fd", "3"]) == "/t/A")
+        #expect(ProgramProcesses.servedSocket(in: ["/a/hangar-session", "attach", "/t/A"]) == nil)
+        #expect(ProgramProcesses.servedSocket(in: ["/a/Hangar Agent", "session", "connect", "/t/A"]) == nil)
+        #expect(ProgramProcesses.servedSocket(in: ["/a/Hangar Agent", "daemon", "--socket", "/t/d"]) == nil)
+        #expect(ProgramProcesses.servedSocket(in: ["/a/hangar-session", "serve"]) == nil)
+    }
+
+    /// The holders in a folder are the processes that serve a socket there, with
+    /// when each started; this process lists none.
+    @Test func holdersInAFolderAreTheSessionsThatServeASocketThere() async throws {
+        let folder = try TemporaryFolder.short()
+
+        try await SessionSandbox.run { sandbox in
+            let started = try await sandbox.start(on: folder.url.path + "/" + UUID().uuidString)
+            let holders = try #require(ProgramProcesses.holders(inside: folder.url.path))
+
+            #expect(holders.map(\.pid) == [started.pid])
+            #expect(holders.first?.socket == started.socket)
+            #expect(holders.first?.started == ProgramProcesses.started(started.pid))
+        }
+    }
 }

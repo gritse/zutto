@@ -25,7 +25,7 @@ public nonisolated enum ProgramProcesses {
         let executable = resolved(program.executable)
         let words = program.sessionWords
 
-        return all().filter { pid in
+        return (all() ?? []).filter { pid in
             pid != getpid()
                 && self.executable(of: pid).map(resolved) == executable
                 && arguments(of: pid)?.dropFirst().starts(with: words) == true
@@ -39,7 +39,12 @@ public nonisolated enum ProgramProcesses {
         let resolvedFolder = resolved(folder)
         let inside = resolvedFolder.hasSuffix("/") ? resolvedFolder : resolvedFolder + "/"
 
-        return all().contains { pid in
+        // A system that cannot say counts as one where something runs.
+        guard let pids = all() else {
+            return true
+        }
+
+        return pids.contains { pid in
             executable(of: pid).map(resolved)?.hasPrefix(inside) == true
         }
     }
@@ -123,28 +128,29 @@ public nonisolated enum ProgramProcesses {
         return Int(maximum)
     }
 
-    /// Every process of the system.
-    static func all() -> [pid_t] {
+    /// Every process of the system, or `nil` when the system cannot say: the list
+    /// could not be read, or filled all the room it was given.
+    static func all() -> [pid_t]? {
         list { buffer, size in
             proc_listpids(UInt32(PROC_ALL_PIDS), 0, buffer, size)
         }
     }
 
     /// Asks the system for a list of processes, with room for more than it had a
-    /// moment before.
-    private static func list(_ ask: (UnsafeMutableRawPointer?, Int32) -> Int32) -> [pid_t] {
+    /// moment before, or `nil` when it cannot be read or may not be whole.
+    private static func list(_ ask: (UnsafeMutableRawPointer?, Int32) -> Int32) -> [pid_t]? {
         let needed = ask(nil, 0)
 
         guard needed > 0 else {
-            return []
+            return nil
         }
 
         var pids = [pid_t](repeating: 0, count: Int(needed) / MemoryLayout<pid_t>.size + 64)
         let size = Int32(pids.count * MemoryLayout<pid_t>.size)
         let filled = pids.withUnsafeMutableBytes { ask($0.baseAddress, size) }
 
-        guard filled > 0 else {
-            return []
+        guard filled > 0, filled < size else {
+            return nil
         }
 
         return pids.prefix(Int(filled) / MemoryLayout<pid_t>.size).filter { $0 > 0 }

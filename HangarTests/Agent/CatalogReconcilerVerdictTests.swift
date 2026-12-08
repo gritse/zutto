@@ -27,6 +27,17 @@ struct CatalogReconcilerVerdictTests {
         }
     }
 
+    /// A look while a close's SIGTERM is under way neither ends the holder again,
+    /// nor takes it for one the catalog does not have, nor restarts its session.
+    @Test func holderBeingEndedIsLeftWhateverTheCatalogHas() {
+        for entry in Self.entries {
+            for file in Self.files {
+                #expect(Self.verdict(entry, .ending, file) == .leave)
+                #expect(Self.verdict(entry, .ending, file, withoutFile: true) == .leave)
+            }
+        }
+    }
+
     @Test func holderOfASessionThatRunsIsAdoptedYoungOrSettled() {
         for entry: R.Entry in [.running, .runningUnfiled] {
             #expect(Self.verdict(entry, .young) == .adopt)
@@ -71,7 +82,7 @@ struct CatalogReconcilerVerdictTests {
         for file in Self.files {
             #expect(R.removesSocket(.none, file: file) == (file == .stale))
 
-            for holder: R.Holder in [.starting, .young, .settled] {
+            for holder: R.Holder in [.starting, .ending, .young, .settled] {
                 #expect(!R.removesSocket(holder, file: file))
             }
         }

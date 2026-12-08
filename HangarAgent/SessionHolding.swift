@@ -10,20 +10,21 @@ import HangarRelay
 ///
 /// The keeper asks for a holder only once the catalog has its session as running,
 /// on the disk and told (write before spawn), and for its end once the session is
-/// gone from it.
+/// gone from it. What runs is put in step with the catalog by the reconciler, which
+/// the daemon owns (`DaemonCatalog`, `CatalogReconciler`): it is asked to look
+/// whenever a holder ends or does not start.
 @MainActor
 protocol SessionHolding: AnyObject {
-    /// Starts the holder of a session, and says once it listens, or why not.
+    /// Starts the holder of a session, and says once it listens, or why not. A
+    /// second start of the same socket while one is under way gets the first's
+    /// outcome.
     func start(socket: String) async -> SessionStarter.Outcome
 
     /// Ends the holder of a session the catalog no longer has, also one that is
-    /// still being started.
+    /// still being started, once it listens.
     func end(socket: String)
 
-    /// Keeps the catalog's sessions and the holders that run in step from here on
-    /// (`CatalogReconciler`): at once, after a holder ends, and at each `look`.
-    func keep(_ keeper: CatalogKeeper)
-
-    /// Looks again whether the catalog's sessions and the holders that run agree.
-    func look()
+    /// What is called when a holder ended or did not start: what runs may then
+    /// differ from the catalog.
+    var whenChanged: (@MainActor () -> Void)? { get set }
 }

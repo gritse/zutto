@@ -8,22 +8,41 @@ import Foundation
 @testable import HangarRelay
 
 /// Holders for a keeper in the test's own process that start nothing: each start
-/// says what `outcome` says, and what was asked is recorded.
+/// says what `outcome` says, and what was asked is recorded. A start that fails asks
+/// for a look, as the agent's holders do. Starts can be held until a test lets them
+/// go, so that a test sees what happens meanwhile.
 @MainActor
 final class FakeHolding: SessionHolding {
     /// What a start comes to.
-    var outcome = SessionStarter.Outcome.started(4321)
+    var outcome = SessionStarter.Outcome.started(4321, disclaimed: true)
+
+    /// Whether a start waits until `releaseStarts`.
+    var holdsStarts = false
+
+    var whenChanged: (@MainActor () -> Void)?
 
     /// The sockets a holder was asked for, and the ones whose holder was ended, in
     /// order.
     private(set) var started: [String] = []
     private(set) var ended: [String] = []
 
-    /// How many times it was asked to look.
-    private(set) var looks = 0
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    /// How many starts wait.
+    var startsWaiting: Int {
+        waiting.count
+    }
 
     func start(socket: String) async -> SessionStarter.Outcome {
         started.append(socket)
+
+        if holdsStarts {
+            await withCheckedContinuation { waiting.append($0) }
+        }
+
+        if outcome.pid == nil {
+            whenChanged?()
+        }
 
         return outcome
     }
@@ -32,11 +51,14 @@ final class FakeHolding: SessionHolding {
         ended.append(socket)
     }
 
-    func keep(_ keeper: CatalogKeeper) {
-        looks += 1
-    }
+    /// Lets every start that waits go on, and holds none from here on.
+    func releaseStarts() {
+        holdsStarts = false
 
-    func look() {
-        looks += 1
+        for start in waiting {
+            start.resume()
+        }
+
+        waiting = []
     }
 }

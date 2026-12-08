@@ -97,7 +97,7 @@ extension SessionDaemon {
             }
         }
 
-        catalog?.startHolding()
+        catalog?.look()
 
         for await happening in happenings {
             switch happening {

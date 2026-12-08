@@ -36,6 +36,10 @@ final class DaemonCatalog {
     private let hello: CatalogReply
     private let log: SessionLog
 
+    /// What puts the sessions and their holders in step, when the daemon keeps
+    /// holders of its own.
+    private(set) var reconciler: CatalogReconciler?
+
     /// The connections being served, by themselves.
     private var connections: [ObjectIdentifier: CatalogConnection] = [:]
 
@@ -139,17 +143,26 @@ final class DaemonCatalog {
         }
     }
 
-    /// Starts keeping the sessions and their holders in step: holders that run are
-    /// adopted, and what differs is put right (`CatalogReconciler`).
-    func startHolding() {
-        keeper.holding.keep(keeper)
+    /// Has the sessions and the agent's holders kept in step (`CatalogReconciler`):
+    /// at each `look`, and whenever the holders say that one ended or did not start.
+    ///
+    /// - Parameter scan: What lists the holders, or `nil` for the system's.
+    func reconcile(with holders: Holders, scan: (@MainActor (String) -> [HolderProcess]?)? = nil) {
+        let reconciler = CatalogReconciler(keeper: keeper, holders: holders, log: log, scan: scan)
+
+        holders.whenChanged = { [weak reconciler] in
+            reconciler?.run()
+        }
+
+        self.reconciler = reconciler
     }
 
-    /// Makes the socket again when its file was deleted, and looks again whether
-    /// the sessions and their holders agree.
+    /// Makes the socket again when its file was deleted, and looks whether the
+    /// sessions and their holders agree: holders that run are adopted, and what
+    /// differs is put right.
     func look() {
         listener.restoreIfLost()
-        keeper.holding.look()
+        reconciler?.run()
     }
 
     /// Starts a session for the per-build socket's `start`, which the catalog has
@@ -161,6 +174,7 @@ final class DaemonCatalog {
     /// Stops listening, ends every connection and lets the lock go, after the
     /// socket's file is gone.
     func close() {
+        keeper.close()
         listener.close()
 
         for connection in connections.values {
