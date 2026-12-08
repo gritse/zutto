@@ -72,6 +72,40 @@ extension Holders {
         await withCheckedContinuation { endingWaiters.append($0) }
     }
 
+    func endAll(_ sockets: [String], within limit: Duration) async {
+        for socket in sockets {
+            end(socket: socket)
+        }
+
+        // A holder that runs on one of them and that no look has found yet.
+        let wanted = Set(sockets)
+
+        for holder in ProgramProcesses.holders(inside: folder) ?? [] where wanted.contains(holder.socket) && records[holder.socket]?.phase == nil {
+            terminate(holder)
+        }
+
+        let ended = await TimeLimit.result(within: limit) { [weak self] in
+            await self?.startsAndEndsOver()
+
+            return true
+        }
+
+        if ended == nil {
+            log.error("Holders told to end are still there, and are killed: \(self.endingHolders.map(\.pid))")
+            killEnding()
+        }
+    }
+
+    /// Waits until no holder is being started or ended: a start that lands while
+    /// its socket is to end is ended then.
+    private func startsAndEndsOver() async {
+        while records.values.contains(where: { $0.isStartingOrEnding }) {
+            await startsEnded()
+            await endingEnded()
+            await Task.yield()
+        }
+    }
+
     /// Kills the holders told to end that are still there, without waiting.
     func killEnding() {
         for holder in endingHolders where holder.runs {

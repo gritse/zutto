@@ -63,6 +63,18 @@ final class FakeHolding: SessionHolding {
         ended.append(socket)
     }
 
+    /// The limits `endAll` was given, one for each.
+    private(set) var endAllLimits: [Duration] = []
+
+    func endAll(_ sockets: [String], within limit: Duration) async {
+        endAllLimits.append(limit)
+
+        for socket in sockets {
+            end(socket: socket)
+            running[socket] = nil
+        }
+    }
+
     /// Lets every start that waits go on, and holds none from here on.
     func releaseStarts() {
         holdsStarts = false

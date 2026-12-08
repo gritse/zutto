@@ -17,9 +17,10 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct CatalogLostRestartTests {
-    /// Only the lost sessions are started again, one at a time, a longer pause after
-    /// the one typed the line that resumes it; each is told restarted only once its
-    /// holder listens, and what is asked meanwhile is answered at once.
+    /// Only the lost sessions, and those ended as asked, are started again, one at a
+    /// time, a longer pause after the one typed the line that resumes it, and none
+    /// for one ended as asked; each is told restarted only once its holder listens,
+    /// and what is asked meanwhile is answered at once.
     @Test func lostSessionsAreStartedAgainOneAtATimeAndToldOnceTheyListen() async throws {
         let served = try await LostSessionsCatalog.served()
         let holding = try #require(served.holding)
@@ -42,14 +43,16 @@ struct CatalogLostRestartTests {
 
         holding.releaseStarts()
 
-        await waitUntil { served.keeper.isDoneRestarting && served.restarted().count == 3 }
+        await waitUntil { served.keeper.isDoneRestarting && served.restarted().count == 4 }
 
-        #expect(served.started() == (0..<3).compactMap { served.socket($0) })
-        #expect(served.shells().map(\.directory) == Array(served.folders.prefix(3)))
-        #expect(served.shells().map(\.input) == [nil, "resume 11111111-2222-4333-8444-555566667777", nil])
-        #expect(served.restarted() == Array(served.sessions.prefix(3)))
-        #expect(pauses == [LostRestarts.spacing, LostRestarts.resumeSpacing])
-        #expect(served.sessions.map { served.daemon.kept.session($0)?.endReason } == [nil, nil, nil, .exited, .asked])
+        let again = [0, 1, 2, 4]
+
+        #expect(served.started() == again.compactMap { served.socket($0) })
+        #expect(served.shells().map(\.directory) == again.map { served.folders[$0] })
+        #expect(served.shells().map(\.input) == [nil, "resume 11111111-2222-4333-8444-555566667777", nil, nil])
+        #expect(served.restarted() == again.map { served.sessions[$0] })
+        #expect(pauses == [LostRestarts.spacing, LostRestarts.resumeSpacing, LostRestarts.spacing])
+        #expect(served.sessions.map { served.daemon.kept.session($0)?.endReason } == [nil, nil, nil, .exited, nil])
 
         late.close()
         await served.daemon.end()

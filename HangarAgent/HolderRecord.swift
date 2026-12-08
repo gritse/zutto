@@ -34,4 +34,15 @@ struct HolderRecord {
             nil
         }
     }
+
+    /// Whether its holder is being started or told to end.
+    var isStartingOrEnding: Bool {
+        switch phase {
+        case .starting, .ending:
+            true
+
+        case .running, nil:
+            false
+        }
+    }
 }

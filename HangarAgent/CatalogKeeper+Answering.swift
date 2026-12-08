@@ -49,6 +49,15 @@ extension CatalogKeeper {
                 await change(request)
             }
 
+        case CatalogRequest.endWord:
+            guard !isClosed else {
+                return .handingOver(id: request.id)
+            }
+
+            return await underWay {
+                await end(request)
+            }
+
         default:
             return .refused(id: request.id)
         }

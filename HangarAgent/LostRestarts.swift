@@ -17,6 +17,10 @@ struct LostRestarts {
 
     var task: Task<Void, Never>?
 
+    /// How many times the keeper was asked to `end` sessions: a start under way
+    /// meanwhile, whose holder the end ended, does not restart its session.
+    var ends = 0
+
     var pause: @MainActor (Duration) async -> Void = { duration in
         try? await Task.sleep(for: duration)
     }
