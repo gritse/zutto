@@ -118,7 +118,7 @@ struct CatalogHandlerTests {
     }
 
     @Test func anAgentNotReachedAfterTheTriesIsReportedOnce() async {
-        let run = Run(FakeAgentChannel(connections: [.notReached(reason: "no socket")]))
+        let run = Run(FakeAgentChannel(connections: [.notListening("no socket")]))
 
         run.handler.execute(.connect(.thisMac))
 

@@ -10,6 +10,7 @@ nonisolated struct RemoteMachinesField: CodingKey, Hashable, Sendable {
     static let name = RemoteMachinesField(stringValue: "name")
     static let destination = RemoteMachinesField(stringValue: "destination")
     static let enabled = RemoteMachinesField(stringValue: "enabled")
+    static let kind = RemoteMachinesField(stringValue: "kind")
 
     let stringValue: String
 

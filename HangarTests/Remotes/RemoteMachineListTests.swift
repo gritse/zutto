@@ -55,6 +55,25 @@ struct RemoteMachineListTests {
         #expect(list.machines.map(\.isEnabled) == [true])
     }
 
+    @Test func machineThatDoesNotSayItsKindIsOfTheModelForLinux() throws {
+        let list = try read(#"{ "machines": [{ "name": "Playground", "destination": "playground" }] }"#)
+
+        #expect(list.machines.map(\.kind) == [.linux])
+    }
+
+    @Test func kindSaysWhetherAMachineIsAMac() throws {
+        let list = try read(
+            """
+            { "machines": [
+              { "name": "Work", "destination": "work-mac", "kind": "mac" },
+              { "name": "Playground", "destination": "playground", "kind": "linux" }
+            ] }
+            """
+        )
+
+        #expect(list == RemoteMachineList(machines: [.sampleMac(), .sample()], problems: []))
+    }
+
     @Test func blanksAroundANameAndADestinationAreDropped() throws {
         let list = try read(#"{ "machines": [{ "name": " Playground ", "destination": " playground\n" }] }"#)
 
@@ -194,6 +213,9 @@ struct RemoteMachineListTests {
         (#"{ "name": "Playground", "destination": "playground", "enabled": "no" }"#, .enabledNotBool),
         (#"{ "name": "Playground", "destination": "playground", "enabled": 0 }"#, .enabledNotBool),
         (#"{ "name": "Playground", "destination": "playground", "enabled": null }"#, .enabledNotBool),
+        (#"{ "name": "Playground", "destination": "playground", "kind": 1 }"#, .kindNotText),
+        (#"{ "name": "Playground", "destination": "playground", "kind": "Mac" }"#, .unknownKind("Mac")),
+        (#"{ "name": "Playground", "destination": "playground", "kind": "windows" }"#, .unknownKind("windows")),
         (#"{ "name": "", "destination": "playground" }"#, .emptyName),
         (#"{ "name": "  ", "destination": "playground" }"#, .emptyName),
         (#"{ "name": "\u2060", "destination": "playground" }"#, .emptyName),

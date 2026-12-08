@@ -48,6 +48,45 @@ struct SSHCommandLineTests {
         #expect(try commands().end(Self.session) == riding + ["end", Self.name])
     }
 
+    // A Mac (`"kind": "mac"`): its agent's link, of the build kind that asks, and
+    // its connections kept alive.
+
+    private static let alive = ["-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3"]
+
+    private func macCommands() throws -> SSHCommandLine {
+        SSHCommandLine(controlPath: Self.path, destination: try RemoteDestination("work-mac"), keepsAlive: true)
+    }
+
+    @Test func aMacsSharedConnectionIsKeptAlive() throws {
+        #expect(try macCommands().open == Self.common + Self.alive + [
+            "-o", "ControlMaster=auto", "-o", "ControlPersist=600", "--", "work-mac", "true",
+        ])
+    }
+
+    @Test func aMacsAgentIsReachedThroughTheLinkOfTheBuildKindThatAsks() throws {
+        let riding = Self.common + Self.alive + ["-o", "ControlMaster=no", "--", "work-mac"]
+
+        #expect(try macCommands().connectAgent(of: .debug) == riding + [#""$HOME/Library/Application Support/Hangar.debug/bin/hangar-session""#, "connect"])
+        #expect(try macCommands().connectAgent(of: .release) == riding + [#""$HOME/Library/Application Support/Hangar/bin/hangar-session""#, "connect"])
+    }
+
+    /// The socket is the catalog's, quoted for the Mac's shell.
+    @Test func aMacsHolderIsAttachedToByItsSocket() throws {
+        let socket = "/var/folders/x3/abc/T/hangar-debug/8F3A1C02-77E4-4B19-9C55-0D2E6A7B8C91"
+        let riding = Self.common + Self.alive + ["-o", "ControlMaster=no", "--", "work-mac"]
+
+        #expect(try macCommands().attach(socket, of: .debug) == riding + [#""$HOME/Library/Application Support/Hangar.debug/bin/hangar-session""#, "attach", "'\(socket)'"])
+        #expect(try macCommands().attach("/tmp/it's", of: .release).last == #"'/tmp/it'\''s'"#)
+    }
+
+    @Test func aMachineIsKeptAliveOnlyWhenItIsAMac() throws {
+        let linux = RemoteMachine(name: "Playground", destination: try RemoteDestination("playground"), isEnabled: true)
+        let mac = RemoteMachine(name: "Work", destination: try RemoteDestination("work-mac"), isEnabled: true, kind: .mac)
+
+        #expect(!SSHCommandLine(for: linux).keepsAlive)
+        #expect(SSHCommandLine(for: mac).keepsAlive)
+    }
+
     @Test func closeEndsTheSharedConnection() throws {
         #expect(try commands().close == ["-S", Self.socket, "-O", "exit", "--", "playground"])
     }

@@ -15,19 +15,23 @@ extension RemoteSessionLauncher {
     /// its connection. How that `ssh` ends decides what the tab has lost, should the
     /// connection end without a word.
     ///
-    /// - Parameter isNew: Whether the session was started for the tab just now.
-    func connect(_ client: SessionClient, to session: SessionID, on machine: RemoteMachine, isNew: Bool, name: String) {
-        let commands = commands(machine)
+    /// - Parameters:
+    ///   - arguments: The `ssh` that carries it: `connect` by the session's name, or
+    ///     a Mac's agent's `attach` by its socket.
+    ///   - end: The `ssh` that ends the session, for one started just now that is
+    ///     left behind, or `nil`.
+    ///   - isNew: Whether the session was started for the tab just now.
+    func connect(_ client: SessionClient, running arguments: [String], ending end: [String]?, on machine: RemoteMachine, isNew: Bool, name: String) {
         let child: SessionChild
 
         do throws(SessionLaunchError) {
-            child = try ssh.bridge(commands.connect(session))
+            child = try ssh.bridge(arguments)
         } catch {
             logger.error("No ssh could be started for the session \(name, privacy: .public): \(error.message, privacy: .public)")
             client.lose(isNew ? .couldNotStart(error) : .couldNotReach(error))
 
-            if isNew {
-                ssh.spawn(commands.end(session))
+            if isNew, let end {
+                ssh.spawn(end)
             }
 
             return
@@ -42,7 +46,7 @@ extension RemoteSessionLauncher {
         }
 
         client.connect(transport, helloTimeout: helloTimeout, timeoutLoss: .noAnswer, helloTimedOut: helloTimedOut) { [weak self] greeted in
-            let ending = await Self.ending(of: child)
+            let ending = await RemoteEnding.of(child, within: Self.endTimeout)
             let loss = RemoteStatus.loss(ofConnect: ending.how, greeted: greeted, isNew: isNew, said: ending.said)
 
             // A session that was started just now and never spoke is ended, should
@@ -54,30 +58,10 @@ extension RemoteSessionLauncher {
                 after: ending.how,
                 on: machine,
                 name: name,
-                ending: isLeftBehind ? commands.end(session) : nil
+                ending: isLeftBehind ? end : nil
             )
 
             return loss
-        }
-    }
-
-    /// How the `ssh` that carried a connection ended, and what it complained of,
-    /// once the connection is over. Its end follows the connection's within a
-    /// moment. Should it not, nothing is known of it.
-    private nonisolated static func ending(of child: SessionChild) async -> (how: RemoteEnding, said: String) {
-        let ended = await TimeLimit.result(within: endTimeout) {
-            (await child.ended.value, await child.complaints.value)
-        }
-
-        switch ended {
-        case .some((.exited(let status), let said)):
-            return (.exited(status), said)
-
-        case .some((.signalled, let said)):
-            return (.cutShort, said)
-
-        case nil:
-            return (.unknown, "")
         }
     }
 

@@ -22,6 +22,8 @@ struct RemoteMachineProblemTests {
         (.unreadableEntry(position: 3, reason: .destinationNotText), "machine 3, which has a destination that is not text"),
         (.unreadableEntry(position: 3, reason: .enabledNotBool), #"machine 3, which has an "enabled" that is neither true nor false"#),
         (.unreadableEntry(position: 3, reason: .emptyName), "machine 3, which has an empty name"),
+        (.unreadableEntry(position: 3, reason: .kindNotText), #"machine 3, which has a "kind" that is not text"#),
+        (.unreadableEntry(position: 3, reason: .unknownKind("win\ndows")), #"machine 3, whose "kind" "win\u{A}dows" is neither "mac" nor "linux""#),
         (.unreadableEntry(position: 3, reason: .badCharacterInName), "machine 3, which has a line break or a control character in its name"),
         (.badDestination(machine: "Attic", .empty), #"the machine "Attic", whose destination is empty"#),
         (.badDestination(machine: "Attic", .startsWithDash), #"the machine "Attic", whose destination starts with "-" and would be an option to ssh"#),

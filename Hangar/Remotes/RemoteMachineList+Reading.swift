@@ -79,7 +79,7 @@ nonisolated extension RemoteMachineList {
         do {
             let destination = try RemoteDestination(entry.destination)
 
-            machines.append(RemoteMachine(name: name, destination: destination, isEnabled: entry.isEnabled))
+            machines.append(RemoteMachine(name: name, destination: destination, isEnabled: entry.isEnabled, kind: entry.kind))
         } catch {
             problems.append(.badDestination(machine: name, error))
         }

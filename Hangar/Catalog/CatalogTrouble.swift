@@ -5,7 +5,7 @@
 
 /// Why a machine's agent could not be reached, the last time it was tried: what the
 /// window's note says (`CatalogNote`), and what a machine's standing will say of it.
-nonisolated enum CatalogTrouble: Equatable, Sendable {
+nonisolated enum CatalogTrouble: Error, Equatable, Sendable {
     /// Nobody listens on the agent's socket, as the system said it.
     case notListening(String)
 
@@ -25,13 +25,26 @@ nonisolated enum CatalogTrouble: Equatable, Sendable {
     /// A request went unanswered for too long: the connection was given up.
     case noReply
 
-    /// What an asking error says of the agent.
-    init(_ error: DaemonAskError) {
-        switch error {
-        case .notReached(let reason): self = .notListening(reason)
-        case .noAnswer: self = .noAnswer
-        case .unreadable: self = .unreadable
-        case .refused(let status, let message): self = .refused(status: status, message: message)
-        }
-    }
+    // What a Mac's agent, reached through `ssh` and its link, can be kept from by.
+
+    /// The Mac was not reached: `ssh` failed, saying this, or the shared connection
+    /// could not be made.
+    case notReached(String)
+
+    /// The Mac has no link to an agent of this build kind (127): Hangar was never
+    /// opened there, or is not installed.
+    case notInstalled
+
+    /// Nobody listens on the Mac's agent socket (69): its agent is not running.
+    case agentNotRunning
+
+    /// The agent speaks no version of the catalog's protocol this app speaks.
+    case otherVersion
+
+    /// The agent was handing the catalog over to a newer one, and no keeper answered
+    /// in time (75, or 76 again on the connection made after it).
+    case handingOver
+
+    /// The link ended with another status, saying this.
+    case linkFailed(status: Int32, said: String)
 }

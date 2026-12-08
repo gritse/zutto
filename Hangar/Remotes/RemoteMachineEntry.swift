@@ -23,6 +23,12 @@ nonisolated struct RemoteMachineEntry: Decodable, Equatable, Sendable {
         /// Its `enabled` is neither `true` nor `false`.
         case enabledNotBool
 
+        /// Its `kind` is not text.
+        case kindNotText
+
+        /// Its `kind` is text that names no kind Hangar knows.
+        case unknownKind(String)
+
         /// Its name shows nothing: it is made of blanks, of characters that only
         /// join or mark others, or of fillers.
         case emptyName
@@ -35,6 +41,7 @@ nonisolated struct RemoteMachineEntry: Decodable, Equatable, Sendable {
     private(set) var name = ""
     private(set) var destination = ""
     private(set) var isEnabled = true
+    private(set) var kind = RemoteMachineKind.linux
 
     /// The fields of the entry that Hangar does not know, in alphabetical order.
     private(set) var unknownFields: [String] = []
@@ -50,7 +57,7 @@ nonisolated struct RemoteMachineEntry: Decodable, Equatable, Sendable {
             return
         }
 
-        unknownFields = RemoteMachinesField.unknown(among: fields.allKeys, known: [.name, .destination, .enabled])
+        unknownFields = RemoteMachinesField.unknown(among: fields.allKeys, known: [.name, .destination, .enabled, .kind])
 
         guard fields.contains(.name) else {
             failure = .noName
@@ -80,16 +87,33 @@ nonisolated struct RemoteMachineEntry: Decodable, Equatable, Sendable {
         self.destination = destination
 
         // A machine that does not say is in use.
-        guard fields.contains(.enabled) else {
+        if fields.contains(.enabled) {
+            guard let isEnabled = try? fields.decode(Bool.self, forKey: .enabled) else {
+                failure = .enabledNotBool
+
+                return
+            }
+
+            self.isEnabled = isEnabled
+        }
+
+        // A machine that does not say is one of Hangar's model for Linux.
+        guard fields.contains(.kind) else {
             return
         }
 
-        guard let isEnabled = try? fields.decode(Bool.self, forKey: .enabled) else {
-            failure = .enabledNotBool
+        guard let text = try? fields.decode(String.self, forKey: .kind) else {
+            failure = .kindNotText
 
             return
         }
 
-        self.isEnabled = isEnabled
+        guard let kind = RemoteMachineKind(rawValue: text) else {
+            failure = .unknownKind(text)
+
+            return
+        }
+
+        self.kind = kind
     }
 }

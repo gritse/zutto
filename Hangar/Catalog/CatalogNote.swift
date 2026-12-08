@@ -33,25 +33,7 @@ nonisolated enum CatalogNote: Equatable, Sendable {
     }
 
     private static func reason(_ trouble: CatalogTrouble) -> String {
-        switch trouble {
-        case .notListening(let reason):
-            String(localized: "nobody listens on its socket (\(reason))")
-
-        case .noAnswer:
-            String(localized: "it did not answer")
-
-        case .unreadable:
-            String(localized: "what it answered cannot be read")
-
-        case .refused(let status, let message):
-            String(localized: "it refused the connection with status \(status): \(message)")
-
-        case .connectionEnded:
-            String(localized: "it ended the connection")
-
-        case .noReply:
-            String(localized: "it stopped answering")
-        }
+        trouble.reason
     }
 
     /// Whether the note offers to try again.

@@ -88,6 +88,12 @@ nonisolated enum RemoteMachineProblem: Equatable, Sendable {
 
         case .badCharacterInName:
             String(localized: "machine \(position), which has a line break or a control character in its name")
+
+        case .kindNotText:
+            String(localized: "machine \(position), which has a \"kind\" that is not text")
+
+        case .unknownKind(let kind):
+            String(localized: "machine \(position), whose \"kind\" \"\(shown(kind))\" is neither \"mac\" nor \"linux\"")
         }
     }
 

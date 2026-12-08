@@ -105,7 +105,7 @@ final class RemoteSessionLauncher: RemoteSessionLaunching {
 
             case .listens:
                 logger.notice("The session \(name, privacy: .public) was started")
-                connect(client, to: id, on: machine, isNew: true, name: name)
+                connect(client, running: commands(machine).connect(id), ending: commands(machine).end(id), on: machine, isNew: true, name: name)
             }
         }
 
@@ -131,7 +131,35 @@ final class RemoteSessionLauncher: RemoteSessionLaunching {
                 return
             }
 
-            connect(client, to: session, on: machine, isNew: false, name: name)
+            connect(client, running: commands(machine).connect(session), ending: commands(machine).end(session), on: machine, isNew: false, name: name)
+        }
+
+        return client
+    }
+
+    func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine) -> any ShellRelaying {
+        let client = SessionClient(isOnThisMac: false)
+        let name = "\(socket ?? "a session not in the catalog") of \(tab) on \"\(machine.name)\""
+
+        guard let socket else {
+            client.lose(.unreachable)
+
+            return client
+        }
+
+        Task {
+            if let error = await connections.whenOpen(to: machine) {
+                logger.error("The session \(name, privacy: .public) could not be attached to: \(error.message, privacy: .public)")
+                client.lose(.couldNotReach(error))
+
+                return
+            }
+
+            guard !client.isClosed else {
+                return
+            }
+
+            connect(client, running: commands(machine).attach(socket, of: build), ending: nil, on: machine, isNew: false, name: name)
         }
 
         return client

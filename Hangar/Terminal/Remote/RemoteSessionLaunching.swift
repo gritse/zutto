@@ -22,6 +22,11 @@ protocol RemoteSessionLaunching: AnyObject {
     /// which loses it as `unreachable`.
     func rejoin(_ session: SessionID, for tab: WorkspaceTab.ID, on machine: RemoteMachine) -> any ShellRelaying
 
+    /// Connects to the holder of a Mac's catalog's session, by its socket there, through
+    /// the agent's link. A socket that is not known (`nil`), and no holder listening on
+    /// it, is lost as `unreachable`.
+    func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine) -> any ShellRelaying
+
     /// Has the machine asked to end a session, shell included, without waiting for
     /// how that goes: a machine that is not reached keeps the session.
     func end(_ session: SessionID, on machine: RemoteMachine)

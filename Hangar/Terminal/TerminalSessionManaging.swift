@@ -27,6 +27,11 @@ protocol TerminalSessionManaging: AnyObject {
     /// - Parameter place: Where the session is.
     func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config, on place: SessionPlace)
 
+    /// Connects the tab to the holder of a Mac's catalog's session, by its socket on
+    /// that Mac, through the agent's link there. It reports as `rejoin` does; a
+    /// socket that is not known (`nil`) is a session that could not be reached.
+    func attach(_ tab: WorkspaceTab.ID, socket: String?, config: Config, on machine: RemoteMachine)
+
     /// Ends the tab's shell and releases its terminal.
     func end(_ tab: WorkspaceTab.ID)
 

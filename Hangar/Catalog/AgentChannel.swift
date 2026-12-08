@@ -32,7 +32,7 @@ final class AgentChannel: AgentConnecting {
         self.helloLimit = helloLimit
     }
 
-    func connect() async throws(DaemonAskError) -> AsyncStream<AgentLine> {
+    func connect() async throws(CatalogTrouble) -> AsyncStream<AgentLine> {
         disconnect()
 
         let descriptor: Int32
@@ -40,17 +40,17 @@ final class AgentChannel: AgentConnecting {
         do throws(SessionSocketError) {
             descriptor = try SessionSocket.connect(to: path)
         } catch {
-            throw .notReached(reason: error.message)
+            throw .notListening(error.message)
         }
 
         guard let transport = DescriptorTransport(socket: descriptor, log: .ofTheDaemon) else {
-            throw .notReached(reason: "no descriptor is left for the connection")
+            throw .notListening("no descriptor is left for the connection")
         }
 
         transport.send(DaemonLine.encoded(CatalogRequest.hello()))
 
-        do throws(DaemonAskError) {
-            try await greet(on: transport)
+        do throws(CatalogTrouble) {
+            try await Self.greet(on: transport, within: helloLimit)
         } catch {
             transport.close()
 
@@ -79,9 +79,11 @@ final class AgentChannel: AgentConnecting {
         return lines
     }
 
-    /// Reads the answer to `hello`, a while at most, and checks it.
-    private func greet(on transport: DescriptorTransport) async throws(DaemonAskError) {
-        let first = await DaemonLine.read(from: transport.received, within: helloLimit)
+    /// Reads the answer to `hello`, a while at most, and checks it: an agent with no
+    /// version of the catalog's protocol in common, whether it says so or the app
+    /// finds it, speaks another version.
+    static func greet(on transport: DescriptorTransport, within limit: Duration) async throws(CatalogTrouble) {
+        let first = await DaemonLine.read(from: transport.received, within: limit)
 
         guard case .line(let line) = first else {
             throw .noAnswer
@@ -91,12 +93,16 @@ final class AgentChannel: AgentConnecting {
             throw .unreadable
         }
 
+        if let version = hello.catalog, CatalogVersion.current.spoken(with: version) == nil {
+            throw .otherVersion
+        }
+
         if let status = hello.status, status != SessionExitStatus.done {
             throw .refused(status: status, message: hello.message ?? "")
         }
 
-        guard let version = hello.catalog, CatalogVersion.current.spoken(with: version) != nil else {
-            throw .refused(status: SessionExitStatus.usage, message: "the agent speaks no version of the catalog's protocol this app speaks")
+        guard hello.catalog != nil else {
+            throw .otherVersion
         }
     }
 

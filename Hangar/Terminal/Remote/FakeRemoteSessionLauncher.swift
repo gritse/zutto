@@ -15,6 +15,7 @@ final class FakeRemoteSessionLauncher: RemoteSessionLaunching {
     enum Call: Equatable {
         case launch(WorkspaceTab.ID, on: RemoteMachine)
         case rejoin(SessionID, WorkspaceTab.ID, on: RemoteMachine)
+        case attach(String?, WorkspaceTab.ID, on: RemoteMachine)
         case end(SessionID, on: RemoteMachine)
     }
 
@@ -62,6 +63,20 @@ final class FakeRemoteSessionLauncher: RemoteSessionLaunching {
         if unreached.contains(machine.id) {
             side.lose(.couldNotReach(Self.notReached))
         } else if gone.contains(session) {
+            side.lose(.unreachable)
+        }
+
+        return side
+    }
+
+    func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine) -> any ShellRelaying {
+        let side = makeSession(for: tab)
+
+        calls.append(.attach(socket, tab, on: machine))
+
+        if unreached.contains(machine.id) {
+            side.lose(.couldNotReach(Self.notReached))
+        } else if socket == nil {
             side.lose(.unreachable)
         }
 

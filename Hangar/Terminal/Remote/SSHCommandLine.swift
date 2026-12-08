@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import HangarRelay
 
 /// Every argument list `ssh` is started with for a machine, made in one place. This is
 /// what reads a `RemoteDestination`'s text for `ssh`: a destination passed the check
@@ -20,6 +21,15 @@ import Foundation
 /// end:      common -o ControlMaster=no -- <destination> hangar-session end <name>
 /// close:    -S P -O exit -- <destination>
 /// check:    -S P -O check -- <destination>
+///
+/// For a Mac (`"kind": "mac"`), whose agent's link is L, "$HOME/Library/Application
+/// Support/Hangar[.debug]/bin/hangar-session" as the machine's shell reads it:
+/// open:     common -o ServerAliveInterval=15 -o ServerAliveCountMax=3
+///           -o ControlMaster=auto -o ControlPersist=600 -- <destination> true
+/// agent:    common -o ServerAliveInterval=15 -o ServerAliveCountMax=3
+///           -o ControlMaster=no -- <destination> L connect
+/// attach:   common -o ServerAliveInterval=15 -o ServerAliveCountMax=3
+///           -o ControlMaster=no -- <destination> L attach '<socket>'
 /// ```
 ///
 /// - **One connection per machine.** Only `open` makes it (`ControlMaster=auto`), and
@@ -38,15 +48,24 @@ import Foundation
 /// - **Host keys** are checked as the person has `ssh` check them: nothing here
 ///   touches that.
 ///
+/// - **A Mac's connections are kept alive** (`ServerAliveInterval`): its agent's
+///   connection lasts as long as the window, and a network that went is found out
+///   within a minute. Linux machines keep what they had.
+///
 /// What runs on the machine is `hangar-session`, by name, with a session's name. `ssh`
 /// hands those words to the machine's shell as one line. A session's name is letters,
 /// digits and dashes (`SessionID.remoteName`), so nothing in that line needs quoting.
+/// On a Mac it is the agent's link of this build kind, in double quotes, so that the
+/// shell puts the home folder in and keeps the space, and a socket in single quotes.
 nonisolated struct SSHCommandLine: Equatable, Sendable {
     /// Where the socket of the shared connection is.
     let controlPath: SSHControlPath
 
     /// Where `ssh` connects.
     let destination: RemoteDestination
+
+    /// Whether the machine is a Mac, whose connections are kept alive.
+    let keepsAlive: Bool
 
     /// The program that is run on the machine, found there on the `PATH` a command
     /// run through `ssh` sees. Hangar installs nothing.
@@ -60,12 +79,33 @@ nonisolated struct SSHCommandLine: Equatable, Sendable {
 
     /// - Parameter machine: The machine the commands are for.
     init(for machine: RemoteMachine) {
-        self.init(controlPath: SSHControlPath(for: machine), destination: machine.destination)
+        self.init(controlPath: SSHControlPath(for: machine), destination: machine.destination, keepsAlive: machine.isMac)
     }
 
-    init(controlPath: SSHControlPath, destination: RemoteDestination) {
+    init(controlPath: SSHControlPath, destination: RemoteDestination, keepsAlive: Bool = false) {
         self.controlPath = controlPath
         self.destination = destination
+        self.keepsAlive = keepsAlive
+    }
+
+    /// How many seconds a Mac's connection may be silent before `ssh` asks whether
+    /// the machine is there, and how many questions may go unanswered.
+    static let aliveInterval = 15
+    static let aliveCountMax = 3
+
+    /// What keeps a Mac's connection alive, and nothing for Linux.
+    private var alive: [String] {
+        guard keepsAlive else {
+            return []
+        }
+
+        return ["-o", "ServerAliveInterval=\(Self.aliveInterval)", "-o", "ServerAliveCountMax=\(Self.aliveCountMax)"]
+    }
+
+    /// The agent's link on a Mac, for the machine's shell: in Application Support of
+    /// the build kind that asks, so that a debug build reaches the debug agent.
+    static func agentLink(of build: SessionBuild) -> String {
+        "\"$HOME/Library/Application Support/\(build.supportFolder)/bin/\(DaemonProgram.linkName)\""
     }
 
     /// What every command that may not ask the person anything starts with.
@@ -93,7 +133,7 @@ nonisolated struct SSHCommandLine: Equatable, Sendable {
 
     /// Makes the shared connection, or finds it there, and runs nothing but `true`.
     var open: [String] {
-        common + ["-o", "ControlMaster=auto", "-o", "ControlPersist=\(Self.persistence)", "--", destination.text, "true"]
+        common + alive + ["-o", "ControlMaster=auto", "-o", "ControlPersist=\(Self.persistence)", "--", destination.text, "true"]
     }
 
     /// Ends the shared connection, and with it every command that rides it.
@@ -121,6 +161,17 @@ nonisolated struct SSHCommandLine: Equatable, Sendable {
 
     private func running(_ command: String, _ session: SessionID) -> [String] {
         common + ["-o", "ControlMaster=no", "--", destination.text, Self.tool, command, session.remoteName]
+    }
+
+    /// Carries the catalog's protocol to a Mac's agent, through its link.
+    func connectAgent(of build: SessionBuild) -> [String] {
+        common + alive + ["-o", "ControlMaster=no", "--", destination.text, Self.agentLink(of: build), DaemonProgram.connectWord]
+    }
+
+    /// Carries the session protocol to a holder on a Mac, by its socket as the
+    /// machine's catalog has it, through the agent's link.
+    func attach(_ socket: String, of build: SessionBuild) -> [String] {
+        common + alive + ["-o", "ControlMaster=no", "--", destination.text, Self.agentLink(of: build), DaemonProgram.attachWord, socket.shellQuoted]
     }
 
     /// The line a person enters in a terminal to log in to the machine: `ssh` may

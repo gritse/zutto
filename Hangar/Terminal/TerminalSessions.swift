@@ -94,6 +94,17 @@ final class TerminalSessions: TerminalSessionManaging {
         session.reattach()
     }
 
+    func attach(_ tab: WorkspaceTab.ID, socket: String?, config: Config, on machine: RemoteMachine) {
+        guard sessions[tab] == nil else {
+            return
+        }
+
+        let session = TerminalSession(tab: tab, config: config, rejoining: remote.attach(socket, for: tab, on: machine))
+
+        keep(session, for: tab)
+        session.reattach()
+    }
+
     /// Keeps a tab's session, and hands on what it reports.
     private func keep(_ session: TerminalSession, for tab: WorkspaceTab.ID) {
         session.onEvent = { [weak self] tab, event in

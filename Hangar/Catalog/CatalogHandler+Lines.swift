@@ -11,8 +11,8 @@ import HangarRelay
 extension CatalogHandler {
     /// Takes the lines of a connection until it ends.
     ///
-    /// - Returns: Whether any line came: a connection that ends after one is tried
-    ///   again at once, the tries counted anew.
+    /// - Returns: Whether any line of the agent's came: a connection that ends after
+    ///   one is tried again at once, the tries counted anew.
     func follow(_ lines: AsyncStream<AgentLine>) async -> Bool {
         let watch = Task {
             await giveUpWhenUnanswered()
@@ -25,7 +25,11 @@ extension CatalogHandler {
         var delivered = false
 
         for await line in lines {
-            delivered = true
+            // Why it ended is no line of the agent's.
+            if case .ended = line {} else {
+                delivered = true
+            }
+
             take(line)
         }
 
@@ -37,10 +41,12 @@ extension CatalogHandler {
         case .event(let event):
             // The connection ends after it: the next agent is asked then.
             guard event.event != CatalogEvent.retiringWord else {
+                isHandingOver = true
+
                 return
             }
 
-            onAction(.told(.thisMac, event))
+            onAction(.told(machine, event))
 
         case .reply(let reply):
             // Asked again of the next agent, with its id: the window keeps it.
@@ -52,7 +58,10 @@ extension CatalogHandler {
                 sentAt[id] = nil
             }
 
-            onAction(.replied(.thisMac, reply))
+            onAction(.replied(machine, reply))
+
+        case .ended(let trouble):
+            ending = trouble
         }
     }
 

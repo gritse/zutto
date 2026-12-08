@@ -221,7 +221,7 @@ struct CatalogStoreTests {
     }
 
     @Test func anAgentNotReachedIsANoteWithRetry() async {
-        let failing = FakeAgentChannel(connections: [.notReached(reason: "no socket")])
+        let failing = FakeAgentChannel(connections: [.notListening("no socket")])
         let store = WorkspacesStore(
             sessions: FakeTerminalSessions(),
             configLoader: FixedConfigLoader(config: Config(values: ["experimental-relay": ["true"]])),

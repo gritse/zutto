@@ -20,5 +20,34 @@ nonisolated struct RemoteMachine: Equatable, Sendable, Identifiable {
     /// and is shown nowhere.
     let isEnabled: Bool
 
+    /// What runs there: Hangar's model for Linux, or a Mac whose Hangar Agent keeps
+    /// its workspaces and sessions (`"kind": "mac"`). Another kind makes it another
+    /// machine, as another destination does.
+    let kind: RemoteMachineKind
+
     var id: String { name }
+
+    init(name: String, destination: RemoteDestination, isEnabled: Bool, kind: RemoteMachineKind = .linux) {
+        self.name = name
+        self.destination = destination
+        self.isEnabled = isEnabled
+        self.kind = kind
+    }
+
+    /// Whether its workspaces are its agent's catalog.
+    var isMac: Bool {
+        kind == .mac
+    }
+}
+
+/// What a machine in `remotes.json` is, as its `kind` says.
+nonisolated enum RemoteMachineKind: String, Equatable, Sendable {
+    /// Hangar's model for Linux, as before 0.6: `hangar-session` on the `PATH` there
+    /// starts and finds each tab's session, and the window keeps the workspaces. What
+    /// a machine without `kind` is.
+    case linux
+
+    /// A Mac with Hangar: its agent keeps the workspaces and sessions, reached through
+    /// its link, and every Hangar that connects shows the same.
+    case mac
 }

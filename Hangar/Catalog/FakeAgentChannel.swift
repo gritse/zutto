@@ -23,7 +23,7 @@ final class FakeAgentChannel: AgentConnecting {
 
     /// How each connection goes, in order, the last one again and again: `nil` for one
     /// that is taken, or what fails it.
-    var connections: [DaemonAskError?]
+    var connections: [CatalogTrouble?]
 
     /// Whether a change is answered, or left without a reply, as by an agent that
     /// stopped answering.
@@ -38,7 +38,7 @@ final class FakeAgentChannel: AgentConnecting {
     private let agent: Agent
     private var continuation: AsyncStream<AgentLine>.Continuation?
 
-    init(connections: [DaemonAskError?] = [nil], catalog: Catalog? = nil) {
+    init(connections: [CatalogTrouble?] = [nil], catalog: Catalog? = nil) {
         self.connections = connections
         agent = Agent(catalog: catalog)
     }
@@ -65,7 +65,7 @@ final class FakeAgentChannel: AgentConnecting {
         continuation != nil
     }
 
-    func connect() async throws(DaemonAskError) -> AsyncStream<AgentLine> {
+    func connect() async throws(CatalogTrouble) -> AsyncStream<AgentLine> {
         disconnect()
         connects += 1
 
@@ -107,6 +107,13 @@ final class FakeAgentChannel: AgentConnecting {
     /// Answers on the open connection.
     func reply(_ reply: CatalogReply) {
         continuation?.yield(.reply(reply))
+    }
+
+    /// Ends the open connection, as the agent does when it hands the catalog over or
+    /// ends, saying why first, as a channel through `ssh` does.
+    func end(_ trouble: CatalogTrouble) {
+        continuation?.yield(.ended(trouble))
+        end()
     }
 
     /// Ends the open connection, as the agent does when it hands the catalog over or

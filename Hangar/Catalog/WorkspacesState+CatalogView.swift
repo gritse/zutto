@@ -53,7 +53,7 @@ nonisolated extension WorkspacesState {
     }
 
     /// How the window shows a machine's catalog now.
-    private func savedView(of machine: CatalogMachine) -> SavedCatalogView {
+    func savedView(of machine: CatalogMachine) -> SavedCatalogView {
         let shown = workspaces.filter { catalogMachine(of: $0) == machine }
         var view = SavedCatalogView(machine: machine.savedName)
         var selectedTabs: [String: String] = [:]
@@ -89,8 +89,6 @@ nonisolated extension WorkspacesState {
 nonisolated extension CatalogMachine {
     /// The machine's name as a layout keeps it: `nil` for this Mac.
     var savedName: String? {
-        switch self {
-        case .thisMac: nil
-        }
+        remoteName
     }
 }
