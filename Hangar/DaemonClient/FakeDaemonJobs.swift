@@ -19,6 +19,13 @@ final class FakeDaemonJobs: DaemonJobManaging {
 
     private(set) var calls: [Call] = []
 
+    /// The copy the stable link leads to.
+    var linked: ProgramBuild?
+
+    /// The labels of the copies the link was pointed at, in order: apart from
+    /// `calls`, whose tests count what is done to the copies.
+    private(set) var links: [String] = []
+
     /// The labels of the launch agents the system has.
     var loaded: Set<String> = []
 
@@ -117,5 +124,14 @@ final class FakeDaemonJobs: DaemonJobManaging {
 
     func removeUnfinishedCopies() {
         calls.append(.removeUnfinishedCopies)
+    }
+
+    func linkedCopy() -> ProgramBuild? {
+        linked
+    }
+
+    func link(to place: DaemonPlace) throws(DaemonJobError) {
+        links.append(place.label)
+        linked = place.agent
     }
 }

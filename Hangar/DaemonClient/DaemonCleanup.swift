@@ -16,8 +16,12 @@ import HangarRelay
 ///                                 └──► none ──► bootout ──► nothing runs from it? ──► removed
 ///                                 └──► no daemon, loaded ──► nothing runs from it, after a while? ──► bootout, removed
 ///                                 └──► no daemon, a newer copy keeps the catalog ──► bootout ──► nothing runs from it? ──► removed
-///             ── keeps the catalog? ──► kept, whatever it holds
+///             ── keeps the catalog, or the link leads to it? ──► kept, whatever it holds
 /// ```
+///
+/// Before that, the stable link (`StableLink`) is pointed at the copy that keeps the
+/// catalog, as the agent's socket says, and when none says, at this app's copy if the
+/// link leads nowhere.
 ///
 /// A copy is never removed while a process runs from it: Local Network lets a process
 /// through only while its program is on disk where it started. One that is kept is
@@ -25,15 +29,15 @@ import HangarRelay
 /// daemon Hangar had before Hangar Agent is booted out, and the folders of copies that
 /// were cut short are removed.
 final class DaemonCleanup: DaemonCleaning {
-    private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Daemon")
+    let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Daemon")
 
-    private let jobs: any DaemonJobManaging
+    let jobs: any DaemonJobManaging
 
     /// The agent that keeps the catalog, whose copy is never cleaned.
     private let agent: any AgentAsking
 
     /// The build of the agent in this app, whose copy stays.
-    private let current: ProgramBuild?
+    let current: ProgramBuild?
 
     /// The daemon that listens on a socket, as it is asked.
     private let daemon: (String) -> any SessionDaemonAsking
@@ -66,7 +70,17 @@ final class DaemonCleanup: DaemonCleaning {
 
         let keeper = try? await agent.hello()
 
+        keepLink(keeper: keeper)
+
+        let linked = jobs.linkedCopy()
+
         for place in jobs.copies() where place.agent != current {
+            guard place.agent != linked else {
+                logger.notice("An older Hangar Agent is kept while the link leads to it: \(place.label, privacy: .public)")
+
+                continue
+            }
+
             guard !jobs.isFresh(place) else {
                 logger.notice("An older Hangar Agent changed a moment ago, and is kept: \(place.label, privacy: .public)")
 

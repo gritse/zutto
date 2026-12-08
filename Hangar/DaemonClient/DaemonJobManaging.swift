@@ -52,4 +52,11 @@ protocol DaemonJobManaging: AnyObject {
 
     /// Removes the folders of copies that were cut short long ago.
     func removeUnfinishedCopies()
+
+    /// The copy the stable link leads to (`StableLink`), or `nil` when there is no
+    /// link, or it leads to nothing there is, or to no copy.
+    func linkedCopy() -> ProgramBuild?
+
+    /// Points the stable link at a copy's program.
+    func link(to place: DaemonPlace) throws(DaemonJobError)
 }

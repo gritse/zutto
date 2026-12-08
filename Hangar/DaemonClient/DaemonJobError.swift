@@ -16,12 +16,16 @@ nonisolated enum DaemonJobError: Error, Equatable {
     /// The copy could not be removed, for this reason.
     case removal(reason: String)
 
+    /// The stable link could not be pointed at a copy.
+    case link(reason: String)
+
     /// The failure in words, for the log and the notice.
     var message: String {
         switch self {
         case .copy(let reason): "Hangar Agent could not be copied: \(reason)"
         case .launchctl(let reason): reason
         case .removal(let reason): "the copy could not be removed: \(reason)"
+        case .link(let reason): "the link to Hangar Agent could not be made: \(reason)"
         }
     }
 }
