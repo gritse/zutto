@@ -39,6 +39,10 @@ nonisolated enum ClosingAction: Equatable, Sendable {
     /// The person confirmed closing what was asked about.
     case confirmed
 
+    /// The person confirmed ending every session of this Mac, and also the sessions
+    /// older Hangars left running.
+    case confirmedWithLeftovers
+
     /// The person decided to keep what was asked about.
     case cancelled
 }

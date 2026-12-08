@@ -16,6 +16,12 @@ nonisolated extension WorkspacesState {
         usesCatalogOnThisMac || allTabs.contains { $0.relay != nil }
     }
 
+    /// Whether the menu shows "End All Sessions and Quit…": this Mac's tabs are its
+    /// catalog's.
+    var showsEndEverythingCommand: Bool {
+        usesCatalogOnThisMac
+    }
+
     /// Whether the menu shows "Reconnect Tab": a workspace is on another machine.
     /// Whoever lists no machine never sees it.
     var showsRemoteCommands: Bool {

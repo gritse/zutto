@@ -15,6 +15,7 @@ nonisolated extension CloseConfirmation {
         case .tabs: String(localized: "Close These Tabs?")
         case .workspace: String(localized: "Close This Workspace?")
         case .app: String(localized: "Quit Hangar?")
+        case .everything: String(localized: "End All Sessions and Quit?")
         }
     }
 
@@ -29,7 +30,47 @@ nonisolated extension CloseConfirmation {
         case .tabs: String(localized: "Closing these tabs will end what is running in them: \(processes).")
         case .workspace: String(localized: "Closing this workspace will end what is running in it: \(processes).")
         case .app: String(localized: "Quitting will end what is running: \(processes).")
+        case .everything(let otherMacs, _): endingEverything(processes: processes, otherMacs: otherMacs)
         }
+    }
+
+    /// What ending every session of this Mac ends, what comes back, and what it
+    /// leaves running.
+    private func endingEverything(processes: String, otherMacs: [String]) -> String {
+        var parts: [String] = []
+
+        switch processNames.count {
+        case 0:
+            parts.append(String(localized: "No program runs in this Mac's tabs."))
+
+        case 1:
+            parts.append(String(localized: "A program runs in one of this Mac's tabs, and ends: \(processes)."))
+
+        default:
+            parts.append(String(localized: "Programs run in \(processNames.count) of this Mac's tabs, and end: \(processes)."))
+        }
+
+        parts.append(String(localized: "Every session on this Mac ends, and nothing of Hangar's runs until you open it again. Your tabs come back then, with new shells in their folders: no program is started again."))
+
+        if !otherMacs.isEmpty {
+            let macs = otherMacs.formatted(.list(type: .and))
+
+            parts.append(String(localized: "The sessions on \(macs) are left running."))
+        }
+
+        return parts.joined(separator: " ")
+    }
+
+    /// The box to tick to also end the sessions older Hangars left on this Mac, or
+    /// `nil` when there are none.
+    var leftoversChoice: String? {
+        guard case .everything(_, let leftovers) = target, leftovers > 0 else {
+            return nil
+        }
+
+        return leftovers == 1
+            ? String(localized: "Also end the session an older Hangar left running")
+            : String(localized: "Also end the \(leftovers) sessions older Hangars left running")
     }
 
     /// Whether a single tab is asked about, by itself or as a set of one, as when "Close
@@ -38,7 +79,7 @@ nonisolated extension CloseConfirmation {
         switch target {
         case .tab: true
         case .tabs(let tabs, _): tabs.count == 1
-        case .workspace, .app: false
+        case .workspace, .app, .everything: false
         }
     }
 
@@ -47,6 +88,7 @@ nonisolated extension CloseConfirmation {
         switch target {
         case .tab, .tabs, .workspace: String(localized: "Close")
         case .app: String(localized: "Quit")
+        case .everything: String(localized: "End All and Quit")
         }
     }
 }

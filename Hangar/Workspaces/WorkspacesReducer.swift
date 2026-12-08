@@ -214,6 +214,9 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         // one uses.
         return [.remotes(.load)] + daemonCheck(in: state) + catalog + follow(result, in: &state) + [.ghosttyImport(.check), .daemon(.cleanUp(keepsLoginJob: state.config.usesRelay))]
 
+    case .endEverythingRequested:
+        return state.requestEndingEverything()
+
     case .appWillQuit:
         // A session outlives the app, and is found again through the layout. With no
         // layout kept, nobody would find it: it ends with the app. That is decided
@@ -239,6 +242,12 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         // The daemon may have come or gone while the person was elsewhere.
         return isActive ? daemonCheck(in: state) : []
 
+    case .daemon(.leftoversFound(let leftovers)):
+        return state.ask(endingEverythingWith: leftovers)
+
+    case .daemon(.everythingEnded):
+        return state.quitAfterEndingEverything()
+
     case .daemon(let action):
         let effects = daemonReduce(standing: &state.daemon, action: action).map(WorkspacesEffect.daemon)
 
@@ -252,7 +261,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
     case .catalog(let action):
         let before = action.machine.flatMap { state.catalog.machines[$0]?.view }
         let changes = catalogReduce(catalog: &state.catalog, action: action)
-        let effects = state.letRestartedSessionsBack(on: action.machine, before: before) + follow(changes, in: &state)
+        let effects = state.letRestartedSessionsBack(on: action.machine, before: before) + follow(changes, in: &state) + state.followEndingEverything(after: action)
 
         // The person asked to try this Mac's agent again: whatever keeps it from
         // running is tried again too.
@@ -382,6 +391,15 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         let result = closingReduce(closing: &state.closing, tabs: state.tabsThatEndWithTheApp, action: action)
 
         var effects = result.effects.map(WorkspacesEffect.closing)
+
+        // The person said yes to ending every session, or no; or the Mac logs out.
+        if result.toClose?.isEverything == true {
+            return effects + state.endEverything(alsoLeftovers: action == .confirmedWithLeftovers)
+        }
+
+        if case .asking = state.endingEverything, action == .cancelled || state.closing.isQuitting {
+            state.endingEverything = nil
+        }
 
         // Nothing runs in it, or the person said to close it anyway.
         if let target = result.toClose {
@@ -1152,7 +1170,8 @@ private nonisolated func close(_ target: CloseTarget, in state: inout Workspaces
     case .workspace(let id):
         return closeWorkspace(id, in: &state)
 
-    case .app:
+    // Every session of this Mac is its agent's to end (`WorkspacesState+EndingEverything`).
+    case .app, .everything:
         return []
     }
 }
@@ -1163,7 +1182,7 @@ private nonisolated func workspace(closedBy target: CloseTarget) -> Workspace.ID
     case .tab(let tab): tab.workspace
     case .tabs(_, let kept): kept.workspace
     case .workspace(let id): id
-    case .app: nil
+    case .app, .everything: nil
     }
 }
 

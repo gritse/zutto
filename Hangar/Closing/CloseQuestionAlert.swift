@@ -11,7 +11,7 @@ import AppKit
 /// Return answers with the default button, which closes. An `NSAlert`, and not a SwiftUI
 /// alert: it can show without the window, and ⌘W cannot dismiss it behind the app's back.
 final class CloseQuestionAlert: CloseQuestionAsking {
-    var onAnswer: (Bool) -> Void = { _ in }
+    var onAnswer: (CloseAnswer) -> Void = { _ in }
 
     /// The window the question belongs to, if the app has one right now.
     private let window: () -> NSWindow?
@@ -36,6 +36,11 @@ final class CloseQuestionAlert: CloseQuestionAsking {
         alert.informativeText = confirmation.message
         alert.addButton(withTitle: confirmation.confirmTitle)
         alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = Self.escape
+
+        if let choice = confirmation.leftoversChoice {
+            alert.showsSuppressionButton = true
+            alert.suppressionButton?.title = choice
+        }
 
         open = alert
 
@@ -90,6 +95,12 @@ final class CloseQuestionAlert: CloseQuestionAsking {
 
         open = nil
 
-        onAnswer(response == .alertFirstButtonReturn)
+        guard response == .alertFirstButtonReturn else {
+            onAnswer(.keep)
+
+            return
+        }
+
+        onAnswer(alert.suppressionButton?.state == .on && alert.showsSuppressionButton ? .closeWithLeftovers : .close)
     }
 }

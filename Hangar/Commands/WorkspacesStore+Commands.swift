@@ -16,6 +16,10 @@ extension WorkspacesStore {
     }
 
     /// Whether the menu shows the commands for a tab on another machine.
+    var showsEndEverythingCommand: Bool {
+        observed(\.showsEndEverythingCommand, as: \.showsEndEverythingCommand)
+    }
+
     var showsRemoteCommands: Bool {
         observed(\.showsRemoteCommands, as: \.showsRemoteCommands)
     }

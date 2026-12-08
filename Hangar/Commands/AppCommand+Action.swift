@@ -45,6 +45,7 @@ nonisolated extension AppCommand {
         case .reattachTab: return tab.map { .tabs(.tab($0, .reattach), in: $0.workspace) }
         case .detachTab: return tab.map { .tabs(.tab($0, .detach), in: $0.workspace) }
         case .reconnectTab: return tab.map { .tabs(.tab($0, .reconnect), in: $0.workspace) }
+        case .endEverything: return .endEverythingRequested
         }
     }
 
@@ -102,6 +103,8 @@ nonisolated extension AppCommand {
 
         case .reconnectTab:
             relay?.phase.loss?.canBeTriedAgain == true && state.selectedWorkspace.map(state.host(of:))?.machine != nil
+
+        case .endEverything: state.canEndEverything
         }
     }
 }

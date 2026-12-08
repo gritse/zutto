@@ -18,6 +18,10 @@ struct WorkspaceCommands: Commands {
             CommandButton(.reloadConfig, store: store)
         }
 
+        CommandGroup(before: .appTermination) {
+            EndEverythingCommandButton(store: store)
+        }
+
         CommandGroup(after: .newItem) {
             CommandButton(.newTab, store: store)
             CommandButton(.newWorkspace, store: store)

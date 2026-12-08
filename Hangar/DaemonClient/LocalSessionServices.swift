@@ -46,7 +46,8 @@ struct LocalSessionServices {
         if number == nil {
             Logger(subsystem: "com.secfolder.Hangar", category: "Daemon").error("The build number (CFBundleVersion) of Hangar Agent in the app cannot be read: its daemon never takes the catalog from another copy's")
         }
-        let cleanup = DaemonCleanup(jobs: jobs, agent: keeper, current: agentBuild) { socket in
+        let sessions = SessionSocket.folder(of: AgentSocket.path(of: build))
+        let cleanup = DaemonCleanup(jobs: jobs, agent: keeper, current: agentBuild, holders: { ProgramProcesses.holders(inside: sessions) }) { socket in
             SessionDaemonConnection(path: socket)
         }
 

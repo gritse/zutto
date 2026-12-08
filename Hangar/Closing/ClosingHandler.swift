@@ -29,8 +29,12 @@ final class ClosingHandler {
         self.app = app
         self.runningProcess = runningProcess
 
-        questions.onAnswer = { [weak self] shouldClose in
-            self?.onAction(shouldClose ? .confirmed : .cancelled)
+        questions.onAnswer = { [weak self] answer in
+            switch answer {
+            case .keep: self?.onAction(.cancelled)
+            case .close: self?.onAction(.confirmed)
+            case .closeWithLeftovers: self?.onAction(.confirmedWithLeftovers)
+            }
         }
     }
 

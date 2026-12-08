@@ -63,6 +63,11 @@ nonisolated enum AppCommand: Hashable, Sendable {
     /// the command only while a workspace is on another machine.
     case reconnectTab
 
+    /// Ends every session of this Mac, its agent and what starts it, and quits, once
+    /// the person said yes. The menu shows it only while this Mac's tabs are its
+    /// agent's catalog.
+    case endEverything
+
     /// The positions that have a command of their own. The ninth key selects the last
     /// tab, as in other tabbed Mac apps.
     static let tabPositions = 1...8
@@ -116,6 +121,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "reattach_tab": .reattachTab,
         "detach_tab": .detachTab,
         "reconnect_tab": .reconnectTab,
+        "end_all_sessions": .endEverything,
     ]
 
     /// Every command there is: the ones with a name of their own, and one for each tab
@@ -150,6 +156,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .reattachTab: "Reattach Tab"
         case .detachTab: "Detach Tab"
         case .reconnectTab: "Reconnect Tab"
+        case .endEverything: "End All Sessions and Quit…"
         }
     }
 }

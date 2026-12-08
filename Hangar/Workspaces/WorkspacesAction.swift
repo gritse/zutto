@@ -21,6 +21,11 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// then on nothing is, so that whatever still closes on the way out is not forgotten.
     case appWillQuit
 
+    /// The person chose "End All Sessions and Quit…": every session of this Mac is
+    /// ended, with the agent and what starts it, once they said yes to a question
+    /// (`WorkspacesState+EndingEverything`).
+    case endEverythingRequested
+
     // MARK: Saved layout
 
     /// Something happened to the layout that is kept between launches: it was read, a

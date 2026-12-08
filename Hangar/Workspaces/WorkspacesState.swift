@@ -46,6 +46,9 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// is on its way out.
     var closing = ClosingState()
 
+    /// Where "End All Sessions and Quit" is, while it is under way.
+    var endingEverything: EndingEverything?
+
     /// Where the window is with the offer to copy the person's Ghostty settings.
     var ghosttyImport = GhosttyImportPhase.idle
 

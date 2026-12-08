@@ -48,13 +48,34 @@ final class DaemonCleanup: DaemonCleaning {
     /// holds back a daemon it starts again.
     let grace: Duration
 
-    /// - Parameter grace: How long a launch agent with no daemon is given. A test
-    ///   gives it none.
-    init(jobs: any DaemonJobManaging, agent: any AgentAsking, current: ProgramBuild?, grace: Duration = .seconds(15), daemon: @escaping (String) -> any SessionDaemonAsking) {
+    /// The holders of sessions in this build's sessions' folder, or `nil` when the
+    /// system cannot say (`DaemonCleanup+Leftovers`).
+    let holders: () -> [HolderProcess]?
+
+    /// What ends the holders older Hangars left, once the person said so.
+    let endHolders: ([HolderProcess]) async -> Void
+
+    /// - Parameters:
+    ///   - grace: How long a launch agent with no daemon is given. A test gives it
+    ///     none.
+    ///   - holders: What lists the holders in this build's sessions' folder; none
+    ///     by default, as in a test.
+    ///   - endHolders: What ends holders: the system's by default.
+    init(
+        jobs: any DaemonJobManaging,
+        agent: any AgentAsking,
+        current: ProgramBuild?,
+        grace: Duration = .seconds(15),
+        holders: @escaping () -> [HolderProcess]? = { nil },
+        endHolders: @escaping ([HolderProcess]) async -> Void = DaemonCleanup.end,
+        daemon: @escaping (String) -> any SessionDaemonAsking
+    ) {
         self.jobs = jobs
         self.agent = agent
         self.current = current
         self.grace = grace
+        self.holders = holders
+        self.endHolders = endHolders
         self.daemon = daemon
     }
 

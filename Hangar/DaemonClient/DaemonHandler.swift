@@ -36,6 +36,16 @@ final class DaemonHandler {
 
         case .cleanUp(let keepsLoginJob):
             cleanup.start(keepsLoginJob: keepsLoginJob)
+
+        case .findLeftovers(let sockets):
+            onAction(.leftoversFound(cleanup.leftovers(besides: sockets)))
+
+        case .endEverything(let leftovers):
+            Task { [cleanup] in
+                await cleanup.endEverything(leftovers: leftovers)
+
+                self.onAction(.everythingEnded)
+            }
         }
     }
 }

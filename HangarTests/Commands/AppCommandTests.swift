@@ -37,6 +37,7 @@ struct AppCommandTests {
         ("reattach_tab", .reattachTab),
         ("detach_tab", .detachTab),
         ("reconnect_tab", .reconnectTab),
+        ("end_all_sessions", .endEverything),
     ])
     func commandIsReadByItsConfigName(name: String, command: AppCommand) {
         #expect(AppCommand(configName: name) == command)
@@ -152,6 +153,7 @@ struct AppCommandTests {
             .toggleSidebar, .clearScreen, .nextTab, .previousTab, .lastTab, .nextWorkspace, .previousWorkspace,
             .reloadConfig, .importClaudeSessions, .startSearch, .endSearch, .searchSelection,
             .navigateSearch(.next), .navigateSearch(.previous), .reattachTab, .detachTab, .reconnectTab,
+            .endEverything,
         ]
 
         #expect(AppCommand.all == named.union(AppCommand.tabPositions.map(AppCommand.goToTab)))

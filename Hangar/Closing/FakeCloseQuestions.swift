@@ -12,7 +12,7 @@ final class FakeCloseQuestions: CloseQuestionAsking {
         case withdraw
     }
 
-    var onAnswer: (Bool) -> Void = { _ in }
+    var onAnswer: (CloseAnswer) -> Void = { _ in }
 
     /// Everything the fake was asked to do, in order.
     private(set) var calls: [Call] = []
@@ -27,6 +27,11 @@ final class FakeCloseQuestions: CloseQuestionAsking {
 
     /// Answers the open question as the person would: `true` to close, `false` to keep.
     func answer(_ shouldClose: Bool) {
-        onAnswer(shouldClose)
+        onAnswer(shouldClose ? .close : .keep)
+    }
+
+    /// Answers the open question as the person would, with the box ticked or not.
+    func answer(_ answer: CloseAnswer) {
+        onAnswer(answer)
     }
 }

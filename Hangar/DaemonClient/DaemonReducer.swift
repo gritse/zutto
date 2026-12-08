@@ -11,5 +11,9 @@ nonisolated func daemonReduce(standing: inout DaemonStanding, action: DaemonActi
         standing = found
 
         return []
+
+    // The window's ending of everything takes these (`WorkspacesState+EndingEverything`).
+    case .leftoversFound, .everythingEnded:
+        return []
     }
 }
