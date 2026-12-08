@@ -77,6 +77,13 @@ final class ConfigReferenceTests {
         #expect(ConfigReference.replacingSection(in: older) == "font-size = 15\n\n" + ConfigReference.section)
     }
 
+    @Test func referenceIsFoundInAFileWithWindowsLineEnds() {
+        let text = "font-size = 15\r\n\r\n\(ConfigReference.marker)\r\n# old-setting = true\r\n"
+
+        #expect(ConfigReference.replacingSection(in: text) == "font-size = 15\n\n" + ConfigReference.section)
+        #expect(ConfigReference.linesAbove(in: text) == ["font-size = 15", ""])
+    }
+
     @Test func defaultConfigEndsWithTheReferenceAndSetsNothing() {
         let text = DefaultConfig.text
 
@@ -102,6 +109,43 @@ final class ConfigReferenceTests {
 
         #expect(try DefaultConfig.writeIfMissing(to: file))
         #expect(try String(contentsOf: file, encoding: .utf8) == DefaultConfig.text)
+    }
+
+    @Test func defaultConfigLeavesTheFileALinkLeadsToAsItIs() throws {
+        let target = folder.url.appending(path: "dotfiles/hangar-config")
+        let link = folder.url.appending(path: "config")
+
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "font-size = 11".write(to: target, atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+
+        #expect(try !DefaultConfig.writeIfMissing(to: link))
+        #expect(try String(contentsOf: target, encoding: .utf8) == "font-size = 11")
+    }
+
+    @Test func linkThatLeadsNowhereIsNotReplacedByADefaultConfig() throws {
+        let link = folder.url.appending(path: "config")
+
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "dotfiles/missing")
+
+        #expect(throws: ConfigFileError.danglingLink(path: link.path, target: folder.url.appending(path: "dotfiles/missing").standardizedFileURL.path)) {
+            try DefaultConfig.writeIfMissing(to: link)
+        }
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link.path) == "dotfiles/missing")
+    }
+
+    @Test func writingAConfigThatIsALinkWritesTheFileItLeadsTo() throws {
+        let target = folder.url.appending(path: "dotfiles/hangar-config")
+        let link = folder.url.appending(path: "config")
+
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "".write(to: target, atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+
+        try ConfigFile.write("font-size = 12\n", to: link)
+
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link.path) == target.path)
+        #expect(try String(contentsOf: target, encoding: .utf8) == "font-size = 12\n")
     }
 
     @Test func defaultConfigLeavesAConfigThatIsThereAsItIs() throws {

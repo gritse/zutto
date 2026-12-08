@@ -46,6 +46,82 @@ final class FileConfigLoaderTests {
         #expect(try String(contentsOf: file, encoding: .utf8) == "font-size = 11")
     }
 
+    @Test func nothingBelowTheReferenceMarkerIsRead() throws {
+        try write("font-size = 15\n\n\(ConfigReference.marker)\nfont-size = 30\nwindow-padding-x = 2\n", to: "config")
+
+        let config = loader.load(isDark: true)
+
+        #expect(config == Config(values: ["font-size": ["15"]]))
+    }
+
+    @Test func configWithWindowsLineEndsIsReadAndStopsAtTheMarker() throws {
+        try write("font-size = 15\r\nwindow-padding-x = 4\r\n\r\n\(ConfigReference.marker)\r\nfont-size = 30\r\n", to: "config")
+
+        let config = loader.load(isDark: true)
+
+        #expect(config == Config(values: ["font-size": ["15"], "window-padding-x": ["4"]]))
+    }
+
+    @Test func configsOwnFontListReplacesTheThemes() throws {
+        try write("theme = Mine\nfont-family = Menlo\nfont-family = Monaco", to: "config")
+        try write("font-family = Courier\nbackground = #101010", to: "themes/Mine")
+
+        let config = loader.load(isDark: true)
+
+        #expect(config.fontFamilies == ["Menlo", "Monaco"])
+        #expect(config.string("background") == "#101010")
+    }
+
+    @Test func themesFontListIsUsedWhenTheConfigGivesNone() throws {
+        try write("theme = Mine", to: "config")
+        try write("font-family = Courier", to: "themes/Mine")
+
+        #expect(loader.load(isDark: true).fontFamilies == ["Courier"])
+    }
+
+    @Test func openingWithoutAnEditorFailsAfterWritingTheDefault() async throws {
+        var opening = FileConfigLoader(directory: directory)
+
+        opening.opener = ConfigFileOpener(editor: { nil }, openWith: { _, _ in })
+
+        await #expect(throws: ConfigFileError.noEditor) {
+            try await opening.openForEditing()
+        }
+        #expect(try String(contentsOf: directory.appending(path: "config"), encoding: .utf8) == DefaultConfig.text)
+    }
+
+    @Test func openingHandsTheConfigToThePlainTextEditor() async throws {
+        let editor = URL(filePath: "/Applications/TextEdit.app")
+        var opened: [URL] = []
+        var opening = FileConfigLoader(directory: directory)
+
+        opening.opener = ConfigFileOpener(editor: { editor }, openWith: { file, app in
+            opened = [file, app]
+        })
+
+        try await opening.openForEditing()
+
+        #expect(opened == [directory.appending(path: "config"), editor])
+    }
+
+    @Test func editorThatFailsIsSaid() async {
+        var opening = FileConfigLoader(directory: directory)
+
+        opening.opener = ConfigFileOpener(editor: { URL(filePath: "/Applications/TextEdit.app") }, openWith: { _, _ in
+            throw CocoaError(.fileReadNoPermission)
+        })
+
+        await #expect {
+            try await opening.openForEditing()
+        } throws: { error in
+            guard case ConfigFileError.notOpened = error else {
+                return false
+            }
+
+            return true
+        }
+    }
+
     @Test func missingConfigFileGivesDefaults() {
         #expect(loader.load(isDark: false) == Config())
     }
@@ -221,11 +297,11 @@ final class FileConfigLoaderTests {
     }
 
     @Test func quoteThatIsNotPartOfAPairIsKept() throws {
-        try write("font-family = \"Mono\nwindow-title-font-family = say \"hi\"", to: "config")
+        try write("font-family = \"Mono\nattention-sound = say \"hi\"", to: "config")
 
         let config = loader.load(isDark: true)
 
         #expect(config.string("font-family") == "\"Mono")
-        #expect(config.string("window-title-font-family") == "say \"hi\"")
+        #expect(config.string("attention-sound") == "say \"hi\"")
     }
 }

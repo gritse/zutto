@@ -6,13 +6,19 @@
 import Foundation
 import os
 
-/// Loads settings from a `config` file in Ghostty's `key = value` format.
+/// Loads settings from a `config` file in Ghostty's `key = value` format, and opens it
+/// for editing.
 ///
 /// A `theme` setting names a file in the `themes` folder next to it, written in the
 /// same format, or else one of the themes that come with the app. The config file
-/// overrides what the theme sets.
+/// overrides what the theme sets, and its own `font-family` list replaces the theme's.
+/// What is below the settings reference's marker is not read.
 struct FileConfigLoader: ConfigLoading {
     private static let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Config")
+
+    /// What the log was told already in this run: each warning is said once, not at
+    /// every load.
+    private static var logged: Set<String> = []
 
     /// The folder holding `config` and `themes`. The app takes it from `StorageLocations`.
     let directory: URL
@@ -20,6 +26,9 @@ struct FileConfigLoader: ConfigLoading {
     /// The folder of the themes that come with the app, or `nil` when it comes with none.
     /// A theme in the person's own `themes` folder wins over one of the same name here.
     var bundledThemes: URL?
+
+    /// What opens the config in the person's editor.
+    var opener = ConfigFileOpener.live
 
     private var folder: ConfigFolder { ConfigFolder(url: directory) }
 
@@ -34,33 +43,23 @@ struct FileConfigLoader: ConfigLoading {
             themed = Self.read(themeFile(named: name))
         }
 
+        if main["font-family"] != nil {
+            themed["font-family"] = nil
+        }
+
         let config = Config(values: themed.merging(main) { $0 + $1 })
 
-        for line in config.keybindings.unreadable {
-            Self.logger.warning("Ignored a keybind line that could not be read: \(line, privacy: .public)")
-        }
-
-        for setting in config.unreadableSettings {
-            Self.logger.warning("Ignored a setting whose value could not be read: \(setting, privacy: .public)")
-        }
-
-        for key in config.unknownKeys {
-            Self.logger.warning("Ignored a setting Hangar does not have: \(key, privacy: .public)")
-        }
+        Self.logWhatWasIgnored(in: config, fontFamilies: main["font-family"]?.count ?? 0)
 
         return config
     }
 
-    func openForEditing() {
-        do {
-            ConfigFileOpener.open(try fileToEdit())
-        } catch {
-            Self.logger.error("The default config could not be written: \(error.localizedDescription, privacy: .public)")
-        }
+    func openForEditing() async throws(ConfigFileError) {
+        try await opener.open(try fileToEdit())
     }
 
     /// The config file, with the default config written there first when there is none.
-    func fileToEdit() throws -> URL {
+    func fileToEdit() throws(ConfigFileError) -> URL {
         try DefaultConfig.writeIfMissing(to: folder.config)
 
         return folder.config
@@ -78,8 +77,9 @@ struct FileConfigLoader: ConfigLoading {
         return bundledThemes.appending(path: name)
     }
 
-    /// Reads the lines that set something, and gathers the values each key is given, in
-    /// the order they are written. A missing file reads as empty.
+    /// Reads the lines that set something, above the settings reference, and gathers the
+    /// values each key is given, in the order they are written. A missing file reads as
+    /// empty.
     private static func read(_ file: URL) -> [String: [String]] {
         guard let text = try? String(contentsOf: file, encoding: .utf8) else {
             return [:]
@@ -87,7 +87,7 @@ struct FileConfigLoader: ConfigLoading {
 
         var values: [String: [String]] = [:]
 
-        for line in text.split(whereSeparator: \.isNewline) {
+        for line in ConfigReference.linesAbove(in: text) {
             guard let line = ConfigLine(line) else {
                 continue
             }
@@ -96,5 +96,35 @@ struct FileConfigLoader: ConfigLoading {
         }
 
         return values
+    }
+
+    // MARK: The log
+
+    /// Names in the log, once in a run each, what the config gives that is not used,
+    /// and that several `font-family` lines are fallbacks now.
+    private static func logWhatWasIgnored(in config: Config, fontFamilies: Int) {
+        for line in config.keybindings.unreadable {
+            logOnce("Ignored a keybind line that could not be read: \(line)")
+        }
+
+        for setting in config.unreadableSettings {
+            logOnce("Ignored a setting whose value could not be read: \(setting)")
+        }
+
+        for key in config.unknownKeys {
+            logOnce("Ignored a setting Hangar does not have: \(key)")
+        }
+
+        if fontFamilies > 1 {
+            logOnce("The config has \(fontFamilies) font-family lines: the first font that is installed is used, the others are fallbacks. Before, the last line was used.")
+        }
+    }
+
+    private static func logOnce(_ message: String) {
+        guard logged.insert(message).inserted else {
+            return
+        }
+
+        logger.warning("\(message, privacy: .public)")
     }
 }

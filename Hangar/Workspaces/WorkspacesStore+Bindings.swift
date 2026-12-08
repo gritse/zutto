@@ -104,6 +104,19 @@ extension WorkspacesStore {
         }
     }
 
+    /// Why Hangar's config could not be opened for editing, while the window says so.
+    /// Clearing it puts the failure away.
+    var configEditFailure: String? {
+        get {
+            observed(\.configEditFailure, as: \.configEditFailure)
+        }
+        set {
+            if newValue == nil {
+                send(.config(.editFailureDismissed))
+            }
+        }
+    }
+
     /// What the sheet of the import of Claude Code sessions is presented from, while it
     /// is on screen. Dismissing the sheet cancels the import.
     var claudeImportSheet: ClaudeImportSheetItem? {

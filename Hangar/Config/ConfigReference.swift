@@ -40,13 +40,10 @@ nonisolated enum ConfigReference {
     }
 
     /// The text with its reference, if it has one, replaced by the current one after a
-    /// blank line. Text without a reference gets one at its end.
+    /// blank line. Text without a reference gets one at its end. Its lines end in `\n`
+    /// afterwards, also those that ended in `\r\n`.
     static func replacingSection(in text: String) -> String {
-        var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-
-        if let start = lines.firstIndex(of: marker) {
-            lines.removeSubrange(start...)
-        }
+        var lines = linesAbove(in: text).map(String.init)
 
         while let last = lines.last, last.trimmingCharacters(in: .whitespaces).isEmpty {
             lines.removeLast()
@@ -55,6 +52,18 @@ nonisolated enum ConfigReference {
         let kept = lines.map { $0 + "\n" }.joined()
 
         return kept.isEmpty ? section : kept + "\n" + section
+    }
+
+    /// The lines of a config above its reference, the only ones read: what is below the
+    /// marker is ignored, as the marker says. A line may end in `\n` or `\r\n`.
+    static func linesAbove(in text: String) -> [Substring] {
+        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+
+        guard let start = lines.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == marker }) else {
+            return lines
+        }
+
+        return Array(lines[..<start])
     }
 
     /// The words as comment lines no longer than the width, each after `# ` and the indent.

@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Hangar
+@testable import HangarRelayTestSupport
 
 /// The store carries out the effects the reducer returns. These tests run it against
 /// fakes, so no shell is started and no file is read.
@@ -46,11 +47,25 @@ struct WorkspacesStoreTests {
 
     // MARK: Settings
 
-    @Test func settingsCommandOpensTheConfigOnce() {
+    @Test func settingsCommandOpensTheConfigOnce() async {
         store.send(.windowAppeared)
         store.perform(.openConfig)
 
+        await waitUntil { configLoader.openedForEditing == 1 }
+
         #expect(configLoader.openedForEditing == 1)
+        #expect(store.state.configEditFailure == nil)
+    }
+
+    @Test func configThatCannotBeOpenedIsSaidInTheWindow() async {
+        configLoader.openError = .noEditor
+
+        store.send(.windowAppeared)
+        store.perform(.openConfig)
+
+        await waitUntil { store.state.configEditFailure != nil }
+
+        #expect(store.state.configEditFailure == ConfigFileError.noEditor.message)
     }
 
     // MARK: Attention
@@ -1714,7 +1729,7 @@ private final class ChangingConfigLoader: ConfigLoading {
         return config
     }
 
-    func openForEditing() {}
+    func openForEditing() async throws(ConfigFileError) {}
 }
 
 /// A Ghostty importer that tells what the window looked like at the moment it was asked.

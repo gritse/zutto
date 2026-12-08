@@ -8,8 +8,8 @@
 
 nonisolated extension ConfigSetting {
     static let looks: [ConfigSetting] = [
-        ConfigSetting(key: "font-family", kind: .text("a font family name"), defaultValue: "JetBrainsMono Nerd Font, which comes with Hangar",
-                      meaning: "The terminal's font. More lines are fallbacks: the first one installed is used. An empty value starts the list anew.",
+        ConfigSetting(key: "font-family", kind: .text("a font family name"), defaultValue: "the JetBrainsMono Nerd Font that comes with Hangar, then the system's monospaced font",
+                      meaning: "The terminal's font. More lines are fallbacks: the first one installed is used. An empty value starts the list anew. This config's list replaces a theme's.",
                       repeats: true),
         ConfigSetting(key: "font-size", kind: .number(minimum: 1), defaultValue: "13",
                       meaning: "The size of the terminal's font, in points."),

@@ -11,6 +11,12 @@ import Testing
 /// comes with it is there as it is for the person.
 @MainActor
 struct ConfigFontTests {
+    @Test func firstFontFamilyThatIsInstalledIsUsed() {
+        let config = Config(values: ["font-family": ["No Such Font", "Menlo", "Monaco"]])
+
+        #expect(config.font.familyName == "Menlo")
+    }
+
     /// The files themselves, so that the test does not pass on a Mac that has the
     /// same family installed.
     @Test func filesOfTheFontThatComesWithTheAppAreAvailableToIt() throws {

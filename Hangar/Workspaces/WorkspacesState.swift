@@ -56,6 +56,9 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// Where the window is with the offer to copy the person's Ghostty settings.
     var ghosttyImport = GhosttyImportPhase.idle
 
+    /// Why Hangar's config could not be opened for editing, while the window says so.
+    var configEditFailure: String?
+
     /// The import of Claude Code sessions running elsewhere, while it is under way: its
     /// sheet is open, or the first launch asks whether there is anything to offer.
     var claudeImport: ClaudeImport?

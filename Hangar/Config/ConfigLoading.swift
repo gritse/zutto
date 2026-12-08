@@ -11,5 +11,5 @@ protocol ConfigLoading {
 
     /// Opens the config file in the person's text editor, after writing the default
     /// config there when there is none.
-    func openForEditing()
+    func openForEditing() async throws(ConfigFileError)
 }

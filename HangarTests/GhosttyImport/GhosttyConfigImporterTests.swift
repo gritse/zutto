@@ -140,6 +140,62 @@ final class GhosttyConfigImporterTests {
         #expect(summary == GhosttyImportSummary(copied: 1, unknownKeys: ["cursor-style"]))
     }
 
+    @Test func personsOwnCommentsStayAboveTheCopiedSettings() throws {
+        try write("font-size = 15", to: ".config/ghostty/config")
+        try write("# My notes\n# font-size = 30\n\n" + ConfigReference.marker + "\n# old\n", to: ".config/hangar/config")
+
+        #expect(importer.isAvailable)
+
+        try importer.copy()
+
+        #expect(try read(".config/hangar/config") == "# My notes\n# font-size = 30\n\nfont-size = 15\n\n" + ConfigReference.section)
+    }
+
+    @Test func configThatIsALinkIsWrittenThroughTheLink() throws {
+        try write("font-size = 15", to: ".config/ghostty/config")
+        try write("# mine\n", to: "dotfiles/hangar")
+        try FileManager.default.createDirectory(at: hangar, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: hangar.appending(path: "config"), withDestinationURL: home.appending(path: "dotfiles/hangar"))
+
+        try importer.copy()
+
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: hangar.appending(path: "config").path) == home.appending(path: "dotfiles/hangar").path)
+        #expect(try read("dotfiles/hangar") == "# mine\n\nfont-size = 15\n\n" + ConfigReference.section)
+    }
+
+    @Test func configThatIsALinkToNothingIsNotReplaced() throws {
+        try write("font-size = 15", to: ".config/ghostty/config")
+        try FileManager.default.createDirectory(at: hangar, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: hangar.appending(path: "config").path, withDestinationPath: "missing")
+
+        #expect {
+            try self.importer.copy()
+        } throws: { error in
+            guard case GhosttyImportError.unwritable = error else {
+                return false
+            }
+
+            return true
+        }
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: hangar.appending(path: "config").path) == "missing")
+    }
+
+    @Test func filesBeyondTheLimitAreSaidNotRead() throws {
+        var lines = "font-size = 15\n"
+
+        for index in 0..<70 {
+            lines += "config-file = more-\(index)\n"
+            try write("window-padding-x = \(index)", to: ".config/ghostty/more-\(index)")
+        }
+
+        try write(lines, to: ".config/ghostty/config")
+
+        let summary = try importer.copy()
+
+        // Four default places, and 60 of the 70 files they name.
+        #expect(summary.filesNotRead == 10)
+    }
+
     @Test func bothGhosttyLocationsAreJoinedInTheOrderGhosttyReadsThem() throws {
         try write("font-size = 15\nwindow-padding-x = 4", to: ".config/ghostty/config")
         try write("font-size = 18", to: "Library/Application Support/com.mitchellh.ghostty/config")

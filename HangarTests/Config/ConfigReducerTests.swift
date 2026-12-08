@@ -11,8 +11,9 @@ struct ConfigReducerTests {
     @Test func changeOfAppearanceIsRememberedAndTheSettingsAreReadForIt() {
         var config = Config()
         var isDark = false
+        var editFailure: String?
 
-        let result = configReduce(config: &config, isDark: &isDark, action: .appearanceChanged(isDark: true))
+        let result = configReduce(config: &config, isDark: &isDark, editFailure: &editFailure, action: .appearanceChanged(isDark: true))
 
         #expect(isDark)
         #expect(config == Config())
@@ -23,8 +24,9 @@ struct ConfigReducerTests {
     @Test func readingAgainReadsForTheAppearanceInUseAndSaysItWasAskedFor() {
         var config = Config()
         var isDark = true
+        var editFailure: String?
 
-        let result = configReduce(config: &config, isDark: &isDark, action: .reloadRequested)
+        let result = configReduce(config: &config, isDark: &isDark, editFailure: &editFailure, action: .reloadRequested)
 
         #expect(isDark)
         #expect(result.effects == [.load(isDark: true)])
@@ -34,20 +36,37 @@ struct ConfigReducerTests {
     @Test func editingOpensTheConfigAndReadsNothingYet() {
         var config = Config()
         var isDark = true
+        var editFailure: String?
 
-        let result = configReduce(config: &config, isDark: &isDark, action: .editRequested)
+        let result = configReduce(config: &config, isDark: &isDark, editFailure: &editFailure, action: .editRequested)
 
         #expect(config == Config())
         #expect(result.effects == [.edit])
         #expect(!result.wasAskedToReload)
     }
 
+    @Test func failureToOpenTheConfigIsKeptUntilItIsDismissed() {
+        var config = Config()
+        var isDark = true
+        var editFailure: String?
+
+        let failed = configReduce(config: &config, isDark: &isDark, editFailure: &editFailure, action: .editFailed(message: "no editor"))
+
+        #expect(editFailure == "no editor")
+        #expect(failed.effects.isEmpty)
+
+        _ = configReduce(config: &config, isDark: &isDark, editFailure: &editFailure, action: .editFailureDismissed)
+
+        #expect(editFailure == nil)
+    }
+
     @Test func settingsThatWereReadAreKeptAndGivenToTheTerminals() {
         var config = Config()
         var isDark = false
+        var editFailure: String?
         let loaded = Config(values: ["font-size": ["18"]])
 
-        let result = configReduce(config: &config, isDark: &isDark, action: .loaded(loaded))
+        let result = configReduce(config: &config, isDark: &isDark, editFailure: &editFailure, action: .loaded(loaded))
 
         #expect(config == loaded)
         #expect(!isDark)

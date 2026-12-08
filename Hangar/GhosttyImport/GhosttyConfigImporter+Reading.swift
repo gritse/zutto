@@ -9,9 +9,6 @@ import Foundation
 // with `config-file`.
 
 extension GhosttyConfigImporter {
-    /// How many files are read at most, however many `config-file` lines name more.
-    private static let maxFiles = 64
-
     /// The lines of every Ghostty config file, comments and all, but for its
     /// `config-file` lines, which are followed: the files they name are read too.
     ///
@@ -19,13 +16,16 @@ extension GhosttyConfigImporter {
     /// in with `config-file`, in the order they are named, so that an included file
     /// still wins over a default file (`src/config/Config.zig` 4065-4071 at `4344d66`).
     /// A file that was read already is not read again, which ends a circle of files.
-    func ghosttyLines() -> [String] {
+    ///
+    /// - Returns: The lines, and how many files named with `config-file` were left
+    ///   unread, as no more than `GhosttyConfigFiles.maxFiles` are read.
+    func ghosttyLines() -> (lines: [String], filesNotRead: Int) {
         var lines: [String] = []
         var files = ghostty.configs
         var read: Set<URL> = []
         var next = 0
 
-        while next < files.count, next < Self.maxFiles {
+        while next < files.count, next < GhosttyConfigFiles.maxFiles {
             let file = files[next].standardizedFileURL
 
             next += 1
@@ -38,7 +38,7 @@ extension GhosttyConfigImporter {
             lines += own
         }
 
-        return lines
+        return (lines, files.count - next)
     }
 
     /// The lines of one file without its `config-file` lines, and the files those name.

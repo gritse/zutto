@@ -25,21 +25,19 @@ nonisolated enum GhosttyConfigFilter {
             }
 
             guard let line = ConfigLine(trimmed) else {
-                summary.unreadableLines.append(trimmed)
+                appendOnce(trimmed, to: &summary.unreadableLines)
 
                 continue
             }
 
             guard let setting = ConfigSetting.named(line.key) else {
-                if !summary.unknownKeys.contains(line.key) {
-                    summary.unknownKeys.append(line.key)
-                }
+                appendOnce(line.key, to: &summary.unknownKeys)
 
                 continue
             }
 
             guard setting.accepts(line.value) else {
-                summary.unusableValues.append("\(line.key) = \(line.value)")
+                appendOnce("\(line.key) = \(line.value)", to: &summary.unusableValues)
 
                 continue
             }
@@ -65,5 +63,12 @@ nonisolated enum GhosttyConfigFilter {
         let needsQuotes = value.trimmingCharacters(in: .whitespaces) != value || value.withoutSurroundingQuotes != value
 
         return needsQuotes ? "\(line.key) = \"\(value)\"" : "\(line.key) = \(value)"
+    }
+
+    /// Adds the text at the end of the list, unless it is there already.
+    private static func appendOnce(_ text: String, to list: inout [String]) {
+        if !list.contains(text) {
+            list.append(text)
+        }
     }
 }

@@ -128,10 +128,12 @@ nonisolated extension Config {
         )
     }
 
-    /// Parses `#rrggbb`, with or without the `#`.
-    private static func parseColor(_ text: String) -> Color? {
-        let text = text.trimmingCharacters(in: .whitespaces)
+    /// Reads a colour the way the config writes it (`ConfigColor`), with SwiftTerm.
+    static func parseColor(_ text: String) -> Color? {
+        guard let digits = ConfigColor.hexDigits(text) else {
+            return nil
+        }
 
-        return Color.parse(text.hasPrefix("#") ? text : "#" + text)
+        return Color.parse("#" + digits)
     }
 }

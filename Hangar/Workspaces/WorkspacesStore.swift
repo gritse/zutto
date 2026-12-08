@@ -275,6 +275,20 @@ final class WorkspacesStore {
         }
     }
 
+    /// Opens the config for editing, which takes a moment, and has the window say why
+    /// when it cannot.
+    private func openConfigForEditing() {
+        let loader = configLoader
+
+        Task { [weak self] in
+            do throws(ConfigFileError) {
+                try await loader.openForEditing()
+            } catch {
+                self?.send(.config(.editFailed(message: error.message)))
+            }
+        }
+    }
+
     private func execute(_ effect: WorkspacesEffect) {
         switch effect {
         case .tabs(.startSession(let tab, let shell, let place)):
@@ -365,7 +379,7 @@ final class WorkspacesStore {
             send(.config(.loaded(configLoader.load(isDark: isDark))))
 
         case .config(.edit):
-            configLoader.openForEditing()
+            openConfigForEditing()
 
         case .config(.apply(let config)):
             sessions.apply(config)

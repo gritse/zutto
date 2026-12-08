@@ -7,6 +7,9 @@ import Foundation
 
 /// Where Ghostty keeps its settings on a Mac.
 nonisolated struct GhosttyConfigFiles: Equatable, Sendable {
+    /// How many files are read at most, however many `config-file` lines name more.
+    static let maxFiles = 64
+
     /// The config files, in the order Ghostty reads them. A later file overrides an
     /// earlier one, and any of them may be missing.
     var configs: [URL]

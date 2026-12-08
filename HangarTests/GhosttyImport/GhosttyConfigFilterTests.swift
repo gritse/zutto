@@ -83,6 +83,21 @@ struct GhosttyConfigFilterTests {
         #expect(again.summary == GhosttyImportSummary(copied: lines.count))
     }
 
+    @Test func whatIsLeftOutIsNamedOnce() {
+        let summary = GhosttyConfigFilter.filter(["a = 1", "a = 2", "font-size = big", "font-size = big", "x", "x"]).summary
+
+        #expect(summary == GhosttyImportSummary(unknownKeys: ["a"], unusableValues: ["font-size = big"], unreadableLines: ["x"]))
+    }
+
+    @Test func summaryInWordsNamesTheFirstFewAndCountsTheRest() {
+        let keys = (1...8).map { "key-\($0)" }
+        let message = GhosttyImportSummary(copied: 1, unknownKeys: keys).message
+
+        #expect(message.contains("key-5"))
+        #expect(!message.contains("key-6"))
+        #expect(message.contains("3 more"))
+    }
+
     @Test func summaryInWordsNamesWhatWasLeftOut() {
         let message = GhosttyImportSummary.sample.message
 

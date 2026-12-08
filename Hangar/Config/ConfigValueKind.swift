@@ -17,10 +17,10 @@ nonisolated enum ConfigValueKind: Equatable, Sendable {
     /// A number no smaller than the minimum.
     case number(minimum: Int)
 
-    /// A colour, as `#rrggbb` or `rrggbb`.
+    /// A colour, as `ConfigColor` reads it.
     case color
 
-    /// One of the 16 ANSI colours, as `N=#rrggbb`.
+    /// One of the 16 ANSI colours, as `N=` and a colour.
     case paletteEntry
 
     /// Keys and what they do, as `keys=action` (see `Keybindings`).
@@ -48,7 +48,7 @@ nonisolated enum ConfigValueKind: Equatable, Sendable {
             Double(value).map { $0.isFinite && $0 >= Double(minimum) } ?? false
 
         case .color:
-            Self.isColor(value)
+            ConfigColor.hexDigits(value) != nil
 
         case .paletteEntry:
             Self.isPaletteEntry(value)
@@ -70,21 +70,18 @@ nonisolated enum ConfigValueKind: Equatable, Sendable {
         case .bool: "true | false"
         case .choice(let words): words.joined(separator: " | ")
         case .number(let minimum): "a number, \(minimum) or more"
-        case .color: "#rrggbb"
-        case .paletteEntry: "N=#rrggbb, N from \(Self.paletteIndices.lowerBound) to \(Self.paletteIndices.upperBound)"
+        case .color: Self.colorForms
+        case .paletteEntry: "N=COLOR, N from \(Self.paletteIndices.lowerBound) to \(Self.paletteIndices.upperBound)"
         case .keybind: "keys=action, as cmd+shift+t=new_tab"
         case .scrollMultiplier: "a number, or precision:N,discrete:N"
         case .text(let description): description
         }
     }
 
+    /// How a colour is written, in the reference's words.
+    private static let colorForms = "#rgb, #rrggbb, #rrrgggbbb or #rrrrggggbbbb, the # optional"
+
     // MARK: Reading values
-
-    private static func isColor(_ value: String) -> Bool {
-        let digits = value.hasPrefix("#") ? value.dropFirst() : Substring(value)
-
-        return digits.count == 6 && digits.allSatisfy(\.isHexDigit)
-    }
 
     private static func isPaletteEntry(_ value: String) -> Bool {
         let parts = value.split(separator: "=", maxSplits: 1)
@@ -93,6 +90,6 @@ nonisolated enum ConfigValueKind: Equatable, Sendable {
             return false
         }
 
-        return paletteIndices.contains(index) && isColor(parts[1].trimmingCharacters(in: .whitespaces))
+        return paletteIndices.contains(index) && ConfigColor.hexDigits(String(parts[1])) != nil
     }
 }

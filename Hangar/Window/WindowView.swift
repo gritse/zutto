@@ -62,6 +62,7 @@ struct WindowView: View {
                 store.send(.ghosttyImport(.accepted))
             }
         )
+        .modifier(ConfigEditFailureAlert(failure: $store.configEditFailure))
         .sheet(item: $store.claudeImportSheet) { item in
             ClaudeImportSheet(
                 claudeImport: item.claudeImport,

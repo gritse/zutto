@@ -13,8 +13,9 @@ import Foundation
 /// which keeps AppKit and SwiftTerm out of this file.
 nonisolated struct Config: Equatable, Sendable {
     /// Every value given for a key, in order: `palette` and `keybind` repeat, other keys
-    /// use the last one.
-    private let values: [String: [String]]
+    /// use the last one. Read through `Config+Reading.swift`, which keeps to the table of
+    /// settings.
+    let values: [String: [String]]
 
     /// Which key each command is on: the defaults with every `keybind` line applied.
     let keybindings: Keybindings
@@ -149,75 +150,4 @@ nonisolated struct Config: Equatable, Sendable {
     /// out the view's whole scrollback on the main actor at every attach, so it is
     /// for looking into the paint, and off unless `experimental-relay-compare = true`.
     var comparesRepaints: Bool { bool("experimental-relay-compare") }
-
-    // MARK: Values that could not be read
-
-    /// The settings with a value this version does not understand, as `key = value`, in
-    /// the order of the table of settings. Each of them keeps its default, and the
-    /// loader names them in the log, so that a typo such as `font-thicken = flase` does
-    /// not pass unnoticed.
-    var unreadableSettings: [String] {
-        var unreadable: [String] = []
-
-        for setting in ConfigSetting.all where !setting.repeats {
-            if let value = values[setting.key]?.last, !setting.accepts(value) {
-                unreadable.append("\(setting.key) = \(value)")
-            }
-        }
-
-        return unreadable
-    }
-
-    /// The keys given that Hangar has no setting for, in alphabetical order.
-    var unknownKeys: [String] {
-        values.keys.filter { ConfigSetting.named($0) == nil }.sorted()
-    }
-
-    // MARK: Reading values
-
-    /// Every value given for a key that repeats, in order.
-    func strings(_ key: String) -> [String] {
-        values[key] ?? []
-    }
-
-    /// The value of a key that is given once: the last one, when it is given more often.
-    /// `nil` when it is not given, is empty, or is a value its setting does not take.
-    func string(_ key: String) -> String? {
-        guard let value = values[key]?.last, !value.isEmpty else {
-            return nil
-        }
-
-        if let setting = ConfigSetting.named(key), !setting.accepts(value) {
-            return nil
-        }
-
-        return value
-    }
-
-    /// A setting that is on or off. It has its default from the table of settings when it
-    /// is not given or cannot be read.
-    func bool(_ key: String) -> Bool {
-        if let value = string(key).flatMap(Self.bool) {
-            return value
-        }
-
-        return ConfigSetting.named(key)?.defaultValue == "true"
-    }
-
-    /// Reads `true` or `false`, in any letter case. Anything else is not a value.
-    private static func bool(_ text: String) -> Bool? {
-        switch text.lowercased() {
-        case "true": true
-        case "false": false
-        default: nil
-        }
-    }
-
-    func number(_ key: String) -> CGFloat? {
-        guard let text = string(key), let number = Double(text) else {
-            return nil
-        }
-
-        return CGFloat(number)
-    }
 }
