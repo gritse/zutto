@@ -4,12 +4,15 @@
 //
 
 /// What a list had selected, the most recent first: the one selected now, then the one
-/// before it, and so on, each once. When the selected element goes, the selection
-/// returns to the one before it that is still there (`Array.remove(id:selection:recent:)`).
+/// before it, and so on, each once and at most `limit`. When the selected element goes,
+/// the selection returns to the one before it that is still there
+/// (`Array.remove(id:selection:recent:)`).
 ///
-/// It is the window's own bookkeeping, which nothing shows and the layout does not
-/// keep: any two are equal, so that a state is compared by what it shows, and a change
-/// to this alone draws nothing again and saves no layout.
+/// Any two compare equal, so that a value that holds one is compared by its other
+/// properties alone. That is sound only while the list changes with something that is
+/// compared: whoever keeps one notes the selection in it right after the selection
+/// changed, and renames or forgets an element only when the elements themselves
+/// changed. A change to it alone is then never one a comparison would miss.
 nonisolated struct RecentSelections<ID: Hashable & Sendable>: Equatable, Sendable {
     /// How many it keeps at most. Older ones are forgotten.
     static var limit: Int {
@@ -23,6 +26,11 @@ nonisolated struct RecentSelections<ID: Hashable & Sendable>: Equatable, Sendabl
     /// - Returns: Whether anything changed.
     @discardableResult
     mutating func note(_ selected: ID?, isKept: (ID) -> Bool) -> Bool {
+        // What is noted most often: the selection did not change, and nothing went.
+        if selected == nil || ids.first == selected, ids.allSatisfy(isKept) {
+            return false
+        }
+
         var noted: [ID] = []
 
         if let selected {
@@ -45,12 +53,17 @@ nonisolated struct RecentSelections<ID: Hashable & Sendable>: Equatable, Sendabl
     }
 
     /// Follows an element that is known under a new id now, in its place.
-    mutating func rename(_ old: ID, to new: ID) {
-        guard ids.contains(old) else {
-            return
+    ///
+    /// - Returns: Whether it had the old id.
+    @discardableResult
+    mutating func rename(_ old: ID, to new: ID) -> Bool {
+        guard old != new, ids.contains(old) else {
+            return false
         }
 
         ids = ids.filter { $0 != new }.map { $0 == old ? new : $0 }
+
+        return true
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool {

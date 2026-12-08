@@ -190,7 +190,7 @@ struct TabsReducerTests {
         }
     }
 
-    @Test func closingTabsToTheRightSelectsTheKeptTabEvenWhenTheSelectedOneStays() {
+    @Test func closingTabsToTheRightLeavesTheSelectionOnATabThatStays() {
         var workspace = Workspace.sample(tabs: [1, 2, 3, 4], selected: 1)
 
         expectClosing(
@@ -200,7 +200,6 @@ struct TabsReducerTests {
             effects: [.endSession(tabID(3)), .endSession(tabID(4))]
         ) {
             $0.tabs = [WorkspaceTab(id: tabID(1)), WorkspaceTab(id: tabID(2))]
-            $0.selectedTab = tabID(2)
         }
     }
 

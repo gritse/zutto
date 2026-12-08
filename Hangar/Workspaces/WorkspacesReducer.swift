@@ -964,8 +964,8 @@ private nonisolated func follow(
     return effects + selectAWorkspaceInSight(in: &state) + withdrawQuestionAboutWhatIsOutOfSight(in: &state)
 }
 
-/// Moves the selection off a workspace that is out of sight, to the first one that is
-/// in sight. With none in sight the window gets a workspace on this Mac, so that it is
+/// Moves the selection off a workspace that is out of sight, to the one selected most
+/// recently that is in sight, or else the first in sight. With none in sight the window gets a workspace on this Mac, so that it is
 /// never left showing what the person cannot see in the sidebar. A window without a
 /// selection is left as it is.
 private nonisolated func selectAWorkspaceInSight(in state: inout WorkspacesState) -> [WorkspacesEffect] {
@@ -973,11 +973,11 @@ private nonisolated func selectAWorkspaceInSight(in state: inout WorkspacesState
         return []
     }
 
-    guard let first = state.shownWorkspaces.first else {
+    guard let inSight = state.recentWorkspaceInSight else {
         return addWorkspaceOnThisMac(in: &state)
     }
 
-    state.selection = first.id
+    state.selection = inSight
 
     return []
 }

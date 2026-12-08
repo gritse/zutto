@@ -15,7 +15,7 @@ nonisolated extension Array where Element: Identifiable {
     ///
     /// Setting it replaces that element where it is, so that one of its properties can
     /// be changed with `list[id: id]?.name = name`. A list without the element stays as
-    /// it is, and so does one whose element is set to `nil`: `remove(id:selection:)`
+    /// it is, and so does one whose element is set to `nil`: `remove(id:selection:recent:)`
     /// takes an element out.
     subscript(id id: Element.ID) -> Element? {
         get {

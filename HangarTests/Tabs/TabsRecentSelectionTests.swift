@@ -70,15 +70,18 @@ struct TabsRecentSelectionTests {
     private static let thirdID = "8F3A1C02-77E4-4B19-9A2B-3C4D5E6F7084"
 
     /// This Mac's catalog with "build", "test" and "third" in "Work" (1), and "shell"
-    /// in "Play" (2), where "test" and then "third" were selected, "test" attached.
-    private func makeCatalogWindow() -> WorkspacesState {
+    /// in "Play" (2), where "test" and then "third" were selected, "test" attached or
+    /// as selecting it left it.
+    private func makeCatalogWindow(attached: Bool = false) -> WorkspacesState {
         var catalog = CatalogWindowSamples.twoWorkspaces()
 
         catalog.sessions.append(session(Self.thirdID, named: "third", in: CatalogSamples.workspaceID))
 
         var state = CatalogWindowSamples.mirrored(catalog)
 
-        state.workspaces[0].tabs[1].relay?.phase = .attached
+        if attached {
+            state.workspaces[0].tabs[1].relay?.phase = .attached
+        }
 
         for number in [2, 3] {
             workspacesReduce(state: &state, action: .tabs(.tab(tabID(number), .select), in: 1))
@@ -116,8 +119,10 @@ struct TabsRecentSelectionTests {
 
     /// "test" moves to "Play" and comes back at the front under new ids; closing
     /// "third" then returns to it, not to "build", which takes its place in the strip.
-    @Test func aMovedCatalogTabKeepsItsPlaceInTheHistory() {
-        var state = makeCatalogWindow()
+    /// An attached tab's move is told by `moveSession`; one that is not, by the mirror.
+    @Test(arguments: [true, false])
+    func aMovedCatalogTabKeepsItsPlaceInTheHistory(attached: Bool) {
+        var state = makeCatalogWindow(attached: attached)
         var test = session(CatalogWindowSamples.testID, named: "test", in: CatalogWindowSamples.otherWorkspaceID)
         let third = session(Self.thirdID, named: "third", in: CatalogSamples.workspaceID)
 

@@ -73,7 +73,7 @@ nonisolated extension WorkspacesState {
 
         // One that went out of sight with its machine had no neighbour in sight.
         if let selected = selection, workspaces[id: selected] == nil {
-            selection = shownWorkspaces.first?.id
+            selection = recentWorkspaceInSight
         }
         effects.append(.catalog(.disconnect(machine)))
 
@@ -101,7 +101,7 @@ nonisolated extension WorkspacesState {
         workspaces.removeAll { $0.machine == machine && $0.catalog == nil }
 
         if let selected = selection, workspaces[id: selected] == nil {
-            selection = shownWorkspaces.first?.id
+            selection = recentWorkspaceInSight
         }
     }
 }

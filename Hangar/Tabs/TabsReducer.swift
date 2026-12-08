@@ -362,9 +362,10 @@ nonisolated func addTab(
     return [.startSession(tab.id, tab.shellKind, on: place)]
 }
 
-/// Closes tabs without asking, and asks for their shells to end. The selection moves on
-/// if it was on one of them, or to `kept`, the tab they were closed around, when one is
-/// given and still there.
+/// Closes tabs without asking, and asks for their shells to end. When the selection was
+/// on one of them it moves to `kept`, the tab they were closed around, when one is
+/// given and still there, or else as when one tab closes. A selection on a tab that
+/// stays is left where it is.
 ///
 /// No action does this, so that no view can close a tab without the question being
 /// asked: the workspaces reducer calls it once nothing runs in the tabs, or the person
@@ -375,9 +376,10 @@ nonisolated func closeTabs(
     in workspace: inout Workspace,
     on host: WorkspaceHost
 ) -> [TabsEffect] {
+    let selectedCloses = workspace.selectedTab.map(ids.contains) ?? false
     let effects = ids.flatMap { closeTab($0, in: &workspace, host: host) }
 
-    if let kept, workspace.tabs[id: kept] != nil {
+    if selectedCloses, let kept, workspace.tabs[id: kept] != nil {
         workspace.selectedTab = kept
     }
 

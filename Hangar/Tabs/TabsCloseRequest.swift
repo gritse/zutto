@@ -11,8 +11,8 @@ nonisolated enum TabsCloseRequest: Equatable, Sendable {
 
     /// Several tabs of the workspace at once. Never none.
     ///
-    /// - Parameter keeping: The tab the person chose the command on, which stays and is
-    ///   selected afterwards.
+    /// - Parameter keeping: The tab the person chose the command on, which stays, and
+    ///   is selected afterwards when the selected tab is among those that close.
     case tabs([WorkspaceTab.ID], keeping: WorkspaceTab.ID)
 
     /// The tabs to close.

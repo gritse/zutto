@@ -39,6 +39,7 @@ nonisolated extension WorkspacesState {
 
         var effects: [WorkspacesEffect] = []
         var kept: Set<WorkspaceTab.ID> = []
+        var moves: [(old: WorkspaceTab.ID, new: WorkspaceTab.ID)] = []
         var mirrored: [Workspace] = []
 
         for entry in view.workspaces {
@@ -60,6 +61,11 @@ nonisolated extension WorkspacesState {
 
                 if let known = oldTabs[session.id] {
                     kept.insert(known.id)
+
+                    // A tab that was never attached moves with no `moveSession` to tell it.
+                    if known.id != tab.id {
+                        moves.append((known.id, tab.id))
+                    }
                 }
             }
 
@@ -84,6 +90,7 @@ nonisolated extension WorkspacesState {
         }
 
         workspaces = mirrored + workspaces.filter { catalogMachine(of: $0) != machine }
+        renameInHistories(moves)
 
         takeSavedView(of: machine)
 

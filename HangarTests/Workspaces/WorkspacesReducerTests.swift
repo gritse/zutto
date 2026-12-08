@@ -1165,7 +1165,7 @@ struct WorkspacesReducerTests {
         expect(command: .closeTabsToTheRight, on: &state)
     }
 
-    @Test func tabsWithNothingRunningCloseWithoutAskingAndTheClickedTabIsSelected() {
+    @Test func tabsWithNothingRunningCloseWithoutAskingAndTheSelectedTabThatStaysStaysSelected() {
         var state = makeStateWithFourTabs()
         let toTheRight = [tabID(3), tabID(4)]
 
@@ -1175,7 +1175,6 @@ struct WorkspacesReducerTests {
             effects: [.tabs(.endSession(tabID(3))), .tabs(.endSession(tabID(4)))]
         ) {
             $0.workspaces[0].tabs.removeLast(2)
-            $0.workspaces[0].selectedTab = tabID(2)
         }
     }
 

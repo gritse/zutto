@@ -316,6 +316,21 @@ struct WorkspacesStoreTests {
         #expect(sessions.running == [tabID(1, 1)])
     }
 
+    /// Through the store as well: what was selected is noted by the actions the store
+    /// takes, though the history is no part of what the state compares.
+    @Test func closeWorkspaceCommandSelectsTheWorkspaceSelectedBefore() {
+        store.send(.windowAppeared)
+        store.send(.addWorkspace)
+        store.send(.addWorkspace)
+        store.send(.selectWorkspace(1))
+        store.send(.selectWorkspace(2))
+
+        store.perform(.closeWorkspace)
+
+        #expect(store.state.workspaces.map(\.id) == [1, 3])
+        #expect(store.state.selection == 1)
+    }
+
     @Test func closeWorkspaceCommandAsksFirstWhenSomethingIsRunning() {
         store.send(.windowAppeared)
         store.send(.addWorkspace)
