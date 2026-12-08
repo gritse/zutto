@@ -69,6 +69,8 @@ enum SessionDaemon {
     ///     cannot be read.
     ///   - link: The stable link (`StableLink`) it points at its program once it
     ///     keeps the catalog, or `nil` for none: a daemon on a socket of its own.
+    ///   - loginJob: The launch agent it points at its copy once it keeps the
+    ///     catalog, so that its copy starts at login (`LoginJob`), or `nil` for none.
     ///   - holderShell: What its holders start in place of the account's shell, for
     ///     tests; `nil` for the account's.
     /// - Returns: The status to exit with.
@@ -79,6 +81,7 @@ enum SessionDaemon {
         catalog place: CatalogPlace?,
         order: AgentOrder?,
         link: String? = nil,
+        loginJob: LoginJob? = nil,
         holderShell: String? = nil,
         log: SessionLog
     ) async -> Int32 {
@@ -102,7 +105,7 @@ enum SessionDaemon {
         var catalog: DaemonCatalog?
 
         if let place {
-            switch await startCatalog(place, besideDaemon: path, program: program, build: build, order: order, link: link, holderShell: holderShell, log: log) {
+            switch await startCatalog(place, besideDaemon: path, program: program, build: build, order: order, link: link, loginJob: loginJob, holderShell: holderShell, log: log) {
             case .served(let served):
                 catalog = served
 

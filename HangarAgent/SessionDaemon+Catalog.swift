@@ -7,8 +7,9 @@ import Darwin
 import HangarRelay
 
 // Starting to keep the catalog: opened, or taken over from an older agent, its holders
-// reconciled, and the stable link pointed at this daemon's program, through which
-// Hangar on another Mac reaches whoever keeps the catalog (`StableLink`).
+// reconciled, the stable link pointed at this daemon's program, through which
+// Hangar on another Mac reaches whoever keeps the catalog (`StableLink`), and the
+// launch agent that starts at login at this daemon's copy (`LoginJob`).
 
 extension SessionDaemon {
     /// What the per-build socket's `start` comes to, always, also while the catalog
@@ -38,6 +39,7 @@ extension SessionDaemon {
         build: ProgramBuild?,
         order: AgentOrder?,
         link: String?,
+        loginJob: LoginJob? = nil,
         holderShell: String?,
         log: SessionLog
     ) async -> CatalogStart {
@@ -60,6 +62,10 @@ extension SessionDaemon {
                 point(link, at: program.executable, log: log)
             }
 
+            if let loginJob {
+                point(loginJob, log: log)
+            }
+
             return .served(served)
 
         case .held:
@@ -71,6 +77,17 @@ extension SessionDaemon {
 
         case .unavailable:
             return .unserved
+        }
+    }
+
+    /// Has this copy start at login, and no other. One that cannot be pointed is
+    /// said in the log, and the catalog is served all the same.
+    static func point(_ loginJob: LoginJob, log: SessionLog) {
+        do throws(LoginJob.Failure) {
+            try loginJob.point()
+            log.notice("The copy starts at login: \(loginJob.file)")
+        } catch {
+            log.error("The copy cannot be made to start at login: \(error)")
         }
     }
 

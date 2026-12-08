@@ -45,6 +45,8 @@ struct CatalogRequestExamplesTests {
         (#"{"all":true,"ask":"end","id":17}"#, .end(id: 17, all: true)),
         (#"{"agent":8,"ask":"retire","id":18}"#, .retire(id: 18, agent: 8)),
         (#"{"agent":8,"ask":"retire","id":19,"installed":1765158720123456}"#, .retire(id: 19, agent: 8, installed: 1765158720123456)),
+        (#"{"ask":"settings","id":-2,"settings":{"resume_claude":false}}"#, .settings(id: -2, CatalogSettings(resumeClaude: false))),
+        (#"{"ask":"settings","id":20,"settings":{}}"#, .settings(id: 20, CatalogSettings())),
         // The hand-over's hello is pinned to version 1 for good.
         (#"{"ask":"hello","min_version":1,"version":1}"#, .handoverHello),
     ]

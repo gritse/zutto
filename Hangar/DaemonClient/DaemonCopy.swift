@@ -91,7 +91,9 @@ nonisolated enum DaemonCopy {
 
     /// What the system is told of a copy's launch agent: run the copy's program as
     /// the daemon, from load on, and again after any end the daemon did not ask for.
-    /// The sessions it started are not ended with it.
+    /// The sessions it started are not ended with it. The copy that keeps the
+    /// catalog has this file copied into `~/Library/LaunchAgents` as it is, and is
+    /// started at login by it (`LoginJob`).
     static func job(of place: DaemonPlace) -> [String: Any] {
         [
             "Label": place.label,

@@ -11,9 +11,12 @@ import HangarRelay
 /// in a fake, and so does the app that hosts the tests: no test bootstraps, kickstarts
 /// or boots out a launch agent.
 ///
-/// A launch agent is bootstrapped into the person's login session, never put into
-/// `~/Library/LaunchAgents`: nothing has to start at login, as sessions end at logout
-/// anyway, and the app bootstraps it again when a session is next asked for.
+/// A launch agent is bootstrapped into the person's login session from its file
+/// beside the copy. The app puts none into `~/Library/LaunchAgents`: the agent that
+/// keeps the catalog copies its own there, and takes away the one before, so that
+/// it starts at login and brings back the sessions a restart of the Mac ended
+/// (`LoginJob` in Hangar Agent). It has the same label, which the app then finds
+/// loaded.
 protocol DaemonJobManaging: AnyObject {
     /// Whether the system has the launch agent of a copy.
     func isLoaded(_ place: DaemonPlace) async -> Bool

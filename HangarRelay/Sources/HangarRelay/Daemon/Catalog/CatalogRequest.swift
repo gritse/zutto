@@ -85,9 +85,13 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// With `retire`: when the asking agent's copy was installed (`AgentOrder`).
     public var installed: Int?
 
-    /// On `restart`: `false` when the new shell is to resume nothing, as the Hangar
-    /// that asks was told not to bring Claude Code sessions back; left out, it does.
+    /// On `restart`: `false` when the new shell is to resume nothing; left out, it
+    /// does what the settings of the Hangar on the agent's Mac say
+    /// (`CatalogSettings`). A Hangar from 0.6's step 11b on leaves it out.
     public var resume: Bool?
+
+    /// With `settings`: what the Hangar on the agent's Mac tells of its settings.
+    public var settings: CatalogSettings?
 
     public init(ask: String, id: Int? = nil) {
         self.ask = ask
@@ -115,5 +119,6 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
         case agent
         case installed
         case resume
+        case settings
     }
 }

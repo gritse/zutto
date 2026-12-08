@@ -11,6 +11,7 @@ import Foundation
 /// ```
 /// ~/Library/Application Support/Hangar/Catalog/catalog.json
 /// ~/Library/Application Support/Hangar/Catalog/lock
+/// ~/Library/Application Support/Hangar/Catalog/settings.json
 /// ```
 ///
 /// A debug build has its own in `Hangar.debug/`, as it has its own sessions.
@@ -30,6 +31,13 @@ public nonisolated struct CatalogPlace: Equatable, Sendable {
     /// The catalog.
     public var file: String {
         folder + "/catalog.json"
+    }
+
+    /// The settings of the Hangar on the Mac, as the agent keeps them
+    /// (`CatalogSettings`): beside the catalog, and not in it, so that an agent that
+    /// does not know them leaves them as they are.
+    public var settings: String {
+        folder + "/settings.json"
     }
 
     /// What the agent that keeps the catalog holds an exclusive `flock` on, for as

@@ -11,8 +11,8 @@ import Testing
 
 /// What the reconciler does to a session the catalog has, served in the test's own
 /// process with real holders and no grace (`HolderReconcilingTests`): a socket
-/// another program serves, an ended session whose holder runs, and a look that
-/// cannot tell what runs.
+/// another program serves, an ended session whose holder runs, a running one whose
+/// holder went while no agent ran, and a look that cannot tell what runs.
 @Suite(.serialized)
 @MainActor
 struct HolderReconcilingSessionTests {
@@ -77,6 +77,38 @@ struct HolderReconcilingSessionTests {
             #expect(daemon.holders?.known(at: holder.socket) == .running(found))
             #expect(sandbox.isAlive(holder.pid))
 
+            await daemon.end()
+        }
+    }
+
+    /// A running session whose holder went while no agent ran, as after the Mac
+    /// restarted, is ended as lost by the first look and started again by the
+    /// agent, with a holder of its own that listens.
+    @Test func sessionLostBeforeTheStartIsStartedAgain() async throws {
+        let id = UUID().uuidString
+        let folder = try await Self.catalog(withSession: id)
+
+        try await SessionSandbox.run { _ in
+            let daemon = try ServedCatalog(in: folder, holders: HolderReconcilingTests.holders)
+
+            daemon.catalog.keeper.pause = { _ in }
+
+            // Ended as lost, then restarted.
+            await waitUntil(timeout: .seconds(20)) { daemon.kept.revision == 4 }
+
+            let socket = try #require(daemon.kept.session(id)?.socket)
+
+            #expect(daemon.kept.session(id)?.state == .running)
+            #expect(ProgramProcesses.holders(inside: folder.url.path)?.map(\.socket) == [socket])
+            #expect(SocketByHand.isSocket(at: socket))
+
+            let peer = try await daemon.peer()
+
+            _ = await peer.ask(.close(id: 3, session: id))
+
+            await waitUntil(timeout: .seconds(20)) { ProgramProcesses.holders(inside: folder.url.path)?.isEmpty == true }
+
+            peer.close()
             await daemon.end()
         }
     }

@@ -33,9 +33,10 @@ extension CatalogKeeper {
     }
 
     /// The line a restarted session's new shell is typed, or `nil`: for a `restart`
-    /// of a session that ended, unless the asker said not to resume.
+    /// of a session that ended, unless the asker or the settings of the Hangar on
+    /// this Mac say not to resume.
     func resumeLine(for request: CatalogRequest) async -> String? {
-        guard request.ask == CatalogRequest.restartWord, request.resume != false,
+        guard request.ask == CatalogRequest.restartWord, request.resume != false, settings.resumesClaude,
             let id = request.session, let session = catalog.session(id), session.state == .ended
         else {
             return nil

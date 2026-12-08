@@ -139,6 +139,7 @@ enum BackgroundProgram {
             catalog: CatalogPlace(of: .ofThisApp),
             order: order,
             link: StableLink.path(of: .ofThisApp),
+            loginJob: LoginJob.ofCopy(bundle: Bundle.main.bundlePath, build: build, of: .ofThisApp),
             log: log
         )
     }

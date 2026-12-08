@@ -19,6 +19,7 @@ public nonisolated extension CatalogRequest {
     static let pingWord = "ping"
     static let endWord = "end"
     static let retireWord = "retire"
+    static let settingsWord = "settings"
 
     /// The fields of a workspace's look that `set` puts back to none (`clear`).
     static let iconField = "icon"
@@ -146,6 +147,15 @@ public nonisolated extension CatalogRequest {
 
         request.agent = agent
         request.installed = installed
+
+        return request
+    }
+
+    /// Tells the agent the settings of the Hangar on its Mac (`CatalogSettings`).
+    static func settings(id: Int, _ settings: CatalogSettings) -> CatalogRequest {
+        var request = CatalogRequest(ask: settingsWord, id: id)
+
+        request.settings = settings
 
         return request
     }

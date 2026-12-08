@@ -8,7 +8,9 @@ import HangarRelay
 
 /// Puts the catalog's sessions and the holders that run in step (#100): when the
 /// daemon starts serving, after any holder ends or does not start, and at the
-/// daemon's look every minute. The daemon owns it (`DaemonCatalog`).
+/// daemon's look every minute. The daemon owns it (`DaemonCatalog`). The sessions its
+/// first look ends as `lost`, whose holders went while no agent ran, the keeper
+/// starts again (`CatalogKeeper+Restarting.swift`).
 ///
 /// It goes by the socket, which a session has in the catalog and a holder on its
 /// command line, never by a process id, which the catalog does not keep. It looks at
@@ -37,6 +39,11 @@ final class CatalogReconciler {
     /// The holders this agent may not end, which a look said in the log: each is
     /// said once, while it runs.
     private var spared: Set<HolderProcess> = []
+
+    /// Whether a look decided anything yet: the first one that does finds the
+    /// sessions lost while no agent ran, which the keeper starts again
+    /// (`CatalogKeeper+Restarting.swift`).
+    private var hasLooked = false
 
     /// What lists the holders in a folder: the system's, or a test's.
     let scan: @MainActor (String) -> [HolderProcess]?
@@ -149,6 +156,7 @@ final class CatalogReconciler {
         var adopted: [HolderProcess] = []
         var ended: [HolderProcess] = []
         var spareNow: Set<HolderProcess> = []
+        var lost: [String] = []
 
         for place in places {
             let verdict = Self.verdict(place.entry, place.holder, file: place.file, startedWithoutFile: keeper.startedWithoutFile)
@@ -169,6 +177,10 @@ final class CatalogReconciler {
                 let reason: CatalogEndReason = holders.shellEndedEarly(at: place.socket) ? .exited : .lost
 
                 event = place.session.flatMap { changed.end(session: $0.id, because: reason) }
+
+                if event != nil, reason == .lost, let session = place.session {
+                    lost.append(session.id)
+                }
 
             case .restartSession:
                 event = place.session.flatMap { changed.restart(session: $0.id) }
@@ -203,8 +215,18 @@ final class CatalogReconciler {
             }
         }
 
+        let isFirst = !hasLooked
+
+        hasLooked = true
+
         if !events.isEmpty, !keeper.commit(changed, events: events) {
             log.error("What the reconciler found was not written: it is looked at again later")
+            lost = []
+        }
+
+        // Lost while no agent ran, as when the Mac restarted: started again.
+        if isFirst {
+            keeper.restartLost(lost)
         }
 
         for process in adopted {

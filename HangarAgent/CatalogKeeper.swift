@@ -54,6 +54,19 @@ final class CatalogKeeper {
 
     let file: CatalogFile
 
+    /// The settings of the Hangar on this Mac, as it last told them, kept beside the
+    /// catalog (`CatalogKeeper+Settings.swift`).
+    var settings: CatalogSettings
+
+    /// The sessions lost before the agent started, being started again one at a
+    /// time (`CatalogKeeper+Restarting.swift`).
+    var restarting: Task<Void, Never>?
+
+    /// What waits between two of those: the clock's, or a test's.
+    var pause: @MainActor (Duration) async -> Void = { duration in
+        try? await Task.sleep(for: duration)
+    }
+
     /// Reads the catalog from its file, and writes a new one at once, so that it
     /// keeps the id it was made with from its first day; a file that is there is
     /// written again only without the sessions that no workspace has
@@ -88,6 +101,7 @@ final class CatalogKeeper {
         recent = ReplayLog(length: replayLength)
         self.log = log
         startedWithoutFile = isNew
+        settings = Self.readSettings(at: file.place.settings, log: log)
 
         holding.whenHeard = { [weak self] socket, heard in
             self?.heard(heard, on: socket)
@@ -139,6 +153,8 @@ final class CatalogKeeper {
         }
 
         reports.close()
+        restarting?.cancel()
+        restarting = nil
         isClosed = true
     }
 
