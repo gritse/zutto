@@ -110,7 +110,9 @@ struct AgentBridgeReachingTests {
             listener.close()
         }
 
-        let reached = await AgentBridge.reach(socket, lock: folder.url.path + "/lock", times: Self.quick) { _ in
+        // The grace is not what this is about: long, for a busy run.
+        let times = AgentBridge.Times(grace: .seconds(30), pause: .milliseconds(20))
+        let reached = await AgentBridge.reach(socket, lock: folder.url.path + "/lock", times: times) { _ in
             asked += 1
 
             return asked < 3 ? nil : SessionPeer(pid: 1, uid: getuid())
