@@ -186,12 +186,14 @@ struct RelayedShellLossTests {
 
         shell.onLoss = { reported.append($0) }
         session.reconnectsWhenLost = true
+        terminal.feed(text: "\u{1B}[?1049hfull screen")
         session.lose(.connectionLost)
 
         await waitUntil { !reported.isEmpty }
 
         #expect(reported == [.connectionLost])
         #expect(!screen(of: terminal).contains(SessionLoss.connectionLost.message(onThisMac: false)))
+        #expect(screen(of: terminal).contains("full screen"))
     }
 
     /// While a tab waits for its Mac, nothing reaches the session and nothing is kept
