@@ -49,7 +49,9 @@ struct WorkspaceView: View {
                 .id(tab)
             }
 
-            if let note {
+            if let note, note.isOverTheTerminal {
+                ReconnectingTabView(note: note, terminal: terminal, config: config)
+            } else if let note {
                 WorkspaceNoteView(note: note, config: config)
             } else if workspace.tabs.isEmpty {
                 ContentUnavailableView {

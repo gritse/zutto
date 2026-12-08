@@ -7,9 +7,15 @@
 ///
 /// ```
 /// unattached ──► rejoining ──► attached ◄──► detached
-///     │             │             │
-///     └─────────────┴──► lost ◄───┘
+///     │           ▲  │             │
+///     │           │  ▼             │
+///     │       reconnecting ◄───────┘ (a Mac's tab, its connection gone)
+///     │             │
+///     └─────────────┴──► lost (also from the others)
 /// ```
+///
+/// Where the tab is has two sides, its connection and its view, and `reconnecting`
+/// is the one that keeps them apart: its connection is gone, and its view stays.
 ///
 /// The state follows what the tab's session reports, and not what the person asked
 /// for: a view goes, and a fresh one takes over, at a place the session marks.
@@ -30,6 +36,14 @@ nonisolated enum TabRelayPhase: Equatable, Sendable {
     /// kept by the headless terminal until a view is attached again.
     case detached
 
+    /// A tab of a Mac in the list whose connection to its holder went on the way,
+    /// with nothing said of the session, or whose Mac is not reached any more: the
+    /// holder is taken to run on. It keeps its last screen, dimmed, and takes no
+    /// typing, until it attaches again, once the Mac's agent answers again, painted
+    /// anew. It never becomes `lost` by a connection that ended without a word
+    /// (`SessionLoss.connectionLost`), and ends no session.
+    case reconnecting
+
     /// The tab's session is gone, or cannot be spoken to, for this reason. The tab
     /// says so in a terminal view, and stays open.
     case lost(SessionLoss)
@@ -38,7 +52,7 @@ nonisolated enum TabRelayPhase: Equatable, Sendable {
     /// why its session is gone.
     var hasView: Bool {
         switch self {
-        case .attached, .lost: true
+        case .attached, .reconnecting, .lost: true
         case .unattached, .rejoining, .detached: false
         }
     }
@@ -57,7 +71,7 @@ nonisolated enum TabRelayPhase: Equatable, Sendable {
     var isConnected: Bool {
         switch self {
         case .attached, .detached: true
-        case .unattached, .rejoining, .lost: false
+        case .unattached, .rejoining, .reconnecting, .lost: false
         }
     }
 }

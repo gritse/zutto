@@ -12,6 +12,10 @@ extension TerminalSessions {
         sessions[tab]?.focus()
     }
 
+    func refuseTyping(in tab: WorkspaceTab.ID) {
+        sessions[tab]?.relayed?.refusesTyping = true
+    }
+
     func clear(_ tab: WorkspaceTab.ID) {
         sessions[tab]?.clear()
     }

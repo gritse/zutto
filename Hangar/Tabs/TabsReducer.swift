@@ -569,7 +569,7 @@ private nonisolated func apply(
         let effects = endSearch(ofTabAt: index, in: &workspace)
 
         switch relay.phase {
-        case .attached, .detached:
+        case .attached, .detached, .reconnecting:
             workspace.tabs[index].relay?.phase = .attached
 
             return effects
@@ -604,7 +604,7 @@ private nonisolated func apply(
     case .sessionLost(let loss):
         // A catalog's holder that does not listen yet is attached to again.
         if workspace.catalog != nil {
-            return attachAgainLater(tabAt: index, in: &workspace, after: loss)
+            return attachAgainLater(tabAt: index, in: &workspace, after: loss, onAMac: host.machine?.isMac == true)
         }
 
         // Only a session that is known to be gone is replaced: on another machine
@@ -752,7 +752,11 @@ nonisolated func reconnect(tab id: WorkspaceTab.ID, in workspace: inout Workspac
 /// limited number of times in a row. Then, and for any other loss, it says what
 /// happened, as any tab on the relay does. No session of another kind is ever
 /// started in its place.
-private nonisolated func attachAgainLater(tabAt index: Int, in workspace: inout Workspace, after loss: SessionLoss) -> [TabsEffect] {
+private nonisolated func attachAgainLater(tabAt index: Int, in workspace: inout Workspace, after loss: SessionLoss, onAMac: Bool) -> [TabsEffect] {
+    if onAMac, let effects = reconnectLater(tabAt: index, in: &workspace, after: loss) {
+        return effects
+    }
+
     let relay = workspace.tabs[index].relay
     let mayNotListenYet = loss == .unreachable || loss == .noAnswer
 
@@ -765,6 +769,50 @@ private nonisolated func attachAgainLater(tabAt index: Int, in workspace: inout 
     workspace.tabs[index].relay?.attachTries += 1
 
     return [.letGoOfSession(id), .reattachLater(id)]
+}
+
+/// A Mac's tab whose connection to its holder ended without a word from the session,
+/// over `ssh`: the network went, or the connection it rode was ended. That is never
+/// a loss: the holder is taken to run on, and the tab waits to attach again, its last
+/// screen dimmed and taking no typing (`reconnecting`), a moment from now, which
+/// attaches it only while its Mac's agent answers, and otherwise once it answers
+/// again. One that had no view waits to be shown again (`unattached`), and one that
+/// waits already stays as it is. A tab still attaching that is not reached waits as
+/// well, a limited number of times in a row. `nil` for what is no such end.
+private nonisolated func reconnectLater(tabAt index: Int, in workspace: inout Workspace, after loss: SessionLoss) -> [TabsEffect]? {
+    guard let relay = workspace.tabs[index].relay else {
+        return nil
+    }
+
+    let id = workspace.tabs[index].id
+
+    switch (relay.phase, loss) {
+    case (.reconnecting, _):
+        return []
+
+    case (.attached, .connectionLost):
+        workspace.tabs[index].relay?.phase = .reconnecting
+
+        return [.refuseTyping(id), .reattachLater(id)]
+
+    case (.detached, .connectionLost):
+        workspace.tabs[index].relay?.phase = .unattached
+
+        return [.letGoOfSession(id)]
+
+    case (.rejoining, .connectionLost), (.rejoining, .couldNotReach):
+        guard relay.attachTries < TabRelay.attachTriesAtMost else {
+            return nil
+        }
+
+        workspace.tabs[index].relay?.phase = .reconnecting
+        workspace.tabs[index].relay?.attachTries += 1
+
+        return [.reattachLater(id)]
+
+    default:
+        return nil
+    }
 }
 
 /// Attaches a catalog's tab to its session again when it waits for its holder to
@@ -788,7 +836,8 @@ private nonisolated func attachAgain(tab id: WorkspaceTab.ID, in workspace: inou
 
         return effects
 
-    case .unattached, .attached, .detached:
+    // Attached again once its Mac is reached (`attachReconnectingTabs`).
+    case .unattached, .attached, .detached, .reconnecting:
         return []
     }
 }

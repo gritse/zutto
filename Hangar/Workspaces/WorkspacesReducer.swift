@@ -963,7 +963,22 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
         effects += state.askForFirstCatalogWorkspace(on: .thisMac)
     }
 
+    // A Mac that is not reached has its tabs wait, and attach again once it is.
+    if let machine = changes.notReached {
+        effects += state.waitForMac(machine)
+    }
+
+    if let machine = changes.turnedReady {
+        effects += state.attachReconnectingTabs(on: machine)
+    }
+
     for tab in changes.reattach {
+        if let machine = state.reconnectingMac(of: tab) {
+            effects += state.attachReconnectingTabs(on: machine, only: tab)
+
+            continue
+        }
+
         effects += changeTabs(ofWorkspace: tab.workspace, in: &state) { workspace, _, host in
             reconnect(tab: tab, in: &workspace, host: host)
         }

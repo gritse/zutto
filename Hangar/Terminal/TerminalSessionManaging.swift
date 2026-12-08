@@ -69,6 +69,10 @@ protocol TerminalSessionManaging: AnyObject {
     /// Restyles every running terminal.
     func apply(_ config: Config)
 
+    /// Has a tab's terminal take no more typing, with a beep for each key, until its
+    /// session is let go of.
+    func refuseTyping(in tab: WorkspaceTab.ID)
+
     /// Gives keyboard focus to the tab's terminal, if it is on screen.
     func focus(_ tab: WorkspaceTab.ID)
 

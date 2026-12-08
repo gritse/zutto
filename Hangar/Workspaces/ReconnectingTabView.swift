@@ -1,0 +1,38 @@
+//
+//  ReconnectingTabView.swift
+//  Hangar
+//
+
+import SwiftUI
+
+/// A tab that waits for its Mac to be reached again: its last screen, dimmed and
+/// taking no clicks, with the note over it. The terminal refuses typing by itself
+/// meanwhile (`TabsEffect.refuseTyping`).
+struct ReconnectingTabView: View {
+    let note: WorkspaceNote
+    let terminal: (any TabTerminal)?
+    let config: Config
+
+    var body: some View {
+        ShellView(terminal: terminal, config: config)
+            .opacity(0.35)
+            .allowsHitTesting(false)
+            .overlay {
+                VStack(spacing: 12) {
+                    ProgressView()
+                        .controlSize(.small)
+
+                    Text(note.text)
+                        .foregroundStyle(Color(nsColor: config.foreground))
+                        .multilineTextAlignment(.center)
+                }
+                .padding()
+                .background(Color(nsColor: config.background).opacity(0.85), in: .rect(cornerRadius: 8))
+            }
+    }
+}
+
+#Preview {
+    ReconnectingTabView(note: .reconnecting(machine: "Work"), terminal: nil, config: Config())
+        .frame(width: 500, height: 300)
+}

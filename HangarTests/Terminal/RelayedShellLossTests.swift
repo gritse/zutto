@@ -179,6 +179,35 @@ struct RelayedShellLossTests {
         #expect(screenWhenReported.contains(SessionLoss.replaced.message))
     }
 
+    /// A Mac's tab whose connection went is attached again: its last screen stays as
+    /// it was, dimmed by the window, with no word of a loss in it.
+    @Test func aConnectionTakenUpAgainLeavesTheScreenAsItWas() async {
+        var reported: [SessionLoss] = []
+
+        shell.onLoss = { reported.append($0) }
+        session.reconnectsWhenLost = true
+        session.lose(.connectionLost)
+
+        await waitUntil { !reported.isEmpty }
+
+        #expect(reported == [.connectionLost])
+        #expect(!screen(of: terminal).contains(SessionLoss.connectionLost.message(onThisMac: false)))
+    }
+
+    /// While a tab waits for its Mac, what is typed reaches nobody: it is refused,
+    /// with a beep, and not kept to arrive late.
+    @Test func typingIsRefusedWhileTheTabWaits() {
+        terminal.onInput(bytes("ls")[...])
+
+        let typed = session.calls
+
+        shell.refusesTyping = true
+        terminal.onInput(bytes("rm -r build")[...])
+
+        #expect(session.calls == typed)
+        #expect(typed.contains(.write(bytes("ls"))))
+    }
+
     /// A tab without a view reports its loss all the same: its state then asks for
     /// a view to say it in.
     @Test func lossOfATabWithoutAViewIsReportedToo() async {

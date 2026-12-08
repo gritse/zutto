@@ -334,6 +334,9 @@ final class WorkspacesStore {
         case .tabs(.reattachLater(let tab)):
             catalogs.reattachLater(tab)
 
+        case .tabs(.refuseTyping(let tab)):
+            sessions.refuseTyping(in: tab)
+
         case .tabs(.checkDirectoryForNewTab(let tab)):
             send(.tabs(.newTabDirectoryChecked(sessions.currentDirectory(in: tab)), in: tab.workspace))
 

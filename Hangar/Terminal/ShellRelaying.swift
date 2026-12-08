@@ -53,6 +53,12 @@ protocol ShellRelaying: AnyObject {
     /// them, because the same numbers name other processes here.
     var isOnThisMac: Bool { get }
 
+    /// Whether a connection that ends without a word from the session is taken up
+    /// again by the window, as a Mac's catalog's tab does once its Mac is reached
+    /// again (`TabRelayPhase.reconnecting`): the tab then says nothing of it in its
+    /// terminal.
+    var reconnectsWhenLost: Bool { get }
+
     /// Starts the shell, on a pty of the size last told with `resize(to:)`.
     ///
     /// - Parameter start: What the shell is started with. What it leaves out, the
@@ -108,6 +114,10 @@ protocol ShellRelaying: AnyObject {
 }
 
 extension ShellRelaying {
+    var reconnectsWhenLost: Bool {
+        false
+    }
+
     /// Starts the shell with everything said, as a window on the session's own
     /// machine does.
     ///

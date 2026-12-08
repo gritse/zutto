@@ -13,6 +13,8 @@ import HangarRelay
 extension RemoteSessionLauncher {
     func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine) -> any ShellRelaying {
         let client = SessionClient(isOnThisMac: false)
+
+        client.reconnectsWhenLost = true
         let name = "\(socket ?? "a session not in the catalog") of \(tab) on \"\(machine.name)\""
 
         guard let socket else {

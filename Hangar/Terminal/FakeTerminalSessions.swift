@@ -19,6 +19,7 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         case detach(WorkspaceTab.ID)
         case apply(Config)
         case focus(WorkspaceTab.ID)
+        case refuseTyping(WorkspaceTab.ID)
         case clear(WorkspaceTab.ID)
         case enter(WorkspaceTab.ID, command: String)
         case showExitMessage(WorkspaceTab.ID, code: Int32?)
@@ -106,6 +107,10 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     func focus(_ tab: WorkspaceTab.ID) {
         calls.append(.focus(tab))
+    }
+
+    func refuseTyping(in tab: WorkspaceTab.ID) {
+        calls.append(.refuseTyping(tab))
     }
 
     func clear(_ tab: WorkspaceTab.ID) {

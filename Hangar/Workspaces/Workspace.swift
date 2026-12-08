@@ -87,6 +87,12 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
         tabs.first { $0.id == selectedTab }?.relay?.phase == .detached
     }
 
+    /// Whether the selected tab waits for its Mac to be reached again, its last
+    /// screen dimmed (`TabRelayPhase.reconnecting`).
+    var isSelectedTabReconnecting: Bool {
+        tabs.first { $0.id == selectedTab }?.relay?.phase == .reconnecting
+    }
+
     /// The selected tab, when it is a catalog's and another Hangar took its session:
     /// the window offers to take it back in place of its terminal. It is not taken
     /// back by itself, so that two Hangars never take a tab from each other in turn.

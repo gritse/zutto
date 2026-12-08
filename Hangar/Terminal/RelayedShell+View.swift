@@ -7,11 +7,19 @@
 // session is told about it. How a view is taken away and a fresh one attached is in
 // `RelayedShell+Attach.swift`.
 
+import AppKit
+
 extension RelayedShell {
     /// Has the view tell the session what it sends, and this when its size or its
     /// colors may be other ones.
     func wire(_ view: RelayedTerminalView) {
-        view.onInput = { [weak session] bytes in
+        view.onInput = { [weak self, weak session] bytes in
+            guard self?.refusesTyping != true else {
+                NSSound.beep()
+
+                return
+            }
+
             session?.write(bytes)
         }
 

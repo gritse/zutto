@@ -50,6 +50,10 @@ final class SessionClient: ShellRelaying {
 
     let isOnThisMac: Bool
 
+    /// Whether the window takes the connection up again when it ends without a word:
+    /// a Mac's catalog's tab.
+    var reconnectsWhenLost = false
+
     /// This end of the connection to the session, once there is one.
     var transport: (any WireTransport)?
 

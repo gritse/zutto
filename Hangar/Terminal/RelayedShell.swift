@@ -88,6 +88,10 @@ final class RelayedShell: TabShell {
     /// Why the session is gone, once it went without the window letting go of it.
     var loss: SessionLoss?
 
+    /// Whether what is typed in the view is refused, with a beep, as the tab's
+    /// connection is gone or may be (`TabRelayPhase.reconnecting`).
+    var refusesTyping = false
+
     /// Whether a view that read a paint is compared with the session's headless
     /// terminal, for the log. It costs a pass over the view's whole scrollback.
     var comparesRepaints = false

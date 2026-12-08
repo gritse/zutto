@@ -42,7 +42,12 @@ extension RelayedShell {
         waiting = nil
         awaitedPaints = 0
 
-        tellOfLoss()
+        // A connection the window takes up again leaves the last screen as it was,
+        // which the tab shows dimmed until then.
+        if !(loss == .connectionLost && session.reconnectsWhenLost) {
+            tellOfLoss()
+        }
+
         onLoss(loss)
     }
 

@@ -35,6 +35,9 @@ final class FakeRelaySession: ShellRelaying {
     /// machine says that it does not.
     var isOnThisMac = true
 
+    /// Whether the window takes the connection up again when it ends without a word.
+    var reconnectsWhenLost = false
+
     private(set) var loss: SessionLoss?
 
     private let continuation: AsyncStream<RelayOutput>.Continuation

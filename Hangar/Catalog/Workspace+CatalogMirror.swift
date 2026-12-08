@@ -66,7 +66,7 @@ nonisolated extension Workspace {
             tab.relay?.attachTries = 0
             effects.append(.tabs(.letGoOfSession(old.id)))
 
-        case .attached, .detached, .lost:
+        case .attached, .detached, .reconnecting, .lost:
             effects.append(.tabs(.moveSession(old.id, to: id)))
         }
 

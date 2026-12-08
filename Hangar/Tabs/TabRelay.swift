@@ -69,7 +69,7 @@ nonisolated struct TabRelay: Equatable, Sendable {
     /// another Hangar shows is that one's, and one that is gone is gone.
     var sessionNobodyWouldFindAgain: SessionID? {
         switch phase {
-        case .unattached, .rejoining, .attached, .detached:
+        case .unattached, .rejoining, .attached, .detached, .reconnecting:
             session
 
         case .lost:

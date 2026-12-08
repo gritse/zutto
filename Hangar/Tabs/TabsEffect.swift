@@ -47,6 +47,11 @@ nonisolated enum TabsEffect: Equatable, Sendable {
     /// did not listen yet. The tab is asked to reconnect then.
     case reattachLater(WorkspaceTab.ID)
 
+    /// Take no more typing in the tab's terminal, with a beep for each key, until its
+    /// session is let go of: its connection is gone, or may be, and what is typed
+    /// would be lost or reach the shell late (`TabRelayPhase.reconnecting`).
+    case refuseTyping(WorkspaceTab.ID)
+
     /// Find out which directory the tab's shell is in, to start a new tab there.
     case checkDirectoryForNewTab(WorkspaceTab.ID)
 
