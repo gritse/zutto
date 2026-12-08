@@ -25,5 +25,9 @@ nonisolated struct CatalogServingLimits: Sendable {
     /// How many bytes a connection may have sent that were not read yet.
     var backlog = 4 * DaemonLineReader.longLength
 
+    /// How long an agent that hands the catalog over waits for the changes being
+    /// answered: longer than a holder may take to listen.
+    var handover = Duration.seconds(10)
+
     static let usual = CatalogServingLimits()
 }

@@ -71,6 +71,11 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
     /// be written.
     public static let cannotWriteStatus = EX_IOERR
 
+    /// The status of a change that was not made, because the agent hands the catalog
+    /// over to a newer one (`retire`): it is asked again of the one that answers
+    /// next on the agent's socket.
+    public static let handingOverStatus = EX_TEMPFAIL
+
     /// What `daemon` says in the answer to a `hello` on the agent's socket.
     public static let daemonVersion = 3
 
@@ -120,6 +125,12 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
     /// not be written.
     public static func cannotWrite(id: Int?) -> CatalogReply {
         CatalogReply(id: id, status: cannotWriteStatus, message: "the catalog's file could not be written")
+    }
+
+    /// The answer to a change that was not made, because the agent hands the
+    /// catalog over.
+    public static func handingOver(id: Int?) -> CatalogReply {
+        CatalogReply(id: id, status: handingOverStatus, message: "the agent hands the catalog over to a newer one: ask again")
     }
 
     private enum CodingKeys: String, CodingKey {

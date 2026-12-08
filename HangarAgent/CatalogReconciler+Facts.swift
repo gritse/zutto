@@ -9,7 +9,9 @@ import HangarRelay
 
 // What a look reads before it decides anything: for each socket that the catalog,
 // the holders or the sessions' folder has, the catalog's entry, the holder that is
-// this agent's, and whether the socket's file is served, young or left behind.
+// the agent's, and whether the socket's file is served, young or left behind. A
+// holder is the agent's when it runs this agent's program, or another copy's for a
+// session the catalog has: the holders of the copy that handed the catalog over.
 
 extension CatalogReconciler {
     /// One socket, as a look found it.
@@ -19,7 +21,7 @@ extension CatalogReconciler {
         let entry: Entry
         let holder: Holder
 
-        /// The holder of this agent's that serves it, when there is one.
+        /// The holder of the agent's that serves it, when there is one.
         let process: HolderProcess?
 
         let file: SocketFile
@@ -36,9 +38,14 @@ extension CatalogReconciler {
 
         let catalog = keeper.catalog
         let now = HolderProcess.now()
-        let own = listed.filter { holders.isOwn($0) && !holders.isGone($0) }
-        let others = Set(listed.filter { !holders.isOwn($0) }.map(\.socket))
-        let sockets = Set(catalog.sessions.map(\.socket) + listed.map(\.socket) + files.keys + holders.knownSockets)
+        let filed = Set(catalog.sessions.map(\.socket))
+
+        // Another copy's holder is the agent's only for a session the catalog has:
+        // one of a daemon before the catalog's, or nobody's, is left as it is.
+        let agents = listed.filter { holders.isOwn($0) || holders.isCopy($0) && filed.contains($0.socket) }
+        let own = agents.filter { !holders.isGone($0) }
+        let others = Set(listed.filter { !agents.contains($0) }.map(\.socket))
+        let sockets = Set(filed.union(listed.map(\.socket)).union(files.keys).union(holders.knownSockets))
 
         return sockets.sorted().map { socket in
             let session = catalog.sessions.first { $0.socket == socket }

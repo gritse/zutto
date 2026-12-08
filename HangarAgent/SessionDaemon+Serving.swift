@@ -8,7 +8,7 @@ import HangarRelay
 
 // Being the daemon: answering whoever connects to its per-build socket, one line each
 // way, and serving the catalog on the agent's socket when it keeps it, for as long
-// as it is not told to end.
+// as it is not told to end, or hands the catalog over to a newer agent.
 //
 // Everything that happens to it arrives in one stream and is taken one at a time: a
 // connection waits on either socket, a signal arrives, a look at the sockets is due.
@@ -26,6 +26,7 @@ extension SessionDaemon {
         case catalogConnectionWaits
         case signalled(Int32)
         case socketLookDue
+        case handedOver
     }
 
     /// How long whoever connected has to send its line.
@@ -89,6 +90,11 @@ extension SessionDaemon {
                     happened.yield(.catalogConnectionWaits)
                 }
             })
+            watching.append(Task {
+                for await _ in catalog.handedOver {
+                    happened.yield(.handedOver)
+                }
+            })
         }
 
         defer {
@@ -121,6 +127,13 @@ extension SessionDaemon {
                 catalog?.close()
 
                 return Status.terminated
+
+            case .handedOver:
+                log.notice("The daemon handed the catalog over, and ends. Its sessions run on")
+                listener.close()
+                catalog?.close()
+
+                return Status.handedOver
             }
         }
 

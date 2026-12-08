@@ -126,6 +126,12 @@ final class ServedCatalog {
         return peer
     }
 
+    /// Waits for the daemon to end by itself, as after a hand-over, and says
+    /// what it ended with.
+    func exitStatus() async -> Int32? {
+        await exit?.value
+    }
+
     /// Stops the daemon, as the system does.
     func end() async {
         signals.yield(SIGTERM)

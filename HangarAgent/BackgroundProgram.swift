@@ -37,8 +37,8 @@ enum BackgroundProgram {
         case .session(let arguments):
             return await SessionProcess.run(arguments: arguments, program: thisProgram, log: .ofTheSession)
 
-        case .daemon(let socket, let catalog):
-            return await daemon(socket: socket, catalog: catalog)
+        case .daemon(let socket, let catalog, let agent):
+            return await daemon(socket: socket, catalog: catalog, agent: agent ?? agentNumber)
 
         case .usage:
             SessionProcess.say(ProgramMode.usageText)
@@ -60,7 +60,7 @@ enum BackgroundProgram {
 
     /// Becomes the daemon, on the socket that was named, keeping the catalog in the
     /// folder that was named, or on this copy's socket, keeping its build's catalog.
-    private static func daemon(socket: String?, catalog: String?) async -> Int32 {
+    private static func daemon(socket: String?, catalog: String?, agent: Int) async -> Int32 {
         let log = SessionLog.ofTheDaemon
 
         guard let program = thisProgram else {
@@ -75,7 +75,7 @@ enum BackgroundProgram {
         if let path = socket {
             let place = catalog.map(CatalogPlace.init(folder:))
 
-            return await SessionDaemon.run(socket: path, program: program, build: build, catalog: place, agent: agentNumber, log: log)
+            return await SessionDaemon.run(socket: path, program: program, build: build, catalog: place, agent: agent, log: log)
         }
 
         guard let build else {
@@ -86,6 +86,6 @@ enum BackgroundProgram {
 
         let path = DaemonSocket.path(of: .ofThisApp, agent: build)
 
-        return await SessionDaemon.run(socket: path, program: program, build: build, catalog: CatalogPlace(of: .ofThisApp), agent: agentNumber, log: log)
+        return await SessionDaemon.run(socket: path, program: program, build: build, catalog: CatalogPlace(of: .ofThisApp), agent: agent, log: log)
     }
 }

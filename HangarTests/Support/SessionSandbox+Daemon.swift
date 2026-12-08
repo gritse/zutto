@@ -59,13 +59,24 @@ extension SessionSandbox {
     ///     A daemon that keeps a catalog has its sessions there too, and looks at
     ///     every holder in that folder: one in a folder of the test's own
     ///     (`TemporaryFolder.short()`) leaves other tests' sessions alone.
-    func startDaemon(program: String? = nil, catalog: String? = nil, socket: String? = nil) async throws -> StartedDaemon {
+    ///   - agent: The build number a daemon with a catalog says it is, or `nil` for
+    ///     its bundle's.
+    ///   - listens: Whether it is waited for until it listens: one that leaves the
+    ///     catalog to a newer agent never does.
+    func startDaemon(
+        program: String? = nil,
+        catalog: String? = nil,
+        socket: String? = nil,
+        agent: Int? = nil,
+        listens: Bool = true
+    ) async throws -> StartedDaemon {
         let socket = socket ?? newSocket()
         let process = Process()
 
         process.executableURL = URL(fileURLWithPath: program ?? Self.agentProgram)
         process.arguments = [DaemonProgram.daemonWord, DaemonProgram.socketOption, socket]
             + (catalog.map { [DaemonProgram.catalogOption, $0] } ?? [])
+            + (agent.map { [DaemonProgram.agentOption, String($0)] } ?? [])
         process.environment = ToolRun.usualEnvironment
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
@@ -79,9 +90,11 @@ extension SessionSandbox {
             SystemByHand.kill(pid, SIGKILL)
         }
 
-        await waitUntil(timeout: .seconds(20)) { SocketByHand.isSocket(at: socket) }
+        if listens {
+            await waitUntil(timeout: .seconds(20)) { SocketByHand.isSocket(at: socket) }
 
-        try #require(SocketByHand.isSocket(at: socket), "the daemon does not listen")
+            try #require(SocketByHand.isSocket(at: socket), "the daemon does not listen")
+        }
 
         return StartedDaemon(process: process, socket: socket)
     }

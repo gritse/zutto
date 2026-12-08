@@ -17,10 +17,14 @@ public nonisolated struct DaemonHello: Equatable, Sendable {
     /// The daemon's process.
     public var pid: pid_t?
 
-    public init(build: String? = nil, executable: String? = nil, pid: pid_t? = nil) {
+    /// The agent's build number (`CFBundleVersion`), which the agent's socket says.
+    public var agent: Int?
+
+    public init(build: String? = nil, executable: String? = nil, pid: pid_t? = nil, agent: Int? = nil) {
         self.build = build
         self.executable = executable
         self.pid = pid
+        self.agent = agent
     }
 
     /// What a reply to `hello` says.

@@ -42,6 +42,17 @@ struct ProgramModeTests {
         #expect(mode == .daemon(socket: "/t/hangar-tests/d", catalog: "/t/catalog"))
     }
 
+    /// A test hands the catalog over between two copies that say build numbers of
+    /// their own.
+    @Test func daemonWithACatalogCanSayAnotherBuildNumber() {
+        let mode = ProgramMode(arguments: [Self.program, "daemon", "--socket", "/t/hangar-tests/d", "--catalog", "/t/catalog", "--agent", "12"])
+
+        #expect(mode == .daemon(socket: "/t/hangar-tests/d", catalog: "/t/catalog", agent: 12))
+        #expect(ProgramMode(arguments: [Self.program, "daemon", "--socket", "/t/d", "--catalog", "/t/c", "--agent", "x"]) == .usage)
+        #expect(ProgramMode(arguments: [Self.program, "daemon", "--socket", "/t/d", "--catalog", "/t/c", "--agent", "-1"]) == .usage)
+        #expect(ProgramMode(arguments: [Self.program, "daemon", "--socket", "/t/d", "--catalog", "/t/c", "--number", "3"]) == .usage)
+    }
+
     /// Opened from the Finder, with what the system adds, or asked what it does not
     /// know, it only says how it is started.
     @Test(arguments: [

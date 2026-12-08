@@ -12,9 +12,10 @@ import HangarRelay
 /// takes connections of this user's processes alone, and no more than a few at a
 /// time.
 ///
-/// A daemon that finds the lock held leaves the catalog to the agent that holds it.
-/// One that cannot read the catalog, or listen on the socket, serves its per-build
-/// socket without it, and lets the lock go.
+/// A daemon that finds the lock held leaves the catalog to the agent that holds it,
+/// or has a newer agent take it over (`DaemonCatalog+Retiring.swift`,
+/// `CatalogHandover`). One that cannot read the catalog, or listen on the socket,
+/// serves its per-build socket without it, and lets the lock go.
 @MainActor
 final class DaemonCatalog {
     /// What came of opening the catalog.
@@ -32,16 +33,21 @@ final class DaemonCatalog {
     let keeper: CatalogKeeper
     let limits: CatalogServingLimits
 
-    private let lock: CatalogLock
-    private let hello: CatalogReply
-    private let log: SessionLog
+    let lock: CatalogLock
+    let hello: CatalogReply
+    let log: SessionLog
 
     /// What puts the sessions and their holders in step, when the daemon keeps
     /// holders of its own.
-    private(set) var reconciler: CatalogReconciler?
+    var reconciler: CatalogReconciler?
 
     /// The connections being served, by themselves.
-    private var connections: [ObjectIdentifier: CatalogConnection] = [:]
+    var connections: [ObjectIdentifier: CatalogConnection] = [:]
+
+    /// Yields once the catalog was handed over to a newer agent (`retire`): the
+    /// daemon then ends, with 0.
+    let handedOver: AsyncStream<Void>
+    let handOver: AsyncStream<Void>.Continuation
 
     private init(listener: SessionListener, keeper: CatalogKeeper, lock: CatalogLock, hello: CatalogReply, limits: CatalogServingLimits, log: SessionLog) {
         self.listener = listener
@@ -50,6 +56,7 @@ final class DaemonCatalog {
         self.hello = hello
         self.limits = limits
         self.log = log
+        (handedOver, handOver) = AsyncStream.makeStream(of: Void.self)
     }
 
     /// Takes the catalog's lock, reads the catalog and listens on the agent's socket.
@@ -134,6 +141,14 @@ final class DaemonCatalog {
             let key = ObjectIdentifier(connection)
 
             connections[key] = connection
+
+            connection.retire = { [weak self] request in
+                await self?.retire(request, asker: key) ?? .handingOver(id: request.id)
+            }
+
+            connection.whenRetired = { [weak self] in
+                self?.handOver.yield()
+            }
 
             Task {
                 await connection.serve(helloTime: limits.helloTime, backlog: limits.backlog)

@@ -25,6 +25,10 @@ public nonisolated enum DaemonProgram {
     /// own keeps (`CatalogPlace`).
     public static let catalogOption = "--catalog"
 
+    /// The option that has a daemon with a catalog of its own say another build
+    /// number than its bundle's: for tests of the catalog's hand-over.
+    public static let agentOption = "--agent"
+
     /// What the program calls itself in what it prints as a session's program.
     public static let sessionName = "Hangar Agent session"
 

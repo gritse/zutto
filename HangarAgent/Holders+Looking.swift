@@ -7,7 +7,7 @@ import HangarRelay
 
 // What the reconciler asks of the holders when it looks (`CatalogReconciler`): what
 // is known of a socket, whether a holder was seen to end or runs this agent's
-// program, and the holders it adopts.
+// program or another copy's, and the holders it adopts.
 
 extension Holders {
     /// What the agent knows of a socket's holder, for a look.
@@ -47,6 +47,34 @@ extension Holders {
     /// Whether a holder runs this agent's program.
     func isOwn(_ holder: HolderProcess) -> Bool {
         holder.executable == executable || ProgramProcesses.resolved(holder.executable) == executable
+    }
+
+    /// Whether a holder runs the program of a copy of the agent beside this one's,
+    /// its own among them: an older copy's, whose daemon handed the catalog over.
+    /// The agent inside an app is no copy (`ProgramSessionStarter`).
+    func isCopy(_ holder: HolderProcess) -> Bool {
+        Self.isCopy(ProgramProcesses.resolved(holder.executable), besideCopyOf: executable)
+    }
+
+    /// Whether a program is the agent of a copy beside the one of a program:
+    /// `<copies>/<build>/Hangar Agent.app/Contents/MacOS/Hangar Agent`, with the
+    /// same `<copies>` and the same path inside the copy. Both paths are as the
+    /// system has the files, every link followed.
+    nonisolated static func isCopy(_ program: String, besideCopyOf own: String) -> Bool {
+        let inCopy = 1 + DaemonProgram.executableInBundle.split(separator: "/").count
+        let ownParts = own.split(separator: "/", omittingEmptySubsequences: false)
+        let parts = program.split(separator: "/", omittingEmptySubsequences: false)
+
+        guard parts.count == ownParts.count, ownParts.count > inCopy + 2 else {
+            return false
+        }
+
+        let copies = ownParts.count - inCopy - 1
+        let build = parts[copies]
+
+        return parts[..<copies] == ownParts[..<copies]
+            && parts[(copies + 1)...] == ownParts[(copies + 1)...]
+            && !build.isEmpty && build != "." && build != ".."
     }
 
     /// Forgets the holders seen to end that the system no longer lists.

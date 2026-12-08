@@ -55,6 +55,13 @@ final class CatalogKeeper {
     /// comes back from an await after the daemon let the catalog go is harmless.
     private(set) var isClosed = false
 
+    /// How many changes, and starts for the per-build socket, are being answered:
+    /// each awaits its holder after its commit.
+    private var answersUnderWay = 0
+
+    /// Whoever waits until no change is being answered.
+    private var answersEndedWaiters: [CheckedContinuation<Void, Never>] = []
+
     /// The folder a new session's socket goes in, without its last slash.
     let socketFolder: String
 
@@ -109,7 +116,13 @@ final class CatalogKeeper {
 
         case CatalogRequest.createWord, CatalogRequest.renameWord, CatalogRequest.setWord,
              CatalogRequest.moveWord, CatalogRequest.closeWord, CatalogRequest.restartWord:
-            return await change(request)
+            guard !isClosed else {
+                return .handingOver(id: request.id)
+            }
+
+            return await underWay {
+                await change(request)
+            }
 
         default:
             return .refused(id: request.id)
@@ -160,6 +173,35 @@ final class CatalogKeeper {
     /// Changes nothing from here on.
     func close() {
         isClosed = true
+    }
+
+    /// Waits until no change is being answered: each answered, and its reply
+    /// handed to its connection.
+    func answersEnded() async {
+        guard answersUnderWay > 0 else {
+            return
+        }
+
+        await withCheckedContinuation { answersEndedWaiters.append($0) }
+    }
+
+    /// Answers something that awaits a holder, counted as under way meanwhile.
+    func underWay<Answer>(_ answering: () async -> Answer) async -> Answer {
+        answersUnderWay += 1
+
+        let answer = await answering()
+
+        answersUnderWay -= 1
+
+        if answersUnderWay == 0 {
+            for waiter in answersEndedWaiters {
+                waiter.resume()
+            }
+
+            answersEndedWaiters = []
+        }
+
+        return answer
     }
 
     /// Tells every subscriber what changes nothing in the catalog (`status`,

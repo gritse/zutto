@@ -43,9 +43,11 @@ import HangarRelay
 /// watched for its end, also one a daemon before it started, and the catalog and
 /// the holders that run are kept in step (`Holders`, `CatalogReconciler`); a session
 /// its per-build socket's `start` asks for is in it without a workspace. When
-/// another agent holds the lock, it leaves at once, with 0;
-/// it never exits with 0 otherwise, so that the system starts it again after any
-/// end it did not ask for itself.
+/// another agent holds the lock, it has it hand the catalog over if it is newer
+/// (`CatalogHandover`), and otherwise leaves at once, with 0; once it handed the
+/// catalog over itself, it ends with 0 too (`DaemonCatalog+Retiring.swift`). It
+/// never exits with 0 otherwise, so that the system starts it again after any end
+/// it did not ask for itself.
 ///
 /// How it listens and what it exits with are in `SessionDaemon+Listening.swift`,
 /// how it serves in `SessionDaemon+Serving.swift`, and how it answers one
@@ -93,7 +95,7 @@ enum SessionDaemon {
             let socket = AgentSocket.path(besideDaemon: path)
             let holders = Holders(program: program, folder: SessionSocket.folder(of: socket), log: log)
 
-            switch DaemonCatalog.open(place, socket: socket, hello: hello, holding: holders, log: log) {
+            switch await openTakingOver(place, socket: socket, hello: hello, holding: holders, agent: agent, log: log) {
             case .served(let served):
                 served.reconcile(with: holders)
                 catalog = served

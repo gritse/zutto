@@ -13,8 +13,9 @@ import HangarRelay
 /// It goes by the socket, which a session has in the catalog and a holder on its
 /// command line, never by a process id, which the catalog does not keep. It looks at
 /// this user's processes that serve a socket in the sessions' folder, and at the
-/// files there, and nowhere else; only a holder of this agent's own program is its
-/// to adopt or end. What it decides for each socket is in a table
+/// files there, and nowhere else; only a holder of this agent's own program, or of
+/// another copy's for a session the catalog has (one the daemon before a hand-over
+/// started), is its to adopt or end, never one of the agent inside an app. What it decides for each socket is in a table
 /// (`CatalogReconciler+Verdict.swift`) from facts it reads first
 /// (`CatalogReconciler+Facts.swift`); what it changes in the catalog goes through
 /// the keeper's `commit`, all of one look in one write, and one the file did not

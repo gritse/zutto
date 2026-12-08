@@ -9,11 +9,15 @@ import HangarRelay
 // What the daemon exits with, and how it listens on its per-build socket.
 
 extension SessionDaemon {
-    /// What the daemon exits with. None is 0 but `catalogKept`.
+    /// What the daemon exits with. None is 0 but `catalogKept` and `handedOver`.
     nonisolated enum Status {
         /// Another agent keeps the catalog: the system does not start this one
         /// again.
         static let catalogKept = EX_OK
+
+        /// It handed the catalog over to a newer agent: the system does not start
+        /// this one again.
+        static let handedOver = EX_OK
 
         /// A daemon listens on the socket already.
         static let socketTaken = EX_CANTCREAT

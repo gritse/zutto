@@ -44,6 +44,16 @@ extension CatalogKeeper {
     /// folder, one the catalog has no room for (65), or whose session the file did
     /// not take (74), is not started: no holder runs without its session.
     func startUnfiled(socket: String) async -> SessionStarter.Outcome {
+        guard !isClosed else {
+            return .failed(CatalogReply.handingOverStatus, "the agent hands the catalog over to a newer one")
+        }
+
+        return await underWay {
+            await fileAndStart(socket: socket)
+        }
+    }
+
+    private func fileAndStart(socket: String) async -> SessionStarter.Outcome {
         let name = socket.split(separator: "/").last.map(String.init) ?? ""
 
         guard UUID(uuidString: name)?.uuidString == name, socket == SessionFolder.socket(named: name, in: socketFolder) else {

@@ -14,13 +14,21 @@ import HangarRelay
 /// After the hello a line may have up to `DaemonLineReader.longLength` bytes; a
 /// longer one closes the connection, and so does sending much more than is
 /// answered. Its requests are answered in order, each before the next is read. A
-/// line that is no request is refused, and the connection goes on. Events are sent
+/// line that is no request is refused, and the connection goes on. A newer agent
+/// asks on it to take the catalog over (`retire`, `DaemonCatalog+Retiring.swift`). Events are sent
 /// on it between the replies once it subscribed (`CatalogKeeper`).
 @MainActor
 final class CatalogConnection: CatalogSubscriber {
     private let transport: any WireTransport
     private let keeper: CatalogKeeper
     private let hello: CatalogReply
+
+    /// What hands the catalog over when a newer agent asks with `retire`, and says
+    /// what to answer, or `nil` where nothing does: `retire` is refused then.
+    var retire: (@MainActor (CatalogRequest) async -> CatalogReply)?
+
+    /// What is called once the answer that the catalog was handed over was sent.
+    var whenRetired: (@MainActor () -> Void)?
 
     /// - Parameter hello: What `hello` is answered with, but the request's `id`.
     init(_ transport: any WireTransport, keeper: CatalogKeeper, hello: CatalogReply) {
@@ -76,7 +84,9 @@ final class CatalogConnection: CatalogSubscriber {
         while true {
             switch await reader.next() {
             case .line(let line):
-                await answer(line)
+                guard await answer(line) else {
+                    return
+                }
 
             case .tooLong:
                 send(.refused(id: nil, "a request has at most \(DaemonLineReader.longLength) bytes"))
@@ -126,21 +136,39 @@ final class CatalogConnection: CatalogSubscriber {
         return true
     }
 
-    /// Answers a line after the hello.
-    private func answer(_ line: [UInt8]) async {
+    /// Answers a line after the hello, and says whether the connection goes on:
+    /// not once the catalog was handed over on it.
+    private func answer(_ line: [UInt8]) async -> Bool {
         guard let request = DaemonLine.decoded(CatalogRequest.self, from: line) else {
             send(.refused(id: nil))
 
-            return
+            return true
         }
 
         guard request.ask != CatalogRequest.helloWord else {
             send(hello(to: request))
 
-            return
+            return true
         }
 
-        send(await keeper.answer(request, from: self))
+        guard request.ask == CatalogRequest.retireWord, let retire else {
+            send(await keeper.answer(request, from: self))
+
+            return true
+        }
+
+        let reply = await retire(request)
+
+        send(reply)
+
+        guard reply.status == SessionExitStatus.done else {
+            return true
+        }
+
+        await transport.drained()
+        whenRetired?()
+
+        return false
     }
 
     /// The answer to a `hello`, with its `id`.

@@ -12,6 +12,7 @@ import HangarRelay
 /// | `Hangar Agent daemon` | The daemon of this copy, which starts the sessions (`SessionDaemon`) |
 /// | `Hangar Agent daemon --socket <absolute path>` | A daemon on a socket of its own, for tests and by hand, which keeps no catalog |
 /// | `Hangar Agent daemon --socket <absolute path> --catalog <absolute path>` | The same, which keeps the catalog in a folder of its own, served on `agent` beside its socket |
+/// | `… --catalog <absolute path> --agent <number>` | The same, saying another build number than its bundle's, so that a test can hand the catalog over between two copies |
 /// | `Hangar Agent session start\|serve\|connect\|end <session>` | A session's program, as `hangar-session` is on Linux |
 /// | anything else | Nothing: it says how it is started |
 ///
@@ -32,7 +33,9 @@ nonisolated enum ProgramMode: Equatable, Sendable {
     ///     (`DaemonSocket`).
     ///   - catalog: The folder of the catalog it keeps when it is on a socket of its
     ///     own, or `nil` for none then. The daemon of a copy keeps its build's.
-    case daemon(socket: String?, catalog: String? = nil)
+    ///   - agent: The build number it says it is, in place of its bundle's, or
+    ///     `nil` for its bundle's.
+    case daemon(socket: String?, catalog: String? = nil, agent: Int? = nil)
 
     /// Anything that cannot be read: the program says how it is started, and does
     /// nothing.
@@ -41,7 +44,7 @@ nonisolated enum ProgramMode: Equatable, Sendable {
     /// What the program prints when it cannot read what it was asked. A session's
     /// program has a usage of its own (`SessionCommand`).
     static let usageText = """
-        usage: Hangar Agent daemon [--socket <absolute path> [--catalog <absolute path>]]
+        usage: Hangar Agent daemon [--socket <absolute path> [--catalog <absolute path> [--agent <number>]]]
                Hangar Agent session start|serve|connect|end <session>
 
         """
@@ -76,7 +79,7 @@ nonisolated enum ProgramMode: Equatable, Sendable {
             return .daemon(socket: nil)
         }
 
-        guard options.count == 2 || options.count == 4, options.allSatisfy({ !$0.isEmpty }) else {
+        guard [2, 4, 6].contains(options.count), options.allSatisfy({ !$0.isEmpty }) else {
             return .usage
         }
 
@@ -84,7 +87,7 @@ nonisolated enum ProgramMode: Equatable, Sendable {
             return .usage
         }
 
-        guard options.count == 4 else {
+        guard options.count > 2 else {
             return .daemon(socket: options[1])
         }
 
@@ -92,6 +95,14 @@ nonisolated enum ProgramMode: Equatable, Sendable {
             return .usage
         }
 
-        return .daemon(socket: options[1], catalog: options[3])
+        guard options.count == 6 else {
+            return .daemon(socket: options[1], catalog: options[3])
+        }
+
+        guard options[4] == DaemonProgram.agentOption, let agent = Int(options[5]), agent >= 0 else {
+            return .usage
+        }
+
+        return .daemon(socket: options[1], catalog: options[3], agent: agent)
     }
 }
