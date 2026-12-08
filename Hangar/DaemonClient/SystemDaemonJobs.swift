@@ -105,6 +105,10 @@ final class SystemDaemonJobs: DaemonJobManaging {
         ProgramProcesses.isAnyRunning(inside: place.folder)
     }
 
+    func order(of place: DaemonPlace) -> AgentOrder? {
+        AgentOrder.of(bundle: place.bundle)
+    }
+
     func remove(_ place: DaemonPlace) throws(DaemonJobError) {
         try refuseInTests()
 

@@ -50,6 +50,16 @@ nonisolated enum DaemonAskError: Error, Equatable {
 
     /// Whether no daemon is there: nothing took the connection. The system starts
     /// one again when its hold is over.
+    /// Whether the daemon hands the catalog over to a newer agent: the next one is
+    /// to be asked.
+    var isHandingOver: Bool {
+        if case .refused(CatalogReply.handingOverStatus, _) = self {
+            return true
+        }
+
+        return false
+    }
+
     var isGone: Bool {
         if case .notReached = self {
             return true

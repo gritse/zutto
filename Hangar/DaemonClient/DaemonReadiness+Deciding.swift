@@ -35,7 +35,8 @@ extension DaemonReadiness {
         while true {
             if let place {
                 situation.answer = await answer(waiting: waitsForTheDaemon, heldBackUntil: heldBackUntil)
-                situation.isLoaded = situation.answer == .none ? await jobs.isLoaded(place) : true
+                situation.isLoaded = situation.answer.isTheDaemons ? true : await jobs.isLoaded(place)
+                situation.ownOrder = ownOrder
             }
 
             situation.hasWaited = situation.hasWaited || waitsForTheDaemon

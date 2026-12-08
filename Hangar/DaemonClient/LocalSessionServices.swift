@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import os
 import HangarRelay
 
 /// The services for the sessions on this Mac, made in one place: what starts them,
@@ -35,11 +36,16 @@ struct LocalSessionServices {
         let place = agentBuild.map { DaemonPlace(build: build, agent: $0, agents: agents) }
         let jobs = SystemDaemonJobs(source: agent, build: build, agents: agents)
         let daemon = SessionDaemonConnection(path: place?.socket)
-        let number = (Bundle(path: agent)?.object(forInfoDictionaryKey: kCFBundleVersionKey as String) as? String).flatMap { Int($0) }
-        let readiness = DaemonReadiness(jobs: jobs, daemon: daemon, place: place, agentNumber: number ?? 0)
+        let number = AgentOrder.number(ofBundle: agent)
+        let keeper = AgentConnection(path: AgentSocket.path(of: build))
+        let readiness = DaemonReadiness(jobs: jobs, daemon: daemon, agent: keeper, place: place, agentNumber: number)
+
+        if number == nil {
+            Logger(subsystem: "com.secfolder.Hangar", category: "Daemon").error("The build number (CFBundleVersion) of Hangar Agent in the app cannot be read: its daemon never takes the catalog from another copy's")
+        }
         let starter = DaemonSessionStarter(readiness: readiness, fallback: ProgramSessionStarter(program: .agentInThisApp))
 
-        let cleanup = DaemonCleanup(jobs: jobs, current: agentBuild) { socket in
+        let cleanup = DaemonCleanup(jobs: jobs, agent: keeper, current: agentBuild) { socket in
             SessionDaemonConnection(path: socket)
         }
 

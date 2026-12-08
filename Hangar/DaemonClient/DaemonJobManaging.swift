@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import HangarRelay
+
 /// The copies of Hangar Agent and their launch agents, as the system has them: copying
 /// the agent out of the app, starting its launch agent, and taking an old one away.
 /// The live one copies files and runs `launchctl` (`SystemDaemonJobs`). A test hands
@@ -41,6 +43,9 @@ protocol DaemonJobManaging: AnyObject {
 
     /// Whether any process runs a program from inside a copy's folder.
     func isRunning(from place: DaemonPlace) -> Bool
+
+    /// A copy's place in `AgentOrder`, or `nil` when its number cannot be read.
+    func order(of place: DaemonPlace) -> AgentOrder?
 
     /// Removes a copy's folder, with its launch agent's file.
     func remove(_ place: DaemonPlace) throws(DaemonJobError)

@@ -37,6 +37,10 @@ final class DaemonSessionStarter: SessionStarting {
     /// holds connections that wait.
     static let startsAtOnce = 4
 
+    /// How many times a session is asked of the next daemon after one that hands
+    /// the catalog over.
+    static let handoverLooks = 3
+
     private let gate = TaskGate(limit: DaemonSessionStarter.startsAtOnce)
 
     /// - Parameters:
@@ -54,12 +58,27 @@ final class DaemonSessionStarter: SessionStarting {
         // Force Quit, which one the app starts does not.
         var mayLookAgain = true
 
+        // A daemon that hands the catalog over is not the app's trouble: the next
+        // one is asked, a few times, and the app never starts such a session itself.
+        var handovers = 0
+
         while await readiness.settle() {
             switch await ask(for: socket) {
             case .success(let pid):
                 logger.notice("A session was started by the daemon on \(socket, privacy: .public), process \(pid)")
 
                 return
+
+            case .failure(let error) where error.isHandingOver:
+                guard handovers < Self.handoverLooks else {
+                    throw Self.launchError(for: error)
+                }
+
+                handovers += 1
+                logger.notice("The daemon hands the catalog over: the one that keeps it next is asked")
+                readiness.daemonWentMissing(isGone: true)
+
+                continue
 
             case .failure(let error) where error.leavesTheSessionToTheApp:
                 logger.error("The daemon could not be asked for a session: \(error.message, privacy: .public)")
@@ -86,6 +105,10 @@ final class DaemonSessionStarter: SessionStarting {
             }
 
             mayLookAgain = false
+        }
+
+        guard handovers == 0 else {
+            throw .startFailed(status: CatalogReply.handingOverStatus, message: "the daemon handed the catalog over, and no daemon answers since")
         }
 
         try await startOurselves(on: socket)

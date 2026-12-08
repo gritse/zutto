@@ -74,24 +74,6 @@ final class SessionDaemonConnection: SessionDaemonAsking {
         return .refused(status: status, message: reply.message ?? "")
     }
 
-    func agentHello() async throws(DaemonAskError) -> DaemonHello {
-        guard let path else {
-            throw Self.noPath
-        }
-
-        let line = try await exchange(DaemonLine.encoded(CatalogRequest.hello()), on: AgentSocket.path(besideDaemon: path), within: limits.hello)
-
-        guard let reply = DaemonLine.decoded(CatalogReply.self, from: line) else {
-            throw .unreadable
-        }
-
-        if let status = reply.status, status != SessionExitStatus.done {
-            throw .refused(status: status, message: reply.message ?? "")
-        }
-
-        return DaemonHello(build: reply.build, executable: reply.executable, pid: reply.pid, agent: reply.agent)
-    }
-
     private static let noPath = DaemonAskError.notReached(reason: "the build of Hangar Agent in the app could not be read, so it has no daemon")
 
     /// Sends one request on a connection of its own, and reads the answer.
@@ -100,7 +82,7 @@ final class SessionDaemonConnection: SessionDaemonAsking {
             throw Self.noPath
         }
 
-        let line = try await exchange(DaemonLine.encoded(request), on: path, within: limit)
+        let line = try await Self.exchange(DaemonLine.encoded(request), on: path, within: limit)
 
         guard let reply = DaemonLine.decoded(DaemonReply.self, from: line) else {
             throw .unreadable
@@ -110,7 +92,7 @@ final class SessionDaemonConnection: SessionDaemonAsking {
     }
 
     /// Sends one line on a connection of its own, and reads the line that answers.
-    private func exchange(_ request: [UInt8], on path: String, within limit: Duration) async throws(DaemonAskError) -> [UInt8] {
+    static func exchange(_ request: [UInt8], on path: String, within limit: Duration) async throws(DaemonAskError) -> [UInt8] {
         let descriptor: Int32
 
         do throws(SessionSocketError) {

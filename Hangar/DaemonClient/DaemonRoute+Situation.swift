@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import HangarRelay
+
 // What the route decides from: where the copy's launch agent stands, what the daemon
 // answered, and what was done about it already.
 
@@ -16,14 +18,18 @@ nonisolated extension DaemonRoute {
         /// not this agent's daemon.
         case otherBuild
 
-        /// None on this agent's socket, and the daemon of another copy, of a build
-        /// number as high as this agent's or higher, answers on the agent's
-        /// socket: it keeps the catalog, and this agent's daemon leaves it to it.
-        /// Sessions are asked of it, on its own socket.
-        case anotherAgent(build: String)
+        /// Until step 8 of 0.6: none on this agent's socket, and the daemon of
+        /// another copy keeps the catalog, as the agent's socket says, in this
+        /// place in `AgentOrder` (`nil` when it said no number).
+        case anotherKeeper(build: String, order: AgentOrder?)
 
         /// Nothing: no daemon was reached, or it did not answer.
         case none
+
+        /// Whether this agent's daemon answered on its socket.
+        var isTheDaemons: Bool {
+            self == .thisBuild || self == .otherBuild
+        }
     }
 
     /// What is tried once to get the daemon to answer, and installing by a look,
@@ -61,6 +67,10 @@ nonisolated extension DaemonRoute {
 
         /// Why installing the agent failed, since this was last looked into.
         var installFailure: String?
+
+        /// This agent's place in `AgentOrder`, or `nil` when its number cannot be
+        /// read: against the copy that keeps the catalog.
+        var ownOrder: AgentOrder?
 
         /// Whether the daemon answered, and was found gone since: the system starts
         /// it again, no sooner than ten seconds after it last started it, and it is

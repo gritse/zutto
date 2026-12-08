@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Hangar
+@testable import HangarRelay
 
 /// What the app does next to have its sessions started by the daemon, as a table:
 /// whether the copy's launch agent is loaded, what the daemon answered, what was tried
@@ -16,6 +17,14 @@ struct DaemonRouteTests {
 
     private static let everything: Set<DaemonRoute.Remedy> = [.kickstart, .installAgain]
 
+    /// This agent's place in `AgentOrder`.
+    private static let own = AgentOrder(number: 1, installed: 5)
+
+    /// Another copy that keeps the catalog, in this place.
+    private static func keeper(_ number: Int, _ installed: Int) -> DaemonRoute.Answer {
+        .anotherKeeper(build: "b", order: AgentOrder(number: number, installed: installed))
+    }
+
     // MARK: What answers
 
     @Test(arguments: [
@@ -25,11 +34,20 @@ struct DaemonRouteTests {
         (Situation(isLoaded: true, answer: .thisBuild, tried: everything), .useDaemon),
         (Situation(answer: .thisBuild, installFailure: "no"), .useDaemon),
 
-        // Another copy's daemon keeps the catalog, as new as this agent or newer:
-        // this agent's leaves it to it, and that one is used.
-        (Situation(isLoaded: true, answer: .anotherAgent(build: "b")), .useDaemon),
-        (Situation(isLoaded: true, answer: .anotherAgent(build: "b"), tried: everything), .useDaemon),
-        (Situation(answer: .anotherAgent(build: "b"), isForASession: false), .useDaemon),
+        // Until step 8: another copy's daemon keeps the catalog and comes after this
+        // agent (a higher number, or the same one installed later), or this agent
+        // has no number: this agent's leaves the catalog to it, and that one is used.
+        (Situation(isLoaded: true, answer: Self.keeper(2, 1), ownOrder: Self.own), .useDaemon),
+        (Situation(isLoaded: true, answer: Self.keeper(1, 9), tried: everything, ownOrder: Self.own), .useDaemon),
+        (Situation(answer: Self.keeper(2, 1), isForASession: false, ownOrder: Self.own), .useDaemon),
+        (Situation(isLoaded: true, answer: Self.keeper(1, 1)), .useDaemon),
+
+        // One that comes before this agent, or says no number, is not used: this
+        // agent's daemon takes the catalog from it, and is waited for or installed.
+        (Situation(isLoaded: true, answer: Self.keeper(1, 1), ownOrder: Self.own), .wait),
+        (Situation(isLoaded: true, answer: Self.keeper(1, 5), ownOrder: Self.own), .wait),
+        (Situation(isLoaded: true, answer: .anotherKeeper(build: "b", order: nil), ownOrder: Self.own), .wait),
+        (Situation(answer: Self.keeper(1, 1), ownOrder: Self.own), .install),
 
         // Something else on its socket is not used, and nothing is done about it.
         (Situation(answer: .otherBuild), .startOurselves(.otherBuild)),

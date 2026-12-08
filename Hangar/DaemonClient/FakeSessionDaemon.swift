@@ -26,14 +26,6 @@ final class FakeSessionDaemon: SessionDaemonAsking {
     /// What `sessions` answers. Without one, no daemon is reached.
     var sessionsResult: Result<Int, DaemonAskError>?
 
-    /// What the agent's socket answers, the last again and again; none is no
-    /// agent.
-    var agentHellos: [Result<DaemonHello, DaemonAskError>] = []
-
-    /// How often the agent's socket was asked: apart from `calls`, which are the
-    /// daemon's own socket's.
-    private(set) var agentHellosAsked = 0
-
     /// Called while a `start` is asked, with its socket, before it answers: a test
     /// holds a start back here, or counts how many are asked at once.
     var whileStarting: ((String) async -> Void)?
@@ -72,20 +64,6 @@ final class FakeSessionDaemon: SessionDaemonAsking {
         }
 
         return try startResults.removeFirst().get()
-    }
-
-    func agentHello() async throws(DaemonAskError) -> DaemonHello {
-        agentHellosAsked += 1
-
-        guard let next = agentHellos.first else {
-            throw .notReached(reason: "no agent")
-        }
-
-        if agentHellos.count > 1 {
-            agentHellos.removeFirst()
-        }
-
-        return try next.get()
     }
 
     func sessions() async throws(DaemonAskError) -> Int {

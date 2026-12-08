@@ -27,17 +27,21 @@ final class DaemonReadiness {
     let jobs: any DaemonJobManaging
     let daemon: any SessionDaemonAsking
 
-    /// The build number of the agent in this app (`CFBundleVersion`): another
-    /// copy's daemon that keeps the catalog, of this number or a higher one, is
-    /// used in place of this agent's, which leaves the catalog to it.
-    let agentNumber: Int
+    /// The agent that keeps the catalog, on the agent's socket of this build kind.
+    let agent: any AgentAsking
 
-    /// The daemon of another copy, on its own socket, as it is asked.
+    /// The build number of the agent in this app (`CFBundleVersion`), or `nil`
+    /// when it cannot be read: its place in `AgentOrder` against the copy that
+    /// keeps the catalog (`DaemonReadiness+Keeper.swift`).
+    let agentNumber: Int?
+
+    /// Until step 8 of 0.6, which removes it with the per-build socket's `start`:
+    /// the daemon of another copy, on its own socket, as it is asked.
     let otherDaemon: (String) -> any SessionDaemonAsking
 
-    /// The daemon that starts the sessions while one is used: this agent's, or
-    /// another copy's that keeps the catalog.
-    private(set) var servingDaemon: any SessionDaemonAsking
+    /// Until step 8 of 0.6: the daemon that starts the sessions while one is used,
+    /// this agent's, or another copy's that keeps the catalog.
+    var servingDaemon: any SessionDaemonAsking
 
     /// Where the copy of the agent in this app goes, or `nil` when its build could
     /// not be read: no daemon is then used.
@@ -77,18 +81,22 @@ final class DaemonReadiness {
     ///   - place: Where the agent in this app is copied to, or `nil` when its build
     ///     could not be read.
     ///   - times: How long is waited for the daemon. A test shortens them.
-    ///   - agentNumber: The build number of the agent in this app.
+    ///   - agent: The agent that keeps the catalog, as it is asked.
+    ///   - agentNumber: The build number of the agent in this app, or `nil` when it
+    ///     cannot be read.
     ///   - otherDaemon: Another copy's daemon on its socket, as it is asked.
     init(
         jobs: any DaemonJobManaging,
         daemon: any SessionDaemonAsking,
+        agent: any AgentAsking,
         place: DaemonPlace?,
         times: Times = Times(),
-        agentNumber: Int = 0,
+        agentNumber: Int?,
         otherDaemon: @escaping (String) -> any SessionDaemonAsking = { SessionDaemonConnection(path: $0) }
     ) {
         self.jobs = jobs
         self.daemon = daemon
+        self.agent = agent
         self.place = place
         self.times = times
         self.agentNumber = agentNumber
@@ -125,18 +133,6 @@ final class DaemonReadiness {
         }
 
         say(.unknown)
-    }
-
-    /// Has sessions asked of the daemon that answered: this agent's, or another
-    /// copy's that keeps the catalog.
-    func use(_ answer: DaemonRoute.Answer) {
-        guard case .anotherAgent(let build) = answer, let place else {
-            servingDaemon = daemon
-
-            return
-        }
-
-        servingDaemon = otherDaemon(DaemonSocket.path(of: place.build, agent: ProgramBuild(text: build), in: place.socketBase))
     }
 
     /// Says who starts the sessions, when that changed.

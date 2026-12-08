@@ -22,7 +22,7 @@ extension DaemonReadiness {
         while true {
             let answer = await askOnce()
 
-            guard answer == .none, ContinuousClock.now < deadline else {
+            guard !isSettled(answer), ContinuousClock.now < deadline else {
                 return answer
             }
 
@@ -36,23 +36,24 @@ extension DaemonReadiness {
         do throws(DaemonAskError) {
             hello = try await daemon.hello()
         } catch {
-            return await keeperOfTheCatalog()
+            return await keeper()
         }
 
         return hello.build == place?.agent.text ? .thisBuild : .otherBuild
     }
 
-    /// Whether another copy's daemon keeps the catalog, which this agent's daemon
-    /// leaves to it: one of a build number as high as this agent's, or higher.
-    private func keeperOfTheCatalog() async -> DaemonRoute.Answer {
-        guard let hello = try? await daemon.agentHello(), let build = hello.build, ProgramBuild.isBuild(build) else {
-            return .none
-        }
+    /// Whether an answer is one to stop waiting at: this agent's daemon's, or a
+    /// keeper of the catalog that this agent's daemon leaves it to.
+    private func isSettled(_ answer: DaemonRoute.Answer) -> Bool {
+        switch answer {
+        case .thisBuild, .otherBuild:
+            true
 
-        guard build != place?.agent.text, (hello.agent ?? 0) >= agentNumber else {
-            return .none
-        }
+        case .anotherKeeper(_, let order):
+            DaemonRoute.keeperComesFirst(order, before: ownOrder)
 
-        return .anotherAgent(build: build)
+        case .none:
+            false
+        }
     }
 }

@@ -72,12 +72,14 @@ extension DaemonStarterTesting {
         settle: Duration = .seconds(60),
         systemHold: Duration = .zero,
         knowsTheAgent: Bool = true,
-        agentNumber: Int = 0,
+        agent: FakeAgent? = nil,
+        agentNumber: Int? = 1,
         otherDaemon: ((String) -> any SessionDaemonAsking)? = nil
     ) -> Made {
         let readiness = DaemonReadiness(
             jobs: jobs,
             daemon: daemon,
+            agent: agent ?? FakeAgent(),
             place: knowsTheAgent ? Self.place : nil,
             times: DaemonReadiness.Times(settle: settle, pause: .milliseconds(5), systemHold: systemHold),
             agentNumber: agentNumber,

@@ -53,7 +53,7 @@ extension SessionSandbox {
         let connection = daemon.connection
         let agent = ProgramBuild(bundle: Bundle.main.bundlePath + "/" + DaemonProgram.bundleInApp)
         let place = agent.map { DaemonPlace(build: .tests, agent: $0, agents: Self.folder + "/Agents") }
-        let readiness = DaemonReadiness(jobs: FakeDaemonJobs(loaded: Set(place.map { [$0.label] } ?? [])), daemon: connection, place: place)
+        let readiness = DaemonReadiness(jobs: FakeDaemonJobs(loaded: Set(place.map { [$0.label] } ?? [])), daemon: connection, agent: FakeAgent(), place: place, agentNumber: 1)
 
         let starter = DaemonSessionStarter(readiness: readiness, fallback: FakeSessionStarter())
 

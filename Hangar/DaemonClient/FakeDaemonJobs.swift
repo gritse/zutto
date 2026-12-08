@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import HangarRelay
+
 /// Copies and launch agents that a test says are there, and a record of what was done
 /// to them.
 final class FakeDaemonJobs: DaemonJobManaging {
@@ -25,6 +27,10 @@ final class FakeDaemonJobs: DaemonJobManaging {
 
     /// The folders of the copies a process runs from.
     var running: Set<String> = []
+
+    /// The copies' places in `AgentOrder`, by label; one that is not here has no
+    /// number.
+    var orders: [String: AgentOrder] = [:]
 
     /// The folders of the copies another app may be installing.
     var fresh: Set<String> = []
@@ -98,6 +104,10 @@ final class FakeDaemonJobs: DaemonJobManaging {
 
     func isRunning(from place: DaemonPlace) -> Bool {
         running.contains(place.folder)
+    }
+
+    func order(of place: DaemonPlace) -> AgentOrder? {
+        orders[place.label]
     }
 
     func remove(_ place: DaemonPlace) throws(DaemonJobError) {

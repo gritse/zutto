@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import HangarRelay
+
 /// What the app does next to get its sessions started by the daemon of this app's
 /// Hangar Agent. Everything that decides it is in a `Situation`
 /// (`DaemonRoute+Situation.swift`), and nothing is decided anywhere else: the `Step`
@@ -14,7 +16,8 @@
 /// | | the agent's build cannot be read | the app starts sessions itself |
 /// | | this agent's build | use the daemon |
 /// | | another build | the app starts sessions itself: something else has the socket |
-/// | | none, and another copy's daemon keeps the catalog, of a build number as high as this agent's or higher | use that daemon: this agent's never takes the catalog from it |
+/// | | none, and another copy's daemon keeps the catalog, after this agent in `AgentOrder` (or this agent has no number) | until step 8 of 0.6: use that daemon, on its own socket: this agent's never takes the catalog from it |
+/// | | none, and another copy's daemon keeps the catalog, before this agent | as for none: this agent's daemon takes the catalog from it |
 /// | not loaded | none | install it: copy, write its file, bootstrap; then wait for the daemon. Looking does it once in the life of the app; once that failed, or left it unloaded, the app starts sessions itself |
 /// | loaded | none, found gone after it answered | give it its time to answer, which lasts until the system's hold is over; then as below |
 /// | loaded | none | give it its time to answer; then have the system start it again, once; then boot it out and install it again, once; then the app starts sessions itself |
@@ -32,8 +35,14 @@ nonisolated enum DaemonRoute {
         }
 
         switch situation.answer {
-        case .thisBuild, .anotherAgent:
+        case .thisBuild:
             return .useDaemon
+
+        case .anotherKeeper(_, let order) where keeperComesFirst(order, before: situation.ownOrder):
+            return .useDaemon
+
+        case .anotherKeeper:
+            break
 
         case .otherBuild:
             return .startOurselves(.otherBuild)
@@ -51,6 +60,21 @@ nonisolated enum DaemonRoute {
         }
 
         return unanswered(situation)
+    }
+
+    /// Whether the copy that keeps the catalog comes after this agent in
+    /// `AgentOrder`: one that said no number comes before any, and an agent without
+    /// a number of its own never takes the catalog.
+    static func keeperComesFirst(_ keeper: AgentOrder?, before own: AgentOrder?) -> Bool {
+        guard let own else {
+            return true
+        }
+
+        guard let keeper else {
+            return false
+        }
+
+        return keeper > own
     }
 
     /// The system does not have the copy's launch agent.

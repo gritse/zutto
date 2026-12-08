@@ -40,21 +40,41 @@ nonisolated extension DaemonCleanup {
         case remove
     }
 
-    /// | Its daemon says | Its launch agent | Another copy keeps the catalog | Verdict |
+    /// Where a copy stands against the catalog (0.6).
+    nonisolated enum Standing: Equatable, Sendable {
+        /// Its daemon keeps the catalog, as the agent's socket says: never cleaned,
+        /// whatever it holds of its own program, as it may have adopted another
+        /// copy's holders.
+        case keeper
+
+        /// Another copy keeps the catalog and comes after it in `AgentOrder`: its
+        /// daemon handed the catalog over, or left it, and exited with 0, so the
+        /// system does not start it again, and it never takes the catalog back.
+        case retired
+
+        /// Neither, or it cannot be told: no catalog is kept, or the keeper comes
+        /// before it, or a number cannot be read.
+        case other
+    }
+
+    /// | Its daemon says | Its launch agent | Against the catalog | Verdict |
     /// |---|---|---|---|
+    /// | | | keeps it | keep |
     /// | some sessions | | | keep |
     /// | no sessions | | | boot it out, and remove the copy |
     /// | it cannot say | | | keep |
-    /// | nothing: no daemon | loaded | yes | boot it out at once, and remove the copy once nothing runs from it |
-    /// | nothing: no daemon | loaded | no | boot it out, and remove the copy, if nothing runs from it now and after a while |
+    /// | nothing: no daemon | loaded | retired | boot it out at once, and remove the copy once nothing runs from it |
+    /// | nothing: no daemon | loaded | other | boot it out, and remove the copy, if nothing runs from it now and after a while |
     /// | nothing: no daemon | not loaded | | remove the copy |
     ///
-    /// A copy with no daemon while another keeps the catalog was retired: its
-    /// daemon handed the catalog over, or left it to a newer one, and exited with 0,
-    /// so the system does not start it again, and it never takes the catalog back.
-    /// Its sessions run on from its files, which stay until the last one ends.
-    static func verdict(_ holding: Holding, isLoaded: Bool, isRetired: Bool) -> Verdict {
-        switch holding {
+    /// A retired copy's sessions run on from its files, which stay until the last
+    /// one ends.
+    static func verdict(_ holding: Holding, isLoaded: Bool, standing: Standing) -> Verdict {
+        guard standing != .keeper else {
+            return .keep
+        }
+
+        return switch holding {
         case .sessions(let count):
             count > 0 ? .keep : .bootOutAndRemove
 
@@ -62,7 +82,7 @@ nonisolated extension DaemonCleanup {
             .keep
 
         case .noDaemon where isLoaded:
-            isRetired ? .bootOutAndRemove : .bootOutAndRemoveUnlessItRuns
+            standing == .retired ? .bootOutAndRemove : .bootOutAndRemoveUnlessItRuns
 
         case .noDaemon:
             .remove
