@@ -6,6 +6,7 @@
 import Foundation
 import Testing
 @testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// The events of the catalog's protocol as they are written. Each text here is read
 /// as the value beside it, and is what that value is written as, byte for byte:
@@ -25,9 +26,9 @@ struct CatalogEventExamplesTests {
 
     private static let events: [(json: String, event: CatalogEvent)] = [
         (
-            #"{"event":"snapshot","revision":12,"sessions":[\#(s)],"statuses":{"\#(id)":[{"app":"claude","id":"","state":"working"}]},"workspaces":[\#(w)]}"#,
+            #"{"catalog_id":"\#(CatalogSamples.catalogID)","event":"snapshot","revision":12,"sessions":[\#(s)],"statuses":{"\#(id)":[{"app":"claude","id":"","state":"working"}]},"workspaces":[\#(w)]}"#,
             .snapshot(
-                Catalog(revision: 12, workspaces: [CatalogSamples.workspace], sessions: [CatalogSamples.session]),
+                CatalogSamples.catalog(revision: 12),
                 statuses: [id: [CatalogProgramStatus(id: "", state: "working", app: "claude")]]
             )
         ),
@@ -64,10 +65,14 @@ struct CatalogEventExamplesTests {
             .session(CatalogEvent.sessionEndedWord, ended, revision: 20)
         ),
         (
-            #"{"event":"session_closed","revision":21,"session":\#(s)}"#,
-            .session(CatalogEvent.sessionClosedWord, CatalogSamples.session, revision: 21)
+            #"{"event":"session_restarted","revision":21,"session":\#(s)}"#,
+            .session(CatalogEvent.sessionRestartedWord, CatalogSamples.session, revision: 21)
         ),
-        (#"{"event":"retiring","revision":21}"#, .retiring(revision: 21)),
+        (
+            #"{"event":"session_closed","revision":22,"session":\#(s)}"#,
+            .session(CatalogEvent.sessionClosedWord, CatalogSamples.session, revision: 22)
+        ),
+        (#"{"event":"retiring"}"#, .retiring),
         (
             #"{"event":"facts","facts":{"\#(id)":{"at_prompt":false,"directory":"/tmp","executable":"/bin/sleep","pid":4321}}}"#,
             .facts([id: CatalogFacts(directory: "/tmp", executable: "/bin/sleep", pid: 4321, atPrompt: false)])
@@ -76,6 +81,7 @@ struct CatalogEventExamplesTests {
             #"{"event":"status","statuses":{"\#(id)":[{"app":"claude","id":"","state":"done"}]}}"#,
             .status([id: [CatalogProgramStatus(id: "", state: "done", app: "claude")]])
         ),
+        (#"{"event":"status","statuses":{"\#(id)":[]}}"#, .status([id: []])),
     ]
 
     @Test(arguments: events.indices)

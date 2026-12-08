@@ -10,7 +10,7 @@ import Darwin
 /// to the asker as to everyone who subscribed.
 ///
 /// ```
-/// {"agent":7,"build":"bc945e6c…","catalog":{"min_version":1,"version":1},"daemon":3,"executable":"/Users/…/Hangar Agent","pid":412}
+/// {"agent":7,"build":"bc945e6c…","catalog":{"min_version":1,"version":1},"catalog_id":"6B1F…","daemon":3,"executable":"/Users/…/Hangar Agent","pid":412}
 /// {"id":2,"revision":13,"status":0}
 /// {"id":3,"message":"no workspace 0C1D…","status":65}
 /// {"id":4,"revision":13,"sessions":[…],"status":0,"workspaces":[…]}
@@ -51,6 +51,9 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
     /// In the answer to `hello`: which versions of the catalog's protocol it speaks.
     public var catalog: CatalogVersion?
 
+    /// In the answer to `hello`: which catalog it keeps (`Catalog.id`).
+    public var catalogID: String?
+
     public init(id: Int? = nil, status: Int32? = nil, message: String? = nil, revision: Int? = nil) {
         self.id = id
         self.status = status
@@ -65,7 +68,7 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
     /// What `daemon` says in the answer to a `hello` on the agent's socket.
     public static let daemonVersion = 3
 
-    public static func hello(build: ProgramBuild?, pid: pid_t, executable: String, agent: Int) -> CatalogReply {
+    public static func hello(build: ProgramBuild?, pid: pid_t, executable: String, agent: Int, catalog: String) -> CatalogReply {
         var reply = CatalogReply()
 
         reply.daemon = daemonVersion
@@ -74,6 +77,7 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
         reply.executable = executable
         reply.agent = agent
         reply.catalog = .current
+        reply.catalogID = catalog
 
         return reply
     }
@@ -119,5 +123,6 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
         case executable
         case agent
         case catalog
+        case catalogID = "catalog_id"
     }
 }

@@ -1,15 +1,16 @@
 //
-//  CatalogApplyingSessionsTests.swift
+//  CatalogBenchSessionsTests.swift
 //  HangarRelayTests
 //
 
 import Testing
 @testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// The requests that change a session, applied to the catalog, and a holder's end:
 /// what they change, the events they make, and what is refused and changes nothing.
-struct CatalogApplyingSessionsTests {
-    private typealias T = CatalogApplying
+struct CatalogBenchSessionsTests {
+    private typealias T = CatalogBench
 
     @Test func createPutsTheSessionAmongThoseOfItsWorkspaceWithItsSocket() {
         let (catalog, reply, events) = T.applying(.create(id: 1, session: T.new, in: T.a, name: "build", directory: "/Users/me", at: 1))
@@ -35,7 +36,7 @@ struct CatalogApplyingSessionsTests {
     }
 
     /// A session's id is its socket's name: nothing but a UUID can be one.
-    @Test(arguments: ["../agent", "", CatalogApplying.new.lowercased(), "3C000000-0000-4000-8000-0000000000C3/x"])
+    @Test(arguments: ["../agent", "", CatalogBench.new.lowercased(), "3C000000-0000-4000-8000-0000000000C3/x"])
     func createWithAnIdThatIsNoUUIDIsRefused(id: String) {
         #expect(T.applying(.create(id: 1, session: id, in: T.a)).reply.status == SessionExitStatus.usage)
     }
@@ -49,19 +50,23 @@ struct CatalogApplyingSessionsTests {
         #expect(T.applying(unfiled).reply.status == SessionExitStatus.usage)
     }
 
-    @Test func renameAndSetChangeTheSessionAndWhatItIsAlreadyMakesNoEvent() {
-        let claude = CatalogClaude(id: CatalogSamples.claudeID, name: "fix")
-        let (renamed, _, renaming) = T.applying(.rename(id: 1, session: T.a1, to: "build"))
-        let (resuming, _, setting) = T.applying(.set(id: 2, session: T.a1, claude: claude), to: renamed)
-        let (cleared, _, _) = T.applying(.set(id: 3, session: T.a1, claude: nil), to: resuming)
+    @Test func renameChangesTheNameAndToWhatItIsAlreadyMakesNoEvent() {
+        let (renamed, _, events) = T.applying(.rename(id: 1, session: T.a1, to: "build"))
 
-        #expect(renaming.map(\.event) == [CatalogEvent.sessionChangedWord])
-        #expect(setting == [.session(CatalogEvent.sessionChangedWord, resuming.sessions[0], revision: 7)])
-        #expect(resuming.session(T.a1)?.claude == claude)
-        #expect(resuming.session(T.a1)?.name == "build")
-        #expect(cleared.session(T.a1)?.claude == nil)
-        #expect(T.applying(.rename(id: 4, session: T.a1, to: "build"), to: renamed).events.isEmpty)
-        #expect(T.applying(.set(id: 5, session: T.a1, claude: claude), to: resuming).events.isEmpty)
+        #expect(renamed.session(T.a1)?.name == "build")
+        #expect(events.map(\.event) == [CatalogEvent.sessionChangedWord])
+        #expect(T.applying(.rename(id: 2, session: T.a1, to: "build"), to: renamed).events.isEmpty)
+        #expect(T.applying(.rename(id: 3, session: T.a1, to: ""), to: renamed).catalog.session(T.a1)?.name == nil)
+    }
+
+    /// A Hangar sets nothing of a session: the agent alone writes its directory and
+    /// its Claude Code session.
+    @Test func setOfASessionIsRefused() {
+        var request = CatalogRequest.set(id: 1, workspace: T.a, icon: "star")
+
+        request.session = T.a1
+
+        #expect(T.applying(request).reply.status == SessionExitStatus.usage)
     }
 
     @Test func moveInItsWorkspaceTellsItsNewPlace() {
@@ -96,31 +101,30 @@ struct CatalogApplyingSessionsTests {
         #expect(none.isEmpty)
     }
 
+    /// Without a workspace, a session moves among the sessions of its own.
+    @Test func moveWithoutAWorkspaceStaysInItsOwn() {
+        var request = CatalogRequest.move(id: 1, workspace: T.a, session: T.a2, to: 0)
+
+        request.workspace = nil
+
+        #expect(T.order(in: T.a, T.applying(request).catalog) == [T.a2, T.a1])
+    }
+
     @Test func changeOfASessionThatIsNotThereDoesNotFit() {
-        for request in [CatalogRequest.rename(id: 1, session: T.new, to: "x"), .set(id: 1, session: T.new, claude: nil), .restart(id: 1, session: T.new)] {
+        for request in [CatalogRequest.rename(id: 1, session: T.new, to: "x"), .move(id: 1, workspace: T.a, session: T.new, to: 0), .restart(id: 1, session: T.new)] {
             #expect(T.applying(request).reply == .notApplicable(id: 1, "no session \(T.new)"))
         }
     }
 
-    @Test func holdersEndKeepsTheSessionAsEndedAndARestartRunsItAgain() {
-        var catalog = T.start
-        let ended = catalog.end(session: T.a1)
-        var endedSession = T.session(T.a1, in: T.a)
-
-        endedSession.state = .ended
-
-        #expect(ended == .session(CatalogEvent.sessionEndedWord, endedSession, revision: 6))
-        let endedAgain = catalog.end(session: T.a1)
-        let endedUnknown = catalog.end(session: T.new)
-
-        #expect(endedAgain == nil)
-        #expect(endedUnknown == nil)
-
-        let (restarted, reply, events) = T.applying(.restart(id: 1, session: T.a1, input: "claude --resume x"), to: catalog)
+    @Test func restartRunsAnEndedSessionAgainAndOneThatRunsIsDone() {
+        let ended = T.keeping { $0.end(session: T.a1) }.catalog
+        let (restarted, reply, events) = T.applying(.restart(id: 1, session: T.a1), to: ended)
+        let (again, againReply, none) = T.applying(.restart(id: 2, session: T.a1), to: restarted)
 
         #expect(reply == .done(id: 1, revision: 7))
-        #expect(restarted.session(T.a1)?.state == .running)
-        #expect(events.map(\.event) == [CatalogEvent.sessionChangedWord])
-        #expect(T.applying(.restart(id: 2, session: T.a1), to: restarted).reply == .notApplicable(id: 2, "session \(T.a1) has not ended"))
+        #expect(events == [.session(CatalogEvent.sessionRestartedWord, T.session(T.a1, in: T.a), revision: 7)])
+        #expect(again == restarted)
+        #expect(againReply == .done(id: 2, revision: 7))
+        #expect(none.isEmpty)
     }
 }

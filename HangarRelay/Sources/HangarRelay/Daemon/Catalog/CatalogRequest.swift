@@ -6,9 +6,9 @@
 /// What Hangar Agent is asked on its socket (`AgentSocket`), as it is written: one
 /// line of JSON for each request, many on one connection. A request has an `id`,
 /// which its reply has too; `hello` has none, as it is the first line and has one
-/// reply. What a request names is a workspace or a session by its id: when it
-/// names a session, `workspace` is the one the session is in or goes to. The words
-/// and their lines are in `CatalogRequest+Asking.swift`.
+/// reply. A change names a workspace or a session by its id: when it names a
+/// session, `workspace` is the one the session is in or goes to. The words and
+/// their lines are in `CatalogRequest+Asking.swift`.
 ///
 /// ```
 /// {"ask":"hello","min_version":1,"version":1}
@@ -18,7 +18,10 @@
 /// ```
 ///
 /// A field that is not known is skipped, and an `ask` that is not known is answered
-/// with status 64, because the agent outlives the Hangar that installed it.
+/// with status 64, because the agent outlives the Hangar that installed it. So a
+/// new field may come in any version, but a new noun for a request to name, beside
+/// `workspace` and `session`, comes with a new `version`: an older agent would
+/// skip it and apply the request to what else it names.
 public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// What is asked for.
     public var ask: String
@@ -33,6 +36,10 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// With `subscribe`: the revision the asker has; `nil` or 0 for none.
     public var since: Int?
 
+    /// With `subscribe`: the catalog the asker's revision is of (`Catalog.id`). One
+    /// that is not the agent's is answered with a snapshot.
+    public var catalogID: String?
+
     /// The workspace that is named: the one asked about, or the one a session is in
     /// or goes to.
     public var workspace: String?
@@ -46,26 +53,23 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// With `create` and `rename`: the name; `nil` for none.
     public var name: String?
 
-    /// With `create` and `set` of a workspace: its symbol and its colour.
+    /// With `create` and `set` of a workspace: its symbol and its colour. An empty
+    /// one is none, as an empty name is.
     public var icon: String?
     public var color: String?
 
     /// With `create` of a session: the directory its shell starts in.
     public var directory: String?
 
-    /// With `set` of a session: the Claude Code session that runs in it.
-    public var claude: CatalogClaude?
-
-    /// With `set`: the fields put back to none (`icon`, `color`, `claude`). A field
-    /// that `set` carries is changed; one it neither carries nor clears is kept.
+    /// With `set` of a workspace: the fields put back to none (`icon`, `color`). A
+    /// field that `set` carries is changed; one it neither carries nor clears is
+    /// kept. A session has nothing a Hangar sets: the agent alone writes its
+    /// directory and its Claude Code session.
     public var clear: [String]?
 
     /// With `create` and `move`: the place among the workspaces, or among the
     /// sessions of the workspace; `nil` with `create` for the end.
     public var index: Int?
-
-    /// With `restart`: a line typed into the new shell once it is ready.
-    public var input: String?
 
     /// With `end`: every session, not one.
     public var all: Bool?
@@ -84,6 +88,7 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
         case version
         case minVersion = "min_version"
         case since
+        case catalogID = "catalog_id"
         case workspace
         case session
         case number
@@ -91,10 +96,8 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
         case icon
         case color
         case directory
-        case claude
         case clear
         case index
-        case input
         case all
         case agent
     }

@@ -36,11 +36,13 @@ public nonisolated extension CatalogRequest {
         CatalogRequest(ask: listWord, id: id)
     }
 
-    /// Every change from the asker's revision on, and then each as it is made.
-    static func subscribe(id: Int, since: Int) -> CatalogRequest {
+    /// Every change from the asker's revision of a catalog on, and then each as it
+    /// is made.
+    static func subscribe(id: Int, since: Int, catalog: String? = nil) -> CatalogRequest {
         var request = CatalogRequest(ask: subscribeWord, id: id)
 
         request.since = since
+        request.catalogID = catalog
 
         return request
     }
@@ -88,16 +90,6 @@ public nonisolated extension CatalogRequest {
         return request
     }
 
-    /// Changes or clears the Claude Code session of a session.
-    static func set(id: Int, session: String, claude: CatalogClaude?) -> CatalogRequest {
-        var request = named(setWord, id: id, session: session)
-
-        request.claude = claude
-        request.clear = claude == nil ? ["claude"] : nil
-
-        return request
-    }
-
     /// Moves a workspace to a place, or a session to a place in a workspace.
     static func move(id: Int, workspace: String, session: String? = nil, to index: Int) -> CatalogRequest {
         var request = named(moveWord, id: id, session: session, workspace: workspace)
@@ -113,12 +105,8 @@ public nonisolated extension CatalogRequest {
     }
 
     /// Gives a session whose holder ended a new one.
-    static func restart(id: Int, session: String, input: String? = nil) -> CatalogRequest {
-        var request = named(restartWord, id: id, session: session)
-
-        request.input = input
-
-        return request
+    static func restart(id: Int, session: String) -> CatalogRequest {
+        named(restartWord, id: id, session: session)
     }
 
     static func ping(id: Int) -> CatalogRequest {

@@ -6,6 +6,7 @@
 import Foundation
 import Testing
 @testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// What a newer agent or Hangar may write that this one does not know, which is
 /// skipped and never an error; which versions two ends speak; and where the catalog,
@@ -32,9 +33,12 @@ struct CatalogValuesTests {
         let workspace = #"{"id":"\#(CatalogSamples.workspaceID)","number":3,"name":"Work","icon":"hammer","color":"blue","pinned":true}"#
         let session = String(CatalogSamples.sessionLine.dropLast()) + #","pid":4321,"later":{}}"#
         let line = #"{"event":"snapshot","revision":2,"workspaces":[\#(workspace)],"sessions":[\#(session)],"by":"agent"}"#
-        let catalog = Catalog(revision: 2, workspaces: [CatalogSamples.workspace], sessions: [CatalogSamples.session])
+        var snapshot = CatalogEvent.snapshot(CatalogSamples.catalog(revision: 2))
 
-        #expect(CatalogSamples.read(CatalogEvent.self, line) == .snapshot(catalog, statuses: [:]).withoutStatuses)
+        snapshot.catalogID = nil
+        snapshot.statuses = nil
+
+        #expect(CatalogSamples.read(CatalogEvent.self, line) == snapshot)
     }
 
     @Test func eventThatIsNotKnownIsReadWithItsWord() {
@@ -87,16 +91,5 @@ struct CatalogValuesTests {
         #expect(AgentSocket.path(of: .release, in: "/var/folders/xy/T/") == "/var/folders/xy/T/hangar/agent")
         #expect(AgentSocket.path(of: .debug, in: "/var/folders/xy/T/") == "/var/folders/xy/T/hangar-debug/agent")
         #expect(AgentSocket.path(of: .debug).hasPrefix(DaemonSocket.userTemporaryFolder))
-    }
-}
-
-private extension CatalogEvent {
-    /// The event as a line without `statuses` reads.
-    var withoutStatuses: CatalogEvent {
-        var event = self
-
-        event.statuses = nil
-
-        return event
     }
 }

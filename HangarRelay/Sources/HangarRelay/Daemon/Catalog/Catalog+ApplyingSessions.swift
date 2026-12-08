@@ -29,16 +29,12 @@ nonisolated extension Catalog {
         switch request.ask {
         case CatalogRequest.renameWord:
             change(sessionAt: index, events: &events) { $0.name = Self.kept(request.name) }
-        case CatalogRequest.setWord:
-            change(sessionAt: index, events: &events) { $0.set(request) }
         case CatalogRequest.moveWord:
             return moveSession(at: index, request, events: &events)
         case CatalogRequest.restartWord:
-            guard sessions[index].state == .ended else {
-                return .notApplicable(id: request.id, "session \(id) has not ended")
+            if let restarted = restart(session: id) {
+                events.append(restarted)
             }
-
-            change(sessionAt: index, events: &events) { $0.state = .running }
         default:
             return .refused(id: request.id, "\(request.ask) is no change to a session")
         }
@@ -61,7 +57,7 @@ nonisolated extension Catalog {
 
         let session = CatalogSession(
             id: id,
-            socket: socketFolder + "/" + id,
+            socket: SessionFolder.socket(named: id, in: socketFolder),
             workspace: workspace,
             name: Self.kept(request.name),
             directory: Self.kept(request.directory)
@@ -88,18 +84,19 @@ nonisolated extension Catalog {
     }
 
     /// Moves a session to a place among the sessions of the workspace the request
-    /// names, or of its own.
+    /// names, or of its own, which for an unfiled one is among the unfiled.
     private mutating func moveSession(at index: Int, _ request: CatalogRequest, events: inout [CatalogEvent]) -> CatalogReply? {
         guard let target = request.index else {
             return .refused(id: request.id, "a move needs its index")
         }
 
         var session = sessions[index]
-        let destination = request.workspace ?? session.workspace
 
-        guard let destination, workspace(destination) != nil else {
-            return .notApplicable(id: request.id, "no workspace \(request.workspace ?? "for the session")")
+        if let named = request.workspace, workspace(named) == nil {
+            return .notApplicable(id: request.id, "no workspace \(named)")
         }
+
+        let destination = request.workspace ?? session.workspace
 
         let before = sessions
         let stays = session.workspace == destination
@@ -129,16 +126,5 @@ nonisolated extension Catalog {
 
         sessions.removeAll { $0.id == id }
         events.append(.session(CatalogEvent.sessionClosedWord, session, revision: nextRevision()))
-    }
-}
-
-private nonisolated extension CatalogSession {
-    /// What `set` changes of a session: what it clears, then what it carries.
-    mutating func set(_ request: CatalogRequest) {
-        if request.clear?.contains("claude") == true {
-            claude = nil
-        }
-
-        claude = request.claude ?? claude
     }
 }

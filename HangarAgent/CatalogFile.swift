@@ -11,11 +11,21 @@ import HangarRelay
 /// (`CatalogFileContents`). Only the agent that holds the lock (`CatalogLock`)
 /// writes it.
 ///
-/// It is written whole, into a file beside it that is flushed to the disk and then
-/// renamed over it, so that the file is always one whole catalog, the old or the new.
-/// A file that cannot be read, or has a format this agent does not know, is an error
-/// and is never written over: a crash is better than a guess, and a newer agent's
-/// catalog is not lost to an older one. No file is an empty catalog.
+/// It is written whole, as one line of JSON, into a file beside it that is flushed
+/// to the disk itself (`F_FULLFSYNC`, which a plain `fsync` leaves in the drive's
+/// cache) and then renamed over it, so that the file is always one whole catalog,
+/// the old or the new. The catalog it replaces is kept as `catalog.json.old`, a way
+/// back from a file that was damaged after all. A file that cannot be read, or has
+/// a format this agent does not know, is an error and is never written over: a
+/// crash is better than a guess, and a newer agent's catalog is not lost to an
+/// older one. No file is a new, empty catalog (`Catalog.empty()`).
+///
+/// ```
+/// {"format":1,"id":"6B1F…","revision":12,"sessions":[…],"workspaces":[…]}
+/// ```
+///
+/// What the file keeps grows only with `format`: an older agent would read a field
+/// it does not know and write the catalog without it.
 nonisolated struct CatalogFile: Sendable {
     /// Why the catalog could not be read or written.
     nonisolated enum Failure: Error, Equatable {
@@ -41,7 +51,7 @@ nonisolated struct CatalogFile: Sendable {
         do {
             data = try Data(contentsOf: URL(fileURLWithPath: place.file))
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-            return Catalog()
+            return .empty()
         } catch {
             throw .unreadable
         }
@@ -64,7 +74,7 @@ nonisolated struct CatalogFile: Sendable {
 
         let encoder = JSONEncoder()
 
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
 
         guard let data = try? encoder.encode(CatalogFileContents(format: Self.format, catalog: catalog)) else {
             throw .cannotWrite(EINVAL)
@@ -83,6 +93,8 @@ nonisolated struct CatalogFile: Sendable {
 
             throw .cannotWrite(error)
         }
+
+        Self.keep(place.file, as: place.file + ".old")
 
         guard rename(written, place.file) == 0 else {
             let error = errno
@@ -124,7 +136,20 @@ nonisolated struct CatalogFile: Sendable {
             offset += count
         }
 
+        // A drive may keep what `fsync` flushed in its cache; the full flush asks
+        // it to write it, and a file system that cannot is flushed as it can.
+        guard fcntl(descriptor, F_FULLFSYNC) != 0 else {
+            return nil
+        }
+
         return fsync(descriptor) == 0 ? nil : errno
+    }
+
+    /// Keeps the file as it is under a second name, before a new one is renamed
+    /// over it: a link, so the two are the same bytes. Nothing to keep is no error.
+    private static func keep(_ path: String, as kept: String) {
+        unlink(kept)
+        link(path, kept)
     }
 
     /// Flushes the folder, so that the rename is on the disk too.

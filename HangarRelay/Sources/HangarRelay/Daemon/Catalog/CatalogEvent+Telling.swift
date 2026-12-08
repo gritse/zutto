@@ -16,6 +16,7 @@ public nonisolated extension CatalogEvent {
     static let sessionChangedWord = "session_changed"
     static let sessionMovedWord = "session_moved"
     static let sessionEndedWord = "session_ended"
+    static let sessionRestartedWord = "session_restarted"
     static let sessionClosedWord = "session_closed"
     static let retiringWord = "retiring"
     static let factsWord = "facts"
@@ -26,6 +27,7 @@ public nonisolated extension CatalogEvent {
     static func snapshot(_ catalog: Catalog, statuses: [String: [CatalogProgramStatus]] = [:]) -> CatalogEvent {
         var event = CatalogEvent(event: snapshotWord, revision: catalog.revision)
 
+        event.catalogID = catalog.id
         event.workspaces = catalog.workspaces
         event.sessions = catalog.sessions
         event.statuses = statuses
@@ -55,10 +57,9 @@ public nonisolated extension CatalogEvent {
     }
 
     /// The agent hands the catalog over to a newer one and closes the connection:
-    /// subscribe again to the one that answers next.
-    static func retiring(revision: Int) -> CatalogEvent {
-        CatalogEvent(event: retiringWord, revision: revision)
-    }
+    /// subscribe again to the one that answers next. It changes nothing, so it has
+    /// no revision.
+    static let retiring = CatalogEvent(event: retiringWord)
 
     /// What runs in sessions now, for those where it changed.
     static func facts(_ facts: [String: CatalogFacts]) -> CatalogEvent {
@@ -69,7 +70,8 @@ public nonisolated extension CatalogEvent {
         return event
     }
 
-    /// What programs in sessions reported, for those where it changed.
+    /// What programs in sessions reported, for those where it changed: an empty list
+    /// for one that reported nothing any more.
     static func status(_ statuses: [String: [CatalogProgramStatus]]) -> CatalogEvent {
         var event = CatalogEvent(event: statusWord)
 

@@ -59,10 +59,12 @@ var targets: [Target] = [
         swiftSettings: settings
     ),
 
-    // What the session side's tests share, and the app's tests use too.
+    // What the session side's tests share, and the app's tests use too. Its
+    // `Daemon/`, the samples of what the daemon says, is left out with the rest.
     .target(
         name: "HangarRelayTestSupport",
         dependencies: ["HangarRelay", swiftTerm] + testing,
+        exclude: isLinuxBuild ? ["Daemon"] : [],
         swiftSettings: settings
     ),
 

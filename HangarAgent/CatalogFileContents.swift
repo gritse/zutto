@@ -9,7 +9,7 @@ import HangarRelay
 /// written in, side by side in one object.
 ///
 /// ```
-/// {"format":1,"revision":12,"sessions":[…],"workspaces":[…]}
+/// {"format":1,"id":"6B1F…","revision":12,"sessions":[…],"workspaces":[…]}
 /// ```
 ///
 /// The catalog is read only when the format is this agent's: one of another format
@@ -28,7 +28,7 @@ nonisolated struct CatalogFileContents: Codable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 
         format = try container.decode(Int.self, forKey: .format)
-        catalog = format == CatalogFile.format ? try Catalog(from: decoder) : Catalog()
+        catalog = format == CatalogFile.format ? try Catalog(from: decoder) : Catalog(id: "")
     }
 
     func encode(to encoder: any Encoder) throws {

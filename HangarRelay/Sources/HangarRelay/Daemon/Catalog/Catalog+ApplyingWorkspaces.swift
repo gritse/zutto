@@ -109,7 +109,8 @@ nonisolated extension Catalog {
 }
 
 private nonisolated extension CatalogWorkspace {
-    /// What `set` changes of a workspace: what it clears, then what it carries.
+    /// What `set` changes of a workspace: what it clears, then what it carries,
+    /// where an empty symbol or colour is none, as an empty name is.
     mutating func set(_ request: CatalogRequest) {
         let clear = request.clear ?? []
 
@@ -121,7 +122,12 @@ private nonisolated extension CatalogWorkspace {
             color = nil
         }
 
-        icon = Catalog.kept(request.icon) ?? icon
-        color = Catalog.kept(request.color) ?? color
+        if let symbol = request.icon {
+            icon = Catalog.kept(symbol)
+        }
+
+        if let color = request.color {
+            self.color = Catalog.kept(color)
+        }
     }
 }

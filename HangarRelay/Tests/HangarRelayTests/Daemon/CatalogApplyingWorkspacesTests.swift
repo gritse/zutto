@@ -1,15 +1,16 @@
 //
-//  CatalogApplyingWorkspacesTests.swift
+//  CatalogBenchWorkspacesTests.swift
 //  HangarRelayTests
 //
 
 import Testing
 @testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// The requests that change a workspace, applied to the catalog: what they change,
 /// the events they make, and what is refused and changes nothing.
-struct CatalogApplyingWorkspacesTests {
-    private typealias T = CatalogApplying
+struct CatalogBenchWorkspacesTests {
+    private typealias T = CatalogBench
 
     @Test func createPutsTheWorkspaceWhereItIsAskedAndTellsWhere() {
         let new = CatalogWorkspace(id: T.new, number: 3, name: "C", icon: "star", color: "red")
@@ -72,6 +73,14 @@ struct CatalogApplyingWorkspacesTests {
         #expect(events.map(\.event) == [CatalogEvent.workspaceChangedWord])
     }
 
+    /// An empty symbol or colour is none, as an empty name is.
+    @Test func setWithAnEmptySymbolOrColourClearsIt() {
+        let (colored, _, _) = T.applying(.set(id: 1, workspace: T.a, icon: "star", color: "red"))
+        let (cleared, _, _) = T.applying(.set(id: 2, workspace: T.a, icon: "", color: ""), to: colored)
+
+        #expect(cleared.workspace(T.a) == CatalogWorkspace(id: T.a, number: 1))
+    }
+
     @Test func moveTellsTheWorkspacesNewPlace() {
         let (catalog, _, events) = T.applying(.move(id: 1, workspace: T.b, to: 0))
 
@@ -122,6 +131,5 @@ struct CatalogApplyingWorkspacesTests {
         juggle.workspace = T.a
 
         #expect(T.applying(juggle).reply.status == SessionExitStatus.usage)
-        #expect(T.applying(.restart(id: 3, session: T.a1)).reply.status == CatalogReply.notApplicableStatus)
     }
 }

@@ -10,8 +10,11 @@ import Foundation
 // work alone: the agent writes the catalog, and starts or ends holders, after it.
 //
 // A request that is made again, because its asker lost the connection before the
-// reply, changes nothing the second time: a `create` of what is there and a `close`
-// of what is gone are done with no event. So is a change to what something already is.
+// reply, changes nothing the second time: a `create` of what is there, a `close` of
+// what is gone and a `restart` of what runs are done with no event. So is a change
+// to what something already is.
+//
+// What the agent changes by itself, not asked, is in `Catalog+Keeping.swift`.
 
 public nonisolated extension Catalog {
     /// Applies a request: changes the catalog, and says what to answer and what to
@@ -42,18 +45,6 @@ public nonisolated extension Catalog {
         self = changed
 
         return (.done(id: request.id, revision: revision), events)
-    }
-
-    /// The holder of a session ended: the session stays, as ended. A session that is
-    /// not there, or ended already, changes nothing.
-    mutating func end(session id: String) -> CatalogEvent? {
-        guard let index = sessions.firstIndex(where: { $0.id == id }), sessions[index].state != .ended else {
-            return nil
-        }
-
-        sessions[index].state = .ended
-
-        return .session(CatalogEvent.sessionEndedWord, sessions[index], revision: nextRevision())
     }
 
     /// Counts a change, and says its revision.

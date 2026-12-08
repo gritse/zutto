@@ -11,11 +11,19 @@
 /// and their lines are in `CatalogEvent+Telling.swift`.
 ///
 /// ```
-/// {"event":"snapshot","revision":12,"sessions":[…],"statuses":{"8F3A…":[{"app":"claude","id":"","state":"working"}]},"workspaces":[…]}
+/// {"catalog_id":"6B1F…","event":"snapshot","revision":12,"sessions":[…],"statuses":{"8F3A…":[{"app":"claude","id":"","state":"working"}]},"workspaces":[…]}
 /// {"event":"workspace_added","index":0,"revision":13,"workspace":{"id":"0C1D…","number":3}}
 /// {"event":"session_closed","revision":14,"session":{"id":"8F3A…",…}}
 /// {"event":"status","statuses":{"8F3A…":[{"app":"claude","id":"","state":"done"}]}}
 /// ```
+///
+/// What programs report and what runs in a session are told without a revision,
+/// and mean this: in a `snapshot`, a session that `statuses` does not name reported
+/// nothing; in a `status` event, a session it does not name is as it was, and one
+/// with an empty list reported nothing any more; in a `facts` event, what a session
+/// has replaces what it had, whole. After a `subscribe` that replays changes and
+/// sends no snapshot, the agent sends a `status` and a `facts` event that name
+/// every session.
 ///
 /// A field that is not known is skipped, and so is an event that is not known.
 public nonisolated struct CatalogEvent: Codable, Equatable, Sendable {
@@ -35,16 +43,19 @@ public nonisolated struct CatalogEvent: Codable, Equatable, Sendable {
     /// of its workspace.
     public var index: Int?
 
+    /// In a `snapshot`: which catalog it is (`Catalog.id`).
+    public var catalogID: String?
+
     /// In a `snapshot`: the whole catalog.
     public var workspaces: [CatalogWorkspace]?
     public var sessions: [CatalogSession]?
 
     /// In a `snapshot` and a `status` event: what programs in sessions reported, by
-    /// the session's id. A session that is not in it reported nothing, or nothing
-    /// new.
+    /// the session's id.
     public var statuses: [String: [CatalogProgramStatus]]?
 
-    /// In a `facts` event: what runs in sessions now, by the session's id.
+    /// In a `facts` event: what runs in sessions now, by the session's id, each
+    /// whole.
     public var facts: [String: CatalogFacts]?
 
     public init(event: String, revision: Int? = nil) {
@@ -58,6 +69,7 @@ public nonisolated struct CatalogEvent: Codable, Equatable, Sendable {
         case workspace
         case session
         case index
+        case catalogID = "catalog_id"
         case workspaces
         case sessions
         case statuses
