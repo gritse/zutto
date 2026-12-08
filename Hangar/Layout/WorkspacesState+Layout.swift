@@ -13,8 +13,9 @@ nonisolated extension WorkspacesState {
     /// It is version 2 as soon as one workspace is on another machine, and version 1
     /// otherwise (`SavedLayout`).
     var layout: SavedLayout {
-        // A catalog's workspaces are its agent's, which keeps them.
-        let kept = workspaces.filter { $0.catalog == nil }
+        // A catalog's workspaces are its agent's, which keeps them; beside them, this
+        // Mac's only other one ends with the app ("Log In…").
+        let kept = workspaces.filter { $0.catalog == nil && !(usesCatalogOnThisMac && $0.machine == nil) }
         let hasMachines = kept.contains { $0.machine != nil }
 
         return SavedLayout(

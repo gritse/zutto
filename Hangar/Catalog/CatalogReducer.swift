@@ -6,49 +6,34 @@
 import HangarRelay
 
 /// Applies an action to what the window knows of the machines' catalogs, and returns
-/// the side effects it calls for. This is the only place that part of the state
+/// the side effects it calls for, with what the window does about its workspaces in
+/// the same pass (`CatalogChanges`). This is the only place that part of the state
 /// changes.
 ///
 /// A snapshot replaces a machine's mirror, whatever it had; an event is followed
 /// (`Catalog.follow`), and one that does not follow, a revision with a gap or a change
-/// to what the mirror does not have, has the window subscribe again from 0, which
-/// brings a snapshot. A refused change does the same: the snapshot settles what the
-/// window showed of it.
-///
-/// What the window shows of a catalog is its workspaces, which are the window's: the
-/// reducer hands back what the window does about them in the same pass.
-///
-/// - Returns: The effects; the machine whose catalog the window shows changed, for
-///   the window to mirror it into its workspaces; the sessions whose holder was
-///   started at the window's request, to attach their tabs to; and those whose start
-///   was refused.
+/// to what the mirror does not have, has the window subscribe again from 0, once,
+/// and follow nothing until the snapshot comes. A refused change does the same: the
+/// snapshot settles what the window showed of it. On every connection the window
+/// subscribes from the revision it has and asks again, with their ids, the changes
+/// that were not answered: the one list of them is the state's.
 @discardableResult
-nonisolated func catalogReduce(
-    catalog: inout CatalogState,
-    action: CatalogAction
-) -> (effects: [CatalogEffect], changed: CatalogMachine?, started: [String], refused: [String]) {
+nonisolated func catalogReduce(catalog: inout CatalogState, action: CatalogAction) -> CatalogChanges {
+    var changes = CatalogChanges()
+
     switch action {
-    case .begin(let machine):
-        guard catalog.machines[machine] == nil else {
-            return ([], nil, [], [])
-        }
-
-        catalog.machines[machine] = MachineCatalog()
-
-        return ([.connect(machine)], nil, [], [])
-
     case .retry(let machine):
         guard case .unreachable = catalog.machines[machine]?.phase else {
-            return ([], nil, [], [])
+            return changes
         }
 
         catalog.machines[machine]?.phase = .connecting
-
-        return ([.connect(machine)], nil, [], [])
+        changes.effects = [.connect(machine)]
+        changes.retried = true
 
     case .connected(let machine, let seed, let build):
         guard var known = catalog.machines[machine] else {
-            return ([], nil, [], [])
+            return changes
         }
 
         known.seed = known.seed ?? seed
@@ -60,86 +45,128 @@ nonisolated func catalogReduce(
             known.phase = .connecting
         }
 
-        let request = known.subscribe(since: known.mirror?.revision ?? 0)
+        let subscribe = known.subscribe(since: known.mirror?.revision ?? 0)
+        let unanswered = known.pending.keys.sorted().compactMap { known.pending[$0] }
 
         catalog.machines[machine] = known
-
-        return ([.send(machine, request)], nil, [], [])
+        changes.effects = ([subscribe] + unanswered).map { .send(machine, $0) }
 
     case .told(let machine, let event):
         guard var known = catalog.machines[machine] else {
-            return ([], nil, [], [])
+            return changes
         }
 
-        // Before the first snapshot there is nothing to follow.
-        guard known.mirror != nil || event.event == CatalogEvent.snapshotWord else {
-            return ([], nil, [], [])
+        let isSnapshot = event.event == CatalogEvent.snapshotWord
+
+        // Before the snapshot asked for there is nothing to follow.
+        guard isSnapshot || (known.mirror != nil && !known.awaitsSnapshot) else {
+            return changes
         }
 
         let before = known.view
         var mirror = known.mirror ?? Catalog(id: "")
 
         guard mirror.follow(event) else {
-            let request = known.subscribe(since: 0)
-
-            catalog.machines[machine] = known
-
-            return ([.send(machine, request)], nil, [], [])
-        }
-
-        known.mirror = mirror
-        known.phase = .ready
-        catalog.machines[machine] = known
-
-        return ([], changed(machine, from: before, to: known.view), [], [])
-
-    case .replied(let machine, let reply):
-        guard var known = catalog.machines[machine], let id = reply.id else {
-            return ([], nil, [], [])
-        }
-
-        if id == known.subscription {
-            known.subscription = nil
-            catalog.machines[machine] = known
-
-            return ([], nil, [], [])
-        }
-
-        let before = known.view
-
-        guard let request = known.pending.removeValue(forKey: id) else {
-            return ([], nil, [], [])
-        }
-
-        let starts = isStart(request) ? request.session.map { [$0] } ?? [] : []
-
-        guard reply.status == SessionExitStatus.done else {
             let subscribe = known.subscribe(since: 0)
 
             catalog.machines[machine] = known
+            changes.effects = [.send(machine, subscribe)]
 
-            return ([.send(machine, subscribe)], changed(machine, from: before, to: known.view), [], starts)
+            return changes
         }
 
+        known.mirror = mirror
+        known.awaitsSnapshot = known.awaitsSnapshot && !isSnapshot
         catalog.machines[machine] = known
+        changes.changed = changed(machine, from: before, to: known.view)
 
-        return ([], changed(machine, from: before, to: known.view), starts, [])
+    case .replied(let machine, let reply):
+        guard catalog.machines[machine] != nil, let id = reply.id else {
+            return changes
+        }
 
-    case .unreachable(let machine, let message):
+        changes = answer(reply, to: id, on: machine, in: &catalog)
+
+    case .unreachable(let machine, let trouble):
         guard var known = catalog.machines[machine] else {
-            return ([], nil, [], [])
+            return changes
         }
 
         let before = known.view
-        let starts = known.pending.values.filter(isStart).compactMap(\.session)
 
-        known.phase = .unreachable(message)
+        changes.refused = known.pending.keys.sorted().compactMap { known.pending[$0] }.filter(isStart).compactMap(\.session)
+        known.phase = .unreachable(trouble)
         known.pending = [:]
         known.subscription = nil
+        known.awaitsSnapshot = false
+        catalog.machines[machine] = known
+        changes.changed = changed(machine, from: before, to: known.view)
+
+    case .reattachDue(let tab):
+        changes.reattach = [tab]
+    }
+
+    return changes
+}
+
+/// Begins to mirror a machine's catalog, the first time the window asks: its
+/// workspaces come from it from then on, for the life of the window.
+nonisolated func beginCatalog(of machine: CatalogMachine, in catalog: inout CatalogState) -> [CatalogEffect] {
+    guard catalog.machines[machine] == nil else {
+        return []
+    }
+
+    catalog.machines[machine] = MachineCatalog()
+
+    return [.connect(machine)]
+}
+
+/// What a reply means: the subscription's makes the machine `ready`, a change's
+/// takes it off the list, and a refused one subscribes again from 0.
+private nonisolated func answer(_ reply: CatalogReply, to id: Int, on machine: CatalogMachine, in catalog: inout CatalogState) -> CatalogChanges {
+    var changes = CatalogChanges()
+
+    guard var known = catalog.machines[machine] else {
+        return changes
+    }
+
+    let isDone = reply.status == SessionExitStatus.done
+
+    if id == known.subscription {
+        known.subscription = nil
+
+        if isDone, known.phase != .ready {
+            known.phase = .ready
+            known.firstWorkspaceDue = true
+            changes.turnedReady = machine
+        }
+
         catalog.machines[machine] = known
 
-        return ([], changed(machine, from: before, to: known.view), [], starts)
+        return changes
     }
+
+    let before = known.view
+
+    guard let request = known.pending.removeValue(forKey: id) else {
+        return changes
+    }
+
+    let starts = isStart(request) ? request.session.map { [$0] } ?? [] : []
+
+    if isDone {
+        known.refusal = nil
+        changes.started = starts
+    } else {
+        known.refusal = reply.message ?? "status \(reply.status ?? 0)"
+        changes.refused = starts
+        changes.effects = [.send(machine, known.subscribe(since: 0))]
+    }
+
+    catalog.machines[machine] = known
+    changes.changed = changed(machine, from: before, to: known.view)
+
+    return changes
 }
 
 /// Whether a request has a holder started.

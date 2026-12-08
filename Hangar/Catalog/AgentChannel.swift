@@ -9,7 +9,8 @@ import HangarRelay
 /// socket of this build kind (`AgentSocket`), whichever copy's daemon listens there.
 ///
 /// It says `hello` as soon as it is connected, as the agent wants it within a few
-/// seconds, and waits for the answer a while at most. What comes after it is read in
+/// seconds, and waits for the answer a while at most (`TimeLimit`, through
+/// `DaemonLine.read`). What comes after it is read in
 /// a task of its own, line by line (`DaemonLineReader`, up to the long length a
 /// connection that said `hello` with a version may have), and handed on as it comes.
 /// A line that cannot be read is skipped; one that is too long ends the connection,
@@ -48,10 +49,8 @@ final class AgentChannel: AgentConnecting {
 
         transport.send(DaemonLine.encoded(CatalogRequest.hello()))
 
-        var reader = DaemonLineReader(transport.received, maxLength: DaemonLineReader.longLength)
-
         do throws(DaemonAskError) {
-            try await greet(&reader, on: transport)
+            try await greet(on: transport)
         } catch {
             transport.close()
 
@@ -62,8 +61,10 @@ final class AgentChannel: AgentConnecting {
 
         let (lines, continuation) = AsyncStream.makeStream(of: AgentLine.self)
 
-        Task { [reader] in
-            var reader = reader
+        // The agent says nothing after its `hello` until it is asked: what is read
+        // from here on starts with the next line.
+        Task {
+            var reader = DaemonLineReader(transport.received, maxLength: DaemonLineReader.longLength)
 
             while case .line(let line) = await reader.next() {
                 if let read = AgentLine(line) {
@@ -79,18 +80,8 @@ final class AgentChannel: AgentConnecting {
     }
 
     /// Reads the answer to `hello`, a while at most, and checks it.
-    private func greet(_ reader: inout DaemonLineReader, on transport: DescriptorTransport) async throws(DaemonAskError) {
-        let limit = Task { [helloLimit] in
-            guard (try? await Task.sleep(for: helloLimit)) != nil else {
-                return
-            }
-
-            transport.close()
-        }
-
-        let first = await reader.next()
-
-        limit.cancel()
+    private func greet(on transport: DescriptorTransport) async throws(DaemonAskError) {
+        let first = await DaemonLine.read(from: transport.received, within: helloLimit)
 
         guard case .line(let line) = first else {
             throw .noAnswer

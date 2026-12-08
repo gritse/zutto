@@ -232,31 +232,22 @@ func expect(
 /// it did.
 ///
 /// - Parameters:
-///   - effects: Every effect the action must return, in order.
-///   - changed: The machine whose shown catalog the action must say changed.
-///   - started: The sessions the action must say were started at the window's request.
-///   - refused: The sessions the action must say could not be started.
-///   - changes: Turns the part before the action into the one expected after it.
-///     Left out, the action must change nothing.
+///   - changes: What the action must hand back, effects included. Left out, nothing.
+///   - state: Turns the part before the action into the one expected after it. Left
+///     out, the action must change nothing.
 func expect(
     _ action: CatalogAction,
     on catalog: inout CatalogState,
-    effects expected: [CatalogEffect] = [],
-    changed expectedChange: CatalogMachine? = nil,
-    started expectedStarts: [String] = [],
-    refused expectedRefusals: [String] = [],
+    changes expected: CatalogChanges = CatalogChanges(),
     sourceLocation: SourceLocation = #_sourceLocation,
-    changes: (inout CatalogState) -> Void = { _ in }
+    state: (inout CatalogState) -> Void = { _ in }
 ) {
     var expectedCatalog = catalog
 
-    changes(&expectedCatalog)
+    state(&expectedCatalog)
 
-    let result = catalogReduce(catalog: &catalog, action: action)
+    let changes = catalogReduce(catalog: &catalog, action: action)
 
     #expect(catalog == expectedCatalog, sourceLocation: sourceLocation)
-    #expect(result.effects == expected, sourceLocation: sourceLocation)
-    #expect(result.changed == expectedChange, sourceLocation: sourceLocation)
-    #expect(result.started == expectedStarts, sourceLocation: sourceLocation)
-    #expect(result.refused == expectedRefusals, sourceLocation: sourceLocation)
+    #expect(changes == expected, sourceLocation: sourceLocation)
 }

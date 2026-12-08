@@ -138,6 +138,18 @@ nonisolated struct Config: Equatable, Sendable {
     /// with its session stays in it whatever the setting says by then.
     var usesRelay: Bool { bool("experimental-relay", default: false) }
 
+    /// The same settings with no new tab behind the relay: what a new tab on this Mac
+    /// is opened with once the window has decided, at its first appearance, whether
+    /// this Mac's tabs are the agent's catalog (0.6) or the old view's, so that no
+    /// setting read later puts one behind the per-build socket's `start`.
+    var withoutRelay: Config {
+        var values = values
+
+        values["experimental-relay"] = ["false"]
+
+        return Config(values: values)
+    }
+
     /// Whether a terminal view that was painted from its session is compared with the
     /// session's headless terminal, and the log says whether the two agree. It writes
     /// out the view's whole scrollback on the main actor at every attach, so it is

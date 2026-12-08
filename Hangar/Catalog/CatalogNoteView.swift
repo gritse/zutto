@@ -44,11 +44,11 @@ struct CatalogNoteView: View {
 }
 
 #Preview("Not reached") {
-    CatalogNoteView(note: .unreachable("nobody listens on the agent's socket"), config: Config(), isBar: false, retry: {})
+    CatalogNoteView(note: .unreachable(.notListening("No such file or directory")), config: Config(), isBar: false, retry: {})
         .frame(width: 500, height: 300)
 }
 
 #Preview("Not reached, above a terminal") {
-    CatalogNoteView(note: .unreachable("nobody listens on the agent's socket"), config: Config(), isBar: true, retry: {})
+    CatalogNoteView(note: .unreachable(.connectionEnded), config: Config(), isBar: true, retry: {})
         .frame(width: 500)
 }

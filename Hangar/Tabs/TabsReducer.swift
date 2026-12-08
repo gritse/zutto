@@ -727,10 +727,6 @@ nonisolated func reconnect(tab id: WorkspaceTab.ID, in workspace: inout Workspac
     return effects + [.rejoinSession(id, session, on: .machine(machine))]
 }
 
-/// How many times in a row a catalog's tab tries to attach to a holder that does not
-/// listen yet, a moment apart (`CatalogHandler.Times.reattach`): a holder that is
-/// started listens within a few seconds.
-private nonisolated let attachTriesAtMost = 20
 
 /// A catalog's tab that could not attach to its session. The agent tells a session
 /// before its holder listens, so while the tab is still attaching, and nobody
@@ -742,7 +738,7 @@ private nonisolated func attachAgainLater(tabAt index: Int, in workspace: inout 
     let relay = workspace.tabs[index].relay
     let mayNotListenYet = loss == .unreachable || loss == .noAnswer
 
-    guard relay?.phase == .rejoining, mayNotListenYet, (relay?.attachTries ?? 0) < attachTriesAtMost else {
+    guard relay?.phase == .rejoining, mayNotListenYet, (relay?.attachTries ?? 0) < TabRelay.attachTriesAtMost else {
         return loseSession(ofTabAt: index, in: &workspace, to: loss)
     }
 
@@ -753,22 +749,26 @@ private nonisolated func attachAgainLater(tabAt index: Int, in workspace: inout 
     return [.letGoOfSession(id), .reattachLater(id)]
 }
 
-/// Attaches a catalog's tab to its session again: one that waits for its holder to
-/// listen, or one that lost it, when the person asks. One that is attached, or not
-/// shown yet, is left alone.
+/// Attaches a catalog's tab to its session again when it waits for its holder to
+/// listen; one that lost it waits to be shown again, as a tab not attached yet. One
+/// that is attached, or not shown yet, is left alone.
 private nonisolated func attachAgain(tab id: WorkspaceTab.ID, in workspace: inout Workspace, on place: SessionPlace?) -> [TabsEffect] {
     guard let place, let index = workspace.tabs.firstIndex(id: id), let relay = workspace.tabs[index].relay, let session = relay.session else {
         return []
     }
 
-    let attach = TabsEffect.rejoinSession(id, session, on: place)
-
     switch relay.phase {
     case .rejoining:
-        return [attach]
+        return [.rejoinSession(id, session, on: place)]
 
+    // Back to waiting: the window attaches it when it is in front, or starts its
+    // session again first when the catalog says it ended.
     case .lost:
-        return park(tabAt: index, in: &workspace) + [attach]
+        let effects = park(tabAt: index, in: &workspace)
+
+        workspace.tabs[index].relay?.phase = .unattached
+
+        return effects
 
     case .unattached, .attached, .detached:
         return []

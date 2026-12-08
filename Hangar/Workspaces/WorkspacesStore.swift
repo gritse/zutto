@@ -150,9 +150,6 @@ final class WorkspacesStore {
             self?.send(.catalog(action))
         }
 
-        catalog.onReattach = { [weak self] tab in
-            self?.send(.tabs(.tab(tab, .reconnect), in: tab.workspace))
-        }
 
         search.onAction = { [weak self] action, tab in
             self?.send(.tabs(.search(action, in: tab), in: tab.workspace))

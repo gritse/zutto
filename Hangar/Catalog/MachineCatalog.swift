@@ -28,6 +28,17 @@ nonisolated struct MachineCatalog: Equatable, Sendable {
     /// The id of the `subscribe` whose reply is awaited, if any.
     var subscription: Int?
 
+    /// Whether a `subscribe` from 0 was asked and its snapshot is awaited: the
+    /// events that come before it are not followed, and ask for no other.
+    var awaitsSnapshot = false
+
+    /// Whether the window is to ask for a first workspace, when it shows none: once
+    /// each time the agent turns `ready`.
+    var firstWorkspaceDue = false
+
+    /// What the agent said of the last change it refused, until one is done.
+    var refusal: String?
+
     /// How many requests were asked on this machine: the next has the next number.
     /// A request asked again after a reconnection keeps its number.
     var asked = 0
@@ -88,6 +99,23 @@ nonisolated struct MachineCatalog: Equatable, Sendable {
         return UUID(uuid: bytes).uuidString
     }
 
+    /// The ids of the first workspace and its session that a window asks for in an
+    /// empty catalog, made from the catalog's id, so that two windows on one empty
+    /// catalog ask for the same, and the second is done with no event.
+    var firstIDs: (workspace: String, session: String)? {
+        guard let id = mirror.flatMap({ UUID(uuidString: $0.id) }) else {
+            return nil
+        }
+
+        var workspace = id.uuid
+        var session = id.uuid
+
+        workspace.0 ^= 0x01
+        session.0 ^= 0x02
+
+        return (UUID(uuid: workspace).uuidString, UUID(uuid: session).uuidString)
+    }
+
     /// Asks for a change: it gets the next number and waits for its reply among the
     /// pending ones.
     mutating func ask(_ make: (Int) -> CatalogRequest) -> CatalogRequest {
@@ -105,6 +133,7 @@ nonisolated struct MachineCatalog: Equatable, Sendable {
     mutating func subscribe(since: Int) -> CatalogRequest {
         asked += 1
         subscription = asked
+        awaitsSnapshot = since == 0
 
         return .subscribe(id: asked, since: since, catalog: since == 0 ? nil : mirror?.id)
     }

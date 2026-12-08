@@ -48,7 +48,10 @@ struct CatalogStoreTests {
 
     /// Waits for the agent's snapshot to be in the window.
     private func mirrored() async {
-        await waitUntil(timeout: .seconds(30)) { store.state.workspaces.first?.tabs.isEmpty == false }
+        await waitUntil(timeout: .seconds(30)) { store.state.workspaces.first?.tabs.isEmpty == false && store.state.catalog.machines[.thisMac]?.phase == .ready }
+
+        // The tab in front was attached: its session painted it.
+        sessions.onEvent(tabID(1, 1), .attached(title: nil, status: nil))
     }
 
     private func session(_ id: String) -> SessionID? {
@@ -142,6 +145,62 @@ struct CatalogStoreTests {
         await waitUntil(timeout: .seconds(30)) { agent.catalog?.workspaces.count == 1 }
 
         #expect(store.state.workspaces.map(\.id) == [2])
+    }
+
+    /// A change the agent did not answer before the connection ended is asked again
+    /// on the next one, with the same id, and done once.
+    @Test func aChangeOnItsWayIsAskedAgainOnTheNextConnection() async {
+        await mirrored()
+
+        agent.answersChanges = false
+        store.send(.tabs(.newTabDirectoryChecked("/tmp"), in: 1))
+
+        let create = agent.sent.last
+
+        agent.answersChanges = true
+        agent.end()
+
+        await waitUntil(timeout: .seconds(30)) { agent.catalog?.sessions.count == 2 }
+        await waitUntil(timeout: .seconds(30)) { store.state.catalog.machines[.thisMac]?.pending.isEmpty == true }
+
+        #expect(agent.sent.filter { $0 == create }.count == 2)
+        #expect(store.state.workspaces[0].tabs.count == 2)
+    }
+
+    /// Two windows on one agent: a tab made in one appears in the other.
+    @Test func aTabMadeInAnotherWindowAppears() async {
+        await mirrored()
+
+        let other = WorkspacesStore(
+            sessions: FakeTerminalSessions(),
+            configLoader: FixedConfigLoader(config: Config(values: ["experimental-relay": ["true"]])),
+            layoutStore: InMemoryLayoutStore(),
+            layoutSaves: FakeLayoutSaveSchedule(),
+            sounds: FakeSoundPlayer(),
+            closeQuestions: FakeCloseQuestions(),
+            app: FakeAppTermination(),
+            ghosttyImporter: FakeGhosttyConfigImporter(),
+            claudeSessions: FakeClaudeSessionListing(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
+            remoteConnections: FakeRemoteConnections(),
+            daemon: FakeDaemonWatcher(),
+            daemonCleanup: FakeDaemonCleanup(),
+            agent: agent.joined(),
+            searchDelay: nil
+        )
+
+        other.send(.config(.appearanceChanged(isDark: false)))
+        other.send(.windowAppeared)
+
+        await waitUntil(timeout: .seconds(30)) { other.state.workspaces.first?.tabs.count == 1 && other.state.catalog.machines[.thisMac]?.phase == .ready }
+
+        other.send(.tabs(.newTabDirectoryChecked("/tmp"), in: 1))
+
+        await waitUntil(timeout: .seconds(30)) { store.state.workspaces[0].tabs.count == 2 }
+
+        #expect(store.state.workspaces[0].tabs.last?.relay?.phase == .unattached)
+
+        other.send(.appWillQuit)
     }
 
     @Test func theLayoutKeepsNoWorkspaceOfTheCatalog() async {

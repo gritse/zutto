@@ -253,8 +253,8 @@ struct SessionProcessLauncherTests {
     }
 
     /// The session was killed, and its socket's file stayed behind: the session is
-    /// gone all the same, and the file is removed, because nobody will listen there.
-    @Test func socketThatASessionLeftBehindIsRemovedAndTheSessionIsGone() async throws {
+    /// gone all the same. The file is left: the agent's reconciler owns the folder.
+    @Test func socketThatASessionLeftBehindIsLeftAndTheSessionIsGone() async throws {
         try await SessionSandbox.run { sandbox in
             let launcher = sandbox.makeLauncher()
             let gone = SessionID(build: .tests, uuid: UUID())
@@ -267,13 +267,15 @@ struct SessionProcessLauncherTests {
             let found = launcher.rejoin(gone, for: tab)
 
             #expect(found.loss == .unreachable)
-            #expect(!FileManager.default.fileExists(atPath: socket))
+            #expect(FileManager.default.fileExists(atPath: socket))
+
+            unlink(socket)
         }
     }
 
     /// A file that is no socket is at the session's path, as a tool that tidies up
-    /// might leave: no session is behind it, so the session is gone, the file is
-    /// removed, and the tab gets a new session and not a line that never goes away.
+    /// might leave: no session is behind it, so the session is gone, and the tab gets
+    /// a new session and not a line that never goes away. The file is left.
     @Test func fileThatIsNoSocketAtTheSessionsPathIsASessionThatIsGone() async throws {
         try await SessionSandbox.run { sandbox in
             let launcher = sandbox.makeLauncher()
@@ -288,7 +290,9 @@ struct SessionProcessLauncherTests {
             let found = launcher.rejoin(gone, for: tab)
 
             #expect(found.loss == .unreachable)
-            #expect(!FileManager.default.fileExists(atPath: socket))
+            #expect(FileManager.default.fileExists(atPath: socket))
+
+            unlink(socket)
         }
     }
 

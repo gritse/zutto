@@ -70,8 +70,10 @@ struct TabRelayTests {
         #expect(plain.tabs.map(\.relay) == [nil])
     }
 
-    /// A tab keeps the way it was opened with: the setting is read for each new tab.
-    @Test func settingThatChangesLeavesTheTabsThatAreOpen() {
+    /// The window decides at its first appearance whether this Mac's tabs are the
+    /// catalog's (0.6): a setting read later puts no new tab of the window's behind
+    /// the per-build socket's `start`.
+    @Test func settingThatChangesPutsNoNewTabOfThisMacBehindTheRelay() {
         var state = makeState(config: Config())
 
         workspacesReduce(state: &state, action: .config(.loaded(Self.relayed)))
@@ -79,19 +81,20 @@ struct TabRelayTests {
         workspacesReduce(state: &state, action: .config(.loaded(Config())))
         workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 1))
 
-        #expect(relays(in: state) == [nil, nil, TabRelay(), nil])
+        // This Mac's new tabs are never behind the relay: the catalog's are the agent's.
+        #expect(relays(in: state) == [nil, nil, nil, nil])
     }
 
     // MARK: A new workspace
 
-    @Test func firstTabOfANewWorkspaceFollowsTheSetting() {
+    @Test func firstTabOfANewWorkspaceOnThisMacRunsItsOwnShellWhateverTheSetting() {
         var relayed = makeState(config: Self.relayed)
         var plain = makeState(config: Config())
 
         workspacesReduce(state: &relayed, action: .addWorkspace)
         workspacesReduce(state: &plain, action: .addWorkspace)
 
-        #expect(relays(in: relayed) == [nil, nil, TabRelay()])
+        #expect(relays(in: relayed) == [nil, nil, nil])
         #expect(relays(in: plain) == [nil, nil, nil])
     }
 
@@ -105,7 +108,7 @@ struct TabRelayTests {
         createdCount: 1
     )
 
-    @Test func tabsThatComeBackFollowTheSettingAsItIsNow() {
+    @Test func tabsThatComeBackWithoutASessionRunTheirOwnShells() {
         var relayed = WorkspacesState()
         var plain = WorkspacesState()
 
@@ -114,7 +117,7 @@ struct TabRelayTests {
         workspacesReduce(state: &relayed, action: .layout(.loaded(Self.layout)))
         workspacesReduce(state: &plain, action: .layout(.loaded(Self.layout)))
 
-        #expect(relays(in: relayed) == [TabRelay(), TabRelay()])
+        #expect(relays(in: relayed) == [nil, nil])
         #expect(relays(in: plain) == [nil, nil])
     }
 
@@ -127,7 +130,7 @@ struct TabRelayTests {
         let onRelay = workspacesReduce(state: &relayed, action: .layout(.loaded(Self.layout)))
         let direct = workspacesReduce(state: &plain, action: .layout(.loaded(Self.layout)))
 
-        #expect(starts(in: onRelay) == [.startSession(tabID(1, 1), .relayed), .startSession(tabID(1, 2), .relayed)])
+        #expect(starts(in: onRelay) == [.startSession(tabID(1, 1), .direct), .startSession(tabID(1, 2), .direct)])
         #expect(starts(in: direct) == [.startSession(tabID(1, 1), .direct), .startSession(tabID(1, 2), .direct)])
     }
 

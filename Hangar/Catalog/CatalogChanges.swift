@@ -1,0 +1,32 @@
+//
+//  CatalogChanges.swift
+//  Hangar
+//
+
+/// What `catalogReduce` hands back beside its effects: what the window does about
+/// its workspaces in the same pass, which the catalog's part cannot do alone.
+nonisolated struct CatalogChanges: Equatable, Sendable {
+    var effects: [CatalogEffect] = []
+
+    /// The machine whose catalog, as the window shows it, changed: the window
+    /// mirrors it into its workspaces.
+    var changed: CatalogMachine?
+
+    /// The sessions whose holders were started at the window's request and listen:
+    /// their tabs are attached.
+    var started: [String] = []
+
+    /// The sessions whose start was refused, or given up: their tabs say so.
+    var refused: [String] = []
+
+    /// The machine whose agent answered `subscribe` after it was not subscribed: the
+    /// window asks for a first workspace, once, when it shows none.
+    var turnedReady: CatalogMachine?
+
+    /// Whether an agent that was not reached is tried again: whatever keeps it from
+    /// running is tried again too.
+    var retried = false
+
+    /// The tabs to attach again now, whose holders did not listen a moment ago.
+    var reattach: [WorkspaceTab.ID] = []
+}

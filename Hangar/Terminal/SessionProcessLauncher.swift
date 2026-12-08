@@ -140,7 +140,6 @@ final class SessionProcessLauncher: SessionLaunching {
     func rejoin(_ session: SessionID, for tab: WorkspaceTab.ID) -> any ShellRelaying {
         let client = SessionClient(isOnThisMac: true)
         let name = String(describing: tab)
-        let path = sockets.path(of: session)
 
         forgetClosedSessions()
 
@@ -148,13 +147,10 @@ final class SessionProcessLauncher: SessionLaunching {
             let pid = try connect(client, to: session)
 
             logger.notice("The session \(session.name, privacy: .public) of \(name, privacy: .public) was found, process \(pid)")
-        } catch .noSession(let code) {
+        } catch .noSession {
             // What a session that was killed left behind, or a file that is no
-            // socket: nobody will listen there.
-            if code != ENOENT {
-                unlink(path)
-            }
-
+            // socket, is left where it is: the agent's reconciler removes a socket
+            // nobody serves in its sessions' folder, and nothing else does (0.6).
             logger.notice("The session \(session.name, privacy: .public) of \(name, privacy: .public) is gone")
             client.lose(.unreachable)
         } catch .noAnswer {

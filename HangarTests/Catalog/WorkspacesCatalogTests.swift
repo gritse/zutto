@@ -11,28 +11,14 @@ import Testing
 
 /// What a catalog's events and the person's requests do to the window's workspaces.
 struct WorkspacesCatalogTests {
-    private static let seed = UUID(uuidString: "11111111-2222-4333-8444-555555555555") ?? UUID()
-    private static let session = SessionID(build: .tests, uuid: UUID(uuidString: CatalogSamples.sessionID) ?? UUID())
+    private static let session = CatalogWindowSamples.session
 
-    /// A window whose layout was brought back, connected to this Mac's agent and
-    /// waiting for its snapshot.
     private static func connected() -> WorkspacesState {
-        var state = WorkspacesState()
-
-        state.layoutPhase = .loaded
-        state.catalog.machines[.thisMac] = MachineCatalog(asked: 1, seed: seed, build: .tests)
-
-        return state
+        CatalogWindowSamples.connected()
     }
 
-    /// The window once the samples' catalog was mirrored: workspace 1, "Work", with
-    /// its tab "build" attaching.
     private static func mirrored() -> WorkspacesState {
-        var state = connected()
-
-        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .snapshot(CatalogSamples.catalog(revision: 3)))))
-
-        return state
+        CatalogWindowSamples.mirrored()
     }
 
     @Test func aSnapshotBecomesThisMacsWorkspacesAndTheShownTabIsAttached() {
@@ -44,7 +30,6 @@ struct WorkspacesCatalogTests {
             .layout(.scheduleSave),
         ]) {
             $0.catalog.machines[.thisMac]?.mirror = CatalogSamples.catalog(revision: 3)
-            $0.catalog.machines[.thisMac]?.phase = .ready
             $0.createdCount = 1
             $0.selection = 1
             $0.workspaces = [
@@ -68,19 +53,76 @@ struct WorkspacesCatalogTests {
         var state = Self.mirrored()
         let closed = CatalogEvent.workspace(CatalogEvent.workspaceClosedWord, CatalogSamples.workspace, revision: 4)
 
-        // The window has no workspace in sight then, and asks for one.
-        let workspace = "11111111-2222-4333-8444-555555555554"
-        let session = "11111111-2222-4333-8444-555555555557"
-
         let effects = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, closed)))
 
-        #expect(effects.prefix(3) == [
-            .tabs(.letGoOfSession(tabID(1, 1))),
-            .catalog(.send(.thisMac, .create(id: 2, CatalogWorkspace(id: workspace, number: 1)))),
-            .catalog(.send(.thisMac, .create(id: 3, session: session, in: workspace))),
+        // No first workspace is asked for: that is once, when the agent turned ready.
+        #expect(effects.first == .tabs(.letGoOfSession(tabID(1, 1))))
+        #expect(!effects.contains { if case .catalog(.send) = $0 { true } else { false } })
+        #expect(state.workspaces.isEmpty)
+        #expect(state.selection == nil)
+    }
+
+    /// A session another Hangar moved takes its tab along, under a new id there; the
+    /// workspace it left selects a neighbour, and a tab that was never attached has
+    /// no session to move.
+    @Test func aMovedSessionTakesItsTabAlong() {
+        let second = CatalogWorkspace(id: "0C1D2E3F-4A5B-4C6D-8E9F-A0B1C2D3E4F6", number: 4)
+        var other = CatalogSamples.session
+
+        other.id = "8F3A1C02-77E4-4B19-9A2B-3C4D5E6F7090"
+        other.socket = CatalogSamples.socketFolder + "/" + other.id
+
+        var catalog = CatalogSamples.catalog(revision: 3)
+
+        catalog.workspaces.append(second)
+        catalog.sessions.append(other)
+
+        var state = CatalogWindowSamples.mirrored(catalog)
+
+        var moved = other
+
+        moved.workspace = second.id
+
+        let effects = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .session(CatalogEvent.sessionMovedWord, moved, at: 0, revision: 4))))
+
+        #expect(state.workspaces[0].tabs.map(\.name) == ["build"])
+        #expect(state.workspaces[0].selectedTab == tabID(1, 1))
+        #expect(state.workspaces[1].tabs.map(\.id) == [tabID(2, 1)])
+        #expect(state.workspaces[1].tabs[0].relay?.session?.name == other.id)
+        #expect(!effects.contains { if case .tabs(.moveSession) = $0 { true } else { false } })
+    }
+
+    /// A window with nothing in sight, on an empty catalog, asks for a first
+    /// workspace once the agent answered, under ids made from the catalog's.
+    @Test func anEmptyCatalogGetsOneFirstWorkspaceOnce() {
+        var state = Self.connected()
+        let empty = Catalog(id: CatalogSamples.catalogID, revision: 1)
+
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .snapshot(empty))))
+
+        let effects = workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .done(id: 1, revision: 1))))
+        let ids = MachineCatalog(mirror: empty).firstIDs
+
+        #expect(effects.prefix(2) == [
+            .catalog(.send(.thisMac, .create(id: 2, CatalogWorkspace(id: ids?.workspace ?? "", number: 1)))),
+            .catalog(.send(.thisMac, .create(id: 3, session: ids?.session ?? "", in: ids?.workspace ?? ""))),
         ])
-        #expect(state.workspaces.map(\.catalog) == [CatalogRef(workspace: workspace)])
-        #expect(state.selection == 2)
+        #expect(state.workspaces.count == 1)
+
+        // Refused: the note says so, and nothing is asked again.
+        let refused = workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .notApplicable(id: 2, "no room"))))
+
+        #expect(state.catalogNote == .refused("no room"))
+        #expect(refused.filter { if case .catalog(.send(_, let request)) = $0 { request.ask == CatalogRequest.createWord } else { false } }.isEmpty)
+    }
+
+    /// The mirror changes nothing when the window already is what the catalog shows.
+    @Test func mirroringAgainChangesNothing() {
+        var state = Self.mirrored()
+        let before = state
+
+        #expect(state.mirrorCatalog(of: .thisMac) == [])
+        #expect(state == before)
     }
 
     @Test func aNewTabInACatalogsWorkspaceIsAskedOfTheAgentAndShownAtOnce() {

@@ -11,8 +11,8 @@ import Testing
 
 struct CatalogReducerTests {
     private static let seed = UUID(uuidString: "11111111-2222-4333-8444-555555555555") ?? UUID()
-    private static let session = CatalogSamples.sessionID
     private static let workspace = CatalogSamples.workspaceID
+    private static let other = "8F3A1C02-77E4-4B19-9A2B-3C4D5E6F7083"
 
     /// A catalog of this Mac that follows the samples' catalog at a revision.
     private static func following(revision: Int = 4, pending: [Int: CatalogRequest] = [:], asked: Int = 2) -> CatalogState {
@@ -26,56 +26,69 @@ struct CatalogReducerTests {
         return CatalogState(machines: [.thisMac: known])
     }
 
-    @Test func beginningConnectsToTheAgent() {
+    @Test func beginningConnectsToTheAgentOnce() {
         var catalog = CatalogState()
 
-        expect(.begin(.thisMac), on: &catalog, effects: [.connect(.thisMac)]) {
-            $0.machines[.thisMac] = MachineCatalog()
-        }
-    }
-
-    @Test func beginningAgainChangesNothing() {
-        var catalog = Self.following()
-
-        expect(.begin(.thisMac), on: &catalog)
+        #expect(beginCatalog(of: .thisMac, in: &catalog) == [.connect(.thisMac)])
+        #expect(catalog.machines[.thisMac] == MachineCatalog())
+        #expect(beginCatalog(of: .thisMac, in: &catalog) == [])
     }
 
     @Test func aFirstConnectionSubscribesForASnapshot() {
         var catalog = CatalogState(machines: [.thisMac: MachineCatalog()])
 
-        expect(.connected(.thisMac, seed: Self.seed, build: .tests), on: &catalog, effects: [.send(.thisMac, .subscribe(id: 1, since: 0))]) {
+        expect(.connected(.thisMac, seed: Self.seed, build: .tests), on: &catalog, changes: CatalogChanges(effects: [.send(.thisMac, .subscribe(id: 1, since: 0))])) {
             $0.machines[.thisMac]?.seed = Self.seed
             $0.machines[.thisMac]?.build = .tests
             $0.machines[.thisMac]?.asked = 1
             $0.machines[.thisMac]?.subscription = 1
+            $0.machines[.thisMac]?.awaitsSnapshot = true
         }
     }
 
-    @Test func aConnectionAfterAHandOverSubscribesFromTheRevisionItHasAndKeepsItsSeed() {
-        var catalog = Self.following(revision: 4)
-        let other = UUID()
+    /// The window keeps what it asked: after a hand-over it subscribes from its
+    /// revision and asks again, with the same ids, in their order.
+    @Test func aConnectionAfterAHandOverSubscribesAndAsksAgainWhatWasNotAnswered() {
+        let create = CatalogRequest.create(id: 1, session: Self.other, in: Self.workspace)
+        let close = CatalogRequest.close(id: 2, workspace: Self.workspace)
+        var catalog = Self.following(revision: 4, pending: [2: close, 1: create])
         let subscribe = CatalogRequest.subscribe(id: 3, since: 4, catalog: CatalogSamples.catalogID)
 
-        expect(.connected(.thisMac, seed: other, build: .tests), on: &catalog, effects: [.send(.thisMac, subscribe)]) {
+        expect(.connected(.thisMac, seed: UUID(), build: .tests), on: &catalog, changes: CatalogChanges(effects: [
+            .send(.thisMac, subscribe), .send(.thisMac, create), .send(.thisMac, close),
+        ])) {
             $0.machines[.thisMac]?.asked = 3
             $0.machines[.thisMac]?.subscription = 3
         }
     }
 
     @Test func aSnapshotReplacesTheMirror() {
-        var catalog = CatalogState(machines: [.thisMac: MachineCatalog()])
+        var catalog = CatalogState(machines: [.thisMac: MachineCatalog(subscription: 1, awaitsSnapshot: true)])
 
-        expect(.told(.thisMac, .snapshot(CatalogSamples.catalog(revision: 7))), on: &catalog, changed: .thisMac) {
+        expect(.told(.thisMac, .snapshot(CatalogSamples.catalog(revision: 7))), on: &catalog, changes: CatalogChanges(changed: .thisMac)) {
             $0.machines[.thisMac]?.mirror = CatalogSamples.catalog(revision: 7)
-            $0.machines[.thisMac]?.phase = .ready
+            $0.machines[.thisMac]?.awaitsSnapshot = false
         }
     }
 
-    @Test func anEventBeforeTheFirstSnapshotIsNotFollowed() {
-        var catalog = CatalogState(machines: [.thisMac: MachineCatalog()])
-        let added = CatalogEvent.workspace(CatalogEvent.workspaceAddedWord, CatalogSamples.workspace, at: 0, revision: 1)
+    @Test func theAnswerToSubscribeMakesTheMachineReadyAndAFirstWorkspaceDue() {
+        var catalog = CatalogState(machines: [.thisMac: MachineCatalog(mirror: CatalogSamples.catalog(revision: 7), subscription: 1)])
 
-        expect(.told(.thisMac, added), on: &catalog)
+        expect(.replied(.thisMac, .done(id: 1, revision: 7)), on: &catalog, changes: CatalogChanges(turnedReady: .thisMac)) {
+            $0.machines[.thisMac]?.phase = .ready
+            $0.machines[.thisMac]?.subscription = nil
+            $0.machines[.thisMac]?.firstWorkspaceDue = true
+        }
+    }
+
+    @Test func theAnswerToSubscribeAfterAHandOverChangesNothingButTheSubscription() {
+        var catalog = Self.following()
+
+        catalog.machines[.thisMac]?.subscription = 3
+
+        expect(.replied(.thisMac, .done(id: 3, revision: 4)), on: &catalog) {
+            $0.machines[.thisMac]?.subscription = nil
+        }
     }
 
     @Test func anEventIsFollowed() {
@@ -83,7 +96,7 @@ struct CatalogReducerTests {
         let other = CatalogWorkspace(id: "0C1D2E3F-4A5B-4C6D-8E9F-A0B1C2D3E4F6", number: 4)
         let added = CatalogEvent.workspace(CatalogEvent.workspaceAddedWord, other, at: 1, revision: 5)
 
-        expect(.told(.thisMac, added), on: &catalog, changed: .thisMac) {
+        expect(.told(.thisMac, added), on: &catalog, changes: CatalogChanges(changed: .thisMac)) {
             $0.machines[.thisMac]?.mirror?.revision = 5
             $0.machines[.thisMac]?.mirror?.workspaces.append(other)
         }
@@ -99,65 +112,79 @@ struct CatalogReducerTests {
         var catalog = Self.following(revision: 4)
         let closed = CatalogEvent.workspace(CatalogEvent.workspaceClosedWord, CatalogSamples.workspace, revision: 6)
 
-        expect(.told(.thisMac, closed), on: &catalog, effects: [.send(.thisMac, .subscribe(id: 3, since: 0))]) {
+        expect(.told(.thisMac, closed), on: &catalog, changes: CatalogChanges(effects: [.send(.thisMac, .subscribe(id: 3, since: 0))])) {
             $0.machines[.thisMac]?.asked = 3
             $0.machines[.thisMac]?.subscription = 3
+            $0.machines[.thisMac]?.awaitsSnapshot = true
         }
+    }
+
+    /// Once a snapshot is asked for, what comes before it asks for no other.
+    @Test func anEventWhileASnapshotIsAwaitedIsNotFollowedAndAsksForNothing() {
+        var catalog = Self.following(revision: 4)
+
+        catalog.machines[.thisMac]?.awaitsSnapshot = true
+
+        let closed = CatalogEvent.workspace(CatalogEvent.workspaceClosedWord, CatalogSamples.workspace, revision: 7)
+
+        expect(.told(.thisMac, closed), on: &catalog)
     }
 
     @Test func aChangeToASessionTheMirrorDoesNotHaveSubscribesAgainFromZero() {
         var catalog = Self.following(revision: 4)
         var stranger = CatalogSamples.session
 
-        stranger.id = "8F3A1C02-77E4-4B19-9A2B-3C4D5E6F7082"
+        stranger.id = Self.other
 
         let ended = CatalogEvent.session(CatalogEvent.sessionEndedWord, stranger, revision: 5)
 
-        expect(.told(.thisMac, ended), on: &catalog, effects: [.send(.thisMac, .subscribe(id: 3, since: 0))]) {
+        expect(.told(.thisMac, ended), on: &catalog, changes: CatalogChanges(effects: [.send(.thisMac, .subscribe(id: 3, since: 0))])) {
             $0.machines[.thisMac]?.asked = 3
             $0.machines[.thisMac]?.subscription = 3
+            $0.machines[.thisMac]?.awaitsSnapshot = true
         }
     }
 
     @Test func theReplyToAStartTakesItOffAndAttachesItsSession() {
-        let started = "8F3A1C02-77E4-4B19-9A2B-3C4D5E6F7083"
-        let create = CatalogRequest.create(id: 2, session: started, in: Self.workspace)
+        let create = CatalogRequest.create(id: 2, session: Self.other, in: Self.workspace)
         var catalog = Self.following(pending: [2: create])
 
-        expect(.replied(.thisMac, .done(id: 2, revision: 5)), on: &catalog, changed: .thisMac, started: [started]) {
+        catalog.machines[.thisMac]?.refusal = "no room"
+
+        expect(.replied(.thisMac, .done(id: 2, revision: 5)), on: &catalog, changes: CatalogChanges(changed: .thisMac, started: [Self.other])) {
             $0.machines[.thisMac]?.pending = [:]
+            $0.machines[.thisMac]?.refusal = nil
         }
     }
 
-    @Test func aRefusedChangeSubscribesAgainFromZero() {
-        let refused = "8F3A1C02-77E4-4B19-9A2B-3C4D5E6F7083"
-        let create = CatalogRequest.create(id: 2, session: refused, in: Self.workspace)
+    @Test func aRefusedChangeSubscribesAgainFromZeroAndSaysWhy() {
+        let create = CatalogRequest.create(id: 2, session: Self.other, in: Self.workspace)
         var catalog = Self.following(pending: [2: create])
         let reply = CatalogReply.notApplicable(id: 2, "a catalog has at most 256 sessions")
 
-        expect(.replied(.thisMac, reply), on: &catalog, effects: [.send(.thisMac, .subscribe(id: 3, since: 0))], changed: .thisMac, refused: [refused]) {
+        expect(.replied(.thisMac, reply), on: &catalog, changes: CatalogChanges(
+            effects: [.send(.thisMac, .subscribe(id: 3, since: 0))],
+            changed: .thisMac,
+            refused: [Self.other]
+        )) {
             $0.machines[.thisMac]?.pending = [:]
             $0.machines[.thisMac]?.asked = 3
             $0.machines[.thisMac]?.subscription = 3
+            $0.machines[.thisMac]?.awaitsSnapshot = true
+            $0.machines[.thisMac]?.refusal = "a catalog has at most 256 sessions"
         }
     }
 
-    @Test func theReplyToSubscribeIsTakenOff() {
-        var catalog = Self.following()
+    @Test func anAgentNotReachedGivesUpWhatWasAskedInItsOrder() {
+        let second = "8F3A1C02-77E4-4B19-9A2B-3C4D5E6F7084"
+        let pending: [Int: CatalogRequest] = [
+            2: .create(id: 2, session: second, in: Self.workspace),
+            1: .create(id: 1, session: Self.other, in: Self.workspace),
+        ]
+        var catalog = Self.following(pending: pending)
 
-        catalog.machines[.thisMac]?.subscription = 2
-
-        expect(.replied(.thisMac, .done(id: 2, revision: 4)), on: &catalog) {
-            $0.machines[.thisMac]?.subscription = nil
-        }
-    }
-
-    @Test func anAgentNotReachedGivesUpWhatWasAsked() {
-        let close = CatalogRequest.close(id: 1, workspace: Self.workspace)
-        var catalog = Self.following(pending: [1: close])
-
-        expect(.unreachable(.thisMac, message: "no agent"), on: &catalog, changed: .thisMac) {
-            $0.machines[.thisMac]?.phase = .unreachable("no agent")
+        expect(.unreachable(.thisMac, .connectionEnded), on: &catalog, changes: CatalogChanges(changed: .thisMac, refused: [Self.other, second])) {
+            $0.machines[.thisMac]?.phase = .unreachable(.connectionEnded)
             $0.machines[.thisMac]?.pending = [:]
         }
     }
@@ -165,9 +192,9 @@ struct CatalogReducerTests {
     @Test func retryConnectsToAnAgentThatWasNotReached() {
         var catalog = Self.following()
 
-        catalog.machines[.thisMac]?.phase = .unreachable("no agent")
+        catalog.machines[.thisMac]?.phase = .unreachable(.noAnswer)
 
-        expect(.retry(.thisMac), on: &catalog, effects: [.connect(.thisMac)]) {
+        expect(.retry(.thisMac), on: &catalog, changes: CatalogChanges(effects: [.connect(.thisMac)], retried: true)) {
             $0.machines[.thisMac]?.phase = .connecting
         }
     }
@@ -176,6 +203,12 @@ struct CatalogReducerTests {
         var catalog = Self.following()
 
         expect(.retry(.thisMac), on: &catalog)
+    }
+
+    @Test func aTabDueToAttachAgainIsHandedBack() {
+        var catalog = Self.following()
+
+        expect(.reattachDue(tabID(1, 2)), on: &catalog, changes: CatalogChanges(reattach: [tabID(1, 2)]))
     }
 
     @Test func theCatalogShownHasTheChangesOnTheirWayLaidOverIt() {
@@ -196,5 +229,15 @@ struct CatalogReducerTests {
 
         #expect(Set(ids).count == 3)
         #expect(ids.allSatisfy { UUID(uuidString: $0)?.uuidString == $0 })
+    }
+
+    /// Two windows on one empty catalog ask for the same first workspace.
+    @Test func theFirstWorkspacesIdsComeFromTheCatalogsId() {
+        let known = MachineCatalog(mirror: Catalog(id: CatalogSamples.catalogID))
+        let again = MachineCatalog(mirror: Catalog(id: CatalogSamples.catalogID), seed: UUID())
+
+        #expect(known.firstIDs?.workspace == again.firstIDs?.workspace)
+        #expect(known.firstIDs?.workspace != known.firstIDs?.session)
+        #expect(known.firstIDs.map { UUID(uuidString: $0.session) != nil } == true)
     }
 }

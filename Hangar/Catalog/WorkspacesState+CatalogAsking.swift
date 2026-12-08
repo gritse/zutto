@@ -9,12 +9,13 @@ import HangarRelay
 // change is shown at once, laid over the catalog until the agent answers
 // (`MachineCatalog.view`), under ids the window makes; the agent's event settles it,
 // and a refusal has the window subscribe again from 0, whose snapshot settles it too.
-// Nothing is asked of an agent that was not reached, or before its first snapshot.
+// Nothing is asked of an agent that was not reached, or before it answered
+// `subscribe`.
 
 nonisolated extension WorkspacesState {
     /// Asks for a workspace in a machine's catalog, with one tab, and selects it.
     mutating func askForCatalogWorkspace(on machine: CatalogMachine) -> [WorkspacesEffect] {
-        guard var known = catalog.machines[machine], known.view != nil, known.phase == .ready else {
+        guard var known = catalog.machines[machine], known.phase == .ready else {
             return []
         }
 
@@ -22,19 +23,26 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        let entry = CatalogWorkspace(id: workspace, number: freeWorkspaceNumber)
-        let first = known.ask { .create(id: $0, entry) }
-        let second = known.ask { .create(id: $0, session: session, in: workspace) }
-
         catalog.machines[machine] = known
 
-        let effects = mirrorCatalog(of: machine)
+        return ask(workspace, with: session, on: machine)
+    }
 
-        if let added = workspaces.first(where: { $0.catalog?.workspace == workspace }) {
-            selection = added.id
+    /// Asks for a first workspace, once each time the agent turned `ready`, when the
+    /// catalog has none and the window shows none, under ids made from the catalog's,
+    /// so that two windows on one empty catalog ask for the same one.
+    mutating func askForFirstCatalogWorkspace(on machine: CatalogMachine) -> [WorkspacesEffect] {
+        guard layoutPhase != .idle, let known = catalog.machines[machine], known.firstWorkspaceDue else {
+            return []
         }
 
-        return [.catalog(.send(machine, first)), .catalog(.send(machine, second))] + effects
+        catalog.machines[machine]?.firstWorkspaceDue = false
+
+        guard known.view?.workspaces.isEmpty == true, shownWorkspaces.isEmpty, let ids = known.firstIDs else {
+            return []
+        }
+
+        return ask(ids.workspace, with: ids.session, on: machine)
     }
 
     /// Asks for a tab at the end of a catalog's workspace, and selects it.
@@ -43,7 +51,7 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        guard var known = catalog.machines[machine], known.view != nil, known.phase == .ready, let session = known.makeID() else {
+        guard var known = catalog.machines[machine], known.phase == .ready, let session = known.makeID() else {
             return []
         }
 
@@ -96,5 +104,26 @@ nonisolated extension WorkspacesState {
         catalog.machines[machine] = known
 
         return [.catalog(.send(machine, request))]
+    }
+
+    /// Asks for a workspace with a tab, shows it and selects it.
+    private mutating func ask(_ workspace: String, with session: String, on machine: CatalogMachine) -> [WorkspacesEffect] {
+        guard var known = catalog.machines[machine] else {
+            return []
+        }
+
+        let entry = CatalogWorkspace(id: workspace, number: freeWorkspaceNumber)
+        let first = known.ask { .create(id: $0, entry) }
+        let second = known.ask { .create(id: $0, session: session, in: workspace) }
+
+        catalog.machines[machine] = known
+
+        let effects = mirrorCatalog(of: machine)
+
+        if let added = workspaces.first(where: { $0.catalog?.workspace == workspace }) {
+            selection = added.id
+        }
+
+        return [.catalog(.send(machine, first)), .catalog(.send(machine, second))] + effects
     }
 }

@@ -8,15 +8,12 @@ import HangarRelay
 
 /// Everything that can change what the window knows of a machine's catalog.
 nonisolated enum CatalogAction: Equatable, Sendable {
-    /// The window takes the machine's workspaces from its catalog from now on, and
-    /// connects to its agent.
-    case begin(CatalogMachine)
-
     /// The person asked to try an agent that could not be reached again, or the
     /// agent is known to run now.
     case retry(CatalogMachine)
 
-    /// The agent answered `hello`: the window subscribes, from the revision it has.
+    /// The agent answered `hello`: the window subscribes, from the revision it has,
+    /// and asks again every change that was not answered, with its id.
     ///
     /// - Parameters:
     ///   - seed: What the ids the window makes start from, kept from the first time.
@@ -32,5 +29,8 @@ nonisolated enum CatalogAction: Equatable, Sendable {
 
     /// The agent could not be reached, after a few tries, for this reason. What was
     /// asked and not answered is given up.
-    case unreachable(CatalogMachine, message: String)
+    case unreachable(CatalogMachine, CatalogTrouble)
+
+    /// A tab whose holder did not listen a moment ago is to attach again now.
+    case reattachDue(WorkspaceTab.ID)
 }

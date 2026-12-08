@@ -8,21 +8,18 @@ import HangarRelay
 
 /// Carries out the side effects of mirroring this Mac's catalog: it keeps one
 /// connection to the agent (`AgentConnecting`), sends what the window asks, and
-/// reports what the agent tells and answers as actions.
+/// reports what the agent tells and answers as actions, through one closure.
 ///
 /// The connection outlives one agent. When it ends, because the agent hands the
 /// catalog over to a newer one (`retiring`, or the end of the connection without it,
 /// which is taken the same way) or for any other reason, the handler connects again,
-/// a limited number of times with a pause between them, says `connected` (the window
-/// subscribes again from the revision it has, which after a hand-over brings a
-/// snapshot), and sends again every change that was not answered, with the same id:
-/// a change made again is done with no event. A change the agent refuses as handing
-/// over (76) is not reported: it is asked again of the next agent the same way. When
-/// no agent is reached, the handler says so once (`unreachable`), gives up what was
-/// not answered and waits for the window to ask again.
-///
-/// A tab whose holder does not listen yet is attached again a moment later
-/// (`reattachLater`): the agent tells a session before its holder listens.
+/// a limited number of times with a pause between them, and says `connected`: the
+/// window then subscribes again from the revision it has and asks again what was not
+/// answered, with the same ids, as the list of what is on its way is the window's. A
+/// change the agent refuses as handing over (76) is not reported, so that it stays on
+/// that list. A request that goes unanswered for too long ends the connection, which
+/// is then made again. When no agent is reached, the handler says so once
+/// (`unreachable`), and waits for the window to ask again.
 final class CatalogHandler {
     /// How long and how often the handler tries.
     nonisolated struct Times: Equatable, Sendable {
@@ -36,25 +33,30 @@ final class CatalogHandler {
         /// How long a tab waits before it attaches again to a holder that did not
         /// listen yet.
         var reattach = Duration.milliseconds(250)
+
+        /// How long a request may go unanswered before the connection is given up:
+        /// longer than a holder takes to start, which a `create` waits for.
+        var answer = Duration.seconds(30)
     }
 
     var onAction: (CatalogAction) -> Void = { _ in }
 
-    /// Takes a tab that is to be attached again now.
-    var onReattach: (WorkspaceTab.ID) -> Void = { _ in }
-
-    private let agent: any AgentConnecting
+    let agent: any AgentConnecting
+    let times: Times
     private let build: SessionBuild
-    private let times: Times
 
     /// What the ids the window makes start from, the same for every connection.
     private let seed = UUID()
 
-    /// The changes sent and not answered yet, by their id.
-    private var inFlight: [Int: CatalogRequest] = [:]
+    /// When each request on its way was sent, by its id: what tells a connection that
+    /// answers nothing any more.
+    var sentAt: [Int: ContinuousClock.Instant] = [:]
 
     /// The task that keeps the connection, while there is one.
     private var keeping: Task<Void, Never>?
+
+    /// How many times the window asked to connect: which task keeps the connection.
+    private var connection = 0
 
     init(agent: any AgentConnecting, build: SessionBuild, times: Times = Times()) {
         self.agent = agent
@@ -74,19 +76,37 @@ final class CatalogHandler {
                 return
             }
 
+            connection += 1
+
+            let mine = connection
+
             keeping = Task {
                 await keepConnected()
 
-                keeping = nil
+                // One stopped meanwhile leaves a later one alone.
+                if connection == mine {
+                    keeping = nil
+                }
             }
 
         case .send(_, let request):
-            if request.ask != CatalogRequest.subscribeWord, let id = request.id {
-                inFlight[id] = request
+            if let id = request.id {
+                sentAt[id] = .now
             }
 
             agent.send(request)
+
+        case .disconnect:
+            stop()
         }
+    }
+
+    /// Ends the connection and tries no more, until the window asks again.
+    func stop() {
+        connection += 1
+        keeping?.cancel()
+        keeping = nil
+        agent.disconnect()
     }
 
     /// Attaches a tab again a moment from now.
@@ -94,87 +114,45 @@ final class CatalogHandler {
         Task { [times] in
             try? await Task.sleep(for: times.reattach)
 
-            onReattach(tab)
+            onAction(.reattachDue(tab))
         }
     }
 
     /// Connects, follows the connection to its end, and connects again, until no
-    /// agent is reached for `times.tries` tries in a row.
+    /// agent is reached for `times.tries` tries in a row, or the handler is stopped.
     private func keepConnected() async {
         var failed = 0
-        var problem = "nobody listens on its socket"
+        var trouble = CatalogTrouble.connectionEnded
 
         while failed < times.tries {
             if failed > 0 {
                 try? await Task.sleep(for: times.pause)
             }
 
-            let lines: AsyncStream<AgentLine>
+            guard !Task.isCancelled else {
+                return
+            }
 
             do throws(DaemonAskError) {
-                lines = try await agent.connect()
+                let lines = try await agent.connect()
+
+                sentAt = [:]
+                onAction(.connected(.thisMac, seed: seed, build: build))
+
+                let delivered = await follow(lines)
+
+                failed = delivered ? 1 : failed + 1
+                trouble = sentAt.isEmpty ? .connectionEnded : .noReply
             } catch {
                 failed += 1
-                problem = Self.problem(error)
-
-                continue
+                trouble = CatalogTrouble(error)
             }
-
-            let unanswered = inFlight.keys.sorted().compactMap { inFlight[$0] }
-
-            onAction(.connected(.thisMac, seed: seed, build: build))
-            unanswered.forEach(agent.send)
-
-            for await line in lines {
-                failed = 0
-                take(line)
-            }
-
-            failed += 1
-            problem = "it ended the connection"
         }
 
-        inFlight = [:]
-        onAction(.unreachable(.thisMac, message: problem))
-    }
-
-    /// Why the agent was not reached, in words for the window's note.
-    private static func problem(_ error: DaemonAskError) -> String {
-        switch error {
-        case .notReached(let reason):
-            "nobody listens on its socket (\(reason))"
-
-        case .noAnswer:
-            "it did not answer"
-
-        case .unreadable:
-            "what it answered cannot be read"
-
-        case .refused(let status, let message):
-            "it refused the connection with status \(status): \(message)"
+        guard !Task.isCancelled else {
+            return
         }
-    }
 
-    private func take(_ line: AgentLine) {
-        switch line {
-        case .event(let event):
-            // The connection ends after it: the next agent is asked then.
-            guard event.event != CatalogEvent.retiringWord else {
-                return
-            }
-
-            onAction(.told(.thisMac, event))
-
-        case .reply(let reply):
-            guard reply.status != CatalogReply.handingOverStatus else {
-                return
-            }
-
-            if let id = reply.id {
-                inFlight[id] = nil
-            }
-
-            onAction(.replied(.thisMac, reply))
-        }
+        onAction(.unreachable(.thisMac, trouble))
     }
 }

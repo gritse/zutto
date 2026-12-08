@@ -56,7 +56,7 @@ struct WorkspacesRelayStoreTests {
         store.send(.config(.appearanceChanged(isDark: false)))
         store.send(.windowAppeared)
 
-        await waitUntil(timeout: .seconds(30)) { store.state.workspaces.first?.tabs.isEmpty == false }
+        await waitUntil(timeout: .seconds(30)) { store.state.workspaces.first?.tabs.isEmpty == false && store.state.catalog.machines[.thisMac]?.phase == .ready }
 
         sessions.onEvent(tab, .attached(title: nil, status: nil))
     }

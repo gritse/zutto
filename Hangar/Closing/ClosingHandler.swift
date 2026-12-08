@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import Foundation
+
 /// Carries out what closing and quitting ask for, and reports the answers as actions:
 /// what still runs in the tabs, and what the person said to the question.
 final class ClosingHandler {
@@ -34,8 +36,9 @@ final class ClosingHandler {
 
     func execute(_ effect: ClosingEffect) {
         switch effect {
-        case .checkRunningProcesses(let target, let tabs):
-            let processNames = tabs.compactMap(runningProcess)
+        case .checkRunningProcesses(let target, let tabs, let unseen):
+            let unseenNames = unseen.map { _ in String(localized: "a program in a tab that was not shown yet") }
+            let processNames = tabs.filter { !unseen.contains($0) }.compactMap(runningProcess) + unseenNames
 
             onAction(.runningProcessesChecked(target: target, processNames: processNames))
 

@@ -15,8 +15,8 @@ import Foundation
 /// tab that finds its session again after a launch is not heard for what its program
 /// did while the app was closed.
 ///
-/// Whatever the action did, a tab of a catalog that is shown and not attached yet is
-/// attached: see `attachShownCatalogTabs`.
+/// Whatever the action did, the tab in front, when it is a catalog's and not attached
+/// yet, is attached: see `attachTabInFrontOfCatalog`.
 ///
 /// Whatever the action did, a workspace that got selected in a group of the sidebar
 /// that was collapsed has the group expanded: see `expandGroupOfNewSelection`.
@@ -38,7 +38,7 @@ nonisolated func workspacesReduce(
 
     var effects = reduce(state: &state, action: action)
 
-    effects += state.attachShownCatalogTabs()
+    effects += state.attachTabInFrontOfCatalog()
 
     expandGroupOfNewSelection(in: &state, selectedBefore: selectedBefore, collapsedBefore: collapsedBefore)
     attendToTabInFront(in: &state)
@@ -195,7 +195,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         // With `experimental-relay` this Mac's workspaces are its agent's, which is
         // connected to first.
-        let catalog = state.config.usesRelay ? follow(catalogReduce(catalog: &state.catalog, action: .begin(.thisMac)), in: &state) : []
+        let catalog = state.config.usesRelay ? beginCatalog(of: .thisMac, in: &state.catalog).map(WorkspacesEffect.catalog) : []
 
         // The machines are asked for first, so that they are known by the time the
         // saved layout is brought back: its answer is taken after theirs. The
@@ -215,8 +215,9 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         let isFirstNotice = state.layoutPhase != .closing && state.layoutPhase != .closed
         let unclaimed = state.layoutPhase.keepsNoLayout ? endSessionsNobodyWouldFindAgain(in: state) : []
         let connections: [WorkspacesEffect] = isFirstNotice ? [.remotes(.disconnectAll)] : []
+        let agent: [WorkspacesEffect] = isFirstNotice && state.usesCatalogOnThisMac ? [.catalog(.disconnect(.thisMac))] : []
 
-        return endLayout(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id)).map(WorkspacesEffect.layout) + unclaimed + connections
+        return endLayout(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id)).map(WorkspacesEffect.layout) + unclaimed + connections + agent
 
     case .layout(let action):
         let usedSessionsHere = state.usesSessionsOnThisMac
@@ -244,15 +245,12 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return effects + follow(catalogReduce(catalog: &state.catalog, action: .retry(.thisMac)), in: &state)
 
     case .catalog(let action):
-        let effects = follow(catalogReduce(catalog: &state.catalog, action: action), in: &state)
+        let changes = catalogReduce(catalog: &state.catalog, action: action)
+        let effects = follow(changes, in: &state)
 
         // The person asked to try the agent again: whatever keeps it from running is
         // tried again too.
-        guard case .retry = action, effects.contains(.catalog(.connect(.thisMac))) else {
-            return effects
-        }
-
-        return effects + [.daemon(.prepare)]
+        return changes.retried ? effects + [.daemon(.prepare)] : effects
 
     case .config(let action):
         let result = configReduce(config: &state.config, isDark: &state.isDark, action: action)
@@ -348,7 +346,12 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         // The tabs close nothing on a request: the window asks first.
         if let closeRequest {
-            effects += askBeforeClosing(CloseTarget(closeRequest), tabs: closeRequest.tabs, closing: state.closing)
+            effects += askBeforeClosing(
+                CloseTarget(closeRequest),
+                tabs: closeRequest.tabs,
+                unseen: state.unseenCatalogTabs(closeRequest.tabs),
+                closing: state.closing
+            )
                 .map(WorkspacesEffect.closing)
         }
 
@@ -412,7 +415,9 @@ private nonisolated func apply(
             return []
         }
 
-        return askBeforeClosing(.workspace(id), tabs: workspace.tabs.map(\.id), closing: state.closing)
+        let tabs = workspace.tabs.map(\.id)
+
+        return askBeforeClosing(.workspace(id), tabs: tabs, unseen: state.unseenCatalogTabs(tabs), closing: state.closing)
             .map(WorkspacesEffect.closing)
 
     case .tabsDropped(let tabs):
@@ -666,10 +671,13 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
             saved: $0,
             withDirectories: state.config.restoresTabDirectories,
             withClaudeSessions: state.config.restoresClaudeSessions,
-            behindRelay: state.config.usesRelay
+            behindRelay: false
         )
     }
-    let selected = workspaces.first { $0.id == layout.selection } ?? workspaces.first
+
+    // A catalog's workspace that was selected is this Mac's first, once the catalog
+    // is there.
+    let selected = workspaces.first { $0.id == layout.selection } ?? (state.usesCatalogOnThisMac ? nil : workspaces.first)
 
     state.workspaces = workspaces
     state.selection = selected?.id
@@ -826,11 +834,9 @@ private nonisolated func addWorkspace(
 
     var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber, machine: host.name)
 
-    // A workspace on this Mac that is not the catalog's, as the one to log in to a
-    // machine from, has tabs that end with the app: no session is started for it
-    // beside the agent's.
-    let behindRelay = state.config.usesRelay && !state.usesCatalogOnThisMac
-    let effects = addTab(to: &workspace, directory: directory, behindRelay: behindRelay, on: host)
+    // A new tab on this Mac is never behind the relay: this Mac's sessions are the
+    // catalog's, and the one to log in to a machine from ends with the app.
+    let effects = addTab(to: &workspace, directory: directory, behindRelay: false, on: host)
 
     state.workspaces.append(workspace)
     state.selection = workspace.id
@@ -849,43 +855,50 @@ private nonisolated func addWorkspaceOnThisMac(in state: inout WorkspacesState) 
 }
 
 /// Carries a catalog's effects, and does to the workspaces what its reducer handed
-/// back: mirrors the catalog that changed, attaches the tabs whose holders were
-/// started at the window's request, and says in those whose holders could not be
-/// that they have none.
-private nonisolated func follow(
-    _ result: (effects: [CatalogEffect], changed: CatalogMachine?, started: [String], refused: [String]),
-    in state: inout WorkspacesState
-) -> [WorkspacesEffect] {
-    var effects = result.effects.map(WorkspacesEffect.catalog)
+/// back: mirrors the catalog that changed, says in the tabs whose holders could not be
+/// started that they have none, attaches the tabs whose holders were started at the
+/// window's request, asks for a first workspace when the agent turned `ready` with
+/// none, and attaches again the tabs that were waiting for their holders.
+private nonisolated func follow(_ changes: CatalogChanges, in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    var effects = changes.effects.map(WorkspacesEffect.catalog)
 
-    if result.changed != nil {
+    if changes.changed != nil {
         effects += mirrorCatalogAfterLayout(in: &state)
     }
 
-    state.loseCatalogTabs(refused: result.refused)
+    state.loseCatalogTabs(refused: changes.refused)
+    effects += state.attachCatalogTabs(started: changes.started)
 
-    return effects + state.attachCatalogTabs(started: result.started)
+    if let machine = changes.turnedReady {
+        effects += state.askForFirstCatalogWorkspace(on: machine)
+    }
+
+    for tab in changes.reattach {
+        effects += changeTabs(ofWorkspace: tab.workspace, in: &state) { workspace, _, host in
+            reconnect(tab: tab, in: &workspace, host: host)
+        }
+    }
+
+    return effects
 }
 
 /// Mirrors this Mac's catalog into the window, once the layout of the last launch was
-/// brought back. A window with no workspace in sight then gets one, asked of the
-/// agent, and one with none selected selects the first in sight.
+/// brought back, and asks for a first workspace when one is due; a window with none
+/// selected selects the first in sight, which is this Mac's. A question about closing
+/// what the mirror took away goes with it.
 private nonisolated func mirrorCatalogAfterLayout(in state: inout WorkspacesState) -> [WorkspacesEffect] {
     guard state.usesCatalogOnThisMac, state.layoutPhase != .idle else {
         return []
     }
 
-    var effects = state.mirrorCatalog(of: .thisMac)
+    let effects = state.mirrorCatalog(of: .thisMac) + state.askForFirstCatalogWorkspace(on: .thisMac)
 
-    if state.shownWorkspaces.isEmpty {
-        effects += state.askForCatalogWorkspace(on: .thisMac)
-    }
-
-    if state.selection == nil {
+    // Once the catalog is known, so that this Mac's come first.
+    if state.selection == nil, state.catalog.machines[.thisMac]?.view != nil {
         state.selection = state.shownWorkspaces.first?.id
     }
 
-    return effects
+    return effects + withdrawQuestionAboutWhatIsGone(in: &state)
 }
 
 /// Gives each Claude Code session that is imported a workspace of its own, after the
@@ -969,7 +982,7 @@ private nonisolated func changeTabs(
     let hadTabs = !before.tabs.isEmpty
     let host = state.host(of: before)
 
-    var effects = change(&state.workspaces[index], state.config, host).map(WorkspacesEffect.tabs)
+    var effects = change(&state.workspaces[index], state.tabsConfig(on: host), host).map(WorkspacesEffect.tabs)
 
     effects += state.askToCloseCatalogTabs(goneFrom: before)
 
@@ -984,6 +997,12 @@ private nonisolated func changeTabs(
 /// it anyway. No action does this, so that nothing closes without the question.
 /// Quitting closes nothing here: the app quits itself.
 private nonisolated func close(_ target: CloseTarget, in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    // A catalog's tab or workspace closes only through an agent that answers: the
+    // note says that it does not.
+    if let workspace = workspace(closedBy: target).flatMap({ state.workspaces[id: $0] }), !state.canAskCatalog(of: workspace) {
+        return []
+    }
+
     switch target {
     case .tab(let tab):
         return changeTabs(ofWorkspace: tab.workspace, in: &state) { workspace, _, host in
@@ -1000,6 +1019,16 @@ private nonisolated func close(_ target: CloseTarget, in state: inout Workspaces
 
     case .app:
         return []
+    }
+}
+
+/// The workspace a close takes from, or `nil` for quitting.
+private nonisolated func workspace(closedBy target: CloseTarget) -> Workspace.ID? {
+    switch target {
+    case .tab(let tab): tab.workspace
+    case .tabs(_, let kept): kept.workspace
+    case .workspace(let id): id
+    case .app: nil
     }
 }
 

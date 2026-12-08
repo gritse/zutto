@@ -5,7 +5,8 @@
 
 nonisolated extension WorkspacesState {
     /// What the window says about this Mac's agent, or `nil`: while it was not
-    /// reached, and while it has not told its catalog yet.
+    /// reached, while it has not told its catalog yet, and after it refused a change
+    /// until one is done.
     var catalogNote: CatalogNote? {
         guard let known = catalog.machines[.thisMac] else {
             return nil
@@ -19,7 +20,7 @@ nonisolated extension WorkspacesState {
             return known.view == nil ? .connecting : nil
 
         case .ready:
-            return nil
+            return known.refusal.map(CatalogNote.refused)
         }
     }
 

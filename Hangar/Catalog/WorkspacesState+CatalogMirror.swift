@@ -7,17 +7,6 @@ import Foundation
 import HangarRelay
 
 nonisolated extension WorkspacesState {
-    /// Whether this Mac's workspaces come from its agent's catalog: the window began
-    /// to mirror it, which it does with `experimental-relay`.
-    var usesCatalogOnThisMac: Bool {
-        catalog.machines[.thisMac] != nil
-    }
-
-    /// The catalog whose workspace this is, or `nil` for one the window keeps itself.
-    func catalogMachine(of workspace: Workspace) -> CatalogMachine? {
-        workspace.catalog != nil && workspace.machine == nil ? .thisMac : nil
-    }
-
     /// Makes the window's workspaces of a machine what its catalog shows, in one step:
     /// each workspace of the catalog, in its order, with its sessions as its tabs, in
     /// theirs. What the window has of them is kept, matched by the catalog's ids: a
@@ -60,7 +49,7 @@ nonisolated extension WorkspacesState {
             workspace.color = entry.color.flatMap(WorkspaceColor.init(rawValue:))
 
             for session in view.sessions(in: entry.id) {
-                guard let tab = mirroredTab(of: session, from: oldTabs[session.id], in: &workspace, build: build, effects: &effects) else {
+                guard let tab = Workspace.mirroredTab(of: session, from: oldTabs[session.id], in: &workspace, build: build, effects: &effects) else {
                     continue
                 }
 
@@ -71,7 +60,7 @@ nonisolated extension WorkspacesState {
                 }
             }
 
-            workspace.selectedTab = selection(among: tabs, before: before, selected: workspace.selectedTab)
+            workspace.selectedTab = Workspace.selection(among: tabs, before: before, selected: workspace.selectedTab)
             workspace.tabs = tabs
             mirrored.append(workspace)
         }
@@ -96,63 +85,5 @@ nonisolated extension WorkspacesState {
         createdCount += 1
 
         return Workspace(id: createdCount, number: entry.number, machine: nil, catalog: CatalogRef(workspace: entry.id))
-    }
-
-    /// The tab of a session in a workspace: the one the window had, under a new id
-    /// when it was in another workspace, or a new one. `nil` for a session whose id is
-    /// no UUID, which no socket of the window's could be named by.
-    private func mirroredTab(
-        of session: CatalogSession,
-        from old: WorkspaceTab?,
-        in workspace: inout Workspace,
-        build: SessionBuild,
-        effects: inout [WorkspacesEffect]
-    ) -> WorkspaceTab? {
-        if var tab = old, tab.id.workspace == workspace.id {
-            tab.name = session.name
-
-            return tab
-        }
-
-        workspace.createdTabCount += 1
-
-        let id = WorkspaceTab.ID(workspace: workspace.id, number: workspace.createdTabCount)
-
-        if let old {
-            var tab = old.moved(to: id)
-
-            tab.name = session.name
-            effects.append(.tabs(.moveSession(old.id, to: id)))
-
-            return tab
-        }
-
-        guard let uuid = UUID(uuidString: session.id) else {
-            return nil
-        }
-
-        return WorkspaceTab(
-            id: id,
-            name: session.name,
-            directory: session.directory,
-            relay: TabRelay(session: SessionID(build: build, uuid: uuid), phase: .unattached)
-        )
-    }
-
-    /// The tab a workspace has selected once its tabs are these: the one it had, a
-    /// neighbour of it when it went, or the first.
-    private func selection(among tabs: [WorkspaceTab], before: [WorkspaceTab], selected: WorkspaceTab.ID?) -> WorkspaceTab.ID? {
-        var remaining = before
-        var selected = selected
-
-        for tab in before where tabs[id: tab.id] == nil {
-            selected = remaining.remove(id: tab.id, selection: selected)
-        }
-
-        guard let selected, tabs[id: selected] != nil else {
-            return tabs.first?.id
-        }
-
-        return selected
     }
 }

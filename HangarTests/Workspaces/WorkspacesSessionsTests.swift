@@ -204,12 +204,13 @@ struct WorkspacesSessionsTests {
     }
 
     /// The session runs, so the tab is on the relay whatever the setting says now. A
-    /// tab without a session gets what the setting says now.
+    /// tab without a session runs its own shell: with the setting this Mac's tabs are
+    /// the catalog's (0.6), and none is put behind the per-build socket's `start`.
     @Test(arguments: [true, false])
-    func settingDecidesOnlyForATabWithoutASession(usesRelay: Bool) {
+    func aTabWithoutASessionRunsItsOwnShellWhateverTheSetting(usesRelay: Bool) {
         let state = makeRestoredState(config: usesRelay ? Self.relayed : Config())
 
-        #expect(state.workspaces[0].tabs.map(\.shellKind) == [.relayed, .relayed, usesRelay ? .relayed : .direct])
+        #expect(state.workspaces[0].tabs.map(\.shellKind) == [.relayed, .relayed, .direct])
     }
 
     @Test func tabWithASessionThatCannotBeReadComesBackWithAFreshShell() {
@@ -420,8 +421,9 @@ struct WorkspacesSessionsTests {
     // MARK: A session that is gone
 
     /// The shell ended while the app was closed, or the Mac restarted: the tab gets a
-    /// new session where its last one was, and Claude Code is brought back in it as
-    /// in a tab that never had a session, once it is known whether it can be resumed.
+    /// fresh shell where its last one was, of its own whatever the setting (0.6), and
+    /// Claude Code is brought back in it as in a tab that never had a session, once it
+    /// is known whether it can be resumed.
     @Test(arguments: [SessionLoss.unreachable, .sessionEnded])
     func tabWhoseSessionIsGoneAtLaunchGetsANewOneAndItsClaudeSessionBack(loss: SessionLoss) {
         var state = makeRestoredState(config: Self.relayed)
@@ -433,12 +435,12 @@ struct WorkspacesSessionsTests {
             on: &state,
             effects: [
                 .tabs(.endSession(tabID(1, 1))),
-                .tabs(.startSession(tabID(1, 1), .relayed)),
+                .tabs(.startSession(tabID(1, 1), .direct)),
                 .tabs(.checkClaudeSession(tabID(1, 1), ClaudeSession(id: "abc"))),
                 .layout(.scheduleSave),
             ]
         ) {
-            $0.workspaces[0].tabs[0].relay = TabRelay()
+            $0.workspaces[0].tabs[0].relay = nil
             $0.workspaces[0].tabs[0].title = nil
         }
 
@@ -451,9 +453,9 @@ struct WorkspacesSessionsTests {
         expect(
             report(.sessionLost(.unreachable), from: tabID(1, 2)),
             on: &state,
-            effects: [.tabs(.endSession(tabID(1, 2))), .tabs(.startSession(tabID(1, 2), .relayed)), .layout(.scheduleSave)]
+            effects: [.tabs(.endSession(tabID(1, 2))), .tabs(.startSession(tabID(1, 2), .direct)), .layout(.scheduleSave)]
         ) {
-            $0.workspaces[0].tabs[1].relay = TabRelay()
+            $0.workspaces[0].tabs[1].relay = nil
         }
     }
 

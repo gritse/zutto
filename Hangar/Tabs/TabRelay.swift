@@ -37,6 +37,12 @@ nonisolated struct TabRelay: Equatable, Sendable {
     /// once it is attached.
     var attachTries = 0
 
+    /// How many times in a row a catalog's tab tries to attach to a holder that does
+    /// not listen yet, a moment apart (`CatalogHandler.Times.reattach`), or has its
+    /// ended session started again: a holder that is started listens within a few
+    /// seconds.
+    static let attachTriesAtMost = 20
+
     /// The session that closing the tab has to end by its process: one that is
     /// there and that the tab cannot tell to end, because the two do not speak. Any
     /// other session is told through the protocol, is another Hangar's by now, or is

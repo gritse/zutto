@@ -5,58 +5,69 @@
 
 import HangarRelay
 
-// When the tabs of a catalog connect to their sessions: only when they are shown, so
-// that a window with many tabs does not connect to every holder at once. A tab is
-// shown when it is the selected tab of its workspace: the one the window shows when
-// the workspace is selected. Attaching is what a tab that comes back from the last
+// When the tabs of a catalog connect to their sessions: only the tab in front, and
+// the tabs whose holders this window had started, so that a window with many tabs
+// does not connect to every holder at once, nor take a tab another Hangar shows. Attaching is what a tab that comes back from the last
 // launch does (`rejoinSession`): the holder runs its shell from its start. A holder that does not listen yet is attached to
 // again a moment later (`tabsReduce`).
 
 nonisolated extension WorkspacesState {
-    /// Attaches every catalog tab that is shown and not attached yet. One whose
-    /// session ended is started again first (`restart`), and attached once the agent
-    /// answers that its holder listens; one whose holder is being started at the
-    /// window's request waits for that answer.
-    mutating func attachShownCatalogTabs() -> [WorkspacesEffect] {
-        var effects: [WorkspacesEffect] = []
-
-        for index in workspaces.indices {
-            let workspace = workspaces[index]
-
-            guard let machine = catalogMachine(of: workspace), let place = host(of: workspace).place else {
-                continue
-            }
-
-            guard var known = catalog.machines[machine], let view = known.view, let selected = workspace.selectedTab else {
-                continue
-            }
-
-            guard let relay = workspace.tabs[id: selected]?.relay, relay.phase == .unattached, let session = relay.session else {
-                continue
-            }
-
-            guard !known.isStarting(session.name) else {
-                continue
-            }
-
-            if view.session(session.name)?.state == .ended {
-                // A holder is started only by an agent that answers.
-                guard known.phase == .ready else {
-                    continue
-                }
-
-                let request = known.ask { .restart(id: $0, session: session.name) }
-
-                catalog.machines[machine] = known
-                effects.append(.catalog(.send(machine, request)))
-            } else {
-                effects.append(.tabs(.rejoinSession(selected, session, on: place)))
-            }
-
-            workspaces[index].tabs[id: selected]?.relay?.phase = .rejoining
+    /// Attaches the tab in front, the selected tab of the selected workspace, when it
+    /// is a catalog's and not attached yet. One whose session ended is started again
+    /// first (`restart`), and attached once the agent answers that its holder listens;
+    /// one whose holder is being started at the window's request waits for that
+    /// answer. A tab that lost its session, which the catalog says ended, is put back
+    /// to `unattached` for that, a limited number of times in a row. Tabs that are
+    /// attached stay attached.
+    mutating func attachTabInFrontOfCatalog() -> [WorkspacesEffect] {
+        guard let index = selectedIndex, let selected = workspaces[index].selectedTab else {
+            return []
         }
 
-        return effects
+        let workspace = workspaces[index]
+
+        guard let machine = catalogMachine(of: workspace), let place = host(of: workspace).place else {
+            return []
+        }
+
+        // Only a tab that waits is looked at: this runs after every action.
+        guard let relay = workspace.tabs[id: selected]?.relay, let session = relay.session, relay.phase == .unattached || relay.phase.loss != nil else {
+            return []
+        }
+
+        guard var known = catalog.machines[machine], let view = known.view, !known.isStarting(session.name) else {
+            return []
+        }
+
+        let hasEnded = view.session(session.name)?.state == .ended
+
+        if relay.phase.loss != nil {
+            guard hasEnded, known.phase == .ready, relay.attachTries < TabRelay.attachTriesAtMost else {
+                return []
+            }
+
+            workspaces[index].tabs[id: selected]?.relay?.attachTries += 1
+        }
+
+        guard hasEnded else {
+            workspaces[index].tabs[id: selected]?.relay?.phase = .rejoining
+
+            return [.tabs(.rejoinSession(selected, session, on: place))]
+        }
+
+        // A holder is started only by an agent that answers.
+        guard known.phase == .ready else {
+            return []
+        }
+
+        let request = known.ask { .restart(id: $0, session: session.name) }
+
+        catalog.machines[machine] = known
+        workspaces[index].tabs[id: selected]?.relay?.phase = .rejoining
+
+        let letGo: [WorkspacesEffect] = relay.phase.loss != nil ? [.tabs(.letGoOfSession(selected))] : []
+
+        return letGo + [.catalog(.send(machine, request))]
     }
 
     /// Attaches the tabs of the sessions whose holders were started at the window's
@@ -92,6 +103,9 @@ nonisolated extension WorkspacesState {
             }
 
             workspaces[workspace].tabs[tab].relay?.phase = .lost(.unreachable)
+
+            // Not started again by itself: the agent said no.
+            workspaces[workspace].tabs[tab].relay?.attachTries = TabRelay.attachTriesAtMost
         }
     }
 
