@@ -131,7 +131,14 @@ Hangar/
 │                   the package `HangarRelay` (see "The session side")
 ├── Config/         terminal settings: the value, action, effect and reducer for reading
 │                   them, the loader protocol, file loader, fake, how
-│                   a line of the config and a `theme` setting are read, where the config,
+│                   a line of the config and a `theme` setting are read, the table of
+│                   every setting Hangar has (`ConfigSetting`, its kinds of value,
+│                   `ConfigSetting+All`, `+Looks`) and how values are read through it
+│                   (`Config+Reading`), how a colour is written (`ConfigColor`), the
+│                   settings reference written from the table, the default config,
+│                   writing the config through a link (`ConfigFile`) and its error,
+│                   what opens it in the person's text editor and the alert when that
+│                   fails, where the config,
 │                   the themes and `remotes.json` are in Hangar's folder, Themes/, the
 │                   themes that come with the app, and Fonts/, the font that comes with it
 ├── Remotes/        the remote machines the person lists in `remotes.json`: the machine and its
@@ -144,7 +151,9 @@ Hangar/
 │                   tells of a file that is wrong: the notice, its button and its popover
 ├── GhosttyImport/  the offer, made once, to copy the person's Ghostty settings: phase, action,
 │                   effect, reducer, the handler that carries the effects out, the importer
-│                   protocol, file importer, fake, the alerts
+│                   protocol, file importer with what it writes, fake, the filter that
+│                   keeps the settings Hangar has, the summary of what was copied and
+│                   left out, the alerts
 ├── Search/         finding text in a tab's terminal: the search of a tab, its action, effect and
 │                   reducer, the handler that searches once the typing pauses, the find bar
 ├── Layout/         what is kept between launches: the saved types, a tab's session and what the
