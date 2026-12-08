@@ -44,9 +44,9 @@ var products: [Product] = [
 ]
 
 var dependencies: [Package.Dependency] = [
-    // The branch the app takes SwiftTerm from: Xcode's `Package.resolved` and this
-    // package's name the same revision of it (`build.sh` checks).
-    .package(url: "https://github.com/gritse/SwiftTerm", branch: "hangar"),
+    // The tag the app takes SwiftTerm at, on the fork's `hangar` branch: Xcode's
+    // `Package.resolved` and this package's name the same revision of it (`build.sh` checks).
+    .package(url: "https://github.com/gritse/SwiftTerm", exact: "1.99.6-hangar.1"),
 ]
 
 var targets: [Target] = [

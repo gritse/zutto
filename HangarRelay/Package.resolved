@@ -1,5 +1,5 @@
 {
-  "originHash" : "14ea9e0cc18a50105f6ed2d84b050d8e645e95bd924b2daba71c667c967bd8a2",
+  "originHash" : "5665875c665e69c5389aa5ac6050405e3b853f2f5ef17459da3dda2ff72917c3",
   "pins" : [
     {
       "identity" : "h",
@@ -51,7 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gritse/SwiftTerm",
       "state" : {
-        "revision" : "6d86d9f71f350b9f98c8b32093773dfedfa2ed4c"
+        "revision" : "d07fd62731fb1d5796f883650e15d5889eaaafac",
+        "version" : "1.99.6-hangar.1"
       }
     }
   ],

@@ -15,7 +15,7 @@
       "kind": "remote",
       "repository": "https://github.com/gritse/SwiftTerm",
       "version": {
-        "branch": "hangar",
+        "version": "1.99.6-hangar.1",
       },
     },
   ],
@@ -34,8 +34,7 @@
           ],
         },
       ],
-    },
-    {
+    }, {
       "kind": "folder",
       "path": "HangarAgent",
       "target-membership": [
@@ -62,15 +61,7 @@
         { "path": "<PRODUCTS>/Hangar.app", "id": "69733DCA30B6200B000E9CE1", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/HangarTests.xctest", "id": "69733E1430B63636000E9CE1", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/hangar-session", "id": "69733E2030B64000000E9CE1", "type": "compiled.mach-o.executable", "index": false },
-        {
-          "path": "<PRODUCTS>/Hangar Agent.app",
-          "id": "69733E4030B66000000E9CE1",
-          "type": "wrapper.application",
-          "index": false,
-          "target-membership": [
-            { "build-phase": "Hangar/copy/Embed Hangar Agent", "code-sign-on-copy": true },
-          ],
-        },
+        { "path": "<PRODUCTS>/Hangar Agent.app", "id": "69733E4030B66000000E9CE1", "type": "wrapper.application", "index": false, "target-membership": [ { "build-phase": "Hangar/copy/Embed Hangar Agent", "code-sign-on-copy": true } ] },
       ],
     },
   ],

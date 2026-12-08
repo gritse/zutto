@@ -111,7 +111,7 @@ differing=$(LC_ALL=C join <(pins "$resolved") <(pins "$package/Package.resolved"
 [ -z "$differing" ] ||
     fail "Xcode's Package.resolved and the package's name other revisions of: $differing"
 
-# Package.swift takes SwiftTerm from a branch, as the app does: which revision that is,
+# Package.swift takes SwiftTerm at a tag, as the app does: which revision that is,
 # is in each Package.resolved, and has to be in both.
 ours=$(pins "$package/Package.resolved" | sed -n 's/^swiftterm //p')
 xcodes=$(pins "$resolved" | sed -n 's/^swiftterm //p')
