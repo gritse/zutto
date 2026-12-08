@@ -55,13 +55,24 @@ public nonisolated struct WireHello: Codable, Equatable, Sendable {
         emulator = try container.decodeIfPresent(String.self, forKey: .emulator) ?? ""
     }
 
-    /// What this build says of itself.
+    /// What this build says of itself as a window.
     public static let current = WireHello(
         version: 1,
         minVersion: 1,
         features: [WireFeature.paint, WireFeature.hostShell],
         emulator: EmulatorIdentity.current
     )
+
+    /// What this build says of itself as a session: a window's features, and that it
+    /// takes watchers.
+    public static let session = current.adding(WireFeature.watch)
+
+    /// What this build says of itself as a watcher of a session (`WireFeature.watch`).
+    public static let watcher = current.adding(WireFeature.watch)
+
+    private func adding(_ feature: String) -> WireHello {
+        WireHello(version: version, minVersion: minVersion, features: features + [feature], emulator: emulator)
+    }
 
     /// What this side and a peer have in common: the newest version both speak, the
     /// features both name, and whether they read the output with the same emulator.

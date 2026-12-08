@@ -54,7 +54,8 @@ public nonisolated struct SessionProgram: Equatable, Sendable {
     ///   - ready: The descriptor the session says on that it listens.
     ///   - shell: The shell a holder of the catalog's starts by itself, if any.
     func serveCommandLine(socket: String, ready: Int32, shell: HolderShell? = nil) -> [String] {
-        [executable] + sessionWords + [socket, SessionCommand.readyOption, String(ready)] + (shell?.words ?? [])
+        [executable] + sessionWords + [socket, SessionCommand.readyOption, String(ready), SessionCommand.watchableWord]
+            + (shell?.words ?? [])
     }
 
     /// What stands between the program and the socket on a session's command line:

@@ -311,7 +311,7 @@ struct SessionToolTests {
 
             await waitUntil(timeout: .seconds(20)) { stranger.hasEnded }
 
-            #expect(try stranger.events() == [.hello(.current), .closed(.versionMismatch(session: .current, window: newer))])
+            #expect(try stranger.events() == [.hello(.session), .closed(.versionMismatch(session: .session, window: newer))])
 
             strangersTransport.close()
 
@@ -470,7 +470,7 @@ struct SessionToolTests {
 
             #expect(ended)
             #expect(reader.isBetweenFrames)
-            #expect(events.first == .hello(.current))
+            #expect(events.first == .hello(.session))
             #expect(events.contains(.output(.appPrinted(shown))))
             #expect(events.last == .closed(WireClose(.helloRepeated)))
             #expect(await isGone(started.pid))

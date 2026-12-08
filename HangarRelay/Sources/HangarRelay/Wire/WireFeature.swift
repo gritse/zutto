@@ -19,4 +19,14 @@ public nonisolated enum WireFeature {
     /// does not name this needs all four, and reads a `start` without them as one it
     /// cannot read: so a window that leaves one out looks for the name first.
     public static let hostShell = "host-shell-1"
+
+    /// The session takes a connection that says it in its `hello` as a watcher, not
+    /// as a window: it replaces no window, and is told only what the program in the
+    /// session reported of itself (`program_status`), the title, and the shell's end
+    /// (`exited`, `failed_to_start`), first as they are and then each change. What a
+    /// watcher sends but `close` is ignored. Hangar Agent watches the holders of its
+    /// catalog so. A session that names it replaces its window only when another
+    /// window says `hello`; one before it did so when another connected, and is
+    /// never dialled to be watched (`HolderProcess.isWatchable`).
+    public static let watch = "watch-1"
 }

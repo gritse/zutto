@@ -22,4 +22,9 @@ public nonisolated struct WireAgreement: Equatable, Sendable {
     var comparesPaints: Bool {
         sameEmulator && features.contains(WireFeature.paint)
     }
+
+    /// Whether the window is a watcher (`WireFeature.watch`).
+    public var watches: Bool {
+        features.contains(WireFeature.watch)
+    }
 }

@@ -41,9 +41,54 @@ public nonisolated extension Catalog {
         change(session: id, CatalogEvent.sessionChangedWord) { $0.directory = Self.kept(directory) }
     }
 
-    /// The Claude Code session that runs in a session, or `nil` for none.
+    /// The directory a session's shell is in now, kept without a revision and
+    /// without an event: a Hangar has it from the `facts` events, and the file only
+    /// for where a new shell of the session starts. Whether it changed.
+    mutating func keep(directory: String, session id: String) -> Bool {
+        guard let index = sessions.firstIndex(where: { $0.id == id }), let kept = Self.kept(directory), sessions[index].directory != kept else {
+            return false
+        }
+
+        sessions[index].directory = kept
+
+        return true
+    }
+
+    /// Closes a session whose shell ended by itself with no window to see it, as a
+    /// window closes its tab then.
+    mutating func close(session id: String) -> CatalogEvent? {
+        var events: [CatalogEvent] = []
+
+        closeSession(id, events: &events)
+
+        return events.first
+    }
+
+    /// The Claude Code session that runs in a session, or `nil` for none. A name
+    /// longer than a name may be is cut short, at a character.
     mutating func set(claude: CatalogClaude?, session id: String) -> CatalogEvent? {
-        change(session: id, CatalogEvent.sessionChangedWord) { $0.claude = claude }
+        var claude = claude
+
+        if let name = claude?.name, name.utf8.count > CatalogLimits.textBytes {
+            claude?.name = Self.cut(name, toBytes: CatalogLimits.textBytes)
+        }
+
+        return change(session: id, CatalogEvent.sessionChangedWord) { [claude] in $0.claude = claude }
+    }
+
+    /// The text cut to at most so many bytes, at the end of a character.
+    static func cut(_ text: String, toBytes limit: Int) -> String {
+        var cut = ""
+
+        for character in text {
+            guard cut.utf8.count + String(character).utf8.count <= limit else {
+                break
+            }
+
+            cut.append(character)
+        }
+
+        return cut
     }
 
     private mutating func change(session id: String, _ word: String, _ changing: (inout CatalogSession) -> Void) -> CatalogEvent? {

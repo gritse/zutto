@@ -25,11 +25,17 @@ public nonisolated struct HolderProcess: Hashable, Sendable {
     /// Its program's path, as the system has it.
     public let executable: String
 
-    public init(pid: pid_t, socket: String, started: UInt64, executable: String) {
+    /// Whether it takes watchers (`WireFeature.watch`), as its command line says
+    /// (`SessionCommand.watchableWord`): one that does not takes a connection as a
+    /// window, and is not dialled.
+    public let isWatchable: Bool
+
+    public init(pid: pid_t, socket: String, started: UInt64, executable: String, isWatchable: Bool = false) {
         self.pid = pid
         self.socket = socket
         self.started = started
         self.executable = executable
+        self.isWatchable = isWatchable
     }
 
     public static func == (one: HolderProcess, other: HolderProcess) -> Bool {
@@ -106,7 +112,15 @@ public nonisolated extension ProgramProcesses {
             }
 
             if let socket = servedSocket(in: arguments), SessionSocket.folder(of: socket) == folder {
-                holders.append(HolderProcess(pid: pid, socket: socket, started: birth.moment, executable: program))
+                holders.append(
+                    HolderProcess(
+                        pid: pid,
+                        socket: socket,
+                        started: birth.moment,
+                        executable: program,
+                        isWatchable: arguments.contains(SessionCommand.watchableWord)
+                    )
+                )
             }
         }
 

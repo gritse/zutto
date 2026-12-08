@@ -18,9 +18,12 @@ import HangarRelay
 ///
 /// A session has a holder, which the keeper has started once the session is in the
 /// catalog, written and told, and ended once it is gone from it
-/// (`CatalogKeeper+Holding.swift`, `SessionHolding`). What programs reported and what
-/// runs in a session are kept beside the catalog, in memory, and are empty until the
-/// agent looks at the holders (0.6, step 10).
+/// (`CatalogKeeper+Holding.swift`, `SessionHolding`). What programs reported, the
+/// titles and what runs in a session are kept beside the catalog, in memory: the
+/// holders tell the first two to the agent as their watcher
+/// (`CatalogKeeper+Statuses.swift`), and the agent looks for the third while anyone
+/// subscribes (`SessionFactsWatcher`). Where a session's shell is in is kept in the
+/// catalog without a revision, and written a while after it changed.
 @MainActor
 final class CatalogKeeper {
     /// How many of the last events are kept for a subscriber that comes back.
@@ -45,6 +48,42 @@ final class CatalogKeeper {
 
     /// What runs in sessions now, by the session's id.
     var facts: [String: CatalogFacts] = [:]
+
+    /// The titles of the sessions' terminals, by the session's id.
+    var titles: [String: String] = [:]
+
+    /// The sessions whose status or title changed since the last `status` event.
+    var statusChanged: Set<String> = []
+
+    /// Tells the `status` event, a moment after the first change that is not told.
+    var statusTelling: Task<Void, Never>?
+
+    /// How long changes of status are gathered into one `status` event.
+    var statusPause = Duration.milliseconds(100)
+
+    /// Is told whether anyone subscribes, when that changes.
+    var whenSubscribedChanged: (@MainActor (Bool) -> Void)?
+
+    /// Is told that the program in a session reported something new.
+    var whenStatusHeard: (@MainActor (String) -> Void)?
+
+    /// Is told that a session is gone from the catalog.
+    var whenSessionClosed: (@MainActor (String) -> Void)?
+
+    /// The looks at what runs in the sessions, while anyone subscribes.
+    let factsWatcher = SessionFactsWatcher()
+
+    /// The questions to Claude Code about the sessions it runs in.
+    let claudeLookup = ClaudeLookup()
+
+    /// What tells what runs in a holder's terminal; a test hands in its own.
+    var lookAtHolder: @MainActor (HolderProcess) -> CatalogFacts? = { ProcessFacts.of(holder: $0.pid) }
+
+    /// How long after a session's directory changed the file is written.
+    var directoryPause = Duration.seconds(5)
+
+    /// Writes the directories that changed, a while after the first.
+    private var directoryWriting: Task<Void, Never>?
 
     let replayLength: Int
 
@@ -106,6 +145,26 @@ final class CatalogKeeper {
         self.replayLength = replayLength
         self.log = log
         startedWithoutFile = isNew
+
+        holding.whenHeard = { [weak self] socket, heard in
+            self?.heard(heard, on: socket)
+        }
+
+        factsWatcher.look = { [weak self] in
+            self?.lookAtSessions()
+        }
+
+        whenSubscribedChanged = { [weak self] isOn in
+            self?.lookAtSessions(isOn)
+        }
+
+        whenStatusHeard = { [weak self] id in
+            self?.lookForClaude(in: id)
+        }
+
+        whenSessionClosed = { [weak self] id in
+            self?.claudeLookup.forget(id)
+        }
     }
 
     /// Makes a changed catalog the catalog: writes it once, keeps its events for a
@@ -130,6 +189,8 @@ final class CatalogKeeper {
         }
 
         catalog = changed
+        directoryWriting?.cancel()
+        directoryWriting = nil
         recent += events
 
         if recent.count > replayLength {
@@ -143,15 +204,55 @@ final class CatalogKeeper {
         for event in events where event.event == CatalogEvent.sessionClosedWord {
             if let session = event.session {
                 holding.end(socket: session.socket)
+                forget(session.id)
             }
         }
 
         return true
     }
 
-    /// Changes nothing from here on.
+    /// Changes nothing from here on, once a directory that changed is written.
     func close() {
+        if directoryWriting != nil {
+            writeDirectories()
+        }
+
+        statusTelling?.cancel()
+        factsWatcher.watch(false)
         isClosed = true
+    }
+
+    /// Keeps the directory a session's shell is in now, without a revision: the file
+    /// is written a while later, with every other directory that changed meanwhile.
+    func keep(directory: String, session id: String) {
+        guard !isClosed, catalog.keep(directory: directory, session: id) else {
+            return
+        }
+
+        guard directoryWriting == nil else {
+            return
+        }
+
+        directoryWriting = Task { [weak self, directoryPause] in
+            try? await Task.sleep(for: directoryPause)
+
+            guard !Task.isCancelled else {
+                return
+            }
+
+            self?.writeDirectories()
+        }
+    }
+
+    private func writeDirectories() {
+        directoryWriting?.cancel()
+        directoryWriting = nil
+
+        do {
+            try file.write(catalog)
+        } catch {
+            log.error("The directories the sessions are in were not written: the catalog's file could not be written (\(error))")
+        }
     }
 
     /// Tells every subscriber what changes nothing in the catalog (`status`,

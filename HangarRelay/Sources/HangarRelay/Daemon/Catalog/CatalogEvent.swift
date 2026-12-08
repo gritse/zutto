@@ -14,14 +14,15 @@
 /// {"catalog_id":"6B1F…","event":"snapshot","revision":12,"sessions":[…],"statuses":{"8F3A…":[{"app":"claude","id":"","state":"working"}]},"workspaces":[…]}
 /// {"event":"workspace_added","index":0,"revision":13,"workspace":{"id":"0C1D…","number":3}}
 /// {"event":"session_closed","revision":14,"session":{"id":"8F3A…",…}}
-/// {"event":"status","statuses":{"8F3A…":[{"app":"claude","id":"","state":"done"}]}}
+/// {"event":"status","statuses":{"8F3A…":[{"app":"claude","id":"","state":"done"}]},"titles":{"8F3A…":"vim"}}
 /// ```
 ///
 /// What programs report and what runs in a session are told without a revision,
 /// and mean this: in a `snapshot`, a session that `statuses` does not name reported
-/// nothing; in a `status` event, a session it does not name is as it was, and one
-/// with an empty list reported nothing any more; in a `facts` event, what a session
-/// has replaces what it had, whole. After a `subscribe` that replays changes and
+/// nothing, and one `titles` does not name has no title; in a `status` event, a
+/// session they do not name is as it was, one with an empty list reported nothing
+/// any more, and one with an empty title has none any more; in a `facts` event,
+/// what a session has replaces what it had, whole. After a `subscribe` that replays changes and
 /// sends no snapshot, the agent sends a `status` and a `facts` event that name
 /// every session.
 ///
@@ -54,6 +55,10 @@ public nonisolated struct CatalogEvent: Codable, Equatable, Sendable {
     /// the session's id.
     public var statuses: [String: [CatalogProgramStatus]]?
 
+    /// In a `snapshot` and a `status` event: the title the shell or its program
+    /// gave each session's terminal, by the session's id; empty for none.
+    public var titles: [String: String]?
+
     /// In a `facts` event: what runs in sessions now, by the session's id, each
     /// whole.
     public var facts: [String: CatalogFacts]?
@@ -73,6 +78,7 @@ public nonisolated struct CatalogEvent: Codable, Equatable, Sendable {
         case workspaces
         case sessions
         case statuses
+        case titles
         case facts
     }
 }

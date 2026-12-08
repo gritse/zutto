@@ -186,7 +186,7 @@ struct SessionProcessTests {
 
         let second = try await greet(served)
 
-        #expect(try second.events() == [.hello(.current), .output(.processesChanged(Self.atPrompt))])
+        #expect(try second.events() == [.hello(.session), .output(.processesChanged(Self.atPrompt))])
         #expect(!served.isOver.isRaised)
         #expect(FileManager.default.fileExists(atPath: served.path))
 
@@ -225,7 +225,7 @@ struct SessionProcessTests {
         await waitUntil { first.hasEnded }
 
         #expect(try first.events().last == .closed(.replacedByAnotherWindow))
-        #expect(try second.events() == [.hello(.current), .output(.processesChanged(Self.atPrompt))])
+        #expect(try second.events() == [.hello(.session), .output(.processesChanged(Self.atPrompt))])
         #expect(!served.isOver.isRaised)
 
         #expect(await terminate(served) == 128 + SIGTERM)
@@ -264,7 +264,7 @@ struct SessionProcessTests {
 
         await waitUntil { window.hasEnded }
 
-        #expect(try window.events() == [.hello(.current), .closed(WireClose(.helloExpected))])
+        #expect(try window.events() == [.hello(.session), .closed(WireClose(.helloExpected))])
 
         window.close()
     }
@@ -469,7 +469,7 @@ struct SessionProcessTests {
 
         let second = try await greet(served)
 
-        #expect(try second.events() == [.hello(.current), .output(.processesChanged(Self.atPrompt))])
+        #expect(try second.events() == [.hello(.session), .output(.processesChanged(Self.atPrompt))])
 
         #expect(await terminate(served) == 128 + SIGTERM)
 
@@ -523,7 +523,7 @@ struct SessionProcessTests {
 
         let second = try await greet(served)
 
-        #expect(try second.events().first == .hello(.current))
+        #expect(try second.events().first == .hello(.session))
 
         #expect(await terminate(served) == 128 + SIGTERM)
 

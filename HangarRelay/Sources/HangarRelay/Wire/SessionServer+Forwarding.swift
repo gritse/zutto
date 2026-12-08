@@ -28,7 +28,9 @@ extension SessionServer {
     /// Hands on one output, all of its frames at once, and settles what of it the
     /// window will not give back.
     func forward(_ output: RelayOutput) {
+        tellWatchers(of: output)
         noteTheShellsEnd(with: output)
+        noteForTyping(output)
 
         if case .windowConnected = output {
             awaitedWindows = max(awaitedWindows - 1, 0)

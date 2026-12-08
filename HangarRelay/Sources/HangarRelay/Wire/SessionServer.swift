@@ -20,8 +20,9 @@
 /// It holds the session for as long as that lives, and serves one window after
 /// another: a session outlives its window. `run` hands on what the session has for a
 /// window, to whichever is connected, and `serve` takes one connection to its end.
-/// One window is served at a time. A second one that connects replaces the first,
-/// which is told so.
+/// One window is served at a time. A second one replaces the first, which is told
+/// so, when it says `hello`: a connection that says it watches is no window, and
+/// replaces nobody (`WireFeature.watch`, `SessionServer+Watching.swift`).
 ///
 /// What decides how long a session lives is told to whoever made the server, as it
 /// happens (`SessionServerEvent`): the server ends nothing but connections.
@@ -94,6 +95,26 @@ actor SessionServer {
     /// told at its end.
     var lastEnded: (any WireTransport)?
 
+    /// The connections that have not said `hello` yet, by their number: each becomes
+    /// the window, or a watcher, when it does.
+    var unGreeted: [Int: any WireTransport] = [:]
+
+    /// The watchers, by their connection's number.
+    var watchers: [Int: any WireTransport] = [:]
+
+    /// The last watchers and unanswered connections that were ended, which may
+    /// still be writing what they were told.
+    var endedWatchers: [any WireTransport] = []
+
+    /// The title and the program's status as the session told them last, which a
+    /// watcher is told when it connects.
+    var title: String?
+    var programStatus: [RelayProgramStatus] = []
+
+    /// What the shell is to be typed once it has shown its first prompt, until it is
+    /// (`SessionServer+Typing.swift`).
+    var typing: ShellTyping?
+
     /// - Parameters:
     ///   - host: The machine the session runs on, as whoever made the session's
     ///     process read it from the system. A test says what the machine is.
@@ -102,7 +123,7 @@ actor SessionServer {
     ///   - onEvent: Takes what decides how long the session lives.
     init(
         session: RelaySession,
-        hello: WireHello = .current,
+        hello: WireHello = .session,
         host: HostMachine,
         log: SessionLog = .none,
         onEvent: @escaping @Sendable (SessionServerEvent) -> Void = { _ in }
@@ -131,19 +152,34 @@ actor SessionServer {
     /// Call it for each connection in a task of its own: the next call replaces the
     /// connection this one serves.
     func serve(_ transport: any WireTransport) async {
-        if connection != nil {
-            log.notice("Another window connected: the one before is told so")
-            endConnection(telling: .replacedByAnotherWindow)
-        }
-
         connectionCount += 1
 
         let number = connectionCount
 
-        connection = Connection(number: number, transport: transport)
-        send(.hello(hello))
+        unGreeted[number] = transport
+        transport.send(WireFrame.encoded(SessionEvent.hello(hello).frames))
 
         let close = await readRequests(of: number, from: transport)
+
+        // One that never said `hello`, or that was refused at it, was nobody yet.
+        // With no window there, it counts as a window that came and went, as any
+        // connection did before windows were told from watchers at their `hello`:
+        // a session that has no shell yet ends then.
+        if let unGreeted = unGreeted.removeValue(forKey: number) {
+            end(unGreeted, telling: close)
+
+            if connection == nil {
+                onEvent(.windowGone)
+            }
+
+            return
+        }
+
+        if watchers[number] != nil {
+            endWatcher(number, telling: close)
+
+            return
+        }
 
         // A connection that another window replaced, or that was ended from outside,
         // is over already, and what is there now is not this one.
@@ -161,10 +197,14 @@ actor SessionServer {
     }
 
     /// Returns once what was sent last to the connection that ended last has left,
-    /// the reason it was ended for among it. A process that is about to exit waits
-    /// for it.
+    /// the reason it was ended for among it, and what was sent to each watcher. A
+    /// process that is about to exit waits for it.
     func drained() async {
         await lastEnded?.drained()
+
+        for watcher in endedWatchers {
+            await watcher.drained()
+        }
     }
 
     /// Runs `body` in this actor, where the session's shell is started: no shell is

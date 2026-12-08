@@ -155,6 +155,11 @@ final class CatalogReconciler {
             let event: CatalogEvent?
 
             switch verdict {
+            // A shell that ended by itself, with no window to show it, closes its
+            // session, as a window closes its tab.
+            case .endSession where holders.shellEndedByItself(at: place.socket):
+                event = place.session.flatMap { changed.close(session: $0.id) }
+
             case .endSession:
                 event = place.session.flatMap { changed.end(session: $0.id) }
 

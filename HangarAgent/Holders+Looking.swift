@@ -111,5 +111,6 @@ extension Holders {
 
         log.notice("The holder of \(holder.socket), process \(holder.pid), is adopted")
         records[holder.socket, default: HolderRecord()].phase = .running(watch(holder))
+        watchStatus(of: holder)
     }
 }

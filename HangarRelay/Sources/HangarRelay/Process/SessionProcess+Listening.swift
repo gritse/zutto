@@ -70,7 +70,7 @@ extension SessionProcess {
         // Chosen before anything is said: the directory is looked for a moment at most.
         let start = await shell?.start(on: .thisOne, version: Self.version)
 
-        return await serve(listener: listener, session: RelaySession(), signals: signals, log: log, shell: start) {
+        return await serve(listener: listener, session: RelaySession(), signals: signals, log: log, shell: start, typing: shell?.input) {
             say(.ready, on: readyDescriptor)
             log.notice("The session listens on \(path)")
         }

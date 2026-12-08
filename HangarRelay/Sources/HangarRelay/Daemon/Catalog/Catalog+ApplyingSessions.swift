@@ -123,7 +123,7 @@ nonisolated extension Catalog {
         return nil
     }
 
-    private mutating func closeSession(_ id: String, events: inout [CatalogEvent]) {
+    mutating func closeSession(_ id: String, events: inout [CatalogEvent]) {
         guard let session = session(id) else {
             return
         }

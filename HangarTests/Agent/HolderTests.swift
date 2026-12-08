@@ -56,27 +56,32 @@ struct HolderTests {
     }
 
     /// A session of the catalog has its shell from its start, without a window: the
-    /// holder runs it in the session's directory, and its end ends the session.
-    @Test func holderStartsItsShellAndItsEndEndsTheSession() async throws {
+    /// holder runs it in the session's directory, and its end by itself, with no
+    /// window to see it, closes the session, as a window closes its tab.
+    @Test func holderStartsItsShellAndItsEndClosesTheSession() async throws {
         let folder = try TemporaryFolder.short()
         let catalog = try TemporaryFolder()
 
+        // A shell that prints where it is and ends a moment later, once its holder
+        // is watched: the holder, with no window, ends with it.
+        let shell = catalog.url.path + "/shell"
+
+        try "#!/bin/sh\nsleep 1\npwd\n".write(toFile: shell, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: shell)
+
         try await SessionSandbox.run { sandbox in
-            let daemon = try await sandbox.startDaemon(catalog: catalog.url.path, socket: folder.url.path + "/d", holderShell: "/bin/pwd")
+            let daemon = try await sandbox.startDaemon(catalog: catalog.url.path, socket: folder.url.path + "/d", holderShell: shell)
             let peer = try await Self.subscriber(of: daemon)
             let id = UUID().uuidString
 
             sandbox.sockets.append(folder.url.path + "/" + id)
             _ = await peer.ask(.create(id: 2, CatalogWorkspace(id: Self.workspace, number: 1)))
-
-            // `pwd` prints and ends at once: the holder, with no window, ends with it,
-            // as soon as it listens, or a moment after.
             _ = await peer.ask(.create(id: 3, session: id, in: Self.workspace))
 
-            await waitUntil(timeout: .seconds(30)) { Self.told(peer, CatalogEvent.sessionEndedWord, id) }
+            await waitUntil(timeout: .seconds(30)) { Self.told(peer, CatalogEvent.sessionClosedWord, id) }
 
             #expect(Self.told(peer, CatalogEvent.sessionAddedWord, id))
-            #expect(Self.told(peer, CatalogEvent.sessionEndedWord, id))
+            #expect(Self.told(peer, CatalogEvent.sessionClosedWord, id))
         }
     }
 

@@ -44,6 +44,41 @@ struct CatalogKeepingTests {
         #expect(T.keeping { $0.set(claude: claude, session: T.new) }.event == nil)
     }
 
+    /// A Claude Code session's name longer than a name may be is cut, at a
+    /// character.
+    @Test func claudeCodeSessionsLongNameIsCut() {
+        let name = String(repeating: "é", count: 200)
+        let (_, event) = T.keeping { $0.set(claude: CatalogClaude(id: CatalogSamples.claudeID, name: name), session: T.b1) }
+        let kept = event?.session?.claude?.name ?? ""
+
+        #expect(kept.utf8.count == CatalogLimits.textBytes)
+        #expect(kept == String(repeating: "é", count: 128))
+    }
+
+    /// The directory a shell is in now is kept without a revision and without an
+    /// event; the same one again changes nothing.
+    @Test func directoryIsKeptWithoutARevision() {
+        var catalog = T.start
+        let kept = catalog.keep(directory: "/tmp", session: T.b1)
+        let keptAgain = catalog.keep(directory: "/tmp", session: T.b1)
+        let keptOfNone = catalog.keep(directory: "/tmp", session: T.new)
+
+        #expect(kept)
+        #expect(catalog.session(T.b1)?.directory == "/tmp")
+        #expect(catalog.revision == T.start.revision)
+        #expect(!keptAgain)
+        #expect(!keptOfNone)
+    }
+
+    /// A session whose shell ended by itself is closed, as a window closes its tab.
+    @Test func sessionIsClosed() {
+        let (closed, event) = T.keeping { $0.close(session: T.a1) }
+
+        #expect(event?.event == CatalogEvent.sessionClosedWord)
+        #expect(closed.session(T.a1) == nil)
+        #expect(T.keeping { $0.close(session: T.new) }.event == nil)
+    }
+
     /// The sessions an older agent's per-build `start` made, which no workspace
     /// has, are taken away at once, as one revision; a catalog without them is
     /// left as it is.

@@ -30,6 +30,7 @@ extension SessionProcess {
         case .done(let end):
             serving.log.notice(words(for: end))
 
+            await serving.server.endWatchers(telling: nil)
             await drain(serving)
 
             return EXIT_SUCCESS
@@ -41,6 +42,7 @@ extension SessionProcess {
             serving.log.notice("Signal \(SIGTERM) arrived: the session ends, and its shell with it")
 
             await serving.server.endConnection(.sessionTerminated)
+            await serving.server.endWatchers(telling: .sessionTerminated)
             serving.session.terminate()
 
             await drain(serving)

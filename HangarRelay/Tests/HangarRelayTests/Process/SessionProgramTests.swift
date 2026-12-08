@@ -148,7 +148,7 @@ struct SessionProgramTests {
             await waitUntil(timeout: .seconds(20)) { window.peer.frameCount >= 2 }
 
             // Its hello, and what its shell is to the system: nothing yet.
-            #expect(try window.peer.events() == [.hello(.current), .output(.processesChanged(nil))])
+            #expect(try window.peer.events() == [.hello(.session), .output(.processesChanged(nil))])
 
             window.peer.send(.close)
             window.peer.close()
@@ -178,7 +178,7 @@ struct SessionProgramTests {
 
             await waitUntil(timeout: .seconds(20)) { bridge.window.peer.frameCount >= 2 }
 
-            #expect(try bridge.window.peer.events() == [.hello(.current), .output(.processesChanged(nil))])
+            #expect(try bridge.window.peer.events() == [.hello(.session), .output(.processesChanged(nil))])
 
             bridge.window.peer.send(.close)
             bridge.window.peer.close()

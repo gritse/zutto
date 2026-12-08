@@ -30,4 +30,15 @@ protocol SessionHolding: AnyObject {
     /// What is called when a holder ended or did not start: what runs may then
     /// differ from the catalog.
     var whenChanged: (@MainActor () -> Void)? { get set }
+
+    /// What is called with what the holder of a socket told its watcher
+    /// (`HolderStatusWatch`).
+    var whenHeard: (@MainActor (String, HolderStatusWatch.Heard) -> Void)? { get set }
+
+    /// The holder that runs on a socket, or `nil` for none.
+    func holder(at socket: String) -> HolderProcess?
+
+    /// Whether the shell of the last holder on a socket ended by itself, with an exit
+    /// status, as its watcher heard: a session that ended so is closed.
+    func shellEndedByItself(at socket: String) -> Bool
 }

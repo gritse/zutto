@@ -72,6 +72,12 @@ nonisolated enum SessionCommand: Equatable, Sendable {
     /// The option `start` hands the session the descriptor with.
     static let readyOption = "--ready-fd"
 
+    /// The word after `--ready-fd N` that says the session takes watchers
+    /// (`WireFeature.watch`): a daemon that finds a holder it did not start dials it
+    /// to watch only when its command line has the word, because a session before
+    /// it took any connection as a window that replaces the one before.
+    public static let watchableWord = "--watchable"
+
     /// Reads a command line.
     ///
     /// - Parameters:
@@ -112,7 +118,11 @@ nonisolated enum SessionCommand: Equatable, Sendable {
             }
 
             // A holder of the catalog's starts its shell by itself.
-            let rest = Array(options.dropFirst(2))
+            var rest = Array(options.dropFirst(2))
+
+            if rest.first == Self.watchableWord {
+                rest.removeFirst()
+            }
 
             guard rest.isEmpty || HolderShell(words: rest) != nil else {
                 return nil

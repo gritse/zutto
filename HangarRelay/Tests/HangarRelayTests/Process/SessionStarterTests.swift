@@ -25,12 +25,12 @@ struct SessionStarterTests {
         let tool = SessionProgram.tool(at: "/usr/local/bin/hangar-session")
 
         #expect(tool == SessionProgram(executable: "/usr/local/bin/hangar-session", words: [], name: "hangar-session"))
-        #expect(tool.serveCommandLine(socket: "/t/s", ready: 5) == ["/usr/local/bin/hangar-session", "serve", "/t/s", "--ready-fd", "5"])
+        #expect(tool.serveCommandLine(socket: "/t/s", ready: 5) == ["/usr/local/bin/hangar-session", "serve", "/t/s", "--ready-fd", "5", "--watchable"])
     }
 
     @Test func programThatIsAskedWithAWordHasItBeforeTheCommand() {
         #expect(Self.app.serveCommandLine(socket: "/t/s", ready: 7) == [
-            "/Applications/Hangar.app/Contents/MacOS/Hangar", "session", "serve", "/t/s", "--ready-fd", "7",
+            "/Applications/Hangar.app/Contents/MacOS/Hangar", "session", "serve", "/t/s", "--ready-fd", "7", "--watchable",
         ])
     }
 

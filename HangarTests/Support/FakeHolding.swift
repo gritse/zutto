@@ -21,6 +21,17 @@ final class FakeHolding: SessionHolding {
 
     var whenChanged: (@MainActor () -> Void)?
 
+    var whenHeard: (@MainActor (String, HolderStatusWatch.Heard) -> Void)?
+
+    /// The holders that run, by socket.
+    var running: [String: HolderProcess] = [:]
+
+    /// The sockets whose shell ended by itself.
+    var endedByThemselves: Set<String> = []
+
+    /// The shells the starts were handed, in order.
+    private(set) var shells: [HolderShell] = []
+
     /// The sockets a holder was asked for, and the ones whose holder was ended, in
     /// order.
     private(set) var started: [String] = []
@@ -35,6 +46,7 @@ final class FakeHolding: SessionHolding {
 
     func start(socket: String, shell: HolderShell) async -> SessionStarter.Outcome {
         started.append(socket)
+        shells.append(shell)
 
         if holdsStarts {
             await withCheckedContinuation { waiting.append($0) }
@@ -60,5 +72,13 @@ final class FakeHolding: SessionHolding {
         }
 
         waiting = []
+    }
+
+    func holder(at socket: String) -> HolderProcess? {
+        running[socket]
+    }
+
+    func shellEndedByItself(at socket: String) -> Bool {
+        endedByThemselves.contains(socket)
     }
 }

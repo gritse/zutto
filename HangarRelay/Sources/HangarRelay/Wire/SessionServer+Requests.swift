@@ -33,13 +33,13 @@ extension SessionServer {
 
         for await chunk in transport.received {
             // What arrives for a connection that is over has nobody to carry it out.
-            guard connection?.number == number else {
+            guard isServing(number) else {
                 return nil
             }
 
             do throws(WireError) {
                 for frame in try reader.read(chunk) {
-                    switch try take(frame) {
+                    switch try take(frame, of: number) {
                     case .goOn:
                         continue
 
@@ -58,7 +58,7 @@ extension SessionServer {
         }
 
         // The session ended this connection itself, and has said so in the log.
-        guard connection?.number == number else {
+        guard isServing(number) else {
             return nil
         }
 
@@ -75,16 +75,27 @@ extension SessionServer {
         return nil
     }
 
+    /// Whether a connection is still served: as the window, as a watcher, or as one
+    /// that has not said `hello` yet.
+    private func isServing(_ number: Int) -> Bool {
+        connection?.number == number || watchers[number] != nil || unGreeted[number] != nil
+    }
+
     /// Carries out what one frame asks for.
-    private func take(_ frame: WireFrame) throws(WireError) -> Step {
+    private func take(_ frame: WireFrame, of number: Int) throws(WireError) -> Step {
         let request = try WindowRequest.decode(frame)
 
-        guard connection?.agreement != nil else {
+        // A watcher only listens.
+        if watchers[number] != nil {
+            return request == .close ? .letGo : .goOn
+        }
+
+        guard connection?.number == number else {
             guard case .hello(let window) = request else {
                 throw .helloExpected
             }
 
-            return greet(window)
+            return greet(window, on: number)
         }
 
         switch request {
@@ -138,7 +149,9 @@ extension SessionServer {
     /// window from here on, which is told what the shell is to the system. Without
     /// one, the window is told so, and nothing it asked for is carried out: the
     /// session stays as it is, for a window that speaks its version.
-    private func greet(_ window: WireHello) -> Step {
+    /// Takes a connection's `hello`: it becomes a watcher, when it says it is one,
+    /// or else the window, in the place of the one before, which is told so.
+    private func greet(_ window: WireHello, on number: Int) -> Step {
         guard let agreement = hello.agreement(with: window) else {
             let close = WireClose.versionMismatch(session: hello, window: window)
 
@@ -147,17 +160,31 @@ extension SessionServer {
             return .refuse(close)
         }
 
+        guard let transport = unGreeted.removeValue(forKey: number) else {
+            return .letGo
+        }
+
+        if agreement.watches {
+            watch(on: transport, number: number)
+
+            return .goOn
+        }
+
+        if connection != nil {
+            log.notice("Another window connected: the one before is told so")
+            endConnection(telling: .replacedByAnotherWindow)
+        }
+
+        connection = Connection(number: number, transport: transport, agreement: agreement)
+
         log.notice(
             "The window speaks protocol \(window.minVersion) to \(window.version) with \(window.emulator), "
                 + "and version \(agreement.version) is spoken"
         )
 
-        connection?.agreement = agreement
-
         // The session says where in its outputs it took this in. From there on
         // they are for this window.
         awaitedWindows += 1
-
         session.windowConnected()
         onEvent(.windowConnected)
 
@@ -166,9 +193,16 @@ extension SessionServer {
 
     /// Starts the shell the session was handed when it was started, before any
     /// window: a holder of the catalog's has a shell whether a window comes or not.
-    func startShellOfItsOwn(_ shell: ShellStart) {
+    ///
+    /// - Parameter input: A line the shell is typed once it shows its first prompt,
+    ///   as the command that resumes a Claude Code session, or `nil`.
+    func startShellOfItsOwn(_ shell: ShellStart, typing input: String? = nil) {
         log.notice("The shell is started by the session itself")
         start(shell)
+
+        if let input {
+            type(input)
+        }
     }
 
     /// Starts the shell, once: a session has one shell, and a second request, as a

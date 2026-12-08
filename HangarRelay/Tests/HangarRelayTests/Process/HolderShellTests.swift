@@ -30,6 +30,7 @@ struct HolderShellTests {
         HolderShell(),
         HolderShell(directory: "/Users/me/a b"),
         HolderShell(directory: "/tmp", program: "/bin/cat"),
+        HolderShell(directory: "/tmp", input: "CLAUDE_CONFIG_DIR='/a b' claude --resume 5d6e"),
     ])
     func wordsAreReadBack(shell: HolderShell) {
         #expect(HolderShell(words: shell.words) == shell)
@@ -41,6 +42,8 @@ struct HolderShellTests {
         ["--shell", "--shell-in"],
         ["--shell", "--shell-in", "relative"],
         ["--shell", "--colour", "red"],
+        ["--shell", "--shell-input", "claude\rrm -rf ~"],
+        ["--shell", "--shell-input", ""],
     ])
     func wordsThatAreNoShellAreRefused(words: [String]) {
         #expect(HolderShell(words: words) == nil)
@@ -83,5 +86,11 @@ struct HolderShellTests {
         #expect(start.directory == "/Users/me")
         #expect(start.executable == "/bin/cat")
         #expect(start.name == "-cat")
+    }
+
+    /// A line with a control character would type more than the line: the holder
+    /// is not handed it.
+    @Test func aLineThatCannotBeTypedIsLeftOff() {
+        #expect(HolderShell(input: "claude\n--resume").words == ["--shell"])
     }
 }

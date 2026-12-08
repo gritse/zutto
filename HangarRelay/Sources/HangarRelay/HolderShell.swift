@@ -24,14 +24,20 @@ public nonisolated struct HolderShell: Equatable, Sendable {
     /// The program to start in place of the account's shell, for tests.
     public var program: String?
 
-    public init(directory: String? = nil, program: String? = nil) {
+    /// A line the shell is typed once it shows its first prompt, as the command that
+    /// resumes a Claude Code session, or `nil`. One line, without control characters.
+    public var input: String?
+
+    public init(directory: String? = nil, program: String? = nil, input: String? = nil) {
         self.directory = directory
         self.program = program
+        self.input = input
     }
 
     static let option = "--shell"
     static let directoryOption = "--shell-in"
     static let programOption = "--shell-program"
+    static let inputOption = "--shell-input"
 
     /// How long the directory is looked for before the holder says it listens: one
     /// on a volume that does not answer is given up for the home folder.
@@ -47,6 +53,17 @@ public nonisolated struct HolderShell: Equatable, Sendable {
         [Self.option]
             + (directory.map { [Self.directoryOption, $0] } ?? [])
             + (program.map { [Self.programOption, $0] } ?? [])
+            + (input.flatMap(Self.typeable).map { [Self.inputOption, $0] } ?? [])
+    }
+
+    /// The line when it can be typed: not empty, and without control characters,
+    /// which would type more than the line.
+    static func typeable(_ input: String) -> String? {
+        guard !input.isEmpty, !input.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7F }) else {
+            return nil
+        }
+
+        return input
     }
 
     /// The shell of the words that follow `--ready-fd N`, or `nil` for words that are
@@ -65,6 +82,9 @@ public nonisolated struct HolderShell: Equatable, Sendable {
 
             case Self.programOption where words[index + 1].hasPrefix("/"):
                 shell.program = words[index + 1]
+
+            case Self.inputOption where Self.typeable(words[index + 1]) != nil:
+                shell.input = words[index + 1]
 
             default:
                 return nil

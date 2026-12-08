@@ -24,13 +24,14 @@ public nonisolated extension CatalogEvent {
 
     /// The whole catalog, which replaces what a subscriber had, with what programs
     /// in its sessions last reported.
-    static func snapshot(_ catalog: Catalog, statuses: [String: [CatalogProgramStatus]] = [:]) -> CatalogEvent {
+    static func snapshot(_ catalog: Catalog, statuses: [String: [CatalogProgramStatus]] = [:], titles: [String: String] = [:]) -> CatalogEvent {
         var event = CatalogEvent(event: snapshotWord, revision: catalog.revision)
 
         event.catalogID = catalog.id
         event.workspaces = catalog.workspaces
         event.sessions = catalog.sessions
         event.statuses = statuses
+        event.titles = titles.isEmpty ? nil : titles
 
         return event
     }
@@ -72,10 +73,11 @@ public nonisolated extension CatalogEvent {
 
     /// What programs in sessions reported, for those where it changed: an empty list
     /// for one that reported nothing any more.
-    static func status(_ statuses: [String: [CatalogProgramStatus]]) -> CatalogEvent {
+    static func status(_ statuses: [String: [CatalogProgramStatus]], titles: [String: String] = [:]) -> CatalogEvent {
         var event = CatalogEvent(event: statusWord)
 
         event.statuses = statuses
+        event.titles = titles.isEmpty ? nil : titles
 
         return event
     }

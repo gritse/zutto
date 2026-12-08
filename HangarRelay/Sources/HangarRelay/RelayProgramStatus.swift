@@ -32,7 +32,7 @@ public nonisolated struct RelayProgramStatus: Equatable, Sendable {
     /// The name the program gives itself in this record, if it gives one.
     public var app: String?
 
-    init(id: String, state: State, app: String?) {
+    public init(id: String, state: State, app: String?) {
         self.id = id
         self.state = state
         self.app = app

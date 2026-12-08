@@ -31,6 +31,7 @@ extension SessionProcess {
     ///   - shell: The shell the session starts by itself, before `ready`, as a holder
     ///     of the catalog's does; `nil` for one a window starts. A window's `start`
     ///     is ignored then, as a second one always is.
+    ///   - input: A line that shell is typed once it shows its first prompt, or `nil`.
     ///   - ready: Says that the session listens, once its shell was started.
     /// - Returns: The status to exit with.
     static func serve(
@@ -40,6 +41,7 @@ extension SessionProcess {
         times: SessionTimes = .usual,
         log: SessionLog,
         shell: ShellStart? = nil,
+        typing input: String? = nil,
         ready: () -> Void = {}
     ) async -> Int32 {
         let (happenings, happened) = AsyncStream.makeStream(of: SessionHappening.self)
@@ -67,7 +69,7 @@ extension SessionProcess {
         }
 
         if let shell {
-            await server.startShellOfItsOwn(shell)
+            await server.startShellOfItsOwn(shell, typing: input)
         }
 
         ready()

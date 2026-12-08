@@ -37,6 +37,14 @@ final class Holders: SessionHolding {
 
     var whenChanged: (@MainActor () -> Void)?
 
+    var whenHeard: (@MainActor (String, HolderStatusWatch.Heard) -> Void)?
+
+    /// The watchers of the holders that run and take one, by socket.
+    var statusWatches: [String: HolderStatusWatch] = [:]
+
+    /// The sockets whose last holder's shell ended by itself, as its watcher heard.
+    var shellsEndedByThemselves: Set<String> = []
+
     /// What is known of each socket's holder.
     var records: [String: HolderRecord] = [:]
 
@@ -99,11 +107,14 @@ final class Holders: SessionHolding {
         }
 
         records[socket, default: HolderRecord()].phase = .starting(task, endWhenStarted: false)
+        shellsEndedByThemselves.remove(socket)
 
         return landed(await task.value, on: socket)
     }
 
     func end(socket: String) {
+        shellsEndedByThemselves.remove(socket)
+
         switch records[socket]?.phase {
         case .starting(let task, _):
             records[socket]?.phase = .starting(task, endWhenStarted: true)
@@ -143,7 +154,8 @@ final class Holders: SessionHolding {
             return outcome
         }
 
-        let holder = HolderProcess(pid: pid, socket: socket, started: started, executable: executable)
+        // This agent's holders take watchers.
+        let holder = HolderProcess(pid: pid, socket: socket, started: started, executable: executable, isWatchable: true)
 
         log.notice("A holder was started on \(socket), process \(pid)")
 
@@ -155,6 +167,8 @@ final class Holders: SessionHolding {
 
         if endsAtOnce {
             terminate(holder)
+        } else {
+            watchStatus(of: holder)
         }
 
         return outcome

@@ -12,12 +12,17 @@ import HangarRelay
 // `status` and a `facts` event that name every session, as neither has a revision
 // to replay by. A Hangar that names another catalog, or none, a revision the keeper
 // does not have yet, or one older than the events it kept, gets a snapshot instead,
-// which replaces what it had and has the statuses, followed by a `facts` event that
-// names every session. Either comes before the reply.
+// which replaces what it had and has the statuses and titles, followed by a `facts`
+// event that names every session. Either comes before the reply.
+//
+// What runs in the sessions is looked at only while anyone subscribes: the first
+// subscriber starts the looks, and the last one that goes stops them.
 
 extension CatalogKeeper {
     /// Has a connection told every change from here on, after what it missed.
     func subscribe(_ subscriber: any CatalogSubscriber, to request: CatalogRequest) -> CatalogReply {
+        let isFirst = subscribers.isEmpty
+
         subscribers[ObjectIdentifier(subscriber)] = subscriber
 
         if let missed = missed(since: request.since, of: request.catalogID) {
@@ -25,19 +30,31 @@ extension CatalogKeeper {
                 subscriber.tell(event)
             }
 
-            subscriber.tell(.status(catalog.sessions.reduce(into: [:]) { $0[$1.id] = statuses[$1.id] ?? [] }))
+            subscriber.tell(everyStatus)
         } else {
-            subscriber.tell(.snapshot(catalog, statuses: statuses))
+            subscriber.tell(.snapshot(catalog, statuses: statuses, titles: titles))
         }
 
         subscriber.tell(.facts(catalog.sessions.reduce(into: [:]) { $0[$1.id] = facts[$1.id] ?? CatalogFacts() }))
+
+        // What runs in the sessions is looked at from here on, and the first look
+        // is told after what the subscriber was told now.
+        if isFirst {
+            whenSubscribedChanged?(true)
+        }
 
         return .done(id: request.id, revision: catalog.revision)
     }
 
     /// Tells a subscriber nothing more.
     func unsubscribe(_ subscriber: any CatalogSubscriber) {
-        subscribers[ObjectIdentifier(subscriber)] = nil
+        guard subscribers.removeValue(forKey: ObjectIdentifier(subscriber)) != nil else {
+            return
+        }
+
+        if subscribers.isEmpty {
+            whenSubscribedChanged?(false)
+        }
     }
 
     /// The events a subscriber with a revision of a catalog missed, in order, or
