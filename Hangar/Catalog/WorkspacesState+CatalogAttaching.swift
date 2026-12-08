@@ -71,7 +71,8 @@ nonisolated extension WorkspacesState {
     }
 
     /// Attaches the tabs of the sessions whose holders were started at the window's
-    /// request, now that they listen.
+    /// request, now that they listen, and enters the line to log in to a machine in
+    /// the one that was asked for it ("Log In…").
     mutating func attachCatalogTabs(started sessions: [String]) -> [WorkspacesEffect] {
         var effects: [WorkspacesEffect] = []
 
@@ -88,7 +89,13 @@ nonisolated extension WorkspacesState {
 
             workspaces[workspace].tabs[tab].relay?.phase = .rejoining
             effects.append(.tabs(.rejoinSession(attached.id, session, on: place)))
+
+            if let machine = catalogMachine(of: workspaces[workspace]), let logIn = catalog.machines[machine]?.logIns.removeValue(forKey: session.name) {
+                effects.append(.remotes(.logIn(logIn, inTab: attached.id)))
+            }
         }
+
+        forgetLogIns(of: sessions)
 
         return effects
     }
@@ -97,6 +104,8 @@ nonisolated extension WorkspacesState {
     /// session is there: the snapshot that follows takes away one the agent does not
     /// have.
     mutating func loseCatalogTabs(refused sessions: [String]) {
+        forgetLogIns(of: sessions)
+
         for (workspace, tab) in catalogTabs(of: sessions) {
             guard let phase = workspaces[workspace].tabs[tab].relay?.phase, phase == .unattached || phase == .rejoining else {
                 continue
@@ -106,6 +115,16 @@ nonisolated extension WorkspacesState {
 
             // Not started again by itself: the agent said no.
             workspaces[workspace].tabs[tab].relay?.attachTries = TabRelay.attachTriesAtMost
+        }
+    }
+
+    /// Forgets the lines to log in that were waiting for these sessions: their
+    /// holders were started, or refused.
+    private mutating func forgetLogIns(of sessions: [String]) {
+        for machine in catalog.machines.keys {
+            for session in sessions {
+                catalog.machines[machine]?.logIns[session] = nil
+            }
         }
     }
 

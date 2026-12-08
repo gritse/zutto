@@ -58,15 +58,17 @@ struct TabRelayTests {
         #expect(workspace.tabs.map(\.relay) == [nil, nil])
     }
 
+    /// A new tab of this Mac is never behind the relay, whatever the setting says:
+    /// this Mac's sessions are its catalog's, whose tabs the agent is asked for.
     @Test(arguments: [TabsAction.newTab, .newTabDirectoryChecked("/tmp")])
-    func newTabFollowsTheSetting(action: TabsAction) {
+    func newTabOfThisMacIsNeverBehindTheRelay(action: TabsAction) {
         var relayed = Workspace.sample()
         var plain = Workspace.sample()
 
         tabsReduce(workspace: &relayed, config: Self.relayed, action: action)
         tabsReduce(workspace: &plain, config: Config(), action: action)
 
-        #expect(relayed.tabs.map(\.relay) == [TabRelay()])
+        #expect(relayed.tabs.map(\.relay) == [nil])
         #expect(plain.tabs.map(\.relay) == [nil])
     }
 

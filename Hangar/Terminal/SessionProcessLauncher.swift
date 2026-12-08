@@ -17,9 +17,10 @@ import HangarRelay
 ///    └── connect ──► socket ◄────────────────────┘
 /// ```
 ///
-/// Who starts the session is not known here (`SessionStarting`): the daemon, or the
-/// app itself while the daemon cannot be used. Either way the session outlives the
-/// app: nothing here holds its process, waits for its end, or hears of it. The app
+/// Who starts the session is not known here (`SessionStarting`): in the app nobody
+/// does, as this Mac's sessions are its agent's (`NoSessionStarter`), and a tab of
+/// its catalog only connects to its session (`rejoin`). Either way the session
+/// outlives the app: nothing here holds its process, waits for its end, or hears of it. The app
 /// has its connection, and at the next launch connects again to the session a tab
 /// was saved with (`rejoin`), whoever started it and whichever program it is: a
 /// session from before there was a daemon is `hangar-session`, and is found and

@@ -48,8 +48,7 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     // MARK: Background sessions
 
     /// Something happened to what the window knows of Hangar's daemon: it was found
-    /// out who starts the sessions on this Mac, or the person asked for the
-    /// settings that decide it.
+    /// out whether it can be used.
     case daemon(DaemonAction)
 
     /// Something happened to a machine's catalog: the agent was connected to or not

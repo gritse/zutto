@@ -12,10 +12,5 @@ extension DaemonReadiness {
 
         /// How long is waited between two questions meanwhile.
         var pause = Duration.milliseconds(100)
-
-        /// How long after the system last started the daemon it holds back one
-        /// that ended: it starts it again no sooner. A daemon that is found gone is
-        /// waited for until then, and then for as long as one has to answer.
-        var systemHold = Duration.seconds(10)
     }
 }

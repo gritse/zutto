@@ -6,12 +6,12 @@
 import Darwin
 import HangarRelay
 
-/// Asks a daemon of Hangar Agent on this Mac: who it is, to start a session, how many
-/// sessions it holds. The live one connects to the daemon's socket for each question
+/// Asks a daemon of Hangar Agent on this Mac: who it is, to start a session (which
+/// an agent from 0.6 on refuses), how many sessions it holds. The live one connects to the daemon's socket for each question
 /// (`SessionDaemonConnection`). A test hands in one that answers what it is told to.
 ///
 /// Whether there is a daemon to ask, and what is done when it does not answer, is
-/// decided by whoever asks (`DaemonSessionStarter`).
+/// decided by whoever asks (`DaemonReadiness`, `DaemonCleanup`).
 protocol SessionDaemonAsking: AnyObject {
     /// Asks the daemon who it is.
     func hello() async throws(DaemonAskError) -> DaemonHello

@@ -26,7 +26,7 @@ extension SessionProcessLauncher {
         helloTimeout: Duration = .seconds(10)
     ) {
         self.init(
-            starter: ProgramSessionStarter(program: executable.map { SessionProgram.tool(at: $0.path) }),
+            starter: ToolSessionStarter(program: executable.map { SessionProgram.tool(at: $0.path) }),
             sockets: sockets,
             build: build,
             helloTimeout: helloTimeout
@@ -49,19 +49,6 @@ extension SessionSandbox {
     /// A launcher as the app has one, whose sessions are started by a daemon of
     /// the sandbox's own (`startDaemon`), in the tests' folder, with nothing to
     /// start one when that daemon cannot.
-    func makeLauncher(asking daemon: StartedDaemon) -> SessionProcessLauncher {
-        let connection = daemon.connection
-        let agent = ProgramBuild(bundle: Bundle.main.bundlePath + "/" + DaemonProgram.bundleInApp)
-        let place = agent.map { DaemonPlace(build: .tests, agent: $0, agents: Self.folder + "/Agents") }
-        let readiness = DaemonReadiness(jobs: FakeDaemonJobs(loaded: Set(place.map { [$0.label] } ?? [])), daemon: connection, agent: FakeAgent(), place: place, agentNumber: 1)
-
-        let starter = DaemonSessionStarter(readiness: readiness, fallback: FakeSessionStarter())
-
-        return SessionProcessLauncher(starter: starter, sockets: Self.places, build: .tests)
-    }
-
-    /// Has a launcher start a session for a tab, as the app does, and keeps the
-    /// session to be ended afterwards.
     func launch(for tab: WorkspaceTab.ID, with launcher: SessionProcessLauncher) -> LaunchedSession {
         let session = launcher.launch(for: tab)
 

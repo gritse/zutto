@@ -7,13 +7,13 @@ import Foundation
 import os
 import HangarRelay
 
-/// The services for the sessions on this Mac, made in one place: what starts them,
-/// what says who starts them, what takes away the copies of Hangar Agent that are of
+/// The services for the sessions on this Mac, made in one place: what connects to
+/// them, what has the daemon that keeps them running, what takes away the copies of Hangar Agent that are of
 /// no use any more, and the connection to the agent that keeps this Mac's catalog.
 ///
 /// The live ones go through the daemon of this app's Hangar Agent, copied out of the
-/// app and run as a launch agent, or the agent inside the app while the daemon cannot
-/// be used.
+/// app and run as a launch agent. The app starts no session itself
+/// (`NoSessionStarter`): they are the agent's, for its catalog.
 ///
 /// A session outlives the app: a launch that hosts the unit tests reads the person's
 /// own settings, and with sessions turned on there it would leave one behind at every
@@ -46,14 +46,12 @@ struct LocalSessionServices {
         if number == nil {
             Logger(subsystem: "com.secfolder.Hangar", category: "Daemon").error("The build number (CFBundleVersion) of Hangar Agent in the app cannot be read: its daemon never takes the catalog from another copy's")
         }
-        let starter = DaemonSessionStarter(readiness: readiness, fallback: ProgramSessionStarter(program: .agentInThisApp))
-
         let cleanup = DaemonCleanup(jobs: jobs, agent: keeper, current: agentBuild) { socket in
             SessionDaemonConnection(path: socket)
         }
 
         return LocalSessionServices(
-            launcher: SessionProcessLauncher(starter: starter, build: build),
+            launcher: SessionProcessLauncher(starter: NoSessionStarter(), build: build),
             daemon: readiness,
             cleanup: cleanup,
             agent: AgentChannel(path: AgentSocket.path(of: build))

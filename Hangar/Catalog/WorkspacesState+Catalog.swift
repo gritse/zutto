@@ -16,13 +16,6 @@ nonisolated extension WorkspacesState {
         workspace.catalog != nil && workspace.machine == nil ? .thisMac : nil
     }
 
-    /// The settings a workspace's tabs are changed with. A new tab on this Mac is never
-    /// behind the relay: there it is the catalog's, or a shell of its own, as the
-    /// window decided at its first appearance (0.6). Elsewhere every tab is a session.
-    func tabsConfig(on host: WorkspaceHost) -> Config {
-        host == .thisMac ? config.withoutRelay : config
-    }
-
     /// Whether changes to a catalog's workspace can be asked now: its agent answered.
     func canAskCatalog(of workspace: Workspace) -> Bool {
         guard let machine = catalogMachine(of: workspace) else {

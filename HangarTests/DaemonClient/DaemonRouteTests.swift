@@ -50,12 +50,12 @@ struct DaemonRouteTests {
         (Situation(answer: Self.keeper(1, 1), ownOrder: Self.own), .install),
 
         // Something else on its socket is not used, and nothing is done about it.
-        (Situation(answer: .otherBuild), .startOurselves(.otherBuild)),
-        (Situation(isLoaded: true, answer: .otherBuild, isForASession: false), .startOurselves(.otherBuild)),
+        (Situation(answer: .otherBuild), .doWithout(.otherBuild)),
+        (Situation(isLoaded: true, answer: .otherBuild, isForASession: false), .doWithout(.otherBuild)),
 
         // Without the agent's build there is nothing to install and no socket.
-        (Situation(knowsTheAgent: false), .startOurselves(.failed(reason: "the build of Hangar Agent in the app cannot be read"))),
-        (Situation(knowsTheAgent: false, isForASession: false), .startOurselves(.failed(reason: "the build of Hangar Agent in the app cannot be read"))),
+        (Situation(knowsTheAgent: false), .doWithout(.failed(reason: "the build of Hangar Agent in the app cannot be read"))),
+        (Situation(knowsTheAgent: false, isForASession: false), .doWithout(.failed(reason: "the build of Hangar Agent in the app cannot be read"))),
     ])
     func whatAnswersDecidesFirst(situation: Situation, step: Step) {
         #expect(DaemonRoute.next(situation) == step)
@@ -76,8 +76,8 @@ struct DaemonRouteTests {
 
         // Installed a moment ago and still not loaded, or the install failed: the
         // app starts the session itself.
-        (Situation(hasInstalled: true), .startOurselves(.failed(reason: "the launch agent stays unloaded"))),
-        (Situation(hasInstalled: true, installFailure: "launchctl bootstrap ended with status 5"), .startOurselves(.failed(reason: "launchctl bootstrap ended with status 5"))),
+        (Situation(hasInstalled: true), .doWithout(.failed(reason: "the launch agent stays unloaded"))),
+        (Situation(hasInstalled: true, installFailure: "launchctl bootstrap ended with status 5"), .doWithout(.failed(reason: "launchctl bootstrap ended with status 5"))),
     ])
     func agentThatIsNotLoaded(situation: Situation, step: Step) {
         #expect(DaemonRoute.next(situation) == step)
@@ -100,18 +100,11 @@ struct DaemonRouteTests {
         (Situation(isLoaded: true, hasWaited: true, tried: [.kickstart], isForASession: false), .leaveItForNow),
 
         // Then the daemon is done without, with no more waiting.
-        (Situation(isLoaded: true, tried: everything), .startOurselves(.noAnswer)),
-        (Situation(isLoaded: true, tried: everything, isForASession: false), .startOurselves(.noAnswer)),
+        (Situation(isLoaded: true, tried: everything), .doWithout(.noAnswer)),
+        (Situation(isLoaded: true, tried: everything, isForASession: false), .doWithout(.noAnswer)),
 
         // Installing it anew failed.
-        (Situation(isLoaded: true, hasWaited: true, tried: everything, installFailure: "no"), .startOurselves(.failed(reason: "no"))),
-
-        // A daemon that was found gone is waited for until the system's hold is
-        // over, also when every remedy was tried.
-        (Situation(isLoaded: true, wasFoundGone: true), .wait),
-        (Situation(isLoaded: true, tried: everything, wasFoundGone: true), .wait),
-        (Situation(isLoaded: true, hasWaited: true, wasFoundGone: true), .kickstart),
-        (Situation(isLoaded: true, hasWaited: true, tried: everything, wasFoundGone: true), .startOurselves(.noAnswer)),
+        (Situation(isLoaded: true, hasWaited: true, tried: everything, installFailure: "no"), .doWithout(.failed(reason: "no"))),
     ])
     func loadedAgentWhoseDaemonDoesNotAnswer(situation: Situation, step: Step) {
         #expect(DaemonRoute.next(situation) == step)
@@ -139,7 +132,7 @@ struct DaemonRouteTests {
             case .installAgain: situation.tried.insert(.installAgain)
             case .kickstart: situation.tried.insert(.kickstart)
             case .wait: situation.hasWaited = true
-            case .useDaemon, .startOurselves, .leaveItForNow: break
+            case .useDaemon, .doWithout, .leaveItForNow: break
             }
 
             // A fake system that loads what is installed, and a daemon that never
@@ -166,7 +159,7 @@ struct DaemonRouteTests {
     }
 
     private static func isGivingUp(_ step: Step) -> Bool {
-        if case .startOurselves = step {
+        if case .doWithout = step {
             return true
         }
 

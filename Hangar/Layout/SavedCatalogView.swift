@@ -1,0 +1,32 @@
+//
+//  SavedCatalogView.swift
+//  Hangar
+//
+
+/// How the window showed one machine's catalog (0.6), as it is kept between launches:
+/// what the person chose among its workspaces and tabs, by the catalog's ids. The
+/// workspaces and tabs themselves are not kept: they are the agent's, which the
+/// window shows as it finds them at the next launch. An id the catalog no longer has
+/// is passed over then.
+nonisolated struct SavedCatalogView: Codable, Equatable, Sendable {
+    /// The machine, by its name in the person's list. Left out for this Mac.
+    var machine: String?
+
+    /// The id of the catalog's workspace that was selected, when the window's
+    /// selection was one of this catalog's.
+    var selection: String?
+
+    /// The selected tab of each workspace, its session's id, by the workspace's id.
+    /// Left out while there is none.
+    var selectedTabs: [String: String]?
+
+    /// What the program in each tab had come to when the person had seen it, `done`
+    /// or `failed` (`SavedSession.seen`), by its session's id. Left out while there
+    /// is nothing they had seen.
+    var seen: [String: String]?
+
+    /// Whether it keeps nothing, and is left out of the layout.
+    var isEmpty: Bool {
+        selection == nil && selectedTabs == nil && seen == nil
+    }
+}

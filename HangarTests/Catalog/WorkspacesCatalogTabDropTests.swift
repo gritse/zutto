@@ -94,8 +94,8 @@ struct WorkspacesCatalogTabDropTests {
         #expect(state.workspaces[1].tabs.isEmpty)
     }
 
-    /// A tab of a workspace outside the catalog, as "Log In…" makes, is not dropped
-    /// into the catalog's, nor one of the catalog's into it.
+    /// A tab of a workspace outside the catalog is not dropped into the catalog's,
+    /// nor one of the catalog's into it.
     @Test func aTabIsNotDroppedAcrossTheCatalogsEdge() {
         var state = Self.mirrored()
         var outside = Workspace(id: 3, number: 9, machine: nil)

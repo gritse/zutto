@@ -129,26 +129,14 @@ nonisolated struct Config: Equatable, Sendable {
     /// there in any case, because that tab does not ask for attention then.
     var soundsInFocusedTab: Bool { bool("attention-sound-in-focused-tab") }
 
-    /// Whether a new tab's shell runs in a session of its own, which outlives the app:
-    /// quitting leaves it running, and the next launch shows the tab as it is by then.
-    /// The shell's output passes the session's headless terminal, which answers the
-    /// questions programs ask, before it reaches the window. Experimental, and off
-    /// unless `experimental-relay = true`. A tab keeps the way it was opened with, so
-    /// the setting applies to tabs opened after it is read, and a tab that comes back
-    /// with its session stays in it whatever the setting says by then.
+    /// Whether this Mac's workspaces and tabs are its agent's catalog (0.6): each tab's
+    /// shell runs in a session of its own, which outlives the app: quitting leaves it
+    /// running, and the next launch shows the tab as it is by then. The shell's output
+    /// passes the session's headless terminal, which answers the questions programs
+    /// ask, before it reaches the window. Experimental, and off unless
+    /// `experimental-relay = true`: the old in-app view, whose shells are the app's.
+    /// Read once, when the window first appears (`WorkspacesState.usesCatalogOnThisMac`).
     var usesRelay: Bool { bool("experimental-relay", default: false) }
-
-    /// The same settings with no new tab behind the relay: what a new tab on this Mac
-    /// is opened with once the window has decided, at its first appearance, whether
-    /// this Mac's tabs are the agent's catalog (0.6) or the old view's, so that no
-    /// setting read later puts one behind the per-build socket's `start`.
-    var withoutRelay: Config {
-        var values = values
-
-        values["experimental-relay"] = ["false"]
-
-        return Config(values: values)
-    }
 
     /// Whether a terminal view that was painted from its session is compared with the
     /// session's headless terminal, and the log says whether the two agree. It writes

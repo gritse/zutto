@@ -1,33 +1,23 @@
 //
-//  ProgramSessionStarter.swift
-//  Hangar
+//  ToolSessionStarter.swift
+//  HangarTests
 //
 
 import Foundation
-import HangarRelay
+@testable import Hangar
+@testable import HangarRelay
 
-/// Has a session started by running a session program's `start`, as a child of the
-/// app that exits once the session listens.
-///
-/// ```
-/// app ── Process ──► Hangar Agent session start <socket> ──► Hangar Agent session serve (stays)
-///                          exits 0
-/// ```
-///
-/// This is how the app starts a session itself, when its daemon cannot be used: the
-/// program is then Hangar Agent's in this app (`SessionProgram.agentInThisApp`).
-/// Such a session belongs to the app for macOS, unlike one the daemon starts: Force
-/// Quit ends it with the app, and so does the Background App Activity switch. The
-/// tests start `hangar-session` this way.
-final class ProgramSessionStarter: SessionStarting {
-    /// The program whose `start` is run, or `nil` when the app does not know where
-    /// its own program is.
+/// Has a session started as the tests start one: the session program's `start`,
+/// run by the test, and done once the session listens. The app starts none itself
+/// (`NoSessionStarter`): this is the tests' own way to a session, without a daemon.
+final class ToolSessionStarter: SessionStarting {
     private let program: SessionProgram?
 
-    /// How long `start` has to end. It takes a tenth of a second, and gives up by
-    /// itself after five.
+    /// How long the program may take to start a session.
     static let startTimeout = Duration.seconds(10)
 
+    /// - Parameter program: The session program, or `nil` for one that is not
+    ///   there: every start fails then.
     init(program: SessionProgram?) {
         self.program = program
     }

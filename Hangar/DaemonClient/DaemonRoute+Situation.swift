@@ -18,9 +18,9 @@ nonisolated extension DaemonRoute {
         /// not this agent's daemon.
         case otherBuild
 
-        /// Until step 8 of 0.6: none on this agent's socket, and the daemon of
-        /// another copy keeps the catalog, as the agent's socket says, in this
-        /// place in `AgentOrder` (`nil` when it said no number).
+        /// None on this agent's socket, and the daemon of another copy keeps the
+        /// catalog, as the agent's socket says, in this place in `AgentOrder`
+        /// (`nil` when it said no number): the catalog is reached through it.
         case anotherKeeper(build: String, order: AgentOrder?)
 
         /// Nothing: no daemon was reached, or it did not answer.
@@ -58,8 +58,9 @@ nonisolated extension DaemonRoute {
         /// The remedies that were tried already, in the life of the app.
         var tried: Set<Remedy> = []
 
-        /// Whether a session is asked for. Otherwise the app only looks, and may
-        /// install the agent once, and never have the system start the daemon.
+        /// Whether the person asked to try again (Retry). Otherwise the app only
+        /// looks, and may install the agent once, and never have the system start
+        /// the daemon.
         var isForASession = true
 
         /// Whether the agent was installed since this was last looked into.
@@ -72,9 +73,5 @@ nonisolated extension DaemonRoute {
         /// read: against the copy that keeps the catalog.
         var ownOrder: AgentOrder?
 
-        /// Whether the daemon answered, and was found gone since: the system starts
-        /// it again, no sooner than ten seconds after it last started it, and it is
-        /// on its way back until then.
-        var wasFoundGone = false
     }
 }

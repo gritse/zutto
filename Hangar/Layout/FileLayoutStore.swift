@@ -7,6 +7,11 @@ import Foundation
 
 /// Keeps the layout in a JSON file.
 ///
+/// A file of an older version with tabs of this Mac that ran in sessions is read
+/// without them (`SavedLayout.withoutThisMacsSessions`), and is first copied beside
+/// itself as `layout.json.v2`, unless a copy is there already: the next save
+/// replaces it, and nothing of it is lost without a copy.
+///
 /// The file may be a symbolic link, as it is when a dotfiles manager such as stow puts
 /// it in place. The link is followed, so the layout goes into the file it points to and
 /// the link stays a link.
@@ -97,12 +102,37 @@ struct FileLayoutStore: LayoutStoring {
             throw .inaccessible(reason: "It was written by a newer version of Hangar.")
         }
 
+        let layout: SavedLayout
+
         do {
-            return try JSONDecoder().decode(SavedLayout.self, from: data)
+            layout = try JSONDecoder().decode(SavedLayout.self, from: data)
         } catch {
             throw .unreadable(reason: error.localizedDescription)
         }
+
+        let upgraded = layout.withoutThisMacsSessions()
+
+        if upgraded.droppedAny {
+            keepCopy(of: data, beside: file)
+        }
+
+        return upgraded.layout
     }
+
+    /// Writes a copy of a layout that is read with less than it holds beside it, as
+    /// `layout.json.v2`. One that is there already is the older, and is kept.
+    private static func keepCopy(of data: Data, beside file: URL) {
+        let copy = file.appendingPathExtension(Self.copyExtension)
+
+        guard !FileManager.default.fileExists(atPath: copy.path) else {
+            return
+        }
+
+        try? data.write(to: copy, options: .withoutOverwriting)
+    }
+
+    /// What the copy of a layout from before the catalog adds to its name.
+    static let copyExtension = "v2"
 
     /// The one key of a saved layout that every version can read.
     private struct VersionOnly: Decodable {

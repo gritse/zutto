@@ -22,11 +22,12 @@ nonisolated extension DaemonRoute {
 
         case useDaemon
 
-        /// Do without the daemon, and say why: the app starts sessions itself.
-        case startOurselves(DaemonTrouble)
+        /// Do without the daemon, and say why: this Mac's catalog cannot be reached
+        /// until it is tried again.
+        case doWithout(DaemonTrouble)
 
-        /// Nothing can be done now and nothing is wrong enough to say: the app
-        /// starts the session at hand itself, and the next one looks again.
+        /// Nothing can be done now and nothing is wrong enough to say: the next
+        /// look tries again.
         case leaveItForNow
     }
 }

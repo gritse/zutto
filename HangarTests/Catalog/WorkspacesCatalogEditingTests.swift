@@ -142,32 +142,4 @@ struct WorkspacesCatalogEditingTests {
             $0.workspaces = [play, work]
         }
     }
-
-    /// "Log In…" makes a workspace on this Mac outside the catalog, which comes after
-    /// the catalog's: one dropped before it goes after the catalog's last, and it is
-    /// not moved among them.
-    @Test func aWorkspaceOutsideTheCatalogStaysAfterTheCatalogs() {
-        var state = Self.mirrored()
-
-        state.createdCount = 3
-        state.workspaces.append(Workspace(id: 3, number: 9, machine: nil))
-
-        let move = CatalogRequest.move(id: 2, workspace: Self.work, to: 1)
-        let work = state.workspaces[0]
-        let play = state.workspaces[1]
-        let outside = state.workspaces[2]
-        var before = state
-
-        expect(.moveWorkspaces([1], before: 3), on: &state, effects: [.catalog(.send(.thisMac, move))]) {
-            CatalogWindowSamples.asked(move, in: &$0)
-            $0.workspaces = [play, work, outside]
-        }
-
-        expect(.moveWorkspaces([1], before: nil), on: &before, effects: [.catalog(.send(.thisMac, move))]) {
-            CatalogWindowSamples.asked(move, in: &$0)
-            $0.workspaces = [play, work, outside]
-        }
-
-        expect(.moveWorkspaces([3], before: 1), on: &state)
-    }
 }

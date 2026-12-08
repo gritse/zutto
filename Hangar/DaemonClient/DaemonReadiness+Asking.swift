@@ -10,14 +10,10 @@ import HangarRelay
 extension DaemonReadiness {
     /// Asks the daemon which build it is.
     ///
-    /// - Parameters:
-    ///   - waiting: Whether the daemon is waited for, for as long as one has to
-    ///     answer: asked again and again until it does or the time is up.
-    ///   - heldBackUntil: Until when the system holds the daemon back, when it was
-    ///     found gone: the time it has to answer begins then.
-    func answer(waiting: Bool, heldBackUntil: ContinuousClock.Instant? = nil) async -> DaemonRoute.Answer {
-        let now = ContinuousClock.now
-        let deadline = waiting ? max(now, heldBackUntil ?? now) + times.settle : now
+    /// - Parameter waiting: Whether the daemon is waited for, for as long as one has
+    ///   to answer: asked again and again until it does or the time is up.
+    func answer(waiting: Bool) async -> DaemonRoute.Answer {
+        let deadline = waiting ? ContinuousClock.now + times.settle : .now
 
         while true {
             let answer = await askOnce()

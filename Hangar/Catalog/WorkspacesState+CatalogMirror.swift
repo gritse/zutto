@@ -17,7 +17,9 @@ nonisolated extension WorkspacesState {
     /// ends it. The window's selection moves to a neighbour when its workspace went.
     ///
     /// Nothing is done before the layout of the last launch was brought back: the
-    /// ids of the workspaces it brings are the window's to hand out first.
+    /// ids of the workspaces it brings are the window's to hand out first, and it says
+    /// which workspace and tabs were selected and what the person had seen, which the
+    /// first mirror of a machine takes (`takeSavedView`).
     ///
     /// - Returns: The effects that move and let go of the tabs' sessions.
     mutating func mirrorCatalog(of machine: CatalogMachine) -> [WorkspacesEffect] {
@@ -76,6 +78,8 @@ nonisolated extension WorkspacesState {
         }
 
         workspaces = mirrored + workspaces.filter { catalogMachine(of: $0) != machine }
+
+        takeSavedView(of: machine)
 
         return effects
     }

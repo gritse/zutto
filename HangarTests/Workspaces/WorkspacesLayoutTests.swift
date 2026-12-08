@@ -732,7 +732,8 @@ struct WorkspacesLayoutTests {
         var state = makeStateWithAMachine()
 
         #expect(state.layout.version == 2)
-        #expect(SavedLayout.currentVersion == 2)
+        #expect(SavedLayout.versionWithMachines == 2)
+        #expect(SavedLayout.currentVersion == 3)
 
         state.workspaces.removeLast()
 
@@ -764,7 +765,7 @@ struct WorkspacesLayoutTests {
             createdTabCount: 1
         )
 
-        let workspace = Workspace(saved: saved, withDirectories: true, withClaudeSessions: true, behindRelay: false)
+        let workspace = Workspace(saved: saved, withDirectories: true, withClaudeSessions: true)
 
         #expect(workspace.machine == "Playground")
         #expect(workspace.tabs == [WorkspaceTab(id: tabID(2, 1), relay: TabRelay())])
@@ -780,7 +781,7 @@ struct WorkspacesLayoutTests {
         session.machine = machine
 
         let saved = SavedWorkspace(id: 2, machine: "Playground", tabs: [SavedTab(number: 1, session: session)], createdTabCount: 1)
-        let workspace = Workspace(saved: saved, behindRelay: false)
+        let workspace = Workspace(saved: saved)
 
         #expect(workspace.tabs[0].relay == TabRelay())
     }
@@ -793,8 +794,7 @@ struct WorkspacesLayoutTests {
 
         let saved = SavedWorkspace(id: 1, tabs: [SavedTab(number: 1, session: session)], createdTabCount: 1)
 
-        #expect(Workspace(saved: saved, behindRelay: false).tabs[0].relay == nil)
-        #expect(Workspace(saved: saved, behindRelay: true).tabs[0].relay == TabRelay())
+        #expect(Workspace(saved: saved).tabs[0].relay == nil)
     }
 
     /// What the person had seen of a program is kept with a session on a machine too.

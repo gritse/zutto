@@ -69,7 +69,7 @@ private nonisolated func reduce(
         // home. So does every tab on another machine: where the selected tab's
         // shell is there, this Mac cannot tell.
         guard host.knowsTabDirectories, config.newTabsInheritDirectory, let selected = workspace.selectedTab else {
-            return addTab(to: &workspace, directory: nil, config: config, host: host, catalogTab: &catalogChange)
+            return addTab(to: &workspace, directory: nil, host: host, catalogTab: &catalogChange)
         }
 
         return [.checkDirectoryForNewTab(selected)]
@@ -79,7 +79,7 @@ private nonisolated func reduce(
             return []
         }
 
-        return addTab(to: &workspace, directory: directory, config: config, host: host, catalogTab: &catalogChange)
+        return addTab(to: &workspace, directory: directory, host: host, catalogTab: &catalogChange)
 
     case .tab(let id, let action):
         return apply(action, toTab: id, in: &workspace, host: host, closeRequest: &closeRequest, catalogChange: &catalogChange)
@@ -296,7 +296,6 @@ private nonisolated func search(
 private nonisolated func addTab(
     to workspace: inout Workspace,
     directory: String?,
-    config: Config,
     host: WorkspaceHost,
     catalogTab: inout CatalogTabChange?
 ) -> [TabsEffect] {
@@ -306,7 +305,7 @@ private nonisolated func addTab(
         return []
     }
 
-    return addTab(to: &workspace, directory: directory, behindRelay: config.usesRelay, on: host)
+    return addTab(to: &workspace, directory: directory, on: host)
 }
 
 /// Appends a tab, selects it and asks for its shell. The shell starts in `directory`,
@@ -315,19 +314,15 @@ private nonisolated func addTab(
 /// No action does only this, so it is not private: the workspaces reducer gives a new
 /// workspace its first tab with it.
 ///
-/// A tab on another machine is always behind the relay, whatever the settings say:
-/// there is nothing else for it to run in. It starts in the home folder there, and is
+/// A tab on another machine is always behind the relay: there is nothing else for it
+/// to run in. One on this Mac never is: this Mac's sessions are its catalog's, whose
+/// tabs the window does not add itself. It starts in the home folder there, and is
 /// given no directory. Nothing is added to a workspace whose machine cannot be worked on.
 ///
-/// - Parameters:
-///   - behindRelay: Whether the settings put a new tab's shell behind the relay. The
-///     effect that starts the tab's session says which way its shell runs, as the tab
-///     has it here.
-///   - host: Where the workspace's tabs run.
+/// - Parameter host: Where the workspace's tabs run.
 nonisolated func addTab(
     to workspace: inout Workspace,
     directory: String?,
-    behindRelay: Bool,
     on host: WorkspaceHost
 ) -> [TabsEffect] {
     guard let place = host.place else {
@@ -339,7 +334,7 @@ nonisolated func addTab(
     let tab = WorkspaceTab(
         id: WorkspaceTab.ID(workspace: workspace.id, number: workspace.createdTabCount),
         directory: host.knowsTabDirectories ? directory : nil,
-        relay: behindRelay || host.tabsAreAlwaysSessions ? TabRelay() : nil
+        relay: host.tabsAreAlwaysSessions ? TabRelay() : nil
     )
 
     workspace.tabs.append(tab)
@@ -600,7 +595,7 @@ private nonisolated func apply(
         // that is one whose machine answered, and has no such session. And only
         // where a new one can be started.
         if workspace.tabs[index].relay?.phase == .rejoining, loss.saysTheSessionIsGone, let place = host.place {
-            return replaceSessionThatIsGone(ofTabAt: index, in: &workspace, config: config, host: host, on: place)
+            return replaceSessionThatIsGone(ofTabAt: index, in: &workspace, host: host, on: place)
         }
 
         return loseSession(ofTabAt: index, in: &workspace, to: loss)
@@ -656,22 +651,21 @@ private nonisolated func takeWhatTheSessionKept(
 /// A tab came back from the last launch, and the session it ran in is gone: its shell
 /// ended while the app was closed, the Mac restarted, or macOS ended what the app had
 /// left running. The tab gets what a tab without a session gets at launch: a fresh
-/// shell, which runs as the settings say now, where its last one was, and the Claude
-/// Code session it was saved with is brought back there, once it is known whether it
-/// can be resumed.
+/// shell, the app's on this Mac, where its last one was, and the Claude Code session
+/// it was saved with is brought back there, once it is known whether it can be
+/// resumed. A catalog's tab never comes here: its agent starts it again.
 ///
 /// On another machine the new session is started there, behind the relay as every
 /// tab there is, in the home folder, and nothing is brought back in it.
 private nonisolated func replaceSessionThatIsGone(
     ofTabAt index: Int,
     in workspace: inout Workspace,
-    config: Config,
     host: WorkspaceHost,
     on place: SessionPlace
 ) -> [TabsEffect] {
     let id = workspace.tabs[index].id
 
-    workspace.tabs[index].relay = config.usesRelay || host.tabsAreAlwaysSessions ? TabRelay() : nil
+    workspace.tabs[index].relay = host.tabsAreAlwaysSessions ? TabRelay() : nil
     workspace.tabs[index].title = nil
     workspace.tabs[index].status = nil
     workspace.tabs[index].outcomeWasSeen = false

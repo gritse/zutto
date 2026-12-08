@@ -302,19 +302,19 @@ struct AppCommandTests {
         #expect(AppCommand.clearScreen.isEnabled(in: makeState(relay: TabRelay(phase: .detached))))
     }
 
-    @Test func relayCommandsShowWithTheSettingOrWhileATabIsOnTheRelay() {
+    @Test func relayCommandsShowWithTheCatalogOrWhileATabIsOnTheRelay() {
         var plain = makeState(tabs: 1)
-        var withSetting = makeState(tabs: 1)
+        var withCatalog = makeState(tabs: 1)
         var withTab = makeState(tabs: 2)
 
-        withSetting.config = Config(values: ["experimental-relay": ["true"]])
+        withCatalog.catalog.machines[.thisMac] = MachineCatalog()
         withTab.workspaces[0].tabs[1].relay = TabRelay(phase: .detached)
 
         #expect(!plain.showsRelayCommands)
-        #expect(withSetting.showsRelayCommands)
+        #expect(withCatalog.showsRelayCommands)
         #expect(withTab.showsRelayCommands)
 
-        // The last tab on the relay closes, with the setting off: the commands go.
+        // The last tab on the relay closes, without the catalog: the commands go.
         withTab.workspaces[0].tabs.removeLast()
         plain.workspaces.append(.sample(id: 2, tabs: [1], selected: 1))
         plain.workspaces[1].tabs[0].relay = TabRelay()

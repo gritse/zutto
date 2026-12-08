@@ -6,31 +6,42 @@
 nonisolated extension WorkspacesState {
     /// The part of the state that is kept between launches: the workspaces and their tabs
     /// in order, their names, icons, directories and Claude Code sessions, what is selected,
-    /// whether the sidebar is hidden, which of its groups are collapsed, and the
-    /// counters new ids are numbered from. A workspace of a catalog is not in it. A workspace that is out of sight because
-    /// its machine is switched off is kept too: its sessions run on.
+    /// whether the sidebar is hidden, which of its groups are collapsed, the counter new
+    /// ids are numbered from, and how the window shows each machine's catalog. A
+    /// workspace of a catalog is not in it, only what the window shows of it, by the
+    /// catalog's ids. This Mac's workspaces of the old view that the window set aside
+    /// while it shows the catalog are in it as they were. A workspace that is out of
+    /// sight because its machine is switched off is kept too: its sessions run on.
     ///
-    /// It is version 2 as soon as one workspace is on another machine, and version 1
-    /// otherwise (`SavedLayout`).
+    /// It is version 3 as soon as it keeps how a catalog is shown, version 2 as soon as
+    /// one workspace is on another machine, and version 1 otherwise (`SavedLayout`).
     var layout: SavedLayout {
-        // A catalog's workspaces are its agent's, which keeps them; beside them, this
-        // Mac's only other one ends with the app ("Log In…").
-        let kept = workspaces.filter { $0.catalog == nil && !(usesCatalogOnThisMac && $0.machine == nil) }
-        let hasMachines = kept.contains { $0.machine != nil }
+        let own = workspaces.filter { $0.catalog == nil }.map { workspace in
+            workspace.saved(
+                withDirectories: config.restoresTabDirectories,
+                withClaudeSessions: config.restoresClaudeSessions
+            )
+        }
+
+        let kept = setAside + own
+        let catalogs = catalogViews
+        let version = if !catalogs.isEmpty {
+            SavedLayout.versionWithCatalogs
+        } else if kept.contains(where: { $0.machine != nil }) {
+            SavedLayout.versionWithMachines
+        } else {
+            SavedLayout.versionWithoutMachines
+        }
 
         return SavedLayout(
-            version: hasMachines ? SavedLayout.currentVersion : SavedLayout.versionWithoutMachines,
-            workspaces: kept.map { workspace in
-                workspace.saved(
-                    withDirectories: config.restoresTabDirectories,
-                    withClaudeSessions: config.restoresClaudeSessions
-                )
-            },
-            selection: selection,
+            version: version,
+            workspaces: kept,
+            selection: own.contains { $0.id == selection } ? selection : nil,
             isSidebarHidden: isSidebarHidden ? true : nil,
             isThisMacCollapsed: collapsedSections.savedThisMac,
             collapsedMachines: collapsedSections.savedMachines,
-            createdCount: createdCount
+            createdCount: createdCount,
+            catalogs: catalogs.isEmpty ? nil : catalogs
         )
     }
 }

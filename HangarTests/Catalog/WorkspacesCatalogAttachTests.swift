@@ -95,22 +95,8 @@ struct WorkspacesCatalogAttachTests {
         }
     }
 
-    /// The workspace to log in to a machine from is this Mac's, outside the catalog:
-    /// its tabs are shells of their own, never a session through `start`.
-    @Test func aTabOfThisMacOutsideTheCatalogIsAShellOfItsOwn() {
-        var state = CatalogWindowSamples.mirrored()
-
-        state.config = Config(values: ["experimental-relay": ["true"]])
-        state.workspaces.append(Workspace(id: 9, number: 2, machine: nil))
-
-        let effects = workspacesReduce(state: &state, action: .tabs(.newTabDirectoryChecked(nil), in: 9))
-
-        #expect(effects.contains(.tabs(.startSession(tabID(9, 1), .direct, on: .thisMac))))
-        #expect(state.layout.workspaces.isEmpty)
-    }
-
     /// The layout's workspaces of other machines come back; this Mac's are the
-    /// catalog's.
+    /// catalog's, and those of the old view are set aside, and kept.
     @Test func theLayoutBringsBackOtherMachinesWorkspacesAlone() {
         var state = WorkspacesState()
 
@@ -131,6 +117,8 @@ struct WorkspacesCatalogAttachTests {
 
         #expect(state.workspaces.map(\.machine) == ["Playground"])
         #expect(state.selection == nil)
+        #expect(state.setAside == [layout.workspaces[0]])
+        #expect(state.layout.workspaces.first == layout.workspaces[0])
     }
 
     /// What runs in a tab not attached yet is not known here: closing it asks.

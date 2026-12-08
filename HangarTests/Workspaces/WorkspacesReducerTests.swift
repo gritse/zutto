@@ -54,11 +54,11 @@ struct WorkspacesReducerTests {
 
     /// The person may come back from System Settings, where Hangar's background
     /// activity is turned on and off: the daemon is looked at again, in a window
-    /// that has to do with sessions on this Mac.
-    @Test func comingBackToAWindowThatUsesSessionsLooksAtTheDaemonAgain() {
+    /// that mirrors this Mac's catalog.
+    @Test func comingBackToAWindowThatMirrorsTheCatalogLooksAtTheDaemonAgain() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        state.config = Config(values: ["experimental-relay": ["true"]])
+        state.catalog.machines[.thisMac] = MachineCatalog()
         state.isWindowActive = false
 
         expect(.windowActivityChanged(isActive: true), on: &state, effects: [.daemon(.check)]) {
@@ -66,14 +66,18 @@ struct WorkspacesReducerTests {
         }
     }
 
-    @Test func comingBackToAWindowWithATabOnTheRelayLooksAtTheDaemonAlsoWithoutTheSetting() {
+    /// The setting is read once, when the window first appears: a window of the old
+    /// view looks at nothing, whatever the setting says later, and a tab on the relay
+    /// in it is no reason either.
+    @Test func comingBackToAWindowOfTheOldViewLooksAtNothing() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
+        state.config = Config(values: ["experimental-relay": ["true"]])
         state.workspaces = [.sample(id: 1, tabs: [1])]
         state.workspaces[0].tabs[0].relay = TabRelay()
         state.isWindowActive = false
 
-        expect(.windowActivityChanged(isActive: true), on: &state, effects: [.daemon(.check)]) {
+        expect(.windowActivityChanged(isActive: true), on: &state) {
             $0.isWindowActive = true
         }
     }
@@ -101,64 +105,16 @@ struct WorkspacesReducerTests {
         }
     }
 
-    @Test func whoStartsTheSessionsIsKeptAsItWasFoundOut() {
+    @Test func whetherTheDaemonCanBeUsedIsKeptAsItWasFoundOut() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        expect(.daemon(.standingChanged(.app(.noAnswer))), on: &state) {
-            $0.daemon = .app(.noAnswer)
+        expect(.daemon(.standingChanged(.unusable(.noAnswer))), on: &state) {
+            $0.daemon = .unusable(.noAnswer)
         }
 
         expect(.daemon(.standingChanged(.daemon)), on: &state) {
             $0.daemon = .daemon
         }
-    }
-
-    /// The warning is for whoever has to do with sessions on this Mac: the settings
-    /// put new tabs on the relay, or a tab of a workspace here is on it. Whoever
-    /// uses none is told nothing about them.
-    @Test func noticeIsThereOnlyWhileTheAppStartsSessionsItselfAndTheWindowUsesSessionsHere() {
-        var state = WorkspacesState.sample(ids: [1], selection: 1)
-
-        state.daemon = .app(.noAnswer)
-
-        #expect(state.daemonNotice == nil)
-
-        state.config = Config(values: ["experimental-relay": ["true"]])
-
-        #expect(state.daemonNotice == DaemonNotice(trouble: .noAnswer))
-
-        state.daemon = .daemon
-
-        #expect(state.daemonNotice == nil)
-
-        state.daemon = .unknown
-
-        #expect(state.daemonNotice == nil)
-    }
-
-    @Test func noticeIsThereForATabOnTheRelayAlsoAfterTheSettingWasTurnedOff() {
-        var state = WorkspacesState.sample(ids: [1], selection: 1)
-
-        state.daemon = .app(.noAnswer)
-        state.workspaces = [.sample(id: 1, tabs: [1, 2])]
-
-        #expect(state.daemonNotice == nil)
-
-        state.workspaces[0].tabs[1].relay = TabRelay()
-
-        #expect(state.daemonNotice == DaemonNotice(trouble: .noAnswer))
-    }
-
-    /// A tab on another machine is always a session, there: it says nothing about
-    /// sessions on this Mac.
-    @Test func tabsOnAnotherMachineBringNoNoticeAboutThisMac() {
-        var state = WorkspacesState.sample(ids: [1], selection: 1)
-
-        state.daemon = .app(.noAnswer)
-        state.workspaces = [.sample(id: 1, tabs: [1], machine: "Playground")]
-        state.workspaces[0].tabs[0].relay = TabRelay()
-
-        #expect(state.daemonNotice == nil)
     }
 
     // MARK: remotes

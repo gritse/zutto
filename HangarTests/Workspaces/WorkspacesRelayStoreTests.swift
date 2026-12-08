@@ -89,21 +89,18 @@ struct WorkspacesRelayStoreTests {
     /// What is wrong is the catalog's note: no session is started by the app itself.
     @Test func windowLooksAtTheDaemonAndTellsNothingOfIt() {
         #expect(daemon.calls == [.check])
-        #expect(store.daemonNotice == nil)
 
-        daemon.standing = .app(.noAnswer)
+        daemon.standing = .unusable(.noAnswer)
         store.send(.windowActivityChanged(isActive: false))
         store.send(.windowActivityChanged(isActive: true))
 
         #expect(daemon.calls == [.check, .check])
-        #expect(store.state.daemon == .app(.noAnswer))
-        #expect(store.daemonNotice == nil)
+        #expect(store.state.daemon == .unusable(.noAnswer))
 
-        // A session is started later, and the daemon says that it is in use.
+        // The daemon is found later, and says that it is in use.
         daemon.onStanding(.daemon)
 
         #expect(store.state.daemon == .daemon)
-        #expect(store.daemonNotice == nil)
     }
 
     /// The setting is read at launch: a new tab is the agent's after it was taken back.
@@ -172,9 +169,9 @@ struct WorkspacesRelayStoreTests {
         #expect(store.selectedWorkspace?.isSelectedTabDetached == false)
     }
 
-    /// The menu follows the store: its items come with the first tab on the relay and
-    /// go with the last, once the setting is off.
-    @Test func menuIsToldWhenTheRelayCommandsComeAndGo() {
+    /// The menu follows the store: a window that mirrors this Mac's catalog shows the
+    /// items for its life, whatever the setting says later and with no tab left.
+    @Test func menuKeepsTheRelayCommandsOfAWindowThatMirrorsTheCatalog() {
         #expect(store.showsRelayCommands)
 
         let toldBySetting = isToldOfChange(to: store.showsRelayCommands) {
@@ -189,8 +186,8 @@ struct WorkspacesRelayStoreTests {
             store.send(.tabs(.tab(tab, .closeRequested), in: 1))
         }
 
-        #expect(toldByClosing)
-        #expect(!store.showsRelayCommands)
+        #expect(!toldByClosing)
+        #expect(store.showsRelayCommands)
     }
 
     @Test func commandsAskTheSessionsForTheSelectedTab() {

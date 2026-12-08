@@ -4,6 +4,7 @@
 //
 
 import os
+import HangarRelay
 
 // Getting the daemon ready: the situation is read, `DaemonRoute` names the next step,
 // the step is carried out, and the situation is read again, until the route says to
@@ -19,22 +20,9 @@ extension DaemonReadiness {
         var situation = DaemonRoute.Situation(knowsTheAgent: place != nil, hasWaited: hasWaited, isForASession: isForASession)
         var waitsForTheDaemon = false
 
-        // Looked into once, here: the daemon is waited for once. One that was found
-        // gone so long ago that its time to answer is over, and nobody looked into it
-        // then, is not on its way back any more: it is not waited for again.
-        var heldBackUntil = self.heldBackUntil
-
-        self.heldBackUntil = nil
-
-        if let until = heldBackUntil, until + times.settle < .now {
-            heldBackUntil = nil
-        }
-
-        situation.wasFoundGone = heldBackUntil != nil
-
         while true {
             if let place {
-                situation.answer = await answer(waiting: waitsForTheDaemon, heldBackUntil: heldBackUntil)
+                situation.answer = await answer(waiting: waitsForTheDaemon)
                 situation.isLoaded = situation.answer.isTheDaemons ? true : await jobs.isLoaded(place)
                 situation.ownOrder = ownOrder
             }
@@ -46,15 +34,18 @@ extension DaemonReadiness {
 
             switch step {
             case .useDaemon:
-                use(situation.answer)
+                if case .anotherKeeper(let build, let order) = situation.answer {
+                    logger.warning("The catalog is kept by another copy of Hangar Agent, \(build, privacy: .public) (\(order?.description ?? "no number", privacy: .public)): this app's agent (\(self.ownOrder?.description ?? "no number", privacy: .public)) leaves it to it")
+                }
+
                 say(.daemon)
 
                 return situation.hasWaited
 
-            case .startOurselves(let trouble):
-                logger.error("The daemon is not used, and the app starts sessions itself: \(String(describing: trouble), privacy: .public)")
+            case .doWithout(let trouble):
+                logger.error("The daemon cannot be used, and this Mac's catalog is not reached: \(String(describing: trouble), privacy: .public)")
 
-                say(.app(trouble))
+                say(.unusable(trouble))
 
                 return situation.hasWaited
 
@@ -64,9 +55,7 @@ extension DaemonReadiness {
                 return situation.hasWaited
 
             case .wait:
-                if situation.wasFoundGone {
-                    logger.notice("The daemon was found gone, and is waited for: the system starts it again no sooner than ten seconds after it last started it")
-                }
+                break
 
             case .install, .installAgain, .kickstart:
                 await carryOut(step, in: &situation)

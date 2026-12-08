@@ -3,8 +3,8 @@
 //  Hangar
 //
 
-/// Applies what happened to the window's knowledge of who starts the sessions on this
-/// Mac, and returns what is to be done about it.
+/// Applies what happened to the window's knowledge of whether the daemon that keeps
+/// this Mac's catalog can be used, and returns what is to be done about it.
 nonisolated func daemonReduce(standing: inout DaemonStanding, action: DaemonAction) -> [DaemonEffect] {
     switch action {
     case .standingChanged(let found):

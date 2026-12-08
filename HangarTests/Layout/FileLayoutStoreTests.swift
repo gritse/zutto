@@ -135,8 +135,12 @@ final class FileLayoutStoreTests {
     @Test func sessionsOfTabsAreSavedAndLoaded() throws {
         var withSessions = layout
 
-        withSessions.workspaces[0].tabs[0].session = SavedSession(id: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE", folder: "hangar", seen: "done")
-        withSessions.workspaces[0].tabs[1].session = SavedSession(id: "11111111-2222-3333-4444-555555555555", folder: "hangar-debug")
+        // On a machine: this Mac's are its catalog's, and a file's are read without
+        // them (`LayoutVersion3Tests`).
+        withSessions.version = SavedLayout.versionWithMachines
+        withSessions.workspaces[0].machine = "Playground"
+        withSessions.workspaces[0].tabs[0].session = SavedSession(id: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE", folder: "hangar", machine: "Playground", seen: "done")
+        withSessions.workspaces[0].tabs[1].session = SavedSession(id: "11111111-2222-3333-4444-555555555555", folder: "hangar-debug", machine: "Playground")
 
         try store.save(withSessions)
 

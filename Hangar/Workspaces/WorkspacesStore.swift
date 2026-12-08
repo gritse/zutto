@@ -67,8 +67,8 @@ final class WorkspacesStore {
     ///   - remoteMachinesLoader: What reads the remote machines the person listed.
     ///   - remoteConnections: What keeps the shared connection to each machine, which
     ///     the sessions on it ride.
-    ///   - daemon: What says who starts the sessions on this Mac, Hangar's daemon or
-    ///     the app itself.
+    ///   - daemon: What says whether Hangar's daemon, which keeps this Mac's catalog,
+    ///     can be used.
     ///   - daemonCleanup: What takes away the copies of Hangar Agent that are of no
     ///     use any more.
     ///   - agent: The connection to the agent that keeps this Mac's catalog.

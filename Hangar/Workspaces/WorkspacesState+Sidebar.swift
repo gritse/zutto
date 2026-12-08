@@ -59,25 +59,6 @@ nonisolated extension WorkspacesState {
         return RemotesNotice(failure: remotes.failure, ignored: remotes.problems.map(\.message))
     }
 
-    /// What the sidebar tells while Hangar's daemon is not in use, or `nil`: the
-    /// app starts sessions itself, and the window has to do with sessions on this
-    /// Mac. Whoever uses none is told nothing about them.
-    var daemonNotice: DaemonNotice? {
-        // A catalog's sessions are never started by the app: the catalog's note says
-        // what is wrong instead.
-        guard case .app(let trouble) = daemon, usesSessionsOnThisMac, !usesCatalogOnThisMac else {
-            return nil
-        }
-
-        return DaemonNotice(trouble: trouble)
-    }
-
-    /// Whether the window has to do with sessions on this Mac: the settings put new
-    /// tabs on the relay, or a tab of a workspace on this Mac is on it.
-    var usesSessionsOnThisMac: Bool {
-        config.usesRelay || workspaces.contains { $0.machine == nil && $0.tabs.contains { $0.relay != nil } }
-    }
-
     /// What the window says in place of the selected tab's terminal, or `nil` when
     /// the terminal, or what else the workspace shows, is there to see.
     ///

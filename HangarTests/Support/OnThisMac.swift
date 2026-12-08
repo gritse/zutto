@@ -22,10 +22,26 @@ func tabsReduce(
     tabsReduce(workspace: &workspace, config: config, host: .thisMac, action: action)
 }
 
-/// Adds a tab to a workspace on this Mac.
+/// Adds a tab to a workspace on this Mac: one whose shell is the app's, or, for a
+/// test of the tabs on the relay, one behind it, as a catalog's tab is, whose session
+/// is started as such. The app adds none behind the relay on this Mac itself.
 @discardableResult
 func addTab(to workspace: inout Workspace, directory: String?, behindRelay: Bool) -> [TabsEffect] {
-    addTab(to: &workspace, directory: directory, behindRelay: behindRelay, on: .thisMac)
+    let effects = addTab(to: &workspace, directory: directory, on: .thisMac)
+
+    guard behindRelay, let index = workspace.tabs.indices.last else {
+        return effects
+    }
+
+    workspace.tabs[index].relay = TabRelay()
+
+    return effects.map { effect in
+        guard case .startSession(let id, _, let place) = effect else {
+            return effect
+        }
+
+        return .startSession(id, workspace.tabs[index].shellKind, on: place)
+    }
 }
 
 /// Closes tabs of a workspace on this Mac.

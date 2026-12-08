@@ -1,5 +1,5 @@
 //
-//  DaemonStarterNoAnswerTests.swift
+//  DaemonReadinessNoAnswerTests.swift
 //  HangarTests
 //
 
@@ -12,10 +12,9 @@ import Testing
 /// A daemon that does not answer: waited for, then started again by the system, then
 /// its launch agent installed anew, each once.
 @MainActor
-struct DaemonStarterNoAnswerTests: DaemonStarterTesting {
+struct DaemonReadinessNoAnswerTests: DaemonReadinessTesting {
     let jobs = FakeDaemonJobs()
     let daemon = FakeSessionDaemon()
-    let ourselves = FakeSessionStarter()
     let said = DaemonStandingsSaid()
 
     /// A daemon that is only just starting, at login or after a crash, is waited
@@ -26,11 +25,11 @@ struct DaemonStarterNoAnswerTests: DaemonStarterTesting {
         jobs.loaded = [Self.label]
         daemon.hellos = [.failure(.notReached(reason: "not yet")), .failure(.noAnswer), .success(Self.same)]
 
-        try await made.starter.start(socket: "/t/a")
+        await made.askForTheCatalog()
 
         #expect(jobs.calls.isEmpty)
-        #expect(daemon.calls == [.hello, .hello, .hello, .start(socket: "/t/a")])
-        #expect(ourselves.started.isEmpty)
+        #expect(daemon.calls == [.hello, .hello, .hello])
+        #expect(made.readiness.isReady)
         #expect(said.standings == [.daemon])
     }
 
@@ -43,12 +42,11 @@ struct DaemonStarterNoAnswerTests: DaemonStarterTesting {
             daemon.hellos = [.success(Self.same)]
         }
 
-        try await made.starter.start(socket: "/t/a")
+        await made.askForTheCatalog()
 
         #expect(jobs.calls == [.kickstart(Self.label)])
-        #expect(starts == [.start(socket: "/t/a")])
         #expect(count(.hello) >= 3)
-        #expect(ourselves.started.isEmpty)
+        #expect(made.readiness.isReady)
         #expect(said.standings == [.daemon])
     }
 
@@ -60,16 +58,16 @@ struct DaemonStarterNoAnswerTests: DaemonStarterTesting {
 
         jobs.loaded = [Self.label]
 
-        try await made.starter.start(socket: "/t/a")
+        await made.askForTheCatalog()
 
         let asked = count(.hello)
 
-        try await made.starter.start(socket: "/t/b")
+        await made.askForTheCatalog()
 
         #expect(jobs.calls == [.kickstart(Self.label), .bootout(Self.label), .install(Self.label)])
         #expect(count(.hello) == asked + 1)
-        #expect(ourselves.started == ["/t/a", "/t/b"])
-        #expect(said.standings == [.app(.noAnswer)])
+        #expect(!made.readiness.isReady)
+        #expect(said.standings == [.unusable(.noAnswer)])
     }
 
     @Test func agentThatIsRegisteredAnewBringsBackADaemonTheSystemCouldNotStart() async throws {
@@ -87,11 +85,10 @@ struct DaemonStarterNoAnswerTests: DaemonStarterTesting {
             }
         }
 
-        try await made.starter.start(socket: "/t/a")
+        await made.askForTheCatalog()
 
         #expect(jobs.calls == [.kickstart(Self.label), .bootout(Self.label), .install(Self.label)])
-        #expect(starts == [.start(socket: "/t/a")])
-        #expect(ourselves.started.isEmpty)
+        #expect(made.readiness.isReady)
         #expect(said.standings == [.daemon])
     }
 
@@ -102,14 +99,14 @@ struct DaemonStarterNoAnswerTests: DaemonStarterTesting {
 
         jobs.loaded = [Self.label]
 
-        try await made.starter.start(socket: "/t/a")
+        await made.askForTheCatalog()
 
         daemon.hellos = [.success(Self.same)]
 
-        try await made.starter.start(socket: "/t/b")
+        await made.askForTheCatalog()
 
-        #expect(daemon.calls.suffix(2) == [.hello, .start(socket: "/t/b")])
-        #expect(ourselves.started == ["/t/a"])
-        #expect(said.standings == [.app(.noAnswer), .daemon])
+        #expect(daemon.calls.last == .hello)
+        #expect(made.readiness.isReady)
+        #expect(said.standings == [.unusable(.noAnswer), .daemon])
     }
 }

@@ -1,5 +1,5 @@
 //
-//  DaemonStarterLookingTests.swift
+//  DaemonReadinessLookingTests.swift
 //  HangarTests
 //
 
@@ -12,10 +12,9 @@ import Testing
 /// Looking at the daemon without a session, at launch and when the window comes to the
 /// front: what it may do, and what a session behind it does.
 @MainActor
-struct DaemonStarterLookingTests: DaemonStarterTesting {
+struct DaemonReadinessLookingTests: DaemonReadinessTesting {
     let jobs = FakeDaemonJobs()
     let daemon = FakeSessionDaemon()
-    let ourselves = FakeSessionStarter()
     let said = DaemonStandingsSaid()
 
     /// The window looks when it appears: an agent whose launch agent is not loaded
@@ -54,7 +53,7 @@ struct DaemonStarterLookingTests: DaemonStarterTesting {
         try await Task.sleep(for: .milliseconds(100))
 
         #expect(jobs.calls == [.install(Self.label)])
-        #expect(said.standings == [.app(.failed(reason: "the launch agent stays unloaded")), .unknown])
+        #expect(said.standings == [.unusable(.failed(reason: "the launch agent stays unloaded")), .unknown])
     }
 
     /// Looking has the system start nothing: a daemon that does not answer is
@@ -77,7 +76,7 @@ struct DaemonStarterLookingTests: DaemonStarterTesting {
             daemon.hellos = [.success(Self.same)]
         }
 
-        try await made.starter.start(socket: "/t/a")
+        await made.askForTheCatalog()
 
         #expect(jobs.calls == [.kickstart(Self.label)])
         #expect(said.standings == [.daemon])
@@ -122,7 +121,7 @@ struct DaemonStarterLookingTests: DaemonStarterTesting {
         let session = Task {
             greetings.hasSessionBegun = true
 
-            try await made.starter.start(socket: "/t/a")
+            await made.askForTheCatalog()
         }
 
         await waitUntil(timeout: .seconds(60)) { greetings.hasSessionBegun }
@@ -147,8 +146,7 @@ struct DaemonStarterLookingTests: DaemonStarterTesting {
         #expect(firstOfTheSession > 0)
         #expect(!greetings.bySession[firstOfTheSession...].contains(false))
         #expect(jobs.calls == [.kickstart(Self.label)])
-        #expect(starts == [.start(socket: "/t/a")])
-        #expect(ourselves.started.isEmpty)
+        #expect(made.readiness.isReady)
         #expect(said.standings == [.daemon])
     }
 
@@ -187,8 +185,8 @@ struct DaemonStarterLookingTests: DaemonStarterTesting {
         #expect(daemon.calls == [.hello])
     }
 
-    /// Something else on the daemon's socket is said as such, by a look too, and
-    /// the app starts the sessions itself.
+    /// Something else on the daemon's socket is said as such, by a look too, and the
+    /// daemon is done without.
     @Test func lookingAtAnotherBuildOnTheSocketSaysSo() async throws {
         let made = make()
 
@@ -198,11 +196,9 @@ struct DaemonStarterLookingTests: DaemonStarterTesting {
 
         await waitUntil(timeout: .seconds(60)) { !said.standings.isEmpty }
 
-        #expect(said.standings == [.app(.otherBuild)])
+        #expect(said.standings == [.unusable(.otherBuild)])
 
-        try await made.starter.start(socket: "/t/a")
-
-        #expect(ourselves.started == ["/t/a"])
+        #expect(await !made.askForTheCatalog())
         #expect(jobs.calls.isEmpty)
     }
 }

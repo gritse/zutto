@@ -111,7 +111,6 @@ struct WorkspaceSidebar: View {
             SidebarBottomBar(
                 showsNewWorkspaceButton: !store.config.showsToolbar,
                 notice: store.remotesNotice,
-                daemonNotice: store.daemonNotice,
                 add: { store.send(.addWorkspace) }
             )
         }

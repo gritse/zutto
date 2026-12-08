@@ -72,6 +72,10 @@ struct HolderCopyAdoptingTests {
     /// app (no copy) never is.
     @Test func anotherCopysHolderThatTheCatalogDoesNotHaveIsEndedOnceItsDaemonDoesNotAnswer() async throws {
         let folder = try TemporaryFolder.short()
+
+        // A catalog with a file: one that started without spares every holder.
+        await (try ServedCatalog(in: folder)).end()
+
         let other = SessionProgram.agentInThisApp.executable.replacingOccurrences(of: "/Helpers/", with: "/Other/")
         let sleeps = try (0..<2).map { _ in try Self.sleep() }
 

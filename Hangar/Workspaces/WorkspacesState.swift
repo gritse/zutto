@@ -17,8 +17,19 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// and while its machine is not in the list.
     var collapsedSections: Set<SidebarSection.ID> = []
 
-    /// How many workspaces the window has created so far. New ids are numbered from it.
+    /// How many workspaces the window has created so far, its own and those it shows
+    /// of a catalog. New ids are numbered from it, so that none is handed out twice
+    /// in a window; the layout keeps a catalog's by the catalog's ids, never these.
     var createdCount = 0
+
+    /// This Mac's workspaces of the old view that the layout kept, while the window
+    /// shows its catalog in their place: not shown, and kept in the layout as they
+    /// are, for a window that uses the old view again.
+    var setAside: [SavedWorkspace] = []
+
+    /// How the layout said the window showed each machine's catalog, until its
+    /// catalog is first shown, which takes it (`WorkspacesState+CatalogView`).
+    var savedCatalogViews: [SavedCatalogView] = []
 
     /// The settings for the current appearance. Defaults until they are loaded.
     var config = Config()
@@ -48,8 +59,8 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// The remote machines the person listed, and whether the list could be read.
     var remotes = RemotesState()
 
-    /// Who starts the sessions on this Mac, as far as it was found out: Hangar's
-    /// daemon, or the app itself and why.
+    /// Whether Hangar's daemon, which keeps this Mac's catalog, can be used, as far
+    /// as it was found out, and why not.
     var daemon = DaemonStanding.unknown
 
     /// The catalogs of Hangar Agent the window mirrors: with `experimental-relay`,

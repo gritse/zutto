@@ -1,23 +1,23 @@
 //
-//  DaemonNoticeTests.swift
+//  DaemonStandingTests.swift
 //  HangarTests
 //
 
 import Testing
 @testable import Hangar
 
-/// What the window knows of who starts the sessions on this Mac: the reducer that
-/// keeps it, the handler that looks and reports, what the notice says, and that the
+/// What the window knows of whether the daemon that keeps this Mac's catalog can be
+/// used: the reducer that keeps it, the handler that looks and reports, and that the
 /// app that hosts the tests asks the system nothing.
 @MainActor
-struct DaemonNoticeTests {
+struct DaemonStandingTests {
     // MARK: The reducer
 
     @Test(arguments: [
-        DaemonStanding.unknown, .daemon, .app(.noAnswer), .app(.otherBuild), .app(.failed(reason: "no")),
+        DaemonStanding.unknown, .daemon, .unusable(.noAnswer), .unusable(.otherBuild), .unusable(.failed(reason: "no")),
     ])
     func standingThatWasFoundOutReplacesTheOneBefore(found: DaemonStanding) {
-        var standing = DaemonStanding.app(.noAnswer)
+        var standing = DaemonStanding.unusable(.noAnswer)
 
         #expect(daemonReduce(standing: &standing, action: .standingChanged(found)).isEmpty)
         #expect(standing == found)
@@ -54,26 +54,13 @@ struct DaemonNoticeTests {
         var actions: [DaemonAction] = []
 
         handler.onAction = { actions.append($0) }
-        watcher.standing = .app(.noAnswer)
+        watcher.standing = .unusable(.noAnswer)
         handler.execute(.check)
 
-        // Also what is found out later, when nobody asked: a session was started.
+        // Also what is found out later, when nobody asked.
         watcher.onStanding(.daemon)
 
-        #expect(actions == [.standingChanged(.app(.noAnswer)), .standingChanged(.daemon)])
-    }
-
-    // MARK: The notice
-
-    @Test func noticeSaysWhatIsTheMatterAndWhatItMeansForNewSessions() {
-        #expect(DaemonNotice(trouble: .noAnswer).message.contains("(it does not answer)"))
-        #expect(DaemonNotice(trouble: .otherBuild).message.contains("(another program answers in its place)"))
-        #expect(DaemonNotice(trouble: .failed(reason: "launchctl bootstrap ended with status 5")).message.contains("(launchctl bootstrap ended with status 5)"))
-
-        for trouble in [DaemonTrouble.noAnswer, .otherBuild, .failed(reason: "no")] {
-            #expect(DaemonNotice(trouble: trouble).message.hasPrefix("Hangar Agent is not in use"))
-            #expect(DaemonNotice(trouble: trouble).message.hasSuffix("Force Quit ends them."))
-        }
+        #expect(actions == [.standingChanged(.unusable(.noAnswer)), .standingChanged(.daemon)])
     }
 
     // MARK: The app that hosts the tests

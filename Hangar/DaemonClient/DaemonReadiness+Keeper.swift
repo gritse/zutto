@@ -4,14 +4,12 @@
 //
 
 import Foundation
-import os
 import HangarRelay
 
-// Until step 8 of 0.6, which removes it with the per-build socket's `start`: when this
-// agent's daemon does not answer, the daemon of the copy that keeps the catalog may
-// start the sessions, on its own per-build socket, if it comes after this agent in
-// `AgentOrder` (`DaemonRoute` decides). This agent's daemon then never takes the
-// catalog from it.
+// When this agent's daemon does not answer, the daemon of the copy that keeps the
+// catalog serves it, if it comes after this agent in `AgentOrder` (`DaemonRoute`
+// decides): this agent's daemon never takes the catalog from it, and the window
+// reaches the catalog through the agent's socket all the same.
 
 extension DaemonReadiness {
     /// Who keeps the catalog, when another copy's daemon does.
@@ -34,19 +32,5 @@ extension DaemonReadiness {
         let now = Int(Date.now.timeIntervalSince1970 * 1_000_000)
 
         return AgentOrder(number: agentNumber, installed: AgentOrder.installed(place.folder) ?? now)
-    }
-
-    /// Has sessions asked of the daemon that answered: this agent's, or another
-    /// copy's that keeps the catalog, which is said loudly.
-    func use(_ answer: DaemonRoute.Answer) {
-        guard case .anotherKeeper(let build, let order) = answer, let place else {
-            servingDaemon = daemon
-
-            return
-        }
-
-        logger.warning("Sessions are started by another copy of Hangar Agent, \(build, privacy: .public) (\(order?.description ?? "no number", privacy: .public)), which keeps the catalog: this app's agent (\(self.ownOrder?.description ?? "no number", privacy: .public)) leaves it to it")
-
-        servingDaemon = otherDaemon(DaemonSocket.path(of: place.build, agent: ProgramBuild(text: build), in: place.socketBase))
     }
 }

@@ -3,10 +3,9 @@
 //  Hangar
 //
 
-/// Says who starts the sessions on this Mac, the daemon or the app itself, for the
-/// window to tell the person when it is not the daemon. The live one is what has the
-/// sessions started (`DaemonSessionStarter`); a test and the app that hosts the tests
-/// are handed a fake.
+/// Says whether the daemon that keeps this Mac's catalog can be used, and has it
+/// running when the window asks. The live one is `DaemonReadiness`; a test and the
+/// app that hosts the tests are handed a fake.
 protocol DaemonWatching: AnyObject {
     /// Called when the standing changed.
     var onStanding: (DaemonStanding) -> Void { get set }

@@ -1,5 +1,5 @@
 //
-//  DaemonStarterTesting.swift
+//  DaemonReadinessTesting.swift
 //  HangarTests
 //
 
@@ -7,39 +7,49 @@ import Foundation
 @testable import Hangar
 @testable import HangarRelay
 
-/// What the tests of what has the sessions on this Mac started share, and what finds
-/// out whether the daemon can be used: fake copies and launch agents, a fake daemon
-/// and a fake of the app starting a session itself, the daemons' answers, and the two
-/// made of them. The tests are about when the agent is installed, what is done about a
-/// daemon that does not answer, each once, what only looking may do, when the app
-/// starts a session itself, and what is said about who starts them
-/// (`DaemonStarter…Tests`).
+/// What the tests of what finds out whether the daemon that keeps this Mac's catalog
+/// can be used share: fake copies and launch agents, a fake daemon, the daemons'
+/// answers, and the readiness made of them. The tests are about when the agent is
+/// installed, what is done about a daemon that does not answer, each once, what only
+/// looking may do, and what is said about it (`DaemonReadiness…Tests`).
 ///
 /// How long a daemon is waited for is long there where one comes, so that a busy test
 /// run never makes it late, and short where none comes. No real launch agent and no
 /// real daemon is ever touched.
 @MainActor
-protocol DaemonStarterTesting {
+protocol DaemonReadinessTesting {
     var jobs: FakeDaemonJobs { get }
     var daemon: FakeSessionDaemon { get }
-    var ourselves: FakeSessionStarter { get }
     var said: DaemonStandingsSaid { get }
 }
 
-/// What the starter said about who starts the sessions, in order.
+/// What the readiness said about whether the daemon can be used, in order.
 @MainActor
 final class DaemonStandingsSaid {
     var standings: [DaemonStanding] = []
 }
 
-/// What finds out whether the daemon can be used, and what has sessions started.
-struct DaemonStarterMade {
+/// What finds out whether the daemon can be used.
+@MainActor
+struct DaemonReadinessMade {
     let readiness: DaemonReadiness
-    let starter: DaemonSessionStarter
+
+    /// Has the daemon found out as the catalog's Retry does, unless it is known to
+    /// be ready, and says whether it is.
+    @discardableResult
+    func askForTheCatalog() async -> Bool {
+        guard !readiness.isReady else {
+            return true
+        }
+
+        await readiness.pass(isForASession: true)
+
+        return readiness.isReady
+    }
 }
 
-extension DaemonStarterTesting {
-    typealias Made = DaemonStarterMade
+extension DaemonReadinessTesting {
+    typealias Made = DaemonReadinessMade
 
     static var build: ProgramBuild { ProgramBuild(text: "bc945e6c102b83b836e3e92d5a008b9c773810b5") }
 
@@ -70,35 +80,28 @@ extension DaemonStarterTesting {
     ///   - knowsTheAgent: Whether the build of the agent in the app was read.
     func make(
         settle: Duration = .seconds(60),
-        systemHold: Duration = .zero,
         knowsTheAgent: Bool = true,
         agent: FakeAgent? = nil,
-        agentNumber: Int? = 1,
-        otherDaemon: ((String) -> any SessionDaemonAsking)? = nil
+        agentNumber: Int? = 1
     ) -> Made {
         let readiness = DaemonReadiness(
             jobs: jobs,
             daemon: daemon,
             agent: agent ?? FakeAgent(),
             place: knowsTheAgent ? Self.place : nil,
-            times: DaemonReadiness.Times(settle: settle, pause: .milliseconds(5), systemHold: systemHold),
-            agentNumber: agentNumber,
-            otherDaemon: otherDaemon ?? { _ in FakeSessionDaemon() }
+            times: DaemonReadiness.Times(settle: settle, pause: .milliseconds(5)),
+            agentNumber: agentNumber
         )
 
         readiness.onStanding = { [said] in
             said.standings.append($0)
         }
 
-        return Made(readiness: readiness, starter: DaemonSessionStarter(readiness: readiness, fallback: ourselves))
+        return Made(readiness: readiness)
     }
 
     func count(_ call: FakeSessionDaemon.Call) -> Int {
         daemon.calls.filter { $0 == call }.count
     }
 
-    /// The sessions the daemon was asked for, in order.
-    var starts: [FakeSessionDaemon.Call] {
-        daemon.calls.filter { $0 != .hello && $0 != .sessions }
-    }
 }

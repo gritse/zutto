@@ -3,7 +3,7 @@
 //  Hangar
 //
 
-/// Why Hangar Agent's daemon is not in use, and the app starts sessions itself.
+/// Why Hangar Agent's daemon cannot be used, and this Mac's catalog is not reached.
 nonisolated enum DaemonTrouble: Equatable, Sendable {
     /// The agent could not be copied out or its launch agent started, for this
     /// reason, or its build cannot be read.

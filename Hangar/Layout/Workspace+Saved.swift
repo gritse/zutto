@@ -49,8 +49,8 @@ nonisolated extension Workspace {
     /// An icon or a colour this version does not have comes back as the default.
     ///
     /// A tab that was saved with its session comes back as one that is about to find
-    /// that session again, whatever the settings say now: the session runs. Any other
-    /// tab comes back with a fresh shell, which runs as the settings say now.
+    /// that session again: the session runs. Any other tab comes back with a fresh
+    /// shell, the app's on this Mac.
     ///
     /// A workspace that was saved on another machine comes back on it. Its tabs are
     /// behind the relay whatever the settings say, each about to find its session
@@ -60,14 +60,10 @@ nonisolated extension Workspace {
     /// - Parameters:
     ///   - withDirectories: Whether the tabs get their saved directories back.
     ///   - withClaudeSessions: Whether the tabs get their saved Claude Code sessions back.
-    ///   - behindRelay: Whether the settings put a new tab's shell behind the relay,
-    ///     for a tab that was saved without a session. The effect that starts a tab's
-    ///     session says which way its shell runs, as the tab has it here.
     init(
         saved: SavedWorkspace,
         withDirectories: Bool = true,
-        withClaudeSessions: Bool = true,
-        behindRelay: Bool
+        withClaudeSessions: Bool = true
     ) {
         // What a tab on another machine cannot have yet, and what it always is
         // (`WorkspaceHost`).
@@ -81,7 +77,7 @@ nonisolated extension Workspace {
                 name: tab.name,
                 directory: withDirectories && keepsDirectories ? tab.directory : nil,
                 claudeSession: withClaudeSessions && keepsClaudeSessions ? tab.claude.map(ClaudeSession.init(saved:)) : nil,
-                relay: Self.relay(of: tab, behindRelay: behindRelay || isAlwaysASession, onMachine: saved.machine)
+                relay: Self.relay(of: tab, behindRelay: isAlwaysASession, onMachine: saved.machine)
             )
         }
 
@@ -101,8 +97,8 @@ nonisolated extension Workspace {
     }
 
     /// What a saved tab has for being on the relay: its session to find again, with
-    /// what the person had seen of its program, or what a new tab has there, or
-    /// nothing.
+    /// what the person had seen of its program, or what a new tab has there, on
+    /// another machine, or nothing.
     ///
     /// - Parameter machine: The machine the tab's workspace is on. A session that
     ///   was saved on another one, or on none, is not the tab's: looked for on the

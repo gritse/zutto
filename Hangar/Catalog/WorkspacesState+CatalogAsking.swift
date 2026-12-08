@@ -14,7 +14,10 @@ import HangarRelay
 
 nonisolated extension WorkspacesState {
     /// Asks for a workspace in a machine's catalog, with one tab, and selects it.
-    mutating func askForCatalogWorkspace(on machine: CatalogMachine) -> [WorkspacesEffect] {
+    ///
+    /// - Parameter logIn: The machine whose line to log in is entered in the tab
+    ///   ("Log In…"), once its holder listens and the tab is attached, or `nil`.
+    mutating func askForCatalogWorkspace(on machine: CatalogMachine, loggingIn logIn: RemoteMachine? = nil) -> [WorkspacesEffect] {
         guard var known = catalog.machines[machine], known.phase == .ready else {
             return []
         }
@@ -23,6 +26,7 @@ nonisolated extension WorkspacesState {
             return []
         }
 
+        known.logIns[session] = logIn
         catalog.machines[machine] = known
 
         return ask(workspace, with: session, on: machine)

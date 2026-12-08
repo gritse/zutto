@@ -130,7 +130,8 @@ struct WorkspacesCatalogTests {
         let session = "11111111-2222-4333-8444-555555555554"
         let create = CatalogRequest.create(id: 2, session: session, in: CatalogSamples.workspaceID, directory: "/tmp")
 
-        expect(.tabs(.newTabDirectoryChecked("/tmp"), in: 1), on: &state, effects: [.catalog(.send(.thisMac, create))]) {
+        // The selected tab is kept in the layout, by the catalog's ids.
+        expect(.tabs(.newTabDirectoryChecked("/tmp"), in: 1), on: &state, effects: [.catalog(.send(.thisMac, create)), .layout(.scheduleSave)]) {
             $0.catalog.machines[.thisMac]?.made = 1
             $0.catalog.machines[.thisMac]?.asked = 2
             $0.catalog.machines[.thisMac]?.pending = [2: create]
@@ -149,6 +150,7 @@ struct WorkspacesCatalogTests {
         expect(.tabs(.terminal(tabID(1, 1), .exited(code: 0, ranFor: .seconds(10))), in: 1), on: &state, effects: [
             .tabs(.letGoOfSession(tabID(1, 1))),
             .catalog(.send(.thisMac, close)),
+            .layout(.scheduleSave),
         ]) {
             $0.catalog.machines[.thisMac]?.asked = 2
             $0.catalog.machines[.thisMac]?.pending = [2: close]

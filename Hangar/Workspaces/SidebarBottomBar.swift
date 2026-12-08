@@ -17,25 +17,17 @@ struct SidebarBottomBar: View {
     /// What is wrong with `remotes.json`, or `nil` when nothing is.
     var notice: RemotesNotice?
 
-    /// Why Hangar Agent's daemon is not in use, or `nil` when it is, or when the window
-    /// has nothing to do with sessions on this Mac.
-    var daemonNotice: DaemonNotice?
-
     /// Adds a workspace on this Mac.
     let add: () -> Void
 
     var body: some View {
-        if showsNewWorkspaceButton || notice != nil || daemonNotice != nil {
+        if showsNewWorkspaceButton || notice != nil {
             HStack(spacing: 0) {
                 if showsNewWorkspaceButton {
                     SidebarNewWorkspaceButton(action: add)
                 }
 
                 Spacer(minLength: 0)
-
-                if let daemonNotice {
-                    DaemonNoticeButton(notice: daemonNotice)
-                }
 
                 if let notice {
                     RemotesNoticeButton(notice: notice)
@@ -57,14 +49,4 @@ struct SidebarBottomBar: View {
 #Preview("Only a warning") {
     SidebarBottomBar(showsNewWorkspaceButton: false, notice: RemotesNotice(failure: "remotes.json could not be read: not JSON"), add: {})
         .frame(width: 220)
-}
-
-#Preview("Both warnings") {
-    SidebarBottomBar(
-        showsNewWorkspaceButton: true,
-        notice: RemotesNotice(failure: "remotes.json could not be read: not JSON"),
-        daemonNotice: DaemonNotice(trouble: .noAnswer),
-        add: {}
-    )
-    .frame(width: 220)
 }
