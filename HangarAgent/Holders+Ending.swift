@@ -72,15 +72,16 @@ extension Holders {
         await withCheckedContinuation { endingWaiters.append($0) }
     }
 
-    func endAll(_ sockets: [String], within limit: Duration) async {
+    func endAll(_ sockets: [String], within limit: Duration) async -> Bool {
         for socket in sockets {
             end(socket: socket)
         }
 
         // A holder that runs on one of them and that no look has found yet.
         let wanted = Set(sockets)
+        let listed = scan(folder)
 
-        for holder in ProgramProcesses.holders(inside: folder) ?? [] where wanted.contains(holder.socket) && records[holder.socket]?.phase == nil {
+        for holder in listed ?? [] where wanted.contains(holder.socket) && records[holder.socket]?.phase == nil {
             terminate(holder)
         }
 
@@ -94,6 +95,8 @@ extension Holders {
             log.error("Holders told to end are still there, and are killed: \(self.endingHolders.map(\.pid))")
             killEnding()
         }
+
+        return listed != nil
     }
 
     /// Waits until no holder is being started or ended: a start that lands while

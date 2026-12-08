@@ -17,7 +17,7 @@ import Testing
 @MainActor
 struct HolderReconcilingSessionTests {
     /// A catalog with one session, running or ended, whose holder is gone.
-    private static func catalog(withSession id: String, ended reason: CatalogEndReason? = nil) async throws -> TemporaryFolder {
+    private static func catalog(withSession id: String, ended: Bool = false) async throws -> TemporaryFolder {
         let folder = try TemporaryFolder.short()
         let daemon = try ServedCatalog(in: folder)
         let peer = try await daemon.peer()
@@ -28,7 +28,7 @@ struct HolderReconcilingSessionTests {
 
         var changed = daemon.kept
 
-        if let reason, let event = changed.end(session: id, because: reason) {
+        if ended, let event = changed.end(session: id) {
             _ = daemon.catalog.keeper.commit(changed, events: [event])
         }
 
@@ -62,7 +62,7 @@ struct HolderReconcilingSessionTests {
     /// watched.
     @Test func endedSessionWhoseHolderRunsIsRestartedAndAdopted() async throws {
         let id = UUID().uuidString
-        let folder = try await Self.catalog(withSession: id, ended: .lost)
+        let folder = try await Self.catalog(withSession: id, ended: true)
 
         try await SessionSandbox.run { sandbox in
             let holder = try await HolderReconcilingTests.plant(in: folder, named: id, sandbox)
@@ -84,10 +84,9 @@ struct HolderReconcilingSessionTests {
     /// A running session whose holder went while no agent ran, as after the Mac
     /// restarted, is ended as lost by the first look and started again by the
     /// agent, with a holder of its own that listens; and so is one an agent before
-    /// found lost, and one ended as asked ("End All Sessions and Quit": the next
-    /// launch brings it back with a plain shell).
-    @Test(arguments: [nil, CatalogEndReason.lost, .asked])
-    func sessionLostBeforeTheStartIsStartedAgain(endedBefore: CatalogEndReason?) async throws {
+    /// found lost.
+    @Test(arguments: [false, true])
+    func sessionLostBeforeTheStartIsStartedAgain(endedBefore: Bool) async throws {
         let id = UUID().uuidString
         let folder = try await Self.catalog(withSession: id, ended: endedBefore)
 

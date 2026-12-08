@@ -20,9 +20,12 @@ protocol DaemonCleaning: AnyObject {
     /// left, which no catalog has (`DaemonCleanup+Leftovers`).
     func leftovers(besides sockets: Set<String>) -> [HolderProcess]
 
-    /// Ends what is left of the agent on this Mac once its sessions are ended: boots
-    /// out the launch agent of every copy and the one Hangar had before Hangar
-    /// Agent, takes every login job away, and ends these holders, killing those
-    /// still there after a holder's end time.
-    func endEverything(leftovers: [HolderProcess]) async
+    /// Ends what is left of the agent on this Mac once its sessions are closed:
+    /// takes every login job away, boots out the launch agent of every agent of
+    /// this build the system has and the one Hangar had before Hangar Agent, and
+    /// ends these holders, killing those still there after a holder's end time.
+    ///
+    /// - Returns: The labels of this build's agents still loaded afterwards, none
+    ///   when it is done, or `nil` when the system does not say.
+    func endEverything(leftovers: [HolderProcess]) async -> [String]?
 }

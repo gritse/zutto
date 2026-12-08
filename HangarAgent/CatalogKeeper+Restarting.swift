@@ -8,12 +8,10 @@ import HangarRelay
 
 // The sessions that were lost, as when the Mac restarted or crashed, started again by
 // the agent at a start, with nobody asking: after its first look the reconciler hands
-// every session ended as `lost` or `asked` whose socket no holder serves here, unless
-// the catalog was taken over from an agent that ran (`CatalogReconciler`). One ended
-// as `asked` ("End All Sessions and Quit", which also takes the login job away, so
-// that no agent starts before Hangar does) comes back as a plain shell in its
-// directory: the person ended its program on purpose. One that `exited` stays ended,
-// and so does one lost under a running agent, until the person asks.
+// every session ended as `lost` whose socket no holder serves here, unless the catalog
+// was taken over from an agent that ran (`CatalogReconciler`). A session ended on
+// purpose, `exited` or `asked`, stays ended, and so does one lost under a running
+// agent, until the person asks.
 //
 // One at a time, a pause between two, longer after one that was typed the line that
 // brings its program back (`LostRestarts`), so that a Mac with many sessions does not
@@ -30,7 +28,7 @@ import HangarRelay
 
 extension CatalogKeeper {
     /// Starts the sessions of these ids again, one after the other, those still
-    /// ended as `lost` or `asked`; once, at the agent's start.
+    /// ended as `lost`; once, at the agent's start.
     func restartLost(_ ids: [String]) {
         let lost = ids.filter { isLost($0) }
 
@@ -38,7 +36,7 @@ extension CatalogKeeper {
             return
         }
 
-        log.notice("\(lost.count) sessions lost, or ended as asked, are started again")
+        log.notice("\(lost.count) lost sessions are started again")
 
         lostRestarts.task = Task { [weak self] in
             var pause: Duration?
@@ -78,46 +76,32 @@ extension CatalogKeeper {
         if let directory = session.directory, Self.isFolder(directory) {
             shell.directory = directory
 
-            if settings.resumesClaude, session.endReason == .lost {
+            if settings.resumesClaude {
                 shell.input = await reports.tracking.resumeLine(for: session)
             }
         }
 
-        let ends = lostRestarts.ends
         let outcome = await underWay {
             await holding.start(socket: session.socket, shell: shell)
         }
 
         guard outcome.pid != nil else {
-            log.error("The session \(id) could not be started again: status \(outcome.status), \(outcome.message)")
+            log.error("The lost session \(id) could not be started again: status \(outcome.status), \(outcome.message)")
 
-            return false
-        }
-
-        // Ended as asked meanwhile ("End All Sessions and Quit"), which ends the
-        // holder once it listens: it stays ended.
-        guard ends == lostRestarts.ends, isLost(id) else {
             return false
         }
 
         var changed = catalog
 
         if !isClosed, let event = changed.restart(session: id), commit(changed, events: [event]) {
-            log.notice("The session \(id) was started again")
+            log.notice("The lost session \(id) was started again")
         }
 
         return shell.input != nil
     }
 
-    /// Whether a session is one to start again: ended as `lost`, or as `asked`.
     private func isLost(_ id: String) -> Bool {
-        catalog.session(id).map { $0.state == .ended && Self.restartsAtStart($0.endReason) } ?? false
-    }
-
-    /// Whether a session that ended for this reason is started again at the agent's
-    /// start.
-    nonisolated static func restartsAtStart(_ reason: CatalogEndReason?) -> Bool {
-        reason == .lost || reason == .asked
+        catalog.session(id).map { $0.state == .ended && $0.endReason == .lost } ?? false
     }
 
     private static func isFolder(_ path: String) -> Bool {

@@ -3,53 +3,91 @@
 //  Hangar Agent
 //
 
+import Foundation
 import HangarRelay
 
-// What the keeper does when it is asked to `end` a session, or every one ("End All
-// Sessions and Quit"): each is kept as ended because it was asked (`asked`), so that
-// no start of an agent brings back its program, and its tab stays where it is; then
-// its holder is ended, one being started once it listens, and the answer waits until
-// every holder is gone, a while at most, after which those left are killed. With
-// every session, the lost ones that wait to be started again are no longer started.
+// What the keeper does when it is asked to `end` every session ("End All Sessions and
+// Quit", decision 11): every workspace of the catalog is closed with its sessions, so
+// that nothing is kept and nothing starts again at any start; the sessions waiting to
+// be started again at the agent's start are not started any more, and no session is
+// made or started again until the answer; every holder is ended, one being started
+// once it listens, and the answer waits until none is left, a while at most, after
+// which those left are killed. The login job goes before the answer, as the agent is
+// the one that writes it. An `end` of one session is refused: nothing asks it.
 
 extension CatalogKeeper {
     /// How long the holders that `end` ends have before the answer, more than the
     /// end time a holder has before it is killed.
     nonisolated static let endLimit = HolderProcess.endTime + .seconds(5)
 
-    /// Ends the session a request names, or every session with `all`, and answers
-    /// once their holders are gone.
+    /// How many times the catalog is looked at again after its holders were ended,
+    /// should something be in it still.
+    nonisolated static let endRounds = 3
+
+    /// Closes every workspace and session, and answers once their holders are gone.
     func end(_ request: CatalogRequest) async -> CatalogReply {
-        let sessions: [CatalogSession]
-
-        lostRestarts.ends += 1
-
-        if request.all == true {
-            lostRestarts.cancel()
-            sessions = catalog.sessions
-        } else if let id = request.session, let session = catalog.session(id) {
-            sessions = [session]
-        } else {
-            return .notApplicable(id: request.id, "there is no session \(request.session ?? "named")")
+        guard request.all == true else {
+            return .refused(id: request.id, "end is asked of every session, with all")
         }
 
-        var changed = catalog
-        let events = sessions.compactMap { session -> CatalogEvent? in
-            guard session.state != .ended || session.endReason != .asked else {
-                return nil
+        isEndingAll = true
+        lostRestarts.cancel()
+
+        defer {
+            isEndingAll = false
+        }
+
+        for _ in 0..<Self.endRounds {
+            let sockets = catalog.sessions.map(\.socket)
+
+            guard closeEverything() else {
+                return .cannotWrite(id: request.id)
             }
 
-            return changed.end(session: session.id, because: .asked)
+            guard await holding.endAll(sockets, within: Self.endLimit) else {
+                return CatalogReply(id: request.id, status: SessionExitStatus.noAnswer, message: "what runs on this Mac cannot be told: holders may still run")
+            }
+
+            if catalog.workspaces.isEmpty, catalog.sessions.isEmpty {
+                removeLoginJobs()
+
+                return .done(id: request.id, revision: catalog.revision)
+            }
         }
 
-        guard events.isEmpty || commit(changed, events: events) else {
-            return .cannotWrite(id: request.id)
+        return CatalogReply(id: request.id, status: SessionExitStatus.noAnswer, message: "the catalog still had workspaces after every one was closed")
+    }
+
+    /// Closes every workspace with its sessions, and every session no workspace
+    /// has, in one commit, which ends their holders.
+    ///
+    /// - Returns: Whether it was written, or there was nothing to close.
+    private func closeEverything() -> Bool {
+        var changed = catalog
+        var events: [CatalogEvent] = []
+
+        for workspace in catalog.workspaces {
+            events += changed.apply(.close(id: 0, workspace: workspace.id), socketFolder: socketFolder).events
         }
 
-        log.notice("\(events.count) sessions were ended as asked: their holders are ended")
+        for session in changed.sessions {
+            events += changed.apply(.close(id: 0, workspace: session.workspace, session: session.id), socketFolder: socketFolder).events
+        }
 
-        await holding.endAll(sessions.map(\.socket), within: Self.endLimit)
+        guard !events.isEmpty else {
+            return true
+        }
 
-        return .done(id: request.id, revision: catalog.revision)
+        log.notice("Every workspace and session is closed, as asked: \(events.count) changes")
+
+        return commit(changed, events: events)
+    }
+
+    /// Takes the login job away, so that nothing starts at the next login.
+    private func removeLoginJobs() {
+        for file in loginJob?.files ?? [] {
+            try? FileManager.default.removeItem(atPath: file)
+            log.notice("Hangar Agent no longer starts at login: \(file)")
+        }
     }
 }

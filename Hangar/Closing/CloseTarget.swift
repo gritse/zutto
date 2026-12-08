@@ -18,10 +18,11 @@ nonisolated enum CloseTarget: Equatable, Sendable {
     /// The app itself: quitting it, or closing its window, which quits it.
     case app
 
-    /// Every session of this Mac, and Hangar with them: "End All Sessions and Quit".
-    /// The question says the other Macs whose sessions are left running, and how
-    /// many sessions older Hangars left on this Mac, which the person may end too.
-    case everything(otherMacs: [String], leftovers: Int)
+    /// Every session and workspace of this Mac, and Hangar with them: "End All
+    /// Sessions and Quit". The question names the machines in the list, whose
+    /// sessions are left running, and says how many sessions older Hangars left on
+    /// this Mac, which the person may end too.
+    case everything(otherMachines: [String], leftovers: Int)
 
     /// Whether it is every session of this Mac.
     var isEverything: Bool {

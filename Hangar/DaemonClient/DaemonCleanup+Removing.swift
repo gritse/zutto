@@ -63,4 +63,30 @@ extension DaemonCleanup {
             logger.error("An older Hangar Agent: \(error.message, privacy: .public)")
         }
     }
+
+    /// Does with an older copy what the table says.
+    func clean(_ place: DaemonPlace, standing: Standing) async {
+        let holding = await holding(of: place)
+        let isLoaded = await jobs.isLoaded(place)
+
+        switch Self.verdict(holding, isLoaded: isLoaded, standing: standing) {
+        case .keep:
+            logger.notice("An older Hangar Agent is kept: \(place.label, privacy: .public), \(String(describing: holding), privacy: .public), \(String(describing: standing), privacy: .public)")
+
+        case .bootOutAndRemove:
+            await bootOutAndRemove(place, isLoaded: isLoaded)
+
+        case .bootOutAndRemoveUnlessItRuns:
+            guard await staysIdle(place) else {
+                logger.notice("An older Hangar Agent with no daemon is kept while something runs from it: \(place.label, privacy: .public)")
+
+                return
+            }
+
+            await bootOutAndRemove(place, isLoaded: true)
+
+        case .remove:
+            remove(place)
+        }
+    }
 }

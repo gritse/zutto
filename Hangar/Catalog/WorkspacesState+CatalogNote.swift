@@ -12,6 +12,17 @@ nonisolated extension WorkspacesState {
             return nil
         }
 
+        switch endingEverything {
+        case .endingSessions, .endingTheRest:
+            return .endingEverything
+
+        case .failed(let left):
+            return .agentNotStopped(left)
+
+        case .findingLeftovers, .asking, nil:
+            break
+        }
+
         switch known.phase {
         case .unreachable(let reason), .reconnecting(let reason):
             return .unreachable(reason)

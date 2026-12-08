@@ -245,8 +245,8 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
     case .daemon(.leftoversFound(let leftovers)):
         return state.ask(endingEverythingWith: leftovers)
 
-    case .daemon(.everythingEnded):
-        return state.quitAfterEndingEverything()
+    case .daemon(.everythingEnded(let left)):
+        return state.quitAfterEndingEverything(left: left)
 
     case .daemon(let action):
         let effects = daemonReduce(standing: &state.daemon, action: action).map(WorkspacesEffect.daemon)
@@ -387,6 +387,10 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         return effects
 
+    // A quit that is not the Mac's own waits for every session to be ended.
+    case .closing(.quitRequested(isSystemShutdown: false)) where state.endingEverything?.isUnderWay == true:
+        return [.closing(.answerQuit(false))]
+
     case .closing(let action):
         let result = closingReduce(closing: &state.closing, tabs: state.tabsThatEndWithTheApp, action: action)
 
@@ -397,9 +401,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
             return effects + state.endEverything(alsoLeftovers: action == .confirmedWithLeftovers)
         }
 
-        if case .asking = state.endingEverything, action == .cancelled || state.closing.isQuitting {
-            state.endingEverything = nil
-        }
+        state.endingEverything = state.endingEverything.flatMap { $0.after(action, closing: state.closing) }
 
         // Nothing runs in it, or the person said to close it anyway.
         if let target = result.toClose {

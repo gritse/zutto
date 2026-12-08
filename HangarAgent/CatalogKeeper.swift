@@ -58,8 +58,17 @@ final class CatalogKeeper {
     /// catalog (`CatalogKeeper+Settings.swift`).
     var settings: CatalogSettings
 
-    /// The lost sessions being started again (`CatalogKeeper+Restarting.swift`).
+    /// The sessions being started again at the agent's start
+    /// (`CatalogKeeper+Restarting.swift`).
     var lostRestarts = LostRestarts()
+
+    /// Whether every session is being ended (`CatalogKeeper+Ending.swift`): no
+    /// session is made or started again meanwhile.
+    var isEndingAll = false
+
+    /// The launch agent that starts this copy at login, which ending every session
+    /// takes away; `nil` for none, as in a test.
+    var loginJob: LoginJob?
 
     /// Reads the catalog from its file, and writes a new one at once, so that it
     /// keeps the id it was made with from its first day; a file that is there is

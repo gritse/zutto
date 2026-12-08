@@ -22,7 +22,7 @@ struct CatalogLostRestartEdgeTests {
 
         served.keeper.restartLost([served.sessions[1]])
 
-        await waitUntil { served.keeper.isDoneRestarting }
+        await waitUntil { served.keeper.isDoneRestarting && served.restarted().count == 1 }
 
         #expect(served.shells().map(\.directory) == [nil])
         #expect(served.shells().map(\.input) == [nil])

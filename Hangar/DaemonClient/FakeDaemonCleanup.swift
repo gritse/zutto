@@ -29,7 +29,12 @@ final class FakeDaemonCleanup: DaemonCleaning {
         return found
     }
 
-    func endEverything(leftovers: [HolderProcess]) async {
+    /// What `endEverything` says is still loaded.
+    var left: [String]? = []
+
+    func endEverything(leftovers: [HolderProcess]) async -> [String]? {
         calls.append(.endEverything(leftovers: leftovers))
+
+        return left
     }
 }

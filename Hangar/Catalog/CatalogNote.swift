@@ -19,6 +19,13 @@ nonisolated enum CatalogNote: Equatable, Sendable {
     /// catalog that does not fit it.
     case refused(String)
 
+    /// "End All Sessions and Quit" is ending every session, and then the agent.
+    case endingEverything
+
+    /// "End All Sessions and Quit" could not stop the agent: these launch agents are
+    /// still loaded, or the system did not say (`nil`).
+    case agentNotStopped([String]?)
+
     var text: String {
         switch self {
         case .connecting:
@@ -29,6 +36,15 @@ nonisolated enum CatalogNote: Equatable, Sendable {
 
         case .refused(let message):
             String(localized: "Hangar Agent refused a change: \(message).")
+
+        case .endingEverything:
+            String(localized: "Ending every session on this Mac, then Hangar Agent…")
+
+        case .agentNotStopped(let labels?):
+            String(localized: "This Mac's sessions ended, but Hangar Agent is still loaded: \(labels.formatted(.list(type: .and))). Quit Hangar, then run launchctl bootout gui/$(id -u)/<label> in Terminal for each.")
+
+        case .agentNotStopped(nil):
+            String(localized: "This Mac's sessions ended, but whether Hangar Agent stopped could not be told. Quit Hangar, then look with launchctl list in Terminal.")
         }
     }
 

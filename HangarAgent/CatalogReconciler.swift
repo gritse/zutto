@@ -194,11 +194,11 @@ final class CatalogReconciler {
         spared = spareNow
     }
 
-    /// Has the keeper start again every session ended as `lost` or `asked` whose
-    /// socket no holder serves: a Mac that shuts down may end a holder before its
-    /// agent, which then tells its session lost itself.
+    /// Has the keeper start again every session ended as `lost` whose socket no
+    /// holder serves: a Mac that shuts down may end a holder before its agent, which
+    /// then tells its session lost itself.
     private func restartLost(besides held: Set<String>) {
-        let lost = keeper.catalog.sessions.filter { $0.state == .ended && CatalogKeeper.restartsAtStart($0.endReason) && !held.contains($0.socket) }
+        let lost = keeper.catalog.sessions.filter { $0.state == .ended && $0.endReason == .lost && !held.contains($0.socket) }
 
         keeper.restartLost(lost.map(\.id))
     }

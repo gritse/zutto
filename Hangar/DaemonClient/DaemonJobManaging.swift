@@ -33,6 +33,14 @@ protocol DaemonJobManaging: AnyObject {
     /// and returns once the system has it no more. The sessions it started run on.
     func bootout(_ place: DaemonPlace) async throws(DaemonJobError)
 
+    /// Takes a launch agent away from the system by its label, and returns once the
+    /// system has it no more.
+    func bootout(label: String) async throws(DaemonJobError)
+
+    /// The labels of this build's agents that the system has loaded, whether a copy
+    /// is there for them or not, or `nil` when the system does not say.
+    func loadedAgentLabels() async -> [String]?
+
     /// Takes away the launch agent of the daemon Hangar had before Hangar Agent, if
     /// the system has it.
     func bootOutRetiredDaemon() async

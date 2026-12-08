@@ -30,7 +30,10 @@ protocol SessionHolding: AnyObject {
     /// Ends the holders of these sockets, also those being started, once they
     /// listen, and those the agent does not know yet, and returns once every holder
     /// told to end is gone: one still there after the limit is killed.
-    func endAll(_ sockets: [String], within limit: Duration) async
+    ///
+    /// - Returns: Whether what runs could be told: `false` when the system did not
+    ///   say which holders run, so that one the agent does not know may be left.
+    func endAll(_ sockets: [String], within limit: Duration) async -> Bool
 
     /// What is called when a holder ended or did not start: what runs may then
     /// differ from the catalog.

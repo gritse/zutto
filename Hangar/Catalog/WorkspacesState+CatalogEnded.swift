@@ -20,7 +20,7 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        guard relay.phase == .unattached || relay.phase.loss != nil, let machine = catalogMachine(of: workspaces[index]) else {
+        guard relay.phase == .unattached || relay.phase.loss != nil, let machine = catalogMachine(of: workspaces[index]), mayAskForSessions(on: machine) else {
             return []
         }
 

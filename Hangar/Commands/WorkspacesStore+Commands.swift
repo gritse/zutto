@@ -15,11 +15,12 @@ extension WorkspacesStore {
         observed(\.showsRelayCommands, as: \.showsRelayCommands)
     }
 
-    /// Whether the menu shows the commands for a tab on another machine.
+    /// Whether the menu shows "End All Sessions and Quit…".
     var showsEndEverythingCommand: Bool {
         observed(\.showsEndEverythingCommand, as: \.showsEndEverythingCommand)
     }
 
+    /// Whether the menu shows the commands for a tab on another machine.
     var showsRemoteCommands: Bool {
         observed(\.showsRemoteCommands, as: \.showsRemoteCommands)
     }

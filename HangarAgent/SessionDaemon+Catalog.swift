@@ -64,6 +64,7 @@ extension SessionDaemon {
 
             if let loginJob {
                 point(loginJob, log: log)
+                served.keeper.loginJob = loginJob
             }
 
             return .served(served)

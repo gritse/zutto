@@ -14,6 +14,8 @@ nonisolated enum DaemonAction: Equatable, Sendable {
     /// Quit".
     case leftoversFound([HolderProcess])
 
-    /// Nothing of the agent's runs on this Mac any more, nor starts at login.
-    case everythingEnded
+    /// The agent's launch agents were booted out and its login jobs taken away:
+    /// these labels of this build's agents are still loaded, none when nothing of
+    /// the agent's runs any more, or `nil` when the system did not say.
+    case everythingEnded(left: [String]?)
 }

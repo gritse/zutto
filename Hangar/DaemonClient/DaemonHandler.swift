@@ -42,9 +42,9 @@ final class DaemonHandler {
 
         case .endEverything(let leftovers):
             Task { [cleanup] in
-                await cleanup.endEverything(leftovers: leftovers)
+                let left = await cleanup.endEverything(leftovers: leftovers)
 
-                self.onAction(.everythingEnded)
+                self.onAction(.everythingEnded(left: left))
             }
         }
     }

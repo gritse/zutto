@@ -18,7 +18,7 @@ nonisolated extension WorkspacesState {
     /// - Parameter logIn: The machine whose line to log in is entered in the tab
     ///   ("Log In…"), once its holder listens and the tab is attached, or `nil`.
     mutating func askForCatalogWorkspace(on machine: CatalogMachine, loggingIn logIn: RemoteMachine? = nil) -> [WorkspacesEffect] {
-        guard var known = catalog.machines[machine], known.phase == .ready else {
+        guard var known = catalog.machines[machine], known.phase == .ready, mayAskForSessions(on: machine) else {
             return []
         }
 
@@ -36,7 +36,7 @@ nonisolated extension WorkspacesState {
     /// catalog has none and the window shows none, under ids made from the catalog's,
     /// so that two windows on one empty catalog ask for the same one.
     mutating func askForFirstCatalogWorkspace(on machine: CatalogMachine) -> [WorkspacesEffect] {
-        guard layoutPhase != .idle, let known = catalog.machines[machine], known.firstWorkspaceDue else {
+        guard layoutPhase != .idle, let known = catalog.machines[machine], known.firstWorkspaceDue, mayAskForSessions(on: machine) else {
             return []
         }
 
@@ -56,7 +56,7 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        guard var known = catalog.machines[machine], known.phase == .ready, let session = known.makeID() else {
+        guard var known = catalog.machines[machine], known.phase == .ready, mayAskForSessions(on: machine), let session = known.makeID() else {
             return []
         }
 

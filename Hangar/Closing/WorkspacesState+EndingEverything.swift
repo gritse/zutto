@@ -5,17 +5,20 @@
 
 import HangarRelay
 
-// "End All Sessions and Quit…", while sessions are on: the holders older Hangars left
-// are looked for, then one question says what runs in this Mac's tabs, that the
-// sessions of the other Macs are left running, and offers to end the holders left
-// behind too. A yes asks this Mac's agent to `end` every session, which keeps them
-// as ended because they were asked (`asked`), so that the next start of the agent
-// brings the tabs back with plain shells; a reply of 76 is asked again of the next
-// agent, as every change is. Once it answered, the window lets go of this Mac's
-// agent, has every launch agent of this build's copies booted out and the login jobs
-// taken away, ends the holders left behind the person agreed to, and quits, which
-// lets go of every Mac's catalog and ends the shared connections. A no, a refusal
-// or an agent given up leaves everything as it was.
+// "End All Sessions and Quit…", while sessions are on (decision 11): the holders older
+// Hangars left are looked for, then one question says what runs in this Mac's tabs,
+// that this Mac's workspaces and tabs are removed, that the sessions of the machines
+// in the list are left running, and offers to end the holders left behind too. A yes
+// asks this Mac's agent to `end` every session, which closes every workspace and
+// session of its catalog, so that nothing is kept or started again; a reply of 76 is
+// asked again of the next agent, as every change is. Nothing new is asked of this
+// Mac's catalog from then on. Once it answered, the window lets go of this Mac's
+// agent, has the login jobs taken away and every launch agent of this build's agents
+// booted out, ends the holders left behind the person agreed to, and quits, which
+// lets go of every Mac's catalog and ends the shared connections; a launch agent
+// still loaded is said in the note, and the app stays. The note says that it is
+// under way meanwhile. A quit asked meanwhile waits for it, but the Mac's own. A no,
+// a refusal or an agent given up leaves everything else as it was.
 
 nonisolated extension WorkspacesState {
     /// Whether everything can be ended now: this Mac's sessions are its agent's,
@@ -49,9 +52,9 @@ nonisolated extension WorkspacesState {
         }
 
         let tabs = thisMacsTabs
-        let otherMacs = catalog.machines.keys.compactMap(\.remoteName).sorted()
+        let otherMachines = remotes.machines.filter(\.isEnabled).map(\.name)
         let effects = askBeforeClosing(
-            .everything(otherMacs: otherMacs, leftovers: leftovers.count),
+            .everything(otherMachines: otherMachines, leftovers: leftovers.count),
             tabs: tabs,
             unseen: unseenCatalogTabs(tabs),
             known: programsInFront(of: tabs),
@@ -114,8 +117,16 @@ nonisolated extension WorkspacesState {
     }
 
     /// Nothing of the agent's runs any more: the app quits, without a question.
-    mutating func quitAfterEndingEverything() -> [WorkspacesEffect] {
+    /// Something that is still loaded, or a system that did not say, is told in
+    /// the note, and the app stays.
+    mutating func quitAfterEndingEverything(left: [String]?) -> [WorkspacesEffect] {
         guard endingEverything == .endingTheRest else {
+            return []
+        }
+
+        guard left?.isEmpty == true else {
+            endingEverything = .failed(left: left)
+
             return []
         }
 
@@ -123,5 +134,11 @@ nonisolated extension WorkspacesState {
         closing.isQuitting = true
 
         return [.closing(.quit)]
+    }
+
+    /// Whether this Mac's catalog may be asked for a new workspace, a new tab or a
+    /// session started again: not once every session is being ended.
+    func mayAskForSessions(on machine: CatalogMachine) -> Bool {
+        machine != .thisMac || endingEverything?.isPastAsking != true
     }
 }

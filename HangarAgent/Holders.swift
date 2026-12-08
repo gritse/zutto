@@ -30,6 +30,12 @@ final class Holders: SessionHolding {
     /// The sessions' folder, without its last slash.
     let folder: String
 
+    /// What lists the holders in a folder, or says `nil` when the system cannot
+    /// tell: the system's, or a test's.
+    var scan: @MainActor (String) -> [HolderProcess]? = { folder in
+        ProgramProcesses.holders(inside: folder)
+    }
+
     let grace: Duration
 
     /// How long a holder told to end has before it is killed.

@@ -98,6 +98,27 @@ final class FakeDaemonJobs: DaemonJobManaging {
         loaded.remove(place.label)
     }
 
+    /// The labels whose `bootout(label:)` fails.
+    var failingBootouts: Set<String> = []
+
+    /// Whether `loadedAgentLabels` says which are loaded.
+    var listsLabels = true
+
+    func bootout(label: String) async throws(DaemonJobError) {
+        calls.append(.bootout(label))
+
+        if failingBootouts.contains(label) {
+            throw .launchctl(reason: "\(label) is still loaded after it was booted out")
+        }
+
+        loaded.remove(label)
+    }
+
+    /// The agents' labels among those loaded: the ones with `.agent.` in them.
+    func loadedAgentLabels() async -> [String]? {
+        listsLabels ? loaded.filter { $0.contains(".agent.") }.sorted() : nil
+    }
+
     func bootOutRetiredDaemon() async {
         calls.append(.bootOutRetiredDaemon)
     }

@@ -66,13 +66,23 @@ final class FakeHolding: SessionHolding {
     /// The limits `endAll` was given, one for each.
     private(set) var endAllLimits: [Duration] = []
 
-    func endAll(_ sockets: [String], within limit: Duration) async {
+    /// Whether `endAll` says what runs could not be told.
+    var cannotTellWhatRuns = false
+
+    /// What happens while `endAll` ends the holders, before it returns.
+    var whileEndingAll: (@MainActor () async -> Void)?
+
+    func endAll(_ sockets: [String], within limit: Duration) async -> Bool {
         endAllLimits.append(limit)
 
         for socket in sockets {
             end(socket: socket)
             running[socket] = nil
         }
+
+        await whileEndingAll?()
+
+        return !cannotTellWhatRuns
     }
 
     /// Lets every start that waits go on, and holds none from here on.

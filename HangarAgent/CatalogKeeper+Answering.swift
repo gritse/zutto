@@ -45,6 +45,11 @@ extension CatalogKeeper {
                 return .handingOver(id: request.id)
             }
 
+            // No session is started while every one is being ended.
+            guard !isEndingAll || !Self.startsAHolder(request) else {
+                return .notApplicable(id: request.id, "every session of this Mac is being ended")
+            }
+
             return await underWay {
                 await change(request)
             }
@@ -71,6 +76,11 @@ extension CatalogKeeper {
         }
 
         await withCheckedContinuation { answering.waiters.append($0) }
+    }
+
+    /// Whether a request makes or restarts a session, which starts a holder.
+    nonisolated static func startsAHolder(_ request: CatalogRequest) -> Bool {
+        request.session != nil && (request.ask == CatalogRequest.createWord || request.ask == CatalogRequest.restartWord)
     }
 
     /// Answers something that awaits a holder, counted as under way meanwhile.

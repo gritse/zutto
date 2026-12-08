@@ -30,13 +30,13 @@ nonisolated extension CloseConfirmation {
         case .tabs: String(localized: "Closing these tabs will end what is running in them: \(processes).")
         case .workspace: String(localized: "Closing this workspace will end what is running in it: \(processes).")
         case .app: String(localized: "Quitting will end what is running: \(processes).")
-        case .everything(let otherMacs, _): endingEverything(processes: processes, otherMacs: otherMacs)
+        case .everything(let otherMachines, let leftovers): endingEverything(processes: processes, otherMachines: otherMachines, leftovers: leftovers)
         }
     }
 
-    /// What ending every session of this Mac ends, what comes back, and what it
-    /// leaves running.
-    private func endingEverything(processes: String, otherMacs: [String]) -> String {
+    /// What ending every session of this Mac ends and removes, and what it leaves
+    /// running.
+    private func endingEverything(processes: String, otherMachines: [String], leftovers: Int) -> String {
         var parts: [String] = []
 
         switch processNames.count {
@@ -50,12 +50,16 @@ nonisolated extension CloseConfirmation {
             parts.append(String(localized: "Programs run in \(processNames.count) of this Mac's tabs, and end: \(processes)."))
         }
 
-        parts.append(String(localized: "Every session on this Mac ends, and nothing of Hangar's runs until you open it again. Your tabs come back then, with new shells in their folders: no program is started again."))
+        parts.append(String(localized: "Every session on this Mac ends, this Mac's workspaces and tabs are removed, and Hangar Agent stops and no longer starts at login. The next time you open Hangar, This Mac starts empty."))
 
-        if !otherMacs.isEmpty {
-            let macs = otherMacs.formatted(.list(type: .and))
+        if leftovers > 0 {
+            parts.append(String(localized: "Sessions older Hangars left on this Mac run on unless you tick the box below."))
+        }
 
-            parts.append(String(localized: "The sessions on \(macs) are left running."))
+        if !otherMachines.isEmpty {
+            let machines = otherMachines.formatted(.list(type: .and))
+
+            parts.append(String(localized: "The sessions on \(machines) are left running."))
         }
 
         return parts.joined(separator: " ")
