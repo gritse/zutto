@@ -1721,5 +1721,7 @@ private final class ProbingGhosttyImporter: GhosttyConfigImporting {
 
     func rememberOffer() {}
 
-    func copy() throws(GhosttyImportError) {}
+    func copy() throws(GhosttyImportError) -> GhosttyImportSummary {
+        GhosttyImportSummary()
+    }
 }

@@ -9,9 +9,10 @@ import os
 /// Copies Ghostty's settings from its config files into Hangar's `config`.
 ///
 /// Ghostty reads several files, and a file can pull in others with `config-file`. The
-/// copy is one file: every file's lines in the order Ghostty takes them up, the default
-/// files first and the included ones after them.
-/// Hangar uses every setting it understands and ignores the others, as it always does.
+/// copy is one file: the settings of every file, in the order Ghostty takes them up,
+/// the default files first and the included ones after them, without comments, and
+/// only those Hangar has, with a value it can use (`GhosttyConfigFilter`). The settings
+/// reference follows them, as in the config Hangar writes by itself.
 struct GhosttyConfigImporter: GhosttyConfigImporting {
     private static let logger = Logger(subsystem: "com.secfolder.Hangar", category: "GhosttyImport")
 
@@ -33,31 +34,34 @@ struct GhosttyConfigImporter: GhosttyConfigImporting {
             return false
         }
 
-        guard !FileManager.default.fileExists(atPath: hangar.config.path) else {
+        guard !hasOwnSettings else {
             return false
         }
 
-        return !ghosttyLines().isEmpty
+        return !GhosttyConfigFilter.filter(ghosttyLines()).lines.isEmpty
     }
 
     func rememberOffer() {
         defaults.set(true, forKey: Self.offeredKey)
     }
 
-    func copy() throws(GhosttyImportError) {
-        guard !FileManager.default.fileExists(atPath: hangar.config.path) else {
+    @discardableResult
+    func copy() throws(GhosttyImportError) -> GhosttyImportSummary {
+        guard !hasOwnSettings else {
             throw .hangarConfigExists
         }
 
-        let lines = ghosttyLines()
+        let (lines, summary) = GhosttyConfigFilter.filter(ghosttyLines())
 
         guard !lines.isEmpty else {
             throw .nothingToCopy
         }
 
+        let text = ConfigReference.replacingSection(in: lines.joined(separator: "\n"))
+
         do {
             try FileManager.default.createDirectory(at: hangar.url, withIntermediateDirectories: true)
-            try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: hangar.config, options: .withoutOverwriting)
+            try Data(text.utf8).write(to: hangar.config, options: .atomic)
         } catch {
             throw .unwritable(reason: error.localizedDescription)
         }
@@ -65,6 +69,26 @@ struct GhosttyConfigImporter: GhosttyConfigImporting {
         // The config is in place by now, so a theme that cannot be copied does not make
         // the copy a failure: Hangar reads the config, and falls back for that theme.
         copyThemes(named: Self.themeNames(in: lines))
+
+        for key in summary.unknownKeys {
+            Self.logger.notice("Left out a Ghostty setting Hangar does not have: \(key, privacy: .public)")
+        }
+
+        for setting in summary.unusableValues + summary.unreadableLines {
+            Self.logger.notice("Left out a Ghostty line Hangar cannot use: \(setting, privacy: .public)")
+        }
+
+        return summary
+    }
+
+    /// Whether Hangar has a config that sets something. A config of comments alone, as
+    /// the one Hangar writes by itself, is no config of the person's: a copy replaces it.
+    private var hasOwnSettings: Bool {
+        guard let text = try? String(contentsOf: hangar.config, encoding: .utf8) else {
+            return FileManager.default.fileExists(atPath: hangar.config.path)
+        }
+
+        return text.split(whereSeparator: \.isNewline).contains { ConfigLine($0) != nil }
     }
 
     // MARK: Themes

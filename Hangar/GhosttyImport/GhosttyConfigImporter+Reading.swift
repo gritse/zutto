@@ -12,15 +12,13 @@ extension GhosttyConfigImporter {
     /// How many files are read at most, however many `config-file` lines name more.
     private static let maxFiles = 64
 
-    /// The lines of every Ghostty config file that sets something, each file under a
-    /// comment that says where its lines come from. With no setting in any file, there
-    /// are no lines.
+    /// The lines of every Ghostty config file, comments and all, but for its
+    /// `config-file` lines, which are followed: the files they name are read too.
     ///
     /// The order is Ghostty's: every default file first, and then the files they pull
     /// in with `config-file`, in the order they are named, so that an included file
     /// still wins over a default file (`src/config/Config.zig` 4065-4071 at `4344d66`).
-    /// A file that sets nothing, as the template Ghostty writes on its first launch, is
-    /// left out, and so is a file that was read already, which ends a circle of files.
+    /// A file that was read already is not read again, which ends a circle of files.
     func ghosttyLines() -> [String] {
         var lines: [String] = []
         var files = ghostty.configs
@@ -37,10 +35,7 @@ extension GhosttyConfigImporter {
             }
 
             files += included
-
-            if Self.hasSettings(own) {
-                lines += ["# Copied from \(file.path)"] + own
-            }
+            lines += own
         }
 
         return lines
@@ -87,10 +82,5 @@ extension GhosttyConfigImporter {
         let expanded = (path as NSString).expandingTildeInPath
 
         return URL(fileURLWithPath: expanded, relativeTo: file.deletingLastPathComponent()).standardizedFileURL
-    }
-
-    /// Whether any of the lines sets something. A file of comments is nothing to copy.
-    private static func hasSettings(_ lines: [String]) -> Bool {
-        lines.contains { ConfigLine($0) != nil }
     }
 }

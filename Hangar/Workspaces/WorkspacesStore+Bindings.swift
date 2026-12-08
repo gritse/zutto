@@ -87,6 +87,23 @@ extension WorkspacesStore {
         }
     }
 
+    /// What copying the Ghostty settings took over and left out, in words, while the
+    /// window says so. Clearing it puts the summary away.
+    var ghosttyImportSummary: String? {
+        get {
+            guard case .copied(let summary) = observed(\.ghosttyImport, as: \.ghosttyImportSummary) else {
+                return nil
+            }
+
+            return summary.message
+        }
+        set {
+            if newValue == nil {
+                send(.ghosttyImport(.summaryDismissed))
+            }
+        }
+    }
+
     /// What the sheet of the import of Claude Code sessions is presented from, while it
     /// is on screen. Dismissing the sheet cancels the import.
     var claudeImportSheet: ClaudeImportSheetItem? {

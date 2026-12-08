@@ -16,7 +16,9 @@ nonisolated func ghosttyImportReduce(
     phase: inout GhosttyImportPhase,
     action: GhosttyImportAction
 ) -> (effects: [GhosttyImportEffect], didCopy: Bool) {
-    (reduce(phase: &phase, action: action), action == .copied)
+    let didCopy = if case .copied = action { true } else { false }
+
+    return (reduce(phase: &phase, action: action), didCopy)
 }
 
 private nonisolated func reduce(phase: inout GhosttyImportPhase, action: GhosttyImportAction) -> [GhosttyImportEffect] {
@@ -48,7 +50,16 @@ private nonisolated func reduce(phase: inout GhosttyImportPhase, action: Ghostty
 
         return []
 
-    case .copied:
+    case .copied(let summary):
+        phase = .copied(summary)
+
+        return []
+
+    case .summaryDismissed:
+        guard case .copied = phase else {
+            return []
+        }
+
         phase = .idle
 
         return []

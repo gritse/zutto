@@ -44,6 +44,10 @@ struct FileConfigLoader: ConfigLoading {
             Self.logger.warning("Ignored a setting whose value could not be read: \(setting, privacy: .public)")
         }
 
+        for key in config.unknownKeys {
+            Self.logger.warning("Ignored a setting Hangar does not have: \(key, privacy: .public)")
+        }
+
         return config
     }
 

@@ -12,6 +12,9 @@ nonisolated enum GhosttyImportPhase: Equatable, Sendable {
     /// The person is being asked: "Use your Ghostty settings?"
     case offered
 
+    /// The settings were copied. The summary says what was, and what was left out.
+    case copied(GhosttyImportSummary)
+
     /// Copying failed. The message says why.
     case failed(message: String)
 }

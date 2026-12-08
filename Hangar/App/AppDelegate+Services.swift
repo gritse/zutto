@@ -5,6 +5,7 @@
 
 import Foundation
 import HangarRelay
+import os
 
 // The services the app hands its window's store, decided in one place: the live ones,
 // and for a launch that hosts the unit tests the ones that start nothing, read nothing
@@ -50,6 +51,26 @@ extension AppDelegate {
             ghostty: GhosttyConfigFiles(home: FileManager.default.homeDirectoryForCurrentUser),
             defaults: .standard
         )
+    }
+
+    /// Writes the default config, with the settings reference, where Hangar has none. A
+    /// config that is there is left as it is. A launch that hosts the unit tests writes
+    /// nothing into the person's folder.
+    static func writeDefaultConfig(in directory: URL) {
+        guard !ProcessInfo.processInfo.isRunningTests else {
+            return
+        }
+
+        let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Config")
+        let file = ConfigFolder(url: directory).config
+
+        do {
+            if try DefaultConfig.writeIfMissing(to: file) {
+                logger.notice("Wrote the default config to \(file.path, privacy: .public)")
+            }
+        } catch {
+            logger.error("The default config could not be written: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// What asks Claude Code for its sessions. A launch that hosts the unit tests starts

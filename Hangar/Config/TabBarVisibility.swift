@@ -4,7 +4,7 @@
 //
 
 /// When a workspace shows its tab strip, in the words of the `window-show-tab-bar` setting.
-nonisolated enum TabBarVisibility: String, Sendable {
+nonisolated enum TabBarVisibility: String, CaseIterable, Sendable {
     /// Whatever the number of tabs.
     case always
 

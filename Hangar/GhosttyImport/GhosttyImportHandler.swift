@@ -34,9 +34,9 @@ final class GhosttyImportHandler {
 
     private func copy() {
         do {
-            try importer.copy()
+            let summary = try importer.copy()
 
-            onAction(.copied)
+            onAction(.copied(summary))
         } catch {
             logger.error("\(error.message, privacy: .public)")
             onAction(.failed(message: error.message))

@@ -50,7 +50,7 @@ nonisolated struct Config: Equatable, Sendable {
     /// Whether a tab without a name or a terminal title shows its position in the strip.
     /// With numbering off it shows the directory its shell is in. Off unless
     /// `tab-numbering = true`.
-    var numbersTabs: Bool { bool("tab-numbering", default: false) }
+    var numbersTabs: Bool { bool("tab-numbering") }
 
     /// Whether a workspace closes together with its last tab, however the tab goes away.
     /// On unless `workspace-close-on-last-tab = false`: then the workspace stays in the
@@ -102,7 +102,7 @@ nonisolated struct Config: Equatable, Sendable {
     /// Whether the window has a toolbar, holding the buttons that hide the sidebar and add
     /// a workspace. It makes the title bar taller. Off unless `window-show-toolbar = true`:
     /// the sidebar then has the button that adds a workspace at its bottom.
-    var showsToolbar: Bool { bool("window-show-toolbar", default: false) }
+    var showsToolbar: Bool { bool("window-show-toolbar") }
 
     /// How far the trackpad and the mouse wheel scroll, from `mouse-scroll-multiplier`.
     /// Ghostty's defaults, 1 for precise devices and 3 lines a wheel notch, when it is not
@@ -142,74 +142,36 @@ nonisolated struct Config: Equatable, Sendable {
     /// ask, before it reaches the window. Experimental, and off unless
     /// `experimental-relay = true`: the old in-app view, whose shells are the app's.
     /// Read once, when the window first appears (`WorkspacesState.usesCatalogOnThisMac`).
-    var usesRelay: Bool { bool("experimental-relay", default: false) }
+    var usesRelay: Bool { bool("experimental-relay") }
 
     /// Whether a terminal view that was painted from its session is compared with the
     /// session's headless terminal, and the log says whether the two agree. It writes
     /// out the view's whole scrollback on the main actor at every attach, so it is
     /// for looking into the paint, and off unless `experimental-relay-compare = true`.
-    var comparesRepaints: Bool { bool("experimental-relay-compare", default: false) }
+    var comparesRepaints: Bool { bool("experimental-relay-compare") }
 
     // MARK: Values that could not be read
 
-    /// The settings with a value this version does not understand, as `key = value`. Each
-    /// of them keeps its default, and the loader names them in the log, so that a typo
-    /// such as `font-thicken = flase` does not pass unnoticed.
+    /// The settings with a value this version does not understand, as `key = value`, in
+    /// the order of the table of settings. Each of them keeps its default, and the
+    /// loader names them in the log, so that a typo such as `font-thicken = flase` does
+    /// not pass unnoticed.
     var unreadableSettings: [String] {
         var unreadable: [String] = []
 
-        for key in Self.switches {
-            if let value = string(key), Self.bool(value) == nil {
-                unreadable.append("\(key) = \(value)")
+        for setting in ConfigSetting.all where !setting.repeats {
+            if let value = values[setting.key]?.last, !setting.accepts(value) {
+                unreadable.append("\(setting.key) = \(value)")
             }
-        }
-
-        if let value = string("window-save-state"), !Self.windowSaveStates.contains(value.lowercased()) {
-            unreadable.append("window-save-state = \(value)")
-        }
-
-        if let value = string("window-show-tab-bar"), TabBarVisibility(rawValue: value.lowercased()) == nil {
-            unreadable.append("window-show-tab-bar = \(value)")
-        }
-
-        if let value = string("macos-titlebar-style"), TitlebarStyle(rawValue: value.lowercased()) == nil {
-            unreadable.append("macos-titlebar-style = \(value)")
-        }
-
-        if let value = string("window-title"), WindowTitle(rawValue: value.lowercased()) == nil {
-            unreadable.append("window-title = \(value)")
-        }
-
-        if let value = string("workspace-title"), WorkspaceTitle(rawValue: value.lowercased()) == nil {
-            unreadable.append("workspace-title = \(value)")
-        }
-
-        if let value = string("mouse-scroll-multiplier"), ScrollMultiplier(value) == nil {
-            unreadable.append("mouse-scroll-multiplier = \(value)")
         }
 
         return unreadable
     }
 
-    /// The settings that are on or off. All of them are on unless turned off, except
-    /// `experimental-relay`, `metal-renderer`, `tab-numbering` and `window-show-toolbar`,
-    /// which are off unless turned on.
-    private static let switches = [
-        "attention-sound-in-focused-tab",
-        "experimental-relay",
-        "experimental-relay-compare",
-        "font-thicken",
-        "metal-renderer",
-        "tab-restore-claude-code-session",
-        "tab-restore-working-directory",
-        "tab-inherit-working-directory",
-        "tab-numbering",
-        "window-show-toolbar",
-        "workspace-close-on-last-tab",
-        "workspace-inherit-working-directory",
-    ]
-
-    private static let windowSaveStates = ["always", "default", "never"]
+    /// The keys given that Hangar has no setting for, in alphabetical order.
+    var unknownKeys: [String] {
+        values.keys.filter { ConfigSetting.named($0) == nil }.sorted()
+    }
 
     // MARK: Reading values
 
@@ -219,18 +181,27 @@ nonisolated struct Config: Equatable, Sendable {
     }
 
     /// The value of a key that is given once: the last one, when it is given more often.
+    /// `nil` when it is not given, is empty, or is a value its setting does not take.
     func string(_ key: String) -> String? {
         guard let value = values[key]?.last, !value.isEmpty else {
+            return nil
+        }
+
+        if let setting = ConfigSetting.named(key), !setting.accepts(value) {
             return nil
         }
 
         return value
     }
 
-    /// A setting that is on or off. It has its default, which is on for most, when it is
-    /// not given or cannot be read.
-    func bool(_ key: String, default defaultValue: Bool = true) -> Bool {
-        string(key).flatMap(Self.bool) ?? defaultValue
+    /// A setting that is on or off. It has its default from the table of settings when it
+    /// is not given or cannot be read.
+    func bool(_ key: String) -> Bool {
+        if let value = string(key).flatMap(Self.bool) {
+            return value
+        }
+
+        return ConfigSetting.named(key)?.defaultValue == "true"
     }
 
     /// Reads `true` or `false`, in any letter case. Anything else is not a value.

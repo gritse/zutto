@@ -23,7 +23,7 @@ nonisolated extension Config {
     @MainActor
     var font: NSFont {
         let size = number("font-size") ?? NSFont.systemFontSize
-        let families = [string("font-family"), Self.bundledFontFamily].compactMap(\.self)
+        let families = fontFamilies + [Self.bundledFontFamily]
 
         for family in families {
             if let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: size) {
@@ -34,6 +34,15 @@ nonisolated extension Config {
         return .monospacedSystemFont(ofSize: size, weight: .regular)
     }
 
+    /// The fonts `font-family` names, in order: the first one installed is used, as in
+    /// Ghostty. An empty value starts the list anew.
+    var fontFamilies: [String] {
+        let families = strings("font-family")
+        let start = families.lastIndex(of: "").map { $0 + 1 } ?? 0
+
+        return Array(families[start...])
+    }
+
     var fontThicken: Bool { bool("font-thicken") }
 
     // MARK: Drawing
@@ -41,7 +50,7 @@ nonisolated extension Config {
     /// Whether the terminal draws with SwiftTerm's Metal renderer, which puts the glyphs in
     /// a texture and draws the cells on the GPU, instead of with Core Graphics. SwiftTerm
     /// calls it experimental, so it is off unless `metal-renderer = true`.
-    var usesMetalRenderer: Bool { bool("metal-renderer", default: false) }
+    var usesMetalRenderer: Bool { bool("metal-renderer") }
 
     // MARK: Colors
 
@@ -96,7 +105,7 @@ nonisolated extension Config {
         let left = UInt(NX_DEVICELALTKEYMASK)
         let right = UInt(NX_DEVICERALTKEYMASK)
 
-        return switch string("macos-option-as-alt") {
+        return switch string("macos-option-as-alt")?.lowercased() {
         case "left": left
         case "right": right
         case "false": 0

@@ -1,0 +1,94 @@
+//
+//  GhosttyConfigFilterTests.swift
+//  HangarTests
+//
+
+import Foundation
+import Testing
+@testable import Hangar
+
+/// How the lines of a Ghostty config become the lines of Hangar's.
+struct GhosttyConfigFilterTests {
+    private static let ghostty = """
+        # This is the configuration file for Ghostty.
+        font-family = "JetBrains Mono"
+        font-family = Symbols Nerd Font
+
+        font-size = 14
+        font-size = big
+        shell-integration = zsh
+        cursor-style = block
+        shell-integration = fish
+        keybind = cmd+shift+n=new_workspace
+        keybind = cmd+d=new_split:right
+        palette = 0=#1d1f21
+        palette = 200=#ffffff
+        background = "#101010"
+        foreground = black
+        window-padding-x = 4,8
+        macos-option-as-alt = left
+        theme = "light:My Light,dark:My Dark"
+           # An indented comment
+        fontsize
+        window-save-state = always
+        font-size =
+        """
+
+    @Test func onlySettingsHangarHasWithValuesItCanUseAreKeptInOrder() {
+        let lines = GhosttyConfigFilter.filter(Self.ghostty.components(separatedBy: "\n")).lines
+
+        #expect(lines == [
+            "font-family = JetBrains Mono",
+            "font-family = Symbols Nerd Font",
+            "font-size = 14",
+            "keybind = cmd+shift+n=new_workspace",
+            "palette = 0=#1d1f21",
+            "background = #101010",
+            "macos-option-as-alt = left",
+            "theme = light:My Light,dark:My Dark",
+            "window-save-state = always",
+            "font-size =",
+        ])
+    }
+
+    @Test func summarySaysWhatWasLeftOutAndWhy() {
+        let summary = GhosttyConfigFilter.filter(Self.ghostty.components(separatedBy: "\n")).summary
+
+        #expect(summary == GhosttyImportSummary(
+            copied: 10,
+            unknownKeys: ["shell-integration", "cursor-style"],
+            unusableValues: [
+                "font-size = big",
+                "keybind = cmd+d=new_split:right",
+                "palette = 200=#ffffff",
+                "foreground = black",
+                "window-padding-x = 4,8",
+            ],
+            unreadableLines: ["fontsize"]
+        ))
+    }
+
+    @Test func valueThatNeedsItsQuotesKeepsThem() {
+        let lines = GhosttyConfigFilter.filter([#"font-family = " Spaced ""#, #"theme = ""Quoted"""#]).lines
+
+        #expect(lines == [#"font-family = " Spaced ""#, #"theme = ""Quoted"""#])
+        #expect(lines.compactMap(ConfigLine.init).map(\.value) == [" Spaced ", "\"Quoted\""])
+    }
+
+    @Test func linesHangarWritesReadBackAsTheSameSettings() {
+        let lines = GhosttyConfigFilter.filter(Self.ghostty.components(separatedBy: "\n")).lines
+        let again = GhosttyConfigFilter.filter(lines)
+
+        #expect(again.lines == lines)
+        #expect(again.summary == GhosttyImportSummary(copied: lines.count))
+    }
+
+    @Test func summaryInWordsNamesWhatWasLeftOut() {
+        let message = GhosttyImportSummary.sample.message
+
+        #expect(message.contains("7"))
+        #expect(message.contains("shell-integration"))
+        #expect(message.contains("font-size = big"))
+        #expect(message.contains("fontsize"))
+    }
+}

@@ -85,7 +85,20 @@ final class GhosttyConfigImporterTests {
 
     @Test func existingHangarConfigMeansNoOffer() throws {
         try write("font-size = 15", to: ".config/ghostty/config")
-        try write("", to: ".config/hangar/config")
+        try write("font-size = 11", to: ".config/hangar/config")
+
+        #expect(!importer.isAvailable)
+    }
+
+    @Test func defaultConfigHangarWroteByItselfIsNoReasonNotToOffer() throws {
+        try write("font-size = 15", to: ".config/ghostty/config")
+        try write(DefaultConfig.text, to: ".config/hangar/config")
+
+        #expect(importer.isAvailable)
+    }
+
+    @Test func ghosttyConfigWithNothingHangarHasIsNotOffered() throws {
+        try write("shell-integration = zsh\nfont-size = big", to: ".config/ghostty/config")
 
         #expect(!importer.isAvailable)
     }
@@ -111,8 +124,20 @@ final class GhosttyConfigImporterTests {
         #expect(config.string("font-size") == "15")
         #expect(config.keybindings[.newWorkspace] == KeyStroke(trigger: "cmd+shift+n"))
 
-        // A setting Hangar does not understand stays in the file, and is ignored.
-        #expect(try read(".config/hangar/config").contains("shell-integration = zsh"))
+        // A setting Hangar does not have is left out of the file.
+        #expect(try !read(".config/hangar/config").contains("shell-integration"))
+    }
+
+    @Test func copyReplacesTheDefaultConfigAndKeepsOneReferenceAtItsEnd() throws {
+        try write("# Ghostty's comment\nfont-size = 15\ncursor-style = block\n", to: ".config/ghostty/config")
+        try write(DefaultConfig.text, to: ".config/hangar/config")
+
+        let summary = try importer.copy()
+        let text = try read(".config/hangar/config")
+
+        #expect(text == "font-size = 15\n\n" + ConfigReference.section)
+        #expect(text.components(separatedBy: ConfigReference.marker).count == 2)
+        #expect(summary == GhosttyImportSummary(copied: 1, unknownKeys: ["cursor-style"]))
     }
 
     @Test func bothGhosttyLocationsAreJoinedInTheOrderGhosttyReadsThem() throws {
@@ -136,7 +161,7 @@ final class GhosttyConfigImporterTests {
 
         let text = try read(".config/hangar/config")
 
-        #expect(text == "# Copied from \(home.path)/.config/ghostty/config\nfont-size = 15\n")
+        #expect(text == "font-size = 15\n\n" + ConfigReference.section)
     }
 
     @Test func includedFilesAreCopiedInAfterTheFileThatNamesThem() throws {

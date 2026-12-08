@@ -124,6 +124,11 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "end_all_sessions": .endEverything,
     ]
 
+    /// The name of every command in a `keybind` line, as the settings reference lists them.
+    static var configNames: [String] {
+        named.keys.sorted() + tabPositions.map { "goto_tab:\($0)" }
+    }
+
     /// Every command there is: the ones with a name of their own, and one for each tab
     /// position.
     static let all = Set(named.values).union(tabPositions.map(AppCommand.goToTab))

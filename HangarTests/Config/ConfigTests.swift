@@ -320,6 +320,25 @@ struct ConfigTests {
         #expect(config.unreadableSettings.isEmpty)
     }
 
+    @Test func valueTheTableOfSettingsDoesNotTakeKeepsTheDefault() {
+        let config = Config(values: ["window-padding-x": ["-4"], "font-size": ["0"]])
+
+        #expect(config.number("window-padding-x") == nil)
+        #expect(config.unreadableSettings == ["font-size = 0", "window-padding-x = -4"])
+    }
+
+    @Test func keysHangarDoesNotHaveAreNamed() {
+        let config = Config(values: ["shell-integration": ["zsh"], "font-size": ["14"], "cursor-style": ["bar"]])
+
+        #expect(config.unknownKeys == ["cursor-style", "shell-integration"])
+    }
+
+    @Test func fontFamiliesAreFallbacksInOrderAfterTheLastEmptyValue() {
+        let config = Config(values: ["font-family": ["Old", "", "First", "Second"]])
+
+        #expect(config.fontFamilies == ["First", "Second"])
+    }
+
     @Test func configWithoutSettingsReportsNothing() {
         #expect(Config().unreadableSettings.isEmpty)
     }

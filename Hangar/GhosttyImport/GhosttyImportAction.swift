@@ -15,8 +15,11 @@ nonisolated enum GhosttyImportAction: Equatable, Sendable {
     /// The person chose "Not Now", or dismissed the question.
     case declined
 
-    /// The settings were copied. They are read at once.
-    case copied
+    /// The settings were copied. They are read at once, and the summary is shown.
+    case copied(GhosttyImportSummary)
+
+    /// The person has read what was copied.
+    case summaryDismissed
 
     /// Copying failed.
     case failed(message: String)

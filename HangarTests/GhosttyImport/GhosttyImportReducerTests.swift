@@ -18,7 +18,7 @@ struct GhosttyImportReducerTests {
     @Test func onlyTheAnswerThatTheSettingsWereCopiedSaysSo() {
         var phase = GhosttyImportPhase.idle
 
-        #expect(ghosttyImportReduce(phase: &phase, action: .copied).didCopy)
+        #expect(ghosttyImportReduce(phase: &phase, action: .copied(.sample)).didCopy)
         #expect(!ghosttyImportReduce(phase: &phase, action: .checked(isAvailable: true)).didCopy)
         #expect(!ghosttyImportReduce(phase: &phase, action: .accepted).didCopy)
         #expect(!ghosttyImportReduce(phase: &phase, action: .failed(message: "no")).didCopy)
@@ -79,7 +79,26 @@ struct GhosttyImportReducerTests {
 
         state.isDark = true
 
-        expect(.ghosttyImport(.copied), on: &state, effects: [.config(.load(isDark: true))])
+        expect(.ghosttyImport(.copied(.sample)), on: &state, effects: [.config(.load(isDark: true))]) {
+            $0.ghosttyImport = .copied(.sample)
+        }
+    }
+
+    @Test func copiedSettingsAreSummedUpUntilTheSummaryIsDismissed() {
+        let (copied, copiedEffects) = reduce(.idle, .copied(.sample))
+        let (dismissed, dismissedEffects) = reduce(copied, .summaryDismissed)
+
+        #expect(copied == .copied(.sample))
+        #expect(copiedEffects.isEmpty)
+        #expect(dismissed == .idle)
+        #expect(dismissedEffects.isEmpty)
+    }
+
+    @Test func summaryDismissedWithoutASummaryDoesNothing() {
+        let (phase, effects) = reduce(.offered, .summaryDismissed)
+
+        #expect(phase == .offered)
+        #expect(effects.isEmpty)
     }
 
     @Test func windowAsksOnlyOnceItAppearsWhetherThereIsAnythingToOffer() {

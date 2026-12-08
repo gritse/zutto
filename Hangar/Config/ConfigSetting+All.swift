@@ -1,0 +1,68 @@
+//
+//  ConfigSetting+All.swift
+//  Hangar
+//
+
+// The table of every setting Hangar has, in the order the settings reference lists
+// them: how the app behaves here, and how the terminal looks and types in
+// `ConfigSetting+Looks.swift`.
+
+nonisolated extension ConfigSetting {
+    /// Every setting Hangar has.
+    static let all = behaviour + looks + keys + experimental
+
+    /// The setting with this key, or `nil` for a key Hangar does not have.
+    static func named(_ key: String) -> ConfigSetting? {
+        byKey[key]
+    }
+
+    private static let byKey = Dictionary(all.map { ($0.key, $0) }) { first, _ in first }
+
+    private static let sound = ConfigValueKind.text("a system sound such as Glass, the path of a sound file, none, or default")
+
+    static let behaviour: [ConfigSetting] = [
+        ConfigSetting(key: "window-save-state", kind: .choice(["always", "default", "never"]), defaultValue: "default",
+                      meaning: "Whether the layout of workspaces and tabs is kept between launches. never forgets it."),
+        ConfigSetting(key: "tab-restore-working-directory", kind: .bool, defaultValue: "true",
+                      meaning: "Whether a restored tab starts in the directory its last shell was in."),
+        ConfigSetting(key: "tab-restore-claude-code-session", kind: .bool, defaultValue: "true",
+                      meaning: "Whether a Claude Code session that runs in a tab comes back in that tab after a relaunch."),
+        ConfigSetting(key: "tab-inherit-working-directory", kind: .bool, defaultValue: "true",
+                      meaning: "Whether a new tab starts in the directory of the selected tab's shell."),
+        ConfigSetting(key: "workspace-inherit-working-directory", kind: .bool, defaultValue: "true",
+                      meaning: "Whether a new workspace starts in the directory of the selected tab's shell. false starts it at home."),
+        ConfigSetting(key: "workspace-close-on-last-tab", kind: .bool, defaultValue: "true",
+                      meaning: "Whether a workspace closes with its last tab. false keeps it in the sidebar without tabs."),
+        ConfigSetting(key: "tab-numbering", kind: .bool, defaultValue: "false",
+                      meaning: "Whether a tab without a name or a title shows its position in the strip, and not its directory."),
+        ConfigSetting(key: "window-show-tab-bar", kind: .choice(TabBarVisibility.allCases.map(\.rawValue)), defaultValue: "auto",
+                      meaning: "When a workspace shows its tab strip. auto shows it with more than one tab."),
+        ConfigSetting(key: "window-show-toolbar", kind: .bool, defaultValue: "false",
+                      meaning: "Whether the window has a toolbar with the buttons that hide the sidebar and add a workspace."),
+        ConfigSetting(key: "macos-titlebar-style", kind: .choice(TitlebarStyle.allCases.map(\.rawValue)), defaultValue: "transparent",
+                      meaning: "How the title bar looks: see-through over the terminal's background, or the system's own."),
+        ConfigSetting(key: "window-title", kind: .choice(WindowTitle.allCases.map(\.rawValue)), defaultValue: "tab",
+                      meaning: "What the title bar reads: what the selected tab shows, or the selected workspace's name."),
+        ConfigSetting(key: "workspace-title", kind: .choice(WorkspaceTitle.allCases.map(\.rawValue)), defaultValue: "tab",
+                      meaning: "What a workspace without a name is called: what its first tab shows, or that tab's directory."),
+        ConfigSetting(key: "mouse-scroll-multiplier", kind: .scrollMultiplier, defaultValue: "precision:1,discrete:3",
+                      meaning: "How far the trackpad (precision) and a notch of a mouse wheel (discrete) scroll, from 0.01 to 10000."),
+        ConfigSetting(key: "attention-sound", kind: sound, defaultValue: "default",
+                      meaning: "The sound of a tab that starts asking for attention, whatever the reason."),
+        ConfigSetting(key: "attention-sound-needs-input", kind: sound, defaultValue: "default",
+                      meaning: "The sound of a tab whose program needs input. Wins over attention-sound."),
+        ConfigSetting(key: "attention-sound-finished", kind: sound, defaultValue: "default",
+                      meaning: "The sound of a tab whose program finished. Wins over attention-sound."),
+        ConfigSetting(key: "attention-sound-failed", kind: sound, defaultValue: "default",
+                      meaning: "The sound of a tab whose program failed. Wins over attention-sound."),
+        ConfigSetting(key: "attention-sound-in-focused-tab", kind: .bool, defaultValue: "true",
+                      meaning: "Whether a program that needs input is heard in the tab you are looking at."),
+    ]
+
+    static let experimental: [ConfigSetting] = [
+        ConfigSetting(key: "experimental-relay", kind: .bool, defaultValue: "false",
+                      meaning: "Experimental: this Mac's tabs run in sessions that outlive the app. Read when the window first opens."),
+        ConfigSetting(key: "experimental-relay-compare", kind: .bool, defaultValue: "false",
+                      meaning: "Experimental: compares a repainted terminal with its session's, and says in the log whether they agree."),
+    ]
+}

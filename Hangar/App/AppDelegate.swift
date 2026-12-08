@@ -53,6 +53,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         super.init()
 
+        AppDelegate.writeDefaultConfig(in: locations.configDirectory)
+
         if locations != .standard {
             let folder = locations.configDirectory.path
 

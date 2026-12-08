@@ -1,0 +1,115 @@
+//
+//  ConfigReferenceTests.swift
+//  HangarTests
+//
+
+import Foundation
+import Testing
+@testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
+
+/// The table of settings, the reference written from it at the end of a config, and the
+/// default config. The tests that write files do it in a temporary folder of their own.
+@MainActor
+final class ConfigReferenceTests {
+    private let folder: TemporaryFolder
+
+    init() throws {
+        folder = try TemporaryFolder()
+    }
+
+    /// The words of a text, without the comment marks, one space between each: a long
+    /// line of the reference is wrapped.
+    private static func words(_ text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).filter { $0 != "#" }.joined(separator: " ")
+    }
+
+    @Test func referenceListsEverySettingWithItsValuesDefaultAndMeaning() {
+        let section = Self.words(ConfigReference.section)
+
+        for setting in ConfigSetting.all {
+            let entry = "\(setting.key) = \(setting.kind.allowed) (default: \(setting.defaultValue)"
+
+            #expect(section.contains(Self.words(entry)), "\(setting.key)")
+            #expect(section.contains(Self.words(setting.meaning)), "\(setting.key)")
+        }
+
+        #expect(ConfigReference.section.hasPrefix(ConfigReference.marker + "\n"))
+    }
+
+    @Test func referenceLinesAreShortButForALongWord() {
+        for line in ConfigReference.section.split(separator: "\n") where line != ConfigReference.marker {
+            #expect(line.count <= 88 || !line.dropFirst(2).trimmingCharacters(in: .whitespaces).contains(" "), "\(line)")
+        }
+    }
+
+    @Test func referenceIsCommentsAlone() {
+        let lines = ConfigReference.section.split(separator: "\n")
+
+        #expect(lines.allSatisfy { $0.hasPrefix("#") })
+        #expect(lines.compactMap(ConfigLine.init).isEmpty)
+    }
+
+    @Test func tableHasEveryKeyOnce() {
+        let keys = ConfigSetting.all.map(\.key)
+
+        #expect(Set(keys).count == keys.count)
+    }
+
+    @Test func everyKeybindActionTheReferenceNamesIsOneHangarReads() {
+        for name in AppCommand.configNames {
+            #expect(AppCommand(configName: name) != nil, "\(name)")
+        }
+    }
+
+    @Test func writingTheReferenceAgainReplacesTheOneThere() {
+        let once = ConfigReference.replacingSection(in: "font-size = 15\n")
+        let twice = ConfigReference.replacingSection(in: once)
+
+        #expect(once == "font-size = 15\n\n" + ConfigReference.section)
+        #expect(twice == once)
+    }
+
+    @Test func referenceAfterAnOlderOneKeepsWhatIsAboveIt() {
+        let older = "font-size = 15\n\n\(ConfigReference.marker)\n# old-setting = true\n"
+
+        #expect(ConfigReference.replacingSection(in: older) == "font-size = 15\n\n" + ConfigReference.section)
+    }
+
+    @Test func defaultConfigEndsWithTheReferenceAndSetsNothing() {
+        let text = DefaultConfig.text
+
+        #expect(text.hasSuffix(ConfigReference.section))
+        #expect(text.hasPrefix(DefaultConfig.header))
+        #expect(text.split(separator: "\n").compactMap(ConfigLine.init).isEmpty)
+    }
+
+    @Test func configWithTheReferenceReadsAsWithoutIt() throws {
+        let settings = "font-size = 15\nkeybind = cmd+shift+n=new_workspace\n"
+
+        try settings.write(to: folder.url.appending(path: "config"), atomically: true, encoding: .utf8)
+
+        let without = FileConfigLoader(directory: folder.url).load(isDark: true)
+
+        try ConfigReference.replacingSection(in: settings).write(to: folder.url.appending(path: "config"), atomically: true, encoding: .utf8)
+
+        #expect(FileConfigLoader(directory: folder.url).load(isDark: true) == without)
+    }
+
+    @Test func defaultConfigIsWrittenWhereThereIsNone() throws {
+        let file = folder.url.appending(path: "hangar/config")
+
+        #expect(try DefaultConfig.writeIfMissing(to: file))
+        #expect(try String(contentsOf: file, encoding: .utf8) == DefaultConfig.text)
+    }
+
+    @Test func defaultConfigLeavesAConfigThatIsThereAsItIs() throws {
+        let file = folder.url.appending(path: "config")
+
+        try "font-size = 11".write(to: file, atomically: true, encoding: .utf8)
+
+        #expect(try !DefaultConfig.writeIfMissing(to: file))
+        #expect(try String(contentsOf: file, encoding: .utf8) == "font-size = 11")
+    }
+}

@@ -15,6 +15,9 @@ final class FakeGhosttyConfigImporter: GhosttyConfigImporting {
     /// Whether Ghostty settings are there to be copied, and Hangar has none.
     var hasSettingsToCopy = false
 
+    /// What `copy` answers when it does not fail.
+    var summary = GhosttyImportSummary(copied: 1)
+
     /// Set to make `copy` fail.
     var error: GhosttyImportError?
 
@@ -32,11 +35,14 @@ final class FakeGhosttyConfigImporter: GhosttyConfigImporting {
         wasOffered = true
     }
 
-    func copy() throws(GhosttyImportError) {
+    @discardableResult
+    func copy() throws(GhosttyImportError) -> GhosttyImportSummary {
         calls.append(.copy)
 
         if let error {
             throw error
         }
+
+        return summary
     }
 }
