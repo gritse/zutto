@@ -1,0 +1,111 @@
+//
+//  MachineCatalog.swift
+//  Hangar
+//
+
+import Foundation
+import HangarRelay
+
+/// What the window knows of one machine's catalog: where it is with the agent, the
+/// catalog as the agent told it, and the changes it asked for that are not answered
+/// yet.
+///
+/// The window shows `view`: the agent's catalog with the changes on their way laid
+/// over it, so that a new workspace or tab is there at once, and stays there through a
+/// snapshot that comes before its event. The agent's event settles a change, and its
+/// reply takes it off the list; a change made again is done with no event, so laying
+/// one over a catalog that has it already changes nothing.
+nonisolated struct MachineCatalog: Equatable, Sendable {
+    var phase = CatalogPhase.connecting
+
+    /// The catalog as the agent told it, followed event by event (`Catalog.follow`),
+    /// with its id and revision. `nil` until the first snapshot.
+    var mirror: Catalog?
+
+    /// The changes asked for and not answered yet, by the request's id.
+    var pending: [Int: CatalogRequest] = [:]
+
+    /// The id of the `subscribe` whose reply is awaited, if any.
+    var subscription: Int?
+
+    /// How many requests were asked on this machine: the next has the next number.
+    /// A request asked again after a reconnection keeps its number.
+    var asked = 0
+
+    /// What the ids this window makes for the catalog start from: a UUID the handler
+    /// made when it first connected, so that the reducer makes ids without randomness
+    /// and no two windows make the same.
+    var seed: UUID?
+
+    /// How many ids were made from `seed`.
+    var made = 0
+
+    /// The build whose folder the sessions' sockets are in.
+    var build: SessionBuild?
+
+    /// The catalog the window shows: the agent's, with the changes on their way laid
+    /// over it in the order they were asked. `nil` until the first snapshot.
+    var view: Catalog? {
+        guard var view = mirror else {
+            return nil
+        }
+
+        for id in pending.keys.sorted() {
+            if let request = pending[id] {
+                _ = view.apply(request, socketFolder: "")
+            }
+        }
+
+        return view
+    }
+
+    /// Whether a session's holder is being started at the window's request: its
+    /// `create` or `restart` is not answered yet. It is attached once it is.
+    func isStarting(_ session: String) -> Bool {
+        pending.values.contains { request in
+            request.session == session && (request.ask == CatalogRequest.createWord || request.ask == CatalogRequest.restartWord)
+        }
+    }
+
+    /// A new id for the catalog, a UUID as uppercase text, or `nil` before the first
+    /// connection.
+    mutating func makeID() -> String? {
+        guard let seed else {
+            return nil
+        }
+
+        made += 1
+
+        var bytes = seed.uuid
+        let count = withUnsafeBytes(of: UInt64(made).bigEndian, Array.init)
+
+        withUnsafeMutableBytes(of: &bytes) { raw in
+            for (index, byte) in count.enumerated() {
+                raw[8 + index] ^= byte
+            }
+        }
+
+        return UUID(uuid: bytes).uuidString
+    }
+
+    /// Asks for a change: it gets the next number and waits for its reply among the
+    /// pending ones.
+    mutating func ask(_ make: (Int) -> CatalogRequest) -> CatalogRequest {
+        asked += 1
+
+        let request = make(asked)
+
+        pending[asked] = request
+
+        return request
+    }
+
+    /// Asks for every change after the revision the window has, or for a snapshot
+    /// with `since` 0.
+    mutating func subscribe(since: Int) -> CatalogRequest {
+        asked += 1
+        subscription = asked
+
+        return .subscribe(id: asked, since: since, catalog: since == 0 ? nil : mirror?.id)
+    }
+}
