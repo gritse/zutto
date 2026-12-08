@@ -369,7 +369,20 @@ struct WorkspaceTests {
         let tab = WorkspaceTab(id: tabID(1), directory: "/tmp")
 
         #expect(tab.fallbackLabel(position: 1, isNumbered: false) == "/tmp")
-        #expect(tab.fallbackLabel(position: 1, isNumbered: false, onMachine: "Playground") == "Playground")
-        #expect(tab.fallbackLabel(position: 4, isNumbered: true, onMachine: "Playground") == "4")
+        #expect(tab.fallbackLabel(position: 1, isNumbered: false, in: .machine("Playground")) == "Playground")
+        #expect(tab.fallbackLabel(position: 4, isNumbered: true, in: .machine("Playground")) == "4")
+    }
+
+    /// A tab of another Mac's catalog is called after its directory as the agent says
+    /// it, whole: that Mac's home directory is not this one's. Before the agent said
+    /// it, after its machine, never a path of this Mac's.
+    @Test func fallbackLabelOfATabOnAnotherMacIsItsDirectoryThere() {
+        let home = WorkspaceTab(id: tabID(1), directory: NSHomeDirectory())
+
+        #expect(home.fallbackLabel(position: 1, isNumbered: false, in: .catalogMac("Work")) == NSHomeDirectory())
+        #expect(home.directoryName(in: .catalogMac("Work")) == (NSHomeDirectory() as NSString).lastPathComponent)
+        #expect(WorkspaceTab(id: tabID(1)).fallbackLabel(position: 1, isNumbered: false, in: .catalogMac("Work")) == "Work")
+        #expect(!WorkspaceTab(id: tabID(1)).showsPath(in: .catalogMac("Work")))
+        #expect(home.showsPath(in: .catalogMac("Work")))
     }
 }

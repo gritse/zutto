@@ -114,7 +114,7 @@ extension WorkspacesAction {
 extension WorkspaceTab {
     /// What a tab on this Mac shows while it has neither a name nor a terminal title.
     func fallbackLabel(position: Int, isNumbered: Bool) -> String {
-        fallbackLabel(position: position, isNumbered: isNumbered, onMachine: nil)
+        fallbackLabel(position: position, isNumbered: isNumbered, in: .thisMac)
     }
 }
 

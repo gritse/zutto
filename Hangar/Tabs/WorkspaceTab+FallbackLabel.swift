@@ -12,14 +12,43 @@ nonisolated extension WorkspaceTab {
     ///   - position: Where the tab is in the strip, counted from 1.
     ///   - isNumbered: Whether such tabs show their position. Otherwise they show the
     ///     directory their shell is in.
-    ///   - machine: The name of the machine the tab's workspace is on when the tab
-    ///     shows it, or `nil` (`Workspace.machineNamingTabs`). A tab on a machine
-    ///     outside any catalog shows that name where another shows its directory:
-    ///     where its shell is there is not known here (#18), and a path on this Mac
-    ///     would be wrong. A catalog's tab on another Mac has its directory from the
-    ///     agent there, or from its terminal while it is attached.
-    func fallbackLabel(position: Int, isNumbered: Bool, onMachine machine: RemoteMachine.ID?) -> String {
-        isNumbered ? position.formatted() : machine ?? directoryLabel
+    ///   - place: Where the tab's shell is (`Workspace.labelPlace`).
+    func fallbackLabel(position: Int, isNumbered: Bool, in place: TabLabelPlace) -> String {
+        isNumbered ? position.formatted() : directoryLabel(in: place)
+    }
+
+    /// The directory the tab's shell is in, as the tab is called after it where it is:
+    /// on this Mac with the home directory as `~` (`directoryLabel`); on another Mac
+    /// as its agent says it, whole, as that Mac's home directory is not known here,
+    /// and its machine's name until the agent said it, never a path of this Mac's;
+    /// and on a machine outside any catalog that machine's name, as where a shell is
+    /// there is not known here (#18).
+    func directoryLabel(in place: TabLabelPlace) -> String {
+        switch place {
+        case .thisMac: directoryLabel
+        case .catalogMac(let machine): directory ?? machine
+        case .machine(let machine): machine
+        }
+    }
+
+    /// The name of the directory the tab's shell is in, as `directoryLabel(in:)` says
+    /// where it is.
+    func directoryName(in place: TabLabelPlace) -> String {
+        switch place {
+        case .thisMac: directoryName
+        case .catalogMac(let machine): directory.map { ($0 as NSString).lastPathComponent } ?? machine
+        case .machine(let machine): machine
+        }
+    }
+
+    /// Whether what the tab is called without a name or a title can be a path, which is
+    /// told apart by its end.
+    func showsPath(in place: TabLabelPlace) -> Bool {
+        switch place {
+        case .thisMac: true
+        case .catalogMac: directory != nil
+        case .machine: false
+        }
     }
 
     /// The name of the directory the tab's shell is in, without the path to it: `Tabs`

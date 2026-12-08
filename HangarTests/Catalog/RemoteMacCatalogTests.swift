@@ -78,8 +78,8 @@ struct RemoteMacCatalogTests {
     // MARK: Labels
 
     /// An unnamed tab of a Mac in the list is called as one of this Mac's is: after
-    /// the agent's title, or else the directory the agent says its shell is in; never
-    /// after the machine. This Mac's tab keeps its label; a Linux machine's tab is
+    /// the agent's title, or else the directory the agent says its shell is in, whole;
+    /// never after the machine once that is known. Its workspace follows it. This Mac's tab keeps its label; a Linux machine's tab is
     /// still called after its machine.
     @Test func unnamedTabOfAMacIsCalledAfterItsTitleElseItsDirectory() throws {
         var state = M.both()
@@ -100,6 +100,8 @@ struct RemoteMacCatalogTests {
         #expect(tab.isFallbackLabel)
         #expect(M.macWorkspace(state)?.windowTitle(.tab, numbersTabs: false, workspaceTitle: .tab) == "/Users/work/src/app")
         #expect(M.macWorkspace(state)?.tabStripEntries(isNumbered: true).first?.label == "1")
+        #expect(M.macWorkspace(state)?.automaticName(following: .tab) == "/Users/work/src/app")
+        #expect(M.macWorkspace(state)?.automaticName(following: .directory) == "app")
 
         let index = try #require(state.workspaces.firstIndex { $0.machine == M.work.id })
 
