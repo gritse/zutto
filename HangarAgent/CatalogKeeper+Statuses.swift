@@ -24,13 +24,18 @@ extension CatalogKeeper {
 
         switch heard {
         case .status(let records):
-            guard statuses[session.id, default: []] != records else {
-                return
+            let isNew = statuses[session.id, default: []] != records
+
+            if isNew {
+                statuses[session.id] = records.isEmpty ? nil : records
+                changedStatus(of: session.id)
             }
 
-            statuses[session.id] = records.isEmpty ? nil : records
-            changedStatus(of: session.id)
-            whenStatusHeard?(session.id)
+            // Claude Code idle again may be in a new session: `/clear` starts one
+            // without changing what it reports.
+            if isNew || records.contains(where: { $0.id.isEmpty && $0.state == "idle" }) {
+                whenStatusHeard?(session.id)
+            }
 
         case .title(let title):
             guard titles[session.id, default: ""] != title else {

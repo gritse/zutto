@@ -71,6 +71,11 @@ struct ClaudeLookupTests {
         #expect(daemon.kept.session(session)?.claude == CatalogClaude(id: Self.first, name: "fix the build"))
         #expect(try CatalogFile(place: daemon.place).read().session(session)?.claude?.id == Self.first)
 
+        // `/clear` reports idle again, as it was.
+        keeper.heard(.status([CatalogProgramStatus(id: "", state: "idle", app: "claude-code")]), on: socket)
+
+        await waitUntil(timeout: .seconds(10)) { keeper.claudeLookup.isIdle }
+
         try Self.answer(Self.second, name: "fix the build", in: folder)
         keeper.heard(.status([CatalogProgramStatus(id: "", state: "idle", app: "claude-code")]), on: socket)
 
