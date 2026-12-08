@@ -8,6 +8,7 @@
 final class FakeDaemonWatcher: DaemonWatching {
     enum Call: Equatable {
         case check
+        case prepare
     }
 
     private(set) var calls: [Call] = []
@@ -16,6 +17,14 @@ final class FakeDaemonWatcher: DaemonWatching {
 
     /// What a check finds, if anything: it is said at once.
     var standing: DaemonStanding?
+
+    func prepare() {
+        calls.append(.prepare)
+
+        if let standing {
+            onStanding(standing)
+        }
+    }
 
     func check() {
         calls.append(.check)

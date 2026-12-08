@@ -36,6 +36,7 @@ struct WorkspacesStoreTests {
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
+            agent: FakeAgentChannel(),
             searchDelay: nil
         )
     }
@@ -585,6 +586,7 @@ struct WorkspacesStoreTests {
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
+            agent: FakeAgentChannel(),
             searchDelay: .milliseconds(20)
         )
 
@@ -625,6 +627,7 @@ struct WorkspacesStoreTests {
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
+            agent: FakeAgentChannel(),
             searchDelay: nil
         )
 
@@ -708,6 +711,7 @@ struct WorkspacesStoreTests {
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
+            agent: FakeAgentChannel(),
             searchDelay: nil
         )
 
@@ -987,6 +991,7 @@ struct WorkspacesStoreTests {
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
+            agent: FakeAgentChannel(),
             searchDelay: nil
         )
 
@@ -1288,6 +1293,7 @@ struct WorkspacesStoreTests {
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
+            agent: FakeAgentChannel(),
             searchDelay: nil
         )
 
@@ -1367,6 +1373,7 @@ struct WorkspacesStoreTests {
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
+            agent: FakeAgentChannel(),
             searchDelay: nil
         )
 
@@ -1427,6 +1434,7 @@ struct WorkspacesStoreTests {
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
+            agent: FakeAgentChannel(),
             searchDelay: nil
         )
 
@@ -1489,6 +1497,7 @@ struct WorkspacesStoreTests {
             remoteConnections: FakeRemoteConnections(),
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
+            agent: FakeAgentChannel(),
             searchDelay: nil
         )
 

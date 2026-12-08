@@ -38,6 +38,17 @@ nonisolated enum TabsEffect: Equatable, Sendable {
     /// The workspaces reducer reads it too, to know the moved tab by its new id.
     case moveSession(WorkspaceTab.ID, to: WorkspaceTab.ID)
 
+    /// Connect a tab of a catalog to its session, as `rejoinSession` does, and start
+    /// its shell in `directory` should the session have none yet: a holder the agent
+    /// started runs no shell until a window starts one.
+    ///
+    /// - Parameter on: Where the session is.
+    case attachSession(WorkspaceTab.ID, SessionID, directory: String?, on: SessionPlace)
+
+    /// Attach a tab of a catalog to its session again a moment from now: its holder
+    /// did not listen yet. The tab is asked to reconnect then.
+    case reattachLater(WorkspaceTab.ID)
+
     /// Find out which directory the tab's shell is in, to start a new tab there.
     case checkDirectoryForNewTab(WorkspaceTab.ID)
 

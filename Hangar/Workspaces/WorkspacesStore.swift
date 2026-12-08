@@ -4,6 +4,7 @@
 //
 
 import Observation
+import HangarRelay
 
 /// Holds the state of one window. Views read it and send actions; only the reducer
 /// changes the state, and the store carries out the side effects the reducer returns.
@@ -45,6 +46,7 @@ final class WorkspacesStore {
     private let ghosttyImport: GhosttyImportHandler
     private let remotes: RemotesHandler
     private let daemon: DaemonHandler
+    private let catalog: CatalogHandler
     private let claudeSessions: ClaudeSessionTracker
     private let claudeImports: ClaudeImportLister
 
@@ -69,15 +71,18 @@ final class WorkspacesStore {
     ///     the app itself.
     ///   - daemonCleanup: What takes away the copies of Hangar Agent that are of no
     ///     use any more.
+    ///   - agent: The connection to the agent that keeps this Mac's catalog.
+    ///   - catalogTimes: How long and how often the agent is tried. Tests shorten it.
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
     ///   - searchDelay: How long after the last keystroke in a find bar the terminal is
     ///     searched. With `nil` it is searched at once, as tests want it.
     ///
-    /// None of the thirteen has a default, so that no test or preview starts a shell,
+    /// None of the fourteen has a default, so that no test or preview starts a shell,
     /// reaches the person's real config or layout, makes a sound, shows an alert, quits
     /// the app, copies settings, runs Claude Code, reads the person's list of machines,
-    /// connects to one or asks the system about a launch agent by accident, and the app
+    /// connects to one or asks the system about a launch agent or an agent by
+    /// accident, and the app
     /// decides in one place what they are.
     init(
         sessions: any TerminalSessionManaging,
@@ -93,6 +98,8 @@ final class WorkspacesStore {
         remoteConnections: any RemoteConnecting,
         daemon: any DaemonWatching,
         daemonCleanup: any DaemonCleaning,
+        agent: any AgentConnecting,
+        catalogTimes: CatalogHandler.Times = CatalogHandler.Times(),
         claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay,
         searchDelay: Duration? = SearchHandler.usualDelay
     ) {
@@ -105,6 +112,7 @@ final class WorkspacesStore {
         ghosttyImport = GhosttyImportHandler(importer: ghosttyImporter)
         remotes = RemotesHandler(loader: remoteMachinesLoader, connections: remoteConnections, enter: sessions.enter(_:in:))
         self.daemon = DaemonHandler(watcher: daemon, cleanup: daemonCleanup)
+        catalog = CatalogHandler(agent: agent, build: .ofThisApp, times: catalogTimes)
 
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,
@@ -136,6 +144,14 @@ final class WorkspacesStore {
 
         self.daemon.onAction = { [weak self] action in
             self?.send(.daemon(action))
+        }
+
+        catalog.onAction = { [weak self] action in
+            self?.send(.catalog(action))
+        }
+
+        catalog.onReattach = { [weak self] tab in
+            self?.send(.tabs(.tab(tab, .reconnect), in: tab.workspace))
         }
 
         search.onAction = { [weak self] action, tab in
@@ -265,6 +281,9 @@ final class WorkspacesStore {
         case .tabs(.rejoinSession(let tab, let session, let place)):
             sessions.rejoin(tab, session: session, config: state.config, on: place)
 
+        case .tabs(.attachSession(let tab, let session, let directory, let place)):
+            sessions.attach(tab, session: session, config: state.config, directory: directory, on: place)
+
         case .tabs(.endSessionNow(let tab, let session, let place)):
             sessions.endNow(tab, session: session, on: place)
 
@@ -310,6 +329,9 @@ final class WorkspacesStore {
         case .tabs(.detachTerminal(let tab)):
             sessions.detach(tab)
 
+        case .tabs(.reattachLater(let tab)):
+            catalog.reattachLater(tab)
+
         case .tabs(.checkDirectoryForNewTab(let tab)):
             send(.tabs(.newTabDirectoryChecked(sessions.currentDirectory(in: tab)), in: tab.workspace))
 
@@ -339,6 +361,9 @@ final class WorkspacesStore {
 
         case .daemon(let effect):
             daemon.execute(effect)
+
+        case .catalog(let effect):
+            catalog.execute(effect)
 
         case .playSound(let sound, let tab):
             sounds.play(sound, for: tab)

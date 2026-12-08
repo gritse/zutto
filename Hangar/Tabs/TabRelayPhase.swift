@@ -6,7 +6,7 @@
 /// Where a tab on the relay is with its session and its terminal view.
 ///
 /// ```
-/// rejoining ──► attached ◄──► detached
+/// unattached ──► rejoining ──► attached ◄──► detached
 ///     │             │             │
 ///     └─────────────┴──► lost ◄───┘
 /// ```
@@ -18,6 +18,10 @@ nonisolated enum TabRelayPhase: Equatable, Sendable {
     /// has no view yet: it connects, and its first view is painted by the session.
     /// A session that is gone is replaced by a new one, which the reducer decides.
     case rejoining
+
+    /// A tab of a catalog that is not connected to its session yet: it is, once it is
+    /// shown. Its session runs in the agent's holder meanwhile.
+    case unattached
 
     /// The tab has a terminal view, which shows what its session's shell prints.
     case attached
@@ -35,7 +39,7 @@ nonisolated enum TabRelayPhase: Equatable, Sendable {
     var hasView: Bool {
         switch self {
         case .attached, .lost: true
-        case .rejoining, .detached: false
+        case .unattached, .rejoining, .detached: false
         }
     }
 
@@ -53,7 +57,7 @@ nonisolated enum TabRelayPhase: Equatable, Sendable {
     var isConnected: Bool {
         switch self {
         case .attached, .detached: true
-        case .rejoining, .lost: false
+        case .unattached, .rejoining, .lost: false
         }
     }
 }

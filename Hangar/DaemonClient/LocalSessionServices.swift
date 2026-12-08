@@ -8,8 +8,8 @@ import os
 import HangarRelay
 
 /// The services for the sessions on this Mac, made in one place: what starts them,
-/// what says who starts them, and what takes away the copies of Hangar Agent that are
-/// of no use any more.
+/// what says who starts them, what takes away the copies of Hangar Agent that are of
+/// no use any more, and the connection to the agent that keeps this Mac's catalog.
 ///
 /// The live ones go through the daemon of this app's Hangar Agent, copied out of the
 /// app and run as a launch agent, or the agent inside the app while the daemon cannot
@@ -24,9 +24,12 @@ struct LocalSessionServices {
     let daemon: any DaemonWatching
     let cleanup: any DaemonCleaning
 
+    /// The connection to the agent that keeps this Mac's catalog.
+    let agent: any AgentConnecting
+
     static func make() -> LocalSessionServices {
         guard !ProcessInfo.processInfo.isRunningTests else {
-            return LocalSessionServices(launcher: FakeSessionLauncher(), daemon: FakeDaemonWatcher(), cleanup: FakeDaemonCleanup())
+            return LocalSessionServices(launcher: FakeSessionLauncher(), daemon: FakeDaemonWatcher(), cleanup: FakeDaemonCleanup(), agent: FakeAgentChannel())
         }
 
         let build = SessionBuild.ofThisApp
@@ -49,6 +52,11 @@ struct LocalSessionServices {
             SessionDaemonConnection(path: socket)
         }
 
-        return LocalSessionServices(launcher: SessionProcessLauncher(starter: starter, build: build), daemon: readiness, cleanup: cleanup)
+        return LocalSessionServices(
+            launcher: SessionProcessLauncher(starter: starter, build: build),
+            daemon: readiness,
+            cleanup: cleanup,
+            agent: AgentChannel(path: AgentSocket.path(of: build))
+        )
     }
 }

@@ -102,7 +102,7 @@ final class CatalogHandler {
     /// agent is reached for `times.tries` tries in a row.
     private func keepConnected() async {
         var failed = 0
-        var problem = "the agent's socket was not reached"
+        var problem = "nobody listens on its socket"
 
         while failed < times.tries {
             if failed > 0 {
@@ -115,7 +115,7 @@ final class CatalogHandler {
                 lines = try await agent.connect()
             } catch {
                 failed += 1
-                problem = error.message
+                problem = Self.problem(error)
 
                 continue
             }
@@ -131,11 +131,28 @@ final class CatalogHandler {
             }
 
             failed += 1
-            problem = "the connection to the agent ended"
+            problem = "it ended the connection"
         }
 
         inFlight = [:]
         onAction(.unreachable(.thisMac, message: problem))
+    }
+
+    /// Why the agent was not reached, in words for the window's note.
+    private static func problem(_ error: DaemonAskError) -> String {
+        switch error {
+        case .notReached(let reason):
+            "nobody listens on its socket (\(reason))"
+
+        case .noAnswer:
+            "it did not answer"
+
+        case .unreadable:
+            "what it answered cannot be read"
+
+        case .refused(let status, let message):
+            "it refused the connection with status \(status): \(message)"
+        }
     }
 
     private func take(_ line: AgentLine) {

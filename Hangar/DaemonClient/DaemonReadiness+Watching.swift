@@ -7,6 +7,14 @@
 // is found is said through `onStanding`.
 
 extension DaemonReadiness: DaemonWatching {
+    func prepare() {
+        tried = []
+
+        Task {
+            await pass(isForASession: true)
+        }
+    }
+
     func check() {
         guard !isReady else {
             return

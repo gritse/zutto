@@ -1,0 +1,100 @@
+//
+//  WorkspacesState+CatalogAsking.swift
+//  Hangar
+//
+
+import HangarRelay
+
+// What the person does to a catalog's workspaces and tabs, asked of the agent. Each
+// change is shown at once, laid over the catalog until the agent answers
+// (`MachineCatalog.view`), under ids the window makes; the agent's event settles it,
+// and a refusal has the window subscribe again from 0, whose snapshot settles it too.
+// Nothing is asked of an agent that was not reached, or before its first snapshot.
+
+nonisolated extension WorkspacesState {
+    /// Asks for a workspace in a machine's catalog, with one tab, and selects it.
+    mutating func askForCatalogWorkspace(on machine: CatalogMachine) -> [WorkspacesEffect] {
+        guard var known = catalog.machines[machine], known.view != nil, known.phase == .ready else {
+            return []
+        }
+
+        guard let workspace = known.makeID(), let session = known.makeID() else {
+            return []
+        }
+
+        let entry = CatalogWorkspace(id: workspace, number: freeWorkspaceNumber)
+        let first = known.ask { .create(id: $0, entry) }
+        let second = known.ask { .create(id: $0, session: session, in: workspace) }
+
+        catalog.machines[machine] = known
+
+        let effects = mirrorCatalog(of: machine)
+
+        if let added = workspaces.first(where: { $0.catalog?.workspace == workspace }) {
+            selection = added.id
+        }
+
+        return [.catalog(.send(machine, first)), .catalog(.send(machine, second))] + effects
+    }
+
+    /// Asks for a tab at the end of a catalog's workspace, and selects it.
+    mutating func askForCatalogTab(_ tab: NewCatalogTab, in id: Workspace.ID) -> [WorkspacesEffect] {
+        guard let workspace = workspaces[id: id], let ref = workspace.catalog, let machine = catalogMachine(of: workspace) else {
+            return []
+        }
+
+        guard var known = catalog.machines[machine], known.view != nil, known.phase == .ready, let session = known.makeID() else {
+            return []
+        }
+
+        let request = known.ask { .create(id: $0, session: session, in: ref.workspace, directory: tab.directory) }
+
+        catalog.machines[machine] = known
+
+        let effects = mirrorCatalog(of: machine)
+
+        if let index = workspaces.firstIndex(id: id), let added = workspaces[index].tabs.first(where: { $0.relay?.session?.name == session }) {
+            workspaces[index].selectedTab = added.id
+        }
+
+        return [.catalog(.send(machine, request))] + effects
+    }
+
+    /// Asks for the sessions of the tabs that went from a catalog's workspace to be
+    /// closed: the person closed them, or their shells ended. A workspace that went
+    /// with them is asked for whole (`askToCloseCatalogWorkspace`).
+    ///
+    /// - Parameter before: The workspace as it was before its tabs went.
+    mutating func askToCloseCatalogTabs(goneFrom before: Workspace) -> [WorkspacesEffect] {
+        guard let ref = before.catalog, let machine = catalogMachine(of: before), let after = workspaces[id: before.id] else {
+            return []
+        }
+
+        guard var known = catalog.machines[machine] else {
+            return []
+        }
+
+        let gone = before.tabs.filter { after.tabs[id: $0.id] == nil }.compactMap { $0.relay?.session?.name }
+        let requests = gone.map { session in
+            known.ask { .close(id: $0, workspace: ref.workspace, session: session) }
+        }
+
+        catalog.machines[machine] = known
+
+        return requests.map { .catalog(.send(machine, $0)) }
+    }
+
+    /// Asks for a catalog's workspace that the window closed to be closed, with its
+    /// sessions, whose holders the agent ends.
+    mutating func askToCloseCatalogWorkspace(_ closed: Workspace) -> [WorkspacesEffect] {
+        guard let ref = closed.catalog, let machine = catalogMachine(of: closed), var known = catalog.machines[machine] else {
+            return []
+        }
+
+        let request = known.ask { .close(id: $0, workspace: ref.workspace) }
+
+        catalog.machines[machine] = known
+
+        return [.catalog(.send(machine, request))]
+    }
+}

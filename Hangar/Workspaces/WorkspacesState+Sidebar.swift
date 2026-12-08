@@ -63,7 +63,9 @@ nonisolated extension WorkspacesState {
     /// app starts sessions itself, and the window has to do with sessions on this
     /// Mac. Whoever uses none is told nothing about them.
     var daemonNotice: DaemonNotice? {
-        guard case .app(let trouble) = daemon, usesSessionsOnThisMac else {
+        // A catalog's sessions are never started by the app: the catalog's note says
+        // what is wrong instead.
+        guard case .app(let trouble) = daemon, usesSessionsOnThisMac, !usesCatalogOnThisMac else {
             return nil
         }
 

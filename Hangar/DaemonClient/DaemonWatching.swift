@@ -15,4 +15,9 @@ protocol DaemonWatching: AnyObject {
     /// returns at once. The first look installs the agent when it is not there;
     /// none has the system start the daemon again.
     func check()
+
+    /// Does what it takes to have the daemon running, as a session asked for does:
+    /// installs, starts or installs the agent again, each remedy tried anew, as the
+    /// person asked for it (Retry on this Mac's catalog). It returns at once.
+    func prepare()
 }

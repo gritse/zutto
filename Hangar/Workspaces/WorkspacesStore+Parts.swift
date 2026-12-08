@@ -55,6 +55,16 @@ extension WorkspacesStore {
         observed(\.selectedWorkspaceNote, as: \.selectedWorkspaceNote)
     }
 
+    /// What the window says about this Mac's agent in place of a terminal, if anything.
+    var catalogNote: CatalogNote? {
+        observed(\.catalogNote, as: \.catalogNote)
+    }
+
+    /// Whether that note takes the place of the terminal, or is a bar above it.
+    var catalogNoteFillsTheWindow: Bool {
+        observed(\.catalogNoteFillsTheWindow, as: \.catalogNoteFillsTheWindow)
+    }
+
     /// The workspaces a dragged tab can be dropped on.
     var tabDropTargets: Set<Workspace.ID> {
         observed(\.tabDropTargets, as: \.tabDropTargets)

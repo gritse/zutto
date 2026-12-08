@@ -31,6 +31,9 @@ final class DaemonHandler {
         case .check:
             watcher.check()
 
+        case .prepare:
+            watcher.prepare()
+
         case .cleanUp:
             cleanup.start()
         }

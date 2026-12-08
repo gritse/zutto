@@ -28,6 +28,12 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// workspace is tied to one machine, and every tab in it is a session there.
     var machine: RemoteMachine.ID?
 
+    /// The workspace in its machine's catalog that this one mirrors, or `nil` for a
+    /// workspace the window keeps in its layout. Set when it is made, and never
+    /// changed: a workspace with one is what the agent says it is, and every change
+    /// to it, and to its tabs, is asked of the agent.
+    var catalog: CatalogRef?
+
     var tabs: [WorkspaceTab] = []
 
     var selectedTab: WorkspaceTab.ID?

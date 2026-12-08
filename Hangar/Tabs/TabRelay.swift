@@ -32,6 +32,11 @@ nonisolated struct TabRelay: Equatable, Sendable {
     /// tells the window to read the tab's terminal again.
     var viewCount = 1
 
+    /// How often a tab of a catalog tried in a row to attach to a holder that did not
+    /// listen yet: the agent tells a session before its holder listens. Back to 0
+    /// once it is attached.
+    var attachTries = 0
+
     /// The session that closing the tab has to end by its process: one that is
     /// there and that the tab cannot tell to end, because the two do not speak. Any
     /// other session is told through the protocol, is another Hangar's by now, or is
@@ -58,7 +63,7 @@ nonisolated struct TabRelay: Equatable, Sendable {
     /// another Hangar shows is that one's, and one that is gone is gone.
     var sessionNobodyWouldFindAgain: SessionID? {
         switch phase {
-        case .rejoining, .attached, .detached:
+        case .unattached, .rejoining, .attached, .detached:
             session
 
         case .lost:

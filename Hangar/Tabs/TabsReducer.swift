@@ -17,21 +17,37 @@ import Foundation
 /// - Parameters:
 ///   - config: The settings, which the reducer reads and never changes.
 ///   - host: Where the workspace's tabs run, as the window knows it now.
-/// - Returns: The effects, and the tabs the person asked to close, when the action was
-///   such a request. Those are for the window to close: it asks first when something
-///   still runs in them.
+/// A workspace of a catalog (`Workspace.catalog`) has tabs that are the catalog's
+/// sessions: a new tab is the window's to ask of the agent, and handed back; a tab
+/// that closes lets go of its session, which the agent ends when the window asks it
+/// to close it; its tabs are not renamed or moved here (0.6, step 7); and a tab whose
+/// holder does not listen yet attaches again a moment later, a few times, and is
+/// never given a session of another kind.
+///
+/// - Returns: The effects; the tabs the person asked to close, when the action was
+///   such a request, which are for the window to close: it asks first when something
+///   still runs in them; and the new tab of a catalog's workspace, for the window to
+///   ask the agent for.
 @discardableResult
 nonisolated func tabsReduce(
     workspace: inout Workspace,
     config: Config,
     host: WorkspaceHost,
     action: TabsAction
-) -> (effects: [TabsEffect], closeRequest: TabsCloseRequest?) {
+) -> (effects: [TabsEffect], closeRequest: TabsCloseRequest?, newCatalogTab: NewCatalogTab?) {
     var closeRequest: TabsCloseRequest?
+    var newCatalogTab: NewCatalogTab?
 
-    let effects = reduce(workspace: &workspace, config: config, host: host, action: action, closeRequest: &closeRequest)
+    let effects = reduce(
+        workspace: &workspace,
+        config: config,
+        host: host,
+        action: action,
+        closeRequest: &closeRequest,
+        newCatalogTab: &newCatalogTab
+    )
 
-    return (effects, closeRequest)
+    return (effects, closeRequest, newCatalogTab)
 }
 
 private nonisolated func reduce(
@@ -39,7 +55,8 @@ private nonisolated func reduce(
     config: Config,
     host: WorkspaceHost,
     action: TabsAction,
-    closeRequest: inout TabsCloseRequest?
+    closeRequest: inout TabsCloseRequest?,
+    newCatalogTab: inout NewCatalogTab?
 ) -> [TabsEffect] {
     switch action {
     case .newTab:
@@ -52,7 +69,7 @@ private nonisolated func reduce(
         // home. So does every tab on another machine: where the selected tab's
         // shell is there, this Mac cannot tell.
         guard host.knowsTabDirectories, config.newTabsInheritDirectory, let selected = workspace.selectedTab else {
-            return addTab(to: &workspace, directory: nil, behindRelay: config.usesRelay, on: host)
+            return addTab(to: &workspace, directory: nil, config: config, host: host, catalogTab: &newCatalogTab)
         }
 
         return [.checkDirectoryForNewTab(selected)]
@@ -62,7 +79,7 @@ private nonisolated func reduce(
             return []
         }
 
-        return addTab(to: &workspace, directory: directory, behindRelay: config.usesRelay, on: host)
+        return addTab(to: &workspace, directory: directory, config: config, host: host, catalogTab: &newCatalogTab)
 
     case .tab(let id, let action):
         return apply(action, toTab: id, in: &workspace, host: host, closeRequest: &closeRequest)
@@ -92,6 +109,11 @@ private nonisolated func reduce(
         return []
 
     case .moveTabs(let ids, let target):
+        // The order of a catalog's tabs is the agent's (step 7).
+        guard workspace.catalog == nil else {
+            return []
+        }
+
         workspace.tabs.move(ids: ids, before: target)
 
         return []
@@ -160,6 +182,11 @@ private nonisolated func apply(
         return []
 
     case .rename(let name):
+        // A catalog's tab is named by the agent (step 7).
+        guard workspace.catalog == nil else {
+            return []
+        }
+
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
 
         workspace.tabs[id: id]?.name = name.isEmpty ? nil : name
@@ -254,6 +281,24 @@ private nonisolated func search(
     }
 
     return effects
+}
+
+/// A new tab where the person asked for one: appended here, or, in a workspace of a
+/// catalog, handed to the window to ask the agent for.
+private nonisolated func addTab(
+    to workspace: inout Workspace,
+    directory: String?,
+    config: Config,
+    host: WorkspaceHost,
+    catalogTab: inout NewCatalogTab?
+) -> [TabsEffect] {
+    guard workspace.catalog == nil else {
+        catalogTab = NewCatalogTab(directory: directory)
+
+        return []
+    }
+
+    return addTab(to: &workspace, directory: directory, behindRelay: config.usesRelay, on: host)
 }
 
 /// Appends a tab, selects it and asks for its shell. The shell starts in `directory`,
@@ -389,6 +434,11 @@ private nonisolated func closeTab(_ id: WorkspaceTab.ID, in workspace: inout Wor
 
     workspace.selectedTab = workspace.tabs.remove(id: id, selection: workspace.selectedTab)
 
+    // The agent ends a catalog's session, when the window asks it to close it.
+    guard workspace.catalog == nil else {
+        return [.letGoOfSession(id)]
+    }
+
     return endSession(of: tab, on: host)
 }
 
@@ -500,6 +550,7 @@ private nonisolated func apply(
         // session has the fresh view by now. The view takes the keyboard itself when
         // it lands in the window, so nothing is asked for here.
         workspace.tabs[index].relay?.viewCount += 1
+        workspace.tabs[index].relay?.attachTries = 0
 
         // A find bar that was opened since the person asked searched the view that
         // is gone now.
@@ -515,7 +566,7 @@ private nonisolated func apply(
         case .lost:
             return effects
 
-        case .rejoining:
+        case .rejoining, .unattached:
             workspace.tabs[index].relay?.phase = .attached
 
             return effects
@@ -532,6 +583,11 @@ private nonisolated func apply(
         return endSearch(ofTabAt: index, in: &workspace)
 
     case .sessionLost(let loss):
+        // A catalog's holder that does not listen yet is attached to again.
+        if workspace.catalog != nil {
+            return attachAgainLater(tabAt: index, in: &workspace, after: loss)
+        }
+
         // Only a session that is known to be gone is replaced: on another machine
         // that is one whose machine answered, and has no such session. And only
         // where a new one can be started.
@@ -641,6 +697,10 @@ private nonisolated func replaceSessionThatIsGone(
 ///
 /// Not private: the workspaces reducer tries every tab of a machine again with it.
 nonisolated func reconnect(tab id: WorkspaceTab.ID, in workspace: inout Workspace, host: WorkspaceHost) -> [TabsEffect] {
+    if workspace.catalog != nil {
+        return attachAgain(tab: id, in: &workspace, on: host.place)
+    }
+
     guard let machine = host.machine, let index = workspace.tabs.firstIndex(id: id) else {
         return []
     }
@@ -665,6 +725,54 @@ nonisolated func reconnect(tab id: WorkspaceTab.ID, in workspace: inout Workspac
     let effects = park(tabAt: index, in: &workspace)
 
     return effects + [.rejoinSession(id, session, on: .machine(machine))]
+}
+
+/// How many times in a row a catalog's tab tries to attach to a holder that does not
+/// listen yet, a moment apart (`CatalogHandler.Times.reattach`): a holder that is
+/// started listens within a few seconds.
+private nonisolated let attachTriesAtMost = 20
+
+/// A catalog's tab that could not attach to its session. The agent tells a session
+/// before its holder listens, so while the tab is still attaching, and nobody
+/// listened or answered, it lets go of what it had and tries again a moment later, a
+/// limited number of times in a row. Then, and for any other loss, it says what
+/// happened, as any tab on the relay does. No session of another kind is ever
+/// started in its place.
+private nonisolated func attachAgainLater(tabAt index: Int, in workspace: inout Workspace, after loss: SessionLoss) -> [TabsEffect] {
+    let relay = workspace.tabs[index].relay
+    let mayNotListenYet = loss == .unreachable || loss == .noAnswer
+
+    guard relay?.phase == .rejoining, mayNotListenYet, (relay?.attachTries ?? 0) < attachTriesAtMost else {
+        return loseSession(ofTabAt: index, in: &workspace, to: loss)
+    }
+
+    let id = workspace.tabs[index].id
+
+    workspace.tabs[index].relay?.attachTries += 1
+
+    return [.letGoOfSession(id), .reattachLater(id)]
+}
+
+/// Attaches a catalog's tab to its session again: one that waits for its holder to
+/// listen, or one that lost it, when the person asks. One that is attached, or not
+/// shown yet, is left alone.
+private nonisolated func attachAgain(tab id: WorkspaceTab.ID, in workspace: inout Workspace, on place: SessionPlace?) -> [TabsEffect] {
+    guard let place, let index = workspace.tabs.firstIndex(id: id), let relay = workspace.tabs[index].relay, let session = relay.session else {
+        return []
+    }
+
+    let attach = TabsEffect.attachSession(id, session, directory: workspace.tabs[index].directory, on: place)
+
+    switch relay.phase {
+    case .rejoining:
+        return [attach]
+
+    case .lost:
+        return park(tabAt: index, in: &workspace) + [attach]
+
+    case .unattached, .attached, .detached:
+        return []
+    }
 }
 
 /// Gives a tab on another machine a new session there in place of whatever it had,

@@ -23,16 +23,28 @@ struct WindowView: View {
                 .toolbar(removing: store.config.showsToolbar ? nil : .sidebarToggle)
                 .sidebarStaysThroughWindowResizes()
         } detail: {
-            if let workspace = store.selectedWorkspace {
-                WorkspaceView(
-                    workspace: workspace,
-                    note: store.selectedWorkspaceNote,
-                    terminal: store.selectedTerminal,
-                    config: store.config,
-                    tabStrip: store.tabStrip,
-                    searchText: $store[searchTextOf: workspace.selectedTab]
-                ) { action in
-                    store.send(.tabs(action, in: workspace.id))
+            if let note = store.catalogNote, store.catalogNoteFillsTheWindow {
+                CatalogNoteView(note: note, config: store.config, isBar: false) {
+                    store.send(.catalog(.retry(.thisMac)))
+                }
+            } else if let workspace = store.selectedWorkspace {
+                VStack(spacing: 0) {
+                    if let note = store.catalogNote {
+                        CatalogNoteView(note: note, config: store.config, isBar: true) {
+                            store.send(.catalog(.retry(.thisMac)))
+                        }
+                    }
+
+                    WorkspaceView(
+                        workspace: workspace,
+                        note: store.selectedWorkspaceNote,
+                        terminal: store.selectedTerminal,
+                        config: store.config,
+                        tabStrip: store.tabStrip,
+                        searchText: $store[searchTextOf: workspace.selectedTab]
+                    ) { action in
+                        store.send(.tabs(action, in: workspace.id))
+                    }
                 }
             } else {
                 ContentUnavailableView("No Workspace Selected", systemImage: "sidebar.left")

@@ -26,11 +26,15 @@ struct WorkspacesReducerTests {
 
         state.config = Config(values: ["experimental-relay": ["true"]])
 
-        let before = state
+        var expected = state
+
+        // This Mac's workspaces are then its agent's, which is connected to.
+        expected.catalog.machines[.thisMac] = MachineCatalog()
+
         let effects = workspacesReduce(state: &state, action: .windowAppeared)
 
-        #expect(state == before)
-        #expect(effects == [.remotes(.load), .daemon(.check), .layout(.load), .ghosttyImport(.check), .daemon(.cleanUp)])
+        #expect(state == expected)
+        #expect(effects == [.remotes(.load), .daemon(.check), .catalog(.connect(.thisMac)), .layout(.load), .ghosttyImport(.check), .daemon(.cleanUp)])
     }
 
     @Test func windowAppearingAgainChangesNothing() {

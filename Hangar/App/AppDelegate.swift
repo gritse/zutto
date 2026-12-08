@@ -46,7 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             remoteMachinesLoader: AppDelegate.makeRemoteMachinesLoader(directory: locations.configDirectory),
             remoteConnections: remote.connections,
             daemon: local.daemon,
-            daemonCleanup: local.cleanup
+            daemonCleanup: local.cleanup,
+            agent: local.agent
         )
 
         super.init()

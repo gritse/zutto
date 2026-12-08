@@ -15,6 +15,9 @@ import Foundation
 /// tab that finds its session again after a launch is not heard for what its program
 /// did while the app was closed.
 ///
+/// Whatever the action did, a tab of a catalog that is shown and not attached yet is
+/// attached: see `attachShownCatalogTabs`.
+///
 /// Whatever the action did, a workspace that got selected in a group of the sidebar
 /// that was collapsed has the group expanded: see `expandGroupOfNewSelection`.
 ///
@@ -34,6 +37,8 @@ nonisolated func workspacesReduce(
     let collapsedBefore = state.collapsedSections
 
     var effects = reduce(state: &state, action: action)
+
+    effects += state.attachShownCatalogTabs()
 
     expandGroupOfNewSelection(in: &state, selectedBefore: selectedBefore, collapsedBefore: collapsedBefore)
     attendToTabInFront(in: &state)
@@ -188,13 +193,17 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         let result = beginLayout(phase: &state.layoutPhase, keepingLayout: state.config.savesWindowState)
 
+        // With `experimental-relay` this Mac's workspaces are its agent's, which is
+        // connected to first.
+        let catalog = state.config.usesRelay ? follow(catalogReduce(catalog: &state.catalog, action: .begin(.thisMac)), in: &state) : []
+
         // The machines are asked for first, so that they are known by the time the
         // saved layout is brought back: its answer is taken after theirs. The
         // daemon is looked at before any tab asks it for a session, so that one an
         // update of the app left behind is replaced first. The copies of the agent
         // that are of no use any more are taken away at every launch, whatever this
         // one uses.
-        return [.remotes(.load)] + daemonCheck(in: state) + follow(result, in: &state) + [.ghosttyImport(.check), .daemon(.cleanUp)]
+        return [.remotes(.load)] + daemonCheck(in: state) + catalog + follow(result, in: &state) + [.ghosttyImport(.check), .daemon(.cleanUp)]
 
     case .appWillQuit:
         // A session outlives the app, and is found again through the layout. With no
@@ -225,7 +234,25 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return isActive ? daemonCheck(in: state) : []
 
     case .daemon(let action):
-        return daemonReduce(standing: &state.daemon, action: action).map(WorkspacesEffect.daemon)
+        let effects = daemonReduce(standing: &state.daemon, action: action).map(WorkspacesEffect.daemon)
+
+        // An agent that was not reached is tried again once its daemon runs.
+        guard state.daemon == .daemon else {
+            return effects
+        }
+
+        return effects + follow(catalogReduce(catalog: &state.catalog, action: .retry(.thisMac)), in: &state)
+
+    case .catalog(let action):
+        let effects = follow(catalogReduce(catalog: &state.catalog, action: action), in: &state)
+
+        // The person asked to try the agent again: whatever keeps it from running is
+        // tried again too.
+        guard case .retry = action, effects.contains(.catalog(.connect(.thisMac))) else {
+            return effects
+        }
+
+        return effects + [.daemon(.prepare)]
 
     case .config(let action):
         let result = configReduce(config: &state.config, isDark: &state.isDark, action: action)
@@ -250,13 +277,19 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return result.didCopy ? effects + [.config(.load(isDark: state.isDark))] : effects
 
     case .claudeImport(let action):
+        // Sessions are not brought over into a catalog yet: its agent will bring
+        // Claude Code back itself (0.6, step 10).
+        if state.usesCatalogOnThisMac, action == .requested {
+            return []
+        }
+
         // The import is told about the tabs the window has now, before "Import" adds any.
         let result = claudeImportReduce(claudeImport: &state.claudeImport, ownTabs: state.allTabs, action: action)
 
         return result.effects.map(WorkspacesEffect.claudeImport) + addWorkspaces(resuming: result.imported, in: &state)
 
     case .addWorkspace:
-        return addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
+        return addWorkspaceOnThisMac(in: &state)
 
     case .selectWorkspace(let id):
         state.selection = id
@@ -298,13 +331,19 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
     case .tabs(let action, let id):
         var closeRequest: TabsCloseRequest?
+        var newCatalogTab: NewCatalogTab?
 
         var effects = changeTabs(ofWorkspace: id, in: &state) { workspace, config, host in
             let result = tabsReduce(workspace: &workspace, config: config, host: host, action: action)
 
             closeRequest = result.closeRequest
+            newCatalogTab = result.newCatalogTab
 
             return result.effects
+        }
+
+        if let newCatalogTab {
+            effects += state.askForCatalogTab(newCatalogTab, in: id)
         }
 
         // The tabs close nothing on a request: the window asks first.
@@ -336,6 +375,11 @@ private nonisolated func apply(
     toWorkspace id: Workspace.ID,
     in state: inout WorkspacesState
 ) -> [WorkspacesEffect] {
+    // How a catalog's workspace is named and looks is the agent's (0.6, step 7).
+    if state.workspaces[id: id]?.catalog != nil, action.changesTheWorkspace {
+        return []
+    }
+
     switch action {
     case .rename(let name):
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -394,7 +438,8 @@ private nonisolated func moveTabs(
     to target: Workspace.ID,
     in state: inout WorkspacesState
 ) -> [WorkspacesEffect] {
-    guard let targetWorkspace = state.workspaces[id: target], state.closing.confirmation == nil else {
+    // A catalog's tab moves through the agent (0.6, step 7).
+    guard let targetWorkspace = state.workspaces[id: target], targetWorkspace.catalog == nil, state.closing.confirmation == nil else {
         return []
     }
 
@@ -404,7 +449,11 @@ private nonisolated func moveTabs(
         return []
     }
 
-    let moving = Set(ids).filter { $0.workspace != target && state.workspaces[id: $0.workspace]?.machine == targetWorkspace.machine }
+    let moving = Set(ids).filter { id in
+        let source = state.workspaces[id: id.workspace]
+
+        return id.workspace != target && source?.machine == targetWorkspace.machine && source?.catalog == nil
+    }
     let sourceIDs = Set(moving.map(\.workspace))
     let sources = state.workspaces.map(\.id).filter(sourceIDs.contains)
 
@@ -440,7 +489,7 @@ private nonisolated func apply(
     switch action {
     case .newWorkspace:
         guard let name = section.machine else {
-            return addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
+            return addWorkspaceOnThisMac(in: &state)
         }
 
         // The list may have changed since the header or the menu was drawn.
@@ -515,6 +564,11 @@ private nonisolated func moveWorkspaces(
 ) {
     let places = state.workspaces.indices.filter { state.workspaces[$0].machine == section.machine }
     var members = places.map { state.workspaces[$0] }
+
+    // The order of a catalog's workspaces is the agent's (0.6, step 7).
+    guard !members.contains(where: { $0.catalog != nil }) else {
+        return
+    }
     let moving = ids.filter { members[id: $0] != nil }
 
     if let target, members[id: target] == nil {
@@ -552,7 +606,11 @@ private nonisolated func follow(
         return effects + restore(layout, in: &state)
 
     case .startEmpty:
-        return effects + addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
+        guard state.usesCatalogOnThisMac else {
+            return effects + addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
+        }
+
+        return effects + mirrorCatalogAfterLayout(in: &state)
 
     case .save(let directories):
         setDirectories(directories, in: &state)
@@ -579,6 +637,14 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     // With nothing saved yet this is the first launch, which offers to bring over the
     // Claude Code sessions that run elsewhere. With the setting that brings sessions
     // back turned off, Claude Code is never run to ask, and so not for this either.
+    // This Mac's workspaces are its agent's: those the layout kept of it are not
+    // brought back.
+    let saved = layout?.workspaces.filter { !state.usesCatalogOnThisMac || $0.machine != nil } ?? []
+
+    guard !state.usesCatalogOnThisMac || !saved.isEmpty else {
+        return mirrorCatalogAfterLayout(in: &state)
+    }
+
     guard let layout else {
         let effects = addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
 
@@ -595,7 +661,7 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
         return addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
     }
 
-    let workspaces = layout.workspaces.map {
+    let workspaces = saved.map {
         Workspace(
             saved: $0,
             withDirectories: state.config.restoresTabDirectories,
@@ -620,7 +686,7 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     }
 
     // The workspace that was selected may be on a machine that is switched off now.
-    return effects + selectAWorkspaceInSight(in: &state)
+    return effects + mirrorCatalogAfterLayout(in: &state) + selectAWorkspaceInSight(in: &state)
 }
 
 /// Connects the tabs of a workspace that came back from the last launch, or whose
@@ -724,7 +790,7 @@ private nonisolated func selectAWorkspaceInSight(in state: inout WorkspacesState
     }
 
     guard let first = state.shownWorkspaces.first else {
-        return addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
+        return addWorkspaceOnThisMac(in: &state)
     }
 
     state.selection = first.id
@@ -760,12 +826,66 @@ private nonisolated func addWorkspace(
 
     var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber, machine: host.name)
 
-    let effects = addTab(to: &workspace, directory: directory, behindRelay: state.config.usesRelay, on: host)
+    // A workspace on this Mac that is not the catalog's, as the one to log in to a
+    // machine from, has tabs that end with the app: no session is started for it
+    // beside the agent's.
+    let behindRelay = state.config.usesRelay && !state.usesCatalogOnThisMac
+    let effects = addTab(to: &workspace, directory: directory, behindRelay: behindRelay, on: host)
 
     state.workspaces.append(workspace)
     state.selection = workspace.id
 
     return (workspace, effects.map(WorkspacesEffect.tabs))
+}
+
+/// Adds a workspace on this Mac: one the agent is asked for when this Mac's workspaces
+/// are its catalog's, and one the window keeps otherwise.
+private nonisolated func addWorkspaceOnThisMac(in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    guard state.usesCatalogOnThisMac else {
+        return addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects
+    }
+
+    return state.askForCatalogWorkspace(on: .thisMac)
+}
+
+/// Carries a catalog's effects, and does to the workspaces what its reducer handed
+/// back: mirrors the catalog that changed, attaches the tabs whose holders were
+/// started at the window's request, and says in those whose holders could not be
+/// that they have none.
+private nonisolated func follow(
+    _ result: (effects: [CatalogEffect], changed: CatalogMachine?, started: [String], refused: [String]),
+    in state: inout WorkspacesState
+) -> [WorkspacesEffect] {
+    var effects = result.effects.map(WorkspacesEffect.catalog)
+
+    if result.changed != nil {
+        effects += mirrorCatalogAfterLayout(in: &state)
+    }
+
+    state.loseCatalogTabs(refused: result.refused)
+
+    return effects + state.attachCatalogTabs(started: result.started)
+}
+
+/// Mirrors this Mac's catalog into the window, once the layout of the last launch was
+/// brought back. A window with no workspace in sight then gets one, asked of the
+/// agent, and one with none selected selects the first in sight.
+private nonisolated func mirrorCatalogAfterLayout(in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    guard state.usesCatalogOnThisMac, state.layoutPhase != .idle else {
+        return []
+    }
+
+    var effects = state.mirrorCatalog(of: .thisMac)
+
+    if state.shownWorkspaces.isEmpty {
+        effects += state.askForCatalogWorkspace(on: .thisMac)
+    }
+
+    if state.selection == nil {
+        state.selection = state.shownWorkspaces.first?.id
+    }
+
+    return effects
 }
 
 /// Gives each Claude Code session that is imported a workspace of its own, after the
@@ -845,10 +965,13 @@ private nonisolated func changeTabs(
         return []
     }
 
-    let hadTabs = !state.workspaces[index].tabs.isEmpty
-    let host = state.host(of: state.workspaces[index])
+    let before = state.workspaces[index]
+    let hadTabs = !before.tabs.isEmpty
+    let host = state.host(of: before)
 
     var effects = change(&state.workspaces[index], state.config, host).map(WorkspacesEffect.tabs)
+
+    effects += state.askToCloseCatalogTabs(goneFrom: before)
 
     if hadTabs, state.workspaces[index].tabs.isEmpty, closesWhenEmpty(in: state) {
         effects += closeWorkspace(id, in: &state)
@@ -898,9 +1021,16 @@ private nonisolated func closeWorkspace(_ id: Workspace.ID, in state: inout Work
     state.selection = inSight.remove(id: id, selection: state.selection)
     state.workspaces.removeAll { $0.id == id }
 
-    let ended = closed.tabs.flatMap { endSession(of: $0, on: host) }.map(WorkspacesEffect.tabs)
+    // The agent ends a catalog's sessions, when it is asked to close the workspace.
+    guard closed.catalog != nil else {
+        let ended = closed.tabs.flatMap { endSession(of: $0, on: host) }.map(WorkspacesEffect.tabs)
 
-    return ended + withdrawQuestionAboutWhatIsGone(in: &state)
+        return ended + withdrawQuestionAboutWhatIsGone(in: &state)
+    }
+
+    let letGo = closed.tabs.map { WorkspacesEffect.tabs(.letGoOfSession($0.id)) }
+
+    return letGo + state.askToCloseCatalogWorkspace(closed) + withdrawQuestionAboutWhatIsGone(in: &state)
 }
 
 /// Drops an open question about closing what is no longer in the window.
@@ -918,7 +1048,8 @@ private nonisolated func endSessionsNobodyWouldFindAgain(in state: WorkspacesSta
     state.workspaces.flatMap { workspace -> [WorkspacesEffect] in
         let host = state.host(of: workspace)
 
-        guard let place = host.place else {
+        // A catalog's sessions are the agent's, which keeps them.
+        guard let place = host.place, workspace.catalog == nil else {
             return []
         }
 

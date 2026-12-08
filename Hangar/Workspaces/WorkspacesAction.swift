@@ -52,6 +52,10 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// settings that decide it.
     case daemon(DaemonAction)
 
+    /// Something happened to a machine's catalog: the agent was connected to or not
+    /// reached, told an event or answered a request.
+    case catalog(CatalogAction)
+
     // MARK: Workspaces
 
     /// The person asked for a workspace on this Mac. One on a machine they listed is

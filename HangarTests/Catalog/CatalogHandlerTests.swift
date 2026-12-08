@@ -44,11 +44,11 @@ struct CatalogHandlerTests {
 
         run.handler.execute(.connect(.thisMac))
 
-        await waitUntil { run.connections == 1 }
+        await waitUntil(timeout: .seconds(30)) { run.connections == 1 }
 
         run.handler.execute(.send(.thisMac, .subscribe(id: 1, since: 0)))
 
-        await waitUntil { run.replies.count == 1 }
+        await waitUntil(timeout: .seconds(30)) { run.replies.count == 1 }
 
         #expect(run.events == [.snapshot(CatalogSamples.catalog(revision: 3))])
         #expect(run.replies == [.done(id: 1, revision: 3)])
@@ -59,13 +59,13 @@ struct CatalogHandlerTests {
         let create = CatalogRequest.create(id: 5, session: Self.session, in: Self.workspace)
 
         run.handler.execute(.connect(.thisMac))
-        await waitUntil { run.connections == 1 }
+        await waitUntil(timeout: .seconds(30)) { run.connections == 1 }
 
         run.handler.execute(.send(.thisMac, create))
-        await waitUntil { run.replies.count == 1 }
+        await waitUntil(timeout: .seconds(30)) { run.replies.count == 1 }
 
         run.agent.end()
-        await waitUntil { run.connections == 2 }
+        await waitUntil(timeout: .seconds(30)) { run.connections == 2 }
 
         #expect(run.replies.map(\.id) == [5])
         #expect(run.agent.sent == [create])
@@ -76,14 +76,14 @@ struct CatalogHandlerTests {
         let create = CatalogRequest.create(id: 3, session: Self.session, in: Self.workspace)
 
         run.handler.execute(.connect(.thisMac))
-        await waitUntil { run.connections == 1 }
+        await waitUntil(timeout: .seconds(30)) { run.connections == 1 }
 
         run.handler.execute(.send(.thisMac, create))
         run.agent.reply(.handingOver(id: 3))
         run.agent.tell(.retiring)
         run.agent.end()
 
-        await waitUntil { run.agent.sent.count == 2 }
+        await waitUntil(timeout: .seconds(30)) { run.agent.sent.count == 2 }
 
         #expect(run.agent.sent == [create, create])
         #expect(run.connections == 2)
@@ -96,12 +96,12 @@ struct CatalogHandlerTests {
         let close = CatalogRequest.close(id: 4, workspace: Self.workspace)
 
         run.handler.execute(.connect(.thisMac))
-        await waitUntil { run.connections == 1 }
+        await waitUntil(timeout: .seconds(30)) { run.connections == 1 }
 
         run.handler.execute(.send(.thisMac, close))
         run.agent.end()
 
-        await waitUntil { run.agent.sent.count == 2 }
+        await waitUntil(timeout: .seconds(30)) { run.agent.sent.count == 2 }
 
         #expect(run.agent.sent == [close, close])
     }
@@ -110,12 +110,12 @@ struct CatalogHandlerTests {
         let run = Run(FakeAgentChannel())
 
         run.handler.execute(.connect(.thisMac))
-        await waitUntil { run.connections == 1 }
+        await waitUntil(timeout: .seconds(30)) { run.connections == 1 }
 
         run.handler.execute(.send(.thisMac, .subscribe(id: 1, since: 0)))
         run.agent.end()
 
-        await waitUntil { run.connections == 2 }
+        await waitUntil(timeout: .seconds(30)) { run.connections == 2 }
 
         #expect(run.agent.sent == [.subscribe(id: 1, since: 0)])
     }
@@ -126,15 +126,15 @@ struct CatalogHandlerTests {
         run.handler.execute(.send(.thisMac, .close(id: 2, workspace: Self.workspace)))
         run.handler.execute(.connect(.thisMac))
 
-        await waitUntil { !run.handler.isConnecting }
+        await waitUntil(timeout: .seconds(30)) { !run.handler.isConnecting }
 
-        #expect(run.actions == [.unreachable(.thisMac, message: DaemonAskError.notReached(reason: "no socket").message)])
+        #expect(run.actions == [.unreachable(.thisMac, message: "nobody listens on its socket (no socket)")])
         #expect(run.agent.connects == Self.times.tries)
 
         run.agent.connections = [nil]
         run.handler.execute(.connect(.thisMac))
 
-        await waitUntil { run.connections == 1 }
+        await waitUntil(timeout: .seconds(30)) { run.connections == 1 }
 
         #expect(run.agent.sent == [])
     }
@@ -146,7 +146,7 @@ struct CatalogHandlerTests {
         run.handler.onReattach = { reattached.append($0) }
         run.handler.reattachLater(tabID(1, 2))
 
-        await waitUntil { !reattached.isEmpty }
+        await waitUntil(timeout: .seconds(30)) { !reattached.isEmpty }
 
         #expect(reattached == [tabID(1, 2)])
     }

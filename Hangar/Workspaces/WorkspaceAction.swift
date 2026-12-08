@@ -32,4 +32,12 @@ nonisolated enum WorkspaceAction: Equatable, Sendable {
     /// selected tab, and the window keeps the workspace it shows. The ids may come in
     /// any order: the tabs keep the order they had.
     case tabsDropped([WorkspaceTab.ID])
+
+    /// Whether it changes what the workspace is called or how it looks.
+    var changesTheWorkspace: Bool {
+        switch self {
+        case .rename, .iconPicked, .colorPicked, .iconReset: true
+        case .renameEnded, .closeRequested, .tabsDropped: false
+        }
+    }
 }

@@ -3,23 +3,36 @@
 //  HangarTests
 //
 
+import Foundation
 import Testing
 @testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
 
 /// The store with the relay turned on in the settings: what Reattach and Detach ask of
-/// the sessions, and what the window is told when a tab's terminal reports back. The
-/// sessions are a fake, so no shell is started.
+/// the sessions, and what the window is told when a tab's terminal reports back. This
+/// Mac's tabs are then its agent's, a fake that keeps one workspace with one tab, and
+/// the sessions are a fake, so no shell is started.
 @MainActor
 struct WorkspacesRelayStoreTests {
     private let sessions = FakeTerminalSessions()
     private let daemon = FakeDaemonWatcher()
     private let cleanup = FakeDaemonCleanup()
+    private let agent = FakeAgentChannel(catalog: CatalogSamples.catalog(revision: 3))
     private let store: WorkspacesStore
 
     private let tab = tabID(1, 1)
 
-    /// A window with the relay turned on and one tab, which is on the relay.
-    init() {
+    /// The tab's relay once it is attached to its session.
+    private let attached = TabRelay(
+        session: SessionID(build: .ofThisApp, uuid: UUID(uuidString: CatalogSamples.sessionID) ?? UUID()),
+        phase: .attached,
+        viewCount: 2
+    )
+
+    /// A window with the relay turned on and the agent's one tab, which is on the
+    /// relay, shown and attached.
+    init() async {
         store = WorkspacesStore(
             sessions: sessions,
             configLoader: FixedConfigLoader(config: Config(values: ["experimental-relay": ["true"]])),
@@ -34,12 +47,18 @@ struct WorkspacesRelayStoreTests {
             remoteConnections: FakeRemoteConnections(),
             daemon: daemon,
             daemonCleanup: cleanup,
+            agent: agent,
+            catalogTimes: CatalogHandler.Times(pause: .milliseconds(10), tries: 3, reattach: .milliseconds(10)),
             searchDelay: nil
         )
 
         // The settings come first, as in the window, so the first tab opens with them.
         store.send(.config(.appearanceChanged(isDark: false)))
         store.send(.windowAppeared)
+
+        await waitUntil(timeout: .seconds(30)) { store.state.workspaces.first?.tabs.isEmpty == false }
+
+        sessions.onEvent(tab, .attached(title: nil, status: nil))
     }
 
     /// What the sessions were asked since the window opened its first tab.
@@ -47,10 +66,11 @@ struct WorkspacesRelayStoreTests {
         Array(sessions.calls.dropFirst(count))
     }
 
-    @Test func firstTabOpensOnTheRelayWithTheSettingsThatSaySo() {
+    @Test func firstTabComesFromTheAgentOnTheRelayAndIsAttachedToItsSession() {
         #expect(store.state.config.usesRelay)
-        #expect(store.state.workspaces[0].tabs.map(\.relay) == [TabRelay()])
-        #expect(sessions.running == [tab])
+        #expect(store.state.workspaces[0].tabs.map(\.relay) == [attached])
+        #expect(sessions.calls.contains(.attach(tab, session: attached.session ?? SessionID(build: .ofThisApp, uuid: UUID()), directory: "/Users/me/work", on: .thisMac)))
+        #expect(!sessions.calls.contains { if case .start = $0 { true } else { false } })
     }
 
     // MARK: The daemon
@@ -66,7 +86,8 @@ struct WorkspacesRelayStoreTests {
         #expect(cleanup.calls == [.start])
     }
 
-    @Test func windowLooksAtTheDaemonAndTellsWhileItIsNotInUse() {
+    /// What is wrong is the catalog's note: no session is started by the app itself.
+    @Test func windowLooksAtTheDaemonAndTellsNothingOfIt() {
         #expect(daemon.calls == [.check])
         #expect(store.daemonNotice == nil)
 
@@ -76,7 +97,7 @@ struct WorkspacesRelayStoreTests {
 
         #expect(daemon.calls == [.check, .check])
         #expect(store.state.daemon == .app(.noAnswer))
-        #expect(store.daemonNotice == DaemonNotice(trouble: .noAnswer))
+        #expect(store.daemonNotice == nil)
 
         // A session is started later, and the daemon says that it is in use.
         daemon.onStanding(.daemon)
@@ -85,19 +106,15 @@ struct WorkspacesRelayStoreTests {
         #expect(store.daemonNotice == nil)
     }
 
-    /// The store hands on what the state decided, and reads no setting for it.
-    @Test func sessionOfATabOnTheRelayIsAskedForAsOne() {
-        #expect(sessions.calls.contains(.start(tab, shell: .relayed, directory: nil)))
-    }
-
-    @Test func tabOpenedAfterTheSettingWasTakenBackIsAskedForWithItsShellInItsView() {
+    /// The setting is read at launch: a new tab is the agent's after it was taken back.
+    @Test func tabOpenedAfterTheSettingWasTakenBackIsAskedOfTheAgent() async {
         store.send(.config(.loaded(Config())))
-
-        let before = sessions.calls.count
-
         store.send(.tabs(.newTabDirectoryChecked(nil), in: 1))
 
-        #expect(calls(since: before).contains(.start(tabID(1, 2), shell: .direct, directory: nil)))
+        await waitUntil(timeout: .seconds(30)) { agent.catalog?.sessions.count == 2 }
+
+        #expect(store.state.workspaces[0].tabs.count == 2)
+        #expect(!sessions.calls.contains { if case .start = $0 { true } else { false } })
     }
 
     @Test func reattachingAsksTheSessionsForAFreshView() {
@@ -106,7 +123,7 @@ struct WorkspacesRelayStoreTests {
         store.send(.tabs(.tab(tab, .reattach), in: 1))
 
         #expect(calls(since: before) == [.reattach(tab)])
-        #expect(store.state.workspaces[0].tabs[0].relay == TabRelay())
+        #expect(store.state.workspaces[0].tabs[0].relay == attached)
     }
 
     @Test func detachingAsksTheSessionsToLetGoOfTheView() {
@@ -115,7 +132,7 @@ struct WorkspacesRelayStoreTests {
         store.send(.tabs(.tab(tab, .detach), in: 1))
 
         #expect(calls(since: before) == [.detach(tab)])
-        #expect(store.state.workspaces[0].tabs[0].relay == TabRelay())
+        #expect(store.state.workspaces[0].tabs[0].relay == attached)
     }
 
     /// The search is forgotten in the view first, and then the view goes.
@@ -139,7 +156,7 @@ struct WorkspacesRelayStoreTests {
         }
 
         #expect(wasTold)
-        #expect(store.state.workspaces[0].tabs[0].relay == TabRelay(phase: .attached, viewCount: 2))
+        #expect(store.state.workspaces[0].tabs[0].relay?.viewCount == 3)
     }
 
     @Test func tabThatLostItsViewIsShownAsDetached() {
@@ -168,8 +185,6 @@ struct WorkspacesRelayStoreTests {
         #expect(!toldBySetting)
         #expect(store.showsRelayCommands)
 
-        store.perform(.newTab)
-
         let toldByClosing = isToldOfChange(to: store.showsRelayCommands) {
             store.send(.tabs(.tab(tab, .closeRequested), in: 1))
         }
@@ -193,37 +208,26 @@ struct WorkspacesRelayStoreTests {
         #expect(!store.enabledCommands.contains(.startSearch))
     }
 
-    /// A tab opened before the setting was turned on runs its own shell.
-    @Test func tabThatIsNotOnTheRelayAsksTheSessionsForNothing() {
-        store.send(.config(.loaded(Config())))
-        store.perform(.newTab)
-
-        let before = sessions.calls.count
-
-        store.send(.tabs(.tab(tabID(1, 2), .reattach), in: 1))
-        store.send(.tabs(.tab(tabID(1, 2), .detach), in: 1))
-
-        #expect(store.state.workspaces[0].tabs.map(\.relay) == [TabRelay(), nil])
-        #expect(calls(since: before).isEmpty)
-    }
-
-    @Test func closingADetachedTabEndsItsSession() {
-        store.perform(.newTab)
+    /// The agent ends the session of a tab of its catalog: the window lets go of it.
+    @Test func closingADetachedTabHasTheAgentEndItsSession() async {
         sessions.onEvent(tab, .detached)
 
         store.send(.tabs(.tab(tab, .closeRequested), in: 1))
 
-        #expect(sessions.running == [tabID(1, 2)])
-        #expect(sessions.calls.contains(.end(tab)))
+        #expect(store.state.workspaces[0].tabs.isEmpty)
+        #expect(sessions.calls.contains(.letGo(tab)))
+        #expect(!sessions.calls.contains(.end(tab)))
+
+        await waitUntil(timeout: .seconds(30)) { agent.catalog?.sessions.isEmpty == true }
     }
 
     /// A shell that ends while its tab has no view closes the tab as any other does.
-    @Test func shellThatEndsInADetachedTabClosesTheTab() {
-        store.perform(.newTab)
+    @Test func shellThatEndsInADetachedTabClosesTheTab() async {
         sessions.onEvent(tab, .detached)
         sessions.onEvent(tab, .exited(code: 0, ranFor: .seconds(60)))
 
-        #expect(store.state.workspaces[0].tabs.map(\.id) == [tabID(1, 2)])
-        #expect(sessions.running == [tabID(1, 2)])
+        #expect(store.state.workspaces[0].tabs.isEmpty)
+
+        await waitUntil(timeout: .seconds(30)) { agent.catalog?.sessions.isEmpty == true }
     }
 }

@@ -10,6 +10,10 @@ nonisolated enum DaemonEffect: Equatable, Sendable {
     /// installed by looking.
     case check
 
+    /// Have the daemon running, whatever was tried before: the person asked to try
+    /// the agent again. The answer comes back as `standingChanged`.
+    case prepare
+
     /// Take away the copies of Hangar Agent that are of no use any more, in the
     /// background. Nothing comes back.
     case cleanUp

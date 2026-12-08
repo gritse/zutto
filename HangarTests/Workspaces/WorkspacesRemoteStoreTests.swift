@@ -42,6 +42,7 @@ struct WorkspacesRemoteStoreTests {
             remoteConnections: connections,
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
+            agent: FakeAgentChannel(),
             searchDelay: nil
         )
 

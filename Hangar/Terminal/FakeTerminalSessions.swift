@@ -10,6 +10,7 @@ final class FakeTerminalSessions: TerminalSessionManaging {
     enum Call: Equatable {
         case start(WorkspaceTab.ID, shell: TabShellKind, directory: String?, on: SessionPlace)
         case rejoin(WorkspaceTab.ID, session: SessionID, on: SessionPlace)
+        case attach(WorkspaceTab.ID, session: SessionID, directory: String?, on: SessionPlace)
         case end(WorkspaceTab.ID)
         case endNow(WorkspaceTab.ID, session: SessionID, on: SessionPlace)
         case letGo(WorkspaceTab.ID)
@@ -54,6 +55,10 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config, on place: SessionPlace) {
         calls.append(.rejoin(tab, session: session, on: place))
+    }
+
+    func attach(_ tab: WorkspaceTab.ID, session: SessionID, config: Config, directory: String?, on place: SessionPlace) {
+        calls.append(.attach(tab, session: session, directory: directory, on: place))
     }
 
     func end(_ tab: WorkspaceTab.ID) {
