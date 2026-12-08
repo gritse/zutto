@@ -63,6 +63,11 @@ struct CatalogRetryTests {
         #expect(!CatalogTrouble.agentNotRunning.saysTheMacIsNotReached)
         #expect(!CatalogTrouble.handingOver.saysTheMacIsNotReached)
         #expect(!CatalogTrouble.connectionEnded.saysTheMacIsNotReached)
+
+        #expect(CatalogTrouble.agentNotRunning.saysTheMacIsReached)
+        #expect(CatalogTrouble.handingOver.saysTheMacIsReached)
+        #expect(!CatalogTrouble.noReply.saysTheMacIsReached)
+        #expect(!CatalogTrouble.notReached("").saysTheMacIsReached)
     }
 
     /// The network went: the Mac is tried again after a wait, what was asked stays to
@@ -98,13 +103,13 @@ struct CatalogRetryTests {
         }
     }
 
-    /// An agent that stopped answering is tried again, and says nothing of the Mac.
-    @Test func anAgentThatStoppedAnsweringIsTriedAgainOnAMacThatCountsAsReached() {
+    /// An agent that stopped answering is tried again, and says nothing of the Mac:
+    /// its tabs neither wait nor attach again for it.
+    @Test func anAgentThatStoppedAnsweringIsTriedAgainSayingNothingOfTheMac() {
         var catalog = Self.following()
 
         expect(.unreachable(Self.work, .noReply), on: &catalog, changes: CatalogChanges(
-            effects: [.retryLater(Self.work, after: .milliseconds(500))],
-            reached: Self.work
+            effects: [.retryLater(Self.work, after: .milliseconds(500))]
         )) {
             $0.machines[Self.work]?.phase = .reconnecting(.noReply)
             $0.machines[Self.work]?.retries = 1

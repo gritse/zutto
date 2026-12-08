@@ -162,13 +162,12 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
         catalog.machines[machine] = known
         changes.changed = changed(machine, from: before, to: known.view)
 
-        // Whether its tabs can be reached tells another Mac's what to do.
-        if machine != .thisMac {
-            if trouble.saysTheMacIsNotReached {
-                changes.notReached = machine
-            } else {
-                changes.reached = machine
-            }
+        // Whether its tabs can be reached tells another Mac's what to do; an end
+        // that leaves it open changes nothing for them.
+        if machine != .thisMac, trouble.saysTheMacIsNotReached {
+            changes.notReached = machine
+        } else if machine != .thisMac, trouble.saysTheMacIsReached {
+            changes.reached = machine
         }
 
     case .reattachDue(let tab):

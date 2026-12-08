@@ -37,13 +37,14 @@ nonisolated extension MachineCatalog {
     }
 
     /// Whether the Mac is known to be reached: its agent answers, or said why it
-    /// does not through a connection that reached the Mac. While a first try is made,
-    /// it is not known.
+    /// does not through a connection that reached the Mac. While a try is made after
+    /// the person's Reconnect, and after an end that leaves it open (an agent that
+    /// stopped answering), it is not known, and a tab that waits waits on.
     var isMacReached: Bool {
         switch phase {
         case .ready: true
         case .connecting: false
-        case .reconnecting(let trouble), .unreachable(let trouble): !trouble.saysTheMacIsNotReached
+        case .reconnecting(let trouble), .unreachable(let trouble): trouble.saysTheMacIsReached
         }
     }
 }

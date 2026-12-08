@@ -64,4 +64,15 @@ nonisolated extension CatalogTrouble {
 
         return false
     }
+
+    /// Whether it says that the Mac was reached, whatever kept its agent: `ssh` ran
+    /// the agent's link there, and its holders answer. An agent that stopped
+    /// answering, did not answer `hello`, ended the connection without a word or
+    /// whose socket nobody listens on leaves that open: the next try says.
+    var saysTheMacIsReached: Bool {
+        switch self {
+        case .agentNotRunning, .notInstalled, .otherVersion, .handingOver, .refused, .unreadable, .linkFailed: true
+        case .notReached, .noReply, .noAnswer, .connectionEnded, .notListening: false
+        }
+    }
 }

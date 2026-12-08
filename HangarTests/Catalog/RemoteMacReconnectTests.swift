@@ -150,6 +150,18 @@ struct RemoteMacReconnectTests {
         #expect(Self.phase(of: tab, in: state) == .attached)
     }
 
+    /// While an agent that stopped answering is tried again, the Mac is not known to
+    /// be reached: a tab whose own connection went keeps its last screen and waits.
+    @Test func aTabWaitsWhileItIsNotKnownWhetherTheMacIsReached() throws {
+        var (state, tab) = try Self.attached()
+
+        workspacesReduce(state: &state, action: .catalog(.unreachable(M.mac, .noReply)))
+        workspacesReduce(state: &state, action: .tabs(.terminal(tab, .sessionLost(.connectionLost)), in: tab.workspace))
+
+        #expect(workspacesReduce(state: &state, action: .catalog(.reattachDue(tab))) == [])
+        #expect(Self.phase(of: tab, in: state) == .reconnecting(hasView: true))
+    }
+
     /// A view that comes while the tab waits keeps it waiting: it takes no typing.
     @Test func aViewThatComesWhileTheTabWaitsKeepsItWaiting() throws {
         var (state, tab) = try Self.attached()
