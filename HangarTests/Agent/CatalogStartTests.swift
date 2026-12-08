@@ -35,9 +35,11 @@ struct CatalogStartTests {
         await daemon.end()
     }
 
-    /// The real program leaves at once, with 0, so that the system does not start
-    /// it again.
-    @Test func programThatFindsTheLockHeldExitsWithZero() async throws {
+    /// The real program does not listen; nobody says on the agent's socket that it
+    /// keeps the catalog, so it ends with a status that is not 0, for the system to
+    /// start it again (0 is for an agent that said it is as new or newer,
+    /// `CatalogHandoverTests`).
+    @Test func programThatFindsTheLockHeldAndNobodyToAskIsStartedAgain() async throws {
         let folder = try TemporaryFolder()
         let lock = try CatalogLock.take(at: CatalogPlace(folder: folder.url.path).lock)
 
@@ -45,7 +47,7 @@ struct CatalogStartTests {
             let socket = sandbox.newSocket()
             let run = try await sandbox.runAgent([DaemonProgram.daemonWord, DaemonProgram.socketOption, socket, DaemonProgram.catalogOption, folder.url.path])
 
-            #expect(run.status == SessionDaemon.Status.catalogKept)
+            #expect(run.status == SessionDaemon.Status.notTakenOver)
             #expect(!FileManager.default.fileExists(atPath: socket))
         }
 

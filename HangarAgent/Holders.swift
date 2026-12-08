@@ -40,6 +40,9 @@ final class Holders: SessionHolding {
     /// What is known of each socket's holder.
     var records: [String: HolderRecord] = [:]
 
+    /// Whoever waits until no holder told to end is left (`endingEnded`).
+    var endingWaiters: [CheckedContinuation<Void, Never>] = []
+
     let log: SessionLog
 
     private let spawn: @Sendable (String) async -> SessionStarter.Outcome

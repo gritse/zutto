@@ -131,6 +131,7 @@ extension SessionDaemon {
             case .handedOver:
                 log.notice("The daemon handed the catalog over, and ends. Its sessions run on")
                 listener.close()
+                await catalog?.drainLeaving()
                 catalog?.close()
 
                 return Status.handedOver

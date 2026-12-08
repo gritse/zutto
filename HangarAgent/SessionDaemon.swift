@@ -65,9 +65,11 @@ enum SessionDaemon {
     ///   - build: Which build of Hangar Agent this process runs.
     ///   - catalog: Where the catalog it keeps is, or `nil` for a daemon that keeps
     ///     none. Its socket is beside the daemon's (`AgentSocket`).
-    ///   - agent: The agent's build number, which `hello` on the agent's socket says.
+    ///   - order: Where this copy stands against another that keeps the catalog,
+    ///     which `hello` on the agent's socket says, or `nil` when its build number
+    ///     cannot be read.
     /// - Returns: The status to exit with.
-    static func run(socket path: String, program: SessionProgram, build: ProgramBuild?, catalog place: CatalogPlace?, agent: Int, log: SessionLog) async -> Int32 {
+    static func run(socket path: String, program: SessionProgram, build: ProgramBuild?, catalog place: CatalogPlace?, order: AgentOrder?, log: SessionLog) async -> Int32 {
         // It holds no folder, as a session holds none.
         chdir("/")
 
@@ -90,18 +92,22 @@ enum SessionDaemon {
 
         if let place {
             // `open` names the catalog in it.
-            let hello = CatalogReply.hello(build: build, pid: getpid(), executable: program.executable, agent: agent, catalog: "")
+            let hello = CatalogReply.hello(build: build, pid: getpid(), executable: program.executable, order: order, catalog: "")
 
             let socket = AgentSocket.path(besideDaemon: path)
             let holders = Holders(program: program, folder: SessionSocket.folder(of: socket), log: log)
 
-            switch await openTakingOver(place, socket: socket, hello: hello, holding: holders, agent: agent, log: log) {
+            switch await openTakingOver(place, socket: socket, hello: hello, holding: holders, order: order, log: log) {
             case .served(let served):
                 served.reconcile(with: holders)
                 catalog = served
 
             case .held:
                 return Status.catalogKept
+
+            case .notTakenOver:
+                // Not 0: the system starts it again a little later, to try again.
+                return Status.notTakenOver
 
             case .unavailable:
                 // A holder it started would be none of the catalog's, which a

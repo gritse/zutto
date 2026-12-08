@@ -6,78 +6,119 @@
 import HangarRelay
 
 /// A daemon that finds the catalog's lock held asks the agent that holds it, on the
-/// agent's socket, to hand the catalog over: `hello`, and `retire` when its own build
-/// number (`CFBundleVersion`) is higher. An agent never takes the catalog from a newer
-/// one or an equal one: it leaves it, and exits with 0. The other side is
+/// agent's socket, to hand the catalog over: `hello` (the pinned one,
+/// `CatalogRequest.handoverHello`), and `retire` when this agent comes after it in
+/// `AgentOrder`. What came of one try is an `Outcome`; what is done about it is
+/// `SessionDaemon+TakingOver.swift`'s. The other side is
 /// `DaemonCatalog+Retiring.swift`.
 nonisolated enum CatalogHandover {
-    /// How long the agent that holds the lock has to listen: it may be starting.
-    static let connectTime = Duration.seconds(3)
+    /// What came of asking once.
+    enum Outcome: Equatable, Sendable {
+        /// The keeper is as new as this agent or newer: it keeps the catalog.
+        case kept
 
-    /// How long the hand-over may take, from `hello` to the answer to `retire`:
-    /// longer than the agent that hands over waits for the changes it answers.
-    static let answerTime = Duration.seconds(30)
+        /// The keeper let the lock go and removed its socket.
+        case handedOver
 
-    /// Asks the agent on the socket to hand the catalog over, and says whether it
-    /// did: it let the lock go, and removed its socket.
+        /// `retire` was sent, and no answer came: the connection ended, or the time
+        /// was up. The keeper may have let the lock go all the same.
+        case retireUnanswered
+
+        /// The keeper refused `retire`, or hands the catalog over to another agent
+        /// already: whoever holds the lock next is asked again.
+        case askAgain
+
+        /// Nobody answered `hello`: nothing listens, it said nothing in time, or it
+        /// speaks no version in common.
+        case noAnswer
+    }
+
+    /// How long each part may take. A test makes them short.
+    struct Times: Sendable {
+        /// How long the agent that holds the lock has to listen: it may be starting.
+        var connect = Duration.seconds(3)
+
+        /// How long the whole exchange may take, from `hello` to the answer to
+        /// `retire`: longer than the agent that hands over waits for what it
+        /// answers and ends first.
+        var answer = Duration.seconds(30)
+
+        /// How many times the lock is tried after a hand-over, and how far apart.
+        var retakes = 30
+        var retakePause = Duration.milliseconds(100)
+
+        /// How many times whoever holds the lock is asked, and how far apart.
+        var rounds = 5
+        var roundPause = Duration.milliseconds(500)
+
+        static let usual = Times()
+    }
+
+    /// Asks the agent on the socket, once, to hand the catalog over.
     ///
-    /// - Parameter agent: This agent's build number.
-    static func takeOver(socket: String, agent: Int, log: SessionLog) async -> Bool {
-        guard let transport = await connect(to: socket) else {
-            log.notice("The agent that keeps the catalog does not answer on \(socket), and keeps it")
+    /// - Parameter order: This agent's place in the order, or `nil` when its number
+    ///   cannot be read: it then never asks for the catalog.
+    static func ask(socket: String, order: AgentOrder?, times: Times, log: SessionLog) async -> Outcome {
+        guard let transport = await connect(to: socket, within: times.connect) else {
+            log.notice("Nothing answers on \(socket), where the agent that keeps the catalog listens")
 
-            return false
+            return .noAnswer
         }
 
-        defer {
+        // The time is up when the connection is closed: what is being read ends.
+        let timeLimit = Task {
+            guard (try? await Task.sleep(for: times.answer)) != nil else {
+                return
+            }
+
             transport.close()
         }
 
-        let handedOver = await TimeLimit.result(within: answerTime) {
-            await converse(on: transport, agent: agent, log: log)
+        defer {
+            timeLimit.cancel()
+            transport.close()
         }
 
-        guard let handedOver else {
-            log.error("The agent that keeps the catalog did not hand it over in time")
-
-            return false
-        }
-
-        return handedOver
+        return await converse(on: transport, order: order, log: log)
     }
 
-    /// Says `hello`, and `retire` when this agent is newer, and says whether the
-    /// catalog was handed over.
-    private static func converse(on transport: DescriptorTransport, agent: Int, log: SessionLog) async -> Bool {
+    /// Says `hello`, and `retire` when this agent comes after the keeper.
+    private static func converse(on transport: DescriptorTransport, order: AgentOrder?, log: SessionLog) async -> Outcome {
         var reader = DaemonLineReader(transport.received, maxLength: DaemonLineReader.longLength)
 
-        transport.send(DaemonLine.encoded(CatalogRequest.hello()))
+        transport.send(DaemonLine.encoded(CatalogRequest.handoverHello))
 
         guard let hello = await reply(from: &reader), (hello.status ?? SessionExitStatus.done) == SessionExitStatus.done else {
-            log.notice("The agent that keeps the catalog does not speak with this one, and keeps it")
+            log.notice("The agent that keeps the catalog did not answer hello, or speaks no version in common")
 
-            return false
+            return .noAnswer
         }
 
-        let theirs = hello.agent ?? 0
+        let theirs = AgentOrder(number: hello.agent, installed: hello.installed)
 
-        guard agent > theirs else {
-            log.notice("The agent of build number \(theirs) keeps the catalog: this one, \(agent), is not newer, and leaves it to it")
+        guard let order, theirs.map({ order > $0 }) ?? true else {
+            log.notice("The agent that keeps the catalog (\(theirs?.description ?? "no number")) is as new as this one (\(order?.description ?? "no number")) or newer, and keeps it")
 
-            return false
+            return .kept
         }
 
-        transport.send(DaemonLine.encoded(CatalogRequest.retire(id: 1, agent: agent)))
+        transport.send(DaemonLine.encoded(CatalogRequest.retire(id: 1, agent: order.number, installed: order.installed)))
 
-        guard let answer = await reply(from: &reader), answer.status == SessionExitStatus.done else {
-            log.error("The agent of build number \(theirs) did not hand the catalog over to this one, \(agent)")
+        guard let answer = await reply(from: &reader) else {
+            log.error("The agent that keeps the catalog (\(theirs?.description ?? "no number")) did not answer retire")
 
-            return false
+            return .retireUnanswered
         }
 
-        log.notice("The agent of build number \(theirs) handed the catalog over to this one, \(agent)")
+        guard answer.status == SessionExitStatus.done else {
+            log.notice("The agent that keeps the catalog did not hand it over: status \(answer.status ?? -1), \(answer.message ?? "")")
 
-        return true
+            return .askAgain
+        }
+
+        log.notice("The agent of order \(theirs?.description ?? "no number") handed the catalog over to this one, \(order)")
+
+        return .handedOver
     }
 
     private static func reply(from reader: inout DaemonLineReader) async -> CatalogReply? {
@@ -88,9 +129,9 @@ nonisolated enum CatalogHandover {
         return DaemonLine.decoded(CatalogReply.self, from: line)
     }
 
-    /// A connection to the socket, tried again for a moment while nothing listens.
-    private static func connect(to socket: String) async -> DescriptorTransport? {
-        let until = ContinuousClock.now + connectTime
+    /// A connection to the socket, tried again for a while while nothing listens.
+    private static func connect(to socket: String, within limit: Duration) async -> DescriptorTransport? {
+        let until = ContinuousClock.now + limit
 
         while true {
             do throws(SessionSocketError) {

@@ -41,8 +41,15 @@ extension CatalogReconciler {
         let filed = Set(catalog.sessions.map(\.socket))
 
         // Another copy's holder is the agent's only for a session the catalog has:
-        // one of a daemon before the catalog's, or nobody's, is left as it is.
+        // one of a daemon before the catalog's, or nobody's, is left as it is until
+        // the old local sessions are gone (0.6, step 8), and counted in the log.
         let agents = listed.filter { holders.isOwn($0) || holders.isCopy($0) && filed.contains($0.socket) }
+        let unknownCopies = listed.filter { !holders.isOwn($0) && holders.isCopy($0) && !filed.contains($0.socket) }
+
+        if !unknownCopies.isEmpty {
+            log.notice("\(unknownCopies.count) holders of other copies of the agent that the catalog does not have are left alone: \(unknownCopies.map(\.pid))")
+        }
+
         let own = agents.filter { !holders.isGone($0) }
         let others = Set(listed.filter { !agents.contains($0) }.map(\.socket))
         let sockets = Set(filed.union(listed.map(\.socket)).union(files.keys).union(holders.knownSockets))

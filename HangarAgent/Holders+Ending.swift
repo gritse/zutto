@@ -52,9 +52,44 @@ extension Holders {
         }
     }
 
+    /// The holders told to end that have not ended yet.
+    var endingHolders: [HolderProcess] {
+        records.values.compactMap { record in
+            guard case .ending(let watch) = record.phase else {
+                return nil
+            }
+
+            return watch.holder
+        }
+    }
+
+    /// Waits until every holder told to end has ended.
+    func endingEnded() async {
+        guard !endingHolders.isEmpty else {
+            return
+        }
+
+        await withCheckedContinuation { endingWaiters.append($0) }
+    }
+
+    /// Kills the holders told to end that are still there, without waiting.
+    func killEnding() {
+        for holder in endingHolders where holder.runs {
+            kill(holder.pid, SIGKILL)
+        }
+    }
+
     private func holderEnded(_ holder: HolderProcess) {
         if records[holder.socket]?.watch?.holder == holder {
             records[holder.socket]?.phase = nil
+        }
+
+        if endingHolders.isEmpty {
+            for waiter in endingWaiters {
+                waiter.resume()
+            }
+
+            endingWaiters = []
         }
 
         records[holder.socket, default: HolderRecord()].ended = holder

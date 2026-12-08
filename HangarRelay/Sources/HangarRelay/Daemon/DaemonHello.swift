@@ -20,11 +20,21 @@ public nonisolated struct DaemonHello: Equatable, Sendable {
     /// The agent's build number (`CFBundleVersion`), which the agent's socket says.
     public var agent: Int?
 
-    public init(build: String? = nil, executable: String? = nil, pid: pid_t? = nil, agent: Int? = nil) {
+    /// When the agent's copy was installed, which the agent's socket says
+    /// (`AgentOrder`).
+    public var installed: Int?
+
+    public init(build: String? = nil, executable: String? = nil, pid: pid_t? = nil, agent: Int? = nil, installed: Int? = nil) {
         self.build = build
         self.executable = executable
         self.pid = pid
         self.agent = agent
+        self.installed = installed
+    }
+
+    /// Where the agent stands against another, when it said its number.
+    public var order: AgentOrder? {
+        AgentOrder(number: agent, installed: installed)
     }
 
     /// What a reply to `hello` says.

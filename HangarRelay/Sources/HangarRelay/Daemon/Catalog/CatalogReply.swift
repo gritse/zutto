@@ -50,6 +50,11 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
     /// decides who keeps the catalog when two agents meet.
     public var agent: Int?
 
+    /// In the answer to `hello`: when the agent's copy was installed, in
+    /// microseconds since 1970, which orders two of the same number
+    /// (`AgentOrder`).
+    public var installed: Int?
+
     /// In the answer to `hello`: which versions of the catalog's protocol it speaks.
     public var catalog: CatalogVersion?
 
@@ -74,19 +79,20 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
     /// The status of a change that was not made, because the agent hands the catalog
     /// over to a newer one (`retire`): it is asked again of the one that answers
     /// next on the agent's socket.
-    public static let handingOverStatus = EX_TEMPFAIL
+    public static let handingOverStatus = EX_PROTOCOL
 
     /// What `daemon` says in the answer to a `hello` on the agent's socket.
     public static let daemonVersion = 3
 
-    public static func hello(build: ProgramBuild?, pid: pid_t, executable: String, agent: Int, catalog: String) -> CatalogReply {
+    public static func hello(build: ProgramBuild?, pid: pid_t, executable: String, order: AgentOrder?, catalog: String) -> CatalogReply {
         var reply = CatalogReply()
 
         reply.daemon = daemonVersion
         reply.build = build?.text
         reply.pid = pid
         reply.executable = executable
-        reply.agent = agent
+        reply.agent = order?.number
+        reply.installed = order?.installed
         reply.catalog = .current
         reply.catalogID = catalog
 
@@ -145,6 +151,7 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
         case pid
         case executable
         case agent
+        case installed
         case catalog
         case catalogID = "catalog_id"
     }

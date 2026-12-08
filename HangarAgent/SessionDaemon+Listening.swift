@@ -19,6 +19,11 @@ extension SessionDaemon {
         /// this one again.
         static let handedOver = EX_OK
 
+        /// It is newer than the agent that keeps the catalog, or could not tell,
+        /// and the catalog was not handed over: the system starts it again, to try
+        /// again.
+        static let notTakenOver = EX_TEMPFAIL
+
         /// A daemon listens on the socket already.
         static let socketTaken = EX_CANTCREAT
 

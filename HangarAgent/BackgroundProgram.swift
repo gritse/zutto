@@ -38,7 +38,7 @@ enum BackgroundProgram {
             return await SessionProcess.run(arguments: arguments, program: thisProgram, log: .ofTheSession)
 
         case .daemon(let socket, let catalog, let agent):
-            return await daemon(socket: socket, catalog: catalog, agent: agent ?? agentNumber)
+            return await daemon(socket: socket, catalog: catalog, agent: agent)
 
         case .usage:
             SessionProcess.say(ProgramMode.usageText)
@@ -53,15 +53,28 @@ enum BackgroundProgram {
         Bundle.main.executablePath.map(DaemonProgram.session(executable:))
     }
 
-    /// This copy's build number (`CFBundleVersion`), or 0 when it has none.
-    private static var agentNumber: Int {
-        (Bundle.main.object(forInfoDictionaryKey: kCFBundleVersionKey as String) as? String).flatMap { Int($0) } ?? 0
+    /// Where this copy stands against another that keeps the catalog
+    /// (`AgentOrder`): its build number, or the one a test has it say, and when its
+    /// folder was made. Without a number it cannot be ordered: that is an error, and
+    /// it never takes the catalog from another.
+    private static func order(saying agent: Int?, log: SessionLog) -> AgentOrder? {
+        let bundle = Bundle.main.bundlePath
+        let installed = AgentOrder.installed((bundle as NSString).deletingLastPathComponent) ?? 0
+
+        guard let number = agent ?? AgentOrder.number(ofBundle: bundle) else {
+            log.error("The agent's build number (CFBundleVersion) in \(bundle) cannot be read: it never takes the catalog from another agent")
+
+            return nil
+        }
+
+        return AgentOrder(number: number, installed: installed)
     }
 
     /// Becomes the daemon, on the socket that was named, keeping the catalog in the
     /// folder that was named, or on this copy's socket, keeping its build's catalog.
-    private static func daemon(socket: String?, catalog: String?, agent: Int) async -> Int32 {
+    private static func daemon(socket: String?, catalog: String?, agent: Int?) async -> Int32 {
         let log = SessionLog.ofTheDaemon
+        let order = order(saying: agent, log: log)
 
         guard let program = thisProgram else {
             log.error("The daemon does not know where its program is, and cannot start sessions")
@@ -75,7 +88,7 @@ enum BackgroundProgram {
         if let path = socket {
             let place = catalog.map(CatalogPlace.init(folder:))
 
-            return await SessionDaemon.run(socket: path, program: program, build: build, catalog: place, agent: agent, log: log)
+            return await SessionDaemon.run(socket: path, program: program, build: build, catalog: place, order: order, log: log)
         }
 
         guard let build else {
@@ -86,6 +99,6 @@ enum BackgroundProgram {
 
         let path = DaemonSocket.path(of: .ofThisApp, agent: build)
 
-        return await SessionDaemon.run(socket: path, program: program, build: build, catalog: CatalogPlace(of: .ofThisApp), agent: agent, log: log)
+        return await SessionDaemon.run(socket: path, program: program, build: build, catalog: CatalogPlace(of: .ofThisApp), order: order, log: log)
     }
 }

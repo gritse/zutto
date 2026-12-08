@@ -19,9 +19,9 @@ import HangarRelay
 /// on it between the replies once it subscribed (`CatalogKeeper`).
 @MainActor
 final class CatalogConnection: CatalogSubscriber {
-    private let transport: any WireTransport
-    private let keeper: CatalogKeeper
-    private let hello: CatalogReply
+    let transport: any WireTransport
+    let keeper: CatalogKeeper
+    let hello: CatalogReply
 
     /// What hands the catalog over when a newer agent asks with `retire`, and says
     /// what to answer, or `nil` where nothing does: `retire` is refused then.
@@ -41,6 +41,11 @@ final class CatalogConnection: CatalogSubscriber {
     /// (the transport's send limit).
     func tell(_ event: CatalogEvent) {
         transport.send(DaemonLine.encoded(event))
+    }
+
+    /// Returns once what was sent left, or the connection is lost.
+    func drained() async {
+        await transport.drained()
     }
 
     /// Ends the connection from this end, after what was sent.
@@ -99,43 +104,6 @@ final class CatalogConnection: CatalogSubscriber {
         }
     }
 
-    /// Answers the first line, and says whether the connection goes on.
-    private func greet(_ first: DaemonLine.Read) -> Bool {
-        guard case .line(let line) = first else {
-            if first == .tooLong {
-                send(.refused(id: nil, "a request has at most \(DaemonLine.maxLength) bytes"))
-            }
-
-            return false
-        }
-
-        let request = DaemonLine.decoded(CatalogRequest.self, from: line)
-
-        // A hello without a version is an asker that speaks no catalog: it is
-        // refused, and nothing is guessed for it.
-        guard let request, request.ask == CatalogRequest.helloWord, let version = request.version else {
-            send(.refused(id: request?.id, "the first line on this socket is hello with a version"))
-
-            return false
-        }
-
-        let theirs = CatalogVersion(version: version, minVersion: request.minVersion ?? version)
-
-        guard CatalogVersion.current.spoken(with: theirs) != nil else {
-            var reply = hello(to: request)
-
-            reply.status = SessionExitStatus.usage
-            reply.message = "no version of the protocol in common"
-            send(reply)
-
-            return false
-        }
-
-        send(hello(to: request))
-
-        return true
-    }
-
     /// Answers a line after the hello, and says whether the connection goes on:
     /// not once the catalog was handed over on it.
     private func answer(_ line: [UInt8]) async -> Bool {
@@ -171,16 +139,7 @@ final class CatalogConnection: CatalogSubscriber {
         return false
     }
 
-    /// The answer to a `hello`, with its `id`.
-    private func hello(to request: CatalogRequest) -> CatalogReply {
-        var reply = hello
-
-        reply.id = request.id
-
-        return reply
-    }
-
-    private func send(_ reply: CatalogReply) {
+    func send(_ reply: CatalogReply) {
         transport.send(DaemonLine.encoded(reply))
     }
 }

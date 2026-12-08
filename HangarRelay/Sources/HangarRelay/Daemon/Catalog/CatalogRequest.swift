@@ -77,6 +77,9 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// With `retire`: the build number of the agent that asks.
     public var agent: Int?
 
+    /// With `retire`: when the asking agent's copy was installed (`AgentOrder`).
+    public var installed: Int?
+
     public init(ask: String, id: Int? = nil) {
         self.ask = ask
         self.id = id
@@ -100,5 +103,6 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
         case index
         case all
         case agent
+        case installed
     }
 }

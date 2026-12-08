@@ -20,6 +20,11 @@ public nonisolated extension CatalogRequest {
     static let endWord = "end"
     static let retireWord = "retire"
 
+    /// The `hello` an agent says to the one that holds the catalog, to have it
+    /// handed over: version 1 and `min_version` 1, for good, whatever the agents
+    /// speak otherwise, so that every agent that knows `retire` answers it.
+    static let handoverHello = hello(CatalogVersion(version: 1, minVersion: 1))
+
     /// The first line on a connection: which versions of the protocol the asker
     /// speaks.
     static func hello(_ version: CatalogVersion = .current) -> CatalogRequest {
@@ -123,10 +128,11 @@ public nonisolated extension CatalogRequest {
     }
 
     /// Asks the agent that holds the catalog to hand it over to a newer one.
-    static func retire(id: Int, agent: Int) -> CatalogRequest {
+    static func retire(id: Int, agent: Int, installed: Int? = nil) -> CatalogRequest {
         var request = CatalogRequest(ask: retireWord, id: id)
 
         request.agent = agent
+        request.installed = installed
 
         return request
     }

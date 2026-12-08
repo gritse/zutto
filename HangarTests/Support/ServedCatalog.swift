@@ -32,7 +32,7 @@ final class ServedCatalog {
 
     /// What `hello` on the agent's socket says, but the catalog's id.
     static func hello(catalog: String) -> CatalogReply {
-        CatalogReply.hello(build: nil, pid: 77, executable: "/t/Hangar Agent", agent: 7, catalog: catalog)
+        CatalogReply.hello(build: nil, pid: 77, executable: "/t/Hangar Agent", order: AgentOrder(number: 7, installed: 1000), catalog: catalog)
     }
 
     /// Limits no busy test run reaches: a test about one makes it small.

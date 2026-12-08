@@ -16,6 +16,7 @@ import HangarRelay
 //                                  answers what was asked before (a while at most)
 //                                  tells every subscriber `retiring`
 //                                  stops looking at its holders
+//                                  waits for the holders it ends (kills them after a while)
 //                                  removes the socket, lets the lock go
 //            ◄── done ────────────  and exits with 0: launchd leaves it
 // new daemon takes the lock and the socket, adopts every holder, and looks
@@ -30,19 +31,21 @@ extension DaemonCatalog {
     ///
     /// - Parameter asker: The connection that asked, which is answered last.
     func retire(_ request: CatalogRequest, asker: ObjectIdentifier) async -> CatalogReply {
-        let own = hello.agent ?? 0
-
-        guard let theirs = request.agent, theirs > own else {
-            log.notice("An agent of build number \(request.agent ?? 0) asked to take the catalog over, and is not newer than this one, \(own)")
-
-            return .notApplicable(id: request.id, "only a newer agent takes the catalog over: this one is \(own)")
-        }
-
         guard !keeper.isClosed else {
             return .handingOver(id: request.id)
         }
 
-        log.notice("The catalog is handed over to the agent of build number \(theirs)")
+        let own = AgentOrder(number: hello.agent, installed: hello.installed)
+
+        // An agent whose own number cannot be read gives the catalog to any that
+        // says one.
+        guard let theirs = AgentOrder(number: request.agent, installed: request.installed), own.map({ theirs > $0 }) ?? true else {
+            log.notice("An agent (\(request.agent.map(String.init) ?? "no number")) asked to take the catalog over, and does not come after this one (\(own?.description ?? "no number"))")
+
+            return .notApplicable(id: request.id, "only a newer agent takes the catalog over: this one is \(own?.description ?? "of no number")")
+        }
+
+        log.notice("The catalog is handed over to the agent of order \(theirs)")
 
         // Nothing new is taken, nothing more is changed, and nothing is looked at:
         // what was asked before is answered first.
@@ -61,7 +64,13 @@ extension DaemonCatalog {
             log.error("Changes asked before the hand-over were not answered in time: their sessions are in the catalog, and the next agent adopts their holders")
         }
 
+        await endEnding()
+
         keeper.tellEverySubscriber(.retiring)
+
+        // What they were sent is waited for before the daemon ends
+        // (`drainLeaving`).
+        leaving = Array(connections.values)
 
         for (key, connection) in connections where key != asker {
             connection.close()
@@ -70,5 +79,24 @@ extension DaemonCatalog {
         lock.release()
 
         return .done(id: request.id, revision: keeper.catalog.revision)
+    }
+
+    /// Waits a while for the holders told to end, of sessions that were closed or
+    /// of none, and kills those still there: the next agent would not know them.
+    private func endEnding() async {
+        guard let holders = keeper.holding as? Holders, !holders.endingHolders.isEmpty else {
+            return
+        }
+
+        let ended = await TimeLimit.result(within: limits.handover) {
+            await holders.endingEnded()
+
+            return true
+        }
+
+        if ended == nil {
+            log.error("Holders told to end are still there at the hand-over, and are killed: \(holders.endingHolders.map(\.pid))")
+            holders.killEnding()
+        }
     }
 }

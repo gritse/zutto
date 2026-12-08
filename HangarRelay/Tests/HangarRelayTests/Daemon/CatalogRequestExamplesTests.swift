@@ -41,6 +41,9 @@ struct CatalogRequestExamplesTests {
         (#"{"ask":"end","id":16,"session":"\#(s)"}"#, .end(id: 16, session: s)),
         (#"{"all":true,"ask":"end","id":17}"#, .end(id: 17, all: true)),
         (#"{"agent":8,"ask":"retire","id":18}"#, .retire(id: 18, agent: 8)),
+        (#"{"agent":8,"ask":"retire","id":19,"installed":1765158720123456}"#, .retire(id: 19, agent: 8, installed: 1765158720123456)),
+        // The hand-over's hello is pinned to version 1 for good.
+        (#"{"ask":"hello","min_version":1,"version":1}"#, .handoverHello),
     ]
 
     @Test(arguments: requests.indices)
@@ -53,8 +56,8 @@ struct CatalogRequestExamplesTests {
 
     private static let replies: [(json: String, reply: CatalogReply)] = [
         (
-            #"{"agent":7,"build":"bc94","catalog":{"min_version":1,"version":1},"catalog_id":"\#(k)","daemon":3,"executable":"/Users/me/Agents/bc94/Hangar Agent","pid":412}"#,
-            .hello(build: ProgramBuild(text: "bc94"), pid: 412, executable: "/Users/me/Agents/bc94/Hangar Agent", agent: 7, catalog: k)
+            #"{"agent":7,"build":"bc94","catalog":{"min_version":1,"version":1},"catalog_id":"\#(k)","daemon":3,"executable":"/Users/me/Agents/bc94/Hangar Agent","installed":1765158720123456,"pid":412}"#,
+            .hello(build: ProgramBuild(text: "bc94"), pid: 412, executable: "/Users/me/Agents/bc94/Hangar Agent", order: AgentOrder(number: 7, installed: 1765158720123456), catalog: k)
         ),
         (#"{"id":3,"revision":13,"status":0}"#, .done(id: 3, revision: 13)),
         (#"{"id":4,"message":"ask names no workspace and no session","status":64}"#, .refused(id: 4, "ask names no workspace and no session")),
