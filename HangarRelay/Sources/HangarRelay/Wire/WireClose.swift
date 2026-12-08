@@ -40,6 +40,15 @@ public nonisolated struct WireClose: Codable, Equatable, Sendable {
         message: "another window connected to the session"
     )
 
+    /// The end a session gives a window that keeps others' windows
+    /// (`WireHello.keepsOthers`) while another Hangar's shows it: the same reason as
+    /// a window that was replaced, as for the window it is the same, another shows
+    /// the session.
+    static let shownByAnotherHangar = WireClose(
+        reason: replaced,
+        message: "another Hangar's window shows the session"
+    )
+
     /// The end a session gives its window when it is told to end.
     static let sessionTerminated = WireClose(
         reason: terminated,

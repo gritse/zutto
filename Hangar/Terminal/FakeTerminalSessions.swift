@@ -33,6 +33,9 @@ final class FakeTerminalSessions: TerminalSessionManaging {
     /// list also says that nothing else happened.
     private(set) var calls: [Call] = []
 
+    /// The tabs whose next connection was to be a Take Back, in order.
+    private(set) var takenBack: [WorkspaceTab.ID] = []
+
     /// What each tab's shell pretends to be running. A tab that is not listed is idle.
     var runningProcesses: [WorkspaceTab.ID: String] = [:]
 
@@ -64,6 +67,10 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     func end(_ tab: WorkspaceTab.ID) {
         calls.append(.end(tab))
+    }
+
+    func takeBack(_ tab: WorkspaceTab.ID) {
+        takenBack.append(tab)
     }
 
     func endNow(_ tab: WorkspaceTab.ID, session: SessionID, on place: SessionPlace) {

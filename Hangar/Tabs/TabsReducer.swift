@@ -181,6 +181,12 @@ private nonisolated func apply(
     catalogChange: inout CatalogTabChange?
 ) -> [TabsEffect] {
     switch action {
+    // A catalog's tab another Hangar took: the person's Take Back.
+    case .reconnect where workspace.catalog != nil && workspace.tabs[id: id]?.relay?.phase == .lost(.replaced):
+        workspace.tabs[id: id]?.relay?.takesBack = true
+
+        return reconnect(tab: id, in: &workspace, host: host)
+
     case .reconnect:
         return reconnect(tab: id, in: &workspace, host: host)
 

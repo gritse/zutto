@@ -70,9 +70,12 @@ struct RemoteMacEditingTests {
         #expect(state.selectedWorkspace?.selectedTabTakenByAnotherHangar == tab)
 
         let effects = workspacesReduce(state: &state, action: .tabs(.tab(tab, .reconnect), in: workspace.id))
+        let takeBack = try #require(effects.firstIndex(of: .tabs(.takeBack(tab))))
+        let attach = try #require(effects.firstIndex(of: .tabs(.attachSession(tab, socket: CatalogSamples.session.socket, on: M.work))))
 
         #expect(effects.contains(.tabs(.letGoOfSession(tab))))
-        #expect(effects.contains(.tabs(.attachSession(tab, socket: CatalogSamples.session.socket, on: M.work))))
+        #expect(takeBack < attach)
+        #expect(state.selectedWorkspace?.tabs[id: tab]?.relay?.takesBack == false)
         #expect(state.selectedWorkspace?.tabs[id: tab]?.relay?.phase == .rejoining)
         #expect(state.selectedWorkspace?.selectedTabTakenByAnotherHangar == nil)
     }
@@ -108,6 +111,7 @@ struct RemoteMacEditingTests {
         let effects = workspacesReduce(state: &state, action: .catalog(.told(M.mac, gone)))
 
         #expect(effects.contains(.tabs(.attachSession(tab, socket: CatalogSamples.session.socket, on: M.work))))
+        #expect(!effects.contains(.tabs(.takeBack(tab))))
         #expect(state.selectedWorkspace?.selectedTabTakenByAnotherHangar == nil)
         #expect(M.thisMacsWorkspace(state)?.tabs[0].relay?.phase == .lost(.replaced))
     }
@@ -220,6 +224,31 @@ struct RemoteMacEditingTests {
         #expect(state.selectedWorkspace?.selectedTabTakenByAnotherHangar == tab)
 
         #expect(state.attachReconnectingTabs(on: M.mac).isEmpty)
+
+        // A wait for its attach that was due meanwhile leaves it as it is.
+        let due = workspacesReduce(state: &state, action: .catalog(.reattachDue(tab)))
+
+        #expect(!due.contains { if case .tabs(.attachSession) = $0 { true } else { false } })
+        #expect(state.selectedWorkspace?.selectedTabTakenByAnotherHangar == tab)
+    }
+
+    /// A taken tab whose session ended is free: with no holder, nobody shows it. It
+    /// says the session ended, and attaches to nothing.
+    @Test func aTakenTabWhoseSessionEndedIsFree() throws {
+        var state = M.both()
+        let workspace = try #require(M.macWorkspace(state))
+        let tab = try #require(workspace.selectedTab)
+        var ended = CatalogSamples.session
+
+        state.selection = workspace.id
+        state.workspaces[id: workspace.id]?.tabs[id: tab]?.relay?.phase = .lost(.replaced)
+        ended.state = .ended
+
+        let effects = workspacesReduce(state: &state, action: .catalog(.told(M.mac, .session(CatalogEvent.sessionEndedWord, ended, revision: 4))))
+
+        #expect(state.selectedWorkspace?.selectedTabTakenByAnotherHangar == nil)
+        #expect(M.macWorkspace(state)?.tabs[id: tab]?.relay?.phase == .unattached)
+        #expect(!effects.contains { if case .tabs(.attachSession) = $0 { true } else { false } })
     }
 
     /// Reconnect on the header tries the agent and the tabs again, and leaves a tab

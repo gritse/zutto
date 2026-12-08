@@ -37,6 +37,10 @@ nonisolated struct TabRelay: Equatable, Sendable {
     /// once it is attached.
     var attachTries = 0
 
+    /// Whether the tab's next attach is the person's Take Back, which takes the
+    /// session from another Hangar's window: every other one keeps it.
+    var takesBack = false
+
     /// How many times in a row a catalog's tab tries to attach to a holder that does
     /// not listen yet, a moment apart (`CatalogHandler.Times.reattach`), or has its
     /// ended session started again: a holder that is started listens within a few

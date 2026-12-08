@@ -32,8 +32,11 @@ struct WireExamplesTests {
     private static let restyle = restyledColors + #","type":"restyle"}"#
     private static let restyleIfChanged = restyledColors + #","if_changed":true,"type":"restyle"}"#
 
+    private static let helloKeepingOthers = #"{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":["paint-1"],"hangar":"6B1F0C2D-0000-4000-8000-000000000001","keep_others":true,"min_version":1,"version":1},"type":"hello"}"#
+
     private static let fromTheWindow: [(json: String, request: WindowRequest)] = [
         (hello, .hello(.sample)),
+        (helloKeepingOthers, .hello(.sample.naming(hangar: "6B1F0C2D-0000-4000-8000-000000000001", keepingOthers: true))),
         (
             #"{"start":{"directory":"/Users/me","environment":["TERM=xterm-256color","LANG=en_US.UTF-8"],"executable":"/bin/zsh","name":"-zsh"},"type":"start"}"#,
             .start(.sample)
@@ -117,12 +120,15 @@ struct WireExamplesTests {
         #expect(SessionEvent.window(hangar).frames == [controlFrame(json)])
     }
 
-    /// A window names its Hangar in its `hello`; one that does not is read as before.
-    @Test func windowsHelloNamesItsHangar() throws {
-        let hello = WireHello.current.naming(hangar: "H")
+    /// A window that names no Hangar says neither key, as before; a `hello` with a key
+    /// a side does not know is read all the same, as an older session reads one that
+    /// keeps others' windows.
+    @Test func helloWithoutAHangarIsAsBeforeAndAnUnknownKeyIsSkipped() throws {
+        let plain = String(decoding: WireJSON.encode(WireHello.current), as: UTF8.self)
+        let newer = #"{"emulator":"","hangar":"H","keep_others":true,"min_version":1,"stays_put":2,"version":1}"#
 
-        #expect(try WireJSON.decode(WireHello.self, from: WireJSON.encode(hello)) == hello)
-        #expect(String(decoding: WireJSON.encode(WireHello.current), as: UTF8.self).contains("hangar") == false)
+        #expect(!plain.contains("hangar") && !plain.contains("keep_others"))
+        #expect(try WireJSON.decode(WireHello.self, from: Array(newer.utf8)).keepsOthers == true)
     }
 
     @Test func helloOfTheSessionIsTheSameMessageAsTheWindows() {

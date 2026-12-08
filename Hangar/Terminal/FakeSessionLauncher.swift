@@ -21,6 +21,9 @@ final class FakeSessionLauncher: SessionLaunching {
     /// Everything the fake was asked, in order.
     private(set) var calls: [Call] = []
 
+    /// What each tab's window said in its `hello` when it was connected last.
+    private(set) var hellos: [WorkspaceTab.ID: WireHello] = [:]
+
     /// The session side each tab was handed last.
     private(set) var sessions: [WorkspaceTab.ID: FakeRelaySession] = [:]
 
@@ -64,8 +67,10 @@ final class FakeSessionLauncher: SessionLaunching {
         return LaunchedSession(id: id, session: session)
     }
 
-    func rejoin(_ session: SessionID, for tab: WorkspaceTab.ID) -> any ShellRelaying {
+    func rejoin(_ session: SessionID, for tab: WorkspaceTab.ID, saying hello: WireHello) -> any ShellRelaying {
         let side = FakeRelaySession()
+
+        hellos[tab] = hello
 
         calls.append(.rejoin(session, tab))
         sessions[tab] = side

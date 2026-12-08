@@ -41,7 +41,25 @@ nonisolated extension WorkspacesState {
 
         workspaces[index].tabs[id: selected]?.relay?.phase = .rejoining
 
-        return [.tabs(.rejoinSession(selected, session, on: place))]
+        // The person's Take Back says so before its connection; any other keeps
+        // another Hangar's window.
+        guard relay.takesBack else {
+            return [.tabs(.rejoinSession(selected, session, on: place))]
+        }
+
+        workspaces[index].tabs[id: selected]?.relay?.takesBack = false
+
+        return [.tabs(.takeBack(selected)), .tabs(.rejoinSession(selected, session, on: place))]
+    }
+
+    /// The sessions of a machine's catalog that have tabs here and ended, as the
+    /// window shows the catalog.
+    func endedCatalogSessions(on machine: CatalogMachine) -> [String] {
+        guard let view = catalog.machines[machine]?.view else {
+            return []
+        }
+
+        return catalogTabs(on: machine).keys.filter { view.session($0)?.state == .ended }.sorted()
     }
 
     /// Attaches the tabs of the sessions whose holders were started at the window's

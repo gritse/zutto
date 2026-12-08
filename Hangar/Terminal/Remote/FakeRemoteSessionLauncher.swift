@@ -22,6 +22,9 @@ final class FakeRemoteSessionLauncher: RemoteSessionLaunching {
     /// Everything the fake was asked, in order.
     private(set) var calls: [Call] = []
 
+    /// What each tab's window said in its `hello` when it was connected last.
+    private(set) var hellos: [WorkspaceTab.ID: WireHello] = [:]
+
     /// The session side each tab was handed last.
     private(set) var sessions: [WorkspaceTab.ID: FakeRelaySession] = [:]
 
@@ -69,8 +72,10 @@ final class FakeRemoteSessionLauncher: RemoteSessionLaunching {
         return side
     }
 
-    func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine) -> any ShellRelaying {
+    func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine, saying hello: WireHello) -> any ShellRelaying {
         let side = makeSession(for: tab)
+
+        hellos[tab] = hello
 
         calls.append(.attach(socket, tab, on: machine))
 

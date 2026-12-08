@@ -13,8 +13,10 @@ import HangarRelay
 // and the end of a shell, which closes its session once its holder ended too, as a
 // window closes its tab when its shell exits.
 //
-// A holder that ended reported nothing any more; a watch that was lost while its holder
-// runs changes nothing, and is dialled again. One that cannot be watched, a holder of
+// A holder that ended reported nothing any more, and shows no window, which is told at
+// once, as it is when its session's end is committed; a watch that was lost while its
+// holder runs keeps the status and the title, leaves the window not known, telling
+// nothing, and is dialled again. One that cannot be watched, a holder of
 // an agent before 0.6's step 10, reports nothing ever: its session has no status,
 // which is no fault.
 
@@ -133,6 +135,22 @@ extension CatalogKeeper {
             if let session = event.session {
                 holding.end(socket: session.socket)
                 forget(session.id)
+            }
+        }
+    }
+
+    /// A session that ended has no holder, and so no window: told with its end, at
+    /// once, whichever of the end and its holder's watch's end comes first.
+    func noWindow(inWhatEndedIn events: [CatalogEvent]) {
+        for event in events where event.event == CatalogEvent.sessionEndedWord {
+            guard let id = event.session?.id else {
+                continue
+            }
+
+            reports.windowLeaving.removeValue(forKey: id)?.cancel()
+
+            if reports.windows[id] != nil {
+                shown(id, by: "")
             }
         }
     }

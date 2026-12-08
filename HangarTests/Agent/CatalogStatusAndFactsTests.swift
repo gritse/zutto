@@ -183,6 +183,28 @@ struct CatalogStatusAndFactsTests {
         await served.daemon.end()
     }
 
+    /// A session whose end is committed has no window, told at once, before or
+    /// without its holder's watch's end.
+    @Test func sessionThatEndedHasNoWindow() async throws {
+        let served = try await served()
+
+        served.keeper.reports.windowPause = .seconds(30)
+        await subscribe(served.peer)
+
+        served.keeper.heard(.window("A"), on: served.socket)
+        await waitUntil { served.peer.events.contains { $0.windows == [served.session: "A"] } }
+
+        let session = try #require(served.daemon.kept.session(served.session))
+
+        served.keeper.noWindow(inWhatEndedIn: [.session(CatalogEvent.sessionEndedWord, session, revision: 9)])
+
+        await waitUntil { served.peer.events.contains { $0.windows == [served.session: ""] } }
+
+        #expect(served.peer.events.compactMap(\.windows) == [[served.session: "A"], [served.session: ""]])
+
+        await served.daemon.end()
+    }
+
     /// Nobody subscribes: nothing is looked at. The first subscriber starts the
     /// looks and hears what they find; when the last goes, they stop.
     @Test func sessionsAreLookedAtOnlyWhileAnyoneSubscribes() async throws {

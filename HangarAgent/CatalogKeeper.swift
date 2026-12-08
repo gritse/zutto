@@ -144,6 +144,7 @@ final class CatalogKeeper {
         }
 
         letGo(ofWhatClosedIn: events)
+        noWindow(inWhatEndedIn: events)
 
         return true
     }

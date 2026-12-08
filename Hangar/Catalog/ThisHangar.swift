@@ -17,4 +17,9 @@ nonisolated enum ThisHangar {
 nonisolated extension WireHello {
     /// What a window of this run of the app says of itself.
     static let thisHangar = current.naming(hangar: ThisHangar.id)
+
+    /// What a window of this run says when it attaches a catalog's tab by itself: it
+    /// takes the session from nobody else's window (`keepsOthers`). Only the person's
+    /// Take Back says `thisHangar`.
+    static let thisHangarKeepingOthers = current.naming(hangar: ThisHangar.id, keepingOthers: true)
 }

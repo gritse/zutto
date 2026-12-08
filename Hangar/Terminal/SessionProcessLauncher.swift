@@ -138,8 +138,8 @@ final class SessionProcessLauncher: SessionLaunching {
         return LaunchedSession(id: id, session: client)
     }
 
-    func rejoin(_ session: SessionID, for tab: WorkspaceTab.ID) -> any ShellRelaying {
-        let client = SessionClient(isOnThisMac: true)
+    func rejoin(_ session: SessionID, for tab: WorkspaceTab.ID, saying hello: WireHello) -> any ShellRelaying {
+        let client = SessionClient(hello: hello, isOnThisMac: true)
         let name = String(describing: tab)
 
         forgetClosedSessions()

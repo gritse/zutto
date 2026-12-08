@@ -11,8 +11,8 @@ import HangarRelay
 // its agent told, through the agent's link (`attach`), as Hangar on that Mac would.
 
 extension RemoteSessionLauncher {
-    func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine) -> any ShellRelaying {
-        let client = SessionClient(isOnThisMac: false)
+    func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine, saying hello: WireHello) -> any ShellRelaying {
+        let client = SessionClient(hello: hello, isOnThisMac: false)
 
         client.reconnectsWhenLost = true
         let name = "\(socket ?? "a session not in the catalog") of \(tab) on \"\(machine.name)\""

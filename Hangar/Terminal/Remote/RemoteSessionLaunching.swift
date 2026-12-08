@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import HangarRelay
+
 /// Starts the session of a tab on another machine, finds it again after a launch, and
 /// has it ended. The live one runs the system's `ssh` (`RemoteSessionLauncher`). A test,
 /// a preview and the app while it hosts the unit tests hand in one that connects to
@@ -24,8 +26,8 @@ protocol RemoteSessionLaunching: AnyObject {
 
     /// Connects to the holder of a Mac's catalog's session, by its socket there, through
     /// the agent's link. A socket that is not known (`nil`), and no holder listening on
-    /// it, is lost as `unreachable`.
-    func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine) -> any ShellRelaying
+    /// it, is lost as `unreachable`. The window says this `hello`.
+    func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine, saying hello: WireHello) -> any ShellRelaying
 
     /// Has the machine asked to end a session, shell included, without waiting for
     /// how that goes: a machine that is not reached keeps the session.

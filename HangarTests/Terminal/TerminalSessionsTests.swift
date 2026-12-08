@@ -365,4 +365,32 @@ struct TerminalSessionsTests {
         #expect(TerminalSessions.runsInASession(.direct, on: .machine(Self.playground)))
         #expect(TerminalSessions.runsInASession(.relayed, on: .machine(Self.playground)))
     }
+
+    /// A catalog's tab keeps another Hangar's window when it connects by itself, and
+    /// takes the session from it only at the person's Take Back, once.
+    @Test func catalogsTabTakesASessionFromAnotherHangarOnlyAtTakeBack() {
+        let work = RemoteMachine.sampleMac()
+
+        sessions.attach(tab, socket: "/tmp/s", config: Config(), on: work)
+
+        #expect(remote.hellos[tab]?.keepsOthers == true)
+        #expect(remote.hellos[tab]?.hangar == ThisHangar.id)
+
+        sessions.letGo(tab)
+        sessions.takeBack(tab)
+        sessions.attach(tab, socket: "/tmp/s", config: Config(), on: work)
+
+        #expect(remote.hellos[tab]?.keepsOthers == nil)
+        #expect(remote.hellos[tab]?.hangar == ThisHangar.id)
+
+        sessions.letGo(tab)
+        sessions.attach(tab, socket: "/tmp/s", config: Config(), on: work)
+
+        #expect(remote.hellos[tab]?.keepsOthers == true)
+
+        sessions.letGo(tab)
+        sessions.rejoin(tab, session: Self.saved, config: Config())
+
+        #expect(launcher.hellos[tab]?.keepsOthers == true)
+    }
 }

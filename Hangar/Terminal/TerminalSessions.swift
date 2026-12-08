@@ -3,6 +3,7 @@
 //  Hangar
 //
 
+import HangarRelay
 import os
 
 /// Owns the live terminals of one window: one session per tab, each with a terminal view
@@ -30,6 +31,9 @@ final class TerminalSessions: TerminalSessionManaging {
 
     /// Starts the session of a tab on another machine, and finds it again.
     private let remote: any RemoteSessionLaunching
+
+    /// The tabs whose next connection is the person's Take Back (`takeBack`).
+    private var takingBack: Set<WorkspaceTab.ID> = []
 
     /// - Parameters:
     ///   - launcher: What starts the session of a tab on the relay on this Mac.
@@ -99,7 +103,7 @@ final class TerminalSessions: TerminalSessionManaging {
             return
         }
 
-        let session = TerminalSession(tab: tab, config: config, rejoining: remote.attach(socket, for: tab, on: machine))
+        let session = TerminalSession(tab: tab, config: config, rejoining: remote.attach(socket, for: tab, on: machine, saying: catalogHello(for: tab)))
 
         keep(session, for: tab)
         session.reattach()
@@ -136,9 +140,20 @@ final class TerminalSessions: TerminalSessionManaging {
     /// Has the launcher of the place find a session a tab ran in before.
     private func rejoin(_ session: SessionID, for tab: WorkspaceTab.ID, on place: SessionPlace) -> any ShellRelaying {
         switch place {
-        case .thisMac: launcher.rejoin(session, for: tab)
+        case .thisMac: launcher.rejoin(session, for: tab, saying: catalogHello(for: tab))
         case .machine(let machine): remote.rejoin(session, for: tab, on: machine)
         }
+    }
+
+    func takeBack(_ tab: WorkspaceTab.ID) {
+        takingBack.insert(tab)
+    }
+
+    /// What the window of a catalog's tab says (this Mac's sessions are all the
+    /// catalog's): it keeps another Hangar's window, but at the person's Take Back,
+    /// once.
+    private func catalogHello(for tab: WorkspaceTab.ID) -> WireHello {
+        takingBack.remove(tab) != nil ? .thisHangar : .thisHangarKeepingOthers
     }
 
     func letGo(_ tab: WorkspaceTab.ID) {

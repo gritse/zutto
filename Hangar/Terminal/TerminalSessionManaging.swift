@@ -32,6 +32,11 @@ protocol TerminalSessionManaging: AnyObject {
     /// socket that is not known (`nil`) is a session that could not be reached.
     func attach(_ tab: WorkspaceTab.ID, socket: String?, config: Config, on machine: RemoteMachine)
 
+    /// Has the tab's next connection to its catalog's session take it from whatever
+    /// window shows it: the person's Take Back. Every other connection of a catalog's
+    /// tab keeps another Hangar's window (`WireHello.keepsOthers`).
+    func takeBack(_ tab: WorkspaceTab.ID)
+
     /// Ends the tab's shell and releases its terminal.
     func end(_ tab: WorkspaceTab.ID)
 

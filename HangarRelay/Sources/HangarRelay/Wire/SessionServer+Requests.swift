@@ -160,6 +160,16 @@ extension SessionServer {
             return .refuse(close)
         }
 
+        let hangar = window.namedHangar ?? "window-\(number)"
+
+        // A window that keeps others' takes the session only from its own Hangar's
+        // window: decided here, at once, whatever it knew when it asked.
+        if !agreement.watches, window.keepsOthers == true, let shown = connection, shown.hangar != hangar {
+            log.notice("A window that keeps others' was refused: another Hangar's window shows the session")
+
+            return .refuse(.shownByAnotherHangar)
+        }
+
         guard let transport = unGreeted.removeValue(forKey: number) else {
             return .letGo
         }
@@ -176,7 +186,7 @@ extension SessionServer {
         }
 
         connection = Connection(number: number, transport: transport, agreement: agreement)
-        connection?.hangar = window.hangar.flatMap { $0.isEmpty ? nil : $0 } ?? "window-\(number)"
+        connection?.hangar = hangar
         tellWatchersOfTheWindow()
 
         log.notice(

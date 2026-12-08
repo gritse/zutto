@@ -35,13 +35,25 @@ public nonisolated struct WireHello: Codable, Equatable, Sendable {
     /// Which Hangar a window belongs to: the same for every window of one app while it
     /// runs, and another for the next run. A session says it to its watchers, so that
     /// a Hangar can tell its own window from another's (`SessionEvent.window`). Absent
-    /// from a session's and a watcher's `hello`, and from an older window's.
+    /// from a session's and a watcher's `hello`, and from an older window's. An empty
+    /// one, or one longer than `hangarBytes`, counts as none (`namedHangar`).
     public var hangar: String?
+
+    /// Whether the window takes the session only from nobody, or from a window of its
+    /// own Hangar: a session whose window is another Hangar's, or one that named none,
+    /// refuses it as replaced (`WireClose.replaced`), and its window stays. Every
+    /// attach a window makes by itself says so; only the person's Take Back does not.
+    /// A session before this does not know it, and takes the window as before.
+    public var keepsOthers: Bool?
+
+    /// The longest `hangar` a session takes.
+    public static let hangarBytes = 96
 
     private enum CodingKeys: String, CodingKey {
         case version
         case minVersion = "min_version"
         case features, emulator, hangar
+        case keepsOthers = "keep_others"
     }
 
     init(version: Int, minVersion: Int, features: [String], emulator: String) {
@@ -60,15 +72,28 @@ public nonisolated struct WireHello: Codable, Equatable, Sendable {
         features = try container.decodeIfPresent([String].self, forKey: .features) ?? []
         emulator = try container.decodeIfPresent(String.self, forKey: .emulator) ?? ""
         hangar = try container.decodeIfPresent(String.self, forKey: .hangar)
+        keepsOthers = try container.decodeIfPresent(Bool.self, forKey: .keepsOthers)
     }
 
-    /// The same, said by a window of this Hangar.
-    public func naming(hangar: String) -> WireHello {
+    /// The same, said by a window of this Hangar, which keeps the windows of others
+    /// or not.
+    public func naming(hangar: String, keepingOthers: Bool = false) -> WireHello {
         var hello = self
 
         hello.hangar = hangar
+        hello.keepsOthers = keepingOthers ? true : nil
 
         return hello
+    }
+
+    /// The Hangar the window names, as a session takes it: none for an empty name or
+    /// one longer than `hangarBytes`.
+    var namedHangar: String? {
+        guard let hangar, !hangar.isEmpty, hangar.utf8.count <= Self.hangarBytes else {
+            return nil
+        }
+
+        return hangar
     }
 
     /// What this build says of itself as a window.

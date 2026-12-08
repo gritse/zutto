@@ -225,6 +225,81 @@ struct SessionServerWatchersTests {
         await watcher.serving.value
     }
 
+    /// A window that keeps others' is refused, as replaced, while another Hangar's
+    /// window shows the session, or one that named none, and that window stays; it
+    /// replaces its own Hangar's, which a lost connection may have left there. One
+    /// that does not keep others', the person's Take Back, replaces any.
+    @Test func windowThatKeepsOthersIsRefusedWhileAnotherHangarsWindowIsThere() async throws {
+        let hosted = host()
+
+        defer {
+            hosted.session.close()
+        }
+
+        let watcher = await greet(hosted, hello: .watcher)
+        let first = await greet(hosted, hello: .current.naming(hangar: "A"))
+
+        let refused = connect(to: hosted)
+
+        refused.peer.send(.hello(.current.naming(hangar: "B", keepingOthers: true)))
+        await refused.serving.value
+
+        #expect(try refused.peer.events().last == .closed(.shownByAnotherHangar))
+        #expect(WireClose.shownByAnotherHangar.reason == WireClose.replaced)
+        #expect(!first.peer.hasEnded)
+
+        // Its own Hangar's window: replaced.
+        let own = await greet(hosted, hello: .current.naming(hangar: "A", keepingOthers: true))
+
+        await first.serving.value
+
+        // The person's Take Back: replaces another's.
+        let takeBack = await greet(hosted, hello: .current.naming(hangar: "B"))
+
+        await own.serving.value
+
+        let heard = try await events(of: watcher, count: 6)
+
+        #expect(windows(heard) == [.window(""), .window("A"), .window("A"), .window("B")])
+
+        takeBack.peer.send(.close)
+        await takeBack.serving.value
+        watcher.peer.close()
+        await watcher.serving.value
+    }
+
+    /// A window that names no Hangar, or an empty or too long name, is named after
+    /// its connection, and a window that keeps others' does not take its place.
+    @Test func windowWithoutAUsableNameIsAnotherHangarsToOneThatKeepsOthers() async throws {
+        let hosted = host()
+
+        defer {
+            hosted.session.close()
+        }
+
+        let watcher = await greet(hosted, hello: .watcher)
+        let tooLong = String(repeating: "x", count: WireHello.hangarBytes + 1)
+        let first = await greet(hosted, hello: .current.naming(hangar: ""))
+        let second = await greet(hosted, hello: .current.naming(hangar: tooLong))
+
+        await first.serving.value
+
+        let refused = connect(to: hosted)
+
+        refused.peer.send(.hello(.current.naming(hangar: "B", keepingOthers: true)))
+        await refused.serving.value
+
+        let heard = try await events(of: watcher, count: 5)
+
+        #expect(windows(heard) == [.window(""), .window("window-2"), .window("window-3")])
+        #expect(try refused.peer.events().last == .closed(.shownByAnotherHangar))
+
+        second.peer.send(.close)
+        await second.serving.value
+        watcher.peer.close()
+        await watcher.serving.value
+    }
+
     /// A window ended from outside, as the session's end does when its process is
     /// told to end (`SessionProcess+Ending`), leaves no window: the watcher is told so.
     @Test func watcherIsToldNoWindowWhenTheConnectionIsEndedFromOutside() async throws {

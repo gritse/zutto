@@ -210,7 +210,7 @@ struct SessionProcessLauncherTests {
             // Quitting is letting go alone: the shell is not told to end.
             launched.session.close()
 
-            let found = launcher.rejoin(launched.id, for: tab)
+            let found = launcher.rejoin(launched.id, for: tab, saying: .thisHangarKeepingOthers)
             let seen = SeenOutputs(found)
 
             await waitUntil(timeout: .seconds(20)) { found.processes?.shell == shell }
@@ -240,7 +240,7 @@ struct SessionProcessLauncherTests {
         try await SessionSandbox.run { sandbox in
             let launcher = sandbox.makeLauncher()
             let gone = SessionID(build: .tests, uuid: UUID())
-            let found = launcher.rejoin(gone, for: tab)
+            let found = launcher.rejoin(gone, for: tab, saying: .thisHangarKeepingOthers)
             let seen = SeenOutputs(found)
 
             #expect(found.loss == .unreachable)
@@ -264,7 +264,7 @@ struct SessionProcessLauncherTests {
             mkdir(SessionSandbox.folder, 0o700)
             try SocketByHand.leaveStaleSocket(at: socket)
 
-            let found = launcher.rejoin(gone, for: tab)
+            let found = launcher.rejoin(gone, for: tab, saying: .thisHangarKeepingOthers)
 
             #expect(found.loss == .unreachable)
             #expect(FileManager.default.fileExists(atPath: socket))
@@ -287,7 +287,7 @@ struct SessionProcessLauncherTests {
 
             #expect(FileManager.default.createFile(atPath: socket, contents: nil))
 
-            let found = launcher.rejoin(gone, for: tab)
+            let found = launcher.rejoin(gone, for: tab, saying: .thisHangarKeepingOthers)
 
             #expect(found.loss == .unreachable)
             #expect(FileManager.default.fileExists(atPath: socket))
@@ -309,7 +309,7 @@ struct SessionProcessLauncherTests {
             }
 
             let launcher = SessionProcessLauncher(executable: URL(fileURLWithPath: sandbox.tool), build: .tests, helloTimeout: .milliseconds(100))
-            let found = launcher.rejoin(silent, for: tab)
+            let found = launcher.rejoin(silent, for: tab, saying: .thisHangarKeepingOthers)
             let seen = SeenOutputs(found)
 
             #expect(found.loss == nil)
@@ -349,7 +349,7 @@ struct SessionProcessLauncherTests {
             let launched = sandbox.launch(for: tab, with: launcher)
 
             #expect(launched.session.isOnThisMac)
-            #expect(launcher.rejoin(SessionID(build: .tests, uuid: UUID()), for: tab).isOnThisMac)
+            #expect(launcher.rejoin(SessionID(build: .tests, uuid: UUID()), for: tab, saying: .thisHangarKeepingOthers).isOnThisMac)
         }
     }
 

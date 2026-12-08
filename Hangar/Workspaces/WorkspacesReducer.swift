@@ -677,6 +677,17 @@ private nonisolated func freeTakenTabs(
     return effects
 }
 
+/// Frees the tabs of a catalog that another Hangar took whose sessions ended: with no
+/// holder, nobody shows them. The tab then says why its session ended, as any such tab
+/// does, whichever of the end and the holder's word on its window comes first.
+private nonisolated func freeTakenTabsOfEndedSessions(on machine: CatalogMachine?, in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    guard let machine else {
+        return []
+    }
+
+    return freeTakenTabs(unshown: state.endedCatalogSessions(on: machine), on: machine, in: &state)
+}
+
 /// Moves workspaces among those of one machine, which keep the places they have among
 /// the others in the window: only their order among themselves changes.
 ///
@@ -1026,6 +1037,7 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
 
     state.loseCatalogTabs(refused: changes.refused, on: changes.machine)
     effects += freeTakenTabs(unshown: changes.unshown, on: changes.machine, in: &state)
+    effects += freeTakenTabsOfEndedSessions(on: changes.changed, in: &state)
     effects += state.yieldTabsShownElsewhere(changes.shownElsewhere, on: changes.machine)
     effects += state.attachCatalogTabs(started: changes.started, on: changes.machine)
 
@@ -1048,6 +1060,12 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
         if let machine = state.reconnectingMac(of: tab) {
             effects += state.attachReconnectingTabs(on: machine, only: tab)
 
+            continue
+        }
+
+        // Only a tab that still tries: one that was given up, or that another Hangar
+        // took meanwhile, waits as it is.
+        guard state.workspaces[id: tab.workspace]?.tabs[id: tab]?.relay?.phase == .rejoining else {
             continue
         }
 

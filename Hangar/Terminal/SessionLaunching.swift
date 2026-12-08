@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import HangarRelay
+
 /// Starts the session of a tab on the relay, finds it again after a launch, and ends
 /// one that cannot be told to end. The live one has a session started that outlives
 /// the app, by Hangar's daemon, and connects to its socket (`SessionProcessLauncher`).
@@ -20,9 +22,9 @@ protocol SessionLaunching: AnyObject {
     /// tab's shell is started later, through that session side.
     func launch(for tab: WorkspaceTab.ID) -> LaunchedSession
 
-    /// Connects to a session that a tab ran in before, at once. A session that is
-    /// not there any more is lost from the start, as `unreachable`.
-    func rejoin(_ session: SessionID, for tab: WorkspaceTab.ID) -> any ShellRelaying
+    /// Connects to a session that a tab ran in before, at once, saying this `hello`.
+    /// A session that is not there any more is lost from the start, as `unreachable`.
+    func rejoin(_ session: SessionID, for tab: WorkspaceTab.ID, saying hello: WireHello) -> any ShellRelaying
 
     /// Ends a session without speaking to it, shell included: its process is told
     /// to end. This is for a session nobody can tell otherwise: one that does not
