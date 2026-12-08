@@ -58,7 +58,16 @@ struct SessionDaemonProgramTests {
         let socket = try await HolderTests.newSession(peer, in: started.folder, sandbox).socket
         let pid = try #require(HolderTests.holders(in: started.folder).first { $0.socket == socket }?.pid)
 
-        sandbox.note(session: pid)
+        // A holder of the catalog's runs its shell and stays: it is killed afterwards,
+        // when it is still the agent's program (the sandbox's own clean-up knows the
+        // tool's and the app's names only).
+        let program = URL(fileURLWithPath: SessionSandbox.agentProgram).lastPathComponent
+
+        sandbox.afterwards.append {
+            if SessionSandbox.isRunning(pid, oneOf: [program]) {
+                SystemByHand.kill(pid, SIGKILL)
+            }
+        }
 
         return SessionSandbox.Started(pid: pid, socket: socket)
     }
