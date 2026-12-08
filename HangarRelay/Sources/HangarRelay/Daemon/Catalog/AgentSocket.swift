@@ -26,4 +26,15 @@ public nonisolated enum AgentSocket {
     public static func path(of build: SessionBuild, in base: String = DaemonSocket.userTemporaryFolder) -> String {
         base + build.folder + "/" + name
     }
+
+    /// The path of the agent's socket beside a daemon's per-build socket
+    /// (`DaemonSocket`), which is in the same folder: also for a daemon on a socket
+    /// of its own (`daemon --socket <path> --catalog <folder>`).
+    public static func path(besideDaemon socket: String) -> String {
+        guard let slash = socket.lastIndex(of: "/") else {
+            return name
+        }
+
+        return String(socket[...slash]) + name
+    }
 }

@@ -21,6 +21,10 @@ public nonisolated enum DaemonProgram {
     /// The option that names the socket a daemon listens on.
     public static let socketOption = "--socket"
 
+    /// The option that names the folder of the catalog a daemon on a socket of its
+    /// own keeps (`CatalogPlace`).
+    public static let catalogOption = "--catalog"
+
     /// What the program calls itself in what it prints as a session's program.
     public static let sessionName = "Hangar Agent session"
 

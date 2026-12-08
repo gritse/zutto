@@ -92,4 +92,14 @@ struct CatalogValuesTests {
         #expect(AgentSocket.path(of: .debug, in: "/var/folders/xy/T/") == "/var/folders/xy/T/hangar-debug/agent")
         #expect(AgentSocket.path(of: .debug).hasPrefix(DaemonSocket.userTemporaryFolder))
     }
+
+    /// The agent's socket is beside the daemon's, also for a daemon on a socket of
+    /// its own.
+    @Test func agentSocketIsBesideTheDaemonsSocket() {
+        let build = ProgramBuild(text: "bc945e6c102b83b836e3e92d5a008b9c773810b5")
+        let daemon = DaemonSocket.path(of: .debug, agent: build, in: "/var/folders/xy/T/")
+
+        #expect(AgentSocket.path(besideDaemon: daemon) == AgentSocket.path(of: .debug, in: "/var/folders/xy/T/"))
+        #expect(AgentSocket.path(besideDaemon: "/t/tests/d") == "/t/tests/agent")
+    }
 }
