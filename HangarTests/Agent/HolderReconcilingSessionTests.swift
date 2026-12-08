@@ -83,10 +83,12 @@ struct HolderReconcilingSessionTests {
 
     /// A running session whose holder went while no agent ran, as after the Mac
     /// restarted, is ended as lost by the first look and started again by the
-    /// agent, with a holder of its own that listens.
-    @Test func sessionLostBeforeTheStartIsStartedAgain() async throws {
+    /// agent, with a holder of its own that listens; and so is one an agent before
+    /// found lost.
+    @Test(arguments: [false, true])
+    func sessionLostBeforeTheStartIsStartedAgain(endedBefore: Bool) async throws {
         let id = UUID().uuidString
-        let folder = try await Self.catalog(withSession: id)
+        let folder = try await Self.catalog(withSession: id, ended: endedBefore)
 
         try await SessionSandbox.run { _ in
             let daemon = try ServedCatalog(in: folder, holders: HolderReconcilingTests.holders)

@@ -5,11 +5,12 @@
 
 import HangarRelay
 
-// The sessions that were lost while no agent watched them, as after the Mac restarted
-// or crashed, started again by the agent at its start, with nobody asking: the
-// reconciler's first look ends each `running` session whose holder is gone as `lost`,
-// and hands them here (`CatalogReconciler`). A session ended on purpose, `exited` or
-// `asked`, stays ended.
+// The sessions that were lost, as when the Mac restarted or crashed, started again by
+// the agent at its start, with nobody asking: the reconciler's first look ends each
+// `running` session whose holder is gone as `lost`, and hands every session ended as
+// `lost` here (`CatalogReconciler`), also one an agent before found lost (a Mac that
+// shuts down may end a holder before its agent). A session ended on purpose, `exited`
+// or `asked`, stays ended.
 //
 // One at a time, a pause between two, so that a Mac with many sessions does not start
 // them all at once at login; on no connection, so that nothing anybody asks waits for
