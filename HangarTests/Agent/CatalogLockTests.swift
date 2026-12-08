@@ -43,6 +43,21 @@ struct CatalogLockTests {
         #expect(second.descriptor >= 0)
     }
 
+    /// An agent that hands the catalog over lets the lock go before it ends.
+    @Test func releasedLockCanBeTakenAgainAndASecondReleaseDoesNothing() throws {
+        let folder = try TemporaryFolder()
+        let path = lockPath(in: folder)
+        let first = try CatalogLock.take(at: path)
+
+        first.release()
+        first.release()
+
+        let second = try CatalogLock.take(at: path)
+
+        #expect(first.descriptor == -1)
+        #expect(second.descriptor >= 0)
+    }
+
     /// The folder is made when it is not there, and no program the agent starts
     /// inherits the lock.
     @Test func lockMakesItsFolderAndIsClosedOnExec() throws {

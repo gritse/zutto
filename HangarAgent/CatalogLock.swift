@@ -14,8 +14,9 @@ import HangarRelay
 /// agent starts keeps it.
 ///
 /// A lock that another process holds is not waited for: whoever finds it held asks
-/// the agent on the socket instead.
-nonisolated final class CatalogLock: Sendable {
+/// the agent on the socket instead. An agent that hands the catalog over releases
+/// the lock before it answers `retire`, so that the newer one can take it at once.
+nonisolated final class CatalogLock {
     /// Why the lock was not taken.
     nonisolated enum Failure: Error, Equatable {
         /// Another descriptor holds it.
@@ -23,10 +24,14 @@ nonisolated final class CatalogLock: Sendable {
 
         /// The file could not be made or opened, with the system's error.
         case cannotOpen(Int32)
+
+        /// The file was opened, and `flock` failed for another reason than that the
+        /// lock is held, with the system's error.
+        case cannotLock(Int32)
     }
 
-    /// The open file the lock is on.
-    let descriptor: Int32
+    /// The open file the lock is on, or -1 once it was released.
+    private(set) var descriptor: Int32
 
     private init(descriptor: Int32) {
         self.descriptor = descriptor
@@ -54,13 +59,23 @@ nonisolated final class CatalogLock: Sendable {
 
             close(descriptor)
 
-            throw error == EWOULDBLOCK ? .held : .cannotOpen(error)
+            throw error == EWOULDBLOCK ? .held : .cannotLock(error)
         }
 
         return CatalogLock(descriptor: descriptor)
     }
 
-    deinit {
+    /// Lets the lock go, by closing its descriptor. A second time does nothing.
+    func release() {
+        guard descriptor >= 0 else {
+            return
+        }
+
         close(descriptor)
+        descriptor = -1
+    }
+
+    deinit {
+        release()
     }
 }
