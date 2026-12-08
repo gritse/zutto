@@ -646,6 +646,37 @@ private nonisolated func reconnectTabs(onMachineOf section: SidebarSection.ID, i
     return effects
 }
 
+/// Frees the tabs of a catalog that another Hangar took, whose sessions no window
+/// shows any more: that window went, or its Hangar quit. Nobody shows the session,
+/// so it is no taking back: the tab goes back to waiting, as one that is not attached,
+/// and attaches when it is in front (`attachTabInFrontOfCatalog`). While the other
+/// window is there nothing is told, and the tab waits for its Take Back; an older
+/// holder never tells, and its tab waits so too.
+private nonisolated func freeTakenTabs(
+    unshown sessions: [String],
+    on machine: CatalogMachine?,
+    in state: inout WorkspacesState
+) -> [WorkspacesEffect] {
+    guard let machine, !sessions.isEmpty else {
+        return []
+    }
+
+    let tabs = state.catalogTabs(on: machine)
+    var effects: [WorkspacesEffect] = []
+
+    for session in sessions {
+        guard let id = tabs[session], state.workspaces[id: id.workspace]?.tabs[id: id]?.relay?.phase == .lost(.replaced) else {
+            continue
+        }
+
+        effects += changeTabs(ofWorkspace: id.workspace, in: &state) { workspace, _, host in
+            reconnect(tab: id, in: &workspace, host: host)
+        }
+    }
+
+    return effects
+}
+
 /// Moves workspaces among those of one machine, which keep the places they have among
 /// the others in the window: only their order among themselves changes.
 ///
@@ -977,7 +1008,8 @@ private nonisolated func addWorkspaceOnThisMac(in state: inout WorkspacesState) 
 
 /// Carries a catalog's effects, and does to the workspaces what its reducer handed
 /// back: mirrors the catalog that changed, says in the tabs whose holders could not be
-/// started that they have none, attaches the tabs whose holders were started at the
+/// started that they have none, frees the tabs another Hangar took whose sessions no
+/// window shows any more, attaches the tabs whose holders were started at the
 /// window's request, asks for a first workspace when the agent turned `ready` with
 /// none, and attaches again the tabs that were waiting for their holders.
 private nonisolated func follow(_ changes: CatalogChanges, in state: inout WorkspacesState) -> [WorkspacesEffect] {
@@ -993,6 +1025,7 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
     }
 
     state.loseCatalogTabs(refused: changes.refused, on: changes.machine)
+    effects += freeTakenTabs(unshown: changes.unshown, on: changes.machine, in: &state)
     effects += state.attachCatalogTabs(started: changes.started, on: changes.machine)
 
     // Only this Mac's: a window always shows this Mac's group.

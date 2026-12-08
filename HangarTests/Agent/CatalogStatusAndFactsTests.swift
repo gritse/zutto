@@ -90,6 +90,37 @@ struct CatalogStatusAndFactsTests {
         await served.daemon.end()
     }
 
+    /// Whether a window shows a session is told at each change, soon, and is in a
+    /// later snapshot; a session whose holder never told it is not named.
+    @Test func whetherAWindowShowsASessionIsToldAtEachChange() async throws {
+        let served = try await served()
+
+        await subscribe(served.peer)
+
+        let windows: () -> [[String: Bool]] = {
+            served.peer.events.compactMap { $0.event == CatalogEvent.statusWord ? $0.windows : nil }
+        }
+
+        served.keeper.heard(.window(true), on: served.socket)
+
+        await waitUntil { windows().count == 1 }
+
+        served.keeper.heard(.window(true), on: served.socket)
+        served.keeper.heard(.window(false), on: served.socket)
+
+        await waitUntil { windows().count == 2 }
+
+        #expect(windows() == [[served.session: true], [served.session: false]])
+
+        let later = try await served.daemon.peer()
+
+        await subscribe(later)
+
+        #expect(later.events.first?.windows == [served.session: false])
+
+        await served.daemon.end()
+    }
+
     /// Nobody subscribes: nothing is looked at. The first subscriber starts the
     /// looks and hears what they find; when the last goes, they stop.
     @Test func sessionsAreLookedAtOnlyWhileAnyoneSubscribes() async throws {

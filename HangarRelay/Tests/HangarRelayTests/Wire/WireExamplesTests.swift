@@ -108,6 +108,14 @@ struct WireExamplesTests {
         #expect(SessionEvent.output(output).frames == [controlFrame(json)])
     }
 
+    /// Told to a watcher only: whether a window is there now.
+    @Test func windowMessageIsReadAndWrittenAsDocumented() throws {
+        let json = #"{"active":false,"type":"window"}"#
+
+        #expect(try [controlFrame(Self.hello), controlFrame(json)].events() == [.hello(.sample), .window(false)])
+        #expect(SessionEvent.window(false).frames == [controlFrame(json)])
+    }
+
     @Test func helloOfTheSessionIsTheSameMessageAsTheWindows() {
         #expect(SessionEvent.hello(.sample).frames == [controlFrame(Self.hello)])
     }

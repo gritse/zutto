@@ -26,6 +26,7 @@ nonisolated struct SessionMessage: Codable, Equatable, Sendable {
         case title = "title"
         case programStatus = "program_status"
         case alternateScreen = "alternate_screen"
+        case window = "window"
     }
 
     var type: String

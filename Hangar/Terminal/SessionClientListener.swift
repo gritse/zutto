@@ -188,7 +188,8 @@ actor SessionClientListener {
 
             return Self.loss(for: close.reason)
 
-        case nil:
+        // Told to watchers only: a window knows it is there.
+        case .window, nil:
             break
         }
 

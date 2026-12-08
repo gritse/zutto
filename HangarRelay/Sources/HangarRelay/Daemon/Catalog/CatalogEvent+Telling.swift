@@ -24,7 +24,12 @@ public nonisolated extension CatalogEvent {
 
     /// The whole catalog, which replaces what a subscriber had, with what programs
     /// in its sessions last reported.
-    static func snapshot(_ catalog: Catalog, statuses: [String: [CatalogProgramStatus]] = [:], titles: [String: String] = [:]) -> CatalogEvent {
+    static func snapshot(
+        _ catalog: Catalog,
+        statuses: [String: [CatalogProgramStatus]] = [:],
+        titles: [String: String] = [:],
+        windows: [String: Bool] = [:]
+    ) -> CatalogEvent {
         var event = CatalogEvent(event: snapshotWord, revision: catalog.revision)
 
         event.catalogID = catalog.id
@@ -32,6 +37,7 @@ public nonisolated extension CatalogEvent {
         event.sessions = catalog.sessions
         event.statuses = statuses
         event.titles = titles.isEmpty ? nil : titles
+        event.windows = windows.isEmpty ? nil : windows
 
         return event
     }
@@ -72,12 +78,18 @@ public nonisolated extension CatalogEvent {
     }
 
     /// What programs in sessions reported, for those where it changed: an empty list
-    /// for one that reported nothing any more.
-    static func status(_ statuses: [String: [CatalogProgramStatus]], titles: [String: String] = [:]) -> CatalogEvent {
+    /// for one that reported nothing any more. The titles and whether a window shows
+    /// a session, likewise for those where they changed.
+    static func status(
+        _ statuses: [String: [CatalogProgramStatus]],
+        titles: [String: String] = [:],
+        windows: [String: Bool] = [:]
+    ) -> CatalogEvent {
         var event = CatalogEvent(event: statusWord)
 
         event.statuses = statuses
         event.titles = titles.isEmpty ? nil : titles
+        event.windows = windows.isEmpty ? nil : windows
 
         return event
     }

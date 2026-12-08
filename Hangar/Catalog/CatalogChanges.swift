@@ -49,4 +49,9 @@ nonisolated struct CatalogChanges: Equatable, Sendable {
     /// Whether it was told in a snapshot or before the subscription was answered:
     /// what happened while the window did not hear.
     var reportedQuietly = false
+
+    /// The sessions of `machine` that no window shows now, as their holders told in
+    /// this event: a tab another Hangar had taken from this window is free again
+    /// (`freeTakenTabs`).
+    var unshown: [String] = []
 }

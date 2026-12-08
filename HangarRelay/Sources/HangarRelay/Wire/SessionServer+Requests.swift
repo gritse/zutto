@@ -170,12 +170,18 @@ extension SessionServer {
             return .goOn
         }
 
-        if connection != nil {
+        let isReplacing = connection != nil
+
+        if isReplacing {
             log.notice("Another window connected: the one before is told so")
             endConnection(telling: .replacedByAnotherWindow, isReplaced: true)
         }
 
         connection = Connection(number: number, transport: transport, agreement: agreement)
+
+        if !isReplacing {
+            tellWatchersOfTheWindow()
+        }
 
         log.notice(
             "The window speaks protocol \(window.minVersion) to \(window.version) with \(window.emulator), "

@@ -302,6 +302,7 @@ actor SessionServer {
         ended.transport.close()
 
         if !isReplaced {
+            tellWatchersOfTheWindow()
             onEvent(.windowGone)
         }
     }

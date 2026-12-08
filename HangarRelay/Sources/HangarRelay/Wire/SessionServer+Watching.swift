@@ -6,9 +6,10 @@
 // Watchers: connections that said in their `hello` that they watch (`WireFeature.watch`).
 // A watcher is no window. It replaces nobody, counts for nothing in how long the
 // session lives, and gets no output, only what the program in the session reported
-// of itself, the title, and the shell's end: first as they are when it says `hello`,
-// then each change, in order with what the window gets. Hangar Agent watches the
-// holders of its catalog so, whether a window is there or not.
+// of itself, the title, whether a window is there, and the shell's end: first as
+// they are when it says `hello`, then each change, in order with what the window
+// gets. Hangar Agent watches the holders of its catalog so, whether a window is
+// there or not.
 
 extension SessionServer {
     /// How many ended watchers are kept to be drained: a session that lives long is
@@ -86,6 +87,18 @@ extension SessionServer {
         }
     }
 
+    /// Tells every watcher whether a window is there now: when one came where none
+    /// was, and when the one there went with none in its place. A Hangar whose
+    /// window another one replaced learns so, through the agent, that nobody shows
+    /// the session any more.
+    func tellWatchersOfTheWindow() {
+        let bytes = WireFrame.encoded(SessionEvent.window(connection != nil).frames)
+
+        for watcher in watchers.values {
+            watcher.send(bytes)
+        }
+    }
+
     /// Ends a watcher, telling it why when the session ends it.
     func endWatcher(_ number: Int, telling close: WireClose?) {
         guard let watcher = watchers.removeValue(forKey: number) else {
@@ -118,9 +131,10 @@ extension SessionServer {
     }
 
     /// What a watcher is told when it connects: the program's status, even none,
-    /// the title, if there is one, and the shell's end, if it came.
+    /// whether a window is there, the title, if there is one, and the shell's end,
+    /// if it came.
     private var watchedNow: [SessionEvent] {
-        var events: [SessionEvent] = [.output(.programStatusChanged(programStatus))]
+        var events: [SessionEvent] = [.output(.programStatusChanged(programStatus)), .window(connection != nil)]
 
         if let title {
             events.append(.output(.titleChanged(title)))

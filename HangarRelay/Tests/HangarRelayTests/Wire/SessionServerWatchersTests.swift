@@ -76,7 +76,7 @@ struct SessionServerWatchersTests {
 
         peer.peer.send(.hello(hello))
 
-        await waitUntil { peer.peer.frameCount == 2 }
+        await waitUntil { peer.peer.frameCount >= 2 }
 
         return peer
     }
@@ -97,7 +97,8 @@ struct SessionServerWatchersTests {
     }
 
     /// A watcher replaces no window: the window goes on, and the watcher is told
-    /// what the program reports, the title and the shell's end, nothing else.
+    /// what the program reports, that a window is there, the title and the shell's
+    /// end, nothing else.
     @Test func watcherReplacesNoWindowAndHearsTheStatusTitleAndEnd() async throws {
         let hosted = host()
 
@@ -110,16 +111,17 @@ struct SessionServerWatchersTests {
 
         print("text\u{1B}]0;build\u{07}" + report, into: hosted.inbox)
 
-        _ = try await events(of: watcher, count: 4)
+        _ = try await events(of: watcher, count: 5)
 
         hosted.inbox.put(.shellExited(code: 0))
 
-        let heard = try await events(of: watcher, count: 5)
+        let heard = try await events(of: watcher, count: 6)
 
         #expect(
-            Array(heard.prefix(5)) == [
+            Array(heard.prefix(6)) == [
                 .hello(.session),
                 .output(.programStatusChanged([])),
+                .window(true),
                 .output(.titleChanged("build")),
                 .output(.programStatusChanged([working])),
                 .output(.shellExited(code: 0)),
@@ -155,9 +157,9 @@ struct SessionServerWatchersTests {
 
         watcher.peer.send(.hello(.watcher))
 
-        let heard = try await events(of: watcher, count: 3)
+        let heard = try await events(of: watcher, count: 4)
 
-        #expect(heard == [.hello(.session), .output(.programStatusChanged([working])), .output(.titleChanged("vim"))])
+        #expect(heard == [.hello(.session), .output(.programStatusChanged([working])), .window(false), .output(.titleChanged("vim"))])
         #expect(hosted.events.all.isEmpty)
 
         watcher.peer.close()
@@ -189,6 +191,33 @@ struct SessionServerWatchersTests {
         second.peer.close()
 
         await second.serving.value
+    }
+
+    /// A watcher is told when a window comes where none was and when the one there
+    /// goes with none in its place; a window that replaces another is no news.
+    @Test func watcherIsToldWhenAWindowComesAndGoes() async throws {
+        let hosted = host()
+
+        defer {
+            hosted.session.close()
+        }
+
+        let watcher = await greet(hosted, hello: .watcher)
+        let first = await greet(hosted)
+        let second = await greet(hosted)
+
+        await first.serving.value
+
+        second.peer.send(.close)
+        await second.serving.value
+
+        let heard = try await events(of: watcher, count: 5)
+
+        #expect(heard.filter { if case .window = $0 { true } else { false } } == [.window(false), .window(true), .window(false)])
+
+        watcher.peer.close()
+
+        await watcher.serving.value
     }
 
     /// The line a session is handed is typed once the shell went quiet after

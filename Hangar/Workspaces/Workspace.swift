@@ -103,7 +103,9 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
 
     /// The selected tab, when it is a catalog's and another Hangar took its session:
     /// the window offers to take it back in place of its terminal. It is not taken
-    /// back by itself, so that two Hangars never take a tab from each other in turn.
+    /// back by itself, so that two Hangars never take a tab from each other in turn;
+    /// once no window shows the session, it waits as any tab that is not attached
+    /// (`freeTakenTabs`).
     var selectedTabTakenByAnotherHangar: WorkspaceTab.ID? {
         guard catalog != nil, let tab = tabs.first(where: { $0.id == selectedTab }), tab.relay?.phase == .lost(.replaced) else {
             return nil

@@ -122,6 +122,9 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
             changes.reportedQuietly = isSnapshot || known.subscription != nil
         }
 
+        // Told, not kept: only a tab another Hangar took asks, as it happens.
+        changes.unshown = (event.windows ?? [:]).filter { !$0.value }.map(\.key).sorted()
+
         catalog.machines[machine] = known
         changes.changed = changed(machine, from: before, to: known.view)
 

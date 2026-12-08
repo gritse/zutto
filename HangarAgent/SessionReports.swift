@@ -19,12 +19,17 @@ final class SessionReports {
     /// The titles of the sessions' terminals, by the session's id.
     var titles: [String: String] = [:]
 
+    /// Whether a window shows each session, by the session's id: only for holders
+    /// that tell it.
+    var windows: [String: Bool] = [:]
+
     /// What runs in sessions now, by the session's id.
     var facts: [String: CatalogFacts] = [:]
 
     /// The sessions whose status, or title, changed since the last `status` event.
     var statusChanged: Set<String> = []
     var titleChanged: Set<String> = []
+    var windowChanged: Set<String> = []
 
     /// Tells the next `status` event, a moment after the first change not told: soon
     /// for a status, later for a title alone, which a shell may change at every

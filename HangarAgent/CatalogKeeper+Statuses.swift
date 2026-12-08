@@ -6,9 +6,10 @@
 import HangarRelay
 
 // What the holders tell the agent as their watcher (`HolderStatusWatch`): what the
-// program in each session reported of itself and the title, bounded as the snapshot
-// needs (`CatalogLimits.kept`), kept in memory, put in a snapshot, and told in `status`
-// events, the changes of a moment gathered in one, a title alone after a longer while;
+// program in each session reported of itself, the title, bounded as the snapshot
+// needs (`CatalogLimits.kept`), and whether a window shows it, kept in memory, put in
+// a snapshot, and told in `status` events, the changes of a moment gathered in one, a
+// title alone after a longer while;
 // and the end of a shell, which closes its session once its holder ended too, as a
 // window closes its tab when its shell exits.
 //
@@ -31,7 +32,7 @@ extension CatalogKeeper {
 
             if isNew {
                 reports.statuses[session.id] = records.isEmpty ? nil : records
-                changed(session.id, isTitle: false)
+                changed(session.id, .status)
             }
 
             track(after: records, isNew: isNew, in: session)
@@ -44,7 +45,15 @@ extension CatalogKeeper {
             }
 
             reports.titles[session.id] = title.isEmpty ? nil : title
-            changed(session.id, isTitle: true)
+            changed(session.id, .title)
+
+        case .window(let isThere):
+            guard reports.windows[session.id] != isThere else {
+                return
+            }
+
+            reports.windows[session.id] = isThere
+            changed(session.id, .window)
 
         case .shellEnded:
             closeIfItsShellEnded(session)
@@ -52,7 +61,13 @@ extension CatalogKeeper {
         case .over:
             if holding.holder(at: socket) == nil, reports.statuses[session.id] != nil {
                 reports.statuses[session.id] = nil
-                changed(session.id, isTitle: false)
+                changed(session.id, .status)
+            }
+
+            // A holder that ended shows no window.
+            if holding.holder(at: socket) == nil, reports.windows[session.id] == true {
+                reports.windows[session.id] = false
+                changed(session.id, .window)
             }
 
             closeIfItsShellEnded(session)
@@ -63,7 +78,8 @@ extension CatalogKeeper {
     var everyStatus: CatalogEvent {
         .status(
             catalog.sessions.reduce(into: [:]) { $0[$1.id] = reports.statuses[$1.id] ?? [] },
-            titles: catalog.sessions.reduce(into: [:]) { $0[$1.id] = reports.titles[$1.id] ?? "" }
+            titles: catalog.sessions.reduce(into: [:]) { $0[$1.id] = reports.titles[$1.id] ?? "" },
+            windows: catalog.sessions.reduce(into: [:]) { $0[$1.id] = reports.windows[$1.id] }
         )
     }
 
@@ -82,25 +98,33 @@ extension CatalogKeeper {
     func forget(_ id: String) {
         reports.statuses[id] = nil
         reports.titles[id] = nil
+        reports.windows[id] = nil
         reports.facts[id] = nil
         reports.statusChanged.remove(id)
         reports.titleChanged.remove(id)
+        reports.windowChanged.remove(id)
         reports.lookups.forget(id)
     }
 
-    /// Tells the change of a session's status or title with the others of the moment:
-    /// a status soon, a title alone later.
-    private func changed(_ id: String, isTitle: Bool) {
-        if isTitle {
-            reports.titleChanged.insert(id)
-        } else {
-            reports.statusChanged.insert(id)
+    /// What changed of a session beside the catalog.
+    private enum Report {
+        case status, title, window
+    }
+
+    /// Tells the change of a session's status, title or window with the others of the
+    /// moment: a status or a window soon, a title alone later.
+    private func changed(_ id: String, _ report: Report) {
+        switch report {
+        case .status: reports.statusChanged.insert(id)
+        case .title: reports.titleChanged.insert(id)
+        case .window: reports.windowChanged.insert(id)
         }
 
+        let isTitle = report == .title
         let pause = isTitle ? reports.titlePause : reports.statusPause
 
         // A status does not wait for a title's longer pause.
-        if reports.statusTelling != nil, isTitle || reports.statusChanged.count > 1 {
+        if reports.statusTelling != nil, isTitle || reports.statusChanged.count + reports.windowChanged.count > 1 {
             return
         }
 
@@ -127,18 +151,21 @@ extension CatalogKeeper {
 
         let statuses = reports.statusChanged.filter { catalog.session($0) != nil }
         let titles = reports.titleChanged.filter { catalog.session($0) != nil }
+        let windows = reports.windowChanged.filter { catalog.session($0) != nil }
 
         reports.statusChanged = []
         reports.titleChanged = []
+        reports.windowChanged = []
 
-        guard !statuses.isEmpty || !titles.isEmpty, !isClosed else {
+        guard !statuses.isEmpty || !titles.isEmpty || !windows.isEmpty, !isClosed else {
             return
         }
 
         tellEverySubscriber(
             .status(
                 statuses.reduce(into: [:]) { $0[$1] = reports.statuses[$1] ?? [] },
-                titles: titles.reduce(into: [:]) { $0[$1] = reports.titles[$1] ?? "" }
+                titles: titles.reduce(into: [:]) { $0[$1] = reports.titles[$1] ?? "" },
+                windows: windows.reduce(into: [:]) { $0[$1] = reports.windows[$1] }
             )
         )
     }
