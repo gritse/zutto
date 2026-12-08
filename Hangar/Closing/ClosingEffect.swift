@@ -9,9 +9,18 @@ nonisolated enum ClosingEffect: Equatable, Sendable {
     /// target: a tab or several, a workspace, or the app. The answer comes back as
     /// `runningProcessesChecked`.
     ///
-    /// - Parameter unseen: Those of the tabs that cannot be looked into: a catalog's
-    ///   tab not connected to its session, which is taken to run a program.
-    case checkRunningProcesses(CloseTarget, tabs: [WorkspaceTab.ID], unseen: [WorkspaceTab.ID] = [])
+    /// - Parameters:
+    ///   - unseen: Those of the tabs that cannot be looked into: a catalog's tab not
+    ///     connected to its session, which is taken to run a program.
+    ///   - known: What runs in front of the tabs whose agent says so, a catalog's, by
+    ///     the program's name or `nil` for a shell at its prompt: taken as it is,
+    ///     whether the tab is connected or not.
+    case checkRunningProcesses(
+        CloseTarget,
+        tabs: [WorkspaceTab.ID],
+        unseen: [WorkspaceTab.ID] = [],
+        known: [WorkspaceTab.ID: String?] = [:]
+    )
 
     /// Put the question in front of the person: close this although something is
     /// running? The answer comes back as `confirmed` or `cancelled`.

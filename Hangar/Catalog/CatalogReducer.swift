@@ -17,6 +17,9 @@ import HangarRelay
 /// snapshot settles what the window showed of it. On every connection the window
 /// subscribes from the revision it has and asks again, with their ids, the changes
 /// that were not answered: the one list of them is the state's.
+///
+/// What the agent tells beside the catalog, what programs report, the titles and
+/// what runs in the sessions, is kept beside the mirror (`takeReports`).
 @discardableResult
 nonisolated func catalogReduce(catalog: inout CatalogState, action: CatalogAction) -> CatalogChanges {
     var changes = reduce(catalog: &catalog, action: action)
@@ -86,6 +89,12 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
 
         known.mirror = mirror
         known.awaitsSnapshot = known.awaitsSnapshot && !isSnapshot
+
+        if takeReports(of: event, into: &known) {
+            changes.reported = machine
+            changes.reportedQuietly = isSnapshot || known.subscription != nil
+        }
+
         catalog.machines[machine] = known
         changes.changed = changed(machine, from: before, to: known.view)
 
@@ -116,6 +125,51 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
     }
 
     return changes
+}
+
+/// Takes what the agent tells beside the catalog: a snapshot's statuses and titles
+/// replace what was kept, a `status` event changes the sessions it names, a `facts`
+/// event replaces what runs in the sessions it names, and a session that closed is
+/// forgotten. Whether anything changed.
+private nonisolated func takeReports(of event: CatalogEvent, into known: inout MachineCatalog) -> Bool {
+    let before = (known.statuses, known.titles, known.facts)
+
+    switch event.event {
+    case CatalogEvent.snapshotWord:
+        let sessions = Set((event.sessions ?? []).map(\.id))
+
+        known.statuses = event.statuses ?? [:]
+        known.titles = event.titles ?? [:]
+        known.facts = known.facts.filter { sessions.contains($0.key) }
+
+    case CatalogEvent.statusWord:
+        for (session, records) in event.statuses ?? [:] {
+            known.statuses[session] = records.isEmpty ? nil : records
+        }
+
+        for (session, title) in event.titles ?? [:] {
+            known.titles[session] = title.isEmpty ? nil : title
+        }
+
+    case CatalogEvent.factsWord:
+        for (session, facts) in event.facts ?? [:] {
+            known.facts[session] = facts == CatalogFacts() ? nil : facts
+        }
+
+    case CatalogEvent.sessionClosedWord:
+        guard let session = event.session?.id else {
+            return false
+        }
+
+        known.statuses[session] = nil
+        known.titles[session] = nil
+        known.facts[session] = nil
+
+    default:
+        return false
+    }
+
+    return before.0 != known.statuses || before.1 != known.titles || before.2 != known.facts
 }
 
 /// Begins to mirror a machine's catalog, the first time the window asks: its

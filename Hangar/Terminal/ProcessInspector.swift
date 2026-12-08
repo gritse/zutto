@@ -52,61 +52,14 @@ nonisolated enum ProcessInspector {
     /// programs, whose environment the system keeps to itself. A variable the process
     /// set for itself later is not among them.
     static func environment(of process: pid_t) -> [String: String] {
-        var name: [Int32] = [CTL_KERN, KERN_PROCARGS2, process]
-        var size = 0
-
-        guard sysctl(&name, UInt32(name.count), nil, &size, nil, 0) == 0, size > 0 else {
-            return [:]
-        }
-
-        var bytes = [UInt8](repeating: 0, count: size)
-
-        guard sysctl(&name, UInt32(name.count), &bytes, &size, nil, 0) == 0 else {
-            return [:]
-        }
-
-        return environment(inArguments: bytes.prefix(size))
+        ProcessFacts.environment(of: process)
     }
 
     /// The variables in what the system keeps of a process's start: the number of its
     /// arguments, the path of its executable, the arguments and then the variables, each
     /// ended by a zero byte. Zero bytes also fill the gap after the path.
     static func environment(inArguments bytes: ArraySlice<UInt8>) -> [String: String] {
-        let countSize = MemoryLayout<Int32>.size
-
-        guard bytes.count > countSize else {
-            return [:]
-        }
-
-        var argumentCount = bytes.prefix(countSize).reversed().reduce(0) { $0 << 8 | Int($1) }
-        var rest = bytes.dropFirst(countSize)
-
-        // The executable's path, and the padding after it.
-        rest = rest.drop { $0 != 0 }
-        rest = rest.drop { $0 == 0 }
-
-        var variables: [String: String] = [:]
-
-        while let end = rest.firstIndex(of: 0) {
-            let text = String(decoding: rest[..<end], as: UTF8.self)
-
-            rest = rest[(end + 1)...]
-
-            // An argument can be empty. A variable cannot, so an empty one ends them.
-            if argumentCount > 0 {
-                argumentCount -= 1
-
-                continue
-            }
-
-            guard let separator = text.firstIndex(of: "=") else {
-                break
-            }
-
-            variables[String(text[..<separator])] = String(text[text.index(after: separator)...])
-        }
-
-        return variables
+        ProcessFacts.environment(inArguments: bytes)
     }
 
     /// The directory the process is working in, or `nil` when the system will not say:
@@ -120,32 +73,11 @@ nonisolated enum ProcessInspector {
             return nil
         }
 
-        var info = proc_vnodepathinfo()
-        let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)
-
-        guard proc_pidinfo(process, PROC_PIDVNODEPATHINFO, 0, &info, size) == size else {
-            return nil
-        }
-
-        let path = withUnsafeBytes(of: info.pvi_cdir.vip_path) { bytes in
-            String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
-        }
-
-        return path.hasPrefix("/") ? path : nil
+        return ProcessFacts.currentDirectory(of: process)
     }
 
     private static func firstChild(of parent: pid_t) -> pid_t? {
-        var children = [pid_t](repeating: 0, count: 16)
-
-        let bytes = children.withUnsafeMutableBufferPointer { buffer in
-            proc_listchildpids(parent, buffer.baseAddress, Int32(buffer.count * MemoryLayout<pid_t>.stride))
-        }
-
-        guard bytes > 0 else {
-            return nil
-        }
-
-        return children.first { $0 > 0 }
+        ProcessFacts.firstChild(of: parent)
     }
 
     /// The file name of the process's executable, or its process id when the system will not say.
@@ -159,13 +91,6 @@ nonisolated enum ProcessInspector {
 
     /// The full path of the process's executable, or `nil` when the system will not say.
     private static func executablePath(of process: pid_t) -> String? {
-        // PROC_PIDPATHINFO_MAXSIZE is 4 * MAXPATHLEN; Swift does not import that macro.
-        var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
-
-        guard proc_pidpath(process, &path, UInt32(path.count)) > 0 else {
-            return nil
-        }
-
-        return String(cString: path)
+        ProcessFacts.executablePath(of: process)
     }
 }

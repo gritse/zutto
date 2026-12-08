@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import HangarRelay
 
 /// Finds the `claude` program when no running Claude Code is at hand to ask.
 ///
@@ -12,24 +13,14 @@ import Foundation
 nonisolated enum ClaudeExecutable {
     /// Where Claude Code's own installer and the usual package managers put it, under
     /// the home folder or at a fixed place.
-    static let usualFolders = ["~/.local/bin", "~/.claude/local", "/opt/homebrew/bin", "/usr/local/bin"]
+    static let usualFolders = ClaudeCodeProgram.usualFolders
 
     /// The search path `claude` is run with: its own folder and the usual folders in
     /// front of the app's. A Claude Code that was installed with a package manager is a
     /// script, and finds the program that runs it, `node`, on the search path. An app
     /// started from the Finder has only the system's folders there.
     static func searchPath(for executable: String, appPath: String?) -> String {
-        let own = (executable as NSString).deletingLastPathComponent
-        let usual = usualFolders.map { ($0 as NSString).expandingTildeInPath }
-        let app = (appPath ?? "").split(separator: ":").map(String.init)
-
-        var folders: [String] = []
-
-        for folder in [own] + usual + app where !folders.contains(folder) {
-            folders.append(folder)
-        }
-
-        return folders.joined(separator: ":")
+        ClaudeCodeProgram.searchPath(for: executable, callerPath: appPath)
     }
 
     /// The full path of `claude`, or `nil` when it is in none of the folders.

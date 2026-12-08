@@ -36,11 +36,19 @@ final class ClosingHandler {
 
     func execute(_ effect: ClosingEffect) {
         switch effect {
-        case .checkRunningProcesses(let target, let tabs, let unseen):
-            let unseenNames = unseen.map { _ in String(localized: "a program in a tab that was not shown yet") }
-            let processNames = tabs.filter { !unseen.contains($0) }.compactMap(runningProcess) + unseenNames
+        case .checkRunningProcesses(let target, let tabs, let unseen, let known):
+            // What an agent says runs comes first; then a tab's own session; a
+            // catalog's tab that is neither is taken to run a program.
+            let processNames = tabs.compactMap { tab -> String? in
+                if let program = known[tab] {
+                    return program
+                }
 
-            onAction(.runningProcessesChecked(target: target, processNames: processNames))
+                return unseen.contains(tab) ? nil : runningProcess(tab)
+            }
+            let unseenNames = unseen.filter { known[$0] == nil }.map { _ in String(localized: "a program in a tab that was not shown yet") }
+
+            onAction(.runningProcessesChecked(target: target, processNames: processNames + unseenNames))
 
         case .ask(let confirmation):
             questions.ask(confirmation)

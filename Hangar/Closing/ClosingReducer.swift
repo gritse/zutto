@@ -123,13 +123,14 @@ nonisolated func askBeforeClosing(
     _ target: CloseTarget,
     tabs: [WorkspaceTab.ID],
     unseen: [WorkspaceTab.ID] = [],
+    known: [WorkspaceTab.ID: String?] = [:],
     closing: ClosingState
 ) -> [ClosingEffect] {
     guard closing.confirmation == nil else {
         return []
     }
 
-    return [.checkRunningProcesses(target, tabs: tabs, unseen: unseen)]
+    return [.checkRunningProcesses(target, tabs: tabs, unseen: unseen, known: known)]
 }
 
 /// Drops an open question about closing a tab, tabs or a workspace that is no longer

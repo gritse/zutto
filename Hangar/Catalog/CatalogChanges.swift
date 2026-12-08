@@ -33,4 +33,12 @@ nonisolated struct CatalogChanges: Equatable, Sendable {
 
     /// The tabs to attach again now, whose holders did not listen a moment ago.
     var reattach: [WorkspaceTab.ID] = []
+
+    /// The machine whose agent told what its sessions' programs reported, their
+    /// titles or what runs in them, which the tabs take (`takeAgentReports`).
+    var reported: CatalogMachine?
+
+    /// Whether it was told in a snapshot or before the subscription was answered:
+    /// what happened while the window did not hear.
+    var reportedQuietly = false
 }

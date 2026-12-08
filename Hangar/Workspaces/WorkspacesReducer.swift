@@ -13,7 +13,8 @@ import Foundation
 /// is heard, if the settings give it a sound. A tab that moved to another workspace is
 /// not heard again for what it asked before the move: see `followingMoves(_:in:)`. A
 /// tab that finds its session again after a launch is not heard for what its program
-/// did while the app was closed.
+/// did while the app was closed, nor a catalog's tab for what its agent tells in a
+/// snapshot or right after the window subscribed: see `takeAgentReports`.
 ///
 /// Whatever the action did, the tab in front, when it is a catalog's and not attached
 /// yet, is attached: see `attachTabInFrontOfCatalog`.
@@ -32,7 +33,9 @@ nonisolated func workspacesReduce(
     let wasSaving = state.layoutPhase.isSaving
     let layout = state.layout
     let askingBefore = state.attentionByTab
-    let comingBack = state.tabsFindingTheirSessions
+    // A catalog's tab that attaches is heard all the same: its status is its agent's.
+    let comingBack = state.tabsFindingTheirSessions.filter { state.workspaces[id: $0.workspace]?.catalog == nil }
+    let reportsAreQuiet = state.reportsAreQuiet(action)
     let selectedBefore = state.selection
     let collapsedBefore = state.collapsedSections
 
@@ -46,7 +49,11 @@ nonisolated func workspacesReduce(
 
     let asked = followingMoves(askingBefore, in: effects)
 
-    if let sound = soundOfTabThatStartedAsking(in: state, askingBefore: asked, quiet: comingBack) {
+    // What a catalog's agent told of what happened while the window did not hear
+    // is no sound either.
+    let quiet = reportsAreQuiet ? comingBack.union(state.allTabs.map(\.id)) : comingBack
+
+    if let sound = soundOfTabThatStartedAsking(in: state, askingBefore: asked, quiet: quiet) {
         effects.append(sound)
     }
 
@@ -346,6 +353,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
                 CloseTarget(closeRequest),
                 tabs: closeRequest.tabs,
                 unseen: state.unseenCatalogTabs(closeRequest.tabs),
+                known: state.programsInFront(of: closeRequest.tabs),
                 closing: state.closing
             )
                 .map(WorkspacesEffect.closing)
@@ -413,7 +421,13 @@ private nonisolated func apply(
 
         let tabs = workspace.tabs.map(\.id)
 
-        return askBeforeClosing(.workspace(id), tabs: tabs, unseen: state.unseenCatalogTabs(tabs), closing: state.closing)
+        return askBeforeClosing(
+            .workspace(id),
+            tabs: tabs,
+            unseen: state.unseenCatalogTabs(tabs),
+            known: state.programsInFront(of: tabs),
+            closing: state.closing
+        )
             .map(WorkspacesEffect.closing)
 
     case .tabsDropped(let tabs):
@@ -934,6 +948,11 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
 
     if let machine = changes.changed {
         effects += mirrorCatalogAfterLayout(of: machine, in: &state)
+    }
+
+    // After the mirror, so that a tab it made takes them too.
+    if let machine = changes.reported ?? changes.changed {
+        state.takeAgentReports(of: machine, quietly: changes.reportedQuietly)
     }
 
     state.loseCatalogTabs(refused: changes.refused, on: changes.machine)

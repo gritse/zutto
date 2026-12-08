@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import HangarRelay
 
 /// Asks Claude Code itself: it runs `claude agents --json`, which lists every running
 /// session with its process and its id. Claude Code's documentation names that command
@@ -101,15 +102,7 @@ final class ClaudeAgentsListing: ClaudeSessionListing {
     /// `nil` when that cannot be told: without the folder of conversations, Claude Code
     /// may keep them elsewhere by now. It may block on a volume that does not answer.
     nonisolated static func hasTranscript(of id: String, in configFolder: URL) -> Bool? {
-        let projects = configFolder.appending(path: "projects")
-
-        guard let folders = try? FileManager.default.contentsOfDirectory(at: projects, includingPropertiesForKeys: nil) else {
-            return nil
-        }
-
-        return folders.contains { folder in
-            FileManager.default.fileExists(atPath: folder.appending(path: "\(id).jsonl").path)
-        }
+        ClaudeCodeProgram.hasTranscript(of: id, in: configFolder)
     }
 
     /// Runs the listing and returns what it printed.

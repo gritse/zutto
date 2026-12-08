@@ -66,10 +66,15 @@ private nonisolated func reduce(
         }
 
         // With inheriting off, or without a tab to inherit from, a new tab starts at
-        // home. So does every tab on another machine: where the selected tab's
-        // shell is there, this Mac cannot tell.
-        guard host.knowsTabDirectories, config.newTabsInheritDirectory, let selected = workspace.selectedTab else {
+        // home. So does every tab on another machine that is no catalog's: where
+        // the selected tab's shell is there, this Mac cannot tell.
+        guard knowsDirectories(of: workspace, host), config.newTabsInheritDirectory, let selected = workspace.selectedTab else {
             return addTab(to: &workspace, directory: nil, host: host, catalogTab: &catalogChange)
+        }
+
+        // A catalog's agent says where each of its shells is.
+        if workspace.catalog != nil {
+            return addTab(to: &workspace, directory: workspace.tabs[id: selected]?.directory, host: host, catalogTab: &catalogChange)
         }
 
         return [.checkDirectoryForNewTab(selected)]
@@ -127,7 +132,7 @@ private nonisolated func reduce(
         // The answer can come after Claude Code is gone from the tab, or after the
         // setting that keeps sessions was turned off. A tab on another machine is
         // never given one: whatever was found runs on this Mac, and is not the tab's.
-        guard host.tracksClaudeSessions, config.restoresClaudeSessions, workspace.tabs[id: id]?.isRunningClaudeCode == true else {
+        guard tracksClaude(in: workspace, host), config.restoresClaudeSessions, workspace.tabs[id: id]?.isRunningClaudeCode == true else {
             return []
         }
 
@@ -137,7 +142,7 @@ private nonisolated func reduce(
 
     case .claudeSessionChecked(let id, let canResume):
         // Nothing is ever brought back in a tab on another machine.
-        guard host.tracksClaudeSessions, config.restoresClaudeSessions, let tab = workspace.tabs[id: id] else {
+        guard tracksClaude(in: workspace, host), config.restoresClaudeSessions, let tab = workspace.tabs[id: id] else {
             return []
         }
 
@@ -417,7 +422,7 @@ nonisolated func receiveTabs(
         effects.append(.moveSession(tab.id, to: moved.id))
         first = first ?? moved.id
 
-        if host.tracksClaudeSessions, config.restoresClaudeSessions, moved.isRunningClaudeCode {
+        if tracksClaude(in: workspace, host), config.restoresClaudeSessions, moved.isRunningClaudeCode {
             effects.append(.findClaudeSession(moved.id, known: moved.claudeSession))
         }
     }
@@ -512,7 +517,7 @@ private nonisolated func apply(
     case .commandEntered(let directory):
         // A shell that cannot tell where it is leaves the tab the directory it had.
         // A tab on another machine has none: a path here says nothing about there.
-        if let directory, host.knowsTabDirectories {
+        if let directory, host.knowsTabDirectories, workspace.catalog == nil {
             workspace.tabs[index].directory = directory
         }
 
@@ -522,6 +527,10 @@ private nonisolated func apply(
             workspace.tabs[index].claudeSession = nil
         }
 
+        return []
+
+    // A catalog's tab has its status from its agent alone (`takeAgentReports`).
+    case .programStatusChanged where workspace.catalog != nil:
         return []
 
     case .programStatusChanged(let status):
@@ -571,6 +580,13 @@ private nonisolated func apply(
 
         case .rejoining, .unattached:
             workspace.tabs[index].relay?.phase = .attached
+
+            // A catalog's tab has its status from its agent already.
+            guard workspace.catalog == nil else {
+                setTitle(title ?? "", ofTabAt: index, in: &workspace)
+
+                return effects
+            }
 
             return effects
                 + takeWhatTheSessionKept(title: title, status: status, forTabAt: index, in: &workspace, config: config, host: host)
@@ -884,7 +900,7 @@ private nonisolated func followClaudeSession(
 
     // On another machine nothing is asked: Claude Code is listed on this Mac, and
     // what runs there is not on its list (#20).
-    guard host.tracksClaudeSessions, config.restoresClaudeSessions, tab.isRunningClaudeCode else {
+    guard tracksClaude(in: workspace, host), config.restoresClaudeSessions, tab.isRunningClaudeCode else {
         workspace.tabs[index].claudeSession = nil
 
         return []
@@ -893,4 +909,16 @@ private nonisolated func followClaudeSession(
     let mayBeNew = tab.claudeSession == nil || isNewActivity || tab.status?.activity == .idle
 
     return mayBeNew ? [.findClaudeSession(tab.id, known: tab.claudeSession)] : []
+}
+
+/// Whether the directory a tab's shell is in is known: a catalog's agent tells it of
+/// each of its sessions, wherever its Mac is, and this Mac knows its own shells'.
+private nonisolated func knowsDirectories(of workspace: Workspace, _ host: WorkspaceHost) -> Bool {
+    workspace.catalog != nil || host.knowsTabDirectories
+}
+
+/// Whether the window looks up, keeps and brings back the Claude Code session of a
+/// tab: not a catalog's, whose agent does (`CatalogSession.claude`).
+private nonisolated func tracksClaude(in workspace: Workspace, _ host: WorkspaceHost) -> Bool {
+    workspace.catalog == nil && host.tracksClaudeSessions
 }

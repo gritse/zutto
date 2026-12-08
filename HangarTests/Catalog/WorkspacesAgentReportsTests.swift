@@ -1,0 +1,173 @@
+//
+//  WorkspacesAgentReportsTests.swift
+//  HangarTests
+//
+
+import Foundation
+import Testing
+@testable import Hangar
+@testable import HangarRelay
+@testable import HangarRelayTestSupport
+
+/// What a catalog's tabs take from what its agent tells beside the catalog: the dot
+/// and the sound from `status` events alone, one sound for each change and none for
+/// a snapshot, the stream's own report not taken; the title of a tab that is not
+/// attached; the directory a new tab starts in and the program the question before
+/// closing names, from `facts`.
+struct WorkspacesAgentReportsTests {
+    private static let session = CatalogSamples.sessionID
+
+    private static func status(_ state: String, app: String = "pi") -> CatalogEvent {
+        .status([session: [CatalogProgramStatus(id: "", state: state, app: app)]])
+    }
+
+    private static func sounds(_ effects: [WorkspacesEffect]) -> Int {
+        effects.count { if case .playSound = $0 { true } else { false } }
+    }
+
+    /// A program that gets blocked is heard once; the same report again is no news,
+    /// nor is going on with the work; finishing is heard again.
+    @Test func eachChangeOfTheAgentsStatusIsHeardOnce() {
+        var state = CatalogWindowSamples.mirrored()
+
+        // Nobody looks at the tab: what it asks for stays.
+        state.isWindowActive = false
+
+        let blocked = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, Self.status("blocked"))))
+
+        #expect(Self.sounds(blocked) == 1)
+        #expect(state.workspaces[0].tabs[0].status == ProgramStatus(program: "pi", activity: .blocked))
+
+        let again = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, Self.status("blocked"))))
+        let working = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, Self.status("working"))))
+        let done = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, Self.status("done"))))
+
+        #expect(Self.sounds(again) == 0)
+        #expect(Self.sounds(working) == 0)
+        #expect(Self.sounds(done) == 1)
+        #expect(state.workspaces[0].tabs[0].attention == .finished)
+
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .status([Self.session: []]))))
+
+        #expect(state.workspaces[0].tabs[0].status == nil)
+    }
+
+    /// What a snapshot tells happened while the window did not hear: the tab is
+    /// marked, without a sound.
+    @Test func snapshotMarksTheTabWithoutASound() {
+        var state = CatalogWindowSamples.connected()
+
+        state.isWindowActive = false
+        let snapshot = CatalogEvent.snapshot(
+            CatalogSamples.catalog(revision: 3),
+            statuses: [Self.session: [CatalogProgramStatus(id: "", state: "blocked", app: "claude-code")]],
+            titles: [Self.session: "claude at work"]
+        )
+
+        let effects = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, snapshot)))
+
+        #expect(Self.sounds(effects) == 0)
+        #expect(state.workspaces[0].tabs[0].attention == .needsInput)
+        #expect(state.workspaces[0].tabs[0].title == "claude at work")
+    }
+
+    /// The status a catalog's tab's own stream reports is not taken: the agent's is.
+    @Test func theStreamsStatusIsNotTakenForACatalogsTab() {
+        var state = CatalogWindowSamples.mirrored()
+
+        let effects = workspacesReduce(
+            state: &state,
+            action: .tabs(.terminal(tabID(1, 1), .programStatusChanged(.claudeCode(.blocked))), in: 1)
+        )
+
+        #expect(Self.sounds(effects) == 0)
+        #expect(state.workspaces[0].tabs[0].status == nil)
+        #expect(!effects.contains { if case .tabs(.findClaudeSession) = $0 { true } else { false } })
+    }
+
+    /// A tab that is not attached has the agent's title; a session that closed is
+    /// forgotten with its reports.
+    @Test func tabThatIsNotAttachedHasTheAgentsTitle() {
+        var state = CatalogWindowSamples.mirrored()
+
+        state.workspaces[0].tabs[0].relay?.phase = .unattached
+
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .status([:], titles: [Self.session: "vim"]))))
+
+        #expect(state.workspaces[0].tabs[0].title == "vim")
+
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .status([:], titles: [Self.session: ""]))))
+
+        #expect(state.workspaces[0].tabs[0].title == nil)
+    }
+
+    /// A new tab starts where the agent says the selected tab's shell is, whatever
+    /// the window's own session says.
+    @Test func newTabStartsWhereTheAgentSaysTheShellIs() throws {
+        var state = CatalogWindowSamples.mirrored()
+        let facts = CatalogEvent.facts([Self.session: CatalogFacts(directory: "/private/tmp", executable: "/bin/zsh", pid: 7, atPrompt: true)])
+
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, facts)))
+
+        #expect(state.workspaces[0].tabs[0].directory == "/private/tmp")
+
+        let effects = workspacesReduce(state: &state, action: .tabs(.newTab, in: 1))
+        let create = try #require(CatalogWindowSamples.sent(effects).first)
+
+        #expect(create.ask == CatalogRequest.createWord)
+        #expect(create.directory == "/private/tmp")
+    }
+
+    /// The question before closing names the program the agent says runs in front,
+    /// for a tab attached or not; a shell at its prompt runs nothing.
+    @Test func closingNamesWhatTheAgentSaysRuns() {
+        var state = CatalogWindowSamples.mirrored()
+        let sleeping = CatalogEvent.facts([Self.session: CatalogFacts(directory: "/tmp", executable: "/bin/sleep", pid: 7, atPrompt: false)])
+
+        state.workspaces[0].tabs[0].relay?.phase = .unattached
+
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, sleeping)))
+
+        let effects = workspacesReduce(state: &state, action: .workspace(1, .closeRequested))
+
+        #expect(
+            effects.contains(
+                .closing(.checkRunningProcesses(.workspace(1), tabs: [tabID(1, 1)], unseen: [tabID(1, 1)], known: [tabID(1, 1): "sleep"]))
+            )
+        )
+
+        #expect(state.programsInFront(of: [tabID(1, 1)]) == [tabID(1, 1): "sleep"])
+
+        let prompt = CatalogEvent.facts([Self.session: CatalogFacts(directory: "/tmp", executable: "/bin/zsh", pid: 6, atPrompt: true)])
+
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, prompt)))
+
+        let atPrompt: [WorkspaceTab.ID: String?] = [tabID(1, 1): String?.none]
+
+        #expect(state.programsInFront(of: [tabID(1, 1)]) == atPrompt)
+    }
+
+    /// What the agent says runs comes before the tab's own session, and a tab it says
+    /// nothing of, not shown yet, is taken to run a program.
+    @Test func closingQuestionTakesWhatTheAgentSaysFirst() {
+        let handler = ClosingHandler(questions: FakeCloseQuestions(), app: FakeAppTermination()) { _ in "zsh" }
+        var told: [ClosingAction] = []
+
+        handler.onAction = { told.append($0) }
+
+        handler.execute(
+            .checkRunningProcesses(
+                .workspace(1),
+                tabs: [tabID(1, 1), tabID(1, 2), tabID(1, 3), tabID(1, 4)],
+                unseen: [tabID(1, 2), tabID(1, 3)],
+                known: [tabID(1, 1): "sleep", tabID(1, 2): String?.none]
+            )
+        )
+
+        #expect(
+            told == [
+                .runningProcessesChecked(target: .workspace(1), processNames: ["sleep", "zsh", "a program in a tab that was not shown yet"]),
+            ]
+        )
+    }
+}

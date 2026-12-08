@@ -22,6 +22,15 @@ nonisolated struct MachineCatalog: Equatable, Sendable {
     /// with its id and revision. `nil` until the first snapshot.
     var mirror: Catalog?
 
+    /// What the agent tells beside the catalog, kept beside the mirror and outside
+    /// what the window asked for: what the programs in its sessions reported, the
+    /// titles of their terminals, and what runs in them, by the session's id. A
+    /// session that reported nothing, has no title, or was not looked at is not in
+    /// them.
+    var statuses: [String: [CatalogProgramStatus]] = [:]
+    var titles: [String: String] = [:]
+    var facts: [String: CatalogFacts] = [:]
+
     /// The changes asked for and not answered yet, by the request's id.
     var pending: [Int: CatalogRequest] = [:]
 
