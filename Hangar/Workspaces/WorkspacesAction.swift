@@ -115,6 +115,10 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// The sidebar was hidden or shown by the person, with the toolbar button or by dragging.
     case setSidebarHidden(Bool)
 
+    /// The person dismissed the note that this Mac's workspaces of the old view are
+    /// kept aside.
+    case setAsideNoteDismissed
+
     // MARK: Tabs
 
     /// An action on the tabs of one workspace.

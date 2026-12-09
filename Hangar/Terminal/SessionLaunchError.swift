@@ -63,7 +63,7 @@ nonisolated enum SessionLaunchError: Error, Equatable {
     case sessionsRefused
 
     /// The Mac was reached, and has no link to an agent of this build kind: Hangar is
-    /// not installed there, was never opened there, or sessions are not switched on.
+    /// not installed there, was never opened there, or background sessions are switched off.
     case agentMissing
 
     /// The agent's program on the Mac is older than this app needs.

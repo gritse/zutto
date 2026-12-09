@@ -117,6 +117,28 @@ struct WorkspacesCatalogTests {
         #expect(refused.filter { if case .catalog(.send(_, let request)) = $0 { request.ask == CatalogRequest.createWord } else { false } }.isEmpty)
     }
 
+    /// This Mac is never left without a workspace: an empty catalog gets its first one
+    /// also while a workspace of another machine is shown, which stays selected.
+    @Test func anEmptyCatalogGetsAFirstWorkspaceBesideAnotherMachinesWorkspace() {
+        var state = Self.connected()
+        let empty = Catalog(id: CatalogSamples.catalogID, revision: 1)
+
+        state.remotes.machines = [.sample(name: "Playground")]
+        state.workspaces = [.sample(id: 5, tabs: [1], selected: 1, machine: "Playground")]
+        state.selection = 5
+        state.createdCount = 5
+
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .snapshot(empty))))
+
+        let effects = workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .done(id: 1, revision: 1))))
+        let ids = MachineCatalog(mirror: empty).firstIDs
+
+        #expect(effects.contains(.catalog(.send(.thisMac, .create(id: 2, CatalogWorkspace(id: ids?.workspace ?? "", number: 1))))))
+        #expect(state.workspaces.count == 2)
+        #expect(state.workspaces.contains { $0.machine == nil && $0.catalog != nil })
+        #expect(state.selection == 5)
+    }
+
     /// The mirror changes nothing when the window already is what the catalog shows.
     @Test func mirroringAgainChangesNothing() {
         var state = Self.mirrored()

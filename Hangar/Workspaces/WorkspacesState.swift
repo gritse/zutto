@@ -31,6 +31,11 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// are, for a window that uses the old view again.
     var setAside: [SavedWorkspace] = []
 
+    /// Whether the sidebar says that this Mac's workspaces of the old view are kept
+    /// aside while background sessions are on: from the layout that set them aside,
+    /// until the person dismisses it. Once in a run: it is not kept.
+    var showsSetAsideNote = false
+
     /// How the layout said the window showed each machine's catalog, until its
     /// catalog is first shown, which takes it (`WorkspacesState+CatalogView`).
     var savedCatalogViews: [SavedCatalogView] = []

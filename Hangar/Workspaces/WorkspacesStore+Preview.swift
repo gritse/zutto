@@ -34,6 +34,8 @@ extension WorkspacesStore {
             searchDelay: nil
         )
 
+        // The settings first, as the window reads them, so that the old view is used.
+        store.send(.config(.appearanceChanged(isDark: false)))
         store.send(.windowAppeared)
 
         if let machine = machines.first(where: \.isEnabled) {

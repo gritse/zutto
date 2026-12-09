@@ -360,6 +360,11 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         return []
 
+    case .setAsideNoteDismissed:
+        state.showsSetAsideNote = false
+
+        return []
+
     case .moveWorkspaces(let ids, let target, let section):
         return moveWorkspaces(ids, before: target, in: section, state: &state)
 
@@ -822,6 +827,9 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
 
     state.setAside = all.filter(isSetAside)
     state.createdCount = max(state.createdCount, state.setAside.map(\.id).max() ?? 0)
+
+    // Without a word, the person would take them for lost.
+    state.showsSetAsideNote = usesCatalogOnThisMac && state.setAside.contains { $0.machine == nil }
 
     let saved = all.filter { !isSetAside($0) }
 

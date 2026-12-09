@@ -109,7 +109,7 @@ extension SessionLoss {
             String(localized: "The machine's ssh server refused one more session for its tabs (MaxSessions in its sshd_config). Close or switch away from some of the machine's tabs, or raise MaxSessions there.")
 
         case .agentMissing:
-            String(localized: "Hangar was not found on the Mac: it is not installed there, was never opened there, or sessions are not switched on there.")
+            String(localized: "Hangar was not found on the Mac: it is not installed there, was never opened there, or background sessions are switched off there.")
 
         case .agentTooOld:
             String(localized: "Hangar on the Mac is older than this Hangar needs. Update it there.")

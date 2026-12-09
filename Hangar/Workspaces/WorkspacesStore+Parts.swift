@@ -45,6 +45,11 @@ extension WorkspacesStore {
         observed(\.canAddWorkspace, as: \.canAddWorkspace)
     }
 
+    /// Whether the sidebar says that this Mac's workspaces of the old view are kept aside.
+    var showsSetAsideNote: Bool {
+        observed(\.showsSetAsideNote, as: \.showsSetAsideNote)
+    }
+
     /// What is wrong with `remotes.json`, or `nil` when nothing is.
     var remotesNotice: RemotesNotice? {
         observed(\.remotesNotice, as: \.remotesNotice)

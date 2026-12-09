@@ -47,6 +47,14 @@ struct WorkspacesStoreTests {
 
     // MARK: Settings
 
+    /// The previews' store is the old view: one workspace of the window's own.
+    @Test func previewStoreShowsOneWorkspaceOfTheOldView() {
+        let preview = WorkspacesStore.preview()
+
+        #expect(preview.state.workspaces.count == 1)
+        #expect(!preview.state.usesCatalogOnThisMac)
+    }
+
     @Test func settingsCommandOpensTheConfigOnce() async {
         store.appear()
         store.perform(.openConfig)

@@ -257,11 +257,13 @@ struct ConfigTests {
         #expect(Config(values: ["background-sessions": [value]]).usesBackgroundSessions == expected)
     }
 
-    @Test func mistypedBackgroundSessionsStaysOnAndIsReported() {
-        let config = Config(values: ["background-sessions": ["yes"]])
+    /// Only `false` switches them off: a word that reads as no elsewhere keeps them on.
+    @Test(arguments: ["yes", "no", "off", "0", "flase"])
+    func mistypedBackgroundSessionsStaysOnAndIsReported(value: String) {
+        let config = Config(values: ["background-sessions": [value]])
 
         #expect(config.usesBackgroundSessions)
-        #expect(config.unreadableSettings == ["background-sessions = yes"])
+        #expect(config.unreadableSettings == ["background-sessions = \(value)"])
     }
 
     /// The setting's old name is read no more: it is a key like any other Hangar does

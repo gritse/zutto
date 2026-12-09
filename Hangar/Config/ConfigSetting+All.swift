@@ -22,7 +22,7 @@ nonisolated extension ConfigSetting {
 
     static let behaviour: [ConfigSetting] = [
         ConfigSetting(key: "background-sessions", kind: .bool, defaultValue: "true",
-                      meaning: "Whether this Mac's tabs run in sessions that Hangar Agent holds, which keep running when Hangar quits and are there again at the next launch. Hangar installs the agent and adds it as a login item. false keeps the tabs in the app, where they end when it quits. Read when the window first opens."),
+                      meaning: "Whether this Mac's tabs run in sessions that Hangar Agent holds, which keep running when Hangar quits and are there again at the next launch. Hangar installs the agent and adds it as a login item. false keeps the tabs in the app, where they end when it quits. Only true or false: any other value keeps it on. Read when the window first opens."),
         ConfigSetting(key: "window-save-state", kind: .choice(["always", "default", "never"]), defaultValue: "default",
                       meaning: "Whether the layout of workspaces and tabs is kept between launches. never forgets it."),
         ConfigSetting(key: "tab-restore-working-directory", kind: .bool, defaultValue: "true",

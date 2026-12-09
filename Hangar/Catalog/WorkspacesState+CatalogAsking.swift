@@ -43,8 +43,10 @@ nonisolated extension WorkspacesState {
     }
 
     /// Asks for a first workspace, once each time the agent turned `ready`, when the
-    /// catalog has none and the window shows none, under ids made from the catalog's,
-    /// so that two windows on one empty catalog ask for the same one.
+    /// catalog has none, whatever the window shows of other machines, so that this
+    /// Mac is never left without one, under ids made from the catalog's, so that two
+    /// windows on one empty catalog ask for the same one. It is selected only when
+    /// nothing is.
     mutating func askForFirstCatalogWorkspace(on machine: CatalogMachine) -> [WorkspacesEffect] {
         guard layoutPhase != .idle, let known = catalog.machines[machine], known.firstWorkspaceDue, mayAskForSessions(on: machine) else {
             return []
@@ -52,11 +54,11 @@ nonisolated extension WorkspacesState {
 
         catalog.machines[machine]?.firstWorkspaceDue = false
 
-        guard known.view?.workspaces.isEmpty == true, shownWorkspaces.isEmpty, let ids = known.firstIDs else {
+        guard known.view?.workspaces.isEmpty == true, let ids = known.firstIDs else {
             return []
         }
 
-        return ask(ids.workspace, with: ids.session, on: machine)
+        return ask(ids.workspace, with: ids.session, on: machine, selecting: selection == nil)
     }
 
     /// Asks for a tab at the end of a catalog's workspace, its shell in a directory, or
@@ -130,13 +132,14 @@ nonisolated extension WorkspacesState {
     }
 
     /// Asks for a workspace with a tab, its shell in a directory or at home, shows it
-    /// and selects it.
+    /// and, unless told not to, selects it.
     private mutating func ask(
         _ workspace: String,
         with session: String,
         in directory: String? = nil,
         resuming claude: CatalogClaude? = nil,
-        on machine: CatalogMachine
+        on machine: CatalogMachine,
+        selecting: Bool = true
     ) -> [WorkspacesEffect] {
         guard var known = catalog.machines[machine] else {
             return []
@@ -150,7 +153,7 @@ nonisolated extension WorkspacesState {
 
         let effects = mirrorCatalog(of: machine)
 
-        if let added = workspaces.first(where: { $0.catalog?.workspace == workspace && catalogMachine(of: $0) == machine }) {
+        if selecting, let added = workspaces.first(where: { $0.catalog?.workspace == workspace && catalogMachine(of: $0) == machine }) {
             selection = added.id
         }
 

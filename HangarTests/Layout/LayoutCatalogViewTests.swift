@@ -233,6 +233,13 @@ final class LayoutCatalogViewTests {
         #expect(Array(state.layout.workspaces.prefix(2)) == state.setAside)
         #expect(state.layout.workspaces.map(\.id) == [1, 3, 4])
         #expect(state.createdCount == 4)
+
+        // The sidebar says where they went, until the person dismisses it.
+        #expect(state.showsSetAsideNote)
+
+        expect(.setAsideNoteDismissed, on: &state) {
+            $0.showsSetAsideNote = false
+        }
     }
 
     /// With the setting off, the old view is as before: this Mac's workspaces come
@@ -255,6 +262,7 @@ final class LayoutCatalogViewTests {
         #expect(state.workspaces.map(\.id) == [1, 2])
         #expect(state.workspaces.allSatisfy { $0.tabs.allSatisfy { $0.relay == nil } })
         #expect(state.setAside.isEmpty)
+        #expect(!state.showsSetAsideNote)
         #expect(state.catalog.machines.isEmpty)
         #expect(state.layout == layout)
     }

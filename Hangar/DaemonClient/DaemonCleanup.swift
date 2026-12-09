@@ -86,8 +86,9 @@ final class DaemonCleanup: DaemonCleaning {
     }
 
     /// Looks at every old copy, and takes away what is no longer of use; with
-    /// sessions switched off, the login jobs too, so that nothing outlives the
-    /// opt-in (their agents run on until they end).
+    /// background sessions switched off (`background-sessions = false`), the login
+    /// jobs too, so that nothing starts at login any more (their agents run on until
+    /// they end).
     func run(keepsLoginJob: Bool = true) async {
         await jobs.bootOutRetiredDaemon()
         jobs.removeUnfinishedCopies()

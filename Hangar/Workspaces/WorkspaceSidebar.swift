@@ -109,12 +109,18 @@ struct WorkspaceSidebar: View {
             }
         }
         .safeAreaBar(edge: .bottom, alignment: .leading) {
-            SidebarBottomBar(
-                showsNewWorkspaceButton: !store.config.showsToolbar,
-                notice: store.remotesNotice,
-                canAdd: store.canAddWorkspace,
-                add: { store.send(.addWorkspace) }
-            )
+            VStack(alignment: .leading, spacing: 0) {
+                if store.showsSetAsideNote {
+                    SetAsideNote { store.send(.setAsideNoteDismissed) }
+                }
+
+                SidebarBottomBar(
+                    showsNewWorkspaceButton: !store.config.showsToolbar,
+                    notice: store.remotesNotice,
+                    canAdd: store.canAddWorkspace,
+                    add: { store.send(.addWorkspace) }
+                )
+            }
         }
     }
 

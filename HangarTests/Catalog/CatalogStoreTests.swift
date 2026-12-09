@@ -292,4 +292,38 @@ struct CatalogStoreTests {
         #expect(store.state.workspaces[0].catalog == nil)
         #expect(store.catalogNote == nil)
     }
+
+    /// Without a config, background sessions are on: this Mac's workspaces are its
+    /// agent's, and the launch's clean-up keeps the login job.
+    @Test func withoutAConfigThisMacsWorkspacesAreTheAgents() async {
+        let agent = FakeAgentChannel(catalog: CatalogSamples.catalog(revision: 3))
+        let cleanup = FakeDaemonCleanup()
+        let store = WorkspacesStore(
+            sessions: FakeTerminalSessions(),
+            configLoader: FixedConfigLoader(),
+            layoutStore: InMemoryLayoutStore(),
+            layoutSaves: FakeLayoutSaveSchedule(),
+            sounds: FakeSoundPlayer(),
+            closeQuestions: FakeCloseQuestions(),
+            app: FakeAppTermination(),
+            ghosttyImporter: FakeGhosttyConfigImporter(),
+            claudeSessions: FakeClaudeSessionListing(),
+            remoteMachinesLoader: FakeRemoteMachinesLoader(),
+            remoteConnections: FakeRemoteConnections(),
+            daemon: FakeDaemonWatcher(),
+            daemonCleanup: cleanup,
+            agent: agent,
+            remoteAgents: { _ in FakeAgentChannel() },
+            searchDelay: nil
+        )
+
+        store.appear()
+
+        await waitUntil(timeout: .seconds(30)) { store.state.catalog.machines[.thisMac]?.phase == .ready && !store.state.workspaces.isEmpty }
+
+        #expect(agent.connects == 1)
+        #expect(store.state.usesCatalogOnThisMac)
+        #expect(store.state.workspaces.allSatisfy { $0.catalog != nil })
+        #expect(cleanup.calls == [.start(keepsLoginJob: true)])
+    }
 }

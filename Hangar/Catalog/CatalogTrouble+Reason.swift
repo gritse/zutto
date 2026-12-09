@@ -38,10 +38,10 @@ nonisolated extension CatalogTrouble {
             String(localized: "the Mac was not reached (\(said))")
 
         case .notInstalled:
-            String(localized: "Hangar is not installed there, was never opened there, or sessions are not switched on there")
+            String(localized: "Hangar is not installed there, was never opened there, or background sessions are switched off there")
 
         case .agentNotRunning:
-            String(localized: "Hangar Agent is not running there, or sessions are not switched on there")
+            String(localized: "Hangar Agent is not running there, or background sessions are switched off there")
 
         case .otherVersion:
             String(localized: "it speaks another version of Hangar's protocol")
