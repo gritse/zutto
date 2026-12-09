@@ -195,6 +195,24 @@ struct WorkspacesAgentReportsTests {
         #expect(state.workspaces[0].tabs[0].attention == .needsInput)
     }
 
+    /// A tab taken back from another Hangar keeps what its agent reported, and what
+    /// the person had seen of it: the agent tells a status again only when it changes.
+    @Test func tabTakenBackKeepsWhatItsAgentReported() {
+        var state = CatalogWindowSamples.mirrored()
+
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, Self.status("done", app: "claude-code"))))
+        state.workspaces[0].tabs[0].outcomeWasSeen = true
+        state.workspaces[0].tabs[0].relay?.phase = .lost(.replaced)
+
+        let effects = workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 1), .reconnect), in: 1))
+
+        #expect(Self.sounds(effects) == 0)
+        #expect(state.workspaces[0].tabs[0].relay?.phase == .rejoining)
+        #expect(state.workspaces[0].tabs[0].status == ProgramStatus(program: "claude-code", activity: .done))
+        #expect(state.workspaces[0].tabs[0].isRunningClaudeCode)
+        #expect(state.workspaces[0].tabs[0].attention == nil)
+    }
+
     /// With the setting that brings Claude Code sessions back turned off, this Mac's
     /// agent is told so, and a restart carries no `resume` of its own.
     @Test func theSettingOffIsToldToTheAgentAndNotOnRestarts() {

@@ -80,6 +80,25 @@ struct RemoteMacEditingTests {
         #expect(state.selectedWorkspace?.selectedTabTakenByAnotherHangar == nil)
     }
 
+    /// The Mac's agent tells a status again only when it changes: Take Back keeps the
+    /// one it told, so Claude Code's tab keeps its icon.
+    @Test func aTabTakenBackKeepsWhatTheMacsAgentReported() throws {
+        var state = M.both()
+        let workspace = try #require(M.macWorkspace(state))
+        let tab = try #require(workspace.selectedTab)
+        let session = try #require(workspace.tabs[id: tab]?.relay?.session?.name)
+        let working = CatalogEvent.status([session: [CatalogProgramStatus(id: "", state: "working", app: "claude-code")]])
+
+        state.selection = workspace.id
+        workspacesReduce(state: &state, action: .catalog(.told(M.mac, working)))
+        state.workspaces[id: workspace.id]?.tabs[id: tab]?.relay?.phase = .lost(.replaced)
+
+        workspacesReduce(state: &state, action: .tabs(.tab(tab, .reconnect), in: workspace.id))
+
+        #expect(state.selectedWorkspace?.tabs[id: tab]?.relay?.phase == .rejoining)
+        #expect(state.selectedWorkspace?.tabs[id: tab]?.status == ProgramStatus(program: "claude-code", activity: .working))
+    }
+
     /// Decision 4: a taken tab is not taken back by being shown again.
     @Test func aTabAnotherHangarTookIsNotTakenBackByItself() throws {
         var state = M.both()

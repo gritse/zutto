@@ -842,8 +842,10 @@ private nonisolated func startAnew(tabAt index: Int, in workspace: inout Workspa
 ///
 /// What its program had come to, when the person had seen it, is kept, so that
 /// finding the session again does not mark the tab for what is no news. What the
-/// program reported is dropped: the session says it again when it is found. A tab
-/// that is not on the relay is left alone.
+/// program reported is dropped: the session says it again when it is found. A
+/// catalog's tab keeps both: they are its agent's reports, which nothing tells again
+/// until they change (`takeAgentReports`). A tab that is not on the relay is left
+/// alone.
 ///
 /// No action does only this, so it is not private: the workspaces reducer parks the
 /// tabs of a machine that cannot be worked on any more.
@@ -859,6 +861,11 @@ nonisolated func park(tabAt index: Int, in workspace: inout Workspace) -> [TabsE
     let effects = endSearch(ofTabAt: index, in: &workspace)
 
     workspace.tabs[index].relay?.phase = .rejoining
+
+    guard workspace.catalog == nil else {
+        return effects + [.letGoOfSession(id)]
+    }
+
     workspace.tabs[index].relay?.outcomeSeenBefore = seen
     workspace.tabs[index].status = nil
     workspace.tabs[index].outcomeWasSeen = false
