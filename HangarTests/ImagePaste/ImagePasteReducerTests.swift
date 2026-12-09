@@ -7,95 +7,169 @@ import Foundation
 import Testing
 @testable import Hangar
 
-/// Images pasted into a tab on another machine: where they go, what is pasted once
-/// they are kept, and what the window says about them.
+/// Images pasted into a tab on another machine: where they go, when ⌃V is taken, what
+/// is pasted once they are kept, and what the window says about them.
 struct ImagePasteReducerTests {
     private static let playground = RemoteMachine.sample(name: "Playground")
     private static let work = RemoteMachine.sampleMac(name: "Work")
     private static let tab = tabID(2, 1)
-    private static let image = PastedImage.data(Data([1, 2, 3]))
+    private static let shot = ImagePasteTrigger.files(["/Users/me/shot.png"])
 
-    // The part's own reducer, with the target as given.
+    private static func context(_ target: ImagePasteTarget, claude: Bool = true, shown: Bool = true) -> ImagePasteContext {
+        ImagePasteContext(target: target, runsClaudeCode: claude, isShown: shown)
+    }
+
+    private static let onPlayground = context(.machine(playground))
+
+    // The part's own reducer, with the context as given.
 
     @Test func aPasteIntoATabOnAReachedMachineSendsTheImagesThereAndSaysSo() {
         var state = ImagePasteState()
 
-        let effects = imagePasteReduce(state: &state, action: .pasted(Self.tab, [Self.image]), target: .machine(Self.playground))
+        let effects = imagePasteReduce(state: &state, action: .pasted(Self.tab, .picture, key: .commandV), context: Self.onPlayground)
 
-        #expect(effects == [.stage(Self.tab, [Self.image], on: Self.playground)])
-        #expect(state.notes == [Self.tab: .sending(machine: "Playground")])
+        #expect(effects == [.stage(Self.tab, .picture, on: Self.playground)])
+        #expect(state.notes == [Self.tab: .sending(machine: "Playground", count: 1)])
     }
 
-    @Test func aSecondPasteWhileTheFirstIsOnItsWayIsNotTaken() {
-        var state = ImagePasteState(notes: [Self.tab: .sending(machine: "Playground")])
+    @Test func commandVSendsAlsoWhereClaudeCodeDoesNotRun() {
+        var state = ImagePasteState()
+
+        let effects = imagePasteReduce(state: &state, action: .pasted(Self.tab, Self.shot, key: .commandV), context: Self.context(.machine(Self.playground), claude: false))
+
+        #expect(effects == [.stage(Self.tab, Self.shot, on: Self.playground)])
+    }
+
+    @Test func controlVIsTakenOnlyWhereClaudeCodeRuns() {
+        var state = ImagePasteState()
+
+        #expect(imagePasteReduce(state: &state, action: .pasted(Self.tab, .picture, key: .controlV), context: Self.context(.machine(Self.playground), claude: false)) == [.passControlV(Self.tab)])
+        #expect(state == ImagePasteState())
+
+        #expect(imagePasteReduce(state: &state, action: .pasted(Self.tab, .picture, key: .controlV), context: Self.onPlayground) == [.stage(Self.tab, .picture, on: Self.playground)])
+    }
+
+    @Test func controlVWhereClaudeCodeDoesNotRunGoesOnEvenWhileSending() {
+        var state = ImagePasteState(notes: [Self.tab: .sending(machine: "Playground", count: 1)])
         let before = state
 
-        #expect(imagePasteReduce(state: &state, action: .pasted(Self.tab, [Self.image]), target: .machine(Self.playground)).isEmpty)
+        #expect(imagePasteReduce(state: &state, action: .pasted(Self.tab, .picture, key: .controlV), context: Self.context(.machine(Self.playground), claude: false)) == [.passControlV(Self.tab)])
         #expect(state == before)
+    }
+
+    @Test func aSecondPasteWhileTheFirstIsOnItsWayBeeps() {
+        var state = ImagePasteState(notes: [Self.tab: .sending(machine: "Playground", count: 1)])
+        let before = state
+
+        #expect(imagePasteReduce(state: &state, action: .pasted(Self.tab, Self.shot, key: .commandV), context: Self.onPlayground) == [.beep])
+        #expect(state == before)
+    }
+
+    @Test func moreImagesThanAPasteTakesSendNothingAndSaySo() {
+        var state = ImagePasteState()
+        let many = ImagePasteTrigger.files((1 ... 11).map { "/Users/me/\($0).png" })
+
+        let effects = imagePasteReduce(state: &state, action: .pasted(Self.tab, many, key: .commandV), context: Self.onPlayground)
+
+        #expect(effects == [.endNote(Self.tab, number: 1)])
+        #expect(state.notes[Self.tab] == .failed(.tooMany, machine: "Playground", count: 11))
     }
 
     @Test func aPasteIntoATabWhoseMachineIsNotReachedSendsNothingAndSaysSoForAWhile() {
         var state = ImagePasteState(shown: 4)
 
-        let effects = imagePasteReduce(state: &state, action: .pasted(Self.tab, [Self.image]), target: .notReached("Work"))
+        let effects = imagePasteReduce(state: &state, action: .pasted(Self.tab, .picture, key: .commandV), context: Self.context(.notReached("Work")))
 
         #expect(effects == [.endNote(Self.tab, number: 5)])
         #expect(state == ImagePasteState(notes: [Self.tab: .notReached(machine: "Work")], numbers: [Self.tab: 5], shown: 5))
     }
 
-    @Test func aPasteIntoATabOnThisMacDoesNothing() {
+    @Test func aPasteIntoATabOnThisMacDoesNothingAndControlVGoesOn() {
         var state = ImagePasteState()
 
-        #expect(imagePasteReduce(state: &state, action: .pasted(Self.tab, [Self.image]), target: .none).isEmpty)
+        #expect(imagePasteReduce(state: &state, action: .pasted(Self.tab, .picture, key: .commandV), context: Self.context(.none)).isEmpty)
+        #expect(imagePasteReduce(state: &state, action: .pasted(Self.tab, .picture, key: .controlV), context: Self.context(.none)) == [.passControlV(Self.tab)])
         #expect(state == ImagePasteState())
     }
 
     @Test func keptImagesArePastedAsTheirPathsThereSeparatedBySpaces() {
-        var state = ImagePasteState(notes: [Self.tab: .sending(machine: "Playground")])
-        let paths = ["/tmp/hangar-images-1000/image-20261209-101500-4242.png", "/tmp/my images/image-2.jpg"]
+        var state = ImagePasteState(notes: [Self.tab: .sending(machine: "Playground", count: 2)])
+        let paths = ["/run/user/1000/hangar-images/image-20261209-101500-0a1b2c3d.png", "/home/me/my cache/image-2.jpg"]
 
-        let effects = imagePasteReduce(state: &state, action: .staged(Self.tab, paths: paths), target: .machine(Self.playground))
+        let effects = imagePasteReduce(state: &state, action: .staged(Self.tab, paths: paths), context: Self.onPlayground)
 
-        // The machine's own names are bare; a temporary folder with a space is escaped.
-        #expect(effects == [.paste(Self.tab, #"/tmp/hangar-images-1000/image-20261209-101500-4242.png /tmp/my\ images/image-2.jpg"#)])
+        // The machine's own names are bare; a folder with a space is escaped.
+        #expect(effects == [.paste(Self.tab, #"/run/user/1000/hangar-images/image-20261209-101500-0a1b2c3d.png /home/me/my\ cache/image-2.jpg"#, machine: "Playground")])
         #expect(state == ImagePasteState())
     }
 
-    @Test func anImageThatWasNotKeptPastesNothingAndSaysWhy() {
-        var state = ImagePasteState(notes: [Self.tab: .sending(machine: "Work")])
+    @Test func imagesThatWereNotKeptPasteNothingAndSayWhy() {
+        var state = ImagePasteState(notes: [Self.tab: .sending(machine: "Work", count: 1)])
 
-        let effects = imagePasteReduce(state: &state, action: .failed(Self.tab, .tooLarge), target: .machine(Self.work))
+        let effects = imagePasteReduce(state: &state, action: .failed(Self.tab, .tooLarge), context: Self.context(.machine(Self.work)))
 
         #expect(effects == [.endNote(Self.tab, number: 1)])
-        #expect(state == ImagePasteState(notes: [Self.tab: .failed(.tooLarge, machine: "Work")], numbers: [Self.tab: 1], shown: 1))
-        #expect(state.notes[Self.tab]?.text == "The image was not sent: it is larger than 16 MB.")
+        #expect(state == ImagePasteState(notes: [Self.tab: .failed(.tooLarge, machine: "Work", count: 1)], numbers: [Self.tab: 1], shown: 1))
+        #expect(state.notes[Self.tab]?.text == "Nothing was sent: an image is larger than 16 MiB.")
+    }
+
+    @Test func aNoteOfATabThatIsNotShownWaitsForIt() {
+        var state = ImagePasteState(notes: [Self.tab: .sending(machine: "Work", count: 2)])
+
+        #expect(imagePasteReduce(state: &state, action: .failed(Self.tab, .failed(reason: "disk full")), context: Self.context(.machine(Self.work), shown: false)).isEmpty)
+        #expect(state.numbers[Self.tab] == nil)
+        #expect(state.notes[Self.tab]?.text == "Work did not keep the images: disk full")
+
+        #expect(state.noteShown(in: tabID(9, 9)).isEmpty)
+        #expect(state.noteShown(in: Self.tab) == [.endNote(Self.tab, number: 1)])
+        #expect(state.noteShown(in: Self.tab).isEmpty)
+    }
+
+    @Test func pathsTheTabCouldNotTakeAreSaid() {
+        var state = ImagePasteState()
+
+        #expect(imagePasteReduce(state: &state, action: .notPasted(Self.tab, machine: "Work"), context: Self.context(.machine(Self.work))) == [.endNote(Self.tab, number: 1)])
+        #expect(state.notes[Self.tab] == .notPasted(machine: "Work"))
     }
 
     @Test func aNoteEndsWithItsNumberAndNotWithAnOlderOnes() {
         var state = ImagePasteState(notes: [Self.tab: .notReached(machine: "Work")], numbers: [Self.tab: 2], shown: 2)
         let before = state
 
-        #expect(imagePasteReduce(state: &state, action: .noteEnded(Self.tab, number: 1), target: .none).isEmpty)
+        #expect(imagePasteReduce(state: &state, action: .noteEnded(Self.tab, number: 1), context: Self.context(.none)).isEmpty)
         #expect(state == before)
 
-        #expect(imagePasteReduce(state: &state, action: .noteEnded(Self.tab, number: 2), target: .none).isEmpty)
+        #expect(imagePasteReduce(state: &state, action: .noteEnded(Self.tab, number: 2), context: Self.context(.none)).isEmpty)
         #expect(state == ImagePasteState(shown: 2))
     }
 
     @Test func aNoteThatGoesAwayByItselfDoesNotEndTheSendingAfterIt() {
         var state = ImagePasteState(notes: [Self.tab: .notReached(machine: "Playground")], numbers: [Self.tab: 1], shown: 1)
 
-        _ = imagePasteReduce(state: &state, action: .pasted(Self.tab, [Self.image]), target: .machine(Self.playground))
-        _ = imagePasteReduce(state: &state, action: .noteEnded(Self.tab, number: 1), target: .none)
+        _ = imagePasteReduce(state: &state, action: .pasted(Self.tab, .picture, key: .commandV), context: Self.onPlayground)
+        _ = imagePasteReduce(state: &state, action: .noteEnded(Self.tab, number: 1), context: Self.context(.none))
 
-        #expect(state.notes[Self.tab] == .sending(machine: "Playground"))
+        #expect(state.notes[Self.tab] == .sending(machine: "Playground", count: 1))
     }
 
-    // Where the window sends them.
+    @Test func notesOfTabsThatAreGoneAreForgotten() {
+        var state = ImagePasteState(notes: [Self.tab: .sending(machine: "Work", count: 1), tabID(3, 1): .notReached(machine: "Work")], numbers: [tabID(3, 1): 1], shown: 1)
 
-    private static func state(machine: RemoteMachine, phase: TabRelayPhase = .attached) -> WorkspacesState {
+        state.forgetTabs(notIn: [Self.tab])
+
+        #expect(state == ImagePasteState(notes: [Self.tab: .sending(machine: "Work", count: 1)], shown: 1))
+    }
+
+    @Test func severalImagesAreSaidAsSeveral() {
+        #expect(ImagePasteNote.sending(machine: "Work", count: 3).text == "Sending 3 images to Work…")
+        #expect(ImagePasteNote.sending(machine: "Work", count: 1).text == "Sending the image to Work…")
+    }
+
+    // What the window knows of the tab.
+
+    private static func state(machine: RemoteMachine, phase: TabRelayPhase = .attached, claude: Bool = false) -> WorkspacesState {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
-        var workspace = Workspace.sample(id: 2, tabs: [1], selected: 1, machine: machine.name)
+        var workspace = Workspace.sample(id: 2, tabs: [1], selected: 1, claudeCode: claude ? [1] : [], machine: machine.name)
 
         workspace.tabs[0].relay = TabRelay(phase: phase)
         state.workspaces.append(workspace)
@@ -141,15 +215,38 @@ struct ImagePasteReducerTests {
         #expect(state.imagePasteTarget(of: tabID(9, 9)) == .none)
     }
 
+    @Test func theContextSaysWhetherClaudeCodeRunsAndTheTabIsShown() {
+        var state = Self.state(machine: Self.playground, claude: true)
+
+        #expect(state.imagePasteContext(of: Self.tab) == ImagePasteContext(target: .machine(Self.playground), runsClaudeCode: true, isShown: false))
+
+        state.selection = 2
+
+        #expect(state.imagePasteContext(of: Self.tab).isShown)
+        #expect(!Self.state(machine: Self.playground).imagePasteContext(of: Self.tab).runsClaudeCode)
+    }
+
     @Test func theWindowSendsAPasteWhereTheTabIsAndShowsTheNoteOfTheSelectedTab() {
         var state = Self.state(machine: Self.playground)
 
         state.selection = 2
 
-        expect(.imagePaste(.pasted(Self.tab, [Self.image])), on: &state, effects: [.imagePaste(.stage(Self.tab, [Self.image], on: Self.playground))]) {
-            $0.imagePaste.notes[Self.tab] = .sending(machine: "Playground")
+        expect(.imagePaste(.pasted(Self.tab, .picture, key: .commandV)), on: &state, effects: [.imagePaste(.stage(Self.tab, .picture, on: Self.playground))]) {
+            $0.imagePaste.notes[Self.tab] = .sending(machine: "Playground", count: 1)
         }
 
-        #expect(state.selectedImagePasteNote == .sending(machine: "Playground"))
+        #expect(state.selectedImagePasteNote == .sending(machine: "Playground", count: 1))
+    }
+
+    @Test func aNoteThatWaitedStartsGoingAwayWhenItsTabIsSelected() {
+        var state = Self.state(machine: Self.playground)
+
+        state.imagePaste.notes[Self.tab] = .notReached(machine: "Playground")
+
+        expect(.selectWorkspace(2), on: &state, effects: [.imagePaste(.endNote(Self.tab, number: 1))]) {
+            $0.selection = 2
+            $0.imagePaste.numbers[Self.tab] = 1
+            $0.imagePaste.shown = 1
+        }
     }
 }

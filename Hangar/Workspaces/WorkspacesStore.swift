@@ -121,7 +121,12 @@ final class WorkspacesStore {
         ghosttyImport = GhosttyImportHandler(importer: ghosttyImporter)
         remotes = RemotesHandler(loader: remoteMachinesLoader, connections: remoteConnections, enter: sessions.enter(_:in:))
         self.daemon = DaemonHandler(watcher: daemon, cleanup: daemonCleanup)
-        imagePaste = ImagePasteHandler(connections: remoteConnections, paste: sessions.paste(_:in:), noteDuration: imagePasteNoteDuration)
+        imagePaste = ImagePasteHandler(
+            connections: remoteConnections,
+            paste: sessions.paste(_:in:),
+            type: sessions.type(_:in:),
+            noteDuration: imagePasteNoteDuration
+        )
         catalogs = CatalogHandlers(agent: agent, remoteAgent: remoteAgents, build: .ofThisApp, timing: retryTiming, times: catalogTimes)
 
         self.claudeSessions = ClaudeSessionTracker(
@@ -160,8 +165,8 @@ final class WorkspacesStore {
             self?.send(.catalog(action))
         }
 
-        sessions.onImagesPasted = { [weak self] tab, images in
-            self?.send(.imagePaste(.pasted(tab, images)))
+        sessions.onImagesPasted = { [weak self] tab, trigger, key in
+            self?.send(.imagePaste(.pasted(tab, trigger, key: key)))
         }
 
         imagePaste.onAction = { [weak self] action in
@@ -320,16 +325,19 @@ final class WorkspacesStore {
             sessions.endNow(tab, session: session, on: place)
 
         case .tabs(.letGoOfSession(let tab)):
+            imagePaste.cancel(tab)
             sessions.letGo(tab)
             sounds.forget(tab)
             claudeSessions.forget(tab)
 
         case .tabs(.endSession(let tab)):
+            imagePaste.cancel(tab)
             sessions.end(tab)
             sounds.forget(tab)
             claudeSessions.forget(tab)
 
         case .tabs(.moveSession(let tab, let newTab)):
+            imagePaste.cancel(tab)
             sessions.move(tab, to: newTab)
             sounds.forget(tab)
             claudeSessions.move(tab, to: newTab)

@@ -83,15 +83,15 @@ struct RemoteMacStoreTests {
 
     @Test func anImagePastedIntoATabOfTheMacIsKeptThereAndItsPathPasted() async throws {
         let tab = try await attachedTab()
-        let image = PastedImage.file(path: "/Users/me/Desktop/shot.png")
+        let shot = "/Users/me/Desktop/shot.png"
 
-        sessions.onImagesPasted(tab, [image])
+        sessions.onImagesPasted(tab, .files([shot]), .commandV)
 
-        #expect(store.selectedImagePasteNote == .sending(machine: M.work.name))
+        #expect(store.selectedImagePasteNote == .sending(machine: M.work.name, count: 1))
 
         await waitUntil(timeout: .seconds(30)) { sessions.calls.contains(.paste(tab, text: "/tmp/hangar-images-501/\(M.work.name)-1.png")) }
 
-        #expect(connections.calls.contains(.stage(image, M.work)))
+        #expect(connections.calls.contains(.stage([.file(path: shot)], M.work)))
         #expect(store.selectedImagePasteNote == nil)
     }
 
@@ -99,12 +99,31 @@ struct RemoteMacStoreTests {
         let tab = try await attachedTab()
 
         connections.stagingFailures[M.work.id] = .failed(reason: "no space left on device")
-        sessions.onImagesPasted(tab, [.data(Data([1]))])
+        sessions.onImagesPasted(tab, .files(["/Users/me/shot.png"]), .commandV)
 
         await waitUntil(timeout: .seconds(30)) { store.selectedImagePasteNote?.isSending == false }
 
-        #expect(store.selectedImagePasteNote == .failed(.failed(reason: "no space left on device"), machine: M.work.name))
+        #expect(store.selectedImagePasteNote == .failed(.failed(reason: "no space left on device"), machine: M.work.name, count: 1))
         #expect(!sessions.calls.contains { if case .paste = $0 { true } else { false } })
+    }
+
+    @Test func controlVGoesToAProgramThatIsNotClaudeCode() async throws {
+        let tab = try await attachedTab()
+
+        sessions.onImagesPasted(tab, .files(["/Users/me/shot.png"]), .controlV)
+
+        #expect(sessions.calls.last == .type(tab, text: "\u{16}"))
+        #expect(!connections.calls.contains { if case .stage = $0 { true } else { false } })
+        #expect(store.selectedImagePasteNote == nil)
+    }
+
+    @Test func pathsATabWithoutATerminalCannotTakeAreSaid() async throws {
+        let tab = try await attachedTab()
+
+        sessions.withoutTerminal = [tab]
+        sessions.onImagesPasted(tab, .files(["/Users/me/shot.png"]), .commandV)
+
+        await waitUntil(timeout: .seconds(30)) { store.selectedImagePasteNote == .notPasted(machine: M.work.name) }
     }
 
     @Test func aTabOfTheMacAttachesByTheSocketItsAgentTold() async throws {

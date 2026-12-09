@@ -43,8 +43,18 @@ extension TerminalSessions {
         sessions[tab]?.enter(command)
     }
 
-    func paste(_ text: String, in tab: WorkspaceTab.ID) {
-        sessions[tab]?.terminal?.pasteText(text)
+    func paste(_ text: String, in tab: WorkspaceTab.ID) -> Bool {
+        guard let terminal = sessions[tab]?.terminal else {
+            return false
+        }
+
+        terminal.pasteText(text)
+
+        return true
+    }
+
+    func type(_ text: String, in tab: WorkspaceTab.ID) {
+        sessions[tab]?.terminal?.send(txt: text)
     }
 
     func showExitMessage(in tab: WorkspaceTab.ID, code: Int32?) {

@@ -105,17 +105,14 @@ struct ImagePasteTriggerTests {
     }
 
     private static func picture(_ type: NSPasteboard.PasteboardType) -> NSPasteboardItem {
-        let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
         let item = NSPasteboardItem()
 
-        if let data = type == .png ? image?.representation(using: .png, properties: [:]) : image?.tiffRepresentation {
+        if let data = type == .png ? NSBitmapImageRepSample.png : NSBitmapImageRepSample.tiff {
             item.setData(data, forType: type)
         }
 
         return item
     }
-
-    private static let pngSignature = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
 
     @Test func aFileCopiedInFinderIsReadAsItsPathWithItsName() {
         let contents = withPasteboard([Self.file(Self.shot)]) { $0.imagePasteContents }
@@ -124,16 +121,16 @@ struct ImagePasteTriggerTests {
     }
 
     @Test func aScreenshotOnTheClipboardIsAPictureWithoutTextAndReadAsPNG() {
-        let (contents, png) = withPasteboard([Self.picture(.png)]) { ($0.imagePasteContents, $0.pngPicture) }
+        let (contents, picture) = withPasteboard([Self.picture(.png)]) { ($0.imagePasteContents, $0.picture) }
 
         #expect(contents == PasteboardContents(files: [nil], hasPicture: true, hasText: false))
-        #expect(png?.prefix(8) == Self.pngSignature)
+        #expect(picture == NSBitmapImageRepSample.png.map(PastedImage.png))
     }
 
-    @Test func aTIFFPictureIsMadePNG() {
-        let png = withPasteboard([Self.picture(.tiff)]) { $0.pngPicture }
+    @Test func aTIFFPictureIsReadAsTIFFToBeMadePNGLater() {
+        let picture = withPasteboard([Self.picture(.tiff)]) { $0.picture }
 
-        #expect(png?.prefix(8) == Self.pngSignature)
+        #expect(picture == NSBitmapImageRepSample.tiff.map(PastedImage.tiff))
     }
 
     @Test func textIsNoPicture() {
@@ -141,9 +138,47 @@ struct ImagePasteTriggerTests {
 
         item.setString("hello", forType: .string)
 
-        let (contents, png) = withPasteboard([item]) { ($0.imagePasteContents, $0.pngPicture) }
+        let (contents, picture) = withPasteboard([item]) { ($0.imagePasteContents, $0.picture) }
 
         #expect(contents == PasteboardContents(files: [nil], hasPicture: false, hasText: true))
-        #expect(png == nil)
+        #expect(picture == nil)
+    }
+
+    // The view: only a tab that sends images looks, and it hands the trigger on.
+
+    @Test func aViewThatSendsNoImagesLeavesThePasteAsItWas() {
+        let view = RelayedTerminalView(frame: .zero)
+
+        #expect(!withPasteboard([Self.file(Self.shot)]) { view.sendPastedImages(from: $0, for: .commandV) })
+    }
+
+    @Test func aViewThatSendsImagesHandsTheTriggerAndTheKeyOn() {
+        let view = RelayedTerminalView(frame: .zero)
+        var handed: [(ImagePasteTrigger, ImagePasteKey)] = []
+
+        view.imagesPasted = { handed.append(($0, $1)) }
+
+        #expect(withPasteboard([Self.file(Self.shot)]) { view.sendPastedImages(from: $0, for: .controlV) })
+        #expect(withPasteboard([Self.picture(.png)]) { view.sendPastedImages(from: $0, for: .commandV) })
+        #expect(!withPasteboard([Self.file(Self.notes)]) { view.sendPastedImages(from: $0, for: .commandV) })
+        #expect(handed.map(\.0) == [.files([Self.shot]), .picture])
+        #expect(handed.map(\.1) == [.controlV, .commandV])
+    }
+
+    // ⌃V is the key with V's key code, whatever the layout types there.
+
+    private static func key(_ characters: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags) -> NSEvent? {
+        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil,
+                         characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)
+    }
+
+    @Test func controlVIsTakenByItsKeyCode() throws {
+        #expect(TerminalKeyMonitor.isControlV(try #require(Self.key("\u{16}", code: 9, .control))))
+        // A Cyrillic layout types м on that key.
+        #expect(TerminalKeyMonitor.isControlV(try #require(Self.key("м", code: 9, .control))))
+        // Dvorak's V is another key.
+        #expect(!TerminalKeyMonitor.isControlV(try #require(Self.key("v", code: 47, .control))))
+        #expect(!TerminalKeyMonitor.isControlV(try #require(Self.key("v", code: 9, [.control, .shift]))))
+        #expect(!TerminalKeyMonitor.isControlV(try #require(Self.key("v", code: 9, .command))))
     }
 }

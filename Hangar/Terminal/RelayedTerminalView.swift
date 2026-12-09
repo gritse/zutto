@@ -21,7 +21,7 @@ import HangarRelay
 final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal {
     var keyPressed: () -> Void = {}
     var returnPressed: () -> Void = {}
-    var imagesPasted: (([PastedImage]) -> Void)?
+    var imagesPasted: ((ImagePasteTrigger, ImagePasteKey) -> Void)?
 
     /// Whether a key typed here is refused, with a beep (`TerminalKeyMonitor`).
     var refusesTyping = false

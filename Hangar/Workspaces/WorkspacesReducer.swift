@@ -50,6 +50,7 @@ nonisolated func workspacesReduce(
     expandGroupOfNewSelection(in: &state, selectedBefore: selectedBefore, collapsedBefore: collapsedBefore)
     attendToTabInFront(in: &state)
     state.noteSelections(movedBy: effects)
+    effects += state.followImagePasteNotes()
 
     let asked = followingMoves(askingBefore, in: effects)
 
@@ -296,7 +297,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return result.wasAskedToReload ? effects + [.remotes(.load)] : effects
 
     case .imagePaste(let action):
-        return imagePasteReduce(state: &state.imagePaste, action: action, target: state.imagePasteTarget(of: action.tab))
+        return imagePasteReduce(state: &state.imagePaste, action: action, context: state.imagePasteContext(of: action.tab))
             .map(WorkspacesEffect.imagePaste)
 
     case .remotes(let action):

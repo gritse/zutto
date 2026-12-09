@@ -201,15 +201,15 @@ struct SSHCommandLineTests {
     // quotes, as one word for the machine's shell, and the image's extension.
 
     @Test func anImageIsKeptOnALinuxMachineByShOverTheSharedConnection() throws {
-        let line = "sh -c " + SSHCommandLine.stagingScript.shellQuoted + " hangar-image png"
+        let line = "sh -c " + SSHCommandLine.stagingScript.shellQuoted + " hangar-image png 22272 0a1b2c3d"
 
-        #expect(try commands().stageImage(extension: "png") == Self.common + ["-o", "ControlMaster=no", "--", "playground", line])
+        #expect(try commands().stageImage(extension: "png", bytes: 22272, token: "0a1b2c3d") == Self.common + ["-o", "ControlMaster=no", "--", "playground", line])
     }
 
     @Test func anImageIsKeptOnAMacTheSameWayOverItsKeptAliveConnection() throws {
-        let line = "sh -c " + SSHCommandLine.stagingScript.shellQuoted + " hangar-image jpg"
+        let line = "sh -c " + SSHCommandLine.stagingScript.shellQuoted + " hangar-image jpg 5 ffffffff"
 
-        #expect(try macCommands().stageImage(extension: "jpg") == Self.common + Self.alive + ["-o", "ControlMaster=no", "--", "work-mac", line])
+        #expect(try macCommands().stageImage(extension: "jpg", bytes: 5, token: "ffffffff") == Self.common + Self.alive + ["-o", "ControlMaster=no", "--", "work-mac", line])
     }
 
     @Test func theStagingLineIsOneLineNoShellReadsInsideItsQuotes() {
@@ -224,5 +224,12 @@ struct SSHCommandLineTests {
         #expect(script.contains("umask 077"))
         #expect(script.contains("set -C"))
         #expect(script.contains("-mmin +1440"))
+        #expect(!script.contains("/tmp"))
+    }
+
+    @Test func imagesThatWereKeptAreRemovedByTheirPathsQuoted() throws {
+        #expect(try commands().removeImages(["/run/user/1000/hangar-images/image-1.png", "/a b/image-2.png"]) == Self.common + [
+            "-o", "ControlMaster=no", "--", "playground", "rm -f -- '/run/user/1000/hangar-images/image-1.png' '/a b/image-2.png'",
+        ])
     }
 }

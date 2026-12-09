@@ -9,9 +9,10 @@ protocol TerminalSessionManaging: AnyObject {
     /// Receives what the terminal of a tab reports: a new title, a shell that exited.
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void { get set }
 
-    /// Receives the images a paste in a tab on another machine sends there
-    /// (`ImagePasteTrigger`), in place of pasting them. A tab on this Mac sends none.
-    var onImagesPasted: (WorkspaceTab.ID, [PastedImage]) -> Void { get set }
+    /// Receives the images a paste in a tab on another machine would send there
+    /// (`ImagePasteTrigger`), with the key, in place of pasting them or handing the key
+    /// on. A tab on this Mac sends none, nor any with `remote-image-paste = false`.
+    var onImagesPasted: (WorkspaceTab.ID, ImagePasteTrigger, ImagePasteKey) -> Void { get set }
 
     /// Starts a shell for the tab, styled with `config`.
     ///
@@ -113,7 +114,14 @@ protocol TerminalSessionManaging: AnyObject {
 
     /// Pastes text into the tab's terminal, as the person's paste is: bracketed when
     /// the program asked for that. A tab without a terminal view takes nothing.
-    func paste(_ text: String, in tab: WorkspaceTab.ID)
+    ///
+    /// - Returns: Whether the tab had a terminal view to take it.
+    @discardableResult
+    func paste(_ text: String, in tab: WorkspaceTab.ID) -> Bool
+
+    /// Types text into the tab's terminal as keys would, unbracketed: a key the
+    /// window took and hands on after all.
+    func type(_ text: String, in tab: WorkspaceTab.ID)
 
     /// Says in the tab's terminal that its shell ended right after it started. The
     /// terminal stays, with what the shell printed above the message.

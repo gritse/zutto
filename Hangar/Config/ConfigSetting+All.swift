@@ -31,6 +31,8 @@ nonisolated extension ConfigSetting {
                       meaning: "Whether a new tab starts in the directory of the selected tab's shell."),
         ConfigSetting(key: "workspace-inherit-working-directory", kind: .bool, defaultValue: "true",
                       meaning: "Whether a new workspace starts in the directory of the selected tab's shell. false starts it at home."),
+        ConfigSetting(key: "remote-image-paste", kind: .bool, defaultValue: "true",
+                      meaning: "Whether an image pasted into a tab on another machine is sent there and pasted as its path there: ⌘V with image files or a picture, and ⌃V with one where Claude Code runs. false pastes as in a tab on this Mac."),
         ConfigSetting(key: "workspace-close-on-last-tab", kind: .bool, defaultValue: "true",
                       meaning: "Whether a workspace closes with its last tab. false keeps it in the sidebar without tabs."),
         ConfigSetting(key: "tab-numbering", kind: .bool, defaultValue: "false",

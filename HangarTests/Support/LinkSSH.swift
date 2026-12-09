@@ -72,12 +72,11 @@ final class LinkSSH: SSHRunning {
     }
 
     /// Runs the words `ssh` was to run on the Mac with the Mac's shell, here, on
-    /// `input`, with the home folder and its own temporary folder (`temporary`), as
-    /// a command `ssh` hands the Mac's shell.
+    /// `input`, in `stagingEnvironment`, as a command `ssh` hands the Mac's shell.
     func run(_ arguments: [String], input: Data, timeout: Duration) async throws(ProcessRunError) -> ProcessRun {
         calls.append(.runReading(arguments, input: input))
 
-        let environment = ToolRun.usualEnvironment.merging(["HOME": home, "TMPDIR": temporary]) { _, named in named }
+        let environment = ToolRun.usualEnvironment.merging(stagingEnvironment) { _, named in named }
 
         return try await ProcessRunner.result(
             of: "/bin/sh",
@@ -92,6 +91,10 @@ final class LinkSSH: SSHRunning {
     var temporary: String {
         home + "/tmp"
     }
+
+    /// What the shell of a command with an input has beside `PATH` and `LANG`: the
+    /// home folder and `TMPDIR` unless a test says otherwise.
+    lazy var stagingEnvironment = ["HOME": home, "TMPDIR": temporary]
 
     func bridge(_ arguments: [String]) throws(SessionLaunchError) -> SessionChild {
         calls.append(.bridge(arguments))

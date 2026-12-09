@@ -30,9 +30,37 @@ nonisolated extension WorkspacesState {
         }
     }
 
+    /// What `imagePasteReduce` is told of the tab.
+    func imagePasteContext(of id: WorkspaceTab.ID) -> ImagePasteContext {
+        let tab = workspaces[id: id.workspace]?.tabs[id: id]
+
+        return ImagePasteContext(
+            target: imagePasteTarget(of: id),
+            runsClaudeCode: tab?.isRunningClaudeCode ?? false,
+            isShown: shownTab == id
+        )
+    }
+
+    /// The tab whose terminal the window shows.
+    var shownTab: WorkspaceTab.ID? {
+        selectedWorkspace?.selectedTab
+    }
+
+    /// Has the note of the tab the window shows start going away, and forgets the
+    /// notes of tabs that are gone. Called after every action.
+    mutating func followImagePasteNotes() -> [WorkspacesEffect] {
+        guard !imagePaste.notes.isEmpty else {
+            return []
+        }
+
+        imagePaste.forgetTabs(notIn: Set(allTabs.map(\.id)))
+
+        return imagePaste.noteShown(in: shownTab).map(WorkspacesEffect.imagePaste)
+    }
+
     /// What the window says over the selected tab's terminal about the images pasted
     /// into it.
     var selectedImagePasteNote: ImagePasteNote? {
-        selectedWorkspace?.selectedTab.flatMap { imagePaste.notes[$0] }
+        shownTab.flatMap { imagePaste.notes[$0] }
     }
 }

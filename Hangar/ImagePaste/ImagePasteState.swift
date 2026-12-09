@@ -10,10 +10,11 @@ nonisolated struct ImagePasteState: Equatable {
     /// note until they are kept, and takes no other paste of images meanwhile.
     var notes: [WorkspaceTab.ID: ImagePasteNote] = [:]
 
-    /// The number of each note that goes away by itself, so that the end of one is not
-    /// the end of a newer one in the same tab.
+    /// The number of each note that is going away, so that the end of one is not the
+    /// end of a newer one in the same tab. A note that is not sending and has none
+    /// waits for its tab to be shown.
     var numbers: [WorkspaceTab.ID: Int] = [:]
 
-    /// How many such notes were shown: the number of the last one.
+    /// How many notes were set going away: the number of the last one.
     var shown = 0
 }

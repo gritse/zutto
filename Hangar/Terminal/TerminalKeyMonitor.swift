@@ -14,7 +14,8 @@ enum TerminalKeyMonitor {
     /// with a beep. A key that types something is reported. A key that the
     /// config binds to text types that text into the shell, and the terminal never sees
     /// the key. Return is reported, because a command may have been entered. ⌃V in a tab on
-    /// another machine sends an image on the pasteboard there. And it
+    /// another machine, with an image on the pasteboard, is the window's
+    /// (`ImagePasteTrigger`). And it
     /// makes `macos-option-as-alt` work per Option key: SwiftTerm has one switch for
     /// both Option keys and its key handling cannot be overridden, so the switch is set
     /// as each key press arrives.
@@ -52,7 +53,9 @@ enum TerminalKeyMonitor {
             }
 
             // ⌃V with an image on this Mac's pasteboard, in a tab on another machine,
-            // sends the image there: the program reads the clipboard of its own machine.
+            // is the window's to decide: it sends the image there where Claude Code
+            // runs, which reads the clipboard of its own machine, and hands the key to
+            // any other program.
             if Self.isControlV(event), terminal.sendPastedImages(from: .general, for: .controlV) {
                 return nil
             }
@@ -69,10 +72,14 @@ enum TerminalKeyMonitor {
         }
     }
 
-    /// Whether the key is ⌃V, with no other modifier.
-    private static func isControlV(_ event: NSEvent) -> Bool {
+    /// The key code of V where a US keyboard has it (`kVK_ANSI_V`). ⌃V is that key,
+    /// whatever the layout types there: on a Cyrillic layout the key types `м`.
+    static let vKeyCode: UInt16 = 0x09
+
+    /// Whether the key is ⌃V, with no other modifier, by its key code.
+    static func isControlV(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.control, .option, .shift, .command])
 
-        return modifiers == .control && event.charactersIgnoringModifiers?.lowercased() == "v"
+        return modifiers == .control && event.keyCode == vKeyCode
     }
 }

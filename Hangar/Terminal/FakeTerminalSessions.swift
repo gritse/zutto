@@ -23,6 +23,7 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         case clear(WorkspaceTab.ID)
         case enter(WorkspaceTab.ID, command: String)
         case paste(WorkspaceTab.ID, text: String)
+        case type(WorkspaceTab.ID, text: String)
         case showExitMessage(WorkspaceTab.ID, code: Int32?)
         case search(WorkspaceTab.ID, text: String, isCaseSensitive: Bool, SearchDirection)
         case clearSearch(WorkspaceTab.ID)
@@ -30,7 +31,10 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
 
-    var onImagesPasted: (WorkspaceTab.ID, [PastedImage]) -> Void = { _, _ in }
+    var onImagesPasted: (WorkspaceTab.ID, ImagePasteTrigger, ImagePasteKey) -> Void = { _, _, _ in }
+
+    /// The tabs that pretend to have no terminal view, which take no paste.
+    var withoutTerminal: Set<WorkspaceTab.ID> = []
 
     /// Everything the fake was asked to do, in order. A test that compares the whole
     /// list also says that nothing else happened.
@@ -131,8 +135,14 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         calls.append(.enter(tab, command: command))
     }
 
-    func paste(_ text: String, in tab: WorkspaceTab.ID) {
+    func paste(_ text: String, in tab: WorkspaceTab.ID) -> Bool {
         calls.append(.paste(tab, text: text))
+
+        return !withoutTerminal.contains(tab)
+    }
+
+    func type(_ text: String, in tab: WorkspaceTab.ID) {
+        calls.append(.type(tab, text: text))
     }
 
     func search(

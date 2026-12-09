@@ -41,11 +41,13 @@ protocol RemoteConnecting: AnyObject {
     /// its tabs connect without being asked anything.
     func loginCommand(for machine: RemoteMachine) -> String
 
-    /// Keeps an image pasted into a tab on the machine there, over its shared
-    /// connection, in a folder only the account can read, for a day
-    /// (`SSHCommandLine.stageImage`). Nothing is sent of an image larger than
-    /// `PastedImage.byteLimit`.
+    /// Keeps the images of a paste into a tab on the machine there, one after the
+    /// other, over its shared connection, in a folder only the account can read, for
+    /// a day (`SSHCommandLine.stageImage`). Nothing is sent of a paste with an image
+    /// over `PastedImage.byteLimit`, more than `PastedImage.countLimit` images, or more
+    /// than `PastedImage.totalByteLimit` together; when one is not kept, those kept
+    /// before it are removed: nothing of a paste that failed stays there.
     ///
-    /// - Returns: The path of the image on the machine.
-    func stage(_ image: PastedImage, on machine: RemoteMachine) async throws(ImageStagingError) -> String
+    /// - Returns: The path of each image on the machine.
+    func stage(_ images: [PastedImage], on machine: RemoteMachine) async throws(ImageStagingError) -> [String]
 }

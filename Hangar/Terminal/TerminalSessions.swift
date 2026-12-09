@@ -22,7 +22,7 @@ final class TerminalSessions: TerminalSessionManaging {
 
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
 
-    var onImagesPasted: (WorkspaceTab.ID, [PastedImage]) -> Void = { _, _ in }
+    var onImagesPasted: (WorkspaceTab.ID, ImagePasteTrigger, ImagePasteKey) -> Void = { _, _, _ in }
 
     /// The session of each tab that has one. What is asked of a running session is
     /// in `TerminalSessions+Asking.swift`, which is why this is not private.
@@ -119,8 +119,8 @@ final class TerminalSessions: TerminalSessionManaging {
         }
 
         if place != .thisMac {
-            session.onImagesPasted = { [weak self] tab, images in
-                self?.onImagesPasted(tab, images)
+            session.onImagesPasted = { [weak self] tab, trigger, key in
+                self?.onImagesPasted(tab, trigger, key)
             }
         }
 

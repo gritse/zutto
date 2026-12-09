@@ -45,9 +45,10 @@ final class TerminalSession {
     /// Receives what the terminal reports: a new title, a shell that exited.
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
 
-    /// Receives the images a paste in the tab sends to its machine. Set for a tab on
-    /// another machine alone: with none, a paste in the tab pastes as on this Mac.
-    var onImagesPasted: ((WorkspaceTab.ID, [PastedImage]) -> Void)? {
+    /// Receives the images a paste in the tab would send to its machine. Set for a tab
+    /// on another machine alone: with none, or with `remote-image-paste = false`, a
+    /// paste in the tab pastes as on this Mac.
+    var onImagesPasted: ((WorkspaceTab.ID, ImagePasteTrigger, ImagePasteKey) -> Void)? {
         didSet {
             if let terminal {
                 takeImages(of: terminal)
@@ -147,6 +148,10 @@ final class TerminalSession {
         self.config = config
         terminal?.config = config
         relayed?.comparesRepaints = config.comparesRepaints
+
+        if let terminal {
+            takeImages(of: terminal)
+        }
     }
 
     /// A key that types something was pressed in the terminal.

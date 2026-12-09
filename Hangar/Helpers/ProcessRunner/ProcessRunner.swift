@@ -48,9 +48,14 @@ nonisolated enum ProcessRunner {
         input: Data? = nil,
         timeout: Duration
     ) async throws(ProcessRunError) -> ProcessRun {
+        var reader: FileHandle?
+
+        if let input {
+            reader = try await inputFile(holding: input)
+        }
+
         let printed = try KeptOutput()
         let complaints: KeptOutput
-        let given: KeptOutput?
 
         do throws(ProcessRunError) {
             complaints = try KeptOutput()
@@ -60,19 +65,9 @@ nonisolated enum ProcessRunner {
             throw error
         }
 
-        do throws(ProcessRunError) {
-            given = try input.map(KeptOutput.init(holding:))
-        } catch {
-            printed.discard()
-            complaints.discard()
-
-            throw error
-        }
-
         defer {
             printed.discard()
             complaints.discard()
-            given?.discard()
         }
 
         let process = Process()
@@ -81,7 +76,7 @@ nonisolated enum ProcessRunner {
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
         process.environment = environment
-        process.standardInput = try given?.reader() ?? FileHandle.nullDevice
+        process.standardInput = reader ?? FileHandle.nullDevice
         process.standardOutput = printed.handle
         process.standardError = complaints.handle
 
@@ -133,6 +128,20 @@ nonisolated enum ProcessRunner {
         let errors = try complaints.read()
 
         return ProcessRun(status: process.terminationStatus, output: output, errors: errors)
+    }
+
+    /// A file that holds `data`, opened for the program to read and already removed:
+    /// the program reads the open file, and nothing is left behind whatever happens.
+    /// It is written away from the main actor, as it may be many megabytes.
+    @concurrent
+    private static func inputFile(holding data: Data) async throws(ProcessRunError) -> FileHandle {
+        let file = try KeptOutput(holding: data)
+
+        defer {
+            file.discard()
+        }
+
+        return try file.reader()
     }
 
     /// Why a program ended by a signal: this task was cancelled, the program ran out of

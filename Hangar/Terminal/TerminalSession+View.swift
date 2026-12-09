@@ -29,20 +29,20 @@ extension TerminalSession {
         takeImages(of: terminal)
     }
 
-    /// Has the images a paste in the view sends reported, when the tab sends any.
+    /// Has the images a paste in the view would send reported, when the tab sends any.
     func takeImages(of terminal: any TabTerminal) {
-        guard onImagesPasted != nil else {
+        guard onImagesPasted != nil, config.sendsPastedImages else {
             terminal.imagesPasted = nil
 
             return
         }
 
-        terminal.imagesPasted = { [weak self] images in
+        terminal.imagesPasted = { [weak self] trigger, key in
             guard let self else {
                 return
             }
 
-            onImagesPasted?(tab, images)
+            onImagesPasted?(tab, trigger, key)
         }
     }
 

@@ -41,4 +41,12 @@ nonisolated enum ImagePasteTrigger: Equatable, Sendable {
 
         return .picture
     }
+
+    /// How many images it sends.
+    var count: Int {
+        switch self {
+        case .files(let paths): paths.count
+        case .picture: 1
+        }
+    }
 }
