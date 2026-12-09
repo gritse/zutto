@@ -108,6 +108,7 @@ Hangar/
 │                   program reports in it and how it is read from SwiftTerm's records and
 │                   from the session side's, what a tab's terminal view is, the view that
 │                   runs its shell and the one that is fed with bytes, how a view is styled,
+│                   what a paste of copied files sends (their escaped paths, as Ghostty),
 │                   the key monitor, the SwiftUI host, the note a detached tab shows in
 │                   place of its terminal, the note with Take Back a tab another Hangar
 │                   took shows, the note with Start Again a catalog's tab whose session
