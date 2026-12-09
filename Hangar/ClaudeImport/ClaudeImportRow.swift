@@ -32,6 +32,12 @@ struct ClaudeImportRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.head)
+
+                    if !session.hasConversation {
+                        Text("No conversation yet: Claude Code starts anew")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 Spacer()

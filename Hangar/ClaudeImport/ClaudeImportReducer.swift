@@ -52,7 +52,12 @@ private nonisolated func reduce(
 
     case .listed(let sessions, let ownProcesses):
         let sessionsInHangar = Set(ownTabs.compactMap(\.claudeSession?.id))
-        let sessions = sessions.filter { !ownProcesses.contains($0.pid) && !sessionsInHangar.contains($0.id) }
+        var listed = Set<String>()
+
+        // One session runs twice once it is resumed elsewhere: it is offered once.
+        let sessions = sessions.filter {
+            !ownProcesses.contains($0.pid) && !sessionsInHangar.contains($0.id) && listed.insert($0.id.lowercased()).inserted
+        }
 
         switch claudeImport?.phase {
         case .loading:
@@ -95,6 +100,10 @@ private nonisolated func reduce(
             claudeImport?.ticked.remove(id)
         }
 
+        return []
+
+    // The window's, not the import's.
+    case .offerExpired:
         return []
 
     case .confirmed, .cancelled:

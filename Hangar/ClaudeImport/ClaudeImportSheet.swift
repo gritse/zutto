@@ -27,6 +27,12 @@ struct ClaudeImportSheet: View {
                 .frame(maxWidth: .infinity, minHeight: 80, maxHeight: .infinity)
 
             HStack {
+                if let reason = claudeImport.importUnavailable {
+                    Text(reason)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+
                 Spacer()
 
                 Button("Cancel", role: .cancel, action: cancel)

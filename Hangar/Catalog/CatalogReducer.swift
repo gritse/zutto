@@ -301,6 +301,12 @@ private nonisolated func answer(_ reply: CatalogReply, to id: Int, on machine: C
         known.refusal = reply.message ?? "status \(reply.status ?? 0)"
         changes.refused = starts
         changes.effects = [.send(machine, known.subscribe(since: 0))]
+
+        // An imported session that was refused, as one resumes it already, leaves
+        // no empty workspace behind.
+        if request.claude != nil, let workspace = request.workspace {
+            changes.effects.append(.send(machine, known.ask { .close(id: $0, workspace: workspace, onlyIfEmpty: true) }))
+        }
     }
 
     catalog.machines[machine] = known

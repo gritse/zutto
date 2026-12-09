@@ -48,7 +48,7 @@ struct WorkspacesCatalogClaudeImportTests {
         let reply = CatalogReply.claudeSessions(id: 2, [Self.outside], revision: 3)
 
         expect(.catalog(.replied(.thisMac, reply)), on: &state) {
-            $0.claudeImport = ClaudeImport(phase: .loaded, sessions: [RunningClaudeSession(listedByAgent: Self.outside)])
+            $0.claudeImport = ClaudeImport(phase: .loaded, sessions: [RunningClaudeSession(listed: Self.outside)])
             $0.catalog.machines[.thisMac]?.claudeListing = nil
         }
 
@@ -96,7 +96,73 @@ struct WorkspacesCatalogClaudeImportTests {
 
         workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, reply)))
 
-        #expect(state.claudeImport?.phase == .failed(message: ClaudeSessionError.notInstalled.message))
+        guard case .failed(let message) = state.claudeImport?.phase else {
+            Issue.record("the sheet does not say why")
+
+            return
+        }
+
+        #expect(message.contains("found no Claude Code"))
+    }
+
+    /// A session that one of the catalog's resumes already is not asked for again.
+    @Test func importLeavesOutASessionTheCatalogResumes() {
+        var catalog = CatalogSamples.catalog(revision: 3)
+
+        catalog.sessions[0].claude = CatalogClaude(id: Self.outside.id.uppercased())
+
+        var state = CatalogWindowSamples.mirrored(catalog)
+
+        workspacesReduce(state: &state, action: .claudeImport(.requested))
+        workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .claudeSessions(id: 2, [Self.outside], revision: 3))))
+        workspacesReduce(state: &state, action: .claudeImport(.setTicked(Self.outside.id, true)))
+
+        #expect(CatalogWindowSamples.sent(workspacesReduce(state: &state, action: .claudeImport(.confirmed))).isEmpty)
+        #expect(state.claudeImport == nil)
+    }
+
+    /// An imported session the agent refuses, as one resumes it already, leaves no
+    /// empty workspace: the workspace is asked to close while it is empty.
+    @Test func aRefusedImportClosesItsEmptyWorkspace() throws {
+        var state = Self.asking()
+
+        workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .claudeSessions(id: 2, [Self.outside], revision: 3))))
+        workspacesReduce(state: &state, action: .claudeImport(.setTicked(Self.outside.id, true)))
+
+        let requests = CatalogWindowSamples.sent(workspacesReduce(state: &state, action: .claudeImport(.confirmed)))
+        let workspace = try #require(requests.first?.workspace)
+        let refused = workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .notApplicable(id: requests[1].id, "resumed already"))))
+        let close = CatalogWindowSamples.sent(refused).first { $0.ask == CatalogRequest.closeWord }
+
+        #expect(close?.workspace == workspace)
+        #expect(close?.onlyIfEmpty == true)
+        #expect(!state.workspaces.contains { $0.catalog?.workspace == workspace })
+    }
+
+    /// While the agent does not answer, Import is disabled and says why, and is
+    /// not carried out.
+    @Test func importWaitsForTheAgent() {
+        var state = Self.asking()
+
+        workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .claudeSessions(id: 2, [Self.outside], revision: 3))))
+        workspacesReduce(state: &state, action: .claudeImport(.setTicked(Self.outside.id, true)))
+        state.catalog.machines[.thisMac]?.phase = .connecting
+
+        #expect(state.claudeImportSheet?.importUnavailable != nil)
+        #expect(state.claudeImportSheet?.canImport == false)
+        #expect(workspacesReduce(state: &state, action: .claudeImport(.confirmed)).isEmpty)
+        #expect(state.claudeImport?.ticked == [Self.outside.id])
+    }
+
+    /// The first launch's offer is made soon after the launch, or not at all.
+    @Test func theFirstLaunchsOfferExpires() {
+        var state = CatalogWindowSamples.connected()
+
+        state.claudeImportOfferDue = true
+
+        expect(.claudeImport(.offerExpired), on: &state) {
+            $0.claudeImportOfferDue = false
+        }
     }
 
     /// A new connection asks again what the import waits for, with its id.

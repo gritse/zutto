@@ -91,9 +91,11 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// settings, the settings are asked about first, and the sheet waits for the answer.
     /// An import that still asks whether there is anything to offer has no sheet.
     var claudeImportSheet: ClaudeImport? {
-        guard let claudeImport, claudeImport.hasSheet, ghosttyImport != .offered else {
+        guard var claudeImport, claudeImport.hasSheet, ghosttyImport != .offered else {
             return nil
         }
+
+        claudeImport.importUnavailable = claudeImportUnavailable
 
         return claudeImport
     }

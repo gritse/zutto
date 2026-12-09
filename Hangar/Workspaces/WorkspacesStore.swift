@@ -396,6 +396,9 @@ final class WorkspacesStore {
         case .claudeImport(.cancelListing):
             claudeImports.cancel()
 
+        case .claudeImport(.expireOffer(let wait)):
+            claudeImports.expireOffer(after: wait)
+
         case .config(.load(let isDark)):
             send(.config(.loaded(configLoader.load(isDark: isDark))))
 

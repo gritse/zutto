@@ -25,9 +25,19 @@ nonisolated extension WorkspacesState {
         return String(localized: "Hangar Agent on this Mac is not reached yet: see the note on This Mac.")
     }
 
+    /// How long after the launch the first launch's offer may still be made.
+    static let offerTime = Duration.seconds(20)
+
     /// Carries out an action of the import through this Mac's agent.
     mutating func importClaudeSessionsThroughAgent(_ action: ClaudeImportAction) -> [WorkspacesEffect] {
-        guard action != .requested || claudeImportUnavailable == nil else {
+        if action == .offerExpired {
+            claudeImportOfferDue = false
+
+            return []
+        }
+
+        // Nothing is asked of an agent that does not answer: the sheet says why.
+        guard action != .requested && action != .confirmed || claudeImportUnavailable == nil else {
             return []
         }
 
@@ -43,6 +53,9 @@ nonisolated extension WorkspacesState {
             // Nobody waits for the answer any more: it is dropped when it comes.
             case .cancelListing:
                 catalog.machines[.thisMac]?.claudeListing = nil
+
+            case .expireOffer:
+                effects.append(.claudeImport(effect))
             }
         }
 
@@ -55,13 +68,13 @@ nonisolated extension WorkspacesState {
 
         switch answer {
         case .listed(let sessions):
-            action = .listed(sessions.map(RunningClaudeSession.init(listedByAgent:)), ownProcesses: [])
+            action = .listed(sessions.map(RunningClaudeSession.init(listed:)), ownProcesses: [])
 
         case .refused(SessionExitStatus.usage):
             action = .listFailed(message: String(localized: "Hangar Agent on this Mac is too old to list Claude Code sessions. The next update of Hangar brings a newer one."))
 
         case .refused(CatalogReply.claudeNotFoundStatus):
-            action = .listFailed(message: ClaudeSessionError.notInstalled.message)
+            action = .listFailed(message: String(localized: "Hangar Agent found no Claude Code on its search path or where Claude Code is usually installed (~/.local/bin, Homebrew, npm, nvm, Volta, asdf, mise, bun, MacPorts, Nix)."))
 
         case .refused:
             action = .listFailed(message: ClaudeSessionError.couldNotRun(reason: String(localized: "It did not answer Hangar Agent in time.")).message)
@@ -105,7 +118,10 @@ nonisolated extension WorkspacesState {
         var effects: [WorkspacesEffect] = []
         var first: Workspace.ID?
 
-        for session in sessions {
+        let resumed = Set((catalog.machines[.thisMac]?.view?.sessions ?? []).compactMap { $0.claude.flatMap { CatalogClaude.canonical($0.id) } })
+
+        // A session the catalog resumes already is not brought over again.
+        for session in sessions where !resumed.contains(CatalogClaude.canonical(session.id) ?? session.id) {
             let claude = CatalogClaude(id: session.id, name: session.name)
             let asked = askForCatalogWorkspace(on: .thisMac, directory: session.folder, resuming: claude)
 

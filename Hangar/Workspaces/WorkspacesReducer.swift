@@ -830,7 +830,10 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     state.claudeImportOfferDue = layout == nil && state.usesCatalogOnThisMac && state.config.restoresClaudeSessions
 
     guard !state.usesCatalogOnThisMac || !saved.isEmpty else {
-        return mirrorCatalogsAfterLayout(in: &state) + state.offerClaudeImportThroughAgent()
+        // Offered soon after the launch, or not at all.
+        let expiry: [WorkspacesEffect] = state.claudeImportOfferDue ? [.claudeImport(.expireOffer(after: WorkspacesState.offerTime))] : []
+
+        return mirrorCatalogsAfterLayout(in: &state) + expiry + state.offerClaudeImportThroughAgent()
     }
 
     guard let layout else {

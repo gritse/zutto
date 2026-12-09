@@ -65,6 +65,19 @@ struct ClaudeImportWindowTests {
         }
     }
 
+    /// A session runs twice once it was resumed somewhere: it is offered once, so
+    /// that its row does not tick with another's.
+    @Test func sessionListedTwiceIsOfferedOnce() {
+        var state = makeState()
+        let again = RunningClaudeSession(id: build.id.uppercased(), pid: 99, folder: build.folder, isBusy: false, startedAt: build.startedAt)
+
+        state.claudeImport = ClaudeImport()
+
+        expect(.claudeImport(.listed([build, again, notes], ownProcesses: [])), on: &state) {
+            $0.claudeImport = ClaudeImport(phase: .loaded, sessions: [build, notes])
+        }
+    }
+
     @Test func sheetWaitsWhileGhosttysSettingsAreAskedAbout() {
         var state = makeStateWithSheet()
 

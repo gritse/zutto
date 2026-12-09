@@ -34,6 +34,10 @@ nonisolated enum ClaudeImportAction: Equatable, Sendable {
     /// selected.
     case confirmed
 
+    /// The first launch's offer was not made in time, as this Mac's agent did not
+    /// answer soon after the launch: it is not made any more (`expireOffer`).
+    case offerExpired
+
     /// The person closed the sheet without importing. If Claude Code is still being
     /// asked, the question is ended.
     case cancelled

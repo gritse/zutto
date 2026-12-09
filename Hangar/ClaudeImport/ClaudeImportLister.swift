@@ -67,6 +67,16 @@ final class ClaudeImportLister {
         return question
     }
 
+    /// Says that the first launch's offer expired, after a wait. Not counted as a
+    /// question: nothing waits for it.
+    func expireOffer(after wait: Duration) {
+        Task { [weak self] in
+            try? await Task.sleep(for: wait)
+
+            self?.onAnswer(.offerExpired)
+        }
+    }
+
     /// Ends the question that is on its way. Its answer is not reported.
     func cancel() {
         question?.cancel()

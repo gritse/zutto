@@ -13,4 +13,8 @@ nonisolated enum ClaudeImportEffect: Equatable, Sendable {
 
     /// End the question that is on its way: nobody waits for its answer any more.
     case cancelListing
+
+    /// Say `offerExpired` after this wait: the first launch offers the import only
+    /// soon after it, once this Mac's agent answers.
+    case expireOffer(after: Duration)
 }
