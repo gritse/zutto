@@ -39,12 +39,9 @@ struct WorkspacesLayoutTests {
     }
 
     /// The state after `makeLayout()` was brought back.
-    /// A new workspace on this Mac is made at home there, at once, without the
-    /// selected tab's directory looked up first.
     private func makeRestoredState() -> WorkspacesState {
         var state = WorkspacesState()
 
-        state.config = Config(values: ["workspace-inherit-working-directory": ["false"]])
         workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
         return state
@@ -138,7 +135,7 @@ struct WorkspacesLayoutTests {
     @Test func newWorkspaceAfterRestoringNeverReusesANumber() {
         var state = makeRestoredState()
 
-        workspacesReduce(state: &state, action: .machine(.thisMac, .newWorkspace))
+        workspacesReduce(state: &state, action: .newWorkspaceDirectoryChecked(nil, of: tabID(5, 4)))
 
         #expect(state.workspaces.map(\.id) == [2, 5, 8])
     }
@@ -191,7 +188,7 @@ struct WorkspacesLayoutTests {
     @Test func newWorkspaceAfterRestoringTakesTheLowestFreeNumber() {
         var state = makeRestoredState()
 
-        workspacesReduce(state: &state, action: .machine(.thisMac, .newWorkspace))
+        workspacesReduce(state: &state, action: .newWorkspaceDirectoryChecked(nil, of: tabID(5, 4)))
 
         #expect(state.workspaces.map(\.title) == ["Workspace 2", "Workspace 5", "Workspace 1"])
     }
@@ -249,7 +246,7 @@ struct WorkspacesLayoutTests {
     // MARK: Saving
 
     @Test(arguments: [
-        WorkspacesAction.machine(.thisMac, .newWorkspace),
+        WorkspacesAction.newWorkspaceDirectoryChecked(nil, of: tabID(5, 4)),
         .closing(.runningProcessesChecked(target: .workspace(2), processNames: [])),
         .selectWorkspace(2),
         .moveWorkspaces([5], before: 2),
@@ -307,7 +304,7 @@ struct WorkspacesLayoutTests {
         var state = makeRestoredState()
 
         // Adding a workspace also adds its first tab.
-        let effects = workspacesReduce(state: &state, action: .machine(.thisMac, .newWorkspace))
+        let effects = workspacesReduce(state: &state, action: .newWorkspaceDirectoryChecked(nil, of: tabID(5, 4)))
 
         #expect(effects == [.tabs(.startSession(tabID(8, 1), .direct)), .layout(.scheduleSave)])
     }

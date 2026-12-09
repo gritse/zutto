@@ -11,8 +11,9 @@ import Testing
 
 /// A new workspace made on a machine's header (or in New Workspace On): with
 /// `workspace-inherit-working-directory`, in the directory of the selected tab when
-/// that is on the machine, and otherwise of the machine's tab selected most recently;
-/// at home without one, without the setting, and always on a Linux machine.
+/// that is on the machine, and otherwise of the machine's tab selected most recently,
+/// or, with none selected yet in this run, of its first workspace with a tab; at home
+/// without one, without the setting, and always on a Linux machine.
 struct WorkspacesNewWorkspaceOnMachineTests {
     private typealias M = RemoteMacSamples
 
@@ -34,8 +35,39 @@ struct WorkspacesNewWorkspaceOnMachineTests {
         expect(.machine(.thisMac, .newWorkspace), on: &state, effects: [.checkDirectoryForNewWorkspace(tabID(1, 1))])
     }
 
-    @Test func withNoTabOfThisMacSelectedYetItStartsAtHome() {
+    /// After a launch, which keeps no history.
+    @Test func withNoWorkspaceOfThisMacSelectedYetItsFirstWithATabIsLookedUp() {
         var state = Self.oldViewWindow(selecting: [2])
+
+        expect(.machine(.thisMac, .newWorkspace), on: &state, effects: [.checkDirectoryForNewWorkspace(tabID(1, 1))])
+    }
+
+    /// Workspace 3, selected last and in this Mac's section, has no tab left.
+    @Test func aRecentWorkspaceWithoutATabIsPassedOver() {
+        var state = Self.oldViewWindow(selecting: [1, 3])
+        state.workspaces[2].tabs = []
+        state.workspaces[2].selectedTab = nil
+
+        expect(.machine(.thisMac, .newWorkspace), on: &state, effects: [.checkDirectoryForNewWorkspace(tabID(1, 1))])
+    }
+
+    /// Workspace 4 was selected after 3 and is gone: 3's tab, not the first one's.
+    @Test func aRecentWorkspaceThatClosedIsPassedOver() {
+        var state = Self.oldViewWindow(selecting: [])
+        state.workspaces.append(.sample(id: 4, tabs: [1], selected: 1))
+
+        for id in [3, 4, 2] {
+            workspacesReduce(state: &state, action: .selectWorkspace(id))
+        }
+
+        state.workspaces.removeAll { $0.id == 4 }
+
+        expect(.machine(.thisMac, .newWorkspace), on: &state, effects: [.checkDirectoryForNewWorkspace(tabID(3, 1))])
+    }
+
+    @Test func withNoWorkspaceOfThisMacWithATabItStartsAtHome() {
+        var state = Self.oldViewWindow(selecting: [2])
+        state.workspaces.removeAll { $0.machine == nil }
 
         let effects = workspacesReduce(state: &state, action: .machine(.thisMac, .newWorkspace))
         let added = state.workspaces.last
@@ -108,8 +140,22 @@ struct WorkspacesNewWorkspaceOnMachineTests {
         #expect(state.workspaces.filter { $0.machine == M.work.id }.count == 2)
     }
 
-    @Test func aMacWithNoTabSelectedYetStartsAtHome() throws {
+    /// After a launch, which keeps no history.
+    @Test func aMacWithNoWorkspaceSelectedYetTakesItsFirstWithATab() throws {
         var state = try Self.catalogs(selecting: [.thisMac])
+
+        let effects = workspacesReduce(state: &state, action: .machine(.machine("Work"), .newWorkspace))
+
+        #expect(WorkspacesNewWorkspaceTests.machines(effects) == [M.mac, M.mac])
+        #expect(CatalogWindowSamples.sent(effects).last?.directory == "/Users/me/work")
+    }
+
+    /// The Mac's one workspace, selected, has no tab.
+    @Test func aMacWhoseWorkspaceHasNoTabStartsAtHome() throws {
+        var state = try Self.catalogs(selecting: [.thisMac, .mac])
+        let id = try #require(state.selection)
+        state.workspaces[id: id]?.tabs = []
+        state.workspaces[id: id]?.selectedTab = nil
 
         let effects = workspacesReduce(state: &state, action: .machine(.machine("Work"), .newWorkspace))
 
