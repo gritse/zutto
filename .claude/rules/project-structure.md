@@ -14,7 +14,10 @@ Files that belong to one logical group live in a folder named after it, under `H
 Hangar/
 ├── App/            the app itself: the entry point, the app delegate, the services it hands the
 │                   window's store, and where the app keeps its files
-├── Window/         the window's root view and the guard that asks before the window closes
+├── Window/         the window's root view, the guard that asks before the window closes,
+│                   the window's sizes (the one it first opens at, the smallest), and
+│                   `WindowSizer` with its view and request, which give it the size the
+│                   config asks for
 ├── Workspaces/     the window's state: model, state, action, effect, reducer, store, the parts
 │                   of the state the views read and bind to, what was selected before (the
 │                   window's and each workspace's), what the person does to one
@@ -135,6 +138,8 @@ Hangar/
 │                   every setting Hangar has (`ConfigSetting`, its kinds of value,
 │                   `ConfigSetting+All`, `+Looks`) and how values are read through it
 │                   (`Config+Reading`), how a colour is written (`ConfigColor`), the
+│                   window's size in cells (`WindowGrid`) and a cell's with the font
+│                   (`Config+CellSize`), the
 │                   settings reference written from the table, the default config,
 │                   writing the config through a link (`ConfigFile`) and its error,
 │                   what opens it in the person's text editor and the alert when that
