@@ -3,3 +3,4 @@ buildServer.json
 HangarRelay/.build/
 HangarRelay/.swiftpm/
 .build
+xcuserdata/
