@@ -9,7 +9,7 @@ import Testing
 @testable import HangarRelay
 @testable import HangarRelayTestSupport
 
-/// Two windows with `experimental-relay` on, on one fake agent that keeps a catalog
+/// Two windows with `background-sessions` on, on one fake agent that keeps a catalog
 /// with "Work" ("build", "test") and "Play" ("shell") and answers as an agent does:
 /// what one changes, the other follows, and two changes to one thing end as the
 /// agent applied them, the last winning in both.
@@ -27,7 +27,7 @@ struct CatalogEditingStoreTests {
     private static func window(on agent: FakeAgentChannel) -> WorkspacesStore {
         let store = WorkspacesStore(
             sessions: FakeTerminalSessions(),
-            configLoader: FixedConfigLoader(config: Config(values: ["experimental-relay": ["true"]])),
+            configLoader: FixedConfigLoader(config: Config(values: ["background-sessions": ["true"]])),
             layoutStore: InMemoryLayoutStore(),
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),

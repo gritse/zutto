@@ -34,7 +34,7 @@ struct TerminalSessionTests {
     /// styles the view it gets next with them.
     @Test(arguments: [false, true])
     func otherSettingsStyleTheViewAndAreKept(isRelayed: Bool) {
-        let opened = Config(values: ["experimental-relay": [isRelayed ? "true" : "false"]])
+        let opened = Config(values: ["background-sessions": [isRelayed ? "true" : "false"]])
         let session = TerminalSession(tab: tabID(1, 1), config: opened, session: isRelayed ? SessionClient.inApp() : nil)
         let blue = Config(values: ["background": ["#102030"]])
 

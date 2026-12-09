@@ -221,7 +221,7 @@ final class LayoutCatalogViewTests {
     @Test func oldViewWorkspacesAreSetAsideAndKeptWithTheCatalog() {
         var state = WorkspacesState()
 
-        state.config = Config(values: ["experimental-relay": ["true"]])
+        state.config = Config(values: ["background-sessions": ["true"]])
         workspacesReduce(state: &state, action: .windowAppeared)
 
         let upgraded = Self.version2.withoutThisMacsSessions().layout
@@ -248,6 +248,7 @@ final class LayoutCatalogViewTests {
             createdCount: 2
         )
 
+        state.config = .inAppView
         workspacesReduce(state: &state, action: .windowAppeared)
         workspacesReduce(state: &state, action: .layout(.loaded(layout)))
 
@@ -276,6 +277,7 @@ final class LayoutCatalogViewTests {
             catalogs: [view]
         )
 
+        state.config = .inAppView
         workspacesReduce(state: &state, action: .windowAppeared)
         workspacesReduce(state: &state, action: .layout(.loaded(layout)))
 

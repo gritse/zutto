@@ -4,8 +4,9 @@
 //
 
 extension WorkspacesStore {
-    /// A store for previews with one workspace open. It is wired to fakes, so it starts
-    /// no shell, reads no file and connects to nothing.
+    /// A store for previews with one workspace open, in the old in-app view
+    /// (`background-sessions = false`). It is wired to fakes, so it starts no shell,
+    /// reads no file and connects to nothing.
     ///
     /// - Parameter machines: The machines the person lists. With some, the window
     ///   also has a workspace on the first that is in use.
@@ -16,7 +17,7 @@ extension WorkspacesStore {
 
         let store = WorkspacesStore(
             sessions: FakeTerminalSessions(),
-            configLoader: FixedConfigLoader(),
+            configLoader: FixedConfigLoader(config: Config(values: ["background-sessions": ["false"]])),
             layoutStore: InMemoryLayoutStore(),
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),

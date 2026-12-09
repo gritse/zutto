@@ -85,7 +85,7 @@ struct WorkspacesCatalogTabDropTests {
     @Test func aWorkspaceLeftEmptyStaysWhenTheSettingSaysSo() {
         var state = Self.mirrored()
 
-        state.config = Config(values: ["experimental-relay": ["true"], "workspace-close-on-last-tab": ["false"]])
+        state.config = Config(values: ["background-sessions": ["true"], "workspace-close-on-last-tab": ["false"]])
 
         let effects = workspacesReduce(state: &state, action: .workspace(1, .tabsDropped([tabID(2, 1)])))
 

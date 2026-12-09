@@ -38,6 +38,16 @@ final class ConfigReferenceTests {
         #expect(ConfigReference.section.hasPrefix(ConfigReference.marker + "\n"))
     }
 
+    /// Background sessions are on unless the config says otherwise, under their own
+    /// name: the old one is gone from the reference.
+    @Test func referenceListsBackgroundSessionsOnByDefault() {
+        let section = Self.words(ConfigReference.section)
+
+        #expect(section.contains("background-sessions = true | false (default: true)"))
+        #expect(section.contains("Hangar Agent"))
+        #expect(!section.contains("experimental-relay ="))
+    }
+
     @Test func referenceListsTheWindowsSizeInCells() {
         let section = Self.words(ConfigReference.section)
 

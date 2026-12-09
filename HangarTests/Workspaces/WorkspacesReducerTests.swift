@@ -9,22 +9,25 @@ import Testing
 struct WorkspacesReducerTests {
     // MARK: windowAppeared
 
-    @Test func windowAppearingAsksForTheRemoteMachinesAndThenForTheSavedLayout() {
+    @Test func windowOfTheOldViewAsksForTheRemoteMachinesAndThenForTheSavedLayout() {
         var state = WorkspacesState()
 
+        state.config = .inAppView
+
+        let before = state
         let effects = workspacesReduce(state: &state, action: .windowAppeared)
 
-        #expect(state == WorkspacesState())
+        #expect(state == before)
         #expect(effects == [.remotes(.load), .layout(.load), .ghosttyImport(.check), .daemon(.cleanUp(keepsLoginJob: false))])
     }
 
-    /// With sessions in use, the daemon is looked at before the saved layout is, so
-    /// that one an update of the app left behind is replaced before a tab asks it
-    /// for a session.
+    /// With background sessions, on without a config, the daemon is looked at before
+    /// the saved layout is, so that one an update of the app left behind is replaced
+    /// before a tab asks it for a session.
     @Test func windowThatUsesSessionsLooksAtTheDaemonWhenItAppears() {
         var state = WorkspacesState()
 
-        state.config = Config(values: ["experimental-relay": ["true"]])
+        #expect(state.config.usesBackgroundSessions)
 
         var expected = state
 
@@ -42,7 +45,7 @@ struct WorkspacesReducerTests {
     @Test func windowAppearingWithASizeInTheConfigAsksTheWindowToTakeIt() {
         var state = WorkspacesState()
 
-        state.config = Config(values: ["window-width": ["100"], "window-height": ["30"]])
+        state.config = .inAppView(["window-width": ["100"], "window-height": ["30"]])
 
         var expected = state
 
@@ -57,7 +60,7 @@ struct WorkspacesReducerTests {
     @Test func windowAppearingWithOnlyAWidthInTheConfigKeepsItsSize() {
         var state = WorkspacesState()
 
-        state.config = Config(values: ["window-width": ["100"]])
+        state.config = .inAppView(["window-width": ["100"]])
 
         expect(.windowAppeared, on: &state, effects: [.remotes(.load), .layout(.load), .ghosttyImport(.check), .daemon(.cleanUp(keepsLoginJob: false))])
     }
@@ -67,7 +70,7 @@ struct WorkspacesReducerTests {
     @Test func windowAppearingAgainDoesNotSizeItAgain() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        state.config = Config(values: ["window-width": ["100"], "window-height": ["30"]])
+        state.config = .inAppView(["window-width": ["100"], "window-height": ["30"]])
         state.layoutPhase = .loaded
 
         expect(.windowAppeared, on: &state)
@@ -118,7 +121,7 @@ struct WorkspacesReducerTests {
     @Test func comingBackToAWindowOfTheOldViewLooksAtNothing() {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
 
-        state.config = Config(values: ["experimental-relay": ["true"]])
+        state.config = Config(values: ["background-sessions": ["true"]])
         state.workspaces = [.sample(id: 1, tabs: [1])]
         state.workspaces[0].tabs[0].relay = TabRelay()
         state.isWindowActive = false

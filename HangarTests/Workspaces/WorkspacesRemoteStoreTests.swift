@@ -30,7 +30,7 @@ struct WorkspacesRemoteStoreTests {
     init() {
         store = WorkspacesStore(
             sessions: sessions,
-            configLoader: FixedConfigLoader(),
+            configLoader: FixedConfigLoader(config: .inAppView),
             layoutStore: layouts,
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
@@ -93,9 +93,10 @@ struct WorkspacesRemoteStoreTests {
     @Test func tabsOnAMachineFindTheirSessionsThereOnceWhenTheWindowAppears() {
         saveLayoutWithAWorkspaceOnThePlayground()
 
-        store.send(.windowAppeared)
+        store.appear()
 
         #expect(sessions.calls == [
+            .apply(.inAppView),
             .start(tabID(1, 1), shell: .direct, directory: nil),
             .rejoin(tabID(2, 1), session: Self.first, on: .machine(Self.playground)),
             .rejoin(tabID(2, 2), session: Self.second, on: .machine(Self.playground)),
@@ -107,9 +108,9 @@ struct WorkspacesRemoteStoreTests {
     /// The window that appears starts nothing on a machine by itself: with no
     /// layout, its first workspace is on this Mac, whatever the list has.
     @Test func windowThatAppearsWithoutALayoutStartsNothingOnAMachine() {
-        store.send(.windowAppeared)
+        store.appear()
 
-        #expect(sessions.calls == [.start(tabID(1, 1), shell: .direct, directory: nil)])
+        #expect(sessions.calls == [.apply(.inAppView), .start(tabID(1, 1), shell: .direct, directory: nil)])
         #expect(store.state.workspaces.map(\.machine) == [nil])
     }
 
@@ -119,9 +120,9 @@ struct WorkspacesRemoteStoreTests {
         saveLayoutWithAWorkspaceOnThePlayground()
         remotes.error = .unreadable(reason: "not JSON")
 
-        store.send(.windowAppeared)
+        store.appear()
 
-        #expect(sessions.calls == [.start(tabID(1, 1), shell: .direct, directory: nil)])
+        #expect(sessions.calls == [.apply(.inAppView), .start(tabID(1, 1), shell: .direct, directory: nil)])
         #expect(store.state.host(ofWorkspace: 2) == .unavailable("Playground", .notListed))
         #expect(store.state.workspaces[1].tabs.map(\.relay?.phase) == [.rejoining, .rejoining])
 
@@ -131,7 +132,7 @@ struct WorkspacesRemoteStoreTests {
         remotes.error = nil
         store.send(.config(.reloadRequested))
 
-        #expect(calls(since: before).filter { $0 != .apply(Config()) } == [
+        #expect(calls(since: before).filter { $0 != .apply(.inAppView) } == [
             .rejoin(tabID(2, 1), session: Self.first, on: .machine(Self.playground)),
             .rejoin(tabID(2, 2), session: Self.second, on: .machine(Self.playground)),
         ])
@@ -140,7 +141,7 @@ struct WorkspacesRemoteStoreTests {
     // MARK: Making a workspace
 
     @Test func workspaceOnAMachineAsksForASessionThere() {
-        store.send(.windowAppeared)
+        store.appear()
 
         let before = sessions.calls.count
 
@@ -153,7 +154,7 @@ struct WorkspacesRemoteStoreTests {
     // MARK: Reading the list again
 
     private func openAWorkspaceOnThePlayground() -> Int {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.machine(.machine("Playground"), .newWorkspace))
         sessions.onEvent(tabID(2, 1), .sessionStarted(Self.first))
 
@@ -166,7 +167,7 @@ struct WorkspacesRemoteStoreTests {
 
         store.send(.config(.reloadRequested))
 
-        #expect(calls(since: before).filter { $0 != .apply(Config()) }.isEmpty)
+        #expect(calls(since: before).filter { $0 != .apply(.inAppView) }.isEmpty)
         #expect(connections.calls.isEmpty)
     }
 
@@ -178,7 +179,7 @@ struct WorkspacesRemoteStoreTests {
         remotes.list = RemoteMachineList(machines: [.sample(name: "Playground", isEnabled: false)])
         store.send(.config(.reloadRequested))
 
-        #expect(calls(since: before).filter { $0 != .apply(Config()) } == [.letGo(tabID(2, 1))])
+        #expect(calls(since: before).filter { $0 != .apply(.inAppView) } == [.letGo(tabID(2, 1))])
         #expect(connections.calls == [.disconnect(Self.playground)])
         #expect(store.state.selection == 1)
         #expect(store.state.shownWorkspaces.map(\.id) == [1])
@@ -189,7 +190,7 @@ struct WorkspacesRemoteStoreTests {
         remotes.list = RemoteMachineList(machines: [Self.playground])
         store.send(.config(.reloadRequested))
 
-        #expect(calls(since: later).filter { $0 != .apply(Config()) } == [.rejoin(tabID(2, 1), session: Self.first, on: .machine(Self.playground))])
+        #expect(calls(since: later).filter { $0 != .apply(.inAppView) } == [.rejoin(tabID(2, 1), session: Self.first, on: .machine(Self.playground))])
         #expect(connections.calls == [.disconnect(Self.playground)])
         #expect(store.state.shownWorkspaces.map(\.id) == [1, 2])
     }
@@ -203,7 +204,7 @@ struct WorkspacesRemoteStoreTests {
         remotes.list = RemoteMachineList(machines: [moved])
         store.send(.config(.reloadRequested))
 
-        #expect(calls(since: before).filter { $0 != .apply(Config()) } == [
+        #expect(calls(since: before).filter { $0 != .apply(.inAppView) } == [
             .letGo(tabID(2, 1)),
             .rejoin(tabID(2, 1), session: Self.first, on: .machine(moved)),
         ])
@@ -219,7 +220,7 @@ struct WorkspacesRemoteStoreTests {
         remotes.error = .unreadable(reason: "not JSON")
         store.send(.config(.reloadRequested))
 
-        #expect(calls(since: before).filter { $0 != .apply(Config()) }.isEmpty)
+        #expect(calls(since: before).filter { $0 != .apply(.inAppView) }.isEmpty)
         #expect(connections.calls.isEmpty)
         #expect(store.state.host(ofWorkspace: 2) == .machine(Self.playground))
     }
@@ -230,7 +231,7 @@ struct WorkspacesRemoteStoreTests {
     /// asked to end the session, since the tab may have no connection to say it on.
     @Test func closingATabThatIsFindingItsSessionAsksItsMachineToEndIt() {
         saveLayoutWithAWorkspaceOnThePlayground()
-        store.send(.windowAppeared)
+        store.appear()
 
         let before = sessions.calls.count
 
@@ -285,7 +286,7 @@ struct WorkspacesRemoteStoreTests {
     /// that holds every workspace, and nothing to be told.
     @Test func storeWithoutMachinesShowsAPlainSidebar() {
         remotes.list = RemoteMachineList()
-        store.send(.windowAppeared)
+        store.appear()
 
         #expect(!store.isSidebarGrouped)
         #expect(store.machinesOffered.isEmpty)
@@ -337,7 +338,7 @@ struct WorkspacesRemoteStoreTests {
     /// Quitting ends every shared connection, through the store: the app delegate
     /// does nothing of its own.
     @Test func quittingEndsEveryConnection() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.appWillQuit)
 
         #expect(connections.calls.last == .disconnectAll)
@@ -345,7 +346,7 @@ struct WorkspacesRemoteStoreTests {
     }
 
     @Test func menuShowsTheRemoteCommandOnceAWorkspaceIsOnAMachine() {
-        store.send(.windowAppeared)
+        store.appear()
 
         #expect(!store.showsRemoteCommands)
 

@@ -9,7 +9,7 @@ import Testing
 @testable import HangarRelay
 @testable import HangarRelayTestSupport
 
-/// The store with `experimental-relay` on, whose workspaces on this Mac come from a
+/// The store with `background-sessions` on, whose workspaces on this Mac come from a
 /// fake agent that keeps the samples' catalog, a workspace "Work" with a tab "build",
 /// and answers as an agent does. The sessions are a fake: nothing is attached for real.
 @MainActor
@@ -25,7 +25,7 @@ struct CatalogStoreTests {
     init() {
         store = WorkspacesStore(
             sessions: sessions,
-            configLoader: FixedConfigLoader(config: Config(values: ["experimental-relay": ["true"]])),
+            configLoader: FixedConfigLoader(config: Config(values: ["background-sessions": ["true"]])),
             layoutStore: layouts,
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
@@ -174,7 +174,7 @@ struct CatalogStoreTests {
 
         let other = WorkspacesStore(
             sessions: FakeTerminalSessions(),
-            configLoader: FixedConfigLoader(config: Config(values: ["experimental-relay": ["true"]])),
+            configLoader: FixedConfigLoader(config: Config(values: ["background-sessions": ["true"]])),
             layoutStore: InMemoryLayoutStore(),
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
@@ -226,7 +226,7 @@ struct CatalogStoreTests {
         let failing = FakeAgentChannel(connections: [.notListening("no socket")])
         let store = WorkspacesStore(
             sessions: FakeTerminalSessions(),
-            configLoader: FixedConfigLoader(config: Config(values: ["experimental-relay": ["true"]])),
+            configLoader: FixedConfigLoader(config: Config(values: ["background-sessions": ["true"]])),
             layoutStore: InMemoryLayoutStore(),
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
@@ -266,7 +266,7 @@ struct CatalogStoreTests {
         let agent = FakeAgentChannel(catalog: CatalogSamples.catalog(revision: 3))
         let store = WorkspacesStore(
             sessions: FakeTerminalSessions(),
-            configLoader: FixedConfigLoader(),
+            configLoader: FixedConfigLoader(config: .inAppView),
             layoutStore: InMemoryLayoutStore(),
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),

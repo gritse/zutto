@@ -158,10 +158,10 @@ nonisolated struct Config: Equatable, Sendable {
     /// shell runs in a session of its own, which outlives the app: quitting leaves it
     /// running, and the next launch shows the tab as it is by then. The shell's output
     /// passes the session's headless terminal, which answers the questions programs
-    /// ask, before it reaches the window. Experimental, and off unless
-    /// `experimental-relay = true`: the old in-app view, whose shells are the app's.
-    /// Read once, when the window first appears (`WorkspacesState.usesCatalogOnThisMac`).
-    var usesRelay: Bool { bool("experimental-relay") }
+    /// ask, before it reaches the window. On unless `background-sessions = false`:
+    /// the old in-app view, whose shells are the app's and end when it quits. Read
+    /// once, when the window first appears (`WorkspacesState.usesCatalogOnThisMac`).
+    var usesBackgroundSessions: Bool { bool("background-sessions") }
 
     /// Whether a terminal view that was painted from its session is compared with the
     /// session's headless terminal, and the log says whether the two agree. It writes

@@ -12,7 +12,7 @@ protocol DaemonCleaning: AnyObject {
     /// Starts the clean-up in the background, and returns at once.
     ///
     /// - Parameter keepsLoginJob: Whether sessions are switched on
-    ///   (`experimental-relay`): otherwise no copy is left to start at login.
+    ///   (`background-sessions`): otherwise no copy is left to start at login.
     func start(keepsLoginJob: Bool)
 
     /// The holders of sessions in this build's sessions' folder whose sockets are

@@ -86,7 +86,9 @@ struct WorkspacesRemotesTests {
     @Test func workspaceOnAMachineStartsWithATabThatIsASessionThere() {
         var state = makeWindow()
 
-        #expect(!state.config.usesRelay)
+        state.config = .inAppView
+
+        #expect(!state.config.usesBackgroundSessions)
 
         expect(
             .machine(.machine("Playground"), .newWorkspace),

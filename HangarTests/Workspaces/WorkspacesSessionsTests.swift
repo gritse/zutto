@@ -15,7 +15,7 @@ struct WorkspacesSessionsTests {
     private static let first = SessionID(build: .debug, uuid: UUID(uuidString: "11111111-2222-3333-4444-555555555555")!)
     private static let second = SessionID(build: .release, uuid: UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!)
 
-    private static let relayed = Config(values: ["experimental-relay": ["true"]])
+    private static let relayed = Config(values: ["background-sessions": ["true"]])
 
     /// One workspace with three tabs, as a launch left it: the first ran in a session
     /// and had Claude Code in it, the second ran in a session, and the third ran its
@@ -154,7 +154,7 @@ struct WorkspacesSessionsTests {
     @Test func layoutOfAWindowThatLookedWhenItAppearedHasNothingLookedAtAgain() {
         var state = WorkspacesState()
 
-        state.config = Config(values: ["experimental-relay": ["true"]])
+        state.config = Config(values: ["background-sessions": ["true"]])
 
         #expect(workspacesReduce(state: &state, action: .windowAppeared).contains(.daemon(.check)))
 
@@ -191,8 +191,8 @@ struct WorkspacesSessionsTests {
     /// tab without a session runs its own shell: with the setting this Mac's tabs are
     /// the catalog's (0.6), and none is put behind the per-build socket's `start`.
     @Test(arguments: [true, false])
-    func aTabWithoutASessionRunsItsOwnShellWhateverTheSetting(usesRelay: Bool) {
-        let state = makeRestoredState(config: usesRelay ? Self.relayed : Config())
+    func aTabWithoutASessionRunsItsOwnShellWhateverTheSetting(usesBackgroundSessions: Bool) {
+        let state = makeRestoredState(config: usesBackgroundSessions ? Self.relayed : .inAppView)
 
         #expect(state.workspaces[0].tabs.map(\.shellKind) == [.relayed, .relayed, .direct])
     }

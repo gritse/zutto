@@ -19,7 +19,7 @@ struct WorkspacesStoreTests {
     private let app = FakeAppTermination()
     private let ghostty = FakeGhosttyConfigImporter()
     private let remotes = FakeRemoteMachinesLoader()
-    private let config = Config(values: ["font-size": ["18"]])
+    private let config = Config.inAppView(["font-size": ["18"]])
     private let configLoader: FixedConfigLoader
     private let store: WorkspacesStore
 
@@ -48,7 +48,7 @@ struct WorkspacesStoreTests {
     // MARK: Settings
 
     @Test func settingsCommandOpensTheConfigOnce() async {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.openConfig)
 
         await waitUntil { configLoader.openedForEditing == 1 }
@@ -60,7 +60,7 @@ struct WorkspacesStoreTests {
     @Test func configThatCannotBeOpenedIsSaidInTheWindow() async {
         configLoader.openError = .noEditor
 
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.openConfig)
 
         await waitUntil { store.state.configEditFailure != nil }
@@ -71,7 +71,7 @@ struct WorkspacesStoreTests {
     // MARK: Attention
 
     @Test func tabInTheBackgroundThatAsksForAttentionIsHeard() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
 
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.blocked)))
@@ -80,7 +80,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func tabInFrontWhoseProgramFinishesIsNotHeard() {
-        store.send(.windowAppeared)
+        store.appear()
 
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.done)))
 
@@ -88,7 +88,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func tabInFrontWhoseProgramNeedsInputIsHeard() {
-        store.send(.windowAppeared)
+        store.appear()
 
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.blocked)))
 
@@ -96,7 +96,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func tabThatAsksAgainRightAwayIsHeardOnce() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
 
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.blocked)))
@@ -108,7 +108,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func twoTabsThatAskRightAfterEachOtherAreBothHeard() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.perform(.newTab)
 
@@ -121,7 +121,7 @@ struct WorkspacesStoreTests {
     @Test func soundThatCannotBeFoundLeavesTheMarkAndPlaysNothing() {
         sounds.missing = [.bundled("attention-needs-input")]
 
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
 
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode(.blocked)))
@@ -138,20 +138,20 @@ struct WorkspacesStoreTests {
     }
 
     @Test func windowAppearingStartsTheSessionOfTheFirstTab() {
-        store.send(.windowAppeared)
+        store.appear()
 
         #expect(sessions.running == [tabID(1, 1)])
     }
 
     @Test func addingTabStartsItsSession() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
 
         #expect(sessions.running == [tabID(1, 1), tabID(1, 2)])
     }
 
     @Test func closingTabEndsItsSession() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
 
@@ -159,7 +159,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func closingWorkspaceEndsTheSessionsOfItsTabs() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.addWorkspace)
         store.send(.workspace(1, .closeRequested))
 
@@ -167,13 +167,14 @@ struct WorkspacesStoreTests {
     }
 
     @Test func openingAndClosingAsksTheTerminalsForExactlyThis() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.send(.addWorkspace)
         store.send(.workspace(1, .closeRequested))
 
         // The whole list: nothing else was started, ended, focused or cleared.
         #expect(sessions.calls == [
+            .apply(config),
             .start(tabID(1, 1), shell: .direct, directory: nil),
             .start(tabID(1, 2), shell: .direct, directory: nil),
             .start(tabID(2, 1), shell: .direct, directory: nil),
@@ -183,27 +184,28 @@ struct WorkspacesStoreTests {
     }
 
     @Test func shellThatEndsRightAfterItStartsKeepsItsTabAndShowsAMessage() {
-        store.send(.windowAppeared)
+        store.appear()
 
         // What the terminal reports when its shell dies at startup.
         sessions.onEvent(tabID(1, 1), .exited(code: 127, ranFor: .milliseconds(30)))
 
         #expect(store.state.workspaces[0].tabs.map(\.id) == [tabID(1, 1)])
         #expect(sessions.calls == [
+            .apply(config),
             .start(tabID(1, 1), shell: .direct, directory: nil),
             .showExitMessage(tabID(1, 1), code: 127),
         ])
     }
 
     @Test func layoutStoreIsAskedForExactlyThis() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.workspace(1, .rename("Notes")))
 
         #expect(layouts.calls == [.load, .save(store.state.layout)])
     }
 
     @Test func shellExitingClosesItsTab() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
 
         // What the terminal reports when its shell exits.
@@ -214,7 +216,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func terminalTitleBecomesTheTabTitle() {
-        store.send(.windowAppeared)
+        store.appear()
 
         sessions.onEvent(tabID(1, 1), .titleChanged("vim"))
 
@@ -236,7 +238,7 @@ struct WorkspacesStoreTests {
 
     @Test func closeTabCommandInAnEmptyWorkspaceAmongOthersClosesThatWorkspace() {
         store.send(.config(.loaded(Config(values: ["workspace-close-on-last-tab": ["false"]]))))
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.addWorkspace)
         store.send(.tabs(.tab(tabID(2, 1), .closeRequested), in: 2))
 
@@ -248,7 +250,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func exitInTheLastTabClosesItsWorkspace() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.addWorkspace)
 
         sessions.onEvent(tabID(2, 1), .exited(code: 0, ranFor: .seconds(60)))
@@ -259,7 +261,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func closeTabCommandOnABusyLastTabAsksOnceAndClosesTheWorkspaceWithIt() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.addWorkspace)
         sessions.runningProcesses[tabID(2, 1)] = "claude"
 
@@ -273,7 +275,7 @@ struct WorkspacesStoreTests {
     // MARK: Asking before closing
 
     @Test func askingToCloseAnIdleTabClosesIt() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
 
         store.send(.tabs(.tab(tabID(1, 2), .closeRequested), in: 1))
@@ -285,7 +287,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func askingToCloseABusyTabAsksFirst() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.runningProcesses[tabID(1, 1)] = "claude"
 
         store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
@@ -299,7 +301,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func commandWOnABusyTabAsksFirst() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.runningProcesses[tabID(1, 1)] = "claude"
 
         store.perform(.closeTab)
@@ -309,7 +311,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func askingToCloseAnIdleWorkspaceClosesIt() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.addWorkspace)
 
         store.send(.workspace(1, .closeRequested))
@@ -319,7 +321,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func askingToCloseABusyWorkspaceNamesOnlyItsOwnProcesses() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.send(.addWorkspace)
         sessions.runningProcesses[tabID(1, 2)] = "claude"
@@ -332,7 +334,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func closeWorkspaceCommandClosesTheSelectedIdleWorkspace() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.addWorkspace)
 
         // What ⌥⌘W sends.
@@ -345,7 +347,7 @@ struct WorkspacesStoreTests {
     /// Through the store as well: what was selected is noted by the actions the store
     /// takes, though the history is no part of what the state compares.
     @Test func closeWorkspaceCommandSelectsTheWorkspaceSelectedBefore() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.addWorkspace)
         store.send(.addWorkspace)
         store.send(.selectWorkspace(1))
@@ -358,7 +360,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func closeWorkspaceCommandAsksFirstWhenSomethingIsRunning() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.addWorkspace)
         sessions.runningProcesses[tabID(2, 1)] = "claude"
 
@@ -369,7 +371,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func askingToCloseTheWindowAsksTheAppToQuit() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.runningProcesses[tabID(1, 1)] = "claude"
 
         store.send(.closing(.windowCloseRequested))
@@ -380,7 +382,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func confirmingClosesTheBusyTabAndEndsItsSession() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.runningProcesses[tabID(1, 1)] = "claude"
         store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
 
@@ -392,7 +394,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func answeringNoKeepsEverything() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.runningProcesses[tabID(1, 1)] = "claude"
         store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
 
@@ -404,7 +406,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func secondCloseRequestWhileAQuestionIsOpenAsksNothingAndClosesNothing() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.send(.addWorkspace)
         sessions.runningProcesses[tabID(1, 1)] = "claude"
@@ -423,7 +425,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func tabThatClosesOnItsOwnTakesItsQuestionOffTheScreen() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         sessions.runningProcesses[tabID(1, 1)] = "sleep"
         store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
@@ -437,7 +439,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func closingOtherTabsAsksOnceNamingWhatRunsInAllOfThem() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.perform(.newTab)
         sessions.runningProcesses[tabID(1, 1)] = "claude"
@@ -460,7 +462,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func closingIdleTabsToTheRightClosesThemAtOnce() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.perform(.newTab)
 
@@ -472,7 +474,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func windowThatIsAboutToCloseStaysAndAsksTheAppToQuit() {
-        store.send(.windowAppeared)
+        store.appear()
 
         store.send(.closing(.windowCloseRequested))
 
@@ -481,7 +483,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func windowThatIsAboutToCloseWhileAQuestionIsOpenStaysAndAsksNothing() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.runningProcesses[tabID(1, 1)] = "claude"
         store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
 
@@ -492,7 +494,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func windowMayCloseOnceTheAppIsQuitting() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.closing(.quitRequested(isSystemShutdown: false)))
 
         store.send(.closing(.windowCloseRequested))
@@ -505,7 +507,7 @@ struct WorkspacesStoreTests {
     // MARK: Quitting
 
     @Test func quittingWithNothingRunningTellsTheAppAtOnceThatItQuits() {
-        store.send(.windowAppeared)
+        store.appear()
 
         store.send(.closing(.quitRequested(isSystemShutdown: false)))
 
@@ -515,7 +517,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func quittingWithSomethingRunningAsksAboutEveryTabInTheWindow() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.send(.addWorkspace)
         sessions.runningProcesses[tabID(1, 2)] = "claude"
@@ -529,7 +531,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func answerToTheQuitQuestionReachesTheApp() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.runningProcesses[tabID(1, 1)] = "claude"
 
         store.send(.closing(.quitRequested(isSystemShutdown: false)))
@@ -546,7 +548,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func systemShutdownQuitsWithoutAskingWhateverIsRunning() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.runningProcesses[tabID(1, 1)] = "claude"
 
         store.send(.closing(.quitRequested(isSystemShutdown: true)))
@@ -556,7 +558,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func quittingWhileAnotherQuestionIsOpenIsIgnoredAndTheAppIsToldToCarryOn() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.runningProcesses[tabID(1, 1)] = "claude"
         store.send(.tabs(.tab(tabID(1, 1), .closeRequested), in: 1))
 
@@ -570,7 +572,7 @@ struct WorkspacesStoreTests {
 
     /// Workspace 1 with tabs 1 and 2, which the window shows, and workspace 2 with tab 1.
     private func openTwoWorkspaces() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.send(.addWorkspace)
         store.send(.selectWorkspace(1))
@@ -616,7 +618,7 @@ struct WorkspacesStoreTests {
     @Test func searchThatWaitsForTheTypingInAMovedTabIsDropped() async throws {
         let store = WorkspacesStore(
             sessions: sessions,
-            configLoader: FixedConfigLoader(),
+            configLoader: FixedConfigLoader(config: .inAppView),
             layoutStore: InMemoryLayoutStore(),
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
@@ -633,7 +635,7 @@ struct WorkspacesStoreTests {
             searchDelay: .milliseconds(20)
         )
 
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.send(.addWorkspace)
         store.send(.selectWorkspace(1))
@@ -658,7 +660,7 @@ struct WorkspacesStoreTests {
 
         let relaunched = WorkspacesStore(
             sessions: FakeTerminalSessions(),
-            configLoader: FixedConfigLoader(),
+            configLoader: FixedConfigLoader(config: .inAppView),
             layoutStore: layouts,
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
@@ -675,7 +677,7 @@ struct WorkspacesStoreTests {
             searchDelay: nil
         )
 
-        relaunched.send(.windowAppeared)
+        relaunched.appear()
 
         #expect(relaunched.state.layout == store.state.layout)
         #expect(relaunched.state.workspaces[1].tabs.map(\.id) == [tabID(2, 1), tabID(2, 2)])
@@ -705,7 +707,7 @@ struct WorkspacesStoreTests {
             createdCount: 5
         )
 
-        store.send(.windowAppeared)
+        store.appear()
 
         #expect(store.state.workspaces.map(\.name) == ["Build server", nil])
         #expect(store.state.selection == 5)
@@ -714,7 +716,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func changingTheLayoutSavesIt() {
-        store.send(.windowAppeared)
+        store.appear()
 
         store.perform(.newTab)
 
@@ -723,7 +725,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func terminalTitleIsNotSaved() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
 
         let saveCount = layouts.saveCount
@@ -734,7 +736,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func whatWasSavedComesBackInANewStore() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.addWorkspace)
         store.perform(.newTab)
         store.send(.workspace(1, .rename("Build server")))
@@ -743,7 +745,7 @@ struct WorkspacesStoreTests {
 
         let relaunched = WorkspacesStore(
             sessions: FakeTerminalSessions(),
-            configLoader: FixedConfigLoader(),
+            configLoader: FixedConfigLoader(config: .inAppView),
             layoutStore: layouts,
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
@@ -760,7 +762,7 @@ struct WorkspacesStoreTests {
             searchDelay: nil
         )
 
-        relaunched.send(.windowAppeared)
+        relaunched.appear()
 
         #expect(relaunched.state.layout == store.state.layout)
         #expect(relaunched.state.workspaces.map(\.name) == ["Build server", nil])
@@ -769,7 +771,7 @@ struct WorkspacesStoreTests {
     @Test func unreadableLayoutStartsWithTheFirstWorkspace() {
         layouts.error = .unreadable(reason: "damaged")
 
-        store.send(.windowAppeared)
+        store.appear()
 
         #expect(store.state.workspaces.map(\.id) == [1])
         #expect(store.state.layoutPhase == .failed(message: LayoutError.unreadable(reason: "damaged").message))
@@ -777,7 +779,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func failedSaveIsRecordedAndTheWindowCarriesOn() {
-        store.send(.windowAppeared)
+        store.appear()
         layouts.error = .unwritable(reason: "disk full")
 
         store.perform(.newTab)
@@ -796,7 +798,7 @@ struct WorkspacesStoreTests {
         layouts.layout = newer
         layouts.error = .inaccessible(reason: "newer")
 
-        store.send(.windowAppeared)
+        store.appear()
 
         // The file can be written again, but this launch must not write it.
         layouts.error = nil
@@ -811,7 +813,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func failureIsOverOnceASaveWorksAgain() {
-        store.send(.windowAppeared)
+        store.appear()
         layouts.error = .unwritable(reason: "disk full")
         store.perform(.newTab)
 
@@ -823,7 +825,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func shellEndingWhileTheAppQuitsIsNotForgotten() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.send(.appWillQuit)
 
@@ -836,7 +838,7 @@ struct WorkspacesStoreTests {
     // MARK: Saving once for several changes
 
     @Test func severalChangesEndInOneSaveOfTheLastState() {
-        store.send(.windowAppeared)
+        store.appear()
         layoutSaves.holdsSaves = true
 
         store.perform(.newTab)
@@ -853,7 +855,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func shellsAreAskedWhereTheyAreWhenTheSaveIsDueNotWhenTheLayoutChanges() {
-        store.send(.windowAppeared)
+        store.appear()
         layoutSaves.holdsSaves = true
 
         store.perform(.newTab)
@@ -870,7 +872,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func saveWithTheDirectoriesItFoundSchedulesNoSecondSave() {
-        store.send(.windowAppeared)
+        store.appear()
         layoutSaves.holdsSaves = true
         sessions.directories[tabID(1, 1)] = "/tmp"
 
@@ -886,7 +888,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func quittingSavesAtOnceAndDropsTheSaveThatWasWaiting() {
-        store.send(.windowAppeared)
+        store.appear()
         layoutSaves.holdsSaves = true
 
         store.perform(.newTab)
@@ -901,7 +903,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func saveThatComesDueAfterSavingWasTurnedOffSavesNothing() {
-        store.send(.windowAppeared)
+        store.appear()
         layoutSaves.holdsSaves = true
 
         store.perform(.newTab)
@@ -913,7 +915,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func changeThatLeavesTheLayoutAloneSchedulesNoSave() {
-        store.send(.windowAppeared)
+        store.appear()
         layoutSaves.holdsSaves = true
 
         store.send(.tabs(.focusTerminal, in: 1))
@@ -925,7 +927,7 @@ struct WorkspacesStoreTests {
     // MARK: Directories
 
     @Test func savingRecordsWhereEveryShellIs() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.directories[tabID(1, 1)] = "/Users/me/src"
 
         // Any change to the layout saves it, and with it the directories.
@@ -936,7 +938,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func quittingSavesWhereEveryShellIs() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         sessions.directories[tabID(1, 2)] = "/tmp"
 
@@ -960,13 +962,13 @@ struct WorkspacesStoreTests {
             createdCount: 1
         )
 
-        store.send(.windowAppeared)
+        store.appear()
 
         #expect(sessions.startDirectories == [tabID(1, 1): "/Users/me/src"])
     }
 
     @Test func newTabStartsItsShellWhereTheSelectedTabsShellIs() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.directories[tabID(1, 1)] = "/Users/me/src"
 
         store.perform(.newTab)
@@ -977,7 +979,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func newTabFromTheTabStripStartsThereToo() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.directories[tabID(1, 1)] = "/Users/me/src"
 
         // What the "+" in the tab strip sends.
@@ -987,7 +989,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func newTabFollowsTheSelectedTabNotTheLastOne() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         sessions.directories[tabID(1, 1)] = "/Users/me/src"
         sessions.directories[tabID(1, 2)] = "/tmp"
@@ -999,7 +1001,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func newTabStartsAtHomeWhenTheSelectedTabsShellCannotTell() {
-        store.send(.windowAppeared)
+        store.appear()
 
         store.perform(.newTab)
 
@@ -1008,7 +1010,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func newWorkspaceStartsInTheSelectedTabsDirectory() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.directories[tabID(1, 1)] = "/Users/me/src"
 
         store.send(.addWorkspace)
@@ -1020,7 +1022,7 @@ struct WorkspacesStoreTests {
     @Test func newWorkspaceStartsAtHomeWhenInheritingIsOff() {
         let store = makeStore("workspace-inherit-working-directory", "false")
 
-        store.send(.windowAppeared)
+        store.appear()
         sessions.directories[tabID(1, 1)] = "/Users/me/src"
 
         store.send(.addWorkspace)
@@ -1030,14 +1032,14 @@ struct WorkspacesStoreTests {
     }
 
     @Test func directoryComesBackInANewStore() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.directories[tabID(1, 1)] = "/Users/me/src"
         store.send(.appWillQuit)
 
         let relaunchedSessions = FakeTerminalSessions()
         let relaunched = WorkspacesStore(
             sessions: relaunchedSessions,
-            configLoader: FixedConfigLoader(),
+            configLoader: FixedConfigLoader(config: .inAppView),
             layoutStore: layouts,
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
@@ -1054,7 +1056,7 @@ struct WorkspacesStoreTests {
             searchDelay: nil
         )
 
-        relaunched.send(.windowAppeared)
+        relaunched.appear()
 
         #expect(relaunchedSessions.startDirectories == [tabID(1, 1): "/Users/me/src"])
     }
@@ -1064,7 +1066,7 @@ struct WorkspacesStoreTests {
     @Test func firstLaunchWithGhosttySettingsOffersToCopyThemOnce() {
         ghostty.hasSettingsToCopy = true
 
-        store.send(.windowAppeared)
+        store.appear()
 
         #expect(store.isOfferingGhosttyImport)
         #expect(ghostty.calls == [.rememberOffer])
@@ -1072,7 +1074,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func launchWithNothingToCopyAsksNothing() {
-        store.send(.windowAppeared)
+        store.appear()
 
         #expect(!store.isOfferingGhosttyImport)
         #expect(ghostty.calls.isEmpty)
@@ -1080,7 +1082,7 @@ struct WorkspacesStoreTests {
 
     @Test func copyingTheSettingsReadsThemAtOnce() {
         ghostty.hasSettingsToCopy = true
-        store.send(.windowAppeared)
+        store.appear()
 
         let appliedBefore = sessions.calls.count { $0 == .apply(config) }
 
@@ -1093,7 +1095,7 @@ struct WorkspacesStoreTests {
 
     @Test func notNowCopiesNothingAndIsNotAskedAgain() {
         ghostty.hasSettingsToCopy = true
-        store.send(.windowAppeared)
+        store.appear()
 
         // What the alert does when it is dismissed.
         store.isOfferingGhosttyImport = false
@@ -1106,7 +1108,7 @@ struct WorkspacesStoreTests {
     @Test func failedCopyIsShownUntilItIsDismissed() {
         ghostty.hasSettingsToCopy = true
         ghostty.error = .unwritable(reason: "disk full")
-        store.send(.windowAppeared)
+        store.appear()
 
         store.send(.ghosttyImport(.accepted))
 
@@ -1124,21 +1126,21 @@ struct WorkspacesStoreTests {
 
         remotes.list = RemoteMachineList(machines: machines, problems: [.duplicateName("Playground")])
 
-        store.send(.windowAppeared)
+        store.appear()
 
         #expect(store.state.remotes == RemotesState(machines: machines, problems: [.duplicateName("Playground")]))
         #expect(remotes.loadCount == 1)
     }
 
     @Test func windowThatAppearsAgainDoesNotReadTheRemoteMachinesAgain() {
-        store.send(.windowAppeared)
-        store.send(.windowAppeared)
+        store.appear()
+        store.appear()
 
         #expect(remotes.loadCount == 1)
     }
 
     @Test func readingTheSettingsAgainReadsTheRemoteMachinesAgain() {
-        store.send(.windowAppeared)
+        store.appear()
 
         remotes.list = RemoteMachineList(machines: [.sample(name: "Attic")])
         store.send(.config(.reloadRequested))
@@ -1148,7 +1150,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func changeOfAppearanceDoesNotReadTheRemoteMachinesAgain() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.config(.appearanceChanged(isDark: true)))
 
         #expect(remotes.loadCount == 1)
@@ -1157,7 +1159,7 @@ struct WorkspacesStoreTests {
     @Test func listThatCannotBeReadAtLaunchLeavesNoMachinesAndSaysWhy() {
         remotes.error = .unreadable(reason: "not JSON")
 
-        store.send(.windowAppeared)
+        store.appear()
 
         #expect(store.state.remotes == RemotesState(failure: "remotes.json could not be read: not JSON"))
         #expect(store.state.workspaces.map(\.id) == [1])
@@ -1165,7 +1167,7 @@ struct WorkspacesStoreTests {
 
     @Test func listThatCannotBeReadAgainKeepsTheMachinesReadBefore() {
         remotes.list = RemoteMachineList(machines: [.sample(name: "Playground")])
-        store.send(.windowAppeared)
+        store.appear()
 
         remotes.error = .inaccessible(reason: "no permission")
         store.send(.config(.reloadRequested))
@@ -1178,7 +1180,7 @@ struct WorkspacesStoreTests {
 
     @Test func listThatCanBeReadAgainIsNoFailureAnyMore() {
         remotes.error = .unreadable(reason: "not JSON")
-        store.send(.windowAppeared)
+        store.appear()
 
         remotes.error = nil
         remotes.list = RemoteMachineList(machines: [.sample(name: "Playground")])
@@ -1190,7 +1192,7 @@ struct WorkspacesStoreTests {
     // MARK: Search
 
     @Test func typingInTheFindBarSearchesTheTerminalAndShowsWhereTheMatchIs() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.searchMatches = SearchMatches(index: 2, total: 14)
 
         store.perform(.startSearch)
@@ -1201,7 +1203,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func searchTextPropertyReadsAndWritesTheSearchOfItsTab() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.send(.tabs(.search(.start, in: tabID(1, 1)), in: 1))
 
@@ -1216,7 +1218,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func searchTextWrittenForATabWithoutAFindBarChangesNothing() {
-        store.send(.windowAppeared)
+        store.appear()
 
         let before = (store.state, sessions.calls)
 
@@ -1228,7 +1230,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func findNextAndPreviousAskTheTerminalAndUpdateTheCounter() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.startSearch)
         store.send(.tabs(.search(.textChanged("error"), in: tabID(1, 1)), in: 1))
 
@@ -1246,7 +1248,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func hidingTheFindBarClearsTheTerminalsSearchAndGivesItTheKeyboard() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.startSearch)
         store.send(.tabs(.search(.textChanged("error"), in: tabID(1, 1)), in: 1))
 
@@ -1257,7 +1259,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func usingTheSelectionSearchesForWhatIsSelectedInTheTerminal() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.selections[tabID(1, 1)] = "banana"
         sessions.searchMatches = SearchMatches(index: 1, total: 2)
 
@@ -1268,7 +1270,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func usingTheSelectionWithoutOneDoesNothing() {
-        store.send(.windowAppeared)
+        store.appear()
 
         let before = sessions.calls
 
@@ -1279,7 +1281,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func searchStaysWithTheTabItWasOpenedIn() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.startSearch)
         store.send(.tabs(.search(.textChanged("error"), in: tabID(1, 1)), in: 1))
         store.perform(.newTab)
@@ -1292,7 +1294,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func searchingSchedulesNoSaveOfTheLayout() {
-        store.send(.windowAppeared)
+        store.appear()
         layoutSaves.holdsSaves = true
 
         store.perform(.startSearch)
@@ -1305,7 +1307,7 @@ struct WorkspacesStoreTests {
     // MARK: Renaming
 
     @Test func renamingGoesIntoTheState() {
-        store.send(.windowAppeared)
+        store.appear()
 
         store.send(.workspace(1, .rename("Build server")))
         store.send(.tabs(.tab(tabID(1, 1), .rename("Deploy")), in: 1))
@@ -1315,7 +1317,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func clearScreenCommandClearsTheSelectedTabsTerminal() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.send(.tabs(.tab(tabID(1, 1), .select), in: 1))
 
@@ -1326,7 +1328,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func focusingTheTerminalFocusesTheSelectedTabsSession() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
 
         store.send(.tabs(.focusTerminal, in: 1))
@@ -1340,7 +1342,7 @@ struct WorkspacesStoreTests {
     private func makeStore(_ key: String, _ value: String) -> WorkspacesStore {
         let store = WorkspacesStore(
             sessions: sessions,
-            configLoader: FixedConfigLoader(config: Config(values: [key: [value]])),
+            configLoader: FixedConfigLoader(config: .inAppView([key: [value]])),
             layoutStore: layouts,
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
@@ -1375,7 +1377,7 @@ struct WorkspacesStoreTests {
 
         let store = makeStore("window-save-state", "never")
 
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.send(.appWillQuit)
 
@@ -1387,7 +1389,7 @@ struct WorkspacesStoreTests {
     @Test func newTabStartsAtHomeWhenInheritingIsOff() {
         let store = makeStore("tab-inherit-working-directory", "false")
 
-        store.send(.windowAppeared)
+        store.appear()
         sessions.directories[tabID(1, 1)] = "/Users/me/src"
 
         store.perform(.newTab)
@@ -1399,7 +1401,7 @@ struct WorkspacesStoreTests {
     @Test func directoriesAreNotSavedWhenRestoringThemIsOff() {
         let store = makeStore("tab-restore-working-directory", "false")
 
-        store.send(.windowAppeared)
+        store.appear()
         sessions.directories[tabID(1, 1)] = "/Users/me/src"
 
         store.send(.appWillQuit)
@@ -1408,7 +1410,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func directoryFoundAfterACommandIsSaved() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.directories[tabID(1, 1)] = "/tmp"
 
         // What the terminal reports shortly after Return was pressed in it.
@@ -1451,7 +1453,7 @@ struct WorkspacesStoreTests {
     // MARK: Sidebar
 
     @Test func sidebarPropertyReadsAndWritesTheState() {
-        store.send(.windowAppeared)
+        store.appear()
 
         // What the split view does when the person hides the sidebar.
         store.isSidebarHidden = true
@@ -1462,7 +1464,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func groupPropertyReadsAndWritesTheState() {
-        store.send(.windowAppeared)
+        store.appear()
 
         // What the list does when the person collapses a group.
         store[isExpanded: .thisMac] = false
@@ -1478,12 +1480,12 @@ struct WorkspacesStoreTests {
     }
 
     @Test func togglingTheSidebarIsSavedAndComesBack() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.toggleSidebar)
 
         let relaunched = WorkspacesStore(
             sessions: FakeTerminalSessions(),
-            configLoader: FixedConfigLoader(),
+            configLoader: FixedConfigLoader(config: .inAppView),
             layoutStore: layouts,
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
@@ -1500,13 +1502,13 @@ struct WorkspacesStoreTests {
             searchDelay: nil
         )
 
-        relaunched.send(.windowAppeared)
+        relaunched.appear()
 
         #expect(relaunched.state.isSidebarHidden)
     }
 
     @Test func commandFromTheMenuSelectsATabOfTheSelectedWorkspace() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.perform(.newTab)
 
@@ -1523,7 +1525,7 @@ struct WorkspacesStoreTests {
 
         // One action, whose effects send three more: the layout that was read, the first
         // workspace's shell, and whether Ghostty has settings to offer.
-        store.send(.windowAppeared)
+        store.appear()
 
         #expect(store.state.layoutPhase == .loaded)
         #expect(sessions.running == [tabID(1, 1)])
@@ -1531,7 +1533,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func quittingHasSavedTheLayoutWhenSendReturns() {
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
 
         // The app is gone right after this returns: asking where the shells are, the
@@ -1570,7 +1572,7 @@ struct WorkspacesStoreTests {
 
         // The window asks for two things: the layout, whose answer adds the first
         // workspace, and then whether Ghostty has settings.
-        store.send(.windowAppeared)
+        store.appear()
 
         // When Ghostty was asked, the answer about the layout had not been taken yet.
         #expect(probe.workspacesWhenAsked == [0])
@@ -1580,7 +1582,7 @@ struct WorkspacesStoreTests {
     // MARK: Telling the views
 
     @Test func actionThatChangesTheStateTellsWhoReadsIt() {
-        store.send(.windowAppeared)
+        store.appear()
 
         let wasTold = isToldOfChange(to: store.state) {
             sessions.onEvent(tabID(1, 1), .titleChanged("vim"))
@@ -1590,7 +1592,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func actionThatChangesNothingTellsNobody() {
-        store.send(.windowAppeared)
+        store.appear()
         sessions.onEvent(tabID(1, 1), .titleChanged("vim"))
 
         // A program that reports the title it already has, as Claude Code does many times.
@@ -1602,7 +1604,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func reportFromATabInAnotherWorkspaceTellsTheSidebarAndNotTheWorkspaceInFront() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.addWorkspace)
 
         let toldSelectedWorkspace = isToldOfChange(to: store.selectedWorkspace) {
@@ -1618,7 +1620,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func reportFromATabInTheWorkspaceInFrontTellsWhoReadsThatWorkspace() {
-        store.send(.windowAppeared)
+        store.appear()
 
         let wasTold = isToldOfChange(to: store.selectedWorkspace) {
             sessions.onEvent(tabID(1, 1), .titleChanged("vim"))
@@ -1629,7 +1631,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func reportFromATabTellsNeitherTheMenuNorWhoReadsTheSettings() {
-        store.send(.windowAppeared)
+        store.appear()
 
         let toldMenu = isToldOfChange(to: store.enabledCommands) {
             sessions.onEvent(tabID(1, 1), .titleChanged("vim"))
@@ -1644,7 +1646,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func menuIsToldWhenACommandStartsToDoSomething() {
-        store.send(.windowAppeared)
+        store.appear()
 
         #expect(!store.enabledCommands.contains(.nextTab))
 
@@ -1658,7 +1660,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func eachPartTheViewsReadIsToldOfItsOwnChange() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.addWorkspace)
 
         let toldSelection = isToldOfChange(to: store.selection) {
@@ -1689,7 +1691,7 @@ struct WorkspacesStoreTests {
     }
 
     @Test func partsTheViewsReadAreWhatTheStateSays() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.addWorkspace)
         store.perform(.newTab)
 
@@ -1705,7 +1707,7 @@ struct WorkspacesStoreTests {
     // MARK: Selection
 
     @Test func selectionPropertyReadsAndWritesTheState() {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.addWorkspace)
 
         store.selection = 1
@@ -1718,7 +1720,7 @@ struct WorkspacesStoreTests {
 /// A config loader whose answer a test can change between loads, as editing the file does.
 @MainActor
 private final class ChangingConfigLoader: ConfigLoading {
-    var config = Config()
+    var config = Config.inAppView
 
     /// The appearance each load was asked for, in order.
     private(set) var loadedForDark: [Bool] = []

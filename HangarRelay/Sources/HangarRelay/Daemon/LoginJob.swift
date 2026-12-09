@@ -22,7 +22,7 @@ import Foundation
 /// at the next login. The system starts it only in a login with a window
 /// (`gui/<uid>`): without one, nothing starts it, and a Hangar on another Mac tries
 /// again by itself. The app takes them all away at its launch while sessions are not
-/// switched on (`experimental-relay`), and a copy's with the copy, never booting a
+/// switched on (`background-sessions`), and a copy's with the copy, never booting a
 /// live agent out (`DaemonCleanup`).
 public nonisolated struct LoginJob: Equatable, Sendable {
     /// The folder of the launch agents that start at login.

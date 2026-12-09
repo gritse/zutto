@@ -84,7 +84,7 @@ struct TerminalSessionsTests {
 
     /// The setting in the tab's config is not what decides: the state did, and said so.
     @Test func settingsAloneAskForNoSession() {
-        let relayed = Config(values: ["experimental-relay": ["true"]])
+        let relayed = Config(values: ["background-sessions": ["true"]])
 
         sessions.start(tab, shell: .direct, config: relayed, directory: "/tmp")
         sessions.end(tab)

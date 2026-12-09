@@ -21,6 +21,8 @@ nonisolated extension ConfigSetting {
     private static let sound = ConfigValueKind.text("a system sound such as Glass, the path of a sound file, none, or default")
 
     static let behaviour: [ConfigSetting] = [
+        ConfigSetting(key: "background-sessions", kind: .bool, defaultValue: "true",
+                      meaning: "Whether this Mac's tabs run in sessions that Hangar Agent holds, which keep running when Hangar quits and are there again at the next launch. Hangar installs the agent and adds it as a login item. false keeps the tabs in the app, where they end when it quits. Read when the window first opens."),
         ConfigSetting(key: "window-save-state", kind: .choice(["always", "default", "never"]), defaultValue: "default",
                       meaning: "Whether the layout of workspaces and tabs is kept between launches. never forgets it."),
         ConfigSetting(key: "tab-restore-working-directory", kind: .bool, defaultValue: "true",
@@ -66,8 +68,6 @@ nonisolated extension ConfigSetting {
     ]
 
     static let experimental: [ConfigSetting] = [
-        ConfigSetting(key: "experimental-relay", kind: .bool, defaultValue: "false",
-                      meaning: "Experimental: this Mac's tabs run in sessions that outlive the app. Read when the window first opens."),
         ConfigSetting(key: "experimental-relay-compare", kind: .bool, defaultValue: "false",
                       meaning: "Experimental: compares a repainted terminal with its session's, and says in the log whether they agree."),
     ]

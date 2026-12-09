@@ -80,7 +80,7 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// as it was found out, and why not.
     var daemon = DaemonStanding.unknown
 
-    /// The catalogs of Hangar Agent the window mirrors: with `experimental-relay`,
+    /// The catalogs of Hangar Agent the window mirrors: with `background-sessions`,
     /// this Mac's workspaces and tabs are its agent's.
     var catalog = CatalogState()
 

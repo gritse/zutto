@@ -62,7 +62,7 @@ struct WorkspacesCatalogAttachTests {
     @Test func theLayoutBringsBackOtherMachinesWorkspacesAlone() {
         var state = WorkspacesState()
 
-        state.config = Config(values: ["experimental-relay": ["true"]])
+        state.config = Config(values: ["background-sessions": ["true"]])
         workspacesReduce(state: &state, action: .windowAppeared)
 
         let layout = SavedLayout(

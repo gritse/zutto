@@ -54,8 +54,8 @@ nonisolated enum AppCommand: Hashable, Sendable {
     case navigateSearch(SearchDirection)
 
     /// Gives the selected tab a fresh terminal view, painted from its headless terminal.
-    /// For a tab on the relay, which is experimental: the menu shows the command only
-    /// with the setting, or while a tab is on the relay.
+    /// For a tab on the relay: the menu shows the command only with background
+    /// sessions (`background-sessions`), or while a tab is on the relay.
     case reattachTab
 
     /// Leaves the selected tab without a terminal view until it is reattached, while

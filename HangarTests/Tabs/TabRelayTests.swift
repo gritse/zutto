@@ -11,7 +11,7 @@ import Testing
 /// Which tabs the state records as on the relay: the ones that were opened while the
 /// settings said so, however they were opened.
 struct TabRelayTests {
-    private static let relayed = Config(values: ["experimental-relay": ["true"]])
+    private static let relayed = Config(values: ["background-sessions": ["true"]])
 
     /// Workspace 1 with tabs 1 and 2, opened without the setting, in a window whose
     /// settings are `config`.

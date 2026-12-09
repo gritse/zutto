@@ -42,7 +42,7 @@ struct WorkspacesSettingsTests {
     @Test func windowWithLayoutKeepingOffStartsFreshWithoutReadingAnything() {
         var state = WorkspacesState()
 
-        state.config = config("window-save-state", "never")
+        state.config = .inAppView(["window-save-state": ["never"]])
 
         let effects = workspacesReduce(state: &state, action: .windowAppeared)
 
@@ -54,7 +54,7 @@ struct WorkspacesSettingsTests {
     @Test func windowWithLayoutKeepingOffThatAppearsAgainReadsNothing() {
         var state = WorkspacesState()
 
-        state.config = config("window-save-state", "never")
+        state.config = .inAppView(["window-save-state": ["never"]])
         workspacesReduce(state: &state, action: .windowAppeared)
 
         expect(.windowAppeared, on: &state)

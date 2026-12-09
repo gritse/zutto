@@ -5,7 +5,7 @@
 
 nonisolated extension WorkspacesState {
     /// Whether this Mac's workspaces come from its agent's catalog: the window began
-    /// to mirror it at its first appearance, with `experimental-relay`, and does so for
+    /// to mirror it at its first appearance, with `background-sessions`, and does so for
     /// its life, whatever the setting says later.
     var usesCatalogOnThisMac: Bool {
         catalog.machines[.thisMac] != nil

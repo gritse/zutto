@@ -245,22 +245,35 @@ struct ConfigTests {
         #expect(!Config(values: ["workspace-close-on-last-tab": ["false"]]).closesWorkspaceWithLastTab)
     }
 
-    // MARK: experimental-relay
+    // MARK: background-sessions
 
-    @Test func tabsRunWithoutTheRelayWithoutAConfig() {
-        #expect(!Config().usesRelay)
+    @Test func tabsRunInBackgroundSessionsWithoutAConfig() {
+        #expect(Config().usesBackgroundSessions)
+        #expect(ConfigSetting.named("background-sessions")?.defaultValue == "true")
     }
 
-    @Test(arguments: [("true", true), ("True", true), ("false", false)])
-    func experimentalRelayIsRead(value: String, expected: Bool) {
-        #expect(Config(values: ["experimental-relay": [value]]).usesRelay == expected)
+    @Test(arguments: [("true", true), ("True", true), ("false", false), ("FALSE", false)])
+    func backgroundSessionsIsRead(value: String, expected: Bool) {
+        #expect(Config(values: ["background-sessions": [value]]).usesBackgroundSessions == expected)
     }
 
-    @Test func mistypedExperimentalRelayStaysOffAndIsReported() {
-        let config = Config(values: ["experimental-relay": ["yes"]])
+    @Test func mistypedBackgroundSessionsStaysOnAndIsReported() {
+        let config = Config(values: ["background-sessions": ["yes"]])
 
-        #expect(!config.usesRelay)
-        #expect(config.unreadableSettings == ["experimental-relay = yes"])
+        #expect(config.usesBackgroundSessions)
+        #expect(config.unreadableSettings == ["background-sessions = yes"])
+    }
+
+    /// The setting's old name is read no more: it is a key like any other Hangar does
+    /// not have, named in the log, and the sessions stay on whatever it says.
+    @Test(arguments: ["true", "false"])
+    func oldNameOfBackgroundSessionsIsAnUnknownKey(value: String) {
+        let config = Config(values: ["experimental-relay": [value]])
+
+        #expect(ConfigSetting.named("experimental-relay") == nil)
+        #expect(config.usesBackgroundSessions)
+        #expect(config.unknownKeys == ["experimental-relay"])
+        #expect(config.unreadableSettings.isEmpty)
     }
 
     /// Comparing a painted view with its session's terminal writes out the whole
@@ -282,7 +295,7 @@ struct ConfigTests {
     }
 
     @Test(arguments: [
-        "experimental-relay",
+        "background-sessions",
         "experimental-relay-compare",
         "font-thicken",
         "metal-renderer",

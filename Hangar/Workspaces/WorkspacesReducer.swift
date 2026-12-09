@@ -210,9 +210,9 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         // A size in the config wins over the one the window was last left at, as in Ghostty.
         state.windowGridToApply = state.config.windowGrid
 
-        // With `experimental-relay` this Mac's workspaces are its agent's, which is
+        // With `background-sessions` this Mac's workspaces are its agent's, which is
         // connected to first.
-        let catalog = state.config.usesRelay ? beginCatalog(of: .thisMac, in: &state.catalog).map(WorkspacesEffect.catalog) : []
+        let catalog = state.config.usesBackgroundSessions ? beginCatalog(of: .thisMac, in: &state.catalog).map(WorkspacesEffect.catalog) : []
 
         // The machines are asked for first, so that they are known by the time the
         // saved layout is brought back: its answer is taken after theirs. The
@@ -220,7 +220,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         // update of the app left behind is replaced first. The copies of the agent
         // that are of no use any more are taken away at every launch, whatever this
         // one uses.
-        return [.remotes(.load)] + daemonCheck(in: state) + catalog + follow(result, in: &state) + [.ghosttyImport(.check), .daemon(.cleanUp(keepsLoginJob: state.config.usesRelay))]
+        return [.remotes(.load)] + daemonCheck(in: state) + catalog + follow(result, in: &state) + [.ghosttyImport(.check), .daemon(.cleanUp(keepsLoginJob: state.config.usesBackgroundSessions))]
 
     case .endEverythingRequested:
         return state.requestEndingEverything()

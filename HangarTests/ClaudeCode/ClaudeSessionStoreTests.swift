@@ -28,7 +28,7 @@ struct ClaudeSessionStoreTests {
     init() {
         store = WorkspacesStore(
             sessions: sessions,
-            configLoader: FixedConfigLoader(),
+            configLoader: FixedConfigLoader(config: .inAppView),
             layoutStore: layouts,
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
@@ -48,7 +48,7 @@ struct ClaudeSessionStoreTests {
 
     /// Claude Code runs in the first tab and reports that it is idle.
     private func startClaudeCode() {
-        store.send(.windowAppeared)
+        store.appear()
 
         sessions.foregroundPrograms[tabID(1, 1)] = Self.claude
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode()))
@@ -63,7 +63,7 @@ struct ClaudeSessionStoreTests {
     private func relaunch(_ sessions: FakeTerminalSessions) async throws -> WorkspacesStore {
         let relaunched = WorkspacesStore(
             sessions: sessions,
-            configLoader: FixedConfigLoader(),
+            configLoader: FixedConfigLoader(config: .inAppView),
             layoutStore: layouts,
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
@@ -80,7 +80,7 @@ struct ClaudeSessionStoreTests {
             searchDelay: nil
         )
 
-        relaunched.send(.windowAppeared)
+        relaunched.appear()
 
         await settled(relaunched)
 
@@ -199,7 +199,7 @@ struct ClaudeSessionStoreTests {
     /// Over `ssh` the status comes from another machine. What runs here must not be
     /// run as if it were Claude Code.
     @Test func programThatIsNotClaudeCodeIsNeverRun() async throws {
-        store.send(.windowAppeared)
+        store.appear()
 
         sessions.foregroundPrograms[tabID(1, 1)] = RunningProgram(pid: 42, executable: "/usr/bin/ssh")
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode()))
@@ -211,7 +211,7 @@ struct ClaudeSessionStoreTests {
     }
 
     @Test func shellBackAtItsPromptIsNotAskedAbout() async throws {
-        store.send(.windowAppeared)
+        store.appear()
 
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode()))
 
@@ -234,7 +234,7 @@ struct ClaudeSessionStoreTests {
     @Test func tabThatClosedIsNotAskedAbout() async throws {
         listing.sessions[42] = Self.session
 
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
 
         sessions.foregroundPrograms[tabID(1, 2)] = Self.claude
@@ -250,7 +250,7 @@ struct ClaudeSessionStoreTests {
     @Test func sessionAskedForJustBeforeAMoveIsFoundUnderTheNewID() async throws {
         listing.sessions[42] = Self.session
 
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.send(.addWorkspace)
 
@@ -268,7 +268,7 @@ struct ClaudeSessionStoreTests {
     @Test func questionForTheOldIDOfAMovedTabIsDropped() async throws {
         listing.sessions[42] = Self.session
 
-        store.send(.windowAppeared)
+        store.appear()
         store.perform(.newTab)
         store.send(.addWorkspace)
 
@@ -302,7 +302,7 @@ struct ClaudeSessionStoreTests {
             createdCount: 2
         )
 
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.workspace(2, .tabsDropped([tabID(1, 2)])))
 
         await settled()
@@ -335,6 +335,7 @@ struct ClaudeSessionStoreTests {
         let relaunched = try await relaunch(relaunchedSessions)
 
         #expect(relaunchedSessions.calls == [
+            .apply(.inAppView),
             .start(tabID(1, 1), shell: .direct, directory: nil),
             .enter(tabID(1, 1), command: "claude --resume \(Self.session)"),
         ])
@@ -368,7 +369,7 @@ struct ClaudeSessionStoreTests {
 
         listing.sessions[42] = Self.session
 
-        store.send(.windowAppeared)
+        store.appear()
 
         sessions.foregroundPrograms[tabID(1, 1)] = claude
         sessions.onEvent(tabID(1, 1), .programStatusChanged(.claudeCode()))
@@ -389,7 +390,7 @@ struct ClaudeSessionStoreTests {
     }
 
     @Test func tabWithoutASessionComesBackAsAPlainShell() async throws {
-        store.send(.windowAppeared)
+        store.appear()
         store.send(.appWillQuit)
 
         let relaunchedSessions = FakeTerminalSessions()
@@ -406,7 +407,7 @@ struct ClaudeSessionStoreTests {
     @Test func firstLaunchWithASessionElsewhereOffersTheImport() async throws {
         listing.running = [Self.elsewhere]
 
-        store.send(.windowAppeared)
+        store.appear()
 
         await settled()
 
@@ -415,7 +416,7 @@ struct ClaudeSessionStoreTests {
     }
 
     @Test func firstLaunchWithoutSessionsOffersNothing() async throws {
-        store.send(.windowAppeared)
+        store.appear()
 
         await settled()
 
@@ -426,7 +427,7 @@ struct ClaudeSessionStoreTests {
         layouts.layout = SavedLayout(workspaces: [SavedWorkspace(id: 1, tabs: [SavedTab(number: 1)])], createdCount: 1)
         listing.running = [Self.elsewhere]
 
-        store.send(.windowAppeared)
+        store.appear()
 
         await settled()
 
@@ -434,7 +435,7 @@ struct ClaudeSessionStoreTests {
     }
 
     @Test func menuCommandListsTheSessionsThatAreNotInHangar() async throws {
-        store.send(.windowAppeared)
+        store.appear()
 
         // Claude Code runs in Hangar's own tab as process 42, and elsewhere as process 7.
         sessions.foregroundPrograms[tabID(1, 1)] = Self.claude
@@ -450,7 +451,7 @@ struct ClaudeSessionStoreTests {
     }
 
     @Test func menuCommandSaysWhenClaudeCodeCannotBeAsked() async throws {
-        store.send(.windowAppeared)
+        store.appear()
         listing.error = .notInstalled
 
         store.perform(.importClaudeSessions)
@@ -461,7 +462,7 @@ struct ClaudeSessionStoreTests {
     }
 
     @Test func importStartsAShellInTheSessionsFolderAndEntersTheResumeCommand() async throws {
-        store.send(.windowAppeared)
+        store.appear()
         listing.running = [Self.elsewhere]
         store.perform(.importClaudeSessions)
 
@@ -479,7 +480,7 @@ struct ClaudeSessionStoreTests {
     }
 
     @Test func sessionThatNeverGotAPromptIsListedAsOneWithoutAConversation() async throws {
-        store.send(.windowAppeared)
+        store.appear()
         listing.running = [Self.elsewhere, .sample(8)]
         listing.emptySessions = [RunningClaudeSession.sampleID(8)]
 
@@ -491,7 +492,7 @@ struct ClaudeSessionStoreTests {
     }
 
     @Test func sheetThatWasClosedAndOpenedAgainShowsTheAnswerToItsOwnQuestion() async throws {
-        store.send(.windowAppeared)
+        store.appear()
 
         // The question of the first launch is answered before the person asks.
         await settled()
@@ -518,7 +519,7 @@ struct ClaudeSessionStoreTests {
     }
 
     @Test func dismissingTheSheetImportsNothing() async throws {
-        store.send(.windowAppeared)
+        store.appear()
         listing.running = [Self.elsewhere]
         store.perform(.importClaudeSessions)
 

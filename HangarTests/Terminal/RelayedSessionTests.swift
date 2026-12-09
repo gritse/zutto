@@ -18,7 +18,7 @@ import Testing
 /// Escape sequences are written with `\u{1B}` for `ESC` and `\u{07}` for `BEL`.
 @MainActor
 struct RelayedSessionTests {
-    private static let relayed = Config(values: ["experimental-relay": ["true"]])
+    private static let relayed = Config(values: ["background-sessions": ["true"]])
 
     @Test func sessionThatIsHandedASessionSideRunsBehindTheRelay() {
         let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: SessionClient.inApp())
@@ -279,7 +279,7 @@ struct RelayedSessionTests {
     /// The settings may change while the tab has no view. The next view has them.
     @Test func viewThatComesBackIsStyledWithTheSettingsOfThatMoment() async {
         let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: SessionClient.inApp())
-        let blue = Config(values: ["experimental-relay": ["true"], "background": ["#102030"]])
+        let blue = Config(values: ["background-sessions": ["true"], "background": ["#102030"]])
         var events: [TerminalEvent] = []
 
         session.onEvent = { _, event in

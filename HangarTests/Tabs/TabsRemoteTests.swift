@@ -20,8 +20,10 @@ struct TabsRemoteTests {
     private let host = WorkspaceHost.machine(playground)
 
     /// The settings that would ask the most of a tab on this Mac: new tabs start where
-    /// the selected one is, and Claude Code sessions are kept and brought back.
+    /// the selected one is, and Claude Code sessions are kept and brought back, while
+    /// this Mac's own tabs keep to the old view.
     private let config = Config(values: [
+        "background-sessions": ["false"],
         "tab-inherit-working-directory": ["true"],
         "tab-restore-claude-code-session": ["true"],
     ])
@@ -44,7 +46,7 @@ struct TabsRemoteTests {
         var workspace = makeWorkspace()
 
         #expect(config.newTabsInheritDirectory)
-        #expect(!config.usesRelay)
+        #expect(!config.usesBackgroundSessions)
 
         expect(.newTab, on: &workspace, config: config, host: host, effects: [.startSession(tabID(2), .relayed, on: .machine(Self.playground))]) {
             $0.tabs.append(WorkspaceTab(id: tabID(2), relay: TabRelay()))

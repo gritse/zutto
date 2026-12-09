@@ -35,7 +35,7 @@ struct RemoteMacStoreTests {
 
         store = WorkspacesStore(
             sessions: sessions,
-            configLoader: FixedConfigLoader(),
+            configLoader: FixedConfigLoader(config: .inAppView),
             layoutStore: InMemoryLayoutStore(),
             layoutSaves: FakeLayoutSaveSchedule(),
             sounds: FakeSoundPlayer(),
@@ -63,7 +63,7 @@ struct RemoteMacStoreTests {
     }
 
     private func appearWithTheMacReady() async {
-        store.send(.windowAppeared)
+        store.appear()
 
         await waitUntil(timeout: .seconds(30)) { store.state.catalog.machines[M.mac]?.phase == .ready }
     }

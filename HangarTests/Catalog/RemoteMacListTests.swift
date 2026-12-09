@@ -54,6 +54,7 @@ struct RemoteMacListTests {
         let linux = SavedWorkspace(id: 6, number: 2, machine: "Playground")
 
         state.remotes.machines = [M.work, .sample()]
+        state.config = .inAppView
 
         workspacesReduce(state: &state, action: .windowAppeared)
         workspacesReduce(state: &state, action: .layout(.loaded(SavedLayout(version: 2, workspaces: [old, linux], createdCount: 6))))
