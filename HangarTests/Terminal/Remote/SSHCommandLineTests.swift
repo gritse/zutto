@@ -196,4 +196,33 @@ struct SSHCommandLineTests {
     func textIsQuotedForAShell(text: String, quoted: String) {
         #expect(text.shellQuoted == quoted)
     }
+
+    // An image pasted into a tab on the machine: `sh` with the staging line in single
+    // quotes, as one word for the machine's shell, and the image's extension.
+
+    @Test func anImageIsKeptOnALinuxMachineByShOverTheSharedConnection() throws {
+        let line = "sh -c " + SSHCommandLine.stagingScript.shellQuoted + " hangar-image png"
+
+        #expect(try commands().stageImage(extension: "png") == Self.common + ["-o", "ControlMaster=no", "--", "playground", line])
+    }
+
+    @Test func anImageIsKeptOnAMacTheSameWayOverItsKeptAliveConnection() throws {
+        let line = "sh -c " + SSHCommandLine.stagingScript.shellQuoted + " hangar-image jpg"
+
+        #expect(try macCommands().stageImage(extension: "jpg") == Self.common + Self.alive + ["-o", "ControlMaster=no", "--", "work-mac", line])
+    }
+
+    @Test func theStagingLineIsOneLineNoShellReadsInsideItsQuotes() {
+        let script = SSHCommandLine.stagingScript
+
+        let hasNewline = script.contains(where: \.isNewline)
+
+        #expect(!hasNewline)
+        #expect(!script.contains("'"))
+        #expect(!script.contains("\\"))
+        #expect(!script.contains("!"))
+        #expect(script.contains("umask 077"))
+        #expect(script.contains("set -C"))
+        #expect(script.contains("-mmin +1440"))
+    }
 }

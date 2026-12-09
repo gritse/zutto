@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import Foundation
+
 /// Runs the system's `ssh` for the sessions on other machines. The live one starts
 /// `/usr/bin/ssh` (`SystemSSH`); a test hands in one that starts nothing (`FakeSSH`),
 /// or one that runs the session program on this Mac in its place.
@@ -17,6 +19,10 @@ protocol SSHRunning: AnyObject {
     /// - Throws: When it could not be started, did not end in time, or was ended by
     ///   a signal.
     func run(_ arguments: [String], timeout: Duration) async throws(ProcessRunError) -> ProcessRun
+
+    /// Runs `ssh` to its end, with `input` to read on its standard input: what a
+    /// command on the machine is handed, as an image to keep there.
+    func run(_ arguments: [String], input: Data, timeout: Duration) async throws(ProcessRunError) -> ProcessRun
 
     /// Starts `ssh` with a pipe on its standard input and one on its standard
     /// output, for a command that carries the session protocol.

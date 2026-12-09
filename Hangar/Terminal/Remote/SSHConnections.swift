@@ -10,11 +10,11 @@ import os
 final class SSHConnections: RemoteConnecting {
     private let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Remote")
 
-    private let ssh: any SSHRunning
+    let ssh: any SSHRunning
 
     /// Makes the argument lists for a machine, which says where the socket of its
     /// shared connection is.
-    private let commands: (RemoteMachine) -> SSHCommandLine
+    let commands: (RemoteMachine) -> SSHCommandLine
 
     /// The connection to each machine, by where its socket is. A machine whose
     /// destination changed is another connection: its socket is elsewhere. One that

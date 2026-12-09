@@ -6,7 +6,8 @@
 import Foundation
 
 /// A file that takes what a program prints, for the person alone, until it is read:
-/// where `ProcessRunner` has a program print in place of a pipe.
+/// where `ProcessRunner` has a program print in place of a pipe. It also holds what a
+/// program is given to read, for the same reason.
 nonisolated struct KeptOutput {
     /// What the program is handed to write to.
     let handle: FileHandle
@@ -28,6 +29,28 @@ nonisolated struct KeptOutput {
 
         self.file = file
         self.handle = handle
+    }
+
+    /// A file that holds `data`, for a program to read.
+    init(holding data: Data) throws(ProcessRunError) {
+        try self.init()
+
+        do {
+            try handle.write(contentsOf: data)
+        } catch {
+            discard()
+
+            throw .failed(reason: error.localizedDescription)
+        }
+    }
+
+    /// The file opened again from its start, for a program to read.
+    func reader() throws(ProcessRunError) -> FileHandle {
+        do {
+            return try FileHandle(forReadingFrom: file)
+        } catch {
+            throw .failed(reason: error.localizedDescription)
+        }
     }
 
     /// What was printed so far.

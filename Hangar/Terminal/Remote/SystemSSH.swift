@@ -43,6 +43,16 @@ final class SystemSSH: SSHRunning {
         )
     }
 
+    func run(_ arguments: [String], input: Data, timeout: Duration) async throws(ProcessRunError) -> ProcessRun {
+        try await ProcessRunner.result(
+            of: Self.executable.path,
+            arguments: arguments,
+            environment: environment,
+            input: input,
+            timeout: timeout
+        )
+    }
+
     func bridge(_ arguments: [String]) throws(SessionLaunchError) -> SessionChild {
         try bridges.start(arguments)
     }

@@ -14,6 +14,7 @@ final class FakeRemoteConnections: RemoteConnecting {
         case disconnect(RemoteMachine)
         case disconnectAll
         case loginCommand(RemoteMachine)
+        case stage(PastedImage, RemoteMachine)
     }
 
     /// Everything the fake was asked, in order.
@@ -21,6 +22,9 @@ final class FakeRemoteConnections: RemoteConnecting {
 
     /// Why no connection can be made, to the machines of these names.
     var failures: [RemoteMachine.ID: SessionLaunchError] = [:]
+
+    /// Why the images sent to the machines of these names are not kept there.
+    var stagingFailures: [RemoteMachine.ID: ImageStagingError] = [:]
 
     func whenOpen(to machine: RemoteMachine) async -> SessionLaunchError? {
         calls.append(.whenOpen(machine))
@@ -46,5 +50,18 @@ final class FakeRemoteConnections: RemoteConnecting {
         calls.append(.loginCommand(machine))
 
         return "ssh -- '\(machine.name)'"
+    }
+
+    /// The path the fake hands out names the machine and how many images it kept.
+    func stage(_ image: PastedImage, on machine: RemoteMachine) async throws(ImageStagingError) -> String {
+        calls.append(.stage(image, machine))
+
+        if let failure = stagingFailures[machine.id] {
+            throw failure
+        }
+
+        let kept = calls.filter { if case .stage = $0 { true } else { false } }.count
+
+        return "/tmp/hangar-images-501/\(machine.name)-\(kept).\(image.fileExtension)"
     }
 }

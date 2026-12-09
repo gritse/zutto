@@ -135,6 +135,13 @@ final class LocalToolSSH: SSHRunning {
         )
     }
 
+    /// Nothing the session program does reads an input through `ssh`.
+    func run(_ arguments: [String], input: Data, timeout: Duration) async throws(ProcessRunError) -> ProcessRun {
+        calls.append(.runReading(arguments, input: input))
+
+        throw .failed(reason: "LocalToolSSH runs no command with an input")
+    }
+
     func bridge(_ arguments: [String]) throws(SessionLaunchError) -> SessionChild {
         calls.append(.bridge(arguments))
 

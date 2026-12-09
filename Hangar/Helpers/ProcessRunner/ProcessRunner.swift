@@ -38,15 +38,19 @@ nonisolated enum ProcessRunner {
     /// - Parameters:
     ///   - executable: The full path of the program.
     ///   - environment: The variables the program is started with, in place of the app's.
+    ///   - input: What the program reads on its standard input, from a file as well,
+    ///     or `nil` for nothing to read.
     ///   - timeout: How long the program has to end.
     static func result(
         of executable: String,
         arguments: [String],
         environment: [String: String],
+        input: Data? = nil,
         timeout: Duration
     ) async throws(ProcessRunError) -> ProcessRun {
         let printed = try KeptOutput()
         let complaints: KeptOutput
+        let given: KeptOutput?
 
         do throws(ProcessRunError) {
             complaints = try KeptOutput()
@@ -56,9 +60,19 @@ nonisolated enum ProcessRunner {
             throw error
         }
 
+        do throws(ProcessRunError) {
+            given = try input.map(KeptOutput.init(holding:))
+        } catch {
+            printed.discard()
+            complaints.discard()
+
+            throw error
+        }
+
         defer {
             printed.discard()
             complaints.discard()
+            given?.discard()
         }
 
         let process = Process()
@@ -67,7 +81,7 @@ nonisolated enum ProcessRunner {
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
         process.environment = environment
-        process.standardInput = FileHandle.nullDevice
+        process.standardInput = try given?.reader() ?? FileHandle.nullDevice
         process.standardOutput = printed.handle
         process.standardError = complaints.handle
 

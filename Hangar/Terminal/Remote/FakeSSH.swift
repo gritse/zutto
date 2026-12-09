@@ -11,6 +11,7 @@ final class FakeSSH: SSHRunning {
     /// One thing the fake was asked.
     enum Call: Equatable {
         case run([String])
+        case runReading([String], input: Data)
         case bridge([String])
         case spawn([String])
     }
@@ -55,6 +56,18 @@ final class FakeSSH: SSHRunning {
 
     func run(_ arguments: [String], timeout: Duration) async throws(ProcessRunError) -> ProcessRun {
         calls.append(.run(arguments))
+
+        await beforeAnswering()
+
+        if let runFailure {
+            throw runFailure
+        }
+
+        return answer(arguments)
+    }
+
+    func run(_ arguments: [String], input: Data, timeout: Duration) async throws(ProcessRunError) -> ProcessRun {
+        calls.append(.runReading(arguments, input: input))
 
         await beforeAnswering()
 
