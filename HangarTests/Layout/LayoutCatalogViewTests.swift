@@ -189,6 +189,20 @@ final class LayoutCatalogViewTests {
         #expect(tab?.relay?.outcomeSeenBefore == .done)
     }
 
+    /// A catalog's tab saved while it attaches again keeps what the person had seen
+    /// of its program: its status is the agent's, kept through the attach.
+    @Test func seenOutcomeIsSavedWhileTheTabAttaches() {
+        var state = CatalogWindowSamples.mirrored()
+        let session = CatalogSamples.sessionID
+        let done = CatalogEvent.status([session: [CatalogProgramStatus(id: "", state: "done", app: "claude-code")]])
+
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, done)))
+        state.workspaces[0].tabs[0].outcomeWasSeen = true
+        state.workspaces[0].tabs[0].relay?.phase = .rejoining
+
+        #expect(state.layout.catalogs?.first?.seen == [session: "done"])
+    }
+
     /// A view the window has not shown yet, its agent not reached, is kept as the
     /// layout brought it.
     @Test func viewOfACatalogNotShownYetIsKeptAsItWas() {

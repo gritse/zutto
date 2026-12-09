@@ -857,18 +857,18 @@ nonisolated func park(tabAt index: Int, in workspace: inout Workspace) -> [TabsE
     }
 
     let id = workspace.tabs[index].id
-    let seen = workspace.tabs[index].seenOutcome
+
+    if workspace.catalog == nil {
+        let seen = workspace.tabs[index].seenOutcome
+
+        workspace.tabs[index].relay?.outcomeSeenBefore = seen
+        workspace.tabs[index].status = nil
+        workspace.tabs[index].outcomeWasSeen = false
+    }
+
     let effects = endSearch(ofTabAt: index, in: &workspace)
 
     workspace.tabs[index].relay?.phase = .rejoining
-
-    guard workspace.catalog == nil else {
-        return effects + [.letGoOfSession(id)]
-    }
-
-    workspace.tabs[index].relay?.outcomeSeenBefore = seen
-    workspace.tabs[index].status = nil
-    workspace.tabs[index].outcomeWasSeen = false
 
     return effects + [.letGoOfSession(id)]
 }

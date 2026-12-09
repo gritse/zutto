@@ -210,7 +210,30 @@ struct WorkspacesAgentReportsTests {
         #expect(state.workspaces[0].tabs[0].relay?.phase == .rejoining)
         #expect(state.workspaces[0].tabs[0].status == ProgramStatus(program: "claude-code", activity: .done))
         #expect(state.workspaces[0].tabs[0].isRunningClaudeCode)
+        #expect(state.workspaces[0].tabs[0].outcomeWasSeen)
         #expect(state.workspaces[0].tabs[0].attention == nil)
+    }
+
+    /// A taken tab whose program finished while nobody looked still asks for
+    /// attention once it is freed, because no window shows its session any more, or
+    /// taken back: no report brings the mark back.
+    @Test(arguments: [true, false])
+    func takenTabKeepsAnOutcomeNobodySaw(takenBack: Bool) {
+        var state = CatalogWindowSamples.mirrored()
+
+        state.isWindowActive = false
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, Self.status("done", app: "claude-code"))))
+        state.workspaces[0].tabs[0].relay?.phase = .lost(.replaced)
+
+        let freed: WorkspacesAction = takenBack
+            ? .tabs(.tab(tabID(1, 1), .reconnect), in: 1)
+            : .catalog(.told(.thisMac, .status([:], windows: [Self.session: ""])))
+        let effects = workspacesReduce(state: &state, action: freed)
+
+        #expect(Self.sounds(effects) == 0)
+        #expect(state.workspaces[0].tabs[0].relay?.phase == .rejoining)
+        #expect(!state.workspaces[0].tabs[0].outcomeWasSeen)
+        #expect(state.workspaces[0].tabs[0].attention == .finished)
     }
 
     /// With the setting that brings Claude Code sessions back turned off, this Mac's

@@ -95,10 +95,11 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
     /// The outcome of the tab's program that the person has seen, which is kept
     /// between launches with the tab's session: what the program finished at or
     /// failed with, once the person had the tab in front of them. A tab that is
-    /// still finding its session again has what it was saved with.
+    /// still finding its session again has what it was saved with, and one that was
+    /// saved with nothing, as a catalog's tab that kept its status, what it has.
     var seenOutcome: ProgramActivity? {
-        if relay?.phase == .rejoining {
-            return relay?.outcomeSeenBefore
+        if relay?.phase == .rejoining, let seen = relay?.outcomeSeenBefore {
+            return seen
         }
 
         guard outcomeWasSeen, let activity = status?.activity, activity.savedOutcome != nil else {
