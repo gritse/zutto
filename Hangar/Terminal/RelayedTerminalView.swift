@@ -118,6 +118,15 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
         onRestyle()
     }
 
+    /// A file copied in Finder is pasted as its path, not as the name it brings as text.
+    override func paste(_ sender: Any) {
+        guard !pasteFiles(from: .general) else {
+            return
+        }
+
+        super.paste(sender)
+    }
+
     // MARK: TerminalViewDelegate
 
     func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {

@@ -51,4 +51,13 @@ final class HangarTerminalView: LocalProcessTerminalView, TabTerminal {
 
         applyColors(of: config)
     }
+
+    /// A file copied in Finder is pasted as its path, not as the name it brings as text.
+    override func paste(_ sender: Any) {
+        guard !pasteFiles(from: .general) else {
+            return
+        }
+
+        super.paste(sender)
+    }
 }
