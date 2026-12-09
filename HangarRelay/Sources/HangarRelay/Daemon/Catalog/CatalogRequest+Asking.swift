@@ -20,6 +20,7 @@ public nonisolated extension CatalogRequest {
     static let endWord = "end"
     static let retireWord = "retire"
     static let settingsWord = "settings"
+    static let claudeSessionsWord = "claude_sessions"
 
     /// The fields of a workspace's look that `set` puts back to none (`clear`).
     static let iconField = "icon"
@@ -70,11 +71,20 @@ public nonisolated extension CatalogRequest {
         return request
     }
 
-    static func create(id: Int, session: String, in workspace: String, name: String? = nil, directory: String? = nil, at index: Int? = nil) -> CatalogRequest {
+    static func create(
+        id: Int,
+        session: String,
+        in workspace: String,
+        name: String? = nil,
+        directory: String? = nil,
+        claude: CatalogClaude? = nil,
+        at index: Int? = nil
+    ) -> CatalogRequest {
         var request = named(createWord, id: id, session: session, workspace: workspace)
 
         request.name = name
         request.directory = directory
+        request.claude = claude
         request.index = index
 
         return request
@@ -158,6 +168,12 @@ public nonisolated extension CatalogRequest {
         request.settings = settings
 
         return request
+    }
+
+    /// The Claude Code sessions that run on the agent's Mac outside its catalog, for
+    /// an import (`CatalogClaudeSession`).
+    static func claudeSessions(id: Int) -> CatalogRequest {
+        CatalogRequest(ask: claudeSessionsWord, id: id)
     }
 
     private static func named(_ ask: String, id: Int, session: String? = nil, workspace: String? = nil) -> CatalogRequest {

@@ -114,4 +114,27 @@ struct CatalogLimitsTests {
 
         #expect(line.utf8.count < DaemonLineReader.longLength)
     }
+
+    /// The fullest answer to `claude_sessions`, every field at its longest as quotes
+    /// that are written twice, fits its line; more sessions than that are not listed,
+    /// and one whose directory or id the catalog would not take is not either.
+    @Test func fullestClaudeSessionsFitTheirLine() {
+        let text = String(repeating: "\"", count: CatalogLimits.textBytes + 10)
+        let directory = String(repeating: "\"", count: CatalogLimits.directoryBytes)
+        let session = CatalogClaudeSession(id: UUID().uuidString, name: text, directory: directory, state: text, startedAt: Int.max, pid: Int32.max)
+        let kept = (0..<CatalogLimits.claudeSessions).compactMap { _ in CatalogLimits.kept(session) }
+        let line = CatalogSamples.line(CatalogReply.claudeSessions(id: Int.max, kept, revision: Int.max))
+
+        #expect(kept.count == CatalogLimits.claudeSessions)
+        #expect(kept.first?.name?.utf8.count == CatalogLimits.textBytes)
+        #expect(kept.first?.state?.utf8.count == CatalogLimits.statusTextBytes)
+        #expect(line.utf8.count < DaemonLineReader.longLength)
+
+        var tooDeep = session
+
+        tooDeep.directory = "/" + directory
+
+        #expect(CatalogLimits.kept(tooDeep) == nil)
+        #expect(CatalogLimits.kept(CatalogClaudeSession(id: "not a uuid")) == nil)
+    }
 }

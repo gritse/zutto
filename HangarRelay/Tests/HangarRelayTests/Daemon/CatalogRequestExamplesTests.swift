@@ -14,6 +14,7 @@ struct CatalogRequestExamplesTests {
     private static let w = CatalogSamples.workspaceID
     private static let s = CatalogSamples.sessionID
     private static let k = CatalogSamples.catalogID
+    private static let c = "5d6e7f80-1111-4222-8333-944455556666"
 
     private static let requests: [(json: String, request: CatalogRequest)] = [
         (#"{"ask":"hello","min_version":1,"version":1}"#, .hello()),
@@ -47,6 +48,11 @@ struct CatalogRequestExamplesTests {
         (#"{"agent":8,"ask":"retire","id":19,"installed":1765158720123456}"#, .retire(id: 19, agent: 8, installed: 1765158720123456)),
         (#"{"ask":"settings","id":-2,"settings":{"resume_claude":false}}"#, .settings(id: -2, CatalogSettings(resumeClaude: false))),
         (#"{"ask":"settings","id":20,"settings":{}}"#, .settings(id: 20, CatalogSettings())),
+        (#"{"ask":"claude_sessions","id":21}"#, .claudeSessions(id: 21)),
+        (
+            #"{"ask":"create","claude":{"id":"\#(c)","name":"fix the build"},"directory":"/Users/me/work","id":22,"session":"\#(s)","workspace":"\#(w)"}"#,
+            .create(id: 22, session: s, in: w, directory: "/Users/me/work", claude: CatalogClaude(id: c, name: "fix the build"))
+        ),
         // The hand-over's hello is pinned to version 1 for good.
         (#"{"ask":"hello","min_version":1,"version":1}"#, .handoverHello),
     ]
@@ -71,6 +77,16 @@ struct CatalogRequestExamplesTests {
             #"{"id":1,"revision":2,"sessions":[\#(CatalogSamples.sessionLine)],"status":0,"workspaces":[\#(CatalogSamples.workspaceLine)]}"#,
             .list(id: 1, CatalogSamples.catalog(revision: 2))
         ),
+        (
+            #"{"claude_sessions":[{"directory":"/Users/me/work","id":"\#(c)","name":"fix the build","pid":4242,"started_at":1765000000000,"state":"idle"}],"id":21,"revision":2,"status":0}"#,
+            .claudeSessions(
+                id: 21,
+                [CatalogClaudeSession(id: c, name: "fix the build", directory: "/Users/me/work", state: "idle", startedAt: 1_765_000_000_000, pid: 4242)],
+                revision: 2
+            )
+        ),
+        (#"{"id":21,"message":"claude was not found on this Mac","status":69}"#, CatalogReply(id: 21, status: 69, message: "claude was not found on this Mac")),
+        (#"{"id":21,"message":"claude did not list its sessions","status":75}"#, CatalogReply(id: 21, status: 75, message: "claude did not list its sessions")),
     ]
 
     @Test(arguments: replies.indices)

@@ -76,6 +76,15 @@ public nonisolated enum ProcessFacts {
         return children.first { $0 > 0 }
     }
 
+    /// The parent of a process, or `nil` when it cannot be read.
+    public static func parent(of process: pid_t) -> pid_t? {
+        guard process > 0, let info = info(of: process) else {
+            return nil
+        }
+
+        return pid_t(info.pbi_ppid)
+    }
+
     /// A process's environment, as it was started with it.
     public static func environment(of process: pid_t) -> [String: String] {
         var name: [Int32] = [CTL_KERN, KERN_PROCARGS2, process]

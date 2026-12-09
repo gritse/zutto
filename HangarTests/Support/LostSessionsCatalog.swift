@@ -113,5 +113,9 @@ enum LostSessionsCatalog {
 
             return session.claude.map { "resume " + $0.id }
         }
+
+        func running() async -> Result<[CatalogClaudeSession], ProgramListingFailure> {
+            .success([])
+        }
     }
 }

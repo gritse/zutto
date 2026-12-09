@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import Foundation
+
 // The requests that name a session (`Catalog+Applying.swift`). Each returns the
 // reply that refuses it, or `nil` when it was applied.
 
@@ -59,12 +61,18 @@ nonisolated extension Catalog {
             return .notApplicable(id: request.id, "no workspace \(workspace)")
         }
 
+        // Claude Code's ids are UUIDs, and only one is typed into a shell.
+        if let claude = request.claude, UUID(uuidString: claude.id) == nil {
+            return .refused(id: request.id, "the Claude Code session's id is not a UUID")
+        }
+
         let session = CatalogSession(
             id: id,
             socket: SessionFolder.socket(named: id, in: socketFolder),
             workspace: workspace,
             name: Self.kept(request.name),
-            directory: Self.kept(request.directory)
+            directory: Self.kept(request.directory),
+            claude: request.claude.map { CatalogClaude(id: $0.id, name: $0.name.map { CatalogLimits.kept($0, bytes: CatalogLimits.textBytes) }) }
         )
 
         let index = insert(session, at: request.index)

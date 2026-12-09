@@ -61,6 +61,13 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// With `create` of a session: the directory its shell starts in.
     public var directory: String?
 
+    /// With `create` of a session: the Claude Code session it brings over from
+    /// outside Hangar (`claude_sessions`), its `id` and its `name`; the agent writes
+    /// it into the catalog and types the line that resumes it into the new shell,
+    /// whatever the settings say, as the person asked for it. A `config_folder` is
+    /// not taken.
+    public var claude: CatalogClaude?
+
     /// With `set` of a workspace: the fields put back to none (`icon`, `color`). A
     /// field that `set` carries is changed; one it neither carries nor clears is
     /// kept. A session has nothing a Hangar sets: the agent alone writes its
@@ -112,6 +119,7 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
         case icon
         case color
         case directory
+        case claude
         case clear
         case onlyIfEmpty = "only_if_empty"
         case index

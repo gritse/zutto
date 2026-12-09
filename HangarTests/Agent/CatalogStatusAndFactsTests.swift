@@ -341,6 +341,10 @@ struct CatalogStatusAndFactsTests {
 
             return "resume it"
         }
+
+        func running() async -> Result<[CatalogClaudeSession], ProgramListingFailure> {
+            .success([])
+        }
     }
 
     private func ended(_ served: Served) {

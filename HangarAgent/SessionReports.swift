@@ -65,6 +65,15 @@ final class SessionReports {
     /// The looks for the program in each session that are on their way.
     let lookups = SessionLookups()
 
+    /// The listings for an import on their way (`claude_sessions`), by number,
+    /// cancelled when the keeper closes.
+    var listings: [Int: Task<Result<[CatalogClaudeSession], ProgramListingFailure>, Never>] = [:]
+    var listingCount = 0
+
+    /// What tells a process's parent, which says whose process tree a program is
+    /// in; a test hands in its own.
+    var parentProcess: @MainActor (Int32) -> Int32? = { ProcessFacts.parent(of: $0) }
+
     /// The directories were written with the catalog: nothing waits to be.
     func directoriesWritten() {
         directoryWriting?.cancel()
@@ -82,5 +91,11 @@ final class SessionReports {
         windowLeaving = [:]
         factsWatcher.watch(false)
         lookups.cancelAll()
+
+        for listing in listings.values {
+            listing.cancel()
+        }
+
+        listings = [:]
     }
 }

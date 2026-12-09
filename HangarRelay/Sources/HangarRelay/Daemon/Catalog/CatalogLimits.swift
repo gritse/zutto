@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import Foundation
+
 /// How much a Hangar may put into the catalog, so that the whole of it, as a
 /// snapshot or the answer to `list`, always fits a line on the agent's socket
 /// (`DaemonLineReader.longLength`, 1 MiB): with every field at its longest, the
@@ -32,6 +34,27 @@ public nonisolated enum CatalogLimits {
 
     /// The most bytes of a session's title the agent keeps.
     public static let titleBytes = 96
+
+    /// The most Claude Code sessions the answer to `claude_sessions` lists: with
+    /// every field at its longest, about 90 KiB.
+    public static let claudeSessions = 64
+
+    /// A Claude Code session as the answer to `claude_sessions` lists it: its name
+    /// kept as a name, its state as a status, or `nil` for one whose id is no UUID
+    /// or whose directory is longer than a directory the catalog takes, as an
+    /// import could not resume it.
+    public static func kept(_ session: CatalogClaudeSession) -> CatalogClaudeSession? {
+        guard UUID(uuidString: session.id) != nil, (session.directory?.utf8.count ?? 0) <= directoryBytes else {
+            return nil
+        }
+
+        var kept = session
+
+        kept.name = session.name.map { self.kept($0, bytes: textBytes) }
+        kept.state = session.state.map { self.kept($0, bytes: statusTextBytes) }
+
+        return kept
+    }
 
     /// A text a program or a shell chose, kept as the agent tells it: without control
     /// characters, which would be written six times as long, and cut, at a character,

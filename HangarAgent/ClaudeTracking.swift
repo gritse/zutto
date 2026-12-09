@@ -36,6 +36,15 @@ final class ClaudeTracking: SessionProgramTracking {
 
     var delay = usualDelay
 
+    /// What finds `claude` for an import, with no Claude Code in front to take it
+    /// from: on the agent's search path, then where it is usually installed.
+    var findExecutable: @Sendable () -> String? = {
+        ClaudeCodeProgram.executable(environment: ProcessInfo.processInfo.environment)
+    }
+
+    /// How long `claude` has to list its sessions for an import.
+    var listingLimit = usualTimeLimit
+
     /// What lists the session a Claude Code runs: its executable and its process.
     var list: @Sendable (String, Int32) async -> ClaudeCodeProgram.Listed? = { executable, pid in
         await ClaudeTracking.listed(by: executable, process: pid, within: usualTimeLimit)
@@ -108,18 +117,24 @@ final class ClaudeTracking: SessionProgramTracking {
     /// Asks a Claude Code which session its process runs, with the config folder
     /// Claude Code has when it is told nothing.
     nonisolated static func listed(by executable: String, process pid: Int32, within limit: Duration) async -> ClaudeCodeProgram.Listed? {
+        let output = await listing(by: executable, within: limit)
+
+        return output.flatMap { ClaudeCodeProgram.listed(ofProcess: pid, in: $0) }
+    }
+
+    /// What `claude agents --json` prints, with the config folder Claude Code has
+    /// when it is told nothing, or `nil` when it did not answer.
+    nonisolated static func listing(by executable: String, within limit: Duration) async -> Data? {
         var environment = ProcessInfo.processInfo.environment
 
         environment[ClaudeCodeProgram.configFolderVariable] = nil
         environment["PATH"] = ClaudeCodeProgram.searchPath(for: executable, callerPath: environment["PATH"])
 
-        let output = await ProgramOutput.of(
+        return await ProgramOutput.of(
             executable,
             arguments: ClaudeCodeProgram.listingArguments,
             environment: environment,
             within: limit
         )
-
-        return output.flatMap { ClaudeCodeProgram.listed(ofProcess: pid, in: $0) }
     }
 }

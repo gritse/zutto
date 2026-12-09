@@ -32,6 +32,13 @@ extension CatalogKeeper {
         case CatalogRequest.subscribeWord:
             return await subscribe(subscriber, to: request)
 
+        case CatalogRequest.claudeSessionsWord:
+            guard !isClosed else {
+                return .handingOver(id: request.id)
+            }
+
+            return await claudeSessions(asked: request)
+
         case CatalogRequest.settingsWord:
             guard !isClosed else {
                 return .handingOver(id: request.id)

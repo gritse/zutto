@@ -31,6 +31,11 @@ protocol SessionProgramTracking: AnyObject {
     /// The line a new shell of the session is typed to bring its program back, or
     /// `nil` for none.
     func resumeLine(for session: CatalogSession) async -> String?
+
+    /// Every session of the program that runs on this Mac, in a session of the
+    /// catalog or not, each with its process, for an import (`claude_sessions`).
+    /// Cancelled, it ends what it started.
+    func running() async -> Result<[CatalogClaudeSession], ProgramListingFailure>
 }
 
 /// A session as a tracker looks at it.

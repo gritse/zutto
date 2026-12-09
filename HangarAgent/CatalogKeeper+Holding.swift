@@ -19,8 +19,8 @@ extension CatalogKeeper {
     /// followed ended the session; one a holder serves after all is answered as
     /// done.
     ///
-    /// - Parameter input: The line a restarted session's new shell is typed, worked
-    ///   out before the restart (`resumeLine(for:)`).
+    /// - Parameter input: The line a restarted or imported session's new shell is
+    ///   typed, worked out before the change (`resumeLine(for:)`).
     func hold(_ events: [CatalogEvent], answering reply: CatalogReply, typing input: String? = nil) async -> CatalogReply {
         let starts = [CatalogEvent.sessionAddedWord, CatalogEvent.sessionRestartedWord]
 
@@ -31,10 +31,9 @@ extension CatalogKeeper {
         // A session of the catalog has its shell from the start, in its directory.
         var shell = HolderShell(directory: session.directory)
 
-        // A new shell of a session brings back the program it ran.
-        if event.event == CatalogEvent.sessionRestartedWord {
-            shell.input = input
-        }
+        // A new shell of a session brings back the program it ran, or the one it
+        // imports.
+        shell.input = input
 
         let outcome = await holding.start(socket: session.socket, shell: shell)
 

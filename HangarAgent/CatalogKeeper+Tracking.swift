@@ -10,7 +10,7 @@ import HangarRelay
 // look at a time for each session, and what was found written into the catalog with a
 // revision. A restarted session has the line that brings it back typed into its new
 // shell, worked out before the restart is made, so that its holder is asked for at
-// once after the commit (`CatalogKeeper+Answering.swift`).
+// once after the commit, and so has a new session that imports one (`CatalogKeeper+Answering.swift`).
 
 extension CatalogKeeper {
     /// Has the program of a session looked for, when the report asks for it.
@@ -34,8 +34,15 @@ extension CatalogKeeper {
 
     /// The line a restarted session's new shell is typed, or `nil`: for a `restart`
     /// of a session that ended, unless the asker or the settings of the Hangar on
-    /// this Mac say not to resume.
+    /// this Mac say not to resume, and for a `create` of a session that brings a
+    /// Claude Code session over (an import), always, as the person asked for it.
     func resumeLine(for request: CatalogRequest) async -> String? {
+        if request.ask == CatalogRequest.createWord, let claude = request.claude, let id = request.session, catalog.session(id) == nil {
+            let imported = CatalogSession(id: id, socket: "", workspace: request.workspace, claude: CatalogClaude(id: claude.id))
+
+            return await reports.tracking.resumeLine(for: imported)
+        }
+
         guard request.ask == CatalogRequest.restartWord, request.resume != false, settings.resumesClaude,
             let id = request.session, let session = catalog.session(id), session.state == .ended
         else {

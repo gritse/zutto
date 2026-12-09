@@ -38,6 +38,10 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
     public var workspaces: [CatalogWorkspace]?
     public var sessions: [CatalogSession]?
 
+    /// In the answer to `claude_sessions`: the Claude Code sessions that run on the
+    /// agent's Mac outside its catalog, at most `CatalogLimits.claudeSessions`.
+    public var claudeSessions: [CatalogClaudeSession]?
+
     /// In the answer to `hello`: what the daemon speaks on its per-build socket
     /// (`DaemonReply.daemon`), which build of Hangar Agent it runs, its process and
     /// its program, as `DaemonReply` says them.
@@ -81,6 +85,13 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
     /// next on the agent's socket.
     public static let handingOverStatus = EX_PROTOCOL
 
+    /// The answer to `claude_sessions` when no `claude` is found on the agent's Mac.
+    public static let claudeNotFoundStatus = EX_UNAVAILABLE
+
+    /// The answer to `claude_sessions` when `claude` could not be run, did not
+    /// answer in time, or printed what cannot be read.
+    public static let claudeNoAnswerStatus = EX_TEMPFAIL
+
     /// What `daemon` says in the answer to a `hello` on the agent's socket.
     public static let daemonVersion = 3
 
@@ -111,6 +122,15 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
 
         reply.workspaces = catalog.workspaces
         reply.sessions = catalog.sessions
+
+        return reply
+    }
+
+    /// The answer to `claude_sessions`.
+    public static func claudeSessions(id: Int?, _ sessions: [CatalogClaudeSession], revision: Int) -> CatalogReply {
+        var reply = done(id: id, revision: revision)
+
+        reply.claudeSessions = sessions
 
         return reply
     }
@@ -146,6 +166,7 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
         case revision
         case workspaces
         case sessions
+        case claudeSessions = "claude_sessions"
         case daemon
         case build
         case pid
