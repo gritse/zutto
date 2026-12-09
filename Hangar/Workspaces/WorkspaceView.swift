@@ -22,6 +22,9 @@ struct WorkspaceView: View {
     /// The terminal of the selected tab, while its session is running.
     let terminal: (any TabTerminal)?
 
+    /// What is said over the terminal about the images pasted into the selected tab.
+    var imagePasteNote: ImagePasteNote?
+
     let config: Config
 
     /// The workspace's tabs as the tab strip shows them. Without any, and while the
@@ -89,6 +92,11 @@ struct WorkspaceView: View {
                 }
             } else {
                 ShellView(terminal: terminal, config: config)
+                    .overlay(alignment: .bottom) {
+                        if let imagePasteNote {
+                            ImagePasteNoteView(note: imagePasteNote)
+                        }
+                    }
             }
         }
         // Up into the room of the title bar, which shows it when it is see-through. It takes

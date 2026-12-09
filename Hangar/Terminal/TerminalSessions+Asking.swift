@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import SwiftTerm
+
 // What is asked of the session a tab has, and what is done in its terminal: each is
 // handed on to that session. A tab without a session is asked nothing, and answers
 // as one in which nothing runs.
@@ -39,6 +41,10 @@ extension TerminalSessions {
 
     func enter(_ command: String, in tab: WorkspaceTab.ID) {
         sessions[tab]?.enter(command)
+    }
+
+    func paste(_ text: String, in tab: WorkspaceTab.ID) {
+        sessions[tab]?.terminal?.pasteText(text)
     }
 
     func showExitMessage(in tab: WorkspaceTab.ID, code: Int32?) {

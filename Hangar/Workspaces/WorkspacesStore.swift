@@ -47,6 +47,7 @@ final class WorkspacesStore {
     private let remotes: RemotesHandler
     private let daemon: DaemonHandler
     private let catalogs: CatalogHandlers
+    private let imagePaste: ImagePasteHandler
     private let claudeSessions: ClaudeSessionTracker
     private let claudeImports: ClaudeImportLister
 
@@ -80,6 +81,8 @@ final class WorkspacesStore {
     ///     asked for. Tests shorten it.
     ///   - searchDelay: How long after the last keystroke in a find bar the terminal is
     ///     searched. With `nil` it is searched at once, as tests want it.
+    ///   - imagePasteNoteDuration: How long a note about pasted images stays over a
+    ///     tab's terminal. Tests shorten it.
     ///
     /// None of the fifteen has a default, so that no test or preview starts a shell,
     /// reaches the person's real config or layout, makes a sound, shows an alert, quits
@@ -106,7 +109,8 @@ final class WorkspacesStore {
         catalogTimes: CatalogHandler.Times = CatalogHandler.Times(),
         retryTiming: any RetryTiming = SystemRetryTiming(),
         claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay,
-        searchDelay: Duration? = SearchHandler.usualDelay
+        searchDelay: Duration? = SearchHandler.usualDelay,
+        imagePasteNoteDuration: Duration = ImagePasteHandler.usualNoteDuration
     ) {
         self.sessions = sessions
         self.configLoader = configLoader
@@ -117,6 +121,7 @@ final class WorkspacesStore {
         ghosttyImport = GhosttyImportHandler(importer: ghosttyImporter)
         remotes = RemotesHandler(loader: remoteMachinesLoader, connections: remoteConnections, enter: sessions.enter(_:in:))
         self.daemon = DaemonHandler(watcher: daemon, cleanup: daemonCleanup)
+        imagePaste = ImagePasteHandler(connections: remoteConnections, paste: sessions.paste(_:in:), noteDuration: imagePasteNoteDuration)
         catalogs = CatalogHandlers(agent: agent, remoteAgent: remoteAgents, build: .ofThisApp, timing: retryTiming, times: catalogTimes)
 
         self.claudeSessions = ClaudeSessionTracker(
@@ -153,6 +158,14 @@ final class WorkspacesStore {
 
         catalogs.onAction = { [weak self] action in
             self?.send(.catalog(action))
+        }
+
+        sessions.onImagesPasted = { [weak self] tab, images in
+            self?.send(.imagePaste(.pasted(tab, images)))
+        }
+
+        imagePaste.onAction = { [weak self] action in
+            self?.send(.imagePaste(action))
         }
 
 
@@ -392,6 +405,9 @@ final class WorkspacesStore {
 
         case .catalog(let effect):
             catalogs.execute(effect, machine: effect.machine.remoteName.flatMap(state.remotes.machine(named:)))
+
+        case .imagePaste(let effect):
+            imagePaste.execute(effect)
 
         case .playSound(let sound, let tab):
             sounds.play(sound, for: tab)

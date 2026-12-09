@@ -55,6 +55,12 @@ extension WorkspacesStore {
         observed(\.selectedWorkspaceNote, as: \.selectedWorkspaceNote)
     }
 
+    /// What the window says over the selected tab's terminal about the images pasted
+    /// into it, if anything.
+    var selectedImagePasteNote: ImagePasteNote? {
+        observed(\.selectedImagePasteNote, as: \.selectedImagePasteNote)
+    }
+
     /// The selected tab, when it is a catalog's whose session ended.
     var selectedEndedTab: EndedTab? {
         observed(\.selectedEndedTab, as: \.selectedEndedTab)

@@ -45,6 +45,16 @@ final class TerminalSession {
     /// Receives what the terminal reports: a new title, a shell that exited.
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
 
+    /// Receives the images a paste in the tab sends to its machine. Set for a tab on
+    /// another machine alone: with none, a paste in the tab pastes as on this Mac.
+    var onImagesPasted: ((WorkspaceTab.ID, [PastedImage]) -> Void)? {
+        didSet {
+            if let terminal {
+                takeImages(of: terminal)
+            }
+        }
+    }
+
     /// When the shell was started, to tell how long it ran when it ends.
     private(set) var shellStartedAt: ContinuousClock.Instant?
 

@@ -9,6 +9,10 @@ protocol TerminalSessionManaging: AnyObject {
     /// Receives what the terminal of a tab reports: a new title, a shell that exited.
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void { get set }
 
+    /// Receives the images a paste in a tab on another machine sends there
+    /// (`ImagePasteTrigger`), in place of pasting them. A tab on this Mac sends none.
+    var onImagesPasted: (WorkspaceTab.ID, [PastedImage]) -> Void { get set }
+
     /// Starts a shell for the tab, styled with `config`.
     ///
     /// - Parameters:
@@ -106,6 +110,10 @@ protocol TerminalSessionManaging: AnyObject {
     /// It waits until the shell shows its first prompt, so that the command is not
     /// printed twice: once as it arrives and once when the shell reads it.
     func enter(_ command: String, in tab: WorkspaceTab.ID)
+
+    /// Pastes text into the tab's terminal, as the person's paste is: bracketed when
+    /// the program asked for that. A tab without a terminal view takes nothing.
+    func paste(_ text: String, in tab: WorkspaceTab.ID)
 
     /// Says in the tab's terminal that its shell ended right after it started. The
     /// terminal stays, with what the shell printed above the message.

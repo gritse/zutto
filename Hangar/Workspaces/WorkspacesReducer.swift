@@ -295,6 +295,10 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         // Whoever asks for the settings again has the list of machines read again too.
         return result.wasAskedToReload ? effects + [.remotes(.load)] : effects
 
+    case .imagePaste(let action):
+        return imagePasteReduce(state: &state.imagePaste, action: action, target: state.imagePasteTarget(of: action.tab))
+            .map(WorkspacesEffect.imagePaste)
+
     case .remotes(let action):
         let changes = remotesReduce(remotes: &state.remotes, action: action)
 

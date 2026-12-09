@@ -32,6 +32,9 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
     /// A side effect of mirroring a machine's catalog.
     case catalog(CatalogEffect)
 
+    /// A side effect of sending the images pasted into a tab to its machine.
+    case imagePaste(ImagePasteEffect)
+
     /// Look up the directory the shell of a tab on this Mac is in, for a new workspace
     /// to start there, and answer with `newWorkspaceDirectoryChecked`.
     case checkDirectoryForNewWorkspace(WorkspaceTab.ID)

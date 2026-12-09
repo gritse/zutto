@@ -19,6 +19,7 @@ struct RemoteMacStoreTests {
 
     private let sessions = FakeTerminalSessions()
     private let remotes = FakeRemoteMachinesLoader()
+    private let connections = FakeRemoteConnections()
     private let store: WorkspacesStore
 
     /// The agents made for the Mac, in order.
@@ -43,7 +44,7 @@ struct RemoteMacStoreTests {
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: remotes,
-            remoteConnections: FakeRemoteConnections(),
+            remoteConnections: connections,
             daemon: FakeDaemonWatcher(),
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
@@ -65,6 +66,45 @@ struct RemoteMacStoreTests {
         store.send(.windowAppeared)
 
         await waitUntil(timeout: .seconds(30)) { store.state.catalog.machines[M.mac]?.phase == .ready }
+    }
+
+    /// The selected tab of the Mac, shown and attached.
+    private func attachedTab() async throws -> WorkspaceTab.ID {
+        await appearWithTheMacReady()
+
+        let workspace = try #require(store.state.workspaces.first { $0.machine == M.work.id })
+        let tab = try #require(workspace.selectedTab)
+
+        store.send(.selectWorkspace(workspace.id))
+        sessions.onEvent(tab, .attached(title: nil, status: nil))
+
+        return tab
+    }
+
+    @Test func anImagePastedIntoATabOfTheMacIsKeptThereAndItsPathPasted() async throws {
+        let tab = try await attachedTab()
+        let image = PastedImage.file(path: "/Users/me/Desktop/shot.png")
+
+        sessions.onImagesPasted(tab, [image])
+
+        #expect(store.selectedImagePasteNote == .sending(machine: M.work.name))
+
+        await waitUntil(timeout: .seconds(30)) { sessions.calls.contains(.paste(tab, text: "/tmp/hangar-images-501/\(M.work.name)-1.png")) }
+
+        #expect(connections.calls.contains(.stage(image, M.work)))
+        #expect(store.selectedImagePasteNote == nil)
+    }
+
+    @Test func anImageTheMacDidNotKeepPastesNothingAndTheTabSaysWhy() async throws {
+        let tab = try await attachedTab()
+
+        connections.stagingFailures[M.work.id] = .failed(reason: "no space left on device")
+        sessions.onImagesPasted(tab, [.data(Data([1]))])
+
+        await waitUntil(timeout: .seconds(30)) { store.selectedImagePasteNote?.isSending == false }
+
+        #expect(store.selectedImagePasteNote == .failed(.failed(reason: "no space left on device"), machine: M.work.name))
+        #expect(!sessions.calls.contains { if case .paste = $0 { true } else { false } })
     }
 
     @Test func aTabOfTheMacAttachesByTheSocketItsAgentTold() async throws {

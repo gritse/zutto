@@ -25,6 +25,25 @@ extension TerminalSession {
         terminal.returnPressed = { [weak self] in
             self?.reportCommandSoon()
         }
+
+        takeImages(of: terminal)
+    }
+
+    /// Has the images a paste in the view sends reported, when the tab sends any.
+    func takeImages(of terminal: any TabTerminal) {
+        guard onImagesPasted != nil else {
+            terminal.imagesPasted = nil
+
+            return
+        }
+
+        terminal.imagesPasted = { [weak self] images in
+            guard let self else {
+                return
+            }
+
+            onImagesPasted?(tab, images)
+        }
     }
 
     /// Asks for a fresh view for a tab behind the relay, painted from its headless

@@ -10,10 +10,11 @@ import SwiftTerm
 enum TerminalKeyMonitor {
     /// Starts looking. Call once at launch.
     ///
-    /// It does five things. A key typed in a tab that waits for its Mac is refused
+    /// It does six things. A key typed in a tab that waits for its Mac is refused
     /// with a beep. A key that types something is reported. A key that the
     /// config binds to text types that text into the shell, and the terminal never sees
-    /// the key. Return is reported, because a command may have been entered. And it
+    /// the key. Return is reported, because a command may have been entered. ⌃V in a tab on
+    /// another machine sends an image on the pasteboard there. And it
     /// makes `macos-option-as-alt` work per Option key: SwiftTerm has one switch for
     /// both Option keys and its key handling cannot be overridden, so the switch is set
     /// as each key press arrives.
@@ -50,6 +51,12 @@ enum TerminalKeyMonitor {
                 return nil
             }
 
+            // ⌃V with an image on this Mac's pasteboard, in a tab on another machine,
+            // sends the image there: the program reads the clipboard of its own machine.
+            if Self.isControlV(event), terminal.sendPastedImages(from: .general, for: .controlV) {
+                return nil
+            }
+
             if stroke?.key == .enter {
                 terminal.returnPressed()
             }
@@ -60,5 +67,12 @@ enum TerminalKeyMonitor {
 
             return event
         }
+    }
+
+    /// Whether the key is ⌃V, with no other modifier.
+    private static func isControlV(_ event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.control, .option, .shift, .command])
+
+        return modifiers == .control && event.charactersIgnoringModifiers?.lowercased() == "v"
     }
 }

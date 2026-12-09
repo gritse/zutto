@@ -36,7 +36,7 @@ extension NSPasteboard {
     }
 }
 
-private extension NSPasteboardItem {
+extension NSPasteboardItem {
     /// The absolute path of the file the item holds, if it holds one.
     var filePath: String? {
         guard let list = propertyList(forType: .fileURL),

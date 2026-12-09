@@ -22,12 +22,15 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         case refuseTyping(WorkspaceTab.ID)
         case clear(WorkspaceTab.ID)
         case enter(WorkspaceTab.ID, command: String)
+        case paste(WorkspaceTab.ID, text: String)
         case showExitMessage(WorkspaceTab.ID, code: Int32?)
         case search(WorkspaceTab.ID, text: String, isCaseSensitive: Bool, SearchDirection)
         case clearSearch(WorkspaceTab.ID)
     }
 
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
+
+    var onImagesPasted: (WorkspaceTab.ID, [PastedImage]) -> Void = { _, _ in }
 
     /// Everything the fake was asked to do, in order. A test that compares the whole
     /// list also says that nothing else happened.
@@ -126,6 +129,10 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     func enter(_ command: String, in tab: WorkspaceTab.ID) {
         calls.append(.enter(tab, command: command))
+    }
+
+    func paste(_ text: String, in tab: WorkspaceTab.ID) {
+        calls.append(.paste(tab, text: text))
     }
 
     func search(

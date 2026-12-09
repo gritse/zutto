@@ -23,4 +23,8 @@ protocol TabTerminal: TerminalView {
 
     /// Called when Return is pressed in the terminal: a command may have been entered.
     var returnPressed: () -> Void { get set }
+
+    /// Called with the images a paste sends to the tab's machine, in place of pasting
+    /// them (`sendPastedImages(from:for:)`). `nil` in a tab on this Mac, which sends none.
+    var imagesPasted: (([PastedImage]) -> Void)? { get set }
 }

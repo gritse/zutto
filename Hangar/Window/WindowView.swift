@@ -40,6 +40,7 @@ struct WindowView: View {
                         note: store.selectedWorkspaceNote,
                         ended: store.selectedEndedTab,
                         terminal: store.selectedTerminal,
+                        imagePasteNote: store.selectedImagePasteNote,
                         config: store.config,
                         tabStrip: store.tabStrip,
                         searchText: $store[searchTextOf: workspace.selectedTab]

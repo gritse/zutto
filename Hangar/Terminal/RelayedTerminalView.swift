@@ -21,6 +21,7 @@ import HangarRelay
 final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal {
     var keyPressed: () -> Void = {}
     var returnPressed: () -> Void = {}
+    var imagesPasted: (([PastedImage]) -> Void)?
 
     /// Whether a key typed here is refused, with a beep (`TerminalKeyMonitor`).
     var refusesTyping = false
@@ -119,8 +120,9 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
     }
 
     /// A file copied in Finder is pasted as its path, not as the name it brings as text.
+    /// In a tab on another machine an image is sent there in place of a paste.
     override func paste(_ sender: Any) {
-        guard !pasteFiles(from: .general) else {
+        guard !sendPastedImages(from: .general, for: .commandV), !pasteFiles(from: .general) else {
             return
         }
 

@@ -64,6 +64,9 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// reached, told an event or answered a request.
     case catalog(CatalogAction)
 
+    /// Something that happened to the images pasted into a tab on another machine.
+    case imagePaste(ImagePasteAction)
+
     // MARK: Workspaces
 
     /// The person asked for a workspace that names no machine (⌘N, a "+" without one):

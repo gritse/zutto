@@ -22,6 +22,8 @@ final class TerminalSessions: TerminalSessionManaging {
 
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
 
+    var onImagesPasted: (WorkspaceTab.ID, [PastedImage]) -> Void = { _, _ in }
+
     /// The session of each tab that has one. What is asked of a running session is
     /// in `TerminalSessions+Asking.swift`, which is why this is not private.
     private(set) var sessions: [WorkspaceTab.ID: TerminalSession] = [:]
@@ -60,7 +62,7 @@ final class TerminalSessions: TerminalSessionManaging {
         guard Self.runsInASession(shell, on: place) else {
             let session = TerminalSession(tab: tab, config: config)
 
-            keep(session, for: tab)
+            keep(session, for: tab, on: .thisMac)
             session.start(in: directory)
 
             return
@@ -74,7 +76,7 @@ final class TerminalSessions: TerminalSessionManaging {
         let launched = launch(for: tab, on: place)
         let session = TerminalSession(tab: tab, config: config, session: launched.session)
 
-        keep(session, for: tab)
+        keep(session, for: tab, on: place)
 
         // The tab keeps which session it is, in its state and between launches.
         // Said before the shell starts, and whether or not the session can be
@@ -91,7 +93,7 @@ final class TerminalSessions: TerminalSessionManaging {
 
         let session = TerminalSession(tab: tab, config: config, rejoining: rejoin(id, for: tab, on: place))
 
-        keep(session, for: tab)
+        keep(session, for: tab, on: place)
 
         // The tab's first view, painted by the session as it is now. A session that
         // is gone paints nothing: the tab reports the loss.
@@ -105,14 +107,21 @@ final class TerminalSessions: TerminalSessionManaging {
 
         let session = TerminalSession(tab: tab, config: config, rejoining: remote.attach(socket, for: tab, on: machine, saying: catalogHello(for: tab)))
 
-        keep(session, for: tab)
+        keep(session, for: tab, on: .machine(machine))
         session.reattach()
     }
 
-    /// Keeps a tab's session, and hands on what it reports.
-    private func keep(_ session: TerminalSession, for tab: WorkspaceTab.ID) {
+    /// Keeps a tab's session, and hands on what it reports, and, for a tab on
+    /// another machine, the images pasted into it, which go there.
+    private func keep(_ session: TerminalSession, for tab: WorkspaceTab.ID, on place: SessionPlace) {
         session.onEvent = { [weak self] tab, event in
             self?.onEvent(tab, event)
+        }
+
+        if place != .thisMac {
+            session.onImagesPasted = { [weak self] tab, images in
+                self?.onImagesPasted(tab, images)
+            }
         }
 
         sessions[tab] = session
