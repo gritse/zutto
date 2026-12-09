@@ -39,9 +39,12 @@ struct WorkspacesLayoutTests {
     }
 
     /// The state after `makeLayout()` was brought back.
+    /// A new workspace on this Mac is made at home there, at once, without the
+    /// selected tab's directory looked up first.
     private func makeRestoredState() -> WorkspacesState {
         var state = WorkspacesState()
 
+        state.config = Config(values: ["workspace-inherit-working-directory": ["false"]])
         workspacesReduce(state: &state, action: .layout(.loaded(makeLayout())))
 
         return state

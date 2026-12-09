@@ -853,7 +853,7 @@ struct WorkspacesReducerTests {
     @Test func askingToCloseTheSelectedWorkspaceChecksAllItsTabs() {
         var state = makeStateWithTwoTabs()
 
-        workspacesReduce(state: &state, action: .machine(.thisMac, .newWorkspace))
+        workspacesReduce(state: &state, action: .newWorkspaceDirectoryChecked(nil, of: tabID(1, 1)))
         workspacesReduce(state: &state, action: .selectWorkspace(1))
 
         let effects = workspacesReduce(state: &state, command: .closeWorkspace)
@@ -1308,7 +1308,7 @@ struct WorkspacesReducerTests {
     private func makeStateWithAnOpenQuestion() -> WorkspacesState {
         var state = makeStateWithTwoTabs()
 
-        workspacesReduce(state: &state, action: .machine(.thisMac, .newWorkspace))
+        workspacesReduce(state: &state, action: .newWorkspaceDirectoryChecked(nil, of: tabID(1, 1)))
 
         state.closing.confirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["claude"])
 
@@ -1390,7 +1390,7 @@ struct WorkspacesReducerTests {
     @Test func requestToQuitChecksEveryTabInTheWindow() {
         var state = makeStateWithTwoTabs()
 
-        workspacesReduce(state: &state, action: .machine(.thisMac, .newWorkspace))
+        workspacesReduce(state: &state, action: .newWorkspaceDirectoryChecked(nil, of: tabID(1, 1)))
 
         expect(
             .closing(.quitRequested(isSystemShutdown: false)),

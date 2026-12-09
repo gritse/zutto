@@ -47,9 +47,11 @@ nonisolated struct Config: Equatable, Sendable {
     /// Whether a new tab starts in the directory of the selected tab's shell.
     var newTabsInheritDirectory: Bool { bool("tab-inherit-working-directory") }
 
-    /// Whether a new workspace that names no machine (⌘N, a "+" without one) starts its
-    /// shell in the directory of the selected tab's shell, where the window knows it.
-    /// It is made on the selected workspace's machine either way. On unless
+    /// Whether a new workspace starts its shell in the directory of the selected tab's
+    /// shell, where the window knows it: one that names no machine (⌘N, a "+" without
+    /// one), made on the selected workspace's machine either way, and one made on a
+    /// machine's header or in New Workspace On, from the tab of that machine selected
+    /// most recently when the selected one is elsewhere. On unless
     /// `workspace-inherit-working-directory = false`: then it starts at home there.
     var newWorkspacesInheritDirectory: Bool { bool("workspace-inherit-working-directory") }
 

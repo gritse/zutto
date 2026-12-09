@@ -5,7 +5,11 @@
 
 /// What the person does to one machine, on its header in the sidebar.
 nonisolated enum MachineHeaderAction: Equatable, Sendable {
-    /// The person asked for a workspace on the machine.
+    /// The person asked for a workspace on the machine, on its header or in New
+    /// Workspace On. With `workspace-inherit-working-directory` its shell starts in
+    /// the directory of the selected tab when that is on the machine, and otherwise
+    /// of the tab there selected most recently; at home without one, and always on
+    /// a Linux machine.
     case newWorkspace
 
     /// The person asked to try every tab on the machine again that said it lost its

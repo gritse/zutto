@@ -60,6 +60,26 @@ nonisolated extension WorkspacesState {
         }
     }
 
+    /// The tab whose directory a new workspace made on the machine of `section` takes,
+    /// with its workspace: the selected tab when the selected workspace is on that
+    /// machine, and otherwise the selected tab of the workspace there that was
+    /// selected most recently and has one. `nil` when none there was selected yet.
+    func recentTab(onMachineOf section: SidebarSection.ID) -> (workspace: Workspace, tab: WorkspaceTab)? {
+        let candidates = [selection].compactMap(\.self) + recentWorkspaces.ids
+
+        for id in candidates {
+            guard let workspace = workspaces[id: id], SidebarSection.ID(machine: workspace.machine) == section else {
+                continue
+            }
+
+            if let selected = workspace.selectedTab, let tab = workspace.tabs[id: selected] {
+                return (workspace, tab)
+            }
+        }
+
+        return nil
+    }
+
     /// The workspace to select in place of one that went out of sight: the one
     /// selected most recently that is in sight, or else the first in sight. `nil`
     /// with none in sight.

@@ -590,13 +590,15 @@ private nonisolated func apply(
 ) -> [WorkspacesEffect] {
     switch action {
     case .newWorkspace:
+        let recent = state.config.newWorkspacesInheritDirectory ? state.recentTab(onMachineOf: section) : nil
+
         guard let name = section.machine else {
-            return addWorkspaceOnThisMac(in: &state)
+            return addWorkspaceOnThisMac(inDirectoryOf: recent, in: &state)
         }
 
-        // A Mac's workspace is its agent's.
+        // A Mac's workspace is its agent's, which says where each of its shells is.
         if let machine = state.catalogMachine(ofSection: section) {
-            return state.askForCatalogWorkspace(on: machine)
+            return state.askForCatalogWorkspace(on: machine, directory: recent?.tab.directory)
         }
 
         // The list may have changed since the header or the menu was drawn.
@@ -1040,6 +1042,24 @@ private nonisolated func addWorkspaceOnThisMac(startingIn directory: String? = n
     }
 
     return state.askForCatalogWorkspace(on: .thisMac, directory: directory)
+}
+
+/// Adds a workspace on this Mac whose shell starts in the directory of `recent`, a
+/// tab of this Mac's: the agent's for a catalog's tab, looked up first for one of the
+/// old view (`checkDirectoryForNewWorkspace`), as for ⌘N. At home without a tab.
+private nonisolated func addWorkspaceOnThisMac(
+    inDirectoryOf recent: (workspace: Workspace, tab: WorkspaceTab)?,
+    in state: inout WorkspacesState
+) -> [WorkspacesEffect] {
+    guard let recent else {
+        return addWorkspaceOnThisMac(in: &state)
+    }
+
+    guard state.catalogMachine(of: recent.workspace) == nil else {
+        return addWorkspaceOnThisMac(startingIn: recent.tab.directory, in: &state)
+    }
+
+    return [.checkDirectoryForNewWorkspace(recent.tab.id)]
 }
 
 /// Adds the workspace the person asked for without naming a machine, on the machine
