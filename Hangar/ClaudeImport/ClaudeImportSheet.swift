@@ -7,6 +7,10 @@ import SwiftUI
 
 /// The sheet "Import Claude Code Sessions": the sessions that run outside Hangar, each
 /// with a checkbox, under a warning that they keep running where they are.
+///
+/// A sheet cannot be taller than its window. In a small window the sheet takes the
+/// window's height, and only the list of sessions gives way: it scrolls between the
+/// title and the buttons, which stay where they are.
 struct ClaudeImportSheet: View {
     let claudeImport: ClaudeImport
 
@@ -20,7 +24,7 @@ struct ClaudeImportSheet: View {
                 .font(.headline)
 
             content
-                .frame(maxWidth: .infinity, minHeight: 120)
+                .frame(maxWidth: .infinity, minHeight: 80, maxHeight: .infinity)
 
             HStack {
                 Spacer()
@@ -34,7 +38,7 @@ struct ClaudeImportSheet: View {
             }
         }
         .padding(16)
-        .frame(width: 480)
+        .frame(minWidth: 360, idealWidth: 480, maxWidth: 480, minHeight: 220, maxHeight: 560)
     }
 
     @ViewBuilder private var content: some View {
@@ -59,11 +63,17 @@ struct ClaudeImportSheet: View {
                 .symbolRenderingMode(.multicolor)
                 .font(.callout)
 
-                ForEach(claudeImport.sessions) { session in
-                    ClaudeImportRow(session: session, isTicked: claudeImport.ticked.contains(session.id)) {
-                        setTicked(session.id, $0)
+                // The warning stays in sight: it is what to know before importing.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(claudeImport.sessions) { session in
+                            ClaudeImportRow(session: session, isTicked: claudeImport.ticked.contains(session.id)) {
+                                setTicked(session.id, $0)
+                            }
+                        }
                     }
                 }
+                .scrollBounceBehavior(.basedOnSize)
             }
         }
     }
