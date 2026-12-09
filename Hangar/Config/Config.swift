@@ -105,6 +105,17 @@ nonisolated struct Config: Equatable, Sendable {
     /// the sidebar then has the button that adds a workspace at its bottom.
     var showsToolbar: Bool { bool("window-show-toolbar") }
 
+    /// The size the window opens at, in the terminal's columns and rows, from
+    /// `window-width` and `window-height`. `nil` unless both are given and more than 0:
+    /// then the window opens at the size it was last left at.
+    var windowGrid: WindowGrid? {
+        guard let columns = string("window-width").flatMap(Int.init), let rows = string("window-height").flatMap(Int.init) else {
+            return nil
+        }
+
+        return WindowGrid(columns: columns, rows: rows)
+    }
+
     /// How far the trackpad and the mouse wheel scroll, from `mouse-scroll-multiplier`.
     /// Ghostty's defaults, 1 for precise devices and 3 lines a wheel notch, when it is not
     /// given or cannot be read.

@@ -9,8 +9,12 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
 
     /// The window came on screen. The first time, it asks for the remote machines the
     /// person listed and for the layout saved by the last launch, and has a look at
-    /// where Hangar's daemon stands.
+    /// where Hangar's daemon stands. With `window-width` and `window-height` in the
+    /// config, read by then, it has the window take that size.
     case windowAppeared
+
+    /// The window took the size the config gives it.
+    case windowSized
 
     /// The person started or stopped working in the window: it, or the app, came to
     /// the front or went behind another. Coming back, it looks at the daemon again:

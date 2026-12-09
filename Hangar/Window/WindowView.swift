@@ -80,6 +80,9 @@ struct WindowView: View {
             return mayClose
         }
         .titlebarDoubleClickFollowsSystemSettings()
+        .windowSize(store.windowGridToApply, config: store.config) {
+            store.send(.windowSized)
+        }
         .onAppear {
             // The settings come first, so the first terminal starts with them.
             store.send(.config(.appearanceChanged(isDark: colorScheme == .dark)))

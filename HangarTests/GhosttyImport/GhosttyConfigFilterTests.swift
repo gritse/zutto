@@ -68,6 +68,20 @@ struct GhosttyConfigFilterTests {
         ))
     }
 
+    @Test func windowSizeInCellsIsKeptAndAnUnusableOneLeftOut() {
+        let (lines, summary) = GhosttyConfigFilter.filter([
+            "window-width = 100",
+            "window-height = 30",
+            "window-width = wide",
+            "window-height = -4",
+            "window-height = 12.5",
+            "window-width = 0",
+        ])
+
+        #expect(lines == ["window-width = 100", "window-height = 30", "window-width = 0"])
+        #expect(summary.unusableValues == ["window-width = wide", "window-height = -4", "window-height = 12.5"])
+    }
+
     @Test func valueThatNeedsItsQuotesKeepsThem() {
         let lines = GhosttyConfigFilter.filter([#"font-family = " Spaced ""#, #"theme = ""Quoted"""#]).lines
 

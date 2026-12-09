@@ -38,6 +38,13 @@ final class ConfigReferenceTests {
         #expect(ConfigReference.section.hasPrefix(ConfigReference.marker + "\n"))
     }
 
+    @Test func referenceListsTheWindowsSizeInCells() {
+        let section = Self.words(ConfigReference.section)
+
+        #expect(section.contains("window-width = a whole number, 0 or more (default: 0)"))
+        #expect(section.contains("window-height = a whole number, 0 or more (default: 0)"))
+    }
+
     @Test func referenceLinesAreShortButForALongWord() {
         for line in ConfigReference.section.split(separator: "\n") where line != ConfigReference.marker {
             #expect(line.count <= 88 || !line.dropFirst(2).trimmingCharacters(in: .whitespaces).contains(" "), "\(line)")

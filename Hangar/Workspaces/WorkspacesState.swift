@@ -42,6 +42,9 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// settings are read for.
     var isDark = false
 
+    /// The size the config gives the window when it opens, until the window has it.
+    var windowGridToApply: WindowGrid?
+
     /// Whether the person is working in the window: it is in front, and so is the app.
     /// A tab that is on screen in a window they are not working in is not being looked at.
     var isWindowActive = true

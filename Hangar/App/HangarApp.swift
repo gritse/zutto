@@ -21,7 +21,12 @@ struct HangarApp: App {
     var body: some Scene {
         Window("Hangar", id: "main") {
             WindowView(store: appDelegate.store)
+                .frame(minWidth: WindowSizing.minimumContentSize.width, minHeight: WindowSizing.minimumContentSize.height)
         }
+        // Only while the window has no frame to bring back: after that it opens at the
+        // size it was left at, or at the config's (`window-width`, `window-height`).
+        .defaultSize(WindowSizing.defaultContentSize)
+        .windowResizability(.contentMinSize)
         .commands {
             WorkspaceCommands()
         }

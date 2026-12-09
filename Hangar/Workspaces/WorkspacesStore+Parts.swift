@@ -80,6 +80,11 @@ extension WorkspacesStore {
         observed(\.config, as: \.config)
     }
 
+    /// The size the config gives the window when it opens, until the window has it.
+    var windowGridToApply: WindowGrid? {
+        observed(\.windowGridToApply, as: \.windowGridToApply)
+    }
+
     /// The tabs of the selected workspace as its tab strip shows them, or `nil` while
     /// the strip does not show.
     var tabStrip: [TabStripEntry]? {

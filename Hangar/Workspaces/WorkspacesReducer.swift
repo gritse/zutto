@@ -206,6 +206,9 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         let result = beginLayout(phase: &state.layoutPhase, keepingLayout: state.config.savesWindowState)
 
+        // A size in the config wins over the one the window was last left at, as in Ghostty.
+        state.windowGridToApply = state.config.windowGrid
+
         // With `experimental-relay` this Mac's workspaces are its agent's, which is
         // connected to first.
         let catalog = state.config.usesRelay ? beginCatalog(of: .thisMac, in: &state.catalog).map(WorkspacesEffect.catalog) : []
@@ -239,6 +242,11 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         let result = layoutReduce(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id), action: action)
 
         return follow(result, in: &state)
+
+    case .windowSized:
+        state.windowGridToApply = nil
+
+        return []
 
     case .windowActivityChanged(let isActive):
         state.isWindowActive = isActive

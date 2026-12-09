@@ -17,6 +17,9 @@ nonisolated enum ConfigValueKind: Equatable, Sendable {
     /// A number no smaller than the minimum.
     case number(minimum: Int)
 
+    /// A whole number no smaller than the minimum.
+    case wholeNumber(minimum: Int)
+
     /// A colour, as `ConfigColor` reads it.
     case color
 
@@ -47,6 +50,9 @@ nonisolated enum ConfigValueKind: Equatable, Sendable {
         case .number(let minimum):
             Double(value).map { $0.isFinite && $0 >= Double(minimum) } ?? false
 
+        case .wholeNumber(let minimum):
+            Int(value).map { $0 >= minimum } ?? false
+
         case .color:
             ConfigColor.hexDigits(value) != nil
 
@@ -70,6 +76,7 @@ nonisolated enum ConfigValueKind: Equatable, Sendable {
         case .bool: "true | false"
         case .choice(let words): words.joined(separator: " | ")
         case .number(let minimum): "a number, \(minimum) or more"
+        case .wholeNumber(let minimum): "a whole number, \(minimum) or more"
         case .color: Self.colorForms
         case .paletteEntry: "N=COLOR, N from \(Self.paletteIndices.lowerBound) to \(Self.paletteIndices.upperBound)"
         case .keybind: "keys=action, as cmd+shift+t=new_tab"
