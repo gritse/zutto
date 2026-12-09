@@ -4,20 +4,20 @@
 //
 
 import AppKit
+import os
 
 /// An invisible view that gives its window the size of a grid of terminal cells: the
-/// cells and their padding, with the sidebar beside them and the title bar above them,
-/// kept on the screen's visible frame, its top-left corner where it was. The tab strip
-/// is not counted: with one tab it does not show, unless the config says always.
+/// cells and their padding, with the sidebar beside them, and the title bar and the tab
+/// strip, when it shows, above them. The window is kept on the screen's visible frame,
+/// its top-left corner where it was. A full screen window keeps its size.
+///
+/// A bar with a note about this Mac's agent is not counted: it goes once the agent
+/// answers, and the terminal would be a bar too tall from then on.
 ///
 /// It sizes the window on the run loop's next turn, once SwiftUI has laid it out and
 /// put it where it remembered it, so that the sidebar has its width.
 final class WindowSizerView: NSView {
-    struct Request {
-        let grid: WindowGrid
-        let config: Config
-        let sized: () -> Void
-    }
+    private static let logger = Logger(subsystem: "com.secfolder.Hangar", category: "Window")
 
     private var pending: Request?
 
@@ -49,38 +49,42 @@ final class WindowSizerView: NSView {
 
         pending = nil
 
+        guard !window.styleMask.contains(.fullScreen) else {
+            request.sized()
+
+            return
+        }
+
         let config = request.config
+        let titleBar = window.contentRect(forFrameRect: window.frame).height - window.contentLayoutRect.height
         let content = request.grid.contentSize(
             cell: config.cellSize(backingScale: window.backingScaleFactor),
             padding: CGSize(width: config.paddingX, height: config.paddingY),
             chrome: CGSize(
-                width: sidebarWidth(in: window) + Self.scrollerWidth,
-                height: window.frame.height - window.contentLayoutRect.height
+                width: request.isSidebarHidden ? 0 : sidebarWidth(in: window),
+                height: titleBar + (request.showsTabStrip ? TabStrip.height : 0)
             )
         )
-        let frameSize = window.frameRect(forContentRect: CGRect(origin: .zero, size: WindowSizing.atLeastMinimum(content))).size
+        let contentRect = CGRect(origin: .zero, size: WindowSizing.atLeastMinimum(content, titleBar: titleBar))
 
-        window.setFrame(WindowSizing.frame(size: frameSize, keepingTopLeftOf: window.frame, in: screen.visibleFrame), display: true)
+        window.setFrame(WindowSizing.frame(size: window.frameRect(forContentRect: contentRect).size, keepingTopLeftOf: window.frame, in: screen.visibleFrame), display: true)
         request.sized()
     }
 
-    /// The width of the window's sidebar, or 0 while it is hidden.
+    /// The width of the window's sidebar, which is shown. 0, said in the log, when it
+    /// cannot be found.
     private func sidebarWidth(in window: NSWindow) -> CGFloat {
         guard let contentView = window.contentView,
               let controller = Self.splitView(in: contentView)?.delegate as? NSSplitViewController,
               let sidebar = controller.splitViewItems.first(where: { $0.behavior == .sidebar }),
               !sidebar.isCollapsed
         else {
+            Self.logger.error("The sidebar's width could not be found: the window is sized as if it were hidden")
+
             return 0
         }
 
         return sidebar.viewController.view.frame.width
-    }
-
-    /// The width SwiftTerm keeps beside the text for its scroller, which it does only
-    /// while scroll bars always show.
-    private static var scrollerWidth: CGFloat {
-        NSScroller.preferredScrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
     }
 
     /// The first split view under the view, which is the window's `NavigationSplitView`.

@@ -70,10 +70,6 @@ struct WindowGridTests {
         let optimal = view.getOptimalFrameSize()
 
         #expect(optimal.height == CGFloat(cells.rows) * cell.height)
-
-        // With scroll bars that always show, the terminal keeps room for one beside the text.
-        if NSScroller.preferredScrollerStyle == .overlay {
-            #expect(optimal.width == CGFloat(cells.cols) * cell.width)
-        }
+        #expect(optimal.width == CGFloat(cells.cols) * cell.width)
     }
 }

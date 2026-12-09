@@ -13,6 +13,8 @@ struct WindowSizer: NSViewRepresentable {
     let grid: WindowGrid?
 
     let config: Config
+    let isSidebarHidden: Bool
+    let showsTabStrip: Bool
 
     /// Called once the window has the size.
     let sized: () -> Void
@@ -22,14 +24,22 @@ struct WindowSizer: NSViewRepresentable {
     }
 
     func updateNSView(_ view: WindowSizerView, context: Context) {
-        view.request(grid.map { WindowSizerView.Request(grid: $0, config: config, sized: sized) })
+        view.request(grid.map {
+            WindowSizerView.Request(grid: $0, config: config, isSidebarHidden: isSidebarHidden, showsTabStrip: showsTabStrip, sized: sized)
+        })
     }
 }
 
 extension View {
     /// Gives the window this view is in the size of the grid, in the config's cells,
     /// once, and calls `sized` when it has it.
-    func windowSize(_ grid: WindowGrid?, config: Config, sized: @escaping () -> Void) -> some View {
-        background(WindowSizer(grid: grid, config: config, sized: sized))
+    func windowSize(
+        _ grid: WindowGrid?,
+        config: Config,
+        isSidebarHidden: Bool,
+        showsTabStrip: Bool,
+        sized: @escaping () -> Void
+    ) -> some View {
+        background(WindowSizer(grid: grid, config: config, isSidebarHidden: isSidebarHidden, showsTabStrip: showsTabStrip, sized: sized))
     }
 }

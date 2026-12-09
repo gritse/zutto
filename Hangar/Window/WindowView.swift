@@ -80,7 +80,12 @@ struct WindowView: View {
             return mayClose
         }
         .titlebarDoubleClickFollowsSystemSettings()
-        .windowSize(store.windowGridToApply, config: store.config) {
+        .windowSize(
+            store.windowGridToApply,
+            config: store.config,
+            isSidebarHidden: store.isSidebarHidden,
+            showsTabStrip: store.tabStrip != nil
+        ) {
             store.send(.windowSized)
         }
         .onAppear {

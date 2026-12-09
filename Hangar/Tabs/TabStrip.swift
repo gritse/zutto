@@ -20,8 +20,14 @@ struct TabStrip: View {
 
     let send: (TabsAction) -> Void
 
-    /// How tall the strip is: a tab and the space around it. The "+" is a circle of that size.
-    private static let height: CGFloat = 28
+    /// How tall a tab is. The "+" is a circle of that size.
+    private static let tabHeight: CGFloat = 28
+
+    /// The space above and below the tabs.
+    private static let verticalPadding: CGFloat = 6
+
+    /// How tall the strip is: a tab and the space around it.
+    static let height = tabHeight + 2 * verticalPadding
 
     /// The tab whose rename popover is open.
     @State private var renaming: WorkspaceTab.ID?
@@ -54,16 +60,16 @@ struct TabStrip: View {
                     }
                 }
             }
-            .frame(height: Self.height)
+            .frame(height: Self.tabHeight)
             .background(.quinary.opacity(entries.isEmpty ? 0 : 1), in: .capsule)
             .clipShape(.capsule)
 
-            NewTabButton(diameter: Self.height) {
+            NewTabButton(diameter: Self.tabHeight) {
                 send(.newTab)
             }
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 6)
+        .padding(.vertical, Self.verticalPadding)
     }
 
     /// Scrolls no further than it takes to bring the whole selected tab into view.

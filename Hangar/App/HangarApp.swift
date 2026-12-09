@@ -25,8 +25,7 @@ struct HangarApp: App {
         }
         // Only while the window has no frame to bring back: after that it opens at the
         // size it was left at, or at the config's (`window-width`, `window-height`).
-        .defaultSize(WindowSizing.defaultContentSize)
-        .windowResizability(.contentMinSize)
+        .defaultSize(WindowSizing.defaultSceneSize)
         .commands {
             WorkspaceCommands()
         }

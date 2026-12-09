@@ -44,11 +44,22 @@ struct WindowSizingTests {
     }
 
     @Test func sizeSmallerThanTheMinimumIsMadeThatLarge() {
-        #expect(WindowSizing.atLeastMinimum(CGSize(width: 300, height: 900)) == CGSize(width: 480, height: 900))
-        #expect(WindowSizing.atLeastMinimum(CGSize(width: 1200, height: 100)) == CGSize(width: 1200, height: 320))
+        #expect(WindowSizing.atLeastMinimum(CGSize(width: 300, height: 900), titleBar: 0) == CGSize(width: 480, height: 900))
+        #expect(WindowSizing.atLeastMinimum(CGSize(width: 1200, height: 100), titleBar: 0) == CGSize(width: 1200, height: 320))
+    }
+
+    /// The minimum is of the content under the title bar, as the root view's is.
+    @Test func minimumLeavesOutTheTitleBar() {
+        #expect(WindowSizing.atLeastMinimum(CGSize(width: 300, height: 100), titleBar: 32) == CGSize(width: 480, height: 352))
+    }
+
+    @Test func sizeIsRoundedUpToWholePoints() {
+        #expect(WindowSizing.atLeastMinimum(CGSize(width: 800.2, height: 500.5), titleBar: 32) == CGSize(width: 801, height: 501))
     }
 
     @Test func defaultFitsAboveTheMinimum() {
-        #expect(WindowSizing.atLeastMinimum(WindowSizing.defaultContentSize) == WindowSizing.defaultContentSize)
+        let size = WindowSizing.atLeastMinimum(WindowSizing.defaultSceneSize, titleBar: WindowSizing.titleBarHeight)
+
+        #expect(size == WindowSizing.defaultSceneSize)
     }
 }
