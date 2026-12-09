@@ -1,0 +1,25 @@
+//
+//  ThisZutto.swift
+//  Zutto
+//
+
+import Foundation
+import ZuttoRelay
+
+/// This run of the app, as its windows name it to a session in their `hello`
+/// (`WireHello.zutto`): a session's agent tells whose window shows the session, and
+/// the window tells its own from another Zutto's by it (`CatalogState.zutto`).
+nonisolated enum ThisZutto {
+    /// New at each launch: a window of an earlier run is another's.
+    static let id = UUID().uuidString
+}
+
+nonisolated extension WireHello {
+    /// What a window of this run of the app says of itself.
+    static let thisZutto = current.naming(zutto: ThisZutto.id)
+
+    /// What a window of this run says when it attaches a catalog's tab by itself: it
+    /// takes the session from nobody else's window (`keepsOthers`). Only the person's
+    /// Take Back says `thisZutto`.
+    static let thisZuttoKeepingOthers = current.naming(zutto: ThisZutto.id, keepingOthers: true)
+}

@@ -1,0 +1,787 @@
+//
+//  TabsReducerTests.swift
+//  ZuttoTests
+//
+
+import Foundation
+import Testing
+@testable import Zutto
+
+struct TabsReducerTests {
+    /// The settings with nothing changed: new tabs inherit the selected tab's directory.
+    private let config = Config()
+
+    private func numbers(of workspace: Workspace) -> [Int] {
+        workspace.tabs.map(\.id.number)
+    }
+
+    // MARK: Adding a tab
+
+    @Test func addingTabAppendsItWithTheNextNumber() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        addTab(to: &workspace, directory: nil, behindRelay: false)
+
+        #expect(numbers(of: workspace) == [1, 2, 3])
+    }
+
+    @Test func addingTabSelectsIt() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        addTab(to: &workspace, directory: nil, behindRelay: false)
+
+        #expect(workspace.selectedTab == tabID(3))
+    }
+
+    @Test func addingTabStartsItsSession() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        let effects = addTab(to: &workspace, directory: nil, behindRelay: false)
+
+        #expect(effects == [.startSession(tabID(3), .direct)])
+    }
+
+    @Test func addedTabHasNoDirectorySoItStartsAtHome() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        addTab(to: &workspace, directory: nil, behindRelay: false)
+
+        #expect(workspace.tabs[1].directory == nil)
+    }
+
+    // MARK: newTab
+
+    @Test func newTabAsksWhereTheSelectedTabsShellIsAndAddsNothingYet() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 2)
+        let before = workspace
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .newTab).effects
+
+        #expect(workspace == before)
+        #expect(effects == [.checkDirectoryForNewTab(tabID(2))])
+    }
+
+    @Test func newTabWithoutASelectedTabIsAddedAtOnceAtHome() {
+        var workspace = Workspace.sample(tabs: [], selected: nil)
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .newTab).effects
+
+        #expect(numbers(of: workspace) == [1])
+        #expect(workspace.tabs[0].directory == nil)
+        #expect(effects == [.startSession(tabID(1), .direct)])
+    }
+
+    @Test func newTabIsAddedAtOnceAtHomeWhenInheritingIsOff() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 2)
+        let config = Config(values: ["tab-inherit-working-directory": ["false"]])
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .newTab).effects
+
+        #expect(numbers(of: workspace) == [1, 2, 3])
+        #expect(workspace.tabs[2].directory == nil)
+        #expect(effects == [.startSession(tabID(3), .direct)])
+    }
+
+    @Test func newTabStartsInTheDirectoryThatWasFound() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .newTabDirectoryChecked("/Users/me/src")).effects
+
+        #expect(numbers(of: workspace) == [1, 2, 3])
+        #expect(workspace.tabs[2].directory == "/Users/me/src")
+        #expect(workspace.selectedTab == tabID(3))
+        #expect(effects == [.startSession(tabID(3), .direct)])
+    }
+
+    @Test func newTabStartsAtHomeWhenTheDirectoryIsNotKnown() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .newTabDirectoryChecked(nil)).effects
+
+        #expect(numbers(of: workspace) == [1, 2])
+        #expect(workspace.tabs[1].directory == nil)
+        #expect(effects == [.startSession(tabID(2), .direct)])
+    }
+
+    // MARK: addTab, numbering
+
+    @Test func addingTabNeverReusesTheNumberOfAClosedOne() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        closeTabs([tabID(2)], keeping: nil, in: &workspace)
+        addTab(to: &workspace, directory: nil, behindRelay: false)
+
+        #expect(numbers(of: workspace) == [1, 3])
+    }
+
+    @Test func addingTabGivesItAnIdInsideItsWorkspace() {
+        var workspace = Workspace.sample(id: 7)
+
+        addTab(to: &workspace, directory: nil, behindRelay: false)
+
+        #expect(workspace.tabs.first?.id == WorkspaceTab.ID(workspace: 7, number: 1))
+    }
+
+    // MARK: Asking to close a tab
+
+    @Test func askingToCloseATabClosesNothingAndHandsTheTabToTheWindow() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        expect(.tab(tabID(2), .closeRequested), on: &workspace, closeRequest: .tab(tabID(2)))
+    }
+
+    @Test func askingToCloseAnUnknownTabDoesNothing() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        expect(.tab(tabID(99), .closeRequested), on: &workspace)
+    }
+
+    // MARK: Closing several tabs
+
+    @Test func askingToCloseOtherTabsHandsOverEveryTabButThatOne() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3, 4], selected: 1)
+
+        expect(
+            .tab(tabID(2), .closeOthersRequested),
+            on: &workspace,
+            closeRequest: .tabs([tabID(1), tabID(3), tabID(4)], keeping: tabID(2))
+        )
+    }
+
+    @Test func askingToCloseOtherTabsOfTheOnlyTabDoesNothing() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        expect(.tab(tabID(1), .closeOthersRequested), on: &workspace)
+    }
+
+    @Test func askingToCloseOtherTabsOfAnUnknownTabDoesNothing() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        expect(.tab(tabID(9), .closeOthersRequested), on: &workspace)
+    }
+
+    @Test func askingToCloseTabsToTheRightHandsOverTheTabsAfterThatOne() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3, 4], selected: 1)
+
+        expect(
+            .tab(tabID(2), .closeToTheRightRequested),
+            on: &workspace,
+            closeRequest: .tabs([tabID(3), tabID(4)], keeping: tabID(2))
+        )
+    }
+
+    @Test func askingToCloseTabsToTheRightOfTheLastTabDoesNothing() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1)
+
+        expect(.tab(tabID(3), .closeToTheRightRequested), on: &workspace)
+    }
+
+    @Test func closingOtherTabsLeavesTheKeptTabSelected() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 3)
+
+        expectClosing(
+            [tabID(1), tabID(3)],
+            keeping: tabID(2),
+            on: &workspace,
+            effects: [.endSession(tabID(1)), .endSession(tabID(3))]
+        ) {
+            $0.tabs = [WorkspaceTab(id: tabID(2))]
+            $0.selectedTab = tabID(2)
+        }
+    }
+
+    @Test func closingTabsToTheRightLeavesTheSelectionOnATabThatStays() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3, 4], selected: 1)
+
+        expectClosing(
+            [tabID(3), tabID(4)],
+            keeping: tabID(2),
+            on: &workspace,
+            effects: [.endSession(tabID(3)), .endSession(tabID(4))]
+        ) {
+            $0.tabs = [WorkspaceTab(id: tabID(1)), WorkspaceTab(id: tabID(2))]
+        }
+    }
+
+    @Test func closingTabsSkipsOneThatIsAlreadyGone() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        expectClosing([tabID(2), tabID(7)], keeping: tabID(1), on: &workspace, effects: [.endSession(tabID(2))]) {
+            $0.tabs = [WorkspaceTab(id: tabID(1))]
+        }
+    }
+
+    // MARK: Closing a tab
+
+    @Test func closingSelectedTabSelectsTheOneThatTakesItsPlace() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 2)
+
+        closeTabs([tabID(2)], keeping: nil, in: &workspace)
+
+        #expect(numbers(of: workspace) == [1, 3])
+        #expect(workspace.selectedTab == tabID(3))
+    }
+
+    @Test func closingSelectedLastTabSelectsTheNewLast() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 3)
+
+        closeTabs([tabID(3)], keeping: nil, in: &workspace)
+
+        #expect(workspace.selectedTab == tabID(2))
+    }
+
+    @Test func closingUnselectedTabKeepsTheSelection() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 3)
+
+        closeTabs([tabID(1)], keeping: nil, in: &workspace)
+
+        #expect(workspace.selectedTab == tabID(3))
+    }
+
+    @Test func closingTheOnlyTabLeavesTheWorkspaceEmpty() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        closeTabs([tabID(1)], keeping: nil, in: &workspace)
+
+        #expect(workspace.tabs.isEmpty)
+        #expect(workspace.selectedTab == nil)
+    }
+
+    @Test func closingTabEndsItsSession() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        let effects = closeTabs([tabID(2)], keeping: nil, in: &workspace)
+
+        #expect(effects == [.endSession(tabID(2))])
+    }
+
+    @Test func closingUnknownTabChangesNothing() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+        let before = workspace
+
+        let effects = closeTabs([tabID(99)], keeping: nil, in: &workspace)
+
+        #expect(workspace == before)
+        #expect(effects.isEmpty)
+    }
+
+    // MARK: Selecting a tab
+
+    @Test func selectingTabUpdatesTheSelection() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1)
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .tab(tabID(3), .select)).effects
+
+        #expect(workspace.selectedTab == tabID(3))
+        #expect(effects.isEmpty)
+    }
+
+    // MARK: Selecting with the keyboard
+
+    @Test func goingToATabSelectsTheOneAtThatPosition() {
+        var workspace = Workspace.sample(tabs: [4, 7, 9], selected: 4)
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .goToTab(2)).effects
+
+        // The position counts along the strip from 1; it is not the tab's number.
+        #expect(workspace.selectedTab == tabID(7))
+        #expect(effects.isEmpty)
+    }
+
+    @Test(arguments: [0, 4, 8])
+    func goingToAPositionWithoutATabChangesNothing(position: Int) {
+        var workspace = Workspace.sample(tabs: [4, 7, 9], selected: 4)
+        let before = workspace
+
+        tabsReduce(workspace: &workspace, config: config, action: .goToTab(position))
+
+        #expect(workspace == before)
+    }
+
+    @Test func selectingTheLastTabSelectsTheOneAtTheEnd() {
+        var workspace = Workspace.sample(tabs: [4, 7, 9], selected: 4)
+
+        tabsReduce(workspace: &workspace, config: config, action: .selectLastTab)
+
+        #expect(workspace.selectedTab == tabID(9))
+    }
+
+    @Test func selectingTheNextTabMovesOneToTheRight() {
+        var workspace = Workspace.sample(tabs: [4, 7, 9], selected: 4)
+
+        tabsReduce(workspace: &workspace, config: config, action: .selectNextTab)
+
+        #expect(workspace.selectedTab == tabID(7))
+    }
+
+    @Test func selectingTheNextTabAtTheEndWrapsToTheFirst() {
+        var workspace = Workspace.sample(tabs: [4, 7, 9], selected: 9)
+
+        tabsReduce(workspace: &workspace, config: config, action: .selectNextTab)
+
+        #expect(workspace.selectedTab == tabID(4))
+    }
+
+    @Test func selectingThePreviousTabMovesOneToTheLeft() {
+        var workspace = Workspace.sample(tabs: [4, 7, 9], selected: 9)
+
+        tabsReduce(workspace: &workspace, config: config, action: .selectPreviousTab)
+
+        #expect(workspace.selectedTab == tabID(7))
+    }
+
+    @Test func selectingThePreviousTabAtTheStartWrapsToTheLast() {
+        var workspace = Workspace.sample(tabs: [4, 7, 9], selected: 4)
+
+        tabsReduce(workspace: &workspace, config: config, action: .selectPreviousTab)
+
+        #expect(workspace.selectedTab == tabID(9))
+    }
+
+    @Test func steppingWithOneTabKeepsItSelected() {
+        var workspace = Workspace.sample(tabs: [4], selected: 4)
+
+        tabsReduce(workspace: &workspace, config: config, action: .selectNextTab)
+
+        #expect(workspace.selectedTab == tabID(4))
+    }
+
+    @Test(arguments: [TabsAction.selectNextTab, .selectPreviousTab, .selectLastTab, .goToTab(1)])
+    func selectingInAWorkspaceWithoutTabsChangesNothing(action: TabsAction) {
+        var workspace = Workspace.sample(tabs: [], selected: nil)
+        let before = workspace
+
+        tabsReduce(workspace: &workspace, config: config, action: action)
+
+        #expect(workspace == before)
+    }
+
+    // MARK: moveTabs
+
+    @Test func movingTabBeforeAnotherPutsItInFront() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1)
+
+        tabsReduce(workspace: &workspace, config: config, action: .moveTabs([tabID(3)], before: tabID(1)))
+
+        #expect(numbers(of: workspace) == [3, 1, 2])
+    }
+
+    @Test func movingTabWithoutTargetPutsItAtTheEnd() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1)
+
+        tabsReduce(workspace: &workspace, config: config, action: .moveTabs([tabID(1)], before: nil))
+
+        #expect(numbers(of: workspace) == [2, 3, 1])
+    }
+
+    @Test func movingSelectedTabKeepsItSelected() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1)
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .moveTabs([tabID(1)], before: nil)).effects
+
+        #expect(workspace.selectedTab == tabID(1))
+        #expect(effects.isEmpty)
+    }
+
+    // MARK: titleChanged
+
+    @Test func titleChangeSetsTheTitleOfThatTab() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .titleChanged("vim"))).effects
+
+        #expect(workspace.tabs.map(\.title) == [nil, "vim"])
+        #expect(effects.isEmpty)
+    }
+
+    @Test(arguments: ["", " ", "\t\n"])
+    func emptyTitleClearsTheTitleThatWasSet(empty: String) {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .titleChanged("Claude Code")))
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .titleChanged(empty))).effects
+
+        #expect(workspace.tabs.map(\.title) == [nil, nil])
+        #expect(effects.isEmpty)
+    }
+
+    @Test func titleIsKeptAsTheTerminalReportedIt() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(1), .titleChanged(" vim ")))
+
+        #expect(workspace.tabs[0].title == " vim ")
+    }
+
+    @Test func titleChangeForUnknownTabChangesNothing() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+        let before = workspace
+
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(99), .titleChanged("vim")))
+
+        #expect(workspace == before)
+    }
+
+    // MARK: programStatusChanged
+
+    @Test func statusThatAProgramReportsIsRecordedOnThatTab() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        expect(
+            .terminal(tabID(2), .programStatusChanged(.claudeCode(.working))),
+            on: &workspace,
+            effects: [.findClaudeSession(tabID(2), known: nil)]
+        ) {
+            $0.tabs[1].status = .claudeCode(.working)
+        }
+    }
+
+    @Test(arguments: [
+        (ProgramActivity.blocked, Attention.needsInput),
+        (.done, .finished),
+        (.failed, .failed),
+    ])
+    func programThatStopsMakesItsTabAskForAttention(activity: ProgramActivity, attention: Attention) {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1, claudeCode: [2])
+
+        workspace.tabs[1].status = .claudeCode(.working)
+
+        expect(
+            .terminal(tabID(2), .programStatusChanged(.claudeCode(activity))),
+            on: &workspace,
+            effects: [.findClaudeSession(tabID(2), known: nil)]
+        ) {
+            $0.tabs[1].status = .claudeCode(activity)
+        }
+
+        #expect(workspace.tabs[1].attention == attention)
+    }
+
+    @Test func programThatGoesOnStopsItsTabAsking() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        workspace.tabs[1].status = .claudeCode(.blocked)
+
+        expect(
+            .terminal(tabID(2), .programStatusChanged(.claudeCode(.working))),
+            on: &workspace,
+            effects: [.findClaudeSession(tabID(2), known: nil)]
+        ) {
+            $0.tabs[1].status = .claudeCode(.working)
+        }
+
+        #expect(workspace.tabs[1].attention == nil)
+    }
+
+    @Test func reportThatRepeatsTheActivityDoesNotBringBackAMarkThatWasSeen() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        workspace.tabs[1].status = .claudeCode(.done)
+        workspace.tabs[1].outcomeWasSeen = true
+
+        expect(
+            .terminal(tabID(2), .programStatusChanged(.claudeCode(.done))),
+            on: &workspace,
+            effects: [.findClaudeSession(tabID(2), known: nil)]
+        )
+
+        #expect(workspace.tabs[1].attention == nil)
+    }
+
+    /// The person saw that the program had finished. What it finishes next is news again.
+    @Test func whatAProgramTakesUpNextHasNotBeenSeenYet() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        workspace.tabs[1].status = .claudeCode(.done)
+        workspace.tabs[1].outcomeWasSeen = true
+
+        expect(
+            .terminal(tabID(2), .programStatusChanged(.claudeCode(.working))),
+            on: &workspace,
+            effects: [.findClaudeSession(tabID(2), known: nil)]
+        ) {
+            $0.tabs[1].status = .claudeCode(.working)
+            $0.tabs[1].outcomeWasSeen = false
+        }
+    }
+
+    @Test func programThatIsGoneIsForgottenWithWhatItAskedFor() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        workspace.tabs[1].status = .claudeCode(.done)
+
+        expect(.terminal(tabID(2), .programStatusChanged(nil)), on: &workspace) {
+            $0.tabs[1].status = nil
+        }
+
+        #expect(workspace.tabs[1].attention == nil)
+    }
+
+    @Test func statusOfUnknownTabChangesNothing() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        expect(.terminal(tabID(99), .programStatusChanged(.claudeCode())), on: &workspace)
+    }
+
+    @Test func tabThatReportsClaudeCodeIsRunningIt() {
+        let workspace = Workspace.sample(tabs: [1, 2], selected: 1, claudeCode: [2])
+
+        #expect(workspace.tabs.map(\.isRunningClaudeCode) == [false, true])
+    }
+
+    @Test func tabThatReportsAnotherProgramIsNotRunningClaudeCode() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        workspace.tabs[0].status = ProgramStatus(program: "codex", activity: .working)
+
+        #expect(!workspace.tabs[0].isRunningClaudeCode)
+    }
+
+    // MARK: Renaming a tab
+
+    @Test func renamingTabSetsItsName() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .tab(tabID(2), .rename("Deploy"))).effects
+
+        #expect(workspace.tabs.map(\.name) == [nil, "Deploy"])
+        #expect(effects.isEmpty)
+    }
+
+    @Test func renamingTabTrimsSpaceAroundTheName() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        tabsReduce(workspace: &workspace, config: config, action: .tab(tabID(1), .rename("  Deploy \n")))
+
+        #expect(workspace.tabs[0].name == "Deploy")
+    }
+
+    @Test func renamingTabToNothingMakesItUnnamedAgain() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        tabsReduce(workspace: &workspace, config: config, action: .tab(tabID(1), .rename("Deploy")))
+        tabsReduce(workspace: &workspace, config: config, action: .tab(tabID(1), .rename("   ")))
+
+        #expect(workspace.tabs[0].name == nil)
+    }
+
+    @Test func renamingUnknownTabChangesNothing() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+        let before = workspace
+
+        tabsReduce(workspace: &workspace, config: config, action: .tab(tabID(99), .rename("Deploy")))
+
+        #expect(workspace == before)
+    }
+
+    @Test func namedTabKeepsItsNameWhenTabsCloseAndMove() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1)
+
+        tabsReduce(workspace: &workspace, config: config, action: .tab(tabID(3), .rename("Deploy")))
+        closeTabs([tabID(1)], keeping: nil, in: &workspace)
+        tabsReduce(workspace: &workspace, config: config, action: .moveTabs([tabID(3)], before: tabID(2)))
+
+        #expect(workspace.tabs.map(\.name) == ["Deploy", nil])
+    }
+
+    // MARK: label
+
+    @Test func labelPrefersThePersonsNameOverTheTerminalsTitle() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(1), .titleChanged("vim")))
+        #expect(workspace.tabs[0].label == "vim")
+
+        tabsReduce(workspace: &workspace, config: config, action: .tab(tabID(1), .rename("Deploy")))
+        #expect(workspace.tabs[0].label == "Deploy")
+
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(1), .titleChanged("top")))
+        #expect(workspace.tabs[0].label == "Deploy")
+
+        tabsReduce(workspace: &workspace, config: config, action: .tab(tabID(1), .rename("")))
+        #expect(workspace.tabs[0].label == "top")
+    }
+
+    @Test func clearedTitleLeavesTheTabToItsFallbackUnlessItIsNamed() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        tabsReduce(workspace: &workspace, config: config, action: .tab(tabID(2), .rename("Deploy")))
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(1), .titleChanged("Claude Code")))
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .titleChanged("Claude Code")))
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(1), .titleChanged("")))
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .titleChanged("")))
+
+        #expect(workspace.tabs.map(\.label) == [nil, "Deploy"])
+    }
+
+    @Test func tabWithNeitherNameNorTitleHasNoLabel() {
+        let workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        #expect(workspace.tabs[0].label == nil)
+    }
+
+    // MARK: focusTerminal
+
+    @Test func focusingTheTerminalTargetsTheSelectedTab() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 2)
+        let before = workspace
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .focusTerminal).effects
+
+        #expect(workspace == before)
+        #expect(effects == [.focusTerminal(tabID(2))])
+    }
+
+    // MARK: What a terminal reports
+
+    @Test func shellThatEndedClosesItsTab() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 2)
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .exited(code: 0, ranFor: .seconds(60)))).effects
+
+        #expect(numbers(of: workspace) == [1, 3])
+        #expect(workspace.selectedTab == tabID(3))
+        #expect(effects == [.endSession(tabID(2))])
+    }
+
+    @Test func shellThatEndedWithAnErrorClosesItsTabToo() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .exited(code: 1, ranFor: .seconds(60))))
+
+        #expect(numbers(of: workspace) == [1])
+    }
+
+    @Test func shellThatEndedRightAfterItStartedKeepsItsTabAndSaysSo() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 2)
+
+        // Nothing about the tabs changes; the terminal is asked to show a message.
+        expect(
+            .terminal(tabID(2), .exited(code: 127, ranFor: .milliseconds(40))),
+            on: &workspace,
+            effects: [.showExitMessage(tabID(2), code: 127)]
+        )
+    }
+
+    @Test func shellEndedBySignalRightAfterItStartedKeepsItsTabToo() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+
+        expect(
+            .terminal(tabID(1), .exited(code: nil, ranFor: .milliseconds(900))),
+            on: &workspace,
+            effects: [.showExitMessage(tabID(1), code: nil)]
+        )
+    }
+
+    @Test func shellThatRanForASecondClosesItsTab() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        expect(
+            .terminal(tabID(2), .exited(code: 0, ranFor: .seconds(1))),
+            on: &workspace,
+            effects: [.endSession(tabID(2))]
+        ) { workspace in
+            workspace.tabs.removeLast()
+        }
+    }
+
+    @Test func shellThatEndedAfterAnUnknownTimeClosesItsTab() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        expect(
+            .terminal(tabID(2), .exited(code: 0, ranFor: nil)),
+            on: &workspace,
+            effects: [.endSession(tabID(2))]
+        ) { workspace in
+            workspace.tabs.removeLast()
+        }
+    }
+
+    @Test func reportFromATerminalWhoseTabIsGoneChangesNothing() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+        let before = workspace
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(9), .exited(code: nil, ranFor: .seconds(60)))).effects
+
+        #expect(workspace == before)
+        #expect(effects.isEmpty)
+    }
+
+    // MARK: Directory and fallback label
+
+    @Test func directoryFoundForATabIsRecorded() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(2), .commandEntered(directory: "/tmp"))).effects
+
+        #expect(workspace.tabs.map(\.directory) == [nil, "/tmp"])
+        #expect(effects.isEmpty)
+    }
+
+    @Test func commandEnteredWhereTheShellCannotTellLeavesTheDirectoryAsItWas() {
+        var workspace = Workspace.sample(tabs: [1, 2], selected: 1)
+
+        workspace.tabs[1].directory = "/tmp"
+
+        expect(.terminal(tabID(2), .commandEntered(directory: nil)), on: &workspace)
+    }
+
+    @Test func directoryFoundForAnUnknownTabChangesNothing() {
+        var workspace = Workspace.sample(tabs: [1], selected: 1)
+        let before = workspace
+
+        tabsReduce(workspace: &workspace, config: config, action: .terminal(tabID(9), .commandEntered(directory: "/tmp")))
+
+        #expect(workspace == before)
+    }
+
+    @Test func numberedTabFallsBackToItsPosition() {
+        let tab = WorkspaceTab(id: tabID(7), directory: "/tmp")
+
+        #expect(tab.fallbackLabel(position: 2, isNumbered: true) == "2")
+    }
+
+    @Test func unnumberedTabFallsBackToItsDirectory() {
+        let tab = WorkspaceTab(id: tabID(7), directory: "/private/tmp")
+
+        #expect(tab.fallbackLabel(position: 2, isNumbered: false) == "/private/tmp")
+    }
+
+    @Test func directoryUnderHomeIsShownWithATilde() {
+        let tab = WorkspaceTab(id: tabID(7), directory: NSHomeDirectory() + "/src/zutto")
+
+        #expect(tab.fallbackLabel(position: 2, isNumbered: false) == "~/src/zutto")
+    }
+
+    @Test func unnumberedTabWithoutAKnownDirectoryShowsHome() {
+        let tab = WorkspaceTab(id: tabID(7))
+
+        #expect(tab.fallbackLabel(position: 2, isNumbered: false) == "~")
+    }
+
+    @Test func clearingTheScreenTargetsTheSelectedTabAndChangesNoState() {
+        var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 2)
+        let before = workspace
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .clearScreen).effects
+
+        #expect(workspace == before)
+        #expect(effects == [.clearScreen(tabID(2))])
+    }
+
+    @Test func clearingTheScreenWithoutTabsDoesNothing() {
+        var workspace = Workspace.sample(tabs: [], selected: nil)
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .clearScreen).effects
+
+        #expect(effects.isEmpty)
+    }
+
+    @Test func focusingTheTerminalWithoutTabsDoesNothing() {
+        var workspace = Workspace.sample(tabs: [], selected: nil)
+
+        let effects = tabsReduce(workspace: &workspace, config: config, action: .focusTerminal).effects
+
+        #expect(effects.isEmpty)
+    }
+}

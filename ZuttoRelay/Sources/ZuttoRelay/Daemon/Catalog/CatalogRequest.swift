@@ -1,0 +1,132 @@
+//
+//  CatalogRequest.swift
+//  Zutto
+//
+
+/// What Zutto Agent is asked on its socket (`AgentSocket`), as it is written: one
+/// line of JSON for each request, many on one connection. A request has an `id`,
+/// which its reply has too; `hello` has none, as it is the first line and has one
+/// reply. A change names a workspace or a session by its id: when it names a
+/// session, `workspace` is the one the session is in or goes to. The words and
+/// their lines are in `CatalogRequest+Asking.swift`.
+///
+/// ```
+/// {"ask":"hello","min_version":1,"version":1}
+/// {"ask":"subscribe","id":1,"since":12}
+/// {"ask":"create","id":2,"index":0,"number":3,"workspace":"0C1D…"}
+/// {"ask":"move","id":3,"index":1,"session":"8F3A…","workspace":"0C1D…"}
+/// ```
+///
+/// A field that is not known is skipped, and an `ask` that is not known is answered
+/// with status 64, because the agent outlives the Zutto that installed it. So a
+/// new field may come in any version, but a new noun for a request to name, beside
+/// `workspace` and `session`, comes with a new `version`: an older agent would
+/// skip it and apply the request to what else it names.
+public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
+    /// What is asked for.
+    public var ask: String
+
+    /// The number the asker gave the request, which the reply repeats.
+    public var id: Int?
+
+    /// With `hello`: which versions of the protocol the asker speaks.
+    public var version: Int?
+    public var minVersion: Int?
+
+    /// With `subscribe`: the revision the asker has; `nil` or 0 for none.
+    public var since: Int?
+
+    /// With `subscribe`: the catalog the asker's revision is of (`Catalog.id`). One
+    /// that is not the agent's is answered with a snapshot.
+    public var catalogID: String?
+
+    /// The workspace that is named: the one asked about, or the one a session is in
+    /// or goes to.
+    public var workspace: String?
+
+    /// The session that is asked about.
+    public var session: String?
+
+    /// With `create` of a workspace: its number.
+    public var number: Int?
+
+    /// With `create` and `rename`: the name; `nil` for none.
+    public var name: String?
+
+    /// With `create` and `set` of a workspace: its symbol and its colour. An empty
+    /// one is none, as an empty name is.
+    public var icon: String?
+    public var color: String?
+
+    /// With `create` of a session: the directory its shell starts in.
+    public var directory: String?
+
+    /// With `create` of a session: the Claude Code session it brings over from
+    /// outside Zutto (`claude_sessions`), its `id` and its `name`; the agent writes
+    /// it into the catalog and types the line that resumes it into the new shell,
+    /// whatever the settings say, as the person asked for it. A `config_folder` is
+    /// not taken.
+    public var claude: CatalogClaude?
+
+    /// With `set` of a workspace: the fields put back to none (`icon`, `color`). A
+    /// field that `set` carries is changed; one it neither carries nor clears is
+    /// kept. A session has nothing a Zutto sets: the agent alone writes its
+    /// directory and its Claude Code session.
+    public var clear: [String]?
+
+    /// With `close` of a workspace: close it only when it has no session, as after
+    /// its last tab was moved away, so that a session another Zutto just put into
+    /// it is never ended by it. Otherwise it is done with no event.
+    public var onlyIfEmpty: Bool?
+
+    /// With `create` and `move`: the place among the workspaces, or among the
+    /// sessions of the workspace; `nil` with `create` for the end.
+    public var index: Int?
+
+    /// With `end`: every session, not one.
+    public var all: Bool?
+
+    /// With `retire`: the build number of the agent that asks.
+    public var agent: Int?
+
+    /// With `retire`: when the asking agent's copy was installed (`AgentOrder`).
+    public var installed: Int?
+
+    /// On `restart`: `false` when the new shell is to resume nothing; left out, it
+    /// does what the settings of the Zutto on the agent's Mac say
+    /// (`CatalogSettings`). A Zutto from 0.6's step 11b on leaves it out.
+    public var resume: Bool?
+
+    /// With `settings`: what the Zutto on the agent's Mac tells of its settings.
+    public var settings: CatalogSettings?
+
+    public init(ask: String, id: Int? = nil) {
+        self.ask = ask
+        self.id = id
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case ask
+        case id
+        case version
+        case minVersion = "min_version"
+        case since
+        case catalogID = "catalog_id"
+        case workspace
+        case session
+        case number
+        case name
+        case icon
+        case color
+        case directory
+        case claude
+        case clear
+        case onlyIfEmpty = "only_if_empty"
+        case index
+        case all
+        case agent
+        case installed
+        case resume
+        case settings
+    }
+}

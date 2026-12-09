@@ -1,0 +1,77 @@
+//
+//  CatalogHandler+Keeping.swift
+//  Zutto
+//
+
+import ZuttoRelay
+
+// How the handler keeps a connection: connects, follows it to its end, and connects
+// again as its machine's `Times` say.
+
+extension CatalogHandler {
+    /// Connects, follows the connection to its end, and connects again, until no
+    /// agent is reached for `times.tries` tries in a row, the connection ended and is
+    /// not made again by the handler itself (`Reconnecting.never`), or the handler is
+    /// stopped. Then it says why the agent is not reached any more, once.
+    func keepConnected() async {
+        var failed = 0
+        var trouble = CatalogTrouble.connectionEnded
+
+        while failed < times.tries {
+            if failed > 0 {
+                try? await timing.sleep(for: times.pause)
+            }
+
+            guard !Task.isCancelled else {
+                return
+            }
+
+            do throws(CatalogTrouble) {
+                let lines = try await agent.connect()
+
+                // Stopped while it was being made: what was made goes, unsaid.
+                guard !Task.isCancelled else {
+                    agent.disconnect()
+
+                    return
+                }
+
+                sentAt = [:]
+                onAction(.connected(machine, seed: seed, build: build))
+
+                let followed = await follow(lines)
+
+                failed = followed.delivered ? 1 : failed + 1
+                trouble = Self.trouble(endingWith: followed)
+
+                guard times.reconnects == .always else {
+                    break
+                }
+            } catch {
+                failed += 1
+                trouble = error
+            }
+        }
+
+        guard !Task.isCancelled else {
+            return
+        }
+
+        onAction(.unreachable(machine, trouble))
+    }
+
+    /// Why a connection that was made ended: given up for a request or a `ping` left
+    /// unanswered, whatever `ssh` said after it; handed over, when the agent said it
+    /// retires; or as its channel said it.
+    static func trouble(endingWith followed: FollowedConnection) -> CatalogTrouble {
+        if followed.gaveUp {
+            return .noReply
+        }
+
+        if followed.isHandOver {
+            return .handingOver
+        }
+
+        return followed.ending ?? .connectionEnded
+    }
+}

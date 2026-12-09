@@ -1,0 +1,99 @@
+//
+//  CatalogRequestExamplesTests.swift
+//  ZuttoRelayTests
+//
+
+import Testing
+@testable import ZuttoRelay
+@testable import ZuttoRelayTestSupport
+
+/// The requests and replies of the catalog's protocol as they are written. Each text
+/// here is read as the value beside it, and is what that value is written as, byte
+/// for byte: these lines keep their meaning for good.
+struct CatalogRequestExamplesTests {
+    private static let w = CatalogSamples.workspaceID
+    private static let s = CatalogSamples.sessionID
+    private static let k = CatalogSamples.catalogID
+    private static let c = "5d6e7f80-1111-4222-8333-944455556666"
+
+    private static let requests: [(json: String, request: CatalogRequest)] = [
+        (#"{"ask":"hello","min_version":1,"version":1}"#, .hello()),
+        (#"{"ask":"list","id":1}"#, .list(id: 1)),
+        (#"{"ask":"subscribe","id":2,"since":0}"#, .subscribe(id: 2, since: 0)),
+        (#"{"ask":"subscribe","catalog_id":"\#(k)","id":2,"since":12}"#, .subscribe(id: 2, since: 12, catalog: k)),
+        (
+            #"{"ask":"create","color":"blue","icon":"hammer","id":3,"index":0,"name":"Work","number":3,"workspace":"\#(w)"}"#,
+            .create(id: 3, CatalogSamples.workspace, at: 0)
+        ),
+        (
+            #"{"ask":"create","directory":"/Users/me/work","id":4,"index":1,"name":"build","session":"\#(s)","workspace":"\#(w)"}"#,
+            .create(id: 4, session: s, in: w, name: "build", directory: "/Users/me/work", at: 1)
+        ),
+        (#"{"ask":"rename","id":5,"name":"Home","workspace":"\#(w)"}"#, .rename(id: 5, workspace: w, to: "Home")),
+        (#"{"ask":"rename","id":6,"session":"\#(s)"}"#, .rename(id: 6, session: s, to: nil)),
+        (#"{"ask":"set","clear":["color"],"icon":"star","id":7,"workspace":"\#(w)"}"#, .set(id: 7, workspace: w, icon: "star", clear: ["color"])),
+        (#"{"ask":"set","color":"red","id":8,"workspace":"\#(w)"}"#, .set(id: 8, workspace: w, color: "red")),
+        (#"{"ask":"move","id":10,"index":2,"workspace":"\#(w)"}"#, .move(id: 10, workspace: w, to: 2)),
+        (#"{"ask":"move","id":11,"index":0,"session":"\#(s)","workspace":"\#(w)"}"#, .move(id: 11, workspace: w, session: s, to: 0)),
+        (#"{"ask":"close","id":12,"workspace":"\#(w)"}"#, .close(id: 12, workspace: w)),
+        (#"{"ask":"close","id":13,"session":"\#(s)"}"#, .close(id: 13, session: s)),
+        (#"{"ask":"close","id":9,"only_if_empty":true,"workspace":"\#(w)"}"#, .close(id: 9, workspace: w, onlyIfEmpty: true)),
+        (#"{"ask":"restart","id":14,"session":"\#(s)"}"#, .restart(id: 14, session: s)),
+        (#"{"ask":"ping","id":15}"#, .ping(id: 15)),
+        // A client's own asks take ids below 1, as a window's heartbeat does.
+        (#"{"ask":"ping","id":-1}"#, .ping(id: -1)),
+        (#"{"ask":"end","id":16,"session":"\#(s)"}"#, .end(id: 16, session: s)),
+        (#"{"all":true,"ask":"end","id":17}"#, .end(id: 17, all: true)),
+        (#"{"agent":8,"ask":"retire","id":18}"#, .retire(id: 18, agent: 8)),
+        (#"{"agent":8,"ask":"retire","id":19,"installed":1765158720123456}"#, .retire(id: 19, agent: 8, installed: 1765158720123456)),
+        (#"{"ask":"settings","id":-2,"settings":{"resume_claude":false}}"#, .settings(id: -2, CatalogSettings(resumeClaude: false))),
+        (#"{"ask":"settings","id":20,"settings":{}}"#, .settings(id: 20, CatalogSettings())),
+        (#"{"ask":"claude_sessions","id":21}"#, .claudeSessions(id: 21)),
+        (
+            #"{"ask":"create","claude":{"id":"\#(c)","name":"fix the build"},"directory":"/Users/me/work","id":22,"session":"\#(s)","workspace":"\#(w)"}"#,
+            .create(id: 22, session: s, in: w, directory: "/Users/me/work", claude: CatalogClaude(id: c, name: "fix the build"))
+        ),
+        // The hand-over's hello is pinned to version 1 for good.
+        (#"{"ask":"hello","min_version":1,"version":1}"#, .handoverHello),
+    ]
+
+    @Test(arguments: requests.indices)
+    func requestIsReadAndWrittenAsDocumented(index: Int) {
+        let (json, request) = Self.requests[index]
+
+        #expect(CatalogSamples.read(CatalogRequest.self, json) == request)
+        #expect(CatalogSamples.line(request) == json)
+    }
+
+    private static let replies: [(json: String, reply: CatalogReply)] = [
+        (
+            #"{"agent":7,"build":"bc94","catalog":{"min_version":1,"version":1},"catalog_id":"\#(k)","daemon":3,"executable":"/Users/me/Agents/bc94/Zutto Agent","installed":1765158720123456,"pid":412}"#,
+            .hello(build: ProgramBuild(text: "bc94"), pid: 412, executable: "/Users/me/Agents/bc94/Zutto Agent", order: AgentOrder(number: 7, installed: 1765158720123456), catalog: k)
+        ),
+        (#"{"id":3,"revision":13,"status":0}"#, .done(id: 3, revision: 13)),
+        (#"{"id":4,"message":"ask names no workspace and no session","status":64}"#, .refused(id: 4, "ask names no workspace and no session")),
+        (#"{"id":5,"message":"no workspace \#(w)","status":65}"#, .notApplicable(id: 5, "no workspace \(w)")),
+        (
+            #"{"id":1,"revision":2,"sessions":[\#(CatalogSamples.sessionLine)],"status":0,"workspaces":[\#(CatalogSamples.workspaceLine)]}"#,
+            .list(id: 1, CatalogSamples.catalog(revision: 2))
+        ),
+        (
+            #"{"claude_sessions":[{"directory":"/Users/me/work","has_conversation":true,"id":"\#(c)","name":"fix the build","pid":4242,"started_at":1765000000000,"state":"idle"}],"id":21,"revision":2,"status":0}"#,
+            .claudeSessions(
+                id: 21,
+                [CatalogClaudeSession(id: c, name: "fix the build", directory: "/Users/me/work", state: "idle", startedAt: 1_765_000_000_000, pid: 4242, hasConversation: true)],
+                revision: 2
+            )
+        ),
+        (#"{"id":21,"message":"claude was not found on this Mac","status":69}"#, CatalogReply(id: 21, status: 69, message: "claude was not found on this Mac")),
+        (#"{"id":21,"message":"claude did not list its sessions","status":75}"#, CatalogReply(id: 21, status: 75, message: "claude did not list its sessions")),
+    ]
+
+    @Test(arguments: replies.indices)
+    func replyIsReadAndWrittenAsDocumented(index: Int) {
+        let (json, reply) = Self.replies[index]
+
+        #expect(CatalogSamples.read(CatalogReply.self, json) == reply)
+        #expect(CatalogSamples.line(reply) == json)
+    }
+}

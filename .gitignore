@@ -1,6 +1,6 @@
 .zed
 buildServer.json
-HangarRelay/.build/
-HangarRelay/.swiftpm/
+ZuttoRelay/.build/
+ZuttoRelay/.swiftpm/
 .build
 xcuserdata/

@@ -1,0 +1,32 @@
+//
+//  TabTerminal.swift
+//  Zutto
+//
+
+import SwiftTerm
+
+/// The terminal view of a tab, whichever way its shell runs: what the app adds to
+/// SwiftTerm's view. The window, the tab's session and the key monitor work with this,
+/// and do not ask which view it is.
+protocol TabTerminal: TerminalView {
+    /// The settings the view is styled with. Setting other ones restyles it.
+    var config: Config? { get set }
+
+    /// Called when a key is pressed in the terminal that types something. A key with
+    /// Command is a menu command, and is not reported.
+    var keyPressed: () -> Void { get set }
+
+    /// Whether a key typed in the terminal is refused, with a beep: its tab waits for
+    /// its Mac (`TabRelayPhase.reconnecting`). A key with Command is a menu command,
+    /// and goes through.
+    var refusesTyping: Bool { get }
+
+    /// Called when Return is pressed in the terminal: a command may have been entered.
+    var returnPressed: () -> Void { get set }
+
+    /// Called with the images a paste would send to the tab's machine, and its key,
+    /// in place of pasting them or handing the key on (`sendPastedImages(from:for:)`).
+    /// `nil` in a tab on this Mac, and with `remote-image-paste = false`: no paste
+    /// sends any then.
+    var imagesPasted: ((ImagePasteTrigger, ImagePasteKey) -> Void)? { get set }
+}

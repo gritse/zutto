@@ -1,0 +1,64 @@
+//
+//  ZuttoTerminalView.swift
+//  Zutto
+//
+
+import AppKit
+import SwiftTerm
+
+/// The terminal view of a tab whose shell it runs itself: it takes keyboard focus as
+/// soon as it lands in a window and restyles itself whenever its config changes.
+///
+/// A tab behind the relay has a `RelayedTerminalView` instead.
+final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
+    var keyPressed: () -> Void = {}
+    var returnPressed: () -> Void = {}
+    var imagesPasted: ((ImagePasteTrigger, ImagePasteKey) -> Void)?
+
+    /// A tab whose view runs its shell has nothing to wait for.
+    var refusesTyping: Bool {
+        false
+    }
+
+    var config: Config? {
+        didSet {
+            guard let config, config != oldValue else {
+                return
+            }
+
+            style(with: config)
+        }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+
+        window?.makeFirstResponder(self)
+
+        if let config {
+            applyRenderer(of: config)
+        }
+    }
+
+    /// The system colors a config falls back to follow the appearance, but SwiftTerm keeps
+    /// a fixed value of each, taken when it is set. Without a theme for each appearance the
+    /// config is the same in both, so nothing else sets them again after a switch.
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+
+        guard let config else {
+            return
+        }
+
+        applyColors(of: config)
+    }
+
+    /// A file copied in Finder is pasted as its path, not as the name it brings as text.
+    override func paste(_ sender: Any) {
+        guard !pasteFiles(from: .general) else {
+            return
+        }
+
+        super.paste(sender)
+    }
+}

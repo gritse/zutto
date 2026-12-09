@@ -1,0 +1,78 @@
+//
+//  CatalogTrouble.swift
+//  Zutto
+//
+
+/// Why a machine's agent could not be reached, the last time it was tried: what the
+/// window's note says (`CatalogNote`), and what a machine's standing will say of it.
+nonisolated enum CatalogTrouble: Error, Equatable, Sendable {
+    /// Nobody listens on the agent's socket, as the system said it.
+    case notListening(String)
+
+    /// The agent took the connection and did not answer `hello` in time.
+    case noAnswer
+
+    /// What the agent answered cannot be read.
+    case unreadable
+
+    /// The agent refused the connection, with this status and message: as a `hello`
+    /// with no version in common.
+    case refused(status: Int32, message: String)
+
+    /// The agent ended the connection, and none answered on the tries after it.
+    case connectionEnded
+
+    /// A request went unanswered for too long: the connection was given up.
+    case noReply
+
+    // What a Mac's agent, reached through `ssh` and its link, can be kept from by.
+
+    /// The Mac was not reached: `ssh` failed, saying this, or the shared connection
+    /// could not be made.
+    case notReached(String)
+
+    /// The Mac has no link to an agent of this build kind (127): Zutto was never
+    /// opened there, or is not installed.
+    case notInstalled
+
+    /// Nobody listens on the Mac's agent socket (69): its agent is not running.
+    case agentNotRunning
+
+    /// The agent speaks no version of the catalog's protocol this app speaks.
+    case otherVersion
+
+    /// The agent was handing the catalog over to a newer one, and no keeper answered
+    /// in time (75, or 76 again on the connection made after it).
+    case handingOver
+
+    /// The link ended with another status, saying this.
+    case linkFailed(status: Int32, said: String)
+}
+
+nonisolated extension CatalogTrouble {
+    /// Whether it says that the Mac itself, or the connection to it, is not there:
+    /// `ssh` could not reach it, or could not make the shared connection again after it
+    /// was put in doubt. The tabs' connections, which ride the same, are taken for lost
+    /// too. An agent that stopped answering may be the agent's own trouble (the next
+    /// try, through a connection checked anew, says which), and one that is not
+    /// running, not installed, of another version or handing over is on a Mac that
+    /// was reached, whose holders still answer.
+    var saysTheMacIsNotReached: Bool {
+        if case .notReached = self {
+            return true
+        }
+
+        return false
+    }
+
+    /// Whether it says that the Mac was reached, whatever kept its agent: `ssh` ran
+    /// the agent's link there, and its holders answer. An agent that stopped
+    /// answering, did not answer `hello`, ended the connection without a word or
+    /// whose socket nobody listens on leaves that open: the next try says.
+    var saysTheMacIsReached: Bool {
+        switch self {
+        case .agentNotRunning, .notInstalled, .otherVersion, .handingOver, .refused, .unreadable, .linkFailed: true
+        case .notReached, .noReply, .noAnswer, .connectionEnded, .notListening: false
+        }
+    }
+}

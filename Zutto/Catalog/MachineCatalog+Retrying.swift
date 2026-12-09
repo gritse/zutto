@@ -1,0 +1,50 @@
+//
+//  MachineCatalog+Retrying.swift
+//  Zutto
+//
+
+nonisolated extension MachineCatalog {
+    /// Counts the next try of an agent that was not reached for this reason, and
+    /// returns the wait before it, or `nil` when it is not tried again by itself
+    /// (`CatalogRetry`).
+    mutating func planRetry(after trouble: CatalogTrouble, on machine: CatalogMachine) -> Duration? {
+        switch CatalogRetry(after: trouble, on: machine) {
+        case .never:
+            return nil
+
+        case .afterHandOver:
+            guard handOvers < CatalogRetry.handOversAtMost else {
+                return nil
+            }
+
+            handOvers += 1
+
+            return CatalogRetry.handOverWait
+
+        case .growing:
+            let wait = CatalogRetry.wait(afterTries: retries)
+
+            retries += 1
+
+            return wait
+        }
+    }
+
+    /// The tries in a row count from the first again.
+    mutating func forgetRetries() {
+        retries = 0
+        handOvers = 0
+    }
+
+    /// Whether the Mac is known to be reached: its agent answers, or said why it
+    /// does not through a connection that reached the Mac. While a try is made after
+    /// the person's Reconnect, and after an end that leaves it open (an agent that
+    /// stopped answering), it is not known, and a tab that waits waits on.
+    var isMacReached: Bool {
+        switch phase {
+        case .ready: true
+        case .connecting: false
+        case .reconnecting(let trouble), .unreachable(let trouble): trouble.saysTheMacIsReached
+        }
+    }
+}

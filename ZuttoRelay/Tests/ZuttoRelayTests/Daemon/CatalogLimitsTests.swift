@@ -1,0 +1,140 @@
+//
+//  CatalogLimitsTests.swift
+//  ZuttoRelayTests
+//
+
+import Foundation
+import Testing
+@testable import ZuttoRelay
+@testable import ZuttoRelayTestSupport
+
+/// What a Zutto may put into the catalog: over a limit, a request does not fit it,
+/// and changes nothing.
+struct CatalogLimitsTests {
+    private typealias T = CatalogBench
+
+    private static let long = String(repeating: "é", count: CatalogLimits.textBytes / 2 + 1)
+
+    @Test(arguments: [
+        CatalogRequest.create(id: 1, CatalogWorkspace(id: T.new, number: 3, name: long)),
+        CatalogRequest.rename(id: 1, workspace: T.a, to: long),
+        CatalogRequest.set(id: 1, workspace: T.a, icon: long),
+        CatalogRequest.set(id: 1, workspace: T.a, color: long),
+        CatalogRequest.rename(id: 1, workspace: T.a, session: T.a1, to: long),
+        CatalogRequest.create(id: 1, session: T.new, in: T.a, directory: "/" + String(repeating: "d", count: CatalogLimits.directoryBytes)),
+    ])
+    func textOverItsLimitDoesNotFitTheCatalog(request: CatalogRequest) {
+        let (catalog, reply, events) = T.applying(request)
+
+        #expect(reply.status == CatalogReply.notApplicableStatus)
+        #expect(catalog == T.start)
+        #expect(events.isEmpty)
+    }
+
+    @Test func textAtItsLimitFits() {
+        let name = String(repeating: "n", count: CatalogLimits.textBytes)
+
+        #expect(T.applying(.rename(id: 1, workspace: T.a, to: name)).catalog.workspace(T.a)?.name == name)
+    }
+
+    @Test func workspaceOverTheMostIsRefusedAndOneThatIsThereIsStillDone() {
+        var catalog = Catalog(id: T.new)
+
+        for number in 0..<CatalogLimits.workspaces {
+            _ = catalog.apply(.create(id: 1, CatalogWorkspace(id: UUID().uuidString, number: number)), socketFolder: T.folder)
+        }
+
+        let full = catalog
+        let reply = catalog.apply(.create(id: 2, CatalogWorkspace(id: T.a, number: 1)), socketFolder: T.folder).reply
+        let again = catalog.apply(.create(id: 3, full.workspaces[0]), socketFolder: T.folder).reply
+
+        #expect(full.workspaces.count == CatalogLimits.workspaces)
+        #expect(reply.status == CatalogReply.notApplicableStatus)
+        #expect(again == .done(id: 3, revision: full.revision))
+        #expect(catalog == full)
+    }
+
+    @Test func sessionOverTheMostIsRefused() {
+        var catalog = T.start
+
+        while catalog.sessions.count < CatalogLimits.sessions {
+            _ = catalog.apply(.create(id: 1, session: UUID().uuidString, in: T.b), socketFolder: T.folder)
+        }
+
+        let full = catalog
+        let reply = catalog.apply(.create(id: 2, session: T.new, in: T.a), socketFolder: T.folder).reply
+
+        #expect(reply.status == CatalogReply.notApplicableStatus)
+        #expect(catalog == full)
+    }
+
+    /// What a program reports is kept bounded: a few records, short words, no
+    /// control characters; a title is cut at a character.
+    @Test func reportsAreKeptBounded() {
+        let long = String(repeating: "x", count: 100)
+        let records = (0..<10).map { CatalogProgramStatus(id: "\($0)" + long, state: "working", app: long) }
+        let kept = CatalogLimits.kept(records)
+
+        #expect(kept.count == CatalogLimits.statusRecords)
+        #expect(kept.allSatisfy { $0.id.utf8.count <= CatalogLimits.statusTextBytes && ($0.app?.utf8.count ?? 0) <= CatalogLimits.statusTextBytes })
+        #expect(CatalogLimits.kept("vim\u{1B}[31m\u{07}", bytes: 256) == "vim[31m")
+        #expect(CatalogLimits.kept(String(repeating: "é", count: 200), bytes: 256) == String(repeating: "é", count: 128))
+        #expect(CatalogLimits.kept(CatalogFacts(directory: "/" + String(repeating: "d", count: 1100), executable: "/bin/sleep")).directory == nil)
+    }
+
+    /// The fullest catalog, with every session's status and title at their longest,
+    /// as quotes that are written twice, fits the line its snapshot goes in.
+    @Test func fullestSnapshotFitsItsLine() {
+        let text = String(repeating: "\"", count: CatalogLimits.textBytes)
+        let directory = "/" + String(repeating: "d", count: CatalogLimits.directoryBytes - 1)
+        let workspaces = (0..<CatalogLimits.workspaces).map { index in
+            CatalogWorkspace(id: UUID().uuidString, number: index, name: text, icon: text, color: text)
+        }
+        let sessions = (0..<CatalogLimits.sessions).map { index in
+            let id = UUID().uuidString
+
+            // A socket's path is at most 104 bytes.
+            return CatalogSession(
+                id: id,
+                socket: "/var/folders/xy/" + String(repeating: "z", count: 28) + "/T/zutto-debug/" + id,
+                workspace: workspaces[index % workspaces.count].id,
+                name: text,
+                directory: directory,
+                claude: CatalogClaude(id: UUID().uuidString, name: text),
+                state: .ended,
+                endReason: .lost
+            )
+        }
+        let catalog = Catalog(id: UUID().uuidString, revision: Int.max, workspaces: workspaces, sessions: sessions)
+        let word = String(repeating: "\"", count: CatalogLimits.statusTextBytes)
+        let records = CatalogLimits.kept((0..<10).map { _ in CatalogProgramStatus(id: word, state: word, app: word) })
+        let statuses = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, records) })
+        let titles = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, CatalogLimits.kept(text, bytes: CatalogLimits.titleBytes)) })
+        let line = CatalogSamples.line(CatalogEvent.snapshot(catalog, statuses: statuses, titles: titles))
+
+        #expect(line.utf8.count < DaemonLineReader.longLength)
+    }
+
+    /// The fullest answer to `claude_sessions`, every field at its longest as quotes
+    /// that are written twice, fits its line; more sessions than that are not listed,
+    /// and one whose directory or id the catalog would not take is not either.
+    @Test func fullestClaudeSessionsFitTheirLine() {
+        let text = String(repeating: "\"", count: CatalogLimits.textBytes + 10)
+        let directory = String(repeating: "\"", count: CatalogLimits.directoryBytes)
+        let session = CatalogClaudeSession(id: UUID().uuidString, name: text, directory: directory, state: text, startedAt: Int.max, pid: Int32.max)
+        let kept = (0..<CatalogLimits.claudeSessions).compactMap { _ in CatalogLimits.kept(session) }
+        let line = CatalogSamples.line(CatalogReply.claudeSessions(id: Int.max, kept, revision: Int.max))
+
+        #expect(kept.count == CatalogLimits.claudeSessions)
+        #expect(kept.first?.name?.utf8.count == CatalogLimits.textBytes)
+        #expect(kept.first?.state?.utf8.count == CatalogLimits.statusTextBytes)
+        #expect(line.utf8.count < DaemonLineReader.longLength)
+
+        var tooDeep = session
+
+        tooDeep.directory = "/" + directory
+
+        #expect(CatalogLimits.kept(tooDeep) == nil)
+        #expect(CatalogLimits.kept(CatalogClaudeSession(id: "not a uuid")) == nil)
+    }
+}

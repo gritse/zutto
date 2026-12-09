@@ -10,6 +10,6 @@ To learn how one of these apps does something, read its source in a local clone.
 | Ghostty                    | https://github.com/ghostty-org/ghostty.git |
 | Tecolot                    | https://github.com/migueldeicaza/Tecolot.git |
 
-- Reuse a clone that is already there. Otherwise clone into a scratch directory, `${TMPDIR:-/tmp}/hangar-ref/<name>`, with `git clone --depth 1`.
+- Reuse a clone that is already there. Otherwise clone into a scratch directory, `${TMPDIR:-/tmp}/zutto-ref/<name>`, with `git clone --depth 1`.
 - Read only. Do not build, run or install anything from these repositories.
 - When a finding goes into an issue or a doc, cite the file, the line and the commit (`git rev-parse --short HEAD`), as in "`AppDelegate.swift` 415–431 at `70cee58`".

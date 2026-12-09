@@ -1,0 +1,113 @@
+//
+//  RelayPainter+State.swift
+//  Zutto
+//
+
+import SwiftTerm
+
+// What a paint carries besides the rows: the colors, and what the terminal keeps about
+// the screen that is shown: the saved cursor, the margins, the modes, and the cursor.
+
+nonisolated extension RelayPainter {
+    /// What is read from the buffer that is shown, with the terminal locked.
+    private struct Shown {
+        var x: Int
+        var y: Int
+        var scrollTop: Int
+        var scrollBottom: Int
+        var marginLeft: Int
+        var marginRight: Int
+        var savedX: Int
+        var savedY: Int
+        var savedPen: Attribute
+        var pen: Attribute
+        var cursorColor: Color?
+    }
+
+    private var shown: Shown {
+        terminal.terminalLock.withLock {
+            let buffer = terminal.buffer
+
+            return Shown(
+                x: buffer.x,
+                y: buffer.y,
+                scrollTop: buffer.scrollTop,
+                scrollBottom: buffer.scrollBottom,
+                marginLeft: buffer.marginLeft,
+                marginRight: buffer.marginRight,
+                savedX: buffer.savedX,
+                savedY: buffer.savedY,
+                savedPen: buffer.savedAttr,
+                pen: terminal.currentAttribute,
+                cursorColor: terminal.cursorColor
+            )
+        }
+    }
+
+    /// The colors as the terminal has them, with what a program set: the default
+    /// foreground and background, the 256 of the palette, and the cursor's color if a
+    /// program gave it one. `ansiRepresentation()` writes the first three the same way.
+    func colors(of snapshot: TerminalContentSnapshot) -> String {
+        var text = ""
+
+        if let foreground = snapshot.foregroundColor {
+            text += "\u{1B}]10;\(foreground.formatted())\u{07}"
+        }
+
+        if let background = snapshot.backgroundColor {
+            text += "\u{1B}]11;\(background.formatted())\u{07}"
+        }
+
+        for (index, color) in snapshot.palette.enumerated() {
+            text += "\u{1B}]4;\(index);\(color.formatted())\u{07}"
+        }
+
+        if let cursor = shown.cursorColor {
+            text += "\u{1B}]12;\(cursor.formatted())\u{07}"
+        }
+
+        return text
+    }
+
+    /// What the terminal keeps about the screen that is shown, in an order in which no
+    /// sequence undoes one before it: the saved cursor; the margins, which move the
+    /// cursor; the cursor and the pen; and last the modes.
+    ///
+    /// The cursor is placed before the modes because with origin mode a place counts
+    /// from the margins and cannot be outside them, where a cursor can be all the same.
+    /// SwiftTerm leaves the cursor where it is when origin mode is set
+    /// (`Terminal.swift` 7387–7389 at `6d86d9f`), so the place holds.
+    ///
+    /// - Parameters:
+    ///   - modes: The terminal's modes.
+    ///   - snapshot: The copy of the buffer that is shown.
+    func state(modes: RelayModes, shown snapshot: TerminalContentSnapshot) -> String {
+        let shown = shown
+        let size = snapshot.dimensions
+        var text = ""
+
+        // A terminal that saved no cursor restores to the top left with a plain pen.
+        if shown.savedX != 0 || shown.savedY != 0 || shown.savedPen.sgrParameters() != Attribute.empty.sgrParameters() {
+            text += Self.cursorPosition(row: shown.savedY, column: shown.savedX) + shown.savedPen.sgrSequence + "\u{1B}7"
+        }
+
+        if shown.scrollTop != 0 || shown.scrollBottom != size.rows - 1 {
+            text += "\u{1B}[\(shown.scrollTop + 1);\(shown.scrollBottom + 1)r"
+        }
+
+        if modes.isSet(RelayModes.marginMode) {
+            text += "\u{1B}[?\(RelayModes.marginMode)h"
+
+            if shown.marginLeft != 0 || shown.marginRight != size.cols - 1 {
+                text += "\u{1B}[\(shown.marginLeft + 1);\(shown.marginRight + 1)s"
+            }
+        }
+
+        text += Self.cursorPosition(row: shown.y, column: shown.x)
+        text += cursorWaitingToWrap(in: snapshot, modes: modes)
+        text += shown.pen.sgrSequence
+        text += modes.sequences
+
+        return text
+    }
+}

@@ -1,0 +1,119 @@
+//
+//  CatalogLimits.swift
+//  Zutto
+//
+
+import Foundation
+
+/// How much a Zutto may put into the catalog, so that the whole of it, as a
+/// snapshot or the answer to `list`, always fits a line on the agent's socket
+/// (`DaemonLineReader.longLength`, 1 MiB): with every field at its longest, the
+/// workspaces come to about 120 KiB and the sessions to about 600 KiB. A request
+/// over a limit does not fit the catalog, and is answered with 65.
+///
+/// What the agent writes itself, a session's Claude Code session, keeps to the
+/// limits of text too, and so do the statuses and titles it tells in a snapshot.
+public nonisolated enum CatalogLimits {
+    /// The most bytes a name, a symbol or a colour has.
+    public static let textBytes = 256
+
+    /// The most bytes a directory has, the system's own limit of a path.
+    public static let directoryBytes = 1024
+
+    /// The most workspaces a catalog has.
+    public static let workspaces = 128
+
+    /// The most sessions a catalog has.
+    public static let sessions = 256
+
+    /// The most records of a program's status the agent keeps of a session, and the
+    /// most bytes of a record's `id` and `app`: what a program reports is the agent's
+    /// to bound, as the snapshot that carries it, with the titles, has to fit its line.
+    public static let statusRecords = 4
+    public static let statusTextBytes = 16
+
+    /// The most bytes of a session's title the agent keeps.
+    public static let titleBytes = 96
+
+    /// The most Claude Code sessions the answer to `claude_sessions` lists: with
+    /// every field at its longest, about 90 KiB.
+    public static let claudeSessions = 64
+
+    /// A Claude Code session as the answer to `claude_sessions` lists it: its id in
+    /// lowercase, its name kept as a name, its state as a status, or `nil` for one
+    /// whose id is no UUID
+    /// or whose directory is longer than a directory the catalog takes, as an
+    /// import could not resume it.
+    public static func kept(_ session: CatalogClaudeSession) -> CatalogClaudeSession? {
+        guard let id = CatalogClaude.canonical(session.id), (session.directory?.utf8.count ?? 0) <= directoryBytes else {
+            return nil
+        }
+
+        var kept = session
+
+        kept.id = id
+        kept.name = session.name.map { self.kept($0, bytes: textBytes) }
+        kept.state = session.state.map { self.kept($0, bytes: statusTextBytes) }
+
+        return kept
+    }
+
+    /// A text a program or a shell chose, kept as the agent tells it: without control
+    /// characters, which would be written six times as long, and cut, at a character,
+    /// to so many bytes.
+    public static func kept(_ text: String, bytes limit: Int) -> String {
+        let shown = String(String.UnicodeScalarView(text.unicodeScalars.filter { $0.value >= 0x20 && $0.value != 0x7F }))
+
+        guard shown.utf8.count > limit else {
+            return shown
+        }
+
+        var cut = ""
+
+        for character in shown {
+            guard cut.utf8.count + String(character).utf8.count <= limit else {
+                break
+            }
+
+            cut.append(character)
+        }
+
+        return cut
+    }
+
+    /// What a program reported, bounded as the agent keeps it.
+    public static func kept(_ records: [CatalogProgramStatus]) -> [CatalogProgramStatus] {
+        records.prefix(statusRecords).map { record in
+            CatalogProgramStatus(
+                id: kept(record.id, bytes: statusTextBytes),
+                state: kept(record.state, bytes: statusTextBytes),
+                app: record.app.map { kept($0, bytes: statusTextBytes) }
+            )
+        }
+    }
+
+    /// What runs in a session, its paths bounded as a directory is.
+    public static func kept(_ facts: CatalogFacts) -> CatalogFacts {
+        var kept = facts
+
+        kept.directory = facts.directory.flatMap { $0.utf8.count <= directoryBytes ? $0 : nil }
+        kept.executable = facts.executable.flatMap { $0.utf8.count <= directoryBytes ? $0 : nil }
+
+        return kept
+    }
+
+    /// What is too long in a request, in words, or `nil` when nothing is.
+    static func overLong(_ request: CatalogRequest) -> String? {
+        let texts = [("name", request.name), ("icon", request.icon), ("color", request.color)]
+
+        for (field, text) in texts where (text?.utf8.count ?? 0) > textBytes {
+            return "a \(field) has at most \(textBytes) bytes"
+        }
+
+        guard (request.directory?.utf8.count ?? 0) <= directoryBytes else {
+            return "a directory has at most \(directoryBytes) bytes"
+        }
+
+        return nil
+    }
+}

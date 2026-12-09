@@ -1,0 +1,27 @@
+//
+//  SessionClient+InApp.swift
+//  ZuttoTests
+//
+
+@testable import Zutto
+@testable import ZuttoRelay
+@testable import ZuttoRelayTestSupport
+
+// A session inside the test's process: the session side and its end of the protocol
+// run here, and the client reaches them over a pipe in memory. A test of a tab on the
+// relay gets a whole session this way, with the real protocol in between, and starts
+// no process for it. No tab of the app runs like this: each has a `zutto-session`.
+
+extension SessionClient {
+    /// A client with a session of its own, which runs inside the test's process for
+    /// as long as the client holds the connection, and ends with it.
+    static func inApp() -> SessionClient {
+        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+
+        // The session is held until the connection ends: when the client closes it,
+        // or is gone.
+        SessionServer.servingOneWindow(of: RelaySession(), over: sessionEnd)
+
+        return SessionClient(transport: windowEnd)
+    }
+}

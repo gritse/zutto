@@ -1,0 +1,173 @@
+//
+//  AppCommand.swift
+//  Zutto
+//
+
+import Foundation
+
+/// Something the person can do from the menu bar or with a key. Every command has a
+/// menu item, a default key, and a name by which a `keybind` line in the config moves it
+/// to another key.
+nonisolated enum AppCommand: Hashable, Sendable {
+    case newTab
+    case newWorkspace
+    case closeTab
+
+    /// Closes every tab of the workspace but the selected one.
+    case closeOtherTabs
+
+    /// Closes the tabs after the selected one in the strip.
+    case closeTabsToTheRight
+
+    case closeWorkspace
+    case closeWindow
+    case toggleSidebar
+    case clearScreen
+    case nextTab
+    case previousTab
+
+    /// Selects the tab at a position in the strip, counted from 1.
+    case goToTab(Int)
+
+    case lastTab
+    case nextWorkspace
+    case previousWorkspace
+    case reloadConfig
+
+    /// Opens Zutto's config file in the person's text editor, written first with the
+    /// defaults when there is none: the app's "Settings…".
+    case openConfig
+
+    /// Opens the sheet that imports Claude Code sessions running elsewhere.
+    case importClaudeSessions
+
+    /// Opens the find bar of the selected tab.
+    case startSearch
+
+    /// Closes it.
+    case endSearch
+
+    /// Searches for the text that is selected in the terminal.
+    case searchSelection
+
+    /// Goes to the next or the previous match.
+    case navigateSearch(SearchDirection)
+
+    /// Gives the selected tab a fresh terminal view, painted from its headless terminal.
+    /// For a tab on the relay: the menu shows the command only with background
+    /// sessions (`background-sessions`), or while a tab is on the relay.
+    case reattachTab
+
+    /// Leaves the selected tab without a terminal view until it is reattached, while
+    /// its shell runs on. For a tab on the relay, as `reattachTab`.
+    case detachTab
+
+    /// Tries the selected tab again, after it said that its session on another machine
+    /// could not be started or reached, or that its connection was lost. The menu shows
+    /// the command only while a workspace is on another machine.
+    case reconnectTab
+
+    /// Ends every session of this Mac, its agent and what starts it, and quits, once
+    /// the person said yes. The menu shows it only while this Mac's tabs are its
+    /// agent's catalog.
+    case endEverything
+
+    /// The positions that have a command of their own. The ninth key selects the last
+    /// tab, as in other tabbed Mac apps.
+    static let tabPositions = 1...8
+
+    /// Reads the part of a `keybind` line after the `=`. The names are Ghostty's where
+    /// Ghostty has the command, and Zutto's own for workspaces and the sidebar.
+    init?(configName name: String) {
+        if let command = Self.named[name] {
+            self = command
+
+            return
+        }
+
+        let parts = name.split(separator: ":", maxSplits: 1)
+
+        guard parts.count == 2, parts[0] == "goto_tab",
+              let position = Int(parts[1]), Self.tabPositions.contains(position)
+        else {
+            return nil
+        }
+
+        self = .goToTab(position)
+    }
+
+    private static let named: [String: AppCommand] = [
+        "new_tab": .newTab,
+        "new_workspace": .newWorkspace,
+        "close_tab": .closeTab,
+
+        // Ghostty's `close_tab` says which tabs after a colon: this one, the others, or
+        // the ones to the right.
+        "close_tab:this": .closeTab,
+        "close_tab:other": .closeOtherTabs,
+        "close_tab:right": .closeTabsToTheRight,
+        "close_workspace": .closeWorkspace,
+        "close_window": .closeWindow,
+        "toggle_sidebar": .toggleSidebar,
+        "clear_screen": .clearScreen,
+        "next_tab": .nextTab,
+        "previous_tab": .previousTab,
+        "last_tab": .lastTab,
+        "next_workspace": .nextWorkspace,
+        "previous_workspace": .previousWorkspace,
+        "reload_config": .reloadConfig,
+        "open_config": .openConfig,
+        "import_claude_sessions": .importClaudeSessions,
+        "start_search": .startSearch,
+        "end_search": .endSearch,
+        "search_selection": .searchSelection,
+        "navigate_search:next": .navigateSearch(.next),
+        "navigate_search:previous": .navigateSearch(.previous),
+        "reattach_tab": .reattachTab,
+        "detach_tab": .detachTab,
+        "reconnect_tab": .reconnectTab,
+        "end_all_sessions": .endEverything,
+    ]
+
+    /// The name of every command in a `keybind` line, as the settings reference lists them.
+    static var configNames: [String] {
+        named.keys.sorted() + tabPositions.map { "goto_tab:\($0)" }
+    }
+
+    /// Every command there is: the ones with a name of their own, and one for each tab
+    /// position.
+    static let all = Set(named.values).union(tabPositions.map(AppCommand.goToTab))
+
+    /// What the menu item is called.
+    var title: LocalizedStringResource {
+        switch self {
+        case .newTab: "New Tab"
+        case .newWorkspace: "New Workspace"
+        case .closeTab: "Close Tab"
+        case .closeOtherTabs: "Close Other Tabs"
+        case .closeTabsToTheRight: "Close Tabs to the Right"
+        case .closeWorkspace: "Close Workspace"
+        case .closeWindow: "Close Window"
+        case .toggleSidebar: "Toggle Sidebar"
+        case .clearScreen: "Clear Screen"
+        case .nextTab: "Select Next Tab"
+        case .previousTab: "Select Previous Tab"
+        case .goToTab(let position): "Select Tab \(position)"
+        case .lastTab: "Select Last Tab"
+        case .nextWorkspace: "Select Next Workspace"
+        case .previousWorkspace: "Select Previous Workspace"
+        case .reloadConfig: "Reload Configuration"
+        case .openConfig: "Settings…"
+        case .importClaudeSessions: "Import Claude Code Sessions…"
+        case .startSearch: "Find…"
+        case .endSearch: "Hide Find Bar"
+        case .searchSelection: "Use Selection for Find"
+        case .navigateSearch(.previous): "Find Previous"
+        case .navigateSearch: "Find Next"
+        case .reattachTab: "Reattach Tab"
+        case .detachTab: "Detach Tab"
+        case .reconnectTab: "Reconnect Tab"
+        case .endEverything: "End All Sessions and Quit…"
+        }
+    }
+}

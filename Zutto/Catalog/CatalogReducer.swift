@@ -1,0 +1,331 @@
+//
+//  CatalogReducer.swift
+//  Zutto
+//
+
+import ZuttoRelay
+
+/// Applies an action to what the window knows of the machines' catalogs, and returns
+/// the side effects it calls for, with what the window does about its workspaces in
+/// the same pass (`CatalogChanges`). This is the only place that part of the state
+/// changes.
+///
+/// A snapshot replaces a machine's mirror, whatever it had; an event is followed
+/// (`Catalog.follow`), and one that does not follow, a revision with a gap or a change
+/// to what the mirror does not have, has the window subscribe again from 0, once,
+/// and follow nothing until the snapshot comes. A refused change does the same: the
+/// snapshot settles what the window showed of it. On every connection the window
+/// subscribes from the revision it has and asks again, with their ids, the changes
+/// that were not answered: the one list of them is the state's.
+///
+/// What the agent tells beside the catalog, what programs report, the titles and
+/// what runs in the sessions, is kept beside the mirror (`takeReports`).
+@discardableResult
+nonisolated func catalogReduce(catalog: inout CatalogState, action: CatalogAction) -> CatalogChanges {
+    var changes = reduce(catalog: &catalog, action: action)
+
+    // Whatever came of it is of that machine's catalog.
+    changes.machine = action.machine
+
+    return changes
+}
+
+private nonisolated func reduce(catalog: inout CatalogState, action: CatalogAction) -> CatalogChanges {
+    var changes = CatalogChanges()
+
+    switch action {
+    case .retry(let machine):
+        guard catalog.machines[machine]?.phase.trouble != nil else {
+            return changes
+        }
+
+        catalog.machines[machine]?.forgetRetries()
+        catalog.machines[machine]?.phase = .connecting
+        changes.effects = [.connect(machine)]
+        changes.retried = true
+
+    // Tried while it stays `reconnecting`, as the person sees it, until the try says.
+    case .retryDue(let machine):
+        guard case .reconnecting = catalog.machines[machine]?.phase else {
+            return changes
+        }
+
+        changes.effects = [.connect(machine)]
+
+    // A wake tries at once what waits, and the waits grow again from the first for
+    // one being tried too.
+    case .woke(let machine):
+        switch catalog.machines[machine]?.phase {
+        case .reconnecting:
+            catalog.machines[machine]?.retries = 0
+            changes.effects = [.connect(machine)]
+
+        case .connecting:
+            catalog.machines[machine]?.retries = 0
+
+        case .ready, .unreachable, nil:
+            break
+        }
+
+    case .stayedConnected(let machine):
+        catalog.machines[machine]?.forgetRetries()
+
+    case .connected(let machine, let seed, let build):
+        guard var known = catalog.machines[machine] else {
+            return changes
+        }
+
+        known.seed = known.seed ?? seed
+        known.build = build
+
+        // A mirror that was shown stays while the window subscribes again, after a
+        // hand-over: the holders run on.
+        if known.mirror == nil {
+            known.phase = .connecting
+        }
+
+        let subscribe = known.subscribe(since: known.mirror?.revision ?? 0)
+        let unanswered = known.pending.keys.sorted().compactMap { known.pending[$0] }
+        let listing = known.claudeListing.map { [CatalogRequest.claudeSessions(id: $0)] } ?? []
+
+        catalog.machines[machine] = known
+        changes.effects = ([subscribe] + unanswered + listing).map { .send(machine, $0) }
+
+    case .told(let machine, let event):
+        guard var known = catalog.machines[machine] else {
+            return changes
+        }
+
+        let isSnapshot = event.event == CatalogEvent.snapshotWord
+
+        // Before the snapshot asked for there is nothing to follow.
+        guard isSnapshot || (known.mirror != nil && !known.awaitsSnapshot) else {
+            return changes
+        }
+
+        let before = known.view
+        var mirror = known.mirror ?? Catalog(id: "")
+
+        guard mirror.follow(event) else {
+            let subscribe = known.subscribe(since: 0)
+
+            catalog.machines[machine] = known
+            changes.effects = [.send(machine, subscribe)]
+
+            return changes
+        }
+
+        known.mirror = mirror
+        known.awaitsSnapshot = known.awaitsSnapshot && !isSnapshot
+
+        if takeReports(of: event, into: &known) {
+            changes.reported = machine
+            changes.reportedQuietly = isSnapshot || known.subscription != nil
+        }
+
+        // Told, not kept. What a holder tells is acted on as it comes: a tab
+        // another Zutto took is freed by the event that says no window shows its
+        // session, and a tab that waits for its Mac yields to the one that says
+        // another's does. A value kept from before could be about this window's own
+        // connection, which the holder had not seen go yet; missing an event
+        // instead only leaves a tab as it was before this, waiting for its Take
+        // Back or attaching again, which is the safe side.
+        let windows = event.windows ?? [:]
+
+        changes.unshown = windows.filter { $0.value.isEmpty }.map(\.key).sorted()
+        changes.shownElsewhere = windows.filter { !$0.value.isEmpty && $0.value != catalog.zutto }.map(\.key).sorted()
+
+        catalog.machines[machine] = known
+        changes.changed = changed(machine, from: before, to: known.view)
+
+    case .replied(let machine, let reply):
+        guard catalog.machines[machine] != nil, let id = reply.id else {
+            return changes
+        }
+
+        changes = answer(reply, to: id, on: machine, in: &catalog)
+
+    case .unreachable(let machine, let trouble):
+        guard var known = catalog.machines[machine] else {
+            return changes
+        }
+
+        let before = known.view
+
+        let wait = known.planRetry(after: trouble, on: machine)
+
+        // Tried again by itself, it asks again what was not answered, with the same
+        // ids, but only for about two minutes of tries: after a longer while what was
+        // asked is no longer what the person wants, and the snapshot settles it.
+        // Otherwise it is given up at once.
+        if wait == nil || wait == CatalogRetry.longestWait {
+            changes.refused = known.pending.keys.sorted().compactMap { known.pending[$0] }.filter(isStart).compactMap(\.session)
+            known.pending = [:]
+
+            if known.claudeListing != nil {
+                known.claudeListing = nil
+                changes.claudeSessions = .notReached
+            }
+        }
+
+        if let wait {
+            known.phase = .reconnecting(trouble)
+            changes.effects = [.retryLater(machine, after: wait)]
+        } else {
+            known.phase = .unreachable(trouble)
+        }
+
+        known.subscription = nil
+        known.awaitsSnapshot = false
+        catalog.machines[machine] = known
+        changes.changed = changed(machine, from: before, to: known.view)
+
+        // Whether its tabs can be reached tells another Mac's what to do; an end
+        // that leaves it open changes nothing for them.
+        if machine != .thisMac, trouble.saysTheMacIsNotReached {
+            changes.notReached = machine
+        } else if machine != .thisMac, trouble.saysTheMacIsReached {
+            changes.reached = machine
+        }
+
+    case .reattachDue(let tab):
+        changes.reattach = [tab]
+    }
+
+    return changes
+}
+
+/// Takes what the agent tells beside the catalog: a snapshot's statuses and titles
+/// replace what was kept, a `status` event changes the sessions it names, a `facts`
+/// event replaces what runs in the sessions it names, and a session that closed is
+/// forgotten. Whether anything changed.
+private nonisolated func takeReports(of event: CatalogEvent, into known: inout MachineCatalog) -> Bool {
+    let before = (known.statuses, known.titles, known.facts)
+
+    switch event.event {
+    case CatalogEvent.snapshotWord:
+        let sessions = Set((event.sessions ?? []).map(\.id))
+
+        known.statuses = event.statuses ?? [:]
+        known.titles = event.titles ?? [:]
+        known.facts = known.facts.filter { sessions.contains($0.key) }
+
+    case CatalogEvent.statusWord:
+        for (session, records) in event.statuses ?? [:] {
+            known.statuses[session] = records.isEmpty ? nil : records
+        }
+
+        for (session, title) in event.titles ?? [:] {
+            known.titles[session] = title.isEmpty ? nil : title
+        }
+
+    case CatalogEvent.factsWord:
+        for (session, facts) in event.facts ?? [:] {
+            known.facts[session] = facts == CatalogFacts() ? nil : facts
+        }
+
+    case CatalogEvent.sessionClosedWord:
+        guard let session = event.session?.id else {
+            return false
+        }
+
+        known.statuses[session] = nil
+        known.titles[session] = nil
+        known.facts[session] = nil
+
+    default:
+        return false
+    }
+
+    return before.0 != known.statuses || before.1 != known.titles || before.2 != known.facts
+}
+
+/// Begins to mirror a machine's catalog, the first time the window asks: its
+/// workspaces come from it from then on, for the life of the window.
+nonisolated func beginCatalog(of machine: CatalogMachine, in catalog: inout CatalogState) -> [CatalogEffect] {
+    guard catalog.machines[machine] == nil else {
+        return []
+    }
+
+    catalog.machines[machine] = MachineCatalog()
+
+    return [.connect(machine)]
+}
+
+/// What a reply means: the subscription's makes the machine `ready`, a change's
+/// takes it off the list, and a refused one subscribes again from 0.
+private nonisolated func answer(_ reply: CatalogReply, to id: Int, on machine: CatalogMachine, in catalog: inout CatalogState) -> CatalogChanges {
+    var changes = CatalogChanges()
+
+    guard var known = catalog.machines[machine] else {
+        return changes
+    }
+
+    let isDone = reply.status == SessionExitStatus.done
+
+    if id == known.subscription {
+        known.subscription = nil
+
+        if isDone, known.phase != .ready {
+            known.phase = .ready
+            known.firstWorkspaceDue = true
+            changes.turnedReady = machine
+            changes.reached = machine == .thisMac ? nil : machine
+        }
+
+        catalog.machines[machine] = known
+
+        return changes
+    }
+
+    if id == known.claudeListing {
+        known.claudeListing = nil
+        catalog.machines[machine] = known
+        changes.claudeSessions = isDone ? .listed(reply.claudeSessions ?? []) : .refused(status: reply.status)
+
+        return changes
+    }
+
+    let before = known.view
+
+    guard let request = known.pending.removeValue(forKey: id) else {
+        return changes
+    }
+
+    let starts = isStart(request) ? request.session.map { [$0] } ?? [] : []
+
+    if isDone {
+        known.refusal = nil
+        changes.started = starts
+    } else {
+        known.refusal = reply.message ?? "status \(reply.status ?? 0)"
+        changes.refused = starts
+        changes.effects = [.send(machine, known.subscribe(since: 0))]
+
+        // An imported session that was refused, as one resumes it already, leaves
+        // no empty workspace behind.
+        if request.claude != nil, let workspace = request.workspace {
+            changes.effects.append(.send(machine, known.ask { .close(id: $0, workspace: workspace, onlyIfEmpty: true) }))
+        }
+    }
+
+    catalog.machines[machine] = known
+    changes.changed = changed(machine, from: before, to: known.view)
+
+    return changes
+}
+
+/// Whether a request has a holder started.
+private nonisolated func isStart(_ request: CatalogRequest) -> Bool {
+    request.session != nil && (request.ask == CatalogRequest.createWord || request.ask == CatalogRequest.restartWord)
+}
+
+/// The machine, when what the window shows of its catalog changed: its workspaces or
+/// its sessions, not only the revision.
+private nonisolated func changed(_ machine: CatalogMachine, from before: Catalog?, to after: Catalog?) -> CatalogMachine? {
+    guard before?.workspaces != after?.workspaces || before?.sessions != after?.sessions || (before == nil) != (after == nil) else {
+        return nil
+    }
+
+    return machine
+}
