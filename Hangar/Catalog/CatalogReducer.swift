@@ -86,9 +86,10 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
 
         let subscribe = known.subscribe(since: known.mirror?.revision ?? 0)
         let unanswered = known.pending.keys.sorted().compactMap { known.pending[$0] }
+        let listing = known.claudeListing.map { [CatalogRequest.claudeSessions(id: $0)] } ?? []
 
         catalog.machines[machine] = known
-        changes.effects = ([subscribe] + unanswered).map { .send(machine, $0) }
+        changes.effects = ([subscribe] + unanswered + listing).map { .send(machine, $0) }
 
     case .told(let machine, let event):
         guard var known = catalog.machines[machine] else {
@@ -160,6 +161,11 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
         if wait == nil || wait == CatalogRetry.longestWait {
             changes.refused = known.pending.keys.sorted().compactMap { known.pending[$0] }.filter(isStart).compactMap(\.session)
             known.pending = [:]
+
+            if known.claudeListing != nil {
+                known.claudeListing = nil
+                changes.claudeSessions = .notReached
+            }
         }
 
         if let wait {
@@ -268,6 +274,14 @@ private nonisolated func answer(_ reply: CatalogReply, to id: Int, on machine: C
         }
 
         catalog.machines[machine] = known
+
+        return changes
+    }
+
+    if id == known.claudeListing {
+        known.claudeListing = nil
+        catalog.machines[machine] = known
+        changes.claudeSessions = isDone ? .listed(reply.claudeSessions ?? []) : .refused(status: reply.status)
 
         return changes
     }

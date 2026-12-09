@@ -66,6 +66,10 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// sheet is open, or the first launch asks whether there is anything to offer.
     var claudeImport: ClaudeImport?
 
+    /// Whether the first launch offers the import once this Mac's agent answers:
+    /// with this Mac's tabs its catalog's, its agent lists the sessions to offer.
+    var claudeImportOfferDue = false
+
     /// Whether the layout saved by the last launch has been brought back yet.
     var layoutPhase = LayoutPhase.idle
 

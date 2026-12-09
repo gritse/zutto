@@ -20,7 +20,14 @@ nonisolated extension WorkspacesState {
     ///     for its home folder.
     ///   - logIn: The machine whose line to log in is entered in the tab
     ///     ("Log In…"), once its holder listens and the tab is attached, or `nil`.
-    mutating func askForCatalogWorkspace(on machine: CatalogMachine, directory: String? = nil, loggingIn logIn: RemoteMachine? = nil) -> [WorkspacesEffect] {
+    ///   - claude: The Claude Code session the tab brings over (an import), which
+    ///     the agent resumes in it, or `nil`.
+    mutating func askForCatalogWorkspace(
+        on machine: CatalogMachine,
+        directory: String? = nil,
+        loggingIn logIn: RemoteMachine? = nil,
+        resuming claude: CatalogClaude? = nil
+    ) -> [WorkspacesEffect] {
         guard var known = catalog.machines[machine], known.phase == .ready, mayAskForSessions(on: machine) else {
             return []
         }
@@ -32,7 +39,7 @@ nonisolated extension WorkspacesState {
         known.logIns[session] = logIn
         catalog.machines[machine] = known
 
-        return ask(workspace, with: session, in: directory, on: machine)
+        return ask(workspace, with: session, in: directory, resuming: claude, on: machine)
     }
 
     /// Asks for a first workspace, once each time the agent turned `ready`, when the
@@ -124,14 +131,20 @@ nonisolated extension WorkspacesState {
 
     /// Asks for a workspace with a tab, its shell in a directory or at home, shows it
     /// and selects it.
-    private mutating func ask(_ workspace: String, with session: String, in directory: String? = nil, on machine: CatalogMachine) -> [WorkspacesEffect] {
+    private mutating func ask(
+        _ workspace: String,
+        with session: String,
+        in directory: String? = nil,
+        resuming claude: CatalogClaude? = nil,
+        on machine: CatalogMachine
+    ) -> [WorkspacesEffect] {
         guard var known = catalog.machines[machine] else {
             return []
         }
 
         let entry = CatalogWorkspace(id: workspace, number: freeWorkspaceNumber)
         let first = known.ask { .create(id: $0, entry) }
-        let second = known.ask { .create(id: $0, session: session, in: workspace, directory: Self.fitting(directory)) }
+        let second = known.ask { .create(id: $0, session: session, in: workspace, directory: Self.fitting(directory), claude: claude) }
 
         catalog.machines[machine] = known
 

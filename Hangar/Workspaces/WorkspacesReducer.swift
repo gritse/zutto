@@ -313,10 +313,9 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return result.didCopy ? effects + [.config(.load(isDark: state.isDark))] : effects
 
     case .claudeImport(let action):
-        // Sessions are not brought over into a catalog yet: its agent will bring
-        // Claude Code back itself (0.6, step 10).
-        if state.usesCatalogOnThisMac, action == .requested {
-            return []
+        // This Mac's agent lists the sessions, and resumes those brought over.
+        guard !state.usesCatalogOnThisMac else {
+            return state.importClaudeSessionsThroughAgent(action)
         }
 
         // The import is told about the tabs the window has now, before "Import" adds any.
@@ -826,8 +825,12 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
 
     let saved = all.filter { !isSetAside($0) }
 
+    // With this Mac's tabs its catalog's, the first launch offers the import once
+    // its agent answers, which lists the sessions.
+    state.claudeImportOfferDue = layout == nil && state.usesCatalogOnThisMac && state.config.restoresClaudeSessions
+
     guard !state.usesCatalogOnThisMac || !saved.isEmpty else {
-        return mirrorCatalogsAfterLayout(in: &state)
+        return mirrorCatalogsAfterLayout(in: &state) + state.offerClaudeImportThroughAgent()
     }
 
     guard let layout else {
@@ -1125,6 +1128,12 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
     if changes.turnedReady == .thisMac {
         effects += [.catalog(.send(.thisMac, MachineCatalog.settings(of: state.config)))]
         effects += state.askForFirstCatalogWorkspace(on: .thisMac)
+        effects += state.offerClaudeImportThroughAgent()
+    }
+
+    // Only this Mac's agent is asked for the sessions to import.
+    if let answer = changes.claudeSessions, changes.machine == .thisMac {
+        effects += state.takeClaudeSessions(answer)
     }
 
     // A Mac that is not reached has its tabs wait, and attach again once it is.

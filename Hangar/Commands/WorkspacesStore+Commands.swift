@@ -20,6 +20,12 @@ extension WorkspacesStore {
         observed(\.showsEndEverythingCommand, as: \.showsEndEverythingCommand)
     }
 
+    /// Why "Import Claude Code Sessions…" cannot be used now, which the menu says
+    /// under it, or `nil`.
+    var claudeImportUnavailable: String? {
+        observed(\.claudeImportUnavailable, as: \.claudeImportUnavailable)
+    }
+
     /// Whether the menu shows the commands for a tab on another machine.
     var showsRemoteCommands: Bool {
         observed(\.showsRemoteCommands, as: \.showsRemoteCommands)

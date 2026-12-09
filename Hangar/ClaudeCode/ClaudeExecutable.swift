@@ -32,16 +32,6 @@ nonisolated enum ClaudeExecutable {
         environment: [String: String],
         isExecutable: (String) -> Bool = FileManager.default.isExecutableFile(atPath:)
     ) -> String? {
-        let searchPath = environment["PATH", default: ""].split(separator: ":").map(String.init)
-
-        for folder in searchPath + usualFolders {
-            let candidate = ((folder as NSString).expandingTildeInPath as NSString).appendingPathComponent("claude")
-
-            if isExecutable(candidate) {
-                return candidate
-            }
-        }
-
-        return nil
+        ClaudeCodeProgram.executable(environment: environment, isExecutable: isExecutable)
     }
 }

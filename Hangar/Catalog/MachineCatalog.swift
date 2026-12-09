@@ -42,6 +42,10 @@ nonisolated struct MachineCatalog: Equatable, Sendable {
     /// The id of the `subscribe` whose reply is awaited, if any.
     var subscription: Int?
 
+    /// The id of the `claude_sessions` whose reply the import awaits, if any: asked
+    /// again on a new connection, with the same id, as a change is.
+    var claudeListing: Int?
+
     /// Whether a `subscribe` from 0 was asked and its snapshot is awaited: the
     /// events that come before it are not followed, and ask for no other.
     var awaitsSnapshot = false

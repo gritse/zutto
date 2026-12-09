@@ -88,7 +88,7 @@ nonisolated extension AppCommand {
         return switch self {
         case .newTab, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig, .openConfig: true
         case .newWorkspace: state.canAddWorkspace
-        case .importClaudeSessions: state.claudeImport?.hasSheet != true
+        case .importClaudeSessions: state.claudeImport?.hasSheet != true && state.claudeImportUnavailable == nil
         case .closeOtherTabs: state.selectedWorkspace?.canCloseOtherTabs ?? false
         case .closeTabsToTheRight: state.selectedWorkspace?.canCloseTabsToTheRight ?? false
         case .closeWorkspace: state.selectedWorkspace != nil
