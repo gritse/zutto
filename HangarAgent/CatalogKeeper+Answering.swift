@@ -126,6 +126,14 @@ extension CatalogKeeper {
             return .cannotWrite(id: request.id)
         }
 
-        return await hold(events, answering: reply, typing: input)
+        let answer = await hold(events, answering: reply, typing: input)
+
+        // An imported session whose Claude Code never came, its line typed nowhere,
+        // has the id taken away again by the look.
+        if request.ask == CatalogRequest.createWord, request.claude != nil, let session = request.session {
+            look(for: session, after: reports.importLookDelay)
+        }
+
+        return answer
     }
 }

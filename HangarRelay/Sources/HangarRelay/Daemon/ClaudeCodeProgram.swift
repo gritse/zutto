@@ -60,31 +60,6 @@ public nonisolated enum ClaudeCodeProgram {
         return folders.joined(separator: ":")
     }
 
-    /// The full path of `claude` when no running Claude Code is at hand to ask, or
-    /// `nil` when it is in none of the folders: the folders of the caller's own
-    /// `PATH` first, then the places it is usually installed in, as an app and an
-    /// agent do not share a shell's search path.
-    ///
-    /// - Parameters:
-    ///   - environment: The caller's environment, for its `PATH`.
-    ///   - isExecutable: Says whether a path is a program that can be run.
-    public static func executable(
-        environment: [String: String],
-        isExecutable: (String) -> Bool = FileManager.default.isExecutableFile(atPath:)
-    ) -> String? {
-        let searchPath = environment["PATH", default: ""].split(separator: ":").map(String.init)
-
-        for folder in searchPath + usualFolders {
-            let candidate = ((folder as NSString).expandingTildeInPath as NSString).appendingPathComponent("claude")
-
-            if isExecutable(candidate) {
-                return candidate
-            }
-        }
-
-        return nil
-    }
-
     /// A session as `claude agents --json` lists it: only the fields that are used
     /// are read, each on its own, so that a field Claude Code adds, drops or prints
     /// in another form elsewhere changes nothing here.
@@ -116,11 +91,12 @@ public nonisolated enum ClaudeCodeProgram {
     /// none for it, which it does for about a second after the session starts, or
     /// cannot be read.
     public static func listed(ofProcess pid: Int32, in output: Data) -> Listed? {
-        guard let entries = try? JSONDecoder().decode([Listed].self, from: output) else {
-            return nil
-        }
+        listedSessions(in: output)?.first { $0.pid == pid && $0.sessionId != nil }
+    }
 
-        return entries.first { $0.pid == pid && $0.sessionId != nil }
+    /// Every entry of the listing, or `nil` when it cannot be read.
+    public static func listedSessions(in output: Data) -> [Listed]? {
+        try? JSONDecoder().decode([Listed].self, from: output)
     }
 
     /// What brings a session back when it is entered in a shell.

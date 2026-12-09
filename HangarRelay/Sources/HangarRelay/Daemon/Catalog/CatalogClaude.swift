@@ -3,6 +3,8 @@
 //  Hangar
 //
 
+import Foundation
+
 /// The Claude Code session that runs in a session, which a new shell of it resumes.
 ///
 /// ```
@@ -23,6 +25,12 @@ public nonisolated struct CatalogClaude: Codable, Equatable, Sendable {
         self.id = id
         self.name = name
         self.configFolder = configFolder
+    }
+
+    /// A Claude Code session's id as the agent keeps and compares it, the UUID in
+    /// lowercase as Claude Code writes it, or `nil` for one that is no UUID.
+    public static func canonical(_ id: String) -> String? {
+        UUID(uuidString: id)?.uuidString.lowercased()
     }
 
     private enum CodingKeys: String, CodingKey {

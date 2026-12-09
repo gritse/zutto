@@ -78,10 +78,10 @@ struct CatalogRequestExamplesTests {
             .list(id: 1, CatalogSamples.catalog(revision: 2))
         ),
         (
-            #"{"claude_sessions":[{"directory":"/Users/me/work","id":"\#(c)","name":"fix the build","pid":4242,"started_at":1765000000000,"state":"idle"}],"id":21,"revision":2,"status":0}"#,
+            #"{"claude_sessions":[{"directory":"/Users/me/work","has_conversation":true,"id":"\#(c)","name":"fix the build","pid":4242,"started_at":1765000000000,"state":"idle"}],"id":21,"revision":2,"status":0}"#,
             .claudeSessions(
                 id: 21,
-                [CatalogClaudeSession(id: c, name: "fix the build", directory: "/Users/me/work", state: "idle", startedAt: 1_765_000_000_000, pid: 4242)],
+                [CatalogClaudeSession(id: c, name: "fix the build", directory: "/Users/me/work", state: "idle", startedAt: 1_765_000_000_000, pid: 4242, hasConversation: true)],
                 revision: 2
             )
         ),

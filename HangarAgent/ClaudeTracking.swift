@@ -36,14 +36,31 @@ final class ClaudeTracking: SessionProgramTracking {
 
     var delay = usualDelay
 
-    /// What finds `claude` for an import, with no Claude Code in front to take it
-    /// from: on the agent's search path, then where it is usually installed.
-    var findExecutable: @Sendable () -> String? = {
-        ClaudeCodeProgram.executable(environment: ProcessInfo.processInfo.environment)
+    /// How long each `claude` has to list its sessions for an import, and all of
+    /// them together: the agent answers a connection's requests in order, so an
+    /// import holds the window's other requests up that long at most.
+    nonisolated static let usualListingLimit = Duration.seconds(2)
+    nonisolated static let usualListingBudget = Duration.seconds(4)
+
+    /// Where `claude` is looked for an import: on the agent's search path, then
+    /// where it is usually installed (`ClaudeCodeProgram.searchFolders`).
+    var searchFolders: @Sendable () -> [String] = {
+        ClaudeCodeProgram.searchFolders(environment: ProcessInfo.processInfo.environment)
     }
 
-    /// How long `claude` has to list its sessions for an import.
-    var listingLimit = usualTimeLimit
+    /// Whether a path is a program that can be run; a test's own in tests.
+    var isExecutable: @Sendable (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
+
+    /// The executable of the last Claude Code seen in front of a session, which an
+    /// import tries after the folders.
+    var seenExecutable: String?
+
+    /// Where Claude Code keeps its files when it is told nothing, for whether a
+    /// listed session holds a conversation.
+    var claudeFolder = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude")
+
+    var listingLimit = usualListingLimit
+    var listingBudget = usualListingBudget
 
     /// What lists the session a Claude Code runs: its executable and its process.
     var list: @Sendable (String, Int32) async -> ClaudeCodeProgram.Listed? = { executable, pid in
@@ -77,6 +94,8 @@ final class ClaudeTracking: SessionProgramTracking {
                 return session
             }
 
+            seenExecutable = executable
+
             let listed = await list(executable, pid)
 
             guard !Task.isCancelled else {
@@ -103,9 +122,13 @@ final class ClaudeTracking: SessionProgramTracking {
             return nil
         }
 
+        // The id names a file and ends up in a shell: only a UUID is taken.
+        guard let id = CatalogClaude.canonical(claude.id) else {
+            return nil
+        }
+
         let folder = claude.configFolder.map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude")
-        let id = claude.id
 
         let hasConversation = await TimeLimit.result(within: Self.transcriptLimit) {
             ClaudeCodeProgram.hasTranscript(of: id, in: folder) ?? true
@@ -120,21 +143,5 @@ final class ClaudeTracking: SessionProgramTracking {
         let output = await listing(by: executable, within: limit)
 
         return output.flatMap { ClaudeCodeProgram.listed(ofProcess: pid, in: $0) }
-    }
-
-    /// What `claude agents --json` prints, with the config folder Claude Code has
-    /// when it is told nothing, or `nil` when it did not answer.
-    nonisolated static func listing(by executable: String, within limit: Duration) async -> Data? {
-        var environment = ProcessInfo.processInfo.environment
-
-        environment[ClaudeCodeProgram.configFolderVariable] = nil
-        environment["PATH"] = ClaudeCodeProgram.searchPath(for: executable, callerPath: environment["PATH"])
-
-        return await ProgramOutput.of(
-            executable,
-            arguments: ClaudeCodeProgram.listingArguments,
-            environment: environment,
-            within: limit
-        )
     }
 }

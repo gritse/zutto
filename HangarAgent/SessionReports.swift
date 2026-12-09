@@ -65,6 +65,11 @@ final class SessionReports {
     /// The looks for the program in each session that are on their way.
     let lookups = SessionLookups()
 
+    /// How long after an imported session's holder listens its program is looked
+    /// for: past the last chance its line is typed (5 s), and the second Claude Code
+    /// takes to list itself.
+    var importLookDelay = Duration.seconds(7)
+
     /// The listings for an import on their way (`claude_sessions`), by number,
     /// cancelled when the keeper closes.
     var listings: [Int: Task<Result<[CatalogClaudeSession], ProgramListingFailure>, Never>] = [:]
@@ -73,6 +78,14 @@ final class SessionReports {
     /// What tells a process's parent, which says whose process tree a program is
     /// in; a test hands in its own.
     var parentProcess: @MainActor (Int32) -> Int32? = { ProcessFacts.parent(of: $0) }
+
+    /// What tells when a process started, in microseconds since 1970, or `nil`
+    /// when it is gone; a test hands in its own.
+    var processStarted: @MainActor (Int32) -> UInt64? = { ProgramProcesses.started($0) }
+
+    /// What lists the holders in the sessions' folder, whether the keeper knows them
+    /// or not; a test hands in its own.
+    var holdersInFolder: @MainActor (String) -> [HolderProcess]? = { ProgramProcesses.holders(inside: $0) }
 
     /// The directories were written with the catalog: nothing waits to be.
     func directoriesWritten() {

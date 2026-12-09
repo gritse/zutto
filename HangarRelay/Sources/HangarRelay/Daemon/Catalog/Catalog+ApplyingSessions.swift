@@ -61,9 +61,20 @@ nonisolated extension Catalog {
             return .notApplicable(id: request.id, "no workspace \(workspace)")
         }
 
-        // Claude Code's ids are UUIDs, and only one is typed into a shell.
-        if let claude = request.claude, UUID(uuidString: claude.id) == nil {
-            return .refused(id: request.id, "the Claude Code session's id is not a UUID")
+        // Claude Code's ids are UUIDs, and only one is typed into a shell; one that a
+        // session resumes already is not brought over a second time.
+        var claude: CatalogClaude?
+
+        if let asked = request.claude {
+            guard let id = CatalogClaude.canonical(asked.id) else {
+                return .refused(id: request.id, "the Claude Code session's id is not a UUID")
+            }
+
+            guard !sessions.contains(where: { $0.claude.flatMap { CatalogClaude.canonical($0.id) } == id }) else {
+                return .notApplicable(id: request.id, "a session resumes Claude Code session \(id) already")
+            }
+
+            claude = CatalogClaude(id: id, name: asked.name.map { CatalogLimits.kept($0, bytes: CatalogLimits.textBytes) })
         }
 
         let session = CatalogSession(
@@ -72,7 +83,7 @@ nonisolated extension Catalog {
             workspace: workspace,
             name: Self.kept(request.name),
             directory: Self.kept(request.directory),
-            claude: request.claude.map { CatalogClaude(id: $0.id, name: $0.name.map { CatalogLimits.kept($0, bytes: CatalogLimits.textBytes) }) }
+            claude: claude
         )
 
         let index = insert(session, at: request.index)

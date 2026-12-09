@@ -8,7 +8,7 @@
 /// `claude agents --json` says of it.
 ///
 /// ```
-/// {"directory":"/Users/me/work","id":"5d6e7f80-…","name":"fix the build","pid":4242,"started_at":1765000000000,"state":"idle"}
+/// {"directory":"/Users/me/work","has_conversation":true,"id":"5d6e7f80-…","name":"fix the build","pid":4242,"started_at":1765000000000,"state":"idle"}
 /// ```
 public nonisolated struct CatalogClaudeSession: Codable, Equatable, Sendable {
     /// The id Claude Code lists the session under, a UUID.
@@ -29,13 +29,18 @@ public nonisolated struct CatalogClaudeSession: Codable, Equatable, Sendable {
     /// Its process, on the agent's Mac.
     public var pid: Int32?
 
-    public init(id: String, name: String? = nil, directory: String? = nil, state: String? = nil, startedAt: Int? = nil, pid: Int32? = nil) {
+    /// Whether it holds a conversation to resume, as its transcript says; one that
+    /// does not is started anew by an import. `nil` when that cannot be told.
+    public var hasConversation: Bool?
+
+    public init(id: String, name: String? = nil, directory: String? = nil, state: String? = nil, startedAt: Int? = nil, pid: Int32? = nil, hasConversation: Bool? = nil) {
         self.id = id
         self.name = name
         self.directory = directory
         self.state = state
         self.startedAt = startedAt
         self.pid = pid
+        self.hasConversation = hasConversation
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -45,5 +50,6 @@ public nonisolated struct CatalogClaudeSession: Codable, Equatable, Sendable {
         case state
         case startedAt = "started_at"
         case pid
+        case hasConversation = "has_conversation"
     }
 }

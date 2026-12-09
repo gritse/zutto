@@ -39,17 +39,19 @@ public nonisolated enum CatalogLimits {
     /// every field at its longest, about 90 KiB.
     public static let claudeSessions = 64
 
-    /// A Claude Code session as the answer to `claude_sessions` lists it: its name
-    /// kept as a name, its state as a status, or `nil` for one whose id is no UUID
+    /// A Claude Code session as the answer to `claude_sessions` lists it: its id in
+    /// lowercase, its name kept as a name, its state as a status, or `nil` for one
+    /// whose id is no UUID
     /// or whose directory is longer than a directory the catalog takes, as an
     /// import could not resume it.
     public static func kept(_ session: CatalogClaudeSession) -> CatalogClaudeSession? {
-        guard UUID(uuidString: session.id) != nil, (session.directory?.utf8.count ?? 0) <= directoryBytes else {
+        guard let id = CatalogClaude.canonical(session.id), (session.directory?.utf8.count ?? 0) <= directoryBytes else {
             return nil
         }
 
         var kept = session
 
+        kept.id = id
         kept.name = session.name.map { self.kept($0, bytes: textBytes) }
         kept.state = session.state.map { self.kept($0, bytes: statusTextBytes) }
 

@@ -21,9 +21,15 @@ extension CatalogKeeper {
             return
         }
 
-        let id = session.id
+        look(for: session.id, after: tracking.delay)
+    }
 
-        reports.lookups.look(for: id, after: tracking.delay) { [weak self] in
+    /// Looks for the program of a session a moment from now, in place of a look on
+    /// its way.
+    func look(for id: String, after delay: Duration) {
+        let tracking = reports.tracking
+
+        reports.lookups.look(for: id, after: delay) { [weak self] in
             guard let found = await tracking.find(looking: { self?.trackedSession(id) }) else {
                 return
             }
@@ -35,10 +41,16 @@ extension CatalogKeeper {
     /// The line a restarted session's new shell is typed, or `nil`: for a `restart`
     /// of a session that ended, unless the asker or the settings of the Hangar on
     /// this Mac say not to resume, and for a `create` of a session that brings a
-    /// Claude Code session over (an import), always, as the person asked for it.
+    /// Claude Code session over (an import), always, as the person asked for it, but
+    /// in a directory that is there alone.
     func resumeLine(for request: CatalogRequest) async -> String? {
         if request.ask == CatalogRequest.createWord, let claude = request.claude, let id = request.session, catalog.session(id) == nil {
-            let imported = CatalogSession(id: id, socket: "", workspace: request.workspace, claude: CatalogClaude(id: claude.id))
+            // A shell whose directory is gone starts at home, where nothing is typed.
+            guard let directory = request.directory, Self.isFolder(directory), let claudeID = CatalogClaude.canonical(claude.id) else {
+                return nil
+            }
+
+            let imported = CatalogSession(id: id, socket: "", workspace: request.workspace, claude: CatalogClaude(id: claudeID))
 
             return await reports.tracking.resumeLine(for: imported)
         }

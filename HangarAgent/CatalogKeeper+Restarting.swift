@@ -104,7 +104,7 @@ extension CatalogKeeper {
         catalog.session(id).map { $0.state == .ended && $0.endReason == .lost } ?? false
     }
 
-    private static func isFolder(_ path: String) -> Bool {
+    static func isFolder(_ path: String) -> Bool {
         var isFolder: ObjCBool = false
 
         return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue
