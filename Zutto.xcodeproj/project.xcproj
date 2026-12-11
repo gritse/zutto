@@ -45,6 +45,7 @@
         {
           "target": "ZuttoTests",
           "exclusions": [
+            "Assets.xcassets",
             "BackgroundProgram.swift",
             "main.swift",
           ],
@@ -151,6 +152,7 @@
       "build-phases": [
         "compile-sources",
         "frameworks",
+        "resources",
       ],
       "package-product-members": [
         {
@@ -159,6 +161,7 @@
         },
       ],
       "build-settings": {
+        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "AUTOMATION_APPLE_EVENTS": "YES",
         "CURRENT_PROJECT_VERSION": "1",
         "ENABLE_APP_SANDBOX": "NO",
