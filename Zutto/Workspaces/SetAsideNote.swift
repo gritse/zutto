@@ -17,16 +17,24 @@ struct SetAsideNote: View {
     /// The most lines the note takes.
     static let lineLimit = 5
 
+    /// The space above and below the note.
+    static let verticalPadding: CGFloat = 6
+
+    /// The whole sentence, which the tooltip shows and VoiceOver reads.
+    static let explanation = String(localized: "Your earlier workspaces on this Mac are kept aside while background sessions are on; set background-sessions = false in the configuration to see them.")
+
     /// Dismisses the note.
     let dismiss: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
-            Text("Earlier workspaces are kept aside. Set background-sessions = false to see them.")
+            // What to do first, so that a narrow sidebar never cuts it off.
+            Text("Set background-sessions = false to see earlier workspaces.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(Self.lineLimit)
-                .help("Your earlier workspaces on this Mac are kept aside while background sessions are on; set background-sessions = false in the configuration to see them.")
+                .help(Self.explanation)
+                .accessibilityLabel(Self.explanation)
 
             Spacer(minLength: 0)
 
@@ -37,7 +45,7 @@ struct SetAsideNote: View {
                 .fixedSize()
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.vertical, Self.verticalPadding)
     }
 }
 
