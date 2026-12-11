@@ -153,6 +153,10 @@ struct SessionDaemonProgramTests {
             let cat = try #require(client.processes?.shell)
 
             sandbox.note(shell: cat, running: "cat")
+
+            // A holder starts its shell by itself and has no window's terminal until one
+            // attaches: only then does what the shell prints go on to the window.
+            client.attach()
             client.write(Array("zutto\n".utf8)[...])
 
             await waitUntil(timeout: .seconds(20)) { seen.printed.contains("zutto\r\nzutto") }
