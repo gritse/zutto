@@ -106,4 +106,54 @@ struct RelayScreenQuestionsTests {
         #expect(window == question)
         #expect(answers.isEmpty)
     }
+
+    // MARK: A color command that asks and sets at once
+
+    /// The window gets the setting, and answers the question: the headless terminal's
+    /// answer is dropped, so the program gets one.
+    @Test(arguments: [
+        "\u{1B}]10;?;#0000ff\u{07}",
+        "\u{1B}]11;#0000ff;?\u{1B}\\",
+        "\u{1B}]4;1;?;2;#ff0000\u{07}",
+    ])
+    func colorCommandThatAsksAndSetsGoesOnToTheWindow(command: String) {
+        let (window, answers) = read(command)
+
+        #expect(window == command)
+        #expect(answers.isEmpty)
+    }
+
+    /// The headless terminal takes the setting too, so that a later paint has it. It
+    /// answers a question about it once the window owes nothing any more.
+    @Test func headlessTerminalKeepsTheColorAnAskingCommandSet() {
+        let screen = screen()
+        let now = ContinuousClock.now
+
+        _ = screen.read(Array("\u{1B}]10;?;#0000ff\u{07}".utf8)[...], at: now)
+
+        let asked = screen.read(Array("\u{1B}]11;?\u{07}".utf8)[...], at: now + RelayScreen.windowAnswerTime)
+
+        #expect(String(decoding: asked.answers, as: UTF8.self) == "\u{1B}]11;rgb:0000/0000/ffff\u{1B}\\")
+    }
+
+    /// A question that comes right after it goes on to the window too, which owes the
+    /// answer to the command before it.
+    @Test func questionRightAfterAnAskingCommandGoesOnToTheWindow() {
+        let (window, answers) = read("\u{1B}]10;?;#0000ff\u{07}\u{1B}[5n")
+
+        #expect(window == "\u{1B}]10;?;#0000ff\u{07}\u{1B}[5n")
+        #expect(answers.isEmpty)
+    }
+
+    /// Without a window's terminal the headless one answers, once.
+    @Test func headlessTerminalAnswersAnAskingCommandWithoutAWindow() {
+        let screen = screen()
+
+        _ = screen.detach()
+
+        let (window, answers) = screen.read(Array("\u{1B}]10;?;#0000ff\u{07}".utf8)[...])
+
+        #expect(window.isEmpty)
+        #expect(String(decoding: answers, as: UTF8.self) == "\u{1B}]10;rgb:a0a0/b0b0/c0c0\u{1B}\\")
+    }
 }

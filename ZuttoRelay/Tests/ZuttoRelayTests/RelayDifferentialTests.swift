@@ -37,10 +37,10 @@ struct RelayDifferentialTests {
 
     /// What the streams are made of: the bytes that start, end and cut sequences, what
     /// stands in them, whole questions and whole sequences that ask nothing, and text.
-    /// Nothing here sets a color, because a command that asks and sets at once is kept
-    /// from the window whole, which is a known gap.
+    /// Commands that set a color are among them, also with a question in the same
+    /// command, which goes on to the window whole.
     ///
-    /// Three more things are left out, because SwiftTerm itself reads them differently
+    /// Three things are left out, because SwiftTerm itself reads them differently
     /// depending on where the bytes it is given are cut, and the headless terminal is
     /// given them cut at other places than a terminal that reads the whole stream:
     ///
@@ -60,6 +60,7 @@ struct RelayDifferentialTests {
         "\u{1B}[31m", "\u{1B}[0m", "\u{1B}]2;title\u{07}", "\u{1B}[?1049h", "\u{1B}[?1049l", "\u{1B}[2J",
         "\u{1B}[?2048h", "\u{1B}[?1004h", "\u{1B}(B", "\u{1B}7", "\u{1B}8", "\u{1B}[3;4H", "hello ", "\r\n",
         "\u{1B}[5\u{18}n", "\u{1B}[6\nn", "\u{1B}]2;✓ done\u{07}",
+        "\u{1B}]10;?;#0000ff\u{07}", "\u{1B}]4;1;?;2;#ff0000\u{1B}\\", "\u{1B}]11;#203040\u{07}", "\u{1B}]4;2;?\u{07}",
     ].map { Array($0.utf8) } + [
         // A sequence that an 8-bit control ends, or that has one in it.
         Array("\u{1B}]11;?".utf8) + [0x9C],

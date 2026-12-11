@@ -114,6 +114,18 @@ struct RelaySplitterTests {
         #expect(split(sequence) == [question(sequence)])
     }
 
+    /// A color command that sets one color and asks for another goes on with the rest:
+    /// the window is to get the setting, and answers the question.
+    @Test(arguments: ["\u{1B}]10;?;#0000ff\u{07}", "\u{1B}]4;1;?;2;#ff0000\u{07}", "\u{1B}]12;#00ff00;?\u{1B}\\"])
+    func colorCommandThatAlsoSetsAsksNothing(text: String) {
+        #expect(split(text) == [output(text)])
+    }
+
+    @Test(arguments: ["\u{1B}]10;?;?\u{07}", "\u{1B}]4;1;?;2;?\u{07}", "\u{1B}]4;1;?\u{07}", "\u{1B}]52;c;?\u{07}"])
+    func colorCommandThatOnlyAsksIsAQuestion(text: String) {
+        #expect(split(text) == [question(text)])
+    }
+
     @Test func questionsComeOnTheirOwnBetweenTheText() {
         let pieces = split("a\u{1B}[c\u{1B}[6nb\u{1B}]11;?\u{07}")
 
