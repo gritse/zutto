@@ -52,6 +52,8 @@ final class DirectShell: TabShell, LocalProcessTerminalViewDelegate {
     }
 
     func start(executable: String, environment: [String], name: String, directory: String) {
+        InheritedDescriptors.closeAllOnExec()
+
         terminal.startProcess(
             executable: executable,
             environment: environment,
