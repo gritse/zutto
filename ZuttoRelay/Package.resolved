@@ -51,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gritse/SwiftTerm",
       "state" : {
-        "revision" : "ab5823b6671e954641d0bdd744d9360f2c0ade59",
-        "version" : "1.99.6-hangar.4"
+        "revision" : "1aaef21a175b890d566219f1c7281f11bec31865",
+        "version" : "1.99.6-hangar.5"
       }
     }
   ],

@@ -16,8 +16,7 @@ import ZuttoRelay
 /// not hand on: the session side reads the same output first and tells it
 /// (`RelayOutput`), also while a tab has no view.
 ///
-/// The view is its own SwiftTerm delegate, as `LocalProcessTerminalView` is, and does
-/// for the clipboard what that view does.
+/// The view is its own SwiftTerm delegate (`RelayedTerminalView+Delegate.swift`).
 final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal {
     var keyPressed: () -> Void = {}
     var returnPressed: () -> Void = {}
@@ -36,8 +35,8 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
     var onResize: () -> Void = {}
 
     /// Called when the view was styled again, so its colors may be other ones. A
-    /// program is told that the terminal turned light or dark only after it, so that
-    /// whatever it asks next is answered with the new colors.
+    /// program is told of other colors only after it, so that whatever it asks next
+    /// is answered with them.
     var onRestyle: () -> Void = {}
 
     var config: Config? {
@@ -46,14 +45,18 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
                 return
             }
 
-            let scheme = colorScheme
+            let before = windowColors
 
-            style(with: config)
+            windowColors = style(with: config)
             styledAppearance = effectiveAppearance.name
             onRestyle()
-            announceColorScheme(changedFrom: scheme)
+            announceColors(windowColors, changedFrom: before)
         }
     }
+
+    /// The colors the view was last styled with, as its terminal answers them, which
+    /// the session is told. `nil` before the view has a config.
+    private(set) var windowColors: WindowColors?
 
     /// The appearance the view's colors were last set under.
     private var styledAppearance: NSAppearance.Name?
@@ -119,12 +122,12 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
             return
         }
 
-        let scheme = colorScheme
+        let before = windowColors
 
-        applyColors(of: config)
+        windowColors = applyColors(of: config)
         styledAppearance = effectiveAppearance.name
         onRestyle()
-        announceColorScheme(changedFrom: scheme)
+        announceColors(windowColors, changedFrom: before)
     }
 
     /// A file copied in Finder is pasted as its path, not as the name it brings as text.
@@ -135,38 +138,5 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
         }
 
         super.paste(sender)
-    }
-
-    // MARK: TerminalViewDelegate
-
-    func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
-        onResize()
-    }
-
-    func setTerminalTitle(source: TerminalView, title: String) {}
-
-    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
-
-    func send(source: TerminalView, data: ArraySlice<UInt8>) {
-        onInput(data)
-    }
-
-    func scrolled(source: TerminalView, position: Double) {}
-
-    func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
-
-    func programStatusChanged(source: TerminalView, records: [TerminalProgramStatus]) {}
-
-    func clipboardCopy(source: TerminalView, content: Data) {
-        guard let text = String(data: content, encoding: .utf8) else {
-            return
-        }
-
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-    }
-
-    func clipboardRead(source: TerminalView) -> Data? {
-        NSPasteboard.general.string(forType: .string)?.data(using: .utf8)
     }
 }

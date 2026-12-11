@@ -106,6 +106,15 @@ extension RelayedShell {
         wire(fresh)
         terminal = fresh
 
+        // The theme may have changed after the attach was asked for, while the view
+        // waited for its paint: it told nobody then. The session hears of it now, and
+        // after it a program that asked to be told of other colors, which the paint
+        // carried over.
+        if let colors = fresh.windowColors, colors != toldColors {
+            windowRestyled()
+            fresh.notifyColorScheme()
+        }
+
         // What the session told as it changed, as it is now: the same, for a window
         // that was there all along. Nothing is reported for it.
         programStatus = paint.programStatus

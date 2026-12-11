@@ -5,6 +5,7 @@
 
 import AppKit
 import SwiftTerm
+import ZuttoRelay
 
 /// The terminal view of a tab whose shell it runs itself: it takes keyboard focus as
 /// soon as it lands in a window and restyles itself whenever its config changes.
@@ -20,16 +21,19 @@ final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
         false
     }
 
+    /// The colors the view was last styled with, as its terminal answers them.
+    private(set) var styledColors: WindowColors?
+
     var config: Config? {
         didSet {
             guard let config, config != oldValue else {
                 return
             }
 
-            let scheme = colorScheme
+            let before = styledColors
 
-            style(with: config)
-            announceColorScheme(changedFrom: scheme)
+            styledColors = style(with: config)
+            announceColors(styledColors, changedFrom: before)
         }
     }
 
@@ -53,10 +57,10 @@ final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
             return
         }
 
-        let scheme = colorScheme
+        let before = styledColors
 
-        applyColors(of: config)
-        announceColorScheme(changedFrom: scheme)
+        styledColors = applyColors(of: config)
+        announceColors(styledColors, changedFrom: before)
     }
 
     /// A file copied in Finder is pasted as its path, not as the name it brings as text.

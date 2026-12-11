@@ -91,6 +91,22 @@ struct RelayScreenColorSchemeTests {
         #expect(String(decoding: screen.restyle(.sample), as: UTF8.self) == Self.dark)
     }
 
+    /// Two dark themes, as `light:X,dark:Y` may have: the scheme stays, but a program
+    /// that asks for the colors again when it is told has to be told.
+    @Test func screenWithoutAWindowTellsOfOtherColorsOfTheSameScheme() {
+        let screen = RelayScreen()
+        var otherDark = WindowColors.sample
+
+        otherDark.background = WindowColor(red8: 0x30, green8: 0x10, blue8: 0x10)
+
+        screen.restyle(.sample)
+        _ = answers(to: "\u{1B}[?2031h", on: screen)
+        _ = screen.detach()
+
+        #expect(String(decoding: screen.restyle(otherDark), as: UTF8.self) == Self.dark)
+        #expect(answers(to: "\u{1B}]11;?\u{07}", on: screen) == "\u{1B}]11;rgb:3030/1010/1010\u{1B}\\")
+    }
+
     @Test func screenWithoutAWindowSaysNothingToAProgramThatDidNotAsk() {
         let screen = RelayScreen()
 

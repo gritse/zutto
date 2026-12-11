@@ -56,6 +56,24 @@ struct TerminalRelayTests {
         #expect(asked.answers == Array("\u{1B}[8;40;120t".utf8))
     }
 
+    /// Without a window's terminal the relay hands the shell what the headless one
+    /// tells a program of other colors: nobody else tells it.
+    @Test func newColorsWithoutAWindowAreToldToAProgramThatAsked() async {
+        let relay = TerminalRelay()
+        var light = WindowColors.sample
+
+        light.background = WindowColor(red8: 0xF0, green8: 0xF0, blue8: 0xF0)
+
+        _ = await relay.take(.windowRestyled(.sample))
+        _ = await relay.take(.windowDetached)
+        _ = await relay.take(.shellPrinted(Array("\u{1B}[?2031h".utf8)))
+
+        let restyled = await relay.take(.windowRestyled(light))
+
+        #expect(restyled.outputs.isEmpty)
+        #expect(restyled.answers == Array("\u{1B}[?997;2n".utf8))
+    }
+
     /// There was no status to drop, so the window has nothing to hear.
     @Test func droppingAStatusNobodyReportedTellsNothing() async {
         let relay = TerminalRelay()

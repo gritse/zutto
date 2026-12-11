@@ -15,7 +15,10 @@ extension TerminalView {
     private static let styleLogger = Logger(subsystem: "com.secfolder.Zutto", category: "Terminal")
 
     /// Styles the view with everything the settings say about a terminal.
-    func style(with config: Config) {
+    ///
+    /// - Returns: The colors its terminal answers with now.
+    @discardableResult
+    func style(with config: Config) -> WindowColors? {
         font = config.font
         fontSmoothing = config.fontThicken
 
@@ -26,8 +29,11 @@ extension TerminalView {
         discreteScrollMultiplier = config.scrollMultiplier.discrete
         limitsWheelReports = false
 
-        applyColors(of: config)
+        let colors = applyColors(of: config)
+
         applyRenderer(of: config)
+
+        return colors
     }
 
     /// Draws with Metal or with Core Graphics, as the config says. SwiftTerm binds its
@@ -52,34 +58,53 @@ extension TerminalView {
     /// have in the view's appearance.
     ///
     /// The terminal answers with them too: the cursor's color, when the config has one,
-    /// to `OSC 12 ; ?` (else the foreground color), and light or dark, as the background
-    /// is (`WindowColor.isLight`), to `CSI ? 996 n`, whichever theme or appearance made
-    /// it so. A program that asked to be told of a change is not told here: the view
-    /// does that once whoever else answers it knows the colors too
-    /// (`announceColorScheme(changedFrom:)`).
-    func applyColors(of config: Config) {
+    /// to `OSC 12 ; ?` (else the foreground color, which the cursor is then drawn in),
+    /// and light or dark, as the background is (`WindowColor.isLight`), to
+    /// `CSI ? 996 n`, whichever theme or appearance made it so. A cursor color a program
+    /// set stays, drawn and answered, until the program gives it back. A program that
+    /// asked to be told of other colors is not told here: the view does that once
+    /// whoever else answers it knows them too (`announceColors(_:changedFrom:)`).
+    ///
+    /// - Returns: The colors the terminal answers with now, which AppKit's appearance
+    ///   hands out of a closure, as an optional.
+    @discardableResult
+    func applyColors(of config: Config) -> WindowColors? {
+        var colors: WindowColors?
+
         effectiveAppearance.performAsCurrentDrawingAppearance {
             installColors(config.palette)
             nativeBackgroundColor = config.background
             nativeForegroundColor = config.foreground
-            caretColor = config.cursorColor ?? config.foreground
             caretTextColor = config.cursorText ?? config.background
             selectedTextBackgroundColor = config.selectionBackground ?? .selectedTextBackgroundColor
             selectedTextForegroundColor = config.selectionForeground ?? config.foreground
 
             setDefaultCursorColor(config.cursorColor.map { Color($0) })
 
-            let isLight = WindowColor(Color(config.background)).isLight
+            let background = WindowColor(Color(config.background))
 
-            updateColorScheme(isLight ? .light : .dark, notify: false)
+            updateColorScheme(background.isLight ? .light : .dark, notify: false)
+
+            colors = WindowColors(
+                foreground: WindowColor(Color(config.foreground)),
+                background: background,
+                palette: config.palette.map { WindowColor($0) },
+                cursor: config.cursorColor.map { WindowColor(Color($0)) }
+            )
         }
+
+        return colors
     }
 
-    /// Tells a program that asked to be told (`CSI ? 2031 h`) that the terminal turned
-    /// light or dark, when it did since it was `before`.
-    func announceColorScheme(changedFrom before: TerminalColorScheme) {
-        if colorScheme != before {
-            notifyColorScheme()
+    /// Tells a program that asked to be told (`CSI ? 2031 h`) that the colors are other
+    /// ones than `before`, so that it asks for them again: whenever one changed, not
+    /// only light or dark, as two themes for the two appearances can both be dark.
+    /// A view styled for the first time has no program to tell.
+    func announceColors(_ colors: WindowColors?, changedFrom before: WindowColors?) {
+        guard let before, colors != before else {
+            return
         }
+
+        notifyColorScheme()
     }
 }

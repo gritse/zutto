@@ -11,28 +11,6 @@ import ZuttoRelay
 // terminal answers programs from it.
 
 extension RelayedTerminalView {
-    /// The colors the view is styled with. `nil` before the view has a config.
-    var windowColors: WindowColors? {
-        guard let config else {
-            return nil
-        }
-
-        var colors: WindowColors?
-
-        // The system colors a config falls back to take the value they have in the
-        // view's appearance, as they do when the view is styled.
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            colors = WindowColors(
-                foreground: WindowColor(Color(config.foreground)),
-                background: WindowColor(Color(config.background)),
-                palette: config.palette.map { WindowColor($0) },
-                cursor: config.cursorColor.map { WindowColor(Color($0)) }
-            )
-        }
-
-        return colors
-    }
-
     /// The size the view's terminal has now, in cells and in the pixels of a cell.
     var terminalSize: TerminalSize {
         // SwiftTerm's view does not say how large its cells are, except as the terminal
