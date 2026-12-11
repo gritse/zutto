@@ -25,9 +25,6 @@
 ///   user's temporary folder on macOS, and what keeps the system's cleaner of
 ///   temporary files from a session's folder on Linux.
 ///
-/// Beside it, `DescriptorWatch` says when a descriptor can be read or written, in a
-/// form for each system.
-///
 /// Each file's extension is `nonisolated` itself: an extension does not take that
 /// from the type it extends, and what is declared in one would belong to the main
 /// actor, as everything does that says nothing else.

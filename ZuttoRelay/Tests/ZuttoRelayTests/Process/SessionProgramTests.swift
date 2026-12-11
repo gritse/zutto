@@ -327,10 +327,14 @@ struct SessionProgramTests {
             let shell = try await startCat(through: first, in: sandbox)
             let second = try connectWindow(on: started.socket, in: sandbox)
 
-            // The first window is told.
+            // The first window is told, and its connection ends while `cat` runs:
+            // the program holds no copy of it.
             await waitUntil(timeout: .seconds(20)) { first.closed == .replacedByAnotherWindow && second.shell == shell }
+            await waitUntil(timeout: .seconds(20)) { first.peer.hasEnded }
 
             #expect(first.closed == .replacedByAnotherWindow)
+            #expect(first.peer.hasEnded)
+            #expect(SessionSandbox.isAlive(shell))
             #expect(second.shell == shell)
             #expect(second.closed == nil)
 
