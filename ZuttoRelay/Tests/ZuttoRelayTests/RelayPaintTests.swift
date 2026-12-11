@@ -36,6 +36,7 @@ struct RelayPaintTests {
         #expect(fresh.alternateScreen == source.alternateScreen, sourceLocation: sourceLocation)
         #expect(fresh.cursor == source.cursor, sourceLocation: sourceLocation)
         #expect(fresh.inputState == source.inputState, sourceLocation: sourceLocation)
+        #expect(fresh.restorableState == source.restorableState, sourceLocation: sourceLocation)
         #expect(fresh.answers == source.answers, sourceLocation: sourceLocation)
         #expect(fresh.fingerprint == source.fingerprint, sourceLocation: sourceLocation)
     }
@@ -363,38 +364,28 @@ struct RelayPaintTests {
         #expect(fresh.cursor == "39,2")
     }
 
-    /// A known loss, kept here so that it is seen when it changes: whether the cursor
-    /// waits cannot be read, and is guessed from where it stands. A cursor that was
-    /// moved onto the last cell of a full row does not wait, and is taken to. The next
-    /// character replaces that cell in the terminal that read everything, and starts
-    /// the next row in the painted one.
-    @Test func cursorMovedOntoAWrittenLastCellIsTakenToWaitWhichItDoesNot() {
+    /// A cursor that was moved onto the last cell of a full row does not wait: the next
+    /// character replaces that cell in both (#95).
+    @Test func cursorMovedOntoAWrittenLastCellDoesNotWait() {
         let (source, fresh) = painted(String(repeating: "a", count: 40) + "\u{1B}[1;40H", cols: 40, rows: 10)
 
-        #expect(fresh.cursor == source.cursor)
-        #expect(fresh.screen == source.screen)
-
-        source.feed("b")
-        fresh.feed("b")
-
-        #expect(source.cursor == "39,0")
-        #expect(fresh.cursor == "1,1")
-        #expect(fresh.screen != source.screen)
+        expectSame(source, fresh, after: "b")
+        #expect(fresh.cursor == "39,0")
+        #expect(fresh.screen.contains(String(repeating: "a", count: 39) + "b"))
     }
 
-    /// A program that placed the cursor there moves it again before it prints, as a
-    /// full-screen program does: then the wrong guess shows nowhere.
-    @Test func wrongGuessThatTheCursorWaitsIsGoneWithTheNextCursorMove() {
-        let (source, fresh) = painted(String(repeating: "a", count: 40) + "\u{1B}[1;40H", cols: 40, rows: 10)
+    /// With the left and right margins set, the cursor waits on the right margin.
+    @Test func cursorThatWaitsOnTheRightMarginWaitsToo() {
+        let (source, fresh) = painted("\u{1B}[?69h\u{1B}[5;20s\u{1B}[3;5H" + String(repeating: "m", count: 16), cols: 40, rows: 10)
 
-        expectSame(source, fresh, after: "\u{1B}[1;40Hb")
-        expectSame(source, fresh, after: "\rc")
+        #expect(source.terminal.restorableState().pendingWrap)
+        expectSame(source, fresh, after: "next")
     }
 
     /// A heart with `U+FE0F` is narrow only in the last column with wrapping turned
-    /// off. Written a second time, where the fresh terminal still wraps, it would come
-    /// out wide. So it is left as the rows have it.
-    @Test func lastCellThatWouldComeOutWideIsNotWrittenAgain() {
+    /// off. It is written again with wrapping off, as it was written, and the cursor
+    /// waits after it as it did.
+    @Test func lastCellThatIsNarrowWithoutWrappingIsWrittenAgainWithoutWrapping() {
         let (source, fresh) = painted("\u{1B}[?7l" + String(repeating: "a", count: 39) + "\u{2764}\u{FE0F}", cols: 40, rows: 10)
 
         let last = source.terminal.contentSnapshot(region: .all).rows.first?.cells.last
@@ -404,7 +395,7 @@ struct RelayPaintTests {
         #expect(source.cursor == "39,0")
         #expect(fresh.screen == source.screen)
         #expect(fresh.cursor == source.cursor)
-        #expect(!source.paintText().contains("\u{1B}[1;40H\u{1B}[0m\u{2764}"))
+        #expect(source.paintText().contains("\u{1B}[?7l\u{1B}[1;40H"))
         expectSame(source, fresh, after: "b")
     }
 
@@ -449,5 +440,129 @@ struct RelayPaintTests {
 
         expectSame(source, fresh, after: "\u{1B}8restored")
         #expect(fresh.cursor == "14,4")
+    }
+
+    // MARK: Character sets and tab stops
+
+    /// Line drawing with the DEC graphics set goes on drawing lines (#96).
+    @Test func characterSetInUseComesOver() {
+        let (source, fresh) = painted("\u{1B}(0lqqk\r\n")
+
+        expectSame(source, fresh, after: "q")
+        #expect(fresh.screen.contains("┌──┐\r\n─"))
+    }
+
+    @Test func characterSetsDesignatedAndShiftedComeOver() {
+        let (source, fresh) = painted("\u{1B})0\u{1B}*A\u{1B}+0\u{0E}")
+
+        expectSame(source, fresh, after: "q\u{0F}q\u{1B}n#\u{1B}oq")
+        #expect(fresh.screen.hasPrefix("\u{1B}[0m─q£─") || fresh.screen.contains("─q£─"))
+    }
+
+    /// `DECRC` brings back the set in use, and the paint has it in use too.
+    @Test func characterSetBroughtBackByARestoreComesOver() {
+        let (source, fresh) = painted("\u{1B}(0\u{1B}7\u{1B}(B\u{1B}8")
+
+        expectSame(source, fresh, after: "q")
+        #expect(fresh.screen.contains("─"))
+    }
+
+    /// Tab stops a program set stay where it set them (#96).
+    @Test func tabStopsAProgramSetComeOver() {
+        let (source, fresh) = painted("\u{1B}[3g\u{1B}[1;11H\u{1B}H\u{1B}[1;21H\u{1B}H\u{1B}[H")
+
+        expectSame(source, fresh, after: "a\tb\tc")
+        #expect(fresh.cursor == "21,0")
+    }
+
+    @Test func clearedTabStopsComeOver() {
+        let (source, fresh) = painted("\u{1B}[3g")
+
+        expectSame(source, fresh, after: "a\tb")
+        #expect(fresh.cursor == "79,0")
+    }
+
+    /// A terminal with nothing of this set paints none of it.
+    @Test func terminalThatWasJustMadePaintsNoCharacterSetsTabStopsOrFlags() {
+        let paint = ViewlessTerminal().paintText()
+
+        #expect(!paint.contains("\u{1B}("))
+        #expect(!paint.contains("\u{1B}[3g"))
+        #expect(!paint.contains("u"))
+        #expect(!paint.contains("\u{1B}[?47h"))
+    }
+
+    // MARK: The kitty keyboard flags
+
+    /// The flags under the ones in force come over too: the program's pop finds them.
+    @Test func kittyKeyboardFlagStackComesOver() {
+        let (source, fresh) = painted("\u{1B}[=2;1u\u{1B}[>1u\u{1B}[>5u")
+
+        expectSame(source, fresh, after: "\u{1B}[<u")
+        #expect(fresh.feed("\u{1B}[?u") == "\u{1B}[?1u")
+        expectSame(source, fresh, after: "\u{1B}[<u")
+        #expect(fresh.feed("\u{1B}[?u") == "\u{1B}[?2u")
+    }
+
+    /// Each screen has its flags: those of the screen behind a program come back when
+    /// the program leaves, and those a program left on its screen when it enters again.
+    @Test func kittyKeyboardFlagsOfBothScreensComeOver() {
+        let (source, fresh) = painted("\u{1B}[>3u\u{1B}[?1049h\u{1B}[>8u")
+
+        expectSame(source, fresh, after: "\u{1B}[?1049l")
+        #expect(fresh.feed("\u{1B}[?u") == "\u{1B}[?3u")
+
+        let (left, painted) = painted("\u{1B}[?1049h\u{1B}[>8u\u{1B}[?1049l")
+
+        expectSame(left, painted, after: "\u{1B}[?1049h")
+        #expect(painted.feed("\u{1B}[?u") == "\u{1B}[?8u")
+    }
+
+    // MARK: The screen that is not shown
+
+    /// Leaving a full-screen program brings back the screen behind it with its cursor,
+    /// margins, pen and character set as the program found them (#96).
+    @Test func screenBehindAFullScreenProgramComesBackWithWhatItKept() {
+        let before = "one\r\ntwo\u{1B}[2;20r\u{1B}(0\u{1B}[1;31m\u{1B}[4;7H"
+        let (source, fresh) = painted(before + "\u{1B}[?1049h\u{1B}[2J\u{1B}[0m\u{1B}(B\u{1B}[3;5r\u{1B}[Hvim")
+
+        expectSame(source, fresh, after: "\u{1B}[?1049lq")
+        #expect(fresh.screen.contains("─"))
+        expectSame(source, fresh, after: "\u{1B}[30;1Hscrolls\nwithin")
+    }
+
+    /// What a program saved with `DECSC` on the screen behind, and the origin mode it
+    /// saved, come back with `DECRC` there.
+    @Test func cursorSavedOnTheScreenBehindWithOriginModeComesBack() {
+        let before = "\u{1B}[5;15r\u{1B}[?6h\u{1B}[2;3H\u{1B}7\u{1B}[?6l"
+        let (source, fresh) = painted(before + "\u{1B}[?47h\u{1B}[Hvim")
+
+        expectSame(source, fresh, after: "\u{1B}[?47l\u{1B}8\u{1B}[Hhome")
+        #expect(fresh.cursor == "4,4")
+    }
+
+    /// The cursor a program saved on its own screen comes back when it enters again
+    /// and restores it, also after the screen was left.
+    @Test func cursorSavedOnTheProgramsScreenComesBackWhenItEntersAgain() {
+        let (source, fresh) = painted("\u{1B}[?1049h\u{1B}[7;9H\u{1B}[4m\u{1B}7\u{1B}[?1049l$ ")
+
+        expectSame(source, fresh, after: "\u{1B}[?1049h\u{1B}8x")
+        #expect(fresh.cursor == "9,6")
+    }
+
+    /// A saved cursor that waited to wrap waits again after `DECRC`.
+    @Test func savedCursorThatWaitedToWrapWaitsAgain() {
+        let (source, fresh) = painted(String(repeating: "w", count: 40) + "\u{1B}7\u{1B}[5;5H", cols: 40, rows: 10)
+
+        expectSame(source, fresh, after: "\u{1B}8next")
+        #expect(fresh.cursor == "4,1")
+    }
+
+    /// The character set and protection `DECSC` saved come back with `DECRC`.
+    @Test func characterSetAndProtectionASaveKeptComeBack() {
+        let (source, fresh) = painted("\u{1B}(0\u{1B}[1\"q\u{1B}7\u{1B}(B\u{1B}[0\"q\u{1B}[3;1H")
+
+        expectSame(source, fresh, after: "q\u{1B}8q")
+        #expect(fresh.screen.contains("─"))
     }
 }

@@ -59,6 +59,12 @@ struct RelayPaintDifferentialTests {
         // The scroll region, and where the cursor's place counts from.
         "\u{1B}[3;10r", "\u{1B}[r", "\u{1B}[?6h", "\u{1B}[?6l",
 
+        // The DEC graphics set in G0 and back, with the letters it draws lines with, and
+        // tab stops. G0 alone, as the paint designates the set in use to the set invoked
+        // when it cannot bring back that `DECRC` gave the two apart, which only a shift
+        // would show (`samePlace`).
+        "\u{1B}(0", "\u{1B}(B", "lqqk ", "\u{1B}H", "\u{1B}[g", "\u{1B}[3g",
+
         // Modes.
         "\u{1B}[?25l", "\u{1B}[?25h", "\u{1B}[?2004h", "\u{1B}[?2004l", "\u{1B}[?1000h", "\u{1B}[?1000l",
         "\u{1B}[?1002h", "\u{1B}[?1006h", "\u{1B}[?1006l", "\u{1B}[?1h", "\u{1B}[?1l", "\u{1B}[?7l", "\u{1B}[?7h",
@@ -77,80 +83,22 @@ struct RelayPaintDifferentialTests {
         "\u{1B}]7501;id=task:state=working:progress=40\u{07}", "\u{1B}]7501;state=clear\u{07}",
     ]
 
-    /// What a stream may hold only where the paint can carry it over. Each stands for a
-    /// loss that is known:
-    ///
-    /// - The kitty keyboard flags are kept in a stack for each screen, and only the
-    ///   flags in force on the screen that is shown can be read. So a stream pushes
-    ///   once, on the normal screen, pops what it pushed, and does not change screens
-    ///   in between.
-    /// - Of the screen that is not shown, only the rows and the cursor can be read: not
-    ///   its margins, and not the pen and the modes its saved cursor was saved with. So
-    ///   a stream takes the scroll region, the origin mode and the pen back before it
-    ///   changes screens, and on the alternate screen it restores a cursor only after
-    ///   it saved one there.
-    /// - Of the saved cursor of the screen that is shown, the place and the pen can be
-    ///   read, and not the origin mode it was saved with. So a stream takes the origin
-    ///   mode back before it saves the cursor.
-    private enum Guarded: CaseIterable {
-        case enterAlternateScreen, leaveAlternateScreen, pushKeyboardFlags, popKeyboardFlags, saveCursor, restoreCursor
-    }
-
-    /// What a stream so far has done that decides what it may do next.
-    private struct Progress {
-        var isAlternate = false
-        var hasPushed = false
-
-        /// Whether the saved cursor of the screen that is shown is one a paint carries.
-        var canRestoreCursor = true
-    }
-
-    private func bytes(of guarded: Guarded, _ progress: inout Progress) -> String {
-        switch guarded {
-        case .enterAlternateScreen where !progress.isAlternate && !progress.hasPushed:
-            progress.isAlternate = true
-            progress.canRestoreCursor = false
-
-            return "\u{1B}[r\u{1B}[?6l\u{1B}[0m\u{1B}[?1049h"
-
-        case .leaveAlternateScreen where progress.isAlternate:
-            progress.isAlternate = false
-            progress.canRestoreCursor = true
-
-            return "\u{1B}[r\u{1B}[?6l\u{1B}[?1049l"
-
-        case .saveCursor:
-            progress.canRestoreCursor = true
-
-            return "\u{1B}[?6l\u{1B}7"
-
-        case .restoreCursor where progress.canRestoreCursor:
-            return "\u{1B}8"
-
-        case .pushKeyboardFlags where !progress.isAlternate && !progress.hasPushed:
-            progress.hasPushed = true
-
-            return "\u{1B}[>1u"
-
-        case .popKeyboardFlags where !progress.isAlternate && progress.hasPushed:
-            progress.hasPushed = false
-
-            return "\u{1B}[<u"
-
-        default:
-            return ""
-        }
-    }
+    /// What changes what each screen keeps of its own, which the paint carries over as
+    /// SwiftTerm keeps it (`TerminalRestorableState`): switching screens, saving and
+    /// restoring the cursor, and pushing and popping kitty keyboard flags.
+    private static let screenParts: [String] = [
+        "\u{1B}[?1049h", "\u{1B}[?1049l", "\u{1B}[?1047h", "\u{1B}[?1047l", "\u{1B}7", "\u{1B}8",
+        "\u{1B}[>1u", "\u{1B}[>5u", "\u{1B}[=2;1u", "\u{1B}[<u", "\u{1B}[<2u",
+    ]
 
     /// The parts of a stream, in order.
     private func stream(_ numbers: inout Numbers) -> [String] {
         var parts: [String] = []
-        var progress = Progress()
 
         for _ in 1...250 {
-            // One part in ten is one of the guarded ones.
-            if Int.random(in: 0..<10, using: &numbers) == 0, let guarded = Guarded.allCases.randomElement(using: &numbers) {
-                parts.append(bytes(of: guarded, &progress))
+            // One part in ten is one that changes what a screen keeps.
+            if Int.random(in: 0..<10, using: &numbers) == 0 {
+                parts.append(Self.screenParts.randomElement(using: &numbers) ?? "")
             } else {
                 parts.append(Self.parts.randomElement(using: &numbers) ?? "")
             }
@@ -186,14 +134,36 @@ struct RelayPaintDifferentialTests {
 
         let comment: Comment = "seed \(seed), cut before part \(cut), after \(String(reflecting: parts.prefix(cut).suffix(6).joined()))"
 
-        #expect(fresh.differences(from: whole).isEmpty, comment)
+        #expect(samePlace(fresh, whole), comment)
 
-        if !fresh.differences(from: whole).isEmpty {
+        if !samePlace(fresh, whole) {
             Issue.record("\(firstDifference(parts: parts, cut: cut))")
         }
 
         // Taking the paint left the terminal it was taken from as it was.
         #expect(source.differences(from: whole).isEmpty, comment)
+    }
+
+    /// Whether two terminals are where each other is, but for which set is designated
+    /// to the one invoked when `DECRC` brought back another set than that: a stream that
+    /// never shifts cannot tell.
+    private func samePlace(_ fresh: ViewlessTerminal, _ whole: ViewlessTerminal) -> Bool {
+        let differences = fresh.differences(from: whole)
+
+        guard differences.count == 1, differences[0].hasPrefix("restorable state") else {
+            return differences.isEmpty
+        }
+
+        return Self.inUse(fresh.terminal.restorableState()) == Self.inUse(whole.terminal.restorableState())
+    }
+
+    /// The state with the set in use designated to the one invoked.
+    private static func inUse(_ state: TerminalRestorableState) -> TerminalRestorableState {
+        var state = state
+
+        state.characterSets.designations[state.characterSets.invoked] = state.characterSets.active
+
+        return state
     }
 
     /// Where a painted terminal and one that read everything first differ, for a
@@ -211,7 +181,7 @@ struct RelayPaintDifferentialTests {
             fresh.feed(part)
             whole.feed(part)
 
-            let differences = fresh.differences(from: whole)
+            let differences = samePlace(fresh, whole) ? [] : fresh.differences(from: whole)
 
             if !differences.isEmpty {
                 let before = String(reflecting: parts[max(cut - 12, 0)..<cut].joined())

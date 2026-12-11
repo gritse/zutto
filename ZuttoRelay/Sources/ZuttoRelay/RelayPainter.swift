@@ -16,19 +16,36 @@ import SwiftTerm
 ///    character, wherever it was. The headless terminal is given the same first, so both
 ///    are at the same place in the output.
 /// 2. The scrollback and the screen.
-/// 3. With a full-screen program: the cursor behind it, the switch to its screen, and
-///    that screen.
+/// 3. With a full-screen program: what the screen behind it keeps of its own (its saved
+///    cursor, margins, tab stops and kitty keyboard flags), the switch to the program's
+///    screen, and that screen. Without one: what the program's screen keeps, when a
+///    program left something there, set on that screen in passing.
 /// 4. The colors: the two default colors, the palette, and the cursor's color when a
 ///    program set one.
-/// 5. The saved cursor, the margins, the cursor and the pen (`RelayPainter+State.swift`).
+/// 5. What the screen that is shown keeps of its own, the cursor and whether it waits
+///    to wrap, the character sets and the pen (`RelayPainter+State.swift`).
 /// 6. The modes that differ from a new terminal's (`RelayModes`).
 /// 7. The title, the shell's directory and what programs report
 ///    (`RelayPainter+Status.swift`).
 ///
 /// The rows come first because `ansiRepresentation()` writes them for a terminal that
-/// wraps, has no margins, and neither inserts nor counts from a margin.
+/// wraps, has no margins, tab stops of its own or character sets, and neither inserts
+/// nor counts from a margin.
 ///
-/// What SwiftTerm does not let be read is not in the paint, and is lost.
+/// What SwiftTerm keeps besides the cells, the colors and the modes is read from
+/// `TerminalRestorableState`. Not in the paint, and lost:
+///
+/// - A character still being joined: a skin-tone modifier or a zero-width joiner that
+///   arrives right after the paint joins the character before it in the headless
+///   terminal and stands alone in the fresh one.
+/// - That the cursor waits to wrap on a cell that would not come out the same if it
+///   were written again (`RelayPainter+Wrap.swift`), and on the screen behind a
+///   full-screen program when it is not at the terminal's size or not in the paint.
+/// - After `DECRC` brought back a character set other than the one invoked, when the
+///   saved cursor holds another set now or the cursor waits to wrap: which set is
+///   designated to the invoked G0 to G3. The set in use comes over.
+/// - The screen of a program that left it with `?47l`, without clearing it: its rows.
+/// - The current protection of new characters (DECSCA, SPA), which no paint sets.
 nonisolated struct RelayPainter {
     /// What brings any parser to ground and drops half a character it holds. `SUB`
     /// cancels every sequence, which `CAN` does not, and `ESC` drops the bytes of a
@@ -50,6 +67,7 @@ nonisolated struct RelayPainter {
 
         // The terminal is between sequences now, so it can be asked.
         let modes = RelayModes(asking: ask)
+        let state = terminal.restorableState()
         let normal = terminal.contentSnapshot(region: .all, buffer: .normal)
         let alternate = normal.inputState.isAlternateBuffer ? terminal.contentSnapshot(region: .all, buffer: .alt) : nil
         let normalText = normal.withoutColors.ansiRepresentation()
@@ -59,20 +77,33 @@ nonisolated struct RelayPainter {
         var text = String(decoding: Self.ground, as: UTF8.self) + normalText
 
         if let alternate, let alternateText {
-            text += Self.cursorPosition(row: normal.cursorScreenRow, column: normal.cursorColumn)
-
             // The screen behind the program still has the size the window had before.
-            if normal.dimensions != alternate.dimensions {
-                steps.append(Self.step(text, at: normal.dimensions))
+            let sameSize = normal.dimensions == alternate.dimensions
+
+            if !sameSize {
+                let saved = state.normal.savedCursor
+
+                steps.append(Self.step(text + Self.cursorPosition(row: saved.y, column: saved.x), at: normal.dimensions))
                 text = ""
             }
 
-            // Saves the cursor behind the program, as a program that enters does.
-            text += "\u{1B}[?1049h\u{1B}[H" + alternateText
+            // What the screen behind keeps, and the switch, which saves no cursor over
+            // the one the screen behind saved.
+            text += screen(
+                state.normal,
+                modes: modes,
+                size: alternate.dimensions,
+                ownSize: normal.dimensions,
+                cells: normal,
+                isAtSavedPlace: !sameSize
+            )
+            text += "\u{1B}[?47h\u{1B}[H" + alternateText
+        } else {
+            text += hiddenAlternateScreen(state.alternate, modes: modes, size: normal.dimensions)
         }
 
         text += colors(of: normal)
-        text += state(modes: modes, shown: alternate ?? normal)
+        text += self.state(state, modes: modes, shown: alternate ?? normal)
         text += status
 
         steps.append(Self.step(text, at: (alternate ?? normal).dimensions))
@@ -96,6 +127,16 @@ nonisolated struct RelayPainter {
 
     private static func step(_ text: String, at size: TerminalDimensions) -> RelayPaintStep {
         RelayPaintStep(cols: size.cols, rows: size.rows, bytes: Array(text.utf8))
+    }
+
+    /// What a program's screen that is not shown keeps, set on it in passing: entered
+    /// with `?47h`, which saves no cursor, and left with `?1047l`, which clears it as a
+    /// program's leaving did. Nothing when it keeps nothing a terminal that was just made
+    /// would not.
+    private func hiddenAlternateScreen(_ alternate: TerminalRestorableState.Screen, modes: RelayModes, size: TerminalDimensions) -> String {
+        let kept = screen(alternate, modes: modes, size: size, ownSize: size, cells: nil, isCleared: true)
+
+        return kept.isEmpty ? "" : "\u{1B}[?47h" + kept + "\u{1B}[?1047l"
     }
 
     /// `CUP`: moves the cursor to a row and a column, both counted from 0 here.

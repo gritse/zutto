@@ -28,8 +28,9 @@ nonisolated extension TerminalContentSnapshot {
         cursorRow - liveTopRow
     }
 
-    /// The cells of the row the cursor is in, or none when that row was not copied.
-    var cursorCells: [TerminalCellSnapshot] {
-        rows.first { $0.absoluteRow == cursorRow }?.cells ?? []
+    /// The cells of a row of the screen, counted from 0 at the top, or none when that row
+    /// was not copied.
+    func cells(onScreenRow row: Int) -> [TerminalCellSnapshot] {
+        rows.first { $0.absoluteRow == liveTopRow + row }?.cells ?? []
     }
 }

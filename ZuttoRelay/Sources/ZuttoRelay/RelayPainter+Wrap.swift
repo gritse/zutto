@@ -5,58 +5,68 @@
 
 import SwiftTerm
 
-// The one thing about the cursor a paint has to guess: whether it waits to wrap.
+// How a paint leaves a cursor waiting to wrap: by writing the cell it waits on again.
 
 nonisolated extension RelayPainter {
-    /// Writes the last cell of the cursor's row again, when the cursor waits at the end
-    /// of the row to wrap with the next character.
+    /// Writes the cell a cursor that waits to wrap stands on again, which leaves a fresh
+    /// terminal's cursor waiting there too. SwiftTerm says whether it waits
+    /// (`TerminalRestorableState.pendingWrap`, and the saved cursor's); a place alone
+    /// cannot tell, as a cursor moved onto a written cell in the last column does not.
     ///
-    /// SwiftTerm keeps that in a flag nothing outside can read (`Buffer.swift` 385 at
-    /// `6d86d9f`): the cursor's column is the last one either way. So it is taken to
-    /// wait when it stands in the last column on a cell that was written, which is where
-    /// writing leaves it. Writing the cell again leaves a fresh terminal waiting too.
+    /// A cursor waits in the last column, or on the right margin when the margins are
+    /// set, which the paint sets before it writes the cell. A narrow cell that would
+    /// not come out the same when it is written a second time is not written again, and
+    /// its cursor does not wait in the fresh terminal: those are the cells
+    /// `ansiRepresentation()` places in a way of its own, one that a later scalar would
+    /// make wide, such as a heart with `U+FE0F`, and a wide character made narrow with
+    /// `U+FE0E`. With wrapping turned off a heart stays narrow, as the terminal wrote it
+    /// then, so it is written with wrapping off, which the modes leave off after it.
     ///
-    /// The guess is wrong for a cursor that was moved onto a written cell in the last
-    /// column and does not wait: `vim` on a line as wide as the window, for one. The
-    /// fresh terminal then waits where the headless one does not, and the next
-    /// character goes to the start of the next row in the one and replaces the last
-    /// cell in the other, unless the program moves the cursor first, as a program that
-    /// placed it there mostly does.
-    ///
-    /// A narrow cell that would not come out the same when it is written a second
-    /// time is not written again, and its cursor does not wait in the fresh terminal.
-    /// Those are the cells `ansiRepresentation()` places in a way of its own: one that
-    /// a later scalar would make wide, such as a heart with `U+FE0F`, and a wide
-    /// character made narrow with `U+FE0E`.
-    func cursorWaitingToWrap(in snapshot: TerminalContentSnapshot, modes: RelayModes) -> String {
-        let cells = snapshot.cursorCells
+    /// - Parameters:
+    ///   - row: The cursor's row on the screen, from 0.
+    ///   - column: The cursor's column, from 0.
+    ///   - screen: What the screen keeps, for its right margin.
+    ///   - snapshot: The screen's cells.
+    ///   - modes: The terminal's modes.
+    static func cellWrittenAgain(
+        row: Int,
+        column: Int,
+        of screen: TerminalRestorableState.Screen,
+        in snapshot: TerminalContentSnapshot,
+        modes: RelayModes
+    ) -> String {
+        let cells = snapshot.cells(onScreenRow: row)
         let last = snapshot.dimensions.cols - 1
+        let edge = modes.isSet(RelayModes.marginMode) ? min(screen.marginRight, last) : last
 
-        guard !modes.isSet(RelayModes.marginMode), snapshot.cursorColumn == last, cells.indices.contains(last) else {
+        guard column == edge, cells.indices.contains(column) else {
             return ""
         }
 
         // The second half of a wide character has no text of its own.
-        let column = cells[last].width == 0 ? last - 1 : last
+        let start = cells[column].width == 0 ? column - 1 : column
 
-        guard cells.indices.contains(column), !cells[column].isBlank else {
+        guard cells.indices.contains(start), !cells[start].isBlank else {
             return ""
         }
 
         // A wide character whose first half is in the last column does not fit: a
         // screen that does not reflow keeps one there after it got narrower, and
         // `ansiRepresentation()` writes it as a blank cell. Written again it would wrap.
-        guard column + cells[column].width <= snapshot.dimensions.cols else {
+        guard start + cells[start].width <= edge + 1 else {
             return ""
         }
 
-        guard cells[column].width > 1 || Self.isWrittenTheSameAgain(cells[column].text) else {
+        let wraps = modes.privateModes[RelayModes.wraparoundMode] ?? true
+        var text = ""
+
+        if !wraps {
+            text += "\u{1B}[?\(RelayModes.wraparoundMode)l"
+        } else if cells[start].width == 1 && !isWrittenTheSameAgain(cells[start].text) {
             return ""
         }
 
-        return Self.cursorPosition(row: snapshot.cursorScreenRow, column: column)
-            + cells[column].attribute.sgrSequence
-            + cells[column].text
+        return text + cursorPosition(row: row, column: start) + cells[start].attribute.sgrSequence + cells[start].text
     }
 
     /// The two selectors that say whether a character is drawn as text or as an emoji,

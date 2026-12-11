@@ -6,8 +6,9 @@
 import SwiftTerm
 
 /// The modes of a terminal that a paint carries over, as the terminal itself says them
-/// when it is asked: with DECRQM for each mode, `CSI ? u` for the kitty keyboard flags and
-/// DECRQSS for the shape of the cursor.
+/// when it is asked: with DECRQM for each mode and DECRQSS for the shape of the cursor.
+/// The kitty keyboard flags are read with the rest of what each screen keeps
+/// (`TerminalRestorableState`), as a stack for each screen.
 ///
 /// The terminal is asked, and not read, because SwiftTerm lets only seven of these be
 /// read (`TerminalInputStateSnapshot`), and not, for one, how the mouse is reported.
@@ -32,14 +33,17 @@ nonisolated struct RelayModes: Equatable, Sendable {
     /// Left and right margins, DECLRMM, which the paint sets with the margins.
     static let marginMode = 69
 
+    /// Wrapping at the end of a row, DECAWM.
+    static let wraparoundMode = 7
+
+    /// Places counted from the margins, DECOM.
+    static let originMode = 6
+
     /// Which private modes are set. A mode the terminal did not answer for is not in it.
     var privateModes: [Int: Bool] = [:]
 
     /// Which ANSI modes are set.
     var ansiModes: [Int: Bool] = [:]
-
-    /// The kitty keyboard flags in force, for the screen that is shown.
-    var keyboardFlags = 0
 
     /// The shape of the cursor, as DECSCUSR numbers it, or `nil` when the terminal did
     /// not say.
@@ -70,7 +74,6 @@ nonisolated struct RelayModes: Equatable, Sendable {
             ansiModes[mode] = Self.isSet(ask(Array("\u{1B}[\(mode)$p".utf8)))
         }
 
-        keyboardFlags = Self.number(in: ask(Array("\u{1B}[?u".utf8)), after: UInt8(ascii: "?")) ?? 0
         cursorStyle = Self.number(in: ask(Array("\u{1B}P$q q\u{1B}\\".utf8)), after: UInt8(ascii: "r"))
     }
 
@@ -94,11 +97,6 @@ nonisolated struct RelayModes: Equatable, Sendable {
             if let isSet = ansiModes[mode], isSet != Self.pristine.ansiModes[mode] {
                 sequences += "\u{1B}[\(mode)\(isSet ? "h" : "l")"
             }
-        }
-
-        // Pushed, as a program does it, so that the program's pop leaves no flags.
-        if keyboardFlags != 0 {
-            sequences += "\u{1B}[>\(keyboardFlags)u"
         }
 
         if let cursorStyle, cursorStyle != Self.pristine.cursorStyle {

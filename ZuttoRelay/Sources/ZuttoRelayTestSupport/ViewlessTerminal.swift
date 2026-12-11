@@ -108,6 +108,13 @@ nonisolated final class ViewlessTerminal {
         String(describing: terminal.inputStateSnapshot())
     }
 
+    /// What SwiftTerm keeps besides the cells, the colors and the modes: the character
+    /// sets, whether the cursor waits to wrap, and each screen's margins, tab stops,
+    /// saved cursor and kitty keyboard flags.
+    var restorableState: String {
+        String(describing: terminal.restorableState())
+    }
+
     var fingerprint: ScreenFingerprint {
         let normal = terminal.contentSnapshot(region: .all, buffer: .normal)
         let alternate = normal.inputState.isAlternateBuffer ? terminal.contentSnapshot(region: .all, buffer: .alt) : nil
@@ -132,6 +139,7 @@ nonisolated final class ViewlessTerminal {
             ("alternate screen", alternateScreen, other.alternateScreen),
             ("cursor", cursor, other.cursor),
             ("input state", inputState, other.inputState),
+            ("restorable state", restorableState, other.restorableState),
             ("title", host.title ?? "-", other.host.title ?? "-"),
             ("status", String(describing: host.programStatus), String(describing: other.host.programStatus)),
             ("directory", terminal.hostCurrentDirectory ?? "-", other.terminal.hostCurrentDirectory ?? "-"),
