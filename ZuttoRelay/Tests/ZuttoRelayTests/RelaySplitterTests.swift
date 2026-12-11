@@ -408,9 +408,21 @@ struct RelaySplitterTests {
     }
 
     /// Whole characters, and bytes that start no character, go on at once.
-    @Test(arguments: [Array("日".utf8), Array("😀".utf8), [0xA5], [0xFF], [0xC0]] as [[UInt8]])
+    @Test(arguments: [
+        Array("日".utf8), Array("😀".utf8), [0xA5], [0xFF], [0xC0], [0xE0, 0x80], [0xED, 0xA0], [0xF4, 0x90],
+    ] as [[UInt8]])
     func bytesThatAreNoHalfOfACharacterGoOn(bytes: [UInt8]) {
         #expect(split(bytes: bytes) == [.output(bytes)])
+    }
+
+    /// Text after half a character goes on with it, which SwiftTerm shows as U+FFFD and the
+    /// text.
+    @Test func halfACharacterThatTextCutsShortGoesOnWithIt() {
+        var splitter = RelaySplitter()
+
+        _ = splitter.split((Array("last".utf8) + [0xC3])[...])
+
+        #expect(splitter.split(Array("next-ok".utf8)[...]) == [.output([0xC3] + Array("next-ok".utf8))])
     }
 
     /// A sequence cuts the character short: what came of it goes on before the sequence.

@@ -38,23 +38,17 @@ struct RelayDifferentialTests {
     /// What the streams are made of: the bytes that start, end and cut sequences, what
     /// stands in them, whole questions and whole sequences that ask nothing, and text.
     /// Commands that set a color are among them, also with a question in the same
-    /// command, which goes on to the window whole.
-    ///
-    /// Three things are left out, because SwiftTerm itself reads them differently
-    /// depending on where the bytes it is given are cut, and the headless terminal is
-    /// given them cut at other places than a terminal that reads the whole stream:
-    ///
-    /// - `c` on its own, so that no stream holds `ESC c`, a full reset, after which the
-    ///   rest of the same read is read another way (`EscapeSequenceParser.swift` 1697 at
-    ///   `6d86d9f`)
-    /// - a byte from 0x80 on that is no part of a character, except inside a sequence
-    /// - `DEL`, which takes a cell or none depending on what else is in its run of text
+    /// command, which goes on to the window whole. `c` on its own makes `ESC c`, a full
+    /// reset, and there are `DEL`, bytes from 0x80 on that are no part of a character,
+    /// and characters cut short, which SwiftTerm reads the same wherever its reads are
+    /// cut (since `1.99.6-hangar.8`).
     private static let parts: [[UInt8]] = [
         [0x1B], [0x1B], [0x1B], [0x1B, 0x5B], [0x1B, 0x5D], [0x1B, 0x50], [0x1B, 0x5F], [0x1B, 0x5C],
         [0x07], [0x18], [0x1A], [0x0A], [0x0D],
+        [0x7F], [0x80], [0x9C], [0xA9], [0xFF], [0xC3], [0xE2, 0x9C], [0xF0, 0x9F, 0x98], [0xE0, 0x80],
     ] + [
         "[", "]", "P", "\\", "?", ";", ";", "0", "1", "2", "4", "5", "6", "8", "11", "52", "7501",
-        "n", "p", "q", "t", "u", "m", "h", "l", "$", "+", ">", "=", "!", "(", "B", " ", "x", "é", "✓",
+        "n", "p", "q", "t", "u", "m", "h", "l", "$", "+", ">", "=", "!", "(", "B", " ", "x", "é", "✓", "c",
         "\u{1B}[c", "\u{1B}[6n", "\u{1B}[5n", "\u{1B}]11;?\u{07}", "\u{1B}]10;?\u{1B}\\", "\u{1B}[?u",
         "\u{1B}P+q544e\u{1B}\\", "\u{1B}P$qm\u{1B}\\", "\u{1B}[?2026$p", "\u{1B}[18t", "\u{1B}]7501;?\u{07}",
         "\u{1B}[31m", "\u{1B}[0m", "\u{1B}]2;title\u{07}", "\u{1B}[?1049h", "\u{1B}[?1049l", "\u{1B}[2J",

@@ -15,7 +15,13 @@ nonisolated extension RelaySplitter {
             return
         }
 
-        let half = Self.halfACharacter(endingWith: run[...])
+        var half = Self.halfACharacter(endingWith: run[...])
+
+        // SwiftTerm shows a first byte that its second cannot follow as U+FFFD at once
+        // (an overlong form, a surrogate, a value above U+10FFFF): that is no half.
+        if half > 1, !Self.canFollow(run[run.count - half + 1], run[run.count - half]) {
+            half = 0
+        }
 
         heldCharacter = Array(run.suffix(half))
         run.removeLast(half)
@@ -68,6 +74,27 @@ nonisolated extension RelaySplitter {
 
         default:
             1
+        }
+    }
+
+    /// Whether a byte can be the second of a character in UTF-8 that starts with `first`,
+    /// as Unicode's table 3-7 has it, and SwiftTerm reads it.
+    static func canFollow(_ second: UInt8, _ first: UInt8) -> Bool {
+        switch first {
+        case 0xE0:
+            (0xA0...0xBF).contains(second)
+
+        case 0xED:
+            (0x80...0x9F).contains(second)
+
+        case 0xF0:
+            (0x90...0xBF).contains(second)
+
+        case 0xF4:
+            (0x80...0x8F).contains(second)
+
+        default:
+            continuations.contains(second)
         }
     }
 
