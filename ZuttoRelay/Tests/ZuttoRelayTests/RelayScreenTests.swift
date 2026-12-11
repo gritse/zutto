@@ -31,14 +31,18 @@ struct RelayScreenTests {
         return screen
     }
 
-    /// - Parameter delay: How much later than now the text is read: long enough after
-    ///   output the window may answer for the next question to be answered here again.
+    /// When the first text is read.
+    private let start = ContinuousClock.now
+
+    /// - Parameter delay: How much later than the first text this one is read: long
+    ///   enough after output the window may answer for the next question to be answered
+    ///   here again.
     private func read(
         _ text: String,
         on screen: RelayScreen,
         after delay: Duration = .zero
     ) -> (window: String, answers: String) {
-        let (window, answers) = screen.read(Array(text.utf8)[...], at: .now + delay)
+        let (window, answers) = screen.read(Array(text.utf8)[...], at: start + delay)
 
         return (String(decoding: window, as: UTF8.self), String(decoding: answers, as: UTF8.self))
     }

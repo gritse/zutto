@@ -14,7 +14,7 @@
 /// at `d214843`):
 ///
 /// - a control sequence, `CSI`, that ends in `c`, `n`, `p`, `q`, `t` or `u`
-/// - an operating system command, `OSC`, with a `?` in it
+/// - an operating system command, `OSC`, with `?` as one of its parameters
 /// - a device control string, `DCS`, that starts with `$q` or `+q`
 ///
 /// Where a sequence ends follows SwiftTerm's parser, which `RelaySplitter+Verdict.swift`

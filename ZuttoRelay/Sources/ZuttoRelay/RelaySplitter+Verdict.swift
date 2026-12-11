@@ -147,7 +147,8 @@ nonisolated extension RelaySplitter {
         return last == Self.substitute ? .passes : nil
     }
 
-    /// Whether the string that is kept back, which is whole, may be a question.
+    /// Whether the string that is kept back, which is whole, may be a question: for a
+    /// command, `?` is one of its parameters, and not in one, as in a link's query.
     private var isRequest: Bool {
         let body = held[2...]
 
@@ -155,7 +156,9 @@ nonisolated extension RelaySplitter {
             return body.starts(with: Self.settingRequest) || body.starts(with: Self.capabilityRequest)
         }
 
-        return body.contains(UInt8(ascii: "?"))
+        let parameters = body.dropLast(held.last == Self.bell ? 1 : 2).split(separator: UInt8(ascii: ";"))
+
+        return parameters.contains { $0.elementsEqual([UInt8(ascii: "?")]) }
     }
 
     // MARK: Bytes

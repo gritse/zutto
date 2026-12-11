@@ -402,6 +402,26 @@ struct SessionServerWatchersTests {
         #expect(hosted.shell.calls.contains(typed))
     }
 
+    /// A shell the session started by itself has no window's terminal to answer, so the
+    /// headless terminal answers an image query and the question behind it, in order.
+    @Test func questionsOfAShellStartedWithoutAWindowAreAnsweredHereInOrder() async {
+        let hosted = host()
+
+        defer {
+            hosted.session.close()
+        }
+
+        await hosted.server.startShellOfItsOwn(.sample)
+
+        print("\u{1B}_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\u{1B}\\\u{1B}[c", into: hosted.inbox)
+
+        let answered = FakeShell.Call.write(Array("\u{1B}_Gi=31;OK\u{1B}\\\u{1B}[?65;4;1;2;6;21;22;17;28c".utf8))
+
+        await waitUntil { hosted.shell.calls.contains { if case .write = $0 { true } else { false } } }
+
+        #expect(hosted.shell.calls.filter { if case .write = $0 { true } else { false } } == [answered])
+    }
+
     /// Titles that follow each other are told a watcher once an interval, the last
     /// one winning.
     @Test func titlesAreToldOnceAnIntervalTheLastWinning() async throws {

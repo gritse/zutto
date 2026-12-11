@@ -205,11 +205,15 @@ extension SessionServer {
 
     /// Starts the shell the session was handed when it was started, before any
     /// window: a holder of the catalog's has a shell whether a window comes or not.
+    /// Until a window's terminal attaches, which every window of a holder asks for to
+    /// be painted, the headless terminal answers every question the shell's programs
+    /// ask, as nobody else would.
     ///
     /// - Parameter input: A line the shell is typed once it shows its first prompt,
     ///   as the command that resumes a Claude Code session, or `nil`.
     func startShellOfItsOwn(_ shell: ShellStart, typing input: String? = nil) {
         log.notice("The shell is started by the session itself")
+        session.detach()
         start(shell)
 
         if let input {

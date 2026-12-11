@@ -25,9 +25,6 @@ import SwiftTerm
 /// terminal is the same emulator, and so it sends the same. That keeps it at one answer
 /// each, also where the splitter and the terminal disagree about what a question is.
 ///
-/// How an answer of this one is kept from overtaking one the window still owes is in
-/// `RelayScreen+AnswerOrder.swift`.
-///
 /// While the tab has no window's terminal, nothing goes on to a window, and nobody else
 /// answers. Then everything this terminal sends back for what the shell printed goes to
 /// the shell: herdr-core's rule (`relay.rs` at `d214843`), for as long as it is needed.
@@ -36,8 +33,9 @@ import SwiftTerm
 /// relay's actor.
 ///
 /// What the window tells it, and the paint it builds for a window's terminal, are in
-/// `RelayScreen+Window.swift`, and what it learns from the output in
-/// `RelayScreen+News.swift`, which is why what follows is not private.
+/// `RelayScreen+Window.swift`, what it learns from the output in `RelayScreen+News.swift`,
+/// and how its answers keep their order in `RelayScreen+AnswerOrder.swift`, which is why
+/// what follows is not private.
 nonisolated final class RelayScreen {
     let terminal: Terminal
 
@@ -50,14 +48,14 @@ nonisolated final class RelayScreen {
     var toldAlternateScreen = false
 
     /// Whether a window's terminal shows the tab, reads what is handed on, and answers
-    /// what this one leaves to it.
+    /// what this one leaves to it. A session that started its shell by itself has none.
     var hasWindow = true
 
     /// The colors the window's terminal was last styled with, as far as it said.
     var styledWith: WindowColors?
 
     /// Until when the window's terminal may still owe the program an answer.
-    var windowMayAnswerUntil: ContinuousClock.Instant?
+    var windowMayAnswerUntil: Instant?
 
     /// `ST`, which stands in the window's output where a question was answered.
     static let stringTerminator: [UInt8] = [0x1B, 0x5C]
@@ -74,11 +72,10 @@ nonisolated final class RelayScreen {
         }
     }
 
-    /// Reads the next bytes the shell printed.
+    /// Reads the next bytes the shell printed, which it does `now`.
     ///
-    /// - Parameter now: When they were read.
     /// - Returns: What goes on to the window, and the answers that go back to the shell.
-    func read(_ bytes: ArraySlice<UInt8>, at now: ContinuousClock.Instant = .now) -> (window: [UInt8], answers: [UInt8]) {
+    func read(_ bytes: ArraySlice<UInt8>, at now: Instant = .now) -> (window: [UInt8], answers: [UInt8]) {
         var window: [UInt8] = []
         var answers: [UInt8] = []
 
@@ -101,9 +98,8 @@ nonisolated final class RelayScreen {
 
                 if !hasWindow {
                     answers.append(contentsOf: answer)
-                } else if answer.isEmpty || windowMayOweAnAnswer(at: now) {
+                } else if handsOnToTheWindow(bytes, answered: answer, at: now) {
                     window.append(contentsOf: bytes)
-                    windowMayAnswer(at: now)
                 } else {
                     window.append(contentsOf: Self.stringTerminator)
                     answers.append(contentsOf: answer)

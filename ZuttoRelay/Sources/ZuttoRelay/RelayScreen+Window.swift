@@ -54,7 +54,6 @@ nonisolated extension RelayScreen {
     /// - Returns: The paint that brings that terminal to where this one is.
     func attach() -> RelayPaint {
         hasWindow = true
-        windowMayAnswerUntil = nil
 
         // The terminal counts as looked at again, without saying so: the window's
         // terminal tells a program that listens when it has the keyboard.
