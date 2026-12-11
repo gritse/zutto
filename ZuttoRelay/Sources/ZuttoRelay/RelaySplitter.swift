@@ -31,7 +31,12 @@
 /// Half a character at the end of the output, the first bytes of a character such as
 /// `日` whose last bytes have yet to come, is kept back as well, while a terminal is
 /// between sequences: a terminal that is painted meanwhile (`RelayScreen.paint()`)
-/// would lose the half it held, and read the rest alone.
+/// would lose the half it held, and read the rest alone. Half a character left when the
+/// shell ends is never handed on: neither terminal read it, so both stay the same, and
+/// it would show as nothing whole.
+///
+/// A string handed on before its end was in sight is followed to its end where that can
+/// be told (`RelaySplitter+Strings.swift`).
 nonisolated struct RelaySplitter {
     /// A control sequence longer than this is not a question.
     static let longestControlSequence = 64
@@ -45,11 +50,23 @@ nonisolated struct RelaySplitter {
     private(set) var held: [UInt8] = []
 
     /// The first bytes of a character that is still arriving, at the end of the output.
-    private(set) var heldCharacter: [UInt8] = []
+    /// Set by this type's own files alone, as the rest of what follows.
+    var heldCharacter: [UInt8] = []
 
     /// Whether a terminal that read everything handed on so far is sure to be between
     /// sequences. Half a character is never handed on, so such a terminal holds none.
-    private(set) var isBetweenSequences = true
+    var isBetweenSequences = true
+
+    /// The string such a terminal is inside, when one was handed on before its end and
+    /// it is known where that is (`RelaySplitter+Strings.swift`).
+    var openString: OpenString?
+
+    /// How many more bytes the character that is arriving in that string takes.
+    var characterBytesToCome = 0
+
+    /// Whether the rest of that string is dropped: a paint cut it short in both
+    /// terminals, which are between sequences since.
+    var dropsTheOpenString = false
 
     /// Whether the place where a terminal is sure to be between sequences again is
     /// marked among the pieces (`RelayPiece.betweenSequences`), once, the next time it
@@ -98,10 +115,11 @@ nonisolated struct RelaySplitter {
 
             let text = rest.prefix { $0 != Self.escape }
 
-            run.append(contentsOf: text)
+            takeText(text, &pieces, &run)
             rest = rest[text.endIndex...]
 
             if !rest.isEmpty {
+                startASequence()
                 held.append(Self.escape)
                 rest = rest.dropFirst()
             }
@@ -116,13 +134,16 @@ nonisolated struct RelaySplitter {
         return pieces
     }
 
-    /// A terminal that read everything handed on so far was brought out of whatever
-    /// sequence it was in, as `SUB` does. The next sequence can be a question again.
+    /// A paint brought a terminal that read everything handed on so far out of whatever
+    /// sequence it was in, as `SUB` does. The next sequence can be a question again. The
+    /// rest of a string it was inside is dropped, for every terminal, so that it does
+    /// not show as text.
     ///
     /// A sequence that is kept back here is not touched: no terminal has read any of
     /// it yet, and it goes on whole when the rest of it arrives.
-    mutating func terminalIsBetweenSequences() {
+    mutating func terminalWasBroughtOutOfItsSequence() {
         isBetweenSequences = true
+        dropsTheOpenString = openString != nil
     }
 
     /// Hands on the sequence that is kept back, once it is whole.
@@ -146,6 +167,7 @@ nonisolated struct RelaySplitter {
         case .abandoned:
             run.append(contentsOf: held)
             isBetweenSequences = false
+            follow(abandoned: held)
 
         case .cutShort(let next):
             run.append(contentsOf: held.dropLast(next))
@@ -159,40 +181,6 @@ nonisolated struct RelaySplitter {
         }
 
         held.removeAll(keepingCapacity: true)
-    }
-
-    /// A terminal that read the run is between sequences. Where it was not sure to be
-    /// before, the place is marked when that was asked for.
-    private mutating func comeBetweenSequences(_ pieces: inout [RelayPiece], _ run: inout [UInt8]) {
-        let wasInASequence = !isBetweenSequences
-
-        isBetweenSequences = true
-
-        guard wasInASequence, marksTheEndOfASequence else {
-            return
-        }
-
-        marksTheEndOfASequence = false
-
-        if !run.isEmpty {
-            pieces.append(.output(run))
-            run.removeAll(keepingCapacity: true)
-        }
-
-        pieces.append(.betweenSequences)
-    }
-
-    /// Keeps back the first bytes of a character at the end of the run whose other bytes
-    /// are still to come, where a terminal would read them as text.
-    private mutating func holdHalfACharacter(_ run: inout [UInt8]) {
-        guard held.isEmpty, isBetweenSequences else {
-            return
-        }
-
-        let half = Self.halfACharacter(endingWith: run)
-
-        heldCharacter = Array(run.suffix(half))
-        run.removeLast(half)
     }
 
     /// Hands on the sequence that is kept back as a question, after the bytes before it.

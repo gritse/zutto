@@ -289,13 +289,102 @@ struct RelaySplitterTests {
         #expect(split(text) == [output(text)])
     }
 
-    /// The long string was handed on before its end was seen. `BEL` ends it, but is not
-    /// looked for outside a sequence, so the next sequence goes on with the rest. The
-    /// one after it is a question again.
-    @Test func sequenceAfterALongStringThatBellEndsAsksNothing() {
-        let long = "\u{1B}]52;c;" + String(repeating: "A", count: 2000) + "\u{07}"
+    /// The long string was handed on before its end was seen, and is followed to it:
+    /// `BEL`, `CAN` and `SUB` end a command, and the next question is found.
+    @Test(arguments: ["\u{07}", "\u{18}", "\u{1A}"])
+    func questionAfterALongCommandThatAControlEndsIsFound(end: String) {
+        let long = "\u{1B}]52;c;" + String(repeating: "A", count: 2000) + end
 
-        #expect(splitBytewise(long + "\u{1B}[c\u{1B}[c") == [output(long + "\u{1B}[c"), question("\u{1B}[c")])
+        #expect(splitBytewise(long + "\u{1B}[c") == [output(long), question("\u{1B}[c")])
+    }
+
+    /// An image's string ends at `ESC`, with the `ST` that follows it.
+    @Test func questionAfterALongImageIsFound() {
+        let image = "\u{1B}_Gf=24;" + String(repeating: "A", count: 2000) + "\u{1B}\\"
+
+        #expect(splitBytewise(image + "\u{1B}[c") == [output(image), question("\u{1B}[c")])
+    }
+
+    /// `ST` as one byte ends a device control string.
+    @Test func longControlStringThatAnEightBitTerminatorEndsIsFollowedToItsEnd() {
+        var splitter = RelaySplitter()
+
+        _ = splitter.split(Array(("\u{1B}Pq" + String(repeating: "#", count: 600)).utf8)[...])
+        _ = splitter.split([0x9C][...])
+
+        #expect(splitter.isBetweenSequences)
+    }
+
+    /// 0x9C in a long command that no character waits for may end it or not: the
+    /// splitter is sure of nothing until the next sequence.
+    @Test func eightBitByteOutsideACharacterInALongCommandEndsNothingThatIsSure() {
+        var splitter = RelaySplitter()
+
+        _ = splitter.split(Array(("\u{1B}]2;" + String(repeating: "A", count: 600)).utf8)[...])
+        _ = splitter.split([0x9C, 0x07][...])
+
+        #expect(!splitter.isBetweenSequences)
+    }
+
+    // MARK: Characters in commands
+
+    /// The middle byte of `Ü` is 0x9C, which a title of German or of Cyrillic holds.
+    @Test(arguments: ["Übersicht", "Москва", "月本有", "✓ done"])
+    func titleWithACharacterThatHoldsTheTerminatorByteEndsAtItsBell(title: String) {
+        var splitter = RelaySplitter()
+        let text = "\u{1B}]0;" + title + "\u{07}"
+
+        for byte in text.utf8 {
+            _ = splitter.split([byte][...])
+        }
+
+        #expect(splitter.isBetweenSequences)
+        #expect(splitter.split(Array("\u{1B}[c".utf8)[...]) == [question("\u{1B}[c")])
+    }
+
+    @Test func longTitleWithSuchCharactersIsFollowedToItsBell() {
+        var splitter = RelaySplitter()
+        let text = "\u{1B}]2;" + String(repeating: "Ü", count: 400) + "\u{07}"
+
+        for byte in text.utf8 {
+            _ = splitter.split([byte][...])
+        }
+
+        #expect(splitter.isBetweenSequences)
+    }
+
+    // MARK: A string a paint cut short
+
+    @Test func restOfACommandThatAPaintCutIsDropped() {
+        var splitter = RelaySplitter()
+
+        _ = splitter.split(Array(("\u{1B}]52;c;" + String(repeating: "A", count: 600)).utf8)[...])
+
+        splitter.terminalWasBroughtOutOfItsSequence()
+
+        #expect(splitter.split(Array("AAAA".utf8)[...]).isEmpty)
+        #expect(splitter.split(Array("AA\u{07}after\u{1B}[c".utf8)[...]) == [output("after"), question("\u{1B}[c")])
+    }
+
+    @Test func restOfAnImageThatAPaintCutIsDroppedUpToItsEscape() {
+        var splitter = RelaySplitter()
+
+        _ = splitter.split(Array(("\u{1B}_Gf=24;" + String(repeating: "A", count: 600)).utf8)[...])
+
+        splitter.terminalWasBroughtOutOfItsSequence()
+
+        #expect(splitter.split(Array("AAAA\u{1B}\\after".utf8)[...]) == [output("\u{1B}\\after")])
+    }
+
+    /// A paint between sequences drops nothing.
+    @Test func paintBetweenSequencesDropsNothing() {
+        var splitter = RelaySplitter()
+
+        _ = splitter.split(Array("\u{1B}]2;title\u{07}".utf8)[...])
+
+        splitter.terminalWasBroughtOutOfItsSequence()
+
+        #expect(splitter.split(Array("text".utf8)[...]) == [output("text")])
     }
 
     // MARK: Half a character

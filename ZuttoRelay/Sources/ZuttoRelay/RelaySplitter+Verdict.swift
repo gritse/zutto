@@ -19,9 +19,9 @@
 //   feed in it would be lost, so a control sequence with a control character in it is
 //   handed on as it is, and the window answers.
 // - A byte from 0x80 on takes a terminal somewhere else, or nowhere, depending on where
-//   it stands: 0x9C ends a string, unless it is the middle of a character in a command.
-//   A sequence with such a byte in it is handed on as it is. A command may hold any
-//   other of them, as text.
+//   it stands: 0x9C ends a string, unless it is the middle of a character in a command
+//   (`EscapeSequenceParser.stringExpectsUTF8Continuation`). A sequence with such a byte
+//   in it is handed on as it is. A command may hold any other of them, as text.
 
 nonisolated extension RelaySplitter {
     var verdict: Verdict {
@@ -83,8 +83,9 @@ nonisolated extension RelaySplitter {
             return .passes
         }
 
-        // The end of the string, or the middle of a character such as `✓`.
-        if last == Self.stringTerminator {
+        // The middle of a character such as `✓` or `Ü`, as SwiftTerm reads it where a
+        // character waits for more of its bytes, or else the end of the string.
+        if last == Self.stringTerminator, Self.bytesToCome(after: held.dropLast()) == 0 {
             return .abandoned
         }
 
@@ -107,7 +108,8 @@ nonisolated extension RelaySplitter {
     /// Any other sequence: intermediate bytes, if any, then a final byte.
     private func escapeVerdict(last: UInt8) -> Verdict {
         // `ESC _`, `ESC ^` and `ESC X` open strings that no question comes in, such as
-        // an image. They are not followed to their end.
+        // an image. They are handed on at once, and followed to their end in the text
+        // that comes after them (`RelaySplitter+Strings.swift`).
         if held.count == 2, Self.unfollowedStrings.contains(last) {
             return .abandoned
         }
@@ -146,94 +148,4 @@ nonisolated extension RelaySplitter {
 
         return last == Self.substitute ? .passes : nil
     }
-
-    /// Whether the string that is kept back, which is whole, may be a question: for a
-    /// command, `?` is one of its parameters, and not in one, as in a link's query.
-    ///
-    /// A command that asks for one color and sets another, as `OSC 10 ; ? ; #0000ff`
-    /// does, is no question: kept from the window, the window would never get the
-    /// setting. It goes on with the rest, and the window answers it. The headless
-    /// terminal takes the setting, and what it answers is dropped, as for any output
-    /// (`RelayScreen`), which also makes the window owe that answer.
-    private var isRequest: Bool {
-        let body = held[2...]
-
-        guard held[1] == UInt8(ascii: "]") else {
-            return body.starts(with: Self.settingRequest) || body.starts(with: Self.capabilityRequest)
-        }
-
-        let parameters = Array(body.dropLast(held.last == Self.bell ? 1 : 2).split(separator: UInt8(ascii: ";")))
-
-        guard parameters.contains(where: Self.isQuestionMark) else {
-            return false
-        }
-
-        return !Self.setsAColor(parameters)
-    }
-
-    private static func isQuestionMark(_ parameter: ArraySlice<UInt8>) -> Bool {
-        parameter.elementsEqual([UInt8(ascii: "?")])
-    }
-
-    /// Whether a color command sets a color besides asking for one: `OSC 4`, whose
-    /// parameters are pairs of a color's number and its value, or one of `OSC 10` to
-    /// `OSC 19`, whose parameters are the values of the colors from its own on. A value
-    /// that is not `?` sets that color.
-    private static func setsAColor(_ parameters: [ArraySlice<UInt8>]) -> Bool {
-        guard let first = parameters.first, let command = Int(String(decoding: first, as: UTF8.self)) else {
-            return false
-        }
-
-        let values: [ArraySlice<UInt8>]
-
-        switch command {
-        case 4:
-            values = stride(from: 2, to: parameters.count, by: 2).map { parameters[$0] }
-
-        case 10...19:
-            values = Array(parameters.dropFirst())
-
-        default:
-            return false
-        }
-
-        return values.contains { !isQuestionMark($0) }
-    }
-
-    // MARK: Bytes
-
-    private static let bell: UInt8 = 0x07
-    private static let cancel: UInt8 = 0x18
-    private static let substitute: UInt8 = 0x1A
-
-    /// `ST` as one byte.
-    private static let stringTerminator: UInt8 = 0x9C
-
-    /// The controls that are one byte from 0x80 on, `ST` among them.
-    private static let eightBitControls: ClosedRange<UInt8> = 0x80...0x9F
-
-    /// The parameter and intermediate bytes of a control sequence.
-    private static let controlSequenceBody: ClosedRange<UInt8> = 0x20...0x3F
-
-    /// The bytes a control sequence ends in.
-    private static let controlSequenceFinals: ClosedRange<UInt8> = 0x40...0x7E
-
-    /// The final bytes of the control sequences that may be questions.
-    private static let askingFinals = Set("cnpqtu".utf8)
-
-    /// The bytes that may stand between `ESC` and the final byte of a sequence that is
-    /// neither a control sequence nor a string, as `(` does in `ESC ( B`.
-    private static let intermediates: ClosedRange<UInt8> = 0x20...0x2F
-
-    /// The bytes such a sequence ends in.
-    private static let escapeFinals: ClosedRange<UInt8> = 0x30...0x7E
-
-    /// What follows `ESC` to open a string that is not followed: `APC`, `PM` and `SOS`.
-    private static let unfollowedStrings = Set("_^X".utf8)
-
-    /// How a `DCS` that asks for a setting starts: DECRQSS.
-    private static let settingRequest = Array("$q".utf8)
-
-    /// How a `DCS` that asks for a terminfo capability starts: XTGETTCAP.
-    private static let capabilityRequest = Array("+q".utf8)
 }

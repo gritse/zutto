@@ -32,7 +32,8 @@ import SwiftTerm
 /// The screen belongs to whoever feeds it, and is used from one place at a time: the
 /// relay's actor.
 ///
-/// What the window tells it, and the paint it builds for a window's terminal, are in
+/// How it reads what the shell printed is in `RelayScreen+Reading.swift`. What the
+/// window tells it, and the paint it builds for a window's terminal, are in
 /// `RelayScreen+Window.swift`, how a window's terminal that attaches waits for its
 /// paint in `RelayScreen+Attaching.swift`, what it learns from the output in
 /// `RelayScreen+News.swift`, and how its answers keep their order in
@@ -59,13 +60,14 @@ nonisolated final class RelayScreen {
     /// Until when the window's terminal may still owe the program an answer.
     var windowMayAnswerUntil: Instant?
 
-    /// Whether a window's terminal waits for its paint until this one is out of a
-    /// sequence it may be in the middle of (`RelayScreen+Attaching.swift`).
-    var isWaitingToAttach = false
+    /// How many attaches of a window's terminal wait for their paint until this
+    /// terminal is out of a sequence it may be in the middle of
+    /// (`RelayScreen+Attaching.swift`). Each gets one.
+    var waitingAttaches = 0
 
-    /// The paint built where that wait ended, in the middle of what was read: it goes
+    /// The paints built where that wait ended, in the middle of what was read: they go
     /// to the window before what was read after it.
-    var paintWhereTheWaitEnded: RelayPaint?
+    var paintsWhereTheWaitEnded: [RelayPaint] = []
 
     /// `ST`, which stands in the window's output where a question was answered.
     static let stringTerminator: [UInt8] = [0x1B, 0x5C]
@@ -80,50 +82,6 @@ nonisolated final class RelayScreen {
         terminal.terminalLock.withLock {
             (terminal.cols, terminal.rows)
         }
-    }
-
-    /// Reads the next bytes the shell printed, which it does `now`.
-    ///
-    /// - Returns: What goes on to the window, and the answers that go back to the shell.
-    func read(_ bytes: ArraySlice<UInt8>, at now: Instant = .now) -> (window: [UInt8], answers: [UInt8]) {
-        var window: [UInt8] = []
-        var answers: [UInt8] = []
-
-        window.reserveCapacity(bytes.count)
-
-        for piece in splitter.split(bytes) {
-            switch piece {
-            case .output(let bytes):
-                let sent = ask(bytes)
-
-                if hasWindow {
-                    window.append(contentsOf: bytes)
-                    windowMayAnswer(if: !sent.isEmpty, at: now)
-                } else {
-                    answers.append(contentsOf: sent)
-                }
-
-            case .question(let bytes):
-                let answer = ask(bytes)
-
-                if !hasWindow {
-                    answers.append(contentsOf: answer)
-                } else if handsOnToTheWindow(bytes, answered: answer, at: now) {
-                    window.append(contentsOf: bytes)
-                } else {
-                    window.append(contentsOf: Self.stringTerminator)
-                    answers.append(contentsOf: answer)
-                }
-
-            // From here on the window's terminal gets what is read.
-            case .betweenSequences:
-                if isWaitingToAttach {
-                    paintWhereTheWaitEnded = attachNow()
-                }
-            }
-        }
-
-        return (window, answers)
     }
 
     /// Shows bytes that are not the shell's output, such as a message of the app. They

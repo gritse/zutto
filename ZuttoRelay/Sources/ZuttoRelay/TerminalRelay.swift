@@ -15,9 +15,10 @@
 /// the order it was put into the inbox.
 ///
 /// What it tells about the shell's processes, and when it looks at them, is in
-/// `TerminalRelay+Processes.swift`, and how long a window's terminal waits for its
-/// paint in `TerminalRelay+Attaching.swift`, which is why what those files keep here
-/// is not private.
+/// `TerminalRelay+Processes.swift`, how long a window's terminal waits for its paint in
+/// `TerminalRelay+Attaching.swift`, and what one input does in
+/// `TerminalRelay+Taking.swift`, which is why what those files keep here is not
+/// private.
 actor TerminalRelay {
     let screen = RelayScreen()
 
@@ -119,90 +120,5 @@ actor TerminalRelay {
 
         looking?.cancel()
         attachTimer?.cancel()
-    }
-
-    /// Takes one input.
-    ///
-    /// - Returns: What the window gets of it, in order, and what the headless terminal
-    ///   answered to the shell. What the terminal learned from the input, such as a
-    ///   title, comes after the input's own output.
-    func take(_ input: RelayInput) -> (outputs: [RelayOutput], answers: [UInt8]) {
-        var outputs: [RelayOutput] = []
-
-        // What the window is to get in its place cannot wait behind a paint that
-        // waits: the paint comes first.
-        if Self.endsAWaitToAttach(input), let paint = screen.endTheWaitToAttach() {
-            outputs.append(.painted(paint))
-        }
-
-        let (own, answers) = pass(input)
-
-        return (outputs + own + screen.takeNews(), answers)
-    }
-
-    /// Hands one input to the headless terminal.
-    ///
-    /// - Returns: The input's own outputs for the window, and what the headless
-    ///   terminal answered to the shell.
-    private func pass(_ input: RelayInput) -> (outputs: [RelayOutput], answers: [UInt8]) {
-        switch input {
-        // Nothing for the headless terminal: `run` looks at the shell's processes.
-        case .shellStarted, .lookAtShell:
-            return ([], [])
-
-        // A paint that waited for a sequence to end comes where it ended.
-        case .shellPrinted(let bytes):
-            let (window, answers) = screen.read(bytes[...])
-            let painted = screen.takePaintWhereTheWaitEnded().map { [RelayOutput.painted($0)] } ?? []
-
-            return (painted + [.shellPrinted(window, read: bytes.count)], answers)
-
-        case .appPrinted(let bytes):
-            screen.show(bytes)
-
-            return ([.appPrinted(bytes)], [])
-
-        case .windowResized(let size):
-            screen.resize(to: size)
-
-            return ([], [])
-
-        case .windowRestyled(let colors, let ifChanged):
-            return ([], screen.restyle(colors, ifChanged: ifChanged))
-
-        // The paint is built here, between two inputs: it covers every input before
-        // this one and none after, without a lock. It may wait for a sequence the
-        // headless terminal is in the middle of to end.
-        case .windowAttached:
-            return (screen.attach().map { [.painted($0)] } ?? [], [])
-
-        case .windowAttachIsDue(let round):
-            guard round == attachRound, let paint = screen.endTheWaitToAttach() else {
-                return ([], [])
-            }
-
-            return ([.painted(paint)], [])
-
-        case .windowDetached, .windowDisconnected:
-            return ([.detached], screen.detach())
-
-        // Nothing for the headless terminal: `run` tells the shell's processes.
-        case .windowConnected:
-            return ([], [])
-
-        // The window hears of it as of any change to the status: `take` tells it.
-        case .programStatusCleared:
-            screen.clearProgramStatus()
-
-            return ([], [])
-
-        case .shellFailedToStart(let reason):
-            return ([.shellFailedToStart(reason)], [])
-
-        case .shellExited(let code):
-            screen.shellExited()
-
-            return ([.shellExited(code: code)], [])
-        }
     }
 }

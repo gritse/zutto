@@ -464,7 +464,8 @@ struct RelayScreenTests {
     }
 
     /// An image is handed on as it arrives, so both terminals are inside it when the
-    /// paint comes. Both are taken out of it, and read the rest of it as text.
+    /// paint comes. Both are taken out of it, and the rest of it is dropped for both, up
+    /// to where it ends: it does not show as text.
     @Test func stringInTransitIsCutShortInBothTerminals() {
         let screen = screen()
 
@@ -475,8 +476,9 @@ struct RelayScreenTests {
 
         fresh.feed(window)
 
+        #expect(window == "\u{1B}\\ after")
         #expect(fresh.fingerprint == screen.paint().fingerprint)
-        #expect(fresh.screen.contains("BBBB"))
+        #expect(!fresh.screen.contains("BBBB"))
     }
 
     /// After a sequence that was handed on unexamined, the next one goes on to the

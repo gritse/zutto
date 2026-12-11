@@ -42,7 +42,8 @@ nonisolated enum RelayInput: Equatable, Sendable {
     /// paint of everything put in before this, and then what is put in after it. While
     /// the headless terminal may be in the middle of a sequence, the paint waits for
     /// it to end, a while at most, and covers what was put in up to there
-    /// (`RelayScreen+Attaching.swift`).
+    /// (`RelayScreen+Attaching.swift`). Each of these gets a paint of its own, also one
+    /// put in while another waits.
     case windowAttached
 
     /// The wait of a window's terminal for its paint is over, if it still waits: the

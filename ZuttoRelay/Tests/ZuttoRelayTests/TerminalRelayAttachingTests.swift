@@ -67,26 +67,31 @@ struct TerminalRelayAttachingTests {
     /// printed after the place where the wait ended comes after the paint: the
     /// window's terminal gets each once.
     @Test func outputDuringTheWaitReachesTheWindowOnce() async throws {
-        // `BEL` ends the command, but the splitter is not sure of that until the next
-        // sequence: the text between is read while the window waits.
-        let relay = await detachedRelay(printed: Self.longCommandStart + "\u{07}")
+        // 0x9C ends the command, as no character waits for more of its bytes, but the
+        // splitter is not sure of that until the next sequence: the text between is
+        // read while the window waits.
+        let ended = bytes("\u{1B}]2;x") + [0x9C]
+        let relay = TerminalRelay()
+
+        _ = await relay.take(.windowDetached)
+        _ = await relay.take(.shellPrinted(ended))
 
         let attached = await relay.take(.windowAttached)
         let during = await relay.take(.shellPrinted(bytes("during ")))
-        let ended = await relay.take(.shellPrinted(bytes("\u{1B}[1mafter")))
+        let marked = await relay.take(.shellPrinted(bytes("\u{1B}[1mafter")))
         let later = await relay.take(.shellPrinted(bytes(" later")))
 
         #expect(attached.outputs.isEmpty)
         #expect(during.outputs == [.shellPrinted([], read: 7)])
-        #expect(ended.outputs.dropFirst().first == .shellPrinted(bytes("after"), read: 9))
+        #expect(marked.outputs.dropFirst().first == .shellPrinted(bytes("after"), read: 9))
         #expect(later.outputs == [.shellPrinted(bytes(" later"), read: 6)])
 
-        let paint = try #require(paint(in: Array(ended.outputs.prefix(1))))
+        let paint = try #require(paint(in: Array(marked.outputs.prefix(1))))
         let fresh = ViewlessTerminal.painted(with: paint)
         let whole = ViewlessTerminal(cols: paint.size.cols, rows: paint.size.rows)
 
         fresh.feed("after later")
-        whole.feed(Self.longCommandStart + "\u{07}during \u{1B}[1mafter later")
+        whole.feed(ended + bytes("during \u{1B}[1mafter later"))
 
         #expect(fresh.fingerprint == whole.fingerprint)
         #expect(fresh.screen.components(separatedBy: "during").count == 2)
@@ -110,6 +115,25 @@ struct TerminalRelayAttachingTests {
 
         #expect(paint(in: attached.outputs) != nil)
         #expect(ended.outputs == [.shellPrinted(bytes("\u{1B}]52;c;QUJDREVG\u{07}"), read: 5)])
+    }
+
+    /// The paint at the place where a sequence ended leaves what the splitter learned
+    /// after it in the same read: an image that started there is still arriving.
+    @Test func sequenceThatStartsAfterTheMarkedPlaceIsStillFollowed() async {
+        let relay = await detachedRelay(printed: Self.longCommandStart)
+        let image = "\u{1B}_Gf=24,m=1;" + String(repeating: "A", count: 600)
+
+        _ = await relay.take(.windowAttached)
+
+        let ended = await relay.take(.shellPrinted(bytes("\u{1B}\\" + image)))
+
+        _ = await relay.take(.windowDetached)
+
+        let again = await relay.take(.windowAttached)
+
+        #expect(paint(in: ended.outputs) != nil)
+        #expect(ended.outputs.last == .shellPrinted(bytes(image), read: image.utf8.count + 2))
+        #expect(again.outputs.isEmpty)
     }
 
     // MARK: Half a character
@@ -204,16 +228,107 @@ struct TerminalRelayAttachingTests {
         #expect(exited.outputs.last == .shellExited(code: 0))
     }
 
-    @Test func windowThatGoesWhileItWaitsIsNotPainted() async {
+    /// The window counts on a paint for each attach it asked for: one that goes while
+    /// it waits gets the paint first, and then hears that it is gone.
+    @Test func windowThatGoesWhileItWaitsIsPaintedFirst() async {
         let relay = await detachedRelay(printed: Self.longCommandStart)
 
         _ = await relay.take(.windowAttached)
 
         let detached = await relay.take(.windowDetached)
+        let ended = await relay.take(.shellPrinted(bytes("REVG\u{1B}\\after")))
+
+        #expect(detached.outputs.count == 2)
+        #expect(paint(in: Array(detached.outputs.prefix(1))) != nil)
+        #expect(detached.outputs.last == .detached)
+        #expect(ended.outputs == [.shellPrinted([], read: 11)])
+    }
+
+    /// A program that asked for focus reports hears that the focus is gone, as from
+    /// any window that goes.
+    @Test func windowThatGoesWhileItWaitsReportsTheFocusGone() async {
+        let relay = await detachedRelay(printed: "\u{1B}[?1004h" + Self.longCommandStart)
+
+        _ = await relay.take(.windowAttached)
+
+        let detached = await relay.take(.windowDetached)
+
+        #expect(detached.answers == bytes("\u{1B}[O"))
+    }
+
+    @Test func secondAttachWhileTheWindowWaitsGetsAPaintOfItsOwn() async {
+        let relay = await detachedRelay(printed: Self.longCommandStart)
+
+        let first = await relay.take(.windowAttached)
+        let second = await relay.take(.windowAttached)
         let ended = await relay.take(.shellPrinted(bytes("\u{1B}\\after")))
 
-        #expect(detached.outputs == [.detached])
-        #expect(ended.outputs == [.shellPrinted([], read: 7)])
+        #expect(first.outputs.isEmpty)
+        #expect(second.outputs.isEmpty)
+        #expect(ended.outputs.prefix(2).allSatisfy { if case .painted = $0 { true } else { false } })
+        #expect(ended.outputs.dropFirst(2) == [.shellPrinted(bytes("after"), read: 7)])
+    }
+
+    @Test func attachDetachAndAttachWhileTheWindowWaitsGetTwoPaints() async {
+        let relay = await detachedRelay(printed: Self.longCommandStart)
+
+        let first = await relay.take(.windowAttached)
+        let detached = await relay.take(.windowDetached)
+        let second = await relay.take(.windowAttached)
+        let paints = (first.outputs + detached.outputs + second.outputs).compactMap { output -> RelayPaint? in
+            if case .painted(let paint) = output { paint } else { nil }
+        }
+
+        #expect(paints.count == 2)
+        #expect(detached.outputs.last == .detached)
+        #expect(paint(in: second.outputs) != nil)
+    }
+
+    @Test func paintComesBeforeWhatTheAppShows() async {
+        let relay = await detachedRelay(printed: Self.longCommandStart)
+
+        _ = await relay.take(.windowAttached)
+
+        let shown = await relay.take(.appPrinted(bytes("message")))
+
+        #expect(shown.outputs.count == 2)
+        #expect(paint(in: Array(shown.outputs.prefix(1))) != nil)
+        #expect(shown.outputs.last == .appPrinted(bytes("message")))
+    }
+
+    // MARK: A wait that runs out
+
+    /// The paint cuts the command short in both terminals. The rest of it is dropped
+    /// for both, up to where it ends, so that it does not show as text.
+    @Test func restOfACommandAWaitRanOutInIsDropped() async throws {
+        let relay = await detachedRelay(printed: "before " + Self.longCommandStart)
+
+        _ = await relay.take(.windowAttached)
+
+        let due = await relay.take(.windowAttachIsDue(round: 0))
+        let rest = String(repeating: "REVG", count: 100) + "\u{07}after"
+        let printed = await relay.take(.shellPrinted(bytes(rest)))
+        let paint = try #require(paint(in: due.outputs))
+        let fresh = ViewlessTerminal.painted(with: paint)
+
+        #expect(printed.outputs == [.shellPrinted(bytes("after"), read: rest.utf8.count)])
+
+        fresh.feed("after")
+
+        #expect(fresh.screen.contains("before after"))
+        #expect(!fresh.screen.contains("REVG"))
+    }
+
+    /// An image's rest ends at the `ESC` of its `ST`, which goes on as any sequence.
+    @Test func restOfAnImageAWaitRanOutInIsDroppedUpToItsEnd() async {
+        let relay = await detachedRelay(printed: "\u{1B}_Gf=24,m=1;" + String(repeating: "A", count: 100))
+
+        _ = await relay.take(.windowAttached)
+        _ = await relay.take(.windowAttachIsDue(round: 0))
+
+        let printed = await relay.take(.shellPrinted(bytes("AAAA\u{1B}\\after")))
+
+        #expect(printed.outputs == [.shellPrinted(bytes("\u{1B}\\after"), read: 11)])
     }
 
     /// What the shell asks while the window waits is answered here, as nobody else

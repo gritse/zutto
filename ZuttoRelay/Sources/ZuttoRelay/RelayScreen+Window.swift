@@ -79,7 +79,9 @@ nonisolated extension RelayScreen {
     ///   same, as an answer. A screen that has no window already says nothing:
     ///   the program was told when the window went.
     func detach() -> [UInt8] {
-        stopWaitingToAttach()
+        // The relay paints the attaches that wait first (`TerminalRelay`).
+        waitingAttaches = 0
+        splitter.marksTheEndOfASequence = false
 
         guard hasWindow else {
             return []
@@ -112,18 +114,25 @@ nonisolated extension RelayScreen {
     /// that attaches waits a while for such a sequence to end before it is painted
     /// (`RelayScreen+Attaching.swift`), so that this is rare. A sequence the splitter
     /// still keeps back is not cut, and neither is half a character, which it keeps
-    /// back too: neither terminal has read any of it. herdr-core hands a viewer the
+    /// back too: neither terminal has read any of it. The rest of a string that was cut
+    /// is dropped for both, where the splitter follows it. herdr-core hands a viewer the
     /// half sequence to go on from (`viewers.rs` at `d214843`), which SwiftTerm does not
     /// let be read.
     func paint() -> RelayPaint {
+        let paint = paintAsItIs()
+
+        splitter.terminalWasBroughtOutOfItsSequence()
+
+        return paint
+    }
+
+    /// Builds the paint where the splitter marked that this terminal is between
+    /// sequences: what the splitter knows of what it split after that place stays.
+    func paintAsItIs() -> RelayPaint {
         let painter = RelayPainter(terminal: terminal, host: host) { [self] bytes in
             ask(bytes)
         }
 
-        let paint = painter.paint()
-
-        splitter.terminalIsBetweenSequences()
-
-        return paint
+        return painter.paint()
     }
 }
