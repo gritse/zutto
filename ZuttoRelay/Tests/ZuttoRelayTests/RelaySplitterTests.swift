@@ -298,6 +298,85 @@ struct RelaySplitterTests {
         #expect(splitBytewise(long + "\u{1B}[c\u{1B}[c") == [output(long + "\u{1B}[c"), question("\u{1B}[c")])
     }
 
+    // MARK: Half a character
+
+    @Test func halfACharacterAtTheEndIsKeptBackUntilItIsWhole() {
+        var splitter = RelaySplitter()
+
+        let first = splitter.split((Array("start\n".utf8) + [0xE6, 0x97])[...])
+        let rest = splitter.split([0xA5][...])
+
+        #expect(first == [output("start\n")])
+        #expect(rest == [output("日")])
+    }
+
+    @Test(arguments: [[0xC3], [0xE6, 0x97], [0xF0, 0x9F, 0x98]] as [[UInt8]])
+    func firstBytesOfACharacterAreKeptBack(half: [UInt8]) {
+        var splitter = RelaySplitter()
+
+        #expect(splitter.split((Array("a".utf8) + half)[...]) == [output("a")])
+        #expect(splitter.heldCharacter == half)
+    }
+
+    /// Whole characters, and bytes that start no character, go on at once.
+    @Test(arguments: [Array("日".utf8), Array("😀".utf8), [0xA5], [0xFF], [0xC0]] as [[UInt8]])
+    func bytesThatAreNoHalfOfACharacterGoOn(bytes: [UInt8]) {
+        #expect(split(bytes: bytes) == [.output(bytes)])
+    }
+
+    /// A sequence cuts the character short: what came of it goes on before the sequence.
+    @Test func halfACharacterThatASequenceCutsShortGoesOnBeforeIt() {
+        var splitter = RelaySplitter()
+
+        _ = splitter.split([0xE6][...])
+
+        #expect(splitter.split(Array("\u{1B}[c".utf8)[...]) == [.output([0xE6]), question("\u{1B}[c")])
+    }
+
+    /// Inside a string the bytes are no text of the terminal's.
+    @Test func halfACharacterInsideAStringGoesOn() {
+        var splitter = RelaySplitter()
+        let start = Array(("\u{1B}]52;c;" + String(repeating: "A", count: 600)).utf8) + [0xE6]
+
+        #expect(splitter.split(start[...]) == [.output(start)])
+    }
+
+    // MARK: Where a sequence ends
+
+    @Test func terminalIsInsideAStringThatWasHandedOnBeforeItsEnd() {
+        var splitter = RelaySplitter()
+
+        _ = splitter.split(Array(("\u{1B}]52;c;" + String(repeating: "A", count: 600)).utf8)[...])
+
+        #expect(!splitter.isBetweenSequences)
+
+        _ = splitter.split(Array("\u{1B}\\".utf8)[...])
+
+        #expect(splitter.isBetweenSequences)
+    }
+
+    @Test func endOfASequenceIsMarkedOnceWhenAskedFor() {
+        var splitter = RelaySplitter()
+
+        _ = splitter.split(Array(("\u{1B}_Gf=24;" + String(repeating: "A", count: 600)).utf8)[...])
+
+        splitter.marksTheEndOfASequence = true
+
+        let pieces = splitter.split(Array("AAAA\u{1B}\\after\u{1B}[3\u{1B}[m".utf8)[...])
+
+        #expect(pieces == [output("AAAA\u{1B}\\"), .betweenSequences, output("after\u{1B}[3\u{1B}[m")])
+        #expect(!splitter.marksTheEndOfASequence)
+    }
+
+    @Test func nothingIsMarkedBetweenSequences() {
+        var splitter = RelaySplitter()
+
+        splitter.marksTheEndOfASequence = true
+
+        #expect(splitter.split(Array("text\u{1B}[31m".utf8)[...]) == [output("text\u{1B}[31m")])
+        #expect(splitter.marksTheEndOfASequence)
+    }
+
     // MARK: Nothing is lost
 
     @Test func piecesTogetherAreTheOutput() {
@@ -308,6 +387,9 @@ struct RelaySplitterTests {
             switch piece {
             case .output(let bytes), .question(let bytes):
                 joined += bytes
+
+            case .betweenSequences:
+                Issue.record("Nobody asked for the end of a sequence to be marked")
             }
         }
 

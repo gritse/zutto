@@ -12,4 +12,9 @@ nonisolated enum RelayPiece: Equatable, Sendable {
     /// One whole escape sequence that may be a question to the terminal, such as
     /// `CSI c`. Whether it is one shows when a terminal is given it: it answers or not.
     case question([UInt8])
+
+    /// A terminal that read the pieces before this one is sure to be between sequences
+    /// again, where it was not before. It comes only where the splitter was asked to
+    /// mark it (`RelaySplitter.marksTheEndOfASequence`).
+    case betweenSequences
 }

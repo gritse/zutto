@@ -69,19 +69,6 @@ nonisolated extension RelayScreen {
         return hasWindow ? [] : sent
     }
 
-    /// A window's terminal shows the tab from here on.
-    ///
-    /// - Returns: The paint that brings that terminal to where this one is.
-    func attach() -> RelayPaint {
-        hasWindow = true
-
-        // The terminal counts as looked at again, without saying so: the window's
-        // terminal tells a program that listens when it has the keyboard.
-        _ = setFocus(true)
-
-        return paint()
-    }
-
     /// The tab has no window's terminal from here on.
     ///
     /// - Returns: What goes to the shell: the report that the focus is gone, for a
@@ -92,6 +79,8 @@ nonisolated extension RelayScreen {
     ///   same, as an answer. A screen that has no window already says nothing:
     ///   the program was told when the window went.
     func detach() -> [UInt8] {
+        stopWaitingToAttach()
+
         guard hasWindow else {
             return []
         }
@@ -105,7 +94,7 @@ nonisolated extension RelayScreen {
     /// Whether the terminal counts as having the keyboard.
     ///
     /// - Returns: The report it sends for the change, when a program asked for such.
-    private func setFocus(_ isFocused: Bool) -> [UInt8] {
+    func setFocus(_ isFocused: Bool) -> [UInt8] {
         terminal.terminalLock.withLock {
             terminal.setTerminalFocus(isFocused)
         }
@@ -119,9 +108,11 @@ nonisolated extension RelayScreen {
     /// The terminal is first brought out of any sequence it is in, and made to drop half
     /// a character it holds, because the paint starts a fresh terminal between sequences
     /// and the two then read the same bytes. So a sequence the shell was in the middle
-    /// of printing, an image or a long clipboard command, is cut short in both, and so
-    /// is a character whose bytes two reads share. A sequence the splitter still keeps
-    /// back is not: neither terminal has read any of it. herdr-core hands a viewer the
+    /// of printing, an image or a long clipboard command, is cut short in both. A window
+    /// that attaches waits a while for such a sequence to end before it is painted
+    /// (`RelayScreen+Attaching.swift`), so that this is rare. A sequence the splitter
+    /// still keeps back is not cut, and neither is half a character, which it keeps
+    /// back too: neither terminal has read any of it. herdr-core hands a viewer the
     /// half sequence to go on from (`viewers.rs` at `d214843`), which SwiftTerm does not
     /// let be read.
     func paint() -> RelayPaint {

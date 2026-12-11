@@ -33,8 +33,10 @@ import SwiftTerm
 /// relay's actor.
 ///
 /// What the window tells it, and the paint it builds for a window's terminal, are in
-/// `RelayScreen+Window.swift`, what it learns from the output in `RelayScreen+News.swift`,
-/// and how its answers keep their order in `RelayScreen+AnswerOrder.swift`, which is why
+/// `RelayScreen+Window.swift`, how a window's terminal that attaches waits for its
+/// paint in `RelayScreen+Attaching.swift`, what it learns from the output in
+/// `RelayScreen+News.swift`, and how its answers keep their order in
+/// `RelayScreen+AnswerOrder.swift`, which is why
 /// what follows is not private.
 nonisolated final class RelayScreen {
     let terminal: Terminal
@@ -56,6 +58,14 @@ nonisolated final class RelayScreen {
 
     /// Until when the window's terminal may still owe the program an answer.
     var windowMayAnswerUntil: Instant?
+
+    /// Whether a window's terminal waits for its paint until this one is out of a
+    /// sequence it may be in the middle of (`RelayScreen+Attaching.swift`).
+    var isWaitingToAttach = false
+
+    /// The paint built where that wait ended, in the middle of what was read: it goes
+    /// to the window before what was read after it.
+    var paintWhereTheWaitEnded: RelayPaint?
 
     /// `ST`, which stands in the window's output where a question was answered.
     static let stringTerminator: [UInt8] = [0x1B, 0x5C]
@@ -103,6 +113,12 @@ nonisolated final class RelayScreen {
                 } else {
                     window.append(contentsOf: Self.stringTerminator)
                     answers.append(contentsOf: answer)
+                }
+
+            // From here on the window's terminal gets what is read.
+            case .betweenSequences:
+                if isWaitingToAttach {
+                    paintWhereTheWaitEnded = attachNow()
                 }
             }
         }

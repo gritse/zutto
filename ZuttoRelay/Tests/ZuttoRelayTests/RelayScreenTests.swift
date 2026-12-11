@@ -494,9 +494,9 @@ struct RelayScreenTests {
         #expect(read("\u{1B}[5n", on: painted) == (Self.kept, "\u{1B}[0n"))
     }
 
-    /// The first byte of an `é` is with the headless terminal, waiting for the second.
-    /// The paint makes it drop that byte, as a fresh terminal never had it.
-    @Test func halfACharacterIsDroppedByThePaint() {
+    /// The first byte of an `é` is kept back until the second comes, so the paint
+    /// between the two loses nothing: the window gets the whole character after it.
+    @Test func halfACharacterOutlastsThePaint() {
         let screen = screen()
 
         _ = screen.read((Array("caf".utf8) + [0xC3])[...])
@@ -507,7 +507,7 @@ struct RelayScreenTests {
         fresh.feed(window)
 
         #expect(fresh.fingerprint == screen.paint().fingerprint)
-        #expect(!fresh.screen.contains("é"))
+        #expect(fresh.screen.contains("café au lait"))
     }
 
     /// The questions a paint asks the terminal are its own: nothing of them is an

@@ -27,6 +27,11 @@
 /// and a window that did not get it would stay inside. So a sequence is a question only
 /// when the one before it ended as it should. After one that was cut short, or handed
 /// on unexamined, the next goes on with the rest, whatever it is.
+///
+/// Half a character at the end of the output, the first bytes of a character such as
+/// `日` whose last bytes have yet to come, is kept back as well, while a terminal is
+/// between sequences: a terminal that is painted meanwhile (`RelayScreen.paint()`)
+/// would lose the half it held, and read the rest alone.
 nonisolated struct RelaySplitter {
     /// A control sequence longer than this is not a question.
     static let longestControlSequence = 64
@@ -39,9 +44,17 @@ nonisolated struct RelaySplitter {
     /// An escape sequence that is still arriving. It starts with `ESC`.
     private(set) var held: [UInt8] = []
 
+    /// The first bytes of a character that is still arriving, at the end of the output.
+    private(set) var heldCharacter: [UInt8] = []
+
     /// Whether a terminal that read everything handed on so far is sure to be between
-    /// sequences.
-    private var isBetweenSequences = true
+    /// sequences. Half a character is never handed on, so such a terminal holds none.
+    private(set) var isBetweenSequences = true
+
+    /// Whether the place where a terminal is sure to be between sequences again is
+    /// marked among the pieces (`RelayPiece.betweenSequences`), once, the next time it
+    /// is: a window's terminal waits there for its paint.
+    var marksTheEndOfASequence = false
 
     /// What became of the sequence that is kept back, after one more byte.
     enum Verdict {
@@ -69,8 +82,10 @@ nonisolated struct RelaySplitter {
     ///   come as one piece for as long as no question interrupts them.
     mutating func split(_ input: ArraySlice<UInt8>) -> [RelayPiece] {
         var pieces: [RelayPiece] = []
-        var run: [UInt8] = []
+        var run = heldCharacter
         var rest = input
+
+        heldCharacter.removeAll()
 
         while let byte = rest.first {
             guard held.isEmpty else {
@@ -91,6 +106,8 @@ nonisolated struct RelaySplitter {
                 rest = rest.dropFirst()
             }
         }
+
+        holdHalfACharacter(&run)
 
         if !run.isEmpty {
             pieces.append(.output(run))
@@ -116,16 +133,15 @@ nonisolated struct RelaySplitter {
 
         case .passes:
             run.append(contentsOf: held)
-            isBetweenSequences = true
+            comeBetweenSequences(&pieces, &run)
 
         case .asks:
             if isBetweenSequences {
                 ask(&pieces, &run)
             } else {
                 run.append(contentsOf: held)
+                comeBetweenSequences(&pieces, &run)
             }
-
-            isBetweenSequences = true
 
         case .abandoned:
             run.append(contentsOf: held)
@@ -143,6 +159,40 @@ nonisolated struct RelaySplitter {
         }
 
         held.removeAll(keepingCapacity: true)
+    }
+
+    /// A terminal that read the run is between sequences. Where it was not sure to be
+    /// before, the place is marked when that was asked for.
+    private mutating func comeBetweenSequences(_ pieces: inout [RelayPiece], _ run: inout [UInt8]) {
+        let wasInASequence = !isBetweenSequences
+
+        isBetweenSequences = true
+
+        guard wasInASequence, marksTheEndOfASequence else {
+            return
+        }
+
+        marksTheEndOfASequence = false
+
+        if !run.isEmpty {
+            pieces.append(.output(run))
+            run.removeAll(keepingCapacity: true)
+        }
+
+        pieces.append(.betweenSequences)
+    }
+
+    /// Keeps back the first bytes of a character at the end of the run whose other bytes
+    /// are still to come, where a terminal would read them as text.
+    private mutating func holdHalfACharacter(_ run: inout [UInt8]) {
+        guard held.isEmpty, isBetweenSequences else {
+            return
+        }
+
+        let half = Self.halfACharacter(endingWith: run)
+
+        heldCharacter = Array(run.suffix(half))
+        run.removeLast(half)
     }
 
     /// Hands on the sequence that is kept back as a question, after the bytes before it.

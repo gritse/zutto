@@ -39,8 +39,17 @@ nonisolated enum RelayInput: Equatable, Sendable {
     case windowRestyled(WindowColors, ifChanged: Bool = false)
 
     /// A window's terminal, fresh or reset, is to show the tab from here on. It gets a
-    /// paint of everything put in before this, and then what is put in after it.
+    /// paint of everything put in before this, and then what is put in after it. While
+    /// the headless terminal may be in the middle of a sequence, the paint waits for
+    /// it to end, a while at most, and covers what was put in up to there
+    /// (`RelayScreen+Attaching.swift`).
     case windowAttached
+
+    /// The wait of a window's terminal for its paint is over, if it still waits: the
+    /// paint comes now, and cuts short a sequence the headless terminal is still in.
+    /// The relay puts this in itself, a while after the wait started
+    /// (`TerminalRelay+Attaching.swift`), and only the wait of this round ends with it.
+    case windowAttachIsDue(round: Int)
 
     /// The tab has no window's terminal from here on. What the shell prints is kept
     /// by the headless terminal alone, which answers every question meanwhile.
@@ -76,8 +85,8 @@ nonisolated enum RelayInput: Equatable, Sendable {
         case .shellStarted, .shellPrinted, .lookAtShell, .shellFailedToStart, .shellExited, .windowConnected:
             true
 
-        case .appPrinted, .windowResized, .windowRestyled, .windowAttached, .windowDetached, .windowDisconnected,
-             .programStatusCleared:
+        case .appPrinted, .windowResized, .windowRestyled, .windowAttached, .windowAttachIsDue, .windowDetached,
+             .windowDisconnected, .programStatusCleared:
             false
         }
     }
