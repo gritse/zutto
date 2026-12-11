@@ -67,6 +67,31 @@ struct CatalogSettingsTests {
         await next.end()
     }
 
+    /// The colors in effect go to the holders, once for each change, and are not
+    /// written: the file keeps the settings alone. Colors that a session would not
+    /// take are dropped, and a tell without colors leaves them as they were.
+    @Test func theColorsGoToTheHoldersAndNotIntoTheFile() async throws {
+        let folder = try TemporaryFolder()
+        let served = try ServedCatalog(in: folder)
+        let holding = try #require(served.fakeHolding)
+        let peer = try await served.peer()
+        var unfit = WindowColors.sample
+
+        unfit.palette.removeLast()
+
+        #expect(await peer.ask(.settings(id: 1, CatalogSettings(resumeClaude: false, colors: .sample)))?.status == SessionExitStatus.done)
+        #expect(await peer.ask(.settings(id: 2, CatalogSettings(colors: .sample)))?.status == SessionExitStatus.done)
+        #expect(await peer.ask(.settings(id: 3, CatalogSettings(resumeClaude: false)))?.status == SessionExitStatus.done)
+        #expect(await peer.ask(.settings(id: 4, CatalogSettings(colors: unfit)))?.status == SessionExitStatus.done)
+        #expect(await peer.ask(.settings(id: 5, CatalogSettings(colors: .lightSample)))?.status == SessionExitStatus.done)
+
+        #expect(holding.restyles == [.sample, .lightSample])
+        #expect(served.catalog.keeper.settings == CatalogSettings(resumeClaude: false, colors: .lightSample))
+        #expect(Self.text(at: served.place.settings) == #"{"resume_claude":false}"#)
+
+        await served.end()
+    }
+
     private static func text(at path: String) -> String? {
         FileManager.default.contents(atPath: path).map { String(decoding: $0, as: UTF8.self) }
     }

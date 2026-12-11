@@ -56,6 +56,8 @@ struct WireExamplesTests {
         ),
         (#"{"size":{"cell_height":36,"cell_width":16,"cols":120,"rows":40},"type":"resize"}"#, .resize(.sample)),
         (restyle, .restyle(colors)),
+        // A watcher's too, Zutto Agent's, which a session takes only while no window
+        // is there (`WireFeature.watch`).
         (restyleIfChanged, .restyle(colors, ifChanged: true)),
         (restyleWithCursor, .restyle(colorsWithCursor)),
         (#"{"type":"attach"}"#, .attach),

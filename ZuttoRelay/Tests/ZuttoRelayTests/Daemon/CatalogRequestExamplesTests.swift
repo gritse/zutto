@@ -16,6 +16,22 @@ struct CatalogRequestExamplesTests {
     private static let k = CatalogSamples.catalogID
     private static let c = "5d6e7f80-1111-4222-8333-944455556666"
 
+    /// Colors as a window's `restyle` carries them: a foreground of `#a0b0c0`, a
+    /// background of `#102030`, the 16 colors all `#cc0000`, and a cursor of `#ff0000`.
+    private static let colors = #"{"background":{"blue":12336,"green":8224,"red":4112},"cursor":{"blue":0,"green":0,"red":65535},"#
+        + #""foreground":{"blue":49344,"green":45232,"red":41120},"palette":["#
+        + [String](repeating: #"{"blue":0,"green":0,"red":52428}"#, count: 16).joined(separator: ",")
+        + "]}"
+
+    private static var windowColors: WindowColors {
+        WindowColors(
+            foreground: WindowColor(red8: 0xA0, green8: 0xB0, blue8: 0xC0),
+            background: WindowColor(red8: 0x10, green8: 0x20, blue8: 0x30),
+            palette: [WindowColor](repeating: WindowColor(red8: 0xCC, green8: 0, blue8: 0), count: 16),
+            cursor: WindowColor(red8: 0xFF, green8: 0, blue8: 0)
+        )
+    }
+
     private static let requests: [(json: String, request: CatalogRequest)] = [
         (#"{"ask":"hello","min_version":1,"version":1}"#, .hello()),
         (#"{"ask":"list","id":1}"#, .list(id: 1)),
@@ -48,6 +64,10 @@ struct CatalogRequestExamplesTests {
         (#"{"agent":8,"ask":"retire","id":19,"installed":1765158720123456}"#, .retire(id: 19, agent: 8, installed: 1765158720123456)),
         (#"{"ask":"settings","id":-2,"settings":{"resume_claude":false}}"#, .settings(id: -2, CatalogSettings(resumeClaude: false))),
         (#"{"ask":"settings","id":20,"settings":{}}"#, .settings(id: 20, CatalogSettings())),
+        // The colors in effect: this Mac's Zutto tells them beside its settings, a
+        // Zutto on another Mac them alone.
+        (#"{"ask":"settings","id":-2,"settings":{"colors":\#(colors),"resume_claude":true}}"#, .settings(id: -2, CatalogSettings(resumeClaude: true, colors: windowColors))),
+        (#"{"ask":"settings","id":-2,"settings":{"colors":\#(colors)}}"#, .settings(id: -2, CatalogSettings(colors: windowColors))),
         (#"{"ask":"claude_sessions","id":21}"#, .claudeSessions(id: 21)),
         (
             #"{"ask":"create","claude":{"id":"\#(c)","name":"fix the build"},"directory":"/Users/me/work","id":22,"session":"\#(s)","workspace":"\#(w)"}"#,

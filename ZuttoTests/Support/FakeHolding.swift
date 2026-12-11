@@ -104,6 +104,13 @@ final class FakeHolding: SessionHolding {
         endedByThemselves.contains(socket)
     }
 
+    /// The colors the holders were told, in order.
+    private(set) var restyles: [WindowColors] = []
+
+    func restyle(with colors: WindowColors) {
+        restyles.append(colors)
+    }
+
     /// What happens while a subscriber's answer waits for the first reports.
     var whileFirstReportsAwaited: (@MainActor () -> Void)?
 

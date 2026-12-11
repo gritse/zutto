@@ -85,12 +85,7 @@ extension TerminalView {
 
             updateColorScheme(background.isLight ? .light : .dark, notify: false)
 
-            colors = WindowColors(
-                foreground: WindowColor(Color(config.foreground)),
-                background: background,
-                palette: config.palette.map { WindowColor($0) },
-                cursor: config.cursorColor.map { WindowColor(Color($0)) }
-            )
+            colors = config.currentWindowColors
         }
 
         return colors

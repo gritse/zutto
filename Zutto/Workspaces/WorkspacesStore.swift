@@ -407,6 +407,7 @@ final class WorkspacesStore {
 
         case .config(.apply(let config)):
             sessions.apply(config)
+            send(.colorsApplied(config.windowColorsInEffect))
 
         case .remotes(let effect):
             remotes.execute(effect)

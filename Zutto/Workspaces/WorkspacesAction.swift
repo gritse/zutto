@@ -3,6 +3,8 @@
 //  Zutto
 //
 
+import ZuttoRelay
+
 /// Everything that can change the state of a window.
 nonisolated enum WorkspacesAction: Equatable, Sendable {
     // MARK: Window
@@ -41,6 +43,11 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// Something happened to the settings: the appearance changed, the person asked to
     /// read them again, or they were read.
     case config(ConfigAction)
+
+    /// The settings were applied, and a terminal is styled with these colors in the
+    /// appearance the app shows: this Mac's agent and those of the Macs in the list
+    /// are told them when they are other ones.
+    case colorsApplied(WindowColors)
 
     /// Something happened to the offer to copy the person's Ghostty settings, which is
     /// made once, when the window first appears.

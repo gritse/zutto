@@ -287,7 +287,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         // This Mac's agent has the setting for what it starts again by itself.
         if state.config.restoresClaudeSessions != resumedClaude, state.catalog.machines[.thisMac]?.phase == .ready {
-            effects.append(.catalog(.send(.thisMac, MachineCatalog.settings(of: state.config))))
+            effects.append(.catalog(.send(.thisMac, MachineCatalog.settings(of: state.config, colors: state.windowColors))))
         }
 
         // The layout is saved for as long as the settings say so.
@@ -295,6 +295,9 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         // Whoever asks for the settings again has the list of machines read again too.
         return result.wasAskedToReload ? effects + [.remotes(.load)] : effects
+
+    case .colorsApplied(let colors):
+        return state.takeColorsInEffect(colors)
 
     case .imagePaste(let action):
         return imagePasteReduce(state: &state.imagePaste, action: action, context: state.imagePasteContext(of: action.tab))
@@ -1137,9 +1140,11 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
 
     // Only this Mac's: a window always shows this Mac's group.
     if changes.turnedReady == .thisMac {
-        effects += [.catalog(.send(.thisMac, MachineCatalog.settings(of: state.config)))]
+        effects += [.catalog(.send(.thisMac, MachineCatalog.settings(of: state.config, colors: state.windowColors)))]
         effects += state.askForFirstCatalogWorkspace(on: .thisMac)
         effects += state.offerClaudeImportThroughAgent()
+    } else if let machine = changes.turnedReady {
+        effects += state.tellColors(toMac: machine)
     }
 
     // Only this Mac's agent is asked for the sessions to import.

@@ -53,4 +53,9 @@ protocol SessionHolding: AnyObject {
     /// Waits until every holder's watch said what its program reports, a while at
     /// most.
     func firstReports(within limit: Duration) async
+
+    /// Has every holder that is watched, now and from here on, told the colors of the
+    /// Zutto on this Mac, which its session takes while no window shows it
+    /// (`WireFeature.watch`).
+    func restyle(with colors: WindowColors)
 }

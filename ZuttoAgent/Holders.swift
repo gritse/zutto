@@ -53,6 +53,10 @@ final class Holders: SessionHolding {
     var shellsEndedByThemselves: Set<HolderProcess> = []
     var shellsEndedEarly: Set<HolderProcess> = []
 
+    /// The colors of the Zutto on this Mac, which every watch tells its holder
+    /// (`Holders+Watching.swift`): `nil` until a Zutto told them.
+    var colors: WindowColors?
+
     /// The sockets whose watch has not said what its program reports yet.
     var awaitingFirstReport: Set<String> = []
 

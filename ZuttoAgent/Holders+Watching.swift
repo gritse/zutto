@@ -16,6 +16,10 @@ import ZuttoRelay
 // one that ended too soon after it started leaves it ended, so that why can be seen,
 // as the app's early exit does. The look waits for the end of an ended holder's watch,
 // which has heard everything then, or for a while at most (`hearsTheLastWord`).
+//
+// Each watch tells its holder the colors of the Zutto on this Mac, when it starts and
+// whenever they change (`restyle`), so that a session no window shows answers with
+// the colors in effect; the holder takes them only while no window is there.
 
 extension Holders {
     /// How long a shell has to run for its own end to close its session: the app's
@@ -68,8 +72,21 @@ extension Holders {
 
         statusWatches[holder.socket] = watch
 
-        if watch != nil {
+        if let watch {
             awaitingFirstReport.insert(holder.socket)
+
+            if let colors {
+                watch.restyle(with: colors)
+            }
+        }
+    }
+
+    /// Has every watched holder told these colors, and every holder watched later.
+    func restyle(with colors: WindowColors) {
+        self.colors = colors
+
+        for watch in statusWatches.values {
+            watch.restyle(with: colors)
         }
     }
 

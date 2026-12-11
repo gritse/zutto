@@ -71,6 +71,13 @@ final class HolderStatusWatch {
         }
     }
 
+    /// Tells the holder the colors of the Zutto on this Mac, which it takes while no
+    /// window is there, and only when they are other ones. A holder from before that
+    /// ignores them, as anything a watcher sends but `close`.
+    func restyle(with colors: WindowColors) {
+        transport.send(WireFrame.encoded(WindowRequest.restyle(colors, ifChanged: true).frames))
+    }
+
     /// Lets go of the holder: `over` follows.
     func cancel() {
         transport.close()

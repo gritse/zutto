@@ -36,6 +36,13 @@ public nonisolated struct WindowColors: Equatable, Sendable, Codable {
         self.cursor = cursor
     }
 
+    /// Whether a session takes them, as the window's: one that is told colors that do
+    /// not fit what a message may hold (`WireLimits`) ends the connection that told
+    /// them. Colors from elsewhere, as a Zutto tells its agent, are handed on only so.
+    public var fitTheWire: Bool {
+        (try? WireLimits.check(self)) != nil
+    }
+
     /// The names in a message, which a renamed property must not change.
     private enum CodingKeys: String, CodingKey {
         case foreground, background, palette, cursor

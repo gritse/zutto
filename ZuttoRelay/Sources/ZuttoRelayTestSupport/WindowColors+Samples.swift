@@ -20,4 +20,14 @@ extension WindowColors {
             palette: palette
         )
     }
+
+    /// The sample's colors with a light background, `#f0f0f0`: those of the other
+    /// appearance.
+    static var lightSample: WindowColors {
+        var colors = sample
+
+        colors.background = WindowColor(red8: 0xF0, green8: 0xF0, blue8: 0xF0)
+
+        return colors
+    }
 }

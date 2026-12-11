@@ -3,6 +3,8 @@
 //  Zutto
 //
 
+import ZuttoRelay
+
 /// The state of one window: its workspaces, which of them is selected, and the terminal settings.
 nonisolated struct WorkspacesState: Equatable, Sendable {
     var workspaces: [Workspace] = []
@@ -46,6 +48,11 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// Whether the system shows the dark appearance, which decides the theme the
     /// settings are read for.
     var isDark = false
+
+    /// The colors a terminal is styled with in the appearance the app shows, once the
+    /// settings were applied: the agents are told them, for the tabs no view shows
+    /// (`CatalogSettings.colors`). `nil` until then.
+    var windowColors: WindowColors?
 
     /// The size the config gives the window when it opens, until the window has it.
     var windowGridToApply: WindowGrid?

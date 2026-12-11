@@ -85,8 +85,13 @@ extension SessionServer {
     private func take(_ frame: WireFrame, of number: Int) throws(WireError) -> Step {
         let request = try WindowRequest.decode(frame)
 
-        // A watcher only listens.
+        // A watcher listens, and tells nothing but colors. A session before
+        // watchers' colors ignored those too.
         if watchers[number] != nil {
+            if case .restyle(let colors, _) = request {
+                restyle(colors, fromWatcher: number)
+            }
+
             return request == .close ? .letGo : .goOn
         }
 
