@@ -67,10 +67,12 @@ struct CatalogSettingsTests {
         await next.end()
     }
 
-    /// The colors in effect go to the holders, once for each change, and are not
-    /// written: the file keeps the settings alone. Colors that a session would not
-    /// take are dropped, and a tell without colors leaves them as they were.
-    @Test func theColorsGoToTheHoldersAndNotIntoTheFile() async throws {
+    /// The colors in effect go to the holders at every tell, also the same ones
+    /// again, as a holder takes only other ones, and are kept in a file of their own,
+    /// not in the settings' file: the next agent hands them to its holders at its
+    /// start. Colors that a session would not take are dropped, and a tell without
+    /// colors leaves them as they were.
+    @Test func theColorsGoToTheHoldersAndAreKeptInAFileOfTheirOwn() async throws {
         let folder = try TemporaryFolder()
         let served = try ServedCatalog(in: folder)
         let holding = try #require(served.fakeHolding)
@@ -85,11 +87,19 @@ struct CatalogSettingsTests {
         #expect(await peer.ask(.settings(id: 4, CatalogSettings(colors: unfit)))?.status == SessionExitStatus.done)
         #expect(await peer.ask(.settings(id: 5, CatalogSettings(colors: .lightSample)))?.status == SessionExitStatus.done)
 
-        #expect(holding.restyles == [.sample, .lightSample])
+        #expect(holding.restyles == [.sample, .sample, .lightSample])
         #expect(served.catalog.keeper.settings == CatalogSettings(resumeClaude: false, colors: .lightSample))
         #expect(Self.text(at: served.place.settings) == #"{"resume_claude":false}"#)
 
         await served.end()
+
+        let next = try ServedCatalog(in: folder)
+        let nextHolding = try #require(next.fakeHolding)
+
+        #expect(nextHolding.restyles == [.lightSample])
+        #expect(next.catalog.keeper.settings.colors == .lightSample)
+
+        await next.end()
     }
 
     private static func text(at path: String) -> String? {

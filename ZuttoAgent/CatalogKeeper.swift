@@ -105,9 +105,16 @@ final class CatalogKeeper {
         self.log = log
         startedWithoutFile = isNew
         settings = Self.readSettings(at: file.place.settings, log: log)
+        settings.colors = Self.readColors(at: file.place.colors, log: log)
 
         holding.whenHeard = { [weak self] socket, heard in
             self?.heard(heard, on: socket)
+        }
+
+        // The holders watched from here on, those adopted and those started before
+        // any Zutto connects, have the colors told last.
+        if let colors = settings.colors {
+            holding.restyle(with: colors)
         }
 
         reports.factsWatcher.look = { [weak self] in

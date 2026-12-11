@@ -519,6 +519,28 @@ struct RelayedShellTests {
         #expect(shell.terminal == nil)
     }
 
+    /// A shell without a view tells its session the colors in effect, to be taken
+    /// only if they are other ones, once for each other colors; one with a view leaves
+    /// that to the view.
+    @Test func shellWithoutAViewTellsTheColorsInEffect() {
+        let found = FakeRelaySession()
+        let shell = RelayedShell(terminal: nil, session: found)
+
+        shell.takeColorsInEffect(.sample)
+        shell.takeColorsInEffect(.sample)
+        shell.takeColorsInEffect(.lightSample)
+
+        #expect(found.calls == [.restyle(.sample, ifChanged: true), .restyle(.lightSample, ifChanged: true)])
+
+        let shown = FakeRelaySession()
+        let withView = RelayedShell(terminal: freshView(), session: shown)
+        let before = shown.calls
+
+        withView.takeColorsInEffect(.lightSample)
+
+        #expect(shown.calls == before)
+    }
+
     /// The window does not know what the session was styled with before the app was
     /// started. It tells its colors with its first view, and leaves it to the
     /// session to take them only if they are other ones: the same again would take

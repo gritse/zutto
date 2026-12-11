@@ -193,8 +193,10 @@ final class TerminalSessions: TerminalSessionManaging {
     }
 
     func apply(_ config: Config) {
+        let colors = config.windowColorsInEffect
+
         for session in sessions.values {
-            session.apply(config)
+            session.apply(config, colorsInEffect: colors)
         }
     }
 }

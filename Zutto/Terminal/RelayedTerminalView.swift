@@ -48,7 +48,7 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
             let before = windowColors
 
             windowColors = style(with: config)
-            styledAppearance = effectiveAppearance.name
+            styledAppearance = stylingAppearance.name
             onRestyle()
             announceColors(windowColors, changedFrom: before)
         }
@@ -118,14 +118,21 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
 
-        guard let config, effectiveAppearance.name != styledAppearance else {
+        followAppearance()
+    }
+
+    /// Takes the colors of the appearance the view has now, when it was styled under
+    /// another: also a view off screen, in no window, which AppKit does not tell of a
+    /// switch, when the window applies its settings again (`TerminalSession.apply`).
+    func followAppearance() {
+        guard let config, stylingAppearance.name != styledAppearance else {
             return
         }
 
         let before = windowColors
 
         windowColors = applyColors(of: config)
-        styledAppearance = effectiveAppearance.name
+        styledAppearance = stylingAppearance.name
         onRestyle()
         announceColors(windowColors, changedFrom: before)
     }

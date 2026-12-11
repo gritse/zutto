@@ -26,11 +26,12 @@ public nonisolated enum WireFeature {
     /// (`exited`, `failed_to_start`), first as they are and then each change. What a
     /// watcher sends but `close` and `restyle` is ignored. A watcher's `restyle` is
     /// taken only while no window is there, and only when the colors are other ones,
-    /// as a window's `if_changed`: the window's colors count. A session from before
-    /// that ignored it as anything else a watcher sent, so it raises no feature: a
-    /// watcher sends it to any session that watches. Zutto Agent watches the holders
-    /// of its catalog so, and restyles them with its Zutto's colors. A session that names it replaces its window only when another
-    /// window says `hello`; one before it did so when another connected, and is
-    /// never dialled to be watched (`HolderProcess.isWatchable`).
+    /// as a window's `if_changed`: the window's colors count. While a window is there
+    /// they are kept, and taken once it is gone. A session from before that ignored it
+    /// as anything else a watcher sent, so it raises no feature: a watcher sends it to
+    /// any session that watches. Zutto Agent watches the holders of its catalog so,
+    /// and restyles them with its Zutto's colors. A session that names it replaces its
+    /// window only when another window says `hello`; one before it did so when another
+    /// connected, and is never dialled to be watched (`HolderProcess.isWatchable`).
     public static let watch = "watch-1"
 }

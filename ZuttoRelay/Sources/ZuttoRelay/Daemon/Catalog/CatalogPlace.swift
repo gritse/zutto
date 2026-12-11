@@ -40,6 +40,13 @@ public nonisolated struct CatalogPlace: Equatable, Sendable {
         folder + "/settings.json"
     }
 
+    /// The colors in effect, as the Zutto on the Mac told them last
+    /// (`CatalogSettings.colors`): one object, as a `restyle` carries them, beside
+    /// the catalog, so that a holder started before any Zutto connects has them.
+    public var colors: String {
+        folder + "/colors.json"
+    }
+
     /// What the agent that keeps the catalog holds an exclusive `flock` on, for as
     /// long as it runs.
     public var lock: String {

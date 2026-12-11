@@ -25,9 +25,10 @@ public nonisolated struct CatalogSettings: Codable, Equatable, Sendable {
     /// tells them each holder it watches, which takes them while no window is there
     /// (`WireFeature.watch`): a tab nobody shows answers a program that asks for its
     /// colors, or for light or dark, as a shown one would, and tells one that asked to
-    /// be told when they change. They are of the moment, and not kept in the file: the
-    /// Zutto tells them again at every connection. A Zutto on another Mac tells only
-    /// them, so that what it shows of that Mac's sessions follows its own colors too.
+    /// be told when they change. They are not kept in the settings' file but in one of
+    /// their own (`CatalogPlace.colors`), and the Zutto tells them again at every
+    /// connection. A Zutto on another Mac tells only them, so that what it shows of
+    /// that Mac's sessions follows its own colors too: whoever told last wins.
     public var colors: WindowColors?
 
     public init(resumeClaude: Bool? = nil, colors: WindowColors? = nil) {

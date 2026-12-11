@@ -10,12 +10,8 @@
 // are when it says `hello`, then each change, in order with what the window gets. Zutto Agent watches the holders of its catalog so, whether a window is
 // there or not.
 //
-// Of what a watcher sends, only `close` and `restyle` are read. Zutto Agent restyles
-// with the colors of the Zutto on its Mac, so that a session nobody shows answers
-// with the colors in effect, which may have changed since a window last told them.
-// The window is the authority: a watcher's colors are taken only while none is
-// there, and only when they are other ones, as with a window's `if_changed`, so that
-// what a program set stays and nobody is told of a change that is none.
+// Of what a watcher sends, only `close` and `restyle` are read: its colors are in
+// `SessionServer+WatcherColors.swift`.
 
 extension SessionServer {
     /// How many ended watchers are kept to be drained: a session that lives long is
@@ -104,18 +100,6 @@ extension SessionServer {
         for watcher in watchers.values {
             watcher.send(bytes)
         }
-    }
-
-    /// Takes a watcher's colors, while no window is there and when they are other
-    /// ones.
-    func restyle(_ colors: WindowColors, fromWatcher number: Int) {
-        guard connection == nil else {
-            log.notice("A watcher's colors were ignored: a window is there, whose colors count")
-
-            return
-        }
-
-        session.restyle(colors, ifChanged: true)
     }
 
     /// Ends a watcher, telling it why when the session ends it.

@@ -14,9 +14,8 @@ import ZuttoRelay
 // or cannot be read is the settings as they are when never told (on), and one that
 // cannot be read is written anew at the next tell.
 //
-// The colors in effect (`CatalogSettings.colors`) are of the moment, and are not
-// written: they go to the holders (`SessionHolding.restyle`), which hand them to every
-// session that no window shows.
+// The colors in effect (`CatalogSettings.colors`) are not written into that file:
+// they are kept in one of their own (`CatalogKeeper+Colors.swift`).
 
 extension CatalogKeeper {
     /// The settings in their file, or those never told.
@@ -69,22 +68,5 @@ extension CatalogKeeper {
         log.notice("The settings are now \(changed.resumesClaude ? "to" : "not to") bring Claude Code sessions back")
 
         return .done(id: request.id, revision: catalog.revision)
-    }
-
-    /// Takes the colors a Zutto told, and hands them to the holders when they are
-    /// other ones. Colors that a session would not take are dropped.
-    private func take(colors: WindowColors?) {
-        guard let colors, colors != settings.colors else {
-            return
-        }
-
-        guard colors.fitTheWire else {
-            log.error("The colors told were dropped: a session would not take them")
-
-            return
-        }
-
-        settings.colors = colors
-        holding.restyle(with: colors)
     }
 }

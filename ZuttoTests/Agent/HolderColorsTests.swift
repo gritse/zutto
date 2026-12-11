@@ -11,8 +11,8 @@ import Testing
 
 /// The colors of the Zutto on the Mac, told to its agent (`CatalogSettings.colors`),
 /// reaching a real holder through its watch: its session takes them while no window
-/// is there, and tells a program that asked (`CSI ? 2031 h`), and ignores them while
-/// a window is there, whose colors count. The holder's shell is a script that asks to
+/// is there, and tells a program that asked (`CSI ? 2031 h`), and keeps them while a
+/// window is there, whose colors count, until it is gone. The holder's shell is a script that asks to
 /// be told and keeps what the terminal answers it in a file, so that a session no
 /// window shows can be heard.
 @Suite(.serialized)
@@ -48,7 +48,9 @@ struct HolderColorsTests {
         peer.events.last { $0.event == CatalogEvent.statusWord && $0.windows?[session] != nil }?.windows?[session]
     }
 
-    @Test func holderTakesTheColorsOnlyWhileNoWindowIsThere() async throws {
+    /// Without a window the colors are taken at once; while a window is there they
+    /// are kept, and taken once it is gone.
+    @Test func holderTakesTheColorsWhileNoWindowIsThere() async throws {
         let folder = try TemporaryFolder.short()
         let catalog = try TemporaryFolder()
         let answers = catalog.url.path + "/answers"
@@ -70,24 +72,44 @@ struct HolderColorsTests {
 
             #expect(String(Self.text(at: answers).dropFirst(before)) == Self.light)
 
-            // A window: its colors count, and the agent's are ignored.
+            // A window: its colors count, and the agent's are kept for later.
             let window = SessionClient(transport: try sandbox.transport(to: session.socket), hello: .current)
 
             await waitUntil(timeout: .seconds(20)) { (Self.window(of: session.id, in: peer) ?? "").isEmpty == false }
-            _ = await peer.ask(.settings(id: 5, CatalogSettings(colors: .sample)))
 
-            window.close()
-            await waitUntil(timeout: .seconds(20)) { Self.window(of: session.id, in: peer) == "" }
-
-            // The window is gone. Had the dark colors been taken, the light ones would
-            // be news now; only the dark ones told again are.
             before = Self.text(at: answers).count
 
-            _ = await peer.ask(.settings(id: 6, CatalogSettings(colors: .lightSample)))
-            _ = await peer.ask(.settings(id: 7, CatalogSettings(colors: .sample)))
+            _ = await peer.ask(.settings(id: 5, CatalogSettings(colors: .sample)))
+
+            // The window goes: the dark colors are taken now, and nothing came before.
+            window.close()
             await waitUntil(timeout: .seconds(20)) { Self.text(at: answers).dropFirst(before).contains(Self.dark) }
 
             #expect(String(Self.text(at: answers).dropFirst(before)) == Self.dark)
+
+            _ = await peer.ask(.close(id: 9, session: session.id))
+        }
+    }
+
+    /// A holder watched after the colors were told has them: its program learns the
+    /// light colors, whether it asked before they came or after.
+    @Test func holderWatchedLaterHasTheColorsToldBefore() async throws {
+        let folder = try TemporaryFolder.short()
+        let catalog = try TemporaryFolder()
+        let answers = catalog.url.path + "/answers"
+        let shell = try Self.shell(writingInto: answers, in: catalog)
+
+        try await SessionSandbox.run { sandbox in
+            let daemon = try await sandbox.startDaemon(catalog: catalog.url.path, socket: folder.url.path + "/d", holderShell: shell)
+            let peer = try await HolderTests.subscriber(of: daemon)
+
+            #expect(await peer.ask(.settings(id: 4, CatalogSettings(colors: .lightSample)))?.status == SessionExitStatus.done)
+
+            let session = try await HolderTests.newSession(peer, in: folder, sandbox)
+
+            await waitUntil(timeout: .seconds(20)) { Self.text(at: answers).contains(Self.light) }
+
+            #expect(Self.text(at: answers).contains(Self.light))
 
             _ = await peer.ask(.close(id: 9, session: session.id))
         }

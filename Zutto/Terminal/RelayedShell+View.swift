@@ -3,6 +3,8 @@
 //  Zutto
 //
 
+import ZuttoRelay
+
 // The view of a relayed tab's shell: how it is wired to the session, and what the
 // session is told about it. How a view is taken away and a fresh one attached is in
 // `RelayedShell+Attach.swift`.
@@ -55,6 +57,18 @@ extension RelayedShell {
 
         toldSize = size
         session.resize(to: size)
+    }
+
+    /// Tells the session the colors in effect while the tab has no view, which tells
+    /// them otherwise: a tab that was detached, or found again and not shown yet. The
+    /// session takes them only when they are other ones, as what a program set stays.
+    func takeColorsInEffect(_ colors: WindowColors) {
+        guard terminal == nil, waiting == nil, isReporting, loss == nil, colors != toldColors else {
+            return
+        }
+
+        toldColors = colors
+        session.restyle(colors, ifChanged: true)
     }
 
     /// Tells the session the colors the view was styled with. It is told every time,

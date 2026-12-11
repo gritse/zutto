@@ -5,6 +5,7 @@
 
 import AppKit
 import SwiftTerm
+import ZuttoRelay
 
 /// One tab's terminal and its login shell, with everything that is kept about them while
 /// the tab is open. Ending the session ends all of it.
@@ -143,10 +144,18 @@ final class TerminalSession {
     }
 
     /// Takes other settings: the view is styled with them, and so is a view that
-    /// comes later.
-    func apply(_ config: Config) {
+    /// comes later. A view off screen takes the appearance's colors too, and a tab
+    /// behind the relay without a view tells its session the colors in effect, when
+    /// they are handed in.
+    func apply(_ config: Config, colorsInEffect colors: WindowColors? = nil) {
         self.config = config
         terminal?.config = config
+        relayed?.terminal?.followAppearance()
+
+        if let colors {
+            relayed?.takeColorsInEffect(colors)
+        }
+
         relayed?.comparesRepaints = config.comparesRepaints
 
         if let terminal {

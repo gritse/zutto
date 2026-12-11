@@ -109,6 +109,10 @@ actor SessionServer {
     /// still be writing what they were told.
     var endedWatchers: [any WireTransport] = []
 
+    /// The colors a watcher told last, which the session takes while no window is
+    /// there (`SessionServer+WatcherColors.swift`).
+    var watcherColors: WindowColors?
+
     /// The title and the program's status as the session told them last, which a
     /// watcher is told when it connects.
     var title: String?
@@ -297,9 +301,14 @@ actor SessionServer {
             session.giveBack(ended.unshown)
         }
 
-        // A window that never said hello was no window to the session.
+        // A window that never said hello was no window to the session. One that did
+        // leaves it to the colors in effect, which a watcher told.
         if ended.agreement != nil {
             session.windowDisconnected()
+
+            if !isReplaced {
+                takeWatcherColors()
+            }
         }
 
         ended.transport.close()

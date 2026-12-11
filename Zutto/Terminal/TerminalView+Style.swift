@@ -36,6 +36,13 @@ extension TerminalView {
         return colors
     }
 
+    /// The appearance the view's colors are taken in: its own, and the app's for a view
+    /// off screen that was given none, whose own keeps the one of the window it was in
+    /// last, so that a tab not shown takes the appearance of now.
+    var stylingAppearance: NSAppearance {
+        window == nil && appearance == nil ? NSApplication.shared.effectiveAppearance : effectiveAppearance
+    }
+
     /// Draws with Metal or with Core Graphics, as the config says. SwiftTerm binds its
     /// Metal surface to the window the view is in, so the switch waits until there is
     /// one; a terminal is made before it is on screen. So a view calls this again when
@@ -71,7 +78,7 @@ extension TerminalView {
     func applyColors(of config: Config) -> WindowColors? {
         var colors: WindowColors?
 
-        effectiveAppearance.performAsCurrentDrawingAppearance {
+        stylingAppearance.performAsCurrentDrawingAppearance {
             installColors(config.palette)
             nativeBackgroundColor = config.background
             nativeForegroundColor = config.foreground
