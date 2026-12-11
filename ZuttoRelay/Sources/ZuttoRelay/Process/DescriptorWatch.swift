@@ -1,9 +1,7 @@
 //
-//  DescriptorWatch+Linux.swift
+//  DescriptorWatch.swift
 //  Zutto
 //
-
-#if os(Linux)
 
 import Foundation
 
@@ -14,15 +12,16 @@ import Foundation
 /// It takes the descriptor over: `close()` closes it, and so does letting go of the
 /// watch.
 ///
-/// On Linux this is a dispatch source on the descriptor itself, which calls on one of
-/// the system's queues: no queue of ours is made for it, as none is for a signal
-/// (`SignalStream`). Not `FileHandle`, as on macOS: Foundation on Linux watches a
-/// duplicate of the descriptor, made without close-on-exec (`FileHandle.swift` 142 at
-/// `swift-6.4.2-RELEASE`). A shell that is started while a handler is set would get
-/// that duplicate, of the listening socket and of the window's connection, and hold
-/// both for as long as it runs.
+/// It is a dispatch source on the descriptor itself, which calls on one of the
+/// system's queues: no queue of ours is made for it, as none is for a signal
+/// (`SignalStream`). Not `FileHandle`'s `readabilityHandler` and
+/// `writeabilityHandler`: Foundation watches a duplicate of the descriptor, made
+/// without close-on-exec, on Linux (`FileHandle.swift` 142 at `swift-6.4.2-RELEASE`)
+/// and on macOS (seen on macOS 27.2). A shell that is started while a handler is set
+/// would get that duplicate, of the listening socket and of the window's connection,
+/// and hold both for as long as it runs.
 ///
-/// It is for pipes and sockets, which is all the session side watches. The system
+/// It is for pipes and sockets, which is all the session side watches. Linux
 /// refuses to watch a device such as the null device, and Dispatch then never calls:
 /// whoever may be handed one looks first (`SessionProcess.endedIfADevice`).
 ///
@@ -35,7 +34,7 @@ import Foundation
 /// after any call of a handler that was under way, and not at once. Nothing here
 /// needs it to be at once. Whoever closes a watch has stopped reading under a lock
 /// of its own by then (`DescriptorTransport`). The sources and what closes the
-/// descriptor are in `DescriptorWatch+LinuxSources.swift`.
+/// descriptor are in `DescriptorWatch+Sources.swift`.
 nonisolated final class DescriptorWatch: Sendable {
     private let sources: Sources
 
@@ -66,5 +65,3 @@ nonisolated final class DescriptorWatch: Sendable {
         sources.close()
     }
 }
-
-#endif

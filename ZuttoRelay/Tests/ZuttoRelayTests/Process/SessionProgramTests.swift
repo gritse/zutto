@@ -327,9 +327,7 @@ struct SessionProgramTests {
             let shell = try await startCat(through: first, in: sandbox)
             let second = try connectWindow(on: started.socket, in: sandbox)
 
-            // The first window is told. Its connection's end is not waited for: on
-            // macOS the program in the session holds a copy of that connection
-            // (#102), so the end comes only when the program does.
+            // The first window is told.
             await waitUntil(timeout: .seconds(20)) { first.closed == .replacedByAnotherWindow && second.shell == shell }
 
             #expect(first.closed == .replacedByAnotherWindow)
@@ -350,11 +348,6 @@ struct SessionProgramTests {
     /// three, and what it opens to read the folder. A descriptor the session did
     /// not close when it started the program is one more, and would keep a window
     /// from reading the session's end for as long as that program runs.
-    ///
-    /// On macOS the program gets two more, and the test says so as a known issue
-    /// (#102): `FileHandle` watches a duplicate of the listening socket and of the
-    /// window's connection, made without close-on-exec. Once that is fixed the
-    /// known issue no longer happens, this test fails, and the marking goes.
     @Test func programInASessionHoldsNothingOfTheSessions() async throws {
         try await SessionSandbox.run { sandbox in
             let started = try await sandbox.start()
@@ -369,11 +362,7 @@ struct SessionProgramTests {
 
             #expect(window.outputs.last == .shellExited(code: 0))
 
-            withKnownIssue("#102: a shell in a session inherits the session's socket and the window's connection on macOS") {
-                #expect(listed.count == SystemByHand.descriptorsLsHasOfItsOwn, "ls printed \(window.printed.debugDescription)")
-            } when: {
-                SystemByHand.watchLeavesADescriptorToWhatIsStarted
-            }
+            #expect(listed.count == SystemByHand.descriptorsLsHasOfItsOwn, "ls printed \(window.printed.debugDescription)")
 
             window.peer.send(.close)
             window.peer.close()

@@ -1,9 +1,7 @@
 //
-//  DescriptorWatch+LinuxSources.swift
+//  DescriptorWatch+Sources.swift
 //  Zutto
 //
-
-#if os(Linux)
 
 import Dispatch
 import Foundation
@@ -46,11 +44,11 @@ nonisolated extension DescriptorWatch {
                     return
                 }
 
-                let source: any DispatchSourceProtocol = direction == \State.reading
-                    ? DispatchSource.makeReadSource(fileDescriptor: descriptor)
-                    : DispatchSource.makeWriteSource(fileDescriptor: descriptor)
+                let source = makeSource(for: direction)
 
-                source.setEventHandler(handler: handler)
+                source.setEventHandler {
+                    handler()
+                }
 
                 source.setCancelHandler { [self] in
                     stopped()
@@ -60,6 +58,15 @@ nonisolated extension DescriptorWatch {
 
                 state[keyPath: direction] = source
             }
+        }
+
+        /// A source on the descriptor for one direction, not yet active.
+        private func makeSource(for direction: WritableKeyPath<State, (any DispatchSourceProtocol)?>) -> any DispatchSourceProtocol {
+            if direction == \State.reading {
+                return DispatchSource.makeReadSource(fileDescriptor: descriptor)
+            }
+
+            return DispatchSource.makeWriteSource(fileDescriptor: descriptor)
         }
 
         /// Stops both sources, and closes the descriptor once they have stopped:
@@ -106,5 +113,3 @@ nonisolated extension DescriptorWatch {
         }
     }
 }
-
-#endif

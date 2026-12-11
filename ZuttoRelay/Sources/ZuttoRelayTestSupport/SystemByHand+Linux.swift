@@ -43,11 +43,6 @@ extension SystemByHand {
     /// the standard three and nothing else: those, and the folder it reads.
     static let descriptorsLsHasOfItsOwn = 4
 
-    /// Whether what watches a descriptor here leaves one behind that a program
-    /// started meanwhile gets. On Linux the session side watches the descriptor
-    /// itself (`DescriptorWatch`), so it does not.
-    static let watchLeavesADescriptorToWhatIsStarted = false
-
     /// Whether a test's own process may start a session: on Linux starting one marks
     /// every descriptor of the process that starts it, to be closed when it starts
     /// a program.

@@ -54,13 +54,6 @@ extension SystemByHand {
     /// folder, which is three more on macOS (seen on macOS 27.2).
     static let descriptorsLsHasOfItsOwn = 6
 
-    /// Whether what watches a descriptor here leaves one behind that a program
-    /// started meanwhile gets. `FileHandle` does on macOS (#102): it watches a
-    /// duplicate, made without close-on-exec, of the listening socket and of a
-    /// window's connection. On Linux the session side watches the descriptor
-    /// itself (`DescriptorWatch`).
-    static let watchLeavesADescriptorToWhatIsStarted = true
-
     /// Whether a test's own process may start a session: starting one marks no
     /// descriptor of the process that starts it.
     static let startingASessionLeavesDescriptorsAsTheyAre = true
