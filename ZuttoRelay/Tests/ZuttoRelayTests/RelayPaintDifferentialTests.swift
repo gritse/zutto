@@ -59,11 +59,16 @@ struct RelayPaintDifferentialTests {
         // The scroll region, and where the cursor's place counts from.
         "\u{1B}[3;10r", "\u{1B}[r", "\u{1B}[?6h", "\u{1B}[?6l",
 
-        // The DEC graphics set in G0 and back, with the letters it draws lines with, and
-        // tab stops. G0 alone, as the paint designates the set in use to the set invoked
-        // when it cannot bring back that `DECRC` gave the two apart, which only a shift
-        // would show (`samePlace`).
-        "\u{1B}(0", "\u{1B}(B", "lqqk ", "\u{1B}H", "\u{1B}[g", "\u{1B}[3g",
+        // Character sets: the DEC graphics and the British set in G0 to G3, and the
+        // letters the graphics draw lines with. Tab stops. No shifts: after `DECRC`
+        // brought back a set that is not the one invoked, the paint designates the set
+        // in use to the one invoked, which only a shift tells apart (`samePlace`; with
+        // SO, SI, LS2 and LS3 in the stream about 4 streams in 1500 differ so).
+        "\u{1B}(0", "\u{1B}(B", "\u{1B})0", "\u{1B}*A", "\u{1B}+0",
+        "lqqk ", "\u{1B}H", "\u{1B}[g", "\u{1B}[3g",
+
+        // Left and right margins, and protected characters.
+        "\u{1B}[?69h", "\u{1B}[5;30s", "\u{1B}[?69l", "\u{1B}[1\"q", "\u{1B}[0\"q",
 
         // Modes.
         "\u{1B}[?25l", "\u{1B}[?25h", "\u{1B}[?2004h", "\u{1B}[?2004l", "\u{1B}[?1000h", "\u{1B}[?1000l",
@@ -86,10 +91,21 @@ struct RelayPaintDifferentialTests {
     /// What changes what each screen keeps of its own, which the paint carries over as
     /// SwiftTerm keeps it (`TerminalRestorableState`): switching screens, saving and
     /// restoring the cursor, and pushing and popping kitty keyboard flags.
+    ///
+    /// A resize under a full-screen program is not among them: the screen behind it
+    /// keeps its size until the program leaves, and is painted at the new one, which the
+    /// paint says (`uncompared`), so its rows, margins and saved cursor can end up
+    /// elsewhere than in a terminal that read everything (about 1 stream in 20).
     private static let screenParts: [String] = [
-        "\u{1B}[?1049h", "\u{1B}[?1049l", "\u{1B}[?1047h", "\u{1B}[?1047l", "\u{1B}7", "\u{1B}8",
+        "\u{1B}[?1049h", "\u{1B}[?1049l", "\u{1B}[?1047h", "\u{1B}[?1047l", "\u{1B}[?47h", "\u{1B}[?47l",
+        "\u{1B}[?1048h", "\u{1B}[?1048l", "\u{1B}7", "\u{1B}8",
         "\u{1B}[>1u", "\u{1B}[>5u", "\u{1B}[=2;1u", "\u{1B}[<u", "\u{1B}[<2u",
     ]
+
+    /// Gives a terminal parts of a stream to read.
+    private func feed(_ terminal: ViewlessTerminal, _ parts: ArraySlice<String>) {
+        terminal.feed(parts.joined())
+    }
 
     /// The parts of a stream, in order.
     private func stream(_ numbers: inout Numbers) -> [String] {
@@ -112,25 +128,25 @@ struct RelayPaintDifferentialTests {
         var numbers = Numbers(state: seed)
         let parts = stream(&numbers)
         let cut = Int.random(in: 0...parts.count, using: &numbers)
-        let first = parts[..<cut].joined()
-        let rest = parts[cut...].joined()
+        let first = parts[..<cut]
+        let rest = parts[cut...]
 
         // The tab's headless terminal: it is painted from between the two parts.
         let source = ViewlessTerminal()
 
-        source.feed(first)
+        feed(source, first)
 
         let fresh = ViewlessTerminal.painted(with: source.paint())
 
-        source.feed(rest)
-        fresh.feed(rest)
+        feed(source, rest)
+        feed(fresh, rest)
 
         // A terminal nobody painted from. It reads the two parts as the others did, so
         // that they differ only by the paint, and not by where SwiftTerm was given a cut.
         let whole = ViewlessTerminal()
 
-        whole.feed(first)
-        whole.feed(rest)
+        feed(whole, first)
+        feed(whole, rest)
 
         let comment: Comment = "seed \(seed), cut before part \(cut), after \(String(reflecting: parts.prefix(cut).suffix(6).joined()))"
 
@@ -172,14 +188,14 @@ struct RelayPaintDifferentialTests {
         let source = ViewlessTerminal()
         let whole = ViewlessTerminal()
 
-        source.feed(parts[..<cut].joined())
-        whole.feed(parts[..<cut].joined())
+        feed(source, parts[..<cut])
+        feed(whole, parts[..<cut])
 
         let fresh = ViewlessTerminal.painted(with: source.paint())
 
         for (index, part) in parts.enumerated().dropFirst(cut) {
-            fresh.feed(part)
-            whole.feed(part)
+            feed(fresh, [part])
+            feed(whole, [part])
 
             let differences = samePlace(fresh, whole) ? [] : fresh.differences(from: whole)
 
@@ -201,7 +217,7 @@ struct RelayPaintDifferentialTests {
         var numbers = Numbers(state: seed &+ 1000)
         let source = ViewlessTerminal()
 
-        source.feed(stream(&numbers).joined())
+        feed(source, stream(&numbers)[...])
 
         let paint = source.paint()
         let fresh = ViewlessTerminal.painted(with: paint)

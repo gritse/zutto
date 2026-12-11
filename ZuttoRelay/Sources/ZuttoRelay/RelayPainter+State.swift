@@ -58,32 +58,33 @@ nonisolated extension RelayPainter {
     /// The cursor is placed before the modes because with origin mode a place counts
     /// from the margins and cannot be outside them, where a cursor can be all the same.
     /// SwiftTerm leaves the cursor where it is when origin mode is set
-    /// (`Terminal.swift` 7387–7389 at `6d86d9f`), so the place holds. The character sets
+    /// (`Terminal.swift` 7388–7390 at `31daa86`), so the place holds. The character sets
     /// come after the last cell that is written again, which they would change.
     ///
     /// - Parameters:
     ///   - state: What SwiftTerm keeps besides the cells, the colors and the modes.
     ///   - modes: The terminal's modes.
     ///   - snapshot: The copy of the buffer that is shown.
-    func state(_ state: TerminalRestorableState, modes: RelayModes, shown snapshot: TerminalContentSnapshot) -> String {
+    ///   - setsMarginMode: Whether the paint set the margin mode for a screen that is
+    ///     not shown.
+    func state(
+        _ state: TerminalRestorableState,
+        modes: RelayModes,
+        shown snapshot: TerminalContentSnapshot,
+        setsMarginMode: Bool
+    ) -> String {
         let shown = shown
         let screen = snapshot.inputState.isAlternateBuffer ? state.alternate : state.normal
         let sets = state.characterSets
-        var text = self.screen(screen, modes: modes, size: snapshot.dimensions, ownSize: snapshot.dimensions, cells: snapshot)
 
-        // The set in use differs from the one invoked only after `DECRC`, which brought
-        // back the set `DECSC` saved; the saved cursor is in place by now, so `DECRC`
-        // does it again, before the cursor and the modes it changes are set. Not when a
-        // cell is written again after it, which the set would change.
-        let invokedSet = sets.designations.indices.contains(sets.invoked) ? sets.designations[sets.invoked] : nil
-        let restoresSet = sets.active != invokedSet
-            && sets.active == screen.savedCursor.characterSet
-            && !state.pendingWrap
+        // A screen not shown may have set the margin mode for its margins.
+        var text = setsMarginMode && !modes.isSet(RelayModes.marginMode) ? "\u{1B}[?\(RelayModes.marginMode)l" : ""
 
-        if restoresSet {
-            text += Self.characterSets(sets.designations, invoked: sets.invoked)
-            text += "\u{1B}8" + Self.undoingRestore(of: screen.savedCursor, modes: modes)
-        }
+        text += self.screen(screen, modes: modes, size: snapshot.dimensions, ownSize: snapshot.dimensions, cells: snapshot, isShown: true)
+
+        let restore = Self.restoreAgain(screen, sets: sets, pendingWrap: state.pendingWrap, size: snapshot.dimensions, modes: modes)
+
+        text += restore.text
 
         // Set again where the margins are as wide as the screen, which set nothing.
         if modes.isSet(RelayModes.marginMode) {
@@ -93,12 +94,14 @@ nonisolated extension RelayPainter {
         text += Self.cursorPosition(row: shown.y, column: shown.x)
 
         if state.pendingWrap {
-            text += Self.cellWrittenAgain(row: shown.y, column: shown.x, of: screen, in: snapshot, modes: modes)
+            let margin = modes.isSet(RelayModes.marginMode) ? screen.marginRight : nil
+
+            text += Self.cellWrittenAgain(row: shown.y, column: shown.x, in: snapshot, modes: modes, rightMargin: margin)
         }
 
         // Otherwise the invoked set is designated the set in use, which only a later
         // shift tells apart.
-        if !restoresSet {
+        if !restore.bringsSetBack {
             var designations = sets.designations
 
             if designations.indices.contains(sets.invoked) {
@@ -110,48 +113,6 @@ nonisolated extension RelayPainter {
 
         text += shown.pen.sgrSequence
         text += modes.sequences
-
-        return text
-    }
-
-    /// What `DECRC` set that the paint sets otherwise: origin mode is reset, as the
-    /// cursor is placed before the modes set it again, margin mode and protection come
-    /// back as the modes have them. The place and the pen are set after.
-    private static func undoingRestore(of saved: TerminalRestorableState.SavedCursor, modes: RelayModes) -> String {
-        var text = ""
-
-        if saved.originMode {
-            text += "\u{1B}[?\(RelayModes.originMode)l"
-        }
-
-        if saved.marginMode, !modes.isSet(RelayModes.marginMode) {
-            text += "\u{1B}[?\(RelayModes.marginMode)l"
-        }
-
-        if saved.characterProtection {
-            text += "\u{1B}[0\"q"
-        }
-
-        return text
-    }
-
-    /// The sets designated to G0 to G3, and the shift that invokes one of them.
-    static func characterSets(_ designations: [UInt8?], invoked: Int) -> String {
-        let intermediates = ["(", ")", "*", "+"]
-        var text = ""
-
-        for (intermediate, designation) in zip(intermediates, designations) {
-            if let designation {
-                text += "\u{1B}" + intermediate + String(UnicodeScalar(designation))
-            }
-        }
-
-        switch invoked {
-        case 1: text += "\u{0E}"
-        case 2: text += "\u{1B}n"
-        case 3: text += "\u{1B}o"
-        default: break
-        }
 
         return text
     }

@@ -63,10 +63,11 @@ struct WireHelloTests {
     /// A paint's fingerprint means the same on both sides only between equal
     /// emulators that paint by the same revision.
     @Test(arguments: [
-        (["paint-1"], ["paint-1"], "SwiftTerm+a", true),
-        (["paint-1"], ["paint-1"], "SwiftTerm+b", false),
-        (["paint-1"], ["paint-2"], "SwiftTerm+a", false),
-        (["paint-1"], [], "SwiftTerm+a", false),
+        (["paint-2"], ["paint-2"], "SwiftTerm+a", true),
+        (["paint-2"], ["paint-2"], "SwiftTerm+b", false),
+        (["paint-2"], ["paint-1"], "SwiftTerm+a", false),
+        (["paint-1"], ["paint-1"], "SwiftTerm+a", false),
+        (["paint-2"], [], "SwiftTerm+a", false),
         ([], [], "SwiftTerm+a", false),
     ])
     func paintsAreComparedBetweenEqualEmulatorsOfTheSamePaintRevision(
@@ -124,7 +125,7 @@ struct WireHelloTests {
     @Test func thisBuildSpeaksVersionOneWithItsOwnEmulator() {
         #expect(WireHello.current.version == 1)
         #expect(WireHello.current.minVersion == 1)
-        #expect(WireHello.current.features == ["paint-1", "host-shell-1"])
+        #expect(WireHello.current.features == ["paint-2", "host-shell-1"])
         #expect(WireHello.current.emulator == EmulatorIdentity.current)
         #expect(WireHello.current.agreement(with: .current)?.version == 1)
         #expect(WireHello.current.agreement(with: .current)?.comparesPaints == true)

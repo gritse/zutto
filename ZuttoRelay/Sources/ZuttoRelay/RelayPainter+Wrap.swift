@@ -14,7 +14,7 @@ nonisolated extension RelayPainter {
     /// cannot tell, as a cursor moved onto a written cell in the last column does not.
     ///
     /// A cursor waits in the last column, or on the right margin when the margins are
-    /// set, which the paint sets before it writes the cell. A narrow cell that would
+    /// set and it is not right of them, which the paint sets before it writes the cell. A narrow cell that would
     /// not come out the same when it is written a second time is not written again, and
     /// its cursor does not wait in the fresh terminal: those are the cells
     /// `ansiRepresentation()` places in a way of its own, one that a later scalar would
@@ -25,19 +25,20 @@ nonisolated extension RelayPainter {
     /// - Parameters:
     ///   - row: The cursor's row on the screen, from 0.
     ///   - column: The cursor's column, from 0.
-    ///   - screen: What the screen keeps, for its right margin.
     ///   - snapshot: The screen's cells.
     ///   - modes: The terminal's modes.
+    ///   - rightMargin: The right margin the terminal that reads it has then, or `nil`
+    ///     when it has none.
     static func cellWrittenAgain(
         row: Int,
         column: Int,
-        of screen: TerminalRestorableState.Screen,
         in snapshot: TerminalContentSnapshot,
-        modes: RelayModes
+        modes: RelayModes,
+        rightMargin: Int?
     ) -> String {
         let cells = snapshot.cells(onScreenRow: row)
         let last = snapshot.dimensions.cols - 1
-        let edge = modes.isSet(RelayModes.marginMode) ? min(screen.marginRight, last) : last
+        let edge = rightMargin.map { column <= $0 ? min($0, last) : last } ?? last
 
         guard column == edge, cells.indices.contains(column) else {
             return ""
@@ -57,16 +58,21 @@ nonisolated extension RelayPainter {
             return ""
         }
 
-        let wraps = modes.privateModes[RelayModes.wraparoundMode] ?? true
         var text = ""
 
-        if !wraps {
+        if !wraps(modes) {
             text += "\u{1B}[?\(RelayModes.wraparoundMode)l"
         } else if cells[start].width == 1 && !isWrittenTheSameAgain(cells[start].text) {
             return ""
         }
 
         return text + cursorPosition(row: row, column: start) + cells[start].attribute.sgrSequence + cells[start].text
+    }
+
+    /// Whether the terminal wraps at the end of a row. A cell is written again with
+    /// wrapping off when it does not, as the terminal wrote it then.
+    static func wraps(_ modes: RelayModes) -> Bool {
+        modes.privateModes[RelayModes.wraparoundMode] ?? true
     }
 
     /// The two selectors that say whether a character is drawn as text or as an emoji,
@@ -76,7 +82,7 @@ nonisolated extension RelayPainter {
     /// Whether the text of a narrow cell makes the same narrow cell when a terminal
     /// reads it again: one scalar, or one with marks on it that take no room. SwiftTerm
     /// widens a cell for anything else that joins it (`Utilities.swift` 519–545 at
-    /// `6d86d9f`).
+    /// `31daa86`).
     private static func isWrittenTheSameAgain(_ text: String) -> Bool {
         text.unicodeScalars.dropFirst().allSatisfy { scalar in
             scalar.properties.generalCategory == .nonspacingMark && !presentationSelectors.contains(scalar.value)

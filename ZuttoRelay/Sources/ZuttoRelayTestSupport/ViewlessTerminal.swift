@@ -23,7 +23,7 @@ nonisolated final class ViewlessTerminal {
     /// Escape sequences are written with `\u{1B}` for `ESC`.
     static let probes: [String] = RelayModes.privateModes.map { "\u{1B}[?\($0)$p" }
         + RelayModes.ansiModes.map { "\u{1B}[\($0)$p" }
-        + ["\u{1B}P$qr\u{1B}\\", "\u{1B}P$qs\u{1B}\\", "\u{1B}P$qm\u{1B}\\", "\u{1B}P$q q\u{1B}\\", "\u{1B}[?u", "\u{1B}[6n"]
+        + ["\u{1B}P$qr\u{1B}\\", "\u{1B}P$qs\u{1B}\\", "\u{1B}P$qm\u{1B}\\", "\u{1B}P$q q\u{1B}\\", "\u{1B}P$q\"q\u{1B}\\", "\u{1B}[?u", "\u{1B}[6n"]
 
     init(cols: Int = 80, rows: Int = 24) {
         let host = RelayScreenHost()
@@ -68,7 +68,7 @@ nonisolated final class ViewlessTerminal {
 
     /// Does with a paint what a window's terminal view does: for each step it takes the
     /// step's size, which resets it as SwiftTerm's view resets its terminal on a resize
-    /// (`AppleTerminalView.swift` 5410 at `6d86d9f`), and reads the step's bytes.
+    /// (`AppleTerminalView.swift` 5450–5459 at `31daa86`), and reads the step's bytes.
     func read(_ paint: RelayPaint) {
         for step in paint.steps {
             terminal.resize(cols: step.cols, rows: step.rows)

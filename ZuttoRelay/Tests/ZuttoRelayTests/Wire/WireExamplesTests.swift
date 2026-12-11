@@ -11,7 +11,7 @@ import Testing
 /// as the value beside it, and is what that value is written as, byte for byte: so
 /// the reader and the writer cannot drift apart unnoticed.
 struct WireExamplesTests {
-    private static let hello = #"{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":["paint-1"],"min_version":1,"version":1},"type":"hello"}"#
+    private static let hello = #"{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":["paint-2"],"min_version":1,"version":1},"type":"hello"}"#
 
     // MARK: Window to session
 
@@ -32,7 +32,7 @@ struct WireExamplesTests {
     private static let restyle = restyledColors + #","type":"restyle"}"#
     private static let restyleIfChanged = restyledColors + #","if_changed":true,"type":"restyle"}"#
 
-    private static let helloKeepingOthers = #"{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":["paint-1"],"keep_others":true,"min_version":1,"version":1,"zutto":"6B1F0C2D-0000-4000-8000-000000000001"},"type":"hello"}"#
+    private static let helloKeepingOthers = #"{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":["paint-2"],"keep_others":true,"min_version":1,"version":1,"zutto":"6B1F0C2D-0000-4000-8000-000000000001"},"type":"hello"}"#
 
     private static let fromTheWindow: [(json: String, request: WindowRequest)] = [
         (hello, .hello(.sample)),

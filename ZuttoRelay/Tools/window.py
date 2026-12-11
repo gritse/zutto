@@ -121,7 +121,7 @@ class Window:
             say(f"< channel {channel}, kind {kind}, {len(payload)} bytes (not known here)")
 
     def hello(self):
-        features = ["paint-1", "host-shell-1"]
+        features = ["paint-2", "host-shell-1"]
         hello = {"emulator": self.options.emulator, "features": features, "min_version": 1, "version": 1}
 
         self.send(message("hello", hello=hello))

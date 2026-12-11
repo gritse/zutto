@@ -6,7 +6,8 @@
 import SwiftTerm
 
 /// The modes of a terminal that a paint carries over, as the terminal itself says them
-/// when it is asked: with DECRQM for each mode and DECRQSS for the shape of the cursor.
+/// when it is asked: with DECRQM for each mode, and DECRQSS for the shape of the cursor
+/// and whether new characters are protected.
 /// The kitty keyboard flags are read with the rest of what each screen keeps
 /// (`TerminalRestorableState`), as a stack for each screen.
 ///
@@ -49,6 +50,10 @@ nonisolated struct RelayModes: Equatable, Sendable {
     /// not say.
     var cursorStyle: Int?
 
+    /// Whether new characters are protected (DECSCA), or `nil` when the terminal did not
+    /// say. Protection that SPA set is told the same, and painted as DECSCA's.
+    var characterProtection: Bool?
+
     /// The modes of a terminal that was just made.
     static let pristine: RelayModes = {
         let host = RelayScreenHost()
@@ -75,6 +80,7 @@ nonisolated struct RelayModes: Equatable, Sendable {
         }
 
         cursorStyle = Self.number(in: ask(Array("\u{1B}P$q q\u{1B}\\".utf8)), after: UInt8(ascii: "r"))
+        characterProtection = Self.number(in: ask(Array("\u{1B}P$q\"q\u{1B}\\".utf8)), after: UInt8(ascii: "r")).map { $0 == 1 }
     }
 
     /// Whether a private mode is set. A mode the terminal did not answer for is not.
@@ -101,6 +107,10 @@ nonisolated struct RelayModes: Equatable, Sendable {
 
         if let cursorStyle, cursorStyle != Self.pristine.cursorStyle {
             sequences += "\u{1B}[\(cursorStyle) q"
+        }
+
+        if characterProtection == true {
+            sequences += "\u{1B}[1\"q"
         }
 
         return sequences

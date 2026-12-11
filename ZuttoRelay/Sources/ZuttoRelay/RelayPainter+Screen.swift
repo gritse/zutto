@@ -21,12 +21,18 @@ nonisolated extension RelayPainter {
     ///     kept inside.
     ///   - ownSize: The size the screen has in the headless terminal: the screen behind
     ///     a full-screen program keeps the one it had until the program leaves, and then
-    ///     its margins and tab stops grow with it when they reached its edges.
+    ///     grows its margins that reached its edges, and its tab stops from the last one
+    ///     before its old edge, as SwiftTerm does (`Terminal.swift` 1457–1465 at
+    ///     `31daa86`).
     ///   - cells: The screen's cells, to make a saved cursor wait to wrap; `nil` when they
     ///     are not in the paint.
     ///   - isCleared: Whether the screen is cleared once this is set, as the program's
-    ///     screen is when it is set while not shown: a saved cursor that waited to wrap
-    ///     is made to wait over a space then.
+    ///     screen that a program left with `?1049l` or `?1047l` is: a saved cursor that
+    ///     waited to wrap is made to wait over a space then, and its margins, which the
+    ///     clearing resets, are not set.
+    ///   - isShown: Whether it is the screen that is shown, whose margins hold only
+    ///     while their mode is set. A screen that is not shown keeps the margins it had
+    ///     after the mode was reset on the other.
     ///   - isAtSavedPlace: Whether the cursor is at the saved place already, put there
     ///     before a resize, which moved it as the rows reflowed, as the headless terminal
     ///     moves the saved cursor when the screen gets its size.
@@ -37,6 +43,7 @@ nonisolated extension RelayPainter {
         ownSize: TerminalDimensions,
         cells: TerminalContentSnapshot?,
         isCleared: Bool = false,
+        isShown: Bool = false,
         isAtSavedPlace: Bool = false
     ) -> String {
         let lastRow = size.rows - 1
@@ -54,7 +61,7 @@ nonisolated extension RelayPainter {
         let top = min(max(screen.scrollTop, 0), lastRow)
         let bottom = screen.scrollBottom == ownSize.rows - 1 ? lastRow : min(max(screen.scrollBottom, top), lastRow)
 
-        if top != 0 || bottom != lastRow {
+        if !isCleared, top != 0 || bottom != lastRow {
             text += "\u{1B}[\(top + 1);\(bottom + 1)r"
         }
 
@@ -62,13 +69,13 @@ nonisolated extension RelayPainter {
         let left = min(max(screen.marginLeft, 0), lastColumn)
         let right = screen.marginRight == ownSize.cols - 1 ? lastColumn : min(max(screen.marginRight, left), lastColumn)
 
-        if modes.isSet(RelayModes.marginMode), left != 0 || right != lastColumn {
+        if !isCleared, modes.isSet(RelayModes.marginMode) || !isShown, left != 0 || right != lastColumn {
             text += "\u{1B}[?\(RelayModes.marginMode)h\u{1B}[\(left + 1);\(right + 1)s"
         }
 
-        let stops = screen.tabStops.filter { $0 <= lastColumn }
+        let stops = Self.tabStops(screen.tabStops, grownFrom: ownSize.cols, to: size.cols)
 
-        if screen.tabStops != Array(stride(from: 0, to: ownSize.cols, by: 8)) {
+        if stops != Array(stride(from: 0, to: size.cols, by: Self.tabStopWidth)) {
             text += "\u{1B}[3g" + stops.map { Self.cursorPosition(row: 0, column: $0) + "\u{1B}H" }.joined()
         }
 
@@ -82,72 +89,27 @@ nonisolated extension RelayPainter {
         return text
     }
 
-    /// What `DECSC` saved on a screen, saved again: the place, waiting to wrap if it did,
-    /// the pen, the character set, origin mode, margin mode and protection, each set
-    /// for the save and taken back after it. Nothing for a screen that saved nothing,
-    /// whose restore goes to the top left with a plain pen.
-    private static func savedCursor(
-        _ screen: TerminalRestorableState.Screen,
-        size: TerminalDimensions,
-        cells: TerminalContentSnapshot?,
-        modes: RelayModes,
-        isCleared: Bool,
-        isAtSavedPlace: Bool
-    ) -> String {
-        let saved = screen.savedCursor
+    /// How far apart SwiftTerm puts the tab stops of a terminal that was just made. It
+    /// does not read `TerminalOptions.tabStopWidth` (`Terminal.swift` 438 at `31daa86`),
+    /// so a terminal says.
+    static let tabStopWidth: Int = {
+        let stops = Terminal(delegate: RelayScreenHost(), options: TerminalOptions.default).restorableState().normal.tabStops
 
-        guard saved.x != 0 || saved.y != 0 || saved.pendingWrap
-            || saved.attribute.sgrParameters() != Attribute.empty.sgrParameters() || saved.characterSet != nil
-            || saved.originMode || saved.marginMode || saved.characterProtection
-        else {
-            return ""
+        return stops.count > 1 ? stops[1] - stops[0] : 8
+    }()
+
+    /// The tab stops of a screen that gets wider or narrower, as SwiftTerm makes them:
+    /// those that are still inside, and on a wider screen one every `tabStopWidth`
+    /// columns from the last stop before the old edge.
+    static func tabStops(_ stops: [Int], grownFrom ownColumns: Int, to columns: Int) -> [Int] {
+        let inside = stops.filter { $0 < columns }
+
+        guard columns > ownColumns else {
+            return inside
         }
 
-        var set = ""
-        var reset = ""
+        let start = stops.last { $0 < ownColumns } ?? 0
 
-        if let characterSet = saved.characterSet {
-            set += "\u{1B}(" + String(UnicodeScalar(characterSet))
-            reset += "\u{1B}(B"
-        }
-
-        if saved.originMode {
-            set += "\u{1B}[?6h"
-            reset += "\u{1B}[?6l"
-        }
-
-        if saved.marginMode {
-            set += "\u{1B}[?\(RelayModes.marginMode)h"
-            reset += "\u{1B}[?\(RelayModes.marginMode)l"
-        }
-
-        if saved.characterProtection {
-            set += "\u{1B}[1\"q"
-            reset += "\u{1B}[0\"q"
-        }
-
-        let row = min(saved.y, size.rows - 1)
-        let column = min(saved.x, size.cols - 1)
-        var text = isAtSavedPlace ? "" : cursorPosition(row: row, column: column)
-
-        // A cell that was erased after the save is written as a space, and erased again
-        // once the cursor is saved.
-        var erase = ""
-
-        if saved.pendingWrap, let cells {
-            let again = cellWrittenAgain(row: row, column: column, of: screen, in: cells, modes: modes)
-            let cell = cells.cells(onScreenRow: row).indices.contains(column) ? cells.cells(onScreenRow: row)[column] : nil
-
-            if again.isEmpty, let cell, cell.isBlank, cell.width == 1, column == size.cols - 1 {
-                text += " "
-                erase = cursorPosition(row: row, column: column) + cell.attribute.sgrSequence + "\u{1B}[X"
-            } else {
-                text += again
-            }
-        } else if saved.pendingWrap, isCleared, column == size.cols - 1 {
-            text += " "
-        }
-
-        return text + saved.attribute.sgrSequence + set + "\u{1B}7" + reset + erase + "\u{1B}[0m"
+        return Array(Set(inside).union(stride(from: start, to: columns, by: tabStopWidth))).sorted()
     }
 }
