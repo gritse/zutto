@@ -14,7 +14,8 @@ import Testing
 /// to the relay cut at random places. A terminal that stands in for the window reads
 /// what the relay hands on. In the end that terminal has to be where one that read the
 /// whole stream is, and the program has to have got the same answers, from the headless
-/// terminal and the window's together, as from that one.
+/// terminal and the window's together, as from that one, in the same order. The stream
+/// is read at one instant, as a program asks its questions at once.
 ///
 /// The streams are the same in every run: each is made from its number.
 struct RelayDifferentialTests {
@@ -96,13 +97,14 @@ struct RelayDifferentialTests {
 
         // The relay reads the stream cut at random places.
         let screen = RelayScreen()
+        let now = ContinuousClock.now
         var forWindow: [UInt8] = []
         var answers: [UInt8] = []
         var rest = stream[...]
 
         while !rest.isEmpty {
             let chunk = rest.prefix(Int.random(in: 1...40, using: &numbers))
-            let (more, answered) = screen.read(chunk)
+            let (more, answered) = screen.read(chunk, at: now)
 
             rest = rest.dropFirst(chunk.count)
             forWindow += more
@@ -121,8 +123,8 @@ struct RelayDifferentialTests {
 
         #expect(state(of: window) == state(of: whole))
 
-        // The headless terminal answers before the window does, so the answers may come
-        // in another order. They are the same bytes, each as often.
-        #expect((answers + windowHost.takeSent()).sorted() == wholeHost.takeSent().sorted())
+        // The headless terminal answers before the window does: only what was asked
+        // before the window owed anything.
+        #expect(answers + windowHost.takeSent() == wholeHost.takeSent())
     }
 }

@@ -31,8 +31,14 @@ struct RelayScreenTests {
         return screen
     }
 
-    private func read(_ text: String, on screen: RelayScreen) -> (window: String, answers: String) {
-        let (window, answers) = screen.read(Array(text.utf8)[...])
+    /// - Parameter delay: How much later than now the text is read: long enough after
+    ///   output the window may answer for the next question to be answered here again.
+    private func read(
+        _ text: String,
+        on screen: RelayScreen,
+        after delay: Duration = .zero
+    ) -> (window: String, answers: String) {
+        let (window, answers) = screen.read(Array(text.utf8)[...], at: .now + delay)
 
         return (String(decoding: window, as: UTF8.self), String(decoding: answers, as: UTF8.self))
     }
@@ -99,13 +105,13 @@ struct RelayScreenTests {
 
     /// SwiftTerm reads a command that `ESC` cuts short, and then the sequence the `ESC`
     /// starts. The window's terminal has to get both to do the same, so both go on to
-    /// it and it answers. The next question is answered here again.
+    /// it and it answers. A question after the window answered is answered here again.
     @Test func commandThatIsCutShortGoesOnToTheWindowWithWhatCutIt() {
         let screen = screen()
         let text = "\u{1B}]11;?\u{1B}[5n"
 
         #expect(read(text, on: screen) == (text, ""))
-        #expect(read("\u{1B}[5n", on: screen) == (Self.kept, "\u{1B}[0n"))
+        #expect(read("\u{1B}[5n", on: screen, after: .seconds(2)) == (Self.kept, "\u{1B}[0n"))
     }
 
     /// A command that `CAN` cancels is not read by any terminal (`SwiftTermParserTests`),
@@ -116,7 +122,7 @@ struct RelayScreenTests {
         let screen = screen()
 
         #expect(read(text, on: screen) == (text, ""))
-        #expect(read("\u{1B}[m\u{1B}[5n", on: screen) == ("\u{1B}[m" + Self.kept, "\u{1B}[0n"))
+        #expect(read("\u{1B}[m\u{1B}[5n", on: screen, after: .seconds(2)) == ("\u{1B}[m" + Self.kept, "\u{1B}[0n"))
     }
 
     // MARK: Answers no question was kept back for
@@ -130,7 +136,7 @@ struct RelayScreenTests {
 
         screen.resize(to: TerminalSize(cols: 120, rows: 40, cellWidth: 16, cellHeight: 36))
 
-        #expect(read("\u{1B}[5n", on: screen) == (Self.kept, "\u{1B}[0n"))
+        #expect(read("\u{1B}[5n", on: screen, after: .seconds(2)) == (Self.kept, "\u{1B}[0n"))
     }
 
     /// The window's terminal says whether it has the keyboard focus when a program
@@ -140,13 +146,14 @@ struct RelayScreenTests {
     }
 
     /// An image is not looked at for questions. It goes on to the window, whose
-    /// terminal answers, and a question right behind it is answered here as always.
+    /// terminal answers, and so does a question right behind it, whose answer would
+    /// otherwise come first.
     @Test func imageQuestionIsLeftToTheWindow() {
         let image = "\u{1B}_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\u{1B}\\"
         let (window, answers) = read(image + "\u{1B}[5n", on: screen())
 
-        #expect(window == image + Self.kept)
-        #expect(answers == "\u{1B}[0n")
+        #expect(window == image + "\u{1B}[5n")
+        #expect(answers.isEmpty)
     }
 
     // MARK: What the app shows
@@ -366,7 +373,7 @@ struct RelayScreenTests {
 
         #expect(screen.hasWindow)
         #expect(read("\u{1B}[?1004h", on: screen) == ("\u{1B}[?1004h", ""))
-        #expect(read("\u{1B}[5n", on: screen) == (Self.kept, "\u{1B}[0n"))
+        #expect(read("\u{1B}[5n", on: screen, after: .seconds(2)) == (Self.kept, "\u{1B}[0n"))
     }
 
     /// The window's terminal is closed before it gives up the keyboard, and a closed
