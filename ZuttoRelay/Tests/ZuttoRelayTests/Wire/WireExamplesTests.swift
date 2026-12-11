@@ -3,6 +3,7 @@
 //  ZuttoTests
 //
 
+import Foundation
 import Testing
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
@@ -30,6 +31,18 @@ struct WireExamplesTests {
         + "]}"
 
     private static let restyle = restyledColors + #","type":"restyle"}"#
+    private static let restyleWithCursor = restyledColors.replacingOccurrences(
+        of: #""foreground""#,
+        with: #""cursor":{"blue":0,"green":0,"red":65535},"foreground""#
+    ) + #","type":"restyle"}"#
+
+    private static var colorsWithCursor: WindowColors {
+        var colors = colors
+
+        colors.cursor = WindowColor(red8: 0xFF, green8: 0, blue8: 0)
+
+        return colors
+    }
     private static let restyleIfChanged = restyledColors + #","if_changed":true,"type":"restyle"}"#
 
     private static let helloKeepingOthers = #"{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":["paint-2"],"keep_others":true,"min_version":1,"version":1,"zutto":"6B1F0C2D-0000-4000-8000-000000000001"},"type":"hello"}"#
@@ -44,6 +57,7 @@ struct WireExamplesTests {
         (#"{"size":{"cell_height":36,"cell_width":16,"cols":120,"rows":40},"type":"resize"}"#, .resize(.sample)),
         (restyle, .restyle(colors)),
         (restyleIfChanged, .restyle(colors, ifChanged: true)),
+        (restyleWithCursor, .restyle(colorsWithCursor)),
         (#"{"type":"attach"}"#, .attach),
         (#"{"type":"detach"}"#, .detach),
         (#"{"type":"clear_program_status"}"#, .clearProgramStatus),
@@ -172,6 +186,14 @@ struct WireExamplesTests {
         #expect(try WindowRequest.decode(controlFrame(Self.restyle)) == .restyle(Self.colors, ifChanged: false))
         #expect(try WindowRequest.decode(controlFrame(Self.restyledColors + #","if_changed":false,"type":"restyle"}"#))
             == .restyle(Self.colors, ifChanged: false))
+    }
+
+    /// A window from before the cursor's color was told leaves it out: the session
+    /// answers with the foreground then, as that window does. A session from before it
+    /// skips the field, as any it does not know, and answers so too.
+    @Test func restyleWithoutTheCursorHasNone() throws {
+        #expect(try WindowRequest.decode(controlFrame(Self.restyle)) == .restyle(Self.colors))
+        #expect(Self.colors.cursor == nil)
     }
 
     /// The frames that are not JSON.

@@ -6,6 +6,7 @@
 import AppKit
 import os
 import SwiftTerm
+import ZuttoRelay
 
 // How a terminal view is styled from the settings. Both terminal views of a tab are
 // styled the same way.
@@ -49,6 +50,13 @@ extension TerminalView {
     /// Sets every color, even one the config leaves out, so nothing is left over from the
     /// previous theme after a light/dark switch. The system colors take the value they
     /// have in the view's appearance.
+    ///
+    /// The terminal answers with them too: the cursor's color, when the config has one,
+    /// to `OSC 12 ; ?` (else the foreground color), and light or dark, as the background
+    /// is (`WindowColor.isLight`), to `CSI ? 996 n`, whichever theme or appearance made
+    /// it so. A program that asked to be told of a change is not told here: the view
+    /// does that once whoever else answers it knows the colors too
+    /// (`announceColorScheme(changedFrom:)`).
     func applyColors(of config: Config) {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             installColors(config.palette)
@@ -58,6 +66,20 @@ extension TerminalView {
             caretTextColor = config.cursorText ?? config.background
             selectedTextBackgroundColor = config.selectionBackground ?? .selectedTextBackgroundColor
             selectedTextForegroundColor = config.selectionForeground ?? config.foreground
+
+            setDefaultCursorColor(config.cursorColor.map { Color($0) })
+
+            let isLight = WindowColor(Color(config.background)).isLight
+
+            updateColorScheme(isLight ? .light : .dark, notify: false)
+        }
+    }
+
+    /// Tells a program that asked to be told (`CSI ? 2031 h`) that the terminal turned
+    /// light or dark, when it did since it was `before`.
+    func announceColorScheme(changedFrom before: TerminalColorScheme) {
+        if colorScheme != before {
+            notifyColorScheme()
         }
     }
 }

@@ -7,10 +7,9 @@
 /// has to be told, so that it answers a program that asks for a color as the window
 /// would. herdr-core calls these, with the size of a cell, the viewer's facts.
 ///
-/// The cursor's color is not among them. SwiftTerm's view does not tell its own terminal
-/// the color it draws the cursor in, so the window answers `OSC 12 ; ?` with the color a
-/// program set, or else the foreground color. The headless terminal reads what programs
-/// set too, and so gives the same answer without being told.
+/// Whether the terminal is light or dark, which `CSI ? 996 n` asks, is not told: it is
+/// the background's (`WindowColor.isLight`), so both terminals judge it the same, also
+/// with a window from before it was answered.
 public nonisolated struct WindowColors: Equatable, Sendable, Codable {
     /// The color of text that has none of its own, which answers `OSC 10 ; ?`.
     var foreground: WindowColor
@@ -21,15 +20,24 @@ public nonisolated struct WindowColors: Equatable, Sendable, Codable {
     /// The 16 ANSI colors, which the 256 that answer `OSC 4 ; N ; ?` are made of.
     var palette: [WindowColor]
 
-    /// The colors of a window: its text and background, and the 16 ANSI colors.
-    public init(foreground: WindowColor, background: WindowColor, palette: [WindowColor]) {
+    /// The color the cursor is drawn in while no program set one, which answers
+    /// `OSC 12 ; ?` then. `nil` when the window draws it in the foreground color, which
+    /// is then the answer. A window from before it was told leaves it out, and a
+    /// session from before it was told does not read it: both answer with the
+    /// foreground, as they did.
+    var cursor: WindowColor?
+
+    /// The colors of a window: its text and background, the 16 ANSI colors, and the
+    /// cursor's when it has one of its own.
+    public init(foreground: WindowColor, background: WindowColor, palette: [WindowColor], cursor: WindowColor? = nil) {
         self.foreground = foreground
         self.background = background
         self.palette = palette
+        self.cursor = cursor
     }
 
     /// The names in a message, which a renamed property must not change.
     private enum CodingKeys: String, CodingKey {
-        case foreground, background, palette
+        case foreground, background, palette, cursor
     }
 }

@@ -35,7 +35,9 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
     /// of another size in pixels.
     var onResize: () -> Void = {}
 
-    /// Called when the view was styled again, so its colors may be other ones.
+    /// Called when the view was styled again, so its colors may be other ones. A
+    /// program is told that the terminal turned light or dark only after it, so that
+    /// whatever it asks next is answered with the new colors.
     var onRestyle: () -> Void = {}
 
     var config: Config? {
@@ -44,9 +46,12 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
                 return
             }
 
+            let scheme = colorScheme
+
             style(with: config)
             styledAppearance = effectiveAppearance.name
             onRestyle()
+            announceColorScheme(changedFrom: scheme)
         }
     }
 
@@ -114,9 +119,12 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
             return
         }
 
+        let scheme = colorScheme
+
         applyColors(of: config)
         styledAppearance = effectiveAppearance.name
         onRestyle()
+        announceColorScheme(changedFrom: scheme)
     }
 
     /// A file copied in Finder is pasted as its path, not as the name it brings as text.

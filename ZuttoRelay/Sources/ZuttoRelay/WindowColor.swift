@@ -38,4 +38,14 @@ public nonisolated struct WindowColor: Equatable, Sendable, Codable {
     var terminalColor: Color {
         Color(red: red, green: green, blue: blue)
     }
+
+    /// Whether the color is a light one, as a background: a terminal with it answers
+    /// light to `CSI ? 996 n`. Light is a luma, 0.299 R + 0.587 G + 0.114 B, of half
+    /// or more: what Neovim judges the background by when it asks `OSC 11 ; ?`, so the
+    /// two ways a program can find out agree.
+    public var isLight: Bool {
+        let luma = 0.299 * Double(red) + 0.587 * Double(green) + 0.114 * Double(blue)
+
+        return luma >= 0.5 * Double(UInt16.max)
+    }
 }

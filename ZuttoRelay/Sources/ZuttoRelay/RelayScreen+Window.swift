@@ -28,25 +28,42 @@ nonisolated extension RelayScreen {
     }
 
     /// Takes the colors the window's terminal was styled with, as that terminal does:
-    /// in place of whatever a program had set.
+    /// in place of whatever a program had set. The cursor's color a program set stays,
+    /// as it does in the window's terminal, and so does the light or dark of the
+    /// background, which the terminal answers with from here on.
+    ///
+    /// A program that asked to be told when the terminal turns light or dark
+    /// (`CSI ? 2031 h`) is told by the window's terminal, which has the same colors
+    /// and the same request: this one tells it only while no window's terminal shows
+    /// the tab, as when a window that connects to the session restyles it before it
+    /// attaches.
     ///
     /// - Parameter ifChanged: Whether they are taken only when they are other ones
     ///   than the last. A window that connects to a session that ran without it asks
     ///   so: with the same colors again, what a program set meanwhile stays.
-    func restyle(_ colors: WindowColors, ifChanged: Bool = false) {
+    /// - Returns: What goes to the shell: the news that the terminal turned light or
+    ///   dark, when nobody else tells it.
+    @discardableResult
+    func restyle(_ colors: WindowColors, ifChanged: Bool = false) -> [UInt8] {
         guard !ifChanged || colors != styledWith else {
-            return
+            return []
         }
 
         styledWith = colors
+
+        let scheme: TerminalColorScheme = colors.background.isLight ? .light : .dark
 
         terminal.terminalLock.withLock {
             terminal.installPalette(colors: colors.palette.map(\.terminalColor))
             terminal.backgroundColor = colors.background.terminalColor
             terminal.foregroundColor = colors.foreground.terminalColor
+            terminal.defaultCursorColor = colors.cursor?.terminalColor
+            terminal.updateColorScheme(scheme, notify: scheme != terminal.colorScheme)
         }
 
-        _ = host.takeSent()
+        let sent = host.takeSent()
+
+        return hasWindow ? [] : sent
     }
 
     /// A window's terminal shows the tab from here on.

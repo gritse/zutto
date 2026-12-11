@@ -25,7 +25,8 @@ extension RelayedTerminalView {
             colors = WindowColors(
                 foreground: WindowColor(Color(config.foreground)),
                 background: WindowColor(Color(config.background)),
-                palette: config.palette.map { WindowColor($0) }
+                palette: config.palette.map { WindowColor($0) },
+                cursor: config.cursorColor.map { WindowColor(Color($0)) }
             )
         }
 

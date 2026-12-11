@@ -26,7 +26,10 @@ final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
                 return
             }
 
+            let scheme = colorScheme
+
             style(with: config)
+            announceColorScheme(changedFrom: scheme)
         }
     }
 
@@ -50,7 +53,10 @@ final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
             return
         }
 
+        let scheme = colorScheme
+
         applyColors(of: config)
+        announceColorScheme(changedFrom: scheme)
     }
 
     /// A file copied in Finder is pasted as its path, not as the name it brings as text.

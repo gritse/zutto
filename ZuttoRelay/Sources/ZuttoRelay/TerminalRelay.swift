@@ -138,9 +138,7 @@ actor TerminalRelay {
             return (nil, [])
 
         case .windowRestyled(let colors, let ifChanged):
-            screen.restyle(colors, ifChanged: ifChanged)
-
-            return (nil, [])
+            return (nil, screen.restyle(colors, ifChanged: ifChanged))
 
         // The paint is built here, between two inputs: it covers every input before
         // this one and none after, without a lock.
