@@ -109,6 +109,10 @@ private nonisolated func reduce(phase: inout ClaudeSkillPhase, action: ClaudeSki
             phase = .idle
         }
 
+        if phase == .tabNotOpened {
+            phase = .idle
+        }
+
         return []
     }
 }

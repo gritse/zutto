@@ -15,6 +15,7 @@ final class ClaudeSkillInstaller: ClaudeSkillInstalling {
     static let offeredKey = "claudeSkillWasOffered"
 
     let configFolder: String?
+    let skillFolder: String
     private let environment: [String: String]
     private let file: URL
     private let defaults: UserDefaults
@@ -31,6 +32,7 @@ final class ClaudeSkillInstaller: ClaudeSkillInstalling {
         configFolder = named
         self.environment = environment
         file = folder.appending(path: "skills/\(ClaudeSkillText.name)/SKILL.md")
+        skillFolder = Self.abbreviated(file.deletingLastPathComponent().path, home: home.path)
         self.defaults = defaults
         self.text = text
     }
@@ -87,6 +89,11 @@ final class ClaudeSkillInstaller: ClaudeSkillInstalling {
         }
 
         defaults.set(Self.hash(of: data), forKey: Self.writtenKey)
+    }
+
+    /// The path with `~` for the home folder at its start.
+    private static func abbreviated(_ path: String, home: String) -> String {
+        path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
     }
 
     private static func hash(of data: Data) -> String {

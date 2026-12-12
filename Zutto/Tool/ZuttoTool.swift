@@ -45,7 +45,7 @@ nonisolated enum ZuttoTool {
             return themes(matching: text, in: context)
 
         case .check(let file):
-            return check(file.map { URL(filePath: $0) } ?? folder.config, in: context)
+            return check(file.map { URL(filePath: $0) } ?? folder.config, isNamed: file != nil, in: context)
 
         case .backup:
             return backup(folder)
@@ -87,14 +87,28 @@ nonisolated enum ZuttoTool {
         ConfigThemes(own: ConfigFolder(url: context.locations.configDirectory).themes, bundled: context.bundledThemes)
     }
 
-    private static func check(_ file: URL, in context: ToolContext) -> ToolAnswer {
-        guard FileManager.default.fileExists(atPath: file.path) else {
-            return .lines(["OK: there is no config at \(file.path), so every setting has its default."])
+    /// - Parameter isNamed: Whether the file was named: a missing one is a mistake
+    ///   then, and the config that is not there yet is all defaults.
+    private static func check(_ file: URL, isNamed: Bool, in context: ToolContext) -> ToolAnswer {
+        var isDirectory: ObjCBool = false
+
+        guard FileManager.default.fileExists(atPath: file.path, isDirectory: &isDirectory) else {
+            guard isNamed else {
+                return .lines(["OK: there is no config at \(file.path), so every setting has its default."])
+            }
+
+            return .failed("no such file: \(file.path)")
         }
 
-        guard let text = try? String(contentsOf: file, encoding: .utf8) else {
-            return .failed("cannot read \(file.path) as UTF-8 text")
+        guard !isDirectory.boolValue else {
+            return .failed("\(file.path) is a directory")
         }
+
+        guard let data = FileManager.default.contents(atPath: file.path) else {
+            return .failed("cannot read \(file.path)")
+        }
+
+        let text = ConfigText.decode(data)
 
         let themes = themes(in: context)
         let problems = ConfigCheck.problems(in: text, isTheme: themes.contains)

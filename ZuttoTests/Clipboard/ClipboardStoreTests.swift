@@ -27,6 +27,7 @@ struct ClipboardStoreTests {
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
             claudeSkillInstaller: FakeClaudeSkillInstaller(),
+            zuttoHome: nil,
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),

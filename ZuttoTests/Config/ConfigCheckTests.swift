@@ -119,4 +119,28 @@ struct ConfigCheckTests {
         #expect(plain.hasPrefix("font-size = a number, 1 or more (default: 13)\n    The size"))
         #expect(!plain.contains("theme"))
     }
+
+    // MARK: What the check repeats
+
+    @Test func controlCharactersAreTakenOutAndLongTextCut() {
+        let long = String(repeating: "x", count: 200)
+        let found = Self.problems("font-size = \u{1B}]52;c;?\u{07}abc\n\u{1B}[31mkey = 1\n" + long + " = 1")
+
+        #expect(found[0] == "line 1: font-size = ]52;c;?abc: takes a number, 1 or more")
+        #expect(found[1] == "line 2: [31mkey: no such setting")
+        #expect(found[2] == "line 3: " + String(repeating: "x", count: ConfigCheck.shownLength) + "…: no such setting")
+        #expect(!found.joined().unicodeScalars.contains { $0.value < 0x20 })
+    }
+
+    @Test func bytesThatAreNotUTF8AreNamedAboveTheMarkerAndIgnoredBelowIt() {
+        var data = Data("font-size = 14\nfont-family = M".utf8) + Data([0xFF, 0xFE]) + Data("\n".utf8)
+
+        data += Data((ConfigReference.marker + "\n").utf8) + Data([0xC3, 0x28, 0x0A])
+
+        #expect(ConfigCheck.problems(in: ConfigText.decode(data), isTheme: Self.themes.contains).map(\.description) == ["line 2: not UTF-8 text"])
+
+        let clean = Data("\u{FEFF}font-size = 14\n".utf8) + Data((ConfigReference.marker + "\n").utf8) + Data([0xFF])
+
+        #expect(Self.problems(ConfigText.decode(clean)).isEmpty)
+    }
 }

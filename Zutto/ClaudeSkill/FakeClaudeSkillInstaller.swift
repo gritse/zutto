@@ -13,6 +13,7 @@ final class FakeClaudeSkillInstaller: ClaudeSkillInstalling {
 
     var isInstalled = false
     var claudeIsFound = true
+    var skillFolder = "~/.claude/skills/zutto"
     var configFolder: String?
     var wasOffered = false
 

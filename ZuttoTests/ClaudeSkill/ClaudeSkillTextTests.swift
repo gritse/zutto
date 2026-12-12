@@ -3,6 +3,7 @@
 //  ZuttoTests
 //
 
+import Foundation
 import Testing
 @testable import Zutto
 
@@ -19,8 +20,27 @@ struct ClaudeSkillTextTests {
 
         #expect(frontmatter.contains("name: \(ClaudeSkillText.name)"))
         #expect(frontmatter.contains("allowed-tools: Bash(zutto *)"))
-        #expect(frontmatter.contains { $0.hasPrefix("description: Configure Zutto") })
+        #expect(frontmatter.contains { $0.hasPrefix("description: \"Configure Zutto") })
         #expect(frontmatter.count == 3)
+    }
+
+    /// Claude Code drops a frontmatter that is not YAML, and with it the description
+    /// and the tools: a plain value with `: ` or ` #` in it is no YAML.
+    @Test func frontmatterValuesAreYAML() throws {
+        let end = try #require(lines.dropFirst().firstIndex(of: "---"))
+
+        for line in lines[1..<end] {
+            let parts = line.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            let value = try #require(parts.last)
+
+            #expect(parts.count == 2, "\(line)")
+
+            if value.hasPrefix("\"") {
+                #expect(value.hasSuffix("\"") && !value.dropFirst().dropLast().contains("\""), "\(line)")
+            } else {
+                #expect(!value.contains(": ") && !value.contains(" #") && !value.hasSuffix(":"), "\(line)")
+            }
+        }
     }
 
     @Test func namesTheMarkerExactly() {

@@ -18,4 +18,8 @@ nonisolated enum ClaudeSkillPhase: Equatable, Sendable {
 
     /// The skill or the config could not be written. The message says why.
     case failed(message: String)
+
+    /// The tab could not be opened: this Mac's agent, which keeps its tabs, has not
+    /// answered yet, or is not reached.
+    case tabNotOpened
 }

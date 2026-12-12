@@ -12,7 +12,12 @@ import Foundation
 /// disagree about a setting: what the check names, the loader ignores.
 ///
 /// It is stricter in one way: it names every line with a value that cannot be read,
-/// also one a later line of the same setting replaces.
+/// also one a later line of the same setting replaces, and a line with bytes that are
+/// not UTF-8.
+///
+/// What it repeats of a line is cut short and has its control characters taken out
+/// (`shown`): the check runs without asking under Claude Code's skill, and must neither
+/// print a file out nor send a terminal escape sequences from one.
 nonisolated enum ConfigCheck {
     /// The problems of a config's text, in the order of its lines.
     ///
@@ -47,26 +52,40 @@ nonisolated enum ConfigCheck {
             return nil
         }
 
+        guard !ConfigText.hasUnreadableBytes(raw) else {
+            return "not UTF-8 text"
+        }
+
         guard let line = ConfigLine(raw), !line.key.isEmpty else {
             return "not key = value"
         }
 
         guard let setting = ConfigSetting.named(line.key) else {
-            return "\(line.key): no such setting"
+            return "\(shown(line.key)): no such setting"
         }
 
         guard setting.accepts(line.value) else {
-            return "\(line.key) = \(line.value): takes \(setting.kind.allowed)"
+            return "\(line.key) = \(shown(line.value)): takes \(setting.kind.allowed)"
         }
 
         if setting.key == "theme", !line.value.isEmpty {
             let missing = ThemeSetting(value: line.value).names.filter { !isTheme($0) }
 
             if !missing.isEmpty {
-                return "\(line.key) = \(line.value): no such theme: " + missing.joined(separator: ", ")
+                return "\(line.key) = \(shown(line.value)): no such theme: " + shown(missing.joined(separator: ", "))
             }
         }
 
         return nil
+    }
+
+    /// How long a part of a line the check repeats is at most.
+    static let shownLength = 60
+
+    /// The text without control characters, cut to `shownLength` characters with `…`.
+    static func shown(_ text: String) -> String {
+        let clean = String(String.UnicodeScalarView(text.unicodeScalars.filter { $0.properties.generalCategory != .control }))
+
+        return clean.count > shownLength ? String(clean.prefix(shownLength)) + "…" : clean
     }
 }

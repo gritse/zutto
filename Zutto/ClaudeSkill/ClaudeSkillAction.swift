@@ -36,6 +36,6 @@ nonisolated enum ClaudeSkillAction: Equatable, Sendable {
     /// The skill or the config could not be written.
     case failed(message: String)
 
-    /// The person has read why.
+    /// The person has read why, or that the tab could not be opened.
     case failureDismissed
 }

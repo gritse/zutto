@@ -46,6 +46,7 @@ final class ClaudeSkillInstallerTests {
         #expect(installer.isInstalled)
         #expect(try written() == "one\n")
         #expect(installer.configFolder == nil)
+        #expect(installer.skillFolder == "~/.claude/skills/zutto")
     }
 
     @Test func unEditedSkillIsUpdatedAtLaunch() throws {
@@ -86,6 +87,7 @@ final class ClaudeSkillInstallerTests {
         try installer.install()
 
         #expect(installer.configFolder == config)
+        #expect(installer.skillFolder == "~/claude-config/skills/zutto")
         #expect(FileManager.default.fileExists(atPath: config + "/skills/zutto/SKILL.md"))
     }
 

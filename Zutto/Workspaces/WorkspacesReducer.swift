@@ -1246,7 +1246,8 @@ private nonisolated func mirrorCatalogAfterLayout(of machine: CatalogMachine, in
 /// once its shell shows its first prompt: in the selected workspace when that is on
 /// this Mac, otherwise in a new workspace on this Mac, as an import makes one. A tab of
 /// this Mac's catalog has the line entered once its holder listens and it is attached
-/// (`MachineCatalog.lines`).
+/// (`MachineCatalog.lines`); while that catalog takes nothing, as before its agent
+/// answered, the window says that the tab could not be opened, never nothing.
 private nonisolated func openTabOnThisMac(
     in directory: String,
     entering line: String,
@@ -1254,7 +1255,7 @@ private nonisolated func openTabOnThisMac(
 ) -> [WorkspacesEffect] {
     if let workspace = state.selectedWorkspace, state.host(of: workspace) == .thisMac {
         if state.catalogMachine(of: workspace) == .thisMac {
-            return state.askForCatalogTab(in: workspace.id, directory: directory, entering: line)
+            return sayWhenNotOpened(state.askForCatalogTab(in: workspace.id, directory: directory, entering: line), in: &state)
         }
 
         if workspace.catalog == nil {
@@ -1281,7 +1282,17 @@ private nonisolated func openTabOnThisMac(
         return added.effects + [.tabs(.enterCommand(tab, line))]
     }
 
-    return state.askForCatalogWorkspace(on: .thisMac, directory: directory, entering: line)
+    return sayWhenNotOpened(state.askForCatalogWorkspace(on: .thisMac, directory: directory, entering: line), in: &state)
+}
+
+/// The effects of asking this Mac's catalog for the tab, which are none when it took
+/// nothing: the window then says so.
+private nonisolated func sayWhenNotOpened(_ effects: [WorkspacesEffect], in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    if effects.isEmpty {
+        state.claudeSkill = .tabNotOpened
+    }
+
+    return effects
 }
 
 /// Gives each Claude Code session that is imported a workspace of its own, after the

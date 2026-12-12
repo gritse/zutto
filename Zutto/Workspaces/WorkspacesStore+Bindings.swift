@@ -95,6 +95,19 @@ extension WorkspacesStore {
         }
     }
 
+    /// Whether the window says that the tab for Claude Code could not be opened.
+    /// Dismissing it puts it away.
+    var isClaudeTabNotOpened: Bool {
+        get {
+            observed(\.claudeSkill, as: \.isClaudeTabNotOpened) == .tabNotOpened
+        }
+        set {
+            if !newValue {
+                send(.claudeSkill(.failureDismissed))
+            }
+        }
+    }
+
     /// Why the skill or the config could not be written, while the window says so.
     /// Clearing it puts the failure away.
     var claudeSkillFailure: String? {

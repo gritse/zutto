@@ -51,6 +51,7 @@
             "Config/ConfigSetting+All.swift",
             "Config/ConfigSetting+Looks.swift",
             "Config/ConfigSetting.swift",
+            "Config/ConfigText.swift",
             "Config/ConfigThemes.swift",
             "Config/ConfigValueKind.swift",
             "Config/ScrollMultiplier.swift",

@@ -46,6 +46,9 @@ final class WorkspacesStore {
     private let closing: ClosingHandler
     private let ghosttyImport: GhosttyImportHandler
     private let claudeSkill: ClaudeSkillHandler
+
+    /// Where Zutto's skill for Claude Code goes, as the offer names it.
+    let claudeSkillFolder: String
     private let remotes: RemotesHandler
     private let daemon: DaemonHandler
     private let catalogs: CatalogHandlers
@@ -68,6 +71,8 @@ final class WorkspacesStore {
     ///   - ghosttyImporter: What copies the person's Ghostty settings into Zutto's.
     ///   - claudeSkillInstaller: What writes Zutto's skill for Claude Code, and finds
     ///     `claude`.
+    ///   - zuttoHome: The folder `ZUTTO_HOME` names for this launch, or `nil`: the
+    ///     tab for Claude Code names it, as an agent's shell does not have it.
     ///   - claudeSessions: What tells which Claude Code session runs in a tab, and
     ///     which sessions run on the Mac.
     ///   - remoteMachinesLoader: What reads the remote machines the person listed.
@@ -109,6 +114,7 @@ final class WorkspacesStore {
         app: any AppTerminating,
         ghosttyImporter: any GhosttyConfigImporting,
         claudeSkillInstaller: any ClaudeSkillInstalling,
+        zuttoHome: String?,
         claudeSessions: any ClaudeSessionListing,
         remoteMachinesLoader: any RemoteMachinesLoading,
         remoteConnections: any RemoteConnecting,
@@ -134,8 +140,9 @@ final class WorkspacesStore {
         claudeSkill = ClaudeSkillHandler(
             installer: claudeSkillInstaller,
             configFile: configLoader.fileToEdit,
-            zuttoHome: StorageLocations(environment: ProcessInfo.processInfo.environment).home
+            zuttoHome: zuttoHome
         )
+        claudeSkillFolder = claudeSkillInstaller.skillFolder
         remotes = RemotesHandler(loader: remoteMachinesLoader, connections: remoteConnections, enter: sessions.enter(_:in:))
         self.daemon = DaemonHandler(watcher: daemon, cleanup: daemonCleanup)
         imagePaste = ImagePasteHandler(

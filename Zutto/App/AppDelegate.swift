@@ -46,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             app: termination,
             ghosttyImporter: AppDelegate.makeGhosttyImporter(configDirectory: locations.configDirectory),
             claudeSkillInstaller: AppDelegate.makeClaudeSkillInstaller(),
+            zuttoHome: locations.home,
             claudeSessions: AppDelegate.makeClaudeSessionListing(),
             remoteMachinesLoader: AppDelegate.makeRemoteMachinesLoader(directory: locations.configDirectory),
             remoteConnections: remote.connections,

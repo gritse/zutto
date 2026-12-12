@@ -79,11 +79,13 @@ struct FileConfigLoader: ConfigLoading {
 
     /// Reads the lines that set something, above the settings reference, and gathers the
     /// values each key is given, in the order they are written. A missing file reads as
-    /// empty.
+    /// empty, and bytes that are not UTF-8 as U+FFFD (`ConfigText`).
     private static func read(_ file: URL) -> [String: [String]] {
-        guard let text = try? String(contentsOf: file, encoding: .utf8) else {
+        guard let data = try? Data(contentsOf: file) else {
             return [:]
         }
+
+        let text = ConfigText.decode(data)
 
         var values: [String: [String]] = [:]
 

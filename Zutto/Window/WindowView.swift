@@ -67,6 +67,8 @@ struct WindowView: View {
             ClaudeSkillAlerts(
                 isOffered: $store.isOfferingClaudeSkill,
                 isClaudeMissing: $store.isClaudeMissing,
+                isTabNotOpened: $store.isClaudeTabNotOpened,
+                skillFolder: store.claudeSkillFolder,
                 failure: $store.claudeSkillFailure,
                 accept: { store.send(.claudeSkill(.accepted)) },
                 openAnyway: { store.send(.claudeSkill(.openedAnyway)) }

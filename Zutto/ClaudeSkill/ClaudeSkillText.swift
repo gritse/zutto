@@ -9,7 +9,9 @@
 /// app's tool, which prints them from the app's own table. It is the same for a debug
 /// and a release build, so that two builds do not rewrite each other's.
 ///
-/// English and outside the string catalog, as Claude Code reads it.
+/// English and outside the string catalog, as Claude Code reads it. Its frontmatter is
+/// YAML, which Claude Code drops whole when it does not parse: a value with `: ` or ` #`
+/// in it is quoted.
 nonisolated enum ClaudeSkillText {
     /// The skill's name, its folder's and the one `/zutto` calls it by.
     static let name = "zutto"
@@ -17,7 +19,7 @@ nonisolated enum ClaudeSkillText {
     static let text = """
         ---
         name: zutto
-        description: Configure Zutto, the macOS terminal app: change, explain or fix its settings (font, theme, colours, keys, window, tabs, sounds, clipboard). Use when asked to configure or customise Zutto.
+        description: "Configure Zutto, the macOS terminal app: change, explain or fix its settings (font, theme, colours, keys, window, tabs, sounds, clipboard). Use when asked to configure or customise Zutto."
         allowed-tools: Bash(zutto *)
         ---
 

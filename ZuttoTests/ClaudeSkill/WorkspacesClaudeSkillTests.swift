@@ -70,6 +70,20 @@ struct WorkspacesClaudeSkillTests {
         #expect(effects.contains(.tabs(.enterCommand(tab, Self.tab.line))))
     }
 
+    /// While this Mac's agent has not answered, its catalog takes no tab: the window
+    /// says so rather than nothing.
+    @Test func tabThatTheCatalogCannotTakeIsSaid() {
+        var state = CatalogWindowSamples.connected()
+        let effects = workspacesReduce(state: &state, action: .claudeSkill(.tabReady(Self.tab)))
+
+        #expect(effects.isEmpty)
+        #expect(state.claudeSkill == .tabNotOpened)
+
+        workspacesReduce(state: &state, action: .claudeSkill(.failureDismissed))
+
+        #expect(state.claudeSkill == .idle)
+    }
+
     /// In this Mac's catalog the line waits for the tab's holder to listen.
     @Test func catalogTabEntersTheLineOnceAttached() throws {
         var state = CatalogWindowSamples.mirrored()

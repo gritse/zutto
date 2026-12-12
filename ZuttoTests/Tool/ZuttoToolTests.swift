@@ -84,6 +84,20 @@ final class ZuttoToolTests {
         #expect(check.status == ToolAnswer.failure)
     }
 
+    /// A file that was named has to be there, and be a file; the config that is not
+    /// there yet is all defaults.
+    @Test func checkOfANamedFileThatIsNotThereOrAFolderFails() throws {
+        let missing = answer("config", "check", folder.url.appending(path: "nope").path)
+
+        #expect(missing.status == ToolAnswer.failure)
+        #expect(missing.error.hasPrefix("zutto: no such file: "))
+
+        let directory = answer("config", "check", folder.url.path)
+
+        #expect(directory.status == ToolAnswer.failure)
+        #expect(directory.error.hasSuffix(" is a directory\n"))
+    }
+
     @Test func checkFindsTheOwnThemes() throws {
         try FileManager.default.createDirectory(at: folder.url.appending(path: "themes"), withIntermediateDirectories: true)
         try "".write(to: folder.url.appending(path: "themes/Mine"), atomically: true, encoding: .utf8)

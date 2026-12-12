@@ -10,6 +10,9 @@ protocol ClaudeSkillInstalling {
     /// Whether the skill's file is there, written by Zutto or by the person.
     var isInstalled: Bool { get }
 
+    /// The skill's folder, as the offer names it: with `~` for the home folder.
+    var skillFolder: String { get }
+
     /// Whether `claude` is found where Zutto looks for it (`ClaudeExecutable`).
     var claudeIsFound: Bool { get }
 
