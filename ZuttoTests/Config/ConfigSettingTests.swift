@@ -31,6 +31,8 @@ struct ConfigSettingTests {
         "window-padding-x": { "\($0.paddingX)" },
         "window-padding-y": { "\($0.paddingY)" },
         "macos-option-as-alt": { "\($0.optionAsAltKeys)" },
+        "clipboard-read": { "\($0.clipboardRead)" },
+        "clipboard-write": { "\($0.clipboardWrite)" },
     ]
 
     @Test func defaultTheReferenceNamesIsTheOneZuttoUses() {

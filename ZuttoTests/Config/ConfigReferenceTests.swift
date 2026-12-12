@@ -48,6 +48,13 @@ final class ConfigReferenceTests {
         #expect(!section.contains("experimental-relay ="))
     }
 
+    @Test func referenceListsWhatAProgramMayDoWithTheClipboard() {
+        let section = Self.words(ConfigReference.section)
+
+        #expect(section.contains("clipboard-read = ask | allow | deny (default: ask)"))
+        #expect(section.contains("clipboard-write = allow | ask | deny (default: allow)"))
+    }
+
     @Test func referenceListsTheWindowsSizeInCells() {
         let section = Self.words(ConfigReference.section)
 

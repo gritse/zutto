@@ -82,6 +82,17 @@ struct GhosttyConfigFilterTests {
         #expect(summary.unusableValues == ["window-width = wide", "window-height = -4", "window-height = 12.5"])
     }
 
+    @Test func clipboardAccessIsKeptAndAnUnusableOneLeftOut() {
+        let (lines, summary) = GhosttyConfigFilter.filter([
+            "clipboard-read = allow",
+            "clipboard-write = deny",
+            "clipboard-read = maybe",
+        ])
+
+        #expect(lines == ["clipboard-read = allow", "clipboard-write = deny"])
+        #expect(summary.unusableValues == ["clipboard-read = maybe"])
+    }
+
     @Test func valueThatNeedsItsQuotesKeepsThem() {
         let lines = GhosttyConfigFilter.filter([#"font-family = " Spaced ""#, #"theme = ""Quoted"""#]).lines
 

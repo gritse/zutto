@@ -153,6 +153,29 @@ struct ConfigTests {
         #expect(config.unreadableSettings == ["window-title = path"])
     }
 
+    // MARK: clipboard-read, clipboard-write
+
+    @Test func readingTheClipboardAsksAndWritingItIsAllowedWithoutAConfig() {
+        #expect(Config().clipboardRead == .ask)
+        #expect(Config().clipboardWrite == .allow)
+    }
+
+    @Test(arguments: [("ask", ClipboardAccess.ask), ("allow", .allow), ("deny", .deny), ("Deny", .deny)])
+    func clipboardAccessIsRead(value: String, expected: ClipboardAccess) {
+        let config = Config(values: ["clipboard-read": [value], "clipboard-write": [value]])
+
+        #expect(config.clipboardRead == expected)
+        #expect(config.clipboardWrite == expected)
+    }
+
+    @Test func unknownClipboardAccessKeepsItsDefaultAndIsReported() {
+        let config = Config(values: ["clipboard-read": ["maybe"], "clipboard-write": ["sometimes"]])
+
+        #expect(config.clipboardRead == .ask)
+        #expect(config.clipboardWrite == .allow)
+        #expect(config.unreadableSettings == ["clipboard-read = maybe", "clipboard-write = sometimes"])
+    }
+
     // MARK: mouse-scroll-multiplier
 
     @Test func scrollingFollowsGhosttyWithoutAConfig() {
