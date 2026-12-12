@@ -42,6 +42,16 @@ nonisolated enum ToolLink {
             return
         }
 
+        // On a Mac where no agent was copied yet, Application Support has no folder of
+        // this build's: `StableLink` makes only the link's own.
+        do {
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        } catch {
+            logger.error("The folder of the zutto tool's link could not be made: \(error.localizedDescription, privacy: .public)")
+
+            return
+        }
+
         do throws(StableLink.Failure) {
             try StableLink.point(folder + "/" + ToolFolder.toolName, at: tool)
         } catch {
