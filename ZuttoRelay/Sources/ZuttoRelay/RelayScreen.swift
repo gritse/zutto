@@ -113,7 +113,10 @@ nonisolated final class RelayScreen {
     /// Gives the terminal bytes to read.
     ///
     /// - Returns: What the terminal sent back for them.
+    /// A clipboard read is refused in its place while no window's terminal is there.
     func ask(_ bytes: [UInt8]) -> [UInt8] {
+        host.refusesClipboardReads = !hasWindow
+
         terminal.terminalLock.withLock {
             terminal.feed(byteArray: bytes)
         }

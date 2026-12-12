@@ -11,6 +11,11 @@ import SwiftTerm
 ///
 /// A headless terminal is never typed into, so everything it sends is an answer to
 /// something the program asked or told it.
+///
+/// It never reads or writes a pasteboard, on any machine. A program's clipboard read,
+/// OSC 52 with `?`, is the window's to answer, after it asked the person; while no
+/// window is there the read is refused with the empty reply (`refusesClipboardReads`),
+/// so that the program does not wait for an answer that never comes.
 nonisolated final class RelayScreenHost: TerminalDelegate {
     /// What the terminal sent and nobody took yet.
     private var sent: [UInt8] = []
@@ -24,6 +29,11 @@ nonisolated final class RelayScreenHost: TerminalDelegate {
     /// What programs report about themselves with the status protocol, OSC 7501, as
     /// the window is told it.
     private(set) var programStatus: [RelayProgramStatus] = []
+
+    /// Whether a clipboard read is answered with the empty reply in its place among
+    /// what the terminal sends, as when no window is there to ask the person. Otherwise
+    /// it gets no answer here, and goes on to the window.
+    var refusesClipboardReads = false
 
     /// Whether a title was given, or a status reported, since it was last taken.
     private var hasNewTitle = false
@@ -60,6 +70,20 @@ nonisolated final class RelayScreenHost: TerminalDelegate {
 
     func send(source: Terminal, data: ArraySlice<UInt8>) {
         sent.append(contentsOf: data)
+    }
+
+    func clipboardReadRequest(source: Terminal, selection: String) -> Bool {
+        if refusesClipboardReads {
+            sent.append(contentsOf: Self.emptyClipboardReply(selection: selection))
+        }
+
+        return true
+    }
+
+    /// The answer to a clipboard read that is refused: `OSC 52 ; <selection> ; ST`, an
+    /// empty clipboard, which a program takes as an answer and stops waiting.
+    static func emptyClipboardReply(selection: String) -> [UInt8] {
+        Array("\u{1B}]52;\(selection);\u{1B}\\".utf8)
     }
 
     func cellSizeInPixels(source: Terminal) -> (width: Int, height: Int)? {

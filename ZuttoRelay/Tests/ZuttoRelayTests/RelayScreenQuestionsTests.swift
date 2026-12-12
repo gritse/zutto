@@ -156,4 +156,86 @@ struct RelayScreenQuestionsTests {
         #expect(window.isEmpty)
         #expect(String(decoding: answers, as: UTF8.self) == "\u{1B}]10;rgb:a0a0/b0b0/c0c0\u{1B}\\")
     }
+
+    // MARK: A clipboard read without a window
+
+    private func detachedScreen() -> RelayScreen {
+        let screen = screen()
+
+        _ = screen.detach()
+
+        return screen
+    }
+
+    private func readDetached(_ pieces: String...) -> (window: String, answers: String) {
+        let screen = detachedScreen()
+        var window: [UInt8] = []
+        var answers: [UInt8] = []
+
+        for piece in pieces {
+            let read = screen.read(Array(piece.utf8)[...])
+
+            window += read.window
+            answers += read.answers
+        }
+
+        return (String(decoding: window, as: UTF8.self), String(decoding: answers, as: UTF8.self))
+    }
+
+    /// Nobody is there to ask the person, so the read is refused with the empty reply
+    /// at once, for the selection it named, and the program does not wait.
+    @Test(arguments: [
+        ("\u{1B}]52;c;?\u{07}", "\u{1B}]52;c;\u{1B}\\"),
+        ("\u{1B}]52;c;?\u{1B}\\", "\u{1B}]52;c;\u{1B}\\"),
+        ("\u{1B}]52;p;?\u{07}", "\u{1B}]52;p;\u{1B}\\"),
+        ("\u{1B}]52;;?\u{07}", "\u{1B}]52;c;\u{1B}\\"),
+    ])
+    func clipboardReadWithoutAWindowIsRefused(question: String, answer: String) {
+        let (window, answers) = readDetached(question)
+
+        #expect(window.isEmpty)
+        #expect(answers == answer)
+    }
+
+    /// A write is no question: nothing answers it, and no pasteboard is written.
+    @Test(arguments: [
+        "\u{1B}]52;c;aGk=\u{07}",
+        "\u{1B}]52;?;aGk=\u{07}",
+    ])
+    func clipboardWriteWithoutAWindowGetsNoReply(command: String) {
+        let (window, answers) = readDetached(command)
+
+        #expect(window.isEmpty)
+        #expect(answers.isEmpty)
+    }
+
+    /// The refusal keeps its place among the other answers.
+    @Test func clipboardRefusalKeepsItsPlaceAmongTheAnswers() {
+        let attributes = readDetached("\u{1B}[c").answers
+        let (_, answers) = readDetached("\u{1B}[c\u{1B}]52;c;?\u{07}\u{1B}[c")
+
+        #expect(!attributes.isEmpty)
+        #expect(answers == attributes + "\u{1B}]52;c;\u{1B}\\" + attributes)
+    }
+
+    /// A read that arrives in pieces is refused once, when it is whole.
+    @Test func clipboardReadInPiecesIsRefusedOnce() {
+        let (window, answers) = readDetached("\u{1B}]5", "2;c", ";?", "\u{07}")
+
+        #expect(window.isEmpty)
+        #expect(answers == "\u{1B}]52;c;\u{1B}\\")
+    }
+
+    /// With a window the read goes on to it, unanswered here, as the window asks the
+    /// person; after a detach and an attach the window has it again.
+    @Test func clipboardReadWithAWindowGoesOnToIt() {
+        let screen = detachedScreen()
+
+        _ = screen.attach()
+
+        let (window, answers) = screen.read(Array("\u{1B}]52;c;?\u{07}".utf8)[...])
+
+        #expect(String(decoding: window, as: UTF8.self) == "\u{1B}]52;c;?\u{07}")
+        #expect(answers.isEmpty)
+    }
 }
