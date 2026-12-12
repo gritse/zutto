@@ -64,6 +64,11 @@ struct WindowView: View {
             }
         )
         .modifier(ConfigEditFailureAlert(failure: $store.configEditFailure))
+        .sheet(item: $store.clipboardSheet) { item in
+            ClipboardSheet(item: item) { answer in
+                store.send(.clipboard(.answered(item.tab, number: item.number, answer)))
+            }
+        }
         .sheet(item: $store.claudeImportSheet) { item in
             ClaudeImportSheet(
                 claudeImport: item.claudeImport,

@@ -140,4 +140,58 @@ struct ClipboardStoreTests {
         #expect(store.state.clipboardQuestion == nil)
     }
 
+    // MARK: The sheet
+
+    @Test func sheetShowsTheShownTabsQuestionAndItsLabel() {
+        let store = makeStore()
+
+        copy("hello")
+        sessions.onClipboardAsked(tabID(1, 1), .read)
+
+        #expect(store.clipboardSheet?.id == ClipboardSheetItem.ID(tab: tabID(1, 1), number: 1))
+        #expect(store.clipboardSheet?.shownText == "hello")
+        #expect(store.clipboardSheet?.machine == nil)
+    }
+
+    @Test func sheetDismissedDeniesWhatItAsked() {
+        let store = makeStore()
+
+        copy("hello")
+        sessions.onClipboardAsked(tabID(1, 1), .read)
+        store.clipboardSheet = nil
+
+        #expect(typed == [ClipboardReply.empty])
+        #expect(store.clipboardSheet == nil)
+    }
+
+    @Test func hiddenTabsSheetComesWhenItIsShown() {
+        let store = makeStore()
+
+        store.perform(.newTab)
+        copy("hello")
+        sessions.onClipboardAsked(tabID(1, 1), .read)
+
+        #expect(store.clipboardSheet == nil)
+
+        store.send(.tabs(.goToTab(1), in: 1))
+
+        #expect(store.clipboardSheet?.tab == tabID(1, 1))
+    }
+
+    @Test func twoReadsWhileHiddenAreOneSheetAndOneReply() {
+        let store = makeStore()
+
+        store.perform(.newTab)
+        copy("hello")
+        sessions.onClipboardAsked(tabID(1, 1), .read)
+        sessions.onClipboardAsked(tabID(1, 1), .read)
+        store.send(.tabs(.goToTab(1), in: 1))
+
+        #expect(store.clipboardSheet?.number == 2)
+
+        store.send(.clipboard(.answered(tabID(1, 1), number: 2, .allow)))
+
+        #expect(typed == [ClipboardReply.with("hello")])
+        #expect(store.clipboardSheet == nil)
+    }
 }

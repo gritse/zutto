@@ -80,4 +80,16 @@ nonisolated extension WorkspacesState {
     var clipboardQuestion: ClipboardQuestion? {
         shownTab.flatMap { workspaces[id: $0.workspace]?.tabs[id: $0]?.clipboard.questionToShow }
     }
+
+    /// What the clipboard's sheet is presented from, with the shown tab's label and
+    /// machine. It waits while the import's sheet is on screen, which has the window.
+    var clipboardSheet: ClipboardSheetItem? {
+        guard claudeImportSheet == nil, let tab = shownTab, let question = clipboardQuestion, let workspace = selectedWorkspace else {
+            return nil
+        }
+
+        let label = workspace.windowTitle(.tab, numbersTabs: config.numbersTabs, workspaceTitle: config.workspaceTitle)
+
+        return ClipboardSheetItem(tab: tab, question: question, tabLabel: label, machine: workspace.machine)
+    }
 }

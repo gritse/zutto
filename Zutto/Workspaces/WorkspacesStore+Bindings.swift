@@ -117,6 +117,21 @@ extension WorkspacesStore {
         }
     }
 
+    /// What the clipboard's sheet is presented from, while a program in the shown tab
+    /// waits for the person. Dismissing the sheet denies what it asked.
+    var clipboardSheet: ClipboardSheetItem? {
+        get {
+            observed(\.clipboardSheet, as: \.clipboardSheet)
+        }
+        set {
+            guard newValue == nil, let shown = state.clipboardSheet else {
+                return
+            }
+
+            send(.clipboard(.answered(shown.tab, number: shown.number, .deny)))
+        }
+    }
+
     /// What the sheet of the import of Claude Code sessions is presented from, while it
     /// is on screen. Dismissing the sheet cancels the import.
     var claudeImportSheet: ClaudeImportSheetItem? {
