@@ -15,8 +15,8 @@ import Testing
 struct RelayPaintTests {
     // MARK: Ground
 
-    /// `SUB` takes a parser out of any sequence, and `ESC \` makes it drop half a
-    /// character. Both do nothing to a terminal that is between sequences.
+    /// `SUB` takes a parser out of any sequence and ends half a character as U+FFFD,
+    /// and `ESC \` does nothing to a terminal that is between sequences.
     @Test func paintStartsWithWhatBringsAParserToGround() {
         let terminal = ViewlessTerminal()
 
@@ -34,7 +34,9 @@ struct RelayPaintTests {
         #expect(source.host.title == nil)
     }
 
-    @Test func halfACharacterIsDroppedInBoth() {
+    /// The paint ends the half as U+FFFD, and the byte that would have finished it is a
+    /// U+FFFD of its own, in the terminal that was painted and in the fresh one.
+    @Test func halfACharacterThatThePaintEndsShowsAsAReplacement() {
         let source = ViewlessTerminal()
 
         source.feed(Array("caf".utf8) + [0xC3])
@@ -45,6 +47,12 @@ struct RelayPaintTests {
         fresh.feed([0xA9] + Array(" au lait".utf8))
 
         expectSame(source, fresh)
+
+        for terminal in [source, fresh] {
+            let line = terminal.terminal.getLine(row: 0)?.translateToString(trimRight: true)
+
+            #expect(line == "caf\u{FFFD}\u{FFFD} au lait")
+        }
     }
 
     // MARK: The scrollback and the screen

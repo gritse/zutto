@@ -20,8 +20,8 @@ import SwiftTerm
 ///    cursor, margins, tab stops and kitty keyboard flags), the switch to the program's
 ///    screen, and that screen. Without one: what the program's screen keeps, when a
 ///    program left something there, set on that screen in passing.
-/// 4. The colors: the two default colors, the palette, and the cursor's color when a
-///    program set one.
+/// 4. The colors: the two default colors, the palette entries a program set, and the
+///    cursor's color when a program set one.
 /// 5. What the screen that is shown keeps of its own, the cursor and whether it waits
 ///    to wrap, the character sets and the pen (`RelayPainter+State.swift`).
 /// 6. The modes that differ from a new terminal's (`RelayModes`).
@@ -53,10 +53,11 @@ import SwiftTerm
 /// - Whether protection that is in force came from SPA rather than DECSCA, which
 ///   decides what an erase spares.
 nonisolated struct RelayPainter {
-    /// What brings any parser to ground and drops half a character it holds. `SUB`
-    /// cancels every sequence, which `CAN` does not, and `ESC` drops the bytes of a
-    /// character that is still arriving (`EscapeSequenceParser.swift` at `31daa86`).
-    /// `ESC \` does nothing outside a string.
+    /// What brings any parser to ground and ends half a character it holds. `SUB`
+    /// cancels every sequence, which `CAN` does not, and ends a character that is
+    /// still arriving as U+FFFD, as any control or `ESC` does (SwiftTerm
+    /// `1.99.6-hangar.8` on: `Terminal.finishIncompleteCharacter`). `ESC \` does
+    /// nothing outside a string.
     static let ground: [UInt8] = [0x1A, 0x1B, 0x5C]
 
     let terminal: Terminal

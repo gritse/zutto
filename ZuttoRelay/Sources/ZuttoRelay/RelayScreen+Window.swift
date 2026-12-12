@@ -107,9 +107,9 @@ nonisolated extension RelayScreen {
     /// Builds the paint that brings a fresh terminal to where this one is, between what
     /// was read so far and what is read next.
     ///
-    /// The terminal is first brought out of any sequence it is in, and made to drop half
-    /// a character it holds, because the paint starts a fresh terminal between sequences
-    /// and the two then read the same bytes. So a sequence the shell was in the middle
+    /// The terminal is first brought out of any sequence it is in, and half a character
+    /// it holds is ended, as U+FFFD in its cells and so in the paint, because the paint
+    /// starts a fresh terminal between sequences and the two then read the same bytes. So a sequence the shell was in the middle
     /// of printing, an image or a long clipboard command, is cut short in both. A window
     /// that attaches waits a while for such a sequence to end before it is painted
     /// (`RelayScreen+Attaching.swift`), so that this is rare. A sequence the splitter

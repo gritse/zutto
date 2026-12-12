@@ -431,7 +431,7 @@ struct RelayScreenTests {
         _ = read("before \u{1B}[31mred\u{1B}[0m\r\n", on: screen)
 
         let paint = screen.paint()
-        let fresh = ViewlessTerminal.painted(with: paint)
+        let fresh = ViewlessTerminal.painted(with: paint, styledWith: Self.colors)
         let (window, _) = read("after", on: screen)
 
         #expect(paint.size == (100, 33))
@@ -451,7 +451,7 @@ struct RelayScreenTests {
 
         #expect(read("a\u{1B}]2;ti", on: screen) == ("a", ""))
 
-        let fresh = ViewlessTerminal.painted(with: screen.paint())
+        let fresh = ViewlessTerminal.painted(with: screen.paint(), styledWith: Self.colors)
         let (window, _) = read("tle\u{07}b", on: screen)
 
         #expect(window == "\u{1B}]2;title\u{07}b")
@@ -471,7 +471,7 @@ struct RelayScreenTests {
 
         _ = read("text\u{1B}_Gi=1,f=24;AAAA", on: screen)
 
-        let fresh = ViewlessTerminal.painted(with: screen.paint())
+        let fresh = ViewlessTerminal.painted(with: screen.paint(), styledWith: Self.colors)
         let (window, _) = read("BBBB\u{1B}\\ after", on: screen)
 
         fresh.feed(window)
@@ -503,7 +503,7 @@ struct RelayScreenTests {
 
         _ = screen.read((Array("caf".utf8) + [0xC3])[...])
 
-        let fresh = ViewlessTerminal.painted(with: screen.paint())
+        let fresh = ViewlessTerminal.painted(with: screen.paint(), styledWith: Self.colors)
         let (window, _) = screen.read(([0xA9] + Array(" au lait".utf8))[...])
 
         fresh.feed(window)

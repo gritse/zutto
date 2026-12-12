@@ -26,9 +26,15 @@ nonisolated extension RelayPainter {
     }
 
     /// The colors as the terminal has them, with what a program set: the default
-    /// foreground and background, the 256 of the palette, and the cursor's color if a
-    /// program gave it one. `ansiRepresentation()` writes the first three the same way.
+    /// foreground and background, the palette entries a program set, and the cursor's
+    /// color if a program gave it one. The other entries follow from the default colors
+    /// and the installed palette, in a fresh terminal as here, and go on following them:
+    /// written, they would count as set by a program there, and stay when a program
+    /// moves the default colors (SwiftTerm `isPaletteColorSetByProgram`).
     func colors(of snapshot: TerminalContentSnapshot) -> String {
+        let setByProgram = terminal.terminalLock.withLock {
+            snapshot.palette.indices.map { terminal.isPaletteColorSetByProgram(index: $0) }
+        }
         var text = ""
 
         if let foreground = snapshot.foregroundColor {
@@ -39,7 +45,7 @@ nonisolated extension RelayPainter {
             text += "\u{1B}]11;\(background.formatted())\u{07}"
         }
 
-        for (index, color) in snapshot.palette.enumerated() {
+        for (index, color) in snapshot.palette.enumerated() where setByProgram[index] {
             text += "\u{1B}]4;\(index);\(color.formatted())\u{07}"
         }
 

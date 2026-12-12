@@ -78,8 +78,15 @@ nonisolated final class ViewlessTerminal {
     }
 
     /// A terminal of the size of the paint's first step that has read the paint.
-    static func painted(with paint: RelayPaint) -> ViewlessTerminal {
+    /// - Parameter colors: The colors the window styled its terminal with, as it styles
+    ///   the session's: the palette entries no program set follow from them, and the
+    ///   paint leaves them out.
+    static func painted(with paint: RelayPaint, styledWith colors: WindowColors? = nil) -> ViewlessTerminal {
         let fresh = ViewlessTerminal(cols: paint.steps.first?.cols ?? 80, rows: paint.steps.first?.rows ?? 24)
+
+        if let colors {
+            fresh.terminal.installPalette(colors: colors.palette.map(\.terminalColor))
+        }
 
         fresh.read(paint)
 

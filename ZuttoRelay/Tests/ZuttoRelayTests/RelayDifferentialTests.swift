@@ -39,12 +39,12 @@ struct RelayDifferentialTests {
     /// stands in them, whole questions and whole sequences that ask nothing, and text.
     /// Commands that set a color are among them, also with a question in the same
     /// command, which goes on to the window whole. `c` on its own makes `ESC c`, a full
-    /// reset, and there are `DEL`, bytes from 0x80 on that are no part of a character,
-    /// and characters cut short, which SwiftTerm reads the same wherever its reads are
-    /// cut (since `1.99.6-hangar.8`).
+    /// reset, and there are `DEL`, `EM`, bytes from 0x80 on that are no part of a
+    /// character, and characters cut short, which SwiftTerm reads the same wherever its
+    /// reads are cut (since `1.99.6-hangar.9`).
     private static let parts: [[UInt8]] = [
         [0x1B], [0x1B], [0x1B], [0x1B, 0x5B], [0x1B, 0x5D], [0x1B, 0x50], [0x1B, 0x5F], [0x1B, 0x5C],
-        [0x07], [0x18], [0x1A], [0x0A], [0x0D],
+        [0x07], [0x18], [0x19], [0x1A], [0x0A], [0x0D],
         [0x7F], [0x80], [0x9C], [0xA9], [0xFF], [0xC3], [0xE2, 0x9C], [0xF0, 0x9F, 0x98], [0xE0, 0x80],
     ] + [
         "[", "]", "P", "\\", "?", ";", ";", "0", "1", "2", "4", "5", "6", "8", "11", "52", "7501",

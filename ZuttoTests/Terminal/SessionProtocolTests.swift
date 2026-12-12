@@ -143,7 +143,7 @@ struct SessionProtocolTests {
             return
         }
 
-        let fresh = ViewlessTerminal.painted(with: paint)
+        let fresh = ViewlessTerminal.painted(with: paint, styledWith: .sample)
 
         #expect(seen.prefix(3) == [.appPrinted(bytes("before")), .detached, .appPrinted(bytes(" hidden"))])
         #expect(seen.last == .appPrinted(bytes(" after")))

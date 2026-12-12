@@ -340,9 +340,14 @@ struct RelayedShellTests {
         return view
     }
 
-    /// The paint of a headless terminal of 60 by 12 cells that read `text`.
+    /// The paint of a headless terminal of 60 by 12 cells that read `text`, styled as
+    /// the window styles a session's: with the palette of a fresh view.
     private func paint(of text: String) -> RelayPaint {
         let headless = ViewlessTerminal(cols: 60, rows: 12)
+
+        if let colors = freshView().windowColors {
+            headless.terminal.installPalette(colors: colors.palette.map(\.terminalColor))
+        }
 
         headless.feed(text)
 
