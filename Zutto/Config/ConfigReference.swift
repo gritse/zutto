@@ -29,14 +29,26 @@ nonisolated enum ConfigReference {
         ]
 
         for setting in ConfigSetting.all {
-            let repeats = setting.repeats ? ", one line each" : ""
-
             lines.append("#")
-            lines.append(contentsOf: wrapped("\(setting.key) = \(setting.kind.allowed) (default: \(setting.defaultValue)\(repeats))", indent: ""))
-            lines.append(contentsOf: wrapped(setting.meaning, indent: "    "))
+            lines.append(contentsOf: entry(of: setting).map { "# " + $0 })
         }
 
         return lines.map { $0 + "\n" }.joined()
+    }
+
+    /// The reference of some settings without the comment marks, as `zutto config
+    /// reference` prints it: each setting's entry, a blank line between two.
+    static func plain(_ settings: [ConfigSetting]) -> String {
+        settings.map { entry(of: $0).map { $0 + "\n" }.joined() }.joined(separator: "\n")
+    }
+
+    /// One setting's lines: `key = allowed values (default: …)`, then what it means,
+    /// indented, without the comment marks.
+    private static func entry(of setting: ConfigSetting) -> [String] {
+        let repeats = setting.repeats ? ", one line each" : ""
+
+        return wrapped("\(setting.key) = \(setting.kind.allowed) (default: \(setting.defaultValue)\(repeats))", indent: "")
+            + wrapped(setting.meaning, indent: "    ")
     }
 
     /// The text with its reference, if it has one, replaced by the current one after a
@@ -66,9 +78,11 @@ nonisolated enum ConfigReference {
         return Array(lines[..<start])
     }
 
-    /// The words as comment lines no longer than the width, each after `# ` and the indent.
+    /// The words as lines that are no longer than the width once they are comments,
+    /// each after the indent.
     private static func wrapped(_ text: String, indent: String) -> [String] {
-        let start = "# " + indent
+        let width = Self.width - 2
+        let start = indent
         var lines: [String] = []
         var line = start
 
