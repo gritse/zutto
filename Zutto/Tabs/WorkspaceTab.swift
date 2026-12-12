@@ -49,6 +49,10 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
     /// between launches.
     var relay: TabRelay?
 
+    /// What the person allowed the tab of the clipboard, and its program's questions
+    /// that wait for them. It is not kept between launches.
+    var clipboard = TabClipboard()
+
     /// Which way the tab's shell runs: behind the relay when the tab has what a tab on
     /// the relay has, and in its terminal view otherwise.
     var shellKind: TabShellKind {
