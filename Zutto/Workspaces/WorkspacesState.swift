@@ -71,6 +71,9 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// Where the window is with the offer to copy the person's Ghostty settings.
     var ghosttyImport = GhosttyImportPhase.idle
 
+    /// Where the window is with configuring Zutto through Claude Code.
+    var claudeSkill = ClaudeSkillPhase.idle
+
     /// Why Zutto's config could not be opened for editing, while the window says so.
     var configEditFailure: String?
 

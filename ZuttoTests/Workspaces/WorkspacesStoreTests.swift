@@ -3,6 +3,7 @@
 //  ZuttoTests
 //
 
+import Foundation
 import Testing
 @testable import Zutto
 @testable import ZuttoRelayTestSupport
@@ -34,6 +35,7 @@ struct WorkspacesStoreTests {
             closeQuestions: questions,
             app: app,
             ghosttyImporter: ghostty,
+            claudeSkillInstaller: FakeClaudeSkillInstaller(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: remotes,
             remoteConnections: FakeRemoteConnections(),
@@ -633,6 +635,7 @@ struct WorkspacesStoreTests {
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
+            claudeSkillInstaller: FakeClaudeSkillInstaller(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
@@ -675,6 +678,7 @@ struct WorkspacesStoreTests {
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
+            claudeSkillInstaller: FakeClaudeSkillInstaller(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
@@ -760,6 +764,7 @@ struct WorkspacesStoreTests {
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
+            claudeSkillInstaller: FakeClaudeSkillInstaller(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
@@ -1054,6 +1059,7 @@ struct WorkspacesStoreTests {
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
+            claudeSkillInstaller: FakeClaudeSkillInstaller(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
@@ -1357,6 +1363,7 @@ struct WorkspacesStoreTests {
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
+            claudeSkillInstaller: FakeClaudeSkillInstaller(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
@@ -1438,6 +1445,7 @@ struct WorkspacesStoreTests {
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
+            claudeSkillInstaller: FakeClaudeSkillInstaller(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
@@ -1500,6 +1508,7 @@ struct WorkspacesStoreTests {
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
+            claudeSkillInstaller: FakeClaudeSkillInstaller(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
@@ -1564,6 +1573,7 @@ struct WorkspacesStoreTests {
             closeQuestions: questions,
             app: app,
             ghosttyImporter: probe,
+            claudeSkillInstaller: FakeClaudeSkillInstaller(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),
@@ -1740,6 +1750,10 @@ private final class ChangingConfigLoader: ConfigLoading {
     }
 
     func openForEditing() async throws(ConfigFileError) {}
+
+    func fileToEdit() throws(ConfigFileError) -> URL {
+        URL(filePath: "/tmp/zutto-changing-config/config")
+    }
 }
 
 /// A Ghostty importer that tells what the window looked like at the moment it was asked.

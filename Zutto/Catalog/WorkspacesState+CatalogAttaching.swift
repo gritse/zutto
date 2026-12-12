@@ -88,6 +88,10 @@ nonisolated extension WorkspacesState {
             if let logIn = catalog.machines[machine]?.logIns.removeValue(forKey: session.name) {
                 effects.append(.remotes(.logIn(logIn, inTab: attached.id)))
             }
+
+            if let line = catalog.machines[machine]?.lines.removeValue(forKey: session.name) {
+                effects.append(.tabs(.enterCommand(attached.id, line)))
+            }
         }
 
         forgetLogIns(of: sessions, on: machine)
@@ -122,6 +126,7 @@ nonisolated extension WorkspacesState {
     private mutating func forgetLogIns(of sessions: [String], on machine: CatalogMachine) {
         for session in sessions {
             catalog.machines[machine]?.logIns[session] = nil
+            catalog.machines[machine]?.lines[session] = nil
         }
     }
 

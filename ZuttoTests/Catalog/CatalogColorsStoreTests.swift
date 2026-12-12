@@ -27,6 +27,7 @@ struct CatalogColorsStoreTests {
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
+            claudeSkillInstaller: FakeClaudeSkillInstaller(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: FakeRemoteMachinesLoader(),
             remoteConnections: FakeRemoteConnections(),

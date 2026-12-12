@@ -70,6 +70,48 @@ extension WorkspacesStore {
         }
     }
 
+    /// Whether the window offers to configure Zutto with Claude Code. Dismissing the
+    /// offer declines.
+    var isOfferingClaudeSkill: Bool {
+        get {
+            observed(\.claudeSkill, as: \.isOfferingClaudeSkill) == .offered
+        }
+        set {
+            if !newValue {
+                send(.claudeSkill(.declined))
+            }
+        }
+    }
+
+    /// Whether the window says that Claude Code was not found. Dismissing it cancels.
+    var isClaudeMissing: Bool {
+        get {
+            observed(\.claudeSkill, as: \.isClaudeMissing) == .claudeMissing
+        }
+        set {
+            if !newValue {
+                send(.claudeSkill(.missingDismissed))
+            }
+        }
+    }
+
+    /// Why the skill or the config could not be written, while the window says so.
+    /// Clearing it puts the failure away.
+    var claudeSkillFailure: String? {
+        get {
+            guard case .failed(let message) = observed(\.claudeSkill, as: \.claudeSkillFailure) else {
+                return nil
+            }
+
+            return message
+        }
+        set {
+            if newValue == nil {
+                send(.claudeSkill(.failureDismissed))
+            }
+        }
+    }
+
     /// Why copying the Ghostty settings failed, while the window says so. Clearing it
     /// puts the failure away.
     var ghosttyImportFailure: String? {

@@ -45,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             closeQuestions: CloseQuestionAlert(window: { AppDelegate.window }),
             app: termination,
             ghosttyImporter: AppDelegate.makeGhosttyImporter(configDirectory: locations.configDirectory),
+            claudeSkillInstaller: AppDelegate.makeClaudeSkillInstaller(),
             claudeSessions: AppDelegate.makeClaudeSessionListing(),
             remoteMachinesLoader: AppDelegate.makeRemoteMachinesLoader(directory: locations.configDirectory),
             remoteConnections: remote.connections,

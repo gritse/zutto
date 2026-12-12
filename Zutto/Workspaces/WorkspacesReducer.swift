@@ -234,7 +234,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         // update of the app left behind is replaced first. The copies of the agent
         // that are of no use any more are taken away at every launch, whatever this
         // one uses.
-        return [.remotes(.load)] + daemonCheck(in: state) + catalog + follow(result, in: &state) + [.ghosttyImport(.check), .daemon(.cleanUp(keepsLoginJob: state.config.usesBackgroundSessions))]
+        return [.remotes(.load)] + daemonCheck(in: state) + catalog + follow(result, in: &state) + [.ghosttyImport(.check), .claudeSkill(.checkAtLaunch), .daemon(.cleanUp(keepsLoginJob: state.config.usesBackgroundSessions))]
 
     case .endEverythingRequested:
         return state.requestEndingEverything()
@@ -331,6 +331,18 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         // The settings that were just copied are read at once.
         return result.didCopy ? effects + [.config(.load(isDark: state.isDark))] : effects
+
+    case .claudeSkill(let action):
+        // Another offer of this launch has the skill's wait for a later one.
+        let otherOfferIsMade = state.ghosttyImport != .idle || state.claudeImportOfferDue || state.claudeImport != nil
+        let result = claudeSkillReduce(phase: &state.claudeSkill, action: action, otherOfferIsMade: otherOfferIsMade)
+        let effects = result.effects.map(WorkspacesEffect.claudeSkill)
+
+        guard let tab = result.tab else {
+            return effects
+        }
+
+        return effects + openTabOnThisMac(in: tab.folder, entering: tab.line, in: &state)
 
     case .claudeImport(let action):
         // This Mac's agent lists the sessions, and resumes those brought over.
@@ -1228,6 +1240,48 @@ private nonisolated func mirrorCatalogAfterLayout(of machine: CatalogMachine, in
     }
 
     return effects + withdrawQuestionAboutWhatIsGone(in: &state)
+}
+
+/// Opens a tab on this Mac whose shell starts in `directory`, and enters `line` in it
+/// once its shell shows its first prompt: in the selected workspace when that is on
+/// this Mac, otherwise in a new workspace on this Mac, as an import makes one. A tab of
+/// this Mac's catalog has the line entered once its holder listens and it is attached
+/// (`MachineCatalog.lines`).
+private nonisolated func openTabOnThisMac(
+    in directory: String,
+    entering line: String,
+    in state: inout WorkspacesState
+) -> [WorkspacesEffect] {
+    if let workspace = state.selectedWorkspace, state.host(of: workspace) == .thisMac {
+        if state.catalogMachine(of: workspace) == .thisMac {
+            return state.askForCatalogTab(in: workspace.id, directory: directory, entering: line)
+        }
+
+        if workspace.catalog == nil {
+            var effects = changeTabs(ofWorkspace: workspace.id, in: &state) { workspace, config, host in
+                tabsReduce(workspace: &workspace, config: config, host: host, action: .newTabDirectoryChecked(directory)).effects
+            }
+
+            // The new tab, which a new tab is selected as.
+            if let tab = state.workspaces[id: workspace.id]?.selectedTab, tab != workspace.selectedTab {
+                effects.append(.tabs(.enterCommand(tab, line)))
+            }
+
+            return effects
+        }
+    }
+
+    guard state.usesCatalogOnThisMac else {
+        let added = addWorkspace(startingIn: directory, on: .thisMac, in: &state)
+
+        guard let tab = added.workspace.selectedTab else {
+            return added.effects
+        }
+
+        return added.effects + [.tabs(.enterCommand(tab, line))]
+    }
+
+    return state.askForCatalogWorkspace(on: .thisMac, directory: directory, entering: line)
 }
 
 /// Gives each Claude Code session that is imported a workspace of its own, after the

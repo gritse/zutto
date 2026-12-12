@@ -52,6 +52,20 @@ extension AppDelegate {
         )
     }
 
+    /// What writes Zutto's skill for Claude Code. A launch that hosts the unit tests
+    /// neither offers it nor writes it.
+    static func makeClaudeSkillInstaller() -> any ClaudeSkillInstalling {
+        guard !ProcessInfo.processInfo.isRunningTests else {
+            return FakeClaudeSkillInstaller()
+        }
+
+        return ClaudeSkillInstaller(
+            environment: ProcessInfo.processInfo.environment,
+            home: FileManager.default.homeDirectoryForCurrentUser,
+            defaults: .standard
+        )
+    }
+
     /// What asks Claude Code for its sessions. A launch that hosts the unit tests starts
     /// without a saved layout every time, and must not run Claude Code to offer an import.
     static func makeClaudeSessionListing() -> any ClaudeSessionListing {

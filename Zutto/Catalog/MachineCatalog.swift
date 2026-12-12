@@ -77,6 +77,11 @@ nonisolated struct MachineCatalog: Equatable, Sendable {
     /// attached.
     var logIns: [String: RemoteMachine] = [:]
 
+    /// The lines to enter in the tabs of sessions the window asked for with one, as
+    /// the one that starts Claude Code to configure Zutto, by session: entered once
+    /// its holder listens and its tab is attached, as a login line is.
+    var lines: [String: String] = [:]
+
     /// The sessions of a Mac's tabs that are attached, the one attached last at the
     /// end: the first is let go of when too many are (`attachingOnMacs`).
     var attachOrder: [String] = []

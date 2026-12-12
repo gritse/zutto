@@ -50,3 +50,10 @@ nonisolated extension StorageLocations {
         self = StorageLocations(home: URL(filePath: path, directoryHint: .isDirectory))
     }
 }
+
+nonisolated extension StorageLocations {
+    /// The one folder `ZUTTO_HOME` named, or `nil` for the person's own places.
+    var home: String? {
+        self == .standard ? nil : configDirectory.path
+    }
+}

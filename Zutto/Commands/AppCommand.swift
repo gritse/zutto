@@ -40,6 +40,9 @@ nonisolated enum AppCommand: Hashable, Sendable {
 
     /// Opens the sheet that imports Claude Code sessions running elsewhere.
     case importClaudeSessions
+    /// Opens a tab where Claude Code helps the person change Zutto's settings, with
+    /// Zutto's skill, offering to add the skill first when it is not there.
+    case configureWithClaude
 
     /// Opens the find bar of the selected tab.
     case startSearch
@@ -118,6 +121,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "reload_config": .reloadConfig,
         "open_config": .openConfig,
         "import_claude_sessions": .importClaudeSessions,
+        "configure_with_claude": .configureWithClaude,
         "start_search": .startSearch,
         "end_search": .endSearch,
         "search_selection": .searchSelection,
@@ -159,6 +163,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .reloadConfig: "Reload Configuration"
         case .openConfig: "Settings…"
         case .importClaudeSessions: "Import Claude Code Sessions…"
+        case .configureWithClaude: "Configure with Claude Code…"
         case .startSearch: "Find…"
         case .endSearch: "Hide Find Bar"
         case .searchSelection: "Use Selection for Find"

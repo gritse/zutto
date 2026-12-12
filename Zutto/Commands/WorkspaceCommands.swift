@@ -18,6 +18,7 @@ struct WorkspaceCommands: Commands {
         CommandGroup(replacing: .appSettings) {
             CommandButton(.openConfig, store: store)
             CommandButton(.reloadConfig, store: store)
+            CommandButton(.configureWithClaude, store: store)
         }
 
         CommandGroup(before: .appTermination) {

@@ -48,7 +48,7 @@ struct WorkspacesSettingsTests {
 
         #expect(state.layoutPhase == .off)
         #expect(state.workspaces.map(\.id) == [1])
-        #expect(effects == [.remotes(.load), .tabs(.startSession(tabID(1, 1), .direct)), .ghosttyImport(.check), .daemon(.cleanUp(keepsLoginJob: false))])
+        #expect(effects == [.remotes(.load), .tabs(.startSession(tabID(1, 1), .direct)), .ghosttyImport(.check), .claudeSkill(.checkAtLaunch), .daemon(.cleanUp(keepsLoginJob: false))])
     }
 
     @Test func windowWithLayoutKeepingOffThatAppearsAgainReadsNothing() {

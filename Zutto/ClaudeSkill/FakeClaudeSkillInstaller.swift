@@ -12,6 +12,7 @@ final class FakeClaudeSkillInstaller: ClaudeSkillInstalling {
     }
 
     var isInstalled = false
+    var claudeIsFound = true
     var configFolder: String?
     var wasOffered = false
 

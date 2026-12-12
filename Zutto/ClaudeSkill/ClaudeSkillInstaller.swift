@@ -15,6 +15,7 @@ final class ClaudeSkillInstaller: ClaudeSkillInstalling {
     static let offeredKey = "claudeSkillWasOffered"
 
     let configFolder: String?
+    private let environment: [String: String]
     private let file: URL
     private let defaults: UserDefaults
     private let text: String
@@ -28,6 +29,7 @@ final class ClaudeSkillInstaller: ClaudeSkillInstalling {
         let folder = named.map { URL(filePath: $0, directoryHint: .isDirectory) } ?? home.appending(path: ".claude")
 
         configFolder = named
+        self.environment = environment
         file = folder.appending(path: "skills/\(ClaudeSkillText.name)/SKILL.md")
         self.defaults = defaults
         self.text = text
@@ -35,6 +37,10 @@ final class ClaudeSkillInstaller: ClaudeSkillInstalling {
 
     var isInstalled: Bool {
         FileManager.default.fileExists(atPath: file.path)
+    }
+
+    var claudeIsFound: Bool {
+        ClaudeExecutable.path(environment: environment) != nil
     }
 
     var wasOffered: Bool {

@@ -22,11 +22,14 @@ nonisolated extension WorkspacesState {
     ///     ("Log In…"), once its holder listens and the tab is attached, or `nil`.
     ///   - claude: The Claude Code session the tab brings over (an import), which
     ///     the agent resumes in it, or `nil`.
+    ///   - line: A line entered in the tab once its holder listens and it is
+    ///     attached, or `nil`.
     mutating func askForCatalogWorkspace(
         on machine: CatalogMachine,
         directory: String? = nil,
         loggingIn logIn: RemoteMachine? = nil,
-        resuming claude: CatalogClaude? = nil
+        resuming claude: CatalogClaude? = nil,
+        entering line: String? = nil
     ) -> [WorkspacesEffect] {
         guard var known = catalog.machines[machine], known.phase == .ready, mayAskForSessions(on: machine) else {
             return []
@@ -37,6 +40,7 @@ nonisolated extension WorkspacesState {
         }
 
         known.logIns[session] = logIn
+        known.lines[session] = line
         catalog.machines[machine] = known
 
         return ask(workspace, with: session, in: directory, resuming: claude, on: machine)
@@ -62,8 +66,9 @@ nonisolated extension WorkspacesState {
     }
 
     /// Asks for a tab at the end of a catalog's workspace, its shell in a directory, or
-    /// in the home folder with `nil`, and selects it.
-    mutating func askForCatalogTab(in id: Workspace.ID, directory: String?) -> [WorkspacesEffect] {
+    /// in the home folder with `nil`, and selects it. A line is entered in it once its
+    /// holder listens and it is attached.
+    mutating func askForCatalogTab(in id: Workspace.ID, directory: String?, entering line: String? = nil) -> [WorkspacesEffect] {
         guard let workspace = workspaces[id: id], let ref = workspace.catalog, let machine = catalogMachine(of: workspace) else {
             return []
         }
@@ -73,6 +78,8 @@ nonisolated extension WorkspacesState {
         }
 
         let request = known.ask { .create(id: $0, session: session, in: ref.workspace, directory: Self.fitting(directory)) }
+
+        known.lines[session] = line
 
         catalog.machines[machine] = known
 

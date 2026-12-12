@@ -30,6 +30,7 @@ struct AppCommandTests {
         ("reload_config", .reloadConfig),
         ("open_config", .openConfig),
         ("import_claude_sessions", .importClaudeSessions),
+        ("configure_with_claude", .configureWithClaude),
         ("start_search", .startSearch),
         ("end_search", .endSearch),
         ("search_selection", .searchSelection),
@@ -82,6 +83,7 @@ struct AppCommandTests {
         (.reloadConfig, .config(.reloadRequested)),
         (.openConfig, .config(.editRequested)),
         (.importClaudeSessions, .claudeImport(.requested)),
+        (.configureWithClaude, .claudeSkill(.requested)),
         (.startSearch, .tabs(.search(.start, in: tabID(2, 2)), in: 2)),
         (.endSearch, .tabs(.search(.end, in: tabID(2, 2)), in: 2)),
         (.searchSelection, .tabs(.search(.useSelection, in: tabID(2, 2)), in: 2)),
@@ -153,7 +155,7 @@ struct AppCommandTests {
         let named: Set<AppCommand> = [
             .newTab, .newWorkspace, .closeTab, .closeOtherTabs, .closeTabsToTheRight, .closeWorkspace, .closeWindow,
             .toggleSidebar, .clearScreen, .nextTab, .previousTab, .lastTab, .nextWorkspace, .previousWorkspace,
-            .reloadConfig, .openConfig, .importClaudeSessions, .startSearch, .endSearch, .searchSelection,
+            .reloadConfig, .openConfig, .importClaudeSessions, .configureWithClaude, .startSearch, .endSearch, .searchSelection,
             .navigateSearch(.next), .navigateSearch(.previous), .reattachTab, .detachTab, .reconnectTab,
             .endEverything,
         ]

@@ -20,6 +20,9 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
     /// A side effect of the import of Claude Code sessions that run elsewhere.
     case claudeImport(ClaudeImportEffect)
 
+    /// A side effect of configuring Zutto through Claude Code.
+    case claudeSkill(ClaudeSkillEffect)
+
     /// A side effect of reading the settings.
     case config(ConfigEffect)
 

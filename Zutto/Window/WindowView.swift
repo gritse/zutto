@@ -63,6 +63,15 @@ struct WindowView: View {
                 store.send(.ghosttyImport(.accepted))
             }
         )
+        .modifier(
+            ClaudeSkillAlerts(
+                isOffered: $store.isOfferingClaudeSkill,
+                isClaudeMissing: $store.isClaudeMissing,
+                failure: $store.claudeSkillFailure,
+                accept: { store.send(.claudeSkill(.accepted)) },
+                openAnyway: { store.send(.claudeSkill(.openedAnyway)) }
+            )
+        )
         .modifier(ConfigEditFailureAlert(failure: $store.configEditFailure))
         .sheet(item: $store.clipboardSheet) { item in
             ClipboardSheet(item: item) { answer in

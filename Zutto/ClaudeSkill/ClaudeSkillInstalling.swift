@@ -10,6 +10,9 @@ protocol ClaudeSkillInstalling {
     /// Whether the skill's file is there, written by Zutto or by the person.
     var isInstalled: Bool { get }
 
+    /// Whether `claude` is found where Zutto looks for it (`ClaudeExecutable`).
+    var claudeIsFound: Bool { get }
+
     /// The folder Claude Code was told to keep its files in (`CLAUDE_CONFIG_DIR`) when
     /// the skill went there, else `nil` for `~/.claude`.
     var configFolder: String? { get }

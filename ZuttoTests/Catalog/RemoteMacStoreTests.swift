@@ -42,6 +42,7 @@ struct RemoteMacStoreTests {
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
+            claudeSkillInstaller: FakeClaudeSkillInstaller(),
             claudeSessions: FakeClaudeSessionListing(),
             remoteMachinesLoader: remotes,
             remoteConnections: connections,

@@ -56,6 +56,10 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// Something happened to the import of Claude Code sessions that run elsewhere.
     case claudeImport(ClaudeImportAction)
 
+    /// Something happened to configuring Zutto through Claude Code: its offer, the
+    /// skill, the tab.
+    case claudeSkill(ClaudeSkillAction)
+
     // MARK: Remote machines
 
     /// The list of remote machines was read, or could not be.

@@ -45,6 +45,7 @@ final class WorkspacesStore {
     private let sounds: AttentionSounds
     private let closing: ClosingHandler
     private let ghosttyImport: GhosttyImportHandler
+    private let claudeSkill: ClaudeSkillHandler
     private let remotes: RemotesHandler
     private let daemon: DaemonHandler
     private let catalogs: CatalogHandlers
@@ -65,6 +66,8 @@ final class WorkspacesStore {
     ///     is closed.
     ///   - app: What quits the app, and takes the answer when the app asks whether it may.
     ///   - ghosttyImporter: What copies the person's Ghostty settings into Zutto's.
+    ///   - claudeSkillInstaller: What writes Zutto's skill for Claude Code, and finds
+    ///     `claude`.
     ///   - claudeSessions: What tells which Claude Code session runs in a tab, and
     ///     which sessions run on the Mac.
     ///   - remoteMachinesLoader: What reads the remote machines the person listed.
@@ -105,6 +108,7 @@ final class WorkspacesStore {
         closeQuestions: any CloseQuestionAsking,
         app: any AppTerminating,
         ghosttyImporter: any GhosttyConfigImporting,
+        claudeSkillInstaller: any ClaudeSkillInstalling,
         claudeSessions: any ClaudeSessionListing,
         remoteMachinesLoader: any RemoteMachinesLoading,
         remoteConnections: any RemoteConnecting,
@@ -126,6 +130,12 @@ final class WorkspacesStore {
         self.sounds = AttentionSounds(player: sounds)
         closing = ClosingHandler(questions: closeQuestions, app: app, runningProcess: sessions.runningProcess(in:))
         ghosttyImport = GhosttyImportHandler(importer: ghosttyImporter)
+
+        claudeSkill = ClaudeSkillHandler(
+            installer: claudeSkillInstaller,
+            configFile: configLoader.fileToEdit,
+            zuttoHome: StorageLocations(environment: ProcessInfo.processInfo.environment).home
+        )
         remotes = RemotesHandler(loader: remoteMachinesLoader, connections: remoteConnections, enter: sessions.enter(_:in:))
         self.daemon = DaemonHandler(watcher: daemon, cleanup: daemonCleanup)
         imagePaste = ImagePasteHandler(
@@ -164,6 +174,10 @@ final class WorkspacesStore {
 
         ghosttyImport.onAction = { [weak self] action in
             self?.send(.ghosttyImport(action))
+        }
+
+        claudeSkill.onAction = { [weak self] action in
+            self?.send(.claudeSkill(action))
         }
 
         remotes.onAction = { [weak self] action in
@@ -409,6 +423,9 @@ final class WorkspacesStore {
 
         case .ghosttyImport(let effect):
             ghosttyImport.execute(effect)
+
+        case .claudeSkill(let effect):
+            claudeSkill.execute(effect)
 
         case .claudeImport(.list(let ownTabs)):
             claudeImports.list(ownTabs: ownTabs)

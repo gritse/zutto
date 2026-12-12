@@ -18,7 +18,7 @@ struct WorkspacesReducerTests {
         let effects = workspacesReduce(state: &state, action: .windowAppeared)
 
         #expect(state == before)
-        #expect(effects == [.remotes(.load), .layout(.load), .ghosttyImport(.check), .daemon(.cleanUp(keepsLoginJob: false))])
+        #expect(effects == [.remotes(.load), .layout(.load), .ghosttyImport(.check), .claudeSkill(.checkAtLaunch), .daemon(.cleanUp(keepsLoginJob: false))])
     }
 
     /// With background sessions, on without a config, the daemon is looked at before
@@ -37,7 +37,7 @@ struct WorkspacesReducerTests {
         let effects = workspacesReduce(state: &state, action: .windowAppeared)
 
         #expect(state == expected)
-        #expect(effects == [.remotes(.load), .daemon(.check), .catalog(.connect(.thisMac)), .layout(.load), .ghosttyImport(.check), .daemon(.cleanUp(keepsLoginJob: true))])
+        #expect(effects == [.remotes(.load), .daemon(.check), .catalog(.connect(.thisMac)), .layout(.load), .ghosttyImport(.check), .claudeSkill(.checkAtLaunch), .daemon(.cleanUp(keepsLoginJob: true))])
     }
 
     /// The config's size wins over the one the window was last left at: the window is
@@ -54,7 +54,7 @@ struct WorkspacesReducerTests {
         let effects = workspacesReduce(state: &state, action: .windowAppeared)
 
         #expect(state == expected)
-        #expect(effects == [.remotes(.load), .layout(.load), .ghosttyImport(.check), .daemon(.cleanUp(keepsLoginJob: false))])
+        #expect(effects == [.remotes(.load), .layout(.load), .ghosttyImport(.check), .claudeSkill(.checkAtLaunch), .daemon(.cleanUp(keepsLoginJob: false))])
     }
 
     @Test func windowAppearingWithOnlyAWidthInTheConfigKeepsItsSize() {
@@ -62,7 +62,7 @@ struct WorkspacesReducerTests {
 
         state.config = .inAppView(["window-width": ["100"]])
 
-        expect(.windowAppeared, on: &state, effects: [.remotes(.load), .layout(.load), .ghosttyImport(.check), .daemon(.cleanUp(keepsLoginJob: false))])
+        expect(.windowAppeared, on: &state, effects: [.remotes(.load), .layout(.load), .ghosttyImport(.check), .claudeSkill(.checkAtLaunch), .daemon(.cleanUp(keepsLoginJob: false))])
     }
 
     /// Once, when the window opens: the window coming back on screen leaves its size

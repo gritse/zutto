@@ -3,6 +3,8 @@
 //  Zutto
 //
 
+import Foundation
+
 /// Stands in for the file loader in previews and tests: always returns the same settings,
 /// reads no file and opens none, and counts how often it was asked to open the config.
 final class FixedConfigLoader: ConfigLoading {
@@ -20,6 +22,15 @@ final class FixedConfigLoader: ConfigLoading {
 
     func load(isDark: Bool) -> Config {
         config
+    }
+
+    /// A file that is never written.
+    func fileToEdit() throws(ConfigFileError) -> URL {
+        if let openError {
+            throw openError
+        }
+
+        return URL(filePath: "/tmp/zutto-fixed-config/config")
     }
 
     func openForEditing() async throws(ConfigFileError) {
