@@ -10,8 +10,8 @@ struct ShellEnvironmentTests {
     private let account = UserAccount(name: "me", home: "/Users/me", shell: "/bin/zsh")
 
     /// The environment a shell gets from an app with `environment`, by name.
-    private func variables(from environment: [String: String], shell: String = "/bin/zsh") -> [String: String] {
-        let entries = ShellEnvironment.make(from: environment, shell: shell, version: "0.3", account: account)
+    private func variables(from environment: [String: String], shell: String = "/bin/zsh", tools: String? = nil) -> [String: String] {
+        let entries = ShellEnvironment.make(from: environment, shell: shell, version: "0.3", account: account, tools: tools)
         var variables: [String: String] = [:]
 
         for entry in entries {
@@ -109,9 +109,31 @@ struct ShellEnvironmentTests {
     }
 
     @Test func entriesAreSortedByName() {
-        let entries = ShellEnvironment.make(from: ["ZED": "1", "ALPHA": "2"], shell: "/bin/zsh", version: "0.3", account: account)
+        let entries = ShellEnvironment.make(from: ["ZED": "1", "ALPHA": "2"], shell: "/bin/zsh", version: "0.3", account: account, tools: nil)
 
         #expect(entries == entries.sorted())
         #expect(entries.first == "ALPHA=2")
+    }
+
+    /// A shell on this Mac finds `zutto` last on its search path, and its folder by name.
+    @Test func toolsFolderIsNamedAndLastOnThePath() {
+        let tools = "/Users/me/Library/Application Support/Zutto/bin"
+        let variables = variables(from: ["PATH": "/usr/bin:/bin"], tools: tools)
+
+        #expect(variables["ZUTTO_BIN_DIR"] == tools)
+        #expect(variables["PATH"] == "/usr/bin:/bin:" + tools)
+        #expect(self.variables(from: ["PATH": "/bin:" + tools], tools: tools)["PATH"] == "/bin:" + tools)
+    }
+
+    @Test func noToolsFolderWithoutTheLink() {
+        let variables = variables(from: ["PATH": "/usr/bin:/bin"])
+
+        #expect(variables["ZUTTO_BIN_DIR"] == nil)
+        #expect(variables["PATH"] == "/usr/bin:/bin")
+    }
+
+    /// A shell on another machine gets the terminal's variables alone.
+    @Test func terminalVariablesNameNoTools() {
+        #expect(!ShellEnvironment.ofTheTerminal(version: "0.3").contains { $0.hasPrefix("ZUTTO_BIN_DIR=") || $0.hasPrefix("PATH=") })
     }
 }

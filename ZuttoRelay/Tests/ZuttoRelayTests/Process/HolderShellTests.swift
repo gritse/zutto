@@ -31,6 +31,7 @@ struct HolderShellTests {
         HolderShell(directory: "/Users/me/a b"),
         HolderShell(directory: "/tmp", program: "/bin/cat"),
         HolderShell(directory: "/tmp", input: "CLAUDE_CONFIG_DIR='/a b' claude --resume 5d6e"),
+        HolderShell(tools: "/Users/me/Library/Application Support/Zutto/bin"),
     ])
     func wordsAreReadBack(shell: HolderShell) {
         #expect(HolderShell(words: shell.words) == shell)
@@ -44,6 +45,7 @@ struct HolderShellTests {
         ["--shell", "--colour", "red"],
         ["--shell", "--shell-input", "claude\rrm -rf ~"],
         ["--shell", "--shell-input", ""],
+        ["--shell", "--shell-tools", "bin"],
     ])
     func wordsThatAreNoShellAreRefused(words: [String]) {
         #expect(HolderShell(words: words) == nil)
@@ -92,5 +94,34 @@ struct HolderShellTests {
     /// is not handed it.
     @Test func aLineThatCannotBeTypedIsLeftOff() {
         #expect(HolderShell(input: "claude\n--resume").words == ["--shell"])
+    }
+
+    /// The tool's folder is named and put last on the path, when the tool is there.
+    @Test func theToolsFolderIsToldWhenTheToolIsThere() async {
+        var mac = Self.mac
+        let tools = "/Users/me/Library/Application Support/Zutto/bin"
+
+        mac.canRun = { ["/bin/zsh", tools + "/zutto"].contains($0) }
+
+        let start = await HolderShell(tools: tools).start(on: mac, version: "0.6")
+
+        #expect(start.environment?.contains("ZUTTO_BIN_DIR=" + tools) == true)
+        #expect(start.environment?.contains("PATH=/usr/bin:/bin:" + tools) == true)
+
+        let without = await HolderShell(tools: "/nowhere").start(on: mac, version: "0.6")
+
+        #expect(without.environment?.contains { $0.hasPrefix("ZUTTO_BIN_DIR=") } == false)
+        #expect(without.environment?.contains("PATH=/usr/bin:/bin") == true)
+    }
+
+    /// A holder started through `ssh` is another machine's: its shell is told no tool.
+    @Test func noToolsFolderThroughSSH() async {
+        var machine = HostMachine.sample
+
+        machine.canRun = { _ in true }
+
+        let start = await HolderShell(tools: "/opt/zutto/bin").start(on: machine, version: "0.6")
+
+        #expect(start.environment?.contains { $0.hasPrefix("ZUTTO_BIN_DIR=") } == false)
     }
 }

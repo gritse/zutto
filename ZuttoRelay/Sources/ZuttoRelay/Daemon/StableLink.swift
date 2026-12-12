@@ -54,7 +54,13 @@ public nonisolated enum StableLink {
 
     /// The link of a build of Zutto, in Application Support.
     public static func path(of build: SessionBuild, in support: URL = .applicationSupportDirectory) -> String {
-        support.appending(path: build.supportFolder).path + "/" + folderName + "/" + DaemonProgram.linkName
+        folder(of: build, in: support) + "/" + DaemonProgram.linkName
+    }
+
+    /// The folder of a build's links, in Application Support: `zutto-session`'s, and
+    /// that of `zutto`, the app's tool, which the app points at itself at launch.
+    public static func folder(of build: SessionBuild, in support: URL = .applicationSupportDirectory) -> String {
+        support.appending(path: build.supportFolder).path + "/" + folderName
     }
 
     /// The link beside a folder of copies, `…/Agents`.

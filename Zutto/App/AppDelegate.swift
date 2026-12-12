@@ -56,8 +56,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         super.init()
 
-        // The tests' host listens to no other program.
+        // The tests' host listens to no other program, and writes nothing into
+        // Application Support.
         if !ProcessInfo.processInfo.isRunningTests {
+            ToolLink.pointAtThisApp()
+
             let requests = ConfigReloadRequests(folder: locations.configDirectory, center: DistributedConfigReloadCenter()) { [store] in
                 store.send(.config(.reloadRequested))
             }

@@ -77,9 +77,14 @@ final class Holders: SessionHolding {
     /// What the holders start in place of the account's shell, for tests.
     private let shellProgram: String?
 
+    /// The folder of the link to `zutto` the holders' shells are told
+    /// (`HolderShell.tools`), or `nil`.
+    private let tools: String?
+
     /// - Parameters:
     ///   - shellProgram: What the holders start in place of the account's shell, for
     ///     tests; `nil` for the account's.
+    ///   - tools: The folder of the link to `zutto` the shells are told, or `nil`.
     ///   - spawn: What starts a holder on a socket, or `nil` for the program,
     ///     disclaimed (`SessionStarter`); a test hands in its own.
     init(
@@ -88,6 +93,7 @@ final class Holders: SessionHolding {
         grace: Duration = usualGrace,
         endTime: Duration = HolderProcess.endTime,
         shellProgram: String? = nil,
+        tools: String? = nil,
         log: SessionLog,
         spawn: (@Sendable (String, HolderShell?) async -> SessionStarter.Outcome)? = nil
     ) {
@@ -97,6 +103,7 @@ final class Holders: SessionHolding {
         self.endTime = endTime
         self.log = log
         self.shellProgram = shellProgram
+        self.tools = tools
         self.spawn = spawn ?? { socket, shell in
             await SessionStarter.start(socket: socket, program: program, disclaimed: true, shell: shell)
         }
@@ -119,6 +126,10 @@ final class Holders: SessionHolding {
 
         if shell.program == nil {
             shell.program = shellProgram
+        }
+
+        if shell.tools == nil {
+            shell.tools = tools
         }
 
         let task = Task { [spawn, shell] in

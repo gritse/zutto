@@ -47,7 +47,8 @@ extension SessionDaemon {
         let hello = CatalogReply.hello(build: build, pid: getpid(), executable: program.executable, order: order, catalog: "")
 
         let socket = AgentSocket.path(besideDaemon: path)
-        let holders = Holders(program: program, folder: SessionSocket.folder(of: socket), shellProgram: holderShell, log: log)
+        // The shells are told the folder of `zutto`, the app's tool, when it is there.
+        let holders = Holders(program: program, folder: SessionSocket.folder(of: socket), shellProgram: holderShell, tools: StableLink.folder(of: .ofThisApp), log: log)
 
         switch await openTakingOver(place, socket: socket, hello: hello, holding: holders, order: order, log: log) {
         case .served(let served):

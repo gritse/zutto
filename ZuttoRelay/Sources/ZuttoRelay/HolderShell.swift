@@ -9,8 +9,8 @@ import Foundation
 /// that it listens, so that a session the catalog says is `running` has a shell that
 /// runs, whether a window comes or not. A window's later `start` is ignored, as a
 /// second one always is. Handed down on the holder's command line, after its
-/// `--ready-fd`: `--shell`, then `--shell-in <directory>` and, for tests,
-/// `--shell-program <path>`.
+/// `--ready-fd`: `--shell`, then `--shell-in <directory>`, `--shell-tools <folder>`
+/// and, for tests, `--shell-program <path>`.
 ///
 /// The shell is chosen on the holder's machine as `HostShell` does, with what a Mac
 /// needs beside it: the account's shell before a `SHELL` that may be stale, the
@@ -28,16 +28,23 @@ public nonisolated struct HolderShell: Equatable, Sendable {
     /// resumes a Claude Code session, or `nil`. One line, without control characters.
     public var input: String?
 
-    public init(directory: String? = nil, program: String? = nil, input: String? = nil) {
+    /// The folder of the link to `zutto`, the app's tool, which the shell is told
+    /// (`ToolFolder`) when the tool is there and the holder was not started through
+    /// `ssh`, or `nil`.
+    public var tools: String?
+
+    public init(directory: String? = nil, program: String? = nil, input: String? = nil, tools: String? = nil) {
         self.directory = directory
         self.program = program
         self.input = input
+        self.tools = tools
     }
 
     static let option = "--shell"
     static let directoryOption = "--shell-in"
     static let programOption = "--shell-program"
     static let inputOption = "--shell-input"
+    static let toolsOption = "--shell-tools"
 
     /// How long the directory is looked for before the holder says it listens: one
     /// on a volume that does not answer is given up for the home folder.
@@ -54,6 +61,7 @@ public nonisolated struct HolderShell: Equatable, Sendable {
             + (directory.map { [Self.directoryOption, $0] } ?? [])
             + (program.map { [Self.programOption, $0] } ?? [])
             + (input.flatMap(Self.typeable).map { [Self.inputOption, $0] } ?? [])
+            + (tools.map { [Self.toolsOption, $0] } ?? [])
     }
 
     /// The line when it can be typed: not empty, and without control characters,
@@ -86,6 +94,9 @@ public nonisolated struct HolderShell: Equatable, Sendable {
             case Self.inputOption where Self.typeable(words[index + 1]) != nil:
                 shell.input = words[index + 1]
 
+            case Self.toolsOption where words[index + 1].hasPrefix("/"):
+                shell.tools = words[index + 1]
+
             default:
                 return nil
             }
@@ -103,7 +114,7 @@ public nonisolated struct HolderShell: Equatable, Sendable {
 
         return ShellStart(
             executable: executable,
-            environment: Self.environment(on: machine, shell: executable, version: version),
+            environment: Self.environment(on: machine, shell: executable, version: version, tools: tools),
             name: "-" + (executable.split(separator: "/").last.map(String.init) ?? executable),
             directory: await Self.existing(directory) ?? home
         )
@@ -120,7 +131,7 @@ public nonisolated struct HolderShell: Equatable, Sendable {
         return HostShell.fallbackShell
     }
 
-    private static func environment(on machine: HostMachine, shell: String, version: String) -> [String] {
+    private static func environment(on machine: HostMachine, shell: String, version: String, tools: String?) -> [String] {
         let throughSSH = machine.environment["SSH_CONNECTION"] != nil
 
         var variables = machine.environment.filter { name, _ in
@@ -143,6 +154,11 @@ public nonisolated struct HolderShell: Equatable, Sendable {
 
         for case let (name, value?) in fallbacks where variables[name, default: ""].isEmpty {
             variables[name] = value
+        }
+
+        // A shell reached through `ssh` is another machine's to configure.
+        if let tools, !throughSSH, machine.canRun(tools + "/" + ToolFolder.toolName) {
+            ToolFolder.add(tools, to: &variables)
         }
 
         return variables.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }

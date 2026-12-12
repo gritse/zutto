@@ -23,11 +23,14 @@ nonisolated enum ShellEnvironment {
     ///   - version: The app's version, for `TERM_PROGRAM_VERSION`.
     ///   - account: The person's account, for `LOGNAME`, `USER` and `HOME` when the
     ///     app's environment lacks them.
+    ///   - tools: The folder of the link to `zutto`, the app's tool, when the link is
+    ///     there (`ToolLink`): named in `ZUTTO_BIN_DIR` and put last on `PATH`.
     static func make(
         from environment: [String: String],
         shell: String,
         version: String,
-        account: UserAccount
+        account: UserAccount,
+        tools: String?
     ) -> [String] {
         var variables = environment.filter { !isLeftBehind($0.key) }
 
@@ -43,6 +46,10 @@ nonisolated enum ShellEnvironment {
 
         for (name, value) in fallbacks where variables[name, default: ""].isEmpty {
             variables[name] = value
+        }
+
+        if let tools {
+            ToolFolder.add(tools, to: &variables)
         }
 
         return variables.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }

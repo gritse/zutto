@@ -223,7 +223,8 @@ final class TerminalSession {
             from: ProcessInfo.processInfo.environment,
             shell: shell,
             version: Bundle.main.marketingVersion,
-            account: account
+            account: account,
+            tools: ToolLink.linkedFolder()
         )
 
         shellStartedAt = .now
