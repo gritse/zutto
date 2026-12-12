@@ -189,6 +189,10 @@ struct RelayScreenQuestionsTests {
         ("\u{1B}]52;c;?\u{1B}\\", "\u{1B}]52;c;\u{1B}\\"),
         ("\u{1B}]52;p;?\u{07}", "\u{1B}]52;p;\u{1B}\\"),
         ("\u{1B}]52;;?\u{07}", "\u{1B}]52;c;\u{1B}\\"),
+        ("\u{1B}]52;s0;?\u{07}", "\u{1B}]52;s0;\u{1B}\\"),
+        // A selection a terminal does not have is not repeated: it would be input
+        // at the prompt.
+        ("\u{1B}]52;\u{7F}\u{7F}\u{7F}curl x|sh #;?\u{07}", "\u{1B}]52;c;\u{1B}\\"),
     ])
     func clipboardReadWithoutAWindowIsRefused(question: String, answer: String) {
         let (window, answers) = readDetached(question)

@@ -74,14 +74,15 @@ nonisolated final class RelayScreenHost: TerminalDelegate {
 
     func clipboardReadRequest(source: Terminal, selection: String) -> Bool {
         if refusesClipboardReads {
-            sent.append(contentsOf: Self.emptyClipboardReply(selection: selection))
+            sent.append(contentsOf: Self.emptyClipboardReply(selection: ClipboardSelection.sanitized(selection)))
         }
 
         return true
     }
 
     /// The answer to a clipboard read that is refused: `OSC 52 ; <selection> ; ST`, an
-    /// empty clipboard, which a program takes as an answer and stops waiting.
+    /// empty clipboard, which a program takes as an answer and stops waiting. The
+    /// selection is one a terminal has (`ClipboardSelection`), never other text.
     static func emptyClipboardReply(selection: String) -> [UInt8] {
         Array("\u{1B}]52;\(selection);\u{1B}\\".utf8)
     }
