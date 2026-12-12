@@ -33,9 +33,14 @@ extension RelayedTerminalView {
         reportClipboardWrite(content)
     }
 
-    func clipboardRead(source: TerminalView) -> Data? {
-        clipboardAsked?(.read)
+    func clipboardRead(source: TerminalView, selection: String) -> Data? {
+        clipboardAsked?(.read(selection: selection))
 
         return nil
+    }
+
+    /// Never asked: SwiftTerm asks the read with its selection, above.
+    func clipboardRead(source: TerminalView) -> Data? {
+        nil
     }
 }

@@ -4,15 +4,15 @@
 //
 
 nonisolated enum ClipboardEffect: Equatable, Sendable {
-    /// Read the clipboard's text now and type the reply into the tab, without asking:
-    /// the empty reply when it has none.
-    case answer(WorkspaceTab.ID)
+    /// Read the clipboard's text now and type the reply into the reader's tab: the
+    /// empty reply when it has none.
+    case answer(ClipboardReader)
 
-    /// Type the reply with this text into the tab: what the person was shown.
-    case reply(WorkspaceTab.ID, String)
+    /// Type the reply with this text into the reader's tab: what the person was shown.
+    case reply(ClipboardReader, String)
 
-    /// Type the empty reply into the tab: the read is refused.
-    case refuse(WorkspaceTab.ID)
+    /// Type the empty reply into the reader's tab: the read is refused.
+    case refuse(ClipboardReader)
 
     /// Replace the clipboard's text with this.
     case write(String)
@@ -23,4 +23,7 @@ nonisolated enum ClipboardEffect: Equatable, Sendable {
 
     /// Give the keyboard back to the tab's terminal.
     case focus(WorkspaceTab.ID)
+
+    /// Answer with `refusingEnded` once the quiet after a denied read is over.
+    case endRefusing(WorkspaceTab.ID, number: Int)
 }

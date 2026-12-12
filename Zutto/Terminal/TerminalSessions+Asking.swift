@@ -4,6 +4,7 @@
 //
 
 import SwiftTerm
+import ZuttoRelay
 
 // What is asked of the session a tab has, and what is done in its terminal: each is
 // handed on to that session. A tab without a session is asked nothing, and answers
@@ -53,8 +54,19 @@ extension TerminalSessions {
         return true
     }
 
+    /// Through the shell, which takes it through its view when it has one, and
+    /// straight to its session otherwise: a reply to a program also reaches a tab
+    /// whose view is gone.
     func type(_ text: String, in tab: WorkspaceTab.ID) {
-        sessions[tab]?.terminal?.send(txt: text)
+        sessions[tab]?.shell.type(text)
+    }
+
+    func terminalForeground(in tab: WorkspaceTab.ID) -> TerminalForeground? {
+        guard let processes = sessions[tab]?.shell.processes, processes.shell > 0 else {
+            return nil
+        }
+
+        return processes.isShellInForeground ? .shell : .program(processes.foreground)
     }
 
     func showExitMessage(in tab: WorkspaceTab.ID, code: Int32?) {

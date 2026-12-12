@@ -139,6 +139,10 @@ protocol TerminalSessionManaging: AnyObject {
     /// sits at its prompt.
     func foregroundProgram(in tab: WorkspaceTab.ID) -> RunningProgram?
 
+    /// What has the tab's terminal in its foreground, the shell or a program, as the
+    /// shell's side last said it, on whichever machine it runs; `nil` when not known.
+    func terminalForeground(in tab: WorkspaceTab.ID) -> TerminalForeground?
+
     /// The directory the tab's shell is in, or `nil` when that is not known, for
     /// example because the shell has not started yet.
     func currentDirectory(in tab: WorkspaceTab.ID) -> String?

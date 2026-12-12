@@ -20,41 +20,80 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        return clipboardReduce(state: &workspaces[workspace].tabs[tab].clipboard, action: action, context: context)
-            .map(WorkspacesEffect.clipboard)
+        let effects = clipboardReduce(state: &workspaces[workspace].tabs[tab].clipboard, action: action, context: context)
+
+        // The session the question or the allowance is of: another one is a new shell.
+        if workspaces[workspace].tabs[tab].clipboard.hasAnything {
+            workspaces[workspace].tabs[tab].clipboard.session = workspaces[workspace].tabs[tab].relay?.session
+        }
+
+        return effects.map(WorkspacesEffect.clipboard)
+    }
+
+    /// The reads that wait in each tab, for `followClipboards`.
+    var waitingClipboardReads: [WorkspaceTab.ID: ClipboardReader] {
+        var reads: [WorkspaceTab.ID: ClipboardReader] = [:]
+
+        for tab in allTabs {
+            reads[tab.id] = tab.clipboard.waiting[.read]?.reader(in: tab.id)
+        }
+
+        return reads
     }
 
     /// Follows every tab's clipboard after every action, whatever it was:
     ///
-    /// - a tab whose session is gone (its shell ended, its session lost) has nothing
-    ///   waiting and nothing allowed any more;
-    /// - a tab whose view is gone, its session running on (detached, let go of), has
-    ///   a read that waited refused, and a write dropped;
+    /// - a read that waited in a tab that left the window, unless it moved, is refused,
+    ///   and so is every read that waits when the app quits;
+    /// - a tab whose session is gone or let go of (lost, not attached, finding it
+    ///   again), or that runs another session than before, has what waited refused or
+    ///   dropped, and nothing allowed any more: its next shell asks again;
+    /// - a detached tab has what waited refused or dropped, and keeps what was allowed;
     /// - with other settings than before the action, what waits is decided anew;
     /// - the tab the window shows has a read that waits looked at, and a tab that is
     ///   not shown forgets what its read was shown.
     ///
-    /// - Parameter before: The settings before the action.
-    mutating func followClipboards(settingsBefore before: (read: ClipboardAccess, write: ClipboardAccess)) -> [WorkspacesEffect] {
+    /// - Parameters:
+    ///   - before: The settings before the action.
+    ///   - readsBefore: The reads that waited before the action.
+    ///   - moved: The tabs that moved during the action, by their ids before it.
+    mutating func followClipboards(
+        settingsBefore before: (read: ClipboardAccess, write: ClipboardAccess),
+        readsBefore: [WorkspaceTab.ID: ClipboardReader],
+        moved: Set<WorkspaceTab.ID>
+    ) -> [WorkspacesEffect] {
         let shown = shownTab
         let settingsChanged = before.read != config.clipboardRead || before.write != config.clipboardWrite
+        let isQuitting = layoutPhase == .closing || layoutPhase == .closed
+        let tabs = Set(allTabs.map(\.id))
         var effects: [ClipboardEffect] = []
+
+        for (tab, reader) in readsBefore where !tabs.contains(tab) && !moved.contains(tab) {
+            effects.append(.refuse(reader))
+        }
 
         for workspace in workspaces.indices {
             for index in workspaces[workspace].tabs.indices {
                 let tab = workspaces[workspace].tabs[index]
                 var clipboard = tab.clipboard
 
-                guard clipboard.isWaiting || !clipboard.allowed.isEmpty else {
+                guard clipboard.hasAnything else {
                     continue
                 }
 
-                switch tab.relay?.phase {
-                case .lost:
-                    clipboard.sessionEnded()
+                if tab.relay?.session != clipboard.session {
+                    effects += clipboard.shellEnded(tab.id)
+                }
 
-                case .detached, .unattached, .rejoining:
-                    effects += clipboard.viewWent(tab.id)
+                switch tab.relay?.phase {
+                case _ where isQuitting:
+                    effects += clipboard.dropQuestions(tab.id)
+
+                case .lost, .unattached, .rejoining:
+                    effects += clipboard.shellEnded(tab.id)
+
+                case .detached:
+                    effects += clipboard.dropQuestions(tab.id)
 
                 case .attached, .reconnecting, nil:
                     if settingsChanged {
@@ -68,6 +107,10 @@ nonisolated extension WorkspacesState {
                     }
                 }
 
+                if !clipboard.hasAnything {
+                    clipboard.session = nil
+                }
+
                 workspaces[workspace].tabs[index].clipboard = clipboard
             }
         }
@@ -76,9 +119,18 @@ nonisolated extension WorkspacesState {
     }
 
     /// The question the sheet shows: the one of the tab the window shows, once the
-    /// clipboard was looked at for a read. One at a time, and never a hidden tab's.
+    /// clipboard was looked at for a read, while the tab takes replies. One at a time,
+    /// and never a hidden tab's, nor one of a tab that waits for its Mac.
     var clipboardQuestion: ClipboardQuestion? {
-        shownTab.flatMap { workspaces[id: $0.workspace]?.tabs[id: $0]?.clipboard.questionToShow }
+        guard let id = shownTab, let tab = workspaces[id: id.workspace]?.tabs[id: id] else {
+            return nil
+        }
+
+        guard tab.relay == nil || tab.relay?.phase == .attached else {
+            return nil
+        }
+
+        return tab.clipboard.questionToShow
     }
 
     /// What the clipboard's sheet is presented from, with the shown tab's label and

@@ -57,7 +57,7 @@ struct ClipboardStoreTests {
         let store = makeStore(["clipboard-read": ["allow"]])
 
         copy("hello")
-        sessions.onClipboardAsked(tabID(1, 1), .read)
+        sessions.onClipboardAsked(tabID(1, 1), .read(selection: "c"))
 
         #expect(typed == [ClipboardReply.with("hello")])
         #expect(store.state.clipboardQuestion == nil)
@@ -67,9 +67,9 @@ struct ClipboardStoreTests {
         let store = makeStore(["clipboard-read": ["deny"]])
 
         copy("hello")
-        sessions.onClipboardAsked(tabID(1, 1), .read)
+        sessions.onClipboardAsked(tabID(1, 1), .read(selection: "c"))
 
-        #expect(typed == [ClipboardReply.empty])
+        #expect(typed == [ClipboardReply.empty()])
         #expect(store.state.clipboardQuestion == nil)
     }
 
@@ -77,9 +77,9 @@ struct ClipboardStoreTests {
         let store = makeStore()
 
         copy("shown")
-        sessions.onClipboardAsked(tabID(1, 1), .read)
+        sessions.onClipboardAsked(tabID(1, 1), .read(selection: "c"))
 
-        #expect(store.state.clipboardQuestion == ClipboardQuestion(number: 1, kind: .read, text: "shown"))
+        #expect(store.state.clipboardQuestion?.text == "shown")
         #expect(typed.isEmpty)
 
         copy("later")
@@ -93,10 +93,10 @@ struct ClipboardStoreTests {
         let store = makeStore()
 
         pasteboard.clearContents()
-        sessions.onClipboardAsked(tabID(1, 1), .read)
+        sessions.onClipboardAsked(tabID(1, 1), .read(selection: "c"))
 
         #expect(store.state.clipboardQuestion == nil)
-        #expect(typed == [ClipboardReply.empty])
+        #expect(typed == [ClipboardReply.empty()])
     }
 
     @Test func hiddenTabThatAsksIsHeardAndAsksOnceShown() {
@@ -104,7 +104,7 @@ struct ClipboardStoreTests {
 
         store.perform(.newTab)
         copy("hello")
-        sessions.onClipboardAsked(tabID(1, 1), .read)
+        sessions.onClipboardAsked(tabID(1, 1), .read(selection: "c"))
 
         #expect(sounds.played == [.bundled("attention-needs-input")])
         #expect(store.state.workspaces[0].tabs[0].attention == .needsInput)
@@ -122,7 +122,7 @@ struct ClipboardStoreTests {
         copy("before")
         sessions.onClipboardAsked(tabID(1, 1), .write("after"))
 
-        #expect(store.state.clipboardQuestion == ClipboardQuestion(number: 1, kind: .write, text: "after"))
+        #expect(store.state.clipboardQuestion?.text == "after")
         #expect(pasteboard.string(forType: .string) == "before")
 
         store.send(.clipboard(.answered(tabID(1, 1), number: 1, .allow)))
@@ -146,7 +146,7 @@ struct ClipboardStoreTests {
         let store = makeStore()
 
         copy("hello")
-        sessions.onClipboardAsked(tabID(1, 1), .read)
+        sessions.onClipboardAsked(tabID(1, 1), .read(selection: "c"))
 
         #expect(store.clipboardSheet?.id == ClipboardSheetItem.ID(tab: tabID(1, 1), number: 1))
         #expect(store.clipboardSheet?.shownText == "hello")
@@ -157,10 +157,10 @@ struct ClipboardStoreTests {
         let store = makeStore()
 
         copy("hello")
-        sessions.onClipboardAsked(tabID(1, 1), .read)
+        sessions.onClipboardAsked(tabID(1, 1), .read(selection: "c"))
         store.clipboardSheet = nil
 
-        #expect(typed == [ClipboardReply.empty])
+        #expect(typed == [ClipboardReply.empty()])
         #expect(store.clipboardSheet == nil)
     }
 
@@ -169,7 +169,7 @@ struct ClipboardStoreTests {
 
         store.perform(.newTab)
         copy("hello")
-        sessions.onClipboardAsked(tabID(1, 1), .read)
+        sessions.onClipboardAsked(tabID(1, 1), .read(selection: "c"))
 
         #expect(store.clipboardSheet == nil)
 
@@ -183,15 +183,54 @@ struct ClipboardStoreTests {
 
         store.perform(.newTab)
         copy("hello")
-        sessions.onClipboardAsked(tabID(1, 1), .read)
-        sessions.onClipboardAsked(tabID(1, 1), .read)
+        sessions.onClipboardAsked(tabID(1, 1), .read(selection: "c"))
+        sessions.onClipboardAsked(tabID(1, 1), .read(selection: "c"))
         store.send(.tabs(.goToTab(1), in: 1))
 
-        #expect(store.clipboardSheet?.number == 2)
+        #expect(store.clipboardSheet?.number == 1)
 
-        store.send(.clipboard(.answered(tabID(1, 1), number: 2, .allow)))
+        store.send(.clipboard(.answered(tabID(1, 1), number: 1, .allow)))
 
         #expect(typed == [ClipboardReply.with("hello")])
         #expect(store.clipboardSheet == nil)
+    }
+
+    // MARK: A program that gave up, or asks again and again
+
+    @Test func allowAfterTheProgramGaveUpTypesNothingAtThePrompt() {
+        let store = makeStore()
+
+        sessions.foregrounds[tabID(1, 1)] = .program(42)
+        copy("echo INJECTED")
+        sessions.onClipboardAsked(tabID(1, 1), .read(selection: "c"))
+
+        sessions.foregrounds[tabID(1, 1)] = .shell
+        store.send(.clipboard(.answered(tabID(1, 1), number: 1, .allow)))
+
+        #expect(typed.isEmpty)
+        #expect(store.clipboardSheet == nil)
+    }
+
+    @Test func programThatAsksAgainAndAgainGetsOneSheetAndAfterADenyIsRefusedQuietly() {
+        let store = makeStore()
+
+        copy("hello")
+
+        for _ in 1...3 {
+            sessions.onClipboardAsked(tabID(1, 1), .read(selection: "c"))
+        }
+
+        #expect(store.clipboardSheet?.number == 1)
+        #expect(typed.isEmpty)
+
+        store.clipboardSheet = nil
+
+        for _ in 1...3 {
+            sessions.onClipboardAsked(tabID(1, 1), .read(selection: "c"))
+        }
+
+        #expect(typed == Array(repeating: ClipboardReply.empty(), count: 4))
+        #expect(store.clipboardSheet == nil)
+        #expect(sounds.played.count == 1)
     }
 }

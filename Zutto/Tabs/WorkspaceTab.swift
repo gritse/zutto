@@ -70,7 +70,7 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
     /// them, and one that needs input for as long as it waits, as one whose question
     /// about the clipboard waits for the person. Nil while the tab asks for nothing.
     var attention: Attention? {
-        if clipboard.isWaiting {
+        if clipboard.asksForAttention {
             return .needsInput
         }
 

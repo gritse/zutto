@@ -17,8 +17,8 @@ import Foundation
 /// snapshot or right after the window subscribed: see `takeAgentReports`.
 ///
 /// Whatever the action did, a program's clipboard question follows its tab: see
-/// `followClipboards(settingsBefore:)`. A tab with a question waiting asks for attention
-/// as a program that needs input does.
+/// `followClipboards(settingsBefore:readsBefore:moved:)`. A tab with a question waiting
+/// asks for attention as a program that needs input does.
 ///
 /// Whatever the action did, the workspace and tabs selected afterwards are noted, for
 /// the selection to return to when the selected one closes: see `noteSelections(movedBy:)`.
@@ -46,6 +46,7 @@ nonisolated func workspacesReduce(
     let selectedBefore = state.selection
     let collapsedBefore = state.collapsedSections
     let clipboardBefore = (read: state.config.clipboardRead, write: state.config.clipboardWrite)
+    let readsBefore = state.waitingClipboardReads
 
     var effects = reduce(state: &state, action: action)
 
@@ -57,8 +58,13 @@ nonisolated func workspacesReduce(
     state.noteSelections(movedBy: effects)
     effects += state.followImagePasteNotes()
 
-    // First, so that a reply reaches a view that the action's own effects let go of.
-    effects = state.followClipboards(settingsBefore: clipboardBefore) + effects
+    // First, so that a reply reaches a session before the action's own effects end it
+    // or let go of it.
+    let moved = Set(effects.compactMap { effect -> WorkspaceTab.ID? in
+        if case .tabs(.moveSession(let old, _)) = effect { old } else { nil }
+    })
+
+    effects = state.followClipboards(settingsBefore: clipboardBefore, readsBefore: readsBefore, moved: moved) + effects
 
     let asked = followingMoves(askingBefore, in: effects)
 

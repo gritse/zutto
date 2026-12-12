@@ -52,6 +52,9 @@ final class FakeTerminalSessions: TerminalSessionManaging {
     /// not listed has its shell there.
     var foregroundPrograms: [WorkspaceTab.ID: RunningProgram] = [:]
 
+    /// What has each tab's terminal in its foreground, as `terminalForeground(in:)` says.
+    var foregrounds: [WorkspaceTab.ID: TerminalForeground] = [:]
+
     /// The directory each tab's shell pretends to be in. A tab that is not listed is unknown.
     var directories: [WorkspaceTab.ID: String] = [:]
 
@@ -176,6 +179,10 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     func foregroundProgram(in tab: WorkspaceTab.ID) -> RunningProgram? {
         foregroundPrograms[tab]
+    }
+
+    func terminalForeground(in tab: WorkspaceTab.ID) -> TerminalForeground? {
+        foregrounds[tab]
     }
 
     func currentDirectory(in tab: WorkspaceTab.ID) -> String? {

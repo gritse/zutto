@@ -177,6 +177,18 @@ struct TerminalSessionsTests {
         #expect(!session.calls.contains { if case .start = $0 { true } else { false } })
     }
 
+    /// A reply to a program reaches the session also while the tab has no view.
+    @Test func textTypedIntoATabWithoutAViewReachesItsSession() throws {
+        sessions.rejoin(tab, session: Self.saved, config: Config())
+
+        let session = try #require(launcher.sessions[tab])
+
+        sessions.type("\u{1B}]52;c;\u{1B}\\", in: tab)
+
+        #expect(sessions.terminal(for: tab) == nil)
+        #expect(session.calls.last == .write(Array("\u{1B}]52;c;\u{1B}\\".utf8)))
+    }
+
     @Test func tabThatHasASessionIsNotConnectedASecondTime() {
         sessions.rejoin(tab, session: Self.saved, config: Config())
         sessions.rejoin(tab, session: Self.saved, config: Config())

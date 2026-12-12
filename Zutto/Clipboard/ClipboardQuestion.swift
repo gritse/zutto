@@ -20,8 +20,27 @@ nonisolated struct ClipboardQuestion: Equatable, Sendable {
     /// answered yet.
     var isLookedFor = false
 
+    /// Whether the clipboard marked its text as a password (`org.nspasteboard.ConcealedType`):
+    /// the sheet hides it until the person reveals it.
+    var isConcealed = false
+
+    /// The selection the reply names, the latest read's.
+    var selection = "c"
+
+    /// What had the terminal's foreground when the program asked.
+    var asker: TerminalForeground?
+
+    /// Whether its tab asks for attention for it, as for a program that needs input:
+    /// from when it has something to show, or at once in a tab that is not shown. A
+    /// read in the shown tab whose clipboard has no text is refused with no sound.
+    var asksForAttention = false
+
     /// Whether the sheet may show it: it has its text.
     var isReady: Bool {
         text != nil
+    }
+
+    func reader(in tab: WorkspaceTab.ID) -> ClipboardReader {
+        ClipboardReader(tab: tab, selection: selection, asker: asker, checksFirst: true)
     }
 }

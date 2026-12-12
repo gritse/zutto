@@ -88,12 +88,14 @@ final class WorkspacesStore {
     ///   - clipboard: The clipboard a program in a tab reads and writes, as the
     ///     person allows it. Tests give one of their own.
     ///
-    /// None of the fifteen has a default, so that no test or preview starts a shell,
-    /// reaches the person's real config or layout, makes a sound, shows an alert, quits
-    /// the app, copies settings, runs Claude Code, reads the person's list of machines,
-    /// connects to one or asks the system about a launch agent or an agent by
-    /// accident, and the app
-    /// decides in one place what they are.
+    /// None of the fifteen services, from `sessions` to `remoteAgents`, has a default,
+    /// so that no test or preview starts a shell, reaches the person's real config or
+    /// layout, makes a sound, shows an alert, quits the app, copies settings, runs
+    /// Claude Code, reads the person's list of machines, connects to one or asks the
+    /// system about a launch agent or an agent by accident, and the app decides in one
+    /// place what they are. The parameters after them are timings and the clipboard,
+    /// whose defaults are the app's; the clipboard is read or written only when a
+    /// program in a tab asks, and a test that has one ask gives its own.
     init(
         sessions: any TerminalSessionManaging,
         configLoader: any ConfigLoading,
@@ -132,7 +134,12 @@ final class WorkspacesStore {
             type: sessions.type(_:in:),
             noteDuration: imagePasteNoteDuration
         )
-        self.clipboard = ClipboardHandler(type: sessions.type(_:in:), focus: sessions.focus(_:), pasteboard: clipboard)
+        self.clipboard = ClipboardHandler(
+            type: sessions.type(_:in:),
+            focus: sessions.focus(_:),
+            foreground: sessions.terminalForeground(in:),
+            pasteboard: clipboard
+        )
         catalogs = CatalogHandlers(agent: agent, remoteAgent: remoteAgents, build: .ofThisApp, timing: retryTiming, times: catalogTimes)
 
         self.claudeSessions = ClaudeSessionTracker(
@@ -180,13 +187,12 @@ final class WorkspacesStore {
         }
 
         sessions.onClipboardAsked = { [weak self] tab, ask in
-            self?.send(.clipboard(.asked(tab, ask)))
+            self?.clipboard.asked(ask, in: tab)
         }
 
         self.clipboard.onAction = { [weak self] action in
             self?.send(.clipboard(action))
         }
-
 
         search.onAction = { [weak self] action, tab in
             self?.send(.tabs(.search(action, in: tab), in: tab.workspace))

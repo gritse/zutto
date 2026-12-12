@@ -14,7 +14,6 @@ import Testing
 /// leaves the pasteboard alone.
 @MainActor
 struct TerminalClipboardTests {
-    private static let read = "\u{1B}]52;c;?\u{07}"
     private static let write = "\u{1B}]52;c;aGVsbG8=\u{07}"
 
     /// A view of each kind, with what it reported.
@@ -37,16 +36,22 @@ struct TerminalClipboardTests {
         var asks: [ClipboardAsk] = []
     }
 
-    @Test func readIsReportedAndTheViewAnswersNothing() async {
+    /// The selection is reported as the reply may repeat it: one a terminal has, else `c`.
+    @Test(arguments: [
+        ("\u{1B}]52;c;?\u{07}", "c"),
+        ("\u{1B}]52;p;?\u{07}", "p"),
+        ("\u{1B}]52;\u{7F}\u{7F}curl x|sh #;?\u{07}", "c"),
+    ])
+    func readIsReportedWithItsSelectionAndTheViewAnswersNothing(question: String, selection: String) async {
         for (view, asked) in Self.views() {
             var sent: [UInt8] = []
 
             (view as? RelayedTerminalView)?.onInput = { sent += $0 }
-            view.feed(text: Self.read)
+            view.feed(text: question)
 
             await waitUntil { !asked.asks.isEmpty }
 
-            #expect(asked.asks == [.read], "\(type(of: view))")
+            #expect(asked.asks == [.read(selection: selection)], "\(type(of: view))")
             #expect(sent.isEmpty, "\(type(of: view))")
         }
     }

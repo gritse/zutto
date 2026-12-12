@@ -7,18 +7,40 @@
 /// waits for them. It is the tab's, follows it when it moves, and is never saved nor
 /// told to the agent: after a relaunch the tab asks once more.
 nonisolated struct TabClipboard: Equatable, Sendable {
-    /// What the person allowed the tab for as long as it runs ("Allow for This Tab").
+    /// What the person allowed the tab's shell for as long as it runs ("Allow for This
+    /// Tab"). A new shell or session in the tab asks again.
     var allowed: Set<ClipboardKind> = []
 
-    /// The question of each kind that waits, at most one: a newer one replaces it.
+    /// The question of each kind that waits, at most one: a read that comes while one
+    /// waits joins it, a write takes the place of the one before.
     var waiting: [ClipboardKind: ClipboardQuestion] = [:]
 
     /// How many questions the tab asked: the number of the last one.
     var asked = 0
 
+    /// The number of the read the person denied, while the tab's reads are refused
+    /// without asking for a while after it, so that a program that asks again and
+    /// again does not hold the window. `nil` otherwise.
+    var refusingReads: Int?
+
+    /// The session the tab's shell ran in when a question came or a kind was allowed,
+    /// while either is there: another one is a new shell.
+    var session: SessionID?
+
+    /// Whether anything of the clipboard is kept for the tab: a question, an allowance
+    /// or the quiet after a denied read.
+    var hasAnything: Bool {
+        isWaiting || !allowed.isEmpty || refusingReads != nil
+    }
+
     /// Whether a question waits for the person.
     var isWaiting: Bool {
         !waiting.isEmpty
+    }
+
+    /// Whether the tab asks for attention for a question that waits.
+    var asksForAttention: Bool {
+        waiting.values.contains(where: \.asksForAttention)
     }
 
     /// The question the sheet shows while the tab is shown: the oldest that has its text.
@@ -26,11 +48,10 @@ nonisolated struct TabClipboard: Equatable, Sendable {
         waiting.values.filter(\.isReady).min { $0.number < $1.number }
     }
 
-    /// Makes a question wait for the person, in the place of one of its kind, which
-    /// gets no answer of its own: one sheet, one reply.
-    mutating func wait(for kind: ClipboardKind, text: String?) {
+    /// Makes a question wait for the person.
+    mutating func wait(for kind: ClipboardKind, text: String?, asksForAttention: Bool, selection: String = "c", asker: TerminalForeground? = nil) {
         asked += 1
-        waiting[kind] = ClipboardQuestion(number: asked, kind: kind, text: text)
+        waiting[kind] = ClipboardQuestion(number: asked, kind: kind, text: text, selection: selection, asker: asker, asksForAttention: asksForAttention)
     }
 
     /// The tab is shown: a read that was not looked at is.
@@ -54,30 +75,37 @@ nonisolated struct TabClipboard: Equatable, Sendable {
 
         read.text = nil
         read.isLookedFor = false
+        read.isConcealed = false
         waiting[.read] = read
     }
 
-    /// The tab's terminal view is gone, its session running on: a read that waited is
-    /// refused, for a program that still reads it, and a write is dropped.
-    mutating func viewWent(_ tab: WorkspaceTab.ID) -> [ClipboardEffect] {
-        let effects: [ClipboardEffect] = waiting[.read] == nil ? [] : [.refuse(tab)]
+    /// Nothing waits any more: a read that waited is refused, for a program that still
+    /// reads it, and a write is dropped.
+    mutating func dropQuestions(_ tab: WorkspaceTab.ID) -> [ClipboardEffect] {
+        let effects = waiting[.read].map { [ClipboardEffect.refuse($0.reader(in: tab))] } ?? []
 
         waiting = [:]
 
         return effects
     }
 
-    /// The tab's shell ended, or its session is gone: nothing waits, and what was
-    /// allowed is asked again of the next shell.
-    mutating func sessionEnded() {
-        waiting = [:]
+    /// The tab's shell ended, or the tab is to get another one: what waited is
+    /// refused or dropped, and what was allowed is asked again of the next shell.
+    mutating func shellEnded(_ tab: WorkspaceTab.ID) -> [ClipboardEffect] {
         allowed = []
+        refusingReads = nil
+
+        return dropQuestions(tab)
     }
 
-    /// The settings were read again: each question that waits is decided by the new
-    /// ones, and stays when they say to ask.
+    /// The settings were read again: what they deny is not allowed any more, and each
+    /// question that waits is decided by them, and stays when they say to ask.
     mutating func decideAgain(_ tab: WorkspaceTab.ID, by context: ClipboardContext) -> [ClipboardEffect] {
         var effects: [ClipboardEffect] = []
+
+        for kind in [ClipboardKind.read, .write] where context.access(to: kind) == .deny {
+            allowed.remove(kind)
+        }
 
         for (kind, question) in waiting.sorted(by: { $0.value.number < $1.value.number }) {
             switch context.access(to: kind) {
@@ -102,10 +130,10 @@ nonisolated struct TabClipboard: Equatable, Sendable {
     func allowed(_ question: ClipboardQuestion, in tab: WorkspaceTab.ID) -> [ClipboardEffect] {
         switch (question.kind, question.text) {
         case (.read, let text?):
-            [.reply(tab, text)]
+            [.reply(question.reader(in: tab), text)]
 
         case (.read, nil):
-            [.answer(tab)]
+            [.answer(question.reader(in: tab))]
 
         case (.write, let text?):
             [.write(text)]
@@ -117,6 +145,6 @@ nonisolated struct TabClipboard: Equatable, Sendable {
 
     /// What denying the question does: a read gets the empty reply.
     func denied(_ question: ClipboardQuestion, in tab: WorkspaceTab.ID) -> [ClipboardEffect] {
-        question.kind == .read ? [.refuse(tab)] : []
+        question.kind == .read ? [.refuse(question.reader(in: tab))] : []
     }
 }

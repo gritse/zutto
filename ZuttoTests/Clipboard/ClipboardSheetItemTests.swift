@@ -3,6 +3,7 @@
 //  ZuttoTests
 //
 
+import SwiftUI
 import Testing
 @testable import Zutto
 
@@ -32,5 +33,31 @@ struct ClipboardSheetItemTests {
 
         #expect(first.id != second.id)
         #expect(first.id != moved.id)
+    }
+
+    /// The tab's label is often the program's own title: one line, and not too long.
+    @Test func labelIsOneShortLine() {
+        let long = String(repeating: "x", count: 100)
+
+        #expect(ClipboardSheetItem.sample(tabLabel: "vim\nrm -rf ~").tabLabel == "vim")
+        #expect(ClipboardSheetItem.sample(tabLabel: long).tabLabel == String(repeating: "x", count: 39) + "…")
+        #expect(ClipboardSheetItem.sample(tabLabel: long).tabLabel.count == ClipboardSheetItem.labelLimit)
+    }
+
+    @Test func passwordIsHiddenWithItsLength() {
+        let item = ClipboardSheetItem.sample(text: "hunter2", isConcealed: true)
+
+        #expect(item.isConcealed)
+        #expect(item.concealedText == "Hidden: it is marked as a password (7 characters).")
+    }
+
+    /// Return allows nothing: Allow takes ⌘Return or a click, Deny Esc, and none of
+    /// them anything at first.
+    @Test func allowNeedsCommandReturnAndDenyIsEscape() {
+        #expect(ClipboardSheet.allowKey.key == .return)
+        #expect(ClipboardSheet.allowKey.modifiers == .command)
+        #expect(ClipboardSheet.allowKey != KeyboardShortcut.defaultAction)
+        #expect(ClipboardSheet.denyKey == KeyboardShortcut.cancelAction)
+        #expect(ClipboardSheet.armDelay == .milliseconds(300))
     }
 }
