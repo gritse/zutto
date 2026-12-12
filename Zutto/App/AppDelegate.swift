@@ -17,6 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// What quits the app for the store, and tells the app what the store answered.
     private let termination: AppTermination
 
+    /// What has `zutto reload` read the config again.
+    private var reloadRequests: ConfigReloadRequests?
+
     /// Decides where the app keeps its files, once, and hands the places to the services.
     /// Nothing above the services knows where they are.
     override init() {
@@ -52,6 +55,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         super.init()
+
+        // The tests' host listens to no other program.
+        if !ProcessInfo.processInfo.isRunningTests {
+            let requests = ConfigReloadRequests(folder: locations.configDirectory, center: DistributedConfigReloadCenter()) { [store] in
+                store.send(.config(.reloadRequested))
+            }
+
+            requests.start()
+            reloadRequests = requests
+        }
 
         if locations != .standard {
             let folder = locations.configDirectory.path
