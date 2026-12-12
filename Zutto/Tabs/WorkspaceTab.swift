@@ -67,9 +67,13 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
 
     /// Why the tab asks for attention, going by what its program last reported. A
     /// program that finished or failed asks until the person has the tab in front of
-    /// them, and one that needs input for as long as it waits. Nil while the tab asks
-    /// for nothing.
+    /// them, and one that needs input for as long as it waits, as one whose question
+    /// about the clipboard waits for the person. Nil while the tab asks for nothing.
     var attention: Attention? {
+        if clipboard.isWaiting {
+            return .needsInput
+        }
+
         guard let status, let attention = Attention(status.activity) else {
             return nil
         }

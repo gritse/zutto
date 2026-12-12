@@ -24,6 +24,8 @@ final class TerminalSessions: TerminalSessionManaging {
 
     var onImagesPasted: (WorkspaceTab.ID, ImagePasteTrigger, ImagePasteKey) -> Void = { _, _, _ in }
 
+    var onClipboardAsked: (WorkspaceTab.ID, ClipboardAsk) -> Void = { _, _ in }
+
     /// The session of each tab that has one. What is asked of a running session is
     /// in `TerminalSessions+Asking.swift`, which is why this is not private.
     private(set) var sessions: [WorkspaceTab.ID: TerminalSession] = [:]
@@ -111,11 +113,16 @@ final class TerminalSessions: TerminalSessionManaging {
         session.reattach()
     }
 
-    /// Keeps a tab's session, and hands on what it reports, and, for a tab on
-    /// another machine, the images pasted into it, which go there.
+    /// Keeps a tab's session, and hands on what it reports, what its programs ask of
+    /// the clipboard, and, for a tab on another machine, the images pasted into it,
+    /// which go there.
     private func keep(_ session: TerminalSession, for tab: WorkspaceTab.ID, on place: SessionPlace) {
         session.onEvent = { [weak self] tab, event in
             self?.onEvent(tab, event)
+        }
+
+        session.onClipboardAsked = { [weak self] tab, ask in
+            self?.onClipboardAsked(tab, ask)
         }
 
         if place != .thisMac {

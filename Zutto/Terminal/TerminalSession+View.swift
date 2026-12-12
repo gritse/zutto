@@ -27,6 +27,18 @@ extension TerminalSession {
         }
 
         takeImages(of: terminal)
+        takeClipboard(of: terminal)
+    }
+
+    /// Has what a program in the view asks of the clipboard reported.
+    func takeClipboard(of terminal: any TabTerminal) {
+        terminal.clipboardAsked = { [weak self] ask in
+            guard let self else {
+                return
+            }
+
+            onClipboardAsked?(tab, ask)
+        }
     }
 
     /// Has the images a paste in the view would send reported, when the tab sends any.

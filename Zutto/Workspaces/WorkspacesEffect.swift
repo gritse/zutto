@@ -35,6 +35,9 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
     /// A side effect of sending the images pasted into a tab to its machine.
     case imagePaste(ImagePasteEffect)
 
+    /// A side effect of a program's read or write of the clipboard.
+    case clipboard(ClipboardEffect)
+
     /// Look up the directory the shell of a tab on this Mac is in, for a new workspace
     /// to start there, and answer with `newWorkspaceDirectoryChecked`.
     case checkDirectoryForNewWorkspace(WorkspaceTab.ID)

@@ -16,6 +16,10 @@ import Foundation
 /// did while the app was closed, nor a catalog's tab for what its agent tells in a
 /// snapshot or right after the window subscribed: see `takeAgentReports`.
 ///
+/// Whatever the action did, a program's clipboard question follows its tab: see
+/// `followClipboards(settingsBefore:)`. A tab with a question waiting asks for attention
+/// as a program that needs input does.
+///
 /// Whatever the action did, the workspace and tabs selected afterwards are noted, for
 /// the selection to return to when the selected one closes: see `noteSelections(movedBy:)`.
 ///
@@ -41,6 +45,7 @@ nonisolated func workspacesReduce(
     let reportsAreQuiet = state.reportsAreQuiet(action)
     let selectedBefore = state.selection
     let collapsedBefore = state.collapsedSections
+    let clipboardBefore = (read: state.config.clipboardRead, write: state.config.clipboardWrite)
 
     var effects = reduce(state: &state, action: action)
 
@@ -51,6 +56,9 @@ nonisolated func workspacesReduce(
     attendToTabInFront(in: &state)
     state.noteSelections(movedBy: effects)
     effects += state.followImagePasteNotes()
+
+    // First, so that a reply reaches a view that the action's own effects let go of.
+    effects = state.followClipboards(settingsBefore: clipboardBefore) + effects
 
     let asked = followingMoves(askingBefore, in: effects)
 
@@ -302,6 +310,9 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
     case .imagePaste(let action):
         return imagePasteReduce(state: &state.imagePaste, action: action, context: state.imagePasteContext(of: action.tab))
             .map(WorkspacesEffect.imagePaste)
+
+    case .clipboard(let action):
+        return state.reduceClipboard(action)
 
     case .remotes(let action):
         let changes = remotesReduce(remotes: &state.remotes, action: action)

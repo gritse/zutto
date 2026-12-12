@@ -7,7 +7,8 @@ import AppKit
 import SwiftTerm
 
 // The view as its own SwiftTerm delegate, as `LocalProcessTerminalView` is: what it
-// answers goes to the session, and it does for the clipboard what that view does.
+// answers goes to the session, and what a program asks of the clipboard goes to the
+// window (`clipboardAsked`).
 
 extension RelayedTerminalView {
     func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
@@ -29,15 +30,12 @@ extension RelayedTerminalView {
     func programStatusChanged(source: TerminalView, records: [TerminalProgramStatus]) {}
 
     func clipboardCopy(source: TerminalView, content: Data) {
-        guard let text = String(data: content, encoding: .utf8) else {
-            return
-        }
-
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        reportClipboardWrite(content)
     }
 
     func clipboardRead(source: TerminalView) -> Data? {
-        NSPasteboard.general.string(forType: .string)?.data(using: .utf8)
+        clipboardAsked?(.read)
+
+        return nil
     }
 }

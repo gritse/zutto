@@ -33,6 +33,8 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     var onImagesPasted: (WorkspaceTab.ID, ImagePasteTrigger, ImagePasteKey) -> Void = { _, _, _ in }
 
+    var onClipboardAsked: (WorkspaceTab.ID, ClipboardAsk) -> Void = { _, _ in }
+
     /// The tabs that pretend to have no terminal view, which take no paste.
     var withoutTerminal: Set<WorkspaceTab.ID> = []
 

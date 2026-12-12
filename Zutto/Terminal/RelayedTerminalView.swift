@@ -21,6 +21,7 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
     var keyPressed: () -> Void = {}
     var returnPressed: () -> Void = {}
     var imagesPasted: ((ImagePasteTrigger, ImagePasteKey) -> Void)?
+    var clipboardAsked: ((ClipboardAsk) -> Void)?
 
     /// Whether a key typed here is refused, with a beep (`TerminalKeyMonitor`).
     var refusesTyping = false

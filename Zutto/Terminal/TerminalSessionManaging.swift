@@ -14,6 +14,11 @@ protocol TerminalSessionManaging: AnyObject {
     /// on. A tab on this Mac sends none, nor any with `remote-image-paste = false`.
     var onImagesPasted: (WorkspaceTab.ID, ImagePasteTrigger, ImagePasteKey) -> Void { get set }
 
+    /// Receives what a program in a tab asks of the clipboard (OSC 52), in place of
+    /// reading or writing it: the window decides, and types a read's reply
+    /// (`type(_:in:)`).
+    var onClipboardAsked: (WorkspaceTab.ID, ClipboardAsk) -> Void { get set }
+
     /// Starts a shell for the tab, styled with `config`.
     ///
     /// - Parameters:

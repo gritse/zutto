@@ -15,6 +15,7 @@ final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
     var keyPressed: () -> Void = {}
     var returnPressed: () -> Void = {}
     var imagesPasted: ((ImagePasteTrigger, ImagePasteKey) -> Void)?
+    var clipboardAsked: ((ClipboardAsk) -> Void)?
 
     /// A tab whose view runs its shell has nothing to wait for.
     var refusesTyping: Bool {
@@ -35,6 +36,17 @@ final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
             styledColors = style(with: config)
             announceColors(styledColors, changedFrom: before)
         }
+    }
+
+    /// What a program asks of the clipboard goes to the window, which decides.
+    override func clipboardCopy(source: TerminalView, content: Data) {
+        reportClipboardWrite(content)
+    }
+
+    override func clipboardRead(source: TerminalView) -> Data? {
+        clipboardAsked?(.read)
+
+        return nil
     }
 
     override func viewDidMoveToWindow() {

@@ -29,4 +29,9 @@ protocol TabTerminal: TerminalView {
     /// `nil` in a tab on this Mac, and with `remote-image-paste = false`: no paste
     /// sends any then.
     var imagesPasted: ((ImagePasteTrigger, ImagePasteKey) -> Void)? { get set }
+
+    /// Called when a program asks to read or write the clipboard through OSC 52. The
+    /// view reads, writes and answers nothing itself: the window decides, and types
+    /// a read's reply into the tab. `nil` drops what is asked.
+    var clipboardAsked: ((ClipboardAsk) -> Void)? { get set }
 }

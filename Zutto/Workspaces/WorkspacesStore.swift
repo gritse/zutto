@@ -3,6 +3,7 @@
 //  Zutto
 //
 
+import AppKit
 import Observation
 import ZuttoRelay
 
@@ -48,6 +49,7 @@ final class WorkspacesStore {
     private let daemon: DaemonHandler
     private let catalogs: CatalogHandlers
     private let imagePaste: ImagePasteHandler
+    private let clipboard: ClipboardHandler
     private let claudeSessions: ClaudeSessionTracker
     private let claudeImports: ClaudeImportLister
 
@@ -83,6 +85,8 @@ final class WorkspacesStore {
     ///     searched. With `nil` it is searched at once, as tests want it.
     ///   - imagePasteNoteDuration: How long a note about pasted images stays over a
     ///     tab's terminal. Tests shorten it.
+    ///   - clipboard: The clipboard a program in a tab reads and writes, as the
+    ///     person allows it. Tests give one of their own.
     ///
     /// None of the fifteen has a default, so that no test or preview starts a shell,
     /// reaches the person's real config or layout, makes a sound, shows an alert, quits
@@ -110,7 +114,8 @@ final class WorkspacesStore {
         retryTiming: any RetryTiming = SystemRetryTiming(),
         claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay,
         searchDelay: Duration? = SearchHandler.usualDelay,
-        imagePasteNoteDuration: Duration = ImagePasteHandler.usualNoteDuration
+        imagePasteNoteDuration: Duration = ImagePasteHandler.usualNoteDuration,
+        clipboard: NSPasteboard = .general
     ) {
         self.sessions = sessions
         self.configLoader = configLoader
@@ -127,6 +132,7 @@ final class WorkspacesStore {
             type: sessions.type(_:in:),
             noteDuration: imagePasteNoteDuration
         )
+        self.clipboard = ClipboardHandler(type: sessions.type(_:in:), focus: sessions.focus(_:), pasteboard: clipboard)
         catalogs = CatalogHandlers(agent: agent, remoteAgent: remoteAgents, build: .ofThisApp, timing: retryTiming, times: catalogTimes)
 
         self.claudeSessions = ClaudeSessionTracker(
@@ -171,6 +177,14 @@ final class WorkspacesStore {
 
         imagePaste.onAction = { [weak self] action in
             self?.send(.imagePaste(action))
+        }
+
+        sessions.onClipboardAsked = { [weak self] tab, ask in
+            self?.send(.clipboard(.asked(tab, ask)))
+        }
+
+        self.clipboard.onAction = { [weak self] action in
+            self?.send(.clipboard(action))
         }
 
 
@@ -420,6 +434,9 @@ final class WorkspacesStore {
 
         case .imagePaste(let effect):
             imagePaste.execute(effect)
+
+        case .clipboard(let effect):
+            clipboard.execute(effect)
 
         case .playSound(let sound, let tab):
             sounds.play(sound, for: tab)

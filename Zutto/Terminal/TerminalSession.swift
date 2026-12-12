@@ -57,6 +57,16 @@ final class TerminalSession {
         }
     }
 
+    /// Receives what a program in the tab asks of the clipboard. Without it, what is
+    /// asked is dropped: nothing is read or written.
+    var onClipboardAsked: ((WorkspaceTab.ID, ClipboardAsk) -> Void)? {
+        didSet {
+            if let terminal {
+                takeClipboard(of: terminal)
+            }
+        }
+    }
+
     /// When the shell was started, to tell how long it ran when it ends.
     private(set) var shellStartedAt: ContinuousClock.Instant?
 

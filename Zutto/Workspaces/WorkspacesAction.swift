@@ -74,6 +74,9 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// Something that happened to the images pasted into a tab on another machine.
     case imagePaste(ImagePasteAction)
 
+    /// A program in a tab asked to read or write the clipboard, or the person answered.
+    case clipboard(ClipboardAction)
+
     // MARK: Workspaces
 
     /// The person asked for a workspace that names no machine (⌘N, a "+" without one):
