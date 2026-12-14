@@ -7,7 +7,7 @@ import CoreTransferable
 
 /// What a tab that is dragged out of the tab strip carries: which tab it is. It is meant
 /// for Zutto alone: the representation is kept to the app's own process, and the strip's
-/// drag allows nothing outside the app (see `tabDragContainerWhereAvailable`).
+/// drag allows nothing outside the app (see `tabDragContainer`).
 nonisolated struct DraggedTab: Codable, Identifiable, Sendable, Transferable {
     let id: WorkspaceTab.ID
 

@@ -46,7 +46,7 @@ struct SidebarWorkspaceRows: View {
             // A click in the sidebar leaves the keyboard with the terminal.
             .listRefusesKeyboard()
         }
-        .reorderableWhereAvailable(collectionID: section)
+        .reorderable(collectionID: section)
     }
 }
 

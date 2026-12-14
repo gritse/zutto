@@ -93,7 +93,7 @@ if isLinuxBuild {
 
 let package = Package(
     name: "ZuttoRelay",
-    platforms: [.macOS("26.6")],
+    platforms: [.macOS("27.0")],
     products: products,
     dependencies: dependencies,
     targets: targets

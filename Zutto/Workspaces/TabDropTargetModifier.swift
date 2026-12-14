@@ -35,7 +35,7 @@ struct TabDropTargetModifier: ViewModifier {
                 // rest of the row itself. With a destination of no size, that is all of it.
                 Color.clear
                     .frame(width: 0, height: 0)
-                    .tabDropDestinationWhereAvailable(isEnabled: isEnabled, drop: drop)
+                    .tabDropDestination(isEnabled: isEnabled, drop: drop)
             }
     }
 }

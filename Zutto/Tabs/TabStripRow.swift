@@ -27,13 +27,19 @@ struct TabStripRow: View {
                 }
                 .frame(width: tabWidth)
             }
-            .reorderableWhereAvailable()
+            .reorderable()
         }
         .padding(.horizontal, TabStripItem.gap / 2)
-        .reorderContainerWhereAvailable(for: WorkspaceTab.self) { ids, target in
-            send(.moveTabs(ids, before: target))
+        .reorderContainer(for: WorkspaceTab.self) { difference in
+            switch difference.destination.position {
+            case .before(let target):
+                send(.moveTabs(difference.sources, before: target))
+
+            case .end:
+                send(.moveTabs(difference.sources, before: nil))
+            }
         }
-        .tabDragContainerWhereAvailable()
+        .tabDragContainer()
     }
 }
 

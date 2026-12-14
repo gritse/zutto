@@ -90,8 +90,18 @@ struct WorkspaceSidebar: View {
             // A double-click on a row.
             renaming = ids.first
         }
-        .reorderContainerWhereAvailable(for: Workspace.self, in: SidebarSection.ID.self) { ids, target, section in
-            store.send(.moveWorkspaces(ids, before: target, in: section))
+        // An item can be dropped into another section than its own: whether that moves
+        // anything is for the reducer to say, told which section the drop was in.
+        .reorderContainer(for: Workspace.self, in: SidebarSection.ID.self) { difference in
+            let section = difference.destination.collectionID
+
+            switch difference.destination.position {
+            case .before(let target):
+                store.send(.moveWorkspaces(difference.sources, before: target, in: section))
+
+            case .end:
+                store.send(.moveWorkspaces(difference.sources, before: nil, in: section))
+            }
         }
         .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 320)
         // The button that adds a workspace is in the toolbar when the window has one, and
