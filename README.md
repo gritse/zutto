@@ -142,11 +142,18 @@ List them in `~/.config/zutto/remotes.json`:
 What each needs:
 
 - **A Mac**: Zutto installed and opened there once. Its own Zutto Agent holds the sessions, and brings Claude Code back after a restart of that Mac.
-- **A Linux machine**: the `zutto-session` program on a `PATH` that a command run through `ssh` sees. For now you build it on a Mac, with `ZuttoRelay/build.sh` ([below](#building-from-source)).
+- **A Linux machine**: the `zutto-session` program on a `PATH` that a command run through `ssh` sees. Each release has it for x86_64 and aarch64, of the same version as the app, which is the one to use with it. On that machine, with the version of your Zutto:
+
+  ```sh
+  curl -fsSL https://github.com/gritse/zutto/releases/download/v<version>/zutto-session-<version>-linux-$(uname -m).gz \
+    | gunzip > zutto-session
+  sudo install -m 755 zutto-session /usr/local/bin/
+  ssh <destination> 'command -v zutto-session'    # from your Mac: Zutto will find it
+  ```
+
+  It carries the same build attestation as the app: `gh attestation verify zutto-session --repo gritse/zutto`. To build it yourself, see [below](#building-from-source).
 
   Its sessions survive quitting Zutto and a lost connection. After that machine restarts, each tab gets a fresh shell in the home folder, without Claude Code coming back (yet).
-
-<!-- needs (would remove the largest hurdle): `zutto-session` for x86_64 and aarch64 as files of each release; then the Linux step is one download. -->
 
 ## Questions
 

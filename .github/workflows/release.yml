@@ -1,13 +1,17 @@
 # Builds Zutto from a tag, signs it with Developer ID, notarizes and staples it,
-# attests where every file came from, and publishes a release.
+# builds zutto-session for Linux from the same tag, attests where every file came
+# from, and publishes a release.
 #
 # It runs only when started by hand, on a tag pushed before:
 #   gh workflow run release.yml --ref v<version> -R gritse/zutto
 # or Actions → Release → Run workflow, with the tag under "Use workflow from".
+# Started on a branch, the Linux build runs as a check, and the release environment
+# refuses the rest.
 #
 # Anyone can check a download, or an installed copy, with:
 #   gh attestation verify Zutto-<version>.zip --repo gritse/zutto
 #   gh attestation verify /Applications/Zutto.app/Contents/MacOS/Zutto --repo gritse/zutto
+#   gh attestation verify "$(command -v zutto-session)" --repo gritse/zutto
 #
 # The secrets live in the `release` environment, which only `v*` tags may use:
 #   DEVELOPER_ID_P12           the Developer ID Application certificate and key, base64
@@ -30,16 +34,14 @@ env:
   TEAM_ID: 2QN8MRJ9Q8
 
 jobs:
-  release:
+  app:
+    name: Zutto
     runs-on: xcode-27
     environment: release
     timeout-minutes: 60
 
     permissions:
-      contents: write
-      id-token: write
-      attestations: write
-      artifact-metadata: write
+      contents: read
 
     defaults:
       run:
@@ -207,49 +209,25 @@ jobs:
 
       - name: Package
         run: |
-          mkdir -p dist
-          zip="dist/Zutto-$VERSION.zip"
+          mkdir -p out
 
-          ditto -c -k --sequesterRsrc --keepParent "$APP" "$zip"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "out/Zutto-$VERSION.zip"
 
-          (cd dist && shasum -a 256 "Zutto-$VERSION.zip" > SHA256SUMS)
-
-          cp dist/SHA256SUMS "$RUNNER_TEMP/subjects.txt"
+          : > out/programs.txt
 
           while IFS= read -r program; do
             name="Zutto.app/${program#"$APP"/}"
             digest=$(shasum -a 256 "$program" | cut -d ' ' -f 1)
-            echo "$digest  $name" >> "$RUNNER_TEMP/subjects.txt"
+            echo "$digest  $name" >> out/programs.txt
           done < "$RUNNER_TEMP/programs.txt"
 
-          echo "Attested:"
-          cat "$RUNNER_TEMP/subjects.txt"
-
-      - name: Attest the build's provenance
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      - name: Hand the app to the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          subject-checksums: ${{ runner.temp }}/subjects.txt
-
-      - name: Publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cat > "$RUNNER_TEMP/notes.md" <<EOF
-          Built from ${GITHUB_SHA} by [this run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}), signed with Developer ID and notarized by Apple.
-
-          To check that a download, or an installed copy, was built here from this commit:
-
-          \`\`\`
-          gh attestation verify Zutto-${VERSION}.zip --repo ${GITHUB_REPOSITORY}
-          gh attestation verify /Applications/Zutto.app/Contents/MacOS/Zutto --repo ${GITHUB_REPOSITORY}
-          \`\`\`
-          EOF
-
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --verify-tag \
-            --title "Zutto $VERSION" \
-            --notes-file "$RUNNER_TEMP/notes.md"
+          name: app
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Remove the keychain and the key
         if: always()
@@ -259,3 +237,183 @@ jobs:
           fi
 
           rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/developer-id.p12"
+
+  linux:
+    name: zutto-session for Linux
+    runs-on: xcode-27
+    timeout-minutes: 60
+
+    permissions:
+      contents: read
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      # The Swift that ZuttoRelay/build.sh builds with, which is Xcode's, and its
+      # static Linux SDK as swift.org lists it (https://www.swift.org/api/v1/install/releases.json).
+      SWIFT_VERSION: 6.4.2
+      STATIC_SDK_VERSION: 0.1.0
+      STATIC_SDK_CHECKSUM: 3786b179936d9cc9e266dd506bd1654176358d7b25288e243359f4d17cc4dc5a
+
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+
+      - name: Check build.sh builds with this Swift
+        run: |
+          scripts=$(sed -n 's/^SWIFT_VERSION=//p' ZuttoRelay/build.sh)
+
+          if [ "$scripts" != "$SWIFT_VERSION" ]; then
+            echo "::error::build.sh builds with Swift $scripts, this workflow installs $SWIFT_VERSION: update SWIFT_VERSION and the static SDK here"
+            exit 1
+          fi
+
+      - name: Install the swift.org toolchain
+        run: |
+          base="https://download.swift.org/swift-$SWIFT_VERSION-release"
+          pkg="$RUNNER_TEMP/swift.pkg"
+
+          curl -fsSL "$base/xcode/swift-$SWIFT_VERSION-RELEASE/swift-$SWIFT_VERSION-RELEASE-osx.pkg" -o "$pkg"
+
+          pkgutil --check-signature "$pkg" | tee "$RUNNER_TEMP/signature.txt"
+
+          grep -q 'signed by a developer certificate issued by Apple' "$RUNNER_TEMP/signature.txt" || {
+            echo "::error::The toolchain's package is not signed with a Developer ID"
+            exit 1
+          }
+
+          installer -pkg "$pkg" -target CurrentUserHomeDirectory
+          rm -f "$pkg"
+
+          toolchain="$HOME/Library/Developer/Toolchains/swift-$SWIFT_VERSION-RELEASE.xctoolchain"
+          "$toolchain/usr/bin/swift" --version
+
+          echo "TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+
+      - name: Install the static Linux SDK
+        run: |
+          base="https://download.swift.org/swift-$SWIFT_VERSION-release"
+          bundle="swift-$SWIFT_VERSION-RELEASE_static-linux-$STATIC_SDK_VERSION.artifactbundle.tar.gz"
+
+          "$TOOLCHAIN/usr/bin/swift" sdk install \
+            "$base/static-sdk/swift-$SWIFT_VERSION-RELEASE/$bundle" \
+            --checksum "$STATIC_SDK_CHECKSUM"
+
+          "$TOOLCHAIN/usr/bin/swift" sdk list
+
+      - name: Build
+        run: ZuttoRelay/build.sh all
+
+      - name: Package
+        run: |
+          version=${GITHUB_REF_NAME#v}
+
+          mkdir -p out
+          : > out/programs.txt
+
+          for cpu in x86_64 aarch64; do
+            name="zutto-session-$version-linux-$cpu"
+            built="ZuttoRelay/.build/linux/$cpu"
+
+            cp "$built/zutto-session.gz" "out/$name.gz"
+
+            digest=$(shasum -a 256 "$built/zutto-session" | cut -d ' ' -f 1)
+            echo "$digest  $name" >> out/programs.txt
+          done
+
+          ls -l out
+          cat out/programs.txt
+
+      - name: Hand the programs to the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish
+    needs: [app, linux]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Take what the builds handed over
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: handed
+
+      - name: Gather the release's files
+        run: |
+          version=${GITHUB_REF_NAME#v}
+
+          mkdir -p dist
+          mv "handed/app/Zutto-$version.zip" dist/
+          mv handed/linux/*.gz dist/
+
+          (cd dist && sha256sum * > SHA256SUMS)
+
+          cat dist/SHA256SUMS handed/app/programs.txt handed/linux/programs.txt > subjects.txt
+
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+          echo "Released:"
+          ls -l dist
+          echo "Attested:"
+          cat subjects.txt
+
+      - name: Attest the build's provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: subjects.txt
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<EOF
+          Built from ${GITHUB_SHA} by [this run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}). The app is signed with Developer ID and notarized by Apple.
+
+          **On a Linux machine** of your Zutto's list, \`zutto-session\` of this version, for its CPU (\`uname -m\`):
+
+          \`\`\`
+          curl -fsSL ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/zutto-session-${VERSION}-linux-\$(uname -m).gz \\
+            | gunzip > zutto-session
+          sudo install -m 755 zutto-session /usr/local/bin/
+          \`\`\`
+
+          To check that a download, or an installed copy, was built here from this commit:
+
+          \`\`\`
+          gh attestation verify Zutto-${VERSION}.zip --repo ${GITHUB_REPOSITORY}
+          gh attestation verify /Applications/Zutto.app/Contents/MacOS/Zutto --repo ${GITHUB_REPOSITORY}
+          gh attestation verify /usr/local/bin/zutto-session --repo ${GITHUB_REPOSITORY}
+          \`\`\`
+          EOF
+
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "Zutto $VERSION" \
+            --notes-file notes.md
