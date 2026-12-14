@@ -6,6 +6,7 @@
 import AppKit
 import IOKit.hidsystem
 import SwiftTerm
+import ZuttoRelay
 
 // How the terminal looks and types: the settings whose values are AppKit and SwiftTerm
 // types. They are kept apart from `Config.swift`, so the state and the reducers, which
@@ -67,9 +68,13 @@ nonisolated extension Config {
     var selectionBackground: NSColor? { color("selection-background") }
     var selectionForeground: NSColor? { color("selection-foreground") }
 
-    /// The 16 ANSI colors: SwiftTerm's defaults with each `palette = N=#rrggbb` applied.
+    /// The 16 ANSI colors: Zutto's defaults for a light or a dark background, as the
+    /// background is (`WindowColor.isLight`), with each `palette = N=#rrggbb` applied, a
+    /// theme's among them. The background may be a system color, so this is read in the
+    /// drawing appearance it is for, as the view's colors and `WindowColors` are: an
+    /// appearance switch changes the defaults with it.
     var palette: [Color] {
-        var colors = Color.defaultInstalledColors
+        var colors = DefaultPalette.colors(onLightBackground: WindowColor(Color(background)).isLight)
 
         for entry in strings("palette") {
             let parts = entry.split(separator: "=", maxSplits: 1)
