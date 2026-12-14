@@ -82,6 +82,12 @@ struct DefaultPaletteTests {
         #expect(Self.contrast(DefaultPalette.dark[Self.blue + 8], background) >= Self.blueFloor)
     }
 
+    /// Black text on yellow, as `ls -G` shows a world-writable folder, is readable in
+    /// the light set.
+    @Test func blackOnYellowIsReadableInTheLightSet() {
+        #expect(Self.contrast(DefaultPalette.light[0], DefaultPalette.light[3]) >= Self.contrastFloor)
+    }
+
     @Test func eachSetHasSixteenColors() {
         #expect(DefaultPalette.light.count == 16)
         #expect(DefaultPalette.dark.count == 16)
