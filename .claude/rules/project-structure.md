@@ -161,7 +161,10 @@ Zutto/
 │                   fails, where the config,
 │                   the themes and `remotes.json` are in Zutto's folder, Themes/, the
 │                   themes that come with the app, and Fonts/, the font that comes with it,
-│                   the check of a config line by line with the loader's rules
+│                   a config's 16 colours where neither a theme nor a
+│                   `palette` line gives one, a set for a light and one for a
+│                   dark background (`DefaultPalette`), the check of a config
+│                   line by line with the loader's rules
 │                   (`ConfigCheck`, `ConfigProblem`), the themes a config can name
 │                   (`ConfigThemes`), and `zutto reload`: the signal, and the app's side
 │                   that answers it (`ConfigReloadRequests`, the protocol of its center,
