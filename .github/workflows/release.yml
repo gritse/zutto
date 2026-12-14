@@ -1,5 +1,9 @@
-# Builds Zutto from a pushed tag, signs it with Developer ID, notarizes and
-# staples it, attests where every file came from, and publishes a release.
+# Builds Zutto from a tag, signs it with Developer ID, notarizes and staples it,
+# attests where every file came from, and publishes a release.
+#
+# It runs only when started by hand, on a tag pushed before:
+#   gh workflow run release.yml --ref v<version> -R gritse/zutto
+# or Actions → Release → Run workflow, with the tag under "Use workflow from".
 #
 # Anyone can check a download, or an installed copy, with:
 #   gh attestation verify Zutto-<version>.zip --repo gritse/zutto
@@ -15,9 +19,7 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_dispatch:
 
 concurrency:
   group: release-${{ github.ref }}
