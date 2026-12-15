@@ -170,7 +170,7 @@ class AppcastTests(unittest.TestCase):
         self.assertEqual(description.text, "## What's new\n\n- Tabs <survive> & more")
         self.assertIn("&lt;survive&gt; &amp; more", self.text())
 
-    def test_entry_given_again_without_notes_has_none(self):
+    def test_promotion_without_notes_keeps_the_betas_notes(self):
         notes = os.path.join(self.folder.name, "notes.md")
 
         with open(notes, "w", encoding="utf-8") as file:
@@ -179,7 +179,51 @@ class AppcastTests(unittest.TestCase):
         self.add("0.1.3", 5, "--notes", notes, "--channel", "beta")
         self.add("0.1.3", 5)
 
-        self.assertIsNone(self.item("0.1.3").find("description"))
+        description = self.item("0.1.3").find("description")
+
+        self.assertEqual(description.text, "Notes")
+        self.assertEqual(description.get(S + "format"), "markdown")
+
+    def test_notes_given_again_replace_the_ones_there(self):
+        notes = os.path.join(self.folder.name, "notes.md")
+
+        with open(notes, "w", encoding="utf-8") as file:
+            file.write("First")
+
+        self.add("0.1.3", 5, "--notes", notes, "--channel", "beta")
+
+        with open(notes, "w", encoding="utf-8") as file:
+            file.write("Second")
+
+        self.add("0.1.3", 5, "--notes", notes)
+
+        self.assertEqual(self.item("0.1.3").findtext("description"), "Second")
+
+    def test_new_entry_without_notes_has_none(self):
+        notes = os.path.join(self.folder.name, "notes.md")
+
+        with open(notes, "w", encoding="utf-8") as file:
+            file.write("Notes")
+
+        self.add("0.1.3", 5, "--notes", notes)
+        self.add("0.1.4", 6)
+
+        self.assertIsNone(self.item("0.1.4").find("description"))
+
+    def test_notes_with_characters_xml_cannot_carry_are_refused(self):
+        self.add("0.1.3", 5)
+
+        notes = os.path.join(self.folder.name, "notes.md")
+
+        with open(notes, "w", encoding="utf-8") as file:
+            file.write("Bell \x07 here")
+
+        before = self.text()
+        status, _, err = self.add("0.1.4", 6, "--notes", notes)
+
+        self.assertEqual(status, 1)
+        self.assertIn("well-formed", err)
+        self.assertEqual(self.text(), before)
 
     # An entry is its version
 
@@ -189,22 +233,26 @@ class AppcastTests(unittest.TestCase):
 
         self.assertEqual(len(self.items()), 1)
 
-    def test_entry_of_the_same_build_is_replaced(self):
+    def test_another_version_with_the_same_build_is_refused_and_both_are_named(self):
         self.add("0.1.3", 5)
-        self.add("0.1.4", 5)
 
-        self.assertEqual(self.versions(), ["0.1.4"])
+        before = self.text()
+        status, _, err = self.add("0.1.4", 5)
 
-    def test_entry_that_would_replace_two_is_refused(self):
+        self.assertEqual(status, 1)
+        self.assertIn("0.1.4 (build 5)", err)
+        self.assertIn("0.1.3 (build 5)", err)
+        self.assertEqual(self.text(), before)
+
+    def test_same_version_with_another_build_is_refused_and_both_are_named(self):
         self.add("0.1.3", 5)
-        self.add("0.1.4", 6)
 
         before = self.text()
         status, _, err = self.add("0.1.3", 6)
 
         self.assertEqual(status, 1)
+        self.assertIn("0.1.3 (build 6)", err)
         self.assertIn("0.1.3 (build 5)", err)
-        self.assertIn("0.1.4 (build 6)", err)
         self.assertEqual(self.text(), before)
 
     # One order by version and by build number
@@ -334,6 +382,25 @@ class AppcastTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertIn("nothing changed", out)
         self.assertFalse(os.path.exists(self.feed))
+
+    # The newest stable entry
+
+    def test_latest_stable_is_the_newest_entry_without_a_channel(self):
+        self.add("0.1.3", 5)
+        self.add("0.1.4", 6)
+        self.add("0.1.5", 7, "--channel", "beta")
+
+        _, out, _ = self.run_script("latest-stable", self.feed)
+
+        self.assertEqual(out.strip(), "0.1.4")
+
+    def test_latest_stable_of_a_feed_with_betas_alone_is_nothing(self):
+        self.add("0.1.5", 7, "--channel", "beta")
+
+        status, out, _ = self.run_script("latest-stable", self.feed)
+
+        self.assertEqual(status, 0)
+        self.assertEqual(out, "")
 
     def test_file_that_is_not_a_feed_is_refused(self):
         with open(self.feed, "w", encoding="utf-8") as file:

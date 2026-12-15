@@ -5,24 +5,28 @@
         --minimum-system 27.0 --url URL --signature SIG --length N
         [--channel beta] [--phased SECONDS] [--notes FILE] [--date DATE]
     appcast.py remove <appcast.xml> --version 0.1.3
+    appcast.py latest-stable <appcast.xml>
 
 `add` puts the entry of a version into the feed, in place of the one with the same
-version or the same build number (two such entries are refused), and makes the file
-when there is none. Without
+version and the same build number, and makes the file when there is none. Without
 --channel the entry is for everybody: that is also how a beta is promoted. With
---notes the file's text is the entry's description, as markdown; without, the entry has
-none. `remove` takes the entry of a version out; one that is not there changes nothing.
+--notes the file's text is the entry's description, as markdown; without, the entry
+keeps the description of the one it replaces, and a new one has none. `remove` takes
+the entry of a version out; one that is not there changes nothing. `latest-stable`
+prints the version of the newest entry without a channel, or nothing.
 
 Its rules:
 
 - The entries are in one order by version and by build number alike: an entry whose
-  marketing version is higher than another's has the higher build number. Sparkle
-  compares the build number, so a release whose build number was not raised would be
-  ignored for good. Such an entry is refused, and both are named.
+  marketing version is higher than another's has the higher build number, and no two
+  have the same version or the same build number but for one entry given again.
+  Sparkle compares the build number, so a release whose build number was not raised
+  would be ignored for good. Such an entry is refused, and both are named.
 - A feed has one bundle identifier, in `sparkle:bundleIdentifier`, which Sparkle checks
   against the app's: an entry of another is refused.
 - The file is written the same way every time, the newest entry first, so that the
-  diff of a rollout is its entry.
+  diff of a rollout is its entry, and it is read back before it replaces the one there:
+  notes with characters XML cannot carry are refused.
 
 The feed's signature is not this script's: `rollout.sh` signs the file afterwards with
 Sparkle's `sign_update`, which drops the signature there was. Standard library alone,
@@ -138,14 +142,23 @@ def check_order(items, version, build):
         other_key = version_key(other_version)
         other_number = build_number(other_build)
 
-        if (key > other_key) != (number > other_number) or (key == other_key) != (number == other_number):
+        if key == other_key or number == other_number:
+            raise Refused(
+                f"{version} (build {build}) has the version or the build number of {other_version} "
+                f"(build {other_build}) already in the feed: every release has a version and a build number of its own"
+            )
+
+        if (key > other_key) != (number > other_number):
             raise Refused(
                 f"{version} (build {build}) is out of order with {other_version} (build {other_build}) "
                 "already in the feed: a higher version needs a higher build number"
             )
 
 
-def make_item(args, version, build):
+def make_item(args, version, build, replaced):
+    """The entry. Without --notes it keeps the description of the entry it replaces,
+    so that a beta promoted to stable keeps its notes."""
+
     item = ET.Element("item")
 
     ET.SubElement(item, "title").text = f"Zutto {version}"
@@ -168,6 +181,8 @@ def make_item(args, version, build):
 
         if notes:
             ET.SubElement(item, "description", {sparkle("format"): "markdown"}).text = notes
+    elif replaced is not None and replaced.find("description") is not None:
+        item.append(replaced.find("description"))
 
     ET.SubElement(item, "pubDate").text = args.date or email.utils.format_datetime(datetime.datetime.now(datetime.timezone.utc))
     ET.SubElement(item, "enclosure", {
@@ -203,26 +218,15 @@ def add(args):
     check_bundle_id(channel, args.bundle_id)
 
     items = channel.findall("item")
-    replaced = [item for item in items if same_entry(item, version, build)]
-    others = [item for item in items if item not in replaced]
-
-    if len(replaced) > 1:
-        named = " and ".join(f"{v} (build {b})" for v, b in map(entry_numbers, replaced))
-
-        raise Refused(f"{version} (build {build}) would replace both {named}")
+    replaced = next((item for item in items if entry_numbers(item) == (version, build)), None)
+    others = [item for item in items if item is not replaced]
 
     check_order(others, version, build)
 
     for item in items:
         channel.remove(item)
 
-    write(args.appcast, rss, channel, others + [make_item(args, version, build)])
-
-
-def same_entry(item, version, build):
-    other_version, other_build = entry_numbers(item)
-
-    return other_version == version or other_build == build
+    write(args.appcast, rss, channel, others + [make_item(args, version, build, replaced)])
 
 
 def remove(args):
@@ -249,6 +253,20 @@ def remove(args):
     write(args.appcast, rss, channel, kept)
 
 
+def latest_stable(args):
+    rss = read(args.appcast)
+
+    if rss is None:
+        return
+
+    stable = [item for item in channel_of(rss).findall("item") if item.find(sparkle("channel")) is None]
+
+    if stable:
+        newest = max(stable, key=lambda item: build_number(entry_numbers(item)[1]))
+
+        print(entry_numbers(newest)[0])
+
+
 def write(path, rss, channel, items):
     """Writes the feed with its entries newest first, laid out the same every time."""
 
@@ -260,6 +278,12 @@ def write(path, rss, channel, items):
     ET.indent(rss, space="  ")
 
     text = '<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(rss, encoding="unicode") + "\n"
+
+    try:
+        ET.fromstring(text.encode("utf-8"))
+    except ET.ParseError as error:
+        raise Refused(f"the feed would not be well-formed XML ({error}): the notes have characters XML cannot carry")
+
     folder = os.path.dirname(os.path.abspath(path))
 
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=folder, delete=False) as file:
@@ -291,6 +315,10 @@ def parser():
     removing.add_argument("appcast")
     removing.add_argument("--version", required=True)
     removing.set_defaults(run=remove)
+
+    newest = commands.add_parser("latest-stable", help="print the version of the newest entry without a channel")
+    newest.add_argument("appcast")
+    newest.set_defaults(run=latest_stable)
 
     return main
 
