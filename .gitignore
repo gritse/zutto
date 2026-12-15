@@ -4,3 +4,4 @@ ZuttoRelay/.build/
 ZuttoRelay/.swiftpm/
 .build
 xcuserdata/
+__pycache__/
