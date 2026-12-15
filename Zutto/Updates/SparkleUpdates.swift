@@ -53,8 +53,12 @@ final class SparkleUpdates: NSObject, AppUpdating, SPUUpdaterDelegate {
         }
     }
 
+    /// Starts from the run loop, as what shows a window to the person does: the effect
+    /// that asks for it returns at once.
     func checkForUpdates() {
-        updater?.checkForUpdates()
+        RunLoop.main.perform { [weak self] in
+            self?.updater?.checkForUpdates()
+        }
     }
 
     /// Makes the updater and starts it. A build that cannot be updated, as one
