@@ -26,26 +26,28 @@
 # stopping at the first thing that is wrong, it:
 #
 #   1. finds Sparkle's sign_update and generate_keys (SPARKLE_BIN, else the newest
-#      SourcePackages/artifacts/sparkle/Sparkle/bin in Xcode's DerivedData), gh, python3
+#      SourcePackages/artifacts/sparkle/Sparkle/bin in Zutto's DerivedData), gh, python3
 #   2. downloads Zutto-<version>.zip from the GitHub release <tag>
-#   3. verifies its build attestation
+#   3. verifies its build attestation: made by release.yml, from the tag
 #   4. unpacks it and checks the app's code signature, the team, Gatekeeper and the
 #      stapled ticket
 #   5. reads the version (the tag's), the build number, the least macOS, the bundle
 #      identifier, the feed (the one written here) and the public key (the Keychain's)
 #      from its Info.plist
 #   6. signs the zip
-#   7. brings the gh-pages checkout up to date: ZUTTO_PAGES, by default
+#   7. brings the gh-pages checkout to origin's gh-pages: ZUTTO_PAGES, by default
 #      ~/Library/Caches/zutto-rollout/gh-pages, cloned from ZUTTO_PAGES_REMOTE, by
-#      default this repository's origin, when it is not there; a checkout with changes,
-#      or one that went another way than origin's gh-pages, is refused
+#      default this repository's origin, when it is not there. It is a cache: whatever
+#      it has that origin does not, as a commit of a run that failed, is thrown away
 #   8. puts the entry into appcast.xml with appcast.py, which refuses a build number that
 #      is out of order with the entries there
 #   9. signs the appcast, and verifies the signature
 #  10. shows what changed, and asks
 #  11. commits it, signed, to gh-pages, pushes it to origin (the mirror carries it to
 #      GitHub, whose Pages serve it within about ten minutes), and sets the release's
-#      flags and notes.
+#      flags and notes: stable makes it a full release, and the latest one when it is
+#      the newest stable entry of the feed. A commit or a push that fails leaves the
+#      checkout as origin has it.
 #
 # `remove` runs steps 1 and 7 to 11, without touching the release.
 #
@@ -157,11 +159,15 @@ fi
 # 1. The tools.
 
 if [ -z "${SPARKLE_BIN:-}" ]; then
-    SPARKLE_BIN=$(ls -td "$HOME"/Library/Developer/Xcode/DerivedData/*/SourcePackages/artifacts/sparkle/Sparkle/bin 2>/dev/null | head -1 || true)
+    SPARKLE_BIN=$(ls -td "$HOME"/Library/Developer/Xcode/DerivedData/Zutto-*/SourcePackages/artifacts/sparkle/Sparkle/bin 2>/dev/null | head -1 || true)
 fi
 
-[ -x "${SPARKLE_BIN:-}/sign_update" ] ||
-    fail "Sparkle's sign_update is not found: build the app in Xcode once, or set SPARKLE_BIN to Sparkle's bin folder"
+[ -n "${SPARKLE_BIN:-}" ] ||
+    fail "Sparkle's tools are not found in Zutto's DerivedData: build Zutto in Xcode once, or set SPARKLE_BIN to Sparkle's bin folder"
+
+for tool in sign_update generate_keys; do
+    [ -x "$SPARKLE_BIN/$tool" ] || fail "there is no $tool in $SPARKLE_BIN, which SPARKLE_BIN or Zutto's DerivedData names"
+done
 
 sign_update() {
     "$SPARKLE_BIN/sign_update" "${keys[@]}" "$@"
@@ -192,7 +198,10 @@ if [ "$what" != remove ]; then
         cp "$test_folder/$zip_name" "$archive"
     else
         gh release download "$tag" -R "$repo" -p "$zip_name" -D "$work"
-        gh attestation verify "$archive" --repo "$repo"
+        gh attestation verify "$archive" \
+            --repo "$repo" \
+            --signer-workflow "$repo/.github/workflows/release.yml" \
+            --source-ref "refs/tags/$tag"
     fi
 
     # 4. The app.
@@ -264,11 +273,18 @@ else
             fail "gh-pages cannot be cloned from $remote: make it once, as the top of this script says"
     fi
 
-    [ -z "$(git -C "$pages" status --porcelain)" ] || fail "$pages has changes of its own"
+    git -C "$pages" fetch --quiet origin gh-pages ||
+        fail "origin's gh-pages cannot be fetched into $pages"
 
-    git -C "$pages" fetch --quiet origin gh-pages
-    git -C "$pages" merge --quiet --ff-only origin/gh-pages ||
-        fail "$pages went another way than origin's gh-pages"
+    # A cache of origin's branch: what a run that failed left there is never published
+    # by the next one without being in its diff.
+    if [ "$(git -C "$pages" rev-parse HEAD)" != "$(git -C "$pages" rev-parse origin/gh-pages)" ] ||
+        [ -n "$(git -C "$pages" status --porcelain)" ]; then
+        echo "$pages had what origin's gh-pages does not: it is set back to origin's."
+    fi
+
+    git -C "$pages" checkout --quiet --force -B gh-pages origin/gh-pages
+    git -C "$pages" clean --quiet -fdx
 
     current="$pages/appcast.xml"
 fi
@@ -353,8 +369,7 @@ if [ -n "$notes" ]; then
     gh release view "$tag" -R "$repo" --json body -q .body > "$work/body.md"
 
     {
-        cat "$notes"
-        echo
+        printf '%s\n\n' "$(cat "$notes")"
         sed -n '/^Built from /,$p' "$work/body.md"
     } > "$work/release-notes.md"
 
@@ -373,14 +388,29 @@ if [ "$what" = beta ]; then
     gh release edit "$tag" -R "$repo" --prerelease ${release_notes[@]+"${release_notes[@]}"}
 fi
 
+# A commit that cannot be signed, or a push origin refuses, leaves the checkout as
+# origin has it, so that the next run starts from what is published.
+publish_failed() {
+    git -C "$pages" reset --quiet --hard origin/gh-pages
+    fail "$1: nothing was published, and $pages is as origin's gh-pages again"
+}
+
 cp "$work/appcast.xml" "$current"
 touch "$pages/.nojekyll"
 git -C "$pages" add appcast.xml .nojekyll
-git -C "$pages" commit --quiet -S -m "$message"
-git -C "$pages" push --quiet origin gh-pages
+git -C "$pages" commit --quiet -S -m "$message" || publish_failed "the commit could not be made (can git sign?)"
+git -C "$pages" push --quiet origin gh-pages || publish_failed "origin refused the push"
 
 if [ "$what" = stable ]; then
-    gh release edit "$tag" -R "$repo" --prerelease=false --latest ${release_notes[@]+"${release_notes[@]}"}
+    # Latest only when no newer stable entry is in the feed, as when an older version
+    # is given again.
+    latest=()
+
+    if [ "$(python3 -I "$scripts/appcast.py" latest-stable "$current")" = "$version" ]; then
+        latest=(--latest)
+    fi
+
+    gh release edit "$tag" -R "$repo" --prerelease=false ${latest[@]+"${latest[@]}"} ${release_notes[@]+"${release_notes[@]}"}
 fi
 
 echo "Zutto $version: $message, done. GitHub Pages serve it within about ten minutes."
