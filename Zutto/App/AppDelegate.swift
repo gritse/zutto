@@ -80,7 +80,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The app's one window, while it has one: what a close question is a sheet on.
     private static var window: NSWindow? {
-        NSApp.windows.first { $0.canBecomeMain && !($0 is NSPanel) }
+        appWindow(among: NSApp.windows)
+    }
+
+    /// Zutto's own window among the app's windows: the one whose delegate is the
+    /// `WindowCloseGuard`, which `WindowCloseGuardView` puts on that window alone.
+    /// Sparkle's update window can become main too, and the list has no order.
+    static func appWindow(among windows: [NSWindow]) -> NSWindow? {
+        windows.first { $0.delegate is WindowCloseGuard }
     }
 
     /// Zutto never runs without its window: closing the window quits the app.
