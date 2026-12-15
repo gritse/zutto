@@ -178,13 +178,13 @@ Yes: `background-sessions = false` in the config. Tabs then end with the app, as
 <details>
 <summary><b>Does Zutto send anything anywhere?</b></summary>
 
-No. There is no telemetry, no account and no update check. The only connections are the `ssh` ones to the machines you list. A program in a tab that asks to read your clipboard is shown to you first.
+Almost nothing. There is no telemetry and no account. Once a day Zutto asks GitHub whether there is a new version: one small file from `gritse.github.io`, and the download from `github.com` when you choose to install. The request carries Zutto's version and nothing about you or your Mac. Turn it off with `auto-update = off`; Zutto ▸ Check for Updates… still works when you choose it. The only other connections are the `ssh` ones to the machines you list. A program in a tab that asks to read your clipboard is shown to you first.
 </details>
 
 <details>
 <summary><b>How do I update?</b></summary>
 
-Download the new release and replace the app. Your sessions keep running through it.
+Zutto tells you when there is a new version, and installs it when you say so; or choose Zutto ▸ Check for Updates…. Your sessions keep running through it. `auto-update-channel = beta` gets you versions that are still being tried out. From 0.1.1 or older, download the new release once and replace the app.
 </details>
 
 ## Building from source
@@ -198,6 +198,7 @@ open Zutto.xcodeproj    # set your team under Signing & Capabilities, then run t
 ```
 
 - The "Zutto (scratch)" scheme keeps its settings and sessions in `/tmp/zutto-scratch`, apart from your real ones.
+- A Debug build looks for updates on `127.0.0.1:8377`, where nothing listens unless you serve a feed. A Release build looks where the official one does, and is offered the official release, which then replaces it.
 - `ZuttoRelay/build.sh x86_64` (or `aarch64`) builds `zutto-session` for Linux. It needs the swift.org toolchain and its static Linux SDK; the script says which.
 - The project's rules for code and contributions are in `.claude/rules/`. Claude Code reads them, and so should you.
 
