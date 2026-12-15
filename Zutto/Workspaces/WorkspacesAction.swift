@@ -81,6 +81,10 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// A program in a tab asked to read or write the clipboard, or the person answered.
     case clipboard(ClipboardAction)
 
+    /// The person asked for a look for a new version, or the updater said whether one
+    /// can be asked for.
+    case updates(UpdatesAction)
+
     // MARK: Workspaces
 
     /// The person asked for a workspace that names no machine (⌘N, a "+" without one):

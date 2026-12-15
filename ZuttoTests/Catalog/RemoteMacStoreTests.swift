@@ -57,6 +57,7 @@ struct RemoteMacStoreTests {
 
                 return agent
             },
+            updates: FakeAppUpdates(),
             retryTiming: timing,
             searchDelay: nil
         )

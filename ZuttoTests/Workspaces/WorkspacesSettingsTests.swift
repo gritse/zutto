@@ -88,7 +88,7 @@ struct WorkspacesSettingsTests {
         let effects = workspacesReduce(state: &state, action: .config(.loaded(never)))
 
         #expect(state.layoutPhase == .off)
-        #expect(effects == [.config(.apply(never))])
+        #expect(effects == [.config(.apply(never)), .updates(.apply(UpdateSettings()))])
     }
 
     @Test func turningLayoutKeepingOnStartsTheSaving() {
@@ -314,8 +314,9 @@ struct WorkspacesSettingsTests {
         var state = makeState()
         let loaded = config("font-size", "18")
 
-        expect(.config(.loaded(loaded)), on: &state, effects: [.config(.apply(loaded))]) {
+        expect(.config(.loaded(loaded)), on: &state, effects: [.config(.apply(loaded)), .updates(.apply(UpdateSettings()))]) {
             $0.config = loaded
+            $0.updates.told = UpdateSettings()
         }
     }
 }

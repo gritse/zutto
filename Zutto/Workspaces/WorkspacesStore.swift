@@ -56,6 +56,7 @@ final class WorkspacesStore {
     private let clipboard: ClipboardHandler
     private let claudeSessions: ClaudeSessionTracker
     private let claudeImports: ClaudeImportLister
+    private let updates: UpdatesHandler
 
     /// Creating a store starts nothing: the window brings its workspaces back when it appears.
     ///
@@ -84,6 +85,7 @@ final class WorkspacesStore {
     ///     use any more.
     ///   - agent: The connection to the agent that keeps this Mac's catalog.
     ///   - remoteAgents: Makes the connection to the agent of a Mac in the list.
+    ///   - updates: What looks for a new version of the app and installs it.
     ///   - catalogTimes: How long and how often the agent is tried. Tests shorten it.
     ///   - retryTiming: What the window's retries wait on, and what says this Mac
     ///     woke. Tests play it.
@@ -96,14 +98,15 @@ final class WorkspacesStore {
     ///   - clipboard: The clipboard a program in a tab reads and writes, as the
     ///     person allows it. Tests give one of their own.
     ///
-    /// None of the fifteen services, from `sessions` to `remoteAgents`, has a default,
-    /// so that no test or preview starts a shell, reaches the person's real config or
+    /// None of the sixteen services, from `sessions` to `updates`, has a default, so
+    /// that no test or preview starts a shell, reaches the person's real config or
     /// layout, makes a sound, shows an alert, quits the app, copies settings, runs
-    /// Claude Code, reads the person's list of machines, connects to one or asks the
-    /// system about a launch agent or an agent by accident, and the app decides in one
-    /// place what they are. The parameters after them are timings and the clipboard,
-    /// whose defaults are the app's; the clipboard is read or written only when a
-    /// program in a tab asks, and a test that has one ask gives its own.
+    /// Claude Code, reads the person's list of machines, connects to one, asks the
+    /// system about a launch agent or an agent, or looks for a new version by
+    /// accident, and the app decides in one place what they are. The parameters after
+    /// them are timings and the clipboard, whose defaults are the app's; the clipboard
+    /// is read or written only when a program in a tab asks, and a test that has one
+    /// ask gives its own.
     init(
         sessions: any TerminalSessionManaging,
         configLoader: any ConfigLoading,
@@ -122,6 +125,7 @@ final class WorkspacesStore {
         daemonCleanup: any DaemonCleaning,
         agent: any AgentConnecting,
         remoteAgents: @escaping (RemoteMachine) -> any AgentConnecting,
+        updates: any AppUpdating,
         catalogTimes: CatalogHandler.Times = CatalogHandler.Times(),
         retryTiming: any RetryTiming = SystemRetryTiming(),
         claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay,
@@ -166,6 +170,7 @@ final class WorkspacesStore {
         )
 
         claudeImports = ClaudeImportLister(listing: claudeSessions, foregroundProgram: sessions.foregroundProgram(in:))
+        self.updates = UpdatesHandler(updater: updates)
 
         sessions.onEvent = { [weak self] tab, event in
             self?.send(.tabs(.terminal(tab, event), in: tab.workspace))
@@ -225,6 +230,10 @@ final class WorkspacesStore {
 
         claudeImports.onAnswer = { [weak self] action in
             self?.send(.claudeImport(action))
+        }
+
+        self.updates.onAction = { [weak self] action in
+            self?.send(.updates(action))
         }
     }
 
@@ -467,6 +476,9 @@ final class WorkspacesStore {
 
         case .clipboard(let effect):
             clipboard.execute(effect)
+
+        case .updates(let effect):
+            updates.execute(effect)
 
         case .playSound(let sound, let tab):
             sounds.play(sound, for: tab)

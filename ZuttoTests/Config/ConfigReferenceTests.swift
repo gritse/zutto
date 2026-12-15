@@ -55,6 +55,14 @@ final class ConfigReferenceTests {
         #expect(section.contains("clipboard-write = allow | ask | deny (default: allow)"))
     }
 
+    @Test func referenceListsTheUpdateSettings() {
+        let section = Self.words(ConfigReference.section)
+
+        #expect(section.contains("auto-update = check | off (default: check)"))
+        #expect(section.contains("auto-update-channel = stable | beta (default: stable)"))
+        #expect(section.contains("Check for Updates…"))
+    }
+
     @Test func referenceListsTheWindowsSizeInCells() {
         let section = Self.words(ConfigReference.section)
 

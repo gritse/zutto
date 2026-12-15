@@ -44,6 +44,7 @@ struct ClaudeSessionStoreTests {
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
             remoteAgents: { _ in FakeAgentChannel() },
+            updates: FakeAppUpdates(),
             claudeSessionDelay: Self.delay
         )
     }
@@ -81,6 +82,7 @@ struct ClaudeSessionStoreTests {
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
             remoteAgents: { _ in FakeAgentChannel() },
+            updates: FakeAppUpdates(),
             searchDelay: nil
         )
 

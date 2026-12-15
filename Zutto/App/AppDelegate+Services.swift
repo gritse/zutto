@@ -72,6 +72,12 @@ extension AppDelegate {
         ProcessInfo.processInfo.isRunningTests ? FakeClaudeSessionListing() : ClaudeAgentsListing()
     }
 
+    /// What looks for a new version of the app and installs it. A launch that hosts the
+    /// unit tests makes no updater and asks no network.
+    static func makeUpdates() -> any AppUpdating {
+        ProcessInfo.processInfo.isRunningTests ? FakeAppUpdates() : SparkleUpdates()
+    }
+
     /// What reads the remote machines the person listed. A launch that hosts the unit
     /// tests must not read the person's own list: once workspaces run on those machines,
     /// it would connect to them at every test run.

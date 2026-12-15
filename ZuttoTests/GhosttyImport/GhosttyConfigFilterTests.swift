@@ -93,6 +93,20 @@ struct GhosttyConfigFilterTests {
         #expect(summary.unusableValues == ["clipboard-read = maybe"])
     }
 
+    /// Ghostty's own wish about update checks is kept; its `download`, which installs
+    /// by itself, and its `tip` channel are Ghostty's alone.
+    @Test func updateSettingsAreKeptAndGhosttysOwnValuesLeftOut() {
+        let (lines, summary) = GhosttyConfigFilter.filter([
+            "auto-update = off",
+            "auto-update-channel = stable",
+            "auto-update = download",
+            "auto-update-channel = tip",
+        ])
+
+        #expect(lines == ["auto-update = off", "auto-update-channel = stable"])
+        #expect(summary.unusableValues == ["auto-update = download", "auto-update-channel = tip"])
+    }
+
     @Test func valueThatNeedsItsQuotesKeepsThem() {
         let lines = GhosttyConfigFilter.filter([#"font-family = " Spaced ""#, #"theme = ""Quoted"""#]).lines
 

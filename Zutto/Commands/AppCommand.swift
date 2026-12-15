@@ -75,6 +75,10 @@ nonisolated enum AppCommand: Hashable, Sendable {
     /// agent's catalog.
     case endEverything
 
+    /// Looks for a new version of Zutto now, and offers it in the updater's window.
+    /// It has no key of its own.
+    case checkForUpdates
+
     /// The positions that have a command of their own. The ninth key selects the last
     /// tab, as in other tabbed Mac apps.
     static let tabPositions = 1...8
@@ -131,6 +135,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "detach_tab": .detachTab,
         "reconnect_tab": .reconnectTab,
         "end_all_sessions": .endEverything,
+        "check_for_updates": .checkForUpdates,
     ]
 
     /// The name of every command in a `keybind` line, as the settings reference lists them.
@@ -173,6 +178,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .detachTab: "Detach Tab"
         case .reconnectTab: "Reconnect Tab"
         case .endEverything: "End All Sessions and Quit…"
+        case .checkForUpdates: "Check for Updates…"
         }
     }
 }

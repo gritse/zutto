@@ -307,6 +307,12 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         // The layout is saved for as long as the settings say so.
         state.layoutPhase = layoutPhase(state.layoutPhase, keepingLayout: state.config.savesWindowState)
 
+        // The updater starts with the first settings read from the file, and is told
+        // them again when they changed. An appearance changed before the file is read.
+        if case .loaded = action {
+            effects += state.followUpdateSettings()
+        }
+
         // Whoever asks for the settings again has the list of machines read again too.
         return result.wasAskedToReload ? effects + [.remotes(.load)] : effects
 
@@ -319,6 +325,9 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
     case .clipboard(let action):
         return state.reduceClipboard(action)
+
+    case .updates(let action):
+        return updatesReduce(updates: &state.updates, action: action).map(WorkspacesEffect.updates)
 
     case .remotes(let action):
         let changes = remotesReduce(remotes: &state.remotes, action: action)

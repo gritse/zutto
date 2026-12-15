@@ -36,6 +36,7 @@ struct CatalogColorsStoreTests {
             daemonCleanup: FakeDaemonCleanup(),
             agent: agent,
             remoteAgents: { _ in FakeAgentChannel() },
+            updates: FakeAppUpdates(),
             catalogTimes: CatalogHandler.Times(pause: .milliseconds(10), tries: 3, reattach: .milliseconds(10)),
             searchDelay: nil
         )

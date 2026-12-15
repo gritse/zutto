@@ -102,6 +102,10 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// The images pasted into tabs on other machines, on their way there or not sent.
     var imagePaste = ImagePasteState()
 
+    /// What the window knows of the updater: whether a check can be asked for, and
+    /// the settings it was told.
+    var updates = UpdatesState()
+
     /// The import whose sheet is on screen. On a first launch that also offers Ghostty's
     /// settings, the settings are asked about first, and the sheet waits for the answer.
     /// An import that still asks whether there is anything to offer has no sheet.

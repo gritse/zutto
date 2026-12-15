@@ -23,6 +23,10 @@ nonisolated extension ConfigSetting {
     static let behaviour: [ConfigSetting] = [
         ConfigSetting(key: "background-sessions", kind: .bool, defaultValue: "true",
                       meaning: "Whether this Mac's tabs run in sessions that Zutto Agent holds, which keep running when Zutto quits and are there again at the next launch. Zutto installs the agent and adds it as a login item. false keeps the tabs in the app, where they end when it quits. Only true or false: any other value keeps it on. Read when the window first opens."),
+        ConfigSetting(key: "auto-update", kind: .choice(["check", "off"]), defaultValue: "check",
+                      meaning: "Whether Zutto looks for a new version by itself, once a day, and offers it. off never looks; Check for Updates… in the Zutto menu still does when you choose it. Looking asks GitHub for one small file and sends nothing about you or your Mac."),
+        ConfigSetting(key: "auto-update-channel", kind: .choice(["stable", "beta"]), defaultValue: "stable",
+                      meaning: "Which versions are offered: stable, the releases, or beta, those and the versions still being tried out."),
         ConfigSetting(key: "window-save-state", kind: .choice(["always", "default", "never"]), defaultValue: "default",
                       meaning: "Whether the layout of workspaces and tabs is kept between launches. never forgets it."),
         ConfigSetting(key: "tab-restore-working-directory", kind: .bool, defaultValue: "true",

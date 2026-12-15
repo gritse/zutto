@@ -44,6 +44,7 @@ struct WorkspacesStoreTests {
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
             remoteAgents: { _ in FakeAgentChannel() },
+            updates: FakeAppUpdates(),
             searchDelay: nil
         )
     }
@@ -645,6 +646,7 @@ struct WorkspacesStoreTests {
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
             remoteAgents: { _ in FakeAgentChannel() },
+            updates: FakeAppUpdates(),
             searchDelay: .milliseconds(20)
         )
 
@@ -689,6 +691,7 @@ struct WorkspacesStoreTests {
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
             remoteAgents: { _ in FakeAgentChannel() },
+            updates: FakeAppUpdates(),
             searchDelay: nil
         )
 
@@ -776,6 +779,7 @@ struct WorkspacesStoreTests {
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
             remoteAgents: { _ in FakeAgentChannel() },
+            updates: FakeAppUpdates(),
             searchDelay: nil
         )
 
@@ -1072,6 +1076,7 @@ struct WorkspacesStoreTests {
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
             remoteAgents: { _ in FakeAgentChannel() },
+            updates: FakeAppUpdates(),
             searchDelay: nil
         )
 
@@ -1377,6 +1382,7 @@ struct WorkspacesStoreTests {
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
             remoteAgents: { _ in FakeAgentChannel() },
+            updates: FakeAppUpdates(),
             searchDelay: nil
         )
 
@@ -1460,6 +1466,7 @@ struct WorkspacesStoreTests {
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
             remoteAgents: { _ in FakeAgentChannel() },
+            updates: FakeAppUpdates(),
             searchDelay: nil
         )
 
@@ -1524,6 +1531,7 @@ struct WorkspacesStoreTests {
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
             remoteAgents: { _ in FakeAgentChannel() },
+            updates: FakeAppUpdates(),
             searchDelay: nil
         )
 
@@ -1590,6 +1598,7 @@ struct WorkspacesStoreTests {
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
             remoteAgents: { _ in FakeAgentChannel() },
+            updates: FakeAppUpdates(),
             searchDelay: nil
         )
 

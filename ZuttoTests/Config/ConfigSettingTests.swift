@@ -33,6 +33,8 @@ struct ConfigSettingTests {
         "macos-option-as-alt": { "\($0.optionAsAltKeys)" },
         "clipboard-read": { "\($0.clipboardRead)" },
         "clipboard-write": { "\($0.clipboardWrite)" },
+        "auto-update": { "\($0.updateSettings.checksAutomatically)" },
+        "auto-update-channel": { "\($0.updateSettings.channel)" },
     ]
 
     @Test func defaultTheReferenceNamesIsTheOneZuttoUses() {

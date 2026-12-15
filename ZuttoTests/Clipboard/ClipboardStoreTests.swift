@@ -35,6 +35,7 @@ struct ClipboardStoreTests {
             daemonCleanup: FakeDaemonCleanup(),
             agent: FakeAgentChannel(),
             remoteAgents: { _ in FakeAgentChannel() },
+            updates: FakeAppUpdates(),
             searchDelay: nil,
             clipboard: pasteboard
         )

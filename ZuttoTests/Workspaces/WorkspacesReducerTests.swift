@@ -205,7 +205,7 @@ struct WorkspacesReducerTests {
         let effects = workspacesReduce(state: &state, action: .config(.loaded(config)))
 
         #expect(state.config == config)
-        #expect(effects == [.config(.apply(config))])
+        #expect(effects == [.config(.apply(config)), .updates(.apply(UpdateSettings()))])
     }
 
     // MARK: addWorkspace
