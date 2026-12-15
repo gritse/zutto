@@ -61,16 +61,31 @@ jobs:
           sudo xcode-select -s "$XCODE_APP"
           xcodebuild -version
 
-      # A release whose key is not the maintainer's could never be updated from.
+      # A release whose key is not the maintainer's could never be updated from. The
+      # key is the Release configuration's in project.xcproj; the Debug one's is the
+      # test key, whose private half is not the maintainer's to keep.
       - name: Check the public key that updates are signed with
         run: |
-          key=$(sed -n 's/^ *"ZUTTO_UPDATE_PUBLIC_KEY\[config=Release\]": "\(.*\)",$/\1/p' Zutto.xcodeproj/project.xcproj)
+          setting() {
+            sed -n "s/^ *\"ZUTTO_UPDATE_PUBLIC_KEY\\[config=$1\\]\": \"\\(.*\\)\",\$/\\1/p" Zutto.xcodeproj/project.xcproj
+          }
+
+          key=$(setting Release)
+          test_key=$(setting Debug)
           bytes=$(printf '%s' "$key" | base64 --decode 2>/dev/null | wc -c | tr -d ' ' || true)
 
           if ! [[ $key =~ ^[A-Za-z0-9+/]{43}=$ ]] || [ "$bytes" != 32 ]; then
             echo "::error::ZUTTO_UPDATE_PUBLIC_KEY of the Release configuration in project.xcproj is '$key', not the base64 of a 32-byte EdDSA public key: put the maintainer's there (generate_keys --account zutto -p)"
             exit 1
           fi
+
+          if [ -z "$test_key" ] || [ "$key" = "$test_key" ]; then
+            echo "::error::ZUTTO_UPDATE_PUBLIC_KEY of the Release configuration is the Debug configuration's test key, or the Debug one cannot be read"
+            exit 1
+          fi
+
+          echo "UPDATE_KEY=$key" >> "$GITHUB_ENV"
+          echo "TEST_UPDATE_KEY=$test_key" >> "$GITHUB_ENV"
 
       - name: Import the Developer ID certificate
         env:
@@ -165,15 +180,14 @@ jobs:
 
           feed=$(/usr/libexec/PlistBuddy -c "Print SUFeedURL" "$APP/Contents/Info.plist")
           key=$(/usr/libexec/PlistBuddy -c "Print SUPublicEDKey" "$APP/Contents/Info.plist")
-          bytes=$(printf '%s' "$key" | base64 --decode 2>/dev/null | wc -c | tr -d ' ' || true)
 
           if [ "$feed" != "https://gritse.github.io/zutto/appcast.xml" ]; then
             echo "::error::The app reads its updates from $feed"
             exit 1
           fi
 
-          if ! [[ $key =~ ^[A-Za-z0-9+/]{43}=$ ]] || [ "$bytes" != 32 ]; then
-            echo "::error::The app's SUPublicEDKey is '$key', not an EdDSA public key"
+          if [ "$key" != "$UPDATE_KEY" ] || [ "$key" = "$TEST_UPDATE_KEY" ]; then
+            echo "::error::The app's SUPublicEDKey is '$key', not the Release configuration's key in project.xcproj"
             exit 1
           fi
 
