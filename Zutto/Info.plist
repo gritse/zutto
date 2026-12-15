@@ -4,6 +4,22 @@
 <dict>
 	<key>ATSApplicationFontsPath</key>
 	<string>.</string>
+	<key>SUFeedURL</key>
+	<string>$(ZUTTO_UPDATE_FEED)</string>
+	<key>SUPublicEDKey</key>
+	<string>$(ZUTTO_UPDATE_PUBLIC_KEY)</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUAllowsAutomaticUpdates</key>
+	<false/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SUAllowsKeyRotationBeforeExtraction</key>
+	<false/>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SURequireFeedBundleIdentifier</key>
+	<true/>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
