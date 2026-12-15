@@ -1,6 +1,9 @@
 # Builds Zutto from a tag, signs it with Developer ID, notarizes and staples it,
 # builds zutto-session for Linux from the same tag, attests where every file came
-# from, and publishes a release.
+# from, and publishes a release, as a prerelease: no installed Zutto is offered it
+# until scripts/rollout.sh puts it into the appcast, on the maintainer's Mac, with the
+# key that signs updates, which this workflow never has. `rollout.sh <tag> stable`
+# makes it a full release and the latest one.
 #
 # It runs only when started by hand, on a tag pushed before:
 #   gh workflow run release.yml --ref v<version> -R gritse/zutto
@@ -57,6 +60,17 @@ jobs:
         run: |
           sudo xcode-select -s "$XCODE_APP"
           xcodebuild -version
+
+      # A release whose key is not the maintainer's could never be updated from.
+      - name: Check the public key that updates are signed with
+        run: |
+          key=$(sed -n 's/^ *"ZUTTO_UPDATE_PUBLIC_KEY\[config=Release\]": "\(.*\)",$/\1/p' Zutto.xcodeproj/project.xcproj)
+          bytes=$(printf '%s' "$key" | base64 --decode 2>/dev/null | wc -c | tr -d ' ' || true)
+
+          if ! [[ $key =~ ^[A-Za-z0-9+/]{43}=$ ]] || [ "$bytes" != 32 ]; then
+            echo "::error::ZUTTO_UPDATE_PUBLIC_KEY of the Release configuration in project.xcproj is '$key', not the base64 of a 32-byte EdDSA public key: put the maintainer's there (generate_keys --account zutto -p)"
+            exit 1
+          fi
 
       - name: Import the Developer ID certificate
         env:
@@ -148,6 +162,20 @@ jobs:
           fi
 
           echo "VERSION=$version" >> "$GITHUB_ENV"
+
+          feed=$(/usr/libexec/PlistBuddy -c "Print SUFeedURL" "$APP/Contents/Info.plist")
+          key=$(/usr/libexec/PlistBuddy -c "Print SUPublicEDKey" "$APP/Contents/Info.plist")
+          bytes=$(printf '%s' "$key" | base64 --decode 2>/dev/null | wc -c | tr -d ' ' || true)
+
+          if [ "$feed" != "https://gritse.github.io/zutto/appcast.xml" ]; then
+            echo "::error::The app reads its updates from $feed"
+            exit 1
+          fi
+
+          if ! [[ $key =~ ^[A-Za-z0-9+/]{43}=$ ]] || [ "$bytes" != 32 ]; then
+            echo "::error::The app's SUPublicEDKey is '$key', not an EdDSA public key"
+            exit 1
+          fi
 
           : > "$RUNNER_TEMP/programs.txt"
 
@@ -415,5 +443,6 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
+            --prerelease \
             --title "Zutto $VERSION" \
             --notes-file notes.md
