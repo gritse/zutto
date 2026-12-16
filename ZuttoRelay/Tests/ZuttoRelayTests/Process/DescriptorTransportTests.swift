@@ -33,7 +33,7 @@ struct DescriptorTransportTests {
         }
     }
 
-    private func byHand(sendLimit: Int = DescriptorTransport.usualSendLimit, log: LogLines = LogLines()) -> ByHand {
+    private func byHand(sendLimit: Int = DescriptorTransport.usualSendLimit, readLimit: Int = .max, log: LogLines = LogLines()) -> ByHand {
         let incoming = DescriptorPipes.pipe()
         let outgoing = DescriptorPipes.pipe()
 
@@ -45,6 +45,7 @@ struct DescriptorTransportTests {
                 reading: incoming.reading,
                 writing: outgoing.writing,
                 sendLimit: sendLimit,
+                readLimit: readLimit,
                 log: log.log
             ),
             toTransport: incoming.writing,
@@ -115,6 +116,29 @@ struct DescriptorTransportTests {
         let arrived = await everything(from: first)
 
         #expect([[], [2]].contains(arrived))
+    }
+
+    /// A transport that may read so many bytes reads no more, however much waits,
+    /// and its reading ends there, with nothing said in the log.
+    @Test func transportReadsNoMoreThanItsReadLimit() async {
+        let log = LogLines()
+        let hand = byHand(readLimit: 1000, log: log)
+        let sent = pattern(3000)
+
+        // Less than any pipe holds: all of it waits to be read.
+        #expect(DescriptorPipes.write(sent, to: hand.toTransport) == sent.count)
+
+        var arrived: [UInt8] = []
+
+        for await bytes in hand.transport.received {
+            arrived += bytes
+        }
+
+        #expect(arrived == Array(sent.prefix(1000)))
+        #expect(log.lines.isEmpty)
+
+        hand.transport.close()
+        hand.closeBoth()
     }
 
     /// The end that closes has said its last, and that still arrives: a megabyte is

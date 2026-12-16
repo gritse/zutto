@@ -61,6 +61,9 @@ public nonisolated final class DescriptorTransport: WireTransport {
 
         /// Where one read puts its bytes, before they are handed on.
         var scratch = [UInt8](repeating: 0, count: DescriptorTransport.readSize)
+
+        /// How many bytes it may still read: reading stops once they are read.
+        var left: Int
     }
 
     /// How many bytes one read takes at most.
@@ -91,7 +94,7 @@ public nonisolated final class DescriptorTransport: WireTransport {
     let reader: DescriptorWatch
     let writer: DescriptorWatch
 
-    let inbox = Mutex(Inbox())
+    let inbox: Mutex<Inbox>
     let outbox: Mutex<Outbox>
 
     /// Wakes the writer task. One wake waits at most: the task looks at everything
@@ -107,11 +110,15 @@ public nonisolated final class DescriptorTransport: WireTransport {
     ///     from here on.
     ///   - sendLimit: How many bytes may wait to be written before more is refused. A
     ///     send that is refused loses the connection: the peer has stopped reading.
+    ///   - readLimit: How many bytes are read at most, in all: once they are, reading
+    ///     ends, as at the peer's end, so that what is read and not taken yet can
+    ///     grow no further, however long the reader waits. None by default.
     ///   - log: Takes what goes wrong with the connection.
     public init(
         reading: Int32,
         writing: Int32,
         sendLimit: Int = DescriptorTransport.usualSendLimit,
+        readLimit: Int = .max,
         log: SessionLog = .none
     ) {
         let (received, incoming) = AsyncStream.makeStream(of: [UInt8].self)
@@ -127,6 +134,7 @@ public nonisolated final class DescriptorTransport: WireTransport {
         reader = DescriptorWatch(reading)
         writer = DescriptorWatch(writing)
         outbox = Mutex(Outbox(queue: SendQueue(limit: sendLimit)))
+        inbox = Mutex(Inbox(left: max(readLimit, 0)))
 
         if !DescriptorFlags.setNonBlocking(reading) || !DescriptorFlags.setNonBlocking(writing) {
             log.error("A descriptor of the connection could not be set not to block: \(String(cString: strerror(errno)))")
