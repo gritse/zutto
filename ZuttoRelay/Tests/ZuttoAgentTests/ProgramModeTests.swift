@@ -109,4 +109,28 @@ struct ProgramModeTests {
     func anythingElseOnlySaysHowItIsStarted(arguments: [String]) {
         #expect(ProgramMode(arguments: arguments) == .usage)
     }
+
+    // MARK: The tool
+
+    /// The tool, `zutto-session`, reads the agent's words, and leaves the rest,
+    /// `session` too, to the session's own code, with the whole command line.
+    @Test(arguments: [
+        (["daemon", "--socket", "/t/d"], ProgramMode.daemon(socket: "/t/d")),
+        (["daemon", "--socket", "/t/d", "--catalog", "/t/c", "--agent", "7"], .daemon(socket: "/t/d", catalog: "/t/c", agent: 7)),
+        (["daemon"], .daemon(socket: nil)),
+        (["daemon", "--bogus"], .usage),
+        (["connect", "--socket", "/t/a", "--catalog", "/t/c"], .connect(socket: "/t/a", catalog: "/t/c")),
+        (["connect"], .connect(socket: nil, catalog: nil)),
+        (["connect", "--socket", "/t/a"], .usage),
+        (["attach", "/t/s"], .attach(socket: "/t/s")),
+        (["attach", "s"], .usage),
+        (["connect", "name"], .session(arguments: ["/usr/bin/zutto-session", "connect", "name"])),
+        (["start", "/t/s"], .session(arguments: ["/usr/bin/zutto-session", "start", "/t/s"])),
+        (["serve", "/t/s", "--ready-fd", "5"], .session(arguments: ["/usr/bin/zutto-session", "serve", "/t/s", "--ready-fd", "5"])),
+        (["session", "start", "/t/s"], .session(arguments: ["/usr/bin/zutto-session", "session", "start", "/t/s"])),
+        ([], .session(arguments: ["/usr/bin/zutto-session"])),
+    ])
+    func toolReadsTheAgentsWordsAndLeavesTheRestToTheSession(words: [String], mode: ProgramMode) {
+        #expect(ProgramMode(arguments: ["/usr/bin/zutto-session"] + words, reading: .tool) == mode)
+    }
 }
