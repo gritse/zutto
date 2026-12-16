@@ -10,6 +10,7 @@ import plistlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -83,6 +84,11 @@ class FakeRunner:
         self.body = BODY
         self.answer = "y"
         self.release_notes = None
+        self.interrupting = None
+        self.missing = set()
+        self.push_lands = False
+        self.failing_after_push = set()
+        self.plist = None
 
     def names(self):
         return [name_of(argv) for argv in self.calls]
@@ -96,8 +102,22 @@ class FakeRunner:
         self.calls.append(argv)
         name = name_of(argv)
 
-        if name in self.failing:
+        if name == self.interrupting:
+            raise KeyboardInterrupt
+
+        if name == "git push" and self.push_lands:
+            self.origin = self.head
+
+        pushed = any(name_of(call) == "git push" for call in self.calls[:-1])
+
+        if name in self.failing or (pushed and name in self.failing_after_push):
             return rollout.Result(1, "", f"{name} failed\n")
+
+        if name == "git commit":
+            self.head = "ccc"
+
+        if name == "git push":
+            self.origin = self.head
 
         if name == "gh release download":
             folder = argv[argv.index("-D") + 1]
@@ -110,7 +130,10 @@ class FakeRunner:
             os.makedirs(contents)
 
             with open(os.path.join(contents, "Info.plist"), "wb") as file:
-                plistlib.dump(self.info, file)
+                if self.plist is None:
+                    plistlib.dump(self.info, file)
+                else:
+                    file.write(self.plist)
 
         if name == "sign_update feed":
             with open(argv[-1], "a", encoding="utf-8") as file:
@@ -133,9 +156,12 @@ class FakeRunner:
         return rollout.Result(0, outputs.get(name, ""), errors.get(name, ""))
 
     def which(self, name):
-        return f"/usr/bin/{name}"
+        return None if name in self.missing else f"/usr/bin/{name}"
 
     def ask(self, question):
+        if self.interrupting == "ask":
+            raise KeyboardInterrupt
+
         return self.answer
 
 
@@ -271,7 +297,10 @@ class RolloutTests(unittest.TestCase):
 
         self.assertEqual(status, 1)
         self.assertIn("origin refused the push: nothing was published", err)
-        self.assertEqual(names[names.index("git push") + 1:], ["git reset", "git clean"])
+        self.assertEqual(
+            names[names.index("git push") + 1:],
+            ["git fetch", "git rev-parse origin/gh-pages", "git reset", "git clean"],
+        )
         self.assertNotIn("gh release edit", names)
 
     def test_beta_whose_push_is_refused_touches_no_release_either(self):
@@ -547,6 +576,52 @@ class RolloutTests(unittest.TestCase):
         self.assertIn('url="http://127.0.0.1:8377/Zutto-0.1.3.zip"', feed)
         self.assertIn("sparkle-signatures", feed)
 
+    def test_test_rollout_checks_the_code_signature(self):
+        folder, key = self.make_test_folder()
+
+        self.rollout("--test", folder, "--key-file", key, "v0.1.3", "stable", "--yes")
+
+        verify = self.runner.call("codesign --verify")
+
+        self.assertEqual(verify[:4], ["codesign", "--verify", "--deep", "--strict"])
+        self.assertTrue(verify[4].endswith("/unpacked/Zutto.app"))
+
+        feed = os.path.join(folder, "appcast.xml")
+        before = self.text(feed)
+        self.runner = FakeRunner()
+        self.runner.info["SUFeedURL"] = "http://127.0.0.1:8377/appcast.xml"
+        self.runner.failing = {"codesign --verify"}
+
+        status, _, err = self.rollout("--test", folder, "--key-file", key, "v0.1.3", "stable", "--yes")
+
+        self.assertEqual(status, 1)
+        self.assertIn("code signature is not valid", err)
+        self.assertFalse(any(name.startswith("sign_update") for name in self.runner.names()))
+        self.assertEqual(self.text(feed), before)
+
+    def test_test_rollout_without_the_zip_says_so(self):
+        folder, key = self.make_test_folder()
+        os.remove(os.path.join(folder, "Zutto-0.1.3.zip"))
+
+        status, _, err = self.rollout("--test", folder, "--key-file", key, "v0.1.3", "stable", "--yes")
+
+        self.assertEqual(status, 1)
+        self.assertIn(f"no Zutto-0.1.3.zip in {folder}", err)
+        self.assertEqual(self.runner.calls, [])
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes anywhere")
+    def test_test_rollout_into_a_folder_it_cannot_write_says_so(self):
+        folder, key = self.make_test_folder()
+        os.chmod(folder, 0o500)
+
+        try:
+            status, _, err = self.rollout("--test", folder, "--key-file", key, "v0.1.3", "stable", "--yes")
+        finally:
+            os.chmod(folder, 0o700)
+
+        self.assertEqual(status, 1)
+        self.assertIn(f"the feed cannot be written to {folder}/appcast.xml", err)
+
     def test_test_rollout_takes_another_base(self):
         folder, key = self.make_test_folder()
         self.runner.info["SUFeedURL"] = "http://127.0.0.1:9000/appcast.xml"
@@ -621,6 +696,201 @@ class RolloutTests(unittest.TestCase):
         self.assertIn("there is no sign_update in", err)
         self.assertIn("which Zutto's DerivedData names", err)
 
+    # A call that fails stops the rollout, and nothing is written
+
+    def test_failing_call_stops_the_rollout_and_writes_nothing(self):
+        cases = {
+            "git clone": "cannot be cloned from /remote/zutto.git",
+            "git fetch": "cannot be fetched",
+            "git checkout": "cannot be set to origin's gh-pages",
+            "git clean": "cannot be cleaned",
+            "sign_update feed": "the appcast cannot be signed",
+            "sign_update --verify": "the appcast's signature does not verify",
+            "gh release view": "the notes of the release v0.1.3 cannot be read: nothing was published",
+        }
+
+        for failing, said in cases.items():
+            with self.subTest(failing=failing):
+                self.runner = FakeRunner()
+                self.runner.failing = {failing}
+
+                if failing == "git clone":
+                    os.rmdir(os.path.join(self.pages, ".git"))
+
+                status, _, err = self.rollout("v0.1.3", "stable", "--yes", "--notes", self.write("notes.md", "Notes"))
+
+                self.assertEqual(status, 1)
+                self.assertIn(said, err)
+                self.assertEqual(self.runner.names()[-1], failing)
+                self.assertEqual(WRITES & set(self.runner.names()), set())
+                self.assertFalse(os.path.exists(self.feed))
+                self.assertIsNone(self.runner.release_notes)
+
+                if failing == "git clone":
+                    os.makedirs(os.path.join(self.pages, ".git"))
+
+    def test_missing_gh_or_git_stops_before_anything_runs(self):
+        for tool in ("gh", "git"):
+            with self.subTest(tool=tool):
+                self.runner = FakeRunner()
+                self.runner.missing = {tool}
+
+                status, _, err = self.rollout("v0.1.3", "stable", "--yes")
+
+                self.assertEqual(status, 1)
+                self.assertIn(f"{tool} is needed", err)
+                self.assertEqual(self.runner.calls, [])
+
+    # Interrupted
+
+    def test_interrupt_before_the_commit_says_nothing_was_published(self):
+        for interrupting, args in (
+            ("gh attestation verify", ["--yes"]),
+            ("ask", []),
+            ("gh release view", ["--yes", "--notes", self.write("notes.md", "Notes")]),
+        ):
+            with self.subTest(interrupting=interrupting):
+                self.runner = FakeRunner()
+                self.runner.interrupting = interrupting
+
+                status, _, err = self.rollout("v0.1.3", "stable", *args)
+
+                self.assertEqual(status, 130)
+                self.assertIn("rollout.py: interrupted: nothing was published", err)
+                self.assertEqual(WRITES & set(self.runner.names()), set())
+
+    def test_interrupt_during_the_push_says_it_may_have_gone_through(self):
+        self.runner.interrupting = "git push"
+
+        status, _, err = self.rollout("v0.1.3", "stable", "--yes")
+
+        self.assertEqual(status, 130)
+        self.assertIn("the push may have gone through", err)
+        self.assertIn("the next run sets the checkout back", err)
+        self.assertNotIn("nothing was published", err)
+
+    def test_interrupt_after_the_push_says_the_feed_is_published(self):
+        self.runner.interrupting = "gh release edit"
+
+        status, _, err = self.rollout("v0.1.3", "stable", "--yes")
+
+        self.assertEqual(status, 130)
+        self.assertIn("interrupted after the feed was published", err)
+
+    # A push that says it failed
+
+    def test_push_that_failed_but_reached_origin_is_published(self):
+        self.runner.failing = {"git push"}
+        self.runner.push_lands = True
+
+        status, out, _ = self.rollout("v0.1.3", "stable", "--yes")
+
+        self.assertEqual(status, 0)
+        self.assertIn("origin's gh-pages has the commit: it was published", out)
+        self.assertNotIn("git reset", self.runner.names())
+        self.assertIn("gh release edit", self.runner.names())
+
+    def test_push_that_failed_when_origin_cannot_be_asked_says_it_is_not_known(self):
+        self.runner.failing = {"git push"}
+        self.runner.failing_after_push = {"git fetch"}
+
+        status, _, err = self.rollout("v0.1.3", "stable", "--yes")
+
+        self.assertEqual(status, 1)
+        self.assertIn("whether it was published is not known", err)
+        self.assertNotIn("nothing was published", err)
+        self.assertIn("git reset", self.runner.names())
+        self.assertNotIn("gh release edit", self.runner.names())
+
+    def test_release_that_cannot_be_edited_can_be_rolled_out_again(self):
+        self.runner.failing = {"gh release edit"}
+
+        _, _, err = self.rollout("v0.1.3", "stable", "--yes")
+
+        self.assertIn("run the same command again", err)
+        self.assertIn("or set its flags and notes on GitHub by hand", err)
+
+    def test_latest_is_decided_from_the_new_feed_before_the_commit(self):
+        names = []
+        decide = appcast.latest_stable_version
+
+        def deciding(path):
+            names.append(self.runner.names()[-1])
+
+            return decide(path)
+
+        with mock.patch.object(appcast, "latest_stable_version", deciding):
+            self.rollout("v0.1.3", "stable", "--yes")
+
+        self.assertEqual(names, ["sign_update --verify"])
+        self.assertIn("--latest", self.runner.call("gh release edit"))
+
+    def test_beta_with_notes_gives_the_release_its_notes(self):
+        self.rollout("v0.1.3", "beta", "--yes", "--notes", self.write("notes.md", "Beta notes"))
+
+        edit = self.runner.call("gh release edit")
+
+        self.assertEqual(edit[6:8], ["--prerelease", "--notes-file"])
+        self.assertEqual(self.runner.release_notes, "Beta notes\n\n" + BODY)
+
+    # What cannot be read or written is said, without a traceback
+
+    def test_info_plist_that_is_not_a_plist_is_said(self):
+        for content in (b"<?xml version='1.0'?><plist><dict><key>a", b"not a plist"):
+            with self.subTest(content=content):
+                self.runner = FakeRunner()
+                self.runner.plist = content
+
+                status, _, err = self.rollout("v0.1.3", "stable", "--yes")
+
+                self.assertEqual(status, 1)
+                self.assertIn("the app's Info.plist cannot be read", err)
+                self.assertFalse(any(name.startswith("sign_update") for name in self.runner.names()))
+
+    def test_notes_that_are_not_utf8_are_refused_before_anything_runs(self):
+        notes = os.path.join(self.root, "notes.md")
+
+        with open(notes, "wb") as file:
+            file.write(b"caf\xe9")
+
+        status, _, err = self.rollout("v0.1.3", "stable", "--yes", "--notes", notes)
+
+        self.assertEqual(status, 1)
+        self.assertIn("are not UTF-8 text", err)
+        self.assertEqual(self.runner.calls, [])
+
+    def test_pages_named_without_a_folder_is_taken_from_the_current_folder(self):
+        self.environment["ZUTTO_PAGES"] = "pages"
+        here = os.getcwd()
+        os.chdir(self.root)
+
+        try:
+            status, _, _ = self.rollout("v0.1.3", "stable", "--yes")
+        finally:
+            os.chdir(here)
+
+        self.assertEqual(status, 0)
+        self.assertEqual(self.runner.call("git fetch")[2], os.path.realpath(self.pages))
+
+    def test_bundle_identifier_that_looks_like_an_option_is_only_a_value(self):
+        self.runner.info["CFBundleIdentifier"] = "--odd"
+
+        status, _, _ = self.rollout("v0.1.3", "stable", "--yes")
+
+        self.assertEqual(status, 0)
+        self.assertIn("<sparkle:bundleIdentifier>--odd</sparkle:bundleIdentifier>", self.text(self.feed))
+
+    def test_error_of_the_system_is_said_without_a_traceback(self):
+        def failing(argv, capture=False):
+            raise PermissionError(13, "Permission denied", argv[0])
+
+        self.runner.run = failing
+
+        status, _, err = self.rollout("v0.1.3", "stable", "--yes")
+
+        self.assertEqual(status, 1)
+        self.assertIn("rollout.py: [Errno 13] Permission denied", err)
+
     # The command line
 
     def test_command_line_that_is_not_one_is_refused(self):
@@ -661,8 +931,33 @@ class RolloutTests(unittest.TestCase):
         status, _, err = self.rollout("v0.1.3", "stable", "--yes")
 
         self.assertEqual(status, 1)
-        self.assertIn("appcast.py: 0.1.3 (build 5) is out of order", err)
+        self.assertIn("rollout.py: the appcast refuses it: 0.1.3 (build 5) is out of order", err)
         self.assertEqual(WRITES & set(self.runner.names()), set())
+
+
+class RunnerTests(unittest.TestCase):
+    """The real runner, with programs every system has."""
+
+    def test_missing_program_is_127_with_the_reason(self):
+        result = rollout.Runner().run(["/nonexistent/zutto-no-such-program"], capture=True)
+
+        self.assertEqual(result.status, 127)
+        self.assertIn("/nonexistent/zutto-no-such-program", result.err)
+        self.assertIn("No such file or directory", result.err)
+
+    def test_capture_hands_back_both_outputs_and_the_status(self):
+        result = rollout.Runner().run(
+            [sys.executable, "-I", "-c", "import sys; print('out'); print('err', file=sys.stderr); sys.exit(3)"],
+            capture=True,
+        )
+
+        self.assertEqual((result.status, result.out, result.err), (3, "out\n", "err\n"))
+
+    def test_which_finds_a_program_on_the_path_and_not_one_that_is_not(self):
+        runner = rollout.Runner()
+
+        self.assertIsNotNone(runner.which("sh"))
+        self.assertIsNone(runner.which("zutto-no-such-program"))
 
 
 if __name__ == "__main__":

@@ -48,7 +48,12 @@ project.xcproj). In order, stopping at the first thing that is wrong, it:
      GitHub, whose Pages serve it within about ten minutes), and then sets the
      release's flags and notes: stable makes it a full release, the latest one when it
      is the newest stable entry of the feed and not the latest otherwise. A commit or a
-     push that fails leaves the checkout as origin has it, and the release as it was.
+     push that fails leaves the checkout as origin has it, and the release as it was; a
+     push that says it failed is checked against origin first, which may have taken it.
+     A release that cannot be edited after the push is said, and the same command run
+     again sets it (restarting a phased entry's clock), or it is set on GitHub by hand.
+     Interrupted before the commit, nothing was published; after, the next run shows
+     what origin has.
 
 `remove` runs steps 1 and 7 to 11, without touching the release.
 
@@ -80,6 +85,7 @@ nor git is run. The build's own feed must be <base>/appcast.xml, which keeps a t
 rollout from ever carrying a release build.
 """
 
+import argparse
 import difflib
 import glob
 import os
@@ -89,6 +95,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.parsers.expat
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -111,8 +118,7 @@ BUILT_FROM = "Built from "
 
 
 class Failure(Exception):
-    """What stops the rollout, in words for whoever runs it. Empty when what stopped it
-    has said why already, as appcast.py does."""
+    """What stops the rollout, in words for whoever runs it."""
 
 
 class Result:
@@ -252,6 +258,7 @@ class Rollout:
         self.sparkle = None
         self.pages = None
         self.work = None
+        self.stage = "before"
 
     @property
     def testing(self):
@@ -316,7 +323,11 @@ class Rollout:
             self.confirm()
 
             if self.testing:
-                shutil.copyfile(candidate, current)
+                try:
+                    shutil.copyfile(candidate, current)
+                except OSError as error:
+                    raise Failure(f"the feed cannot be written to {current}: {error.strerror}")
+
                 print(f"The feed in {self.options.test_folder} has Zutto {self.options.version} ({self.options.what}).")
 
                 return
@@ -331,6 +342,14 @@ class Rollout:
                 raise Failure(f"no notes at {options.notes}")
 
             options.notes = os.path.abspath(options.notes)
+
+            try:
+                with open(options.notes, encoding="utf-8") as file:
+                    file.read()
+            except UnicodeDecodeError:
+                raise Failure(f"the notes at {options.notes} are not UTF-8 text")
+            except OSError as error:
+                raise Failure(f"the notes at {options.notes} cannot be read: {error.strerror}")
 
         if self.testing:
             if not os.path.isdir(options.test_folder):
@@ -466,7 +485,7 @@ class Rollout:
         try:
             with open(path, "rb") as file:
                 plist = plistlib.load(file)
-        except (OSError, plistlib.InvalidFileException, ValueError) as error:
+        except (OSError, ValueError, xml.parsers.expat.ExpatError) as error:
             raise Failure(f"the app's Info.plist cannot be read: {error}")
 
         info = {}
@@ -511,7 +530,9 @@ class Rollout:
         if self.testing:
             return os.path.join(self.options.test_folder, "appcast.xml")
 
-        self.pages = self.environment.get("ZUTTO_PAGES") or os.path.join(self.home, "Library/Caches/zutto-rollout/gh-pages")
+        self.pages = os.path.abspath(
+            self.environment.get("ZUTTO_PAGES") or os.path.join(self.home, "Library/Caches/zutto-rollout/gh-pages")
+        )
         remote = self.environment.get("ZUTTO_PAGES_REMOTE") or self.output(
             ["git", "-C", REPOSITORY, "remote", "get-url", "origin"],
             f"{REPOSITORY} has no origin to take gh-pages from",
@@ -550,31 +571,26 @@ class Rollout:
         if os.path.isfile(current):
             shutil.copyfile(current, candidate)
 
-        if options.what == "remove":
-            arguments = ["remove", candidate, "--version", options.version]
-        else:
-            arguments = [
-                "add", candidate,
-                "--bundle-id", entry["bundle_id"],
-                "--version", options.version,
-                "--build", entry["build"],
-                "--minimum-system", entry["minimum_system"],
-                "--url", entry["url"],
-                "--signature", entry["signature"],
-                "--length", str(entry["length"]),
-            ]
-
-            if options.what == "beta":
-                arguments += ["--channel", "beta"]
-
-            if options.phased is not None:
-                arguments += ["--phased", options.phased]
-
-            if options.notes is not None:
-                arguments += ["--notes", options.notes]
-
-        if appcast.main(arguments) != 0:
-            raise Failure("")
+        try:
+            if options.what == "remove":
+                appcast.remove(argparse.Namespace(appcast=candidate, version=options.version))
+            else:
+                appcast.add(argparse.Namespace(
+                    appcast=candidate,
+                    bundle_id=entry["bundle_id"],
+                    version=options.version,
+                    build=entry["build"],
+                    minimum_system=entry["minimum_system"],
+                    url=entry["url"],
+                    signature=entry["signature"],
+                    length=entry["length"],
+                    channel="beta" if options.what == "beta" else None,
+                    phased=None if options.phased is None else int(options.phased),
+                    notes=options.notes,
+                    date=None,
+                ))
+        except appcast.Refused as refusal:
+            raise Failure(f"the appcast refuses it: {refusal}")
 
         if not os.path.isfile(candidate) or (os.path.isfile(current) and same_file(current, candidate)):
             return None
@@ -617,23 +633,8 @@ class Rollout:
         """11. The commit, the push, and then the release."""
 
         options = self.options
-        release_notes = []
-
-        if options.notes is not None:
-            body = self.output(
-                ["gh", "release", "view", options.tag, "-R", REPO, "--json", "body", "-q", ".body"],
-                f"the notes of the release {options.tag} cannot be read: nothing was published",
-            )
-            merged = os.path.join(self.work, "release-notes.md")
-
-            with open(options.notes, encoding="utf-8") as file:
-                notes = file.read()
-
-            with open(merged, "w", encoding="utf-8") as file:
-                file.write(merge_notes(notes, body))
-
-            release_notes = ["--notes-file", merged]
-
+        release_notes = self.release_notes()
+        latest = options.what == "stable" and appcast.latest_stable_version(candidate) == options.version
         message = {
             "stable": f"Roll out Zutto {options.version}",
             "beta": f"Roll out Zutto {options.version} to beta",
@@ -645,31 +646,84 @@ class Rollout:
         with open(os.path.join(self.pages, ".nojekyll"), "a"):
             pass
 
+        self.stage = "publishing"
+
         for argv, failure in (
             (self.git("add", "appcast.xml", ".nojekyll"), "the change could not be staged"),
             (self.git("commit", "--quiet", "-S", "-m", message), "the commit could not be made (can git sign?)"),
-            (self.git("push", "--quiet", "origin", "gh-pages"), "origin refused the push"),
         ):
             if self.runner.run(argv).status != 0:
                 self.publish_failed(failure)
 
-        self.edit_release(current, release_notes)
+        commit = self.runner.run(self.git("rev-parse", "HEAD"), capture=True).out.strip()
+
+        if self.runner.run(self.git("push", "--quiet", "origin", "gh-pages")).status != 0:
+            self.check_push(commit)
+
+        self.stage = "published"
+        self.edit_release(release_notes, latest)
 
         print(f"Zutto {options.version}: {message}, done. GitHub Pages serve it within about ten minutes.")
 
-    def publish_failed(self, failure):
+    def release_notes(self):
+        """The arguments that give the release its notes: the given ones above the
+        build's text that the release has. Read before anything is published."""
+
+        options = self.options
+
+        if options.notes is None:
+            return []
+
+        body = self.output(
+            ["gh", "release", "view", options.tag, "-R", REPO, "--json", "body", "-q", ".body"],
+            f"the notes of the release {options.tag} cannot be read: nothing was published",
+        )
+        merged = os.path.join(self.work, "release-notes.md")
+
+        with open(options.notes, encoding="utf-8") as file:
+            notes = file.read()
+
+        with open(merged, "w", encoding="utf-8") as file:
+            file.write(merge_notes(notes, body))
+
+        return ["--notes-file", merged]
+
+    def check_push(self, commit):
+        """A push that says it failed may have reached origin all the same, as when the
+        connection broke after origin took it: origin is asked before anything is said."""
+
+        fetched = self.runner.run(self.git("fetch", "--quiet", "origin", "gh-pages")).status == 0
+        origin = self.runner.run(self.git("rev-parse", "origin/gh-pages"), capture=True)
+
+        if fetched and origin.status == 0 and commit and origin.out.strip() == commit:
+            print("The push said it failed, but origin's gh-pages has the commit: it was published.")
+
+            return
+
+        if not fetched:
+            self.publish_failed("the push failed, and origin cannot be asked whether it took it", known=False)
+
+        self.publish_failed("origin refused the push")
+
+    def publish_failed(self, failure, known=True):
         """A commit that cannot be signed, or a push origin refuses, leaves the checkout as
         origin has it, so that the next run starts from what is published."""
 
         reset = self.runner.run(self.git("reset", "--quiet", "--hard", "origin/gh-pages")).status == 0
         cleaned = reset and self.runner.run(self.git("clean", "--quiet", "-fdx")).status == 0
 
+        if not known:
+            raise Failure(
+                f"{failure}: whether it was published is not known, {self.pages} is set back to origin's gh-pages "
+                "as last fetched, and the next run's diff shows what origin has"
+            )
+
         if cleaned:
             raise Failure(f"{failure}: nothing was published, and {self.pages} is as origin's gh-pages again")
 
         raise Failure(f"{failure}: nothing was published; {self.pages} could not be set back, and the next run sets it back")
 
-    def edit_release(self, current, release_notes):
+    def edit_release(self, release_notes, latest):
         """The release's flags and notes, once the feed is published: beta stays a
         prerelease, stable becomes a full release, the latest one only when no newer
         stable entry is in the feed, as when an older version is given again, and not the
@@ -681,31 +735,51 @@ class Rollout:
         if options.what == "beta":
             edit += ["--prerelease"]
         elif options.what == "stable":
-            edit += ["--prerelease=false"]
-
-            if appcast.latest_stable_version(current) == options.version:
-                edit += ["--latest"]
-            else:
-                edit += ["--latest=false"]
+            edit += ["--prerelease=false", "--latest" if latest else "--latest=false"]
         else:
             return
 
         if self.runner.run(edit + release_notes).status != 0:
             raise Failure(
                 f"Zutto {options.version} is in the published feed, but the release {options.tag} could not be "
-                "changed: set its flags and notes on GitHub by hand"
+                "changed: run the same command again (which publishes the entry anew and restarts a phased "
+                "rollout's clock), or set its flags and notes on GitHub by hand"
             )
 
 
+INTERRUPTED = {
+    "before": "interrupted: nothing was published",
+    "publishing": (
+        "interrupted while committing and pushing: the push may have gone through; the next run sets the "
+        "checkout back to origin's gh-pages, and its diff shows what origin has"
+    ),
+    "published": (
+        "interrupted after the feed was published: the release's flags and notes may not be set; run the "
+        "same command again, or set them on GitHub by hand"
+    ),
+}
+
+
 def main(argv=None, runner=None, environment=None):
+    rollout = None
+
     try:
         options = parse(sys.argv[1:] if argv is None else argv)
-        Rollout(options, runner or Runner(), os.environ if environment is None else environment).run()
+        rollout = Rollout(options, runner or Runner(), os.environ if environment is None else environment)
+        rollout.run()
+    except KeyboardInterrupt:
+        sys.stdout.flush()
+        print(f"\nrollout.py: {INTERRUPTED[rollout.stage if rollout else 'before']}", file=sys.stderr)
+
+        return 130
     except Failure as failure:
         sys.stdout.flush()
+        print(f"rollout.py: {failure}", file=sys.stderr)
 
-        if str(failure):
-            print(f"rollout.py: {failure}", file=sys.stderr)
+        return 1
+    except (OSError, UnicodeError, appcast.Refused) as error:
+        sys.stdout.flush()
+        print(f"rollout.py: {error}", file=sys.stderr)
 
         return 1
 
