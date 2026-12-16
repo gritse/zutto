@@ -33,7 +33,7 @@ final class ImageStagingTests {
         let commands = SSHCommandLine(
             controlPath: SSHControlPath(folder: home.url.path + "/zutto-ssh", name: "0123456789abcdef"),
             destination: Self.machine.destination,
-            keepsAlive: true
+            kind: .mac
         )
 
         self.ssh = ssh

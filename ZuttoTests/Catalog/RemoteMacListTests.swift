@@ -46,9 +46,9 @@ struct RemoteMacListTests {
         #expect(state.savedCatalogViews.map(\.machine) == ["Work"])
     }
 
-    /// A machine that was listed as Linux before keeps its workspaces in the layout,
-    /// set aside while it is a Mac.
-    @Test func aMacsWorkspacesOfBeforeAreSetAsideWhenTheLayoutIsBroughtBack() {
+    /// Every machine of the list is its agent's catalog: a workspace the layout kept
+    /// of a machine, of either kind, is of a version before that, and is gone.
+    @Test func workspacesOfMachinesTheLayoutKeptAreDroppedWhenItIsBroughtBack() {
         var state = WorkspacesState()
         let old = SavedWorkspace(id: 5, number: 1, machine: "Work")
         let linux = SavedWorkspace(id: 6, number: 2, machine: "Playground")
@@ -59,42 +59,32 @@ struct RemoteMacListTests {
         workspacesReduce(state: &state, action: .windowAppeared)
         workspacesReduce(state: &state, action: .layout(.loaded(SavedLayout(version: 2, workspaces: [old, linux], createdCount: 6))))
 
-        #expect(state.setAside == [old])
-        #expect(state.workspaces.map(\.id) == [6])
-        #expect(state.layout.workspaces.map(\.id) == [5, 6])
+        #expect(state.setAside.isEmpty)
+        #expect(state.workspaces.allSatisfy { $0.machine == nil })
+        #expect(state.layout.workspaces.allSatisfy { $0.machine == nil })
     }
 
-    /// Linux, then a Mac, then Linux again, while the window is open: the Linux
-    /// workspace is set aside while the machine is a Mac, comes back after, and the
-    /// two never share a connection.
-    @Test func aMachineWhoseKindChangesSetsAsideAndBringsBackItsWorkspaces() throws {
+    /// Linux, then a Mac, then Linux again: each kind is a catalog of its own, with a
+    /// connection of its own, and the one before is let go of.
+    @Test func aMachineWhoseKindChangesIsAnotherCatalog() {
         var state = CatalogWindowSamples.mirrored()
         let linux = RemoteMachine.sample(name: "Work", destination: "work-mac")
 
-        workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: [linux]))))
-        workspacesReduce(state: &state, action: .machine(.machine("Work"), .newWorkspace))
+        let first = workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: [linux]))))
 
-        let kept = try #require(state.workspaces.first { $0.machine == "Work" })
+        #expect(first.contains(.catalog(.connect(M.mac))))
+
         let toMac = workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: [M.work]))))
 
-        #expect(state.workspaces[id: kept.id] == nil)
-        #expect(state.setAside.map(\.id) == [kept.id])
         #expect(toMac.contains(.remotes(.disconnect(linux))))
+        #expect(toMac.contains(.catalog(.disconnect(M.mac))))
         #expect(toMac.contains(.catalog(.connect(M.mac))))
         #expect(SSHControlPath(for: linux) != SSHControlPath(for: M.work))
 
         let toLinux = workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: [linux]))))
 
-        #expect(state.workspaces[id: kept.id]?.tabs.map(\.id) == kept.tabs.map(\.id))
-        #expect(state.setAside.isEmpty)
-        #expect(state.catalog.machines[M.mac] == nil)
-        #expect(toLinux.contains(.catalog(.disconnect(M.mac))))
-        #expect(toLinux.contains { effect in
-            switch effect {
-            case .tabs(.rejoinSession(_, _, .machine(linux))), .tabs(.startSession(_, _, .machine(linux))): true
-            default: false
-            }
-        })
+        #expect(toLinux.contains(.remotes(.disconnect(M.work))))
+        #expect(toLinux.contains(.catalog(.connect(M.mac))))
     }
 
     /// A Mac renamed in the list is another machine: the old name's catalog ends,

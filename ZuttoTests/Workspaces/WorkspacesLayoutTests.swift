@@ -741,16 +741,29 @@ struct WorkspacesLayoutTests {
         #expect(WorkspacesState().layout.version == 1)
     }
 
-    @Test func layoutOfAWorkspaceOnAMachineComesBackAsItWasSaved() {
+    /// A machine's workspaces are its agent's catalog's: one the layout kept of a
+    /// machine is of a version before that, and is gone at the next launch, without
+    /// a word; this Mac's and how the window showed the catalogs stay.
+    @Test func workspaceOfAMachineThatTheLayoutKeptIsDroppedWhenItComesBack() {
         let state = makeStateWithAMachine()
+        var layout = state.layout
         var restored = WorkspacesState()
 
+        layout.catalogs = [SavedCatalogView(machine: "Playground", selection: "W")]
         restored.remotes = state.remotes
-        workspacesReduce(state: &restored, action: .layout(.loaded(state.layout)))
+        workspacesReduce(state: &restored, action: .layout(.loaded(layout)))
 
-        #expect(restored.layout == state.layout)
-        #expect(restored.workspaces[1].machine == "Playground")
-        #expect(restored.workspaces[1].tabs.map(\.relay) == [TabRelay(session: Self.session, phase: .rejoining), TabRelay()])
+        #expect(restored.workspaces.map(\.machine) == [nil])
+        #expect(restored.workspaces.map(\.id) == [1])
+        #expect(restored.setAside.isEmpty)
+        #expect(restored.savedCatalogViews == layout.catalogs)
+        #expect(restored.layout.workspaces.map(\.machine) == [nil])
+    }
+
+    @Test func layoutWithoutMachinesWorkspacesKeepsThisMacsAlone() {
+        let layout = makeStateWithAMachine().layout.withoutMachinesWorkspaces()
+
+        #expect(layout.workspaces.map(\.id) == [1])
     }
 
     /// Tabs on a machine are behind the relay whatever the settings say, and come

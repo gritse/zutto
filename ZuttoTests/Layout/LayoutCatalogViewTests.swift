@@ -228,10 +228,11 @@ final class LayoutCatalogViewTests {
 
         workspacesReduce(state: &state, action: .layout(.loaded(upgraded)))
 
-        #expect(state.workspaces.map(\.machine) == ["Playground"])
+        // The Linux workspace is of a version before that machine's catalog: gone.
+        #expect(state.workspaces.isEmpty)
         #expect(state.setAside == [upgraded.workspaces[0], upgraded.workspaces[1]])
         #expect(Array(state.layout.workspaces.prefix(2)) == state.setAside)
-        #expect(state.layout.workspaces.map(\.id) == [1, 3, 4])
+        #expect(state.layout.workspaces.map(\.id) == [1, 3])
         #expect(state.createdCount == 4)
 
         // The sidebar says where they went, until the person dismisses it.
@@ -272,8 +273,9 @@ final class LayoutCatalogViewTests {
     private static let playground = Workspace.sample(id: 3, tabs: [1], selected: 1, machine: "Playground").saved(withDirectories: true)
 
     /// A file with the old view, a Linux workspace and a catalog's view, read by a
-    /// window without the setting: the old view and the Linux workspace as they were,
-    /// and the catalog's view kept for the next launch with it.
+    /// window without the setting: the old view as it was, the Linux workspace, of a
+    /// version before that machine's catalog, gone, and the catalog's view kept for
+    /// the next launch with it.
     @Test func catalogsViewIsKeptByAWindowOfTheOldView() {
         var state = WorkspacesState()
         let view = SavedCatalogView(selection: "W", selectedTabs: ["W": "S"])
@@ -289,16 +291,18 @@ final class LayoutCatalogViewTests {
         workspacesReduce(state: &state, action: .windowAppeared)
         workspacesReduce(state: &state, action: .layout(.loaded(layout)))
 
-        #expect(state.workspaces.map(\.id) == [1, 3])
+        #expect(state.workspaces.map(\.id) == [1])
         #expect(state.selection == 1)
         #expect(state.setAside.isEmpty)
-        #expect(state.layout == layout)
+        #expect(state.layout.workspaces == [layout.workspaces[0]])
+        #expect(state.layout.catalogs == [view])
     }
 
-    /// The catalog's workspace that was selected is selected again beside a Linux
-    /// workspace; a Linux workspace that was selected stays so.
+    /// The catalog's workspace that was selected is selected again, and a Linux
+    /// workspace of a version before that machine's catalog is gone, also one that
+    /// was selected.
     @Test(arguments: [true, false])
-    func selectionComesBackBesideALinuxWorkspace(wasTheCatalogs: Bool) {
+    func selectionComesBackWithoutAnOldLinuxWorkspace(wasTheCatalogs: Bool) {
         var state = CatalogWindowSamples.connected()
         let view = SavedCatalogView(selection: wasTheCatalogs ? CatalogWindowSamples.otherWorkspaceID : nil)
         let layout = SavedLayout(
@@ -316,9 +320,9 @@ final class LayoutCatalogViewTests {
         if wasTheCatalogs {
             #expect(state.selectedWorkspace?.catalog?.workspace == CatalogWindowSamples.otherWorkspaceID)
         } else {
-            #expect(state.selection == 3)
+            #expect(state.selectedWorkspace?.catalog != nil)
         }
 
-        #expect(state.workspaces.map(\.machine).filter { $0 != nil } == ["Playground"])
+        #expect(state.workspaces.allSatisfy { $0.machine == nil })
     }
 }

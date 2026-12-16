@@ -20,8 +20,10 @@ nonisolated struct RemoteMachine: Equatable, Sendable, Identifiable {
     /// and is shown nowhere.
     let isEnabled: Bool
 
-    /// What runs there: Zutto's model for Linux, or a Mac whose Zutto Agent keeps
-    /// its workspaces and sessions (`"kind": "mac"`). Another kind makes it another
+    /// What runs there: a Linux machine, whose `zutto-session` is its agent, or a
+    /// Mac whose Zutto Agent is (`"kind": "mac"`). Either keeps the machine's
+    /// workspaces and sessions as a catalog: the kind chooses only the program the
+    /// agent is reached through and the wording. Another kind makes it another
     /// machine, as another destination does.
     let kind: RemoteMachineKind
 
@@ -33,21 +35,15 @@ nonisolated struct RemoteMachine: Equatable, Sendable, Identifiable {
         self.isEnabled = isEnabled
         self.kind = kind
     }
-
-    /// Whether its workspaces are its agent's catalog.
-    var isMac: Bool {
-        kind == .mac
-    }
 }
 
 /// What a machine in `remotes.json` is, as its `kind` says.
 nonisolated enum RemoteMachineKind: String, Equatable, Sendable {
-    /// Zutto's model for Linux, as before 0.6: `zutto-session` on the `PATH` there
-    /// starts and finds each tab's session, and the window keeps the workspaces. What
-    /// a machine without `kind` is.
+    /// A Linux machine: `zutto-session` there, on the `PATH` a command run through
+    /// `ssh` sees, or in `~/.local/bin`, is its agent, started by the connection.
+    /// What a machine without `kind` is.
     case linux
 
-    /// A Mac with Zutto: its agent keeps the workspaces and sessions, reached through
-    /// its link, and every Zutto that connects shows the same.
+    /// A Mac with Zutto: its Zutto Agent, reached through its link.
     case mac
 }

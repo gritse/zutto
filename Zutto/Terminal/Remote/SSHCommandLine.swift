@@ -64,8 +64,8 @@ nonisolated struct SSHCommandLine: Equatable, Sendable {
     /// Where `ssh` connects.
     let destination: RemoteDestination
 
-    /// Whether the machine is a Mac, whose connections are kept alive.
-    let keepsAlive: Bool
+    /// What the machine is, which chooses how its agent is run there.
+    let kind: RemoteMachineKind
 
     /// The program that is run on the machine, found there on the `PATH` a command
     /// run through `ssh` sees. Zutto installs nothing.
@@ -79,13 +79,13 @@ nonisolated struct SSHCommandLine: Equatable, Sendable {
 
     /// - Parameter machine: The machine the commands are for.
     init(for machine: RemoteMachine) {
-        self.init(controlPath: SSHControlPath(for: machine), destination: machine.destination, keepsAlive: machine.isMac)
+        self.init(controlPath: SSHControlPath(for: machine), destination: machine.destination, kind: machine.kind)
     }
 
-    init(controlPath: SSHControlPath, destination: RemoteDestination, keepsAlive: Bool = false) {
+    init(controlPath: SSHControlPath, destination: RemoteDestination, kind: RemoteMachineKind = .linux) {
         self.controlPath = controlPath
         self.destination = destination
-        self.keepsAlive = keepsAlive
+        self.kind = kind
     }
 
     /// What every command that may not ask the person anything starts with.

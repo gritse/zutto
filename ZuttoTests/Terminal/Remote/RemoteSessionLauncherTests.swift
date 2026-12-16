@@ -390,37 +390,6 @@ struct RemoteSessionLauncherTests {
 
     // MARK: The program on the machine
 
-    /// The machine's shell does not find the program, cannot run it, or the
-    /// program does not know the command: said as what it is, at whichever command
-    /// it shows, and never as a session that is gone.
-    @Test(arguments: [
-        (Int32(127), SessionLaunchError.toolMissing),
-        (126, .toolNotRunnable),
-        (64, .toolTooOld),
-    ])
-    func programThatIsMissingOrTooOldIsSaidSoWhereverItShows(status: Int32, failure: SessionLaunchError) async throws {
-        try await SessionSandbox.run { sandbox in
-            let made = make(in: sandbox)
-
-            made.ssh.scripted["start"] = .init(status: status, said: "bash: line 1: zutto-session: command not found")
-
-            let launched = made.launcher.launch(for: tab, on: machine)
-
-            #expect(await loss(of: launched.session) == .couldNotStart(failure))
-            #expect(made.ssh.spawned.isEmpty)
-            #expect(made.ssh.calls == [.run(made.commands.open), .run(made.commands.start(launched.id))])
-
-            made.ssh.scripted["connect"] = .init(status: status, said: "bash: line 1: zutto-session: command not found")
-
-            let saved = SessionID(build: .tests, uuid: UUID())
-            let found = made.launcher.rejoin(saved, for: tab, on: machine)
-            let lost = await loss(of: found)
-
-            #expect(lost == .couldNotReach(failure))
-            #expect(lost?.saysTheSessionIsGone == false)
-        }
-    }
-
     /// A status of the program's own that is not success is told with the number.
     @Test func startThatFailsOnTheMachineIsToldWithItsStatus() async throws {
         try await SessionSandbox.run { sandbox in

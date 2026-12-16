@@ -20,7 +20,7 @@ nonisolated extension WorkspacesState {
             return .notReached(name)
 
         case .machine(let machine):
-            let isReached = !machine.isMac || catalog.machines[.mac(machine.name)]?.isMacReached == true
+            let isReached = catalog.machines[.mac(machine.name)]?.isMacReached == true
 
             guard isReached, tab.relay?.phase == .attached else {
                 return .notReached(machine.name)

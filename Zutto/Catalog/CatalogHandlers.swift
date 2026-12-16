@@ -126,7 +126,7 @@ final class CatalogHandlers {
             return known
         }
 
-        guard let listed, listed.isMac, listed.id == name else {
+        guard let listed, listed.id == name else {
             return nil
         }
 

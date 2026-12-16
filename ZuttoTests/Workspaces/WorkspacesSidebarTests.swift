@@ -27,6 +27,11 @@ struct WorkspacesSidebarTests {
 
         state.remotes.machines = listed
 
+        // Each machine's agent answered.
+        for machine in listed {
+            state.catalog.machines[.mac(machine.id)] = MachineCatalog(phase: .ready)
+        }
+
         return state
     }
 
@@ -155,16 +160,6 @@ struct WorkspacesSidebarTests {
         #expect(state.selection == 2)
     }
 
-    @Test func newWorkspaceOnAMachinesHeaderMakesOneThere() {
-        var state = makeWindow(on: [nil], listed: [Self.playground])
-
-        let effects = workspacesReduce(state: &state, action: .machine(.machine("Playground"), .newWorkspace))
-
-        #expect(effects == [.tabs(.startSession(tabID(2, 1), .relayed, on: .machine(Self.playground)))])
-        #expect(state.workspaces.map(\.machine) == [nil, "Playground"])
-        #expect(state.selection == 2)
-    }
-
     /// The list changed since the header was drawn.
     @Test(arguments: ["Cellar", "Build box"])
     func newWorkspaceOnAMachineThatIsNotOfferedDoesNothing(name: String) {
@@ -237,7 +232,6 @@ struct WorkspacesSidebarTests {
         WorkspacesAction.selectWorkspace(2),
         .selectNextWorkspace,
         .selectPreviousWorkspace,
-        .machine(.machine("Playground"), .newWorkspace),
         .closing(.runningProcessesChecked(target: .workspace(1), processNames: [])),
     ])
     func workspaceThatGetsSelectedInACollapsedGroupExpandsIt(action: WorkspacesAction) {
@@ -262,22 +256,6 @@ struct WorkspacesSidebarTests {
     }
 
     // MARK: Moving a workspace
-
-    /// A workspace moves among those of its machine, which keep the places they have
-    /// among the others in the window.
-    @Test func workspaceMovesAmongThoseOfItsMachine() {
-        var state = makeWindow(on: [nil, "Playground", nil, "Playground", nil], listed: [Self.playground])
-
-        workspacesReduce(state: &state, action: .moveWorkspaces([5], before: 1, in: .thisMac))
-
-        #expect(state.workspaces.map(\.id) == [5, 2, 1, 4, 3])
-        #expect(ids(state.sidebarSections) == [[5, 1, 3], [2, 4]])
-
-        workspacesReduce(state: &state, action: .moveWorkspaces([2], before: nil, in: .machine("Playground")))
-
-        #expect(state.workspaces.map(\.id) == [5, 4, 1, 2, 3])
-        #expect(ids(state.sidebarSections) == [[5, 1, 3], [4, 2]])
-    }
 
     /// A workspace keeps its machine: one that is dragged into another machine's
     /// group stays where it is.

@@ -628,7 +628,7 @@ private nonisolated func apply(
     case .sessionLost(let loss):
         // A catalog's holder that does not listen yet is attached to again.
         if workspace.catalog != nil {
-            return attachAgainLater(tabAt: index, in: &workspace, after: loss, onAMac: host.machine?.isMac == true)
+            return attachAgainLater(tabAt: index, in: &workspace, after: loss, onAMac: host.machine != nil)
         }
 
         // Only a session that is known to be gone is replaced: on another machine

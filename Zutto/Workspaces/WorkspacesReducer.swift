@@ -855,15 +855,13 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     // are set aside, as they are, and kept for a window that uses the old view again.
     // A tab of this Mac's that ran in a session is the catalog's to keep now, and
     // none of the window's (`withoutThisMacsSessions`), whatever store read it.
-    // A Mac in the list (`"kind": "mac"`) is its agent's too: the workspaces the
-    // layout kept of it from before are set aside the same way, and come back when it
-    // is listed as a Linux machine again.
-    let all = layout?.withoutThisMacsSessions().layout.workspaces ?? []
-    let macs = Set(state.remotes.machines.filter(\.isMac).map(\.id))
+    // Every machine in the list is its agent's too: a workspace the layout kept of
+    // a machine is of a version before that, and goes (`withoutMachinesWorkspaces`).
+    let all = layout?.withoutThisMacsSessions().layout.withoutMachinesWorkspaces().workspaces ?? []
     let usesCatalogOnThisMac = state.usesCatalogOnThisMac
 
-    let isSetAside = { (saved: SavedWorkspace) in
-        saved.machine.map(macs.contains) ?? usesCatalogOnThisMac
+    let isSetAside = { (_: SavedWorkspace) in
+        usesCatalogOnThisMac
     }
 
     state.setAside = all.filter(isSetAside)
@@ -985,15 +983,13 @@ private nonisolated func connectTabs(of workspace: inout Workspace, on host: Wor
 /// What a change to the list of machines means for the workspaces, in the same pass.
 ///
 /// A machine that is gone, as it was: switched off, taken out of the list, or reached
-/// elsewhere from now on. Every tab of its workspaces lets go of its session, which
-/// runs on there, and waits as a tab that is finding its session. The connection the
-/// tabs shared is ended at once.
+/// elsewhere from now on. Its catalog is no longer shown, its tabs let go of their
+/// sessions, which run on there, and the connection the tabs shared is ended at once.
 ///
-/// A machine that is back, as it is now: its tabs are connected to their sessions
-/// again, on the machine as the list has it.
+/// A machine that is back, as it is now: its agent is connected to, and its catalog
+/// shown.
 ///
-/// A machine with another destination is both, in that order: its tabs let go, and
-/// find their sessions again where the machine is reached now.
+/// A machine with another destination or kind is both, in that order.
 ///
 /// The window then shows a workspace that is in sight: one whose machine was switched
 /// off is not.
@@ -1005,30 +1001,12 @@ private nonisolated func follow(
 
     for machine in changes.gone {
         effects += state.macGone(machine)
-
-        for workspace in state.workspaces.indices where state.workspaces[workspace].machine == machine.id {
-            for tab in state.workspaces[workspace].tabs.indices {
-                effects += park(tabAt: tab, in: &state.workspaces[workspace]).map(WorkspacesEffect.tabs)
-            }
-        }
-
         effects.append(.remotes(.disconnect(machine)))
     }
 
+    // A machine's agent is connected to, and its catalog shown.
     for machine in changes.back {
-        // A Mac's agent is connected to, and its catalog shown.
-        guard !machine.isMac else {
-            effects += state.macBack(machine)
-
-            continue
-        }
-
-        // What was set aside of a machine while it was a Mac is back.
-        state.bringBackSetAside(of: machine.id)
-
-        for workspace in state.workspaces.indices where state.workspaces[workspace].machine == machine.id {
-            effects += connectTabs(of: &state.workspaces[workspace], on: .machine(machine))
-        }
+        effects += state.macBack(machine)
     }
 
     return effects + selectAWorkspaceInSight(in: &state) + withdrawQuestionAboutWhatIsOutOfSight(in: &state)

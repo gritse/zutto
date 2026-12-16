@@ -167,13 +167,19 @@ struct ImagePasteReducerTests {
 
     // What the window knows of the tab.
 
-    private static func state(machine: RemoteMachine, phase: TabRelayPhase = .attached, claude: Bool = false) -> WorkspacesState {
+    /// A window with a tab of the machine's catalog, whose machine is reached unless
+    /// said otherwise.
+    private static func state(machine: RemoteMachine, phase: TabRelayPhase = .attached, claude: Bool = false, reached: Bool = true) -> WorkspacesState {
         var state = WorkspacesState.sample(ids: [1], selection: 1)
         var workspace = Workspace.sample(id: 2, tabs: [1], selected: 1, claudeCode: claude ? [1] : [], machine: machine.name)
 
         workspace.tabs[0].relay = TabRelay(phase: phase)
         state.workspaces.append(workspace)
         state.remotes.machines = [machine]
+
+        if reached {
+            state.catalog.machines[.mac(machine.name)] = MachineCatalog(phase: .ready)
+        }
 
         return state
     }
@@ -187,22 +193,24 @@ struct ImagePasteReducerTests {
         #expect(Self.state(machine: Self.playground, phase: .reconnecting(hasView: true)).imagePasteTarget(of: Self.tab) == .notReached("Playground"))
     }
 
-    @Test func aTabOnAMacSendsWhileTheMacIsReachedAlsoWithoutItsAgent() {
-        var state = Self.state(machine: Self.work)
+    @Test(arguments: [work, playground])
+    func aTabSendsWhileItsMachineIsReachedAlsoWithoutItsAgent(machine: RemoteMachine) {
+        var state = Self.state(machine: machine, reached: false)
+        let name = machine.name
 
-        #expect(state.imagePasteTarget(of: Self.tab) == .notReached("Work"))
+        #expect(state.imagePasteTarget(of: Self.tab) == .notReached(name))
 
-        state.catalog.machines[.mac("Work")] = MachineCatalog(phase: .ready)
+        state.catalog.machines[.mac(name)] = MachineCatalog(phase: .ready)
 
-        #expect(state.imagePasteTarget(of: Self.tab) == .machine(Self.work))
+        #expect(state.imagePasteTarget(of: Self.tab) == .machine(machine))
 
-        state.catalog.machines[.mac("Work")] = MachineCatalog(phase: .unreachable(.agentNotRunning))
+        state.catalog.machines[.mac(name)] = MachineCatalog(phase: .unreachable(.agentNotRunning))
 
-        #expect(state.imagePasteTarget(of: Self.tab) == .machine(Self.work))
+        #expect(state.imagePasteTarget(of: Self.tab) == .machine(machine))
 
-        state.catalog.machines[.mac("Work")] = MachineCatalog(phase: .unreachable(.notReached("no route to host")))
+        state.catalog.machines[.mac(name)] = MachineCatalog(phase: .unreachable(.notReached("no route to host")))
 
-        #expect(state.imagePasteTarget(of: Self.tab) == .notReached("Work"))
+        #expect(state.imagePasteTarget(of: Self.tab) == .notReached(name))
     }
 
     @Test func aTabWhoseMachineLeftTheListIsNotReachedAndOneOnThisMacSendsNowhere() {

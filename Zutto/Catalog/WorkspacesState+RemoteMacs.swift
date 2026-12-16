@@ -5,40 +5,19 @@
 
 import ZuttoRelay
 
-// A Mac in the list (`"kind": "mac"`): its workspaces are its agent's catalog, shown
-// for as long as the machine is listed and in use, and its workspaces of before are
-// set aside.
+// A machine in the list: its workspaces are its agent's catalog, shown for as long
+// as the machine is listed and in use.
 
 nonisolated extension WorkspacesState {
-    /// A machine that went from the list as it was: a Mac's catalog is no longer
-    /// shown (`endCatalog`).
+    /// A machine that went from the list as it was: its catalog is no longer shown
+    /// (`endCatalog`).
     mutating func macGone(_ machine: RemoteMachine) -> [WorkspacesEffect] {
-        machine.isMac ? endCatalog(of: .mac(machine.id)) : []
+        endCatalog(of: .mac(machine.id))
     }
 
-    /// A Mac that came into the list as it is: what the window kept of it from
-    /// before it was a Mac is set aside, and its agent is connected to.
+    /// A machine that came into the list as it is: its agent is connected to.
     mutating func macBack(_ machine: RemoteMachine) -> [WorkspacesEffect] {
-        setAsideWorkspaces(of: machine.id)
-
-        return beginCatalog(of: .mac(machine.id), in: &catalog).map(WorkspacesEffect.catalog)
-    }
-
-    /// Brings back the workspaces set aside of a machine while it was a Mac, as they
-    /// were kept, now that it is listed as a Linux machine: their tabs find their
-    /// sessions as a launch's do.
-    mutating func bringBackSetAside(of machine: RemoteMachine.ID) {
-        let back = setAside.filter { $0.machine == machine }
-
-        guard !back.isEmpty else {
-            return
-        }
-
-        setAside.removeAll { $0.machine == machine }
-        workspaces += back.map { saved in
-            Workspace(saved: saved, withDirectories: config.restoresTabDirectories, withClaudeSessions: config.restoresClaudeSessions)
-        }
-        createdCount = max(createdCount, back.map(\.id).max() ?? 0)
+        beginCatalog(of: .mac(machine.id), in: &catalog).map(WorkspacesEffect.catalog)
     }
 
     /// Stops showing a machine's catalog: the machine was switched off, taken out of
@@ -78,30 +57,5 @@ nonisolated extension WorkspacesState {
         effects.append(.catalog(.disconnect(machine)))
 
         return effects
-    }
-
-    /// Sets the workspaces the window keeps of a machine aside, as they are, now that
-    /// it is a Mac whose catalog the window shows: they are kept in the layout, and
-    /// come back once it is listed as a Linux machine again. Their tabs let go of
-    /// their sessions already, as the machine they were of is gone.
-    mutating func setAsideWorkspaces(of machine: RemoteMachine.ID) {
-        let own = workspaces.filter { $0.machine == machine && $0.catalog == nil }
-
-        guard !own.isEmpty else {
-            return
-        }
-
-        var inSight = shownWorkspaces
-
-        for workspace in own {
-            selection = inSight.remove(id: workspace.id, selection: selection, recent: recentWorkspaces.ids)
-        }
-
-        setAside += own.map { $0.saved(withDirectories: config.restoresTabDirectories, withClaudeSessions: config.restoresClaudeSessions) }
-        workspaces.removeAll { $0.machine == machine && $0.catalog == nil }
-
-        if let selected = selection, workspaces[id: selected] == nil {
-            selection = recentWorkspaceInSight
-        }
     }
 }

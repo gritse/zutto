@@ -49,13 +49,8 @@ nonisolated extension WorkspacesState {
         return sections
     }
 
-    /// How a machine in use stands: a Linux machine is ready, and a Mac as far as its
-    /// agent answered.
+    /// How a machine in use stands: as far as its agent answered.
     func status(of machine: RemoteMachine) -> MachineStatus {
-        guard machine.isMac else {
-            return .ready
-        }
-
         switch catalog.machines[.mac(machine.id)]?.phase {
         case .ready: return .ready
         case .connecting, nil: return .connecting

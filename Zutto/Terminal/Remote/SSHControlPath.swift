@@ -54,7 +54,7 @@ nonisolated struct SSHControlPath: Equatable, Sendable {
     ) {
         // A Mac's connection is another one than the same destination's as Linux, with
         // options of its own: a machine whose kind changes never rides the other's.
-        let kind = machine.isMac ? "\0mac" : ""
+        let kind = machine.kind == .mac ? "\0mac" : ""
         let digest = SHA256.hash(data: Data((machine.name + "\0" + machine.destination.text + kind).utf8))
 
         name = digest.prefix(8).map { byte in

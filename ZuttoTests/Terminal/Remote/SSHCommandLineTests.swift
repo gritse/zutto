@@ -34,10 +34,33 @@ struct SSHCommandLineTests {
         "-e", "none",
     ]
 
+    /// Kept alive: its agent's connection lasts as long as the window.
     @Test func openMakesTheSharedConnectionAndRunsNothing() throws {
-        #expect(try commands().open == Self.common + [
+        #expect(try commands().open == Self.common + Self.alive + [
             "-o", "ControlMaster=auto", "-o", "ControlPersist=600", "--", "playground", "true",
         ])
+    }
+
+    /// `sh` is handed one word whatever the login shell, which looks on the `PATH`
+    /// and then in `~/.local/bin`; a Debug Zutto reaches an agent of its own kind.
+    @Test func aLinuxMachinesAgentIsZuttoSessionOfTheBuildKindThatAsks() throws {
+        let riding = Self.common + Self.alive + ["-o", "ControlMaster=no", "--", "playground"]
+
+        #expect(try commands().connectAgent(of: .release) == riding + [
+            #"sh -c 'export PATH="$PATH:$HOME/.local/bin"; exec zutto-session connect'"#,
+        ])
+        #expect(try commands().connectAgent(of: .debug) == riding + [
+            #"sh -c 'export PATH="$PATH:$HOME/.local/bin"; exec env ZUTTO_AGENT_KIND=debug zutto-session connect'"#,
+        ])
+    }
+
+    /// The socket is quoted for `sh`, and the whole line for the login shell.
+    @Test func aLinuxMachinesHolderIsAttachedToByItsSocket() throws {
+        let socket = "/tmp/zutto-1000/agent-debug/8F3A1C02-77E4-4B19-9C55-0D2E6A7B8C91"
+        let start = #"sh -c 'export PATH="$PATH:$HOME/.local/bin"; exec env ZUTTO_AGENT_KIND=debug zutto-session attach '\''"#
+
+        #expect(try commands().attach(socket, of: .debug).last == start + socket + #"'\'''"#)
+        #expect(try commands().attach("/tmp/it's", of: .release).last?.hasSuffix(#"attach '\''/tmp/it'\''\'\'''\''s'\'''"#) == true)
     }
 
     @Test func commandsOfTheSessionProgramRideTheSharedConnectionAndNeverMakeIt() throws {
@@ -54,10 +77,10 @@ struct SSHCommandLineTests {
     private static let alive = ["-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3"]
 
     private func macCommands() throws -> SSHCommandLine {
-        SSHCommandLine(controlPath: Self.path, destination: try RemoteDestination("work-mac"), keepsAlive: true)
+        SSHCommandLine(controlPath: Self.path, destination: try RemoteDestination("work-mac"), kind: .mac)
     }
 
-    @Test func aMacsSharedConnectionIsKeptAlive() throws {
+    @Test func aMacsSharedConnectionIsKeptAliveToo() throws {
         #expect(try macCommands().open == Self.common + Self.alive + [
             "-o", "ControlMaster=auto", "-o", "ControlPersist=600", "--", "work-mac", "true",
         ])
@@ -79,17 +102,17 @@ struct SSHCommandLineTests {
         #expect(try macCommands().attach("/tmp/it's", of: .release).last == #"'/tmp/it'\''s'"#)
     }
 
-    @Test func aMacsLoginLineKeepsItsConnectionAlive() throws {
+    @Test func everyLoginLineKeepsItsConnectionAlive() throws {
         #expect(try macCommands().login.contains(" -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "))
-        #expect(try !commands().login.contains("ServerAlive"))
+        #expect(try commands().login.contains(" -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "))
     }
 
-    @Test func aMachineIsKeptAliveOnlyWhenItIsAMac() throws {
+    @Test func machinesKindChoosesHowItsAgentIsReached() throws {
         let linux = RemoteMachine(name: "Playground", destination: try RemoteDestination("playground"), isEnabled: true)
         let mac = RemoteMachine(name: "Work", destination: try RemoteDestination("work-mac"), isEnabled: true, kind: .mac)
 
-        #expect(!SSHCommandLine(for: linux).keepsAlive)
-        #expect(SSHCommandLine(for: mac).keepsAlive)
+        #expect(SSHCommandLine(for: linux).kind == .linux)
+        #expect(SSHCommandLine(for: mac).kind == .mac)
     }
 
     @Test func closeEndsTheSharedConnection() throws {
@@ -170,7 +193,7 @@ struct SSHCommandLineTests {
     @Test func loginLineMakesTheSharedConnectionWithThePathAndTheDestinationQuoted() throws {
         #expect(try commands().login
             == "/usr/bin/ssh -S '/var/folders/x3/abc/T/zutto-ssh/0123456789abcdef' -o ControlMaster=auto -o ControlPersist=600 "
-            + "-o ClearAllForwardings=yes -o RemoteCommand=none -o SessionType=default -o StdinNull=no "
+            + "-o ClearAllForwardings=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o RemoteCommand=none -o SessionType=default -o StdinNull=no "
             + "-o ForkAfterAuthentication=no -a -x -- 'playground' true")
         #expect(try !commands().login.contains("BatchMode"))
     }
@@ -203,7 +226,7 @@ struct SSHCommandLineTests {
     @Test func anImageIsKeptOnALinuxMachineByShOverTheSharedConnection() throws {
         let line = "sh -c " + SSHCommandLine.stagingScript.shellQuoted + " zutto-image png 22272 0a1b2c3d"
 
-        #expect(try commands().stageImage(extension: "png", bytes: 22272, token: "0a1b2c3d") == Self.common + ["-o", "ControlMaster=no", "--", "playground", line])
+        #expect(try commands().stageImage(extension: "png", bytes: 22272, token: "0a1b2c3d") == Self.common + Self.alive + ["-o", "ControlMaster=no", "--", "playground", line])
     }
 
     @Test func anImageIsKeptOnAMacTheSameWayOverItsKeptAliveConnection() throws {
@@ -228,7 +251,7 @@ struct SSHCommandLineTests {
     }
 
     @Test func imagesThatWereKeptAreRemovedByTheirPathsQuoted() throws {
-        #expect(try commands().removeImages(["/run/user/1000/zutto-images/image-1.png", "/a b/image-2.png"]) == Self.common + [
+        #expect(try commands().removeImages(["/run/user/1000/zutto-images/image-1.png", "/a b/image-2.png"]) == Self.common + Self.alive + [
             "-o", "ControlMaster=no", "--", "playground", "rm -f -- '/run/user/1000/zutto-images/image-1.png' '/a b/image-2.png'",
         ])
     }

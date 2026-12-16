@@ -23,7 +23,7 @@ nonisolated extension WorkspacesState {
         var result: [WorkspacesEffect] = []
 
         for effect in effects {
-            guard case .tabs(.rejoinSession(let tab, let session, .machine(let machine))) = effect, machine.isMac else {
+            guard case .tabs(.rejoinSession(let tab, let session, .machine(let machine))) = effect else {
                 result.append(effect)
 
                 continue
