@@ -43,9 +43,10 @@ let swiftTerm: Target.Dependency = .product(name: "SwiftTerm", package: "SwiftTe
 // (`build.sh` checks), on Linux alone.
 let testing: [Target.Dependency] = isLinuxBuild ? [.product(name: "Testing", package: "swift-testing")] : []
 
-// Zutto Agent's build number for the Linux program, which `build.sh` reads from the
-// project and sets: Xcode's builds have none, and need none.
+// Zutto Agent's build number and Zutto's version for the Linux program, which
+// `build.sh` reads from the project and sets: Xcode's builds have none, and need none.
 let agentNumber = Context.environment["ZUTTO_AGENT_NUMBER"]
+let agentVersion = Context.environment["ZUTTO_AGENT_VERSION"]
 
 var products: [Product] = [
     .library(name: "ZuttoRelay", targets: ["ZuttoRelay"]),
@@ -69,7 +70,7 @@ var targets: [Target] = [
     // is what only a Mac has: a bundle's build, the stable link, the login job.
     .target(
         name: "ZuttoRelay",
-        dependencies: [swiftTerm],
+        dependencies: [swiftTerm, "ZuttoAgentNumber"],
         exclude: isLinuxBuild ? ["Daemon/Mac"] : [],
         swiftSettings: settings
     ),
@@ -88,10 +89,12 @@ var targets: [Target] = [
         swiftSettings: settings
     ),
 
-    // Zutto Agent's build number, compiled in where it was handed one.
+    // Zutto Agent's build number and Zutto's version, compiled in where they were
+    // handed.
     .target(
         name: "ZuttoAgentNumber",
-        cSettings: agentNumber.map { [.define("ZUTTO_AGENT_NUMBER", to: $0)] } ?? []
+        cSettings: (agentNumber.map { [.define("ZUTTO_AGENT_NUMBER", to: $0)] } ?? [])
+            + (agentVersion.map { [.define("ZUTTO_AGENT_VERSION", to: $0)] } ?? [])
     ),
 
     // What Zutto Agent's program is made of. The program has the app's default

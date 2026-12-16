@@ -25,7 +25,8 @@
 # It sets ZUTTO_LINUX_BUILD, which gives the package the program as a target of its
 # own and Swift Testing as a package (Package.swift says why), and ZUTTO_AGENT_NUMBER,
 # Zutto Agent's build number (the CURRENT_PROJECT_VERSION of its target in the
-# project), which the program is built with: it stops when there is none, or it is 0.
+# project), which the program is built with: it stops when there is none, or it is 0;
+# and ZUTTO_AGENT_VERSION, the project's MARKETING_VERSION, which it prints.
 
 set -euo pipefail
 
@@ -132,6 +133,15 @@ agent_number=$(sed -n '/"name": "Zutto Agent"/,/"name": "ZuttoTests"/p' "$projec
 
 export ZUTTO_AGENT_NUMBER=$agent_number
 
+# Zutto's version, the project's own MARKETING_VERSION, which `zutto-session --version`
+# prints beside the number. Digits and dots alone, as the C target makes it a text.
+agent_version=$(sed -n 's/^    "MARKETING_VERSION": "\([0-9.]*\)",$/\1/p' "$project" | head -1)
+
+[ -n "$agent_version" ] ||
+    fail "the project's MARKETING_VERSION in project.xcproj is missing, or more than digits and dots"
+
+export ZUTTO_AGENT_VERSION=$agent_version
+
 # The program as a target of its own, and Swift Testing as a package.
 export ZUTTO_LINUX_BUILD=1
 
@@ -163,7 +173,7 @@ build() {
     local out=$package/.build/linux/$cpu
     local product=$package/.build/out/Products/Release-staticlinux-$cpu/zutto-session
 
-    echo "== zutto-session for $cpu, Zutto Agent's build $ZUTTO_AGENT_NUMBER"
+    echo "== zutto-session $ZUTTO_AGENT_VERSION for $cpu, Zutto Agent's build $ZUTTO_AGENT_NUMBER"
 
     swift build -c release --swift-sdk "$sdk" --product zutto-session
 

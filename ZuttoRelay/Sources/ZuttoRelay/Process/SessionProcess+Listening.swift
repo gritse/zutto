@@ -80,9 +80,10 @@ extension SessionProcess {
     }
 
     /// The version of the program a session is, for the terminal's variables of the
-    /// shell it starts by itself: the agent's on a Mac, none where there is no bundle.
+    /// shell it starts by itself: the agent's bundle's on a Mac, the one compiled into
+    /// `zutto-session` on Linux, and none where there is neither.
     private static var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? CompiledNumber.version ?? ""
     }
 
     /// Says to whoever started the session that it listens, or why it cannot, and
