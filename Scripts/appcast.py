@@ -28,9 +28,10 @@ Its rules:
   diff of a rollout is its entry, and it is read back before it replaces the one there:
   notes with characters XML cannot carry are refused.
 
-The feed's signature is not this script's: `rollout.sh` signs the file afterwards with
-Sparkle's `sign_update`, which drops the signature there was. Standard library alone,
-so that it runs, and is tested (`appcast_test.py`), anywhere.
+The feed's signature is not this script's: `rollout.py`, which imports it as a module,
+signs the file afterwards with Sparkle's `sign_update`, which drops the signature there
+was. Standard library alone, and Python 3.9 as Xcode's `/usr/bin/python3` is, so that it
+runs, and is tested (`appcast_test.py`), anywhere.
 """
 
 import argparse
@@ -253,18 +254,29 @@ def remove(args):
     write(args.appcast, rss, channel, kept)
 
 
-def latest_stable(args):
-    rss = read(args.appcast)
+def latest_stable_version(path):
+    """The version of the newest entry without a channel, or `None`."""
+
+    rss = read(path)
 
     if rss is None:
-        return
+        return None
 
     stable = [item for item in channel_of(rss).findall("item") if item.find(sparkle("channel")) is None]
 
-    if stable:
-        newest = max(stable, key=lambda item: build_number(entry_numbers(item)[1]))
+    if not stable:
+        return None
 
-        print(entry_numbers(newest)[0])
+    newest = max(stable, key=lambda item: build_number(entry_numbers(item)[1]))
+
+    return entry_numbers(newest)[0]
+
+
+def latest_stable(args):
+    version = latest_stable_version(args.appcast)
+
+    if version is not None:
+        print(version)
 
 
 def write(path, rss, channel, items):

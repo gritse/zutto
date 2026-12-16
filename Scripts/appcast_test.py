@@ -402,6 +402,15 @@ class AppcastTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(out, "")
 
+    def test_latest_stable_version_is_what_latest_stable_prints(self):
+        self.add("0.1.3", 5)
+        self.add("0.1.4", 6, "--channel", "beta")
+
+        self.assertEqual(appcast.latest_stable_version(self.feed), "0.1.3")
+
+    def test_latest_stable_version_of_no_feed_is_none(self):
+        self.assertIsNone(appcast.latest_stable_version(self.feed))
+
     def test_file_that_is_not_a_feed_is_refused(self):
         with open(self.feed, "w", encoding="utf-8") as file:
             file.write("<html/>")
