@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+  <channel>
+    <title>Zutto</title>
+    <sparkle:bundleIdentifier>com.secfolder.Zutto</sparkle:bundleIdentifier>
+    <item>
+      <title>Zutto 0.1.2</title>
+      <link>https://github.com/gritse/zutto/releases/tag/v0.1.2</link>
+      <sparkle:version>4</sparkle:version>
+      <sparkle:shortVersionString>0.1.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/gritse/zutto/releases</sparkle:fullReleaseNotesLink>
+      <pubDate>Wed, 16 Dec 2026 18:07:32 +0000</pubDate>
+      <enclosure url="https://github.com/gritse/zutto/releases/download/v0.1.2/Zutto-0.1.2.zip" sparkle:edSignature="8YOYKuTzAWAPBOvxSM8iVR2nq25fp7XtbWBwmt77dQM2g3RHZYMf5vB+HD93ijVhBRG5heC2hZnmqLNiN5QaDA==" length="13643617" type="application/octet-stream"></enclosure>
+    </item>
+  </channel>
+</rss><!-- sparkle-signatures:
+edSignature: fzhmbpZ1V9xcdhZbdL86/JXk/sCZs8O9guBhpM8We31XNbNgOZCHRpbxi+BQSr7e/EbfySwECxvtgGI2KWaRBA==
+length: 1258
+-->
