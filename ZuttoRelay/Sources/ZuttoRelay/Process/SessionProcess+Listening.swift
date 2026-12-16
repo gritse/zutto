@@ -23,8 +23,11 @@ extension SessionProcess {
     ///     that it listens (`HolderShell`), or `nil` for one a window starts.
     /// - Returns: The status to exit with.
     static func serve(socket path: String, readyDescriptor: Int32?, shell: HolderShell? = nil, log: SessionLog) async -> Int32 {
-        // The descriptor was handed down for the one line, and is not the shell's.
+        // Whoever started it handed down that descriptor alone: anything else that
+        // came with it is closed. The descriptor was handed down for the one line,
+        // and is not the shell's.
         if let readyDescriptor {
+            Platform.closeInherited(keeping: readyDescriptor)
             DescriptorFlags.setCloseOnExec(readyDescriptor)
         }
 

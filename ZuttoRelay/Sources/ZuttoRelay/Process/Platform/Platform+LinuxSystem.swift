@@ -48,6 +48,18 @@ nonisolated extension Platform {
     /// the process id and the name before the first of these.
     private static let startField = 22 - 3
 
+    // MARK: Files
+
+    /// Writes what was written to a file to the disk, or says why not (`errno`).
+    public static func flush(_ descriptor: Int32) -> Int32? {
+        fsync(descriptor) == 0 ? nil : errno
+    }
+
+    /// When the file a status is of last changed, in microseconds since 1970.
+    public static func modified(_ status: stat) -> UInt64 {
+        UInt64(max(status.st_mtim.tv_sec, 0)) * 1_000_000 + UInt64(max(status.st_mtim.tv_nsec, 0) / 1000)
+    }
+
     // MARK: Where things are
 
     /// Where the sockets of sessions that are asked for by name are: one folder for

@@ -28,6 +28,36 @@ nonisolated extension Platform {
 
     private static let microsecondsPerSecond: UInt64 = 1_000_000
 
+    // MARK: This program
+
+    /// Where this program's file is, or `nil` when the system does not say.
+    public static var thisProgram: String? {
+        Bundle.main.executablePath
+    }
+
+    /// What a second process of this program is started from: its file.
+    public static var programToStart: String? {
+        Bundle.main.executablePath
+    }
+
+    // MARK: Files
+
+    /// Writes what was written to a file to the disk, or says why not (`errno`).
+    /// A drive may keep what `fsync` flushed in its cache; the full flush asks it to
+    /// write it, and a file system that cannot is flushed as it can.
+    public static func flush(_ descriptor: Int32) -> Int32? {
+        guard fcntl(descriptor, F_FULLFSYNC) != 0 else {
+            return nil
+        }
+
+        return fsync(descriptor) == 0 ? nil : errno
+    }
+
+    /// When the file a status is of last changed, in microseconds since 1970.
+    public static func modified(_ status: stat) -> UInt64 {
+        UInt64(max(status.st_mtimespec.tv_sec, 0)) * 1_000_000 + UInt64(max(status.st_mtimespec.tv_nsec, 0) / 1000)
+    }
+
     // MARK: Where things are
 
     /// The user's temporary folder as the system names it, with its last slash, or

@@ -49,16 +49,16 @@ nonisolated private func systemListen(_ descriptor: Int32, _ backlog: Int32) -> 
 nonisolated extension Platform {
     // MARK: Calls whose names a type here has taken
 
-    static func read(_ descriptor: Int32, _ buffer: UnsafeMutableRawPointer?, _ count: Int) -> Int {
+    public static func read(_ descriptor: Int32, _ buffer: UnsafeMutableRawPointer?, _ count: Int) -> Int {
         systemRead(descriptor, buffer, count)
     }
 
-    static func write(_ descriptor: Int32, _ buffer: UnsafeRawPointer?, _ count: Int) -> Int {
+    public static func write(_ descriptor: Int32, _ buffer: UnsafeRawPointer?, _ count: Int) -> Int {
         systemWrite(descriptor, buffer, count)
     }
 
     @discardableResult
-    static func close(_ descriptor: Int32) -> Int32 {
+    public static func close(_ descriptor: Int32) -> Int32 {
         systemClose(descriptor)
     }
 

@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import Darwin
+import Foundation
 
 /// A process of this user that serves a socket as a session of a Zutto: a holder of
 /// Zutto Agent's catalog (0.6), or a session of another copy or program. It is known
@@ -19,7 +19,8 @@ public nonisolated struct HolderProcess: Hashable, Sendable {
     /// The socket it was started to serve, as its command line has it.
     public let socket: String
 
-    /// When it started, in microseconds since 1970.
+    /// When it started, in the system's own count (`ProcessBirth.moment`): only
+    /// compared, and how long ago it is asked of `age(at:)`.
     public let started: UInt64
 
     /// Its program's path, as the system has it.
@@ -52,9 +53,9 @@ public nonisolated struct HolderProcess: Hashable, Sendable {
     /// long as it gives its shell (`SessionTimes.shell`).
     public static let endTime = SessionTimes.usual.shell
 
-    /// How long ago it started, at a moment in microseconds since 1970.
+    /// How long ago it started, at a moment of the system's count (`now()`).
     public func age(at now: UInt64) -> Duration {
-        .microseconds(now > started ? now - started : 0)
+        Platform.duration(ofProcessClock: now > started ? now - started : 0)
     }
 
     /// Whether the process that has its id now is still this one.
@@ -62,13 +63,10 @@ public nonisolated struct HolderProcess: Hashable, Sendable {
         ProgramProcesses.started(pid) == started
     }
 
-    /// Now, in microseconds since 1970, as a process's start is counted.
+    /// Now, as the system counts a process's start: microseconds since 1970 on
+    /// macOS, clock ticks since the system started on Linux (`ProcessBirth`).
     public static func now() -> UInt64 {
-        var time = timespec()
-
-        clock_gettime(CLOCK_REALTIME, &time)
-
-        return UInt64(time.tv_sec) * 1_000_000 + UInt64(time.tv_nsec / 1000)
+        Platform.processClockNow()
     }
 }
 
@@ -139,14 +137,7 @@ public nonisolated extension ProgramProcesses {
 
     /// Whether a process is gone, or ended and is not waited for yet (a zombie).
     private static func hasEnded(_ pid: pid_t) -> Bool {
-        var info = proc_bsdinfo()
-        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
-
-        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else {
-            return true
-        }
-
-        return info.pbi_status == SZOMB
+        Platform.hasEnded(pid)
     }
 
     /// The socket a command line serves as a session: `<program> serve <socket> …`

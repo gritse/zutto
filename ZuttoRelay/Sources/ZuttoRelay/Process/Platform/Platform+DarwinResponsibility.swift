@@ -45,6 +45,10 @@ nonisolated extension Platform {
         return unsafeBitCast(symbol, to: SetDisclaim.self)
     }()
 
+    /// Whether a session's program asks the system's privacy as an app, which a
+    /// session is started to answer for itself to: yes, on macOS.
+    public static let sessionsAnswerToAnApp = true
+
     /// Whether a session can be started as the process that answers for itself to
     /// the system's privacy: whether this system has the call for it.
     public static let makesSessionsAnswerForThemselves = setDisclaim != nil
