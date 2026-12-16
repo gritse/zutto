@@ -27,11 +27,41 @@ nonisolated extension Platform {
     }
 
     /// Whether a process is gone, or ended and is not waited for yet (a zombie, or
-    /// one being taken away).
+    /// one being taken away). One whose record the system could not read now, for
+    /// want of a descriptor or of memory, has not ended.
     static func hasEnded(_ pid: pid_t) -> Bool {
-        guard let state = record(of: pid)?.first?.first else {
+        switch readRecord(of: pid) {
+        case .gone:
             return true
+
+        case .unreadable:
+            return false
+
+        case .fields(let fields):
+            return isEnded(fields)
         }
+    }
+
+    /// Whether the process that started at a moment has ended: it is gone, another
+    /// process has its number, or it ended and is not waited for yet. One whose
+    /// record the system could not read now has not ended.
+    static func hasEnded(_ pid: pid_t, startedAt started: UInt64) -> Bool {
+        switch readRecord(of: pid) {
+        case .gone:
+            return true
+
+        case .unreadable:
+            return false
+
+        case .fields(let fields):
+            return start(in: fields) != started || isEnded(fields)
+        }
+    }
+
+    /// Whether a record's state is that of a process that ended: a zombie, or one
+    /// being taken away.
+    private static func isEnded(_ fields: [Substring]) -> Bool {
+        let state = fields.first?.first
 
         return state == "Z" || state == "X"
     }
@@ -222,30 +252,91 @@ nonisolated extension Platform {
     // MARK: A process's end
 
     /// Watches a process for its end. Linux has no dispatch source for a process: it
-    /// is looked at (`ProcessEndLook`), and ended when it is gone, another process
-    /// has its number, or it ended and is not waited for yet.
+    /// is looked at (`ProcessEndLook`), at once and then every so often, and ended
+    /// when it is gone, another process has its number, or it ended and is not
+    /// waited for yet.
     public static func watchEnd(of pid: pid_t, started: UInt64, on queue: DispatchQueue, then ended: @escaping @Sendable () -> Void) -> any ProcessEndWatching {
-        ProcessEndLook(on: queue, isGone: { birth(of: pid)?.moment != started || hasEnded(pid) }, then: ended)
+        ProcessEndLook(on: queue, isGone: { hasEnded(pid, startedAt: started) }, then: ended)
     }
 
     // MARK: What the system keeps of a process
 
-    /// The fields of a process's record (`/proc/<pid>/stat`) after its program's
-    /// name, its state first, or `nil` when it cannot be read. The name is in
-    /// brackets and may hold spaces and brackets itself, so the fields are counted
-    /// from behind its last bracket.
-    private static func record(of pid: pid_t) -> [Substring]? {
-        guard pid > 0, let bytes = contents("/proc/\(pid)/stat") else {
-            return nil
+    /// What reading a process's record came to.
+    enum RecordRead {
+        /// Its fields after its program's name, its state first.
+        case fields([Substring])
+
+        /// There is no process of the number: the system has no record of it
+        /// (`ENOENT`, or `ESRCH` for one that went while it was read).
+        case gone
+
+        /// The system could not read it now (`EMFILE`, `ENOMEM`, …), or what it
+        /// read cannot be told: that says nothing of the process.
+        case unreadable
+    }
+
+    /// Reads a process's record (`/proc/<pid>/stat`): the fields after its
+    /// program's name, its state first. The name is in brackets and may hold
+    /// spaces and brackets itself, so the fields are counted from behind its last
+    /// bracket.
+    static func readRecord(of pid: pid_t) -> RecordRead {
+        guard pid > 0 else {
+            return .gone
         }
 
-        let text = String(decoding: bytes, as: UTF8.self)
+        let descriptor = open("/proc/\(pid)/stat", O_RDONLY | O_CLOEXEC)
+
+        guard descriptor >= 0 else {
+            return errno == ENOENT || errno == ESRCH ? .gone : .unreadable
+        }
+
+        defer {
+            _ = Platform.close(descriptor)
+        }
+
+        var bytes = [UInt8](repeating: 0, count: 4096)
+        var count = 0
+
+        while count < bytes.count {
+            let read = bytes.withUnsafeMutableBytes { buffer in
+                Platform.read(descriptor, buffer.baseAddress.map { $0 + count }, buffer.count - count)
+            }
+
+            if read > 0 {
+                count += read
+            } else if read == 0 {
+                break
+            } else if errno != EINTR {
+                return errno == ESRCH || errno == ENOENT ? .gone : .unreadable
+            }
+        }
+
+        let text = String(decoding: bytes[..<count], as: UTF8.self)
 
         guard let nameEnd = text.lastIndex(of: ")") else {
+            return .unreadable
+        }
+
+        return .fields(text[text.index(after: nameEnd)...].split(separator: " "))
+    }
+
+    /// The fields of a process's record after its program's name, its state first,
+    /// or `nil` when it cannot be read.
+    private static func record(of pid: pid_t) -> [Substring]? {
+        guard case .fields(let fields) = readRecord(of: pid) else {
             return nil
         }
 
-        return text[text.index(after: nameEnd)...].split(separator: " ")
+        return fields
+    }
+
+    /// When a process started, from its record's fields: clock ticks since the
+    /// system started, the 22nd field of all, with the process id and the name
+    /// before the first of these.
+    static func start(in fields: [Substring]) -> UInt64? {
+        let startField = 22 - 3
+
+        return fields.count > startField ? UInt64(fields[startField]) : nil
     }
 
     /// Where the parent, the group and the terminal's foreground group are among the
