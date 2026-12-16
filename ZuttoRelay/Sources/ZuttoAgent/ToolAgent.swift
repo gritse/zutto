@@ -42,6 +42,7 @@ enum ToolAgent {
         places.holdAgainstCleaners()
 
         let build = ProgramBuild(text: "\(order?.number ?? 0)-\(order?.installed ?? 0)")
+        let old = OldSessions(places: places, log: log)
 
         return await SessionDaemon.run(
             socket: places.daemonSocket(of: build),
@@ -51,6 +52,9 @@ enum ToolAgent {
             catalog: places.catalog,
             order: order,
             ready: ready,
+            whenServing: {
+                _ = await old.endOnce()
+            },
             log: log
         )
     }
