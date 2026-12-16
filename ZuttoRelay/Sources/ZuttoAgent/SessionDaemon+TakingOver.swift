@@ -10,7 +10,8 @@ import ZuttoRelay
 // one that holds it said it is as new or newer. Once `retire` was sent, the lock is
 // tried again for a moment, also when no answer came, as the older one may have let it
 // go; whoever holds it then is asked again, a few times, and when nothing comes of it
-// the daemon ends with a status that is not 0, so that the system starts it again.
+// the daemon ends with a status that is not 0, so that the system starts it again (on
+// Linux, the next `connect`).
 
 extension SessionDaemon {
     /// Opens the catalog; when another agent holds its lock, has it handed over if
@@ -56,7 +57,7 @@ extension SessionDaemon {
             }
         }
 
-        log.error("The catalog was not handed over to this agent, which is newer than the one that keeps it or could not tell: the system starts this one again")
+        log.error("The catalog was not handed over to this agent, which is newer than the one that keeps it or could not tell: it is started again later")
 
         return .notTakenOver
     }

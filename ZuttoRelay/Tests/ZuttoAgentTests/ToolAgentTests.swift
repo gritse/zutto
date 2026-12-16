@@ -1,0 +1,277 @@
+//
+//  ToolAgentTests.swift
+//  ZuttoTests
+//
+
+import Foundation
+import Testing
+@testable import ZuttoAgent
+@testable import ZuttoAgentTestSupport
+@testable import ZuttoRelay
+@testable import ZuttoRelayTestSupport
+
+/// `zutto-session` as the agent of a Linux machine: `connect` starts the daemon in its
+/// own places when nobody keeps the catalog, and reaches it; the daemon outlives it, a
+/// second `connect` starts none, and one that is gone is started again, adopting its
+/// holders. Each test's agent is of a kind of its own, in a home folder of its own, so
+/// that tests that run side by side share nothing, and nothing of the person's.
+@Suite(.enabled(if: Platform.toolIsTheAgent))
+@MainActor
+struct ToolAgentTests {
+    @Test func connectStartsTheAgentWhichOutlivesIt() async throws {
+        try await SessionSandbox.run { sandbox in
+            let agent = try ToolAgentPlace(sandbox)
+            let run = try agent.connect()
+
+            run.transport.send(LinkRun.hello)
+
+            let hello = try #require(await agent.reply(on: run, to: nil))
+            let pid = try #require(hello.pid)
+
+            agent.note(pid)
+
+            #expect(hello.agent == CompiledNumber.agent)
+            #expect((hello.installed ?? 0) > 0)
+            #expect(hello.build == "\(hello.agent ?? 0)-\(hello.installed ?? 0)")
+
+            run.transport.close()
+
+            #expect(await run.ended() == .exited(EXIT_SUCCESS))
+            #expect(sandbox.isAlive(pid))
+
+            // Under the machine's id.
+            let machine = LinuxAgentPlaces.machine(id: Platform.machineID, hostName: Platform.hostName)
+
+            #expect(agent.places.catalogFolder == agent.home.url.path + "/.local/share/zutto-\(agent.kind)/catalog/\(machine)")
+            #expect(FileManager.default.fileExists(atPath: agent.places.catalog.file))
+            #expect(SocketByHand.isSocket(at: agent.places.agentSocket))
+        }
+    }
+
+    @Test func secondConnectStartsNone() async throws {
+        try await SessionSandbox.run { sandbox in
+            let agent = try ToolAgentPlace(sandbox)
+            let first = try #require(await agent.helloThroughConnect())
+            let second = try #require(await agent.helloThroughConnect())
+
+            #expect(first == second)
+        }
+    }
+
+    /// Two at once start two daemons: one keeps the catalog, and both reach it.
+    @Test func twoConnectsAtOnceReachOneAgent() async throws {
+        try await SessionSandbox.run { sandbox in
+            let agent = try ToolAgentPlace(sandbox)
+            let runs = [try agent.connect(), try agent.connect()]
+
+            for run in runs {
+                run.transport.send(LinkRun.hello)
+            }
+
+            var pids: [Int32] = []
+
+            for run in runs {
+                let pid = try #require(await agent.reply(on: run, to: nil)?.pid)
+
+                agent.note(pid)
+                pids.append(pid)
+                run.transport.close()
+                #expect(await run.ended() == .exited(EXIT_SUCCESS))
+            }
+
+            #expect(Set(pids).count == 1)
+        }
+    }
+
+    /// Nothing but a connection starts it again: the next one does, and the new agent
+    /// adopts the holder the killed one started.
+    @Test func killedAgentIsStartedAgainByTheNextConnectAndAdoptsItsHolders() async throws {
+        try await SessionSandbox.run { sandbox in
+            let agent = try ToolAgentPlace(sandbox)
+            let run = try agent.connect()
+
+            run.transport.send(LinkRun.hello)
+
+            let first = try #require(await agent.reply(on: run, to: nil)?.pid)
+            let workspace = UUID().uuidString
+            let session = UUID().uuidString
+
+            agent.note(first)
+            run.transport.send(DaemonLine.encoded(CatalogRequest.create(id: 2, CatalogWorkspace(id: workspace, number: 1))))
+            #expect(await agent.reply(on: run, to: 2)?.status == SessionExitStatus.done)
+            run.transport.send(DaemonLine.encoded(CatalogRequest.create(id: 3, session: session, in: workspace)))
+            #expect(await agent.reply(on: run, to: 3)?.status == SessionExitStatus.done)
+
+            let holder = try #require(agent.holders().first)
+
+            agent.note(holder.pid)
+            SystemByHand.kill(first, SIGKILL)
+            await waitUntil { !sandbox.isAlive(first) }
+            run.transport.close()
+            _ = await run.ended()
+
+            let again = try agent.connect()
+
+            again.transport.send(LinkRun.hello)
+
+            let second = try #require(await agent.reply(on: again, to: nil)?.pid)
+
+            agent.note(second)
+            again.transport.send(DaemonLine.encoded(CatalogRequest.list(id: 2)))
+
+            let listed = await agent.reply(on: again, to: 2)
+
+            #expect(second != first)
+            #expect(listed?.sessions?.first { $0.id == session }?.state == .running)
+            #expect(agent.holders() == [holder])
+
+            again.transport.close()
+            _ = await again.ended()
+        }
+    }
+
+    /// A daemon started while another keeps the catalog says so to whoever started
+    /// it, and leaves with 0.
+    @Test func daemonWhileAnotherKeepsTheCatalogSaysKeptAndLeaves() async throws {
+        try await SessionSandbox.run { sandbox in
+            let agent = try ToolAgentPlace(sandbox)
+
+            _ = try #require(await agent.helloThroughConnect())
+
+            let (reading, writing) = DescriptorPipes.pipe()
+            let daemon = try ProgramByHand(
+                sandbox.tool,
+                arguments: [DaemonProgram.daemonWord, DaemonProgram.readyOption, "1"],
+                environment: agent.environment,
+                output: writing
+            )
+
+            close(writing)
+            sandbox.note(session: daemon.processIdentifier)
+
+            guard case .line(let line) = await SessionStarter.firstLine(from: reading, within: .seconds(20)) else {
+                Issue.record("the daemon said nothing")
+
+                return
+            }
+
+            #expect(AgentReadiness(line: line) == .kept)
+
+            await waitUntil(timeout: .seconds(20)) { !daemon.isRunning }
+
+            #expect(daemon.terminationStatus == EXIT_SUCCESS)
+        }
+    }
+
+    @Test(arguments: [DaemonProgram.connectWord, DaemonProgram.daemonWord])
+    func kindThatIsNoNameIsUsage(word: String) async throws {
+        try await SessionSandbox.run { sandbox in
+            let run = try await sandbox.runTool([word], environment: [AgentKind.variable: "Not/a/kind"])
+
+            #expect(run.status == EX_USAGE)
+            #expect(String(decoding: run.errors, as: UTF8.self).contains(AgentKind.variable))
+        }
+    }
+
+    @Test func versionSaysTheVersionAndTheNumber() async throws {
+        try await SessionSandbox.run { sandbox in
+            let run = try await sandbox.runTool([DaemonProgram.versionWord])
+            let version = try #require(CompiledNumber.version)
+            let number = try #require(CompiledNumber.agent)
+
+            #expect(run.status == EXIT_SUCCESS)
+            #expect(String(decoding: run.output, as: UTF8.self) == "zutto-session \(version), build \(number)\n")
+        }
+    }
+}
+
+/// The places of a test's agent of a kind of its own, in a home folder of its own,
+/// and what ends it and removes them afterwards.
+@MainActor
+final class ToolAgentPlace {
+    let home: TemporaryFolder
+    let kind: String
+    let places: LinuxAgentPlaces
+    let tool: String
+
+    /// What a holder starts in place of the account's shell: a script that becomes
+    /// `cat`, as a program a login shell's name would not do for (BusyBox's).
+    private let shell: String
+
+    /// The agent's processes to end afterwards.
+    private var pids: Set<pid_t> = []
+
+    init(_ sandbox: SessionSandbox) throws {
+        home = try TemporaryFolder()
+        kind = "t" + UUID().uuidString.lowercased().filter(\.isHexDigit).prefix(12)
+        tool = sandbox.tool
+        shell = home.url.path + "/shell"
+        places = LinuxAgentPlaces(
+            home: home.url.path,
+            uid: getuid(),
+            machine: LinuxAgentPlaces.machine(id: Platform.machineID, hostName: Platform.hostName),
+            kind: try #require(AgentKind(name: kind))
+        )
+
+        try "#!/bin/sh\nexec /bin/cat\n".write(toFile: shell, atomically: true, encoding: .utf8)
+        chmod(shell, 0o755)
+
+        sandbox.afterwards.append { [self] in
+            for pid in pids.union(holders().map(\.pid)) {
+                SystemByHand.kill(pid, SIGKILL)
+            }
+
+            try? FileManager.default.removeItem(atPath: places.socketFolder)
+        }
+    }
+
+    /// What the program is started with.
+    var environment: [String: String] {
+        ["HOME": home.url.path, AgentKind.variable: kind, "SHELL": shell]
+    }
+
+    /// `connect`, with pipes on its standard input and output.
+    func connect() throws -> LinkRun {
+        try LinkRun(tool, [DaemonProgram.connectWord], environment: environment)
+    }
+
+    /// The reply to a request of this id, or to `hello` for none, once it came.
+    func reply(on run: LinkRun, to id: Int?) async -> CatalogReply? {
+        func found() -> CatalogReply? {
+            run.lines.lazy
+                .compactMap { DaemonLine.decoded(CatalogReply.self, from: $0) }
+                .first { id == nil ? $0.daemon != nil : $0.id == id }
+        }
+
+        await waitUntil(timeout: .seconds(30)) { found() != nil || run.hasEnded }
+
+        return found()
+    }
+
+    /// The agent's process, as `hello` through a `connect` that ends at once says it.
+    func helloThroughConnect() async -> pid_t? {
+        guard let run = try? connect() else {
+            return nil
+        }
+
+        run.transport.send(LinkRun.hello)
+
+        let pid = await reply(on: run, to: nil)?.pid
+
+        run.transport.close()
+        _ = await run.ended()
+        pid.map(note)
+
+        return pid
+    }
+
+    /// Ends a process of the agent's afterwards.
+    func note(_ pid: pid_t) {
+        pids.insert(pid)
+    }
+
+    /// The holders in the agent's folder.
+    func holders() -> [HolderProcess] {
+        ProgramProcesses.holders(inside: places.socketFolder) ?? []
+    }
+}

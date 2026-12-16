@@ -45,6 +45,13 @@ public nonisolated enum DaemonProgram {
     /// catalog start in place of the account's shell (`HolderShell.program`).
     public static let holderShellOption = "--holder-shell"
 
+    /// The option of `daemon` that names the descriptor it says on whether it serves
+    /// the catalog, for the `connect` that started it on Linux (`AgentReadiness`).
+    public static let readyOption = SessionCommand.readyOption
+
+    /// The word `zutto-session` prints its version for.
+    public static let versionWord = "--version"
+
     /// What the program calls itself in what it prints as a session's program.
     public static let sessionName = "Zutto Agent session"
 

@@ -12,7 +12,7 @@ nonisolated extension ProgramMode {
     static func daemon(options: [String]) -> ProgramMode {
         // A test's holders' program comes last, after a socket.
         if options.count >= 4, options[options.count - 2] == DaemonProgram.holderShellOption, options.last?.hasPrefix("/") == true {
-            guard case .daemon(let socket?, let catalog, let agent, nil) = daemon(options: Array(options.dropLast(2))) else {
+            guard case .daemon(let socket?, let catalog, let agent, nil, nil) = daemon(options: Array(options.dropLast(2))) else {
                 return .usage
             }
 
@@ -21,6 +21,15 @@ nonisolated extension ProgramMode {
 
         if options.isEmpty {
             return .daemon(socket: nil)
+        }
+
+        // The one the `connect` that started it reads.
+        if options.count == 2, options[0] == DaemonProgram.readyOption {
+            guard let ready = Int32(options[1]), ready >= 0 else {
+                return .usage
+            }
+
+            return .daemon(socket: nil, ready: ready)
         }
 
         guard [2, 4, 6].contains(options.count), options.allSatisfy({ !$0.isEmpty }) else {

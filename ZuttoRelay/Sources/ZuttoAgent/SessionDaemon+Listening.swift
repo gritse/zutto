@@ -10,6 +10,9 @@ import ZuttoRelay
 
 extension SessionDaemon {
     /// What the daemon exits with. None is 0 but `catalogKept` and `handedOver`.
+    /// Where these say "the system", a Mac's `launchd` is meant: on Linux nothing
+    /// starts a daemon again but the next `connect` (`AgentStart`), whatever it
+    /// exited with.
     nonisolated enum Status {
         /// Another agent keeps the catalog: the system does not start this one
         /// again.

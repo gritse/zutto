@@ -26,8 +26,8 @@ public enum AgentProgram {
         case .session(let arguments):
             return await SessionProcess.run(arguments: arguments, program: system.program, log: .ofTheSession)
 
-        case .daemon(let socket, let catalog, let agent, let holderShell):
-            return await daemon(socket: socket, catalog: catalog, agent: agent, holderShell: holderShell, system: system)
+        case .daemon(let socket, let catalog, let agent, let holderShell, let ready):
+            return await daemon(socket: socket, catalog: catalog, agent: agent, holderShell: holderShell, ready: ready, system: system)
 
         case .connect(let socket?, let catalog?):
             return await AgentBridge.connect(to: socket, lock: CatalogPlace(folder: catalog).lock, name: DaemonProgram.linkName, log: .ofTheSession)
@@ -49,9 +49,23 @@ public enum AgentProgram {
             // The session's own `connect`, by the name of the link.
             return await SessionProcess.run(arguments: [DaemonProgram.attachWord, "connect", socket], program: nil, log: .ofTheSession)
 
+        case .version:
+            SessionProcess.answer(versionText)
+
+            return EX_OK
+
         case .usage:
             return usage(of: system)
         }
+    }
+
+    /// What `--version` prints: the version and Zutto Agent's build number the
+    /// program was built with, or the bundle's.
+    static var versionText: String {
+        let version = CompiledNumber.version ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let number = CompiledNumber.agent ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion").flatMap { Int("\($0)") }
+
+        return "\(DaemonProgram.linkName) \(version ?? "unknown"), build \(number.map(String.init) ?? "unknown")\n"
     }
 
     /// Says how the program is started.
@@ -63,11 +77,16 @@ public enum AgentProgram {
 
     /// Becomes the daemon, on the socket that was named, keeping the catalog in the
     /// folder that was named, or on the program's own place.
-    private static func daemon(socket: String?, catalog: String?, agent: Int?, holderShell: String?, system: AgentSystem) async -> Int32 {
+    private static func daemon(socket: String?, catalog: String?, agent: Int?, holderShell: String?, ready: Int32?, system: AgentSystem) async -> Int32 {
         let log = SessionLog.ofTheDaemon
 
         guard socket != nil || system.ownDaemon != nil else {
             return usage(of: system)
+        }
+
+        // Closed on exec from here on: no holder inherits it.
+        if let ready {
+            DescriptorFlags.setCloseOnExec(ready)
         }
 
         let order = system.order(agent, log)
@@ -79,7 +98,7 @@ public enum AgentProgram {
         }
 
         guard let path = socket else {
-            return await system.ownDaemon?(program, order, log) ?? EX_SOFTWARE
+            return await system.ownDaemon?(program, order, ready, log) ?? EX_SOFTWARE
         }
 
         return await SessionDaemon.run(

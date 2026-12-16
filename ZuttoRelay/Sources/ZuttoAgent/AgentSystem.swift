@@ -9,7 +9,8 @@ import ZuttoRelay
 /// What the agent's program is on the system it runs on, which the program's entry
 /// hands the agent (`AgentProgram`): Zutto Agent's bundle on a Mac
 /// (`AgentSystem.ofThisApp`), or `zutto-session`, the tool, which takes the agent's
-/// words on a socket of a test's own (`AgentSystem.tool`).
+/// words on a socket of a test's own, and is the agent of a Linux machine in its own
+/// places (`AgentSystem.tool`, `ToolAgent`).
 struct AgentSystem {
     /// How the program's command line is read.
     let reading: ProgramMode.Reading
@@ -35,9 +36,10 @@ struct AgentSystem {
     /// are told, or `nil`.
     let tools: String?
 
-    /// What `daemon` alone becomes, with the order: the daemon of the program's own
-    /// place, or `nil` where it has none, and it says how it is started.
-    let ownDaemon: (@MainActor (_ program: SessionProgram, _ order: AgentOrder?, _ log: SessionLog) async -> Int32)?
+    /// What `daemon` alone becomes, with the order and the descriptor it says on
+    /// whether it serves the catalog: the daemon of the program's own place, or `nil`
+    /// where it has none, and it says how it is started.
+    let ownDaemon: (@MainActor (_ program: SessionProgram, _ order: AgentOrder?, _ ready: Int32?, _ log: SessionLog) async -> Int32)?
 
     /// What `connect` alone becomes: the agent's socket of the program's own place,
     /// or `nil` where it has none, and it says how it is started.
@@ -46,9 +48,11 @@ struct AgentSystem {
 
 extension AgentSystem {
     /// `zutto-session`, which takes the agent's words on a socket of its own: for
-    /// tests, and by hand. Its holders are started from the file this process runs
-    /// (`Platform.programToStart`), which an update may have replaced, its number is
-    /// the one it was built with, and it was installed when its file last changed.
+    /// tests, and by hand; and on Linux, where it is the agent, `daemon` and `connect`
+    /// alone in its own places (`ToolAgent`). Its holders are started from the file
+    /// this process runs (`Platform.programToStart`), which an update may have
+    /// replaced, its number is the one it was built with, and it was installed when
+    /// its file last changed.
     static var tool: AgentSystem {
         let file = Platform.thisProgram
 
@@ -67,8 +71,8 @@ extension AgentSystem {
                 return AgentOrder(number: number, installed: file.flatMap(installed(_:)) ?? 0)
             },
             tools: nil,
-            ownDaemon: nil,
-            ownConnect: nil
+            ownDaemon: Platform.toolIsTheAgent ? ToolAgent.daemon(program:order:ready:log:) : nil,
+            ownConnect: Platform.toolIsTheAgent ? ToolAgent.connect : nil
         )
     }
 

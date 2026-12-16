@@ -56,9 +56,11 @@ final class LinkRun {
         return link
     }
 
-    /// - Parameter reads: Whether its output is read here, into `lines`: not when
-    ///   the test hands the transport to a client, which reads it.
-    init(_ link: String, _ arguments: [String], reads: Bool = true) throws {
+    /// - Parameters:
+    ///   - reads: Whether its output is read here, into `lines`: not when the test
+    ///     hands the transport to a client, which reads it.
+    ///   - environment: Variables it is started with, beside the usual few.
+    init(_ link: String, _ arguments: [String], reads: Bool = true, environment: [String: String] = [:]) throws {
         let toChild = DescriptorPipes.pipe()
         let fromChild = DescriptorPipes.pipe()
         let errors = Pipe()
@@ -67,7 +69,9 @@ final class LinkRun {
 
         program.executableURL = URL(fileURLWithPath: link)
         program.arguments = arguments
-        program.environment = ToolRun.usualEnvironment.merging(["HOME": NSHomeDirectory()]) { _, home in home }
+        program.environment = ToolRun.usualEnvironment
+            .merging(["HOME": NSHomeDirectory()]) { _, home in home }
+            .merging(environment) { _, named in named }
         program.standardInput = FileHandle(fileDescriptor: toChild.reading, closeOnDealloc: false)
         program.standardOutput = FileHandle(fileDescriptor: fromChild.writing, closeOnDealloc: false)
         program.standardError = errors

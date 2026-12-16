@@ -19,15 +19,22 @@ nonisolated final class ProgramByHand: Sendable {
     private let ending = Mutex<Int32?>(nil)
 
     /// Starts a program, its path first among its arguments, with the null device
-    /// on its standard three.
-    init(_ executable: String, arguments: [String]) throws {
-        let output = open("/dev/null", O_WRONLY | O_CLOEXEC)
+    /// on its standard input and error, and on its output unless a descriptor of the
+    /// test's is named for it.
+    ///
+    /// - Parameter environment: Variables it is started with, beside the usual few.
+    init(_ executable: String, arguments: [String], environment: [String: String] = [:], output named: Int32? = nil) throws {
+        let output = named ?? open("/dev/null", O_WRONLY | O_CLOEXEC)
 
         defer {
-            close(output)
+            if named == nil {
+                close(output)
+            }
         }
 
-        guard let pid = Platform.spawnForOutput(executable, arguments: arguments, environment: ToolRun.usualEnvironment, output: output) else {
+        let variables = ToolRun.usualEnvironment.merging(environment) { _, said in said }
+
+        guard let pid = Platform.spawnForOutput(executable, arguments: arguments, environment: variables, output: output) else {
             throw CocoaError(.executableLoad)
         }
 

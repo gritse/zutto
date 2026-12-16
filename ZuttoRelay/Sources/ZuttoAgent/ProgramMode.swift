@@ -14,7 +14,9 @@ import ZuttoRelay
 /// | `Zutto Agent daemon --socket <absolute path> --catalog <absolute path>` | The same, which keeps the catalog in a folder of its own, served on `agent` beside its socket |
 /// | `… --catalog <absolute path> --agent <number>` | The same, saying another build number than its bundle's, so that a test can hand the catalog over between two copies |
 /// | `Zutto Agent session start\|serve\|connect\|end <session>` | A session's program, as `zutto-session` is on Linux |
-/// | `zutto-session connect` | The agent's socket on the standard input and output (`AgentBridge`), asked through the stable link (`StableLink`) |
+/// | `zutto-session connect` | The agent's socket on the standard input and output (`AgentBridge`), asked through the stable link (`StableLink`); on Linux the agent's own places, its daemon started first when nobody keeps its catalog (`AgentStart`) |
+/// | `zutto-session daemon [--ready-fd <descriptor>]` | On Linux: the agent in its own places (`LinuxAgentPlaces`), as `connect` starts it, saying on the descriptor whether it serves the catalog (`AgentReadiness`) |
+/// | `zutto-session --version` | Its version and Zutto Agent's build number it was built with |
 /// | `zutto-session connect --socket <absolute path> --catalog <absolute path>` | The same, for the agent of a daemon on a socket of its own: for tests and by hand |
 /// | `zutto-session attach <absolute path>` | A session's socket on the standard input and output, as `session connect` |
 /// | anything else | Nothing: it says how it is started |
@@ -26,8 +28,9 @@ import ZuttoRelay
 /// `session`: its own words, `start`, `serve`, `connect <session>` and `end`, are a
 /// session's as they are, and so is anything it cannot read, which the session's
 /// code says how it is started for. `connect` is the agent's when nothing or
-/// `--socket` follows it. `daemon` and `connect` alone are a copy's of Zutto Agent,
-/// which the tool is not: it says how it is started.
+/// `--socket` follows it. `daemon` and `connect` alone are the agent's own places:
+/// on Linux the tool is the agent; on a Mac they are a copy's of Zutto Agent, which
+/// the tool is not, and it says how it is started (`AgentSystem.tool`).
 ///
 /// Whatever comes after `session` is read by the session's own code, which also says
 /// how it is started when that cannot be read.
@@ -59,7 +62,10 @@ nonisolated enum ProgramMode: Equatable, Sendable {
     ///     own, or `nil` for none then. The daemon of a copy keeps its build's.
     ///   - agent: The build number it says it is, in place of its bundle's, or
     ///     `nil` for its bundle's.
-    case daemon(socket: String?, catalog: String? = nil, agent: Int? = nil, holderShell: String? = nil)
+    ///   - ready: The descriptor it says on whether it serves the catalog, for the
+    ///     `connect` that started it on Linux, or `nil`. Only the daemon of the
+    ///     program's own place takes it.
+    case daemon(socket: String?, catalog: String? = nil, agent: Int? = nil, holderShell: String? = nil, ready: Int32? = nil)
 
     /// The agent's socket on the standard input and output.
     ///
@@ -71,6 +77,9 @@ nonisolated enum ProgramMode: Equatable, Sendable {
 
     /// A session's socket, by its absolute path, on the standard input and output.
     case attach(socket: String)
+
+    /// The program's version and the build number it was built with, printed.
+    case version
 
     /// Anything that cannot be read: the program says how it is started, and does
     /// nothing.
@@ -88,7 +97,9 @@ nonisolated enum ProgramMode: Equatable, Sendable {
 
     /// What the tool prints when it cannot read the agent's words it was asked.
     static let toolUsageText = """
-        usage: zutto-session daemon --socket <absolute path> [--catalog <absolute path> [--agent <number>]]
+        usage: zutto-session connect|daemon      on Linux: the agent of the machine
+               zutto-session --version
+               zutto-session daemon --socket <absolute path> [--catalog <absolute path> [--agent <number>]]
                zutto-session connect --socket <absolute path> --catalog <absolute path>
                zutto-session attach <absolute path>
                zutto-session start|serve|connect|end <session>
@@ -140,13 +151,16 @@ nonisolated enum ProgramMode: Equatable, Sendable {
 
             self = .attach(socket: options[0])
 
+        case DaemonProgram.versionWord where options.isEmpty:
+            self = .version
+
         default:
             self = .usage
         }
     }
 
     /// Whether the tool's command line is one of the agent's: `daemon`, `attach`,
-    /// and `connect` with nothing or `--socket` after it.
+    /// `--version`, and `connect` with nothing or `--socket` after it.
     private static func isTheAgents(_ arguments: [String]) -> Bool {
         guard arguments.count >= 2 else {
             return false
@@ -155,6 +169,9 @@ nonisolated enum ProgramMode: Equatable, Sendable {
         switch arguments[1] {
         case DaemonProgram.daemonWord, DaemonProgram.attachWord:
             return true
+
+        case DaemonProgram.versionWord:
+            return arguments.count == 2
 
         case DaemonProgram.connectWord:
             return arguments.count == 2 || arguments[2] == DaemonProgram.socketOption

@@ -73,7 +73,8 @@ extension SessionDaemon {
             return .exits(Status.catalogKept)
 
         case .notTakenOver:
-            // Not 0: the system starts it again a little later, to try again.
+            // Not 0: on a Mac the system starts it again a little later, to try
+            // again; on Linux the next `connect` does.
             return .exits(Status.notTakenOver)
 
         case .unavailable:

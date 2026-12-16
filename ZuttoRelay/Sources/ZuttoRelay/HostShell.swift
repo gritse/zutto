@@ -54,9 +54,11 @@ nonisolated struct HostShell: Equatable, Sendable {
     /// Variables of the session's own process that are not passed on to its shell.
     ///
     /// - `LIBDISPATCH_LOG` is what `zutto-session` sets on itself on Linux.
+    /// - `ZUTTO_AGENT_KIND` says which agent started the session (`AgentKind`): a
+    ///   `zutto-session connect` in the shell reaches the person's own.
     /// - `PWD`, `OLDPWD`, `SHLVL` and `_` are a shell's own notes, of the shell that
     ///   ran `zutto-session start`. The new shell makes its own.
-    private static let leftBehind: Set = ["LIBDISPATCH_LOG", "PWD", "OLDPWD", "SHLVL", "_"]
+    private static let leftBehind: Set = ["LIBDISPATCH_LOG", AgentKind.variable, "PWD", "OLDPWD", "SHLVL", "_"]
 
     /// What `ssh` said of the connection that started the session, `SSH_CONNECTION`,
     /// `SSH_CLIENT`, `SSH_TTY` and `SSH_AUTH_SOCK` among it. The session outlives
@@ -92,18 +94,9 @@ nonisolated struct HostShell: Equatable, Sendable {
         return fallbackShell
     }
 
-    /// The home folder: where the session's environment says it is, or else where
-    /// the account has it, or else the root folder, which every machine has.
+    /// The home folder (`HostMachine.home`).
     private static func home(on machine: HostMachine) -> String {
-        if let home = machine.environment["HOME"], home.hasPrefix("/") {
-            return home
-        }
-
-        if let home = machine.account?.home, home.hasPrefix("/") {
-            return home
-        }
-
-        return "/"
+        machine.home
     }
 
     /// The session's own environment as its shell gets it, by name.

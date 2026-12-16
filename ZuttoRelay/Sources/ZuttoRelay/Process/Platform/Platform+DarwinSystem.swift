@@ -58,6 +58,29 @@ nonisolated extension Platform {
         UInt64(max(status.st_mtimespec.tv_sec, 0)) * 1_000_000 + UInt64(max(status.st_mtimespec.tv_nsec, 0) / 1000)
     }
 
+    // MARK: The agent
+
+    /// Whether `zutto-session` is the agent of this system: not on macOS, where the
+    /// agent is Zutto Agent, an app of its own.
+    public static let toolIsTheAgent = false
+
+    /// The machine's id as Linux keeps it: a Mac's is never asked.
+    public static var machineID: String? {
+        nil
+    }
+
+    /// The host's name as the system has it, never looked up on a network, or `nil`
+    /// when it cannot be read.
+    public static var hostName: String? {
+        var name = [CChar](repeating: 0, count: 256)
+
+        guard gethostname(&name, name.count - 1) == 0 else {
+            return nil
+        }
+
+        return String(cString: name)
+    }
+
     // MARK: Where things are
 
     /// The user's temporary folder as the system names it, with its last slash, or

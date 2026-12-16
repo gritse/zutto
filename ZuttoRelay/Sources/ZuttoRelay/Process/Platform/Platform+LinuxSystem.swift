@@ -60,6 +60,44 @@ nonisolated extension Platform {
         UInt64(max(status.st_mtim.tv_sec, 0)) * 1_000_000 + UInt64(max(status.st_mtim.tv_nsec, 0) / 1000)
     }
 
+    // MARK: The agent
+
+    /// Whether `zutto-session` is the agent of this system, which `daemon` and
+    /// `connect` alone start and reach in its own places (`LinuxAgentPlaces`): on
+    /// Linux it is.
+    public static let toolIsTheAgent = true
+
+    /// The machine's id, as the system keeps it for programs that need one that
+    /// stays (`machine-id(5)`), or D-Bus's copy of it, or `nil` where it has none, as
+    /// a container may not.
+    public static var machineID: String? {
+        for file in ["/etc/machine-id", "/var/lib/dbus/machine-id"] {
+            guard let data = FileManager.default.contents(atPath: file) else {
+                continue
+            }
+
+            let id = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+
+            if !id.isEmpty {
+                return id
+            }
+        }
+
+        return nil
+    }
+
+    /// The host's name as the system has it, never looked up on a network, or `nil`
+    /// when it cannot be read.
+    public static var hostName: String? {
+        var name = [CChar](repeating: 0, count: 256)
+
+        guard gethostname(&name, name.count - 1) == 0 else {
+            return nil
+        }
+
+        return String(cString: name)
+    }
+
     // MARK: Where things are
 
     /// Where the sockets of sessions that are asked for by name are: one folder for

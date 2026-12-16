@@ -21,7 +21,9 @@ extension AgentSystem {
             build: { ProgramBuild(bundle: Bundle.main.bundlePath) },
             order: order(saying:log:),
             tools: StableLink.folder(of: .ofThisApp),
-            ownDaemon: ownDaemon(program:order:log:),
+            ownDaemon: { program, order, _, log in
+                await ownDaemon(program: program, order: order, log: log)
+            },
             ownConnect: ownConnect
         )
     }

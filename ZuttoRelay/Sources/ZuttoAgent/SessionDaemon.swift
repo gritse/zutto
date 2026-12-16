@@ -46,7 +46,8 @@ import ZuttoRelay
 /// (`CatalogHandover`), and otherwise leaves at once, with 0; once it handed the
 /// catalog over itself, it ends with 0 too (`DaemonCatalog+Retiring.swift`). It
 /// never exits with 0 otherwise, so that the system starts it again after any end
-/// it did not ask for itself.
+/// it did not ask for itself (on Linux, where `zutto-session` is the agent, the next
+/// `connect` does, whatever it exited with).
 ///
 /// How it listens and what it exits with are in `SessionDaemon+Listening.swift`,
 /// how it serves in `SessionDaemon+Serving.swift`, and how it answers one
@@ -76,6 +77,9 @@ enum SessionDaemon {
     ///     holders' shells are told, or `nil`.
     ///   - holderShell: What its holders start in place of the account's shell, for
     ///     tests; `nil` for the account's.
+    ///   - ready: The descriptor it says on whether it serves the catalog, once, for
+    ///     the `connect` that started it (`AgentReadiness`), or `nil`.
+    ///   - whenServing: What it does once it serves the catalog, beside serving it.
     /// - Returns: The status to exit with.
     static func run(
         socket path: String,
@@ -87,6 +91,8 @@ enum SessionDaemon {
         links: any KeeperLinks = NoKeeperLinks(),
         tools: String? = nil,
         holderShell: String? = nil,
+        ready: Int32? = nil,
+        whenServing: (@MainActor () async -> Void)? = nil,
         log: SessionLog
     ) async -> Int32 {
         // It holds no folder, as a session holds none.
@@ -128,6 +134,13 @@ enum SessionDaemon {
                 break
 
             case .exits(let status):
+                // Another keeps it: whoever started this one reaches that one.
+                if let ready, status == Status.catalogKept {
+                    AgentReadiness.kept.say(on: ready)
+                } else if let ready {
+                    Platform.close(ready)
+                }
+
                 return status
             }
         }
@@ -138,8 +151,21 @@ enum SessionDaemon {
 
         case .failure(let failure):
             catalog?.close()
+            ready.map(AgentReadiness.failed("its own socket could not be listened on").say(on:))
 
             return failure.status
+        }
+
+        if let ready {
+            let readiness = catalog == nil ? AgentReadiness.failed("the catalog could not be opened") : .serving
+
+            readiness.say(on: ready)
+        }
+
+        if catalog != nil, let whenServing {
+            Task {
+                await whenServing()
+            }
         }
 
         let hello = DaemonReply.hello(build: build, pid: getpid(), executable: executable ?? program.executable)

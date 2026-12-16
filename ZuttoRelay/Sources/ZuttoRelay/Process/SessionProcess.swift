@@ -104,7 +104,7 @@ public nonisolated enum SessionProcess {
 
     /// Says what whoever started the program asked for, on standard output: the
     /// process id of a session, on a line.
-    static func answer(_ text: String) {
+    public static func answer(_ text: String) {
         guard !text.isEmpty else {
             return
         }

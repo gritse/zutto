@@ -17,3 +17,19 @@ nonisolated struct HostMachine: Sendable {
     /// Whether the file at a path is a program this user can run.
     var canRun: @Sendable (String) -> Bool
 }
+
+nonisolated extension HostMachine {
+    /// The home folder: where the environment says it is, or else where the account
+    /// has it, or else the root folder, which every machine has.
+    var home: String {
+        if let home = environment["HOME"], home.hasPrefix("/") {
+            return home
+        }
+
+        if let home = account?.home, home.hasPrefix("/") {
+            return home
+        }
+
+        return "/"
+    }
+}
