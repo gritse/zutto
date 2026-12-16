@@ -16,16 +16,19 @@ import Foundation
 ///
 /// A debug build has its own in `Zutto.debug/`, as it has its own sessions.
 public nonisolated struct CatalogPlace: Equatable, Sendable {
-    /// The folder the file and the lock are in.
+    /// The folder the file is in.
     public let folder: String
 
-    public init(folder: String) {
-        self.folder = folder
-    }
+    /// The lock whoever writes the file holds.
+    public let lock: String
 
-    /// The place of a build's catalog, in Application Support.
-    public init(of build: SessionBuild, in support: URL = .applicationSupportDirectory) {
-        self.init(folder: support.appending(path: build.supportFolder).appending(path: "Catalog").path)
+    /// - Parameters:
+    ///   - folder: The folder the file is in.
+    ///   - lock: The lock, or `nil` for one beside the file: a system that keeps it
+    ///     elsewhere says where.
+    public init(folder: String, lock: String? = nil) {
+        self.folder = folder
+        self.lock = lock ?? folder + "/lock"
     }
 
     /// The catalog.
@@ -45,11 +48,5 @@ public nonisolated struct CatalogPlace: Equatable, Sendable {
     /// the catalog, so that a holder started before any Zutto connects has them.
     public var colors: String {
         folder + "/colors.json"
-    }
-
-    /// What the agent that keeps the catalog holds an exclusive `flock` on, for as
-    /// long as it runs.
-    public var lock: String {
-        folder + "/lock"
     }
 }

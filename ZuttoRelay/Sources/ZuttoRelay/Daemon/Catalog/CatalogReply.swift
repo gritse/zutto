@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import Darwin
+import Foundation
 
 /// What Zutto Agent answers a request on its socket, as it is written: one line of
 /// JSON, with the request's `id`. What changed is not in it: that comes as events,

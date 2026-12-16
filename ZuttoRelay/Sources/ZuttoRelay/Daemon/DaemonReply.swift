@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import Darwin
+import Foundation
 
 /// What the daemon answers, as it is written: one line of JSON.
 ///

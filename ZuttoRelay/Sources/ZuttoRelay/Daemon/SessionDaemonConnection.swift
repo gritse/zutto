@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import Darwin
+import Foundation
 
 /// Asks the daemon over its Unix socket: a connection for each question, one line
 /// there and one back (`DaemonLine`).

@@ -3,11 +3,9 @@
 //  Zutto
 //
 
-import Foundation
-import Security
-
 /// Which build of Zutto Agent a bundle is: the hash of its code signature (its
-/// cdhash), as hexadecimal text.
+/// cdhash), as hexadecimal text, read from the bundle on a Mac
+/// (`ProgramBuild+Bundle.swift`).
 ///
 /// ```
 /// bc945e6c102b83b836e3e92d5a008b9c773810b5
@@ -28,29 +26,6 @@ public nonisolated struct ProgramBuild: Hashable, Sendable {
     /// A build that says this of itself, as a daemon's `hello` carries it.
     public init(text: String) {
         self.text = text
-    }
-
-    /// Reads which build the bundle at a path is, from its signature.
-    ///
-    /// - Returns: `nil` when nothing is at the path, or it has no signature.
-    public init?(bundle path: String) {
-        var code: SecStaticCode?
-
-        guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: path) as CFURL, [], &code) == errSecSuccess, let code else {
-            return nil
-        }
-
-        var information: CFDictionary?
-
-        guard SecCodeCopySigningInformation(code, [], &information) == errSecSuccess,
-              let read = information as? [String: Any],
-              let hash = read[kSecCodeInfoUnique as String] as? Data,
-              !hash.isEmpty
-        else {
-            return nil
-        }
-
-        text = hash.map { String(format: "%02x", $0) }.joined()
     }
 
     /// Whether a text can be a build: what a folder of copies may be named. Forty

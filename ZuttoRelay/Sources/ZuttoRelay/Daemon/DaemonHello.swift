@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import Darwin
+import Foundation
 
 /// What a daemon says of itself when it is asked `hello`.
 public nonisolated struct DaemonHello: Equatable, Sendable {
