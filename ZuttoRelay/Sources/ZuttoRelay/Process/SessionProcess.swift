@@ -70,6 +70,10 @@ public nonisolated enum SessionProcess {
             return await start(socket: socket, program: program, name: name)
 
         case .serve(let socket, let readyDescriptor, let shell):
+            // Started from a file whose name is not its own, as `/proc/self/exe`, it
+            // takes its name back, for the system to show.
+            Platform.nameThisProcess(program?.processName ?? SessionProgram.toolName)
+
             return await serve(socket: socket, readyDescriptor: readyDescriptor, shell: shell, log: log)
 
         case .connect(let socket):

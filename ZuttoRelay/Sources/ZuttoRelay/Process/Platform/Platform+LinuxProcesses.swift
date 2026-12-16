@@ -159,6 +159,27 @@ nonisolated extension Platform {
     /// program after an update replaced the file at its path.
     public static let programToStart: String? = "/proc/self/exe"
 
+    /// Gives this process a name the system shows for it (`ps`, `top`, `pgrep`),
+    /// its first 15 bytes. A program started from a file of another name, as
+    /// `/proc/self/exe`, is otherwise shown by that one, `exe`.
+    ///
+    /// It is what `prctl(PR_SET_NAME)` sets, written to the process's own record
+    /// (`/proc/self/comm`, the main thread's, which any thread of the process may
+    /// write): `prctl` takes its arguments as C's variadic functions do, which Swift
+    /// cannot call. One that cannot be written leaves the name as it was.
+    public static func nameThisProcess(_ name: String) {
+        let descriptor = open("/proc/self/comm", O_WRONLY | O_CLOEXEC)
+
+        guard descriptor >= 0 else {
+            return
+        }
+
+        let bytes = Array(name.utf8.prefix(15))
+
+        _ = bytes.withUnsafeBytes { Platform.write(descriptor, $0.baseAddress, $0.count) }
+        _ = Platform.close(descriptor)
+    }
+
     // MARK: When a process started
 
     /// Now, as the system counts a process's start (`ProcessBirth.moment`): clock

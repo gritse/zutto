@@ -32,6 +32,18 @@ extension SystemByHand {
         false
     }
 
+    /// The name the system shows for a process (`ps`, `top`), or `nil` when it
+    /// does not say.
+    static func processName(of pid: pid_t) -> String? {
+        var name = [CChar](repeating: 0, count: 64)
+
+        guard proc_name(pid, &name, UInt32(name.count)) > 0 else {
+            return nil
+        }
+
+        return String(cString: name)
+    }
+
     /// How many bytes a socket's path may have.
     static let longestSocketPath = 103
 

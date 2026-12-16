@@ -40,6 +40,11 @@ nonisolated extension Platform {
         Bundle.main.executablePath
     }
 
+    /// Gives this process a name the system shows for it: nothing to do on macOS,
+    /// where a second process of this program is started from its own file
+    /// (`programToStart`), whose name the system shows.
+    public static func nameThisProcess(_ name: String) {}
+
     // MARK: Files
 
     /// Writes what was written to a file to the disk, or says why not (`errno`).

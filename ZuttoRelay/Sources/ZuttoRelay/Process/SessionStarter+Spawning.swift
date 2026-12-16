@@ -77,13 +77,28 @@ extension SessionStarter {
     ///
     /// - Parameter disclaimed: Whether it is started as the process that answers for
     ///   itself to macOS's privacy.
+    ///
+    /// A program whose file the system refuses to start, as `/proc/self/exe` where it
+    /// cannot be run, is started from its first word's path, when that is another
+    /// (`SessionProgram.executables`).
     static func spawn(_ program: SessionProgram, serving socket: String, saying ready: Int32, disclaimed: Bool, shell: HolderShell?) -> Spawned {
-        Platform.spawnSession(
-            program.executable,
-            arguments: program.serveCommandLine(socket: socket, ready: ready, shell: shell),
-            keeping: ready,
-            signalsAtDefault: signalsAtDefault,
-            disclaimed: disclaimed
-        )
+        let arguments = program.serveCommandLine(socket: socket, ready: ready, shell: shell)
+        var spawned = Spawned.failure(ENOENT)
+
+        for executable in program.executables {
+            spawned = Platform.spawnSession(
+                executable,
+                arguments: arguments,
+                keeping: ready,
+                signalsAtDefault: signalsAtDefault,
+                disclaimed: disclaimed
+            )
+
+            if case .success = spawned {
+                break
+            }
+        }
+
+        return spawned
     }
 }

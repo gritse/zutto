@@ -47,14 +47,16 @@ struct AgentSystem {
 extension AgentSystem {
     /// `zutto-session`, which takes the agent's words on a socket of its own: for
     /// tests, and by hand. Its holders are started from the file this process runs
-    /// (`Platform.programToStart`), which an update may have replaced, its number is
-    /// the one it was built with, and it was installed when its file last changed.
+    /// (`Platform.programToStart`), which an update may have replaced, under the
+    /// tool's path or name, which the system shows for them (`SessionProgram.firstWord`),
+    /// its number is the one it was built with, and it was installed when its file
+    /// last changed.
     static var tool: AgentSystem {
         let file = Platform.thisProgram
 
         return AgentSystem(
             reading: .tool,
-            program: Platform.programToStart.map(SessionProgram.tool(at:)),
+            program: Platform.programToStart.map { SessionProgram.tool(at: $0, firstWord: file ?? SessionProgram.toolName) },
             executable: file,
             build: { nil },
             order: { said, log in
