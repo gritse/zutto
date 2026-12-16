@@ -66,7 +66,7 @@ final class CatalogReconciler {
     var copyGoneSince: [String: UInt64] = [:]
 
     /// The usual time for `copyGoneAfter`.
-    static let usualCopyGoneAfter = Duration.seconds(60)
+    nonisolated static let usualCopyGoneAfter = Duration.seconds(60)
 
     /// - Parameters:
     ///   - scan: What lists the holders, or `nil` for the system's.

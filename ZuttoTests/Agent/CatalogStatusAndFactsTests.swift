@@ -6,6 +6,7 @@
 import Foundation
 import Testing
 @testable import Zutto
+@testable import ZuttoAgent
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 
@@ -20,6 +21,7 @@ import Testing
 struct CatalogStatusAndFactsTests {
     private static let workspace = "0C1D2E3F-0000-4000-8000-000000000001"
 
+    @MainActor
     private struct Served {
         let daemon: ServedCatalog
         let peer: CatalogPeer

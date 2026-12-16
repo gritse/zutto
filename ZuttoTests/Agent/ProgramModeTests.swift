@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Zutto
+@testable import ZuttoAgent
 @testable import ZuttoRelay
 
 /// What Zutto Agent's program was started to be, by its command line: only the first

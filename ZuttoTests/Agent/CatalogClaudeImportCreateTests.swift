@@ -7,6 +7,7 @@ import Darwin
 import Foundation
 import Testing
 @testable import Zutto
+@testable import ZuttoAgent
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 

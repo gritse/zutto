@@ -5,6 +5,7 @@
 
 import Foundation
 @testable import Zutto
+@testable import ZuttoAgent
 @testable import ZuttoRelay
 
 /// Holders for a keeper in the test's own process that start nothing: each start

@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Zutto
+@testable import ZuttoAgent
 
 /// Which programs are copies of the agent beside the daemon's own: those of the
 /// copies an update left (`<copies>/<build>/Zutto Agent.app/…`), never the agent

@@ -80,24 +80,8 @@
           ],
         },
       ],
-    }, {
-      "kind": "folder",
-      "path": "ZuttoAgent",
-      "target-membership": [
-        "Zutto Agent",
-        "ZuttoTests",
-      ],
-      "membership-exceptions": [
-        {
-          "target": "ZuttoTests",
-          "exclusions": [
-            "Assets.xcassets",
-            "BackgroundProgram.swift",
-            "main.swift",
-          ],
-        },
-      ],
     },
+    { "kind": "folder", "path": "ZuttoAgent", "target-membership": [ "Zutto Agent" ] },
     { "path": "ZuttoRelay" },
     { "kind": "folder", "path": "ZuttoSession", "target-membership": [ "zutto-session" ] },
     { "kind": "folder", "path": "ZuttoTool", "target-membership": [ "zutto-tool" ] },
@@ -221,6 +205,9 @@
         {
           "product-name": "ZuttoRelay",
           "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "ZuttoAgent",
+          "build-phase": { "build-phase": "frameworks" },
         },
       ],
       "build-settings": {
@@ -281,6 +268,9 @@
       "package-product-members": [
         {
           "product-name": "ZuttoRelayTestSupport",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "ZuttoAgent",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],

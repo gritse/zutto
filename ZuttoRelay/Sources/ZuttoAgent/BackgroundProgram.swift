@@ -15,7 +15,13 @@ import ZuttoRelay
 /// What it does is `async`, and belongs to the main actor. So it runs in a task, and
 /// the main thread runs the run loop that task is served by, as the main thread of
 /// `zutto-session` does.
-enum BackgroundProgram {
+public enum BackgroundProgram {
+    /// Does what the program's arguments say, and exits. It does not return. The one
+    /// entry of the library: the program's `main.swift` calls it.
+    public static func run(arguments: [String]) -> Never {
+        run(ProgramMode(arguments: arguments))
+    }
+
     /// Does what the mode says, and exits. It does not return.
     static func run(_ mode: ProgramMode) -> Never {
         Task {

@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Zutto
+@testable import ZuttoAgent
 @testable import ZuttoRelay
 
 /// The reconciler's table, row by row, as values: what becomes of one socket's

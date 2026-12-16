@@ -12,7 +12,7 @@ import ZuttoRelay
 
 nonisolated extension CatalogReconciler {
     /// What the catalog has at a socket.
-    enum Entry: Equatable, Sendable {
+    nonisolated enum Entry: Equatable, Sendable {
         case none
 
         /// A session of a workspace, whose holder runs.
@@ -23,7 +23,7 @@ nonisolated extension CatalogReconciler {
     }
 
     /// A holder of this agent's program that serves the socket.
-    enum Holder: Equatable, Sendable {
+    nonisolated enum Holder: Equatable, Sendable {
         case none
 
         /// The agent is starting it now.
@@ -40,7 +40,7 @@ nonisolated extension CatalogReconciler {
     }
 
     /// The socket's file.
-    enum SocketFile: Equatable, Sendable {
+    nonisolated enum SocketFile: Equatable, Sendable {
         case none
 
         /// Made within the grace: a holder may be making it.
@@ -55,7 +55,7 @@ nonisolated extension CatalogReconciler {
     }
 
     /// What is done.
-    enum Verdict: Equatable, Sendable {
+    nonisolated enum Verdict: Equatable, Sendable {
         case leave
 
         /// Watch the holder for its end: one a daemon before this one started.

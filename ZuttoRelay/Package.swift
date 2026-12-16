@@ -9,6 +9,9 @@ import PackageDescription
 // `Zutto Agent session`. Xcode's `zutto-session` target, which compiles
 // `ZuttoSession/` beside the package, is the tool for Linux machines and for the
 // tests. `Sources/ZuttoSession` is a link to that folder, for the Linux build.
+// `ZuttoAgent` is what Zutto Agent's program is made of: the daemon, the catalog it
+// keeps and the holders of its sessions. The program itself, `ZuttoAgent/main.swift`
+// beside the package, is Xcode's `Zutto Agent` target.
 //
 // The same manifest builds `zutto-session` for Linux (`build.sh`), which sets
 // `ZUTTO_LINUX_BUILD`. Only then does the package have the program as a target of
@@ -75,6 +78,21 @@ var targets: [Target] = [
         swiftSettings: settings
     ),
 ]
+
+// Zutto Agent's library is macOS's alone for now: the Linux build leaves it out.
+if !isLinuxBuild {
+    products.append(.library(name: "ZuttoAgent", targets: ["ZuttoAgent"]))
+
+    // The agent's program has the app's default isolation, as Xcode's target has,
+    // and so has what it is made of.
+    targets.append(
+        .target(
+            name: "ZuttoAgent",
+            dependencies: ["ZuttoRelay"],
+            swiftSettings: settings + [.defaultIsolation(MainActor.self)]
+        )
+    )
+}
 
 if isLinuxBuild {
     products.append(.executable(name: "zutto-session", targets: ["ZuttoSession"]))
