@@ -91,7 +91,9 @@ nonisolated enum ProgramOutput {
     /// Reads to the end, and closes the descriptor. It is read as a connection is,
     /// when the system says it can be (`DescriptorTransport`), so that no thread
     /// waits on it: a program that says nothing holds none of the few the tasks run
-    /// on, which a short question's time limit needs.
+    /// on, which a short question's time limit needs. The transport reads no more
+    /// than one byte past the limit, so that a program that prints without end
+    /// leaves no more than that waiting while the tasks are too busy to take it.
     ///
     /// - Returns: What was read, or `nil` past the limit.
     private static func read(_ descriptor: Int32, limit: Int) async -> Data? {
@@ -104,7 +106,7 @@ nonisolated enum ProgramOutput {
             return nil
         }
 
-        let transport = DescriptorTransport(reading: descriptor, writing: nowhere)
+        let transport = DescriptorTransport(reading: descriptor, writing: nowhere, readLimit: limit + 1)
 
         defer {
             transport.close()

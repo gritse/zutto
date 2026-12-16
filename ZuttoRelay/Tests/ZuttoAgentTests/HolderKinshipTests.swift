@@ -9,7 +9,10 @@ import Testing
 @testable import ZuttoRelay
 
 /// Which holders the system lists are the agent's: for the tool every one, and of no
-/// copy; for Zutto Agent its own program's, and another copy's beside it.
+/// copy, as its system says (`AgentSystem.tool`); for Zutto Agent its own program's,
+/// and another copy's beside it (`CopyKinship`, which `AgentSystem.ofThisApp` hands
+/// its holders).
+@MainActor
 struct HolderKinshipTests {
     private static let agent = "/Users/a/Library/Application Support/Zutto/Agents/aaaa/Zutto Agent.app/Contents/MacOS/Zutto Agent"
 
@@ -24,7 +27,7 @@ struct HolderKinshipTests {
         agent,
     ])
     func everyHolderOfTheToolIsItsOwnAndOfNoCopy(executable: String) {
-        let kinship = Holders.kinship(of: .tool(at: "/usr/local/bin/zutto-session"), executable: "/usr/local/bin/zutto-session")
+        let kinship = AgentSystem.tool.kinship("/usr/local/bin/zutto-session")
 
         #expect(kinship.isOwn(Self.holder(executable)))
         #expect(kinship.copy(of: Self.holder(executable)) == nil)
@@ -37,7 +40,7 @@ struct HolderKinshipTests {
         ("/usr/local/bin/zutto-session", false, nil),
     ])
     func holdersOfZuttoAgentAreItsOwnProgramsAndItsCopies(executable: String, isOwn: Bool, copy: String?) {
-        let kinship = Holders.kinship(of: DaemonProgram.session(executable: Self.agent), executable: Self.agent)
+        let kinship = CopyKinship(executable: Self.agent)
 
         #expect(kinship.isOwn(Self.holder(executable)) == isOwn)
         #expect(kinship.copy(of: Self.holder(executable)) == copy)

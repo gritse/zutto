@@ -110,6 +110,14 @@ extension SystemByHand {
         return text[text.index(after: nameEnd)...].split(separator: " ").first == "Z"
     }
 
+    /// The name the system shows for a process (`ps`, `top`, `pgrep`): its record's
+    /// `comm`, or `nil` when it does not say.
+    static func processName(of pid: pid_t) -> String? {
+        FileManager.default.contents(atPath: "/proc/\(pid)/comm").map {
+            String(decoding: $0, as: UTF8.self).trimmingCharacters(in: .newlines)
+        }
+    }
+
     /// Where the program is that the process runs, or `nil` when the system does
     /// not say.
     static func executablePath(of pid: pid_t) -> String? {

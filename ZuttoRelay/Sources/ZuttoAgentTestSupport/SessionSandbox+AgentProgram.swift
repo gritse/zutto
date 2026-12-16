@@ -83,3 +83,12 @@ extension SessionSandbox {
         return Started(pid: pid, socket: socket)
     }
 }
+
+extension Holders {
+    /// Which holders the system lists are those of the agent's program under test
+    /// (`SessionProgram.agentUnderTest`): Zutto Agent's own copy's and the copies'
+    /// beside it, or, for the tool on Linux, every one.
+    nonisolated static let kinshipUnderTest: @Sendable (String) -> any HolderKinship = { executable in
+        SystemByHand.agentProgramIsTheTool ? OneProgramKinship() : CopyKinship(executable: executable)
+    }
+}

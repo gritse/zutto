@@ -96,7 +96,7 @@ struct LoginJobTests {
         let job = try Self.copy("aaaa", in: folder)
 
         let keeper = try FakeKeeper(place: place, socket: AgentSocket.path(besideDaemon: daemon), order: AgentOrder(number: 9, installed: 1), retire: .neverAnswered)
-        let held = await SessionDaemon.startCatalog(place, besideDaemon: daemon, program: .agentUnderTest, build: nil, order: AgentOrder(number: 1, installed: 1), links: CopyLinks(link: nil, loginJob: job), holderShell: "/bin/cat", log: .none)
+        let held = await SessionDaemon.startCatalog(place, besideDaemon: daemon, program: .agentUnderTest, build: nil, order: AgentOrder(number: 1, installed: 1), links: CopyLinks(link: nil, loginJob: job), kinship: Holders.kinshipUnderTest, holderShell: "/bin/cat", log: .none)
 
         keeper.close()
 
@@ -108,7 +108,7 @@ struct LoginJobTests {
 
         #expect(job.files.isEmpty)
 
-        let served = await SessionDaemon.startCatalog(place, besideDaemon: daemon, program: .agentUnderTest, build: nil, order: AgentOrder(number: 1, installed: 1), links: CopyLinks(link: nil, loginJob: job), holderShell: "/bin/cat", log: .none)
+        let served = await SessionDaemon.startCatalog(place, besideDaemon: daemon, program: .agentUnderTest, build: nil, order: AgentOrder(number: 1, installed: 1), links: CopyLinks(link: nil, loginJob: job), kinship: Holders.kinshipUnderTest, holderShell: "/bin/cat", log: .none)
 
         guard case .served(let catalog) = served else {
             Issue.record("the catalog was not served")

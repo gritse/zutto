@@ -7,6 +7,7 @@
 
 import Darwin
 import Dispatch
+import Synchronization
 
 // What `Platform` answers on macOS about the processes of the system: which there are,
 // what each runs and was started with, where it is, and how long ago it started.
@@ -224,19 +225,35 @@ nonisolated extension Platform {
 
     /// Watches a process for its end, through a dispatch source for the process on
     /// a queue, which says once when it exits, on that queue. A process that ended
-    /// before the source watched it is not seen by it: whoever watches looks at the
-    /// process once itself (`started` is not needed here).
+    /// before the source watched it is not seen by the source: it is looked at once,
+    /// and said to have ended, on the queue, when it is gone, another process has its
+    /// number, or it ended and is not waited for yet, as on Linux.
     public static func watchEnd(of pid: pid_t, started: UInt64, on queue: DispatchQueue, then ended: @escaping @Sendable () -> Void) -> any ProcessEndWatching {
-        ProcessSourceWatch(pid: pid, queue: queue, ended: ended)
+        let watch = ProcessSourceWatch(pid: pid, queue: queue, ended: ended)
+
+        if birth(of: pid)?.moment != started || hasEnded(pid) {
+            queue.async {
+                watch.sayEnded()
+            }
+        }
+
+        return watch
     }
 
     /// The watch for a process's end on macOS: a dispatch source for the process.
     private final class ProcessSourceWatch: ProcessEndWatching {
         private let source: any DispatchSourceProcess
+        private let ended: @Sendable () -> Void
+
+        /// Whether the end was said, or the watch cancelled: it says nothing more.
+        private let isOver = Mutex(false)
 
         init(pid: pid_t, queue: DispatchQueue, ended: @escaping @Sendable () -> Void) {
+            self.ended = ended
             source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: queue)
-            source.setEventHandler(handler: ended)
+            source.setEventHandler { [weak self] in
+                self?.sayEnded()
+            }
             source.resume()
         }
 
@@ -244,7 +261,26 @@ nonisolated extension Platform {
         func hint() {}
 
         func cancel() {
+            isOver.withLock { $0 = true }
             source.cancel()
+        }
+
+        /// Says the end, once.
+        func sayEnded() {
+            let wasOver = isOver.withLock { isOver in
+                defer {
+                    isOver = true
+                }
+
+                return isOver
+            }
+
+            guard !wasOver else {
+                return
+            }
+
+            source.cancel()
+            ended()
         }
     }
 }

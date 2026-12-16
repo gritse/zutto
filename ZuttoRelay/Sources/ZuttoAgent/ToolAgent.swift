@@ -20,7 +20,13 @@ import ZuttoRelay
 enum ToolAgent {
     /// The daemon in the agent's places, which says on `ready` whether it serves the
     /// catalog, for the `connect` that started it.
-    static func daemon(program: SessionProgram, order: AgentOrder?, ready: Int32?, log: SessionLog) async -> Int32 {
+    static func daemon(
+        program: SessionProgram,
+        order: AgentOrder?,
+        ready: Int32?,
+        kinship: @escaping @Sendable (String) -> any HolderKinship,
+        log: SessionLog
+    ) async -> Int32 {
         guard let kind = AgentKind(environment: ProcessInfo.processInfo.environment) else {
             SessionProcess.say("\(DaemonProgram.linkName): \(AgentKind.refusal)\n")
             ready.map(AgentReadiness.failed(AgentKind.refusal).say(on:))
@@ -51,6 +57,7 @@ enum ToolAgent {
             build: build,
             catalog: places.catalog,
             order: order,
+            kinship: kinship,
             ready: ready,
             whenServing: {
                 _ = await old.endOnce()

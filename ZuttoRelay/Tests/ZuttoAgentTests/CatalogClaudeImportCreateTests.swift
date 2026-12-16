@@ -145,7 +145,7 @@ struct CatalogClaudeImportCreateTests {
             }
 
             let daemon = try ServedCatalog(in: folder, holders: { folder in
-                Holders(program: .agentUnderTest, folder: folder, grace: .zero, shellProgram: shell, log: .none)
+                Holders(program: .agentUnderTest, kinship: Holders.kinshipUnderTest, folder: folder, grace: .zero, shellProgram: shell, log: .none)
             })
 
             let peer = try await daemon.peer()

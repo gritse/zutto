@@ -105,6 +105,24 @@ struct PlatformProcessesTests {
         await Self.ends(sleeping)
     }
 
+    /// A watch for a process whose number another process has now, as its start
+    /// says, says the end at once, without a hint: the process it was made for is
+    /// gone.
+    @Test func watchOfAProcessWhoseNumberAnotherHasSaysTheEndAtOnce() async throws {
+        let pid = getpid()
+        let started = try #require(ProgramProcesses.started(pid))
+        let ended = Flag()
+        let watch = Platform.watchEnd(of: pid, started: started + 1, on: .main) {
+            ended.raise()
+        }
+
+        await waitUntil(timeout: .seconds(20)) { ended.isRaised }
+
+        #expect(ended.isRaised)
+
+        watch.cancel()
+    }
+
     /// The watch for a process's end says it once, on its queue.
     @Test func watchSaysTheEndOfAProcess() async throws {
         let sleeping = try ProgramByHand("/bin/sleep", arguments: ["60"])

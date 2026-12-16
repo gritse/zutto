@@ -35,6 +35,9 @@ extension DescriptorTransport {
 
         /// Reading failed, with this `errno`.
         case failed(Int32)
+
+        /// As many bytes were read as may be (`readLimit`).
+        case readAll
     }
 
     /// Has the peer's bytes read as they arrive. Called once, when the transport is made.
@@ -74,7 +77,7 @@ extension DescriptorTransport {
                 return .open
             }
 
-            return read(into: &inbox.scratch)
+            return read(into: &inbox)
         }
 
         switch outcome {
@@ -89,24 +92,34 @@ extension DescriptorTransport {
 
         case .failed(let code):
             log.error("The connection could not be read: \(String(cString: strerror(code)))")
+
+        case .readAll:
+            break
         }
 
         stopReading()
     }
 
-    /// Reads until nothing is left to read for now, or the handler's share is used up.
-    private func read(into scratch: inout [UInt8]) -> ReadOutcome {
+    /// Reads until nothing is left to read for now, the handler's share is used up,
+    /// or as much was read as may be.
+    private func read(into inbox: inout Inbox) -> ReadOutcome {
         var reads = 0
 
         while reads < Self.readsPerCall {
-            let count = scratch.withUnsafeMutableBytes { buffer in
-                Platform.read(readDescriptor, buffer.baseAddress, buffer.count)
+            guard inbox.left > 0 else {
+                return .readAll
+            }
+
+            let room = min(inbox.scratch.count, inbox.left)
+            let count = inbox.scratch.withUnsafeMutableBytes { buffer in
+                Platform.read(readDescriptor, buffer.baseAddress, room)
             }
 
             let code = errno
 
             if count > 0 {
-                incoming.yield(Array(scratch[..<count]))
+                incoming.yield(Array(inbox.scratch[..<count]))
+                inbox.left -= count
                 reads += 1
 
                 continue

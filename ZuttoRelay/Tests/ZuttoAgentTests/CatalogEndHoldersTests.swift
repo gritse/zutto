@@ -59,7 +59,7 @@ struct CatalogEndHoldersTests {
     @Test func holderThatIgnoresTheTermSignalIsKilledAtTheLimit() async throws {
         let folder = try TemporaryFolder.short()
         let log = LogLines()
-        let holders = Holders(program: .agentUnderTest, folder: folder.url.path, endTime: .seconds(600), shellProgram: "/bin/cat", log: log.log)
+        let holders = Holders(program: .agentUnderTest, kinship: Holders.kinshipUnderTest, folder: folder.url.path, endTime: .seconds(600), shellProgram: "/bin/cat", log: log.log)
         let stubborn = Process()
         let said = Pipe()
 
@@ -89,7 +89,7 @@ struct CatalogEndHoldersTests {
     /// answer waits for it.
     @Test func holderNoLookFoundYetIsEndedToo() async throws {
         let folder = try TemporaryFolder.short()
-        let holders = Holders(program: .agentUnderTest, folder: folder.url.path, shellProgram: "/bin/cat", log: .none)
+        let holders = Holders(program: .agentUnderTest, kinship: Holders.kinshipUnderTest, folder: folder.url.path, shellProgram: "/bin/cat", log: .none)
         let sleeping = try ProgramByHand("/bin/sleep", arguments: ["60"])
         let pid = sleeping.processIdentifier
         let holder = HolderProcess(pid: pid, socket: folder.url.path + "/y", started: try #require(ProgramProcesses.started(pid)), executable: "/bin/sleep")
@@ -107,7 +107,7 @@ struct CatalogEndHoldersTests {
     /// A look that cannot tell what runs says so.
     @Test func endAllSaysWhenWhatRunsCannotBeTold() async throws {
         let folder = try TemporaryFolder.short()
-        let holders = Holders(program: .agentUnderTest, folder: folder.url.path, shellProgram: "/bin/cat", log: .none)
+        let holders = Holders(program: .agentUnderTest, kinship: Holders.kinshipUnderTest, folder: folder.url.path, shellProgram: "/bin/cat", log: .none)
 
         holders.scan = { _ in nil }
 

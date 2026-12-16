@@ -19,8 +19,24 @@
 ///   reader is gone without a signal.
 /// - **Naming a socket only if nothing has the name**, which keeps one of two sessions
 ///   started for the same path findable.
-/// - **When a process started**, which tells it from a later one of the same number.
-/// - **Starting a session's process** that inherits nothing from this one.
+/// - **When a process started**, which tells it from a later one of the same number,
+///   as the system counts it, how long ago that is, and when by the wall clock.
+/// - **The processes of the system:** which there are, what program each runs and
+///   what it was started with, whether one ended, a zombie too (only a process the
+///   system has no record of is gone: one whose record it cannot read now has not
+///   ended), its parent, first child, groups, directory and environment.
+/// - **The watch for a process's end** (`watchEnd`), which says it once, also for a
+///   process that ended before it was watched or whose number another has now.
+/// - **This program:** its file, what a second process of it is started from, which
+///   is the file it runs on Linux (`/proc/self/exe`), and the name the system shows
+///   for a process started from a file of another name (`nameThisProcess`).
+/// - **Starting a session's process** that inherits nothing from this one, whether
+///   it answers to an app for the system's privacy, and what one a daemon started
+///   closes of what it inherited all the same (`closeInherited`).
+/// - **Starting a short program for its output** (`spawnForOutput`), in a group of
+///   its own, with nothing of this process's but the pipe it prints to.
+/// - **A file:** its flush to the disk, and when it last changed.
+/// - **The system's log** (`systemLog`).
 /// - **Where things are:** the folder of the sessions that are asked for by name, the
 ///   user's temporary folder on macOS, and what keeps the system's cleaner of
 ///   temporary files from a session's folder on Linux.

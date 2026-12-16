@@ -84,20 +84,30 @@ final class Holders: SessionHolding {
     /// (`HolderShell.tools`), or `nil`.
     private let tools: String?
 
+    /// What makes the watch for a holder's end: the system's, or a test's.
+    let watchEnd: HolderEndWatch.Making
+
     /// - Parameters:
     ///   - shellProgram: What the holders start in place of the account's shell, for
     ///     tests; `nil` for the account's.
     ///   - tools: The folder of the link to `zutto` the shells are told, or `nil`.
+    ///   - kinship: Which of the holders listed are this agent's, made from the
+    ///     program's path with every link followed, as the system it runs on says
+    ///     (`AgentSystem.kinship`).
+    ///   - watchEnd: What makes the watch for a holder's end: the system's, or a
+    ///     test's.
     ///   - spawn: What starts a holder on a socket, or `nil` for the program,
     ///     disclaimed (`SessionStarter`); a test hands in its own.
     init(
         program: SessionProgram,
+        kinship: (_ executable: String) -> any HolderKinship,
         folder: String,
         grace: Duration = usualGrace,
         endTime: Duration = HolderProcess.endTime,
         shellProgram: String? = nil,
         tools: String? = nil,
         log: SessionLog,
+        watchEnd: @escaping HolderEndWatch.Making = HolderEndWatch.system,
         spawn: (@Sendable (String, HolderShell?) async -> SessionStarter.Outcome)? = nil
     ) {
         self.program = program
@@ -107,11 +117,12 @@ final class Holders: SessionHolding {
         self.log = log
         self.shellProgram = shellProgram
         self.tools = tools
+        self.watchEnd = watchEnd
         self.spawn = spawn ?? { socket, shell in
             await SessionStarter.start(socket: socket, program: program, disclaimed: Platform.sessionsAnswerToAnApp, shell: shell)
         }
         executable = ProgramProcesses.resolved(program.executable)
-        kinship = Self.kinship(of: program, executable: executable)
+        self.kinship = kinship(executable)
     }
 
     func start(socket: String, shell: HolderShell) async -> SessionStarter.Outcome {

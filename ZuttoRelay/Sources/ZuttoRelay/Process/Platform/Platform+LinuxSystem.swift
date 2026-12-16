@@ -15,38 +15,20 @@ nonisolated extension Platform {
     // MARK: A process
 
     /// Whose a process is and when it started, or `nil` when there is none of this
-    /// number.
+    /// number, or its record cannot be read now (`hasEnded(_:startedAt:)` tells the
+    /// two apart).
     ///
-    /// The system's record of a process (`/proc/<pid>/stat`) has its start as the
-    /// 22nd field, counted in clock ticks since the system started. The second
-    /// field is the program's name in brackets, which may hold spaces and brackets
-    /// itself, so the fields are counted from behind its last bracket.
+    /// The system's record of a process (`/proc/<pid>/stat`) has its start, counted
+    /// in clock ticks since the system started (`start(in:)`).
     static func birth(of pid: pid_t) -> ProcessBirth? {
-        let folder = "/proc/\(pid)"
         var status = stat()
 
-        guard stat(folder, &status) == 0, let record = FileManager.default.contents(atPath: folder + "/stat") else {
-            return nil
-        }
-
-        let text = String(decoding: record, as: UTF8.self)
-
-        guard let nameEnd = text.lastIndex(of: ")") else {
-            return nil
-        }
-
-        let fields = text[text.index(after: nameEnd)...].split(separator: " ")
-
-        guard fields.count > startField, let start = UInt64(fields[startField]) else {
+        guard stat("/proc/\(pid)", &status) == 0, case .fields(let fields) = readRecord(of: pid), let start = start(in: fields) else {
             return nil
         }
 
         return ProcessBirth(uid: status.st_uid, moment: start)
     }
-
-    /// Where the start is among the fields behind the name: the 22nd of all, with
-    /// the process id and the name before the first of these.
-    private static let startField = 22 - 3
 
     // MARK: Files
 

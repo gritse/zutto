@@ -28,6 +28,19 @@ struct SessionStarterTests {
         #expect(tool.serveCommandLine(socket: "/t/s", ready: 5) == ["/usr/local/bin/zutto-session", "serve", "/t/s", "--ready-fd", "5", "--watchable"])
     }
 
+    /// The tool on Linux starts its sessions from the file it runs,
+    /// `/proc/self/exe`, but names itself by its path on their command lines, which
+    /// the system shows and `pgrep` matches.
+    @Test func toolStartedFromAnotherFileIsNamedByItsPath() {
+        let tool = SessionProgram.tool(at: "/proc/self/exe", firstWord: "/usr/local/bin/zutto-session")
+
+        #expect(tool.serveCommandLine(socket: "/t/s", ready: 5) == ["/usr/local/bin/zutto-session", "serve", "/t/s", "--ready-fd", "5", "--watchable"])
+        #expect(tool.executables == ["/proc/self/exe", "/usr/local/bin/zutto-session"])
+        #expect(tool.processName == "zutto-session")
+        #expect(SessionProgram.tool(at: "/proc/self/exe", firstWord: SessionProgram.toolName).executables == ["/proc/self/exe"])
+        #expect(SessionProgram.tool(at: "/usr/local/bin/zutto-session").executables == ["/usr/local/bin/zutto-session"])
+    }
+
     @Test func programThatIsAskedWithAWordHasItBeforeTheCommand() {
         #expect(Self.app.serveCommandLine(socket: "/t/s", ready: 7) == [
             "/Applications/Zutto.app/Contents/MacOS/Zutto", "session", "serve", "/t/s", "--ready-fd", "7", "--watchable",
@@ -86,6 +99,35 @@ struct SessionStarterTests {
             #expect(outcome.status == SessionExitStatus.systemFailure)
             #expect(outcome.pid == nil)
             #expect(outcome.message.hasPrefix("the session could not be started: "))
+        }
+    }
+
+    /// A program whose file the system refuses to start is started from the path
+    /// its command line names it by. Only where a test's own process can start a
+    /// session.
+    @Test(.enabled(if: SystemByHand.startingASessionLeavesDescriptorsAsTheyAre))
+    func programWhoseFileIsRefusedIsStartedFromItsPath() async throws {
+        try await SessionSandbox.run { sandbox in
+            let refused = SessionProgram.tool(at: "/nonexistent/exe", firstWord: sandbox.tool)
+            let started = await SessionStarter.start(socket: sandbox.newSocket(), program: refused)
+            let pid = try #require(started.pid, "start said: \(started.message)")
+
+            endAfterwards(pid, in: sandbox)
+
+            #expect(Platform.arguments(of: pid)?.first == sandbox.tool)
+        }
+    }
+
+    /// A session `zutto-session start` started is shown under the tool's name, with
+    /// its path first on its command line, whatever file it was started from: on
+    /// Linux the tool starts it from `/proc/self/exe`, which the system would show
+    /// as `exe`.
+    @Test func sessionTheToolStartedIsShownUnderTheToolsName() async throws {
+        try await SessionSandbox.run { sandbox in
+            let session = try await sandbox.start()
+
+            #expect(SystemByHand.processName(of: session.pid) == SessionProgram.toolName)
+            #expect(Platform.arguments(of: session.pid)?.first.map(ProgramProcesses.resolved) == ProgramProcesses.resolved(sandbox.tool))
         }
     }
 

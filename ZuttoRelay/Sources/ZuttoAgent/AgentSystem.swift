@@ -11,13 +11,20 @@ import ZuttoRelay
 /// (`AgentSystem.ofThisApp`), or `zutto-session`, the tool, which takes the agent's
 /// words on a socket of a test's own, and is the agent of a Linux machine in its own
 /// places (`AgentSystem.tool`, `ToolAgent`).
-struct AgentSystem {
+///
+/// What takes reading a bundle or a folder is read when it is asked for, so that what
+/// does not need it, as `connect` and `attach` through the stable link, reads none.
+nonisolated struct AgentSystem {
     /// How the program's command line is read.
     let reading: ProgramMode.Reading
 
     /// This program as a session's program, what a session and a holder run, or
     /// `nil` when it does not know where it is.
-    let program: SessionProgram?
+    let program: () -> SessionProgram?
+
+    /// Which of the holders the system lists are this agent's, from the path of its
+    /// program with every link followed (`HolderKinship`).
+    let kinship: @Sendable (_ executable: String) -> any HolderKinship
 
     /// Where the program is, as its `hello` says it, for the log, or `nil` for the
     /// program a session is started from.
@@ -34,7 +41,7 @@ struct AgentSystem {
 
     /// The folder of the link to `zutto`, the app's tool, which the holders' shells
     /// are told, or `nil`.
-    let tools: String?
+    let tools: () -> String?
 
     /// What `daemon` alone becomes, with the order and the descriptor it says on
     /// whether it serves the catalog: the daemon of the program's own place, or `nil`
@@ -51,14 +58,28 @@ extension AgentSystem {
     /// tests, and by hand; and on Linux, where it is the agent, `daemon` and `connect`
     /// alone in its own places (`ToolAgent`). Its holders are started from the file
     /// this process runs (`Platform.programToStart`), which an update may have
-    /// replaced, its number is the one it was built with, and it was installed when
-    /// its file last changed.
+    /// replaced, under the tool's path or name, which the system shows for them
+    /// (`SessionProgram.firstWord`), every holder listed is its own, as it is one
+    /// program (`OneProgramKinship`), its number is the one it was built with, and it
+    /// was installed when the file it runs last changed.
     static var tool: AgentSystem {
         let file = Platform.thisProgram
+        let kinship: @Sendable (String) -> any HolderKinship = { _ in OneProgramKinship() }
+        var ownDaemon: (@MainActor (_ program: SessionProgram, _ order: AgentOrder?, _ ready: Int32?, _ log: SessionLog) async -> Int32)?
+
+        // On Linux the tool is the agent, in its own places.
+        if Platform.toolIsTheAgent {
+            ownDaemon = { program, order, ready, log in
+                await ToolAgent.daemon(program: program, order: order, ready: ready, kinship: kinship, log: log)
+            }
+        }
 
         return AgentSystem(
             reading: .tool,
-            program: Platform.programToStart.map(SessionProgram.tool(at:)),
+            program: {
+                Platform.programToStart.map { SessionProgram.tool(at: $0, firstWord: file ?? SessionProgram.toolName) }
+            },
+            kinship: kinship,
             executable: file,
             build: { nil },
             order: { said, log in
@@ -68,10 +89,12 @@ extension AgentSystem {
                     return nil
                 }
 
-                return AgentOrder(number: number, installed: file.flatMap(installed(_:)) ?? 0)
+                // The file it runs, not the one at its path now, which an update may
+                // have replaced.
+                return AgentOrder(number: number, installed: (Platform.programToStart ?? file).flatMap(installed(_:)) ?? 0)
             },
-            tools: nil,
-            ownDaemon: Platform.toolIsTheAgent ? ToolAgent.daemon(program:order:ready:log:) : nil,
+            tools: { nil },
+            ownDaemon: ownDaemon,
             ownConnect: Platform.toolIsTheAgent ? ToolAgent.connect : nil
         )
     }
