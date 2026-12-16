@@ -310,7 +310,7 @@ class RolloutTests(unittest.TestCase):
 
         self.assertEqual(
             self.runner.call("gh release edit"),
-            ["gh", "release", "edit", "v0.1.3", "-R", "gritse/zutto", "--prerelease=false"],
+            ["gh", "release", "edit", "v0.1.3", "-R", "gritse/zutto", "--prerelease=false", "--latest=false"],
         )
 
     def test_stable_older_than_a_beta_alone_is_the_latest(self):

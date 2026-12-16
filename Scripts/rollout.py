@@ -46,9 +46,9 @@ project.xcproj). In order, stopping at the first thing that is wrong, it:
  10. shows what changed, and asks
  11. commits it, signed, to gh-pages, pushes it to origin (the mirror carries it to
      GitHub, whose Pages serve it within about ten minutes), and then sets the
-     release's flags and notes: stable makes it a full release, and the latest one when
-     it is the newest stable entry of the feed. A commit or a push that fails leaves the
-     checkout as origin has it, and the release as it was.
+     release's flags and notes: stable makes it a full release, the latest one when it
+     is the newest stable entry of the feed and not the latest otherwise. A commit or a
+     push that fails leaves the checkout as origin has it, and the release as it was.
 
 `remove` runs steps 1 and 7 to 11, without touching the release.
 
@@ -671,9 +671,9 @@ class Rollout:
 
     def edit_release(self, current, release_notes):
         """The release's flags and notes, once the feed is published: beta stays a
-        prerelease, stable becomes a full release, and the latest one only when no newer
-        stable entry is in the feed, as when an older version is given again. remove
-        leaves the release alone."""
+        prerelease, stable becomes a full release, the latest one only when no newer
+        stable entry is in the feed, as when an older version is given again, and not the
+        latest otherwise, which gh says only when asked. remove leaves the release alone."""
 
         options = self.options
         edit = ["gh", "release", "edit", options.tag, "-R", REPO]
@@ -685,6 +685,8 @@ class Rollout:
 
             if appcast.latest_stable_version(current) == options.version:
                 edit += ["--latest"]
+            else:
+                edit += ["--latest=false"]
         else:
             return
 
