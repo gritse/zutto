@@ -10,13 +10,20 @@ import ZuttoRelay
 /// hands the agent (`AgentProgram`): Zutto Agent's bundle on a Mac
 /// (`AgentSystem.ofThisApp`), or `zutto-session`, the tool, which takes the agent's
 /// words on a socket of a test's own (`AgentSystem.tool`).
-struct AgentSystem {
+///
+/// What takes reading a bundle or a folder is read when it is asked for, so that what
+/// does not need it, as `connect` and `attach` through the stable link, reads none.
+nonisolated struct AgentSystem {
     /// How the program's command line is read.
     let reading: ProgramMode.Reading
 
     /// This program as a session's program, what a session and a holder run, or
     /// `nil` when it does not know where it is.
-    let program: SessionProgram?
+    let program: () -> SessionProgram?
+
+    /// Which of the holders the system lists are this agent's, from the path of its
+    /// program with every link followed (`HolderKinship`).
+    let kinship: @Sendable (_ executable: String) -> any HolderKinship
 
     /// Where the program is, as its `hello` says it, for the log, or `nil` for the
     /// program a session is started from.
@@ -33,7 +40,7 @@ struct AgentSystem {
 
     /// The folder of the link to `zutto`, the app's tool, which the holders' shells
     /// are told, or `nil`.
-    let tools: String?
+    let tools: () -> String?
 
     /// What `daemon` alone becomes, with the order: the daemon of the program's own
     /// place, or `nil` where it has none, and it says how it is started.
@@ -49,14 +56,18 @@ extension AgentSystem {
     /// tests, and by hand. Its holders are started from the file this process runs
     /// (`Platform.programToStart`), which an update may have replaced, under the
     /// tool's path or name, which the system shows for them (`SessionProgram.firstWord`),
-    /// its number is the one it was built with, and it was installed when its file
-    /// last changed.
+    /// every holder listed is its own, as it is one program (`OneProgramKinship`), its
+    /// number is the one it was built with, and it was installed when its file last
+    /// changed.
     static var tool: AgentSystem {
         let file = Platform.thisProgram
 
         return AgentSystem(
             reading: .tool,
-            program: Platform.programToStart.map { SessionProgram.tool(at: $0, firstWord: file ?? SessionProgram.toolName) },
+            program: {
+                Platform.programToStart.map { SessionProgram.tool(at: $0, firstWord: file ?? SessionProgram.toolName) }
+            },
+            kinship: { _ in OneProgramKinship() },
             executable: file,
             build: { nil },
             order: { said, log in
@@ -68,7 +79,7 @@ extension AgentSystem {
 
                 return AgentOrder(number: number, installed: file.flatMap(installed(_:)) ?? 0)
             },
-            tools: nil,
+            tools: { nil },
             ownDaemon: nil,
             ownConnect: nil
         )

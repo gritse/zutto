@@ -88,10 +88,14 @@ final class Holders: SessionHolding {
     ///   - shellProgram: What the holders start in place of the account's shell, for
     ///     tests; `nil` for the account's.
     ///   - tools: The folder of the link to `zutto` the shells are told, or `nil`.
+    ///   - kinship: Which of the holders listed are this agent's, made from the
+    ///     program's path with every link followed, as the system it runs on says
+    ///     (`AgentSystem.kinship`).
     ///   - spawn: What starts a holder on a socket, or `nil` for the program,
     ///     disclaimed (`SessionStarter`); a test hands in its own.
     init(
         program: SessionProgram,
+        kinship: (_ executable: String) -> any HolderKinship,
         folder: String,
         grace: Duration = usualGrace,
         endTime: Duration = HolderProcess.endTime,
@@ -111,7 +115,7 @@ final class Holders: SessionHolding {
             await SessionStarter.start(socket: socket, program: program, disclaimed: Platform.sessionsAnswerToAnApp, shell: shell)
         }
         executable = ProgramProcesses.resolved(program.executable)
-        kinship = Self.kinship(of: program, executable: executable)
+        self.kinship = kinship(executable)
     }
 
     func start(socket: String, shell: HolderShell) async -> SessionStarter.Outcome {

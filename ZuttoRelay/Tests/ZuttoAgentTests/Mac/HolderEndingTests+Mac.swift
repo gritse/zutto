@@ -23,11 +23,11 @@ extension HolderEndingTests {
         let log = LogLines()
 
         try await SessionSandbox.run { sandbox in
-            let holders = Holders(program: .agentUnderTest, folder: folder.url.path, log: log.log) { socket, _ in
+            let holders = Holders(program: .agentUnderTest, kinship: Holders.kinshipUnderTest, folder: folder.url.path, log: log.log, spawn: { socket, _ in
                 let started = try? await sandbox.start(on: socket)
 
                 return started.map { .started($0.pid) } ?? .failed(SessionExitStatus.noSession, "no start")
-            }
+            })
 
             #expect(await holders.start(socket: folder.url.path + "/" + UUID().uuidString, shell: HolderShell(directory: nil)).pid != nil)
             #expect(log.errors.contains { $0.contains("does not answer for itself") })

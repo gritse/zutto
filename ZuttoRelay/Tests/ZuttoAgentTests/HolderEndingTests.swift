@@ -24,7 +24,7 @@ struct HolderEndingTests {
         try await SessionSandbox.run { sandbox in
             let socket = folder.url.path + "/" + UUID().uuidString
             let (gate, open) = AsyncStream.makeStream(of: Void.self)
-            let holders = Holders(program: .agentUnderTest, folder: folder.url.path, log: .none) { socket, _ in
+            let holders = Holders(program: .agentUnderTest, kinship: Holders.kinshipUnderTest, folder: folder.url.path, log: .none, spawn: { socket, _ in
                 for await _ in gate {
                     break
                 }
@@ -32,7 +32,7 @@ struct HolderEndingTests {
                 let started = try? await sandbox.start(on: socket)
 
                 return started.map { .started($0.pid, disclaimed: true) } ?? .failed(SessionExitStatus.noSession, "no start")
-            }
+            })
 
             let first = Task { await holders.start(socket: socket, shell: HolderShell(directory: nil)) }
 
@@ -58,7 +58,7 @@ struct HolderEndingTests {
     @Test func holderThatIgnoresTheTermSignalIsKilled() async throws {
         let folder = try TemporaryFolder.short()
         let log = LogLines()
-        let holders = Holders(program: .agentUnderTest, folder: folder.url.path, endTime: .milliseconds(300), shellProgram: "/bin/cat", log: log.log)
+        let holders = Holders(program: .agentUnderTest, kinship: Holders.kinshipUnderTest, folder: folder.url.path, endTime: .milliseconds(300), shellProgram: "/bin/cat", log: log.log)
         let stubborn = Process()
         let said = Pipe()
 
@@ -109,7 +109,7 @@ struct HolderEndingTests {
     /// system no longer lists it.
     @Test func adoptedHolderThatEndsIsKnownAsGone() async throws {
         let folder = try TemporaryFolder.short()
-        let holders = Holders(program: .agentUnderTest, folder: folder.url.path, shellProgram: "/bin/cat", log: .none)
+        let holders = Holders(program: .agentUnderTest, kinship: Holders.kinshipUnderTest, folder: folder.url.path, shellProgram: "/bin/cat", log: .none)
 
         try await SessionSandbox.run { sandbox in
             let started = try await sandbox.start(on: folder.url.path + "/" + UUID().uuidString)

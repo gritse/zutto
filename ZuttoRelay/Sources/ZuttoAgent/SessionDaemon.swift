@@ -72,6 +72,8 @@ enum SessionDaemon {
     ///   - links: What it points at its program once it keeps the catalog
     ///     (`KeeperLinks`): on a Mac the stable link and the launch agent that
     ///     starts its copy at login; none for a daemon on a socket of its own.
+    ///   - kinship: Which of the holders listed are this agent's, from the path of
+    ///     its program with every link followed (`AgentSystem.kinship`).
     ///   - tools: The folder of the link to `zutto`, the app's tool, which its
     ///     holders' shells are told, or `nil`.
     ///   - holderShell: What its holders start in place of the account's shell, for
@@ -85,6 +87,7 @@ enum SessionDaemon {
         catalog place: CatalogPlace?,
         order: AgentOrder?,
         links: any KeeperLinks = NoKeeperLinks(),
+        kinship: @escaping @Sendable (String) -> any HolderKinship,
         tools: String? = nil,
         holderShell: String? = nil,
         log: SessionLog
@@ -117,6 +120,7 @@ enum SessionDaemon {
                 build: build,
                 order: order,
                 links: links,
+                kinship: kinship,
                 tools: tools,
                 holderShell: holderShell,
                 log: log

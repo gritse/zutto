@@ -12,15 +12,17 @@ import ZuttoRelay
 // its build's daemon socket and catalog, the stable link and the login job.
 
 extension AgentSystem {
-    /// The agent this program is.
+    /// The agent this program is: its holders are its own copy's and other copies'
+    /// beside it (`CopyKinship`).
     static var ofThisApp: AgentSystem {
         AgentSystem(
             reading: .agent,
-            program: Bundle.main.executablePath.map(DaemonProgram.session(executable:)),
+            program: { Bundle.main.executablePath.map(DaemonProgram.session(executable:)) },
+            kinship: { CopyKinship(executable: $0) },
             executable: nil,
             build: { ProgramBuild(bundle: Bundle.main.bundlePath) },
             order: order(saying:log:),
-            tools: StableLink.folder(of: .ofThisApp),
+            tools: { StableLink.folder(of: .ofThisApp) },
             ownDaemon: ownDaemon(program:order:log:),
             ownConnect: ownConnect
         )
@@ -65,6 +67,7 @@ extension AgentSystem {
             catalog: CatalogPlace(of: .ofThisApp),
             order: order,
             links: links,
+            kinship: ofThisApp.kinship,
             tools: StableLink.folder(of: .ofThisApp),
             log: log
         )

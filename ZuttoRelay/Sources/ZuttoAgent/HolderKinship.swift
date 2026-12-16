@@ -11,7 +11,8 @@ import ZuttoRelay
 ///
 /// Zutto Agent's program on a Mac runs from a copy of the agent the app made, one for
 /// each build (`CopyKinship`). `zutto-session` is one program wherever it runs from
-/// (`OneProgramKinship`): every holder it lists is its own.
+/// (`OneProgramKinship`): every holder it lists is its own. Which it is, the system
+/// the program runs on says (`AgentSystem.kinship`), and hands it to the holders.
 nonisolated protocol HolderKinship: Sendable {
     /// Whether a holder runs this agent's program.
     func isOwn(_ holder: HolderProcess) -> Bool
@@ -19,13 +20,4 @@ nonisolated protocol HolderKinship: Sendable {
     /// The build of the copy whose program a holder runs, when it is a copy beside
     /// this agent's, its own among them, or `nil` for a holder of no such copy.
     func copy(of holder: HolderProcess) -> String?
-}
-
-extension Holders {
-    /// The kinship of the holders of a program, whose path, every link followed, is
-    /// the executable: copies of Zutto Agent, which takes the word `session` before a
-    /// session's, or one program, the tool.
-    nonisolated static func kinship(of program: SessionProgram, executable: String) -> any HolderKinship {
-        program.words == [DaemonProgram.sessionWord] ? CopyKinship(executable: executable) : OneProgramKinship()
-    }
 }

@@ -34,8 +34,11 @@ extension SessionDaemon {
     /// Opens the catalog in a place, served beside the daemon's socket, or takes it
     /// over; once it is served, points the links at the program.
     ///
-    /// - Parameter tools: The folder of the link to `zutto`, the app's tool, which the
-    ///   holders' shells are told, or `nil`.
+    /// - Parameters:
+    ///   - kinship: Which of the holders listed are this agent's
+    ///     (`AgentSystem.kinship`).
+    ///   - tools: The folder of the link to `zutto`, the app's tool, which the
+    ///     holders' shells are told, or `nil`.
     static func startCatalog(
         _ place: CatalogPlace,
         besideDaemon path: String,
@@ -44,6 +47,7 @@ extension SessionDaemon {
         build: ProgramBuild?,
         order: AgentOrder?,
         links: any KeeperLinks = NoKeeperLinks(),
+        kinship: @escaping @Sendable (String) -> any HolderKinship,
         tools: String? = nil,
         holderShell: String?,
         log: SessionLog
@@ -53,7 +57,7 @@ extension SessionDaemon {
 
         let socket = AgentSocket.path(besideDaemon: path)
         // The shells are told the folder of `zutto`, the app's tool, when it is there.
-        let holders = Holders(program: program, folder: SessionSocket.folder(of: socket), shellProgram: holderShell, tools: tools, log: log)
+        let holders = Holders(program: program, kinship: kinship, folder: SessionSocket.folder(of: socket), shellProgram: holderShell, tools: tools, log: log)
 
         switch await openTakingOver(place, socket: socket, hello: hello, holding: holders, order: order, log: log) {
         case .served(let served):

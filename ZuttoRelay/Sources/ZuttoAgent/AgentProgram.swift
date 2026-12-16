@@ -8,7 +8,9 @@ import ZuttoRelay
 
 /// What the agent's program does with its command line (`ProgramMode`), on the system
 /// it runs on (`AgentSystem`): Zutto Agent's on a Mac (`BackgroundProgram`), and
-/// `zutto-session`'s, which takes the agent's words on a socket of its own.
+/// `zutto-session`'s, which takes the agent's words on a socket of its own. It runs
+/// on the main actor, where the daemon's keeper does.
+@MainActor
 public enum AgentProgram {
     /// Does what `zutto-session`'s command line asks: a session's words, as before,
     /// or the agent's on a socket of its own.
@@ -24,7 +26,7 @@ public enum AgentProgram {
     static func status(of mode: ProgramMode, system: AgentSystem) async -> Int32 {
         switch mode {
         case .session(let arguments):
-            return await SessionProcess.run(arguments: arguments, program: system.program, log: .ofTheSession)
+            return await SessionProcess.run(arguments: arguments, program: system.program(), log: .ofTheSession)
 
         case .daemon(let socket, let catalog, let agent, let holderShell):
             return await daemon(socket: socket, catalog: catalog, agent: agent, holderShell: holderShell, system: system)
@@ -72,7 +74,7 @@ public enum AgentProgram {
 
         let order = system.order(agent, log)
 
-        guard let program = system.program else {
+        guard let program = system.program() else {
             log.error("The daemon does not know where its program is, and cannot start sessions")
 
             return EX_SOFTWARE
@@ -89,7 +91,8 @@ public enum AgentProgram {
             build: system.build(),
             catalog: catalog.map { CatalogPlace(folder: $0) },
             order: order,
-            tools: system.tools,
+            kinship: system.kinship,
+            tools: system.tools(),
             holderShell: holderShell,
             log: log
         )
