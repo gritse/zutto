@@ -143,7 +143,7 @@ struct RemoteAgentChannelTests {
 
         await waitUntil(timeout: .seconds(30)) { attached.loss != nil }
 
-        #expect(attached.loss == .couldNotReach(.agentMissing))
+        #expect(attached.loss == .couldNotReach(.agentMissing(.mac)))
     }
 
     /// A socket the catalog has not told yet is no session to attach to.

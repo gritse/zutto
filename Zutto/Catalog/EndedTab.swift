@@ -27,7 +27,7 @@ nonisolated struct EndedTab: Equatable, Sendable {
     var text: String {
         let ended = switch reason {
         case .lost?:
-            String(localized: "This tab's session was lost: its Mac restarted, or its process was ended.")
+            String(localized: "This tab's session was lost: its machine restarted, or its process was ended.")
 
         case .exited?:
             String(localized: "This tab's shell ended as soon as it started.")

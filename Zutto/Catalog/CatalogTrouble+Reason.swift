@@ -29,13 +29,13 @@ nonisolated extension CatalogTrouble {
             String(localized: "it stopped answering")
 
         case .notReached(let said) where RemoteStatus.saysNoRoute(said):
-            String(localized: "the Mac was not reached (\(said)); if it is on your local network, allow Zutto in System Settings › Privacy & Security › Local Network")
+            String(localized: "the machine was not reached (\(said)); if it is on your local network, allow Zutto in System Settings › Privacy & Security › Local Network")
 
         case .notReached(let said) where said.isEmpty:
-            String(localized: "the Mac was not reached")
+            String(localized: "the machine was not reached")
 
         case .notReached(let said):
-            String(localized: "the Mac was not reached (\(said))")
+            String(localized: "the machine was not reached (\(said))")
 
         case .notInstalled:
             String(localized: "Zutto is not installed there, was never opened there, or background sessions are switched off there")
@@ -54,6 +54,18 @@ nonisolated extension CatalogTrouble {
 
         case .linkFailed(let status, let said):
             String(localized: "its link ended with status \(status) (\(said))")
+
+        case .programNotFound:
+            String(localized: "zutto-session was not found there. Install it from \(ReleasePage.ofThisApp.url) into a folder on the PATH of a command run through ssh, or into ~/.local/bin. If the machine is a Mac, say \"kind\": \"mac\" for it in remotes.json")
+
+        case .tooOld:
+            String(localized: "zutto-session there is older than this Zutto needs. Install the current one from \(ReleasePage.ofThisApp.url)")
+
+        case .agentNotStarted(let said) where said.isEmpty:
+            String(localized: "its agent could not be started")
+
+        case .agentNotStarted(let said):
+            String(localized: "its agent could not be started (\(said))")
         }
     }
 }

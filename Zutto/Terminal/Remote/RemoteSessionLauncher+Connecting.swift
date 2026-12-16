@@ -22,7 +22,7 @@ extension RemoteSessionLauncher {
     ///     left behind, or `nil`.
     ///   - isNew: Whether the session was started for the tab just now.
     func connect(_ client: SessionClient, running arguments: [String], ending end: [String]?, on machine: RemoteMachine, isNew: Bool, name: String) {
-        let onAMac = machine.isMac
+        let kind = machine.kind
 
         let child: SessionChild
 
@@ -50,7 +50,7 @@ extension RemoteSessionLauncher {
         client.connect(transport, helloTimeout: helloTimeout, timeoutLoss: .noAnswer, helloTimedOut: helloTimedOut) { [weak self] greeted in
             let ending = await RemoteEnding.of(child, within: Self.endTimeout)
             let found = RemoteStatus.loss(ofConnect: ending.how, greeted: greeted, isNew: isNew, said: ending.said)
-            let loss = onAMac ? RemoteStatus.onAMac(found) : found
+            let loss = RemoteStatus.ofTheAgent(found, on: kind)
 
             // A session that was started just now and never spoke is ended, should
             // it be there: its tab starts another when it is tried again.

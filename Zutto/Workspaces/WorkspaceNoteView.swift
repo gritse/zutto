@@ -12,7 +12,7 @@ struct WorkspaceNoteView: View {
     let config: Config
 
     var body: some View {
-        Text(note.text)
+        Text(note.linkedText)
             // The terminal's own text color, toned down, as the note of a detached tab is.
             .foregroundStyle(Color(nsColor: config.foreground).opacity(0.6))
             .multilineTextAlignment(.center)

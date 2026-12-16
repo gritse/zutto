@@ -62,12 +62,14 @@ nonisolated enum SessionLaunchError: Error, Equatable {
     /// takes only so many (`MaxSessions`). The connection is as good as it was.
     case sessionsRefused
 
-    /// The Mac was reached, and has no link to an agent of this build kind: Zutto is
-    /// not installed there, was never opened there, or background sessions are switched off.
-    case agentMissing
+    /// The machine of this kind was reached, and has no agent's program: on a Mac no
+    /// link to an agent of this build kind (Zutto is not installed there, was never
+    /// opened there, or background sessions are switched off), on Linux no
+    /// `zutto-session` where it is looked for.
+    case agentMissing(RemoteMachineKind)
 
-    /// The agent's program on the Mac is older than this app needs.
-    case agentTooOld
+    /// The agent's program on the machine of this kind is older than this app needs.
+    case agentTooOld(RemoteMachineKind)
 
     /// Whether the failure is one of reaching a session on another machine, or of
     /// the program there. Trying again can help with those: the machine comes back,
@@ -122,11 +124,17 @@ nonisolated enum SessionLaunchError: Error, Equatable {
         case .sessionsRefused:
             "the machine's ssh server refused one more session on the shared connection (MaxSessions)"
 
-        case .agentMissing:
+        case .agentMissing(.mac):
             "the Mac has no link to Zutto Agent of this build kind"
 
-        case .agentTooOld:
+        case .agentMissing(.linux):
+            "zutto-session was not found on the machine"
+
+        case .agentTooOld(.mac):
             "Zutto Agent on the Mac is older than this app needs"
+
+        case .agentTooOld(.linux):
+            "zutto-session on the machine is older than this app needs"
         }
     }
 }

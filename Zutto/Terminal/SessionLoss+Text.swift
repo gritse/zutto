@@ -108,11 +108,17 @@ extension SessionLoss {
         case .sessionsRefused:
             String(localized: "The machine's ssh server refused one more session for its tabs (MaxSessions in its sshd_config). Close or switch away from some of the machine's tabs, or raise MaxSessions there.")
 
-        case .agentMissing:
+        case .agentMissing(.mac):
             String(localized: "Zutto was not found on the Mac: it is not installed there, was never opened there, or background sessions are switched off there.")
 
-        case .agentTooOld:
+        case .agentMissing(.linux):
+            String(localized: "The program zutto-session was not found on the machine. Install it from \(ReleasePage.ofThisApp.url) into a folder on the PATH of a command run through ssh, or into ~/.local/bin.")
+
+        case .agentTooOld(.mac):
             String(localized: "Zutto on the Mac is older than this Zutto needs. Update it there.")
+
+        case .agentTooOld(.linux):
+            String(localized: "The program zutto-session on the machine is older than this Zutto needs. Install the current one from \(ReleasePage.ofThisApp.url).")
         }
     }
 }

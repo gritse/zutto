@@ -1,0 +1,84 @@
+//
+//  LinuxMachineTroubleTests.swift
+//  ZuttoTests
+//
+
+import Foundation
+import Testing
+@testable import Zutto
+@testable import ZuttoRelay
+
+/// What keeps a Linux machine's agent, `zutto-session` reached through `ssh`, as the
+/// header and the note say it: a program not found or too old, with the page of the
+/// release to take it from, which nothing tries again by itself, and an agent that
+/// could not be started, with what it said.
+struct LinuxMachineTroubleTests {
+    @Test(arguments: [
+        (RemoteEnding.exited(127), CatalogTrouble.programNotFound),
+        (.exited(126), .programNotFound),
+        (.exited(64), .tooOld),
+        (.exited(69), .agentNotStarted(said: "zutto-session: its agent could not be started: no catalog")),
+        (.exited(255), .notReached("zutto-session: its agent could not be started: no catalog")),
+    ])
+    func linksEndSaysWhatKeptTheAgent(ending: RemoteEnding, trouble: CatalogTrouble) {
+        let said = "zutto-session: its agent could not be started: no catalog\n"
+
+        #expect(RemoteAgentChannel.trouble(of: ending, said: said, on: .linux) == trouble)
+    }
+
+    /// A Mac's link says the same statuses as before.
+    @Test func macsLinkIsReadAsBefore() {
+        #expect(RemoteAgentChannel.trouble(of: .exited(127), said: "", on: .mac) == .notInstalled)
+        #expect(RemoteAgentChannel.trouble(of: .exited(69), said: "", on: .mac) == .agentNotRunning)
+        #expect(RemoteAgentChannel.trouble(of: .exited(64), said: "", on: .mac) == .linkFailed(status: 64, said: ""))
+    }
+
+    /// Only the person can install or update the program there.
+    @Test func programNotFoundOrTooOldIsNeverTriedAgainByItself() {
+        #expect(CatalogRetry(after: .programNotFound, on: .mac("Playground")) == .never)
+        #expect(CatalogRetry(after: .tooOld, on: .mac("Playground")) == .never)
+        #expect(CatalogRetry(after: .agentNotStarted(said: ""), on: .mac("Playground")) == .growing)
+    }
+
+    @Test func machineWithAProgramNotFoundOrTooOldWasReached() {
+        #expect(CatalogTrouble.programNotFound.saysTheMacIsReached)
+        #expect(CatalogTrouble.tooOld.saysTheMacIsReached)
+        #expect(CatalogTrouble.agentNotStarted(said: "").saysTheMacIsReached)
+    }
+
+    @Test func wordingNamesTheReleasePage() {
+        let page = ReleasePage.ofThisApp.url
+
+        #expect(CatalogTrouble.programNotFound.reason.contains("zutto-session was not found there"))
+        #expect(CatalogTrouble.programNotFound.reason.contains(page))
+        #expect(CatalogTrouble.programNotFound.reason.contains(#""kind": "mac""#))
+        #expect(CatalogTrouble.tooOld.reason.contains("older than this Zutto needs"))
+        #expect(CatalogTrouble.tooOld.reason.contains(page))
+        #expect(CatalogTrouble.agentNotStarted(said: "no catalog").reason == "its agent could not be started (no catalog)")
+    }
+
+    /// The note shows the page as a link.
+    @Test func noteLinksTheReleasePage() throws {
+        let note = WorkspaceNote.notTried(machine: "Playground", .agentUnreachable(.tooOld))
+        let page = ReleasePage.ofThisApp.url
+        let range = try #require(note.linkedText.range(of: page))
+
+        #expect(note.linkedText[range].link == URL(string: page))
+    }
+
+    @Test(arguments: [
+        ("0.1.4" as String?, SessionBuild.release, "https://github.com/gritse/zutto/releases/tag/v0.1.4"),
+        ("0.1.4", .debug, "https://github.com/gritse/zutto/releases"),
+        (nil, .release, "https://github.com/gritse/zutto/releases"),
+        ("", .release, "https://github.com/gritse/zutto/releases"),
+    ])
+    func releasePageIsThisVersionsForAReleaseBuild(version: String?, build: SessionBuild, url: String) {
+        #expect(ReleasePage(version: version, build: build).url == url)
+    }
+
+    @Test func tabThatCannotAttachSaysWhatTheMachinesKindNeeds() {
+        #expect(SessionLoss.couldNotReach(.agentMissing(.linux)).message(onThisMac: false).contains("zutto-session was not found on the machine"))
+        #expect(SessionLoss.couldNotReach(.agentTooOld(.linux)).message(onThisMac: false).contains(ReleasePage.ofThisApp.url))
+        #expect(SessionLoss.couldNotReach(.agentMissing(.mac)).message(onThisMac: false).contains("Zutto was not found on the Mac"))
+    }
+}

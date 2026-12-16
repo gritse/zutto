@@ -47,6 +47,20 @@ nonisolated enum CatalogTrouble: Error, Equatable, Sendable {
 
     /// The link ended with another status, saying this.
     case linkFailed(status: Int32, said: String)
+
+    // What a Linux machine's agent, `zutto-session` reached through `ssh`, can be
+    // kept from by.
+
+    /// `zutto-session` was not found there, neither on the `PATH` of a command run
+    /// through `ssh` nor in `~/.local/bin`, or cannot be run (127, 126).
+    case programNotFound
+
+    /// `zutto-session` there does not know the agent's words (64): it is of a Zutto
+    /// before the catalog.
+    case tooOld
+
+    /// `zutto-session` there could not start its agent (69), saying this.
+    case agentNotStarted(said: String)
 }
 
 nonisolated extension CatalogTrouble {
@@ -72,6 +86,7 @@ nonisolated extension CatalogTrouble {
     var saysTheMacIsReached: Bool {
         switch self {
         case .agentNotRunning, .notInstalled, .otherVersion, .handingOver, .refused, .unreadable, .linkFailed: true
+        case .programNotFound, .tooOld, .agentNotStarted: true
         case .notReached, .noReply, .noAnswer, .connectionEnded, .notListening: false
         }
     }

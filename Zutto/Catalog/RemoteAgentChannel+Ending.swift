@@ -24,7 +24,7 @@ extension RemoteAgentChannel {
             return error
         }
 
-        return Self.trouble(of: ending.how, said: ending.said) ?? error
+        return Self.trouble(of: ending.how, said: ending.said, on: machine.kind) ?? error
     }
 
     /// Why a connection that was made ended, as `ssh`'s end says it, or `nil` when it
@@ -36,7 +36,7 @@ extension RemoteAgentChannel {
         logger.notice("The connection to Zutto Agent on \"\(name, privacy: .public)\" ended (\(String(describing: ending.how), privacy: .public))")
         doubtTheConnection(after: ending)
 
-        return Self.trouble(of: ending.how, said: ending.said)
+        return Self.trouble(of: ending.how, said: ending.said, on: machine.kind)
     }
 
     /// `ssh` itself failed, or its end is not known: the shared connection it rode may
@@ -47,19 +47,22 @@ extension RemoteAgentChannel {
         }
     }
 
-    /// What the way `ssh` ended says of the agent, as the link's statuses have it, or
-    /// `nil` when it says nothing: it ended because its input did, or how it ended is
-    /// not known.
-    nonisolated static func trouble(of ending: RemoteEnding, said: String) -> CatalogTrouble? {
+    /// What the way `ssh` ended says of the agent, as the program's statuses have
+    /// it on the machine's kind, or `nil` when it says nothing: it ended because its
+    /// input did, or how it ended is not known.
+    nonisolated static func trouble(of ending: RemoteEnding, said: String, on kind: RemoteMachineKind = .mac) -> CatalogTrouble? {
         switch ending {
         case .exited(SessionExitStatus.done), .unknown:
             nil
 
         case .exited(RemoteStatus.notFound), .exited(RemoteStatus.notRunnable):
-            .notInstalled
+            kind == .mac ? .notInstalled : .programNotFound
+
+        case .exited(SessionExitStatus.usage) where kind == .linux:
+            .tooOld
 
         case .exited(SessionExitStatus.noSession):
-            .agentNotRunning
+            kind == .mac ? .agentNotRunning : .agentNotStarted(said: RemoteStatus.reason(in: said))
 
         case .exited(SessionExitStatus.noAnswer), .exited(AgentBridge.endedByTheAgent):
             .handingOver

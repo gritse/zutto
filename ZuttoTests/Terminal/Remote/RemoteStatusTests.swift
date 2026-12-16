@@ -168,10 +168,10 @@ struct RemoteStatusTests {
         #expect(!SessionLoss.couldNotReach(.hostNotReached(reason: "Connection refused")).message(onThisMac: false).contains("Local Network"))
     }
 
-    /// A Mac's tab runs the agent's link: no program there is Zutto's to install.
-    @Test func aMacsMissingLinkIsWordedForAMac() {
-        #expect(RemoteStatus.onAMac(.couldNotReach(.toolMissing)) == .couldNotReach(.agentMissing))
-        #expect(RemoteStatus.onAMac(.couldNotReach(.toolTooOld)) == .couldNotReach(.agentTooOld))
-        #expect(RemoteStatus.onAMac(.connectionLost) == .connectionLost)
+    /// A tab runs its machine's agent: no program there is the agent's to install, by kind.
+    @Test func aMissingAgentIsWordedForTheMachinesKind() {
+        #expect(RemoteStatus.ofTheAgent(.couldNotReach(.toolMissing), on: .mac) == .couldNotReach(.agentMissing(.mac)))
+        #expect(RemoteStatus.ofTheAgent(.couldNotReach(.toolTooOld), on: .linux) == .couldNotReach(.agentTooOld(.linux)))
+        #expect(RemoteStatus.ofTheAgent(.connectionLost, on: .linux) == .connectionLost)
     }
 }

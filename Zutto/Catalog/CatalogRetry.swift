@@ -46,10 +46,11 @@ nonisolated enum CatalogRetry: Equatable, Sendable {
         case .handingOver:
             self = .afterHandOver
 
-        case .notReached, .noReply, .noAnswer, .connectionEnded, .agentNotRunning, .notListening, .linkFailed:
+        case .notReached, .noReply, .noAnswer, .connectionEnded, .agentNotRunning, .agentNotStarted, .notListening, .linkFailed:
             self = .growing
 
-        case .notInstalled, .otherVersion, .refused, .unreadable:
+        // Only the person can install or update the program there.
+        case .notInstalled, .programNotFound, .tooOld, .otherVersion, .refused, .unreadable:
             self = .never
         }
     }

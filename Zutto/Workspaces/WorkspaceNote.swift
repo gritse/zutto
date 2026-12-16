@@ -64,4 +64,17 @@ nonisolated enum WorkspaceNote: Equatable, Sendable {
             return String(localized: "\(problem) Its sessions may still run there.")
         }
     }
+
+    /// The text, with the page of the release it names, should it name one, as a
+    /// link the person can follow.
+    var linkedText: AttributedString {
+        var linked = AttributedString(text)
+        let page = ReleasePage.ofThisApp.url
+
+        if let range = linked.range(of: page) {
+            linked[range].link = URL(string: page)
+        }
+
+        return linked
+    }
 }

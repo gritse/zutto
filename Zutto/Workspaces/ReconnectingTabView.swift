@@ -27,7 +27,7 @@ struct ReconnectingTabView: View {
                             .controlSize(.small)
                     }
 
-                    Text(note.text)
+                    Text(note.linkedText)
                         .foregroundStyle(Color(nsColor: config.foreground))
                         .multilineTextAlignment(.center)
 

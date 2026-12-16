@@ -24,13 +24,13 @@ nonisolated extension RemoteStatus {
         said.contains("No route to host")
     }
 
-    /// A loss as a Mac's tab has it, whose `attach` runs the agent's link: no
-    /// program there, or one that does not know the word, is Zutto's to install
-    /// or update on that Mac, and no `zutto-session` to copy.
-    static func onAMac(_ loss: SessionLoss) -> SessionLoss {
+    /// A loss as the tab of a machine of a kind has it, whose `attach` runs the
+    /// agent's program: no program there, or one that does not know the word, is
+    /// the agent's, to install or update there as that kind has it.
+    static func ofTheAgent(_ loss: SessionLoss, on kind: RemoteMachineKind) -> SessionLoss {
         switch loss {
-        case .couldNotReach(.toolMissing), .couldNotReach(.toolNotRunnable): .couldNotReach(.agentMissing)
-        case .couldNotReach(.toolTooOld): .couldNotReach(.agentTooOld)
+        case .couldNotReach(.toolMissing), .couldNotReach(.toolNotRunnable): .couldNotReach(.agentMissing(kind))
+        case .couldNotReach(.toolTooOld): .couldNotReach(.agentTooOld(kind))
         default: loss
         }
     }
