@@ -4,7 +4,6 @@
 //
 
 import Darwin
-import ZuttoRelay
 
 /// Asks the daemon over its Unix socket: a connection for each question, one line
 /// there and one back (`DaemonLine`).
@@ -14,18 +13,29 @@ import ZuttoRelay
 ///     ◄──────────────────────────── {"sessions":3,"status":0} ───────
 /// ```
 ///
-/// The socket is connected to on the main actor, where the app starts the shells of
-/// the tabs whose views run them, as a session's socket is (`SessionSocket.connect`).
-/// Connecting never waits, and an answer is waited for no longer than its limit.
-final class SessionDaemonConnection: SessionDaemonAsking {
+/// The socket is connected to on the caller's actor: the app asks on the main actor,
+/// where it starts the shells of the tabs whose views run them, as a session's socket
+/// is (`SessionSocket.connect`). Connecting never waits, and an answer is waited for
+/// no longer than its limit.
+///
+/// The app asks through it (its protocol, `SessionDaemonAsking`, is the app's), and so
+/// do Zutto Agent's tests.
+public nonisolated final class SessionDaemonConnection: Sendable {
     /// The daemon's socket, or `nil` when there is none to ask: the build of the
     /// agent in the app could not be read, which names it.
-    let path: String?
+    public let path: String?
 
     /// How long the daemon has to answer each question.
-    nonisolated struct Limits: Equatable, Sendable {
-        var hello = Duration.seconds(2)
-        var sessions = Duration.seconds(2)
+    public struct Limits: Equatable, Sendable {
+        public var hello = Duration.seconds(2)
+        public var sessions = Duration.seconds(2)
+
+        public init() {}
+
+        public init(hello: Duration, sessions: Duration) {
+            self.hello = hello
+            self.sessions = sessions
+        }
     }
 
     private let limits: Limits
@@ -34,16 +44,16 @@ final class SessionDaemonConnection: SessionDaemonAsking {
     ///   - path: The absolute path of the daemon's socket, or `nil` when there is
     ///     none: every question is then not reached.
     ///   - limits: How long the daemon has to answer. A test shortens them.
-    init(path: String?, limits: Limits = Limits()) {
+    public init(path: String?, limits: Limits = Limits()) {
         self.path = path
         self.limits = limits
     }
 
-    func hello() async throws(DaemonAskError) -> DaemonHello {
+    public func hello() async throws(DaemonAskError) -> DaemonHello {
         DaemonHello(try await ask(.hello, within: limits.hello))
     }
 
-    func sessions() async throws(DaemonAskError) -> Int {
+    public func sessions() async throws(DaemonAskError) -> Int {
         let reply = try await ask(.sessions, within: limits.sessions)
 
         guard reply.status == SessionExitStatus.done, let sessions = reply.sessions else {
@@ -54,7 +64,7 @@ final class SessionDaemonConnection: SessionDaemonAsking {
     }
 
     /// What a reply that does not say "done" means.
-    static func failure(in reply: DaemonReply) -> DaemonAskError {
+    public static func failure(in reply: DaemonReply) -> DaemonAskError {
         guard let status = reply.status, status != SessionExitStatus.done else {
             return .unreadable
         }
@@ -65,7 +75,7 @@ final class SessionDaemonConnection: SessionDaemonAsking {
     private static let noPath = DaemonAskError.notReached(reason: "the build of Zutto Agent in the app could not be read, so it has no daemon")
 
     /// Sends one request on a connection of its own, and reads the answer.
-    func ask(_ request: DaemonRequest, within limit: Duration) async throws(DaemonAskError) -> DaemonReply {
+    public func ask(_ request: DaemonRequest, within limit: Duration) async throws(DaemonAskError) -> DaemonReply {
         guard let path else {
             throw Self.noPath
         }
@@ -80,7 +90,7 @@ final class SessionDaemonConnection: SessionDaemonAsking {
     }
 
     /// Sends one line on a connection of its own, and reads the line that answers.
-    static func exchange(_ request: [UInt8], on path: String, within limit: Duration) async throws(DaemonAskError) -> [UInt8] {
+    public static func exchange(_ request: [UInt8], on path: String, within limit: Duration) async throws(DaemonAskError) -> [UInt8] {
         let descriptor: Int32
 
         do throws(SessionSocketError) {

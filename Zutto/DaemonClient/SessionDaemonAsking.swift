@@ -21,3 +21,6 @@ protocol SessionDaemonAsking: AnyObject {
     /// that does not know the question refuses it, with the status for usage.
     func sessions() async throws(DaemonAskError) -> Int
 }
+
+/// The connection to a daemon's socket, which the package has, is how the app asks.
+extension SessionDaemonConnection: SessionDaemonAsking {}

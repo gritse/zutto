@@ -3,10 +3,8 @@
 //  Zutto
 //
 
-import ZuttoRelay
-
 /// Why asking the daemon came to nothing.
-nonisolated enum DaemonAskError: Error, Equatable {
+public nonisolated enum DaemonAskError: Error, Equatable {
     /// No daemon could be connected to: none listens, or its socket cannot be
     /// reached, for this reason.
     case notReached(reason: String)
@@ -23,7 +21,7 @@ nonisolated enum DaemonAskError: Error, Equatable {
     case refused(status: Int32, message: String)
 
     /// The failure in words, for the log.
-    var message: String {
+    public var message: String {
         switch self {
         case .notReached(let reason):
             "the daemon was not reached: \(reason)"
