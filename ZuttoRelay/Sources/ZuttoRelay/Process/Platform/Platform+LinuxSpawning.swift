@@ -114,10 +114,11 @@ nonisolated extension Platform {
     ///   - output: The descriptor it prints to.
     /// - Returns: Its process, or `nil` when it could not be started.
     ///
-    /// Every descriptor of this process but the output is marked to be closed
-    /// first, as for a session.
+    /// Every descriptor of this process is marked to be closed first, as for a
+    /// session, the output too: the program gets it as its standard output, which
+    /// is not marked, and not under its own number beside it.
     public static func spawnForOutput(_ executable: String, arguments: [String], environment: [String: String], output: Int32) -> pid_t? {
-        for descriptor in descriptorsAboveTheStandardThree() where descriptor != output {
+        for descriptor in descriptorsAboveTheStandardThree() {
             DescriptorFlags.setCloseOnExec(descriptor)
         }
 
