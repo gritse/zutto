@@ -33,8 +33,8 @@ nonisolated enum ProgramOutput {
             return nil
         }
 
-        let reading = Task.detached {
-            read(output, limit: limit)
+        let reading = Task {
+            await read(output, limit: limit)
         }
 
         let printed = await withTaskCancellationHandler {
@@ -88,33 +88,38 @@ nonisolated enum ProgramOutput {
         return (pid, ends[0])
     }
 
-    /// Reads to the end, and closes the descriptor.
+    /// Reads to the end, and closes the descriptor. It is read as a connection is,
+    /// when the system says it can be (`DescriptorTransport`), so that no thread
+    /// waits on it: a program that says nothing holds none of the few the tasks run
+    /// on, which a short question's time limit needs.
     ///
     /// - Returns: What was read, or `nil` past the limit.
-    private static func read(_ descriptor: Int32, limit: Int) -> Data? {
-        defer {
+    private static func read(_ descriptor: Int32, limit: Int) async -> Data? {
+        // Nothing is ever sent: the null device stands for the other direction.
+        let nowhere = open("/dev/null", O_WRONLY | O_CLOEXEC)
+
+        guard nowhere >= 0 else {
             close(descriptor)
+
+            return nil
+        }
+
+        let transport = DescriptorTransport(reading: descriptor, writing: nowhere)
+
+        defer {
+            transport.close()
         }
 
         var printed = Data()
-        var buffer = [UInt8](repeating: 0, count: 64 << 10)
 
-        while true {
-            let count = Platform.read(descriptor, &buffer, buffer.count)
-
-            if count < 0, errno == EINTR {
-                continue
-            }
-
-            guard count > 0 else {
-                return printed
-            }
-
-            printed.append(contentsOf: buffer[..<count])
+        for await bytes in transport.received {
+            printed.append(contentsOf: bytes)
 
             guard printed.count <= limit else {
                 return nil
             }
         }
+
+        return printed
     }
 }
