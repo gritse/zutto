@@ -57,8 +57,8 @@ extension AgentSystem {
     /// (`Platform.programToStart`), which an update may have replaced, under the
     /// tool's path or name, which the system shows for them (`SessionProgram.firstWord`),
     /// every holder listed is its own, as it is one program (`OneProgramKinship`), its
-    /// number is the one it was built with, and it was installed when its file last
-    /// changed.
+    /// number is the one it was built with, and it was installed when the file it runs
+    /// last changed.
     static var tool: AgentSystem {
         let file = Platform.thisProgram
 
@@ -77,7 +77,9 @@ extension AgentSystem {
                     return nil
                 }
 
-                return AgentOrder(number: number, installed: file.flatMap(installed(_:)) ?? 0)
+                // The file it runs, not the one at its path now, which an update may
+                // have replaced.
+                return AgentOrder(number: number, installed: (Platform.programToStart ?? file).flatMap(installed(_:)) ?? 0)
             },
             tools: { nil },
             ownDaemon: nil,
