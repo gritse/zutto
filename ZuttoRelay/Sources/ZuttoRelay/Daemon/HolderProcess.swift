@@ -58,9 +58,10 @@ public nonisolated struct HolderProcess: Hashable, Sendable {
         Platform.duration(ofProcessClock: now > started ? now - started : 0)
     }
 
-    /// Whether the process that has its id now is still this one.
+    /// Whether the process that has its id now is still this one, and has not
+    /// ended: a zombie, which ended and is not waited for yet, does not run.
     public var runs: Bool {
-        ProgramProcesses.started(pid) == started
+        ProgramProcesses.started(pid) == started && !Platform.hasEnded(pid)
     }
 
     /// Now, as the system counts a process's start: microseconds since 1970 on
