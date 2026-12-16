@@ -73,8 +73,8 @@ struct HolderClipboardTests {
             let daemon = try await sandbox.startDaemon(catalog: catalog.url.path, socket: folder.url.path + "/d", holderShell: shell)
             let peer = try await HolderTests.subscriber(of: daemon)
             let session = try await HolderTests.newSession(peer, in: folder, sandbox)
-            let window = SessionClient(transport: try sandbox.transport(to: session.socket), hello: .current)
-            let seen = SeenOutputs(window)
+            let window = HolderWindow(transport: try sandbox.transport(to: session.socket), hello: .current)
+            let seen = SeenOutputs(window.outputs)
 
             window.attach()
 

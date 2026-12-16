@@ -51,8 +51,8 @@ struct SessionModeTests {
     @Test func windowSpeaksToASessionOfTheAgentsProgramAndEndEndsIt() async throws {
         try await SessionSandbox.run { sandbox in
             let started = try await sandbox.startWithAgent()
-            let client = SessionClient(transport: try sandbox.transport(to: started.socket), hello: .current)
-            let seen = SeenOutputs(client)
+            let client = HolderWindow(transport: try sandbox.transport(to: started.socket), hello: .current)
+            let seen = SeenOutputs(client.outputs)
 
             client.resize(to: .sample)
             client.start(executable: "/bin/cat", environment: ["LANG=en_US.UTF-8"], name: "cat", directory: "/")

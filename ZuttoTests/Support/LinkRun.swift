@@ -11,13 +11,31 @@ import Testing
 
 /// Zutto Agent's program started through a stable link a test made, as `ssh` starts
 /// it on another Mac, with pipes on its standard input and output: what it prints is
-/// kept, and its lines can be read.
+/// kept, and its lines can be read. It is started with Foundation's `Process`, as the
+/// app starts a program that carries the protocol.
 @MainActor
 final class LinkRun {
+    /// How the program ended.
+    enum End: Equatable, Sendable {
+        /// It exited, with this status.
+        case exited(Int32)
+
+        /// A signal of this number ended it.
+        case signalled(Int32)
+    }
+
+    /// The program that runs: how it ended, and what it said on its standard error,
+    /// each once it ended.
+    struct Child: Sendable {
+        let pid: pid_t
+        let ended: Task<End, Never>
+        let complaints: Task<String, Never>
+    }
+
     /// The `hello` a client says on the agent's socket, pinned for good.
     static let hello = Array(#"{"ask":"hello","min_version":1,"version":1}"#.utf8) + [0x0A]
 
-    let child: SessionChild
+    let child: Child
     let transport: DescriptorTransport
 
     /// What came out, so far.
@@ -38,10 +56,55 @@ final class LinkRun {
     /// - Parameter reads: Whether its output is read here, into `lines`: not when
     ///   the test hands the transport to a client, which reads it.
     init(_ link: String, _ arguments: [String], reads: Bool = true) throws {
-        let launcher = SessionBridgeLauncher(executable: URL(fileURLWithPath: link), ordinaryStatuses: [EXIT_SUCCESS, AgentBridge.endedByTheAgent])
+        let toChild = DescriptorPipes.pipe()
+        let fromChild = DescriptorPipes.pipe()
+        let errors = Pipe()
+        let program = Process()
+        let (exits, exited) = AsyncStream.makeStream(of: Void.self)
 
-        child = try launcher.start(arguments)
-        transport = launcher.transport(to: child)
+        program.executableURL = URL(fileURLWithPath: link)
+        program.arguments = arguments
+        program.environment = ToolRun.usualEnvironment.merging(["HOME": NSHomeDirectory()]) { _, home in home }
+        program.standardInput = FileHandle(fileDescriptor: toChild.reading, closeOnDealloc: false)
+        program.standardOutput = FileHandle(fileDescriptor: fromChild.writing, closeOnDealloc: false)
+        program.standardError = errors
+
+        program.terminationHandler = { _ in
+            exited.finish()
+        }
+
+        do {
+            try program.run()
+        } catch {
+            for descriptor in [toChild.reading, toChild.writing, fromChild.reading, fromChild.writing] {
+                close(descriptor)
+            }
+
+            throw error
+        }
+
+        // From here on the program alone holds its ends, so that its going away is
+        // the end of what is read.
+        close(toChild.reading)
+        close(fromChild.writing)
+
+        let finished = Task {
+            for await _ in exits {}
+
+            let said = (try? errors.fileHandleForReading.readToEnd()) ?? Data()
+            let end: End = program.terminationReason == .uncaughtSignal
+                ? .signalled(program.terminationStatus)
+                : .exited(program.terminationStatus)
+
+            return (end: end, said: String(decoding: said, as: UTF8.self))
+        }
+
+        child = Child(
+            pid: program.processIdentifier,
+            ended: Task { await finished.value.end },
+            complaints: Task { await finished.value.said }
+        )
+        transport = DescriptorTransport(reading: fromChild.reading, writing: toChild.writing, log: .none)
 
         guard reads else {
             return
@@ -67,7 +130,7 @@ final class LinkRun {
     }
 
     /// How the program ended, waited for.
-    func ended() async -> SessionChildEnd {
+    func ended() async -> End {
         await child.ended.value
     }
 

@@ -157,7 +157,7 @@ struct HolderTests {
 
             // A window with a shell, so that the holder does not end by itself
             // however long the daemons take.
-            let window = SessionClient(transport: try sandbox.transport(to: session.socket), hello: .current)
+            let window = HolderWindow(transport: try sandbox.transport(to: session.socket), hello: .current)
 
             window.resize(to: .sample)
             window.start(executable: "/bin/cat", environment: ["LANG=en_US.UTF-8"], name: "cat", directory: "/")

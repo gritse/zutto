@@ -143,8 +143,8 @@ struct SessionDaemonProgramTests {
             let started = try await startDaemon(in: sandbox)
             let daemon = started.daemon
             let session = try await startSession(with: started, in: sandbox)
-            let client = SessionClient(transport: try sandbox.transport(to: session.socket), hello: .current)
-            let seen = SeenOutputs(client)
+            let client = HolderWindow(transport: try sandbox.transport(to: session.socket), hello: .current)
+            let seen = SeenOutputs(client.outputs)
 
             client.resize(to: .sample)
             client.start(executable: "/bin/cat", environment: ["LANG=en_US.UTF-8"], name: "cat", directory: "/")

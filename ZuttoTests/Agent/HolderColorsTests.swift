@@ -74,7 +74,7 @@ struct HolderColorsTests {
             #expect(String(Self.text(at: answers).dropFirst(before)) == Self.light)
 
             // A window: its colors count, and the agent's are kept for later.
-            let window = SessionClient(transport: try sandbox.transport(to: session.socket), hello: .current)
+            let window = HolderWindow(transport: try sandbox.transport(to: session.socket), hello: .current)
 
             await waitUntil(timeout: .seconds(20)) { (Self.window(of: session.id, in: peer) ?? "").isEmpty == false }
 

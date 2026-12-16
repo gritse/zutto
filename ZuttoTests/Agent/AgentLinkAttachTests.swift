@@ -23,7 +23,7 @@ struct AgentLinkAttachTests {
         try await SessionSandbox.run { sandbox in
             let started = try await sandbox.startWithAgent()
             let run = try LinkRun(link, [DaemonProgram.attachWord, started.socket], reads: false)
-            let window = SessionClient(transport: run.transport, hello: .current)
+            let window = HolderWindow(transport: run.transport, hello: .current)
 
             window.resize(to: .sample)
             window.start(executable: "/bin/cat", environment: ["LANG=en_US.UTF-8"], name: "cat", directory: "/")

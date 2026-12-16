@@ -3,20 +3,18 @@
 //  ZuttoTests
 //
 
-@testable import Zutto
 @testable import ZuttoRelay
-@testable import ZuttoRelayTestSupport
 
 /// Reads what a session side has for the window, from the moment it is made: the
-/// outputs as they come, and whether the stream has ended. A test looks at it when
+/// outputs as they come, and whether their stream has ended. A test looks at it when
 /// it has waited for what it expects.
 @MainActor
 final class SeenOutputs {
     private(set) var outputs: [RelayOutput] = []
     private(set) var hasEnded = false
 
-    init(_ session: any ShellRelaying) {
-        Task { [outputs = session.outputs] in
+    init(_ outputs: AsyncStream<RelayOutput>) {
+        Task {
             for await output in outputs {
                 self.outputs.append(output)
             }

@@ -19,8 +19,8 @@ import Testing
 @MainActor
 struct HolderWatchingTests {
     /// A window on a session's holder, with a shell that runs.
-    private static func window(on socket: String, _ sandbox: SessionSandbox) async throws -> SessionClient {
-        let window = SessionClient(transport: try sandbox.transport(to: socket), hello: .current)
+    private static func window(on socket: String, _ sandbox: SessionSandbox) async throws -> HolderWindow {
+        let window = HolderWindow(transport: try sandbox.transport(to: socket), hello: .current)
 
         window.resize(to: .sample)
         window.start(executable: "/bin/cat", environment: ["LANG=en_US.UTF-8"], name: "cat", directory: "/")

@@ -79,7 +79,7 @@ struct AgentCopies {
         #expect(await peer.ask(.create(id: 2, Self.workspace))?.status == SessionExitStatus.done)
         #expect(await peer.ask(.create(id: 3, session: id, in: Self.workspace.id))?.status == SessionExitStatus.done)
 
-        let window = SessionClient(transport: try sandbox.transport(to: socket), hello: .current)
+        let window = HolderWindow(transport: try sandbox.transport(to: socket), hello: .current)
 
         window.resize(to: .sample)
         window.start(executable: "/bin/cat", environment: ["LANG=en_US.UTF-8"], name: "cat", directory: "/")
