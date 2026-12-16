@@ -270,7 +270,7 @@
           "product-name": "ZuttoRelayTestSupport",
           "build-phase": { "build-phase": "frameworks" },
         }, {
-          "product-name": "ZuttoAgent",
+          "product-name": "ZuttoAgentTestSupport",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],

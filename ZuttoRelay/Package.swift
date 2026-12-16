@@ -79,19 +79,37 @@ var targets: [Target] = [
     ),
 ]
 
-// Zutto Agent's library is macOS's alone for now: the Linux build leaves it out.
+// Zutto Agent's library, its tests and what they share are macOS's alone for now: the
+// Linux build leaves them out.
 if !isLinuxBuild {
-    products.append(.library(name: "ZuttoAgent", targets: ["ZuttoAgent"]))
+    products += [
+        .library(name: "ZuttoAgent", targets: ["ZuttoAgent"]),
+        .library(name: "ZuttoAgentTestSupport", targets: ["ZuttoAgentTestSupport"]),
+    ]
 
-    // The agent's program has the app's default isolation, as Xcode's target has,
-    // and so has what it is made of.
-    targets.append(
+    targets += [
+        // The agent's program has the app's default isolation, as Xcode's target
+        // has, and so has what it is made of.
         .target(
             name: "ZuttoAgent",
             dependencies: ["ZuttoRelay"],
             swiftSettings: settings + [.defaultIsolation(MainActor.self)]
-        )
-    )
+        ),
+
+        // What the agent's tests share, and the app's tests use too. Its `Mac/`
+        // is what is the Mac's by meaning.
+        .target(
+            name: "ZuttoAgentTestSupport",
+            dependencies: ["ZuttoAgent", "ZuttoRelay", "ZuttoRelayTestSupport"] + testing,
+            swiftSettings: settings
+        ),
+
+        .testTarget(
+            name: "ZuttoAgentTests",
+            dependencies: ["ZuttoAgent", "ZuttoAgentTestSupport", "ZuttoRelay", "ZuttoRelayTestSupport"] + testing,
+            swiftSettings: settings
+        ),
+    ]
 }
 
 if isLinuxBuild {

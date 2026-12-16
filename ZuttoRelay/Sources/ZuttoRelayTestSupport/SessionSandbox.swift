@@ -56,11 +56,12 @@ final class SessionSandbox {
     /// The tool's name.
     static let sessionProgram = SessionProgram.toolName
 
-    /// The names of the programs a session can be: the tool, and the app's own
-    /// program, which is a session when it is asked with `session`. What listens on
-    /// a socket of the tests' is ended when it runs one of these, and is never this
-    /// process, whose program in the app's tests has the app's name too.
-    static let sessionPrograms: Set = [sessionProgram, "Zutto"]
+    /// The names of the programs a session can be: the tool, Zutto Agent's program,
+    /// which is a session when it is asked with `session`, and the app's own, which
+    /// once was. What listens on a socket of the tests' is ended when it runs one of
+    /// these, and is never this process, whose program in the app's tests has the
+    /// app's name too.
+    static let sessionPrograms: Set = [sessionProgram, "Zutto Agent", "Zutto"]
 
     private init() throws {
         tool = try Self.toolPath()

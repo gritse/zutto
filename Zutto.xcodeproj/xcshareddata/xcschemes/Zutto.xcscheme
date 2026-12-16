@@ -50,6 +50,17 @@
                ReferencedContainer = "container:ZuttoRelay">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "ZuttoAgentTests"
+               BuildableName = "ZuttoAgentTests"
+               BlueprintName = "ZuttoAgentTests"
+               ReferencedContainer = "container:ZuttoRelay">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction
