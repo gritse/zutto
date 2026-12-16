@@ -47,7 +47,7 @@ extension Holders {
 
     /// A watch for a holder's end.
     func watch(_ holder: HolderProcess) -> HolderEndWatch {
-        HolderEndWatch(holder) { [weak self] ended in
+        HolderEndWatch(holder, watching: watchEnd) { [weak self] ended in
             self?.holderEnded(ended)
         }
     }
