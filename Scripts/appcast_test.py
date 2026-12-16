@@ -1,6 +1,6 @@
 """The rules of `appcast.py`. Run from the repository's root with
 
-    python3 -I -m unittest discover -s scripts -p 'appcast_test.py'
+    python3 -I -m unittest discover -s Scripts -p 'appcast_test.py'
 """
 
 import difflib

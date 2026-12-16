@@ -3,7 +3,7 @@
 # appcast that Sparkle reads (https://gritse.github.io/zutto/appcast.xml), signed with
 # the key that signs updates, and sets the GitHub release's flags to match.
 #
-#   scripts/rollout.sh <tag> <stable|beta|remove> [--phased <seconds>] [--notes <file.md>] [--dry-run] [--yes]
+#   Scripts/rollout.sh <tag> <stable|beta|remove> [--phased <seconds>] [--notes <file.md>] [--dry-run] [--yes]
 #
 #   stable   the entry without a channel, for every Zutto; also how a beta is promoted.
 #            The release becomes a full release and the latest one.
@@ -64,7 +64,7 @@
 # then on GitHub, once the mirror has it: Settings, Pages, "Deploy from a branch",
 # gh-pages, / (root).
 #
-#   scripts/rollout.sh --test <folder> --key-file <file> [--url <base>] <tag> <stable|beta|remove> [...]
+#   Scripts/rollout.sh --test <folder> --key-file <file> [--url <base>] <tag> <stable|beta|remove> [...]
 #
 # writes the feed a Debug build reads, for trying an update by hand: the zip is
 # <folder>/Zutto-<version>.zip, already there, and only its code signature is checked;

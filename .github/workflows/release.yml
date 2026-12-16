@@ -1,7 +1,7 @@
 # Builds Zutto from a tag, signs it with Developer ID, notarizes and staples it,
 # builds zutto-session for Linux from the same tag, attests where every file came
 # from, and publishes a release, as a prerelease: no installed Zutto is offered it
-# until scripts/rollout.sh puts it into the appcast, on the maintainer's Mac, with the
+# until Scripts/rollout.sh puts it into the appcast, on the maintainer's Mac, with the
 # key that signs updates, which this workflow never has. `rollout.sh <tag> stable`
 # makes it a full release and the latest one.
 #
