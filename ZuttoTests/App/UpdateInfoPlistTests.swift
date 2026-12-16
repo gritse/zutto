@@ -46,6 +46,14 @@ struct UpdateInfoPlistTests {
         #expect(setting == expected)
     }
 
+    /// A feed whose signature fails is ignored for good: Sparkle never falls back to
+    /// taking it after a while, which would also let the key be rotated.
+    @Test func feedThatFailsItsSignatureIsNeverTaken() throws {
+        let interval = try #require(value("SUSignedFeedFailureExpirationInterval") as? Int)
+
+        #expect(interval == 0)
+    }
+
     /// Nothing about the Mac is sent, and the XPC services, which are for a sandboxed
     /// app, stay off.
     @Test(arguments: [
