@@ -3,7 +3,7 @@
 //  Zutto Agent
 //
 
-import Darwin
+import Foundation
 import ZuttoRelay
 
 /// Zutto's daemon on this Mac: the one process of a copy of Zutto Agent that starts
@@ -67,21 +67,25 @@ enum SessionDaemon {
     ///   - order: Where this copy stands against another that keeps the catalog,
     ///     which `hello` on the agent's socket says, or `nil` when its build number
     ///     cannot be read.
-    ///   - link: The stable link (`StableLink`) it points at its program once it
-    ///     keeps the catalog, or `nil` for none: a daemon on a socket of its own.
-    ///   - loginJob: The launch agent it points at its copy once it keeps the
-    ///     catalog, so that its copy starts at login (`LoginJob`), or `nil` for none.
+    ///   - executable: Where its program is, as its `hello` says it, or `nil` for
+    ///     the program a session is started from.
+    ///   - links: What it points at its program once it keeps the catalog
+    ///     (`KeeperLinks`): on a Mac the stable link and the launch agent that
+    ///     starts its copy at login; none for a daemon on a socket of its own.
+    ///   - tools: The folder of the link to `zutto`, the app's tool, which its
+    ///     holders' shells are told, or `nil`.
     ///   - holderShell: What its holders start in place of the account's shell, for
     ///     tests; `nil` for the account's.
     /// - Returns: The status to exit with.
     static func run(
         socket path: String,
         program: SessionProgram,
+        executable: String? = nil,
         build: ProgramBuild?,
         catalog place: CatalogPlace?,
         order: AgentOrder?,
-        link: String? = nil,
-        loginJob: LoginJob? = nil,
+        links: any KeeperLinks = NoKeeperLinks(),
+        tools: String? = nil,
         holderShell: String? = nil,
         log: SessionLog
     ) async -> Int32 {
@@ -105,7 +109,18 @@ enum SessionDaemon {
         var catalog: DaemonCatalog?
 
         if let place {
-            switch await startCatalog(place, besideDaemon: path, program: program, build: build, order: order, link: link, loginJob: loginJob, holderShell: holderShell, log: log) {
+            switch await startCatalog(
+                place,
+                besideDaemon: path,
+                program: program,
+                executable: executable,
+                build: build,
+                order: order,
+                links: links,
+                tools: tools,
+                holderShell: holderShell,
+                log: log
+            ) {
             case .served(let served):
                 catalog = served
 
@@ -127,7 +142,7 @@ enum SessionDaemon {
             return failure.status
         }
 
-        let hello = DaemonReply.hello(build: build, pid: getpid(), executable: program.executable)
+        let hello = DaemonReply.hello(build: build, pid: getpid(), executable: executable ?? program.executable)
 
         // A session is started for the catalog only, asked on the agent's socket:
         // no app of this version asks `start`, and an older app asks its own

@@ -3,7 +3,6 @@
 //  Zutto Agent
 //
 
-import Darwin
 import Foundation
 import ZuttoRelay
 
@@ -37,7 +36,10 @@ extension CatalogReconciler {
         holders.forgetGone(listed: listed)
 
         let catalog = keeper.catalog
+        // A holder's age is counted as the system counts its start; a file's, and
+        // how long a copy's daemon was gone, by the wall clock.
         let now = HolderProcess.now()
+        let time = Self.wallClock()
         let filed = Set(catalog.sessions.map(\.socket))
 
         var counted: [String: Bool] = [:]
@@ -53,7 +55,7 @@ extension CatalogReconciler {
                     return !counts
                 }
 
-                let decided = Self.copyCountsAsGone(isGoneNow: copyDaemonIsGone(holder, build), since: copyGoneSince[build], now: now, after: copyGoneAfter)
+                let decided = Self.copyCountsAsGone(isGoneNow: copyDaemonIsGone(holder, build), since: copyGoneSince[build], now: time, after: copyGoneAfter)
 
                 copyGoneSince[build] = decided.since
                 counted[build] = decided.counts
@@ -83,7 +85,7 @@ extension CatalogReconciler {
             if holder != .none || others.contains(socket) {
                 file = .inUse
             } else if let made = files[socket] {
-                file = Duration.microseconds(now > made ? now - made : 0) < holders.grace ? .young : .stale
+                file = Duration.microseconds(time > made ? time - made : 0) < holders.grace ? .young : .stale
             } else {
                 file = .none
             }
@@ -156,6 +158,15 @@ extension CatalogReconciler {
         return (process.age(at: now) < holders.grace ? .young : .settled, process)
     }
 
+    /// Now by the wall clock, in microseconds since 1970, as a file's time is said.
+    private nonisolated static func wallClock() -> UInt64 {
+        var now = timespec()
+
+        clock_gettime(CLOCK_REALTIME, &now)
+
+        return UInt64(now.tv_sec) * 1_000_000 + UInt64(now.tv_nsec / 1000)
+    }
+
     /// The sockets in the sessions' folder named as a session's socket is, a UUID,
     /// each with when it was made (its file's time, in microseconds since 1970), or
     /// `nil` when the folder is there and cannot be read. The agent's own socket and the daemons'
@@ -180,7 +191,7 @@ extension CatalogReconciler {
                 continue
             }
 
-            files[path] = UInt64(max(status.st_mtimespec.tv_sec, 0)) * 1_000_000 + UInt64(max(status.st_mtimespec.tv_nsec, 0) / 1000)
+            files[path] = Platform.modified(status)
         }
 
         return files

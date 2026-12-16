@@ -3,7 +3,6 @@
 //  Zutto Agent
 //
 
-import Darwin
 import Foundation
 import ZuttoRelay
 
@@ -76,53 +75,11 @@ nonisolated enum ProgramOutput {
             return nil
         }
 
-        var actions: posix_spawn_file_actions_t?
-        var attributes: posix_spawnattr_t?
-
-        posix_spawn_file_actions_init(&actions)
-        posix_spawnattr_init(&attributes)
-
-        defer {
-            posix_spawn_file_actions_destroy(&actions)
-            posix_spawnattr_destroy(&attributes)
-        }
-
-        posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0)
-        posix_spawn_file_actions_adddup2(&actions, ends[1], STDOUT_FILENO)
-        posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0)
-
-        var blocked = sigset_t()
-        var atDefault = sigset_t()
-
-        sigemptyset(&blocked)
-        sigemptyset(&atDefault)
-
-        for number in [SIGCHLD, SIGPIPE, SIGHUP, SIGTERM, SIGUSR1, SIGINT, SIGQUIT] {
-            sigaddset(&atDefault, number)
-        }
-
-        let flags = POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF
-
-        posix_spawnattr_setflags(&attributes, Int16(flags))
-        posix_spawnattr_setpgroup(&attributes, 0)
-        posix_spawnattr_setsigmask(&attributes, &blocked)
-        posix_spawnattr_setsigdefault(&attributes, &atDefault)
-
-        let words: [UnsafeMutablePointer<CChar>?] = ([executable] + arguments).map { strdup($0) } + [nil]
-        let variables: [UnsafeMutablePointer<CChar>?] = environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
-
-        defer {
-            for word in words + variables {
-                free(word)
-            }
-        }
-
-        var pid: pid_t = 0
-        let code = posix_spawn(&pid, executable, &actions, &attributes, words, variables)
+        let pid = Platform.spawnForOutput(executable, arguments: arguments, environment: environment, output: ends[1])
 
         close(ends[1])
 
-        guard code == 0 else {
+        guard let pid else {
             close(ends[0])
 
             return nil
@@ -143,7 +100,7 @@ nonisolated enum ProgramOutput {
         var buffer = [UInt8](repeating: 0, count: 64 << 10)
 
         while true {
-            let count = Darwin.read(descriptor, &buffer, buffer.count)
+            let count = Platform.read(descriptor, &buffer, buffer.count)
 
             if count < 0, errno == EINTR {
                 continue

@@ -3,7 +3,7 @@
 //  Zutto Agent
 //
 
-import Darwin
+import Foundation
 import ZuttoRelay
 
 // How a holder is watched for its end and ended: SIGTERM, which ends its shell too,

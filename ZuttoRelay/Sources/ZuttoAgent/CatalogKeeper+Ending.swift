@@ -85,9 +85,6 @@ extension CatalogKeeper {
 
     /// Takes the login job away, so that nothing starts at the next login.
     private func removeLoginJobs() {
-        for file in loginJob?.files ?? [] {
-            try? FileManager.default.removeItem(atPath: file)
-            log.notice("Zutto Agent no longer starts at login: \(file)")
-        }
+        links.removeLoginJobs(log: log)
     }
 }

@@ -44,9 +44,9 @@ extension Holders {
         records[holder.socket]?.ended == holder
     }
 
-    /// Whether a holder runs this agent's program.
+    /// Whether a holder runs this agent's program (`HolderKinship`).
     func isOwn(_ holder: HolderProcess) -> Bool {
-        holder.executable == executable || ProgramProcesses.resolved(holder.executable) == executable
+        kinship.isOwn(holder)
     }
 
     /// Whether a holder runs the program of a copy of the agent beside this one's,
@@ -59,36 +59,13 @@ extension Holders {
     /// The build of the copy whose program a holder runs, the name of its folder
     /// among the copies, or `nil` for a holder of no copy beside this one's.
     func copy(of holder: HolderProcess) -> String? {
-        Self.copy(of: ProgramProcesses.resolved(holder.executable), besideCopyOf: executable)
+        kinship.copy(of: holder)
     }
 
     /// Whether a program is the agent of a copy beside the one of a program
-    /// (`copy(of:besideCopyOf:)`).
+    /// (`CopyKinship.copy(of:besideCopyOf:)`).
     nonisolated static func isCopy(_ program: String, besideCopyOf own: String) -> Bool {
-        copy(of: program, besideCopyOf: own) != nil
-    }
-
-    /// The build of the copy a program is the agent of, when it is a copy beside
-    /// the one of a program: `<copies>/<build>/Zutto Agent.app/Contents/MacOS/Zutto Agent`,
-    /// with the same `<copies>` and the same path inside the copy. Both paths are as
-    /// the system has the files, every link followed.
-    nonisolated static func copy(of program: String, besideCopyOf own: String) -> String? {
-        let inCopy = 1 + DaemonProgram.executableInBundle.split(separator: "/").count
-        let ownParts = own.split(separator: "/", omittingEmptySubsequences: false)
-        let parts = program.split(separator: "/", omittingEmptySubsequences: false)
-
-        guard parts.count == ownParts.count, ownParts.count > inCopy + 2 else {
-            return nil
-        }
-
-        let copies = ownParts.count - inCopy - 1
-        let build = parts[copies]
-
-        guard parts[..<copies] == ownParts[..<copies], parts[(copies + 1)...] == ownParts[(copies + 1)...] else {
-            return nil
-        }
-
-        return build.isEmpty || build == "." || build == ".." ? nil : String(build)
+        CopyKinship.copy(of: program, besideCopyOf: own) != nil
     }
 
     /// Forgets the holders seen to end that the system no longer lists.

@@ -3,13 +3,13 @@
 //  Zutto Agent
 //
 
-import Darwin
+import Foundation
 import ZuttoRelay
 
 /// The holders of the catalog's sessions, as the agent starts, watches and ends
-/// them: each is this agent's own program as `session serve <socket>`, started
-/// disclaimed, so that it answers for itself to the system's privacy and keeps what
-/// the person granted Zutto Agent after the daemon is gone or replaced.
+/// them: each is this agent's own program as `session serve <socket>`, started, on
+/// macOS, disclaimed, so that it answers for itself to the system's privacy and keeps
+/// what the person granted Zutto Agent after the daemon is gone or replaced.
 ///
 /// What it knows of each socket is one record (`HolderRecord`). A holder that runs
 /// is watched for its end (`HolderEndWatch`), one this daemon started and one a
@@ -26,6 +26,9 @@ final class Holders: SessionHolding {
     /// The program a holder runs, and its path with every link followed.
     let program: SessionProgram
     let executable: String
+
+    /// Which of the holders listed are this agent's.
+    let kinship: any HolderKinship
 
     /// The sessions' folder, without its last slash.
     let folder: String
@@ -105,9 +108,10 @@ final class Holders: SessionHolding {
         self.shellProgram = shellProgram
         self.tools = tools
         self.spawn = spawn ?? { socket, shell in
-            await SessionStarter.start(socket: socket, program: program, disclaimed: true, shell: shell)
+            await SessionStarter.start(socket: socket, program: program, disclaimed: Platform.sessionsAnswerToAnApp, shell: shell)
         }
         executable = ProgramProcesses.resolved(program.executable)
+        kinship = Self.kinship(of: program, executable: executable)
     }
 
     func start(socket: String, shell: HolderShell) async -> SessionStarter.Outcome {
@@ -189,7 +193,7 @@ final class Holders: SessionHolding {
 
         log.notice("A holder was started on \(socket), process \(pid)")
 
-        if !outcome.disclaimed {
+        if Platform.sessionsAnswerToAnApp, !outcome.disclaimed {
             log.error("The holder on \(socket), process \(pid), does not answer for itself: the system refused it, and its programs lose what was granted once the daemon is gone")
         }
 

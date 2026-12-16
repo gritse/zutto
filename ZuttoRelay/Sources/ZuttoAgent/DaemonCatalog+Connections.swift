@@ -3,7 +3,7 @@
 //  Zutto Agent
 //
 
-import Darwin
+import Foundation
 import ZuttoRelay
 
 // The connections to the agent's socket, each served in a task of its own, up to a
@@ -16,7 +16,7 @@ extension DaemonCatalog {
         for descriptor in listener.acceptWaiting() {
             guard connections.count < limits.connections else {
                 log.error("A connection to the catalog was refused: \(limits.connections) are served already")
-                Darwin.close(descriptor)
+                Platform.close(descriptor)
 
                 continue
             }

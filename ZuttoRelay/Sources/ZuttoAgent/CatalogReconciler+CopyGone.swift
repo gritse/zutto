@@ -3,7 +3,7 @@
 //  Zutto Agent
 //
 
-import Darwin
+import Foundation
 import ZuttoRelay
 
 // Whether another copy's daemon is gone, so that the holders of that copy that the

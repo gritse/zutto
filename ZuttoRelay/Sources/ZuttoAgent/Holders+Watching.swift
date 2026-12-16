@@ -134,6 +134,9 @@ extension Holders {
             awaitingFirstReport.remove(holder.socket)
 
         case .over:
+            // The kernel ends the connection as the holder goes: where its end is
+            // looked for, it is looked for soon.
+            records[holder.socket]?.watch?.hint()
             statusWatches[holder.socket] = nil
             awaitingFirstReport.remove(holder.socket)
 

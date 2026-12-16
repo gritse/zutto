@@ -315,6 +315,9 @@
         {
           "product-name": "ZuttoRelay",
           "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "ZuttoAgent",
+          "build-phase": { "build-phase": "frameworks" },
         },
       ],
       "build-settings": {

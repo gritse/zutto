@@ -23,7 +23,9 @@
 # when one of them differs, so that the two builds cannot drift apart unnoticed.
 #
 # It sets ZUTTO_LINUX_BUILD, which gives the package the program as a target of its
-# own and Swift Testing as a package (Package.swift says why).
+# own and Swift Testing as a package (Package.swift says why), and ZUTTO_AGENT_NUMBER,
+# Zutto Agent's build number (the CURRENT_PROJECT_VERSION of its target in the
+# project), which the program is built with: it stops when there is none, or it is 0.
 
 set -euo pipefail
 
@@ -119,6 +121,17 @@ xcodes=$(pins "$resolved" | sed -n 's/^swiftterm //p')
 [ -n "$ours" ] && [ "$ours" = "$xcodes" ] ||
     fail "SwiftTerm is at '$ours' in the package's Package.resolved and at '$xcodes' in Xcode's"
 
+# Zutto Agent's build number, from its target in the project's file: the agent the
+# program is orders by it against another (`AgentOrder`), so a build without one, or
+# with 0, would never take a catalog over.
+agent_number=$(sed -n '/"name": "Zutto Agent"/,/"name": "ZuttoTests"/p' "$project" |
+    sed -n 's/^ *"CURRENT_PROJECT_VERSION": "\([0-9]*\)",$/\1/p' | head -1)
+
+[ -n "$agent_number" ] && [ "$agent_number" -gt 0 ] ||
+    fail "Zutto Agent's CURRENT_PROJECT_VERSION in project.xcproj is missing or 0: '$agent_number'"
+
+export ZUTTO_AGENT_NUMBER=$agent_number
+
 # The program as a target of its own, and Swift Testing as a package.
 export ZUTTO_LINUX_BUILD=1
 
@@ -150,7 +163,7 @@ build() {
     local out=$package/.build/linux/$cpu
     local product=$package/.build/out/Products/Release-staticlinux-$cpu/zutto-session
 
-    echo "== zutto-session for $cpu"
+    echo "== zutto-session for $cpu, Zutto Agent's build $ZUTTO_AGENT_NUMBER"
 
     swift build -c release --swift-sdk "$sdk" --product zutto-session
 

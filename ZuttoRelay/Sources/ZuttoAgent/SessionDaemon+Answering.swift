@@ -3,7 +3,7 @@
 //  Zutto Agent
 //
 
-import Darwin
+import Foundation
 import ZuttoRelay
 
 // Answering one connection to the daemon: a line is read, what it asks is done, and a

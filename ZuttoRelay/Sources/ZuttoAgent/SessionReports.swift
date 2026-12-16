@@ -79,9 +79,9 @@ final class SessionReports {
     /// in; a test hands in its own.
     var parentProcess: @MainActor (Int32) -> Int32? = { ProcessFacts.parent(of: $0) }
 
-    /// What tells when a process started, in microseconds since 1970, or `nil`
-    /// when it is gone; a test hands in its own.
-    var processStarted: @MainActor (Int32) -> UInt64? = { ProgramProcesses.started($0) }
+    /// What tells when a process started, by the wall clock, in microseconds since
+    /// 1970, or `nil` when it is gone; a test hands in its own.
+    var processStarted: @MainActor (Int32) -> UInt64? = { ProgramProcesses.started($0).map(Platform.wallClockStart(of:)) }
 
     /// What lists the holders in the sessions' folder, whether the keeper knows them
     /// or not; a test hands in its own.

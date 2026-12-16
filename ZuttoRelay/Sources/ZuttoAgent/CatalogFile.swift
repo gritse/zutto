@@ -3,7 +3,6 @@
 //  Zutto Agent
 //
 
-import Darwin
 import Foundation
 import ZuttoRelay
 
@@ -12,7 +11,7 @@ import ZuttoRelay
 /// writes it.
 ///
 /// It is written whole, as one line of JSON, into a file beside it that is flushed
-/// to the disk itself (`F_FULLFSYNC`, which a plain `fsync` leaves in the drive's
+/// to the disk itself (`F_FULLFSYNC` on macOS, which a plain `fsync` leaves in the drive's
 /// cache) and then renamed over it, so that the file is always one whole catalog,
 /// the old or the new. The catalog it replaces is kept as `catalog.json.old`, a way
 /// back from a file that was damaged after all. A file that cannot be read, or has
@@ -129,7 +128,7 @@ nonisolated struct CatalogFile: Sendable {
         var offset = 0
 
         while offset < bytes.count {
-            let count = bytes[offset...].withUnsafeBytes { Darwin.write(descriptor, $0.baseAddress, $0.count) }
+            let count = bytes[offset...].withUnsafeBytes { Platform.write(descriptor, $0.baseAddress, $0.count) }
 
             if count < 0 && errno == EINTR {
                 continue
@@ -142,13 +141,9 @@ nonisolated struct CatalogFile: Sendable {
             offset += count
         }
 
-        // A drive may keep what `fsync` flushed in its cache; the full flush asks
-        // it to write it, and a file system that cannot is flushed as it can.
-        guard fcntl(descriptor, F_FULLFSYNC) != 0 else {
-            return nil
-        }
-
-        return fsync(descriptor) == 0 ? nil : errno
+        // A drive may keep what `fsync` flushed in its cache: on macOS the full
+        // flush asks it to write it (`Platform.flush`).
+        return Platform.flush(descriptor)
     }
 
     /// Keeps the file as it is under a second name, before a new one is renamed

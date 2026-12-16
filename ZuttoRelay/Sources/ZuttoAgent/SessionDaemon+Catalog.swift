@@ -3,13 +3,14 @@
 //  Zutto Agent
 //
 
-import Darwin
+import Foundation
 import ZuttoRelay
 
 // Starting to keep the catalog: opened, or taken over from an older agent, its holders
-// reconciled, the stable link pointed at this daemon's program, through which
-// Zutto on another Mac reaches whoever keeps the catalog (`StableLink`), and the
-// launch agent that starts at login at this daemon's copy (`LoginJob`).
+// reconciled, and what the keeper points at itself pointed at this daemon's program
+// (`KeeperLinks`): on a Mac the stable link, through which Zutto on another Mac
+// reaches whoever keeps the catalog, and the launch agent that starts at login at
+// this daemon's copy.
 
 extension SessionDaemon {
     /// What the per-build socket's `start` comes to, always, also while the catalog
@@ -31,24 +32,28 @@ extension SessionDaemon {
     }
 
     /// Opens the catalog in a place, served beside the daemon's socket, or takes it
-    /// over; once it is served, points the link, when there is one, at the program.
+    /// over; once it is served, points the links at the program.
+    ///
+    /// - Parameter tools: The folder of the link to `zutto`, the app's tool, which the
+    ///   holders' shells are told, or `nil`.
     static func startCatalog(
         _ place: CatalogPlace,
         besideDaemon path: String,
         program: SessionProgram,
+        executable: String? = nil,
         build: ProgramBuild?,
         order: AgentOrder?,
-        link: String?,
-        loginJob: LoginJob? = nil,
+        links: any KeeperLinks = NoKeeperLinks(),
+        tools: String? = nil,
         holderShell: String?,
         log: SessionLog
     ) async -> CatalogStart {
         // `open` names the catalog in it.
-        let hello = CatalogReply.hello(build: build, pid: getpid(), executable: program.executable, order: order, catalog: "")
+        let hello = CatalogReply.hello(build: build, pid: getpid(), executable: executable ?? program.executable, order: order, catalog: "")
 
         let socket = AgentSocket.path(besideDaemon: path)
         // The shells are told the folder of `zutto`, the app's tool, when it is there.
-        let holders = Holders(program: program, folder: SessionSocket.folder(of: socket), shellProgram: holderShell, tools: StableLink.folder(of: .ofThisApp), log: log)
+        let holders = Holders(program: program, folder: SessionSocket.folder(of: socket), shellProgram: holderShell, tools: tools, log: log)
 
         switch await openTakingOver(place, socket: socket, hello: hello, holding: holders, order: order, log: log) {
         case .served(let served):
@@ -59,14 +64,8 @@ extension SessionDaemon {
                 CatalogReconciler.daemonIsGone(ofCopy: build, besideDaemon: path, program: holder.executable)
             })
 
-            if let link {
-                point(link, at: program.executable, log: log)
-            }
-
-            if let loginJob {
-                point(loginJob, log: log)
-                served.keeper.loginJob = loginJob
-            }
+            links.point(at: program.executable, log: log)
+            served.keeper.links = links
 
             return .served(served)
 
@@ -79,27 +78,6 @@ extension SessionDaemon {
 
         case .unavailable:
             return .unserved
-        }
-    }
-
-    /// Has this copy start at login, and no other. One that cannot be pointed is
-    /// said in the log, and the catalog is served all the same.
-    static func point(_ loginJob: LoginJob, log: SessionLog) {
-        do throws(LoginJob.Failure) {
-            try loginJob.point()
-            log.notice("The copy starts at login: \(loginJob.file)")
-        } catch {
-            log.error("The copy cannot be made to start at login: \(error)")
-        }
-    }
-
-    /// Points the stable link at its program. One that cannot be pointed is said in
-    /// the log, and the catalog is served all the same.
-    private static func point(_ link: String, at program: String, log: SessionLog) {
-        do throws(StableLink.Failure) {
-            try StableLink.point(link, at: program)
-        } catch {
-            log.error("The link \(link) could not be pointed at \(program): \(error.message)")
         }
     }
 }

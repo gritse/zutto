@@ -66,9 +66,9 @@ final class CatalogKeeper {
     /// session is made or started again meanwhile.
     var isEndingAll = false
 
-    /// The launch agent that starts this copy at login, which ending every session
-    /// takes away; `nil` for none, as in a test.
-    var loginJob: LoginJob?
+    /// What starts the agent at login, which ending every session takes away:
+    /// none for a daemon on a socket of its own, as in a test.
+    var links: any KeeperLinks = NoKeeperLinks()
 
     /// Reads the catalog from its file, and writes a new one at once, so that it
     /// keeps the id it was made with from its first day; a file that is there is

@@ -11,7 +11,8 @@ import PackageDescription
 // tests. `Sources/ZuttoSession` is a link to that folder, for the Linux build.
 // `ZuttoAgent` is what Zutto Agent's program is made of: the daemon, the catalog it
 // keeps and the holders of its sessions. The program itself, `ZuttoAgent/main.swift`
-// beside the package, is Xcode's `Zutto Agent` target.
+// beside the package, is Xcode's `Zutto Agent` target; `zutto-session` takes the
+// agent's words on a socket of its own too, on both systems.
 //
 // The same manifest builds `zutto-session` for Linux (`build.sh`), which sets
 // `ZUTTO_LINUX_BUILD`. Only then does the package have the program as a target of
@@ -23,8 +24,9 @@ let isLinuxBuild = Context.environment["ZUTTO_LINUX_BUILD"] != nil
 
 // The app's Swift settings, as Xcode passes them for `SWIFT_VERSION = 5.0`,
 // `SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY` and `SWIFT_APPROACHABLE_CONCURRENCY`,
-// so that the code here means what the app's code means. Nothing here has the app's
-// default isolation, `MainActor`: the session side never runs on the main actor.
+// so that the code here means what the app's code means. The session side has none of
+// the app's default isolation, `MainActor`: it never runs on the main actor. Zutto
+// Agent's library and the program for Linux add it, as their Xcode targets have it.
 let settings: [SwiftSetting] = [
     .swiftLanguageMode(.v5),
     .enableUpcomingFeature("MemberImportVisibility"),
@@ -41,9 +43,15 @@ let swiftTerm: Target.Dependency = .product(name: "SwiftTerm", package: "SwiftTe
 // (`build.sh` checks), on Linux alone.
 let testing: [Target.Dependency] = isLinuxBuild ? [.product(name: "Testing", package: "swift-testing")] : []
 
+// Zutto Agent's build number for the Linux program, which `build.sh` reads from the
+// project and sets: Xcode's builds have none, and need none.
+let agentNumber = Context.environment["ZUTTO_AGENT_NUMBER"]
+
 var products: [Product] = [
     .library(name: "ZuttoRelay", targets: ["ZuttoRelay"]),
     .library(name: "ZuttoRelayTestSupport", targets: ["ZuttoRelayTestSupport"]),
+    .library(name: "ZuttoAgent", targets: ["ZuttoAgent"]),
+    .library(name: "ZuttoAgentTestSupport", targets: ["ZuttoAgentTestSupport"]),
 ]
 
 var dependencies: [Package.Dependency] = [
@@ -52,65 +60,63 @@ var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/gritse/SwiftTerm", exact: "1.99.6-hangar.12"),
 ]
 
+// What is macOS's alone is in a folder `Mac/` of its own in a target, which the Linux
+// build leaves out.
+let macOnly = isLinuxBuild ? ["Mac"] : []
+
 var targets: [Target] = [
-    // `Daemon/` is what Zutto's daemon on a Mac and the app speak to each other,
-    // and is left out of the Linux build, as are its tests.
+    // `Daemon/` is what Zutto's daemon and the app speak to each other; its `Mac/`
+    // is what only a Mac has: a bundle's build, the stable link, the login job.
     .target(
         name: "ZuttoRelay",
         dependencies: [swiftTerm],
-        exclude: isLinuxBuild ? ["Daemon"] : [],
+        exclude: isLinuxBuild ? ["Daemon/Mac"] : [],
         swiftSettings: settings
     ),
 
-    // What the session side's tests share, and the app's tests use too. Its
-    // `Daemon/`, the samples of what the daemon says, is left out with the rest.
+    // What the session side's tests share, and the app's tests use too.
     .target(
         name: "ZuttoRelayTestSupport",
         dependencies: ["ZuttoRelay", swiftTerm] + testing,
-        exclude: isLinuxBuild ? ["Daemon"] : [],
         swiftSettings: settings
     ),
 
     .testTarget(
         name: "ZuttoRelayTests",
         dependencies: ["ZuttoRelay", "ZuttoRelayTestSupport", swiftTerm] + testing,
-        exclude: isLinuxBuild ? ["Daemon"] : [],
+        exclude: isLinuxBuild ? ["Daemon/Mac"] : [],
+        swiftSettings: settings
+    ),
+
+    // Zutto Agent's build number, compiled in where it was handed one.
+    .target(
+        name: "ZuttoAgentNumber",
+        cSettings: agentNumber.map { [.define("ZUTTO_AGENT_NUMBER", to: $0)] } ?? []
+    ),
+
+    // What Zutto Agent's program is made of. The program has the app's default
+    // isolation, as Xcode's target has, and so has what it is made of.
+    .target(
+        name: "ZuttoAgent",
+        dependencies: ["ZuttoRelay", "ZuttoAgentNumber"],
+        exclude: macOnly,
+        swiftSettings: settings + [.defaultIsolation(MainActor.self)]
+    ),
+
+    // What the agent's tests share, and the app's tests use too.
+    .target(
+        name: "ZuttoAgentTestSupport",
+        dependencies: ["ZuttoAgent", "ZuttoRelay", "ZuttoRelayTestSupport"] + testing,
+        swiftSettings: settings
+    ),
+
+    .testTarget(
+        name: "ZuttoAgentTests",
+        dependencies: ["ZuttoAgent", "ZuttoAgentTestSupport", "ZuttoRelay", "ZuttoRelayTestSupport"] + testing,
+        exclude: macOnly,
         swiftSettings: settings
     ),
 ]
-
-// Zutto Agent's library, its tests and what they share are macOS's alone for now: the
-// Linux build leaves them out.
-if !isLinuxBuild {
-    products += [
-        .library(name: "ZuttoAgent", targets: ["ZuttoAgent"]),
-        .library(name: "ZuttoAgentTestSupport", targets: ["ZuttoAgentTestSupport"]),
-    ]
-
-    targets += [
-        // The agent's program has the app's default isolation, as Xcode's target
-        // has, and so has what it is made of.
-        .target(
-            name: "ZuttoAgent",
-            dependencies: ["ZuttoRelay"],
-            swiftSettings: settings + [.defaultIsolation(MainActor.self)]
-        ),
-
-        // What the agent's tests share, and the app's tests use too. Its `Mac/`
-        // is what is the Mac's by meaning.
-        .target(
-            name: "ZuttoAgentTestSupport",
-            dependencies: ["ZuttoAgent", "ZuttoRelay", "ZuttoRelayTestSupport"] + testing,
-            swiftSettings: settings
-        ),
-
-        .testTarget(
-            name: "ZuttoAgentTests",
-            dependencies: ["ZuttoAgent", "ZuttoAgentTestSupport", "ZuttoRelay", "ZuttoRelayTestSupport"] + testing,
-            swiftSettings: settings
-        ),
-    ]
-}
 
 if isLinuxBuild {
     products.append(.executable(name: "zutto-session", targets: ["ZuttoSession"]))
@@ -121,7 +127,7 @@ if isLinuxBuild {
     targets.append(
         .executableTarget(
             name: "ZuttoSession",
-            dependencies: ["ZuttoRelay"],
+            dependencies: ["ZuttoRelay", "ZuttoAgent"],
             swiftSettings: settings + [.defaultIsolation(MainActor.self)]
         )
     )

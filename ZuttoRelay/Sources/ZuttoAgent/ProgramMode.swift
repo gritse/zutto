@@ -22,6 +22,13 @@ import ZuttoRelay
 /// It is never an app with a window (`LSUIElement`): opened from the Finder, it only
 /// says how it is started, and exits.
 ///
+/// `zutto-session`, the tool, reads the agent's words too (`Reading.tool`), but not
+/// `session`: its own words, `start`, `serve`, `connect <session>` and `end`, are a
+/// session's as they are, and so is anything it cannot read, which the session's
+/// code says how it is started for. `connect` is the agent's when nothing or
+/// `--socket` follows it. `daemon` and `connect` alone are a copy's of Zutto Agent,
+/// which the tool is not: it says how it is started.
+///
 /// Whatever comes after `session` is read by the session's own code, which also says
 /// how it is started when that cannot be read.
 ///
@@ -29,8 +36,18 @@ import ZuttoRelay
 /// not `Bundle.main` (the system does not follow the link for it): they are decided
 /// here, from the arguments alone, and never read it.
 nonisolated enum ProgramMode: Equatable, Sendable {
+    /// Which program's words a command line is read as.
+    enum Reading: Equatable, Sendable {
+        /// Zutto Agent's: a session's words come after `session`.
+        case agent
+
+        /// `zutto-session`'s: a session's words come first.
+        case tool
+    }
+
     /// A session's program. What it is asked to do is in the arguments from the
-    /// word `session` on, which stands where a program's own name is otherwise.
+    /// word `session` on, which stands where a program's own name is otherwise, or
+    /// the whole command line of the tool.
     case session(arguments: [String])
 
     /// The daemon.
@@ -69,10 +86,33 @@ nonisolated enum ProgramMode: Equatable, Sendable {
 
         """
 
+    /// What the tool prints when it cannot read the agent's words it was asked.
+    static let toolUsageText = """
+        usage: zutto-session daemon --socket <absolute path> [--catalog <absolute path> [--agent <number>]]
+               zutto-session connect --socket <absolute path> --catalog <absolute path>
+               zutto-session attach <absolute path>
+               zutto-session start|serve|connect|end <session>
+
+        """
+
+    /// What a program that reads a command line this way prints when it cannot read
+    /// the agent's words it was asked.
+    static func usageText(of reading: Reading) -> String {
+        reading == .agent ? usageText : toolUsageText
+    }
+
     /// Reads a command line.
     ///
-    /// - Parameter arguments: The command line, with the program's own name first.
-    init(arguments: [String]) {
+    /// - Parameters:
+    ///   - arguments: The command line, with the program's own name first.
+    ///   - reading: Whose words they are.
+    init(arguments: [String], reading: Reading = .agent) {
+        guard reading == .agent || Self.isTheAgents(arguments) else {
+            self = .session(arguments: arguments)
+
+            return
+        }
+
         guard arguments.count >= 2 else {
             self = .usage
 
@@ -102,6 +142,25 @@ nonisolated enum ProgramMode: Equatable, Sendable {
 
         default:
             self = .usage
+        }
+    }
+
+    /// Whether the tool's command line is one of the agent's: `daemon`, `attach`,
+    /// and `connect` with nothing or `--socket` after it.
+    private static func isTheAgents(_ arguments: [String]) -> Bool {
+        guard arguments.count >= 2 else {
+            return false
+        }
+
+        switch arguments[1] {
+        case DaemonProgram.daemonWord, DaemonProgram.attachWord:
+            return true
+
+        case DaemonProgram.connectWord:
+            return arguments.count == 2 || arguments[2] == DaemonProgram.socketOption
+
+        default:
+            return false
         }
     }
 }
