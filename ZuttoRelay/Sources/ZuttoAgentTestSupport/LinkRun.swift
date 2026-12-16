@@ -44,11 +44,14 @@ final class LinkRun {
     /// Whether the output ended.
     private(set) var hasEnded = false
 
-    /// A link in a folder of the test's to a program.
+    /// A link in a folder of the test's to a program, as the stable link is to the
+    /// agent's.
     static func link(in folder: TemporaryFolder, to program: String) throws -> String {
-        let link = folder.url.path + "/bin/" + DaemonProgram.linkName
+        let bin = folder.url.path + "/bin"
+        let link = bin + "/" + DaemonProgram.linkName
 
-        try StableLink.point(link, at: program)
+        try FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: program)
 
         return link
     }

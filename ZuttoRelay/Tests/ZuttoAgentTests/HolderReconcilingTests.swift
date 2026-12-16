@@ -38,7 +38,7 @@ struct HolderReconcilingTests {
 
         sandbox.sockets.append(socket)
 
-        let run = try await sandbox.runAgent([DaemonProgram.sessionWord, "start", socket])
+        let run = try await sandbox.runAgent(SessionProgram.agentUnderTest.words + ["start", socket])
         let pid = try #require(pid_t(String(decoding: run.output, as: UTF8.self).trimmingCharacters(in: .newlines)))
 
         sandbox.note(session: pid)

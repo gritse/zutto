@@ -80,7 +80,8 @@ struct CatalogFileTests {
         #expect(FileManager.default.fileExists(atPath: file.place.file + ".new") == false)
     }
 
-    @Test func folderThatCannotBeWrittenLeavesTheCatalogAsItWas() throws {
+    @Test(.enabled(if: getuid() != 0, "root writes into a folder it may not"))
+    func folderThatCannotBeWrittenLeavesTheCatalogAsItWas() throws {
         let folder = try TemporaryFolder()
         let file = file(in: folder)
         var changed = Self.catalog

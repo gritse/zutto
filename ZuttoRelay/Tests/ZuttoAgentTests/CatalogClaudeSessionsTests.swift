@@ -75,7 +75,7 @@ struct CatalogClaudeSessionsTests {
         let transcripts = folder.url.path + "/config/projects/p"
 
         try FileManager.default.createDirectory(atPath: transcripts, withIntermediateDirectories: true)
-        FileManager.default.createFile(atPath: transcripts + "/\(outside).jsonl", contents: Data())
+        _ = FileManager.default.createFile(atPath: transcripts + "/\(outside).jsonl", contents: Data())
 
         let tracking = try Self.tracking(of: daemon)
 

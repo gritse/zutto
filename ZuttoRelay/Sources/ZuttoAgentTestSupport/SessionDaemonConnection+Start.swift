@@ -3,7 +3,7 @@
 //  ZuttoTests
 //
 
-import Darwin
+import Foundation
 @testable import ZuttoAgent
 @testable import ZuttoRelay
 

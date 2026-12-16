@@ -66,7 +66,7 @@ struct HolderTests {
             let holder = try #require(CatalogSessions.holders(in: folder).first { $0.socket == session.socket })
 
             #expect(SocketByHand.isSocket(at: session.socket))
-            #expect(SystemByHand.responsible(of: holder.pid) == holder.pid)
+            #expect(SystemByHand.answers(for: holder.pid, as: holder.pid))
             #expect(await peer.ask(.close(id: 4, session: session.id))?.status == SessionExitStatus.done)
 
             await waitUntil(timeout: .seconds(30)) {

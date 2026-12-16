@@ -24,14 +24,18 @@ extension SessionProgram {
     /// `ZUTTO_AGENT_PROGRAM` says, else the one inside the app the tests run in, else
     /// the one inside the app beside the tests' bundle, where Xcode builds both, else
     /// `Zutto Agent.app` there. An agent inside an app is preferred: what a test says
-    /// of the agent's copies goes by where an app keeps it.
+    /// of the agent's copies goes by where an app keeps it. On Linux, which has no
+    /// Zutto Agent, it is the tool, which takes the agent's words, where
+    /// `ZUTTO_SESSION_TOOL` says.
     nonisolated static var agentUnderTest: SessionProgram {
-        DaemonProgram.session(executable: agentUnderTestPath)
-    }
+        let environment = ProcessInfo.processInfo.environment
 
-    private nonisolated static var agentUnderTestPath: String {
-        if let named = ProcessInfo.processInfo.environment[agentVariable], !named.isEmpty {
-            return named
+        if let named = environment[agentVariable], !named.isEmpty {
+            return SystemByHand.agentProgramIsTheTool ? .tool(at: named) : DaemonProgram.session(executable: named)
+        }
+
+        if SystemByHand.agentProgramIsTheTool {
+            return .tool(at: environment["ZUTTO_SESSION_TOOL"] ?? toolName)
         }
 
         let besideTheTests = Bundle(for: SessionSandbox.self).bundleURL.deletingLastPathComponent().path
@@ -42,12 +46,18 @@ extension SessionProgram {
         ]
         let programs = bundles.map(DaemonProgram.executable(inBundle:))
 
-        return programs.first { FileManager.default.isExecutableFile(atPath: $0) } ?? programs[0]
+        return DaemonProgram.session(executable: programs.first { FileManager.default.isExecutableFile(atPath: $0) } ?? programs[0])
     }
 }
 
 extension SessionSandbox {
-    /// Where Zutto Agent's program is: the one inside the app the tests run in.
+    /// What the agent's program under test says when it cannot read the agent's
+    /// words it was asked: Zutto Agent's usage, or the tool's.
+    static var agentUsage: String {
+        ProgramMode.usageText(of: SystemByHand.agentProgramIsTheTool ? .tool : .agent)
+    }
+
+    /// Where the agent's program under test is (`SessionProgram.agentUnderTest`).
     static var agentProgram: String {
         SessionProgram.agentUnderTest.executable
     }
@@ -61,7 +71,7 @@ extension SessionSandbox {
     /// keeps it to be ended afterwards.
     func startWithAgent() async throws -> Started {
         let socket = newSocket()
-        let run = try await runAgent([DaemonProgram.sessionWord, "start", socket])
+        let run = try await runAgent(SessionProgram.agentUnderTest.words + ["start", socket])
         let printed = String(decoding: run.output, as: UTF8.self)
 
         #expect(run.status == EXIT_SUCCESS, "start said: \(String(decoding: run.errors, as: UTF8.self))")

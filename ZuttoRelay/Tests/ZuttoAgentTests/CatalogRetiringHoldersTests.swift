@@ -25,8 +25,10 @@ struct CatalogRetiringHoldersTests {
         let stubborn = Process()
         let said = Pipe()
 
-        stubborn.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
-        stubborn.arguments = ["-e", "$SIG{TERM} = 'IGNORE'; $| = 1; print \"ready\\n\"; sleep 60"]
+        // A shell that ignores the signal, and runs on as `sleep`, which keeps it
+        // ignored.
+        stubborn.executableURL = URL(fileURLWithPath: "/bin/sh")
+        stubborn.arguments = ["-c", "trap '' TERM; echo ready; exec sleep 60"]
         stubborn.standardOutput = said
         try stubborn.run()
 
@@ -34,7 +36,7 @@ struct CatalogRetiringHoldersTests {
         _ = try said.fileHandleForReading.read(upToCount: 6)
 
         let pid = stubborn.processIdentifier
-        let holder = HolderProcess(pid: pid, socket: served.folder.url.path + "/x", started: try #require(ProgramProcesses.started(pid)), executable: "/usr/bin/perl")
+        let holder = HolderProcess(pid: pid, socket: served.folder.url.path + "/x", started: try #require(ProgramProcesses.started(pid)), executable: "/bin/sh")
 
         holders.terminate(holder)
 

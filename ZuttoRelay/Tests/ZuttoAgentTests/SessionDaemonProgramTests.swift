@@ -49,7 +49,7 @@ struct SessionDaemonProgramTests {
             // daemon's reaches.
             #expect(getsid(session.pid) == session.pid)
             #expect(getpgid(session.pid) == session.pid)
-            #expect(SystemByHand.responsible(of: session.pid) == session.pid)
+            #expect(SystemByHand.answers(for: session.pid, as: session.pid))
             #expect(resolved(SystemByHand.executablePath(of: session.pid)) == resolved(SessionSandbox.agentProgram))
             #expect(SocketByHand.mode(of: session.socket).map { $0 & 0o777 } == 0o600)
         }
@@ -81,7 +81,7 @@ struct SessionDaemonProgramTests {
 
             #expect(seen.printed.contains("zutto\r\nzutto"))
             // The session, started disclaimed, answers for the program in it.
-            #expect(SystemByHand.responsible(of: cat) == session.pid)
+            #expect(SystemByHand.answers(for: cat, as: session.pid))
         }
     }
 
@@ -156,7 +156,7 @@ struct SessionDaemonProgramTests {
 
             #expect(run.status == EX_USAGE)
             #expect(run.output.isEmpty)
-            #expect(String(decoding: run.errors, as: UTF8.self) == ProgramMode.usageText)
+            #expect(String(decoding: run.errors, as: UTF8.self) == SessionSandbox.agentUsage)
         }
     }
 }

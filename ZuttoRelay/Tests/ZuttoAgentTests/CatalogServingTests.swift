@@ -172,7 +172,8 @@ struct CatalogServingTests {
 
     /// A change the file did not take is not made, and nobody is told of it; the
     /// next one is made as if it had never been asked.
-    @Test func changeThatCannotBeWrittenIsNotMade() async throws {
+    @Test(.enabled(if: getuid() != 0, "root writes into a folder it may not"))
+    func changeThatCannotBeWrittenIsNotMade() async throws {
         let daemon = try ServedCatalog()
         let peer = try await daemon.peer()
 

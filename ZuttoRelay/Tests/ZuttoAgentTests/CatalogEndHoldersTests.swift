@@ -63,15 +63,17 @@ struct CatalogEndHoldersTests {
         let stubborn = Process()
         let said = Pipe()
 
-        stubborn.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
-        stubborn.arguments = ["-e", "$SIG{TERM} = 'IGNORE'; $| = 1; print \"ready\\n\"; sleep 60"]
+        // A shell that ignores the signal, and runs on as `sleep`, which keeps it
+        // ignored.
+        stubborn.executableURL = URL(fileURLWithPath: "/bin/sh")
+        stubborn.arguments = ["-c", "trap '' TERM; echo ready; exec sleep 60"]
         stubborn.standardOutput = said
         try stubborn.run()
 
         _ = try said.fileHandleForReading.read(upToCount: 6)
 
         let pid = stubborn.processIdentifier
-        let holder = HolderProcess(pid: pid, socket: folder.url.path + "/x", started: try #require(ProgramProcesses.started(pid)), executable: "/usr/bin/perl")
+        let holder = HolderProcess(pid: pid, socket: folder.url.path + "/x", started: try #require(ProgramProcesses.started(pid)), executable: "/bin/sh")
 
         holders.adopt(holder)
 
@@ -88,12 +90,7 @@ struct CatalogEndHoldersTests {
     @Test func holderNoLookFoundYetIsEndedToo() async throws {
         let folder = try TemporaryFolder.short()
         let holders = Holders(program: .agentUnderTest, folder: folder.url.path, shellProgram: "/bin/cat", log: .none)
-        let sleeping = Process()
-
-        sleeping.executableURL = URL(fileURLWithPath: "/bin/sleep")
-        sleeping.arguments = ["60"]
-        try sleeping.run()
-
+        let sleeping = try ProgramByHand("/bin/sleep", arguments: ["60"])
         let pid = sleeping.processIdentifier
         let holder = HolderProcess(pid: pid, socket: folder.url.path + "/y", started: try #require(ProgramProcesses.started(pid)), executable: "/bin/sleep")
 

@@ -41,6 +41,14 @@ extension SystemByHand {
     /// (`Pty.swift` 175 at `6d86d9f`).
     static let bytesWaitingRequest: UInt = 0x4004_667F
 
+    /// Whether the system says where a program runs from once its file was removed:
+    /// macOS does not.
+    static let saysTheProgramOfARemovedFile = false
+
+    /// Whether the agent's program under test is the tool, `zutto-session`: not on
+    /// macOS, where it is Zutto Agent's (`SessionProgram.agentUnderTest`).
+    static let agentProgramIsTheTool = false
+
     /// The folder the tests' sockets are in: `zutto-tests` in the user's temporary
     /// folder, beside the app's own `zutto` and `zutto-debug`.
     static let testsFolder = (Platform.userTemporaryFolder ?? NSTemporaryDirectory()) + "zutto-tests"

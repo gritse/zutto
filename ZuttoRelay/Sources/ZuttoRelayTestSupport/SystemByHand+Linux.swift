@@ -31,6 +31,14 @@ extension SystemByHand {
     /// What `ioctl` is asked for the number of bytes that wait to be read.
     static let bytesWaitingRequest = UInt(FIONREAD)
 
+    /// Whether the system says where a program runs from once its file was removed:
+    /// Linux says the path it had.
+    static let saysTheProgramOfARemovedFile = true
+
+    /// Whether the agent's program under test is the tool, `zutto-session`: on
+    /// Linux, which has no Zutto Agent (`SessionProgram.agentUnderTest`).
+    static let agentProgramIsTheTool = true
+
     /// The folder the tests' sockets are in: one of this user's under `/tmp`,
     /// beside the one of the sessions that are asked for by name.
     static let testsFolder = "/tmp/zutto-tests-\(getuid())"

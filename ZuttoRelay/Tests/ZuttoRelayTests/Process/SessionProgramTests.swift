@@ -362,7 +362,9 @@ struct SessionProgramTests {
 
             await waitUntil(timeout: .seconds(30)) { window.outputs.contains(.shellExited(code: 0)) }
 
-            let listed = window.printed.split { !$0.isNumber }.compactMap { Int($0) }
+            // Without the colors a tool may print on a terminal by itself (BusyBox's).
+            let plain = window.printed.replacingOccurrences(of: "\u{1B}\\[[0-9;]*m", with: "", options: .regularExpression)
+            let listed = plain.split { !$0.isNumber }.compactMap { Int($0) }
 
             #expect(window.outputs.last == .shellExited(code: 0))
 
@@ -402,7 +404,9 @@ struct SessionProgramTests {
             // Asked once the program answered: its process is told as soon as it is
             // made, a moment before it has become the program.
             #expect(window.printed.contains("chosen on the host"))
-            #expect(SystemByHand.executablePath(of: shell)?.hasSuffix("/cat") == true)
+            // The program `/bin/cat` is, its links followed: on some systems every
+            // tool is one program (BusyBox).
+            #expect(SystemByHand.executablePath(of: shell).map(ProgramProcesses.resolved) == ProgramProcesses.resolved("/bin/cat"))
 
             window.peer.send(.terminate)
             window.peer.send(.close)

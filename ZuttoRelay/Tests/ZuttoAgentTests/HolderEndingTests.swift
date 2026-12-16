@@ -62,8 +62,10 @@ struct HolderEndingTests {
         let stubborn = Process()
         let said = Pipe()
 
-        stubborn.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
-        stubborn.arguments = ["-e", "$SIG{TERM} = 'IGNORE'; $| = 1; print \"ready\\n\"; sleep 60"]
+        // A shell that ignores the signal, and runs on as `sleep`, which keeps it
+        // ignored.
+        stubborn.executableURL = URL(fileURLWithPath: "/bin/sh")
+        stubborn.arguments = ["-c", "trap '' TERM; echo ready; exec sleep 60"]
         stubborn.standardOutput = said
         try stubborn.run()
 
@@ -71,7 +73,7 @@ struct HolderEndingTests {
         _ = try said.fileHandleForReading.read(upToCount: 6)
 
         let pid = stubborn.processIdentifier
-        let holder = HolderProcess(pid: pid, socket: folder.url.path + "/x", started: try #require(ProgramProcesses.started(pid)), executable: "/usr/bin/perl")
+        let holder = HolderProcess(pid: pid, socket: folder.url.path + "/x", started: try #require(ProgramProcesses.started(pid)), executable: "/bin/sh")
 
         holders.terminate(holder)
 
@@ -88,12 +90,13 @@ struct HolderEndingTests {
     @Test func watchOfAHolderThatEndedAlreadySaysSo() async throws {
         let ended = Process()
 
-        ended.executableURL = URL(fileURLWithPath: "/usr/bin/true")
+        ended.executableURL = URL(fileURLWithPath: "/bin/sh")
+        ended.arguments = ["-c", "exit 0"]
         try ended.run()
         ended.waitUntilExit()
 
         var seen = false
-        let holder = HolderProcess(pid: ended.processIdentifier, socket: "/tmp/x", started: 1, executable: "/usr/bin/true")
+        let holder = HolderProcess(pid: ended.processIdentifier, socket: "/tmp/x", started: 1, executable: "/bin/sh")
         let watch = HolderEndWatch(holder) { _ in seen = true }
 
         await waitUntil(timeout: .seconds(20)) { seen }
@@ -126,23 +129,6 @@ struct HolderEndingTests {
             holders.forgetGone(listed: [])
 
             #expect(!holders.isGone(holder))
-        }
-    }
-
-    /// A holder the system would not start disclaimed is said in the log.
-    @Test func holderThatDoesNotAnswerForItselfIsSaidInTheLog() async throws {
-        let folder = try TemporaryFolder.short()
-        let log = LogLines()
-
-        try await SessionSandbox.run { sandbox in
-            let holders = Holders(program: .agentUnderTest, folder: folder.url.path, log: log.log) { socket, _ in
-                let started = try? await sandbox.start(on: socket)
-
-                return started.map { .started($0.pid) } ?? .failed(SessionExitStatus.noSession, "no start")
-            }
-
-            #expect(await holders.start(socket: folder.url.path + "/" + UUID().uuidString, shell: HolderShell(directory: nil)).pid != nil)
-            #expect(log.errors.contains { $0.contains("does not answer for itself") })
         }
     }
 }

@@ -31,16 +31,27 @@ struct AgentCopies {
         try FileManager.default.createDirectory(atPath: sessions, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     }
 
-    /// The program of a new copy of the agent in the app the tests run in.
+    /// The program of a new copy of the agent under test: of its bundle on a Mac,
+    /// of the tool's file on Linux.
     func program(_ name: String) throws -> String {
+        let copy = folder.url.appending(path: "Agents/" + name)
+
+        try FileManager.default.createDirectory(at: copy, withIntermediateDirectories: true)
+
+        guard !SystemByHand.agentProgramIsTheTool else {
+            let target = copy.appending(path: SessionProgram.toolName)
+
+            try FileManager.default.copyItem(atPath: SessionSandbox.agentProgram, toPath: target.path)
+
+            return target.path
+        }
+
         let bundle = URL(fileURLWithPath: SessionSandbox.agentProgram)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let copy = folder.url.appending(path: "Agents/" + name)
         let target = copy.appending(path: bundle.lastPathComponent)
 
-        try FileManager.default.createDirectory(at: copy, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: bundle, to: target)
 
         return DaemonProgram.executable(inBundle: target.path)

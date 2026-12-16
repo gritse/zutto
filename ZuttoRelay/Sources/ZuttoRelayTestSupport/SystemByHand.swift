@@ -19,6 +19,13 @@ nonisolated enum SystemByHand {
         systemKill(pid, signal)
     }
 
+    /// Whether the process that answers for a process to the system's privacy is
+    /// another, as a test expects: on macOS, where a session answers for itself to
+    /// it (`responsible(of:)`). Linux has no such thing, and every answer is right.
+    static func answers(for pid: pid_t, as other: pid_t?) -> Bool {
+        !Platform.sessionsAnswerToAnApp || responsible(of: pid) == other
+    }
+
     /// Whether a process is there and has not ended: one that ended and that nobody
     /// has asked about yet still has its number, and counts as gone.
     static func isAlive(_ pid: pid_t) -> Bool {

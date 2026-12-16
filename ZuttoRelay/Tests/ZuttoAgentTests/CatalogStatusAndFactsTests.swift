@@ -299,7 +299,7 @@ struct CatalogStatusAndFactsTests {
         let id = "5d6e7f80-1111-4222-8333-944455556666"
 
         try FileManager.default.createDirectory(atPath: folder.url.path + "/projects/p", withIntermediateDirectories: true)
-        FileManager.default.createFile(atPath: folder.url.path + "/projects/p/\(id).jsonl", contents: Data())
+        _ = FileManager.default.createFile(atPath: folder.url.path + "/projects/p/\(id).jsonl", contents: Data())
 
         var changed = served.daemon.kept
         let claude = CatalogClaude(id: id, name: "fix the build", configFolder: folder.url.path)
