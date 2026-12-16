@@ -174,10 +174,15 @@ struct WorkspacesReducerTests {
 
         let list = RemoteMachineList(machines: machines, problems: [.duplicateName("Playground")])
 
-        expect(.remotes(.loaded(list)), on: &state) {
-            $0.remotes.machines = machines
-            $0.remotes.problems = [.duplicateName("Playground")]
-        }
+        let effects = workspacesReduce(state: &state, action: .remotes(.loaded(list)))
+
+        #expect(state.remotes.machines == machines)
+        #expect(state.remotes.problems == [.duplicateName("Playground")])
+
+        // The machine in use is its agent's catalog, connected to; the one switched
+        // off is not.
+        #expect(effects == [.catalog(.connect(.mac("Playground")))])
+        #expect(Set(state.catalog.machines.keys) == [.mac("Playground")])
     }
 
     @Test func listOfRemoteMachinesThatCouldNotBeReadIsKeptAsAFailure() {

@@ -57,9 +57,10 @@ struct WorkspacesCatalogAttachTests {
         }
     }
 
-    /// The layout's workspaces of other machines come back; this Mac's are the
-    /// catalog's, and those of the old view are set aside, and kept.
-    @Test func theLayoutBringsBackOtherMachinesWorkspacesAlone() {
+    /// This Mac's workspaces are the catalog's, and those of the old view are set
+    /// aside, and kept; the layout's workspaces of other machines are of a version
+    /// before their catalogs, and go.
+    @Test func theLayoutSetsThisMacsOldViewAsideAndDropsOtherMachinesWorkspaces() {
         var state = WorkspacesState()
 
         state.config = Config(values: ["background-sessions": ["true"]])
@@ -77,10 +78,10 @@ struct WorkspacesCatalogAttachTests {
 
         workspacesReduce(state: &state, action: .layout(.loaded(layout)))
 
-        #expect(state.workspaces.map(\.machine) == ["Playground"])
+        #expect(state.workspaces.isEmpty)
         #expect(state.selection == nil)
         #expect(state.setAside == [layout.workspaces[0]])
-        #expect(state.layout.workspaces.first == layout.workspaces[0])
+        #expect(state.layout.workspaces == [layout.workspaces[0]])
     }
 
     /// What runs in a tab not attached yet is not known here: closing it asks.
