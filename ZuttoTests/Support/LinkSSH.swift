@@ -69,6 +69,18 @@ final class LinkSSH: SSHRunning {
         return Array(arguments.dropFirst(separator + 2))
     }
 
+    /// The agent's word in the words `ssh` was to run: the one after the link, or
+    /// the one after the program in a Linux machine's line, which is one word.
+    private static func word(in command: [String]) -> String {
+        if let word = command.dropFirst().first {
+            return word
+        }
+
+        let words = [DaemonProgram.connectWord, DaemonProgram.attachWord]
+
+        return words.first { command.first?.contains("\"$p\" \($0)") == true } ?? ""
+    }
+
     func run(_ arguments: [String], timeout: Duration) async throws(ProcessRunError) -> ProcessRun {
         calls.append(.run(arguments))
 
@@ -104,7 +116,7 @@ final class LinkSSH: SSHRunning {
         calls.append(.bridge(arguments))
 
         let command = Self.command(in: arguments)
-        let word = command.dropFirst().first ?? ""
+        let word = Self.word(in: command)
         let shell = SessionBridgeLauncher(executable: URL(fileURLWithPath: "/bin/sh"), environment: ToolRun.usualEnvironment.merging(["HOME": home]) { _, named in named })
 
         if let scripted = scripted[word] {

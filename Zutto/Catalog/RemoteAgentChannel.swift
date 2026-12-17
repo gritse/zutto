@@ -86,6 +86,12 @@ final class RemoteAgentChannel: AgentConnecting {
 
         do throws(CatalogTrouble) {
             greeting = try await AgentChannel.greet(on: transport, within: helloLimit)
+
+            // A Linux machine's agent says its build, which this Zutto needs at
+            // least so new.
+            if machine.kind == .linux, LinuxAgent.isTooOld(greeting) {
+                throw .tooOld
+            }
         } catch {
             transport.close()
 

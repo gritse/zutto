@@ -9,12 +9,22 @@ import Testing
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 
-/// What a Linux machine's agent says of itself in its answer to `hello`: whether the
+/// What a Linux machine's agent says of itself in its answer to `hello`: its build,
+/// which this Zutto needs at least so new (`LinuxAgent.least`), and whether the
 /// sessions there end at logout, which the machine's header warns of while nothing
 /// else is wrong.
 @MainActor
 struct LinuxAgentGreetingTests {
     private typealias M = ListedMachineSamples
+
+    // MARK: The build
+
+    @Test func anAgentBelowTheLeastBuildIsTooOld() {
+        #expect(LinuxAgent.isTooOld(AgentGreeting(agent: LinuxAgent.least - 1)))
+        #expect(!LinuxAgent.isTooOld(AgentGreeting(agent: LinuxAgent.least)))
+        #expect(!LinuxAgent.isTooOld(AgentGreeting(agent: LinuxAgent.least + 1)))
+        #expect(!LinuxAgent.isTooOld(AgentGreeting()))
+    }
 
     @Test func theGreetingIsWhatHelloSays() {
         var hello = CatalogReply.hello(build: nil, pid: 1, executable: "/usr/local/bin/zutto-session", order: AgentOrder(number: 6, installed: 1), catalog: "")
@@ -24,6 +34,45 @@ struct LinuxAgentGreetingTests {
         hello.endsAtLogout = true
 
         #expect(AgentGreeting(hello) == AgentGreeting(agent: 6, endsAtLogout: true))
+    }
+
+    /// The connection through `ssh` to an agent that answers `hello` with a build
+    /// below the least is too old, which nothing tries again by itself; a Mac's
+    /// agent is not asked for one.
+    @Test(arguments: [
+        (RemoteMachine.sample(), LinuxAgent.least - 1, CatalogTrouble?.some(.tooOld)),
+        (.sample(), LinuxAgent.least, nil),
+        (.sample(), LinuxAgent.least + 3, nil),
+        (.sampleMac(), 1, nil),
+    ])
+    func anAgentThatSaysAnOlderBuildIsTooOld(machine: RemoteMachine, agent: Int, trouble: CatalogTrouble?) async {
+        let ssh = LinkSSH(home: "/nonexistent", agentSocket: "", catalog: "")
+        let hello = #"{"agent":\#(agent),"catalog":{"min_version":1,"version":1},"daemon":3}"#
+
+        ssh.scripted[DaemonProgram.connectWord] = .init(status: EXIT_SUCCESS, printed: hello)
+
+        let channel = RemoteAgentChannel(machine: machine, ssh: ssh, connections: FakeRemoteConnections(), commands: SSHCommandLine(for: machine), build: .tests, endLimit: .seconds(20))
+        let result: Result<ConnectedAgent, CatalogTrouble>
+
+        do throws(CatalogTrouble) {
+            result = .success(try await channel.connect())
+        } catch {
+            result = .failure(error)
+        }
+
+        switch (result, trouble) {
+        case (.failure(let error), let trouble?):
+            #expect(error == trouble)
+            #expect(CatalogRetry(after: error, on: .machine(machine.name)) == .never)
+
+        case (.success(let connection), nil):
+            #expect(connection.greeting.agent == agent)
+
+        default:
+            Issue.record("expected \(String(describing: trouble)), got \(result)")
+        }
+
+        channel.disconnect()
     }
 
     // MARK: The header
