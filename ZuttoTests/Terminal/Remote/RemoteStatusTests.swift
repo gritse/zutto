@@ -65,6 +65,19 @@ struct RemoteStatusTests {
         #expect(told.leavesASessionNobodyCanSpeakTo)
     }
 
+    /// A program built for another kind of processor, which the machine's shell read
+    /// as a script, is one that cannot be run there; a 2 that says nothing of it is
+    /// the program's.
+    @Test(arguments: [
+        "/home/claude/.local/bin/zutto-session: 1: Syntax error: word unexpected (expecting \")\")",
+        "/home/claude/.local/bin/zutto-session: line 1: syntax error: unexpected \"(\"",
+        "env: can't execute 'zutto-session': Exec format error",
+    ])
+    func programOfAnotherProcessorCannotBeRun(said: String) {
+        #expect(RemoteStatus.loss(ofConnect: .exited(2), greeted: false, said: said, on: .linux) == .couldNotReach(.agentMissing(.linux)))
+        #expect(RemoteStatus.loss(ofConnect: .exited(2), greeted: false, said: "", on: .linux) == .couldNotReach(.remoteFailed(command: "connect", status: 2)))
+    }
+
     // MARK: The connection, after the session's hello
 
     @Test func connectThatEndedWellAfterTheSessionSpokeHadASessionThatEnded() {

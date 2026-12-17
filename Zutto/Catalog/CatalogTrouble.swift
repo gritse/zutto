@@ -52,7 +52,8 @@ nonisolated enum CatalogTrouble: Error, Equatable, Sendable {
     // kept from by.
 
     /// `zutto-session` was not found there, neither on the `PATH` of a command run
-    /// through `ssh` nor in `~/.local/bin`, or cannot be run (127, 126).
+    /// through `ssh` nor in `~/.local/bin`, or cannot be run (127, 126, or 2 for a
+    /// program of another processor's: `RemoteStatus.cannotRunTheProgram`).
     case programNotFound
 
     /// `zutto-session` there does not know the agent's words (64): it is of a Zutto

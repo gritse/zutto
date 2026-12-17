@@ -56,7 +56,7 @@ nonisolated extension CatalogTrouble {
             String(localized: "its link ended with status \(status) (\(said))")
 
         case .programNotFound:
-            String(localized: "zutto-session was not found there. Install it from \(ReleasePage.ofThisApp.url) into a folder on the PATH of a command run through ssh, or into ~/.local/bin. If the machine is a Mac, say \"kind\": \"mac\" for it in remotes.json")
+            String(localized: "zutto-session was not found there, or cannot be run (the build for another kind of processor?). Install it from \(ReleasePage.ofThisApp.url) into a folder on the PATH of a command run through ssh, or into ~/.local/bin. If the machine is a Mac, say \"kind\": \"mac\" for it in remotes.json")
 
         case .tooOld:
             String(localized: "zutto-session there is older than this Zutto needs. Install the current one from \(ReleasePage.ofThisApp.url)")

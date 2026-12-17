@@ -26,6 +26,17 @@ struct LinuxMachineTroubleTests {
         #expect(RemoteAgentChannel.trouble(of: ending, said: said, on: .linux) == trouble)
     }
 
+    /// A program built for another kind of processor, which the machine's shell read
+    /// as a script and could not (2), is one that cannot be run, which nothing tries
+    /// again by itself; a 2 that says nothing of it is the link's.
+    @Test func programOfAnotherProcessorIsOneThatCannotBeRun() {
+        let said = "sh: /home/claude/.local/bin/zutto-session: line 1: syntax error: unexpected \"(\"\n"
+
+        #expect(RemoteAgentChannel.trouble(of: .exited(2), said: said, on: .linux) == .programNotFound)
+        #expect(RemoteAgentChannel.trouble(of: .exited(2), said: "", on: .linux) == .linkFailed(status: 2, said: ""))
+        #expect(CatalogRetry(after: .programNotFound, on: .machine("Playground")) == .never)
+    }
+
     /// A Mac's link says the same statuses as before.
     @Test func macsLinkIsReadAsBefore() {
         #expect(RemoteAgentChannel.trouble(of: .exited(127), said: "", on: .mac) == .notInstalled)
@@ -49,7 +60,7 @@ struct LinuxMachineTroubleTests {
     @Test func wordingNamesTheReleasePage() {
         let page = ReleasePage.ofThisApp.url
 
-        #expect(CatalogTrouble.programNotFound.reason.contains("zutto-session was not found there"))
+        #expect(CatalogTrouble.programNotFound.reason.contains("zutto-session was not found there, or cannot be run (the build for another kind of processor?)"))
         #expect(CatalogTrouble.programNotFound.reason.contains(page))
         #expect(CatalogTrouble.programNotFound.reason.contains(#""kind": "mac""#))
         #expect(CatalogTrouble.tooOld.reason.contains("older than this Zutto needs"))
@@ -77,7 +88,7 @@ struct LinuxMachineTroubleTests {
     }
 
     @Test func tabThatCannotAttachSaysWhatTheMachinesKindNeeds() {
-        #expect(SessionLoss.couldNotReach(.agentMissing(.linux)).message(onThisMac: false).contains("zutto-session was not found on the machine"))
+        #expect(SessionLoss.couldNotReach(.agentMissing(.linux)).message(onThisMac: false).contains("zutto-session was not found on the machine, or cannot be run there"))
         #expect(SessionLoss.couldNotReach(.agentTooOld(.linux)).message(onThisMac: false).contains(ReleasePage.ofThisApp.url))
         #expect(SessionLoss.couldNotReach(.agentMissing(.mac)).message(onThisMac: false).contains("Zutto was not found on the Mac"))
     }

@@ -103,7 +103,7 @@ extension SessionLoss {
             String(localized: "Zutto was not found on the Mac: it is not installed there, was never opened there, or background sessions are switched off there.")
 
         case .agentMissing(.linux):
-            String(localized: "The program zutto-session was not found on the machine. Install it from \(ReleasePage.ofThisApp.url) into a folder on the PATH of a command run through ssh, or into ~/.local/bin.")
+            String(localized: "The program zutto-session was not found on the machine, or cannot be run there (the build for another kind of processor?). Install it from \(ReleasePage.ofThisApp.url) into a folder on the PATH of a command run through ssh, or into ~/.local/bin.")
 
         case .agentTooOld(.mac):
             String(localized: "Zutto on the Mac is older than this Zutto needs. Update it there.")

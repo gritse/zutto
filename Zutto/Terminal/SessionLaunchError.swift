@@ -55,7 +55,7 @@ nonisolated enum SessionLaunchError: Error, Equatable {
     /// run: on a Mac no link to an agent of this build kind (Zutto is not installed
     /// there, was never opened there, or background sessions are switched off), on
     /// Linux no `zutto-session` where it is looked for, or one that cannot be run
-    /// there (the machine's shell ended with 127 or 126).
+    /// there (`RemoteStatus.cannotRunTheProgram`).
     case agentMissing(RemoteMachineKind)
 
     /// The agent's program on the machine of this kind is older than this app needs:
@@ -110,7 +110,7 @@ nonisolated enum SessionLaunchError: Error, Equatable {
             "the Mac has no link to Zutto Agent of this build kind"
 
         case .agentMissing(.linux):
-            "zutto-session was not found on the machine"
+            "zutto-session was not found on the machine, or cannot be run there"
 
         case .agentTooOld(.mac):
             "Zutto Agent on the Mac is older than this app needs"

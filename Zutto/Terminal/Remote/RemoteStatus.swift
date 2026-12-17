@@ -21,6 +21,7 @@ import ZuttoRelay
 /// | 75 | a session is there and does not answer |
 /// | 77 | what listens is another user's |
 /// | 126, 127 | the machine's shell cannot run the agent's program, or did not find it |
+/// | 2, with a shell's syntax error | the program is another processor's, which the shell read as a script |
 /// | 255, a signal, no end in time | the machine was not reached |
 ///
 /// After the session's `hello`, a connection that ended with 0 had a session that
@@ -43,6 +44,33 @@ nonisolated enum RemoteStatus {
 
     /// What the machine's shell ends with when it does not find the program.
     static let notFound: Int32 = 127
+
+    /// What the machine's shell ends with when it read a file as a script and could
+    /// not: what a program built for another kind of processor comes to when the
+    /// system cannot run it (`ENOEXEC`), and `sh`, or `env` through it, reads it as
+    /// one, as `dash` and BusyBox's `ash` do.
+    static let notAScript: Int32 = 2
+
+    /// What a shell says of a file it cannot run or read as a script, as `dash`,
+    /// BusyBox, `bash` and the system put it, in lower case.
+    private static let cannotRunWords = ["syntax error", "exec format error", "cannot execute binary file"]
+
+    /// Whether the machine's shell found no agent's program, or one it cannot run:
+    /// 127 or 126, or 2 with a shell's syntax error or the system's "Exec format
+    /// error" for a program of another processor's. The agent's program itself never
+    /// ends with 2.
+    static func cannotRunTheProgram(_ status: Int32, said: String) -> Bool {
+        switch status {
+        case notFound, notRunnable:
+            true
+
+        case notAScript:
+            cannotRunWords.contains { said.lowercased().contains($0) }
+
+        default:
+            false
+        }
+    }
 
     /// What `ssh` itself ends with when it fails: it did not reach the machine, was
     /// refused there, or had to ask the person something it may not ask.
@@ -116,7 +144,7 @@ nonisolated enum RemoteStatus {
         switch status {
         case sshFailed where isSessionRefused(said): .sessionsRefused
         case sshFailed: .hostNotReached(reason: reason(in: said))
-        case notFound, notRunnable: .agentMissing(kind)
+        case _ where cannotRunTheProgram(status, said: said): .agentMissing(kind)
         case SessionExitStatus.usage: .agentTooOld(kind)
         default: nil
         }

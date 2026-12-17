@@ -55,7 +55,7 @@ extension RemoteAgentChannel {
         case .exited(SessionExitStatus.done), .unknown:
             nil
 
-        case .exited(RemoteStatus.notFound), .exited(RemoteStatus.notRunnable):
+        case .exited(let status) where RemoteStatus.cannotRunTheProgram(status, said: said):
             kind == .mac ? .notInstalled : .programNotFound
 
         case .exited(SessionExitStatus.usage) where kind == .linux:
