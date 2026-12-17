@@ -66,7 +66,7 @@ nonisolated extension SSHCommandLine {
         "[ -s \"$p\" ] || { echo \"\(tool): $p is empty\" >&2; exit \(RemoteStatus.notRunnable); }",
         "case $(uname -m) in x86_64|amd64) m=3e;; aarch64|arm64) m=b7;; *) m=??;; esac",
         "case $(od -An -tx1 -N20 \"$p\" 2>/dev/null | tr -d \" \\n\") in \"\"|2321*|7f454c46\(String(repeating: "?", count: 28))$m*) ;;"
-            + " *) echo \"\(tool): $p is not a program this machine can run: another processor's build, a file still compressed,"
+            + " *) echo \"\(tool): $p is not a program this machine can run: a build for another processor, a file still compressed,"
             + " or a script without #!\" >&2; exit \(RemoteStatus.notRunnable);; esac",
     ].joined(separator: "; ")
 
