@@ -71,7 +71,7 @@ struct CatalogStoreTests {
         #expect(workspace.name == "Work")
         #expect(workspace.tabs.map(\.name) == ["build"])
         #expect(store.state.selection == workspace.id)
-        #expect(sessions.calls.contains(.rejoin(tabID(1, 1), session: session(Self.session)!, on: .thisMac)))
+        #expect(sessions.calls.contains(.rejoin(tabID(1, 1), session: session(Self.session)!)))
         #expect(!sessions.calls.contains { if case .start = $0 { true } else { false } })
     }
 
@@ -94,7 +94,7 @@ struct CatalogStoreTests {
 
         store.send(.tabs(.tab(added.id, .select), in: 1))
 
-        #expect(sessions.calls.last == .rejoin(added.id, session: session(other)!, on: .thisMac))
+        #expect(sessions.calls.last == .rejoin(added.id, session: session(other)!))
     }
 
     @Test func aNewTabIsShownAtOnceAndAttachedOnceTheAgentAnswers() async {
@@ -108,7 +108,7 @@ struct CatalogStoreTests {
         #expect(agent.sent.last?.ask == CatalogRequest.createWord)
         #expect(agent.sent.last?.directory == "/tmp")
 
-        await waitUntil(timeout: .seconds(30)) { sessions.calls.last == .rejoin(added.id, session: added.relay!.session!, on: .thisMac) }
+        await waitUntil(timeout: .seconds(30)) { sessions.calls.last == .rejoin(added.id, session: added.relay!.session!) }
 
         #expect(agent.catalog?.sessions.count == 2)
     }

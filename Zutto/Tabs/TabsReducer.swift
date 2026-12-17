@@ -341,7 +341,7 @@ nonisolated func addTab(
     workspace.tabs.append(tab)
     workspace.selectedTab = tab.id
 
-    return [.startSession(tab.id, tab.shellKind, on: .thisMac)]
+    return [.startSession(tab.id, tab.shellKind)]
 }
 
 /// Closes tabs without asking, and asks for their shells to end. When the selection was
@@ -459,7 +459,7 @@ nonisolated func endSession(of tab: WorkspaceTab) -> [TabsEffect] {
         return [.endSession(tab.id)]
     }
 
-    return [.endSession(tab.id), .endSessionNow(tab.id, session, on: .thisMac)]
+    return [.endSession(tab.id), .endSessionNow(tab.id, session)]
 }
 
 /// A shell that ends sooner than this after it started did not end because the person
@@ -670,7 +670,7 @@ private nonisolated func replaceSessionThatIsGone(
     workspace.tabs[index].outcomeWasSeen = false
 
     let tab = workspace.tabs[index]
-    var effects: [TabsEffect] = [.endSession(id), .startSession(id, tab.shellKind, on: .thisMac)]
+    var effects: [TabsEffect] = [.endSession(id), .startSession(id, tab.shellKind)]
 
     if let session = tab.claudeSession {
         effects.append(.checkClaudeSession(id, session))

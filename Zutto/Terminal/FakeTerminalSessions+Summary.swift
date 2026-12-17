@@ -14,7 +14,7 @@ extension FakeTerminalSessions {
 
         for call in calls {
             switch call {
-            case .start(let tab, _, _, _), .rejoin(let tab, _, _):
+            case .start(let tab, _, _), .rejoin(let tab, _):
                 running.append(tab)
 
             case .end(let tab), .letGo(let tab):
@@ -39,7 +39,7 @@ extension FakeTerminalSessions {
     var startDirectories: [WorkspaceTab.ID: String] {
         var directories: [WorkspaceTab.ID: String] = [:]
 
-        for case .start(let tab, _, let directory, _) in calls {
+        for case .start(let tab, _, let directory) in calls {
             directories[tab] = directory
         }
 

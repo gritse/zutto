@@ -359,20 +359,24 @@ final class WorkspacesStore {
 
     private func execute(_ effect: WorkspacesEffect) {
         switch effect {
-        case .tabs(.startSession(let tab, let shell, let place)):
-            sessions.start(tab, shell: shell, config: state.config, directory: state.directory(of: tab), on: place)
+        case .tabs(.startSession(let tab, let shell)):
+            sessions.start(tab, shell: shell, config: state.config, directory: state.directory(of: tab))
 
         case .tabs(.attachSession(let tab, let socket, let machine)):
             sessions.attach(tab, socket: socket, config: state.config, on: machine)
 
-        case .tabs(.rejoinSession(let tab, let session, let place)):
-            sessions.rejoin(tab, session: session, config: state.config, on: place)
+        case .tabs(.rejoinSession(let tab, let session, .thisMac)):
+            sessions.rejoin(tab, session: session, config: state.config)
+
+        // The reducer makes a machine's an `attachSession` (`attachingOnMacs`).
+        case .tabs(.rejoinSession(_, _, .machine)):
+            break
 
         case .tabs(.takeBack(let tab)):
             sessions.takeBack(tab)
 
-        case .tabs(.endSessionNow(let tab, let session, let place)):
-            sessions.endNow(tab, session: session, on: place)
+        case .tabs(.endSessionNow(let tab, let session)):
+            sessions.endNow(tab, session: session)
 
         case .tabs(.letGoOfSession(let tab)):
             imagePaste.cancel(tab)

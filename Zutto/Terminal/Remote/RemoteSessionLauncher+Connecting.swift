@@ -15,13 +15,9 @@ extension RemoteSessionLauncher {
     /// its connection. How that `ssh` ends decides what the tab has lost, should the
     /// connection end without a word.
     ///
-    /// - Parameters:
-    ///   - arguments: The `ssh` that carries it: `connect` by the session's name, or
-    ///     a Mac's agent's `attach` by its socket.
-    ///   - end: The `ssh` that ends the session, for one started just now that is
-    ///     left behind, or `nil`.
-    ///   - isNew: Whether the session was started for the tab just now.
-    func connect(_ client: SessionClient, running arguments: [String], ending end: [String]?, on machine: RemoteMachine, isNew: Bool, name: String) {
+    /// - Parameter arguments: The `ssh` that carries it: the machine's agent's
+    ///   `attach` by the holder's socket.
+    func connect(_ client: SessionClient, running arguments: [String], on machine: RemoteMachine, name: String) {
         let kind = machine.kind
 
         let child: SessionChild
@@ -30,11 +26,7 @@ extension RemoteSessionLauncher {
             child = try ssh.bridge(arguments)
         } catch {
             logger.error("No ssh could be started for the session \(name, privacy: .public): \(error.message, privacy: .public)")
-            client.lose(isNew ? .couldNotStart(error) : .couldNotReach(error))
-
-            if isNew, let end {
-                ssh.spawn(end)
-            }
+            client.lose(.couldNotReach(error))
 
             return
         }
@@ -49,39 +41,18 @@ extension RemoteSessionLauncher {
 
         client.connect(transport, helloTimeout: helloTimeout, timeoutLoss: .noAnswer, helloTimedOut: helloTimedOut) { [weak self] greeted in
             let ending = await RemoteEnding.of(child, within: Self.endTimeout)
-            let found = RemoteStatus.loss(ofConnect: ending.how, greeted: greeted, isNew: isNew, said: ending.said)
+            let found = RemoteStatus.loss(ofConnect: ending.how, greeted: greeted, isNew: false, said: ending.said)
             let loss = RemoteStatus.ofTheAgent(found, on: kind)
 
-            // A session that was started just now and never spoke is ended, should
-            // it be there: its tab starts another when it is tried again.
-            let isLeftBehind = isNew && !greeted && ending.how != .exited(SessionExitStatus.noSession)
-
-            self?.connectionEnded(
-                as: loss,
-                after: ending.how,
-                said: ending.said,
-                on: machine,
-                name: name,
-                ending: isLeftBehind ? end : nil
-            )
+            self?.connectionEnded(as: loss, after: ending.how, said: ending.said, on: machine, name: name)
 
             return loss
         }
     }
 
     /// What follows here from a connection that ended without a word: the log says
-    /// how, a shared connection that `ssh` itself failed over is put in doubt, and a
-    /// session that was left behind is ended.
-    ///
-    /// - Parameter end: The `ssh` that ends the session that was left behind, if one was.
-    private func connectionEnded(
-        as loss: SessionLoss,
-        after ending: RemoteEnding,
-        said: String,
-        on machine: RemoteMachine,
-        name: String,
-        ending end: [String]?
-    ) {
+    /// how, and a shared connection that `ssh` itself failed over is put in doubt.
+    private func connectionEnded(as loss: SessionLoss, after ending: RemoteEnding, said: String, on machine: RemoteMachine, name: String) {
         let words = "The connection to the session \(name) ended (\(ending)): \(loss)"
 
         if Self.isSomethingWrong(loss) {
@@ -92,10 +63,6 @@ extension RemoteSessionLauncher {
 
         if RemoteStatus.putsConnectionInDoubt(ending, said: said) {
             connections.doubt(machine)
-        }
-
-        if let end {
-            ssh.spawn(end)
         }
     }
 

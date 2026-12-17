@@ -931,7 +931,7 @@ private nonisolated func connectTabs(of workspace: inout Workspace) -> [Workspac
             continue
         }
 
-        effects.append(.tabs(.startSession(tab.id, tab.shellKind, on: .thisMac)))
+        effects.append(.tabs(.startSession(tab.id, tab.shellKind)))
 
         if let session = tab.claudeSession {
             effects.append(.tabs(.checkClaudeSession(tab.id, session)))
@@ -1411,7 +1411,7 @@ private nonisolated func endSessionsNobodyWouldFindAgain(in state: WorkspacesSta
                 return nil
             }
 
-            return .tabs(.endSessionNow(tab.id, session, on: .thisMac))
+            return .tabs(.endSessionNow(tab.id, session))
         }
     }
 }

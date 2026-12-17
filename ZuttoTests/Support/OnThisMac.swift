@@ -36,54 +36,17 @@ func addTab(to workspace: inout Workspace, directory: String?, behindRelay: Bool
     workspace.tabs[index].relay = TabRelay()
 
     return effects.map { effect in
-        guard case .startSession(let id, _, let place) = effect else {
+        guard case .startSession(let id, _) = effect else {
             return effect
         }
 
-        return .startSession(id, workspace.tabs[index].shellKind, on: place)
+        return .startSession(id, workspace.tabs[index].shellKind)
     }
 }
 
 extension TabsEffect {
-    static func startSession(_ tab: WorkspaceTab.ID, _ shell: TabShellKind) -> TabsEffect {
-        .startSession(tab, shell, on: .thisMac)
-    }
-
     static func rejoinSession(_ tab: WorkspaceTab.ID, _ session: SessionID) -> TabsEffect {
         .rejoinSession(tab, session, on: .thisMac)
-    }
-
-    static func endSessionNow(_ tab: WorkspaceTab.ID, _ session: SessionID) -> TabsEffect {
-        .endSessionNow(tab, session, on: .thisMac)
-    }
-}
-
-extension FakeTerminalSessions.Call {
-    static func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, directory: String?) -> FakeTerminalSessions.Call {
-        .start(tab, shell: shell, directory: directory, on: .thisMac)
-    }
-
-    static func rejoin(_ tab: WorkspaceTab.ID, session: SessionID) -> FakeTerminalSessions.Call {
-        .rejoin(tab, session: session, on: .thisMac)
-    }
-
-    static func endNow(_ tab: WorkspaceTab.ID, session: SessionID) -> FakeTerminalSessions.Call {
-        .endNow(tab, session: session, on: .thisMac)
-    }
-}
-
-@MainActor
-extension TerminalSessionManaging {
-    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?) {
-        start(tab, shell: shell, config: config, directory: directory, on: .thisMac)
-    }
-
-    func rejoin(_ tab: WorkspaceTab.ID, session: SessionID, config: Config) {
-        rejoin(tab, session: session, config: config, on: .thisMac)
-    }
-
-    func endNow(_ tab: WorkspaceTab.ID, session: SessionID) {
-        endNow(tab, session: session, on: .thisMac)
     }
 }
 

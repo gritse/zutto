@@ -73,7 +73,7 @@ struct WorkspacesRelayStoreTests {
     @Test func firstTabComesFromTheAgentOnTheRelayAndIsAttachedToItsSession() {
         #expect(store.state.config.usesBackgroundSessions)
         #expect(store.state.workspaces[0].tabs.map(\.relay) == [attached])
-        #expect(sessions.calls.contains(.rejoin(tab, session: attached.session ?? SessionID(build: .ofThisApp, uuid: UUID()), on: .thisMac)))
+        #expect(sessions.calls.contains(.rejoin(tab, session: attached.session ?? SessionID(build: .ofThisApp, uuid: UUID()))))
         #expect(!sessions.calls.contains { if case .start = $0 { true } else { false } })
     }
 

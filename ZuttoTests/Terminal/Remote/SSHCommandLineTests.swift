@@ -12,8 +12,6 @@ import Testing
 /// The argument lists `ssh` is started with, word for word: they are what reaches the
 /// system, with no shell in between, and what a person's ssh setup is read against.
 struct SSHCommandLineTests {
-    private static let session = SessionID(build: .debug, uuid: UUID(uuidString: "8F3A1C02-77E4-4B19-9C55-0D2E6A7B8C91")!)
-    private static let name = "zutto-debug-8F3A1C02-77E4-4B19-9C55-0D2E6A7B8C91"
     private static let path = SSHControlPath(folder: "/var/folders/x3/abc/T/zutto-ssh", name: "0123456789abcdef")
     private static let socket = "/var/folders/x3/abc/T/zutto-ssh/0123456789abcdef"
 
@@ -61,14 +59,6 @@ struct SSHCommandLineTests {
 
         #expect(try commands().attach(socket, of: .debug).last == start + socket + #"'\'''"#)
         #expect(try commands().attach("/tmp/it's", of: .release).last?.hasSuffix(#"attach '\''/tmp/it'\''\'\'''\''s'\'''"#) == true)
-    }
-
-    @Test func commandsOfTheSessionProgramRideTheSharedConnectionAndNeverMakeIt() throws {
-        let riding = Self.common + ["-o", "ControlMaster=no", "--", "playground", "zutto-session"]
-
-        #expect(try commands().start(Self.session) == riding + ["start", Self.name])
-        #expect(try commands().connect(Self.session) == riding + ["connect", Self.name])
-        #expect(try commands().end(Self.session) == riding + ["end", Self.name])
     }
 
     // A Mac (`"kind": "mac"`): its agent's link, of the build kind that asks, and
@@ -132,7 +122,7 @@ struct SSHCommandLineTests {
         let commands = try commands()
         let undone = ["RemoteCommand=none", "SessionType=default", "StdinNull=no", "ForkAfterAuthentication=no"]
 
-        for arguments in [commands.open, commands.start(Self.session), commands.connect(Self.session), commands.end(Self.session)] {
+        for arguments in [commands.open, commands.connectAgent(of: .release), commands.attach("/tmp/s", of: .release)] {
             let separator = try #require(arguments.firstIndex(of: "--"))
 
             for option in undone {
@@ -155,7 +145,7 @@ struct SSHCommandLineTests {
 
         let all = [
             commands.open, commands.close, commands.check,
-            commands.start(Self.session), commands.connect(Self.session), commands.end(Self.session),
+            commands.connectAgent(of: .release), commands.attach("/tmp/s", of: .release),
         ]
 
         for arguments in all {
@@ -172,18 +162,9 @@ struct SSHCommandLineTests {
     @Test func everyCommandThatRunsUnseenIsInBatchModeOnTheSharedConnection() throws {
         let commands = try commands()
 
-        for arguments in [commands.open, commands.start(Self.session), commands.connect(Self.session), commands.end(Self.session)] {
+        for arguments in [commands.open, commands.connectAgent(of: .release), commands.attach("/tmp/s", of: .release)] {
             #expect(arguments.starts(with: ["-S", Self.socket, "-o", "BatchMode=yes"]))
         }
-    }
-
-    /// A session's name is what the machine's shell reads, and has nothing in it
-    /// that a shell would take for anything but a word.
-    @Test func sessionsNameOnAnotherMachineIsItsBuildAndItsIDAndNeedsNoQuoting() {
-        #expect(Self.session.remoteName == Self.name)
-        #expect(SessionFolder.isName(Self.session.remoteName))
-        #expect(SessionID(build: .release, uuid: Self.session.uuid).remoteName == "zutto-8F3A1C02-77E4-4B19-9C55-0D2E6A7B8C91")
-        #expect(SessionBuild.allCases.allSatisfy { SessionFolder.isName(SessionID(build: $0, uuid: UUID()).remoteName) })
     }
 
     // MARK: The line a person enters

@@ -14,9 +14,9 @@ import os
 /// tab to run in: when no session can be started, the tab opens all the same and says
 /// so.
 ///
-/// A session is on this Mac or on another machine, which whoever asks says with the
-/// machine. That decides which of two launchers starts and finds it. Everything after
-/// that is the same: the tab is handed a session side, and speaks the protocol to it.
+/// A session is on this Mac, started and found by its launcher, or a catalog's on
+/// another machine, attached to by its holder's socket there. Everything after that is
+/// the same: the tab is handed a session side, and speaks the protocol to it.
 final class TerminalSessions: TerminalSessionManaging {
     private let logger = Logger(subsystem: "com.secfolder.Zutto", category: "Terminal")
 
@@ -33,7 +33,7 @@ final class TerminalSessions: TerminalSessionManaging {
     /// Starts the session of a tab on the relay on this Mac, and finds it again.
     private let launcher: any SessionLaunching
 
-    /// Starts the session of a tab on another machine, and finds it again.
+    /// Attaches a tab of another machine's catalog to its session there.
     private let remote: any RemoteSessionLaunching
 
     /// The tabs whose next connection is the person's Take Back (`takeBack`).
@@ -41,30 +41,23 @@ final class TerminalSessions: TerminalSessionManaging {
 
     /// - Parameters:
     ///   - launcher: What starts the session of a tab on the relay on this Mac.
-    ///   - remote: What starts the session of a tab on another machine. Whoever
-    ///     makes this says what: nothing here starts a session by default, on
-    ///     this Mac or on a machine.
+    ///   - remote: What attaches a tab of another machine's catalog to its session.
+    ///     Whoever makes this says what: nothing here starts a session by default.
     init(launcher: any SessionLaunching, remote: any RemoteSessionLaunching) {
         self.launcher = launcher
         self.remote = remote
     }
 
-    /// Whether a tab's shell runs in a session, and not in the tab's own view: a
-    /// tab on the relay, and every tab on another machine, which has nothing else
-    /// to run in.
-    nonisolated static func runsInASession(_ shell: TabShellKind, on place: SessionPlace) -> Bool {
-        shell == .relayed || place != .thisMac
-    }
-
-    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?, on place: SessionPlace) {
+    func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?) {
         guard sessions[tab] == nil else {
             return
         }
 
-        guard Self.runsInASession(shell, on: place) else {
+        // A tab whose view runs its shell has no session.
+        guard shell == .relayed else {
             let session = TerminalSession(tab: tab, config: config)
 
-            keep(session, for: tab, on: .thisMac)
+            keep(session, for: tab)
             session.start(in: directory)
 
             return
@@ -75,10 +68,10 @@ final class TerminalSessions: TerminalSessionManaging {
 
         logger.notice("The shell of \(name, privacy: .public) runs in a session of its own")
 
-        let launched = launch(for: tab, on: place)
+        let launched = launcher.launch(for: tab)
         let session = TerminalSession(tab: tab, config: config, session: launched.session)
 
-        keep(session, for: tab, on: place)
+        keep(session, for: tab)
 
         // The tab keeps which session it is, in its state and between launches.
         // Said before the shell starts, and whether or not the session can be
@@ -88,14 +81,14 @@ final class TerminalSessions: TerminalSessionManaging {
         session.start(in: directory)
     }
 
-    func rejoin(_ tab: WorkspaceTab.ID, session id: SessionID, config: Config, on place: SessionPlace) {
+    func rejoin(_ tab: WorkspaceTab.ID, session id: SessionID, config: Config) {
         guard sessions[tab] == nil else {
             return
         }
 
-        let session = TerminalSession(tab: tab, config: config, rejoining: rejoin(id, for: tab, on: place))
+        let session = TerminalSession(tab: tab, config: config, rejoining: launcher.rejoin(id, for: tab, saying: catalogHello(for: tab)))
 
-        keep(session, for: tab, on: place)
+        keep(session, for: tab)
 
         // The tab's first view, painted by the session as it is now. A session that
         // is gone paints nothing: the tab reports the loss.
@@ -109,14 +102,14 @@ final class TerminalSessions: TerminalSessionManaging {
 
         let session = TerminalSession(tab: tab, config: config, rejoining: remote.attach(socket, for: tab, on: machine, saying: catalogHello(for: tab)))
 
-        keep(session, for: tab, on: .machine(machine))
+        keep(session, for: tab, sendingImages: true)
         session.reattach()
     }
 
     /// Keeps a tab's session, and hands on what it reports, what its programs ask of
-    /// the clipboard, and, for a tab on another machine, the images pasted into it,
-    /// which go there.
-    private func keep(_ session: TerminalSession, for tab: WorkspaceTab.ID, on place: SessionPlace) {
+    /// the clipboard, and, for a tab on another machine (`sendingImages`), the images
+    /// pasted into it, which go there.
+    private func keep(_ session: TerminalSession, for tab: WorkspaceTab.ID, sendingImages: Bool = false) {
         session.onEvent = { [weak self] tab, event in
             self?.onEvent(tab, event)
         }
@@ -125,7 +118,7 @@ final class TerminalSessions: TerminalSessionManaging {
             self?.onClipboardAsked(tab, ask)
         }
 
-        if place != .thisMac {
+        if sendingImages {
             session.onImagesPasted = { [weak self] tab, trigger, key in
                 self?.onImagesPasted(tab, trigger, key)
             }
@@ -138,27 +131,8 @@ final class TerminalSessions: TerminalSessionManaging {
         sessions.removeValue(forKey: tab)?.end()
     }
 
-    func endNow(_ tab: WorkspaceTab.ID, session: SessionID, on place: SessionPlace) {
-        switch place {
-        case .thisMac: launcher.end(session)
-        case .machine(let machine): remote.end(session, on: machine)
-        }
-    }
-
-    /// Has the launcher of the place start a session for the tab.
-    private func launch(for tab: WorkspaceTab.ID, on place: SessionPlace) -> LaunchedSession {
-        switch place {
-        case .thisMac: launcher.launch(for: tab)
-        case .machine(let machine): remote.launch(for: tab, on: machine)
-        }
-    }
-
-    /// Has the launcher of the place find a session a tab ran in before.
-    private func rejoin(_ session: SessionID, for tab: WorkspaceTab.ID, on place: SessionPlace) -> any ShellRelaying {
-        switch place {
-        case .thisMac: launcher.rejoin(session, for: tab, saying: catalogHello(for: tab))
-        case .machine(let machine): remote.rejoin(session, for: tab, on: machine)
-        }
+    func endNow(_ tab: WorkspaceTab.ID, session: SessionID) {
+        launcher.end(session)
     }
 
     func takeBack(_ tab: WorkspaceTab.ID) {

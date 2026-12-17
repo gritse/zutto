@@ -7,8 +7,8 @@ import Foundation
 import os
 import ZuttoRelay
 
-// Attaching a tab of a Mac in the list to its session's holder there, by the socket
-// its agent told, through the agent's link (`attach`), as Zutto on that Mac would.
+// Attaching a tab of a machine in the list to its session's holder there, by the
+// socket its agent told, through the agent's program (`attach`), as Zutto there would.
 
 extension RemoteSessionLauncher {
     func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine, saying hello: WireHello) -> any ShellRelaying {
@@ -35,7 +35,7 @@ extension RemoteSessionLauncher {
                 return
             }
 
-            connect(client, running: commands(machine).attach(socket, of: build), ending: nil, on: machine, isNew: false, name: name)
+            connect(client, running: commands(machine).attach(socket, of: build), on: machine, name: name)
         }
 
         return client

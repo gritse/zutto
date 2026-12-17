@@ -15,22 +15,18 @@ import ZuttoRelay
 /// common:   -S P -o BatchMode=yes -o ConnectTimeout=10 -o ClearAllForwardings=yes
 ///           -o RemoteCommand=none -o SessionType=default -o StdinNull=no
 ///           -o ForkAfterAuthentication=no -T -a -x -e none
-/// open:     common -o ControlMaster=auto -o ControlPersist=600 -- <destination> true
-/// start:    common -o ControlMaster=no -- <destination> zutto-session start <name>
-/// connect:  common -o ControlMaster=no -- <destination> zutto-session connect <name>
-/// end:      common -o ControlMaster=no -- <destination> zutto-session end <name>
+/// alive:    -o ServerAliveInterval=15 -o ServerAliveCountMax=3
+/// open:     common alive -o ControlMaster=auto -o ControlPersist=600 -- <destination> true
+/// agent:    common alive -o ControlMaster=no -- <destination> A connect
+/// attach:   common alive -o ControlMaster=no -- <destination> A attach '<socket>'
 /// close:    -S P -O exit -- <destination>
 /// check:    -S P -O check -- <destination>
-///
-/// For a Mac (`"kind": "mac"`), whose agent's link is L, "$HOME/Library/Application
-/// Support/Zutto[.debug]/bin/zutto-session" as the machine's shell reads it:
-/// open:     common -o ServerAliveInterval=15 -o ServerAliveCountMax=3
-///           -o ControlMaster=auto -o ControlPersist=600 -- <destination> true
-/// agent:    common -o ServerAliveInterval=15 -o ServerAliveCountMax=3
-///           -o ControlMaster=no -- <destination> L connect
-/// attach:   common -o ServerAliveInterval=15 -o ServerAliveCountMax=3
-///           -o ControlMaster=no -- <destination> L attach '<socket>'
 /// ```
+///
+/// A is the machine's agent as its kind has it run (`SSHCommandLine+Agent.swift`): on
+/// a Mac (`"kind": "mac"`) its link, "$HOME/Library/Application
+/// Support/Zutto[.debug]/bin/zutto-session" as the machine's shell reads it; on Linux
+/// `zutto-session`, through `sh -c`.
 ///
 /// - **One connection per machine.** Only `open` makes it (`ControlMaster=auto`), and
 ///   it stays for ten minutes after its last use (`ControlPersist`), unless the
@@ -48,15 +44,13 @@ import ZuttoRelay
 /// - **Host keys** are checked as the person has `ssh` check them: nothing here
 ///   touches that.
 ///
-/// - **A Mac's connections are kept alive** (`ServerAliveInterval`): its agent's
+/// - **A machine's connections are kept alive** (`ServerAliveInterval`): its agent's
 ///   connection lasts as long as the window, and a network that went is found out
-///   within a minute. Linux machines keep what they had.
+///   within a minute.
 ///
-/// What runs on the machine is `zutto-session`, by name, with a session's name. `ssh`
-/// hands those words to the machine's shell as one line. A session's name is letters,
-/// digits and dashes (`SessionID.remoteName`), so nothing in that line needs quoting.
-/// On a Mac it is the agent's link of this build kind, in double quotes, so that the
-/// shell puts the home folder in and keeps the space, and a socket in single quotes.
+/// `ssh` hands the words behind the destination to the machine's shell as one line.
+/// On a Mac the agent's link of this build kind is in double quotes, so that the shell
+/// puts the home folder in and keeps the space, and a socket in single quotes.
 nonisolated struct SSHCommandLine: Equatable, Sendable {
     /// Where the socket of the shared connection is.
     let controlPath: SSHControlPath
@@ -67,8 +61,8 @@ nonisolated struct SSHCommandLine: Equatable, Sendable {
     /// What the machine is, which chooses how its agent is run there.
     let kind: RemoteMachineKind
 
-    /// The program that is run on the machine, found there on the `PATH` a command
-    /// run through `ssh` sees. Zutto installs nothing.
+    /// The program that is run on a Linux machine, found there on the `PATH` a
+    /// command run through `ssh` sees, or in `~/.local/bin`. Zutto installs nothing.
     static let tool = "zutto-session"
 
     /// How many seconds `ssh` has to reach the machine.
@@ -125,22 +119,6 @@ nonisolated struct SSHCommandLine: Equatable, Sendable {
     /// nothing is sent to the machine. `ssh` exits with success when it is.
     var check: [String] {
         ["-S", controlPath.argument, "-O", "check", "--", destination.text]
-    }
-
-    func start(_ session: SessionID) -> [String] {
-        running("start", session)
-    }
-
-    func connect(_ session: SessionID) -> [String] {
-        running("connect", session)
-    }
-
-    func end(_ session: SessionID) -> [String] {
-        running("end", session)
-    }
-
-    private func running(_ command: String, _ session: SessionID) -> [String] {
-        common + ["-o", "ControlMaster=no", "--", destination.text, Self.tool, command, session.remoteName]
     }
 
     /// The line a person enters in a terminal to log in to the machine: `ssh` may

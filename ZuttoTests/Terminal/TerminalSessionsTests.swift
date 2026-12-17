@@ -259,71 +259,11 @@ struct TerminalSessionsTests {
 
     private static let playground = RemoteMachine.sample(name: "Playground")
 
-    /// A tab on another machine gets its session there, whichever way the state
-    /// says its shell runs: there is nothing else for it to run in. Its shell is
-    /// chosen on that machine, and nothing on this Mac is started for it.
-    @Test(arguments: [TabShellKind.relayed, .direct])
-    func tabOnAnotherMachineGetsItsSessionThere(kind: TabShellKind) throws {
-        let reported = Reported()
-
-        report(into: reported)
-        sessions.start(tab, shell: kind, config: Config(), directory: "/Users/me", on: .machine(Self.playground))
-
-        let session = try #require(remote.sessions[tab])
-        let id = try #require(remote.started[tab])
-
-        guard case .start(let start) = try #require(session.calls.last) else {
-            Issue.record("The session was to be told to start the shell, but was told \(session.calls)")
-            return
-        }
-
-        #expect(remote.calls == [.launch(tab, on: Self.playground)])
-        #expect(launcher.calls.isEmpty)
-        #expect(reported.events.map(\.event) == [.sessionStarted(id)])
-        #expect(sessions.terminal(for: tab) is RelayedTerminalView)
-        #expect(start.executable == nil)
-        #expect(start.directory == nil)
-        #expect(start.terminalEnvironment?.contains("TERM=xterm-256color") == true)
-    }
-
-    @Test func tabOnAnotherMachineFindsItsSessionThere() throws {
-        sessions.rejoin(tab, session: Self.saved, config: Config(), on: .machine(Self.playground))
-
-        #expect(remote.calls == [.rejoin(Self.saved, tab, on: Self.playground)])
-        #expect(launcher.calls.isEmpty)
-        #expect(try #require(remote.sessions[tab]).calls.last == .attach)
-    }
-
-    @Test func sessionOnAnotherMachineIsEndedThere() {
-        sessions.endNow(tab, session: Self.saved, on: .machine(Self.playground))
-
-        #expect(remote.calls == [.end(Self.saved, on: Self.playground)])
-        #expect(launcher.calls.isEmpty)
-    }
-
-    /// A machine that is not reached loses the tab's session as one that could not
-    /// be started, and the tab reports it: nothing is started on this Mac instead.
-    @Test func tabOnAMachineThatIsNotReachedOpensAndSaysSo() async throws {
-        let reported = Reported()
-
-        remote.unreached = [Self.playground.id]
-        report(into: reported)
-        sessions.start(tab, shell: .relayed, config: Config(), directory: nil, on: .machine(Self.playground))
-
-        let loss = SessionLoss.couldNotStart(FakeRemoteSessionLauncher.notReached)
-
-        await waitUntil { reported.events.contains { $0.event == .sessionLost(loss) } }
-
-        #expect(reported.events.contains { $0.event == .sessionLost(loss) })
-        #expect(launcher.calls.isEmpty)
-        #expect(sessions.terminal(for: tab) != nil)
-    }
-
     /// Letting go of a tab's session leaves its shell running: the session side is
     /// told that the window lets go, and nothing ends. The tab has no terminal
     /// until it is connected again.
     @Test func lettingGoOfATabsSessionClosesItsConnectionAndEndsNothing() throws {
-        sessions.start(tab, shell: .relayed, config: Config(), directory: nil, on: .machine(Self.playground))
+        sessions.attach(tab, socket: "/tmp/s", config: Config(), on: Self.playground)
 
         let session = try #require(remote.sessions[tab])
 
@@ -332,12 +272,12 @@ struct TerminalSessionsTests {
         #expect(session.calls.last == .close)
         #expect(!session.calls.contains(.terminate))
         #expect(sessions.terminal(for: tab) == nil)
-        #expect(remote.calls == [.launch(tab, on: Self.playground)])
+        #expect(remote.calls == [.attach("/tmp/s", tab, on: Self.playground)])
 
         // The tab can be connected again under the same id.
-        sessions.rejoin(tab, session: Self.saved, config: Config(), on: .machine(Self.playground))
+        sessions.attach(tab, socket: "/tmp/s", config: Config(), on: Self.playground)
 
-        #expect(remote.calls == [.launch(tab, on: Self.playground), .rejoin(Self.saved, tab, on: Self.playground)])
+        #expect(remote.calls == [.attach("/tmp/s", tab, on: Self.playground), .attach("/tmp/s", tab, on: Self.playground)])
     }
 
     @Test func lettingGoOfATabWithoutASessionDoesNothing() {
@@ -367,15 +307,6 @@ struct TerminalSessionsTests {
 
         #expect(launcher.calls == [.rejoin(Self.saved, tab)])
         #expect(sessions.terminal(for: tab) == nil)
-    }
-
-    /// A tab whose view runs its shell has no session: only that tab on this Mac is
-    /// none.
-    @Test func onlyATabWhoseViewRunsItsShellOnThisMacHasNoSession() {
-        #expect(!TerminalSessions.runsInASession(.direct, on: .thisMac))
-        #expect(TerminalSessions.runsInASession(.relayed, on: .thisMac))
-        #expect(TerminalSessions.runsInASession(.direct, on: .machine(Self.playground)))
-        #expect(TerminalSessions.runsInASession(.relayed, on: .machine(Self.playground)))
     }
 
     /// A catalog's tab keeps another Zutto's window when it connects by itself, and
