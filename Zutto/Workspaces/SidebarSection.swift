@@ -43,10 +43,23 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
     /// reached yet (0.6).
     var logInUnavailable: String?
 
+    /// Whether the section's machine's agent said that its sessions end when the
+    /// person logs out there.
+    var endsAtLogout = false
+
     /// What is wrong with the section's machine, in words for its header, or `nil`
-    /// when nothing is.
+    /// when nothing is: why its agent is not reached, or else, for one that is,
+    /// that its sessions end at logout.
     var warning: String? {
-        status.warning(of: name)
+        if let problem = status.warning(of: name) {
+            return problem
+        }
+
+        guard endsAtLogout, status == .ready else {
+            return nil
+        }
+
+        return String(localized: "Sessions on \(name) end when you log out there. Zutto's README says how to keep them, in “Keeping sessions after logout, and starting at boot”.")
     }
 
     /// Whether the header says that the machine's agent is being connected to.

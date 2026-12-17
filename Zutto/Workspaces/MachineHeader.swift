@@ -7,7 +7,8 @@ import SwiftUI
 
 /// The header of one group of workspaces in the sidebar: the machine's name, and a
 /// warning beside it when the list of machines does not have the machine or its
-/// agent was not reached, or a small spinner while its agent is connected to.
+/// agent was not reached, or its sessions end at logout, or a small spinner while
+/// its agent is connected to.
 /// A right-click offers what can be done on the machine: a new workspace there, and
 /// for a machine that is not this Mac, trying its tabs again and logging in to it.
 struct MachineHeader: View {

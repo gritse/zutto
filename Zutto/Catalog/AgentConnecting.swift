@@ -12,13 +12,13 @@ import ZuttoRelay
 /// `ssh` to another machine's agent; a test hands in `FakeAgentChannel`.
 protocol AgentConnecting: AnyObject {
     /// Connects, says `hello` and checks the answer: the agent must speak a version
-    /// of the catalog's protocol the app speaks. Returns what the agent sends from
-    /// then on, which ends with the connection, and, from a channel that can tell,
-    /// with why it ended (`AgentLine.ended`). A connection that was open is closed
-    /// first.
+    /// of the catalog's protocol the app speaks. Returns what the agent said of
+    /// itself, and what it sends from then on, which ends with the connection, and,
+    /// from a channel that can tell, with why it ended (`AgentLine.ended`). A
+    /// connection that was open is closed first.
     ///
     /// - Throws: Why the agent could not be reached.
-    func connect() async throws(CatalogTrouble) -> AsyncStream<AgentLine>
+    func connect() async throws(CatalogTrouble) -> ConnectedAgent
 
     /// Sends a request on the open connection. Without one it goes nowhere: whoever
     /// sends it asks again on the next.
@@ -36,4 +36,11 @@ extension AgentConnecting {
     func giveUp() {
         disconnect()
     }
+}
+
+/// A connection to an agent that answered `hello`: what it said of itself, and the
+/// lines it sends after that.
+nonisolated struct ConnectedAgent: Sendable {
+    let greeting: AgentGreeting
+    let lines: AsyncStream<AgentLine>
 }

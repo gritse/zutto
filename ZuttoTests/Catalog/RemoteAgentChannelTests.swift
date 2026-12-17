@@ -65,7 +65,7 @@ struct RemoteAgentChannelTests {
         try await SessionSandbox.run { sandbox in
             let made = try await Self.mac(in: sandbox)
             let channel = Self.channel(made.ssh)
-            let lines = Lines(try await channel.connect())
+            let lines = Lines(try await channel.connect().lines)
 
             channel.send(.subscribe(id: 1, since: 0))
 
@@ -91,7 +91,7 @@ struct RemoteAgentChannelTests {
         try await SessionSandbox.run { sandbox in
             let made = try await Self.mac(in: sandbox)
             let channel = Self.channel(made.ssh)
-            let lines = Lines(try await channel.connect())
+            let lines = Lines(try await channel.connect().lines)
             let session = UUID().uuidString
 
             channel.send(.subscribe(id: 1, since: 0))

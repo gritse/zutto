@@ -18,7 +18,9 @@ nonisolated enum CatalogAction: Equatable, Sendable {
     /// - Parameters:
     ///   - seed: What the ids the window makes start from, kept from the first time.
     ///   - build: The build whose folder the sessions' sockets are in.
-    case connected(CatalogMachine, seed: UUID, build: SessionBuild)
+    ///   - endsAtLogout: Whether the agent said that the sessions on its machine end
+    ///     when the person logs out there.
+    case connected(CatalogMachine, seed: UUID, build: SessionBuild, endsAtLogout: Bool = false)
 
     /// The wait before the next try of an agent the window tries again by itself is
     /// over (`CatalogEffect.retryLater`), or this Mac woke from sleep meanwhile.
@@ -52,7 +54,7 @@ nonisolated extension CatalogAction {
     /// The machine the action is about, or `nil` for one about a tab.
     var machine: CatalogMachine? {
         switch self {
-        case .retry(let machine), .retryDue(let machine), .woke(let machine), .stayedConnected(let machine), .connected(let machine, _, _), .told(let machine, _),
+        case .retry(let machine), .retryDue(let machine), .woke(let machine), .stayedConnected(let machine), .connected(let machine, _, _, _), .told(let machine, _),
              .replied(let machine, _), .unreachable(let machine, _):
             machine
 

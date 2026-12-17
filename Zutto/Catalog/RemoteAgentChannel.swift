@@ -63,7 +63,7 @@ final class RemoteAgentChannel: AgentConnecting {
         arguments = commands.connectAgent(of: build)
     }
 
-    func connect() async throws(CatalogTrouble) -> AsyncStream<AgentLine> {
+    func connect() async throws(CatalogTrouble) -> ConnectedAgent {
         disconnect()
 
         if let error = await connections.whenOpen(to: machine) {
@@ -82,8 +82,10 @@ final class RemoteAgentChannel: AgentConnecting {
 
         transport.send(DaemonLine.encoded(CatalogRequest.hello()))
 
+        let greeting: AgentGreeting
+
         do throws(CatalogTrouble) {
-            try await AgentChannel.greet(on: transport, within: helloLimit)
+            greeting = try await AgentChannel.greet(on: transport, within: helloLimit)
         } catch {
             transport.close()
 
@@ -113,7 +115,7 @@ final class RemoteAgentChannel: AgentConnecting {
             continuation.finish()
         }
 
-        return lines
+        return ConnectedAgent(greeting: greeting, lines: lines)
     }
 
     func send(_ request: CatalogRequest) {

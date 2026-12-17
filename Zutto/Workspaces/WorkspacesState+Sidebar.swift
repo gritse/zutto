@@ -32,7 +32,13 @@ nonisolated extension WorkspacesState {
         var sections = [SidebarSection(id: .thisMac, workspaces: shown.filter { $0.machine == nil })]
 
         for machine in machinesOffered {
-            sections.append(SidebarSection(id: .machine(machine.id), workspaces: shown.filter { $0.machine == machine.id }, status: status(of: machine), logInUnavailable: logInUnavailable))
+            sections.append(SidebarSection(
+                id: .machine(machine.id),
+                workspaces: shown.filter { $0.machine == machine.id },
+                status: status(of: machine),
+                logInUnavailable: logInUnavailable,
+                endsAtLogout: catalog.machines[.machine(machine.id)]?.endsAtLogout ?? false
+            ))
         }
 
         return sections

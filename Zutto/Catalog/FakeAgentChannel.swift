@@ -36,6 +36,9 @@ final class FakeAgentChannel: AgentConnecting {
     /// Whether a connection waits to be made until the test says (`letConnect`).
     var waitsToConnect = false
 
+    /// What the agent says of itself in its answer to `hello`.
+    var greeting = AgentGreeting()
+
     private var connectWaiters: [CheckedContinuation<Void, Never>] = []
 
     /// How often a connection was asked for.
@@ -74,7 +77,7 @@ final class FakeAgentChannel: AgentConnecting {
         continuation != nil
     }
 
-    func connect() async throws(CatalogTrouble) -> AsyncStream<AgentLine> {
+    func connect() async throws(CatalogTrouble) -> ConnectedAgent {
         disconnect()
         connects += 1
 
@@ -96,7 +99,7 @@ final class FakeAgentChannel: AgentConnecting {
 
         self.continuation = continuation
 
-        return lines
+        return ConnectedAgent(greeting: greeting, lines: lines)
     }
 
     func send(_ request: CatalogRequest) {

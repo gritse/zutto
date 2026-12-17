@@ -70,13 +70,14 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
     case .stayedConnected(let machine):
         catalog.machines[machine]?.forgetRetries()
 
-    case .connected(let machine, let seed, let build):
+    case .connected(let machine, let seed, let build, let endsAtLogout):
         guard var known = catalog.machines[machine] else {
             return changes
         }
 
         known.seed = known.seed ?? seed
         known.build = build
+        known.endsAtLogout = endsAtLogout
 
         // A mirror that was shown stays while the window subscribes again, after a
         // hand-over: the holders run on.

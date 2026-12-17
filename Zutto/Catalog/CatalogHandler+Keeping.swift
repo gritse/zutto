@@ -27,7 +27,7 @@ extension CatalogHandler {
             }
 
             do throws(CatalogTrouble) {
-                let lines = try await agent.connect()
+                let connection = try await agent.connect()
 
                 // Stopped while it was being made: what was made goes, unsaid.
                 guard !Task.isCancelled else {
@@ -37,9 +37,9 @@ extension CatalogHandler {
                 }
 
                 sentAt = [:]
-                onAction(.connected(machine, seed: seed, build: build))
+                onAction(.connected(machine, seed: seed, build: build, endsAtLogout: connection.greeting.endsAtLogout))
 
-                let followed = await follow(lines)
+                let followed = await follow(connection.lines)
 
                 failed = followed.delivered ? 1 : failed + 1
                 trouble = Self.trouble(endingWith: followed)

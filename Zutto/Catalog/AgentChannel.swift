@@ -32,7 +32,7 @@ final class AgentChannel: AgentConnecting {
         self.helloLimit = helloLimit
     }
 
-    func connect() async throws(CatalogTrouble) -> AsyncStream<AgentLine> {
+    func connect() async throws(CatalogTrouble) -> ConnectedAgent {
         disconnect()
 
         let descriptor: Int32
@@ -49,8 +49,10 @@ final class AgentChannel: AgentConnecting {
 
         transport.send(DaemonLine.encoded(CatalogRequest.hello()))
 
+        let greeting: AgentGreeting
+
         do throws(CatalogTrouble) {
-            try await Self.greet(on: transport, within: helloLimit)
+            greeting = try await Self.greet(on: transport, within: helloLimit)
         } catch {
             transport.close()
 
@@ -76,13 +78,15 @@ final class AgentChannel: AgentConnecting {
             continuation.finish()
         }
 
-        return lines
+        return ConnectedAgent(greeting: greeting, lines: lines)
     }
 
     /// Reads the answer to `hello`, a while at most, and checks it: an agent with no
     /// version of the catalog's protocol in common, whether it says so or the app
     /// finds it, speaks another version.
-    static func greet(on transport: DescriptorTransport, within limit: Duration) async throws(CatalogTrouble) {
+    ///
+    /// - Returns: What the agent said of itself.
+    static func greet(on transport: DescriptorTransport, within limit: Duration) async throws(CatalogTrouble) -> AgentGreeting {
         let first = await DaemonLine.read(from: transport.received, within: limit)
 
         guard case .line(let line) = first else {
@@ -104,6 +108,8 @@ final class AgentChannel: AgentConnecting {
         guard hello.catalog != nil else {
             throw .otherVersion
         }
+
+        return AgentGreeting(hello)
     }
 
     func send(_ request: CatalogRequest) {
