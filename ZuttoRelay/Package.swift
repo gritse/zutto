@@ -101,7 +101,7 @@ var targets: [Target] = [
     // isolation, as Xcode's target has, and so has what it is made of.
     .target(
         name: "ZuttoAgent",
-        dependencies: ["ZuttoRelay", "ZuttoAgentNumber"],
+        dependencies: ["ZuttoRelay"],
         exclude: macOnly,
         swiftSettings: settings + [.defaultIsolation(MainActor.self)]
     ),
