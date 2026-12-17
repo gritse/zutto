@@ -150,6 +150,12 @@ What each needs:
 
 On Linux, `zutto-session` is Zutto's agent: the first time a Zutto connects, it starts in the background and keeps the machine's workspaces and tabs. Every Zutto that lists the machine shows the same ones, live, from any Mac. Their sessions keep running when you quit Zutto, when the connection drops, and when you log out there, unless the system ends what a login started (the machine's header then says so: see [below](#keeping-sessions-after-logout-and-starting-at-boot)). After the machine restarts nothing runs until a Zutto connects; then every tab comes back in its folder, and the tabs that ran Claude Code get `claude --resume` typed for them.
 
+That line is typed as you would type it, so that your own alias or function for `claude` applies: `claude` must be found by your login shell in a new tab. Where `~/.local/bin`, where Claude Code installs itself, is not on that shell's `PATH` (Alpine, for one), add it in `~/.profile`, or your shell's own login file:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
 Each release has `zutto-session` for x86_64 and aarch64. On that machine, with the version of your Zutto:
 
 ```sh
@@ -159,11 +165,12 @@ sudo install -m 755 zutto-session /usr/local/bin/
 ssh <destination> 'command -v zutto-session'    # from your Mac: Zutto will find it
 ```
 
-- `/usr/local/bin` works everywhere. Without `sudo`, `install -m 755 zutto-session ~/.local/bin/` works too: Zutto also looks there, which matters where a command run through `ssh` does not have that folder on its `PATH` (Alpine, for one).
+- `/usr/local/bin` works everywhere. Without `sudo`, `mkdir -p ~/.local/bin && install -m 755 zutto-session ~/.local/bin/` works too: Zutto also looks there, which matters where a command run through `ssh` does not have that folder on its `PATH` (Alpine, for one). There `ssh <destination> 'command -v zutto-session'` prints nothing, and Zutto finds it all the same.
 - It carries the same build attestation as the app: `gh attestation verify zutto-session --repo gritse/zutto`. To build it yourself, see [below](#building-from-source).
 - **To update**, run the same lines with the new version. Always `install` over the program, never `cp`: the agent runs from that file, which `cp` would write into or refuse. Nothing stops: the next time a Zutto connects, the new program takes the sessions over from the old one. When the program there is older than your Zutto needs, the machine's header says so, with the release to take.
 - **From Zutto 0.1.3 or older**, the first start of the agent ends the sessions older Zuttos left there, once, and each Mac drops their tabs.
-- The agent keeps the machine's tabs in `~/.local/share/zutto/`, under the machine's id (`/etc/machine-id`, or else its host name): a machine cloned from another needs an id of its own. An agent that hangs can be ended with `pkill -f 'zutto-session daemon'`: the sessions run on, and the next connection starts an agent that finds them.
+- The agent keeps the machine's tabs in `~/.local/share/zutto/`, under the machine's id (`/etc/machine-id`, or else its host name). That matters only where machines share a home folder: each then needs an id of its own, which a machine cloned from another may not have.
+- An agent that hangs can be ended with `pkill -9 -f 'zutto-session daemon'`: the sessions run on, the system lets go of what the agent held, and the next connection starts an agent that finds them.
 - In a container, or WSL, the same holds: a restart of the container is a restart of the machine.
 
 ### Keeping sessions after logout, and starting at boot
@@ -205,8 +212,9 @@ Zutto connects to the new agent by itself, and the warning goes. `systemctl --us
 - No `PrivateTmp=`: the agent's and the sessions' sockets are in `/tmp`, where Zutto reaches them.
 - Without lingering, systemd stops your user services at your last logout, and the agent with them: worse than no service at all.
 - After an update, `systemctl --user restart zutto-agent.service` before a Zutto connects again, so that the new agent runs under the service and not under that login.
+- The header's warning is what the agent said when Zutto connected to it: after a change such as lingering turned on, it goes at the next connection, when Zutto is opened again or the agent changes.
 
-Without systemd (Alpine and other OpenRC systems) nothing ends at logout, and there is no warning. To start the agent at boot all the same, as root, with your user's name in place of `me`:
+Without systemd (Alpine and other OpenRC systems) nothing usually ends at logout, and there is no warning. Where elogind is installed, its `KillUserProcesses=yes` in `/etc/elogind/logind.conf` ends what a login started as systemd's does, and the header does not warn of it: the agent warns only of what it can read, systemd's control groups. An agent started at boot belongs to no login. To start it at boot, as root, with your user's name in place of `me`:
 
 ```sh
 cat > /etc/local.d/zutto-agent.start <<'END'
