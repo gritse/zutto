@@ -13,8 +13,9 @@ import Testing
 /// `zutto-session` as the agent of a Linux machine: `connect` starts the daemon in its
 /// own places when nobody keeps the catalog, and reaches it; the daemon outlives it, a
 /// second `connect` starts none, and one that is gone is started again, adopting its
-/// holders. Each test's agent is of a kind of its own, in a home folder of its own, so
-/// that tests that run side by side share nothing, and nothing of the person's.
+/// holders, also one started from a file an update replaced since. Each test's agent
+/// is of a kind of its own, in a home folder of its own, so that tests that run side
+/// by side share nothing, and nothing of the person's.
 @Suite(.enabled(if: Platform.toolIsTheAgent))
 @MainActor
 struct ToolAgentTests {
@@ -130,6 +131,69 @@ struct ToolAgentTests {
         }
     }
 
+    /// An update puts a new file in the program's place while the agent runs (`install`
+    /// over it). A holder the agent starts after that runs the file that is gone, which
+    /// the system says as `<path> (deleted)`: it is listed at the program's path all
+    /// the same, and is the agent's own, which the next agent, from the new file,
+    /// adopts once the one that started it is gone.
+    @Test func holderStartedAfterTheProgramWasReplacedIsTheAgentsOwn() async throws {
+        try await SessionSandbox.run { sandbox in
+            let agent = try ToolAgentPlace(sandbox, fromACopy: true)
+            let run = try agent.connect()
+
+            run.transport.send(LinkRun.hello)
+
+            let first = try #require(await agent.reply(on: run, to: nil)?.pid)
+            let workspace = UUID().uuidString
+            let session = UUID().uuidString
+
+            agent.note(first)
+
+            // `install` writes a new file and renames it over the old, or removes the
+            // old first: either way the agent runs a file that is gone.
+            let install = try ProgramByHand("/bin/sh", arguments: ["-c", #"install -m 755 "$0" "$1""#, sandbox.tool, agent.tool])
+
+            await waitUntil(timeout: .seconds(20)) { !install.isRunning }
+            #expect(install.terminationStatus == EXIT_SUCCESS)
+            #expect(SystemByHand.executablePath(of: first) == agent.tool + " (deleted)")
+
+            run.transport.send(DaemonLine.encoded(CatalogRequest.create(id: 2, CatalogWorkspace(id: workspace, number: 1))))
+            #expect(await agent.reply(on: run, to: 2)?.status == SessionExitStatus.done)
+            run.transport.send(DaemonLine.encoded(CatalogRequest.create(id: 3, session: session, in: workspace)))
+            #expect(await agent.reply(on: run, to: 3)?.status == SessionExitStatus.done)
+
+            let holder = try #require(agent.holders().first)
+
+            agent.note(holder.pid)
+            #expect(SystemByHand.executablePath(of: holder.pid) == agent.tool + " (deleted)")
+            #expect(holder.executable == agent.tool)
+            #expect(AgentSystem.tool.kinship(agent.tool).isOwn(holder))
+
+            SystemByHand.kill(first, SIGKILL)
+            await waitUntil { !sandbox.isAlive(first) }
+            run.transport.close()
+            _ = await run.ended()
+
+            let again = try agent.connect()
+
+            again.transport.send(LinkRun.hello)
+
+            let second = try #require(await agent.reply(on: again, to: nil)?.pid)
+
+            agent.note(second)
+            #expect(SystemByHand.executablePath(of: second) == agent.tool)
+            again.transport.send(DaemonLine.encoded(CatalogRequest.list(id: 2)))
+
+            let listed = await agent.reply(on: again, to: 2)
+
+            #expect(listed?.sessions?.first { $0.id == session }?.state == .running)
+            #expect(agent.holders() == [holder])
+
+            again.transport.close()
+            _ = await again.ended()
+        }
+    }
+
     /// A daemon started while another keeps the catalog says so to whoever started
     /// it, and leaves with 0.
     @Test func daemonWhileAnotherKeepsTheCatalogSaysKeptAndLeaves() async throws {
@@ -201,10 +265,12 @@ final class ToolAgentPlace {
     /// The agent's processes to end afterwards.
     private var pids: Set<pid_t> = []
 
-    init(_ sandbox: SessionSandbox) throws {
+    /// - Parameter fromACopy: Whether the agent runs from a copy of the program in
+    ///   its home folder, which a test may replace, and not from the tests' own.
+    init(_ sandbox: SessionSandbox, fromACopy: Bool = false) throws {
         home = try TemporaryFolder()
         kind = "t" + UUID().uuidString.lowercased().filter(\.isHexDigit).prefix(12)
-        tool = sandbox.tool
+        tool = fromACopy ? home.url.path + "/" + SessionProgram.toolName : sandbox.tool
         shell = home.url.path + "/shell"
         places = LinuxAgentPlaces(
             home: home.url.path,
@@ -215,6 +281,11 @@ final class ToolAgentPlace {
 
         try "#!/bin/sh\nexec /bin/cat\n".write(toFile: shell, atomically: true, encoding: .utf8)
         chmod(shell, 0o755)
+
+        if fromACopy {
+            try FileManager.default.copyItem(atPath: sandbox.tool, toPath: tool)
+            chmod(tool, 0o755)
+        }
 
         sandbox.afterwards.append { [self] in
             for pid in pids.union(holders().map(\.pid)) {
