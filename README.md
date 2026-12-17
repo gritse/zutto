@@ -74,7 +74,7 @@ Zutto is a terminal made for that way of working: a workspace for each task down
 ## Also
 
 - **Workspaces down the side, tabs across the top.** One workspace for each project or task, with its own name, icon and colour, and as many tabs as it needs. Drag tabs to reorder them or move them to another workspace, and drag workspaces to reorder the sidebar.
-- **Your other machines in the same window.** Add another Mac or a Linux machine you reach with `ssh`. It gets its own section in the sidebar, with the same status dots, and its sessions keep running there when you disconnect. [How →](#other-machines)
+- **Your other machines in the same window.** Add another Mac or a Linux machine you reach with `ssh`. It gets its own section in the sidebar, with the same status dots, and its sessions keep running there when you disconnect: every Mac that lists it shows the same tabs, and after it restarts they come back, Claude Code too. [How →](#other-machines)
 - **Bring in what already runs.** File ▸ Import Claude Code Sessions… lists the Claude Code sessions running in your other terminals and resumes the ones you pick in Zutto tabs. Then quit them where they were.
 - **Paste images into Claude Code**, also in a tab on another machine: Zutto sends the image there.
 - **Configure it by asking.** Zutto ▸ Configure with Claude Code… opens Claude in Zutto's config folder. Say what you want changed.
@@ -129,10 +129,12 @@ zutto reload                 # apply the file without restarting
 List them in `~/.config/zutto/remotes.json`:
 
 ```json
-[
-  { "name": "Studio Mac", "destination": "studio", "kind": "mac" },
-  { "name": "build-server", "destination": "me@build.example.com", "kind": "linux" }
-]
+{
+  "machines": [
+    { "name": "Studio Mac", "destination": "studio", "kind": "mac" },
+    { "name": "build-server", "destination": "me@build.example.com", "kind": "linux" }
+  ]
+}
 ```
 
 - `name`: what the sidebar calls its section.
@@ -142,18 +144,72 @@ List them in `~/.config/zutto/remotes.json`:
 What each needs:
 
 - **A Mac**: Zutto installed and opened there once. Its own Zutto Agent holds the sessions, and brings Claude Code back after a restart of that Mac.
-- **A Linux machine**: the `zutto-session` program on a `PATH` that a command run through `ssh` sees. Each release has it for x86_64 and aarch64, of the same version as the app, which is the one to use with it. On that machine, with the version of your Zutto:
+- **A Linux machine**: `zutto-session` there, of the same version as the app. See [A Linux machine](#a-linux-machine).
 
-  ```sh
-  curl -fsSL https://github.com/gritse/zutto/releases/download/v<version>/zutto-session-<version>-linux-$(uname -m).gz \
-    | gunzip > zutto-session
-  sudo install -m 755 zutto-session /usr/local/bin/
-  ssh <destination> 'command -v zutto-session'    # from your Mac: Zutto will find it
-  ```
+### A Linux machine
 
-  It carries the same build attestation as the app: `gh attestation verify zutto-session --repo gritse/zutto`. To build it yourself, see [below](#building-from-source).
+On Linux, `zutto-session` is Zutto's agent: the first time a Zutto connects, it starts in the background and keeps the machine's workspaces and tabs. Every Zutto that lists the machine shows the same ones, live, from any Mac. Their sessions keep running when you quit Zutto, when the connection drops, and when you log out there, unless the system ends what a login started (the machine's header then says so: see [below](#keeping-sessions-after-logout-and-starting-at-boot)). After the machine restarts nothing runs until a Zutto connects; then every tab comes back in its folder, and the tabs that ran Claude Code get `claude --resume` typed for them.
 
-  Its sessions survive quitting Zutto and a lost connection. After that machine restarts, each tab gets a fresh shell in the home folder, without Claude Code coming back (yet).
+Each release has `zutto-session` for x86_64 and aarch64. On that machine, with the version of your Zutto:
+
+```sh
+curl -fsSL https://github.com/gritse/zutto/releases/download/v<version>/zutto-session-<version>-linux-$(uname -m).gz \
+  | gunzip > zutto-session
+sudo install -m 755 zutto-session /usr/local/bin/
+ssh <destination> 'command -v zutto-session'    # from your Mac: Zutto will find it
+```
+
+- `/usr/local/bin` works everywhere. Without `sudo`, `install -m 755 zutto-session ~/.local/bin/` works too: Zutto also looks there, which matters where a command run through `ssh` does not have that folder on its `PATH` (Alpine, for one).
+- It carries the same build attestation as the app: `gh attestation verify zutto-session --repo gritse/zutto`. To build it yourself, see [below](#building-from-source).
+- **To update**, run the same lines with the new version. Always `install` over the program, never `cp`: the agent runs from that file, which `cp` would write into or refuse. Nothing stops: the next time a Zutto connects, the new program takes the sessions over from the old one. When the program there is older than your Zutto needs, the machine's header says so, with the release to take.
+- **From Zutto 0.1.3 or older**, the first start of the agent ends the sessions older Zuttos left there, once, and each Mac drops their tabs.
+- The agent keeps the machine's tabs in `~/.local/share/zutto/`, under the machine's id (`/etc/machine-id`, or else its host name): a machine cloned from another needs an id of its own. An agent that hangs can be ended with `pkill -f 'zutto-session daemon'`: the sessions run on, and the next connection starts an agent that finds them.
+- In a container, or WSL, the same holds: a restart of the container is a restart of the machine.
+
+### Keeping sessions after logout, and starting at boot
+
+This is optional, and yours to set up: Zutto never does it for you.
+
+Some systems end what a login started when you log out: systemd does with `KillUserProcesses=yes` in `/etc/systemd/logind.conf`. The agent was started by Zutto's `ssh` login, so its sessions would end with it, and the machine's header warns of that. Running the agent as a systemd user service, kept by lingering, keeps them, and also starts it at boot, so that the tabs and Claude Code are back before any Zutto connects. Put this in `~/.config/systemd/user/zutto-agent.service`:
+
+```ini
+[Unit]
+Description=Zutto Agent
+
+[Service]
+ExecStart=/usr/local/bin/zutto-session daemon
+KillMode=process
+Restart=on-failure
+SuccessExitStatus=143
+
+[Install]
+WantedBy=default.target
+```
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now zutto-agent.service
+sudo loginctl enable-linger "$USER"
+```
+
+- `KillMode=process`: stopping the service ends the agent alone, not the sessions it started. The next agent finds them.
+- `Restart=on-failure` and `SuccessExitStatus=143`: the agent leaves with 0 when a newer one takes over, and with 143 when it is stopped; neither is a failure to start it again for.
+- No `PrivateTmp=`: the agent's and the sessions' sockets are in `/tmp`, where Zutto reaches them.
+- Without lingering, systemd stops your user services at your last logout, and the agent with them: worse than no service at all.
+- After an update, `systemctl --user restart zutto-agent.service` before a Zutto connects again, so that the new agent runs under the service and not under that login.
+
+Without systemd (Alpine and other OpenRC systems) nothing ends at logout, and there is no warning. To start the agent at boot all the same, as root, with your user's name in place of `me`:
+
+```sh
+cat > /etc/local.d/zutto-agent.start <<'END'
+#!/bin/sh
+su -l me -c 'setsid /usr/local/bin/zutto-session daemon </dev/null >/dev/null 2>&1 &'
+END
+chmod 755 /etc/local.d/zutto-agent.start
+rc-update add local default
+```
+
+Or put `@reboot /usr/local/bin/zutto-session daemon` in your crontab, where your `cron` knows `@reboot` (BusyBox's does not).
 
 ## Questions
 
