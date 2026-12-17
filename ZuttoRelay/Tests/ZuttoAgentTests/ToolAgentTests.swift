@@ -114,7 +114,8 @@ struct ToolAgentTests {
         }
     }
 
-    /// Two at once start two daemons: one keeps the catalog, and both reach it.
+    /// Two at once start two daemons: one keeps the catalog, and both reach it. The
+    /// other ends while its `connect` runs, which keeps nothing of it.
     @Test func twoConnectsAtOnceReachOneAgent() async throws {
         try await SessionSandbox.run { sandbox in
             let agent = try ToolAgentPlace(sandbox)
@@ -131,11 +132,22 @@ struct ToolAgentTests {
 
                 agent.note(pid)
                 pids.append(pid)
-                run.transport.close()
-                #expect(await run.ended() == .exited(EXIT_SUCCESS))
             }
 
             #expect(Set(pids).count == 1)
+
+            // What is left of the connects' children is the agent alone.
+            let children = {
+                runs.flatMap { run in ToolAgentPlace.children(of: run.child.pid) }.filter { !pids.contains($0) }
+            }
+
+            await waitUntil(timeout: .seconds(10)) { children().isEmpty }
+            #expect(children().isEmpty)
+
+            for run in runs {
+                run.transport.close()
+                #expect(await run.ended() == .exited(EXIT_SUCCESS))
+            }
         }
     }
 
@@ -412,6 +424,13 @@ final class ToolAgentPlace {
 
             return environment.split(separator: 0).contains { Array($0) == entry }
         }
+    }
+
+    /// The children of a process, also those that ended and were not asked about.
+    static func children(of parent: pid_t) -> [pid_t] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: "/proc")) ?? []
+
+        return names.compactMap { pid_t($0) }.filter { SystemByHand.parent(of: $0) == parent }
     }
 
     /// The holders in the agent's folder.
