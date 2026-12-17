@@ -178,7 +178,7 @@ struct ImagePasteReducerTests {
         state.remotes.machines = [machine]
 
         if reached {
-            state.catalog.machines[.mac(machine.name)] = MachineCatalog(phase: .ready)
+            state.catalog.machines[.machine(machine.name)] = MachineCatalog(phase: .ready)
         }
 
         return state
@@ -200,15 +200,15 @@ struct ImagePasteReducerTests {
 
         #expect(state.imagePasteTarget(of: Self.tab) == .notReached(name))
 
-        state.catalog.machines[.mac(name)] = MachineCatalog(phase: .ready)
+        state.catalog.machines[.machine(name)] = MachineCatalog(phase: .ready)
 
         #expect(state.imagePasteTarget(of: Self.tab) == .machine(machine))
 
-        state.catalog.machines[.mac(name)] = MachineCatalog(phase: .unreachable(.agentNotRunning))
+        state.catalog.machines[.machine(name)] = MachineCatalog(phase: .unreachable(.agentNotRunning))
 
         #expect(state.imagePasteTarget(of: Self.tab) == .machine(machine))
 
-        state.catalog.machines[.mac(name)] = MachineCatalog(phase: .unreachable(.notReached("no route to host")))
+        state.catalog.machines[.machine(name)] = MachineCatalog(phase: .unreachable(.notReached("no route to host")))
 
         #expect(state.imagePasteTarget(of: Self.tab) == .notReached(name))
     }

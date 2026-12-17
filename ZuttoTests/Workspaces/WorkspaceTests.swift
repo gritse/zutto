@@ -309,10 +309,10 @@ struct WorkspaceTests {
     @Test func fallbackLabelOfATabOnAnotherMacIsItsDirectoryThere() {
         let home = WorkspaceTab(id: tabID(1), directory: NSHomeDirectory())
 
-        #expect(home.fallbackLabel(position: 1, isNumbered: false, in: .catalogMac("Work")) == NSHomeDirectory())
-        #expect(home.directoryName(in: .catalogMac("Work")) == (NSHomeDirectory() as NSString).lastPathComponent)
-        #expect(WorkspaceTab(id: tabID(1)).fallbackLabel(position: 1, isNumbered: false, in: .catalogMac("Work")) == "Work")
-        #expect(!WorkspaceTab(id: tabID(1)).showsPath(in: .catalogMac("Work")))
-        #expect(home.showsPath(in: .catalogMac("Work")))
+        #expect(home.fallbackLabel(position: 1, isNumbered: false, in: .machine("Work")) == NSHomeDirectory())
+        #expect(home.directoryName(in: .machine("Work")) == (NSHomeDirectory() as NSString).lastPathComponent)
+        #expect(WorkspaceTab(id: tabID(1)).fallbackLabel(position: 1, isNumbered: false, in: .machine("Work")) == "Work")
+        #expect(!WorkspaceTab(id: tabID(1)).showsPath(in: .machine("Work")))
+        #expect(home.showsPath(in: .machine("Work")))
     }
 }

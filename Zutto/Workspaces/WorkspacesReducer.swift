@@ -51,7 +51,7 @@ nonisolated func workspacesReduce(
     var effects = reduce(state: &state, action: action)
 
     effects += state.attachTabInFrontOfCatalog()
-    effects = state.attachingOnMacs(effects)
+    effects = state.attachingOnMachines(effects)
 
     expandGroupOfNewSelection(in: &state, selectedBefore: selectedBefore, collapsedBefore: collapsedBefore)
     attendToTabInFront(in: &state)
@@ -417,7 +417,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
     case .tabs(let action, let id):
         // A tab that waits for its Mac is tried again with its Mac.
-        if case .tab(let tab, .reconnect) = action, let machine = state.reconnectingMac(of: tab) {
+        if case .tab(let tab, .reconnect) = action, let machine = state.reconnectingMachine(of: tab) {
             return follow(catalogReduce(catalog: &state.catalog, action: .retry(machine)), in: &state)
         }
 
@@ -959,13 +959,13 @@ private nonisolated func follow(
     var effects: [WorkspacesEffect] = []
 
     for machine in changes.gone {
-        effects += state.macGone(machine)
+        effects += state.machineGone(machine)
         effects.append(.remotes(.disconnect(machine)))
     }
 
     // A machine's agent is connected to, and its catalog shown.
     for machine in changes.back {
-        effects += state.macBack(machine)
+        effects += state.machineBack(machine)
     }
 
     return effects + withdrawQuestionAboutWhatIsOutOfSight(in: &state)
@@ -1087,7 +1087,7 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
         effects += state.askForFirstCatalogWorkspace(on: .thisMac)
         effects += state.offerClaudeImportThroughAgent()
     } else if let machine = changes.turnedReady {
-        effects += state.tellColors(toMac: machine)
+        effects += state.tellColors(toMachine: machine)
     }
 
     // Only this Mac's agent is asked for the sessions to import.
@@ -1097,7 +1097,7 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
 
     // A Mac that is not reached has its tabs wait, and attach again once it is.
     if let machine = changes.notReached {
-        effects += state.waitForMac(machine)
+        effects += state.waitForMachine(machine)
     }
 
     if let machine = changes.reached {
@@ -1105,7 +1105,7 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
     }
 
     for tab in changes.reattach {
-        if let machine = state.reconnectingMac(of: tab) {
+        if let machine = state.reconnectingMachine(of: tab) {
             effects += state.attachReconnectingTabs(on: machine, only: tab)
 
             continue

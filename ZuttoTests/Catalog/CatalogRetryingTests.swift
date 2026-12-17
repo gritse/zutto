@@ -13,8 +13,8 @@ import Testing
 /// later.
 @MainActor
 struct CatalogRetryingTests {
-    private static let work = CatalogMachine.mac("Work")
-    private static let home = CatalogMachine.mac("Home")
+    private static let work = CatalogMachine.machine("Work")
+    private static let home = CatalogMachine.machine("Home")
 
     private final class Run {
         let timing = FakeRetryTiming()

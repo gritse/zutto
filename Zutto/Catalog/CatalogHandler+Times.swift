@@ -38,9 +38,9 @@ extension CatalogHandler {
         /// lets the next one that ends be tried again at once (`stayedConnected`).
         var healthy = Duration.seconds(60)
 
-        /// What another Mac's agent is tried with: once, with a heartbeat. Whether and
-        /// when it is tried again is the window's (`CatalogRetry`).
-        static let remoteMac = Times(tries: 1, reconnects: .never, heartbeat: .seconds(5))
+        /// What another machine's agent is tried with: once, with a heartbeat. Whether
+        /// and when it is tried again is the window's (`CatalogRetry`).
+        static let remoteMachine = Times(tries: 1, reconnects: .never, heartbeat: .seconds(5))
     }
 
     /// When a connection that ended is made again by the handler itself.

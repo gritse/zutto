@@ -96,6 +96,6 @@ struct WorkspacesEndingEverythingTests {
 
         #expect(state.catalog.machines[.thisMac]?.pending == before.catalog.machines[.thisMac]?.pending)
         #expect(!state.mayAskForSessions(on: .thisMac))
-        #expect(state.mayAskForSessions(on: .mac("Work")))
+        #expect(state.mayAskForSessions(on: .machine("Work")))
     }
 }

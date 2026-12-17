@@ -181,8 +181,8 @@ struct WorkspacesReducerTests {
 
         // The machine in use is its agent's catalog, connected to; the one switched
         // off is not.
-        #expect(effects == [.catalog(.connect(.mac("Playground")))])
-        #expect(Set(state.catalog.machines.keys) == [.mac("Playground")])
+        #expect(effects == [.catalog(.connect(.machine("Playground")))])
+        #expect(Set(state.catalog.machines.keys) == [.machine("Playground")])
     }
 
     @Test func listOfRemoteMachinesThatCouldNotBeReadIsKeptAsAFailure() {

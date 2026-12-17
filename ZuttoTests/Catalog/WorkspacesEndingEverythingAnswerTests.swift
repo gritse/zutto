@@ -83,7 +83,7 @@ struct WorkspacesEndingEverythingAnswerTests {
         let quitting = workspacesReduce(state: &state, action: .appWillQuit)
 
         #expect(quitting.contains(.remotes(.disconnectAll)))
-        #expect(quitting.contains(.catalog(.disconnect(.mac("Work")))))
+        #expect(quitting.contains(.catalog(.disconnect(.machine("Work")))))
     }
 
     /// A launch agent still loaded, or a system that does not say, is told in the

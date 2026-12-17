@@ -182,9 +182,9 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
 
         // Whether its tabs can be reached tells another Mac's what to do; an end
         // that leaves it open changes nothing for them.
-        if machine != .thisMac, trouble.saysTheMacIsNotReached {
+        if machine != .thisMac, trouble.saysTheMachineIsNotReached {
             changes.notReached = machine
-        } else if machine != .thisMac, trouble.saysTheMacIsReached {
+        } else if machine != .thisMac, trouble.saysTheMachineIsReached {
             changes.reached = machine
         }
 

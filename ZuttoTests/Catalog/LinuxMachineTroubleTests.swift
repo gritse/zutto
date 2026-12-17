@@ -35,15 +35,15 @@ struct LinuxMachineTroubleTests {
 
     /// Only the person can install or update the program there.
     @Test func programNotFoundOrTooOldIsNeverTriedAgainByItself() {
-        #expect(CatalogRetry(after: .programNotFound, on: .mac("Playground")) == .never)
-        #expect(CatalogRetry(after: .tooOld, on: .mac("Playground")) == .never)
-        #expect(CatalogRetry(after: .agentNotStarted(said: ""), on: .mac("Playground")) == .growing)
+        #expect(CatalogRetry(after: .programNotFound, on: .machine("Playground")) == .never)
+        #expect(CatalogRetry(after: .tooOld, on: .machine("Playground")) == .never)
+        #expect(CatalogRetry(after: .agentNotStarted(said: ""), on: .machine("Playground")) == .growing)
     }
 
     @Test func machineWithAProgramNotFoundOrTooOldWasReached() {
-        #expect(CatalogTrouble.programNotFound.saysTheMacIsReached)
-        #expect(CatalogTrouble.tooOld.saysTheMacIsReached)
-        #expect(CatalogTrouble.agentNotStarted(said: "").saysTheMacIsReached)
+        #expect(CatalogTrouble.programNotFound.saysTheMachineIsReached)
+        #expect(CatalogTrouble.tooOld.saysTheMachineIsReached)
+        #expect(CatalogTrouble.agentNotStarted(said: "").saysTheMachineIsReached)
     }
 
     @Test func wordingNamesTheReleasePage() {

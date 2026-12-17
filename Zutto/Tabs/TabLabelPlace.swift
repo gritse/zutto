@@ -10,6 +10,6 @@ nonisolated enum TabLabelPlace: Equatable, Sendable {
     /// This Mac: the directory, with the home directory as `~`.
     case thisMac
 
-    /// Another Mac, whose agent tells the directory (0.6).
-    case catalogMac(RemoteMachine.ID)
+    /// Another machine, whose agent tells the directory.
+    case machine(RemoteMachine.ID)
 }

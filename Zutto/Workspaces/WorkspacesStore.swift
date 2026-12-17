@@ -368,7 +368,7 @@ final class WorkspacesStore {
         case .tabs(.rejoinSession(let tab, let session, .thisMac)):
             sessions.rejoin(tab, session: session, config: state.config)
 
-        // The reducer makes a machine's an `attachSession` (`attachingOnMacs`).
+        // The reducer makes a machine's an `attachSession` (`attachingOnMachines`).
         case .tabs(.rejoinSession(_, _, .machine)):
             break
 

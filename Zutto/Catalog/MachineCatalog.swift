@@ -83,7 +83,7 @@ nonisolated struct MachineCatalog: Equatable, Sendable {
     var lines: [String: String] = [:]
 
     /// The sessions of a Mac's tabs that are attached, the one attached last at the
-    /// end: the first is let go of when too many are (`attachingOnMacs`).
+    /// end: the first is let go of when too many are (`attachingOnMachines`).
     var attachOrder: [String] = []
 
     /// The catalog the window shows: the agent's, with the changes on their way laid

@@ -34,7 +34,7 @@ struct RemoteMacAttachTests {
     }
 
     @Test func eachTabShownAttachesAndThePastCapLetsTheOldestGo() throws {
-        var state = Self.macWithTabs(WorkspacesState.macTabsAttachedAtMost + 1)
+        var state = Self.macWithTabs(WorkspacesState.machineTabsAttachedAtMost + 1)
         let workspace = try #require(M.macWorkspace(state))
         let tabs = workspace.tabs.map(\.id)
         var attached: [WorkspaceTab.ID] = []
@@ -58,7 +58,7 @@ struct RemoteMacAttachTests {
         #expect(attached == tabs)
         #expect(lastEffects.contains(.tabs(.letGoOfSession(first))))
         #expect(state.workspaces[id: workspace.id]?.tabs[id: first]?.relay?.phase == .unattached)
-        #expect(state.catalog.machines[M.mac]?.attachOrder.count == WorkspacesState.macTabsAttachedAtMost)
+        #expect(state.catalog.machines[M.mac]?.attachOrder.count == WorkspacesState.machineTabsAttachedAtMost)
     }
 
     /// The agent did not tell the session yet: no socket, which the tab loses as a

@@ -18,7 +18,7 @@ enum EndingEverythingSamples {
         var state = CatalogWindowSamples.mirrored()
 
         state.remotes.machines = [.sampleMac(), .sample(), .sample(name: "Off", destination: "off", isEnabled: false)]
-        state.catalog.machines[.mac("Work")] = MachineCatalog()
+        state.catalog.machines[.machine("Work")] = MachineCatalog()
         state.workspaces.append(Workspace.sample(id: 9, tabs: [1], selected: 1, machine: "Work"))
 
         return state

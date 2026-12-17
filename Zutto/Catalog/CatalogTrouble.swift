@@ -69,9 +69,9 @@ nonisolated extension CatalogTrouble {
     /// was put in doubt. The tabs' connections, which ride the same, are taken for lost
     /// too. An agent that stopped answering may be the agent's own trouble (the next
     /// try, through a connection checked anew, says which), and one that is not
-    /// running, not installed, of another version or handing over is on a Mac that
-    /// was reached, whose holders still answer.
-    var saysTheMacIsNotReached: Bool {
+    /// running, not installed, of another version or handing over is on a machine
+    /// that was reached, whose holders still answer.
+    var saysTheMachineIsNotReached: Bool {
         if case .notReached = self {
             return true
         }
@@ -79,11 +79,11 @@ nonisolated extension CatalogTrouble {
         return false
     }
 
-    /// Whether it says that the Mac was reached, whatever kept its agent: `ssh` ran
-    /// the agent's link there, and its holders answer. An agent that stopped
+    /// Whether it says that the machine was reached, whatever kept its agent: `ssh`
+    /// ran the agent's program there, and its holders answer. An agent that stopped
     /// answering, did not answer `hello`, ended the connection without a word or
     /// whose socket nobody listens on leaves that open: the next try says.
-    var saysTheMacIsReached: Bool {
+    var saysTheMachineIsReached: Bool {
         switch self {
         case .agentNotRunning, .notInstalled, .otherVersion, .handingOver, .refused, .unreadable, .linkFailed: true
         case .programNotFound, .tooOld, .agentNotStarted: true

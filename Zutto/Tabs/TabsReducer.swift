@@ -584,7 +584,7 @@ private nonisolated func apply(
     case .sessionLost(let loss):
         // A catalog's holder that does not listen yet is attached to again.
         if workspace.catalog != nil {
-            return attachAgainLater(tabAt: index, in: &workspace, after: loss, onAMac: host.machine != nil)
+            return attachAgainLater(tabAt: index, in: &workspace, after: loss, onAMachine: host.machine != nil)
         }
 
         // Only a session that is known to be gone is replaced.
@@ -687,8 +687,8 @@ nonisolated func reconnect(tab id: WorkspaceTab.ID, in workspace: inout Workspac
 /// limited number of times in a row. Then, and for any other loss, it says what
 /// happened, as any tab on the relay does. No session of another kind is ever
 /// started in its place.
-private nonisolated func attachAgainLater(tabAt index: Int, in workspace: inout Workspace, after loss: SessionLoss, onAMac: Bool) -> [TabsEffect] {
-    if onAMac, let effects = workspace.reconnectLater(tabAt: index, after: loss) {
+private nonisolated func attachAgainLater(tabAt index: Int, in workspace: inout Workspace, after loss: SessionLoss, onAMachine: Bool) -> [TabsEffect] {
+    if onAMachine, let effects = workspace.reconnectLater(tabAt: index, after: loss) {
         return effects
     }
 

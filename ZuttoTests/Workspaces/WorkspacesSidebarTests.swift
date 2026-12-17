@@ -29,7 +29,7 @@ struct WorkspacesSidebarTests {
 
         // Each machine's agent answered.
         for machine in listed {
-            state.catalog.machines[.mac(machine.id)] = MachineCatalog(phase: .ready)
+            state.catalog.machines[.machine(machine.id)] = MachineCatalog(phase: .ready)
         }
 
         return state

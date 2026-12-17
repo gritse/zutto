@@ -40,7 +40,7 @@ nonisolated extension WorkspacesState {
 
     /// How a machine in use stands: as far as its agent answered.
     func status(of machine: RemoteMachine) -> MachineStatus {
-        switch catalog.machines[.mac(machine.id)]?.phase {
+        switch catalog.machines[.machine(machine.id)]?.phase {
         case .ready: return .ready
         case .connecting, nil: return .connecting
         case .unreachable(let trouble): return .agentUnreachable(trouble)

@@ -13,7 +13,7 @@ import Testing
 /// on both, as a clone of one disk has, for the tests of a Mac in the window.
 enum RemoteMacSamples {
     static let work = RemoteMachine.sampleMac()
-    static let mac = CatalogMachine.mac("Work")
+    static let mac = CatalogMachine.machine("Work")
     static let seed = UUID(uuidString: "22222222-3333-4444-8555-666666666666") ?? UUID()
 
     /// This Mac's catalog and the Mac's, the same samples' catalog on both, mirrored

@@ -5,7 +5,7 @@
 
 nonisolated extension WorkspacesState {
     /// Where the images pasted into the tab go: its machine, while the machine is
-    /// reached (a Mac's own standing, `MachineCatalog.isMacReached`) and the tab
+    /// reached (a Mac's own standing, `MachineCatalog.isMachineReached`) and the tab
     /// shows its session; nowhere for a tab on this Mac.
     func imagePasteTarget(of id: WorkspaceTab.ID) -> ImagePasteTarget {
         guard let workspace = workspaces[id: id.workspace], let tab = workspace.tabs[id: id] else {
@@ -21,7 +21,7 @@ nonisolated extension WorkspacesState {
             return workspace.machine.map(ImagePasteTarget.notReached) ?? .none
 
         case .machine(let machine)?:
-            let isReached = catalog.machines[.mac(machine.name)]?.isMacReached == true
+            let isReached = catalog.machines[.machine(machine.name)]?.isMachineReached == true
 
             guard isReached, tab.relay?.phase == .attached else {
                 return .notReached(machine.name)

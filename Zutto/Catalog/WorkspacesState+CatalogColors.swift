@@ -23,19 +23,19 @@ nonisolated extension WorkspacesState {
         windowColors = colors
 
         let ready = catalog.machines.filter { $0.value.phase == .ready }.keys
-        let macs = ready.compactMap(\.remoteName).sorted().map(CatalogMachine.mac)
+        let machines = ready.compactMap(\.remoteName).sorted().map(CatalogMachine.machine)
         var effects: [WorkspacesEffect] = []
 
         if ready.contains(.thisMac) {
             effects.append(.catalog(.send(.thisMac, MachineCatalog.settings(of: config, colors: colors))))
         }
 
-        return effects + macs.map { .catalog(.send($0, MachineCatalog.settings(colors: colors))) }
+        return effects + machines.map { .catalog(.send($0, MachineCatalog.settings(colors: colors))) }
     }
 
-    /// Tells a Mac in the list whose agent answers now the colors in effect, once they
-    /// are known.
-    func tellColors(toMac machine: CatalogMachine) -> [WorkspacesEffect] {
+    /// Tells a machine in the list whose agent answers now the colors in effect, once
+    /// they are known.
+    func tellColors(toMachine machine: CatalogMachine) -> [WorkspacesEffect] {
         guard machine != .thisMac, let windowColors else {
             return []
         }

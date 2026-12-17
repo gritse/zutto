@@ -13,7 +13,7 @@ import Testing
 /// kept alive with a `ping`, and what it reports names the Mac.
 @MainActor
 struct RemoteCatalogHandlerTests {
-    private static let machine = CatalogMachine.mac("Work")
+    private static let machine = CatalogMachine.machine("Work")
 
     private final class Run {
         let agent: FakeAgentChannel
@@ -22,7 +22,7 @@ struct RemoteCatalogHandlerTests {
         var actions: [CatalogAction] = []
 
         init(_ agent: FakeAgentChannel) {
-            var times = CatalogHandler.Times.remoteMac
+            var times = CatalogHandler.Times.remoteMachine
 
             times.pause = .milliseconds(10)
 

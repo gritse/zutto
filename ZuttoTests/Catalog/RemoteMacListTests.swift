@@ -74,11 +74,11 @@ struct RemoteMacListTests {
 
         #expect(first.contains(.catalog(.connect(M.mac))))
 
-        let toMac = workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: [M.work]))))
+        let toMachine = workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: [M.work]))))
 
-        #expect(toMac.contains(.remotes(.disconnect(linux))))
-        #expect(toMac.contains(.catalog(.disconnect(M.mac))))
-        #expect(toMac.contains(.catalog(.connect(M.mac))))
+        #expect(toMachine.contains(.remotes(.disconnect(linux))))
+        #expect(toMachine.contains(.catalog(.disconnect(M.mac))))
+        #expect(toMachine.contains(.catalog(.connect(M.mac))))
         #expect(SSHControlPath(for: linux) != SSHControlPath(for: M.work))
 
         let toLinux = workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: [linux]))))
@@ -96,9 +96,9 @@ struct RemoteMacListTests {
         let effects = workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: [renamed]))))
 
         #expect(effects.contains(.catalog(.disconnect(M.mac))))
-        #expect(effects.contains(.catalog(.connect(.mac("Office")))))
+        #expect(effects.contains(.catalog(.connect(.machine("Office")))))
         #expect(state.catalog.machines[M.mac] == nil)
-        #expect(state.catalog.machines[.mac("Office")] == MachineCatalog())
+        #expect(state.catalog.machines[.machine("Office")] == MachineCatalog())
         #expect(state.savedCatalogViews.map(\.machine) == ["Work"])
         #expect(!state.workspaces.contains { $0.machine == "Work" })
     }
@@ -110,9 +110,9 @@ struct CatalogChangesMachineTests {
     @Test func changesNameTheMachineOfTheAction() {
         var catalog = CatalogState()
 
-        catalog.machines[.mac("Work")] = MachineCatalog(phase: .unreachable(.agentNotRunning))
+        catalog.machines[.machine("Work")] = MachineCatalog(phase: .unreachable(.agentNotRunning))
 
-        #expect(catalogReduce(catalog: &catalog, action: .retry(.mac("Work"))).machine == .mac("Work"))
+        #expect(catalogReduce(catalog: &catalog, action: .retry(.machine("Work"))).machine == .machine("Work"))
         #expect(catalogReduce(catalog: &catalog, action: .reattachDue(WorkspaceTab.ID(workspace: 1, number: 1))).machine == nil)
     }
 }

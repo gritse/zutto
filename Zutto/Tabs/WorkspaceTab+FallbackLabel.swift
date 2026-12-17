@@ -25,7 +25,7 @@ nonisolated extension WorkspaceTab {
     func directoryLabel(in place: TabLabelPlace) -> String {
         switch place {
         case .thisMac: directoryLabel
-        case .catalogMac(let machine): directory ?? machine
+        case .machine(let machine): directory ?? machine
         }
     }
 
@@ -34,7 +34,7 @@ nonisolated extension WorkspaceTab {
     func directoryName(in place: TabLabelPlace) -> String {
         switch place {
         case .thisMac: directoryName
-        case .catalogMac(let machine): directory.map { ($0 as NSString).lastPathComponent } ?? machine
+        case .machine(let machine): directory.map { ($0 as NSString).lastPathComponent } ?? machine
         }
     }
 
@@ -43,7 +43,7 @@ nonisolated extension WorkspaceTab {
     func showsPath(in place: TabLabelPlace) -> Bool {
         switch place {
         case .thisMac: true
-        case .catalogMac: directory != nil
+        case .machine: directory != nil
         }
     }
 

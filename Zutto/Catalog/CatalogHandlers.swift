@@ -40,7 +40,7 @@ final class CatalogHandlers {
         build: SessionBuild,
         timing: any RetryTiming,
         times: CatalogHandler.Times = CatalogHandler.Times(),
-        remoteTimes: CatalogHandler.Times = .remoteMac
+        remoteTimes: CatalogHandler.Times = .remoteMachine
     ) {
         thisMac = CatalogHandler(agent: agent, build: build, times: times, timing: timing)
         retrying = CatalogRetrying(timing: timing)
@@ -68,7 +68,7 @@ final class CatalogHandlers {
     /// whether it still is. This Mac's agent is on this Mac.
     private func woke() {
         for name in macs.keys.sorted() {
-            let machine = CatalogMachine.mac(name)
+            let machine = CatalogMachine.machine(name)
 
             retrying.cancel(machine)
             macs[name]?.wake()
@@ -96,7 +96,7 @@ final class CatalogHandlers {
             break
         }
 
-        guard case .mac(let name) = effect.machine else {
+        guard case .machine(let name) = effect.machine else {
             thisMac.execute(effect)
 
             return
@@ -130,7 +130,7 @@ final class CatalogHandlers {
             return nil
         }
 
-        let handler = CatalogHandler(agent: remoteAgent(listed), build: build, times: remoteTimes, timing: timing, machine: .mac(name))
+        let handler = CatalogHandler(agent: remoteAgent(listed), build: build, times: remoteTimes, timing: timing, machine: .machine(name))
 
         handler.onAction = { [weak self] action in
             self?.onAction(action)

@@ -18,7 +18,7 @@ nonisolated enum TabsEffect: Equatable, Sendable {
     ///
     /// - Parameter on: Where the session is: on this Mac, or on a machine, whose
     ///   catalog's socket the window then has the tab attach to
-    ///   (`WorkspacesState.attachingOnMacs`).
+    ///   (`WorkspacesState.attachingOnMachines`).
     case rejoinSession(WorkspaceTab.ID, SessionID, on: SessionPlace)
 
     /// Have the tab's next connection to its session take it from whatever window
@@ -26,9 +26,9 @@ nonisolated enum TabsEffect: Equatable, Sendable {
     /// `rejoinSession`.
     case takeBack(WorkspaceTab.ID)
 
-    /// Connect a tab of a Mac in the list to its session's holder there, by the
+    /// Connect a tab of a machine in the list to its session's holder there, by the
     /// socket its agent told, `nil` when it told none: what the window makes of a
-    /// `rejoinSession` on a Mac (`WorkspacesState.attachingOnMacs`).
+    /// `rejoinSession` on a machine (`WorkspacesState.attachingOnMachines`).
     case attachSession(WorkspaceTab.ID, socket: String?, on: RemoteMachine)
 
     /// End this session on this Mac, which the tab ran in, by its process and

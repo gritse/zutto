@@ -11,13 +11,13 @@ import ZuttoRelay
 nonisolated extension WorkspacesState {
     /// A machine that went from the list as it was: its catalog is no longer shown
     /// (`endCatalog`).
-    mutating func macGone(_ machine: RemoteMachine) -> [WorkspacesEffect] {
-        endCatalog(of: .mac(machine.id))
+    mutating func machineGone(_ machine: RemoteMachine) -> [WorkspacesEffect] {
+        endCatalog(of: .machine(machine.id))
     }
 
     /// A machine that came into the list as it is: its agent is connected to.
-    mutating func macBack(_ machine: RemoteMachine) -> [WorkspacesEffect] {
-        beginCatalog(of: .mac(machine.id), in: &catalog).map(WorkspacesEffect.catalog)
+    mutating func machineBack(_ machine: RemoteMachine) -> [WorkspacesEffect] {
+        beginCatalog(of: .machine(machine.id), in: &catalog).map(WorkspacesEffect.catalog)
     }
 
     /// Stops showing a machine's catalog: the machine was switched off, taken out of

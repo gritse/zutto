@@ -37,7 +37,7 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// Where the shells of its tabs are, as far as what a tab and the workspace are
     /// called goes.
     var labelPlace: TabLabelPlace {
-        machine.map(TabLabelPlace.catalogMac) ?? .thisMac
+        machine.map(TabLabelPlace.machine) ?? .thisMac
     }
 
     var tabs: [WorkspaceTab] = []

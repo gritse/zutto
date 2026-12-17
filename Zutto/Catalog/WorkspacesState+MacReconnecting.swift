@@ -8,20 +8,20 @@ import ZuttoRelay
 // A Mac's tabs while their Mac is not reached, and when it is again. Whether the Mac
 // is reached is its own, kept apart from whether its agent is: an agent that is not
 // running, or hands over, is on a Mac whose holders still answer, and its tabs go on.
-// A Mac that is not reached (`CatalogTrouble.saysTheMacIsNotReached`) has its tabs
+// A Mac that is not reached (`CatalogTrouble.saysTheMachineIsNotReached`) has its tabs
 // wait, their last screens dimmed (`TabRelayPhase.reconnecting`), and once it is
-// reached again, its agent answering or saying why not (`MachineCatalog.isMacReached`),
+// reached again, its agent answering or saying why not (`MachineCatalog.isMachineReached`),
 // they attach again from what the window has of its catalog, painted anew, under the
 // ids they kept.
 
 nonisolated extension WorkspacesState {
-    /// The Mac is not reached any more: its tabs that are attached wait to attach
+    /// The machine is not reached any more: its tabs that are attached wait to attach
     /// again, dimmed and taking no typing. Their connections, which ride the same,
     /// may not have noticed yet. A tab the person detached stays detached.
-    mutating func waitForMac(_ machine: CatalogMachine) -> [WorkspacesEffect] {
+    mutating func waitForMachine(_ machine: CatalogMachine) -> [WorkspacesEffect] {
         var effects: [WorkspacesEffect] = []
 
-        for (workspace, tab) in macTabs(on: machine) where workspaces[workspace].tabs[tab].relay?.phase == .attached {
+        for (workspace, tab) in machineTabs(on: machine) where workspaces[workspace].tabs[tab].relay?.phase == .attached {
             workspaces[workspace].tabs[tab].relay?.phase = .reconnecting(hasView: true)
             effects.append(.tabs(.refuseTyping(workspaces[workspace].tabs[tab].id)))
         }
@@ -38,13 +38,13 @@ nonisolated extension WorkspacesState {
     ///   (`reattachDue`), or `nil` for all of them, the Mac reached again, each with
     ///   its tries counted anew.
     mutating func attachReconnectingTabs(on machine: CatalogMachine, only: WorkspaceTab.ID? = nil) -> [WorkspacesEffect] {
-        guard let known = catalog.machines[machine], known.isMacReached, let view = known.view else {
+        guard let known = catalog.machines[machine], known.isMachineReached, let view = known.view else {
             return []
         }
 
         var effects: [WorkspacesEffect] = []
 
-        for (workspace, tab) in macTabs(on: machine) {
+        for (workspace, tab) in machineTabs(on: machine) {
             let id = workspaces[workspace].tabs[tab].id
 
             guard only == nil || only == id, let relay = workspaces[workspace].tabs[tab].relay, relay.phase.isReconnecting else {
@@ -81,7 +81,7 @@ nonisolated extension WorkspacesState {
 
         var effects: [WorkspacesEffect] = []
 
-        for (workspace, tab) in macTabs(on: machine) {
+        for (workspace, tab) in machineTabs(on: machine) {
             guard let relay = workspaces[workspace].tabs[tab].relay, relay.phase.isReconnecting, let session = relay.session?.name, sessions.contains(session) else {
                 continue
             }
@@ -94,7 +94,7 @@ nonisolated extension WorkspacesState {
     }
 
     /// The machine of the catalog a tab is in, when the tab waits for its Mac.
-    func reconnectingMac(of tab: WorkspaceTab.ID) -> CatalogMachine? {
+    func reconnectingMachine(of tab: WorkspaceTab.ID) -> CatalogMachine? {
         guard let workspace = workspaces[id: tab.workspace], workspace.tabs[id: tab]?.relay?.phase.isReconnecting == true else {
             return nil
         }
@@ -103,7 +103,7 @@ nonisolated extension WorkspacesState {
     }
 
     /// Where a Mac's tabs are, among the workspaces of its catalog.
-    private func macTabs(on machine: CatalogMachine) -> [(workspace: Int, tab: Int)] {
+    private func machineTabs(on machine: CatalogMachine) -> [(workspace: Int, tab: Int)] {
         guard machine != .thisMac else {
             return []
         }

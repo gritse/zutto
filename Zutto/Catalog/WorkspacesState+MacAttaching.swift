@@ -5,21 +5,21 @@
 
 import ZuttoRelay
 
-// How a tab of a Mac in the list attaches: by the socket its agent told, through the
-// machine's shared connection, which takes only so many sessions at once (`MaxSessions`
-// in the Mac's `sshd_config`, 10 unless raised). The window keeps no more of a Mac's
-// tabs attached than that leaves room for beside its agent's connection: the one shown
-// longest ago lets go, its holder runs on, and it attaches again, painted anew, when
-// it is shown again.
+// How a tab of a machine in the list attaches: by the socket its agent told, through
+// the machine's shared connection, which takes only so many sessions at once
+// (`MaxSessions` in the machine's `sshd_config`, 10 unless raised). The window keeps no
+// more of a machine's tabs attached than that leaves room for beside its agent's
+// connection: the one shown longest ago lets go, its holder runs on, and it attaches
+// again, painted anew, when it is shown again.
 
 nonisolated extension WorkspacesState {
-    /// How many tabs of one Mac are attached at most.
-    static let macTabsAttachedAtMost = 8
+    /// How many tabs of one machine are attached at most.
+    static let machineTabsAttachedAtMost = 8
 
-    /// The effects with each `rejoinSession` of a Mac's tab made an `attachSession` by
-    /// its socket, followed by what lets go of the tab of that Mac shown longest ago
-    /// when one too many is attached.
-    mutating func attachingOnMacs(_ effects: [WorkspacesEffect]) -> [WorkspacesEffect] {
+    /// The effects with each `rejoinSession` of a machine's tab made an
+    /// `attachSession` by its socket, followed by what lets go of the tab of that
+    /// machine shown longest ago when one too many is attached.
+    mutating func attachingOnMachines(_ effects: [WorkspacesEffect]) -> [WorkspacesEffect] {
         var result: [WorkspacesEffect] = []
 
         for effect in effects {
@@ -39,7 +39,7 @@ nonisolated extension WorkspacesState {
     /// The socket of a Mac's session, as its agent told it, or `nil` when the agent
     /// did not tell the session yet: a change on its way has no socket.
     func catalogSocket(of session: SessionID, on machine: RemoteMachine) -> String? {
-        let socket = catalog.machines[.mac(machine.id)]?.mirror?.session(session.name)?.socket
+        let socket = catalog.machines[.machine(machine.id)]?.mirror?.session(session.name)?.socket
 
         return socket?.isEmpty == false ? socket : nil
     }
@@ -47,14 +47,14 @@ nonisolated extension WorkspacesState {
     /// Puts a session last among the attached ones of its Mac, and lets go of the
     /// first ones while there are too many.
     private mutating func keepFewAttached(on name: RemoteMachine.ID, newest: String) -> [WorkspacesEffect] {
-        let machine = CatalogMachine.mac(name)
+        let machine = CatalogMachine.machine(name)
         let attached = attachedTabs(on: machine)
         var order = (catalog.machines[machine]?.attachOrder ?? []).filter { $0 != newest && attached[$0] != nil }
         var effects: [WorkspacesEffect] = []
 
         order.append(newest)
 
-        while order.count > Self.macTabsAttachedAtMost {
+        while order.count > Self.machineTabsAttachedAtMost {
             let oldest = order.removeFirst()
 
             guard let tab = attached[oldest] else {

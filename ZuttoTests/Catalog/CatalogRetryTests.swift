@@ -13,7 +13,7 @@ import Testing
 /// waits, and what the reducer does with a Mac's end of a connection, a due try, a
 /// wake and a connection that stayed. This Mac's agent is never tried here.
 struct CatalogRetryTests {
-    private static let work = CatalogMachine.mac("Work")
+    private static let work = CatalogMachine.machine("Work")
     private static let workspace = CatalogSamples.workspaceID
     private static let other = "8F3A1C02-77E4-4B19-9A2B-3C4D5E6F7083"
 
@@ -57,17 +57,17 @@ struct CatalogRetryTests {
     }
 
     @Test func onlyTheMacItselfNotReachedTakesItsTabsForLost() {
-        #expect(CatalogTrouble.notReached("").saysTheMacIsNotReached)
-        #expect(!CatalogTrouble.noReply.saysTheMacIsNotReached)
-        #expect(!CatalogTrouble.noAnswer.saysTheMacIsNotReached)
-        #expect(!CatalogTrouble.agentNotRunning.saysTheMacIsNotReached)
-        #expect(!CatalogTrouble.handingOver.saysTheMacIsNotReached)
-        #expect(!CatalogTrouble.connectionEnded.saysTheMacIsNotReached)
+        #expect(CatalogTrouble.notReached("").saysTheMachineIsNotReached)
+        #expect(!CatalogTrouble.noReply.saysTheMachineIsNotReached)
+        #expect(!CatalogTrouble.noAnswer.saysTheMachineIsNotReached)
+        #expect(!CatalogTrouble.agentNotRunning.saysTheMachineIsNotReached)
+        #expect(!CatalogTrouble.handingOver.saysTheMachineIsNotReached)
+        #expect(!CatalogTrouble.connectionEnded.saysTheMachineIsNotReached)
 
-        #expect(CatalogTrouble.agentNotRunning.saysTheMacIsReached)
-        #expect(CatalogTrouble.handingOver.saysTheMacIsReached)
-        #expect(!CatalogTrouble.noReply.saysTheMacIsReached)
-        #expect(!CatalogTrouble.notReached("").saysTheMacIsReached)
+        #expect(CatalogTrouble.agentNotRunning.saysTheMachineIsReached)
+        #expect(CatalogTrouble.handingOver.saysTheMachineIsReached)
+        #expect(!CatalogTrouble.noReply.saysTheMachineIsReached)
+        #expect(!CatalogTrouble.notReached("").saysTheMachineIsReached)
     }
 
     /// The network went: the Mac is tried again after a wait, what was asked stays to

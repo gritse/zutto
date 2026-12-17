@@ -18,13 +18,13 @@ nonisolated extension WorkspacesState {
             return nil
         }
 
-        return workspace.machine.map(CatalogMachine.mac) ?? .thisMac
+        return workspace.machine.map(CatalogMachine.machine) ?? .thisMac
     }
 
     /// The catalog whose workspaces a group of the sidebar shows, or `nil` for a
     /// group whose workspaces the window keeps itself.
     func catalogMachine(ofSection section: SidebarSection.ID) -> CatalogMachine? {
-        let machine = section.machine.map(CatalogMachine.mac) ?? .thisMac
+        let machine = section.machine.map(CatalogMachine.machine) ?? .thisMac
 
         return catalog.machines[machine] != nil ? machine : nil
     }
