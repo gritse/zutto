@@ -13,7 +13,7 @@ import ZuttoRelay
 ///
 /// | The agent's control group | What is asked | Fate |
 /// |---|---|---|
-/// | a login's own, `…/session-<id>.scope` | logind: it ends this user's processes at logout | ends at logout |
+/// | a login's own, `…/session-<id>.scope` (or a group under it) | logind: it ends this user's processes at logout | ends at logout |
 /// | a login's own | logind: it does not | stays |
 /// | the user's manager, `…/user@<uid>.service/…` | no lingering for the user | ends at logout: logind stops the manager after the last login |
 /// | the user's manager | lingering | stays |
@@ -88,7 +88,8 @@ nonisolated extension LogoutFate.Place {
     /// The place a process's control groups say, as `/proc/<pid>/cgroup` has them:
     /// the unified one (`0::<path>`), or else systemd's own (`<n>:name=systemd:<path>`).
     /// A path under the user's manager is that, also in a scope of its own there; a
-    /// login's scope is a `session-<id>.scope` under the user's slice.
+    /// login's scope is a `session-<id>.scope` under the user's slice, also with a
+    /// group of its own under it.
     init(controlGroups text: String) {
         let lines = text.split(separator: "\n")
         let path = lines.first { $0.hasPrefix("0::") }.map { $0.dropFirst(3) }
@@ -102,7 +103,7 @@ nonisolated extension LogoutFate.Place {
 
         if parts.contains(where: { $0.hasPrefix("user@") && $0.hasSuffix(".service") }) {
             self = .userManager
-        } else if let last = parts.last, last.hasPrefix("session-"), last.hasSuffix(".scope"), parts.contains("user.slice") {
+        } else if let scope = parts.firstIndex(where: { $0.hasPrefix("session-") && $0.hasSuffix(".scope") }), parts[..<scope].contains("user.slice") {
             self = .loginScope
         } else {
             self = .elsewhere

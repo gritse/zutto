@@ -59,6 +59,8 @@ struct LogoutFateTests {
         (ownScope, LogoutFate.Place.loginScope),
         ("0::/user.slice/user-1000.slice/user@1000.service/app.slice/run-r3f.scope\n", .userManager),
         ("0::/user.slice/user-1000.slice/user@1000.service/app.slice/zutto.service\n", .userManager),
+        // A group of its own under a login's scope is still in that scope.
+        ("0::/user.slice/user-1000.slice/session-4.scope/zutto\n", .loginScope),
         // The older hierarchy: systemd's own line.
         ("12:pids:/user.slice/user-1000.slice\n1:name=systemd:/user.slice/user-1000.slice/session-3.scope\n", .loginScope),
         // OpenRC (Alpine), a system service, a container's root, nothing.
