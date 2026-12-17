@@ -6,9 +6,8 @@
 import ZuttoRelay
 
 /// A daemon that finds the catalog's lock held asks the agent that holds it, on the
-/// agent's socket, to hand the catalog over: `hello` (the pinned one,
-/// `CatalogRequest.handoverHello`), and `retire` when this agent comes after it in
-/// `AgentOrder`. What came of one try is an `Outcome`; what is done about it is
+/// agent's socket, to hand the catalog over: `hello` (the pinned one, `KeeperHello`),
+/// and `retire` when this agent comes after it in `AgentOrder`. What came of one try is an `Outcome`; what is done about it is
 /// `SessionDaemon+TakingOver.swift`'s. The other side is
 /// `DaemonCatalog+Retiring.swift`.
 nonisolated enum CatalogHandover {
@@ -91,9 +90,7 @@ nonisolated enum CatalogHandover {
     private static func converse(on transport: DescriptorTransport, order: AgentOrder?, log: SessionLog) async -> Outcome {
         var reader = DaemonLineReader(transport.received, maxLength: DaemonLineReader.longLength)
 
-        transport.send(DaemonLine.encoded(CatalogRequest.handoverHello))
-
-        guard let hello = await reply(from: &reader), (hello.status ?? SessionExitStatus.done) == SessionExitStatus.done else {
+        guard let hello = await KeeperHello.exchange(on: transport, reading: &reader) else {
             log.notice("The agent that keeps the catalog did not answer hello, or speaks no version in common")
 
             return .noAnswer

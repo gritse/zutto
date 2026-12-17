@@ -9,7 +9,9 @@ import ZuttoRelay
 /// `zutto-session` as the agent of a Linux machine: `daemon` and `connect` alone, in
 /// the agent's own places (`LinuxAgentPlaces`), of the kind the environment says
 /// (`AgentKind`). Nothing starts the daemon but `connect` (`AgentStart`): no
-/// service of the system, no job at login, no link and no copy. Its holders are
+/// service of the system, no job at login, no link and no copy. After an update the
+/// program on the `PATH` is the newer one, and the next `connect` has its daemon take
+/// the catalog over from the one that runs. Its holders are
 /// started from the file it runs, and every `zutto-session` that serves a socket in
 /// its folder is its own (`OneProgramKinship`). A daemon that cannot serve the
 /// catalog ends at once, saying why, as nothing else would end it.
@@ -70,7 +72,9 @@ enum ToolAgent {
     }
 
     /// Reaches the agent's socket in its places, its daemon started first when nobody
-    /// keeps the catalog.
+    /// keeps the catalog, or when the agent that keeps it comes before this program,
+    /// which is the newer one the person installed: its daemon has the catalog handed
+    /// over (`AgentStart`).
     static func connect() async -> Int32 {
         guard let kind = AgentKind(environment: ProcessInfo.processInfo.environment) else {
             SessionProcess.say("\(DaemonProgram.linkName): \(AgentKind.refusal)\n")
@@ -84,12 +88,15 @@ enum ToolAgent {
             return SessionExitStatus.systemFailure
         }
 
+        let log = SessionLog.ofTheSession
+
         return await AgentStart.connect(
             .ofThisMachine(kind: kind),
             startingFrom: program,
             calledAs: Platform.thisProgram ?? DaemonProgram.linkName,
             name: DaemonProgram.linkName,
-            log: .ofTheSession
+            order: AgentSystem.tool.order(nil, log),
+            log: log
         )
     }
 }

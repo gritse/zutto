@@ -388,9 +388,10 @@ final class ToolAgentPlace {
         ["HOME": home.url.path, AgentKind.variable: kind, "SHELL": shell]
     }
 
-    /// `connect`, with pipes on its standard input and output.
-    func connect() throws -> LinkRun {
-        try LinkRun(tool, [DaemonProgram.connectWord], environment: environment)
+    /// `connect` of the agent's program, or of another file of it, with pipes on its
+    /// standard input and output.
+    func connect(through program: String? = nil) throws -> LinkRun {
+        try LinkRun(program ?? tool, [DaemonProgram.connectWord], environment: environment)
     }
 
     /// The reply to a request of this id, or to `hello` for none, once it came.

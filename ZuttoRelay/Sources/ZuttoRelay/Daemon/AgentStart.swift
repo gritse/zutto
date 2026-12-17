@@ -6,23 +6,29 @@
 import Foundation
 
 /// `zutto-session connect` on Linux, where nothing starts the agent but a connection:
-/// it starts the daemon first when nobody keeps the catalog, and then passes bytes
-/// between its standard input and output and the agent's socket, as `connect` does
-/// everywhere (`AgentBridge`).
+/// it starts the daemon first when nobody keeps the catalog, or when the agent that
+/// keeps it comes before this program (`AgentOrder`), as after the person installed a
+/// newer `zutto-session`, and then passes bytes between its standard input and output
+/// and the agent's socket, as `connect` does everywhere (`AgentBridge`).
 ///
 /// ```
 /// ssh … zutto-session connect
 ///         │  lock free?  ──yes──►  zutto-session daemon --ready-fd N   (its own session, the
 ///         │                         null device on its standard three, nothing else inherited)
 ///         │                         waits for its line: serving | kept | nothing
+///         │  lock held: the keeper's hello (KeeperHello)
+///         │     older than this program?  ──yes──►  the same daemon, which has the catalog
+///         │                                          handed over, waited for longer
 ///         └─ the agent's socket (AgentBridge), bytes both ways
 /// ```
 ///
 /// The daemon decides for itself whether it keeps the catalog, as on a Mac: with the
 /// lock free it opens the catalog, and with the lock held it asks the keeper and takes
 /// over or leaves. `connect` only decides whether to start one, from values
-/// (`step(lockIsHeld:)`, `then(after:lockIsHeld:)`). Two at once start two daemons:
-/// one keeps the catalog, the other leaves.
+/// (`step(lockIsHeld:keeper:own:)`, `then(after:lockIsHeld:)`). Two at once start two
+/// daemons: one keeps the catalog, the other leaves. A keeper that does not say its
+/// order, or does not answer, is reached as it is, as is one when this program's own
+/// order cannot be read.
 ///
 /// Nothing but a connection starts the agent there: a daemon that ended, also one that
 /// ended with a status that is not 0, is started again by the next `connect`.
@@ -31,6 +37,11 @@ public nonisolated enum AgentStart {
     enum Step: Equatable {
         /// Nobody keeps the catalog: a daemon is started, and waited for.
         case startTheAgent
+
+        /// The catalog is kept by an agent that comes before this program: a daemon
+        /// is started, which has the catalog handed over, and waited for as long as
+        /// a hand-over may take.
+        case handOver
 
         /// The catalog is kept: its socket is reached at once.
         case reach
@@ -65,9 +76,29 @@ public nonisolated enum AgentStart {
     /// catalog in a moment; asking another keeper may take a few seconds.
     public static let usualWait = Duration.seconds(10)
 
+    /// How long a daemon that has the catalog handed over has to say that it serves
+    /// it: the keeper answers what is under way and ends first.
+    public static let handOverWait = Duration.seconds(40)
+
+    /// How long the keeper has to say who it is.
+    public static let keeperWait = Duration.seconds(3)
+
     /// Whether a daemon is started first.
-    static func step(lockIsHeld: Bool) -> Step {
-        lockIsHeld ? .reach : .startTheAgent
+    ///
+    /// - Parameters:
+    ///   - lockIsHeld: Whether an agent keeps the catalog.
+    ///   - keeper: What the keeper said of itself, or `nil` when it was not asked.
+    ///   - own: This program's place in the order, or `nil` when it cannot be read.
+    static func step(lockIsHeld: Bool, keeper: KeeperHello.Answer? = nil, own: AgentOrder? = nil) -> Step {
+        guard lockIsHeld else {
+            return .startTheAgent
+        }
+
+        guard let own, case .order(let theirs)? = keeper, theirs < own else {
+            return .reach
+        }
+
+        return .handOver
     }
 
     /// What comes after the daemon said what it said, or nothing. A daemon that
@@ -101,13 +132,15 @@ public nonisolated enum AgentStart {
     }
 
     /// Reaches the agent of these places, started first when nobody keeps its
-    /// catalog.
+    /// catalog, or when the one that keeps it comes before this program.
     ///
     /// - Parameters:
     ///   - places: Where the agent is.
     ///   - program: The file a daemon is started from (`Platform.programToStart`).
     ///   - calledAs: What the daemon's command line has first: the program's path.
     ///   - name: What the program calls itself in what it prints.
+    ///   - order: This program's place in the order, or `nil` when it cannot be
+    ///     read: it then never starts a daemon while another keeps the catalog.
     /// - Returns: The status to exit with: `AgentBridge`'s, and 69 when the agent
     ///   could not be started.
     public static func connect(
@@ -115,6 +148,7 @@ public nonisolated enum AgentStart {
         startingFrom program: String,
         calledAs: String,
         name: String,
+        order: AgentOrder?,
         wait: Duration = usualWait,
         log: SessionLog
     ) async -> Int32 {
@@ -132,8 +166,16 @@ public nonisolated enum AgentStart {
             return SessionExitStatus.systemFailure
         }
 
-        if step(lockIsHeld: AgentBridge.isHeld(places.lock)) == .startTheAgent {
-            let said = await startDaemon(program, calledAs: calledAs, within: wait)
+        let isHeld = AgentBridge.isHeld(places.lock)
+        let keeper = isHeld && order != nil ? await KeeperHello.ask(places.agentSocket, within: keeperWait) : nil
+        let step = step(lockIsHeld: isHeld, keeper: keeper, own: order)
+
+        if step != .reach {
+            if step == .handOver, case .order(let theirs)? = keeper, let order {
+                log.notice("The agent that keeps the catalog (\(theirs)) comes before this program (\(order)): a newer one is started")
+            }
+
+            let said = await startDaemon(program, calledAs: calledAs, within: step == .handOver ? handOverWait : wait)
 
             if case .fail(let why) = then(after: said, lockIsHeld: AgentBridge.isHeld(places.lock)) {
                 log.error("The agent could not be started: \(why)")

@@ -7,11 +7,35 @@ import Testing
 @testable import ZuttoRelay
 
 /// What `zutto-session connect` does on Linux, as a table: whether it starts the agent
-/// first, and what it does after the daemon said what it said, or nothing.
+/// first, or a newer one that takes the catalog over, and what it does after the
+/// daemon said what it said, or nothing.
 struct AgentStartTests {
     @Test func agentIsStartedOnlyWhenNobodyHoldsTheLock() {
         #expect(AgentStart.step(lockIsHeld: false) == .startTheAgent)
         #expect(AgentStart.step(lockIsHeld: true) == .reach)
+    }
+
+    private static let own = AgentOrder(number: 6, installed: 2000)
+
+    /// With the lock held, a newer agent is started only when the keeper said that it
+    /// comes before this program: a lower number, or the same number installed
+    /// earlier. One that comes after it or is the same, says no number, does not
+    /// answer, or was not asked is reached as it is, as it is when this program's
+    /// own order is not known.
+    @Test(arguments: [
+        (KeeperHello.Answer?.some(.order(AgentOrder(number: 5, installed: 9000))), Optional(own), AgentStart.Step.handOver),
+        (.order(AgentOrder(number: 6, installed: 1000)), own, .handOver),
+        (.order(own), own, .reach),
+        (.order(AgentOrder(number: 6, installed: 3000)), own, .reach),
+        (.order(AgentOrder(number: 7, installed: 0)), own, .reach),
+        (.noNumber, own, .reach),
+        (.noAnswer, own, .reach),
+        (nil, own, .reach),
+        (.order(AgentOrder(number: 5, installed: 0)), nil, .reach),
+    ])
+    func newerAgentIsStartedWhenTheKeeperComesBefore(keeper: KeeperHello.Answer?, own: AgentOrder?, step: AgentStart.Step) {
+        #expect(AgentStart.step(lockIsHeld: true, keeper: keeper, own: own) == step)
+        #expect(AgentStart.step(lockIsHeld: false, keeper: keeper, own: own) == .startTheAgent)
     }
 
     @Test(arguments: [
