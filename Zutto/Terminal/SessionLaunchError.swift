@@ -43,17 +43,6 @@ nonisolated enum SessionLaunchError: Error, Equatable {
     ///   said nothing.
     case hostNotReached(reason: String)
 
-    /// The machine was reached, and its shell did not find `zutto-session`.
-    case toolMissing
-
-    /// The machine was reached, and what its shell found as `zutto-session`
-    /// cannot be run there.
-    case toolNotRunnable
-
-    /// The `zutto-session` on the machine is older than this app needs: it does
-    /// not know a command, or cannot choose a shell itself.
-    case toolTooOld
-
     /// `zutto-session` on the machine ended this command with a status that says
     /// it failed.
     case remoteFailed(command: String, status: Int32)
@@ -62,13 +51,15 @@ nonisolated enum SessionLaunchError: Error, Equatable {
     /// takes only so many (`MaxSessions`). The connection is as good as it was.
     case sessionsRefused
 
-    /// The machine of this kind was reached, and has no agent's program: on a Mac no
-    /// link to an agent of this build kind (Zutto is not installed there, was never
-    /// opened there, or background sessions are switched off), on Linux no
-    /// `zutto-session` where it is looked for.
+    /// The machine of this kind was reached, and has no agent's program that can be
+    /// run: on a Mac no link to an agent of this build kind (Zutto is not installed
+    /// there, was never opened there, or background sessions are switched off), on
+    /// Linux no `zutto-session` where it is looked for, or one that cannot be run
+    /// there (the machine's shell ended with 127 or 126).
     case agentMissing(RemoteMachineKind)
 
-    /// The agent's program on the machine of this kind is older than this app needs.
+    /// The agent's program on the machine of this kind is older than this app needs:
+    /// it does not know the word (64).
     case agentTooOld(RemoteMachineKind)
 
     /// Whether the failure is one of reaching a session on another machine, or of
@@ -76,7 +67,7 @@ nonisolated enum SessionLaunchError: Error, Equatable {
     /// the person logs in, or copies the program there.
     var isAboutAnotherMachine: Bool {
         switch self {
-        case .hostNotReached, .toolMissing, .toolNotRunnable, .toolTooOld, .remoteFailed, .sessionsRefused, .agentMissing, .agentTooOld: true
+        case .hostNotReached, .remoteFailed, .sessionsRefused, .agentMissing, .agentTooOld: true
         case .missingExecutable, .pathTooLong, .spawn, .startFailed, .timedOut, .unreachable, .pipes: false
         }
     }
@@ -108,15 +99,6 @@ nonisolated enum SessionLaunchError: Error, Equatable {
 
         case .hostNotReached(let reason):
             reason.isEmpty ? "the machine was not reached" : "the machine was not reached: \(reason)"
-
-        case .toolMissing:
-            "zutto-session was not found on the machine"
-
-        case .toolNotRunnable:
-            "zutto-session on the machine cannot be run"
-
-        case .toolTooOld:
-            "zutto-session on the machine is older than this app needs"
 
         case .remoteFailed(let command, let status):
             "zutto-session \(command) ended with status \(status) on the machine"

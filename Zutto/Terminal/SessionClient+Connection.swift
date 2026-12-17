@@ -52,7 +52,6 @@ extension SessionClient {
         let listener = SessionClientListener(
             transport: transport,
             hello: hello,
-            requiring: requiredFeatures,
             outputs: continuation,
             state: state,
             silentEnd: silentEnd

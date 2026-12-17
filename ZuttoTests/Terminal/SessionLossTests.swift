@@ -23,9 +23,6 @@ struct SessionLossTests {
         ),
         (.hostNotReached(reason: "Host key verification failed."), "choose Log In… on the machine in the sidebar."),
         (.hostNotReached(reason: ""), "The machine was not reached. If ssh has to ask"),
-        (.toolMissing, "zutto-session was not found on the machine."),
-        (.toolNotRunnable, "zutto-session on the machine cannot be run there."),
-        (.toolTooOld, "zutto-session on the machine is older than this Zutto needs."),
         (.remoteFailed(command: "start", status: 71), "On the machine, zutto-session start ended with status 71."),
     ])
     func whyASessionOnAnotherMachineCouldNotBeStartedOrReachedIsSaid(error: SessionLaunchError, words: String) {
@@ -45,7 +42,7 @@ struct SessionLossTests {
     @Test func sessionOnThisMacThatCouldNotBeStartedDoesNotOfferToTryAgain() {
         #expect(!SessionLoss.couldNotStart(.timedOut).message(onThisMac: true).contains("Reconnect"))
         #expect(!SessionLaunchError.timedOut.isAboutAnotherMachine)
-        #expect(SessionLaunchError.toolMissing.isAboutAnotherMachine)
+        #expect(SessionLaunchError.agentMissing(.linux).isAboutAnotherMachine)
     }
 
     @Test func wordsOfASessionThatIsOutOfReachSayThatItRunsOn() {
@@ -67,7 +64,7 @@ struct SessionLossTests {
     @Test func otherLossesAreWordedTheSameOnEitherSide() {
         let losses: [SessionLoss] = [
             .sessionEnded, .unreachable, .protocolError, .replaced, .otherVersion, .connectionLost,
-            .couldNotStart(.missingExecutable), .couldNotStart(.toolMissing), .couldNotReach(.hostNotReached(reason: "x")),
+            .couldNotStart(.missingExecutable), .couldNotStart(.agentMissing(.linux)), .couldNotReach(.hostNotReached(reason: "x")),
         ]
 
         #expect(losses.map { $0.message(onThisMac: true) } == losses.map { $0.message(onThisMac: false) })
@@ -88,10 +85,10 @@ struct SessionLossTests {
     @Test func onlyAMachineThatAnsweredSaysThatASessionIsGone() {
         let gone: [SessionLoss] = [.unreachable, .sessionEnded]
         let notKnownToBeGone: [SessionLoss] = [
-            .couldNotStart(.toolMissing),
+            .couldNotStart(.agentMissing(.linux)),
             .couldNotReach(.hostNotReached(reason: "")),
-            .couldNotReach(.toolMissing),
-            .couldNotReach(.toolTooOld),
+            .couldNotReach(.agentMissing(.linux)),
+            .couldNotReach(.agentTooOld(.linux)),
             .connectionLost,
             .noAnswer,
             .protocolError,

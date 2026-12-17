@@ -75,8 +75,8 @@ extension SessionLoss {
 @MainActor
 extension SessionClient {
     /// A client for a session on this Mac, without a connection yet.
-    convenience init(hello: WireHello = .current, requiring requiredFeatures: [String] = []) {
-        self.init(hello: hello, requiring: requiredFeatures, isOnThisMac: true)
+    convenience init(hello: WireHello = .current) {
+        self.init(hello: hello, isOnThisMac: true)
     }
 
     /// A client for a session on this Mac, on a connection that is there already.

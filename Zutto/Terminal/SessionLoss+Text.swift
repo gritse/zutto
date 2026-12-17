@@ -93,15 +93,6 @@ extension SessionLoss {
         case .hostNotReached(let reason):
             String(localized: "The machine was not reached (\(reason)). If ssh has to ask for a password or about the machine's key, choose Log In… on the machine in the sidebar.")
 
-        case .toolMissing:
-            String(localized: "The program zutto-session was not found on the machine. Copy it there, into a folder on the PATH that a command run through ssh sees.")
-
-        case .toolNotRunnable:
-            String(localized: "The program zutto-session on the machine cannot be run there. It may be the build for another kind of processor.")
-
-        case .toolTooOld:
-            String(localized: "The program zutto-session on the machine is older than this Zutto needs. Copy the one that came with this Zutto there.")
-
         case .remoteFailed(let command, let status):
             String(localized: "On the machine, zutto-session \(command) ended with status \(status).")
 

@@ -41,8 +41,7 @@ extension RemoteSessionLauncher {
 
         client.connect(transport, helloTimeout: helloTimeout, timeoutLoss: .noAnswer, helloTimedOut: helloTimedOut) { [weak self] greeted in
             let ending = await RemoteEnding.of(child, within: Self.endTimeout)
-            let found = RemoteStatus.loss(ofConnect: ending.how, greeted: greeted, isNew: false, said: ending.said)
-            let loss = RemoteStatus.ofTheAgent(found, on: kind)
+            let loss = RemoteStatus.loss(ofConnect: ending.how, greeted: greeted, said: ending.said, on: kind)
 
             self?.connectionEnded(as: loss, after: ending.how, said: ending.said, on: machine, name: name)
 

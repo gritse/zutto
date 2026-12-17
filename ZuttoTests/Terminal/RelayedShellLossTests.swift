@@ -66,7 +66,7 @@ struct RelayedShellLossTests {
         .couldNotStart(.spawn(reason: "its program is not in the app")),
         .connectionLost,
         .noAnswer,
-        .couldNotReach(.toolMissing),
+        .couldNotReach(.agentMissing(.linux)),
     ])
     func sessionThatWentAwayIsSaidInTheViewBelowWhatItShowed(loss: SessionLoss) async {
         session.emit(.appPrinted(bytes("shown before")))
@@ -103,8 +103,8 @@ struct RelayedShellLossTests {
     @Test func eachLossHasWordsOfItsOwn() {
         let losses: [SessionLoss] = [
             .sessionEnded, .unreachable, .protocolError, .replaced, .otherVersion, .couldNotStart(.missingExecutable),
-            .connectionLost, .noAnswer, .couldNotReach(.toolMissing), .couldNotStart(.toolMissing),
-            .couldNotStart(.toolTooOld), .couldNotStart(.toolNotRunnable), .couldNotStart(.hostNotReached(reason: "")),
+            .connectionLost, .noAnswer, .couldNotReach(.agentMissing(.linux)), .couldNotStart(.agentMissing(.linux)),
+            .couldNotStart(.agentTooOld(.linux)), .couldNotStart(.agentMissing(.mac)), .couldNotStart(.hostNotReached(reason: "")),
             .couldNotStart(.remoteFailed(command: "start", status: 71)),
         ]
 

@@ -12,32 +12,6 @@ struct RemoteStatusTests {
     private static let sshSaid = "ssh: connect to host 192.0.2.1 port 22: Operation timed out"
     private static let notReached = SessionLaunchError.hostNotReached(reason: sshSaid)
 
-    // MARK: start
-
-    @Test(arguments: [RemoteEnding.exited(0), .exited(73)])
-    func startThatLeavesASessionListeningIsNoFailure(ending: RemoteEnding) {
-        #expect(RemoteStatus.failure(ofStart: ending, said: "") == nil)
-    }
-
-    @Test(arguments: [
-        (RemoteEnding.exited(64), SessionLaunchError.toolTooOld),
-        (.exited(69), .startFailed(status: 69, message: "zutto-session: the socket's folder can be used by others")),
-        (.exited(70), .startFailed(status: 70, message: "zutto-session: the socket's folder can be used by others")),
-        (.exited(71), .startFailed(status: 71, message: "zutto-session: the socket's folder can be used by others")),
-        (.exited(75), .startFailed(status: 75, message: "zutto-session: the socket's folder can be used by others")),
-        (.exited(1), .startFailed(status: 1, message: "zutto-session: the socket's folder can be used by others")),
-        (.exited(126), .toolNotRunnable),
-        (.exited(127), .toolMissing),
-        (.exited(255), .hostNotReached(reason: "zutto-session: the socket's folder can be used by others")),
-        (.cutShort, .hostNotReached(reason: "zutto-session: the socket's folder can be used by others")),
-        (.unknown, .hostNotReached(reason: "zutto-session: the socket's folder can be used by others")),
-    ])
-    func startThatEndsAnyOtherWayFailedForThis(ending: RemoteEnding, failure: SessionLaunchError) {
-        let said = "Warning: Permanently added 'playground' to the list of known hosts.\nzutto-session: the socket's folder can be used by others\n"
-
-        #expect(RemoteStatus.failure(ofStart: ending, said: said) == failure)
-    }
-
     /// When nothing came back from the machine, nothing is known of what the
     /// command did there.
     @Test func onlyAnEndOfSSHItselfLeavesOpenWhatTheCommandDid() {
@@ -48,12 +22,12 @@ struct RemoteStatusTests {
         #expect(ofTheCommand.filter(RemoteStatus.isOfSSHItself) == [])
     }
 
-    // MARK: connect, for a session a tab had before
+    // MARK: The connection, before the session's hello
 
     /// The one status that says a session is gone: the machine answered, the program
     /// ran, and no session listens. A new session may take its place.
     @Test func machineThatAnsweredWithNoSuchSessionSaysThatItIsGone() {
-        let loss = RemoteStatus.loss(ofConnect: .exited(69), greeted: false, isNew: false, said: "")
+        let loss = RemoteStatus.loss(ofConnect: .exited(69), greeted: false, said: "", on: .linux)
 
         #expect(loss == .unreachable)
         #expect(loss.saysTheSessionIsGone)
@@ -64,7 +38,7 @@ struct RemoteStatusTests {
     /// the session: it is not replaced, and one that is really gone answers 69 the
     /// next time.
     @Test func connectThatEndedWellBeforeTheSessionSpokeDoesNotSayThatItIsGone() {
-        let loss = RemoteStatus.loss(ofConnect: .exited(0), greeted: false, isNew: false, said: "")
+        let loss = RemoteStatus.loss(ofConnect: .exited(0), greeted: false, said: "", on: .linux)
 
         #expect(loss == .connectionLost)
         #expect(!loss.saysTheSessionIsGone)
@@ -72,62 +46,38 @@ struct RemoteStatusTests {
     }
 
     @Test(arguments: [
-        (RemoteEnding.exited(64), SessionLoss.couldNotReach(.toolTooOld)),
+        (RemoteEnding.exited(64), SessionLoss.couldNotReach(.agentTooOld(.linux))),
         (.exited(71), .couldNotReach(.remoteFailed(command: "connect", status: 71))),
         (.exited(75), .noAnswer),
         (.exited(77), .couldNotReach(.remoteFailed(command: "connect", status: 77))),
         (.exited(1), .couldNotReach(.remoteFailed(command: "connect", status: 1))),
-        (.exited(126), .couldNotReach(.toolNotRunnable)),
-        (.exited(127), .couldNotReach(.toolMissing)),
+        (.exited(126), .couldNotReach(.agentMissing(.linux))),
+        (.exited(127), .couldNotReach(.agentMissing(.linux))),
         (.exited(255), .couldNotReach(notReached)),
         (.cutShort, .couldNotReach(notReached)),
         (.unknown, .connectionLost),
     ])
     func everyOtherEndBeforeTheSessionSpokeLeavesASessionThatMayRun(ending: RemoteEnding, loss: SessionLoss) {
-        let told = RemoteStatus.loss(ofConnect: ending, greeted: false, isNew: false, said: Self.sshSaid)
+        let told = RemoteStatus.loss(ofConnect: ending, greeted: false, said: Self.sshSaid, on: .linux)
 
         #expect(told == loss)
         #expect(!told.saysTheSessionIsGone)
         #expect(told.leavesASessionNobodyCanSpeakTo)
     }
 
-    // MARK: connect, for a session that was just started
+    // MARK: The connection, after the session's hello
 
-    /// A session that was started just now and never spoke could not be started, as
-    /// far as its tab goes, however its connection ended.
-    @Test(arguments: [
-        (RemoteEnding.exited(0), SessionLaunchError.remoteFailed(command: "connect", status: 0)),
-        (.exited(64), .toolTooOld),
-        (.exited(69), .remoteFailed(command: "connect", status: 69)),
-        (.exited(75), .remoteFailed(command: "connect", status: 75)),
-        (.exited(127), .toolMissing),
-        (.exited(255), notReached),
-        (.cutShort, notReached),
-        (.unknown, notReached),
-    ])
-    func newSessionThatNeverSpokeCouldNotBeStarted(ending: RemoteEnding, failure: SessionLaunchError) {
-        let told = RemoteStatus.loss(ofConnect: ending, greeted: false, isNew: true, said: Self.sshSaid)
-
-        #expect(told == .couldNotStart(failure))
-        #expect(!told.saysTheSessionIsGone)
-    }
-
-    // MARK: connect, after the session's hello
-
-    @Test(arguments: [false, true])
-    func connectThatEndedWellAfterTheSessionSpokeHadASessionThatEnded(isNew: Bool) {
-        #expect(RemoteStatus.loss(ofConnect: .exited(0), greeted: true, isNew: isNew, said: "") == .sessionEnded)
+    @Test func connectThatEndedWellAfterTheSessionSpokeHadASessionThatEnded() {
+        #expect(RemoteStatus.loss(ofConnect: .exited(0), greeted: true, said: "", on: .linux) == .sessionEnded)
     }
 
     /// Whatever else ended it, the session runs on, and no new one is started.
     @Test(arguments: [RemoteEnding.exited(255), .exited(69), .exited(1), .exited(127), .cutShort, .unknown])
     func anyOtherEndAfterTheSessionSpokeIsAConnectionThatWasLost(ending: RemoteEnding) {
-        for isNew in [false, true] {
-            let loss = RemoteStatus.loss(ofConnect: ending, greeted: true, isNew: isNew, said: Self.sshSaid)
+        let loss = RemoteStatus.loss(ofConnect: ending, greeted: true, said: Self.sshSaid, on: .linux)
 
-            #expect(loss == .connectionLost)
-            #expect(!loss.saysTheSessionIsGone)
-        }
+        #expect(loss == .connectionLost)
+        #expect(!loss.saysTheSessionIsGone)
     }
 
     // MARK: What ssh said
@@ -155,7 +105,7 @@ struct RemoteStatusTests {
     @Test func aSessionRefusedByTheMachinesSSHServerIsToldAndPutsNothingInDoubt() {
         let said = "mux_client_request_session: session request failed: Session open refused by peer\r\n"
 
-        #expect(RemoteStatus.loss(ofConnect: .exited(255), greeted: false, isNew: false, said: said) == .couldNotReach(.sessionsRefused))
+        #expect(RemoteStatus.loss(ofConnect: .exited(255), greeted: false, said: said, on: .linux) == .couldNotReach(.sessionsRefused))
         #expect(!RemoteStatus.putsConnectionInDoubt(.exited(255), said: said))
         #expect(RemoteStatus.putsConnectionInDoubt(.exited(255), said: "ssh: connect to host x port 22: Connection refused"))
     }
@@ -170,8 +120,7 @@ struct RemoteStatusTests {
 
     /// A tab runs its machine's agent: no program there is the agent's to install, by kind.
     @Test func aMissingAgentIsWordedForTheMachinesKind() {
-        #expect(RemoteStatus.ofTheAgent(.couldNotReach(.toolMissing), on: .mac) == .couldNotReach(.agentMissing(.mac)))
-        #expect(RemoteStatus.ofTheAgent(.couldNotReach(.toolTooOld), on: .linux) == .couldNotReach(.agentTooOld(.linux)))
-        #expect(RemoteStatus.ofTheAgent(.connectionLost, on: .linux) == .connectionLost)
+        #expect(RemoteStatus.loss(ofConnect: .exited(127), greeted: false, said: "", on: .mac) == .couldNotReach(.agentMissing(.mac)))
+        #expect(RemoteStatus.loss(ofConnect: .exited(64), greeted: false, said: "", on: .mac) == .couldNotReach(.agentTooOld(.mac)))
     }
 }

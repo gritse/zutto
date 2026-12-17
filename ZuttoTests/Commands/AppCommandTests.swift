@@ -347,7 +347,7 @@ struct AppCommandTests {
     /// Trying again helps a tab whose machine, program or connection was the trouble.
     @Test(arguments: [
         SessionLoss.couldNotStart(.hostNotReached(reason: "")),
-        .couldNotStart(.toolMissing),
+        .couldNotStart(.agentMissing(.linux)),
         .couldNotReach(.hostNotReached(reason: "")),
         .connectionLost,
         .noAnswer,

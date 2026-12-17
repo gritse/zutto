@@ -23,15 +23,4 @@ nonisolated extension RemoteStatus {
     static func saysNoRoute(_ said: String) -> Bool {
         said.contains("No route to host")
     }
-
-    /// A loss as the tab of a machine of a kind has it, whose `attach` runs the
-    /// agent's program: no program there, or one that does not know the word, is
-    /// the agent's, to install or update there as that kind has it.
-    static func ofTheAgent(_ loss: SessionLoss, on kind: RemoteMachineKind) -> SessionLoss {
-        switch loss {
-        case .couldNotReach(.toolMissing), .couldNotReach(.toolNotRunnable): .couldNotReach(.agentMissing(kind))
-        case .couldNotReach(.toolTooOld): .couldNotReach(.agentTooOld(kind))
-        default: loss
-        }
-    }
 }

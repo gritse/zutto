@@ -31,9 +31,6 @@ actor SessionClientListener {
     /// What this side said of itself.
     private let hello: WireHello
 
-    /// What the session has to name in its `hello`.
-    private let requiredFeatures: [String]
-
     /// Says what the tab has lost when the connection ends without a word, for
     /// whoever knows more of that end than the bytes say.
     private let silentEnd: (@Sendable (_ greeted: Bool) async -> SessionLoss)?
@@ -49,14 +46,12 @@ actor SessionClientListener {
     init(
         transport: any WireTransport,
         hello: WireHello,
-        requiring requiredFeatures: [String] = [],
         outputs: AsyncStream<RelayOutput>.Continuation,
         state: SessionConnectionState,
         silentEnd: (@Sendable (_ greeted: Bool) async -> SessionLoss)? = nil
     ) {
         self.transport = transport
         self.hello = hello
-        self.requiredFeatures = requiredFeatures
         self.outputs = outputs
         self.state = state
         self.silentEnd = silentEnd
@@ -241,19 +236,6 @@ actor SessionClientListener {
             )
 
             return .otherVersion
-        }
-
-        // A session that cannot do what this window is about to ask of it is one
-        // of an older program. What the window asked meanwhile it could not read,
-        // and started nothing for.
-        let missing = requiredFeatures.filter { !session.features.contains($0) }
-
-        guard missing.isEmpty else {
-            Self.logger.error(
-                "The session does not name \(missing.joined(separator: ", "), privacy: .public), which this app needs of it: its program is older"
-            )
-
-            return .couldNotStart(.toolTooOld)
         }
 
         // Worked out once, here: what reads a paint goes by it.

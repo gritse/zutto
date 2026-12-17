@@ -17,7 +17,7 @@ struct RemoteSessionLauncherTests {
     /// session that is gone are what working on another machine brings, and are noted.
     @Test func onlyWhatThePersonHasToMendIsLoggedAsAnError() {
         let wrong: [SessionLoss] = [
-            .couldNotStart(.toolMissing), .couldNotReach(.toolTooOld), .couldNotReach(.toolNotRunnable),
+            .couldNotStart(.agentMissing(.linux)), .couldNotReach(.agentTooOld(.linux)), .couldNotReach(.agentMissing(.mac)),
             .couldNotReach(.remoteFailed(command: "connect", status: 71)), .couldNotStart(.startFailed(status: 69, message: "")),
             .couldNotStart(.hostNotReached(reason: "")), .protocolError, .otherVersion,
         ]

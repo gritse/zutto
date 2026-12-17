@@ -781,47 +781,6 @@ struct SessionClientTests {
 
     // MARK: What a window needs of its session
 
-    /// A window that leaves the choice of the shell to the session needs a session
-    /// that can choose. One that does not name it is of an older program: the tab
-    /// says so, and no shell was started.
-    @Test func sessionThatLacksWhatTheWindowNeedsIsLostAsOneOfAnOlderProgram() async {
-        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
-        let session = WirePeer(sessionEnd)
-        let client = SessionClient(hello: .sample, requiring: [WireFeature.hostShell])
-        let seen = SeenOutputs(client)
-
-        client.connect(windowEnd) { _ in .connectionLost }
-
-        session.tell(.hello(.sample))
-        session.tell(.output(.appPrinted(bytes("never read"))))
-
-        await waitUntil { seen.hasEnded && session.hasEnded }
-
-        #expect(seen.outputs.isEmpty)
-        #expect(client.loss == .couldNotStart(.toolTooOld))
-    }
-
-    @Test func sessionThatNamesWhatTheWindowNeedsIsListenedTo() async {
-        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
-        let session = WirePeer(sessionEnd)
-        let client = SessionClient(hello: .sample, requiring: [WireFeature.hostShell])
-        let seen = SeenOutputs(client)
-        var hello = WireHello.sample
-
-        hello.features = ["images", WireFeature.hostShell]
-        client.connect(windowEnd)
-
-        session.tell(.hello(hello))
-        session.tell(.output(.appPrinted(bytes("read"))))
-
-        await waitUntil { !seen.outputs.isEmpty }
-
-        #expect(seen.outputs == [.appPrinted(bytes("read"))])
-        #expect(client.loss == nil)
-
-        client.close()
-    }
-
     /// A window that says everything itself needs nothing of the session beyond
     /// the version, as before.
     @Test func windowThatNeedsNothingTakesASessionThatNamesNoFeature() async {
