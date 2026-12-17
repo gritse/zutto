@@ -151,7 +151,7 @@ struct RemoteSessionLauncherTests {
 
     /// What carries the connection is cut after the holder said `hello`, as when the
     /// network goes: the tab has lost its connection and nothing more, and the
-    /// holder runs on.
+    /// holder and its shell run on.
     @Test func connectionCutAfterHelloIsLostAndTheHolderRunsOn() async throws {
         try await SessionSandbox.run { sandbox in
             let home = try TemporaryFolder()
@@ -161,7 +161,14 @@ struct RemoteSessionLauncherTests {
             let attached = Self.attach(started.socket, through: ssh, connections: connections)
             let client = try #require(attached as? SessionClient)
 
-            await waitUntil(timeout: .seconds(20)) { client.state.hasSessionHello }
+            attached.resize(to: .sample)
+            attached.start(ShellStart(executable: "/bin/cat", name: "cat"))
+
+            await waitUntil(timeout: .seconds(20)) { (attached.processes?.shell ?? 0) > 0 }
+
+            let shell = try #require(attached.processes?.shell)
+
+            sandbox.note(shell: shell, running: "cat")
             #expect(client.state.hasSessionHello)
 
             let carrier = try #require(ssh.bridged.last)
@@ -173,6 +180,7 @@ struct RemoteSessionLauncherTests {
             #expect(loss == .connectionLost)
             #expect(loss?.saysTheSessionIsGone == false)
             #expect(sandbox.isAlive(started.pid))
+            #expect(sandbox.isAlive(shell))
         }
     }
 
