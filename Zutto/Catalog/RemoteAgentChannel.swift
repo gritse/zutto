@@ -7,11 +7,13 @@ import Foundation
 import os
 import ZuttoRelay
 
-/// The connection to the Zutto Agent of another Mac, through `ssh` and the agent's
-/// link there, which carries the catalog's protocol both ways as a pipe:
+/// The connection to the agent of a machine in the list, through `ssh` and the agent's
+/// program there, which carries the catalog's protocol both ways as a pipe: on a Mac
+/// Zutto Agent's link, on Linux `zutto-session` (`SSHCommandLine+Agent.swift`):
 ///
 /// ```
 /// ssh -S <master> … -- <destination> "$HOME/Library/Application Support/Zutto[.debug]/bin/zutto-session" connect
+/// ssh -S <master> … -- <destination> 'sh -c … exec env ZUTTO_AGENT_KIND=[debug] zutto-session connect'
 /// ```
 ///
 /// It rides the machine's shared connection, which is made first (`RemoteConnecting`),
@@ -20,8 +22,8 @@ import ZuttoRelay
 /// the line while it waits for an agent that is handing over: the answer may take
 /// that wait and the time `ssh` takes to reach the machine (`helloLimit`).
 ///
-/// How `ssh` ended says why a Mac was not reached, when no answer came, or why a
-/// connection ended (`RemoteAgentChannel+Ending`): the link's statuses are its
+/// How `ssh` ended says why a machine was not reached, when no answer came, or why a
+/// connection ended (`RemoteAgentChannel+Ending`): the program's statuses are its
 /// contract. A connection's lines end with that reason when there is one
 /// (`AgentLine.ended`).
 final class RemoteAgentChannel: AgentConnecting {

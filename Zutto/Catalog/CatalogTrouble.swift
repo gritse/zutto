@@ -25,11 +25,11 @@ nonisolated enum CatalogTrouble: Error, Equatable, Sendable {
     /// A request went unanswered for too long: the connection was given up.
     case noReply
 
-    // What a Mac's agent, reached through `ssh` and its link, can be kept from by.
-
-    /// The Mac was not reached: `ssh` failed, saying this, or the shared connection
-    /// could not be made.
+    /// The machine was not reached: `ssh` failed, saying this, or the shared
+    /// connection could not be made.
     case notReached(String)
+
+    // What a Mac's agent, reached through `ssh` and its link, can be kept from by.
 
     /// The Mac has no link to an agent of this build kind (127): Zutto was never
     /// opened there, or is not installed.
@@ -65,7 +65,7 @@ nonisolated enum CatalogTrouble: Error, Equatable, Sendable {
 }
 
 nonisolated extension CatalogTrouble {
-    /// Whether it says that the Mac itself, or the connection to it, is not there:
+    /// Whether it says that the machine itself, or the connection to it, is not there:
     /// `ssh` could not reach it, or could not make the shared connection again after it
     /// was put in doubt. The tabs' connections, which ride the same, are taken for lost
     /// too. An agent that stopped answering may be the agent's own trouble (the next

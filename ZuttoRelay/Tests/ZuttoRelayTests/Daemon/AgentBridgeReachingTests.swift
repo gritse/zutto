@@ -26,7 +26,20 @@ struct AgentBridgeReachingTests {
         }
 
         #expect(status == AgentBridge.noAgent)
-        #expect(message.contains("not running"))
+        #expect(message.hasPrefix("Zutto Agent is not running"))
+    }
+
+    /// A Linux machine's `zutto-session` calls the agent its own.
+    @Test func agentIsCalledAsItsProgramSays() async throws {
+        let folder = try TemporaryFolder.short()
+
+        guard case .failed(_, let message) = await AgentBridge.reach(folder.url.path + "/agent", lock: folder.url.path + "/lock", agent: AgentBridge.itsAgent, times: Self.quick) else {
+            Issue.record("connected to nothing")
+
+            return
+        }
+
+        #expect(message.hasPrefix("its agent is not running: nobody listens on "))
     }
 
     @Test func nobodyListeningWhileTheLockIsHeldIsTriedAgainThenTryAgain() async throws {

@@ -6,8 +6,8 @@
 import SwiftUI
 
 /// The header of one group of workspaces in the sidebar: the machine's name, and a
-/// warning beside it when the list of machines does not have the machine or a Mac's
-/// agent was not reached, or a small spinner while a Mac's agent is connected to.
+/// warning beside it when the list of machines does not have the machine or its
+/// agent was not reached, or a small spinner while its agent is connected to.
 /// A right-click offers what can be done on the machine: a new workspace there, and
 /// for a machine that is not this Mac, trying its tabs again and logging in to it.
 struct MachineHeader: View {
@@ -24,7 +24,7 @@ struct MachineHeader: View {
             if section.isConnecting {
                 ProgressView()
                     .controlSize(.mini)
-                    .help(String(localized: "Connecting to Zutto on \(section.name)…"))
+                    .help(String(localized: "Connecting to the agent on \(section.name)…"))
             }
 
             if let warning = section.warning {
@@ -49,7 +49,7 @@ struct MachineHeader: View {
                 }
             }
 
-            // Also for a Mac whose agent is not reached: trying it again is what
+            // Also for a machine whose agent is not reached: trying it again is what
             // there is to do.
             if section.offersConnecting {
                 Button("Reconnect") {

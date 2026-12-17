@@ -17,7 +17,7 @@ struct LinuxMachineTroubleTests {
         (RemoteEnding.exited(127), CatalogTrouble.programNotFound),
         (.exited(126), .programNotFound),
         (.exited(64), .tooOld),
-        (.exited(69), .agentNotStarted(said: "zutto-session: its agent could not be started: no catalog")),
+        (.exited(69), .agentNotStarted(said: "no catalog")),
         (.exited(255), .notReached("zutto-session: its agent could not be started: no catalog")),
     ])
     func linksEndSaysWhatKeptTheAgent(ending: RemoteEnding, trouble: CatalogTrouble) {
@@ -35,6 +35,17 @@ struct LinuxMachineTroubleTests {
         #expect(RemoteAgentChannel.trouble(of: .exited(2), said: said, on: .linux) == .programNotFound)
         #expect(RemoteAgentChannel.trouble(of: .exited(2), said: "", on: .linux) == .linkFailed(status: 2, said: ""))
         #expect(CatalogRetry(after: .programNotFound, on: .machine("Playground")) == .never)
+    }
+
+    /// Why the agent could not be started is said once: what `connect` said, without
+    /// its name and its own words for it.
+    @Test func agentNotStartedSaysWhyOnce() {
+        let said = "zutto-session: \(AgentStart.notStarted): the catalog's folder /home/me/.local/share/zutto/catalog/x cannot be made: Permission denied\n"
+        let trouble = RemoteAgentChannel.trouble(of: .exited(69), said: said, on: .linux)
+
+        #expect(trouble == .agentNotStarted(said: "the catalog's folder /home/me/.local/share/zutto/catalog/x cannot be made: Permission denied"))
+        #expect(MachineStatus.agentUnreachable(trouble ?? .noAnswer).problem(of: "Box") == "The agent on Box could not be reached: it could not be started (the catalog's folder /home/me/.local/share/zutto/catalog/x cannot be made: Permission denied).")
+        #expect(RemoteAgentChannel.trouble(of: .exited(69), said: "zutto-session: its agent is not running: nobody listens on /tmp/a\n", on: .linux) == .agentNotStarted(said: "its agent is not running: nobody listens on /tmp/a"))
     }
 
     /// A Mac's link says the same statuses as before.
@@ -65,7 +76,7 @@ struct LinuxMachineTroubleTests {
         #expect(CatalogTrouble.programNotFound.reason.contains(#""kind": "mac""#))
         #expect(CatalogTrouble.tooOld.reason.contains("older than this Zutto needs"))
         #expect(CatalogTrouble.tooOld.reason.contains(page))
-        #expect(CatalogTrouble.agentNotStarted(said: "no catalog").reason == "its agent could not be started (no catalog)")
+        #expect(CatalogTrouble.agentNotStarted(said: "no catalog").reason == "it could not be started (no catalog)")
     }
 
     /// The note shows the page as a link.

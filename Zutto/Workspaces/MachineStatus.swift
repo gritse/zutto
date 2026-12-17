@@ -13,15 +13,15 @@ nonisolated enum MachineStatus: Equatable, Sendable {
     /// it, and its tabs connect.
     case ready
 
-    /// A Mac whose agent is being connected to: what it showed stays, and nothing of
+    /// A machine whose agent is being connected to: what it showed stays, and nothing of
     /// it is changed or closed until it answers.
     case connecting
 
-    /// A Mac whose agent was not reached, for this reason, and is tried again when the
+    /// A machine whose agent was not reached, for this reason, and is tried again when the
     /// person asks: what it showed stays, and nothing of it is changed or closed.
     case agentUnreachable(CatalogTrouble)
 
-    /// A Mac whose agent was not reached, or whose connection ended, for this reason,
+    /// A machine whose agent was not reached, or whose connection ended, for this reason,
     /// and is tried again by itself a while later: what it showed stays, and nothing
     /// of it is changed or closed meanwhile.
     case reconnecting(CatalogTrouble)
@@ -31,7 +31,7 @@ nonisolated enum MachineStatus: Equatable, Sendable {
     func problem(of name: String) -> String? {
         switch self {
         case .ready, .connecting: nil
-        case .agentUnreachable(let trouble), .reconnecting(let trouble): String(localized: "Zutto on \(name) could not be reached: \(trouble.reason).")
+        case .agentUnreachable(let trouble), .reconnecting(let trouble): String(localized: "The agent on \(name) could not be reached: \(trouble.reason).")
         }
     }
 
@@ -49,7 +49,7 @@ nonisolated enum MachineStatus: Equatable, Sendable {
         }
     }
 
-    /// Whether the Mac's agent is not reached now, whether or not it is tried again by
+    /// Whether the machine's agent is not reached now, whether or not it is tried again by
     /// itself.
     var isAgentUnreachable: Bool {
         switch self {

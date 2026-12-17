@@ -63,6 +63,13 @@ public nonisolated enum AgentBridge {
     /// No agent: nobody listens, and nobody holds the catalog's lock.
     public static let noAgent = EX_UNAVAILABLE
 
+    /// What a Mac's agent is called in what `connect` says of it.
+    public static let zuttoAgent = "Zutto Agent"
+
+    /// What the agent of a Linux machine is called in what `zutto-session connect`
+    /// says of it, after its own name: the program's agent.
+    public static let itsAgent = "its agent"
+
     /// The agent ended the connection before the client did.
     public static let endedByTheAgent = CatalogReply.handingOverStatus
 
@@ -74,8 +81,17 @@ public nonisolated enum AgentBridge {
     ///   - socket: The agent's socket (`AgentSocket`).
     ///   - lock: The catalog's lock (`CatalogPlace.lock`).
     ///   - name: What the program calls itself in what it prints.
+    ///   - agent: What it calls the agent in what it prints: Zutto Agent on a Mac,
+    ///     its agent on Linux.
     /// - Returns: The status to exit with (see the table above).
-    public static func connect(to socket: String, lock: String, name: String, times: Times = Times(), log: SessionLog) async -> Int32 {
+    public static func connect(
+        to socket: String,
+        lock: String,
+        name: String,
+        agent: String = zuttoAgent,
+        times: Times = Times(),
+        log: SessionLog
+    ) async -> Int32 {
         // Writing to a side that is gone must not end the program.
         signal(SIGPIPE, SIG_IGN)
 
@@ -89,7 +105,7 @@ public nonisolated enum AgentBridge {
 
         let descriptor: Int32
 
-        switch await reach(socket, lock: lock, times: times) {
+        switch await reach(socket, lock: lock, agent: agent, times: times) {
         case .connected(let connected):
             descriptor = connected
 

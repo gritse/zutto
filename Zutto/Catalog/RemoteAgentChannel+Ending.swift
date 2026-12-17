@@ -6,9 +6,9 @@
 import os
 import ZuttoRelay
 
-// What the end of the `ssh` that carried a Mac's agent says: why the Mac was not
-// reached, as the link's statuses have it, and whether the shared connection it rode
-// is in doubt.
+// What the end of the `ssh` that carried a machine's agent says: why the machine was
+// not reached, as the statuses of the agent's program have it on the machine's kind,
+// and whether the shared connection it rode is in doubt.
 
 extension RemoteAgentChannel {
     /// Why the agent did not answer `hello`. Only an answer that did not come is
@@ -33,7 +33,7 @@ extension RemoteAgentChannel {
         let ending = await RemoteEnding.of(child, within: endLimit)
         let name = machine.name
 
-        logger.notice("The connection to Zutto Agent on \"\(name, privacy: .public)\" ended (\(String(describing: ending.how), privacy: .public))")
+        logger.notice("The connection to the agent on \"\(name, privacy: .public)\" ended (\(String(describing: ending.how), privacy: .public))")
         doubtTheConnection(after: ending)
 
         return Self.trouble(of: ending.how, said: ending.said, on: machine.kind)
@@ -62,7 +62,7 @@ extension RemoteAgentChannel {
             .tooOld
 
         case .exited(SessionExitStatus.noSession):
-            kind == .mac ? .agentNotRunning : .agentNotStarted(said: RemoteStatus.reason(in: said))
+            kind == .mac ? .agentNotRunning : .agentNotStarted(said: AgentStart.why(in: RemoteStatus.reason(in: said), name: DaemonProgram.linkName))
 
         case .exited(SessionExitStatus.noAnswer), .exited(AgentBridge.endedByTheAgent):
             .handingOver

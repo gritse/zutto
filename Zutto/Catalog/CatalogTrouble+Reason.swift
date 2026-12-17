@@ -7,7 +7,7 @@ import Foundation
 
 nonisolated extension CatalogTrouble {
     /// Why the agent could not be reached, as the end of a sentence that names it:
-    /// what this Mac's note and a Mac's header say.
+    /// what this Mac's note and a machine's header say.
     var reason: String {
         switch self {
         case .notListening(let reason):
@@ -50,10 +50,10 @@ nonisolated extension CatalogTrouble {
             String(localized: "it is handing its sessions over to a newer Zutto")
 
         case .linkFailed(let status, let said) where said.isEmpty:
-            String(localized: "its link ended with status \(status)")
+            String(localized: "the command that reaches it ended with status \(status)")
 
         case .linkFailed(let status, let said):
-            String(localized: "its link ended with status \(status) (\(said))")
+            String(localized: "the command that reaches it ended with status \(status) (\(said))")
 
         case .programNotFound:
             String(localized: "zutto-session was not found there, or cannot be run (the build for another kind of processor?). Install it from \(ReleasePage.ofThisApp.url) into a folder on the PATH of a command run through ssh, or into ~/.local/bin. If the machine is a Mac, say \"kind\": \"mac\" for it in remotes.json")
@@ -62,10 +62,10 @@ nonisolated extension CatalogTrouble {
             String(localized: "zutto-session there is older than this Zutto needs. Install the current one from \(ReleasePage.ofThisApp.url)")
 
         case .agentNotStarted(let said) where said.isEmpty:
-            String(localized: "its agent could not be started")
+            String(localized: "it could not be started")
 
         case .agentNotStarted(let said):
-            String(localized: "its agent could not be started (\(said))")
+            String(localized: "it could not be started (\(said))")
         }
     }
 }

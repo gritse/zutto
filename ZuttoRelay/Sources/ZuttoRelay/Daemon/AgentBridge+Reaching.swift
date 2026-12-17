@@ -24,10 +24,13 @@ extension AgentBridge {
 
     /// Connects, trying again while the lock is held, or for a grace once not.
     ///
-    /// - Parameter peer: Who is at the other end of a connection: a test says.
+    /// - Parameters:
+    ///   - agent: What the agent is called in what is said of it (`AgentBridge.connect`).
+    ///   - peer: Who is at the other end of a connection: a test says.
     static func reach(
         _ socket: String,
         lock: String,
+        agent: String = AgentBridge.zuttoAgent,
         times: Times,
         peer: (Int32) -> SessionPeer? = SessionSocket.peer(of:)
     ) async -> Reached {
@@ -46,7 +49,7 @@ extension AgentBridge {
                 freeSince = nil
 
                 guard now - start < times.handover else {
-                    return .failed(SessionExitStatus.noAnswer, "Zutto Agent keeps the catalog and does not answer on \(socket): try again")
+                    return .failed(SessionExitStatus.noAnswer, "\(agent) keeps the catalog and does not answer on \(socket): try again")
                 }
             } else {
                 let since = freeSince ?? now
@@ -54,7 +57,7 @@ extension AgentBridge {
                 freeSince = since
 
                 guard now - since < times.grace else {
-                    return .failed(noAgent, "Zutto Agent is not running: nobody listens on \(socket)")
+                    return .failed(noAgent, "\(agent) is not running: nobody listens on \(socket)")
                 }
             }
 

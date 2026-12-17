@@ -45,6 +45,22 @@ public nonisolated enum AgentStart {
         case fail(String)
     }
 
+    /// What `connect` says, after its name, before why it could not start its agent.
+    public static let notStarted = "\(AgentBridge.itsAgent) could not be started"
+
+    /// Why the agent could not be started, of the line `connect` said last: what
+    /// follows its name and `notStarted`, or what follows its name, or the line as
+    /// it is.
+    public static func why(in line: String, name: String) -> String {
+        var why = Substring(line)
+
+        for prefix in [name + ": ", notStarted + ": "] where why.hasPrefix(prefix) {
+            why = why.dropFirst(prefix.count)
+        }
+
+        return String(why)
+    }
+
     /// How long a daemon has to say whether it serves the catalog. It opens the
     /// catalog in a moment; asking another keeper may take a few seconds.
     public static let usualWait = Duration.seconds(10)
@@ -121,13 +137,13 @@ public nonisolated enum AgentStart {
 
             if case .fail(let why) = then(after: said, lockIsHeld: AgentBridge.isHeld(places.lock)) {
                 log.error("The agent could not be started: \(why)")
-                SessionProcess.say("\(name): its agent could not be started: \(why)\n")
+                SessionProcess.say("\(name): \(notStarted): \(why)\n")
 
                 return AgentBridge.noAgent
             }
         }
 
-        return await AgentBridge.connect(to: places.agentSocket, lock: places.lock, name: name, log: log)
+        return await AgentBridge.connect(to: places.agentSocket, lock: places.lock, name: name, agent: AgentBridge.itsAgent, log: log)
     }
 
     /// The signals the daemon gets back as a new program has them. The hangup is
