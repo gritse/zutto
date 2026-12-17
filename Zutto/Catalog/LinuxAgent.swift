@@ -15,7 +15,7 @@
 /// versions have one in common.
 nonisolated enum LinuxAgent {
     /// The least build number: the first agent started by a connection, which ends
-    /// the sessions of the model before it once (0.1.4).
+    /// the sessions of the model before it once (Zutto 0.1.3).
     static let least = 5
 
     /// Whether the agent that said this is older than this Zutto needs. One that
