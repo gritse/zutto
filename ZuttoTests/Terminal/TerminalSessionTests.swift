@@ -149,34 +149,6 @@ struct TerminalSessionTests {
         #expect(session.runningProcess != "a program on the remote machine")
     }
 
-    /// A shell on another machine is chosen there: the window says what its
-    /// terminal is to a program, and nothing of this Mac's account, shell or folders,
-    /// also when it was handed a folder.
-    @Test func shellOnAnotherMachineIsStartedWithNothingOfThisMacs() throws {
-        let remote = FakeRelaySession()
-
-        remote.isOnThisMac = false
-
-        let session = TerminalSession(tab: tabID(1, 1), config: Config(), session: remote)
-
-        session.start(in: "/Users/me/Projects")
-
-        guard case .start(let start) = try #require(remote.calls.last) else {
-            Issue.record("The session was to be told to start the shell, but was told \(remote.calls)")
-            return
-        }
-
-        #expect(start.executable == nil)
-        #expect(start.environment == nil)
-        #expect(start.name == nil)
-        #expect(start.directory == nil)
-        #expect(start.terminalEnvironment?.contains("TERM=xterm-256color") == true)
-        #expect(start.terminalEnvironment?.contains("COLORTERM=truecolor") == true)
-        #expect(start.terminalEnvironment?.contains("TERM_PROGRAM=Zutto") == true)
-        #expect(start.terminalEnvironment?.count == 4)
-        #expect(session.shellStartedAt != nil)
-    }
-
     @Test func movedSessionWithoutAReportThatWaitsSchedulesNone() {
         let session = TerminalSession(tab: tabID(1, 1), config: Config())
 

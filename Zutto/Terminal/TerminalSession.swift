@@ -183,17 +183,6 @@ final class TerminalSession {
     /// - Parameter directory: Where the shell starts. `nil`, or a directory that is
     ///   gone, means the home directory.
     func start(in directory: String?) {
-        // A shell on another machine is chosen there, with its environment and its
-        // folder: this Mac's account, its home folder and its folders say nothing
-        // about that machine. Only what the terminal is to a program is told (#18
-        // for the folder).
-        if let relayed, !relayed.isOnThisMac {
-            shellStartedAt = .now
-            relayed.startOnHost(terminalEnvironment: ShellEnvironment.ofTheTerminal(version: Bundle.main.marketingVersion))
-
-            return
-        }
-
         let home = FileManager.default.homeDirectoryForCurrentUser.path
 
         guard let directory else {

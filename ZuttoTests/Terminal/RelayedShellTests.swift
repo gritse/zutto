@@ -55,20 +55,6 @@ struct RelayedShellTests {
         #expect(session.calls.dropLast().last == .restyle(colors))
     }
 
-    /// A session on another machine chooses its shell itself: the window says only
-    /// what its terminal is to a program, and still its size and colors first.
-    @Test func sessionThatChoosesItsShellIsToldTheTerminalAndNothingOfTheShell() throws {
-        let colors = try #require(terminal.windowColors)
-
-        shell.startOnHost(terminalEnvironment: ["TERM=xterm-256color"])
-
-        let resizes = session.calls.filter { if case .resize = $0 { true } else { false } }
-
-        #expect(session.calls.last == .start(ShellStart(terminalEnvironment: ["TERM=xterm-256color"])))
-        #expect(resizes.last == .resize(terminal.terminalSize))
-        #expect(session.calls.dropLast().last == .restyle(colors))
-    }
-
     @Test func whatIsTypedInTheViewIsWrittenToTheSession() async {
         terminal.send(txt: "ls\r")
 

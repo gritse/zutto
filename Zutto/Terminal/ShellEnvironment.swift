@@ -55,15 +55,6 @@ nonisolated enum ShellEnvironment {
         return variables.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
     }
 
-    /// What tells a program which terminal it runs in, as `NAME=value` entries sorted
-    /// by name. A shell on another machine gets these and nothing else from here:
-    /// the rest of its environment is that machine's (`HostShell`).
-    ///
-    /// - Parameter version: The app's version, for `TERM_PROGRAM_VERSION`.
-    static func ofTheTerminal(version: String) -> [String] {
-        terminalVariables(version: version).sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
-    }
-
     private static func terminalVariables(version: String) -> [String: String] {
         TerminalVariables.entries(version: version)
     }

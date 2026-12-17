@@ -168,20 +168,6 @@ final class RelayedShell: TabShell {
         session.start(ShellStart(executable: executable, environment: environment, name: name, directory: directory))
     }
 
-    /// Starts the shell the session chooses, on the machine the session runs on: the
-    /// account's own, as a login shell, in the home folder there. This is for a
-    /// session on another machine, of which the window knows neither the shell nor
-    /// the environment.
-    ///
-    /// - Parameter terminalEnvironment: What the window's terminal is to a program,
-    ///   as `NAME=value` entries, which the session cannot know.
-    func startOnHost(terminalEnvironment: [String]) {
-        windowResized()
-        windowRestyled()
-
-        session.start(ShellStart(terminalEnvironment: terminalEnvironment))
-    }
-
     func whenShellPrints(_ handler: (@MainActor @Sendable () -> Void)?) {
         whenPrinted = handler
     }

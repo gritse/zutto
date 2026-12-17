@@ -131,9 +131,4 @@ struct ShellEnvironmentTests {
         #expect(variables["ZUTTO_BIN_DIR"] == nil)
         #expect(variables["PATH"] == "/usr/bin:/bin")
     }
-
-    /// A shell on another machine gets the terminal's variables alone.
-    @Test func terminalVariablesNameNoTools() {
-        #expect(!ShellEnvironment.ofTheTerminal(version: "0.3").contains { $0.hasPrefix("ZUTTO_BIN_DIR=") || $0.hasPrefix("PATH=") })
-    }
 }
