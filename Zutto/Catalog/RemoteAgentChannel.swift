@@ -34,8 +34,11 @@ final class RemoteAgentChannel: AgentConnecting {
     /// The arguments `ssh` is started with.
     let arguments: [String]
 
-    /// How long the agent has to answer `hello`: `connect` waits up to 30 seconds for
-    /// an agent that hands over, and `ssh` up to 10 to reach the machine.
+    /// How long the agent has to answer `hello`, more than `connect` may hold the line
+    /// for: on a Mac it waits up to 30 seconds for an agent that hands over; on Linux
+    /// it may ask the agent that runs for its build (3), start a newer one and wait
+    /// for it to take the catalog over (40), and that one's first answer may ask
+    /// logind (2).
     let helloLimit: Duration
 
     /// How long `ssh` has to end once its pipes did, for its end to say why. Not
@@ -52,7 +55,7 @@ final class RemoteAgentChannel: AgentConnecting {
         connections: any RemoteConnecting,
         commands: SSHCommandLine,
         build: SessionBuild,
-        helloLimit: Duration = .seconds(45),
+        helloLimit: Duration = .seconds(60),
         endLimit: Duration = .seconds(2)
     ) {
         self.machine = machine
