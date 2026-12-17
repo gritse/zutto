@@ -38,6 +38,8 @@ extension DaemonCatalog {
                 self?.handOver.yield()
             }
 
+            connection.logout = logout
+
             Task {
                 await connection.serve(helloTime: limits.helloTime, backlog: limits.backlog)
 

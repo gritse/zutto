@@ -10,7 +10,7 @@ import ZuttoRelay
 
 extension CatalogConnection {
     /// Answers the first line, and says whether the connection goes on.
-    func greet(_ first: DaemonLine.Read) -> Bool {
+    func greet(_ first: DaemonLine.Read) async -> Bool {
         guard case .line(let line) = first else {
             if first == .tooLong {
                 send(.refused(id: nil, "a request has at most \(DaemonLine.maxLength) bytes"))
@@ -32,7 +32,7 @@ extension CatalogConnection {
         let theirs = CatalogVersion(version: version, minVersion: request.minVersion ?? version)
 
         guard CatalogVersion.current.spoken(with: theirs) != nil else {
-            var reply = hello(to: request)
+            var reply = await hello(to: request)
 
             reply.status = SessionExitStatus.usage
             reply.message = "no version of the protocol in common"
@@ -41,16 +41,18 @@ extension CatalogConnection {
             return false
         }
 
-        send(hello(to: request))
+        send(await hello(to: request))
 
         return true
     }
 
-    /// The answer to a `hello`, with its `id`.
-    func hello(to request: CatalogRequest) -> CatalogReply {
+    /// The answer to a `hello`, with its `id`, and whether the agent's sessions end
+    /// at logout where that is looked at.
+    func hello(to request: CatalogRequest) async -> CatalogReply {
         var reply = hello
 
         reply.id = request.id
+        reply.endsAtLogout = await logout?.endsAtLogout()
 
         return reply
     }

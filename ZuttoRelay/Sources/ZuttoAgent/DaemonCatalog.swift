@@ -51,6 +51,10 @@ final class DaemonCatalog {
     /// then not started again, as they were lost under an agent that ran.
     var wasTakenOver = false
 
+    /// What says whether the agent's sessions end at logout, in the answer to each
+    /// `hello`, or `nil` where nothing does: the agent of a Linux machine's alone.
+    var logout: LogoutLook?
+
     /// The connections being served, by themselves.
     var connections: [ObjectIdentifier: CatalogConnection] = [:]
 

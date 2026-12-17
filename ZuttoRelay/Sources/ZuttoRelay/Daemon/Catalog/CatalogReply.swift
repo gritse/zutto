@@ -11,6 +11,7 @@ import Foundation
 ///
 /// ```
 /// {"agent":7,"build":"bc945e6c…","catalog":{"min_version":1,"version":1},"catalog_id":"6B1F…","daemon":3,"executable":"/Users/…/Zutto Agent","pid":412}
+/// {"agent":7,"build":"7-1797289471000000","catalog":{…},"catalog_id":"6B1F…","daemon":3,"ends_at_logout":true,"executable":"/usr/local/bin/zutto-session","installed":1797289471000000,"pid":4021}
 /// {"id":2,"revision":13,"status":0}
 /// {"id":3,"message":"no workspace 0C1D…","status":65}
 /// {"id":4,"revision":13,"sessions":[…],"status":0,"workspaces":[…]}
@@ -64,6 +65,11 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
 
     /// In the answer to `hello`: which catalog it keeps (`Catalog.id`).
     public var catalogID: String?
+
+    /// In the answer to `hello`, from the agent of a Linux machine alone: `true` when
+    /// its sessions end once the person logs out there (`LogoutFate`), and left out
+    /// otherwise, also when that is not known.
+    public var endsAtLogout: Bool?
 
     public init(id: Int? = nil, status: Int32? = nil, message: String? = nil, revision: Int? = nil) {
         self.id = id
@@ -175,5 +181,6 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
         case installed
         case catalog
         case catalogID = "catalog_id"
+        case endsAtLogout = "ends_at_logout"
     }
 }

@@ -90,6 +90,12 @@ struct CatalogRequestExamplesTests {
             #"{"agent":7,"build":"bc94","catalog":{"min_version":1,"version":1},"catalog_id":"\#(k)","daemon":3,"executable":"/Users/me/Agents/bc94/Zutto Agent","installed":1765158720123456,"pid":412}"#,
             .hello(build: ProgramBuild(text: "bc94"), pid: 412, executable: "/Users/me/Agents/bc94/Zutto Agent", order: AgentOrder(number: 7, installed: 1765158720123456), catalog: k)
         ),
+        (
+            #"{"agent":7,"build":"7-1765158720123456","catalog":{"min_version":1,"version":1},"catalog_id":"\#(k)","daemon":3,"ends_at_logout":true,"executable":"/usr/local/bin/zutto-session","installed":1765158720123456,"pid":4021}"#,
+            Self.endingAtLogout(
+                .hello(build: ProgramBuild(text: "7-1765158720123456"), pid: 4021, executable: "/usr/local/bin/zutto-session", order: AgentOrder(number: 7, installed: 1765158720123456), catalog: k)
+            )
+        ),
         (#"{"id":3,"revision":13,"status":0}"#, .done(id: 3, revision: 13)),
         (#"{"id":4,"message":"ask names no workspace and no session","status":64}"#, .refused(id: 4, "ask names no workspace and no session")),
         (#"{"id":5,"message":"no workspace \#(w)","status":65}"#, .notApplicable(id: 5, "no workspace \(w)")),
@@ -108,6 +114,15 @@ struct CatalogRequestExamplesTests {
         (#"{"id":21,"message":"claude was not found on this Mac","status":69}"#, CatalogReply(id: 21, status: 69, message: "claude was not found on this Mac")),
         (#"{"id":21,"message":"claude did not list its sessions","status":75}"#, CatalogReply(id: 21, status: 75, message: "claude did not list its sessions")),
     ]
+
+    /// The answer to `hello` of an agent whose sessions end at logout.
+    private static func endingAtLogout(_ hello: CatalogReply) -> CatalogReply {
+        var reply = hello
+
+        reply.endsAtLogout = true
+
+        return reply
+    }
 
     @Test(arguments: replies.indices)
     func replyIsReadAndWrittenAsDocumented(index: Int) {

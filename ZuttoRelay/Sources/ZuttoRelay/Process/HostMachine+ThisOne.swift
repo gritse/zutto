@@ -33,7 +33,7 @@ nonisolated extension HostAccount {
     ///
     /// The system writes the entry's texts into room it is handed, and the entry
     /// points into that room: so the texts are copied out while the room is held.
-    static var current: HostAccount? {
+    public static var current: HostAccount? {
         var entry = passwd()
         var found: UnsafeMutablePointer<passwd>?
         var texts = [CChar](repeating: 0, count: entrySize)

@@ -30,6 +30,10 @@ final class CatalogConnection: CatalogSubscriber {
     /// What is called once the answer that the catalog was handed over was sent.
     var whenRetired: (@MainActor () -> Void)?
 
+    /// What says whether the agent's sessions end at logout, which `hello` is
+    /// answered with, or `nil` where nothing does (`LogoutLook`).
+    var logout: LogoutLook?
+
     /// - Parameter hello: What `hello` is answered with, but the request's `id`.
     init(_ transport: any WireTransport, keeper: CatalogKeeper, hello: CatalogReply) {
         self.transport = transport
@@ -80,7 +84,7 @@ final class CatalogConnection: CatalogSubscriber {
 
         timeLimit.cancel()
 
-        guard greet(first) else {
+        guard await greet(first) else {
             return
         }
 
@@ -114,7 +118,7 @@ final class CatalogConnection: CatalogSubscriber {
         }
 
         guard request.ask != CatalogRequest.helloWord else {
-            send(hello(to: request))
+            send(await hello(to: request))
 
             return true
         }

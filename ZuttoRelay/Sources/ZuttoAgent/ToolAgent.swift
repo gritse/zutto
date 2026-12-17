@@ -16,7 +16,7 @@ import ZuttoRelay
 ///
 /// The daemon's socket is named by its build, `<number>-<installed>`: Zutto Agent's
 /// build number compiled in, and when the program's file was last changed, as read
-/// at its start.
+/// at its start. Its `hello` says when its sessions end at logout (`LogoutFate`).
 @MainActor
 enum ToolAgent {
     /// The daemon in the agent's places, which says on `ready` whether it serves the
@@ -64,6 +64,7 @@ enum ToolAgent {
             whenServing: {
                 _ = await old.endOnce()
             },
+            logout: SystemLogoutFacts(),
             log: log
         )
     }

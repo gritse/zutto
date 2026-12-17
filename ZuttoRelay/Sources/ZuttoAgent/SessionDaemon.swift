@@ -87,6 +87,8 @@ enum SessionDaemon {
     ///     listening. On a Mac the system starts the daemon, and it serves its
     ///     per-build socket alone.
     ///   - whenServing: What it does once it serves the catalog, beside serving it.
+    ///   - logout: What says whether its sessions end at logout, which it answers
+    ///     `hello` with (`LogoutLook`), or `nil`: the agent of a Linux machine alone.
     /// - Returns: The status to exit with.
     static func run(
         socket path: String,
@@ -102,6 +104,7 @@ enum SessionDaemon {
         ready: Int32? = nil,
         endsWithoutCatalog: Bool = false,
         whenServing: (@MainActor () async -> Void)? = nil,
+        logout: (any LogoutFacts)? = nil,
         log: SessionLog
     ) async -> Int32 {
         // It holds no folder, as a session holds none.
@@ -139,6 +142,7 @@ enum SessionDaemon {
                 log: log
             ) {
             case .served(let served):
+                served.logout = logout.map { LogoutLook(facts: $0) }
                 catalog = served
 
             case .unserved(let reason) where endsWithoutCatalog:

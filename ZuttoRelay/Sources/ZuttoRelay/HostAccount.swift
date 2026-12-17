@@ -4,9 +4,9 @@
 //
 
 /// What a machine's list of accounts says of the user a session runs as.
-nonisolated struct HostAccount: Equatable, Sendable {
+public nonisolated struct HostAccount: Equatable, Sendable {
     /// The login name.
-    var name: String
+    public var name: String
 
     /// The home folder.
     var home: String
