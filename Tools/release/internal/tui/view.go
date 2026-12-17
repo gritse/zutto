@@ -24,6 +24,8 @@ var (
 	titleStyle    = lipgloss.NewStyle().Bold(true).Underline(true)
 	addStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
 	removeStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("1"))
+	pendingStyle  = loudStyle
+	hintStyle     = lipgloss.NewStyle().Bold(true)
 )
 
 // View draws the screen from the model alone.
@@ -236,14 +238,16 @@ func (m Model) appcastView() []string {
 		lines = append(lines, "")
 
 		for index, line := range pending {
-			label := "  Pending: "
+			indent := "           "
 
-			if index > 0 {
-				label = "           "
+			if index == 0 {
+				indent, line = "  ", "Pending: "+line
 			}
 
-			lines = append(lines, label+line)
+			lines = append(lines, indent+pendingStyle.Render(line))
 		}
+
+		lines = append(lines, "           "+hintStyle.Render(m.pendingHint()))
 
 		for _, said := range m.said {
 			lines = append(lines, wrap("           ", said, m.width)...)
@@ -251,6 +255,17 @@ func (m Model) appcastView() []string {
 	}
 
 	return lines
+}
+
+// pendingHint is the keys that take a pending change on, under it.
+func (m Model) pendingHint() string {
+	keys := []string{"a check and apply"}
+
+	if slot := m.slotName(); m.pending.Of(slot).Set {
+		keys = append(keys, "z undo "+slot)
+	}
+
+	return strings.Join(keys, " · ")
 }
 
 func pagesLine(s ops.Snapshot) string {

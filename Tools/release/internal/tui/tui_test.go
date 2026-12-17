@@ -325,6 +325,27 @@ func TestThePickerLinesUpALongTagAndALongKind(t *testing.T) {
 	}
 }
 
+func TestThePendingChangeStandsOutAndSaysTheNextKeys(t *testing.T) {
+	m, _ := loaded(t, snapshot.Today())
+	m = press(m, "2", "down", "enter", "down", "enter")
+
+	if content := m.Content(); !strings.Contains(content, pendingStyle.Render("Pending: beta none -> v0.1.3")) {
+		t.Fatalf("the pending line is not in its style:\n%q", content)
+	}
+
+	if got := screen(m); !strings.Contains(got, "  Pending: beta none -> v0.1.3\n           a check and apply · z undo beta\n") {
+		t.Fatalf("the keys are not under the pending line:\n%s", got)
+	}
+
+	if got := screen(press(m, "up")); !strings.Contains(got, "  Pending: beta none -> v0.1.3\n           a check and apply\n") {
+		t.Fatalf("z is offered for a slot with no change:\n%s", got)
+	}
+
+	if got := screen(press(m, "z")); strings.Contains(got, "Pending") || strings.Contains(got, "a check and apply") {
+		t.Fatalf("the pending line stays after z:\n%s", got)
+	}
+}
+
 // Update against fake effects.
 
 func TestEachKeyOnEachKindOfRowAsksForTheRightEffectOrSaysWhy(t *testing.T) {
