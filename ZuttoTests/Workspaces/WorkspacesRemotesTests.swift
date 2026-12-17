@@ -72,7 +72,6 @@ struct WorkspacesRemotesTests {
         let gone = WorkspaceHost.unavailable("Playground", .notListed)
         let there = WorkspaceHost.machine(Self.playground)
 
-        #expect([WorkspaceHost.thisMac, there, off, gone].map(\.isRemote) == [false, true, true, true])
         #expect([WorkspaceHost.thisMac, there, off, gone].map(\.isAvailable) == [true, true, false, false])
         #expect([WorkspaceHost.thisMac, there, off, gone].map(\.isShown) == [true, true, false, true])
         #expect([WorkspaceHost.thisMac, there, off, gone].map(\.machine) == [nil, Self.playground, nil, nil])
@@ -80,30 +79,6 @@ struct WorkspacesRemotesTests {
     }
 
     // MARK: Making a workspace on a machine
-
-    /// Its first tab is a session there: behind the relay whatever the settings say,
-    /// in no directory of this Mac, and started on the machine as the list has it.
-    @Test func workspaceOnAMachineStartsWithATabThatIsASessionThere() {
-        var state = makeWindow()
-
-        state.config = .inAppView
-
-        #expect(!state.config.usesBackgroundSessions)
-
-        expect(
-            .machine(.machine("Playground"), .newWorkspace),
-            on: &state,
-            effects: [.tabs(.startSession(tabID(2, 1), .relayed, on: .machine(Self.playground)))]
-        ) {
-            var workspace = Workspace.sample(id: 2, tabs: [1], selected: 1, machine: "Playground")
-
-            workspace.tabs[0].relay = TabRelay()
-
-            $0.workspaces.append(workspace)
-            $0.selection = 2
-            $0.createdCount = 2
-        }
-    }
 
     /// The list may have changed since the menu that offered the machine was drawn.
     @Test(arguments: ["Cellar", "Build box", ""])
@@ -123,18 +98,6 @@ struct WorkspacesRemotesTests {
 
         #expect(state.workspaces.last?.machine == nil)
         #expect(state.workspaces.last?.tabs.first?.relay == nil)
-    }
-
-    @Test func newTabInAWorkspaceOnAMachineIsASessionThereAndAsksNothingOfThisMac() {
-        var state = makeWindowWithARemoteWorkspace()
-
-        state.config = Config(values: ["tab-inherit-working-directory": ["true"]])
-
-        expect(.tabs(.newTab, in: 2), on: &state, effects: [.tabs(.startSession(tabID(2, 3), .relayed, on: .machine(Self.playground)))]) {
-            $0.workspaces[1].tabs.append(WorkspaceTab(id: tabID(2, 3), relay: TabRelay()))
-            $0.workspaces[1].selectedTab = tabID(2, 3)
-            $0.workspaces[1].createdTabCount = 3
-        }
     }
 
     // MARK: A machine that is gone
@@ -323,37 +286,6 @@ struct WorkspacesRemotesTests {
         #expect(state.selection == 2)
     }
 
-    /// Closing a workspace on a machine ends its sessions there: a tab that speaks to
-    /// its session tells it, and for one that cannot the machine is asked.
-    @Test func closingAWorkspaceOnAMachineEndsItsSessionsThere() {
-        var state = makeWindowWithARemoteWorkspace()
-
-        state.workspaces[1].tabs[1].relay?.phase = .lost(.connectionLost)
-
-        let effects = workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: .workspace(2), processNames: [])))
-
-        #expect(effects == [
-            .tabs(.endSession(tabID(2, 1))),
-            .tabs(.endSession(tabID(2, 2))),
-            .tabs(.endSessionNow(tabID(2, 2), Self.second, on: .machine(Self.playground))),
-        ])
-        #expect(state.workspaces.map(\.id) == [1])
-        #expect(state.selection == 1)
-    }
-
-    /// A workspace whose machine is not in the list closes without asking that
-    /// machine anything: its sessions stay there.
-    @Test func closingAParkedWorkspaceLeavesItsSessionsOnTheirMachine() {
-        var state = makeWindowWithARemoteWorkspace()
-
-        workspacesReduce(state: &state, action: list([]))
-
-        let effects = workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: .workspace(2), processNames: [])))
-
-        #expect(effects == [.tabs(.endSession(tabID(2, 1))), .tabs(.endSession(tabID(2, 2)))])
-        #expect(state.workspaces.map(\.id) == [1])
-    }
-
     // MARK: Tabs stay on their machine
 
     @Test func tabsCanBeDroppedOnlyOnWorkspacesOfTheSameMachineThatAreInSight() {
@@ -375,90 +307,5 @@ struct WorkspacesRemotesTests {
         state.remotes.machines = [Self.attic]
         state.selection = 2
         #expect(state.tabDropTargets == [])
-    }
-
-    /// A tab is a session on its workspace's machine, and stays there.
-    @Test(arguments: [(2, 1), (1, 2), (2, 3)])
-    func tabDroppedOnAWorkspaceOfAnotherMachineStaysWhereItIs(source: Int, target: Int) {
-        var state = makeWindowWithWorkspaces(on: [nil, "Playground", "Attic"], listed: [Self.playground, Self.attic])
-
-        for index in state.workspaces.indices {
-            state.workspaces[index] = .sample(id: index + 1, tabs: [1], selected: 1, machine: state.workspaces[index].machine)
-        }
-
-        expect(.workspace(target, .tabsDropped([tabID(source, 1)])), on: &state)
-    }
-
-    /// Between two workspaces of one machine it moves, with its session.
-    @Test func tabDroppedOnAWorkspaceOfTheSameMachineMovesWithItsSession() {
-        var state = makeWindowWithWorkspaces(on: ["Playground", "Playground"], listed: [Self.playground])
-
-        state.workspaces[0] = .sample(id: 1, tabs: [1, 2], selected: 1, machine: "Playground")
-        state.workspaces[1] = .sample(id: 2, tabs: [1], selected: 1, machine: "Playground")
-        state.workspaces[0].tabs[1].status = .claudeCode()
-        state.config = Config(values: ["tab-restore-claude-code-session": ["true"]])
-
-        let effects = workspacesReduce(state: &state, action: .workspace(2, .tabsDropped([tabID(1, 2)])))
-
-        #expect(effects == [.tabs(.moveSession(tabID(1, 2), to: tabID(2, 2)))])
-        #expect(state.workspaces[0].tabs.map(\.id) == [tabID(1, 1)])
-        #expect(state.workspaces[1].tabs.map(\.id) == [tabID(2, 1), tabID(2, 2)])
-    }
-
-    @Test func tabsAreNotMovedBetweenWorkspacesOfAMachineThatCannotBeWorkedOn() {
-        var state = makeWindowWithWorkspaces(on: ["Playground", "Playground"], listed: [])
-
-        state.workspaces[0] = .sample(id: 1, tabs: [1, 2], selected: 1, machine: "Playground")
-        state.workspaces[1] = .sample(id: 2, tabs: [1], selected: 1, machine: "Playground")
-
-        expect(.workspace(2, .tabsDropped([tabID(1, 2)])), on: &state)
-    }
-
-    // MARK: Quitting without a layout
-
-    /// With no layout kept, nobody would find the sessions again: those on a machine
-    /// that can be worked on are ended by asking it, on the way out. A machine that
-    /// cannot be worked on is not connected to, and keeps its sessions.
-    @Test func quittingWithoutALayoutEndsTheSessionsOnMachinesThatCanBeWorkedOn() {
-        var state = makeWindowWithARemoteWorkspace(machines: [Self.playground])
-        var parked = Workspace.sample(id: 3, tabs: [1], selected: 1, machine: "Cellar")
-        let third = SessionID(build: .debug, uuid: UUID())
-
-        parked.tabs[0].relay = TabRelay(session: third, phase: .rejoining)
-
-        state.workspaces.append(parked)
-        state.layoutPhase = .off
-
-        let effects = workspacesReduce(state: &state, action: .appWillQuit)
-
-        #expect(effects == [
-            .tabs(.endSessionNow(tabID(2, 1), Self.first, on: .machine(Self.playground))),
-            .tabs(.endSessionNow(tabID(2, 2), Self.second, on: .machine(Self.playground))),
-            .remotes(.disconnectAll),
-        ])
-    }
-
-    /// With a layout kept, quitting ends nothing: the sessions are found again.
-    @Test func quittingWithALayoutEndsNoSessionOnAnyMachine() {
-        var state = makeWindowWithARemoteWorkspace()
-
-        state.layoutPhase = .loaded
-
-        let effects = workspacesReduce(state: &state, action: .appWillQuit)
-
-        #expect(!effects.contains { effect in
-            if case .tabs(.endSessionNow) = effect {
-                return true
-            }
-
-            return false
-        })
-    }
-
-    /// Quitting never asks about a tab on another machine: its session outlives the app.
-    @Test func tabsOnAMachineAreNotAmongThoseThatEndWithTheApp() {
-        let state = makeWindowWithARemoteWorkspace()
-
-        #expect(state.tabsThatEndWithTheApp == [tabID(1, 1)])
     }
 }

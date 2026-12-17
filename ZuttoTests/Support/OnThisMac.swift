@@ -27,7 +27,7 @@ func tabsReduce(
 /// is started as such. The app adds none behind the relay on this Mac itself.
 @discardableResult
 func addTab(to workspace: inout Workspace, directory: String?, behindRelay: Bool) -> [TabsEffect] {
-    let effects = addTab(to: &workspace, directory: directory, on: .thisMac)
+    let effects = addTab(to: &workspace, directory: directory)
 
     guard behindRelay, let index = workspace.tabs.indices.last else {
         return effects
@@ -42,23 +42,6 @@ func addTab(to workspace: inout Workspace, directory: String?, behindRelay: Bool
 
         return .startSession(id, workspace.tabs[index].shellKind, on: place)
     }
-}
-
-/// Closes tabs of a workspace on this Mac.
-@discardableResult
-func closeTabs(_ ids: [WorkspaceTab.ID], keeping kept: WorkspaceTab.ID?, in workspace: inout Workspace) -> [TabsEffect] {
-    closeTabs(ids, keeping: kept, in: &workspace, on: .thisMac)
-}
-
-/// Hands tabs to a workspace on this Mac.
-@discardableResult
-func receiveTabs(_ tabs: [WorkspaceTab], in workspace: inout Workspace, config: Config) -> [TabsEffect] {
-    receiveTabs(tabs, in: &workspace, config: config, host: .thisMac)
-}
-
-/// The effects that end what a tab on this Mac runs.
-func endSession(of tab: WorkspaceTab) -> [TabsEffect] {
-    endSession(of: tab, on: .thisMac)
 }
 
 extension TabsEffect {

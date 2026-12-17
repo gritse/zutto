@@ -18,16 +18,14 @@ nonisolated extension WorkspaceTab {
     }
 
     /// The directory the tab's shell is in, as the tab is called after it where it is:
-    /// on this Mac with the home directory as `~` (`directoryLabel`); on another Mac
-    /// as its agent says it, whole, as that Mac's home directory is not known here,
-    /// and its machine's name until the agent said it, never a path of this Mac's;
-    /// and on a machine outside any catalog that machine's name, as where a shell is
-    /// there is not known here (#18).
+    /// on this Mac with the home directory as `~` (`directoryLabel`); on another
+    /// machine as its agent says it, whole, as that machine's home directory is not
+    /// known here, and its machine's name until the agent said it, never a path of
+    /// this Mac's.
     func directoryLabel(in place: TabLabelPlace) -> String {
         switch place {
         case .thisMac: directoryLabel
         case .catalogMac(let machine): directory ?? machine
-        case .machine(let machine): machine
         }
     }
 
@@ -37,7 +35,6 @@ nonisolated extension WorkspaceTab {
         switch place {
         case .thisMac: directoryName
         case .catalogMac(let machine): directory.map { ($0 as NSString).lastPathComponent } ?? machine
-        case .machine(let machine): machine
         }
     }
 
@@ -47,7 +44,6 @@ nonisolated extension WorkspaceTab {
         switch place {
         case .thisMac: true
         case .catalogMac: directory != nil
-        case .machine: false
         }
     }
 

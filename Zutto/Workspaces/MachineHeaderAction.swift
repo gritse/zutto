@@ -9,11 +9,11 @@ nonisolated enum MachineHeaderAction: Equatable, Sendable {
     /// Workspace On. With `workspace-inherit-working-directory` its shell starts in
     /// the directory of the selected tab when that is on the machine, and otherwise
     /// of the tab there selected most recently, or of its first workspace with a tab
-    /// when none was selected yet; at home without one, and always on a Linux machine.
+    /// when none was selected yet; at home without one.
     case newWorkspace
 
-    /// The person asked to try every tab on the machine again that said it lost its
-    /// session there, or could not start one.
+    /// The person asked to try the machine's agent again, and every tab on the
+    /// machine.
     case reconnect
 
     /// The person asked to log in to the machine in a terminal, where `ssh` can ask

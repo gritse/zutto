@@ -110,14 +110,6 @@ struct RemoteMacCatalogTests {
 
         #expect(M.macWorkspace(state)?.tabStripEntries(isNumbered: false).first?.label == "work job")
         #expect(M.thisMacsWorkspace(state)?.tabStripEntries(isNumbered: false).first?.label == "build")
-
-        var linux = Workspace.sample(tabs: [1], selected: 1)
-
-        linux.machine = "Playground"
-        linux.tabs[0].directory = "/home/me"
-
-        #expect(linux.tabStripEntries(isNumbered: false).first?.label == "Playground")
-        #expect(linux.tabStripEntries(isNumbered: false).first?.isFallbackLabel == false)
     }
 
     // MARK: Standing

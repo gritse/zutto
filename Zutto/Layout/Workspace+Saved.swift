@@ -11,17 +11,10 @@ nonisolated extension Workspace {
     /// config folder of a Claude Code session is kept either way: without it the
     /// session could not be found again. Without sessions, the file holds neither.
     /// The session a tab runs in is kept whatever those two say: it still runs, and
-    /// without it nobody would find it again.
-    ///
-    /// A workspace on another machine is kept with the machine's name, and so is each
-    /// of its sessions. No directory and no Claude Code session is kept for its tabs,
-    /// whatever they hold: either would be this Mac's, and not the tab's (#18, #20).
+    /// without it nobody would find it again. A machine's workspace is its catalog's,
+    /// which is never kept as a workspace.
     func saved(withDirectories: Bool, withClaudeSessions: Bool = true) -> SavedWorkspace {
-        // What a tab on another machine cannot have yet (`WorkspaceHost`).
-        let keepsDirectories = machine == nil
-        let keepsClaudeSessions = machine == nil
-
-        return SavedWorkspace(
+        SavedWorkspace(
             id: id,
             number: number == id ? nil : number,
             name: name,
@@ -32,8 +25,8 @@ nonisolated extension Workspace {
                 SavedTab(
                     number: tab.id.number,
                     name: tab.name,
-                    directory: withDirectories && keepsDirectories ? tab.directory : nil,
-                    claude: withClaudeSessions && keepsClaudeSessions ? tab.claudeSession?.saved : nil,
+                    directory: withDirectories ? tab.directory : nil,
+                    claude: withClaudeSessions ? tab.claudeSession?.saved : nil,
                     session: savedSession(of: tab)
                 )
             },
@@ -50,12 +43,9 @@ nonisolated extension Workspace {
     ///
     /// A tab that was saved with its session comes back as one that is about to find
     /// that session again: the session runs. Any other tab comes back with a fresh
-    /// shell, the app's on this Mac.
-    ///
-    /// A workspace that was saved on another machine comes back on it. Its tabs are
-    /// behind the relay whatever the settings say, each about to find its session
-    /// there, or with a new one to be started there. None has a directory or a Claude
-    /// Code session, also when the file holds one.
+    /// shell, the app's on this Mac. A workspace that was saved on another machine is
+    /// of a version before every machine was a catalog, and the layout drops it before
+    /// it comes here (`SavedLayout.withoutMachinesWorkspaces`).
     ///
     /// - Parameters:
     ///   - withDirectories: Whether the tabs get their saved directories back.
@@ -65,16 +55,12 @@ nonisolated extension Workspace {
         withDirectories: Bool = true,
         withClaudeSessions: Bool = true
     ) {
-        // What a tab on another machine cannot have yet (`WorkspaceHost`).
-        let keepsDirectories = saved.machine == nil
-        let keepsClaudeSessions = saved.machine == nil
-
         let tabs = saved.tabs.map { tab in
             WorkspaceTab(
                 id: WorkspaceTab.ID(workspace: saved.id, number: tab.number),
                 name: tab.name,
-                directory: withDirectories && keepsDirectories ? tab.directory : nil,
-                claudeSession: withClaudeSessions && keepsClaudeSessions ? tab.claude.map(ClaudeSession.init(saved:)) : nil,
+                directory: withDirectories ? tab.directory : nil,
+                claudeSession: withClaudeSessions ? tab.claude.map(ClaudeSession.init(saved:)) : nil,
                 relay: Self.relay(of: tab, onMachine: saved.machine)
             )
         }
@@ -95,8 +81,7 @@ nonisolated extension Workspace {
     }
 
     /// What a saved tab has for being on the relay: its session to find again, with
-    /// what the person had seen of its program, or what a new tab has there, on
-    /// another machine, or nothing.
+    /// what the person had seen of its program, or nothing.
     ///
     /// - Parameter machine: The machine the tab's workspace is on. A session that
     ///   was saved on another one, or on none, is not the tab's: looked for on the
@@ -109,8 +94,7 @@ nonisolated extension Workspace {
             return TabRelay(session: session, phase: .rejoining, outcomeSeenBefore: seen)
         }
 
-        // A tab on another machine is always a session there (`WorkspaceHost`).
-        return machine != nil ? TabRelay() : nil
+        return nil
     }
 
     /// The session a tab runs in as it is kept, with the machine it is on and what

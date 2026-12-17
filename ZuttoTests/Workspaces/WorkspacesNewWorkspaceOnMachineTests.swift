@@ -13,7 +13,7 @@ import Testing
 /// `workspace-inherit-working-directory`, in the directory of the selected tab when
 /// that is on the machine, and otherwise of the machine's tab selected most recently,
 /// or, with none selected yet in this run, of its first workspace with a tab; at home
-/// without one, without the setting, and always on a Linux machine.
+/// without one, and without the setting.
 struct WorkspacesNewWorkspaceOnMachineTests {
     private typealias M = RemoteMacSamples
 
@@ -85,20 +85,6 @@ struct WorkspacesNewWorkspaceOnMachineTests {
 
         #expect(effects == [.tabs(.startSession(tabID(4, 1), .direct))])
         #expect(state.workspaces.last?.tabs.first?.directory == nil)
-    }
-
-    // MARK: A Linux machine
-
-    @Test(arguments: [[2], [2, 1]])
-    func aLinuxMachinesWorkspaceStartsAtHomeThere(selecting: [Workspace.ID]) throws {
-        var state = Self.oldViewWindow(selecting: selecting)
-
-        let effects = workspacesReduce(state: &state, action: .machine(.machine("Playground"), .newWorkspace))
-        let added = try #require(state.workspaces.last)
-
-        #expect(effects == [.tabs(.startSession(tabID(added.id, 1), .relayed, on: .machine(Self.playground)))])
-        #expect(added.machine == "Playground")
-        #expect(added.tabs.first?.directory == nil)
     }
 
     // MARK: Catalogs, this Mac's and a Mac's

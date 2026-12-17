@@ -551,9 +551,8 @@ private nonisolated func apply(
 /// A tab that is in the target already, or gone, is left where it is.
 ///
 /// A tab is a session on its workspace's machine, and stays there: one from a
-/// workspace on another machine than the target's is left where it is. Nothing moves
-/// into a workspace whose machine cannot be worked on, where no tab has a session to
-/// move.
+/// workspace on another machine than the target's, or of a catalog, is left where it
+/// is.
 private nonisolated func moveTabs(
     _ ids: [WorkspaceTab.ID],
     to target: Workspace.ID,
@@ -566,12 +565,6 @@ private nonisolated func moveTabs(
     // A catalog's tab moves through the agent, from another workspace of the catalog.
     guard targetWorkspace.catalog == nil else {
         return moveCatalogTabs(ids, to: target, in: &state)
-    }
-
-    let host = state.host(of: targetWorkspace)
-
-    guard host.isAvailable else {
-        return []
     }
 
     let moving = Set(ids).filter { id in
@@ -600,7 +593,7 @@ private nonisolated func moveTabs(
         return effects
     }
 
-    return effects + receiveTabs(taken, in: &state.workspaces[index], config: state.config, host: host).map(WorkspacesEffect.tabs)
+    return effects + receiveTabs(taken, in: &state.workspaces[index], config: state.config).map(WorkspacesEffect.tabs)
 }
 
 /// Asks for tabs of a catalog's workspaces to move to the end of another of the same
@@ -637,21 +630,17 @@ private nonisolated func apply(
     case .newWorkspace:
         let recent = state.config.newWorkspacesInheritDirectory ? state.recentTab(onMachineOf: section) : nil
 
-        guard let name = section.machine else {
+        guard section.machine != nil else {
             return addWorkspaceOnThisMac(inDirectoryOf: recent, in: &state)
         }
 
-        // A Mac's workspace is its agent's, which says where each of its shells is.
-        if let machine = state.catalogMachine(ofSection: section) {
-            return state.askForCatalogWorkspace(on: machine, directory: recent?.tab.directory)
-        }
-
-        // The list may have changed since the header or the menu was drawn.
-        guard let machine = state.remotes.offered.first(where: { $0.id == name }) else {
+        // A machine's workspace is its agent's, which says where each of its shells
+        // is. The list may have changed since the header or the menu was drawn.
+        guard let machine = state.catalogMachine(ofSection: section) else {
             return []
         }
 
-        return addWorkspace(startingIn: nil, on: .machine(machine), in: &state).effects
+        return state.askForCatalogWorkspace(on: machine, directory: recent?.tab.directory)
 
     case .reconnect:
         // A Mac's agent that was not reached is tried again, and its tabs with it.
@@ -673,7 +662,7 @@ private nonisolated func apply(
             return state.askForCatalogWorkspace(on: .thisMac, loggingIn: machine)
         }
 
-        let added = addWorkspace(startingIn: nil, on: .thisMac, in: &state)
+        let added = addWorkspace(startingIn: nil, in: &state)
 
         guard let tab = added.workspace.selectedTab else {
             return added.effects
@@ -694,10 +683,9 @@ private nonisolated func apply(
     }
 }
 
-/// Tries every tab on a machine again that said it lost its session there, or could
-/// not start one, each as "Reconnect Tab" tries one. A tab that has its session, or
-/// lost it for good, is left alone, and so is everything on this Mac, and a tab
-/// another Zutto took, which only its Take Back takes back.
+/// Tries every tab on a machine again, each as "Reconnect Tab" tries one
+/// (`reconnect`). Everything on this Mac is left alone, and so is a tab another Zutto
+/// took, which only its Take Back takes back.
 private nonisolated func reconnectTabs(onMachineOf section: SidebarSection.ID, in state: inout WorkspacesState) -> [WorkspacesEffect] {
     guard let name = section.machine else {
         return []
@@ -820,7 +808,7 @@ private nonisolated func follow(
 
     case .startEmpty:
         guard state.usesCatalogOnThisMac else {
-            return effects + addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects + mirrorCatalogsAfterLayout(in: &state)
+            return effects + addWorkspace(startingIn: nil, in: &state).effects + mirrorCatalogsAfterLayout(in: &state)
         }
 
         return effects + mirrorCatalogsAfterLayout(in: &state)
@@ -884,7 +872,7 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     }
 
     guard let layout else {
-        let effects = addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects + mirrorCatalogsAfterLayout(in: &state)
+        let effects = addWorkspace(startingIn: nil, in: &state).effects + mirrorCatalogsAfterLayout(in: &state)
 
         guard state.config.restoresClaudeSessions else {
             return effects
@@ -896,7 +884,7 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     }
 
     guard !saved.isEmpty else {
-        return addWorkspace(startingIn: nil, on: .thisMac, in: &state).effects + mirrorCatalogsAfterLayout(in: &state)
+        return addWorkspace(startingIn: nil, in: &state).effects + mirrorCatalogsAfterLayout(in: &state)
     }
 
     let workspaces = saved.map {
@@ -920,59 +908,32 @@ private nonisolated func restore(_ layout: SavedLayout?, in state: inout Workspa
     var effects: [WorkspacesEffect] = []
 
     for index in state.workspaces.indices {
-        let host = state.host(of: state.workspaces[index])
-
-        effects += connectTabs(of: &state.workspaces[index], on: host)
+        effects += connectTabs(of: &state.workspaces[index])
     }
 
-    // The workspace that was selected may be on a machine that is switched off now.
-    return effects + mirrorCatalogsAfterLayout(in: &state) + selectAWorkspaceInSight(in: &state)
+    return effects + mirrorCatalogsAfterLayout(in: &state)
 }
 
-/// Connects the tabs of a workspace that came back from the last launch, or whose
-/// machine can be worked on again, each to the session it ran in, and starts a
-/// session for a tab that has none.
-///
-/// On this Mac, a tab that was saved with its session finds it again, and every other
-/// tab gets a fresh shell, with the Claude Code session it was saved with brought
-/// back once it is known whether that can be resumed.
-///
-/// On another machine every tab is a session there: a tab finds its own again, on
-/// the machine as the list has it now, and one without gets a new one. Nothing is
-/// started on this Mac for it, ever.
-///
-/// On a machine that cannot be worked on nothing is started and nothing is connected
-/// to: the tabs wait as tabs that are finding their sessions, and are connected when
-/// the machine is back (`follow(_:in:)`).
-private nonisolated func connectTabs(of workspace: inout Workspace, on host: WorkspaceHost) -> [WorkspacesEffect] {
+/// Connects the tabs of a workspace on this Mac that came back from the last launch,
+/// each to the session it ran in, and starts a shell for a tab that has none: a tab
+/// that was saved with its session finds it again, and every other tab gets a fresh
+/// shell, with the Claude Code session it was saved with brought back once it is
+/// known whether that can be resumed. The layout keeps no workspace of a machine.
+private nonisolated func connectTabs(of workspace: inout Workspace) -> [WorkspacesEffect] {
     var effects: [WorkspacesEffect] = []
 
-    for index in workspace.tabs.indices {
-        let tab = workspace.tabs[index]
-
-        guard let place = host.place else {
-            workspace.tabs[index].relay?.phase = .rejoining
-
-            continue
-        }
-
+    for tab in workspace.tabs {
         // Whatever ran in the tab runs there still, if the session does: nothing is
         // resumed. A session that is gone is replaced when that is known.
         if let session = tab.relay?.session {
-            effects.append(.tabs(.rejoinSession(tab.id, session, on: place)))
+            effects.append(.tabs(.rejoinSession(tab.id, session, on: .thisMac)))
 
             continue
         }
 
-        // A tab on another machine that waited without a session gets one now, and
-        // with it a view, as a new tab does.
-        if host.tabsAreAlwaysSessions {
-            workspace.tabs[index].relay = TabRelay()
-        }
+        effects.append(.tabs(.startSession(tab.id, tab.shellKind, on: .thisMac)))
 
-        effects.append(.tabs(.startSession(tab.id, workspace.tabs[index].shellKind, on: place)))
-
-        if let session = tab.claudeSession, host.tracksClaudeSessions {
+        if let session = tab.claudeSession {
             effects.append(.tabs(.checkClaudeSession(tab.id, session)))
         }
     }
@@ -1036,29 +997,20 @@ private nonisolated func withdrawQuestionAboutWhatIsOutOfSight(in state: inout W
     withdrawQuestion(aboutWhatIsGoneFrom: state.shownWorkspaces, closing: &state.closing).map(WorkspacesEffect.closing)
 }
 
-/// Appends a workspace and selects it. It starts with one tab, whose shell starts in
-/// `directory`, or in the home directory without one.
+/// Appends a workspace on this Mac that the window keeps itself, of the old view, and
+/// selects it. It starts with one tab, whose shell starts in `directory`, or in the
+/// home directory without one. A catalog's workspace is asked of its agent.
 ///
-/// - Parameter place: Where the workspace is: on this Mac, or on a machine, which
-///   has to be one that is listed and in use. Its first tab is a session there.
 /// - Returns: The workspace as it was added, and the effects that start its tab.
 private nonisolated func addWorkspace(
     startingIn directory: String?,
-    on place: SessionPlace,
     in state: inout WorkspacesState
 ) -> (workspace: Workspace, effects: [WorkspacesEffect]) {
     state.createdCount += 1
 
-    let host: WorkspaceHost
+    var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber)
 
-    switch place {
-    case .thisMac: host = .thisMac
-    case .machine(let machine): host = .machine(machine)
-    }
-
-    var workspace = Workspace(id: state.createdCount, number: state.freeWorkspaceNumber, machine: host.name)
-
-    let effects = addTab(to: &workspace, directory: directory, on: host)
+    let effects = addTab(to: &workspace, directory: directory)
 
     state.workspaces.append(workspace)
     state.selection = workspace.id
@@ -1071,7 +1023,7 @@ private nonisolated func addWorkspace(
 /// window keeps otherwise.
 private nonisolated func addWorkspaceOnThisMac(startingIn directory: String? = nil, in state: inout WorkspacesState) -> [WorkspacesEffect] {
     guard state.usesCatalogOnThisMac else {
-        return addWorkspace(startingIn: directory, on: .thisMac, in: &state).effects
+        return addWorkspace(startingIn: directory, in: &state).effects
     }
 
     return state.askForCatalogWorkspace(on: .thisMac, directory: directory)
@@ -1096,12 +1048,11 @@ private nonisolated func addWorkspaceOnThisMac(
 }
 
 /// Adds the workspace the person asked for without naming a machine, on the machine
-/// of the selected workspace, or on this Mac without a selection. A Mac's is asked of
-/// its agent, and none is made where `canAddWorkspace` says no. With
+/// of the selected workspace, or on this Mac without a selection. A catalog's is asked
+/// of its agent, and none is made where `canAddWorkspace` says no. With
 /// `workspace-inherit-working-directory` on, its shell starts in the directory of the
-/// selected tab where the window knows it, as a new tab's does (`TabsAction.newTab`);
-/// otherwise, without a tab, or on a Linux machine, whose shells this Mac cannot
-/// look into, in the home folder there.
+/// selected tab, as a new tab's does (`TabsAction.newTab`); otherwise, or without a
+/// tab, in the home folder there.
 private nonisolated func addWorkspaceWhereSelected(in state: inout WorkspacesState) -> [WorkspacesEffect] {
     guard let workspace = state.selectedWorkspace else {
         return addWorkspaceOnThisMac(in: &state)
@@ -1114,20 +1065,16 @@ private nonisolated func addWorkspaceWhereSelected(in state: inout WorkspacesSta
         return state.askForCatalogWorkspace(on: machine, directory: selected.flatMap { workspace.tabs[id: $0]?.directory })
     }
 
-    switch state.host(of: workspace) {
-    case .thisMac:
-        guard let selected else {
-            return addWorkspaceOnThisMac(in: &state)
-        }
-
-        return [.checkDirectoryForNewWorkspace(selected)]
-
-    case .machine(let machine):
-        return addWorkspace(startingIn: nil, on: .machine(machine), in: &state).effects
-
-    case .unavailable:
+    // Every machine's workspace is its catalog's.
+    guard workspace.machine == nil else {
         return []
     }
+
+    guard let selected else {
+        return addWorkspaceOnThisMac(in: &state)
+    }
+
+    return [.checkDirectoryForNewWorkspace(selected)]
 }
 
 /// Carries a catalog's effects, and does to the workspaces what its reducer handed
@@ -1260,7 +1207,7 @@ private nonisolated func openTabOnThisMac(
     }
 
     guard state.usesCatalogOnThisMac else {
-        let added = addWorkspace(startingIn: directory, on: .thisMac, in: &state)
+        let added = addWorkspace(startingIn: directory, in: &state)
 
         guard let tab = added.workspace.selectedTab else {
             return added.effects
@@ -1301,7 +1248,7 @@ private nonisolated func addWorkspaces(
             continue
         }
 
-        let added = addWorkspace(startingIn: session.folder, on: .thisMac, in: &state)
+        let added = addWorkspace(startingIn: session.folder, in: &state)
 
         effects += added.effects
         first = first ?? added.workspace.id
@@ -1386,13 +1333,13 @@ private nonisolated func close(_ target: CloseTarget, in state: inout Workspaces
 
     switch target {
     case .tab(let tab):
-        return changeTabs(ofWorkspace: tab.workspace, in: &state) { workspace, _, host in
-            closeTabs([tab], keeping: nil, in: &workspace, on: host)
+        return changeTabs(ofWorkspace: tab.workspace, in: &state) { workspace, _, _ in
+            closeTabs([tab], keeping: nil, in: &workspace)
         }
 
     case .tabs(let tabs, let kept):
-        return changeTabs(ofWorkspace: kept.workspace, in: &state) { workspace, _, host in
-            closeTabs(tabs, keeping: kept, in: &workspace, on: host)
+        return changeTabs(ofWorkspace: kept.workspace, in: &state) { workspace, _, _ in
+            closeTabs(tabs, keeping: kept, in: &workspace)
         }
 
     case .workspace(let id):
@@ -1418,9 +1365,7 @@ private nonisolated func workspace(closedBy target: CloseTarget) -> Workspace.ID
 /// moves on if it was on that workspace: back to the one selected before it, or else to
 /// the one that takes its place in the sidebar, among those in sight.
 ///
-/// The sessions of a workspace on another machine are ended there, where the tabs can
-/// say so or the machine can be asked. A workspace whose machine cannot be worked on
-/// closes all the same, and its sessions stay on that machine.
+/// The sessions of a catalog's workspace are its agent's, which is asked to close it.
 ///
 /// - Parameter onlyIfEmpty: Whether a catalog's workspace is closed only if the agent
 ///   finds it empty: the window closes it because its last tab was moved away.
@@ -1429,7 +1374,6 @@ private nonisolated func closeWorkspace(_ id: Workspace.ID, in state: inout Work
         return []
     }
 
-    let host = state.host(of: closed)
     var inSight = state.shownWorkspaces
 
     state.selection = inSight.remove(id: id, selection: state.selection, recent: state.recentWorkspaces.ids)
@@ -1437,7 +1381,7 @@ private nonisolated func closeWorkspace(_ id: Workspace.ID, in state: inout Work
 
     // The agent ends a catalog's sessions, when it is asked to close the workspace.
     guard closed.catalog != nil else {
-        let ended = closed.tabs.flatMap { endSession(of: $0, on: host) }.map(WorkspacesEffect.tabs)
+        let ended = closed.tabs.flatMap { endSession(of: $0) }.map(WorkspacesEffect.tabs)
 
         return ended + withdrawQuestionAboutWhatIsGone(in: &state)
     }
@@ -1453,18 +1397,12 @@ private nonisolated func withdrawQuestionAboutWhatIsGone(in state: inout Workspa
 }
 
 /// The effects that end, by its process, every session of the window that nobody
-/// would find again once the app is gone: in practice those of other machines, as
-/// this Mac's are its catalog's and a tab of the old view has none.
-///
-/// A session on another machine is ended by asking that machine, on the way out and
-/// without waiting. A machine that cannot be worked on is not connected to: its
-/// sessions stay there.
+/// would find again once the app is gone: those of this Mac's tabs outside its
+/// catalog, of which a tab of the old view has none.
 private nonisolated func endSessionsNobodyWouldFindAgain(in state: WorkspacesState) -> [WorkspacesEffect] {
     state.workspaces.flatMap { workspace -> [WorkspacesEffect] in
-        let host = state.host(of: workspace)
-
         // A catalog's sessions are the agent's, which keeps them.
-        guard let place = host.place, workspace.catalog == nil else {
+        guard workspace.catalog == nil else {
             return []
         }
 
@@ -1473,7 +1411,7 @@ private nonisolated func endSessionsNobodyWouldFindAgain(in state: WorkspacesSta
                 return nil
             }
 
-            return .tabs(.endSessionNow(tab.id, session, on: place))
+            return .tabs(.endSessionNow(tab.id, session, on: .thisMac))
         }
     }
 }

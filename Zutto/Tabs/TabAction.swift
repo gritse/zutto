@@ -31,10 +31,9 @@ nonisolated enum TabAction: Equatable, Sendable {
     /// the view is there, not now.
     case reattach
 
-    /// The person asked to try a tab on another machine again, after it said that its
-    /// session could not be started or reached, or that its connection was lost. A
-    /// session that may run is connected to again, and one that could not be started
-    /// is started anew. Nothing happens for any other tab.
+    /// The person asked to try a catalog's tab again, after it said that its session
+    /// could not be reached, or that its connection was lost, or another Zutto took it:
+    /// it attaches to its session again. Nothing happens for any other tab.
     case reconnect
 
     /// The person asked to start a catalog's tab's session again, which its agent

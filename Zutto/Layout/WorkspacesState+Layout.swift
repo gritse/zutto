@@ -10,11 +10,10 @@ nonisolated extension WorkspacesState {
     /// ids are numbered from, and how the window shows each machine's catalog. A
     /// workspace of a catalog is not in it, only what the window shows of it, by the
     /// catalog's ids. This Mac's workspaces of the old view that the window set aside
-    /// while it shows the catalog are in it as they were. A workspace that is out of
-    /// sight because its machine is switched off is kept too: its sessions run on.
+    /// while it shows the catalog are in it as they were.
     ///
-    /// It is version 2 as soon as one workspace is on another machine or it keeps how
-    /// a catalog is shown, and version 1 otherwise (`SavedLayout`).
+    /// It is version 2 as soon as it keeps how a catalog is shown, and version 1
+    /// otherwise (`SavedLayout`).
     var layout: SavedLayout {
         let own = workspaces.filter { $0.catalog == nil }.map { workspace in
             workspace.saved(
@@ -25,8 +24,7 @@ nonisolated extension WorkspacesState {
 
         let kept = setAside + own
         let catalogs = catalogViews
-        let hasMore = !catalogs.isEmpty || kept.contains { $0.machine != nil }
-        let version = hasMore ? SavedLayout.versionWithMachines : SavedLayout.versionWithoutMachines
+        let version = catalogs.isEmpty ? SavedLayout.versionWithoutMachines : SavedLayout.versionWithMachines
 
         return SavedLayout(
             version: version,

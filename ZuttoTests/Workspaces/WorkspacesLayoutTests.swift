@@ -706,41 +706,6 @@ struct WorkspacesLayoutTests {
         return state
     }
 
-    /// The machine is kept by its name, with the workspace and with each session,
-    /// and never by where it is reached.
-    @Test func workspaceOnAMachineIsSavedWithTheMachinesNameAndNothingOfThisMacs() {
-        var state = makeStateWithAMachine()
-
-        // What a tab on a machine must never hold, kept out of the file all the same.
-        state.workspaces[1].tabs[0].directory = "/Users/me"
-        state.workspaces[1].tabs[0].claudeSession = ClaudeSession(id: "abc")
-        state.config = Config(values: ["tab-restore-claude-code-session": ["true"]])
-
-        let saved = state.layout.workspaces[1]
-
-        #expect(saved.machine == "Playground")
-        #expect(saved.tabs[0].session == SavedSession(id: Self.session.uuid.uuidString, folder: "zutto-debug", machine: "Playground"))
-        #expect(saved.tabs[0].directory == nil)
-        #expect(saved.tabs[0].claude == nil)
-        #expect(saved.tabs[1].session == nil)
-        #expect(state.layout.workspaces[0].machine == nil)
-    }
-
-    /// A file an older Zutto reads must not hold a workspace it would bring back on
-    /// this Mac: with one on a machine the layout is of a version that Zutto leaves
-    /// alone, and without one it is the version it always was.
-    @Test func layoutWithAWorkspaceOnAMachineIsVersionTwoAndAnyOtherIsVersionOne() {
-        var state = makeStateWithAMachine()
-
-        #expect(state.layout.version == 2)
-        #expect(SavedLayout.versionWithMachines == 2)
-
-        state.workspaces.removeLast()
-
-        #expect(state.layout.version == 1)
-        #expect(WorkspacesState().layout.version == 1)
-    }
-
     /// A machine's workspaces are its agent's catalog's: one the layout kept of a
     /// machine is of a version before that, and is gone at the next launch, without
     /// a word; this Mac's and how the window showed the catalogs stay.
@@ -766,39 +731,6 @@ struct WorkspacesLayoutTests {
         #expect(layout.workspaces.map(\.id) == [1])
     }
 
-    /// Tabs on a machine are behind the relay whatever the settings say, and come
-    /// back with no directory and no Claude Code session, also from a file that was
-    /// changed by hand to hold them.
-    @Test func tabOnAMachineComesBackWithNothingOfThisMacsWhateverTheFileHolds() {
-        let saved = SavedWorkspace(
-            id: 2,
-            machine: "Playground",
-            tabs: [SavedTab(number: 1, directory: "/Users/me", claude: SavedClaudeSession(id: "abc"))],
-            selectedTab: 1,
-            createdTabCount: 1
-        )
-
-        let workspace = Workspace(saved: saved, withDirectories: true, withClaudeSessions: true)
-
-        #expect(workspace.machine == "Playground")
-        #expect(workspace.tabs == [WorkspaceTab(id: tabID(2, 1), relay: TabRelay())])
-    }
-
-    /// A session is its workspace's machine's. One that was saved for another
-    /// machine, or for none, would be looked for where it never ran, found gone,
-    /// and a second one started: it is dropped, and the tab gets a new session.
-    @Test(arguments: ["Attic", nil])
-    func sessionSavedForAnotherMachineThanItsWorkspacesIsDropped(machine: String?) {
-        var session = Self.session.saved
-
-        session.machine = machine
-
-        let saved = SavedWorkspace(id: 2, machine: "Playground", tabs: [SavedTab(number: 1, session: session)], createdTabCount: 1)
-        let workspace = Workspace(saved: saved)
-
-        #expect(workspace.tabs[0].relay == TabRelay())
-    }
-
     /// A workspace on this Mac does not take a session that was saved for a machine.
     @Test func sessionSavedForAMachineIsNotTakenByAWorkspaceOnThisMac() {
         var session = Self.session.saved
@@ -808,16 +740,5 @@ struct WorkspacesLayoutTests {
         let saved = SavedWorkspace(id: 1, tabs: [SavedTab(number: 1, session: session)], createdTabCount: 1)
 
         #expect(Workspace(saved: saved).tabs[0].relay == nil)
-    }
-
-    /// What the person had seen of a program is kept with a session on a machine too.
-    @Test func whatThePersonHadSeenIsKeptWithASessionOnAMachine() {
-        var state = makeStateWithAMachine()
-
-        state.workspaces[1].tabs[0].status = ProgramStatus(program: "make", activity: .done)
-        state.workspaces[1].tabs[0].outcomeWasSeen = true
-
-        #expect(state.layout.workspaces[1].tabs[0].session?.seen == "done")
-        #expect(state.layout.workspaces[1].tabs[0].session?.machine == "Playground")
     }
 }

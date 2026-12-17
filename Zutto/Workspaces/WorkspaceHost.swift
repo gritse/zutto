@@ -54,34 +54,6 @@ nonisolated enum WorkspaceHost: Equatable, Sendable {
         }
     }
 
-    /// Whether the workspace is on another machine, reachable or not.
-    var isRemote: Bool {
-        self != .thisMac
-    }
-
-    // What a tab on another machine cannot do yet, each under a name of its own, so
-    // that whoever builds one of them finds every place that waits for it. All of
-    // them say today what `isRemote` says.
-
-    /// Whether the directory a tab's shell is in is known, asked for, shown and
-    /// kept. Not on another machine: where a shell is there, this Mac cannot tell,
-    /// and a new tab starts in the home folder there (#18).
-    var knowsTabDirectories: Bool {
-        !isRemote
-    }
-
-    /// Whether the Claude Code session of a tab is looked up, kept and brought
-    /// back. Not on another machine: Claude Code is listed on this Mac (#20).
-    var tracksClaudeSessions: Bool {
-        !isRemote
-    }
-
-    /// Whether every tab is behind the relay, whatever the settings say: a tab on
-    /// another machine has nothing else to run in than a session there.
-    var tabsAreAlwaysSessions: Bool {
-        isRemote
-    }
-
     /// Whether sessions can be started for the workspace's tabs: it is on this Mac,
     /// or on a machine that is listed and in use.
     var isAvailable: Bool {

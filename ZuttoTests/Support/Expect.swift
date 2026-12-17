@@ -175,7 +175,6 @@ func expect(
 ///
 /// - Parameters:
 ///   - kept: The tab the others were closed around, which is selected afterwards.
-///   - host: Where the workspace's tabs run. Left out, this Mac.
 ///   - effects: Every effect the closing must return, in order.
 ///   - changes: Turns the workspace before into the one expected after. Left out, the
 ///     closing must change nothing.
@@ -183,7 +182,6 @@ func expectClosing(
     _ tabs: [WorkspaceTab.ID],
     keeping kept: WorkspaceTab.ID? = nil,
     on workspace: inout Workspace,
-    host: WorkspaceHost = .thisMac,
     effects expected: [TabsEffect] = [],
     sourceLocation: SourceLocation = #_sourceLocation,
     changes: (inout Workspace) -> Void = { _ in }
@@ -192,7 +190,7 @@ func expectClosing(
 
     changes(&expectedWorkspace)
 
-    let effects = closeTabs(tabs, keeping: kept, in: &workspace, on: host)
+    let effects = closeTabs(tabs, keeping: kept, in: &workspace)
 
     #expect(workspace == expectedWorkspace, sourceLocation: sourceLocation)
     #expect(effects == expected, sourceLocation: sourceLocation)

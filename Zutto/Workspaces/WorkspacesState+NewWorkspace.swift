@@ -9,9 +9,9 @@
 nonisolated extension WorkspacesState {
     /// Whether a new workspace that names no machine can be made now: the selected
     /// workspace's machine, or this Mac without a selection, takes one. A catalog's
-    /// takes one once its agent answered, and a machine the list does not have takes
-    /// none. While it cannot, New Workspace and the "+" that names no machine are
-    /// greyed out, and New Workspace On still offers this Mac and the machines.
+    /// takes one once its agent answered. While it cannot, New Workspace and the "+"
+    /// that names no machine are greyed out, and New Workspace On still offers this
+    /// Mac and the machines.
     var canAddWorkspace: Bool {
         guard let workspace = selectedWorkspace else {
             return thisMacTakesAWorkspace
@@ -21,11 +21,8 @@ nonisolated extension WorkspacesState {
             return catalogTakesAWorkspace(on: machine)
         }
 
-        switch host(of: workspace) {
-        case .thisMac: return thisMacTakesAWorkspace
-        case .machine: return true
-        case .unavailable: return false
-        }
+        // Every machine's workspace is its catalog's.
+        return workspace.machine == nil && thisMacTakesAWorkspace
     }
 
     /// Whether this Mac takes a workspace: always, but for its catalog before its

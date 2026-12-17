@@ -37,11 +37,7 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// Where the shells of its tabs are, as far as what a tab and the workspace are
     /// called goes.
     var labelPlace: TabLabelPlace {
-        guard let machine else {
-            return .thisMac
-        }
-
-        return catalog == nil ? .machine(machine) : .catalogMac(machine)
+        machine.map(TabLabelPlace.catalogMac) ?? .thisMac
     }
 
     var tabs: [WorkspaceTab] = []
@@ -75,11 +71,9 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     ///   terminal's title, or else its directory: never its position, which says
     ///   nothing about the workspace.
     ///
-    /// Without tabs it is "Workspace N". A workspace on a machine outside any catalog
-    /// is called after that machine where one on this Mac is called after a directory:
-    /// where a shell is there is not known here (#18), and a path on this Mac would be
-    /// wrong. One of another Mac's catalog follows its first tab as one on this Mac
-    /// does, the directory as its agent says it (`TabLabelPlace`).
+    /// Without tabs it is "Workspace N". One of another machine's catalog follows its
+    /// first tab as one on this Mac does, the directory as its agent says it
+    /// (`TabLabelPlace`).
     func automaticName(following source: WorkspaceTitle) -> String {
         guard let first = tabs.first else {
             return title
