@@ -26,14 +26,21 @@ struct RemoteSessionLauncherTests {
     private static let socket = "/tmp/8F3A1C02-77E4-4B19-9C55-0D2E6A7B8C91"
     private static let refused = "ssh: connect to host work-mac port 22: Connection refused"
 
+    /// The launchers the tests made: the app keeps its own for as long as it runs,
+    /// and what follows the end of a connection is its launcher's to do.
+    private static var launchers: [RemoteSessionLauncher] = []
+
     private static func attach(
-        _ socket: String = socket,
+        _ socket: String,
         through ssh: LinkSSH,
         connections: FakeRemoteConnections,
         helloTimeout: Duration = .seconds(20)
     ) -> any ShellRelaying {
-        RemoteSessionLauncher(ssh: ssh, connections: connections, build: .tests, helloTimeout: helloTimeout)
-            .attach(socket, for: tab, on: mac, saying: .thisZuttoKeepingOthers)
+        let launcher = RemoteSessionLauncher(ssh: ssh, connections: connections, build: .tests, helloTimeout: helloTimeout)
+
+        launchers.append(launcher)
+
+        return launcher.attach(socket, for: tab, on: mac, saying: .thisZuttoKeepingOthers)
     }
 
     /// The loss of a tab, once it has one.
@@ -59,7 +66,7 @@ struct RemoteSessionLauncherTests {
 
         connections.failures[Self.mac.id] = .hostNotReached(reason: Self.refused)
 
-        let attached = Self.attach(through: ssh, connections: connections)
+        let attached = Self.attach(Self.socket, through: ssh, connections: connections)
 
         #expect(await Self.loss(of: attached) == .couldNotReach(.hostNotReached(reason: Self.refused)))
         #expect(ssh.calls.isEmpty)
@@ -75,7 +82,7 @@ struct RemoteSessionLauncherTests {
             for await _ in gate {}
         }
 
-        let attached = Self.attach(through: ssh, connections: connections)
+        let attached = Self.attach(Self.socket, through: ssh, connections: connections)
 
         await waitUntil { connections.calls == [.whenOpen(Self.mac)] }
         attached.close()
@@ -96,7 +103,7 @@ struct RemoteSessionLauncherTests {
 
         ssh.scripted[DaemonProgram.attachWord] = .init(status: RemoteStatus.sshFailed, said: Self.refused)
 
-        let loss = await Self.loss(of: Self.attach(through: ssh, connections: connections))
+        let loss = await Self.loss(of: Self.attach(Self.socket, through: ssh, connections: connections))
 
         #expect(loss == .couldNotReach(.hostNotReached(reason: Self.refused)))
         #expect(loss?.saysTheSessionIsGone == false)
@@ -112,7 +119,7 @@ struct RemoteSessionLauncherTests {
 
         ssh.scripted[DaemonProgram.attachWord] = .init(status: SessionExitStatus.noSession, said: "zutto-session: no session listens on \(Self.socket)")
 
-        #expect(await Self.loss(of: Self.attach(through: ssh, connections: connections)) == .unreachable)
+        #expect(await Self.loss(of: Self.attach(Self.socket, through: ssh, connections: connections)) == .unreachable)
         #expect(connections.calls == [.whenOpen(Self.mac)])
     }
 
