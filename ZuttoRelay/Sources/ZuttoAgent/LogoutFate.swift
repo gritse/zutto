@@ -13,17 +13,18 @@ import ZuttoRelay
 ///
 /// | The agent's control group | What is asked | Fate |
 /// |---|---|---|
-/// | a login's own, `…/session-<id>.scope` | logind: `KillUserProcesses` holds for this user | ends at logout |
+/// | a login's own, `…/session-<id>.scope` | logind: it ends this user's processes at logout | ends at logout |
 /// | a login's own | logind: it does not | stays |
 /// | the user's manager, `…/user@<uid>.service/…` | no lingering for the user | ends at logout: logind stops the manager after the last login |
 /// | the user's manager | lingering | stays |
 /// | anything else: no systemd, a system service, a container's root | nothing | stays |
 /// | a login's own, and logind cannot be asked or did not answer in time | | not known |
 ///
-/// `KillUserProcesses` holds for a user when it is on, the user is not in
-/// `KillExcludeUsers` (root never is, whatever logind says), and is in `KillOnlyUsers`
-/// when that names anyone. What cannot be told is never said as a fate: no warning
-/// rather than a wrong one.
+/// logind ends a user's processes at logout as its own `manager_shall_kill` decides:
+/// never for root while `KillExcludeUsers` is empty, never for a user that list
+/// names; otherwise, when `KillOnlyUsers` names anyone, for those users alone, even
+/// with `KillUserProcesses` off; and for the others as `KillUserProcesses` says. What
+/// cannot be told is never said as a fate: no warning rather than a wrong one.
 nonisolated enum LogoutFate: Equatable, Sendable {
     case endsAtLogout
     case stays
@@ -48,9 +49,18 @@ nonisolated enum LogoutFate: Equatable, Sendable {
         var onlyUsers: [String] = []
         var excludeUsers: [String] = []
 
-        /// Whether it holds for the user of this name and number.
+        /// Whether logind ends the processes of the user of this name and number at
+        /// logout, in the order its `manager_shall_kill` asks.
         func holds(for user: String, uid: UInt32) -> Bool {
-            killUserProcesses && uid != 0 && !excludeUsers.contains(user) && (onlyUsers.isEmpty || onlyUsers.contains(user))
+            if uid == 0 && excludeUsers.isEmpty {
+                false
+            } else if excludeUsers.contains(user) {
+                false
+            } else if !onlyUsers.isEmpty {
+                onlyUsers.contains(user)
+            } else {
+                killUserProcesses
+            }
         }
     }
 

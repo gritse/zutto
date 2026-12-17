@@ -27,8 +27,13 @@ struct LogoutFateTests {
         (.loginScope, LogoutFate.Killing(killUserProcesses: true, excludeUsers: ["me"]), "me", 1000, false, .stays),
         (.loginScope, LogoutFate.Killing(killUserProcesses: true, onlyUsers: ["other"]), "me", 1000, false, .stays),
         (.loginScope, LogoutFate.Killing(killUserProcesses: true, onlyUsers: ["other", "me"]), "me", 1000, false, .endsAtLogout),
-        // Root is never ended, whatever logind lists.
+        // A user `KillOnlyUsers` names is ended also with `KillUserProcesses` off.
+        (.loginScope, LogoutFate.Killing(killUserProcesses: false, onlyUsers: ["me"]), "me", 1000, false, .endsAtLogout),
+        (.loginScope, LogoutFate.Killing(killUserProcesses: true, onlyUsers: ["me"], excludeUsers: ["me"]), "me", 1000, false, .stays),
+        // Root is spared while `KillExcludeUsers` is empty, and is not once it names anyone.
         (.loginScope, LogoutFate.Killing(killUserProcesses: true), "root", 0, false, .stays),
+        (.loginScope, LogoutFate.Killing(killUserProcesses: true, excludeUsers: ["guest"]), "root", 0, false, .endsAtLogout),
+        (.loginScope, LogoutFate.Killing(killUserProcesses: true, excludeUsers: ["root"]), "root", 0, false, .stays),
         // Lingering keeps no login's scope.
         (.loginScope, LogoutFate.Killing(killUserProcesses: true), "me", 1000, true, .endsAtLogout),
         // The user's manager: lingering decides.
