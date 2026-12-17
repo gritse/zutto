@@ -35,10 +35,13 @@ nonisolated extension SSHCommandLine {
     /// The line that runs `zutto-session` with these words on a Linux machine,
     /// whatever the account's login shell: `sh` is handed it, so that a shell whose
     /// words differ (fish) reads nothing but one quoted word. It looks on the `PATH`
-    /// first and then in `~/.local/bin`, and says which agent's kind it is for. A
-    /// program not found there makes `sh` end with 127, as it would on the `PATH`.
+    /// first and then in `~/.local/bin`, and says which agent's kind it is for, also
+    /// the person's own, as an empty kind, so that none is taken from the login's
+    /// environment. A program not found there makes `sh` end with 127, as it would on
+    /// the `PATH`, and one that cannot be run with 126, or 2 with a syntax error
+    /// (`RemoteStatus.cannotRunTheProgram`).
     static func linuxLine(_ words: [String], of build: SessionBuild) -> String {
-        let kind = build.agentKind.name.map { "env \(AgentKind.variable)=\($0) " } ?? ""
+        let kind = "env \(AgentKind.variable)=\(build.agentKind.name ?? "") "
         let script = "export PATH=\"$PATH:\(usualProgramFolder)\"; exec \(kind)\(tool) " + words.joined(separator: " ")
 
         return "sh -c " + script.shellQuoted

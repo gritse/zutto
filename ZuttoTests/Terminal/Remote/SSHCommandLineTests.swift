@@ -40,12 +40,13 @@ struct SSHCommandLineTests {
     }
 
     /// `sh` is handed one word whatever the login shell, which looks on the `PATH`
-    /// and then in `~/.local/bin`; a Debug Zutto reaches an agent of its own kind.
+    /// and then in `~/.local/bin`; a Debug Zutto reaches an agent of its own kind, and
+    /// a Release one says the person's own, whatever the login's environment says.
     @Test func aLinuxMachinesAgentIsZuttoSessionOfTheBuildKindThatAsks() throws {
         let riding = Self.common + Self.alive + ["-o", "ControlMaster=no", "--", "playground"]
 
         #expect(try commands().connectAgent(of: .release) == riding + [
-            #"sh -c 'export PATH="$PATH:$HOME/.local/bin"; exec zutto-session connect'"#,
+            #"sh -c 'export PATH="$PATH:$HOME/.local/bin"; exec env ZUTTO_AGENT_KIND= zutto-session connect'"#,
         ])
         #expect(try commands().connectAgent(of: .debug) == riding + [
             #"sh -c 'export PATH="$PATH:$HOME/.local/bin"; exec env ZUTTO_AGENT_KIND=debug zutto-session connect'"#,
@@ -58,6 +59,7 @@ struct SSHCommandLineTests {
         let start = #"sh -c 'export PATH="$PATH:$HOME/.local/bin"; exec env ZUTTO_AGENT_KIND=debug zutto-session attach '\''"#
 
         #expect(try commands().attach(socket, of: .debug).last == start + socket + #"'\'''"#)
+        #expect(try commands().attach(socket, of: .release).last?.contains("exec env ZUTTO_AGENT_KIND= zutto-session attach ") == true)
         #expect(try commands().attach("/tmp/it's", of: .release).last?.hasSuffix(#"attach '\''/tmp/it'\''\'\'''\''s'\'''"#) == true)
     }
 
