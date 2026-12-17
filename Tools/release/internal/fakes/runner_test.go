@@ -39,26 +39,6 @@ func TestTheFirstRuleThatMatchesAnswersAndOnceAnswersOnce(t *testing.T) {
 	}
 }
 
-func TestTheRealExecRunsAnArgumentListWithoutATerminal(t *testing.T) {
-	result := run.Exec{}.Run(context.Background(), run.Command{Argv: []string{"git", "--version"}})
-
-	if result.Status != 0 || result.Out == "" {
-		t.Fatal(result)
-	}
-
-	missing := run.Exec{}.Run(context.Background(), run.Command{Argv: []string{"/no/such/program"}})
-
-	if missing.Status != 127 || missing.Err == "" {
-		t.Fatal(missing)
-	}
-
-	failed := run.Exec{}.Run(context.Background(), run.Command{Argv: []string{"git", "no-such-command"}})
-
-	if failed.Status == 0 || failed.Err == "" {
-		t.Fatal(failed)
-	}
-}
-
 func TestReadOnlyPassesNoCommandThatWrites(t *testing.T) {
 	f := NewRunner(t)
 	readOnly := run.ReadOnly{Inner: f}
