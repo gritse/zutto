@@ -59,7 +59,7 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
             return nil
         }
 
-        return String(localized: "Sessions on \(name) end when you log out there. Zutto's README says how to keep them, in “Keeping sessions after logout, and starting at boot”.")
+        return String(localized: "Sessions on \(name) end when your last login there ends, Zutto's own connection included. Zutto's README says how to keep them, in “Keeping sessions after logout, and starting at boot”.")
     }
 
     /// Whether the header says that the machine's agent is being connected to.
