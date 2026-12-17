@@ -56,15 +56,18 @@ nonisolated extension SSHCommandLine {
     }
 
     /// What checks that the system can run the program found, `$p`, before it is
-    /// run, or ends with 126 saying why: a script, which names its interpreter
-    /// (`#!`), or a program in the system's format (ELF) for this machine's kind of
-    /// processor (`e_machine`, its 19th byte: x86-64 or ARM64), or for any kind on a
-    /// machine of another. A file that cannot be read is left to the system, as is
-    /// every file where `od` is missing.
+    /// run, or ends with 126 saying why: an empty file, which `sh` would run as an
+    /// empty script that ends with 0, never is; a script, which names its
+    /// interpreter (`#!`), or a program in the system's format (ELF) for this
+    /// machine's kind of processor (`e_machine`, its 19th byte: x86-64 or ARM64), or
+    /// for any kind on a machine of another, is. A file that cannot be read is left
+    /// to the system, as is every file where `od` is missing.
     static let runnableCheck = [
+        "[ -s \"$p\" ] || { echo \"\(tool): $p is empty\" >&2; exit \(RemoteStatus.notRunnable); }",
         "case $(uname -m) in x86_64|amd64) m=3e;; aarch64|arm64) m=b7;; *) m=??;; esac",
         "case $(od -An -tx1 -N20 \"$p\" 2>/dev/null | tr -d \" \\n\") in \"\"|2321*|7f454c46\(String(repeating: "?", count: 28))$m*) ;;"
-            + " *) echo \"\(tool): $p cannot be run here: it is not a program for this kind of processor\" >&2; exit \(RemoteStatus.notRunnable);; esac",
+            + " *) echo \"\(tool): $p is not a program this machine can run: another processor's build, a file still compressed,"
+            + " or a script without #!\" >&2; exit \(RemoteStatus.notRunnable);; esac",
     ].joined(separator: "; ")
 
     /// The machine's agent run with these words, as `ssh` hands the machine's shell

@@ -69,8 +69,8 @@ struct SSHCommandLineTests {
     /// What the line does, run by this Mac's `sh` as a machine's login shell would run
     /// it, with a `zutto-session` of the test's in `~/.local/bin`: a script is run, a
     /// file the system cannot run is not, also one in the system's format for
-    /// another kind of processor, and its lines are never read as a script; a
-    /// missing one is 127.
+    /// another kind of processor, and its lines are never read as a script, nor an
+    /// empty file, which `sh` would run as an empty script; a missing one is 127.
     @Test func aLinuxMachinesLineRunsOnlyAProgramTheSystemCanRun() async throws {
         let home = try TemporaryFolder()
         let folder = home.url.path + "/.local/bin"
@@ -115,9 +115,16 @@ struct SSHCommandLineTests {
             let refused = try await run()
 
             #expect(refused.status == RemoteStatus.notRunnable)
-            #expect(String(decoding: refused.errors, as: UTF8.self).contains("cannot be run here"))
+            #expect(String(decoding: refused.errors, as: UTF8.self).contains("is not a program this machine can run"))
             #expect(!FileManager.default.fileExists(atPath: ran))
         }
+
+        try plant([])
+
+        let empty = try await run()
+
+        #expect(empty.status == RemoteStatus.notRunnable)
+        #expect(String(decoding: empty.errors, as: UTF8.self) == "zutto-session: \(program) is empty\n")
     }
 
     // A Mac (`"kind": "mac"`): its agent's link, of the build kind that asks, and
