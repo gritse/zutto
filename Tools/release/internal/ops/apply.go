@@ -823,11 +823,11 @@ func Publish(ctx context.Context, env Env, review Review) Report {
 		switch {
 		case outcomes[0].Outcome == DoesNotHaveIt:
 			report.Stage = Before
-			report.Failure += ": nothing was published" + setBack(ctx, env, review.Base)
+			report.Failure = strings.TrimRight(report.Failure, ".") + ": nothing was published" + setBack(ctx, env, review.Base)
 		case outcomes[0].Outcome == NotKnown:
-			report.Failure += ". Whether origin has it is not known: refresh (r) and look at the gh-pages line"
+			report.Failure = strings.TrimRight(report.Failure, ".") + ". Whether origin has it is not known: refresh (r) and look at the gh-pages line"
 		default:
-			report.Failure += ". Not published yet: origin has the commit and github does not. Apply again pushes it to github."
+			report.Failure = strings.TrimRight(report.Failure, ".") + ". Not published yet: origin has the commit and github does not. Apply again pushes it to github."
 		}
 
 		return report

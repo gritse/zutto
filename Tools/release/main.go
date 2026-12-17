@@ -21,7 +21,8 @@
 //
 // It works on the checkout it is started in (or --repository), whose two remotes are
 // origin and github; github must name gritse/zutto on github.com. It needs git, gh
-// (logged in, or GH_TOKEN; `gh attestation verify` needs gh 2.49 or later), and, for
+// (logged in, or GH_TOKEN; it was tried with gh 2.108, and a gh without
+// `gh attestation verify` cannot check a release), and, for
 // the appcast, the Mac's ditto, codesign, spctl, xcrun and plutil, and Sparkle's
 // sign_update and generate_keys: --sparkle-bin, else SPARKLE_BIN, else the newest
 // SourcePackages/artifacts/sparkle/Sparkle/bin in Zutto's DerivedData (build Zutto in
@@ -58,7 +59,8 @@
 // The key that signs updates is in the login Keychain, account zutto (made once with
 // Sparkle's `generate_keys --account zutto`; its public half is
 // ZUTTO_UPDATE_PUBLIC_KEY of the Release configuration). Nothing else ever signs a
-// release's feed.
+// release's feed. macOS asks in a window, not in the terminal, before generate_keys
+// and sign_update read it: "Always Allow" once spares the questions of every Apply.
 //
 // Every action shows the commands that would change something, as argument lists,
 // before it runs them; --dry-run shows them and runs none. Every push goes to origin

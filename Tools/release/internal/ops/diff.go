@@ -45,7 +45,7 @@ func UnifiedDiff(fromName, toName, from, to string) string {
 		case i < n && j < m && a[i] == b[j]:
 			edits = append(edits, edit{' ', a[i], i, j})
 			i, j = i+1, j+1
-		case j < m && (i == n || common[i][j+1] >= common[i+1][j]):
+		case j < m && (i == n || common[i][j+1] > common[i+1][j]):
 			edits = append(edits, edit{'+', b[j], i, j})
 			j++
 		default:

@@ -120,7 +120,7 @@ func DoNewTag(ctx context.Context, env Env, t NewTag) Report {
 		report.fail(err, Publishing, "pushing the tag again (u) finishes it")
 
 		if !report.Interrupted {
-			report.Failure += ". The tag stays in the checkout: u pushes it to the remotes that lack it."
+			report.Failure = strings.TrimRight(report.Failure, ".") + ". The tag stays in the checkout: u pushes it to the remotes that lack it."
 		}
 
 		return report
