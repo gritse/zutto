@@ -219,12 +219,12 @@ func Flags(s ops.Snapshot, p Pending) []string {
 	return flags
 }
 
-// SlotLine is a slot as the appcast tab shows it.
-func SlotLine(s ops.Snapshot, slot string) string {
+// SlotCells is a slot as the appcast tab shows it, a cell for each of its columns.
+func SlotCells(s ops.Snapshot, slot string) []string {
 	entry := PublishedEntry(s, slot)
 
 	if entry == nil {
-		return "none"
+		return []string{"none"}
 	}
 
 	tag := version.Tag(entry.Version)
@@ -240,7 +240,7 @@ func SlotLine(s ops.Snapshot, slot string) string {
 		parts = append(parts, "since "+date)
 	}
 
-	return strings.Join(parts, "   ")
+	return parts
 }
 
 func shortDate(pubDate string) string {

@@ -11,9 +11,12 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
+	"github.com/gritse/zutto/Tools/release/internal/appcast"
 	"github.com/gritse/zutto/Tools/release/internal/board"
 	"github.com/gritse/zutto/Tools/release/internal/fakes/snapshot"
+	"github.com/gritse/zutto/Tools/release/internal/github"
 	"github.com/gritse/zutto/Tools/release/internal/ops"
 	"github.com/gritse/zutto/Tools/release/internal/repo"
 	"github.com/gritse/zutto/Tools/release/internal/run"
@@ -237,6 +240,89 @@ func TestScreenDryRunConfirm(t *testing.T) {
 	m = press(m, "n")
 	m = step(m, plannedMsg{plan: newTagPlan(), token: "token"})
 	golden(t, "dry-run-confirm", m)
+}
+
+// Columns line up.
+
+// column is where text starts on the screen's line that holds it, in what shows.
+func column(t *testing.T, screen, holding, text string) int {
+	t.Helper()
+
+	for _, line := range strings.Split(screen, "\n") {
+		if !strings.Contains(line, holding) {
+			continue
+		}
+
+		if index := strings.Index(line, text); index >= 0 {
+			return lipgloss.Width(line[:index])
+		}
+	}
+
+	t.Fatalf("no line holds %q and %q in\n%s", holding, text, screen)
+
+	return -1
+}
+
+func TestTheSlotRowsLineUpTheirColumns(t *testing.T) {
+	s := snapshot.Today()
+	stable := s.Pages.Feed.Entries[0]
+	beta := appcast.Entry{Version: "0.1.3", Build: 12, Beta: true, Date: "Thu, 17 Dec 2026 09:00:00 +0000"}
+	s.Pages.Feed.Entries = []appcast.Entry{stable, beta}
+	m, _ := loaded(t, s)
+	got := screen(press(m, "2"))
+
+	for _, text := range []string{"v0.1.", "build ", "since "} {
+		if a, b := column(t, got, "stable ", text), column(t, got, "beta ", text); a != b {
+			t.Errorf("%q is at %d for stable and %d for beta:\n%s", text, a, b, got)
+		}
+	}
+
+	if a, b := column(t, got, "stable ", "release · latest"), column(t, got, "beta ", "prerelease"); a != b {
+		t.Errorf("the kinds are at %d and %d:\n%s", a, b, got)
+	}
+
+	s.Pages.Feed.Entries = []appcast.Entry{stable, {Version: "0.1.20", Build: 30, Beta: true, Date: beta.Date}}
+	m, _ = loaded(t, s)
+	got = screen(press(m, "2"))
+
+	if a, b := column(t, got, "stable ", "since "), column(t, got, "beta ", "since "); a != b {
+		t.Errorf("since is at %d for stable and %d for a beta with no release:\n%s", a, b, got)
+	}
+
+	s.Pages.Feed.Entries = []appcast.Entry{beta}
+	m, _ = loaded(t, s)
+	got = screen(press(m, "2"))
+
+	if a, b := column(t, got, "stable ", "none"), column(t, got, "beta ", "v0.1.3"); a != b {
+		t.Errorf("none is at %d, the beta's tag at %d:\n%s", a, b, got)
+	}
+}
+
+func TestThePickerLinesUpALongTagAndALongKind(t *testing.T) {
+	s := snapshot.Today()
+	s.Releases = append(s.Releases, github.Release{TagName: "v0.1-before-the-rename", Name: "Zutto before"})
+	m, _ := loaded(t, s)
+	m = press(m, "2", "down", "enter")
+	got := screen(m)
+
+	if a, b := column(t, got, "v0.1-before-the-rename", "release"), column(t, got, "v0.1.1 ", "release"); a != b {
+		t.Errorf("the kinds are at %d and %d:\n%s", a, b, got)
+	}
+
+	if a, b := column(t, got, "v0.1-before-the-rename", "— "), column(t, got, "v0.1.2 ", "— "); a != b {
+		t.Errorf("the refusals are at %d and %d:\n%s", a, b, got)
+	}
+
+	m.picker.options = []board.Option{
+		{Tag: "", Kind: "no entry"},
+		{Tag: "v0.1.3", Kind: "a kind that is wider than its column", Refusal: "one reason"},
+		{Tag: "v0.1.2", Kind: "release", Refusal: "another reason"},
+	}
+	got = screen(m)
+
+	if a, b := column(t, got, "v0.1.3", "— "), column(t, got, "v0.1.2", "— "); a != b {
+		t.Errorf("the refusals are at %d and %d:\n%s", a, b, got)
+	}
 }
 
 // Update against fake effects.

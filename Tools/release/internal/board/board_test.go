@@ -243,11 +243,11 @@ func TestTheFlags(t *testing.T) {
 func TestTheSlotLines(t *testing.T) {
 	s := snapshot.Today()
 
-	if got := SlotLine(s, Stable); got != "v0.1.2   build 4   release · latest   since 16 Dec 2026" {
+	if got := strings.Join(SlotCells(s, Stable), "|"); got != "v0.1.2|build 4|release · latest|since 16 Dec 2026" {
 		t.Fatal(got)
 	}
 
-	if got := SlotLine(s, Beta); got != "none" {
+	if got := strings.Join(SlotCells(s, Beta), "|"); got != "none" {
 		t.Fatal(got)
 	}
 }

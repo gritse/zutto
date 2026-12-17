@@ -199,14 +199,21 @@ func (m Model) appcastView() []string {
 		"",
 	}
 
-	for index, slot := range []string{board.Stable, board.Beta} {
+	slots := []string{board.Stable, board.Beta}
+	var rows [][]string
+
+	for _, slot := range slots {
+		rows = append(rows, append([]string{slot}, board.SlotCells(s, slot)...))
+	}
+
+	for index, row := range table(rows, 3, 10) {
 		marker := "  "
 
 		if index == m.slotCursor {
 			marker = "> "
 		}
 
-		line := marker + pad(slot, 10) + board.SlotLine(s, slot)
+		line := marker + row
 
 		if index == m.slotCursor {
 			line = selectedStyle.Render(pad(line, m.width))
@@ -386,27 +393,33 @@ func (m Model) reportView() []string {
 
 func (m Model) pickerView() []string {
 	lines := []string{titleStyle.Render("The " + m.picker.slot + " slot"), ""}
+	var rows [][]string
 
-	for index, option := range m.picker.options {
-		marker := "  "
-
-		if index == m.picker.cursor {
-			marker = "> "
-		}
-
+	for _, option := range m.picker.options {
 		tag := option.Tag
 
 		if tag == "" {
 			tag = "none"
 		}
 
-		line := marker + pad(tag, 10) + pad(option.Kind, 20)
+		row := []string{tag, option.Kind}
 
 		if option.Refusal != "" {
-			line += "— " + option.Refusal
+			row = append(row, "— "+option.Refusal)
 		}
 
-		line = strings.TrimRight(line, " ")
+		rows = append(rows, row)
+	}
+
+	for index, row := range table(rows, 2, 10, 20) {
+		option := m.picker.options[index]
+		marker := "  "
+
+		if index == m.picker.cursor {
+			marker = "> "
+		}
+
+		line := marker + row
 
 		switch {
 		case index == m.picker.cursor:
@@ -628,6 +641,46 @@ func pad(text string, width int) string {
 	}
 
 	return text + " "
+}
+
+// table lines up rows of cells: each column but the last is as wide as its widest
+// cell and the gap, and never narrower than its least width, if one is given.
+func table(rows [][]string, gap int, least ...int) []string {
+	var widths []int
+
+	for _, row := range rows {
+		for index, cell := range row[:max(len(row)-1, 0)] {
+			if index == len(widths) {
+				widths = append(widths, 0)
+			}
+
+			widths[index] = max(widths[index], lipgloss.Width(cell)+gap)
+		}
+	}
+
+	for index := range widths {
+		if index < len(least) {
+			widths[index] = max(widths[index], least[index])
+		}
+	}
+
+	lines := make([]string, len(rows))
+
+	for index, row := range rows {
+		var b strings.Builder
+
+		for column, cell := range row {
+			if column < len(row)-1 {
+				cell = pad(cell, widths[column])
+			}
+
+			b.WriteString(cell)
+		}
+
+		lines[index] = strings.TrimRight(b.String(), " ")
+	}
+
+	return lines
 }
 
 func clip(line string, width int) string {
