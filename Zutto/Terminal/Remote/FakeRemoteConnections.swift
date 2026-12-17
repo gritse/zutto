@@ -26,8 +26,18 @@ final class FakeRemoteConnections: RemoteConnecting {
     /// Why the images sent to the machines of these names are not kept there.
     var stagingFailures: [RemoteMachine.ID: ImageStagingError] = [:]
 
+    /// Awaited before a connection is said to be open, so that a test can hold one.
+    var beforeOpening: () async -> Void = {}
+
+    /// How many times a connection was said to be open, or not to be.
+    private(set) var answered = 0
+
     func whenOpen(to machine: RemoteMachine) async -> SessionLaunchError? {
         calls.append(.whenOpen(machine))
+
+        await beforeOpening()
+
+        answered += 1
 
         return failures[machine.id]
     }

@@ -34,6 +34,10 @@ final class LinkSSH: SSHRunning {
 
     private(set) var calls: [FakeSSH.Call] = []
 
+    /// The programs started to carry a connection, in order: a test may cut one, as
+    /// a network that goes does.
+    private(set) var bridged: [SessionChild] = []
+
     var scripted: [String: Scripted] = [:]
 
     /// The home folder the Mac's shell has.
@@ -105,13 +109,21 @@ final class LinkSSH: SSHRunning {
 
         if let scripted = scripted[word] {
             let script = #"[ -n "$1" ] && printf '%s\n' "$1"; printf '%s\n' "$2" >&2; exit "$3""#
+            let child = try shell.start(["-c", script, "sh", scripted.printed, scripted.said, String(scripted.status)])
 
-            return try shell.start(["-c", script, "sh", scripted.printed, scripted.said, String(scripted.status)])
+            bridged.append(child)
+
+            return child
         }
 
         let options = word == DaemonProgram.connectWord ? [DaemonProgram.socketOption, agentSocket.shellQuoted, DaemonProgram.catalogOption, catalog.shellQuoted] : []
+        // The program in the shell's place, as the shell of one command often has it:
+        // what carries the connection is the program, which a test may cut.
+        let child = try shell.start(["-c", "exec " + (command + options).joined(separator: " ")])
 
-        return try shell.start(["-c", (command + options).joined(separator: " ")])
+        bridged.append(child)
+
+        return child
     }
 
     func spawn(_ arguments: [String]) {
