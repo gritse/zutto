@@ -82,6 +82,7 @@ type State struct {
 	Runs        []Run     `json:"runs"`
 	NextRunID   int64     `json:"nextRunId"`
 	Fail        string    `json:"fail"` // a call that begins with it fails (gh's own words)
+	Slow        int       `json:"slow"` // seconds a download takes, to stop one
 }
 
 type Release struct {
@@ -276,6 +277,7 @@ func gh(arguments []string) error {
 			return exitStatus{1, "release not found"}
 		}
 
+		time.Sleep(time.Duration(state.Slow) * time.Second)
 		name, folder := option(arguments, "-p"), option(arguments, "-D")
 		data, err := os.ReadFile(filepath.Join(state.Zips, name))
 
