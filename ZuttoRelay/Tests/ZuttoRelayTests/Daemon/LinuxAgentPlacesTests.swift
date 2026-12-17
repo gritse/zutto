@@ -83,8 +83,8 @@ struct LinuxAgentPlacesTests {
     /// The machine's id names its catalog; without one, its host's name does, kept
     /// to what a folder's name may safely be.
     @Test(arguments: [
-        (Self.machineID as String?, "remote-sessions-alpine" as String?, Self.machineID),
-        (nil, "remote-sessions-alpine", "host-remote-sessions-alpine"),
+        (Self.machineID as String?, "build-box-7" as String?, Self.machineID),
+        (nil, "build-box-7", "host-build-box-7"),
         ("", "box", "host-box"),
         (nil, "my box/../x", "host-mybox..x"),
         (nil, "..", "host-unknown"),
