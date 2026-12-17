@@ -36,7 +36,7 @@ nonisolated extension WorkspacesState {
         return result
     }
 
-    /// The socket of a Mac's session, as its agent told it, or `nil` when the agent
+    /// The socket of a machine's session, as its agent told it, or `nil` when the agent
     /// did not tell the session yet: a change on its way has no socket.
     func catalogSocket(of session: SessionID, on machine: RemoteMachine) -> String? {
         let socket = catalog.machines[.machine(machine.id)]?.mirror?.session(session.name)?.socket
@@ -44,7 +44,7 @@ nonisolated extension WorkspacesState {
         return socket?.isEmpty == false ? socket : nil
     }
 
-    /// Puts a session last among the attached ones of its Mac, and lets go of the
+    /// Puts a session last among the attached ones of its machine, and lets go of the
     /// first ones while there are too many.
     private mutating func keepFewAttached(on name: RemoteMachine.ID, newest: String) -> [WorkspacesEffect] {
         let machine = CatalogMachine.machine(name)

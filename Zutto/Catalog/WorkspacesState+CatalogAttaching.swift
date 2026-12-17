@@ -131,7 +131,7 @@ nonisolated extension WorkspacesState {
     }
 
     /// Where the tabs of these sessions are, among the workspaces of a machine's
-    /// catalog: another Mac's catalog may have sessions of the same ids.
+    /// catalog: another machine's catalog may have sessions of the same ids.
     private func catalogTabs(of sessions: [String], on machine: CatalogMachine) -> [(workspace: Int, tab: Int)] {
         var places: [(workspace: Int, tab: Int)] = []
 

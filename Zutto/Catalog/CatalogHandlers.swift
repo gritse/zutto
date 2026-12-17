@@ -16,7 +16,7 @@ final class CatalogHandlers {
     /// This Mac's handler.
     let thisMac: CatalogHandler
 
-    /// Makes the connection to a Mac's agent, through `ssh`.
+    /// Makes the connection to a machine's agent, through `ssh`.
     private let remoteAgent: (RemoteMachine) -> any AgentConnecting
 
     private let build: SessionBuild
@@ -32,7 +32,7 @@ final class CatalogHandlers {
 
     /// - Parameters:
     ///   - agent: The connection to this Mac's agent.
-    ///   - remoteAgent: Makes the connection to a Mac's agent.
+    ///   - remoteAgent: Makes the connection to a machine's agent.
     ///   - timing: What the retries wait on, and what says this Mac woke.
     init(
         agent: any AgentConnecting,
@@ -111,7 +111,7 @@ final class CatalogHandlers {
         handler(of: name, listed: machine)?.execute(effect)
     }
 
-    /// Whether a Mac's catalog has a handler: it was connected to and not ended.
+    /// Whether a machine's catalog has a handler: it was connected to and not ended.
     func isKept(_ name: RemoteMachine.ID) -> Bool {
         macs[name] != nil
     }

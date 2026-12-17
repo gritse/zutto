@@ -60,7 +60,7 @@ nonisolated struct CatalogChanges: Equatable, Sendable {
     var unshown: [String] = []
 
     /// The sessions of `machine` that another Zutto's window shows now, as their
-    /// holders told in this event: a tab that waits for its Mac leaves them to it
+    /// holders told in this event: a tab that waits for its machine leaves them to it
     /// (`yieldTabsShownElsewhere`).
     var shownElsewhere: [String] = []
 }

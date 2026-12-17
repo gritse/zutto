@@ -416,7 +416,7 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         return apply(action, toMachineOf: section, in: &state)
 
     case .tabs(let action, let id):
-        // A tab that waits for its Mac is tried again with its Mac.
+        // A tab that waits for its machine is tried again with its machine.
         if case .tab(let tab, .reconnect) = action, let machine = state.reconnectingMachine(of: tab) {
             return follow(catalogReduce(catalog: &state.catalog, action: .retry(machine)), in: &state)
         }
@@ -1095,7 +1095,7 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
         effects += state.takeClaudeSessions(answer)
     }
 
-    // A Mac that is not reached has its tabs wait, and attach again once it is.
+    // A machine that is not reached has its tabs wait, and attach again once it is.
     if let machine = changes.notReached {
         effects += state.waitForMachine(machine)
     }

@@ -97,7 +97,7 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
         tabs.first { $0.id == selectedTab }?.relay?.phase == .detached
     }
 
-    /// Whether the selected tab waits for its Mac to be reached again, its last
+    /// Whether the selected tab waits for its machine to be reached again, its last
     /// screen dimmed (`TabRelayPhase.reconnecting`).
     var isSelectedTabReconnecting: Bool {
         tabs.first { $0.id == selectedTab }?.relay?.phase.isReconnecting == true

@@ -8,7 +8,7 @@ import ZuttoRelay
 // The settings the window tells this Mac's agent, for what the agent does with nobody
 // asking (`CatalogSettings`): at every connection and when the config changes them.
 // With them go the colors in effect, which the agent hands to the sessions no window
-// shows; a Mac in the list is told those alone, at every connection and when they
+// shows; a machine in the list is told those alone, at every connection and when they
 // change, as its sessions shown here follow this Mac's colors.
 
 nonisolated extension MachineCatalog {
@@ -23,7 +23,7 @@ nonisolated extension MachineCatalog {
         .settings(id: settingsID, CatalogSettings(resumeClaude: config.restoresClaudeSessions, colors: colors))
     }
 
-    /// The colors in effect alone, as a Mac in the list is told them: its settings are
+    /// The colors in effect alone, as a machine in the list is told them: its settings are
     /// its own Zutto's.
     static func settings(colors: WindowColors) -> CatalogRequest {
         .settings(id: settingsID, CatalogSettings(colors: colors))

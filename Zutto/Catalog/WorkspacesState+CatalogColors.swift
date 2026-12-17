@@ -9,7 +9,7 @@ import ZuttoRelay
 // of a catalog that no view shows is not connected, or has no view to tell its session
 // a new appearance or theme, so its agent hands them to its holder, which takes them
 // while no window is there. This Mac's agent has them with its settings, at every
-// connection (`follow`); a Mac's in the list has them alone, at every connection too;
+// connection (`follow`); a machine's in the list has them alone, at every connection too;
 // both have them again whenever they change, also while the window runs.
 
 nonisolated extension WorkspacesState {

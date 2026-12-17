@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// A tab that waits for its Mac to be reached again: its last screen, dimmed and
+/// A tab that waits for its machine to be reached again: its last screen, dimmed and
 /// taking no clicks, with the note over it, and Reconnect when the note offers it.
 /// The terminal refuses typing by itself meanwhile (`TabsEffect.refuseTyping`).
 struct ReconnectingTabView: View {

@@ -84,7 +84,7 @@ final class WorkspacesStore {
     ///   - daemonCleanup: What takes away the copies of Zutto Agent that are of no
     ///     use any more.
     ///   - agent: The connection to the agent that keeps this Mac's catalog.
-    ///   - remoteAgents: Makes the connection to the agent of a Mac in the list.
+    ///   - remoteAgents: Makes the connection to the agent of a machine in the list.
     ///   - updates: What looks for a new version of the app and installs it.
     ///   - catalogTimes: How long and how often the agent is tried. Tests shorten it.
     ///   - retryTiming: What the window's retries wait on, and what says this Mac

@@ -9,7 +9,7 @@
 /// unattached ──► rejoining ──► attached ◄──► detached
 ///     │           ▲  │             │
 ///     │           │  ▼             │
-///     │       reconnecting ◄───────┘ (a Mac's tab, its connection gone)
+///     │       reconnecting ◄───────┘ (a machine's tab, its connection gone)
 ///     │             │
 ///     └─────────────┴──► lost (also from the others)
 /// ```
@@ -36,12 +36,12 @@ nonisolated enum TabRelayPhase: Equatable, Sendable {
     /// kept by the headless terminal until a view is attached again.
     case detached
 
-    /// A tab of a Mac in the list whose connection to its holder went on the way,
+    /// A tab of a machine in the list whose connection to its holder went on the way,
     /// with nothing said of the session, or whose Mac is not reached any more: the
     /// holder is taken to run on, and nothing is ended. It keeps its last screen when
     /// it had one (`hasView`), dimmed, and takes no typing, until it attaches again,
-    /// painted anew, once its Mac is reached; a tab that keeps failing to attach while
-    /// its Mac is reached is `lost` after a limited number of tries.
+    /// painted anew, once its machine is reached; a tab that keeps failing to attach while
+    /// its machine is reached is `lost` after a limited number of tries.
     case reconnecting(hasView: Bool)
 
     /// The tab's session is gone, or cannot be spoken to, for this reason. The tab
@@ -67,7 +67,7 @@ nonisolated enum TabRelayPhase: Equatable, Sendable {
         return loss
     }
 
-    /// Whether the tab waits for its Mac to be reached again.
+    /// Whether the tab waits for its machine to be reached again.
     var isReconnecting: Bool {
         if case .reconnecting = self {
             return true

@@ -9,7 +9,7 @@ import ZuttoRelay
 /// time: it is made, says `hello` at once, and then carries requests one way and
 /// events and replies the other, until either side ends it. The live ones are
 /// `AgentChannel`, on this Mac's agent socket, and `RemoteAgentChannel`, through
-/// `ssh` to another Mac's agent; a test hands in `FakeAgentChannel`.
+/// `ssh` to another machine's agent; a test hands in `FakeAgentChannel`.
 protocol AgentConnecting: AnyObject {
     /// Connects, says `hello` and checks the answer: the agent must speak a version
     /// of the catalog's protocol the app speaks. Returns what the agent sends from

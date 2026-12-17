@@ -125,7 +125,7 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
 
         // Told, not kept. What a holder tells is acted on as it comes: a tab
         // another Zutto took is freed by the event that says no window shows its
-        // session, and a tab that waits for its Mac yields to the one that says
+        // session, and a tab that waits for its machine yields to the one that says
         // another's does. A value kept from before could be about this window's own
         // connection, which the holder had not seen go yet; missing an event
         // instead only leaves a tab as it was before this, waiting for its Take
@@ -180,7 +180,7 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
         catalog.machines[machine] = known
         changes.changed = changed(machine, from: before, to: known.view)
 
-        // Whether its tabs can be reached tells another Mac's what to do; an end
+        // Whether its tabs can be reached tells another machine's what to do; an end
         // that leaves it open changes nothing for them.
         if machine != .thisMac, trouble.saysTheMachineIsNotReached {
             changes.notReached = machine

@@ -82,7 +82,7 @@ nonisolated struct MachineCatalog: Equatable, Sendable {
     /// its holder listens and its tab is attached, as a login line is.
     var lines: [String: String] = [:]
 
-    /// The sessions of a Mac's tabs that are attached, the one attached last at the
+    /// The sessions of a machine's tabs that are attached, the one attached last at the
     /// end: the first is let go of when too many are (`attachingOnMachines`).
     var attachOrder: [String] = []
 

@@ -547,7 +547,7 @@ private nonisolated func apply(
 
             return effects
 
-        // A view that comes to a tab that waits for its Mac keeps it waiting: it takes
+        // A view that comes to a tab that waits for its machine keeps it waiting: it takes
         // no typing until it attaches again.
         case .reconnecting:
             workspace.tabs[index].relay?.phase = .reconnecting(hasView: true)
@@ -727,7 +727,7 @@ private nonisolated func attachAgain(tab id: WorkspaceTab.ID, in workspace: inou
 
         return effects
 
-    // Attached again once its Mac is reached (`attachReconnectingTabs`).
+    // Attached again once its machine is reached (`attachReconnectingTabs`).
     case .unattached, .attached, .detached, .reconnecting:
         return []
     }

@@ -15,11 +15,11 @@ nonisolated enum WorkspaceNote: Equatable, Sendable {
     /// Nothing is connected on the machine of this name, for what its status says.
     case waiting(machine: String, MachineStatus)
 
-    /// The selected tab's connection to the Mac of this name is gone, and is made
-    /// again once the Mac is reached: the note is over its last screen, dimmed.
+    /// The selected tab's connection to the machine of this name is gone, and is made
+    /// again once the machine is reached: the note is over its last screen, dimmed.
     case reconnecting(machine: String)
 
-    /// The selected tab's connection to the Mac of this name is gone, and its Mac is
+    /// The selected tab's connection to the machine of this name is gone, and its machine is
     /// tried no more by itself, for what its status says: the note is over its last
     /// screen, dimmed, with Reconnect.
     case notTried(machine: String, MachineStatus)

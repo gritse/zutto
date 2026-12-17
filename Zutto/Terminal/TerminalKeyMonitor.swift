@@ -10,7 +10,7 @@ import SwiftTerm
 enum TerminalKeyMonitor {
     /// Starts looking. Call once at launch.
     ///
-    /// It does six things. A key typed in a tab that waits for its Mac is refused
+    /// It does six things. A key typed in a tab that waits for its machine is refused
     /// with a beep. A key that types something is reported. A key that the
     /// config binds to text types that text into the shell, and the terminal never sees
     /// the key. Return is reported, because a command may have been entered. ⌃V in a tab on
@@ -28,7 +28,7 @@ enum TerminalKeyMonitor {
             // A key with Command is a menu command, not something typed.
             let isTyped = !event.modifierFlags.contains(.command)
 
-            // A tab that waits for its Mac takes no key: the person hears so.
+            // A tab that waits for its machine takes no key: the person hears so.
             if isTyped, terminal.refusesTyping {
                 NSSound.beep()
 
