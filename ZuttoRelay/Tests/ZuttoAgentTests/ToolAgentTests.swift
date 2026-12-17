@@ -49,6 +49,24 @@ struct ToolAgentTests {
         }
     }
 
+    /// The daemon `connect` starts is cut loose from it, and from the folder it was
+    /// started in: a session of its own, the null device on its standard three, and
+    /// the root folder.
+    @Test func daemonIsDetached() async throws {
+        try await SessionSandbox.run { sandbox in
+            let agent = try ToolAgentPlace(sandbox)
+            let pid = try #require(await agent.helloThroughConnect())
+
+            #expect(getsid(pid) == pid)
+
+            for descriptor in 0...2 {
+                #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/\(pid)/fd/\(descriptor)")) == "/dev/null")
+            }
+
+            #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/\(pid)/cwd")) == "/")
+        }
+    }
+
     /// A daemon that cannot keep its catalog ends before it listens, and says why:
     /// `connect` ends with 69 and the reason, and nothing is left behind that would
     /// keep the next daemon from listening, once the catalog can be kept.
@@ -324,8 +342,10 @@ final class ToolAgentPlace {
             chmod(tool, 0o755)
         }
 
+        // Every process of the agent's kind, also a daemon a test that failed early
+        // never noted.
         sandbox.afterwards.append { [self] in
-            for pid in pids.union(holders().map(\.pid)) {
+            for pid in pids.union(holders().map(\.pid)).union(processes()) {
                 SystemByHand.kill(pid, SIGKILL)
             }
 
