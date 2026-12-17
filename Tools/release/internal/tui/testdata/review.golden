@@ -1,0 +1,30 @@
+Zutto release · gritse/zutto · main 13369d56 · 0.1.4
+ 1 Tags   2 Appcast
+
+Roll out Zutto 0.1.3 to beta
+
+✓ every check passed; the feed is signed and verified
+  The commit is signed: git may ask for the signing key's passphrase.
+
+It runs:
+  git -C /Users/maintainer/Library/Caches/zutto-release/gh-pages commit --quiet -S -m 'Roll out
+    Zutto 0.1.3 to beta'
+  git -C /Users/maintainer/Library/Caches/zutto-release/gh-pages push --quiet
+    https://example.com/zutto.git refs/heads/gh-pages:refs/heads/gh-pages
+  git -C /Users/maintainer/Library/Caches/zutto-release/gh-pages push --quiet
+    git@github.com:gritse/zutto.git refs/heads/gh-pages:refs/heads/gh-pages
+
+What changes:
+--- gh-pages e90c1315
++++ new
+@@ -4,6 +4,20 @@
+     <title>Zutto</title>
+     <sparkle:bundleIdentifier>com.secfolder.Zutto</sparkle:bundleIdentifier>
+     <item>
++      <title>Zutto 0.1.3</title>
++      <sparkle:channel>beta</sparkle:channel>
++    </item>
++    <item>
+       <title>Zutto 0.1.2</title>
+
+↑/↓ scroll · y publish · esc discard

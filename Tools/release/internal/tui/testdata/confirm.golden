@@ -1,0 +1,30 @@
+Zutto release · gritse/zutto · main 13369d56 · 0.1.4
+ 1 Tags   2 Appcast
+
+Tag v0.1.4 on 13369d56 and push it to origin and github
+
+  The tag is signed: git may ask for the signing key's passphrase.
+  Pushed to origin first; github is not tried when origin does not take it.
+
+It runs:
+  git -C /Users/maintainer/zutto tag -s -m 'Zutto 0.1.4' v0.1.4
+    13369d56d9f919991464a24748d9e623afc461a4
+  git -C /Users/maintainer/zutto push --quiet origin refs/tags/v0.1.4:refs/tags/v0.1.4
+  git -C /Users/maintainer/zutto push --quiet github refs/tags/v0.1.4:refs/tags/v0.1.4
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+y run it · esc cancel

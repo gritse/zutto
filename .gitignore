@@ -5,3 +5,4 @@ ZuttoRelay/.swiftpm/
 .build
 xcuserdata/
 __pycache__/
+Tools/release/zutto-release
