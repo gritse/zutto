@@ -192,8 +192,16 @@ systemctl --user enable --now zutto-agent.service
 sudo loginctl enable-linger "$USER"
 ```
 
+The service's agent takes over only once no other agent runs. Where a Zutto has connected already, which is how the header came to warn, the agent that connection started keeps the tabs, and the service's agent ends at once (with 0: no failure); the tabs opened so far belong to that login, and end with it. The simplest is to restart the machine once after setting this up: the service's agent then brings every tab back under itself. Without a restart, end the agent that runs and start the service's, in one go:
+
+```sh
+pkill -9 -f 'zutto-session daemon'; systemctl --user restart zutto-agent.service
+```
+
+Zutto connects to the new agent by itself, and the warning goes. `systemctl --user is-active zutto-agent.service` then says `active`; if it does not, a Zutto connected first and started an agent of its own: run the line again. Then close and open again each tab that was open before: their sessions still belong to the login, and end with it.
+
 - `KillMode=process`: stopping the service ends the agent alone, not the sessions it started. The next agent finds them.
-- `Restart=on-failure` and `SuccessExitStatus=143`: the agent leaves with 0 when a newer one takes over, and with 143 when it is stopped; neither is a failure to start it again for.
+- `Restart=on-failure` and `SuccessExitStatus=143`: the agent leaves with 0 when a newer one takes over or another already keeps the tabs, and with 143 when it is stopped; neither is a failure to start it again for.
 - No `PrivateTmp=`: the agent's and the sessions' sockets are in `/tmp`, where Zutto reaches them.
 - Without lingering, systemd stops your user services at your last logout, and the agent with them: worse than no service at all.
 - After an update, `systemctl --user restart zutto-agent.service` before a Zutto connects again, so that the new agent runs under the service and not under that login.
