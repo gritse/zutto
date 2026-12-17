@@ -1,6 +1,6 @@
 // zutto-release is Zutto's release tool: a terminal program that tags a release,
 // starts the workflow that builds it, promotes it, and puts it into the appcast that
-// the installed Zuttos read. It replaces Scripts/rollout.py.
+// the installed Zuttos read.
 //
 // # Building it
 //
