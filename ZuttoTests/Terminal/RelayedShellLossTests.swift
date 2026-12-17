@@ -16,7 +16,7 @@ import Testing
 @MainActor
 struct RelayedShellLossTests {
     /// Wide enough that no message wraps.
-    private static let frame = CGRect(x: 0, y: 0, width: 2400, height: 600)
+    private static let frame = CGRect(x: 0, y: 0, width: 3200, height: 600)
 
     private let terminal = RelayedTerminalView(frame: frame)
     private let session = FakeRelaySession()
