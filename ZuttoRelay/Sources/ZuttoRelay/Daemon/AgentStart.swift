@@ -140,6 +140,12 @@ public nonisolated enum AgentStart {
         // Inherited by the daemon as it is, also through its start.
         signal(SIGHUP, SIG_IGN)
 
+        // Nobody here asks about the daemon's end: with the signal for it ignored,
+        // the system keeps nothing of a daemon that ends while `connect` runs, as
+        // one that finds the catalog kept does at once. The daemon gets it back at
+        // its default (`signalsAtDefault`).
+        signal(SIGCHLD, SIG_IGN)
+
         guard let (reading, writing) = SessionStarter.pipeAboveTheStandardThree() else {
             return .nothing
         }
