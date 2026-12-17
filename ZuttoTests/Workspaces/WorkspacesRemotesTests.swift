@@ -50,32 +50,28 @@ struct WorkspacesRemotesTests {
 
     // MARK: Hosts
 
+    /// A machine that is switched off or gone from the list has no workspace in use:
+    /// its catalog's left the window with it.
     @Test func workspaceIsOnWhatTheListSaysItsMachineIsNow() {
         var state = makeWindowWithARemoteWorkspace()
 
         #expect(state.host(of: state.workspaces[0]) == .thisMac)
         #expect(state.host(of: state.workspaces[1]) == .machine(Self.playground))
-        #expect(state.host(ofWorkspace: 2) == .machine(Self.playground))
-        #expect(state.host(ofWorkspace: 9) == .thisMac)
 
         state.remotes.machines = [.sample(name: "Playground", isEnabled: false)]
 
-        #expect(state.host(ofWorkspace: 2) == .unavailable("Playground", .switchedOff))
+        #expect(state.host(of: state.workspaces[1]) == nil)
 
         state.remotes.machines = [Self.attic]
 
-        #expect(state.host(ofWorkspace: 2) == .unavailable("Playground", .notListed))
+        #expect(state.host(of: state.workspaces[1]) == nil)
     }
 
-    @Test func hostSaysWhatCanBeDoneOnIt() {
-        let off = WorkspaceHost.unavailable("Playground", .switchedOff)
-        let gone = WorkspaceHost.unavailable("Playground", .notListed)
+    @Test func hostSaysWhereItsSessionsAre() {
         let there = WorkspaceHost.machine(Self.playground)
 
-        #expect([WorkspaceHost.thisMac, there, off, gone].map(\.isAvailable) == [true, true, false, false])
-        #expect([WorkspaceHost.thisMac, there, off, gone].map(\.isShown) == [true, true, false, true])
-        #expect([WorkspaceHost.thisMac, there, off, gone].map(\.machine) == [nil, Self.playground, nil, nil])
-        #expect([WorkspaceHost.thisMac, there, off, gone].map(\.name) == [nil, "Playground", "Playground", "Playground"])
+        #expect([WorkspaceHost.thisMac, there].map(\.machine) == [nil, Self.playground])
+        #expect([WorkspaceHost.thisMac, there].map(\.place) == [.thisMac, .machine(Self.playground)])
     }
 
     // MARK: Making a workspace on a machine
@@ -138,7 +134,6 @@ struct WorkspacesRemotesTests {
         let effects = workspacesReduce(state: &state, action: .remotes(.loaded(refused)))
 
         #expect(effects.contains(.remotes(.disconnect(Self.playground))))
-        #expect(state.host(ofWorkspace: 2) == .unavailable("Playground", .notListed))
         #expect(state.remotes.problems == [.badDestination(machine: "Playground", .startsWithDash)])
     }
 
@@ -198,14 +193,14 @@ struct WorkspacesRemotesTests {
     }
 
     /// The order is the sidebar's: this Mac first, then each machine as the list has
-    /// them, then machines the list does not have, each in the window's order.
+    /// them, each in the window's order.
     @Test func workspacesInSightAreInTheOrderOfTheSidebar() {
         let state = makeWindowWithWorkspaces(
-            on: ["Attic", nil, "Cellar", "Playground", nil, "Attic", "Build box"],
+            on: ["Attic", nil, "Playground", nil, "Attic"],
             listed: [Self.playground, .sample(name: "Build box", isEnabled: false), Self.attic]
         )
 
-        #expect(state.shownWorkspaces.map(\.id) == [2, 5, 4, 1, 6, 3])
+        #expect(state.shownWorkspaces.map(\.id) == [2, 4, 3, 1, 5])
     }
 
     @Test func nextAndPreviousWorkspaceStepThroughThoseInSightInTheSidebarsOrder() {

@@ -27,7 +27,7 @@ struct WorkspaceNoteView: View {
         .frame(width: 500, height: 300)
 }
 
-#Preview("Not listed") {
-    WorkspaceNoteView(note: .waiting(machine: "Playground", .notListed), config: Config(values: ["background": ["#1f1f24"], "foreground": ["#dddddd"]]))
+#Preview("Not reached") {
+    WorkspaceNoteView(note: .waiting(machine: "Playground", .agentUnreachable(.programNotFound)), config: Config(values: ["background": ["#1f1f24"], "foreground": ["#dddddd"]]))
         .frame(width: 500, height: 300)
 }

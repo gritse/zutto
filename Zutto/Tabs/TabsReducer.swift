@@ -8,8 +8,6 @@ import Foundation
 /// Applies an action to the tabs of one workspace and returns the side effects it calls for.
 /// This is the only place the tabs change.
 ///
-/// A workspace whose machine cannot be worked on gets no new tab and no session.
-///
 /// - Parameters:
 ///   - config: The settings, which the reducer reads and never changes.
 ///   - host: Where the workspace's tabs run, as the window knows it now.
@@ -56,11 +54,6 @@ private nonisolated func reduce(
 ) -> [TabsEffect] {
     switch action {
     case .newTab:
-        // Nothing can be started on a machine that cannot be worked on.
-        guard host.isAvailable else {
-            return []
-        }
-
         // With inheriting off, or without a tab to inherit from, a new tab starts at
         // home.
         guard config.newTabsInheritDirectory, let selected = workspace.selectedTab else {
@@ -75,10 +68,6 @@ private nonisolated func reduce(
         return [.checkDirectoryForNewTab(selected)]
 
     case .newTabDirectoryChecked(let directory):
-        guard host.isAvailable else {
-            return []
-        }
-
         // A shell that cannot say where it is yet, as one just started, leaves the
         // directory the selected tab is known to be in.
         let known = workspace.selectedTab.flatMap { workspace.tabs[id: $0]?.directory }
@@ -720,8 +709,8 @@ private nonisolated func attachAgainLater(tabAt index: Int, in workspace: inout 
 /// Attaches a catalog's tab to its session again when it waits for its holder to
 /// listen; one that lost it waits to be shown again, as a tab not attached yet. One
 /// that is attached, or not shown yet, is left alone.
-private nonisolated func attachAgain(tab id: WorkspaceTab.ID, in workspace: inout Workspace, on place: SessionPlace?) -> [TabsEffect] {
-    guard let place, let index = workspace.tabs.firstIndex(id: id), let relay = workspace.tabs[index].relay, let session = relay.session else {
+private nonisolated func attachAgain(tab id: WorkspaceTab.ID, in workspace: inout Workspace, on place: SessionPlace) -> [TabsEffect] {
+    guard let index = workspace.tabs.firstIndex(id: id), let relay = workspace.tabs[index].relay, let session = relay.session else {
         return []
     }
 

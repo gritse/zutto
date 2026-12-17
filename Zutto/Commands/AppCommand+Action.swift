@@ -106,7 +106,7 @@ nonisolated extension AppCommand {
         case .detachTab: relay?.phase == .attached
 
         case .reconnectTab:
-            relay?.phase.loss?.canBeTriedAgain == true && state.selectedWorkspace.map(state.host(of:))?.machine != nil
+            relay?.phase.loss?.canBeTriedAgain == true && state.selectedWorkspace.flatMap(state.host(of:))?.machine != nil
 
         case .endEverything: state.canEndEverything
         case .checkForUpdates: state.updates.canCheck

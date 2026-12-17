@@ -26,7 +26,7 @@ nonisolated extension WorkspacesState {
 
         let workspace = workspaces[index]
 
-        guard let machine = catalogMachine(of: workspace), let place = host(of: workspace).place else {
+        guard let machine = catalogMachine(of: workspace), let place = host(of: workspace)?.place else {
             return []
         }
 
@@ -73,7 +73,7 @@ nonisolated extension WorkspacesState {
         var effects: [WorkspacesEffect] = []
 
         for (workspace, tab) in catalogTabs(of: sessions, on: machine) {
-            guard let place = host(of: workspaces[workspace]).place, let relay = workspaces[workspace].tabs[tab].relay, let session = relay.session else {
+            guard let place = host(of: workspaces[workspace])?.place, let relay = workspaces[workspace].tabs[tab].relay, let session = relay.session else {
                 continue
             }
 

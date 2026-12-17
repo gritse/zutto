@@ -18,32 +18,21 @@ nonisolated extension WorkspacesState {
     }
 
     /// Whether the sidebar groups the workspaces by machine. It does once there is a
-    /// machine to tell apart from this Mac: one a workspace can be made on, or one a
-    /// workspace in sight is on. The second holds also when the list could not be read
-    /// at launch, and a workspace came back from the last one. Without either, the
-    /// sidebar is a plain list, as it is for whoever lists no machine.
+    /// machine to tell apart from this Mac, one a workspace can be made on. Without
+    /// one, the sidebar is a plain list, as it is for whoever lists no machine.
     var isSidebarGrouped: Bool {
-        !machinesOffered.isEmpty || shownWorkspaces.contains { $0.machine != nil }
+        !machinesOffered.isEmpty
     }
 
     /// The sidebar's groups, in order: this Mac, then every machine a workspace can be
-    /// made on, in the order the list has them and also without a workspace, then the
-    /// machines only a workspace knows, each with what is wrong. A machine that is
-    /// switched off has no group.
+    /// made on, in the order the list has them and also without a workspace, each with
+    /// what is wrong. A machine that is switched off has no group.
     var sidebarSections: [SidebarSection] {
         let shown = shownWorkspaces
         var sections = [SidebarSection(id: .thisMac, workspaces: shown.filter { $0.machine == nil })]
 
         for machine in machinesOffered {
             sections.append(SidebarSection(id: .machine(machine.id), workspaces: shown.filter { $0.machine == machine.id }, status: status(of: machine), logInUnavailable: logInUnavailable))
-        }
-
-        for workspace in shown {
-            guard let name = workspace.machine, !sections.contains(where: { $0.id == .machine(name) }) else {
-                continue
-            }
-
-            sections.append(SidebarSection(id: .machine(name), workspaces: shown.filter { $0.machine == name }, status: .notListed))
         }
 
         return sections
@@ -86,43 +75,33 @@ nonisolated extension WorkspacesState {
     /// What the window says in place of the selected tab's terminal, or `nil` when
     /// the terminal, or what else the workspace shows, is there to see.
     ///
-    /// A workspace whose machine is not in the list says so, whatever its tabs are.
-    /// On a machine that is, a tab that is still finding its session says which
-    /// machine it connects to: over a network that can take a moment, and the
-    /// terminal's background alone would say nothing.
+    /// On a machine, a tab that is still finding its session says which machine it
+    /// connects to: over a network that can take a moment, and the terminal's
+    /// background alone would say nothing.
     var selectedWorkspaceNote: WorkspaceNote? {
-        guard let workspace = selectedWorkspace else {
+        guard let workspace = selectedWorkspace, case .machine(let machine)? = host(of: workspace) else {
             return nil
         }
 
-        switch host(of: workspace) {
-        case .thisMac:
-            return nil
+        let selected = workspace.tabs.first { $0.id == workspace.selectedTab }
+        let status = status(of: machine)
 
-        case .unavailable(let name, _):
-            return .waiting(machine: name, .notListed)
-
-        case .machine(let machine):
-            let selected = workspace.tabs.first { $0.id == workspace.selectedTab }
-            let status = status(of: machine)
-
-            // A tab that waits for its Mac shows its last screen, dimmed, with this:
-            // Reconnect when nothing is tried by itself.
-            if selected?.relay?.phase.isReconnecting == true {
-                if case .agentUnreachable = status {
-                    return .notTried(machine: machine.name, status)
-                }
-
-                return .reconnecting(machine: machine.name)
+        // A tab that waits for its Mac shows its last screen, dimmed, with this:
+        // Reconnect when nothing is tried by itself.
+        if selected?.relay?.phase.isReconnecting == true {
+            if case .agentUnreachable = status {
+                return .notTried(machine: machine.name, status)
             }
 
-            // A Mac whose agent is not reached: a tab that is connected goes on, as
-            // its holder runs without the agent.
-            if status.isAgentUnreachable, selected?.relay?.phase.isConnected != true {
-                return .waiting(machine: machine.name, status)
-            }
-
-            return selected?.relay?.phase == .rejoining ? .connecting(machine: machine.name) : nil
+            return .reconnecting(machine: machine.name)
         }
+
+        // A Mac whose agent is not reached: a tab that is connected goes on, as
+        // its holder runs without the agent.
+        if status.isAgentUnreachable, selected?.relay?.phase.isConnected != true {
+            return .waiting(machine: machine.name, status)
+        }
+
+        return selected?.relay?.phase == .rejoining ? .connecting(machine: machine.name) : nil
     }
 }

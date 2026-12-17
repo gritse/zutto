@@ -945,15 +945,13 @@ private nonisolated func connectTabs(of workspace: inout Workspace) -> [Workspac
 ///
 /// A machine that is gone, as it was: switched off, taken out of the list, or reached
 /// elsewhere from now on. Its catalog is no longer shown, its tabs let go of their
-/// sessions, which run on there, and the connection the tabs shared is ended at once.
+/// sessions, which run on there, the window selects a neighbour of a workspace that
+/// went, and the connection the tabs shared is ended at once.
 ///
 /// A machine that is back, as it is now: its agent is connected to, and its catalog
 /// shown.
 ///
 /// A machine with another destination or kind is both, in that order.
-///
-/// The window then shows a workspace that is in sight: one whose machine was switched
-/// off is not.
 private nonisolated func follow(
     _ changes: (gone: [RemoteMachine], back: [RemoteMachine]),
     in state: inout WorkspacesState
@@ -970,25 +968,7 @@ private nonisolated func follow(
         effects += state.macBack(machine)
     }
 
-    return effects + selectAWorkspaceInSight(in: &state) + withdrawQuestionAboutWhatIsOutOfSight(in: &state)
-}
-
-/// Moves the selection off a workspace that is out of sight, to the one selected most
-/// recently that is in sight, or else the first in sight. With none in sight the window gets a workspace on this Mac, so that it is
-/// never left showing what the person cannot see in the sidebar. A window without a
-/// selection is left as it is.
-private nonisolated func selectAWorkspaceInSight(in state: inout WorkspacesState) -> [WorkspacesEffect] {
-    guard let selected = state.selectedWorkspace, !state.host(of: selected).isShown else {
-        return []
-    }
-
-    guard let inSight = state.recentWorkspaceInSight else {
-        return addWorkspaceOnThisMac(in: &state)
-    }
-
-    state.selection = inSight
-
-    return []
+    return effects + withdrawQuestionAboutWhatIsOutOfSight(in: &state)
 }
 
 /// Drops an open question about closing a tab or a workspace that went out of sight
@@ -1308,7 +1288,11 @@ private nonisolated func changeTabs(
 
     let before = state.workspaces[index]
     let hadTabs = !before.tabs.isEmpty
-    let host = state.host(of: before)
+
+    // Nothing is done for a workspace whose machine is not in use, which none is.
+    guard let host = state.host(of: before) else {
+        return []
+    }
 
     var effects = change(&state.workspaces[index], state.config, host).map(WorkspacesEffect.tabs)
 

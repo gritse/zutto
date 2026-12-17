@@ -5,17 +5,13 @@
 
 import Foundation
 
-/// How a machine that has workspaces in the sidebar stands with the list of machines:
-/// what its header warns of, what can be done under it, and what the window says in
-/// place of its tabs' terminals all follow from this one value.
+/// How a machine in the sidebar stands with its agent: what its header warns of, what
+/// can be done under it, and what the window says in place of its tabs' terminals all
+/// follow from this one value.
 nonisolated enum MachineStatus: Equatable, Sendable {
     /// The machine is this Mac, or is listed and in use: workspaces can be made on
     /// it, and its tabs connect.
     case ready
-
-    /// The list has no machine of that name. Its workspaces wait, and nothing can be
-    /// started on it.
-    case notListed
 
     /// A Mac whose agent is being connected to: what it showed stays, and nothing of
     /// it is changed or closed until it answers.
@@ -35,7 +31,6 @@ nonisolated enum MachineStatus: Equatable, Sendable {
     func problem(of name: String) -> String? {
         switch self {
         case .ready, .connecting: nil
-        case .notListed: String(localized: "\(name) is not in remotes.json.")
         case .agentUnreachable(let trouble), .reconnecting(let trouble): String(localized: "Zutto on \(name) could not be reached: \(trouble.reason).")
         }
     }
@@ -45,9 +40,6 @@ nonisolated enum MachineStatus: Equatable, Sendable {
         switch self {
         case .ready, .connecting:
             nil
-
-        case .notListed:
-            problem(of: name).map { String(localized: "\($0) Its workspaces wait until it is.") }
 
         case .agentUnreachable:
             problem(of: name).map { String(localized: "\($0) Its workspaces and tabs cannot be changed until it is. Choose Reconnect to try again.") }
@@ -62,18 +54,12 @@ nonisolated enum MachineStatus: Equatable, Sendable {
     var isAgentUnreachable: Bool {
         switch self {
         case .agentUnreachable, .reconnecting: true
-        case .ready, .notListed, .connecting: false
+        case .ready, .connecting: false
         }
     }
 
     /// Whether workspaces can be made on the machine, and its tabs tried again.
     var takesNewWork: Bool {
         self == .ready
-    }
-
-    /// Whether the machine is listed and in use, reached or not: it can be tried
-    /// again, and logged in to.
-    var isListed: Bool {
-        self != .notListed
     }
 }

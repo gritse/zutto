@@ -55,7 +55,7 @@ nonisolated extension WorkspacesState {
                 workspaces[workspace].tabs[tab].relay?.attachTries = 0
             }
 
-            guard let session = relay.session, let place = host(of: workspaces[workspace]).place, view.session(session.name)?.state == .running else {
+            guard let session = relay.session, let place = host(of: workspaces[workspace])?.place, view.session(session.name)?.state == .running else {
                 workspaces[workspace].tabs[tab].relay?.phase = .unattached
                 effects.append(.tabs(.letGoOfSession(id)))
 

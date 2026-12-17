@@ -83,14 +83,6 @@ struct MachineHeader: View {
             MachineHeader(section: SidebarSection(id: .machine("Playground")), send: { _ in })
         }
 
-        Section {
-            Text("Workspace 3")
-        } header: {
-            MachineHeader(
-                section: SidebarSection(id: .machine("Attic"), status: .notListed),
-                send: { _ in }
-            )
-        }
     }
     .listStyle(.sidebar)
     .frame(width: 220, height: 300)

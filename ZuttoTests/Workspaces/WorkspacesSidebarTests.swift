@@ -66,30 +66,18 @@ struct WorkspacesSidebarTests {
         #expect(state.machinesOffered == [Self.playground])
     }
 
-    /// The list could not be read at launch, and the layout brought a workspace on a
-    /// machine back: the sidebar still tells it from those on this Mac.
-    @Test func sidebarIsGroupedWhenTheListFailedAndAWorkspaceIsOnAMachine() {
-        var state = makeWindow(on: [nil, "Playground"], listed: [])
-
-        state.remotes.failure = "remotes.json could not be read: not JSON"
-
-        #expect(state.isSidebarGrouped)
-        #expect(state.sidebarSections.map(\.id) == [.thisMac, .machine("Playground")])
-        #expect(state.machinesOffered.isEmpty)
-    }
-
     // MARK: The groups
 
-    /// This Mac first, then the machines in the order the list has them, then those
-    /// only a workspace knows. Within a group the workspaces keep the window's order.
-    @Test func groupsAreThisMacThenTheMachinesAsListedThenTheOnesNotListed() {
+    /// This Mac first, then the machines in the order the list has them. Within a
+    /// group the workspaces keep the window's order.
+    @Test func groupsAreThisMacThenTheMachinesAsListed() {
         let state = makeWindow(
-            on: ["Attic", nil, "Cellar", "Playground", nil, "Attic", "Loft", "Cellar"],
+            on: ["Attic", nil, "Playground", nil, "Attic"],
             listed: [Self.playground, Self.buildBox, Self.attic]
         )
 
-        #expect(state.sidebarSections.map(\.id) == [.thisMac, .machine("Playground"), .machine("Attic"), .machine("Cellar"), .machine("Loft")])
-        #expect(ids(state.sidebarSections) == [[2, 5], [4], [1, 6], [3, 8], [7]])
+        #expect(state.sidebarSections.map(\.id) == [.thisMac, .machine("Playground"), .machine("Attic")])
+        #expect(ids(state.sidebarSections) == [[2, 4], [3], [1, 5]])
         #expect(state.sidebarSections.flatMap(\.workspaces) == state.shownWorkspaces)
     }
 
@@ -113,24 +101,16 @@ struct WorkspacesSidebarTests {
         #expect(ids(state.sidebarSections) == [[1], [3]])
     }
 
-    /// A machine the list does not have keeps its group, under the name the workspace
-    /// was saved with, and says what is wrong. Nothing can be made under it.
-    @Test func machineThatIsNotListedHasAGroupWithAWarning() {
-        let state = makeWindow(on: [nil, "Cellar"], listed: [Self.playground])
-        let cellar = state.sidebarSections[2]
+    /// A machine whose agent answered warns of nothing, and takes new workspaces.
+    @Test func groupOfAMachineThatAnswersWarnsOfNothing() {
+        let state = makeWindow(on: [nil], listed: [Self.playground])
 
-        #expect(cellar.id == .machine("Cellar"))
-        #expect(cellar.name == "Cellar")
-        #expect(cellar.status == .notListed)
-        #expect(cellar.warning == "Cellar is not in remotes.json. Its workspaces wait until it is.")
-        #expect(!cellar.takesNewWorkspaces)
-        #expect(!cellar.offersConnecting)
-        #expect(state.sidebarSections.prefix(2).map(\.status) == [.ready, .ready])
-        #expect(state.sidebarSections.prefix(2).map(\.warning) == [nil, nil])
-        #expect(state.sidebarSections.prefix(2).map(\.takesNewWorkspaces) == [true, true])
+        #expect(state.sidebarSections.map(\.status) == [.ready, .ready])
+        #expect(state.sidebarSections.map(\.warning) == [nil, nil])
+        #expect(state.sidebarSections.map(\.takesNewWorkspaces) == [true, true])
 
         // There is nothing to connect to or to log in to on this Mac.
-        #expect(state.sidebarSections.prefix(2).map(\.offersConnecting) == [false, true])
+        #expect(state.sidebarSections.map(\.offersConnecting) == [false, true])
     }
 
     @Test func groupIsNamedAfterItsMachine() {
@@ -197,15 +177,6 @@ struct WorkspacesSidebarTests {
         }
 
         #expect(state.selection == 1)
-    }
-
-    /// Its header has no "New Workspace", and can be collapsed all the same.
-    @Test func groupOfAMachineThatIsNotListedIsCollapsedToo() {
-        var state = makeWindow(on: [nil, "Cellar"], listed: [])
-
-        expect(.machine(.machine("Cellar"), .setExpanded(false)), on: &state) {
-            $0.collapsedSections = [.machine("Cellar")]
-        }
     }
 
     /// The click on a header gives the keyboard to the sidebar, and nothing else would
@@ -344,14 +315,6 @@ struct WorkspacesSidebarTests {
     @Test(arguments: [TabRelayPhase.attached, .detached, .lost(.connectionLost)])
     func tabOnAMachineThatHasItsSessionOrSaysItLostItShowsNoNote(phase: TabRelayPhase) {
         #expect(makeWindowWithARemoteTab(phase, listed: [Self.playground]).selectedWorkspaceNote == nil)
-    }
-
-    @Test(arguments: [TabRelayPhase.rejoining, .attached])
-    func workspaceWhoseMachineIsNotListedSaysSoWhateverItsTabsAre(phase: TabRelayPhase) {
-        let state = makeWindowWithARemoteTab(phase, listed: [Self.attic])
-
-        #expect(state.selectedWorkspaceNote == .waiting(machine: "Playground", .notListed))
-        #expect(state.selectedWorkspaceNote?.text == "Playground is not in remotes.json. Its sessions may still run there.")
     }
 
     /// A tab on this Mac that comes back from the last launch shows its background

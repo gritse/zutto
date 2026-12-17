@@ -13,13 +13,14 @@ nonisolated extension WorkspacesState {
         }
 
         switch host(of: workspace) {
-        case .thisMac:
+        case .thisMac?:
             return .none
 
-        case .unavailable(let name, _):
-            return .notReached(name)
+        // A machine not in use, which no workspace is on.
+        case nil:
+            return workspace.machine.map(ImagePasteTarget.notReached) ?? .none
 
-        case .machine(let machine):
+        case .machine(let machine)?:
             let isReached = catalog.machines[.mac(machine.name)]?.isMacReached == true
 
             guard isReached, tab.relay?.phase == .attached else {

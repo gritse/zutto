@@ -35,7 +35,7 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
     /// without any has its header all the same.
     var workspaces: [Workspace] = []
 
-    /// How the section's machine stands with the list of machines.
+    /// How the section's machine stands with its agent.
     var status = MachineStatus.ready
 
     /// Why "Log In…" cannot be used now, or `nil` when it can: the tab it opens is
@@ -60,14 +60,14 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
     }
 
     /// Whether a workspace can be made in the section: it is this Mac's, or of a
-    /// machine that is listed and in use.
+    /// machine whose agent answered.
     var takesNewWorkspaces: Bool {
         status.takesNewWork
     }
 
     /// Whether the section's machine is one whose tabs can be tried again and that
-    /// can be logged in to: a machine that is not this Mac, listed and in use.
+    /// can be logged in to: a machine that is not this Mac.
     var offersConnecting: Bool {
-        id != .thisMac && status.isListed
+        id != .thisMac
     }
 }
