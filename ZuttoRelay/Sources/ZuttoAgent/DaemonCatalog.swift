@@ -15,7 +15,8 @@ import ZuttoRelay
 /// A daemon that finds the lock held leaves the catalog to the agent that holds it,
 /// or has a newer agent take it over (`DaemonCatalog+Retiring.swift`,
 /// `CatalogHandover`). One that cannot read the catalog, or listen on the socket,
-/// serves its per-build socket without it, and lets the lock go.
+/// lets the lock go, and on a Mac serves its per-build socket without it; the agent
+/// of a Linux machine ends, saying why to the `connect` that started it.
 @MainActor
 final class DaemonCatalog {
     /// What came of opening the catalog.
@@ -29,8 +30,9 @@ final class DaemonCatalog {
         /// newer one, or could not be asked.
         case notTakenOver
 
-        /// The catalog cannot be served, for the reason in the log.
-        case unavailable
+        /// The catalog cannot be served, for this reason, which names the path, and
+        /// the system's error or the file's format.
+        case unavailable(String)
     }
 
     let listener: SessionListener

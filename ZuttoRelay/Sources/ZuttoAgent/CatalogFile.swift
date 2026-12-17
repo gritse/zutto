@@ -36,6 +36,26 @@ nonisolated struct CatalogFile: Sendable {
 
         /// The system refused to write it, with its error.
         case cannotWrite(Int32)
+
+        /// Its folder, or one it is in, could not be made, with the system's error.
+        case cannotMakeFolder(Int32)
+
+        /// Why, in words, with the paths of the place it is about.
+        func reason(at place: CatalogPlace) -> String {
+            switch self {
+            case .unreadable:
+                "the catalog \(place.file) cannot be read"
+
+            case .unknownFormat(let format):
+                "the catalog \(place.file) is of format \(format), which this agent does not read (it reads \(CatalogFile.format))"
+
+            case .cannotWrite(let error):
+                "the catalog \(place.file) cannot be written: \(String(cString: strerror(error)))"
+
+            case .cannotMakeFolder(let error):
+                "the catalog's folder \(place.folder) cannot be made: \(String(cString: strerror(error)))"
+            }
+        }
     }
 
     /// The format this agent reads and writes.
@@ -85,11 +105,9 @@ nonisolated struct CatalogFile: Sendable {
             throw .cannotWrite(EINVAL)
         }
 
-        try? FileManager.default.createDirectory(
-            atPath: place.folder,
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
+        if let error = Self.makeFolder(place.folder) {
+            throw .cannotMakeFolder(error)
+        }
 
         let written = place.file + ".new"
 
@@ -110,6 +128,29 @@ nonisolated struct CatalogFile: Sendable {
         }
 
         Self.flush(folder: place.folder)
+    }
+
+    /// Makes a folder, and each folder it is in that is not there, for the user
+    /// alone; returns the system's error when one cannot be made.
+    private static func makeFolder(_ path: String) -> Int32? {
+        var made = ""
+
+        for name in path.split(separator: "/") {
+            made += "/" + name
+
+            var status = stat()
+
+            // Whatever is there already: what is not a folder fails what follows.
+            if stat(made, &status) == 0 {
+                continue
+            }
+
+            if mkdir(made, 0o700) != 0, errno != EEXIST {
+                return errno
+            }
+        }
+
+        return nil
     }
 
     /// Writes the bytes into a new file and flushes it to the disk; returns the

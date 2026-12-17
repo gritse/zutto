@@ -11,7 +11,8 @@ import ZuttoRelay
 /// (`AgentKind`). Nothing starts the daemon but `connect` (`AgentStart`): no
 /// service of the system, no job at login, no link and no copy. Its holders are
 /// started from the file it runs, and every `zutto-session` that serves a socket in
-/// its folder is its own (`OneProgramKinship`).
+/// its folder is its own (`OneProgramKinship`). A daemon that cannot serve the
+/// catalog ends at once, saying why, as nothing else would end it.
 ///
 /// The daemon's socket is named by its build, `<number>-<installed>`: Zutto Agent's
 /// build number compiled in, and when the program's file was last changed, as read
@@ -59,6 +60,7 @@ enum ToolAgent {
             order: order,
             kinship: kinship,
             ready: ready,
+            endsWithoutCatalog: true,
             whenServing: {
                 _ = await old.endOnce()
             },

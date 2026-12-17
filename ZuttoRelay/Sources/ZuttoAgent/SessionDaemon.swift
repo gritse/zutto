@@ -81,6 +81,11 @@ enum SessionDaemon {
     ///     tests; `nil` for the account's.
     ///   - ready: The descriptor it says on whether it serves the catalog, once, for
     ///     the `connect` that started it (`AgentReadiness`), or `nil`.
+    ///   - endsWithoutCatalog: Whether it ends, before it listens, when the catalog
+    ///     cannot be served, saying why on `ready`: the agent of a Linux machine, which
+    ///     nothing else would end, and whose socket would keep the next one from
+    ///     listening. On a Mac the system starts the daemon, and it serves its
+    ///     per-build socket alone.
     ///   - whenServing: What it does once it serves the catalog, beside serving it.
     /// - Returns: The status to exit with.
     static func run(
@@ -95,6 +100,7 @@ enum SessionDaemon {
         tools: String? = nil,
         holderShell: String? = nil,
         ready: Int32? = nil,
+        endsWithoutCatalog: Bool = false,
         whenServing: (@MainActor () async -> Void)? = nil,
         log: SessionLog
     ) async -> Int32 {
@@ -116,6 +122,7 @@ enum SessionDaemon {
         let signals = await SignalStream.of([SIGTERM, SIGUSR1])
         let listener: SessionListener
         var catalog: DaemonCatalog?
+        var unserved: String?
 
         if let place {
             switch await startCatalog(
@@ -134,8 +141,14 @@ enum SessionDaemon {
             case .served(let served):
                 catalog = served
 
-            case .unserved:
-                break
+            case .unserved(let reason) where endsWithoutCatalog:
+                log.error("The daemon ends, as the catalog cannot be served: \(reason)")
+                ready.map(AgentReadiness.failed(reason).say(on:))
+
+                return Status.catalogUnavailable
+
+            case .unserved(let reason):
+                unserved = reason
 
             case .exits(let status):
                 // Another keeps it: whoever started this one reaches that one.
@@ -161,7 +174,7 @@ enum SessionDaemon {
         }
 
         if let ready {
-            let readiness = catalog == nil ? AgentReadiness.failed("the catalog could not be opened") : .serving
+            let readiness = catalog == nil ? AgentReadiness.failed(unserved ?? "it keeps no catalog") : .serving
 
             readiness.say(on: ready)
         }

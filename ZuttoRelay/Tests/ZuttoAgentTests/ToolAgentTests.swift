@@ -49,6 +49,43 @@ struct ToolAgentTests {
         }
     }
 
+    /// A daemon that cannot keep its catalog ends before it listens, and says why:
+    /// `connect` ends with 69 and the reason, and nothing is left behind that would
+    /// keep the next daemon from listening, once the catalog can be kept.
+    @Test(.enabled(if: getuid() != 0, "root writes into a folder it may not"))
+    func agentThatCannotKeepItsCatalogEndsAndTheNextConnectStartsOne() async throws {
+        try await SessionSandbox.run { sandbox in
+            let agent = try ToolAgentPlace(sandbox)
+            let share = agent.home.url.path + "/.local/share"
+
+            try FileManager.default.createDirectory(atPath: share, withIntermediateDirectories: true)
+            chmod(share, 0o555)
+
+            defer {
+                chmod(share, 0o755)
+            }
+
+            let run = try agent.connect()
+            let end = await run.ended()
+            let said = await run.child.complaints.value
+
+            run.transport.close()
+
+            #expect(end == .exited(AgentBridge.noAgent))
+            #expect(said.contains(agent.places.catalogFolder))
+            #expect(said.contains(String(cString: strerror(EACCES))))
+            #expect(!AgentBridge.isHeld(agent.places.lock))
+            await waitUntil { agent.processes().isEmpty }
+            #expect(agent.processes().isEmpty)
+
+            chmod(share, 0o755)
+
+            let pid = try #require(await agent.helloThroughConnect())
+
+            #expect(sandbox.isAlive(pid))
+        }
+    }
+
     @Test func secondConnectStartsNone() async throws {
         try await SessionSandbox.run { sandbox in
             let agent = try ToolAgentPlace(sandbox)
@@ -339,6 +376,22 @@ final class ToolAgentPlace {
     /// Ends a process of the agent's afterwards.
     func note(_ pid: pid_t) {
         pids.insert(pid)
+    }
+
+    /// The processes that were started with the agent's kind and still run: its
+    /// daemons and holders, and a `connect` that runs. The system says it on Linux
+    /// alone, where the agent is.
+    func processes() -> [pid_t] {
+        let entry = Array("\(AgentKind.variable)=\(kind)".utf8)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: "/proc")) ?? []
+
+        return names.compactMap { pid_t($0) }.filter { pid in
+            guard pid != getpid(), let environment = FileManager.default.contents(atPath: "/proc/\(pid)/environ") else {
+                return false
+            }
+
+            return environment.split(separator: 0).contains { Array($0) == entry }
+        }
     }
 
     /// The holders in the agent's folder.

@@ -35,9 +35,11 @@ extension DaemonCatalog {
 
             return .held
         } catch {
-            log.error("The catalog's lock in \(place.folder) cannot be taken (\(error)), and the catalog is not served")
+            let reason = error.reason(at: place.lock)
 
-            return .unavailable
+            log.error("The catalog is not served: \(reason)")
+
+            return .unavailable(reason)
         }
 
         do throws(CatalogFile.Failure) {
@@ -51,17 +53,21 @@ extension DaemonCatalog {
                 log: log
             )
         } catch {
-            log.error("The catalog in \(place.folder) cannot be kept (\(error)), and is not served")
+            let reason = error.reason(at: place)
 
-            return .unavailable
+            log.error("The catalog is not served: \(reason)")
+
+            return .unavailable(reason)
         }
 
         do throws(SessionSocketError) {
             listener = try SessionListener(path: socket, log: log)
         } catch {
-            log.error("The catalog cannot be served on \(socket): \(error.message)")
+            let reason = "the catalog's socket \(socket) cannot be listened on: \(error.message)"
 
-            return .unavailable
+            log.error("The catalog is not served: \(reason)")
+
+            return .unavailable(reason)
         }
 
         var greeting = hello

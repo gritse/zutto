@@ -27,6 +27,20 @@ nonisolated final class CatalogLock {
         /// The file was opened, and `flock` failed for another reason than that the
         /// lock is held, with the system's error.
         case cannotLock(Int32)
+
+        /// Why, in words, with the lock's path.
+        func reason(at path: String) -> String {
+            switch self {
+            case .held:
+                "the catalog's lock \(path) is held by another agent"
+
+            case .cannotOpen(let error):
+                "the catalog's lock \(path) cannot be opened: \(String(cString: strerror(error)))"
+
+            case .cannotLock(let error):
+                "the catalog's lock \(path) cannot be taken: \(String(cString: strerror(error)))"
+            }
+        }
     }
 
     /// The open file the lock is on, or -1 once it was released.

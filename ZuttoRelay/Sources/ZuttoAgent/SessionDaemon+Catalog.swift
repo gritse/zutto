@@ -24,8 +24,9 @@ extension SessionDaemon {
         /// It is served.
         case served(DaemonCatalog)
 
-        /// It cannot be served: the per-build socket is served alone.
-        case unserved
+        /// It cannot be served, for this reason: on a Mac the per-build socket is
+        /// served alone; the agent of a Linux machine ends.
+        case unserved(String)
 
         /// The daemon ends with this status.
         case exits(Int32)
@@ -81,8 +82,8 @@ extension SessionDaemon {
             // again; on Linux the next `connect` does.
             return .exits(Status.notTakenOver)
 
-        case .unavailable:
-            return .unserved
+        case .unavailable(let reason):
+            return .unserved(reason)
         }
     }
 }

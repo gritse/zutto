@@ -33,6 +33,10 @@ extension SessionDaemon {
         /// The socket could not be listened on for another reason.
         static let cannotListen = EX_UNAVAILABLE
 
+        /// The catalog cannot be served, and the daemon ends without it: the agent
+        /// of a Linux machine, which the next `connect` starts again.
+        static let catalogUnavailable = EX_UNAVAILABLE
+
         /// It does not know its own build, and so not its socket.
         static let noBuild = EX_SOFTWARE
 

@@ -103,6 +103,29 @@ struct CatalogFileTests {
         #expect(FileManager.default.fileExists(atPath: file.place.file + ".new") == false)
     }
 
+    /// A folder that cannot be made says so, with the system's error, and names the
+    /// catalog's folder in its reason.
+    @Test(.enabled(if: getuid() != 0, "root writes into a folder it may not"))
+    func folderThatCannotBeMadeSaysWhy() throws {
+        let folder = try TemporaryFolder()
+        let file = file(in: folder)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.url.path)
+
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.url.path)
+        }
+
+        #expect(throws: CatalogFile.Failure.cannotMakeFolder(EACCES)) {
+            try file.write(Self.catalog)
+        }
+
+        let reason = CatalogFile.Failure.cannotMakeFolder(EACCES).reason(at: file.place)
+
+        #expect(reason.contains(file.place.folder))
+        #expect(reason.contains(String(cString: strerror(EACCES))))
+    }
+
     @Test func fieldsThatAreNotKnownAreSkipped() throws {
         let folder = try TemporaryFolder()
         let file = file(in: folder)
