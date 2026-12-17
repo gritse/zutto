@@ -15,11 +15,21 @@ import Testing
 /// in its directory, typed the line that resumes its Claude Code when it had one.
 /// The holders' shells are the account's login shell, which reads the profile of the
 /// test's home folder: it finds a `claude` of the test's there, which writes what it
-/// was started with into the directory it runs in.
+/// was started with into the directory it runs in. A login shell that reads no
+/// `~/.profile` (zsh, fish, csh) would not find it: the test is left out there.
 @Suite(.enabled(if: Platform.toolIsTheAgent))
 @MainActor
 struct ToolAgentRestoreTests {
-    @Test func agentStartedAfterARestartBringsEverySessionBackWithItsClaudeCode() async throws {
+    /// Whether the account's login shell reads `~/.profile`: the shells of `sh`'s
+    /// family do.
+    private nonisolated static var loginShellReadsProfile: Bool {
+        let shell = HostAccount.current.map { URL(fileURLWithPath: $0.shell).lastPathComponent }
+
+        return ["sh", "bash", "dash", "ash", "ksh", "mksh", "busybox"].contains(shell ?? "sh")
+    }
+
+    @Test(.enabled(if: loginShellReadsProfile, "the account's login shell reads no ~/.profile, where the test puts its claude on the PATH"))
+    func agentStartedAfterARestartBringsEverySessionBackWithItsClaudeCode() async throws {
         try await SessionSandbox.run { sandbox in
             let agent = try ToolAgentPlace(sandbox)
             let home = agent.home.url.path
