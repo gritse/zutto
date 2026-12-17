@@ -13,7 +13,7 @@ import ZuttoRelay
 ///
 /// ```
 /// ssh -S <master> … -- <destination> "$HOME/Library/Application Support/Zutto[.debug]/bin/zutto-session" connect
-/// ssh -S <master> … -- <destination> 'sh -c … exec env ZUTTO_AGENT_KIND=[debug] zutto-session connect'
+/// ssh -S <master> … -- <destination> 'sh -c … exec env ZUTTO_AGENT_KIND=[debug] "$p" connect'
 /// ```
 ///
 /// It rides the machine's shared connection, which is made first (`RemoteConnecting`),

@@ -40,27 +40,84 @@ struct SSHCommandLineTests {
     }
 
     /// `sh` is handed one word whatever the login shell, which looks on the `PATH`
-    /// and then in `~/.local/bin`; a Debug Zutto reaches an agent of its own kind, and
-    /// a Release one says the person's own, whatever the login's environment says.
+    /// and then in `~/.local/bin`, checks that the program can be run, and runs it; a
+    /// Debug Zutto reaches an agent of its own kind, and a Release one says the
+    /// person's own, whatever the login's environment says.
     @Test func aLinuxMachinesAgentIsZuttoSessionOfTheBuildKindThatAsks() throws {
         let riding = Self.common + Self.alive + ["-o", "ControlMaster=no", "--", "playground"]
+        let finding = #"export PATH="$PATH:$HOME/.local/bin"; p=$(command -v zutto-session) || { echo "sh: zutto-session: not found" >&2; exit 127; }; "#
 
         #expect(try commands().connectAgent(of: .release) == riding + [
-            #"sh -c 'export PATH="$PATH:$HOME/.local/bin"; exec env ZUTTO_AGENT_KIND= zutto-session connect'"#,
+            "sh -c '" + finding + SSHCommandLine.runnableCheck + #"; exec env ZUTTO_AGENT_KIND= "$p" connect'"#,
         ])
         #expect(try commands().connectAgent(of: .debug) == riding + [
-            #"sh -c 'export PATH="$PATH:$HOME/.local/bin"; exec env ZUTTO_AGENT_KIND=debug zutto-session connect'"#,
+            "sh -c '" + finding + SSHCommandLine.runnableCheck + #"; exec env ZUTTO_AGENT_KIND=debug "$p" connect'"#,
         ])
     }
 
     /// The socket is quoted for `sh`, and the whole line for the login shell.
     @Test func aLinuxMachinesHolderIsAttachedToByItsSocket() throws {
         let socket = "/tmp/zutto-1000/agent-debug/8F3A1C02-77E4-4B19-9C55-0D2E6A7B8C91"
-        let start = #"sh -c 'export PATH="$PATH:$HOME/.local/bin"; exec env ZUTTO_AGENT_KIND=debug zutto-session attach '\''"#
+        let end = #"; exec env ZUTTO_AGENT_KIND=debug "$p" attach '\''"#
 
-        #expect(try commands().attach(socket, of: .debug).last == start + socket + #"'\'''"#)
-        #expect(try commands().attach(socket, of: .release).last?.contains("exec env ZUTTO_AGENT_KIND= zutto-session attach ") == true)
+        #expect(try commands().attach(socket, of: .debug).last?.hasSuffix(end + socket + #"'\'''"#) == true)
+        #expect(try commands().attach(socket, of: .debug).last?.contains(SSHCommandLine.runnableCheck) == true)
+        #expect(try commands().attach(socket, of: .release).last?.contains(#"exec env ZUTTO_AGENT_KIND= "$p" attach "#) == true)
         #expect(try commands().attach("/tmp/it's", of: .release).last?.hasSuffix(#"attach '\''/tmp/it'\''\'\'''\''s'\'''"#) == true)
+    }
+
+    /// What the line does, run by this Mac's `sh` as a machine's login shell would run
+    /// it, with a `zutto-session` of the test's in `~/.local/bin`: a script is run, a
+    /// file the system cannot run is not, also one in the system's format for
+    /// another kind of processor, and its lines are never read as a script; a
+    /// missing one is 127.
+    @Test func aLinuxMachinesLineRunsOnlyAProgramTheSystemCanRun() async throws {
+        let home = try TemporaryFolder()
+        let folder = home.url.path + "/.local/bin"
+        let program = folder + "/zutto-session"
+        let ran = home.url.path + "/ran"
+        let line = SSHCommandLine.linuxLine([DaemonProgram.connectWord], of: .debug)
+
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+
+        func run() async throws -> ProcessRun {
+            try await ProcessRunner.result(
+                of: "/bin/sh",
+                arguments: ["-c", line],
+                environment: ["HOME": home.url.path, "PATH": "/usr/bin:/bin"],
+                input: Data(),
+                timeout: .seconds(10)
+            )
+        }
+
+        func plant(_ bytes: [UInt8]) throws {
+            try Data(bytes).write(to: URL(fileURLWithPath: program))
+            chmod(program, 0o755)
+        }
+
+        #expect(try await run().status == RemoteStatus.notFound)
+
+        try plant(Array("#!/bin/sh\necho \"ran $* as $ZUTTO_AGENT_KIND\"\n".utf8))
+
+        let script = try await run()
+
+        #expect(script.status == EXIT_SUCCESS)
+        #expect(String(decoding: script.output, as: UTF8.self) == "ran connect as debug\n")
+
+        // Lines a shell would run, behind bytes the system does not run: of no
+        // format, and in its format for a kind of processor no Mac has (MIPS).
+        let lines = Array("\ntouch \"$HOME/ran\"\n".utf8)
+        let elf: [UInt8] = [0x7F, 0x45, 0x4C, 0x46] + Array(repeating: 0, count: 14) + [0x08, 0x00]
+
+        for bytes in [[0x01, 0x02] + lines, elf + lines] {
+            try plant(bytes)
+
+            let refused = try await run()
+
+            #expect(refused.status == RemoteStatus.notRunnable)
+            #expect(String(decoding: refused.errors, as: UTF8.self).contains("cannot be run here"))
+            #expect(!FileManager.default.fileExists(atPath: ran))
+        }
     }
 
     // A Mac (`"kind": "mac"`): its agent's link, of the build kind that asks, and

@@ -37,15 +37,35 @@ nonisolated extension SSHCommandLine {
     /// words differ (fish) reads nothing but one quoted word. It looks on the `PATH`
     /// first and then in `~/.local/bin`, and says which agent's kind it is for, also
     /// the person's own, as an empty kind, so that none is taken from the login's
-    /// environment. A program not found there makes `sh` end with 127, as it would on
-    /// the `PATH`, and one that cannot be run with 126, or 2 with a syntax error
-    /// (`RemoteStatus.cannotRunTheProgram`).
+    /// environment.
+    ///
+    /// A program is run only once its first bytes say that the system can run it
+    /// (`runnableCheck`): one the system cannot run, as one built for another kind of
+    /// processor, `env` and `sh` would read as a script, line by line. A program not
+    /// found makes `sh` end with 127, as it would on the `PATH`, and one that cannot
+    /// be run with 126 (`RemoteStatus.cannotRunTheProgram`).
     static func linuxLine(_ words: [String], of build: SessionBuild) -> String {
-        let kind = "env \(AgentKind.variable)=\(build.agentKind.name ?? "") "
-        let script = "export PATH=\"$PATH:\(usualProgramFolder)\"; exec \(kind)\(tool) " + words.joined(separator: " ")
+        let script = [
+            "export PATH=\"$PATH:\(usualProgramFolder)\"",
+            "p=$(command -v \(tool)) || { echo \"sh: \(tool): not found\" >&2; exit \(RemoteStatus.notFound); }",
+            runnableCheck,
+            "exec env \(AgentKind.variable)=\(build.agentKind.name ?? "") \"$p\" " + words.joined(separator: " "),
+        ]
 
-        return "sh -c " + script.shellQuoted
+        return "sh -c " + script.joined(separator: "; ").shellQuoted
     }
+
+    /// What checks that the system can run the program found, `$p`, before it is
+    /// run, or ends with 126 saying why: a script, which names its interpreter
+    /// (`#!`), or a program in the system's format (ELF) for this machine's kind of
+    /// processor (`e_machine`, its 19th byte: x86-64 or ARM64), or for any kind on a
+    /// machine of another. A file that cannot be read is left to the system, as is
+    /// every file where `od` is missing.
+    static let runnableCheck = [
+        "case $(uname -m) in x86_64|amd64) m=3e;; aarch64|arm64) m=b7;; *) m=??;; esac",
+        "case $(od -An -tx1 -N20 \"$p\" 2>/dev/null | tr -d \" \\n\") in \"\"|2321*|7f454c46\(String(repeating: "?", count: 28))$m*) ;;"
+            + " *) echo \"\(tool): $p cannot be run here: it is not a program for this kind of processor\" >&2; exit \(RemoteStatus.notRunnable);; esac",
+    ].joined(separator: "; ")
 
     /// The machine's agent run with these words, as `ssh` hands the machine's shell
     /// its words.
