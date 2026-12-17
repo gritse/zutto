@@ -53,7 +53,11 @@ public nonisolated struct HolderShell: Equatable, Sendable {
     /// The language a shell gets when none is set, as the window's has.
     static let fallbackLanguage = "en_US.UTF-8"
 
-    private static let leftBehind: Set = ["LIBDISPATCH_LOG", "PWD", "OLDPWD", "SHLVL", "_"]
+    /// Variables of the holder's own process that are not passed on to its shell, as
+    /// `HostShell` leaves them: `ZUTTO_AGENT_KIND` (`AgentKind`), which a holder of a
+    /// Linux agent inherits from its daemon, among them, so that a `zutto-session
+    /// connect` in the shell reaches the person's own agent.
+    private static let leftBehind: Set = ["LIBDISPATCH_LOG", AgentKind.variable, "PWD", "OLDPWD", "SHLVL", "_"]
 
     /// The words on the holder's command line.
     var words: [String] {

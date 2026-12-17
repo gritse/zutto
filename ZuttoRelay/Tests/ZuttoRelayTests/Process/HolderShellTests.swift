@@ -82,6 +82,27 @@ struct HolderShellTests {
         #expect(start.directory == "/home/claude")
     }
 
+    /// A Linux agent's holder inherits the kind its daemon was started with: its
+    /// shell is not told it, so that a `zutto-session connect` there reaches the
+    /// person's own agent, and nor are the notes of the shell that started it.
+    @Test func theAgentsKindAndTheShellsNotesStayBehind() async {
+        var machine = HostMachine.sample
+
+        machine.environment[AgentKind.variable] = "debug"
+        machine.environment["LIBDISPATCH_LOG"] = "NO"
+        machine.environment["SHLVL"] = "2"
+        machine.environment["_"] = "/home/claude/.local/bin/zutto-session"
+
+        let start = await HolderShell().start(on: machine, version: "0.6")
+        let names = start.environment?.map { $0.prefix { $0 != "=" } } ?? []
+
+        #expect(!names.isEmpty)
+        #expect(!names.contains(Substring(AgentKind.variable)))
+        #expect(!names.contains("LIBDISPATCH_LOG"))
+        #expect(!names.contains("SHLVL"))
+        #expect(!names.contains("_"))
+    }
+
     @Test func aDirectoryThatIsGoneIsTheHomeFolder() async {
         let start = await HolderShell(directory: "/no/such/folder", program: "/bin/cat").start(on: Self.mac, version: "0.6")
 

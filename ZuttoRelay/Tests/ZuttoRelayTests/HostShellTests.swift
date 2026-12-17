@@ -94,6 +94,7 @@ struct HostShellTests {
             "SHELL": "/usr/bin/fish",
             "XDG_RUNTIME_DIR": "/run/user/1000",
             "LIBDISPATCH_LOG": "NO",
+            "ZUTTO_AGENT_KIND": "debug",
             "SSH_CLIENT": "192.0.2.4 51234 22",
             "SSH_CONNECTION": "192.0.2.4 51234 192.0.2.9 22",
             "SSH_AUTH_SOCK": "/tmp/ssh-XXXX/agent.1",
