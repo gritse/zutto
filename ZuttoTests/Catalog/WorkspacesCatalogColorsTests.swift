@@ -13,12 +13,12 @@ import Testing
 /// list them alone, at every connection and whenever they change.
 @MainActor
 struct WorkspacesCatalogColorsTests {
-    private static let mac = RemoteMacSamples.mac
+    private static let mac = ListedMachineSamples.mac
 
     /// The colors of the appearance the app turned to reach every agent that answers,
     /// once: the same colors again tell nobody anything.
     @Test func otherColorsAreToldToEveryAgentThatAnswers() {
-        var state = RemoteMacSamples.both()
+        var state = ListedMachineSamples.both()
 
         expect(.colorsApplied(.lightSample), on: &state, effects: [
             .catalog(.send(.thisMac, MachineCatalog.settings(of: state.config, colors: .lightSample))),
@@ -54,8 +54,8 @@ struct WorkspacesCatalogColorsTests {
         var both = CatalogWindowSamples.mirrored()
 
         both.windowColors = .sample
-        both.remotes.machines = [RemoteMacSamples.work]
-        both.catalog.machines[Self.mac] = MachineCatalog(subscription: 1, asked: 1, seed: RemoteMacSamples.seed, build: .tests)
+        both.remotes.machines = [ListedMachineSamples.work]
+        both.catalog.machines[Self.mac] = MachineCatalog(subscription: 1, asked: 1, seed: ListedMachineSamples.seed, build: .tests)
         workspacesReduce(state: &both, action: .catalog(.told(Self.mac, .snapshot(CatalogSamples.catalog(revision: 3)))))
 
         let answered = workspacesReduce(state: &both, action: .catalog(.replied(Self.mac, .done(id: 1, revision: 3))))
@@ -69,8 +69,8 @@ struct WorkspacesCatalogColorsTests {
     @Test func macWithoutColorsIsToldNoSettings() {
         var state = CatalogWindowSamples.mirrored()
 
-        state.remotes.machines = [RemoteMacSamples.work]
-        state.catalog.machines[Self.mac] = MachineCatalog(subscription: 1, asked: 1, seed: RemoteMacSamples.seed, build: .tests)
+        state.remotes.machines = [ListedMachineSamples.work]
+        state.catalog.machines[Self.mac] = MachineCatalog(subscription: 1, asked: 1, seed: ListedMachineSamples.seed, build: .tests)
         workspacesReduce(state: &state, action: .catalog(.told(Self.mac, .snapshot(CatalogSamples.catalog(revision: 3)))))
 
         let answered = workspacesReduce(state: &state, action: .catalog(.replied(Self.mac, .done(id: 1, revision: 3))))

@@ -22,10 +22,10 @@ struct WorkspacesRecentSelectionMachinesTests {
         }
     }
 
-    /// The window of `RemoteMacSamples.both()` with a second workspace of this Mac's
+    /// The window of `ListedMachineSamples.both()` with a second workspace of this Mac's
     /// catalog, "Play" (3), after its "Work": in sight 1, 3, then the Mac's 2.
     private func makeTwoCatalogs() -> WorkspacesState {
-        var state = RemoteMacSamples.both()
+        var state = ListedMachineSamples.both()
         let play = CatalogWorkspace(id: CatalogWindowSamples.otherWorkspaceID, number: 4, name: "Play")
 
         workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .workspace(CatalogEvent.workspaceAddedWord, play, at: 1, revision: 4))))

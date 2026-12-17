@@ -1,5 +1,5 @@
 //
-//  RemoteMacSamples.swift
+//  ListedMachineSamples.swift
 //  ZuttoTests
 //
 
@@ -11,7 +11,7 @@ import Testing
 
 /// A window with this Mac's catalog and a Mac's in the list, the same samples' catalog
 /// on both, as a clone of one disk has, for the tests of a Mac in the window.
-enum RemoteMacSamples {
+enum ListedMachineSamples {
     static let work = RemoteMachine.sampleMac()
     static let mac = CatalogMachine.machine("Work")
     static let seed = UUID(uuidString: "22222222-3333-4444-8555-666666666666") ?? UUID()

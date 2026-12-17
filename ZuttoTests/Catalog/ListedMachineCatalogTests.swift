@@ -1,5 +1,5 @@
 //
-//  RemoteMacCatalogTests.swift
+//  ListedMachineCatalogTests.swift
 //  ZuttoTests
 //
 
@@ -11,8 +11,8 @@ import Testing
 
 /// A Mac in the list (`"kind": "mac"`) in the window: its catalog beside this Mac's,
 /// with the same ids, kept apart, and its standing in its header.
-struct RemoteMacCatalogTests {
-    private typealias M = RemoteMacSamples
+struct ListedMachineCatalogTests {
+    private typealias M = ListedMachineSamples
 
     // MARK: Two catalogs with the same ids
 

@@ -1,5 +1,5 @@
 //
-//  RemoteMacListTests.swift
+//  ListedMachineListTests.swift
 //  ZuttoTests
 //
 
@@ -11,8 +11,8 @@ import Testing
 
 /// The list bringing a Mac and taking it away, a kind or a name that changes, and the
 /// workspaces kept of a machine from before it was a Mac.
-struct RemoteMacListTests {
-    private typealias M = RemoteMacSamples
+struct ListedMachineListTests {
+    private typealias M = ListedMachineSamples
 
     // MARK: The list
 

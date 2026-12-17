@@ -1,5 +1,5 @@
 //
-//  RemoteMacStoreTests.swift
+//  ListedMachineStoreTests.swift
 //  ZuttoTests
 //
 
@@ -14,8 +14,8 @@ import Testing
 /// by its socket, and quitting ends every catalog's connection.
 @Suite(.serialized)
 @MainActor
-struct RemoteMacStoreTests {
-    private typealias M = RemoteMacSamples
+struct ListedMachineStoreTests {
+    private typealias M = ListedMachineSamples
 
     private let sessions = FakeTerminalSessions()
     private let remotes = FakeRemoteMachinesLoader()

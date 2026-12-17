@@ -9,7 +9,7 @@ import Testing
 @testable import ZuttoRelay
 
 /// The store with machines in the list, where each machine is a catalog of its own
-/// (`RemoteMacStoreTests` has those): what the sidebar shows without one, and what
+/// (`ListedMachineStoreTests` has those): what the sidebar shows without one, and what
 /// quitting ends. The sessions are a fake, so nothing connects anywhere.
 ///
 /// The tests run one after the other, so that they do not all ask for the main actor

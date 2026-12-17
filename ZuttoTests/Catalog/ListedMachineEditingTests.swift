@@ -1,5 +1,5 @@
 //
-//  RemoteMacEditingTests.swift
+//  ListedMachineEditingTests.swift
 //  ZuttoTests
 //
 
@@ -11,8 +11,8 @@ import Testing
 
 /// What is asked of a Mac's agent, and nothing while it is not reached; a tab another
 /// Zutto took, taken back with a button and by nothing else.
-struct RemoteMacEditingTests {
-    private typealias M = RemoteMacSamples
+struct ListedMachineEditingTests {
+    private typealias M = ListedMachineSamples
 
     // MARK: Edits
 

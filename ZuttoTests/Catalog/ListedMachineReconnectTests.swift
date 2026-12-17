@@ -1,5 +1,5 @@
 //
-//  RemoteMacReconnectTests.swift
+//  ListedMachineReconnectTests.swift
 //  ZuttoTests
 //
 
@@ -12,8 +12,8 @@ import Testing
 /// A Mac's tabs while their Mac is not reached, and when it is again: they wait,
 /// dimmed and taking no typing, and attach again under their kept ids once its agent
 /// answers. A connection that ended without a word is never a loss there.
-struct RemoteMacReconnectTests {
-    private typealias M = RemoteMacSamples
+struct ListedMachineReconnectTests {
+    private typealias M = ListedMachineSamples
 
     /// The Mac's workspace selected, its one tab attached and painted.
     private static func attached() throws -> (state: WorkspacesState, tab: WorkspaceTab.ID) {

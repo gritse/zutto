@@ -1,5 +1,5 @@
 //
-//  WorkspacesState+RemoteMacs.swift
+//  WorkspacesState+ListedMachines.swift
 //  Zutto
 //
 

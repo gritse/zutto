@@ -13,7 +13,7 @@ import Testing
 /// is selected: on this Mac, in the selected tab's directory with
 /// `workspace-inherit-working-directory`, at home without it.
 struct WorkspacesNewWorkspaceTests {
-    private typealias M = RemoteMacSamples
+    private typealias M = ListedMachineSamples
 
     private static let off = Config(values: ["workspace-inherit-working-directory": ["false"]])
 

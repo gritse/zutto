@@ -1,5 +1,5 @@
 //
-//  WorkspacesState+MacAttaching.swift
+//  WorkspacesState+MachineAttaching.swift
 //  Zutto
 //
 

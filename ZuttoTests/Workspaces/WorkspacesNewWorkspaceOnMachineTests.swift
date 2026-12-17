@@ -15,7 +15,7 @@ import Testing
 /// or, with none selected yet in this run, of its first workspace with a tab; at home
 /// without one, and without the setting.
 struct WorkspacesNewWorkspaceOnMachineTests {
-    private typealias M = RemoteMacSamples
+    private typealias M = ListedMachineSamples
 
     private static let playground = RemoteMachine.sample(name: "Playground")
     private static let off = Config(values: ["workspace-inherit-working-directory": ["false"]])

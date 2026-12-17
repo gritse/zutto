@@ -13,7 +13,7 @@ import Testing
 /// selected: asked of that machine's agent, whatever `workspace-inherit-working-directory`
 /// says, which decides only the directory; greyed out while that machine takes none.
 struct WorkspacesNewWorkspaceElsewhereTests {
-    private typealias M = RemoteMacSamples
+    private typealias M = ListedMachineSamples
 
     private static let off = Config(values: ["workspace-inherit-working-directory": ["false"]])
 

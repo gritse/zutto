@@ -1,5 +1,5 @@
 //
-//  RemoteMacAttachTests.swift
+//  ListedMachineAttachTests.swift
 //  ZuttoTests
 //
 
@@ -11,8 +11,8 @@ import Testing
 
 /// A Mac's tabs attach by the socket its agent told, and no more of them stay attached
 /// than its `sshd` takes sessions beside the agent's: the one shown longest ago lets go.
-struct RemoteMacAttachTests {
-    private typealias M = RemoteMacSamples
+struct ListedMachineAttachTests {
+    private typealias M = ListedMachineSamples
 
     /// The Mac's catalog with one workspace of this many sessions, mirrored.
     private static func macWithTabs(_ count: Int) -> WorkspacesState {

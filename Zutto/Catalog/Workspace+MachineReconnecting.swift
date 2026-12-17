@@ -1,5 +1,5 @@
 //
-//  Workspace+MacReconnecting.swift
+//  Workspace+MachineReconnecting.swift
 //  Zutto
 //
 

@@ -78,7 +78,7 @@ struct WorkspacesRecentSelectionTests {
     /// Mac's "Work", and the selection goes back to the Mac's group, not to "Play",
     /// which takes its place.
     @Test func aWorkspaceClosedElsewhereSelectsTheOneSelectedBeforeInAnotherGroup() {
-        var state = RemoteMacSamples.both()
+        var state = ListedMachineSamples.both()
         let play = CatalogWorkspace(id: CatalogWindowSamples.otherWorkspaceID, number: 4, name: "Play")
 
         workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .workspace(CatalogEvent.workspaceAddedWord, play, at: 1, revision: 4))))
