@@ -51,6 +51,11 @@ nonisolated struct AgentSystem {
     /// What `connect` alone becomes: the agent's socket of the program's own place,
     /// or `nil` where it has none, and it says how it is started.
     let ownConnect: (@MainActor () async -> Int32)?
+
+    /// What the program calls the agent in what `connect` says of it, also on a
+    /// socket that was named: Zutto Agent on a Mac, its agent on Linux, where the
+    /// agent is the program itself.
+    var agentName = AgentBridge.zuttoAgent
 }
 
 extension AgentSystem {
@@ -95,7 +100,8 @@ extension AgentSystem {
             },
             tools: { nil },
             ownDaemon: ownDaemon,
-            ownConnect: Platform.toolIsTheAgent ? ToolAgent.connect : nil
+            ownConnect: Platform.toolIsTheAgent ? ToolAgent.connect : nil,
+            agentName: Platform.toolIsTheAgent ? AgentBridge.itsAgent : AgentBridge.zuttoAgent
         )
     }
 

@@ -32,7 +32,13 @@ public enum AgentProgram {
             return await daemon(socket: socket, catalog: catalog, agent: agent, holderShell: holderShell, ready: ready, system: system)
 
         case .connect(let socket?, let catalog?):
-            return await AgentBridge.connect(to: socket, lock: CatalogPlace(folder: catalog).lock, name: DaemonProgram.linkName, log: .ofTheSession)
+            return await AgentBridge.connect(
+                to: socket,
+                lock: CatalogPlace(folder: catalog).lock,
+                name: DaemonProgram.linkName,
+                agent: system.agentName,
+                log: .ofTheSession
+            )
 
         case .connect:
             guard let ownConnect = system.ownConnect else {

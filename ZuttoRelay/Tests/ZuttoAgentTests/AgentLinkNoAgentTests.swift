@@ -22,7 +22,10 @@ struct AgentLinkNoAgentTests {
         let link = try LinkRun.link(in: copies.folder, to: SessionSandbox.agentProgram)
         let run = try LinkRun(link, [DaemonProgram.connectWord, DaemonProgram.socketOption, copies.agentSocket, DaemonProgram.catalogOption, copies.catalog.url.path])
 
+        // Zutto Agent on a Mac; on Linux the program's own.
+        let agent = Platform.toolIsTheAgent ? AgentBridge.itsAgent : AgentBridge.zuttoAgent
+
         #expect(await run.ended() == .exited(AgentBridge.noAgent))
-        #expect(await run.child.complaints.value.contains("Zutto Agent is not running"))
+        #expect(await run.child.complaints.value.contains("\(agent) is not running"))
     }
 }

@@ -304,6 +304,24 @@ struct ToolAgentTests {
         }
     }
 
+    /// `connect` to a socket that was named calls the agent what the program calls
+    /// it on Linux, where the agent is the program itself.
+    @Test func connectToANamedSocketCallsTheAgentItsAgent() async throws {
+        try await SessionSandbox.run { sandbox in
+            let folder = try TemporaryFolder.short()
+            let run = try await sandbox.runTool([
+                DaemonProgram.connectWord,
+                DaemonProgram.socketOption, folder.url.path + "/agent",
+                DaemonProgram.catalogOption, folder.url.path + "/catalog",
+            ])
+            let said = String(decoding: run.errors, as: UTF8.self)
+
+            #expect(run.status == AgentBridge.noAgent)
+            #expect(said.contains("\(AgentBridge.itsAgent) is not running"))
+            #expect(!said.contains(AgentBridge.zuttoAgent))
+        }
+    }
+
     @Test func versionSaysTheVersionAndTheNumber() async throws {
         try await SessionSandbox.run { sandbox in
             let run = try await sandbox.runTool([DaemonProgram.versionWord])
