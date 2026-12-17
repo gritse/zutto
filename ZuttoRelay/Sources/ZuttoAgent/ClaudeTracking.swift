@@ -112,7 +112,7 @@ final class ClaudeTracking: SessionProgramTracking {
 
             seenExecutable = executable
 
-            let listed = await list(askers(executable, pid), pid)
+            let listed = await list(await Self.askers(askers, of: executable, process: pid), pid)
 
             guard !Task.isCancelled else {
                 return nil
@@ -175,12 +175,26 @@ final class ClaudeTracking: SessionProgramTracking {
         return nil
     }
 
+    /// What a Claude Code in front of a session is asked through, worked out on no
+    /// actor: whether the file is gone and where `claude` is looked for are asked of
+    /// the file system.
+    @concurrent
+    nonisolated private static func askers(
+        _ askers: @Sendable (String, Int32) -> [String],
+        of executable: String,
+        process pid: Int32
+    ) async -> [String] {
+        askers(executable, pid)
+    }
+
     /// What a Claude Code in front of a session is asked through, in order: its
-    /// executable, unless its file is gone from its path, as Claude Code's updater
-    /// removes the version it replaced while that one runs; then what the system
-    /// keeps the process's program as, on Linux, which is the version the process
-    /// runs; then `claude` where it is looked for. Each of them lists the sessions
-    /// of every version that runs.
+    /// executable, or, once its file is gone from its path, as Claude Code's updater
+    /// removes the version it replaced while that one runs, what the system keeps
+    /// the process's program as, on Linux, which is the version the process runs;
+    /// then `claude` where it is looked for. Never both of the first two: while the
+    /// file is there they are the same program, and one that hangs would hold the
+    /// look up for its time limit twice. Each of them lists the sessions of every
+    /// version that runs.
     nonisolated static func askers(of executable: String, process pid: Int32) -> [String] {
         askers(
             of: executable,
@@ -193,7 +207,7 @@ final class ClaudeTracking: SessionProgramTracking {
     /// The same from what the system said: whether the executable's file is gone,
     /// what the process's program can be started from, and the `claude` found.
     nonisolated static func askers(of executable: String, isGone: Bool, running: String?, found: String?) -> [String] {
-        let all = isGone ? [running, found] : [executable, running, found]
+        let all = isGone ? [running, found] : [executable, found]
         var askers: [String] = []
 
         for asker in all.compactMap({ $0 }) where !askers.contains(asker) {

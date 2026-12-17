@@ -197,15 +197,16 @@ struct ClaudeTrackingTests {
         #expect(listed == ClaudeCodeProgram.Listed(pid: 4242, sessionId: Self.first, name: "fix the build"))
     }
 
-    /// What a Claude Code is asked through: its executable while its file is there;
-    /// once its updater removed it, what the system keeps the process's program as,
-    /// and `claude` where it is looked for, each once.
+    /// What a Claude Code is asked through: its executable while its file is there,
+    /// not also what the system keeps of the same program; once its updater removed
+    /// it, what the system keeps the process's program as; and then `claude` where
+    /// it is looked for, each once.
     @Test func claudeCodeWhoseFileIsGoneIsAskedThroughWhatIsLeft() {
         let executable = "/home/a/.local/share/claude/versions/2.1.347"
         let running = "/proc/4242/exe"
         let found = "/home/a/.local/bin/claude"
 
-        #expect(ClaudeTracking.askers(of: executable, isGone: false, running: running, found: found) == [executable, running, found])
+        #expect(ClaudeTracking.askers(of: executable, isGone: false, running: running, found: found) == [executable, found])
         #expect(ClaudeTracking.askers(of: executable, isGone: true, running: running, found: found) == [running, found])
         #expect(ClaudeTracking.askers(of: executable, isGone: true, running: nil, found: found) == [found])
         #expect(ClaudeTracking.askers(of: found, isGone: false, running: nil, found: found) == [found])
