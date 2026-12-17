@@ -56,15 +56,31 @@ final class ClaudeTracking: SessionProgramTracking {
     var seenExecutable: String?
 
     /// Where Claude Code keeps its files when it is told nothing, for whether a
-    /// listed session holds a conversation.
-    var claudeFolder = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude")
+    /// listed session holds a conversation: in the home folder the sessions' shells
+    /// have, the environment's first (`usualClaudeFolder`).
+    var claudeFolder = usualClaudeFolder
+
+    /// Where Claude Code keeps its files when it is told nothing: in the home folder
+    /// the environment says, as the sessions' shells have it, or else the account's.
+    nonisolated static var usualClaudeFolder: URL {
+        let home = ProcessInfo.processInfo.environment["HOME"].flatMap { $0.hasPrefix("/") ? $0 : nil } ?? NSHomeDirectory()
+
+        return URL(fileURLWithPath: home).appending(path: ".claude")
+    }
 
     var listingLimit = usualListingLimit
     var listingBudget = usualListingBudget
 
-    /// What lists the session a Claude Code runs: its executable and its process.
-    var list: @Sendable (String, Int32) async -> ClaudeCodeProgram.Listed? = { executable, pid in
-        await ClaudeTracking.listed(by: executable, process: pid, within: usualTimeLimit)
+    /// What a Claude Code in front of a session is asked through, in order, from its
+    /// executable and its process (`askers(of:process:)`).
+    var askers: @Sendable (String, Int32) -> [String] = { executable, pid in
+        ClaudeTracking.askers(of: executable, process: pid)
+    }
+
+    /// What lists the session a Claude Code runs: the files it is asked through, the
+    /// first that answers, and its process.
+    var list: @Sendable ([String], Int32) async -> ClaudeCodeProgram.Listed? = { executables, pid in
+        await ClaudeTracking.listed(byFirstOf: executables, process: pid, within: usualTimeLimit)
     }
 
     func asks(after records: [CatalogProgramStatus], isNew: Bool, in session: CatalogSession) -> Bool {
@@ -96,7 +112,7 @@ final class ClaudeTracking: SessionProgramTracking {
 
             seenExecutable = executable
 
-            let listed = await list(executable, pid)
+            let listed = await list(askers(executable, pid), pid)
 
             guard !Task.isCancelled else {
                 return nil
@@ -127,8 +143,7 @@ final class ClaudeTracking: SessionProgramTracking {
             return nil
         }
 
-        let folder = claude.configFolder.map { URL(fileURLWithPath: $0) }
-            ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude")
+        let folder = claude.configFolder.map { URL(fileURLWithPath: $0) } ?? Self.usualClaudeFolder
 
         let hasConversation = await TimeLimit.result(within: Self.transcriptLimit) {
             ClaudeCodeProgram.hasTranscript(of: id, in: folder) ?? true
@@ -140,8 +155,51 @@ final class ClaudeTracking: SessionProgramTracking {
     /// Asks a Claude Code which session its process runs, with the config folder
     /// Claude Code has when it is told nothing.
     nonisolated static func listed(by executable: String, process pid: Int32, within limit: Duration) async -> ClaudeCodeProgram.Listed? {
-        let output = await listing(by: executable, within: limit)
+        await listed(byFirstOf: [executable], process: pid, within: limit)
+    }
 
-        return output.flatMap { ClaudeCodeProgram.listed(ofProcess: pid, in: $0) }
+    /// Asks which session a Claude Code's process runs through each file in turn,
+    /// each within the limit, until one prints a list: a file that is gone, or a
+    /// `claude` that cannot start, prints none.
+    nonisolated static func listed(byFirstOf executables: [String], process pid: Int32, within limit: Duration) async -> ClaudeCodeProgram.Listed? {
+        for executable in executables {
+            guard !Task.isCancelled else {
+                return nil
+            }
+
+            if let output = await listing(by: executable, within: limit), !output.isEmpty {
+                return ClaudeCodeProgram.listed(ofProcess: pid, in: output)
+            }
+        }
+
+        return nil
+    }
+
+    /// What a Claude Code in front of a session is asked through, in order: its
+    /// executable, unless its file is gone from its path, as Claude Code's updater
+    /// removes the version it replaced while that one runs; then what the system
+    /// keeps the process's program as, on Linux, which is the version the process
+    /// runs; then `claude` where it is looked for. Each of them lists the sessions
+    /// of every version that runs.
+    nonisolated static func askers(of executable: String, process pid: Int32) -> [String] {
+        askers(
+            of: executable,
+            isGone: Platform.programIsGone(of: pid),
+            running: Platform.runningProgram(of: pid),
+            found: ClaudeCodeProgram.executable(environment: ProcessInfo.processInfo.environment)
+        )
+    }
+
+    /// The same from what the system said: whether the executable's file is gone,
+    /// what the process's program can be started from, and the `claude` found.
+    nonisolated static func askers(of executable: String, isGone: Bool, running: String?, found: String?) -> [String] {
+        let all = isGone ? [running, found] : [executable, running, found]
+        var askers: [String] = []
+
+        for asker in all.compactMap({ $0 }) where !askers.contains(asker) {
+            askers.append(asker)
+        }
+
+        return askers
     }
 }

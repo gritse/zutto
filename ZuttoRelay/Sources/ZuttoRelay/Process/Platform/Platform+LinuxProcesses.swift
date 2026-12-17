@@ -83,6 +83,19 @@ nonisolated extension Platform {
     /// where a process's program or directory is.
     private static let deletedMark = " (deleted)"
 
+    /// Whether the file of the program a process runs is gone from its path: removed,
+    /// or replaced by another, as an update does while the program runs.
+    public static func programIsGone(of pid: pid_t) -> Bool {
+        pid > 0 && link("/proc/\(pid)/exe")?.hasSuffix(deletedMark) == true
+    }
+
+    /// What the program a process runs can be started from, also once its file is
+    /// gone: the file the system keeps for the process while it runs. It is the
+    /// version the process runs, which the file at its path may no longer be.
+    public static func runningProgram(of pid: pid_t) -> String? {
+        pid > 0 ? "/proc/\(pid)/exe" : nil
+    }
+
     /// What a process was started with, its program's name first, or `nil` when
     /// the system does not say: the process is gone, ended, or not this user's.
     static func arguments(of pid: pid_t) -> [String]? {

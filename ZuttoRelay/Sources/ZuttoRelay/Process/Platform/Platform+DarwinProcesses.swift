@@ -61,6 +61,22 @@ nonisolated extension Platform {
         return String(cString: path)
     }
 
+    /// Whether the file of the program a process runs is gone from its path: removed,
+    /// or moved away, as an update does while the program runs.
+    public static func programIsGone(of pid: pid_t) -> Bool {
+        guard let path = executable(of: pid) else {
+            return false
+        }
+
+        return access(path, F_OK) != 0
+    }
+
+    /// What the program a process runs can be started from once its file is gone:
+    /// nothing on macOS, which keeps no file for it.
+    public static func runningProgram(of pid: pid_t) -> String? {
+        nil
+    }
+
     /// What a process was started with, its program's name first, or `nil` when
     /// the system does not say: the process is gone, or not this user's.
     static func arguments(of pid: pid_t) -> [String]? {

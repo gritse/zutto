@@ -24,7 +24,9 @@
 /// - **The processes of the system:** which there are, what program each runs and
 ///   what it was started with, whether one ended, a zombie too (only a process the
 ///   system has no record of is gone: one whose record it cannot read now has not
-///   ended), its parent, first child, groups, directory and environment.
+///   ended), whether the file of its program is gone and what the program can still
+///   be started from then, its parent, first child, groups, directory and
+///   environment.
 /// - **The watch for a process's end** (`watchEnd`), which says it once, also for a
 ///   process that ended before it was watched or whose number another has now.
 /// - **This program:** its file, what a second process of it is started from, which

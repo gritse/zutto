@@ -196,4 +196,93 @@ struct ClaudeTrackingTests {
 
         #expect(listed == ClaudeCodeProgram.Listed(pid: 4242, sessionId: Self.first, name: "fix the build"))
     }
+
+    /// What a Claude Code is asked through: its executable while its file is there;
+    /// once its updater removed it, what the system keeps the process's program as,
+    /// and `claude` where it is looked for, each once.
+    @Test func claudeCodeWhoseFileIsGoneIsAskedThroughWhatIsLeft() {
+        let executable = "/home/a/.local/share/claude/versions/2.1.347"
+        let running = "/proc/4242/exe"
+        let found = "/home/a/.local/bin/claude"
+
+        #expect(ClaudeTracking.askers(of: executable, isGone: false, running: running, found: found) == [executable, running, found])
+        #expect(ClaudeTracking.askers(of: executable, isGone: true, running: running, found: found) == [running, found])
+        #expect(ClaudeTracking.askers(of: executable, isGone: true, running: nil, found: found) == [found])
+        #expect(ClaudeTracking.askers(of: found, isGone: false, running: nil, found: found) == [found])
+        #expect(ClaudeTracking.askers(of: executable, isGone: true, running: nil, found: nil).isEmpty)
+    }
+
+    /// A Claude Code whose file was removed while it runs is still asked, through the
+    /// next that answers, and its session is written into the catalog.
+    @Test func sessionOfAClaudeCodeWhoseFileIsGoneIsFoundAllTheSame() async throws {
+        let folder = try TemporaryFolder()
+        let other = try TemporaryFolder()
+        let gone = try Self.fakeClaude(in: folder)
+        let answering = try Self.fakeClaude(in: other)
+        let daemon = try ServedCatalog()
+        let peer = try await daemon.peer()
+        let session = UUID().uuidString
+
+        try FileManager.default.removeItem(atPath: gone)
+        try Self.answer(Self.first, name: "after the update", in: other)
+
+        _ = await peer.ask(.create(id: 1, CatalogWorkspace(id: Self.workspace, number: 1)))
+        _ = await peer.ask(.create(id: 2, session: session, in: Self.workspace))
+
+        let socket = try #require(daemon.kept.session(session)?.socket)
+        let keeper = daemon.catalog.keeper
+        let tracking = try Self.tracking(of: keeper)
+
+        daemon.fakeHolding?.running[socket] = HolderProcess(pid: 1, socket: socket, started: 1, executable: "/t/Zutto Agent")
+        keeper.reports.lookAtHolder = { _ in CatalogFacts(directory: "/tmp", executable: gone, pid: 4242, atPrompt: false) }
+        tracking.delay = .milliseconds(50)
+        tracking.askers = { executable, _ in
+            ClaudeTracking.askers(of: executable, isGone: !FileManager.default.fileExists(atPath: executable), running: nil, found: answering)
+        }
+
+        keeper.heard(.status([CatalogProgramStatus(id: "", state: "working", app: "claude-code")]), on: socket)
+
+        await waitUntil(timeout: .seconds(10)) { daemon.kept.session(session)?.claude != nil }
+
+        #expect(daemon.kept.session(session)?.claude == CatalogClaude(id: Self.first, name: "after the update"))
+
+        await waitUntil(timeout: .seconds(10)) { keeper.reports.lookups.isIdle }
+
+        await daemon.end()
+    }
+
+    /// On Linux a program whose file was replaced while it runs is said to be gone,
+    /// and is started all the same from what the system keeps of it, at the version
+    /// it runs: a holder started from a copy of the tool, which is then removed.
+    @Test(.enabled(if: Platform.runningProgram(of: getpid()) != nil))
+    func programWhoseFileIsGoneIsStartedFromWhatTheSystemKeeps() async throws {
+        try await SessionSandbox.run { sandbox in
+            let folder = try TemporaryFolder()
+            let copy = folder.url.path + "/9.9.9"
+            let socket = sandbox.newSocket()
+
+            try FileManager.default.copyItem(atPath: sandbox.tool, toPath: copy)
+            chmod(copy, 0o755)
+
+            let started = try await ToolRun.result(of: copy, arguments: ["start", socket])
+            let pid = try #require(pid_t(String(decoding: started.output, as: UTF8.self).trimmingCharacters(in: .newlines)))
+
+            sandbox.note(session: pid)
+            #expect(!Platform.programIsGone(of: pid))
+
+            try FileManager.default.removeItem(atPath: copy)
+
+            #expect(Platform.programIsGone(of: pid))
+            #expect(ProcessFacts.executablePath(of: pid) == copy)
+
+            let askers = ClaudeTracking.askers(of: copy, process: pid)
+            let running = try #require(Platform.runningProgram(of: pid))
+
+            #expect(askers.first == running)
+
+            let printed = await ProgramOutput.of(running, arguments: [DaemonProgram.versionWord], environment: [:], within: .seconds(10))
+
+            #expect(String(decoding: printed ?? Data(), as: UTF8.self) == AgentProgram.versionText)
+        }
+    }
 }
