@@ -273,6 +273,42 @@ struct CatalogRenewingTests {
         await served.daemon.end()
     }
 
+    /// The end is committed and the old holder told to end in one synchronous
+    /// stretch: nothing that runs in between, as a look would, finds the session
+    /// ended while its holder is not being ended.
+    @Test func endIsCommittedAndTheHolderEndedInOneStretch() async throws {
+        let served = try await served(2, outdated: [0])
+        let socket = served.socket(0)
+
+        // Runs whenever the keeper lets anything else run, until the holder was
+        // told to end.
+        let watching = Task { @MainActor in
+            var endedWithItsHolderRunning = false
+
+            while !served.holding.ended.contains(socket) {
+                if served.session(0)?.endReason == .renewing {
+                    endedWithItsHolderRunning = true
+                }
+
+                await Task.yield()
+            }
+
+            return endedWithItsHolderRunning
+        }
+
+        await Task.yield()
+
+        _ = await served.peer.ask(.restartOutdated(id: 30))
+
+        #expect(await watching.value == false)
+
+        await served.settle()
+
+        #expect(served.told().prefix(2) == ["session_ended 0 renewing", "session_restarted 0"])
+
+        await served.daemon.end()
+    }
+
     /// A second ask while one is under way changes nothing: each session is started
     /// again once. With none outdated, it is done, and nothing is told.
     @Test func secondAskJoinsAndNoneOutdatedIsDone() async throws {
