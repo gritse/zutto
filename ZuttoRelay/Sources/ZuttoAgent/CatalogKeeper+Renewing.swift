@@ -23,7 +23,9 @@ import ZuttoRelay
 // 3. in the same synchronous stretch the holder is told to end, so that no look finds
 //    an ended session whose holder runs, which it would restart and adopt
 //    (`CatalogReconciler+Verdict`): a holder being ended is left alone;
-// 4. its end is waited for, killed after the limit an `end` has;
+// 4. its end is waited for, killed after the limit an `end` has, also when the renewal
+//    is stopped meanwhile: the wait is not cut short, which would kill every holder
+//    being ended at once;
 // 5. unless the keeper closed, every session is being ended, or the session was closed
 //    meanwhile, it is started again as a lost one is at a start
 //    (`CatalogKeeper+Restarting.swift`): the new holder in its directory, typed the line
@@ -114,7 +116,12 @@ extension CatalogKeeper {
             // any look.
             holding.end(socket: session.socket)
 
-            _ = await holding.endAll([session.socket], within: Self.endLimit)
+            // Waited for in a task of its own, which the renewal's cancellation does
+            // not reach: a wait cut short would kill every holder being ended, those
+            // "End All Sessions and Quit" just told to end among them.
+            _ = await Task { [holding, socket = session.socket] in
+                await holding.endAll([socket], within: Self.endLimit)
+            }.value
 
             guard !Task.isCancelled, !isClosed, !isEndingAll else {
                 return nil
