@@ -62,7 +62,7 @@ struct WorkspacesCatalogRenewingTests {
 
         #expect(state.catalog.machines[.thisMac]?.outdatedSessions.map(\.id) == [Self.test])
         #expect(state.catalog.machines[.thisMac]?.renewingSessions.map(\.id) == [Self.build])
-        #expect(state.catalog.machines[.thisMac]?.hasSessionsLeftFromBeforeAnUpdate == true)
+        #expect(state.catalog.machines[.thisMac]?.sessionsLeftFromBeforeAnUpdate == [Self.build, Self.test])
 
         workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .facts([Self.test: CatalogFacts()]))))
 
@@ -199,21 +199,94 @@ struct WorkspacesCatalogRenewingTests {
         #expect(workspacesReduce(state: &state, action: .renewSessionsRequested).isEmpty)
     }
 
-    /// The copies are cleaned up again once, when the last session from before an
-    /// update is restarted and told so no more; not before, and not after.
-    @Test func theCopiesAreCleanedUpOnceTheLastOneIsRestarted() {
+    /// The window after the last session from before an update was ended as
+    /// `renewing` and restarted, its facts as the agent told them before.
+    private static func restarted() -> WorkspacesState {
         var state = Self.window(outdated: [Self.build])
 
-        let ended = workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionEndedWord, Self.build, endedAs: .renewing, in: state, revision: 4))
-        let restarted = workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionRestartedWord, Self.build, in: state, revision: 5))
-        let looked = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .facts([Self.build: Self.facts(outdated: nil)]))))
-        let again = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .facts([Self.build: CatalogFacts(executable: "/bin/sleep", atPrompt: false)]))))
+        workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionEndedWord, Self.build, endedAs: .renewing, in: state, revision: 4))
+        workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionRestartedWord, Self.build, in: state, revision: 5))
 
-        #expect(!ended.contains(Self.cleanUp))
-        #expect(!restarted.contains(Self.cleanUp))
-        #expect(looked.filter { $0 == Self.cleanUp }.count == 1)
-        #expect(!again.contains(Self.cleanUp))
+        return state
+    }
+
+    /// The agent's look at the restarted session, which says it is no longer
+    /// outdated.
+    private static let lookAfterTheRestart = WorkspacesAction.catalog(.told(.thisMac, .facts([build: facts(outdated: nil)])))
+
+    /// The last session from before an update ended to be started again: the copy
+    /// is still in use.
+    @Test func endingTheLastOneAsRenewingCleansNothingUp() {
+        var state = Self.window(outdated: [Self.build])
+
+        let effects = workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionEndedWord, Self.build, endedAs: .renewing, in: state, revision: 4))
+
+        #expect(!effects.contains(Self.cleanUp))
+    }
+
+    /// Restarted, while the facts told before still say it is outdated: nothing yet.
+    @Test func itsRestartBeforeTheAgentsLookCleansNothingUp() {
+        var state = Self.window(outdated: [Self.build])
+
+        workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionEndedWord, Self.build, endedAs: .renewing, in: state, revision: 4))
+
+        let effects = workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionRestartedWord, Self.build, in: state, revision: 5))
+
+        #expect(!effects.contains(Self.cleanUp))
+    }
+
+    /// The look that says the last one is no longer outdated cleans the copies up,
+    /// once.
+    @Test func theLookThatSaysTheLastOneIsNoLongerOutdatedCleansUp() {
+        var state = Self.restarted()
+
+        let effects = workspacesReduce(state: &state, action: Self.lookAfterTheRestart)
+
+        #expect(effects.filter { $0 == Self.cleanUp }.count == 1)
         #expect(!state.showsRenewSessionsCommand)
+    }
+
+    /// A look after the clean-up cleans nothing up again.
+    @Test func aLookAfterTheCleanUpCleansNothingUp() {
+        var state = Self.restarted()
+
+        workspacesReduce(state: &state, action: Self.lookAfterTheRestart)
+
+        let effects = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .facts([Self.build: CatalogFacts(executable: "/bin/sleep", atPrompt: false)]))))
+
+        #expect(!effects.contains(Self.cleanUp))
+    }
+
+    /// Facts that no longer name the last session from before an update, as a new
+    /// agent tells them before its first look, say nothing of it: nothing is
+    /// cleaned up.
+    @Test func factsThatSayNothingOfTheLastOneCleanNothingUp() {
+        var state = Self.window(outdated: [Self.build])
+
+        let effects = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .facts([Self.build: CatalogFacts()]))))
+
+        #expect(state.catalog.machines[.thisMac]?.outdatedSessions.isEmpty == true)
+        #expect(!effects.contains(Self.cleanUp))
+    }
+
+    /// The last session from before an update closed: the copies are cleaned up.
+    @Test func theLastOneClosingCleansUp() {
+        var state = Self.window(outdated: [Self.build])
+
+        let effects = workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionClosedWord, Self.build, in: state, revision: 4))
+
+        #expect(effects.filter { $0 == Self.cleanUp }.count == 1)
+    }
+
+    /// While every session is being ended, nothing is cleaned up.
+    @Test func nothingIsCleanedUpWhileEverySessionIsEnded() {
+        var state = Self.window(outdated: [Self.build])
+
+        state.endingEverything = .findingLeftovers
+
+        let effects = workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionClosedWord, Self.build, in: state, revision: 4))
+
+        #expect(!effects.contains(Self.cleanUp))
     }
 
     /// A window with no session from before an update cleans nothing up.

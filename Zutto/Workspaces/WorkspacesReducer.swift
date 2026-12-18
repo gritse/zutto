@@ -290,15 +290,18 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
     case .catalog(let action):
         let before = action.machine.flatMap { state.catalog.machines[$0]?.view }
-        let hadSessionsFromBeforeAnUpdate = state.catalog.machines[.thisMac]?.hasSessionsLeftFromBeforeAnUpdate == true
+        let fromBeforeAnUpdate = state.catalog.machines[.thisMac]?.sessionsLeftFromBeforeAnUpdate ?? []
+        let wasEndingEverything = state.endingEverything != nil
         let changes = catalogReduce(catalog: &state.catalog, action: action)
         var effects = state.letRestartedSessionsBack(on: action.machine, before: before) + follow(changes, in: &state) + state.followEndingEverything(after: action)
 
         // The last of this Mac's sessions from before an update was started again, or
         // went: the copy they ran from is of no use any more, and is taken away now,
-        // not at the next launch.
-        if hadSessionsFromBeforeAnUpdate, state.catalog.machines[.thisMac]?.hasSessionsLeftFromBeforeAnUpdate != true {
-            effects.append(.daemon(.cleanUp(keepsLoginJob: state.config.usesBackgroundSessions)))
+        // not at the next launch. Not while every session is being ended, which
+        // takes the login jobs away itself and quits. This Mac's catalog is the
+        // window's, so its agent keeps its login job.
+        if !wasEndingEverything, state.endingEverything == nil, state.catalog.machines[.thisMac]?.isDone(withSessionsFromBeforeAnUpdate: fromBeforeAnUpdate) == true {
+            effects.append(.daemon(.cleanUp(keepsLoginJob: true)))
         }
 
         // The person asked to try this Mac's agent again: whatever keeps it from
