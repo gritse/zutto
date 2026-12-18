@@ -26,6 +26,7 @@ It is kept true by the change that alters it: the PR that raises the version add
 - **A Zutto and a Linux machine**, from 0.1.3: an agent of its own kind (`ZUTTO_AGENT_KIND`) with a catalog version in common and a build number of at least `LinuxAgent.least`. A `zutto-session` from before 0.1.3 has no agent: it answers `connect` with usage (64), which is said as too old.
 - **A Zutto before 0.1.3 and a Linux machine with 0.1.3's `zutto-session`**: works as before, in the old model, as the program still takes a session's words (`start`, `serve`, `connect`, `end` with a session's socket); but the first connection of a 0.1.3 Zutto of the same kind ends those sessions, once (`OldSessions`).
 - **A window and a session**: when they share a session protocol version; a feature only one side names is not used.
+- **A session and this Mac's agent**: a holder runs the program of the copy that started it, also after a newer agent took the catalog over and adopted it, and speaks what that program speaks. From 0.1.4 the agent says which sessions these are (`outdated` in `facts`) and starts them again under its own program when the Zutto on its Mac asks (`restart` with `outdated`, see "Sessions from before an update" in `architecture.md`); an agent before 0.1.4 says none, and is not asked.
 - **Updates**: Sparkle is in the app from 0.1.2 (see "Updates" in `architecture.md`); 0.1.1 and before are updated by hand.
 
 ## Releases
@@ -36,5 +37,6 @@ It is kept true by the change that alters it: the PR that raises the version add
 | 0.1.1 | 3 | 2 | 1 (1) | 1 (1), the same | 1, 2 | none | the same; in each release from here, x86_64 and aarch64 |
 | 0.1.2 | 4 | 3 | 1 (1) | 1 (1), the same | 1, 2 | none | the same |
 | 0.1.3 | 7 | 6 | 1 (1) | 1 (1), the same | 1, 2 | 5 | `zutto-session` is the Linux agent; its first start ends the old model's sessions once |
+| 0.1.4 | 8 | 7 | 1 (1) | 1 (1), the same | 1, 2 | 5 | the same |
 
 `watch-1` is said by a session and by a watcher, not by a window. The least macOS is 27.0 in every release. The build numbers 0.1.3 skips (Zutto 5 and 6, Zutto Agent 4 and 5) were steps of one feature, numbered once per PR before the rule above; no release has them.
