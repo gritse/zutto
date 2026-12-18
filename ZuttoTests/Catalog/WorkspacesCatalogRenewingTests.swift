@@ -1,0 +1,216 @@
+//
+//  WorkspacesCatalogRenewingTests.swift
+//  ZuttoTests
+//
+
+import Foundation
+import Testing
+@testable import Zutto
+@testable import ZuttoRelay
+@testable import ZuttoRelayTestSupport
+
+/// "Restart Sessions From Before the Update…" in the window
+/// (`WorkspacesState+CatalogRenewing`): shown while this Mac's agent tells a session
+/// as `outdated`, one question about those tabs alone, a yes that asks this Mac's
+/// agent `restart` with `outdated`, the tab that says its session is on its way back,
+/// and the copies' clean-up once the last of them is restarted.
+struct WorkspacesCatalogRenewingTests {
+    private static let build = CatalogSamples.sessionID
+    private static let test = CatalogWindowSamples.testID
+    private static let shell = CatalogWindowSamples.shellID
+
+    private static func facts(outdated: Bool?) -> CatalogFacts {
+        CatalogFacts(executable: "/bin/zsh", atPrompt: true, outdated: outdated)
+    }
+
+    /// This Mac's catalog of two workspaces mirrored, its agent telling these
+    /// sessions as `outdated`.
+    private static func window(outdated: [String] = [build, test]) -> WorkspacesState {
+        var state = CatalogWindowSamples.mirrored(CatalogWindowSamples.twoWorkspaces())
+        let told = Dictionary(uniqueKeysWithValues: [build, test, shell].map { ($0, facts(outdated: outdated.contains($0) ? true : nil)) })
+
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .facts(told))))
+
+        return state
+    }
+
+    /// The tab of a session.
+    private static func tab(of session: String, in state: WorkspacesState) -> WorkspaceTab.ID? {
+        state.allTabs.first { $0.relay?.session?.name == session }?.id
+    }
+
+    /// The session's event, as the agent tells it.
+    private static func told(_ word: String, _ id: String, endedAs reason: CatalogEndReason? = nil, in state: WorkspacesState, revision: Int) -> WorkspacesAction {
+        var session = state.catalog.machines[.thisMac]?.mirror?.session(id) ?? CatalogSamples.session
+
+        session.state = reason == nil ? .running : .ended
+        session.endReason = reason
+
+        return .catalog(.told(.thisMac, .session(word, session, revision: revision)))
+    }
+
+    private static let cleanUp = WorkspacesEffect.daemon(.cleanUp(keepsLoginJob: true))
+
+    @Test func outdatedAndRenewingSessionsAreReadFromTheFactsAndTheMirror() throws {
+        var state = Self.window()
+        let known = try #require(state.catalog.machines[.thisMac])
+
+        #expect(known.outdatedSessions.map(\.id) == [Self.build, Self.test])
+        #expect(known.renewingSessions.isEmpty)
+
+        workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionEndedWord, Self.build, endedAs: .renewing, in: state, revision: 4))
+
+        #expect(state.catalog.machines[.thisMac]?.outdatedSessions.map(\.id) == [Self.test])
+        #expect(state.catalog.machines[.thisMac]?.renewingSessions.map(\.id) == [Self.build])
+        #expect(state.catalog.machines[.thisMac]?.hasSessionsLeftFromBeforeAnUpdate == true)
+
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .facts([Self.test: CatalogFacts()]))))
+
+        #expect(state.catalog.machines[.thisMac]?.facts[Self.test] == nil)
+        #expect(state.catalog.machines[.thisMac]?.outdatedSessions.isEmpty == true)
+    }
+
+    /// The command asks about the tabs of the outdated sessions alone, with what the
+    /// agent says runs in front of them, whatever runs.
+    @Test func theCommandAsksAboutTheOutdatedTabsAlone() throws {
+        var state = Self.window()
+        let tabs = try [Self.build, Self.test].map { try #require(Self.tab(of: $0, in: state)) }
+        let target = CloseTarget.renewal(tabs: 2, others: true, resumesClaude: true)
+        let known: [WorkspaceTab.ID: String?] = tabs.reduce(into: [:]) { $0[$1] = .some(nil) }
+
+        #expect(state.showsRenewSessionsCommand)
+        #expect(AppCommand.renewSessions.isEnabled(in: state))
+
+        expect(command: .renewSessions, on: &state, effects: [.closing(.checkRunningProcesses(target, tabs: tabs, unseen: state.unseenCatalogTabs(tabs), known: known))])
+    }
+
+    @Test func aYesAsksThisMacsAgentToRestartTheOutdatedSessions() {
+        var state = Self.window(outdated: [Self.build])
+        let target = CloseTarget.renewal(tabs: 1, others: true, resumesClaude: true)
+
+        workspacesReduce(state: &state, action: .renewSessionsRequested)
+        workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: target, processNames: [])))
+
+        let effects = workspacesReduce(state: &state, action: .closing(.confirmed))
+
+        #expect(effects == [.catalog(.send(.thisMac, .restartOutdated(id: 2)))])
+        #expect(state.catalog.machines[.thisMac]?.pending[2] == .restartOutdated(id: 2))
+        #expect(state.catalog.machines[.thisMac]?.view == state.catalog.machines[.thisMac]?.mirror)
+        #expect(!state.canRenewSessions)
+        #expect(state.closing.confirmation == nil)
+    }
+
+    @Test func aNoChangesNothing() {
+        var state = Self.window()
+        let target = CloseTarget.renewal(tabs: 2, others: true, resumesClaude: true)
+
+        workspacesReduce(state: &state, action: .renewSessionsRequested)
+        workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: target, processNames: ["sleep"])))
+
+        let effects = workspacesReduce(state: &state, action: .closing(.cancelled))
+
+        #expect(effects.isEmpty)
+        #expect(state == Self.window())
+    }
+
+    /// The setting off is said in the question.
+    @Test func theQuestionSaysWhetherClaudeCodeIsBroughtBack() {
+        var state = Self.window(outdated: [Self.build, Self.test, Self.shell])
+
+        workspacesReduce(state: &state, action: .config(.loaded(Config(values: ["tab-restore-claude-code-session": ["false"]]))))
+
+        let effects = workspacesReduce(state: &state, action: .renewSessionsRequested)
+
+        #expect(effects.contains { effect in
+            if case .closing(.checkRunningProcesses(.renewal(3, false, false), _, _, _)) = effect { true } else { false }
+        })
+    }
+
+    /// When the command cannot be used: one change at a time to a window where it can.
+    @Test(arguments: 0..<7)
+    func theCommandWaitsUntilItCanBeUsed(change index: Int) {
+        var state = Self.window()
+
+        #expect(state.canRenewSessions)
+
+        switch index {
+        case 0: state.catalog.machines[.thisMac]?.phase = .connecting
+        case 1: state = Self.window(outdated: [])
+        case 2: state.closing.confirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["top"])
+        case 3: state.endingEverything = .findingLeftovers
+        case 4: state.catalog.machines[.thisMac]?.pending[9] = .restartOutdated(id: 9)
+        case 5: workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionEndedWord, Self.build, endedAs: .renewing, in: state, revision: 4))
+        default: state.closing.isQuitting = true
+        }
+
+        #expect(!state.canRenewSessions)
+        #expect(!AppCommand.renewSessions.isEnabled(in: state))
+        #expect(workspacesReduce(state: &state, action: .renewSessionsRequested).isEmpty)
+    }
+
+    /// A machine in the list whose agent tells an outdated session offers nothing:
+    /// the command is this Mac's alone.
+    @Test func anOutdatedSessionOfAMachineInTheListChangesNothing() {
+        var state = Self.window(outdated: [])
+        var work = MachineCatalog()
+
+        work.phase = .ready
+        work.mirror = CatalogSamples.catalog(revision: 3)
+        work.facts = [Self.build: Self.facts(outdated: true)]
+        state.catalog.machines[.machine("Work")] = work
+
+        #expect(!state.showsRenewSessionsCommand)
+        #expect(!state.canRenewSessions)
+        #expect(workspacesReduce(state: &state, action: .renewSessionsRequested).isEmpty)
+    }
+
+    /// The copies are cleaned up again once, when the last session from before an
+    /// update is restarted and told so no more; not before, and not after.
+    @Test func theCopiesAreCleanedUpOnceTheLastOneIsRestarted() {
+        var state = Self.window(outdated: [Self.build])
+
+        let ended = workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionEndedWord, Self.build, endedAs: .renewing, in: state, revision: 4))
+        let restarted = workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionRestartedWord, Self.build, in: state, revision: 5))
+        let looked = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .facts([Self.build: Self.facts(outdated: nil)]))))
+        let again = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .facts([Self.build: CatalogFacts(executable: "/bin/sleep", atPrompt: false)]))))
+
+        #expect(!ended.contains(Self.cleanUp))
+        #expect(!restarted.contains(Self.cleanUp))
+        #expect(looked.filter { $0 == Self.cleanUp }.count == 1)
+        #expect(!again.contains(Self.cleanUp))
+        #expect(!state.showsRenewSessionsCommand)
+    }
+
+    /// A window with no session from before an update cleans nothing up.
+    @Test func withoutOutdatedSessionsNothingIsCleanedUp() {
+        var state = Self.window(outdated: [])
+
+        let looked = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .facts([Self.build: Self.facts(outdated: nil)]))))
+        let ended = workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionEndedWord, Self.build, endedAs: .lost, in: state, revision: 4))
+
+        #expect(!looked.contains(Self.cleanUp))
+        #expect(!ended.contains(Self.cleanUp))
+    }
+
+    /// The tab in front whose session the agent ends to start it again says so, and
+    /// takes it again once it is restarted, whether it was attached or not.
+    @Test(arguments: [false, true])
+    func theTabInFrontSaysItsSessionIsOnItsWayBackAndTakesItAgain(wasAttached: Bool) throws {
+        var state = Self.window(outdated: [Self.build])
+        let tab = try #require(Self.tab(of: Self.build, in: state))
+
+        workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionEndedWord, Self.build, endedAs: .renewing, in: state, revision: 4))
+
+        // An attached tab lost its connection with the old holder; one that was not
+        // waits.
+        state.workspaces[0].tabs[0].relay?.phase = wasAttached ? .lost(.sessionEnded) : .unattached
+
+        #expect(state.selectedEndedTab == EndedTab(tab: tab, reason: .renewing))
+        #expect(state.selectedEndedTab?.text == "Zutto Agent is starting this tab's session again.")
+
+        let effects = workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionRestartedWord, Self.build, in: state, revision: 5))
+
+        #expect(effects.contains(.tabs(.rejoinSession(tab, CatalogWindowSamples.session, on: .thisMac))))
+        #expect(state.selectedEndedTab == nil)
+    }
+}

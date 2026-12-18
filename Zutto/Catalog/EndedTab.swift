@@ -10,7 +10,8 @@ import ZuttoRelay
 /// not attached: the window says why in place of its terminal, with a button that
 /// starts the session again. The window starts nothing by itself: a session lost
 /// while no agent ran is started again by its agent (0.6, step 11b), and one that
-/// ended otherwise waits for the person.
+/// ended otherwise waits for the person. One its agent ended to start it again under
+/// its own program, as one from before an update, is on its way back.
 nonisolated struct EndedTab: Equatable, Sendable {
     let tab: WorkspaceTab.ID
 
@@ -34,6 +35,9 @@ nonisolated struct EndedTab: Equatable, Sendable {
 
         case .asked?:
             String(localized: "This tab's session was ended.")
+
+        case .renewing?:
+            String(localized: "Zutto Agent is starting this tab's session again.")
 
         default:
             String(localized: "This tab's session ended.")

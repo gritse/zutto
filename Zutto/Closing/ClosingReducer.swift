@@ -53,8 +53,9 @@ private nonisolated func reduce(
             return target == .app ? [.answerQuit(false)] : []
         }
 
-        // Ending every session is asked about whatever runs.
-        guard !processNames.isEmpty || target.isEverything else {
+        // Ending every session, or starting the old ones again, is asked about
+        // whatever runs.
+        guard !processNames.isEmpty || target.isAskedWhateverRuns else {
             return close(target, closing: &closing, toClose: &toClose)
         }
 
@@ -106,7 +107,7 @@ private nonisolated func requestQuit(
         // The person is being asked already. Their answer is the answer to this request too.
         return []
 
-    case .tab, .tabs, .workspace, .everything:
+    case .tab, .tabs, .workspace, .everything, .renewal:
         // Another question is open, so the request is ignored, and the app carries on.
         return [.answerQuit(false)]
 
@@ -156,7 +157,7 @@ nonisolated func withdrawQuestion(
     case .workspace(let id):
         isGone = workspaces[id: id] == nil
 
-    case .app, .everything, nil:
+    case .app, .everything, .renewal, nil:
         isGone = false
     }
 
@@ -177,7 +178,7 @@ private nonisolated func close(
 
         return [.answerQuit(true)]
 
-    case .tab, .tabs, .workspace, .everything:
+    case .tab, .tabs, .workspace, .everything, .renewal:
         toClose = target
 
         return []

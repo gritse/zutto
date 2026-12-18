@@ -27,6 +27,7 @@ struct WorkspaceCommands: Commands {
         }
 
         CommandGroup(before: .appTermination) {
+            RenewSessionsCommandButton(store: store)
             EndEverythingCommandButton(store: store)
         }
 

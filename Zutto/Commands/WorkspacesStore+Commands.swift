@@ -20,6 +20,11 @@ extension WorkspacesStore {
         observed(\.showsEndEverythingCommand, as: \.showsEndEverythingCommand)
     }
 
+    /// Whether the menu shows "Restart Sessions From Before the Update…".
+    var showsRenewSessionsCommand: Bool {
+        observed(\.showsRenewSessionsCommand, as: \.showsRenewSessionsCommand)
+    }
+
     /// Why "Import Claude Code Sessions…" cannot be used now, which the menu says
     /// under it, or `nil`.
     var claudeImportUnavailable: String? {

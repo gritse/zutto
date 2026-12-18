@@ -16,6 +16,7 @@ nonisolated extension CloseConfirmation {
         case .workspace: String(localized: "Close This Workspace?")
         case .app: String(localized: "Quit Zutto?")
         case .everything: String(localized: "End All Sessions and Quit?")
+        case .renewal: String(localized: "Restart These Sessions?")
         }
     }
 
@@ -31,6 +32,7 @@ nonisolated extension CloseConfirmation {
         case .workspace: String(localized: "Closing this workspace will end what is running in it: \(processes).")
         case .app: String(localized: "Quitting will end what is running: \(processes).")
         case .everything(let otherMachines, let leftovers): endingEverything(processes: processes, otherMachines: otherMachines, leftovers: leftovers)
+        case .renewal(let tabs, let others, let resumesClaude): renewing(processes: processes, tabs: tabs, others: others, resumesClaude: resumesClaude)
         }
     }
 
@@ -65,6 +67,53 @@ nonisolated extension CloseConfirmation {
         return parts.joined(separator: " ")
     }
 
+    /// What starting this Mac's sessions from before an update again ends and loses,
+    /// what it brings back, and what it leaves.
+    private func renewing(processes: String, tabs: Int, others: Bool, resumesClaude: Bool) -> String {
+        var parts: [String] = []
+
+        if tabs == 1 {
+            parts.append(String(localized: "One tab on this Mac still runs on the Zutto Agent from before an update."))
+        } else {
+            parts.append(String(localized: "\(tabs) tabs on this Mac still run on the Zutto Agent from before an update."))
+        }
+
+        switch (processNames.count, tabs) {
+        case (0, 1):
+            parts.append(String(localized: "No program runs in it."))
+
+        case (0, _):
+            parts.append(String(localized: "No program runs in them."))
+
+        case (1, 1):
+            parts.append(String(localized: "A program runs in it, and ends: \(processes)."))
+
+        case (1, _):
+            parts.append(String(localized: "A program runs in one of them, and ends: \(processes)."))
+
+        default:
+            parts.append(String(localized: "Programs run in \(processNames.count) of them, and end: \(processes)."))
+        }
+
+        if tabs == 1 {
+            parts.append(String(localized: "It gets a new shell in its folder, started by the Zutto Agent that runs now. What is on its screen is lost."))
+        } else {
+            parts.append(String(localized: "Each gets a new shell in its folder, started by the Zutto Agent that runs now. What is on their screens is lost."))
+        }
+
+        if resumesClaude {
+            parts.append(String(localized: "Claude Code is brought back in the tabs that ran it; what it was in the middle of is not."))
+        } else {
+            parts.append(String(localized: "Claude Code is not brought back: tab-restore-claude-code-session is off."))
+        }
+
+        if others {
+            parts.append(String(localized: "This Mac's other tabs are left as they are."))
+        }
+
+        return parts.joined(separator: " ")
+    }
+
     /// The box to tick to also end the sessions older Zuttos left on this Mac, or
     /// `nil` when there are none.
     var leftoversChoice: String? {
@@ -83,7 +132,7 @@ nonisolated extension CloseConfirmation {
         switch target {
         case .tab: true
         case .tabs(let tabs, _): tabs.count == 1
-        case .workspace, .app, .everything: false
+        case .workspace, .app, .everything, .renewal: false
         }
     }
 
@@ -93,6 +142,7 @@ nonisolated extension CloseConfirmation {
         case .tab, .tabs, .workspace: String(localized: "Close")
         case .app: String(localized: "Quit")
         case .everything: String(localized: "End All and Quit")
+        case .renewal: String(localized: "Restart")
         }
     }
 }

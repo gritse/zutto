@@ -106,6 +106,30 @@ nonisolated struct MachineCatalog: Equatable, Sendable {
         return view
     }
 
+    /// The sessions that run on the program of the Zutto Agent from before an update,
+    /// as the agent's facts say (`CatalogFacts.outdated`).
+    var outdatedSessions: [CatalogSession] {
+        mirror?.sessions.filter { $0.state == .running && facts[$0.id]?.outdated == true } ?? []
+    }
+
+    /// The sessions the agent ended to start them again at once under its own
+    /// program (`CatalogEndReason.renewing`).
+    var renewingSessions: [CatalogSession] {
+        mirror?.sessions.filter { $0.state == .ended && $0.endReason == .renewing } ?? []
+    }
+
+    /// Whether a session runs on the Zutto Agent from before an update, or is being
+    /// started again from it: its copy is kept meanwhile.
+    var hasSessionsLeftFromBeforeAnUpdate: Bool {
+        !outdatedSessions.isEmpty || !renewingSessions.isEmpty
+    }
+
+    /// Whether the sessions from before an update were asked to be started again,
+    /// and the agent has not answered yet.
+    var isAskedToRenew: Bool {
+        pending.values.contains { $0.ask == CatalogRequest.restartWord && $0.outdated == true }
+    }
+
     /// Whether a session's holder is being started at the window's request: its
     /// `create` or `restart` is not answered yet. It is attached once it is.
     func isStarting(_ session: String) -> Bool {

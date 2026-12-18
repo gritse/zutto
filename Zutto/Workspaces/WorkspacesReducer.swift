@@ -239,6 +239,9 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
     case .endEverythingRequested:
         return state.requestEndingEverything()
 
+    case .renewSessionsRequested:
+        return state.requestRenewal()
+
     case .appWillQuit:
         // A session outlives the app, and is found again through the layout. With no
         // layout kept, nobody would find it: it ends with the app. That is decided
@@ -287,8 +290,16 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
     case .catalog(let action):
         let before = action.machine.flatMap { state.catalog.machines[$0]?.view }
+        let hadSessionsFromBeforeAnUpdate = state.catalog.machines[.thisMac]?.hasSessionsLeftFromBeforeAnUpdate == true
         let changes = catalogReduce(catalog: &state.catalog, action: action)
-        let effects = state.letRestartedSessionsBack(on: action.machine, before: before) + follow(changes, in: &state) + state.followEndingEverything(after: action)
+        var effects = state.letRestartedSessionsBack(on: action.machine, before: before) + follow(changes, in: &state) + state.followEndingEverything(after: action)
+
+        // The last of this Mac's sessions from before an update was started again, or
+        // went: the copy they ran from is of no use any more, and is taken away now,
+        // not at the next launch.
+        if hadSessionsFromBeforeAnUpdate, state.catalog.machines[.thisMac]?.hasSessionsLeftFromBeforeAnUpdate != true {
+            effects.append(.daemon(.cleanUp(keepsLoginJob: state.config.usesBackgroundSessions)))
+        }
 
         // The person asked to try this Mac's agent again: whatever keeps it from
         // running is tried again too.
@@ -468,6 +479,12 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         // The person said yes to ending every session, or no; or the Mac logs out.
         if result.toClose?.isEverything == true {
             return effects + state.endEverything(alsoLeftovers: action == .confirmedWithLeftovers)
+        }
+
+        // The person said yes to starting this Mac's sessions from before an update
+        // again.
+        if result.toClose?.isRenewal == true {
+            return effects + state.renewSessions()
         }
 
         state.endingEverything = state.endingEverything.flatMap { $0.after(action, closing: state.closing) }
@@ -1329,8 +1346,9 @@ private nonisolated func close(_ target: CloseTarget, in state: inout Workspaces
     case .workspace(let id):
         return closeWorkspace(id, in: &state)
 
-    // Every session of this Mac is its agent's to end (`WorkspacesState+EndingEverything`).
-    case .app, .everything:
+    // Every session of this Mac is its agent's to end (`WorkspacesState+EndingEverything`),
+    // and to start again (`WorkspacesState+CatalogRenewing`).
+    case .app, .everything, .renewal:
         return []
     }
 }
@@ -1341,7 +1359,7 @@ private nonisolated func workspace(closedBy target: CloseTarget) -> Workspace.ID
     case .tab(let tab): tab.workspace
     case .tabs(_, let kept): kept.workspace
     case .workspace(let id): id
-    case .app, .everything: nil
+    case .app, .everything, .renewal: nil
     }
 }
 

@@ -75,6 +75,11 @@ nonisolated enum AppCommand: Hashable, Sendable {
     /// agent's catalog.
     case endEverything
 
+    /// Starts this Mac's sessions from before an update again under the Zutto Agent
+    /// that runs now, once the person said yes. The menu shows it only while this
+    /// Mac has such a session.
+    case renewSessions
+
     /// Looks for a new version of Zutto now, and offers it in the updater's window.
     /// It has no key of its own.
     case checkForUpdates
@@ -135,6 +140,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "detach_tab": .detachTab,
         "reconnect_tab": .reconnectTab,
         "end_all_sessions": .endEverything,
+        "restart_outdated_sessions": .renewSessions,
         "check_for_updates": .checkForUpdates,
     ]
 
@@ -178,6 +184,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .detachTab: "Detach Tab"
         case .reconnectTab: "Reconnect Tab"
         case .endEverything: "End All Sessions and Quit…"
+        case .renewSessions: "Restart Sessions From Before the Update…"
         case .checkForUpdates: "Check for Updates…"
         }
     }

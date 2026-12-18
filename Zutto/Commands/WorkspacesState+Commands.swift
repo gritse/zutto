@@ -22,6 +22,12 @@ nonisolated extension WorkspacesState {
         usesCatalogOnThisMac
     }
 
+    /// Whether the menu shows "Restart Sessions From Before the Update…": a session of
+    /// this Mac runs on the Zutto Agent from before an update.
+    var showsRenewSessionsCommand: Bool {
+        hasSessionsFromBeforeAnUpdate
+    }
+
     /// Whether the menu shows "Reconnect Tab": a workspace is on another machine.
     /// Whoever lists no machine never sees it.
     var showsRemoteCommands: Bool {

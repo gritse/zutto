@@ -24,6 +24,12 @@ nonisolated enum CloseTarget: Equatable, Sendable {
     /// this Mac, which the person may end too.
     case everything(otherMachines: [String], leftovers: Int)
 
+    /// This Mac's sessions from before an update, started again under the Zutto Agent
+    /// that runs now: "Restart Sessions From Before the Update…". The question says
+    /// how many tabs, whether this Mac has others, which are left, and whether Claude
+    /// Code is brought back, as the setting says.
+    case renewal(tabs: Int, others: Bool, resumesClaude: Bool)
+
     /// Whether it is every session of this Mac.
     var isEverything: Bool {
         if case .everything = self {
@@ -31,6 +37,21 @@ nonisolated enum CloseTarget: Equatable, Sendable {
         }
 
         return false
+    }
+
+    /// Whether it is this Mac's sessions from before an update.
+    var isRenewal: Bool {
+        if case .renewal = self {
+            return true
+        }
+
+        return false
+    }
+
+    /// Whether the person is asked whatever runs in it: what is on the screens is lost
+    /// in any case.
+    var isAskedWhateverRuns: Bool {
+        isEverything || isRenewal
     }
 
     /// The tabs the person asked to close, as what the question is about.

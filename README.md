@@ -256,7 +256,7 @@ Almost nothing. There is no telemetry and no account. Once a day Zutto asks GitH
 <details>
 <summary><b>How do I update?</b></summary>
 
-Zutto tells you when there is a new version, and installs it when you say so; or choose Zutto ▸ Check for Updates…. Your sessions keep running through it. `auto-update-channel = beta` gets you versions that are still being tried out. From 0.1.1 or older, download the new release once and replace the app.
+Zutto tells you when there is a new version, and installs it when you say so; or choose Zutto ▸ Check for Updates…. Your sessions keep running through it. The tabs that were open go on running on the version they were started with; Zutto ▸ Restart Sessions From Before the Update… starts them again on the new one, brings Claude Code back, and ends anything else running in them. `auto-update-channel = beta` gets you versions that are still being tried out. From 0.1.1 or older, download the new release once and replace the app.
 </details>
 
 ## Building from source

@@ -32,6 +32,12 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// (`WorkspacesState+EndingEverything`).
     case endEverythingRequested
 
+    /// The person chose "Restart Sessions From Before the Update…": this Mac's
+    /// sessions whose holders run the Zutto Agent from before an update are started
+    /// again under the one that runs now, once they said yes to a question
+    /// (`WorkspacesState+CatalogRenewing`).
+    case renewSessionsRequested
+
     // MARK: Saved layout
 
     /// Something happened to the layout that is kept between launches: it was read, a

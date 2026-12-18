@@ -40,6 +40,7 @@ struct AppCommandTests {
         ("detach_tab", .detachTab),
         ("reconnect_tab", .reconnectTab),
         ("end_all_sessions", .endEverything),
+        ("restart_outdated_sessions", .renewSessions),
         ("check_for_updates", .checkForUpdates),
     ])
     func commandIsReadByItsConfigName(name: String, command: AppCommand) {
@@ -158,7 +159,7 @@ struct AppCommandTests {
             .toggleSidebar, .clearScreen, .nextTab, .previousTab, .lastTab, .nextWorkspace, .previousWorkspace,
             .reloadConfig, .openConfig, .importClaudeSessions, .configureWithClaude, .startSearch, .endSearch, .searchSelection,
             .navigateSearch(.next), .navigateSearch(.previous), .reattachTab, .detachTab, .reconnectTab,
-            .endEverything, .checkForUpdates,
+            .endEverything, .renewSessions, .checkForUpdates,
         ]
 
         #expect(AppCommand.all == named.union(AppCommand.tabPositions.map(AppCommand.goToTab)))
@@ -415,6 +416,14 @@ struct AppCommandTests {
         #expect(Keybindings()[.reconnectTab] == nil)
         #expect(Keybindings(lines: ["cmd+shift+y=reconnect_tab"])[.reconnectTab] != nil)
         #expect(String(localized: AppCommand.reconnectTab.title) == "Reconnect Tab")
+    }
+
+    @Test func restartingSessionsFromBeforeTheUpdateHasNoDefaultKeyAndTakesOneFromTheConfig() {
+        #expect(Keybindings()[.renewSessions] == nil)
+        #expect(Keybindings(lines: ["cmd+shift+u=restart_outdated_sessions"])[.renewSessions] != nil)
+        #expect(String(localized: AppCommand.renewSessions.title) == "Restart Sessions From Before the Update…")
+        #expect(AppCommand.renewSessions.action(in: WorkspacesState()) == nil)
+        #expect(!WorkspacesState().showsRenewSessionsCommand)
     }
 
     @Test func relayCommandsHaveNoDefaultKey() {
