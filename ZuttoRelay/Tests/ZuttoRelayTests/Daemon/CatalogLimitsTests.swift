@@ -80,6 +80,7 @@ struct CatalogLimitsTests {
         #expect(CatalogLimits.kept("vim\u{1B}[31m\u{07}", bytes: 256) == "vim[31m")
         #expect(CatalogLimits.kept(String(repeating: "é", count: 200), bytes: 256) == String(repeating: "é", count: 128))
         #expect(CatalogLimits.kept(CatalogFacts(directory: "/" + String(repeating: "d", count: 1100), executable: "/bin/sleep")).directory == nil)
+        #expect(CatalogLimits.kept(CatalogFacts(executable: "/bin/zsh", outdated: true)).outdated == true)
     }
 
     /// The fullest catalog, with every session's status and title at their longest,

@@ -17,8 +17,9 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct HolderReconcilingSessionTests {
-    /// A catalog with one session, running or ended, whose holder is gone.
-    private static func catalog(withSession id: String, ended: Bool = false) async throws -> TemporaryFolder {
+    /// A catalog with one session, running or ended for a reason, whose holder is
+    /// gone.
+    private static func catalog(withSession id: String, ended: Bool = false, because reason: CatalogEndReason = .lost) async throws -> TemporaryFolder {
         let folder = try TemporaryFolder.short()
         let daemon = try ServedCatalog(in: folder)
         let peer = try await daemon.peer()
@@ -29,7 +30,7 @@ struct HolderReconcilingSessionTests {
 
         var changed = daemon.kept
 
-        if ended, let event = changed.end(session: id) {
+        if ended, let event = changed.end(session: id, because: reason) {
             _ = daemon.catalog.keeper.commit(changed, events: [event])
         }
 
@@ -104,6 +105,49 @@ struct HolderReconcilingSessionTests {
             #expect(daemon.kept.session(id)?.state == .running)
             #expect(ProgramProcesses.holders(inside: folder.url.path)?.map(\.socket) == [socket])
             #expect(SocketByHand.isSocket(at: socket))
+
+            let peer = try await daemon.peer()
+
+            _ = await peer.ask(.close(id: 3, session: id))
+
+            await waitUntil(timeout: .seconds(20)) { ProgramProcesses.holders(inside: folder.url.path)?.isEmpty == true }
+
+            peer.close()
+            await daemon.end()
+        }
+    }
+
+    /// A session an agent ended to start it again, as one from before an update, and
+    /// did not start again before it ended is started again at a real start, as a
+    /// lost one is; in a catalog taken over it waits for the person.
+    @Test(arguments: [true, false])
+    func sessionEndedAsRenewingIsStartedAgainAtARealStart(restartsLost: Bool) async throws {
+        let id = UUID().uuidString
+        let folder = try await Self.catalog(withSession: id, ended: true, because: .renewing)
+
+        try await SessionSandbox.run { _ in
+            let daemon = try ServedCatalog(in: folder, holders: HolderReconcilingTests.holders)
+
+            daemon.catalog.keeper.lostRestarts.pause = { _ in }
+            daemon.catalog.reconciler?.restartsLost = restartsLost
+            daemon.catalog.look()
+
+            guard restartsLost else {
+                #expect(daemon.kept.session(id)?.state == .ended)
+                #expect(daemon.kept.session(id)?.endReason == .renewing)
+                #expect(daemon.catalog.keeper.isDoneRestarting)
+
+                await daemon.end()
+
+                return
+            }
+
+            await waitUntil(timeout: .seconds(20)) { daemon.kept.revision == 4 }
+
+            let socket = try #require(daemon.kept.session(id)?.socket)
+
+            #expect(daemon.kept.session(id)?.state == .running)
+            #expect(ProgramProcesses.holders(inside: folder.url.path)?.map(\.socket) == [socket])
 
             let peer = try await daemon.peer()
 

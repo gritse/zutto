@@ -9,6 +9,7 @@
 ///
 /// ```
 /// {"at_prompt":false,"directory":"/Users/me/work","executable":"/bin/sleep","pid":4321}
+/// {"at_prompt":true,"directory":"/Users/me/work","executable":"/bin/zsh","outdated":true,"pid":4321}
 /// ```
 public nonisolated struct CatalogFacts: Codable, Equatable, Sendable {
     /// The directory the shell is in.
@@ -23,11 +24,18 @@ public nonisolated struct CatalogFacts: Codable, Equatable, Sendable {
     /// Whether the shell itself has the foreground, waiting at its prompt.
     public var atPrompt: Bool?
 
-    public init(directory: String? = nil, executable: String? = nil, pid: Int32? = nil, atPrompt: Bool? = nil) {
+    /// From 0.1.4: `true` when the session's holder runs the program of another copy
+    /// of the agent than the one that keeps the catalog, one from before an update,
+    /// which a `restart` with `outdated` starts again; left out otherwise. A Linux
+    /// machine's agent always leaves it out.
+    public var outdated: Bool?
+
+    public init(directory: String? = nil, executable: String? = nil, pid: Int32? = nil, atPrompt: Bool? = nil, outdated: Bool? = nil) {
         self.directory = directory
         self.executable = executable
         self.pid = pid
         self.atPrompt = atPrompt
+        self.outdated = outdated
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -35,5 +43,6 @@ public nonisolated struct CatalogFacts: Codable, Equatable, Sendable {
         case executable
         case pid
         case atPrompt = "at_prompt"
+        case outdated
     }
 }

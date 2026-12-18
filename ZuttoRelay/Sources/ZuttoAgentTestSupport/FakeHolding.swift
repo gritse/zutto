@@ -29,6 +29,10 @@ final class FakeHolding: SessionHolding {
     /// The sockets whose shell ended by itself.
     var endedByThemselves: Set<String> = []
 
+    /// The sockets whose holder runs another copy's program: one ended, or started
+    /// by the keeper, is not any more.
+    var outdated: Set<String> = []
+
     /// The shells the starts were handed, in order.
     private(set) var shells: [HolderShell] = []
 
@@ -54,6 +58,8 @@ final class FakeHolding: SessionHolding {
 
         if outcome.pid == nil {
             whenChanged?()
+        } else {
+            outdated.remove(socket)
         }
 
         return outcome
@@ -78,6 +84,7 @@ final class FakeHolding: SessionHolding {
         for socket in sockets {
             end(socket: socket)
             running[socket] = nil
+            outdated.remove(socket)
         }
 
         await whileEndingAll?()
@@ -98,6 +105,10 @@ final class FakeHolding: SessionHolding {
 
     func holder(at socket: String) -> HolderProcess? {
         running[socket]
+    }
+
+    func isOutdated(at socket: String) -> Bool {
+        outdated.contains(socket)
     }
 
     func shellEndedByItself(at socket: String) -> Bool {

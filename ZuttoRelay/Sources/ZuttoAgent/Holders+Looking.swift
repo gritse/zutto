@@ -7,7 +7,8 @@ import ZuttoRelay
 
 // What the reconciler asks of the holders when it looks (`CatalogReconciler`): what
 // is known of a socket, whether a holder was seen to end or runs this agent's
-// program or another copy's, and the holders it adopts.
+// program or another copy's, and the holders it adopts. The keeper asks the same of
+// the holder of a session, for its facts (`isOutdated`).
 
 extension Holders {
     /// What the agent knows of a socket's holder, for a look.
@@ -47,6 +48,10 @@ extension Holders {
     /// Whether a holder runs this agent's program (`HolderKinship`).
     func isOwn(_ holder: HolderProcess) -> Bool {
         kinship.isOwn(holder)
+    }
+
+    func isOutdated(at socket: String) -> Bool {
+        holder(at: socket).map { !isOwn($0) } ?? false
     }
 
     /// Whether a holder runs the program of a copy of the agent beside this one's,

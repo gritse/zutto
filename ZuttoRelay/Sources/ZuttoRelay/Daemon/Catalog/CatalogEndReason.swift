@@ -23,4 +23,9 @@ public nonisolated struct CatalogEndReason: RawRepresentable, Codable, Hashable,
 
     /// The agent ended it because it was asked to (`end`).
     public static let asked = CatalogEndReason(rawValue: "asked")
+
+    /// From 0.1.4: the agent ended its holder to start it again at once under its own
+    /// program, as a `restart` with `outdated` asks; `session_restarted` follows. An
+    /// agent that finds it so at a real start starts it again as one `lost`.
+    public static let renewing = CatalogEndReason(rawValue: "renewing")
 }

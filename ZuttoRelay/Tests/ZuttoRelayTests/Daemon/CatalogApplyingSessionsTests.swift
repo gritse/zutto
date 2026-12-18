@@ -116,6 +116,18 @@ struct CatalogBenchSessionsTests {
         }
     }
 
+    /// A `restart` that names nothing is refused, also with `outdated`: what an agent
+    /// before 0.1.4 answers, which no Zutto asks.
+    @Test func restartThatNamesNothingIsRefusedAlsoWithOutdated() {
+        for request in [CatalogRequest(ask: CatalogRequest.restartWord, id: 1), .restartOutdated(id: 1)] {
+            let (catalog, reply, events) = T.applying(request)
+
+            #expect(reply == .refused(id: 1, "restart names no workspace and no session"))
+            #expect(catalog == T.start)
+            #expect(events.isEmpty)
+        }
+    }
+
     @Test func restartRunsAnEndedSessionAgainAndOneThatRunsIsDone() {
         let ended = T.keeping { $0.end(session: T.a1) }.catalog
         let (restarted, reply, events) = T.applying(.restart(id: 1, session: T.a1), to: ended)

@@ -62,6 +62,10 @@ final class CatalogKeeper {
     /// (`CatalogKeeper+Restarting.swift`).
     var lostRestarts = LostRestarts()
 
+    /// The sessions from before an update being started again under the agent's own
+    /// program (`CatalogKeeper+Renewing.swift`).
+    var renewals = SessionRenewals()
+
     /// Whether every session is being ended (`CatalogKeeper+Ending.swift`): no
     /// session is made or started again meanwhile.
     var isEndingAll = false
@@ -165,6 +169,7 @@ final class CatalogKeeper {
 
         reports.close()
         lostRestarts.cancel()
+        renewals.cancel()
         isClosed = true
     }
 

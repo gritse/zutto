@@ -6,8 +6,10 @@
 import ZuttoRelay
 
 // What runs in each session, as a look from outside its holder finds it
-// (`ProcessFacts`): kept in memory while anyone subscribes, told in a `facts` event
-// with every change one look found, and forgotten when the last subscriber goes.
+// (`ProcessFacts`), and whether its holder runs another copy's program, one from
+// before an update (`outdated`, `CatalogKeeper+Renewing.swift`): kept in memory while
+// anyone subscribes, told in a `facts` event with every change one look found, and
+// forgotten when the last subscriber goes.
 // The directory is kept in the catalog too, without a revision, for where a new
 // shell of the session starts.
 
@@ -21,7 +23,11 @@ extension CatalogKeeper {
         var changed: [String: CatalogFacts] = [:]
 
         for session in catalog.sessions {
-            let now = CatalogLimits.kept(holding.holder(at: session.socket).flatMap(reports.lookAtHolder) ?? CatalogFacts())
+            var now = CatalogLimits.kept(holding.holder(at: session.socket).flatMap(reports.lookAtHolder) ?? CatalogFacts())
+
+            if holding.isOutdated(at: session.socket) {
+                now.outdated = true
+            }
 
             if let directory = now.directory {
                 keep(directory: directory, session: session.id)

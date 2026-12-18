@@ -138,6 +138,17 @@ public nonisolated extension CatalogRequest {
         return request
     }
 
+    /// Starts again every running session whose holder runs the program of another
+    /// copy than the agent's own (`CatalogFacts.outdated`), one at a time: answered at
+    /// once, and told by the events.
+    static func restartOutdated(id: Int) -> CatalogRequest {
+        var request = CatalogRequest(ask: restartWord, id: id)
+
+        request.outdated = true
+
+        return request
+    }
+
     static func ping(id: Int) -> CatalogRequest {
         CatalogRequest(ask: pingWord, id: id)
     }

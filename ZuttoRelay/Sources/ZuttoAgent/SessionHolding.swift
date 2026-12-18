@@ -46,6 +46,12 @@ protocol SessionHolding: AnyObject {
     /// The holder that runs on a socket, or `nil` for none.
     func holder(at socket: String) -> HolderProcess?
 
+    /// Whether the holder that runs on a socket runs the program of another copy of
+    /// the agent than its own, one from before an update, whose daemon handed the
+    /// catalog over: `false` for no holder, one being started and one being ended. A
+    /// holder the agent started is its own.
+    func isOutdated(at socket: String) -> Bool
+
     /// Whether the shell of the last holder on a socket ended by itself, with an exit
     /// status, as its watcher heard: a session that ended so is closed.
     func shellEndedByItself(at socket: String) -> Bool

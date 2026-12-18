@@ -24,6 +24,14 @@ struct CatalogEventExamplesTests {
         return session
     }
 
+    private static var renewing: CatalogSession {
+        var session = ended
+
+        session.endReason = .renewing
+
+        return session
+    }
+
     private static let events: [(json: String, event: CatalogEvent)] = [
         (
             #"{"catalog_id":"\#(CatalogSamples.catalogID)","event":"snapshot","revision":12,"sessions":[\#(s)],"statuses":{"\#(id)":[{"app":"claude","id":"","state":"working"}]},"workspaces":[\#(w)]}"#,
@@ -65,6 +73,10 @@ struct CatalogEventExamplesTests {
             .session(CatalogEvent.sessionEndedWord, ended, revision: 20)
         ),
         (
+            #"{"event":"session_ended","revision":20,"session":\#(Self.renewingLine)}"#,
+            .session(CatalogEvent.sessionEndedWord, renewing, revision: 20)
+        ),
+        (
             #"{"event":"session_restarted","revision":21,"session":\#(s)}"#,
             .session(CatalogEvent.sessionRestartedWord, CatalogSamples.session, revision: 21)
         ),
@@ -78,6 +90,10 @@ struct CatalogEventExamplesTests {
             .facts([id: CatalogFacts(directory: "/tmp", executable: "/bin/sleep", pid: 4321, atPrompt: false)])
         ),
         (
+            #"{"event":"facts","facts":{"\#(id)":{"at_prompt":true,"directory":"/Users/me/work","executable":"/bin/zsh","outdated":true,"pid":4321}}}"#,
+            .facts([id: CatalogFacts(directory: "/Users/me/work", executable: "/bin/zsh", pid: 4321, atPrompt: true, outdated: true)])
+        ),
+        (
             #"{"event":"status","statuses":{"\#(id)":[{"app":"claude","id":"","state":"done"}]}}"#,
             .status([id: [CatalogProgramStatus(id: "", state: "done", app: "claude")]])
         ),
@@ -89,6 +105,11 @@ struct CatalogEventExamplesTests {
         (#"{"event":"status","statuses":{},"windows":{"\#(id)":""}}"#, .status([:], windows: [id: ""])),
         (#"{"event":"status","statuses":{},"windows":{"\#(id)":"H"}}"#, .status([:], windows: [id: "H"])),
     ]
+
+    /// The session's line, ended by an agent that starts it again at once (0.1.4).
+    private static let renewingLine = s
+        .replacingOccurrences(of: #""id":"\#(id)""#, with: #""end_reason":"renewing","id":"\#(id)""#)
+        .replacingOccurrences(of: "running", with: "ended")
 
     @Test(arguments: events.indices)
     func eventIsReadAndWrittenAsDocumented(index: Int) {

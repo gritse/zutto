@@ -55,6 +55,8 @@ struct CatalogRequestExamplesTests {
         (#"{"ask":"close","id":13,"session":"\#(s)"}"#, .close(id: 13, session: s)),
         (#"{"ask":"close","id":9,"only_if_empty":true,"workspace":"\#(w)"}"#, .close(id: 9, workspace: w, onlyIfEmpty: true)),
         (#"{"ask":"restart","id":14,"session":"\#(s)"}"#, .restart(id: 14, session: s)),
+        // The sessions from before an update, from 0.1.4: it names nothing.
+        (#"{"ask":"restart","id":7,"outdated":true}"#, .restartOutdated(id: 7)),
         (#"{"ask":"ping","id":15}"#, .ping(id: 15)),
         // A client's own asks take ids below 1, as a window's heartbeat does.
         (#"{"ask":"ping","id":-1}"#, .ping(id: -1)),

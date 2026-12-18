@@ -9,7 +9,8 @@ import ZuttoRelay
 // What the keeper does when it is asked to `end` every session ("End All Sessions and
 // Quit", decision 11): every workspace of the catalog is closed with its sessions, so
 // that nothing is kept and nothing starts again at any start; the sessions waiting to
-// be started again at the agent's start are not started any more, and no session is
+// be started again at the agent's start, or after an update, are not started any
+// more, and no session is
 // made or started again until the answer; every holder is ended, one being started
 // once it listens, and the answer waits until none is left, a while at most, after
 // which those left are killed. The login job goes before the answer, as the agent is
@@ -32,6 +33,7 @@ extension CatalogKeeper {
 
         isEndingAll = true
         lostRestarts.cancel()
+        renewals.cancel()
 
         defer {
             isEndingAll = false

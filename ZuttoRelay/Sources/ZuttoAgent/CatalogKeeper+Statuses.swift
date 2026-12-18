@@ -234,9 +234,10 @@ extension CatalogKeeper {
 
     /// Closes a session whose holder ended after its shell had ended by itself, with
     /// an exit status, and after it ran long enough. A holder that ended for any other
-    /// reason, as the Mac shutting down, leaves its session ended, to be started again.
+    /// reason, as the Mac shutting down, leaves its session ended, to be started again,
+    /// and so does one the agent ended to start it again at once (`renewing`).
     private func closeIfItsShellEnded(_ session: CatalogSession) {
-        guard session.state == .ended, holding.shellEndedByItself(at: session.socket) else {
+        guard session.state == .ended, session.endReason != .renewing, holding.shellEndedByItself(at: session.socket) else {
             return
         }
 

@@ -52,6 +52,16 @@ extension CatalogKeeper {
                 return .handingOver(id: request.id)
             }
 
+            // The sessions from before an update, started again on no connection
+            // (`CatalogKeeper+Renewing.swift`); the one it is at is left to it.
+            if Self.restartsOutdated(request) {
+                return renewOutdated(asked: request)
+            }
+
+            if request.ask == CatalogRequest.restartWord, let session = request.session, session == renewals.current {
+                return .done(id: request.id, revision: catalog.revision)
+            }
+
             // No session is started while every one is being ended.
             guard !isEndingAll || !Self.startsAHolder(request) else {
                 return .notApplicable(id: request.id, "every session of this Mac is being ended")
@@ -83,6 +93,13 @@ extension CatalogKeeper {
         }
 
         await withCheckedContinuation { answering.waiters.append($0) }
+    }
+
+    /// Whether a request asks for the sessions from before an update to be started
+    /// again: a `restart` with `outdated` that names neither a session nor a
+    /// workspace.
+    nonisolated static func restartsOutdated(_ request: CatalogRequest) -> Bool {
+        request.ask == CatalogRequest.restartWord && request.outdated == true && request.session == nil && request.workspace == nil
     }
 
     /// Whether a request makes or restarts a session, which starts a holder.
