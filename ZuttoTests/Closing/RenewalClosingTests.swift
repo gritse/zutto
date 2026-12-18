@@ -11,7 +11,7 @@ import Testing
 /// it: asked whatever runs, handed back on a yes, dropped by the Mac's own shutdown,
 /// and worded part by part.
 struct RenewalClosingTests {
-    private let target = CloseTarget.renewal(tabs: 3, others: true, resumesClaude: true)
+    private let target = CloseTarget.renewal(tabs: [tabID(1), tabID(2), tabID(3)], others: true, resumesClaude: true)
 
     @Test func theRenewalIsAskedAboutAlsoWhenNothingRuns() {
         var closing = ClosingState()
@@ -61,7 +61,7 @@ struct RenewalClosingTests {
     }
 
     @Test func oneTabWithNothingRunningTheSettingOffAndNoOtherTabs() {
-        let question = CloseConfirmation(target: .renewal(tabs: 1, others: false, resumesClaude: false), processNames: [])
+        let question = CloseConfirmation(target: .renewal(tabs: [tabID(1)], others: false, resumesClaude: false), processNames: [])
 
         #expect(question.message == [
             "One tab on this Mac still runs on the Zutto Agent from before an update.",
@@ -77,7 +77,7 @@ struct RenewalClosingTests {
         (2, [], "No program runs in them."),
     ])
     func whatRunsIsSaidForOneTabAndForSeveral(tabs: Int, processNames: [String], said: String) {
-        let question = CloseConfirmation(target: .renewal(tabs: tabs, others: false, resumesClaude: true), processNames: processNames)
+        let question = CloseConfirmation(target: .renewal(tabs: (1...tabs).map { tabID($0) }, others: false, resumesClaude: true), processNames: processNames)
 
         #expect(question.message.contains(said))
     }

@@ -32,7 +32,7 @@ nonisolated extension CloseConfirmation {
         case .workspace: String(localized: "Closing this workspace will end what is running in it: \(processes).")
         case .app: String(localized: "Quitting will end what is running: \(processes).")
         case .everything(let otherMachines, let leftovers): endingEverything(processes: processes, otherMachines: otherMachines, leftovers: leftovers)
-        case .renewal(let tabs, let others, let resumesClaude): renewing(processes: processes, tabs: tabs, others: others, resumesClaude: resumesClaude)
+        case .renewal(let tabs, let others, let resumesClaude): renewing(processes: processes, tabs: tabs.count, others: others, resumesClaude: resumesClaude)
         }
     }
 

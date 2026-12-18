@@ -28,7 +28,9 @@ nonisolated enum CloseTarget: Equatable, Sendable {
     /// that runs now: "Restart Sessions From Before the Update…". The question says
     /// how many tabs, whether this Mac has others, which are left, and whether Claude
     /// Code is brought back, as the setting says.
-    case renewal(tabs: Int, others: Bool, resumesClaude: Bool)
+    ///
+    /// - Parameter tabs: The tabs asked about, whose sessions alone a yes is for.
+    case renewal(tabs: [WorkspaceTab.ID], others: Bool, resumesClaude: Bool)
 
     /// Whether it is every session of this Mac.
     var isEverything: Bool {

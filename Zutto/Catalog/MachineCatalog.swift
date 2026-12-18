@@ -127,8 +127,16 @@ nonisolated struct MachineCatalog: Equatable, Sendable {
     /// Whether the sessions from before an update were asked to be started again,
     /// and the agent has not answered yet.
     var isAskedToRenew: Bool {
-        pending.values.contains { $0.ask == CatalogRequest.restartWord && $0.outdated == true }
+        pending.values.contains(where: Self.renews)
     }
+
+    /// Whether a request asks for the sessions from before an update to be started
+    /// again (`CatalogRequest.restartOutdated`): it names none, so which they are is
+    /// the agent's to say, and one left unanswered is not asked of the next agent.
+    static func renews(_ request: CatalogRequest) -> Bool {
+        request.ask == CatalogRequest.restartWord && request.outdated == true && request.session == nil
+    }
+
 
     /// Whether a session's holder is being started at the window's request: its
     /// `create` or `restart` is not answered yet. It is attached once it is.

@@ -12,9 +12,12 @@ import ZuttoRelay
 // question, asked whatever runs, as for "End All Sessions and Quit…", names how many
 // tabs, what runs in them and ends, that what is on their screens is lost, and whether
 // Claude Code is brought back, as the setting says (`CloseTarget.renewal`). A yes asks
-// this Mac's agent `restart` with `outdated`, through the catalog's list of what is
-// asked, so that a 76 is asked again of the next agent; it answers at once and starts
-// them again one at a time, which its events tell: each session is ended as
+// this Mac's agent `restart` with `outdated`, while the sessions from before an update
+// are still those of the tabs asked about; the request names none, and which they are
+// is the agent's to say, by its own program, so one left unanswered when the agent
+// goes is dropped, not asked again of the next (`CatalogReducer`, `.connected`), and
+// the command is there to ask afresh. The agent answers at once and starts them
+// again one at a time, which its events tell: each session is ended as
 // `renewing`, its tab says so in place of its terminal (`EndedTab`), and takes it again
 // once it is restarted (`letRestartedSessionsBack`). The window keeps nothing of it but
 // the request until its answer. When the last of them is restarted, or went, the
@@ -65,15 +68,21 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        let target = CloseTarget.renewal(tabs: tabs.count, others: thisMacsTabs.count > tabs.count, resumesClaude: config.restoresClaudeSessions)
+        let target = CloseTarget.renewal(tabs: tabs, others: thisMacsTabs.count > tabs.count, resumesClaude: config.restoresClaudeSessions)
         let effects = askBeforeClosing(target, tabs: tabs, unseen: unseenCatalogTabs(tabs), known: programsInFront(of: tabs), closing: closing)
 
         return effects.map(WorkspacesEffect.closing)
     }
 
     /// The person said yes: this Mac's agent is asked to start the sessions from
-    /// before an update again.
-    mutating func renewSessions() -> [WorkspacesEffect] {
+    /// before an update again, while they are still those of the tabs asked about.
+    /// What is from before an update is the agent's to say, by its own program: a
+    /// newer agent that took the catalog over meanwhile could say every tab is.
+    mutating func renewSessions(_ target: CloseTarget) -> [WorkspacesEffect] {
+        guard case .renewal(let tabs, _, _) = target, outdatedTabs == tabs else {
+            return []
+        }
+
         guard var known = catalog.machines[.thisMac], known.phase == .ready else {
             return []
         }

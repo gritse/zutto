@@ -75,7 +75,7 @@ struct WorkspacesCatalogRenewingTests {
     @Test func theCommandAsksAboutTheOutdatedTabsAlone() throws {
         var state = Self.window()
         let tabs = try [Self.build, Self.test].map { try #require(Self.tab(of: $0, in: state)) }
-        let target = CloseTarget.renewal(tabs: 2, others: true, resumesClaude: true)
+        let target = CloseTarget.renewal(tabs: tabs, others: true, resumesClaude: true)
         let known: [WorkspaceTab.ID: String?] = tabs.reduce(into: [:]) { $0[$1] = .some(nil) }
 
         #expect(state.showsRenewSessionsCommand)
@@ -84,9 +84,9 @@ struct WorkspacesCatalogRenewingTests {
         expect(command: .renewSessions, on: &state, effects: [.closing(.checkRunningProcesses(target, tabs: tabs, unseen: state.unseenCatalogTabs(tabs), known: known))])
     }
 
-    @Test func aYesAsksThisMacsAgentToRestartTheOutdatedSessions() {
+    @Test func aYesAsksThisMacsAgentToRestartTheOutdatedSessions() throws {
         var state = Self.window(outdated: [Self.build])
-        let target = CloseTarget.renewal(tabs: 1, others: true, resumesClaude: true)
+        let target = CloseTarget.renewal(tabs: [try #require(Self.tab(of: Self.build, in: state))], others: true, resumesClaude: true)
 
         workspacesReduce(state: &state, action: .renewSessionsRequested)
         workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: target, processNames: [])))
@@ -100,9 +100,44 @@ struct WorkspacesCatalogRenewingTests {
         #expect(state.closing.confirmation == nil)
     }
 
-    @Test func aNoChangesNothing() {
+    /// A yes when the sessions from before an update are no longer those of the tabs
+    /// asked about, as when a newer agent took the catalog over meanwhile, asks
+    /// nothing.
+    @Test func aYesAfterTheOutdatedTabsChangedAsksNothing() throws {
+        var state = Self.window(outdated: [Self.build, Self.test])
+        let target = CloseTarget.renewal(tabs: [try #require(Self.tab(of: Self.build, in: state))], others: true, resumesClaude: true)
+
+        state.closing.confirmation = CloseConfirmation(target: target, processNames: [])
+
+        let effects = workspacesReduce(state: &state, action: .closing(.confirmed))
+
+        #expect(effects.isEmpty)
+        #expect(state.catalog.machines[.thisMac]?.pending.isEmpty == true)
+        #expect(state.closing.confirmation == nil)
+    }
+
+    /// A request to start them again that the agent left unanswered, as one that
+    /// hands over does, is dropped on the next connection, not asked of the next
+    /// agent; what else was asked is asked again.
+    @Test func aRenewalLeftUnansweredIsNotAskedOfTheNextAgent() {
         var state = Self.window()
-        let target = CloseTarget.renewal(tabs: 2, others: true, resumesClaude: true)
+
+        state.catalog.machines[.thisMac]?.pending[2] = .restartOutdated(id: 2)
+        state.catalog.machines[.thisMac]?.pending[3] = .ping(id: 3)
+
+        let effects = workspacesReduce(state: &state, action: .catalog(.connected(.thisMac, seed: CatalogWindowSamples.seed, build: .tests)))
+        let sent = CatalogWindowSamples.sent(effects)
+
+        #expect(!sent.contains(.restartOutdated(id: 2)))
+        #expect(sent.contains(.ping(id: 3)))
+        #expect(state.catalog.machines[.thisMac]?.pending.keys.sorted() == [3])
+        #expect(state.canRenewSessions)
+    }
+
+    @Test func aNoChangesNothing() throws {
+        var state = Self.window()
+        let tabs = try [Self.build, Self.test].map { try #require(Self.tab(of: $0, in: state)) }
+        let target = CloseTarget.renewal(tabs: tabs, others: true, resumesClaude: true)
 
         workspacesReduce(state: &state, action: .renewSessionsRequested)
         workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: target, processNames: ["sleep"])))
@@ -122,7 +157,7 @@ struct WorkspacesCatalogRenewingTests {
         let effects = workspacesReduce(state: &state, action: .renewSessionsRequested)
 
         #expect(effects.contains { effect in
-            if case .closing(.checkRunningProcesses(.renewal(3, false, false), _, _, _)) = effect { true } else { false }
+            if case .closing(.checkRunningProcesses(.renewal(let tabs, false, false), _, _, _)) = effect { tabs.count == 3 } else { false }
         })
     }
 

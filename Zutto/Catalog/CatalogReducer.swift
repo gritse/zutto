@@ -85,6 +85,10 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
             known.phase = .connecting
         }
 
+        // The sessions from before an update are another agent's to say: what the
+        // person said yes to may not be what it would restart.
+        known.pending = known.pending.filter { !MachineCatalog.renews($0.value) }
+
         let subscribe = known.subscribe(since: known.mirror?.revision ?? 0)
         let unanswered = known.pending.keys.sorted().compactMap { known.pending[$0] }
         let listing = known.claudeListing.map { [CatalogRequest.claudeSessions(id: $0)] } ?? []

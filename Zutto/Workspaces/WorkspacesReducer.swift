@@ -483,8 +483,8 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         // The person said yes to starting this Mac's sessions from before an update
         // again.
-        if result.toClose?.isRenewal == true {
-            return effects + state.renewSessions()
+        if let target = result.toClose, target.isRenewal {
+            return effects + state.renewSessions(target)
         }
 
         state.endingEverything = state.endingEverything.flatMap { $0.after(action, closing: state.closing) }
