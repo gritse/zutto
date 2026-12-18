@@ -349,7 +349,7 @@ struct WorkspacesCatalogRenewingTests {
         state.workspaces[0].tabs[0].relay?.phase = wasAttached ? .lost(.sessionEnded) : .unattached
 
         #expect(state.selectedEndedTab == EndedTab(tab: tab, reason: .renewing))
-        #expect(state.selectedEndedTab?.text == "Zutto Agent is starting this tab's session again.")
+        #expect(state.selectedEndedTab?.text == "This tab's session was ended to be started again under the newest Zutto Agent. If it stays like this, Start Again starts it.")
 
         let effects = workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionRestartedWord, Self.build, in: state, revision: 5))
 
