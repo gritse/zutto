@@ -76,6 +76,12 @@ nonisolated struct MachineCatalog: Equatable, Sendable {
     /// machine end when the person logs out there.
     var endsAtLogout = false
 
+    /// The sessions from before an update that were all started again or gone before
+    /// the agent told facts of each, as one whose holder was slow to end and whose
+    /// restart came before its next look: the clean-up of the copies is owed until
+    /// it does (`dueCleanUp(afterSessionsFromBeforeAnUpdate:)`).
+    var cleanUpOwed: Set<String> = []
+
     /// The machines logged in to from the sessions the window asked for "Log In…",
     /// by session: the line is entered once its holder listens and its tab is
     /// attached.
@@ -140,6 +146,27 @@ nonisolated struct MachineCatalog: Equatable, Sendable {
 
             return session.state == .running && facts[id] != nil
         }
+    }
+
+    /// Whether the copies are to be cleaned up after a change, given the sessions that
+    /// were left from before an update before it: when these and those whose clean-up
+    /// is owed are done with it. When none is left but one is not done yet, as one
+    /// restarted before the agent's look, the clean-up is owed until a later change
+    /// finds them done.
+    mutating func dueCleanUp(afterSessionsFromBeforeAnUpdate before: Set<String>) -> Bool {
+        let sessions = before.union(cleanUpOwed)
+
+        if isDone(withSessionsFromBeforeAnUpdate: sessions) {
+            cleanUpOwed = []
+
+            return true
+        }
+
+        if sessionsLeftFromBeforeAnUpdate.isEmpty {
+            cleanUpOwed = sessions
+        }
+
+        return false
     }
 
     /// Whether the sessions from before an update were asked to be started again,

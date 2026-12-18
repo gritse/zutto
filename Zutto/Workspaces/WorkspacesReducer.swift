@@ -296,11 +296,14 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         var effects = state.letRestartedSessionsBack(on: action.machine, before: before) + follow(changes, in: &state) + state.followEndingEverything(after: action)
 
         // The last of this Mac's sessions from before an update was started again, or
-        // went: the copy they ran from is of no use any more, and is taken away now,
-        // not at the next launch. Not while every session is being ended, which
-        // takes the login jobs away itself and quits. This Mac's catalog is the
-        // window's, so its agent keeps its login job.
-        if !wasEndingEverything, state.endingEverything == nil, state.catalog.machines[.thisMac]?.isDone(withSessionsFromBeforeAnUpdate: fromBeforeAnUpdate) == true {
+        // went, and the agent's facts say so of each, whenever they come: the copy
+        // they ran from is of no use any more, and is taken away now, not at the next
+        // launch. Not while every session is being ended, which takes the login jobs
+        // away itself and quits. This Mac's catalog is the window's, so its agent
+        // keeps its login job.
+        let cleanUpDue = state.catalog.machines[.thisMac]?.dueCleanUp(afterSessionsFromBeforeAnUpdate: fromBeforeAnUpdate) == true
+
+        if cleanUpDue, !wasEndingEverything, state.endingEverything == nil {
             effects.append(.daemon(.cleanUp(keepsLoginJob: true)))
         }
 
