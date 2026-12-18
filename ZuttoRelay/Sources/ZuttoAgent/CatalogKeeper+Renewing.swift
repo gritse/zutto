@@ -14,7 +14,10 @@ import ZuttoRelay
 //
 // The ask is answered at once, so that nothing asked after it on its connection waits,
 // and the work is done on no connection, one session at a time, in the catalog's order,
-// each counted as an answer under way, so that a hand-over waits for the one it is at:
+// each counted as an answer under way. A hand-over closes the keeper, which stops the
+// renewal: the session it is at stays ended as `renewing`, with Start Again, and the
+// hand-over waits for the swap to unwind, its old holder's end among it, as for any
+// answer under way:
 //
 // 1. the session is the one it is at (`SessionRenewals.current`): a `restart` of it
 //    from a window is done with no event, so that Start Again cannot race the swap;
