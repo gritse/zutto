@@ -86,6 +86,12 @@ extension CatalogKeeper {
             }
         }
 
+        // Asked again after the wait for the line: a session closed meanwhile, or
+        // every one being ended, gets no holder.
+        guard !isClosed, !isEndingAll, waitsToStartAgain(id) else {
+            return false
+        }
+
         let outcome = await underWay {
             await holding.start(socket: session.socket, shell: shell)
         }

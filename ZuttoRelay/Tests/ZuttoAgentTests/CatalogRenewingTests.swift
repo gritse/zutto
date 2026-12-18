@@ -249,6 +249,30 @@ struct CatalogRenewingTests {
         await served.daemon.end()
     }
 
+    /// A session closed while the line that resumes it is looked for gets no holder:
+    /// whether it still waits to start again is asked after that wait.
+    @Test func sessionClosedWhileItsLineIsLookedForGetsNoHolder() async throws {
+        let served = try await served()
+
+        served.tracking.whileResuming = { session in
+            guard session.id == served.sessions[0] else {
+                return
+            }
+
+            _ = await served.peer.ask(.close(id: 31, session: session.id))
+        }
+
+        _ = await served.peer.ask(.restartOutdated(id: 30))
+
+        await served.settle()
+
+        #expect(served.session(0) == nil)
+        #expect(served.started() == [served.socket(1), served.socket(2)])
+        #expect(served.told().filter { $0.hasPrefix("session_restarted") } == ["session_restarted 1", "session_restarted 2"])
+
+        await served.daemon.end()
+    }
+
     /// A second ask while one is under way changes nothing: each session is started
     /// again once. With none outdated, it is done, and nothing is told.
     @Test func secondAskJoinsAndNoneOutdatedIsDone() async throws {

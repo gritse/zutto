@@ -100,6 +100,9 @@ enum LostSessionsCatalog {
         var delay = Duration.milliseconds(10)
         var asked = false
 
+        /// What happens while the line is looked for, before it is told.
+        var whileResuming: (@MainActor (CatalogSession) async -> Void)?
+
         func asks(after records: [CatalogProgramStatus], isNew: Bool, in session: CatalogSession) -> Bool {
             false
         }
@@ -110,6 +113,8 @@ enum LostSessionsCatalog {
 
         func resumeLine(for session: CatalogSession) async -> String? {
             asked = true
+
+            await whileResuming?(session)
 
             return session.claude.map { "resume " + $0.id }
         }
