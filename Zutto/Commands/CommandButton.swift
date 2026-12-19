@@ -23,7 +23,7 @@ struct CommandButton: View {
         Button {
             store?.perform(command)
         } label: {
-            Text(command.title)
+            Text(command.title(closesAPane: store?.closesAPane == true))
         }
         .keyboardShortcut(store?.config.keybindings[command]?.keyboardShortcut)
         .disabled(store?.enabledCommands.contains(command) != true)

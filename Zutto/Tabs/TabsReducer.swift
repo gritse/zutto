@@ -75,23 +75,8 @@ private nonisolated func reduce(
 
         return addTab(to: &workspace, directory: directory ?? known, catalogTab: &catalogChange)
 
-    // A catalog's pane, asked of its agent: a new session beside the tab, in its
-    // directory as the settings say, and the split they are a part of.
-    case .tab(let id, .split(let direction)):
-        guard workspace.catalog != nil, let tab = workspace.tabs[id: id], tab.relay?.session != nil else {
-            return []
-        }
-
-        guard (workspace.entry(of: id)?.panes.count ?? 1) < CatalogLimits.splitPanes else {
-            return []
-        }
-
-        catalogChange = .newPane(beside: id, direction: direction, directory: config.splitsInheritDirectory ? tab.directory : nil)
-
-        return []
-
     case .tab(let id, let action):
-        return apply(action, toTab: id, in: &workspace, host: host, closeRequest: &closeRequest, catalogChange: &catalogChange)
+        return apply(action, toTab: id, in: &workspace, config: config, host: host, closeRequest: &closeRequest, catalogChange: &catalogChange)
 
     // The strip's entries are counted, a split as one: each selects the pane of its
     // entry that was focused last.
@@ -179,35 +164,6 @@ private nonisolated func reduce(
 
         return []
 
-    case .resizeSplit(let resize):
-        guard workspace.splits.contains(where: { $0.id == resize.split }) else {
-            return []
-        }
-
-        workspace.splitResize = SplitResize(split: resize.split, path: resize.path, ratio: CatalogSplitNode.keptRatio(resize.ratio))
-
-        return []
-
-    // Asked once, with the ratio the drag came to.
-    case .resizeSplitEnded:
-        guard let resize = workspace.splitResize else {
-            return []
-        }
-
-        workspace.splitResize = nil
-
-        guard let split = workspace.splits.first(where: { $0.id == resize.split }) else {
-            return []
-        }
-
-        let layout = split.layout.settingRatio(resize.ratio, at: resize.path)
-
-        if layout != split.layout {
-            catalogChange = .arrange(split: split.id, layout: layout)
-        }
-
-        return []
-
     case .search(let action, let id):
         return search(action, inTab: id, of: &workspace)
 
@@ -229,6 +185,7 @@ private nonisolated func apply(
     _ action: TabAction,
     toTab id: WorkspaceTab.ID,
     in workspace: inout Workspace,
+    config: Config,
     host: WorkspaceHost,
     closeRequest: inout TabsCloseRequest?,
     catalogChange: inout CatalogTabChange?
@@ -243,9 +200,18 @@ private nonisolated func apply(
     case .reconnect:
         return reconnect(tab: id, in: &workspace, host: host)
 
-    // The catalog's, which the window asks its agent for; a new pane is the tabs'
-    // reducer's own to hand back (`reduce`).
-    case .startAgain, .split:
+    // The catalog's, which the window asks its agent for.
+    case .startAgain:
+        return []
+
+    // A new pane, asked of the agent: a session beside the tab, in its directory as
+    // the settings say, and the split they are a part of. Whether the tab can split
+    // is the window's to say (`canSplit`).
+    case .split(let direction):
+        if let tab = workspace.tabs[id: id] {
+            catalogChange = .newPane(beside: id, direction: direction, directory: config.splitsInheritDirectory ? tab.directory : nil)
+        }
+
         return []
 
     // The strip's entry was chosen: its pane focused last, or the one focused now.
@@ -257,6 +223,11 @@ private nonisolated func apply(
         return []
 
     // The strip renames the pane of the entry that has the focus, or had it last.
+    case .focusRequested:
+        focusPane(id, in: &workspace)
+
+        return []
+
     case .rename(let name):
         let id = workspace.entry(of: id).map(workspace.activePane(of:)) ?? id
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -287,7 +258,7 @@ private nonisolated func apply(
 
     // The strip's close button and middle click, and its menu's Close Tab: every
     // pane of the entry, with one question.
-    case .closeAllPanesRequested:
+    case .closeEntryRequested:
         guard let entry = workspace.entry(of: id) else {
             return []
         }
@@ -296,14 +267,19 @@ private nonisolated func apply(
 
         return []
 
-    // Whole entries close around the one the command was chosen on, which stays.
+    // Whole entries close around the one the command was chosen on, which stays,
+    // its active pane focused when the focus was on one that closes.
     case .closeOthersRequested:
-        closeRequest = request(closing: workspace.tabs(otherThanEntryOf: id), keeping: id)
+        let kept = workspace.entry(of: id).map(workspace.activePane(of:)) ?? id
+
+        closeRequest = request(closing: workspace.tabs(otherThanEntryOf: id), keeping: kept)
 
         return []
 
     case .closeToTheRightRequested:
-        closeRequest = request(closing: workspace.tabs(afterEntryOf: id), keeping: id)
+        let kept = workspace.entry(of: id).map(workspace.activePane(of:)) ?? id
+
+        closeRequest = request(closing: workspace.tabs(afterEntryOf: id), keeping: kept)
 
         return []
 
@@ -321,6 +297,13 @@ private nonisolated func apply(
         }
 
         return endSearch(ofTabAt: index, in: &workspace) + [.detachTerminal(id)]
+    }
+}
+
+/// Focuses a pane on screen; one that is not on screen is left alone.
+private nonisolated func focusPane(_ id: WorkspaceTab.ID, in workspace: inout Workspace) {
+    if workspace.shownTabs.contains(id) {
+        workspace.selectedTab = id
     }
 }
 
@@ -593,9 +576,7 @@ private nonisolated func apply(
     // A click in a pane on screen focuses it. A late report of a view on its way
     // out, of a pane that is not on screen, is dropped.
     case .focused:
-        if workspace.shownTabs.contains(id) {
-            workspace.selectedTab = id
-        }
+        focusPane(id, in: &workspace)
 
         return []
 

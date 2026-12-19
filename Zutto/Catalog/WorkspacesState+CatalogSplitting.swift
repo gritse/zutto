@@ -7,57 +7,39 @@ import ZuttoRelay
 
 // What the person asks of a catalog's splits, asked and shown as every change to a
 // catalog is (`WorkspacesState+CatalogEditing`): a new pane is a new session, right
-// after the last session of the tab's entry, and the split it makes or grows; a
-// divider dragged is the split's layout with the ratio it came to. Split ids are made
-// from the window's seed, as session ids are.
+// after the last session of the tab's entry, and the split it makes or grows
+// (`askForCatalogSession`); a divider dragged is the split's layout with the ratio it
+// came to. Split ids are made from the window's seed, as session ids are.
 
 nonisolated extension WorkspacesState {
     /// Asks for a new pane beside a tab, focused once it is shown: a session in the
-    /// tab's workspace, and the split.
+    /// tab's workspace, and the split. Nothing for a tab that cannot split
+    /// (`canSplit`).
     mutating func askForPane(beside tab: WorkspaceTab.ID, direction: PaneDirection, directory: String?) -> [WorkspacesEffect] {
-        guard let workspace = workspaces[id: tab.workspace], let ref = workspace.catalog, let machine = catalogMachine(of: workspace) else {
+        guard canSplit(tab), let workspace = workspaces[id: tab.workspace], let ref = workspace.catalog else {
             return []
         }
 
-        guard let pane = workspace.session(of: tab), let entry = workspace.entry(of: tab) else {
-            return []
-        }
-
-        guard var known = catalog.machines[machine], known.phase == .ready, mayAskForSessions(on: machine), let view = known.view else {
-            return []
-        }
-
-        guard let session = known.makeID() else {
+        guard let machine = catalogMachine(of: workspace), let view = catalog.machines[machine]?.view, let pane = workspace.session(of: tab) else {
             return []
         }
 
         let existing = workspace.split(of: tab).flatMap { view.split($0.id) }
 
-        guard let split = existing?.id ?? known.makeID() else {
-            return []
-        }
-
-        let layout = existing?.layout.inserting(session, beside: pane, direction: direction) ?? .pair(pane, session, direction: direction)
-
         // Right after the entry's last session, so that a pane taken out later lands
         // beside its tab.
         let order = view.sessions(in: ref.workspace).map(\.id)
-        let last = entry.panes.compactMap { workspace.session(of: $0) }.compactMap { order.firstIndex(of: $0) }.max()
-        let index = last.map { $0 + 1 }
+        let last = (workspace.entry(of: tab)?.panes ?? [tab]).compactMap(workspace.session(of:)).compactMap { order.firstIndex(of: $0) }.max()
 
-        let create = known.ask { .create(id: $0, session: session, in: ref.workspace, directory: Self.fitting(directory), at: index) }
-        let splitting = known.ask { .split(id: $0, split: split, layout: layout) }
-        let requests = [create, splitting]
+        return askForCatalogSession(in: workspace.id, directory: directory, at: last.map { $0 + 1 }) { session, known in
+            guard let split = existing?.id ?? known.makeID() else {
+                return []
+            }
 
-        catalog.machines[machine] = known
+            let layout = existing?.layout.inserting(session, beside: pane, direction: direction) ?? .pair(pane, session, direction: direction)
 
-        let effects = mirrorCatalog(of: machine)
-
-        if let index = workspaces.firstIndex(id: tab.workspace), let added = workspaces[index].tab(ofSession: session) {
-            workspaces[index].selectedTab = added
+            return [known.ask { .split(id: $0, split: split, layout: layout) }]
         }
-
-        return requests.map { .catalog(.send(machine, $0)) } + effects
     }
 
     /// Asks for a split to be this layout, or its panes tabs of their own.

@@ -166,11 +166,11 @@ struct WorkspacesRelayStoreTests {
         }
 
         #expect(wasTold)
-        #expect(store.selectedWorkspace?.isSelectedTabDetached == true)
+        #expect(store.shownPanes?.panes.first?.content == .detached)
 
         sessions.onEvent(tab, .attached(title: nil, status: nil))
 
-        #expect(store.selectedWorkspace?.isSelectedTabDetached == false)
+        #expect(store.shownPanes?.panes.first?.content != .detached)
     }
 
     /// The menu follows the store: a window that mirrors this Mac's catalog shows the

@@ -98,9 +98,9 @@ struct TabsSplitSelectionTests {
     @Test func closingGoesByEntries() {
         var workspace = Self.workspace()
 
-        #expect(Self.reduce(.tab(tabID(1, 2), .closeAllPanesRequested), on: &workspace).closeRequest == .tabs([tabID(1, 2), tabID(1, 3)], keeping: nil))
-        #expect(Self.reduce(.tab(tabID(1, 4), .closeAllPanesRequested), on: &workspace).closeRequest == .tab(tabID(1, 4)))
-        #expect(Self.reduce(.tab(tabID(1, 3), .closeOthersRequested), on: &workspace).closeRequest == .tabs([tabID(1, 1), tabID(1, 4)], keeping: tabID(1, 3)))
+        #expect(Self.reduce(.tab(tabID(1, 2), .closeEntryRequested), on: &workspace).closeRequest == .tabs([tabID(1, 2), tabID(1, 3)], keeping: nil))
+        #expect(Self.reduce(.tab(tabID(1, 4), .closeEntryRequested), on: &workspace).closeRequest == .tab(tabID(1, 4)))
+        #expect(Self.reduce(.tab(tabID(1, 3), .closeOthersRequested), on: &workspace).closeRequest == .tabs([tabID(1, 1), tabID(1, 4)], keeping: tabID(1, 2)))
         #expect(Self.reduce(.tab(tabID(1, 1), .closeToTheRightRequested), on: &workspace).closeRequest == .tabs([tabID(1, 2), tabID(1, 3), tabID(1, 4)], keeping: tabID(1, 1)))
     }
 
@@ -111,21 +111,6 @@ struct TabsSplitSelectionTests {
         #expect(Self.reduce(.moveTabs([tabID(1, 2)], before: tabID(1, 1)), on: &workspace).catalogChange == .move([tabID(1, 2), tabID(1, 3)], before: tabID(1, 1)))
     }
 
-    /// The panes follow a dragged divider, and the split is asked for once it ends.
-    @Test func aDividerDraggedIsAskedForOnceTheDragEnds() {
-        var workspace = Self.workspace()
-        let split = workspace.splits[0]
-
-        _ = Self.reduce(.resizeSplit(SplitResize(split: split.id, path: [], ratio: 0.31234)), on: &workspace)
-
-        #expect(workspace.splitResize == SplitResize(split: split.id, path: [], ratio: 0.312))
-
-        let ended = Self.reduce(.resizeSplitEnded, on: &workspace)
-
-        #expect(workspace.splitResize == nil)
-        #expect(ended.catalogChange == .arrange(split: split.id, layout: split.layout.settingRatio(0.312, at: [])))
-    }
-
     @Test func aNewPaneIsAskedOfTheCatalogInTheFocusedPanesDirectory() {
         var workspace = Self.workspace()
 
@@ -133,8 +118,44 @@ struct TabsSplitSelectionTests {
 
         #expect(Self.reduce(.tab(tabID(1, 1), .split(.down)), on: &workspace).catalogChange == .newPane(beside: tabID(1, 1), direction: .down, directory: "/Users/me/work"))
 
-        var noCatalog = Workspace.sample(tabs: [1], selected: 1)
+        let config = Config(values: ["split-inherit-working-directory": ["false"]])
+        let atHome = tabsReduce(workspace: &workspace, config: config, host: .thisMac, action: .tab(tabID(1, 1), .split(.right)))
 
-        #expect(Self.reduce(.tab(tabID(1, 1), .split(.right)), on: &noCatalog).catalogChange == nil)
+        #expect(atHome.catalogChange == .newPane(beside: tabID(1, 1), direction: .right, directory: nil))
+    }
+
+    /// The strip's Rename… names the pane of the entry focused last.
+    @Test func renamingAnEntryNamesItsActivePane() {
+        var workspace = Self.workspace()
+
+        workspace.recentTabs.note(tabID(1, 3)) { _ in true }
+        workspace.recentTabs.note(tabID(1, 1)) { _ in true }
+
+        #expect(Self.reduce(.tab(tabID(1, 2), .rename("tests")), on: &workspace).catalogChange == .rename(tabID(1, 3), to: "tests"))
+    }
+
+    /// Close Other Tabs on a split that is not focused keeps it, and focuses its
+    /// active pane when the focused tab closes.
+    @Test func closingAroundASplitKeepsItsActivePane() {
+        var workspace = Self.workspace()
+
+        workspace.recentTabs.note(tabID(1, 3)) { _ in true }
+        workspace.recentTabs.note(tabID(1, 1)) { _ in true }
+
+        #expect(Self.reduce(.tab(tabID(1, 2), .closeOthersRequested), on: &workspace).closeRequest == .tabs([tabID(1, 1), tabID(1, 4)], keeping: tabID(1, 3)))
+    }
+
+    @Test func aPaneOnScreenIsFocusedWhenAsked() {
+        var workspace = Self.workspace()
+
+        workspace.selectedTab = tabID(1, 2)
+
+        _ = Self.reduce(.tab(tabID(1, 3), .focusRequested), on: &workspace)
+
+        #expect(workspace.selectedTab == tabID(1, 3))
+
+        _ = Self.reduce(.tab(tabID(1, 1), .focusRequested), on: &workspace)
+
+        #expect(workspace.selectedTab == tabID(1, 3))
     }
 }

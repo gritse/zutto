@@ -32,7 +32,7 @@ nonisolated extension WorkspacesState {
     /// Attaches the tabs of a machine that wait for it again, once it is reached: each
     /// lets go of what it had and attaches anew, under its kept id, by the socket the
     /// catalog has. One whose session the catalog says ended waits to be shown, and is
-    /// started again then, as any such tab is (`attachTabInFrontOfCatalog`).
+    /// started again then, as any such tab is (`attachShownTabsOfCatalog`).
     ///
     /// - Parameter only: The one tab to attach, when its wait is over
     ///   (`reattachDue`), or `nil` for all of them, the machine reached again, each with

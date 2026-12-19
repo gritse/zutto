@@ -69,6 +69,24 @@ nonisolated extension WorkspacesState {
     /// in the home folder with `nil`, and selects it. A line is entered in it once its
     /// holder listens and it is attached.
     mutating func askForCatalogTab(in id: Workspace.ID, directory: String?, entering line: String? = nil) -> [WorkspacesEffect] {
+        askForCatalogSession(in: id, directory: directory, entering: line)
+    }
+
+    /// Asks for a session in a catalog's workspace, at a place among its sessions or at
+    /// the end, with what else is asked with it once its id is known (a split that
+    /// shows it, as a new pane is), lays it over the catalog, shows it and selects its
+    /// tab. A line is entered in it once its holder listens and it is attached.
+    ///
+    /// - Parameter more: What else is asked, in order after the session's `create`,
+    ///   handed the session's id and the machine's catalog, from whose seed it may
+    ///   make ids.
+    mutating func askForCatalogSession(
+        in id: Workspace.ID,
+        directory: String?,
+        at index: Int? = nil,
+        entering line: String? = nil,
+        with more: (String, inout MachineCatalog) -> [CatalogRequest] = { _, _ in [] }
+    ) -> [WorkspacesEffect] {
         guard let workspace = workspaces[id: id], let ref = workspace.catalog, let machine = catalogMachine(of: workspace) else {
             return []
         }
@@ -77,7 +95,8 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        let request = known.ask { .create(id: $0, session: session, in: ref.workspace, directory: Self.fitting(directory)) }
+        let request = known.ask { .create(id: $0, session: session, in: ref.workspace, directory: Self.fitting(directory), at: index) }
+        let requests = [request] + more(session, &known)
 
         known.lines[session] = line
 
@@ -85,16 +104,18 @@ nonisolated extension WorkspacesState {
 
         let effects = mirrorCatalog(of: machine)
 
-        if let index = workspaces.firstIndex(id: id), let added = workspaces[index].tabs.first(where: { $0.relay?.session?.name == session }) {
-            workspaces[index].selectedTab = added.id
+        if let index = workspaces.firstIndex(id: id), let added = workspaces[index].tab(ofSession: session) {
+            workspaces[index].selectedTab = added
         }
 
-        return [.catalog(.send(machine, request))] + effects
+        return requests.map { .catalog(.send(machine, $0)) } + effects
     }
 
     /// Asks for the sessions of the tabs that went from a catalog's workspace to be
     /// closed: the person closed them, or their shells ended. A workspace that went
-    /// with them is asked for whole (`askToCloseCatalogWorkspace`).
+    /// with them is asked for whole (`askToCloseCatalogWorkspace`). What is asked is
+    /// laid over the catalog and mirrored at once, as every change is, so that a split
+    /// a pane went from shows the rest of it without the agent's event.
     ///
     /// - Parameter before: The workspace as it was before its tabs went.
     mutating func askToCloseCatalogTabs(goneFrom before: Workspace) -> [WorkspacesEffect] {
@@ -113,7 +134,11 @@ nonisolated extension WorkspacesState {
 
         catalog.machines[machine] = known
 
-        return requests.map { .catalog(.send(machine, $0)) }
+        guard !requests.isEmpty else {
+            return []
+        }
+
+        return requests.map { .catalog(.send(machine, $0)) } + mirrorCatalog(of: machine)
     }
 
     /// Asks for a catalog's workspace that the window closed to be closed, with its

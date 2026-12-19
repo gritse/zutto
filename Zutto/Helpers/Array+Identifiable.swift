@@ -75,26 +75,6 @@ nonisolated extension Array where Element: Identifiable {
         insert(contentsOf: moved, at: index)
     }
 
-    /// The ids of every element but the one with `id`, in order. None when `id` is not
-    /// in the list.
-    func ids(otherThan id: Element.ID) -> [Element.ID] {
-        guard self[id: id] != nil else {
-            return []
-        }
-
-        return map(\.id).filter { $0 != id }
-    }
-
-    /// The ids of the elements after the one with `id`, in order. None when it is the
-    /// last one, or not in the list.
-    func ids(after id: Element.ID) -> [Element.ID] {
-        guard let index = firstIndex(id: id) else {
-            return []
-        }
-
-        return self[(index + 1)...].map(\.id)
-    }
-
     /// The id of the element `offset` places from the selected one, wrapping around at
     /// both ends. Without a selection it is the first element going forward and the last
     /// going back. An empty list has none.

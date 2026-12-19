@@ -127,11 +127,12 @@ nonisolated extension CloseConfirmation {
     }
 
     /// Whether a single tab is asked about, by itself or as a set of one, as when "Close
-    /// Tabs to the Right" has one tab to close.
+    /// Tabs to the Right" has one tab to close, or a tab of several panes, which closes
+    /// with no tab kept.
     private var isAboutOneTab: Bool {
         switch target {
         case .tab: true
-        case .tabs(let tabs, _): tabs.count == 1
+        case .tabs(let tabs, let kept): tabs.count == 1 || kept == nil
         case .workspace, .app, .everything, .renewal: false
         }
     }

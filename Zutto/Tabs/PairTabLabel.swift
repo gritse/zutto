@@ -62,9 +62,15 @@ struct PairTabLabel: View {
                 SignalDot(signal: signal)
             }
 
-            Text(pane.label)
-                .truncationMode(pane.isFallbackLabel ? .head : .tail)
-                .foregroundStyle(pane.isActive ? AnyShapeStyle(.primary) : isSelected ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
+            // The active pane's title in the tab's own style, the other one a step dimmer.
+            if pane.isActive {
+                Text(pane.label)
+                    .truncationMode(pane.isFallbackLabel ? .head : .tail)
+            } else {
+                Text(pane.label)
+                    .truncationMode(pane.isFallbackLabel ? .head : .tail)
+                    .foregroundStyle(isSelected ? .secondary : .tertiary)
+            }
         }
         .frame(maxWidth: .infinity)
     }

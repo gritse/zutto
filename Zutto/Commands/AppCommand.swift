@@ -168,6 +168,12 @@ nonisolated enum AppCommand: Hashable, Sendable {
     /// position.
     static let all = Set(named.values).union(tabPositions.map(AppCommand.goToTab))
 
+    /// What the menu item is called, while the focused tab is a pane of a split or
+    /// not: "Close Tab" is "Close Pane" then, as it closes the pane alone.
+    func title(closesAPane: Bool) -> LocalizedStringResource {
+        self == .closeTab && closesAPane ? "Close Pane" : title
+    }
+
     /// What the menu item is called.
     var title: LocalizedStringResource {
         switch self {

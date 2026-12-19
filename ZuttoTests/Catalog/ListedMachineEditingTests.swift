@@ -67,7 +67,7 @@ struct ListedMachineEditingTests {
         state.selection = workspace.id
         state.workspaces[id: workspace.id]?.tabs[id: tab]?.relay?.phase = .lost(.replaced)
 
-        #expect(state.selectedWorkspace?.selectedTabTakenByAnotherZutto == tab)
+        #expect(state.shownPanes?.panes.first { $0.content == .taken }?.id == tab)
 
         let effects = workspacesReduce(state: &state, action: .tabs(.tab(tab, .reconnect), in: workspace.id))
         let takeBack = try #require(effects.firstIndex(of: .tabs(.takeBack(tab))))
@@ -77,7 +77,7 @@ struct ListedMachineEditingTests {
         #expect(takeBack < attach)
         #expect(state.selectedWorkspace?.tabs[id: tab]?.relay?.takesBack == false)
         #expect(state.selectedWorkspace?.tabs[id: tab]?.relay?.phase == .rejoining)
-        #expect(state.selectedWorkspace?.selectedTabTakenByAnotherZutto == nil)
+        #expect(state.shownPanes?.panes.first { $0.content == .taken }?.id == nil)
     }
 
     /// The Mac's agent tells a status again only when it changes: Take Back keeps the
@@ -110,7 +110,7 @@ struct ListedMachineEditingTests {
         let effects = workspacesReduce(state: &state, action: .selectWorkspace(workspace.id))
 
         #expect(!effects.contains { if case .tabs(.attachSession) = $0 { true } else { false } })
-        #expect(state.selectedWorkspace?.selectedTabTakenByAnotherZutto == tab)
+        #expect(state.shownPanes?.panes.first { $0.content == .taken }?.id == tab)
     }
 
     /// Once no window shows the session, the other Zutto's went: the note goes, and
@@ -131,7 +131,7 @@ struct ListedMachineEditingTests {
 
         #expect(effects.contains(.tabs(.attachSession(tab, socket: CatalogSamples.session.socket, on: M.work))))
         #expect(!effects.contains(.tabs(.takeBack(tab))))
-        #expect(state.selectedWorkspace?.selectedTabTakenByAnotherZutto == nil)
+        #expect(state.shownPanes?.panes.first { $0.content == .taken }?.id == nil)
         #expect(M.thisMacsWorkspace(state)?.tabs[0].relay?.phase == .lost(.replaced))
     }
 
@@ -172,7 +172,7 @@ struct ListedMachineEditingTests {
             let effects = workspacesReduce(state: &state, action: .catalog(.told(M.mac, event)))
 
             #expect(!effects.contains { if case .tabs(.attachSession) = $0 { true } else { false } })
-            #expect(state.selectedWorkspace?.selectedTabTakenByAnotherZutto == tab)
+            #expect(state.shownPanes?.panes.first { $0.content == .taken }?.id == tab)
         }
     }
 
@@ -240,7 +240,7 @@ struct ListedMachineEditingTests {
         let effects = workspacesReduce(state: &state, action: .catalog(.told(M.mac, another)))
 
         #expect(effects.contains(.tabs(.letGoOfSession(tab))))
-        #expect(state.selectedWorkspace?.selectedTabTakenByAnotherZutto == tab)
+        #expect(state.shownPanes?.panes.first { $0.content == .taken }?.id == tab)
 
         #expect(state.attachReconnectingTabs(on: M.mac).isEmpty)
 
@@ -248,7 +248,7 @@ struct ListedMachineEditingTests {
         let due = workspacesReduce(state: &state, action: .catalog(.reattachDue(tab)))
 
         #expect(!due.contains { if case .tabs(.attachSession) = $0 { true } else { false } })
-        #expect(state.selectedWorkspace?.selectedTabTakenByAnotherZutto == tab)
+        #expect(state.shownPanes?.panes.first { $0.content == .taken }?.id == tab)
     }
 
     /// A taken tab whose session ended is free: with no holder, nobody shows it. It
@@ -265,7 +265,7 @@ struct ListedMachineEditingTests {
 
         let effects = workspacesReduce(state: &state, action: .catalog(.told(M.mac, .session(CatalogEvent.sessionEndedWord, ended, revision: 4))))
 
-        #expect(state.selectedWorkspace?.selectedTabTakenByAnotherZutto == nil)
+        #expect(state.shownPanes?.panes.first { $0.content == .taken }?.id == nil)
         #expect(M.macWorkspace(state)?.tabs[id: tab]?.relay?.phase == .unattached)
         #expect(!effects.contains { if case .tabs(.attachSession) = $0 { true } else { false } })
     }
@@ -283,6 +283,6 @@ struct ListedMachineEditingTests {
         let effects = workspacesReduce(state: &state, action: .machine(.machine("Work"), .reconnect))
 
         #expect(effects.isEmpty)
-        #expect(state.selectedWorkspace?.selectedTabTakenByAnotherZutto == tab)
+        #expect(state.shownPanes?.panes.first { $0.content == .taken }?.id == tab)
     }
 }

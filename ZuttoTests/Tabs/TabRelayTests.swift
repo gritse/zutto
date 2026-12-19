@@ -433,25 +433,35 @@ struct TabRelayTests {
 
     // MARK: The selected tab
 
+    /// What the pane of a workspace's selected tab shows, as the window takes it.
+    private func content(of workspace: Workspace) -> PaneContent? {
+        var state = WorkspacesState.sample(ids: [], selection: nil)
+
+        state.workspaces = [workspace]
+        state.selection = workspace.id
+
+        return state.shownPanes?.panes.first?.content
+    }
+
     @Test func selectedTabIsDetachedOnlyWhileItIsOnTheRelayWithoutAView() {
         var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 1)
 
         workspace.tabs[1].relay = TabRelay()
         workspace.tabs[2].relay = TabRelay(phase: .detached)
 
-        #expect(!workspace.isSelectedTabDetached)
+        #expect(content(of: workspace) == .terminal)
 
         workspace.selectedTab = tabID(2)
 
-        #expect(!workspace.isSelectedTabDetached)
+        #expect(content(of: workspace) == .terminal)
 
         workspace.selectedTab = tabID(3)
 
-        #expect(workspace.isSelectedTabDetached)
+        #expect(content(of: workspace) == .detached)
 
         workspace.selectedTab = nil
 
-        #expect(!workspace.isSelectedTabDetached)
+        #expect(content(of: workspace) == nil)
     }
 
     /// A tab whose session is gone has a view, which says so, and a tab that is
@@ -462,6 +472,6 @@ struct TabRelayTests {
 
         workspace.tabs[0].relay = TabRelay(phase: phase)
 
-        #expect(!workspace.isSelectedTabDetached)
+        #expect(content(of: workspace) == .terminal)
     }
 }

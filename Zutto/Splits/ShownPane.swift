@@ -15,9 +15,6 @@ nonisolated struct ShownPane: Identifiable, Equatable, Sendable {
 
     let content: PaneContent
 
-    /// Whether it has the focus: it is the selected tab.
-    let isFocused: Bool
-
     /// Whether it is drawn dimmed: not focused, in a tab of several panes.
     let isDimmed: Bool
 

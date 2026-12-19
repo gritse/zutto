@@ -143,7 +143,7 @@ struct ListedMachineCatalogTests {
         state.selection = try #require(M.macWorkspace(state)).id
         state.catalog.machines[M.mac]?.phase = .unreachable(.agentNotRunning)
 
-        #expect(state.selectedWorkspaceNote == .waiting(machine: "Work", .agentUnreachable(.agentNotRunning)))
+        #expect(state.areaNote == .waiting(machine: "Work", .agentUnreachable(.agentNotRunning)))
     }
 
     @Test func reconnectOnTheHeaderTriesTheMacsAgentAgain() {

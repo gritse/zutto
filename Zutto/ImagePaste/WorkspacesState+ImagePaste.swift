@@ -53,10 +53,4 @@ nonisolated extension WorkspacesState {
 
         return shownTabs.flatMap { imagePaste.noteShown(in: $0) }.map(WorkspacesEffect.imagePaste)
     }
-
-    /// What the window says over the selected tab's terminal about the images pasted
-    /// into it.
-    var selectedImagePasteNote: ImagePasteNote? {
-        selectedWorkspace?.selectedTab.flatMap { imagePaste.notes[$0] }
-    }
 }

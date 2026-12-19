@@ -58,7 +58,7 @@ struct TabStripSplitTests {
 
         let entry = workspace.tabStripEntries().first
 
-        #expect(entry?.content == .split(.vertical))
+        #expect(entry?.content == .split(sideBySide: false, panes: 3))
         #expect(entry?.shares == 1)
         #expect(entry?.label == "focused")
         #expect(entry?.signal == .needsInput)

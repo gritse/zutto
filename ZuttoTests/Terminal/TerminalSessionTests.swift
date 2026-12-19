@@ -30,6 +30,38 @@ struct TerminalSessionTests {
         #expect(!session.afterReturn.isScheduled(tabID(1, 1)))
     }
 
+    /// In a split only the focused pane's view takes the keyboard when it lands in the
+    /// window; one whose window says nothing of the focus does, as a tab's always did.
+    @Test func onlyTheFocusedPanesViewTakesTheKeyboardOnArrival() throws {
+        let session = TerminalSession(tab: tabID(1, 1), config: Config())
+        let terminal = try #require(session.terminal)
+
+        #expect(terminal.takesKeyboardOnArrival())
+
+        session.focusedTab = { tabID(1, 2) }
+
+        #expect(!terminal.takesKeyboardOnArrival())
+
+        session.focusedTab = { tabID(1, 1) }
+
+        #expect(terminal.takesKeyboardOnArrival())
+    }
+
+    /// A view that takes the keyboard reports its tab focused.
+    @Test func aViewThatTakesTheKeyboardReportsItsTabFocused() throws {
+        let session = TerminalSession(tab: tabID(1, 1), config: Config())
+        let terminal = try #require(session.terminal)
+        var events: [TerminalEvent] = []
+
+        session.onEvent = { _, event in
+            events.append(event)
+        }
+
+        terminal.keyboardTaken()
+
+        #expect(events == [.focused])
+    }
+
     /// The session keeps the settings, and not only the view: a tab behind the relay
     /// styles the view it gets next with them.
     @Test(arguments: [false, true])

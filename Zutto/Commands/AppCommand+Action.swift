@@ -87,6 +87,7 @@ nonisolated extension AppCommand {
     /// on is tried again, and only after a loss that trying again can mend.
     func isEnabled(in state: WorkspacesState) -> Bool {
         let tabs = state.selectedWorkspace?.tabs ?? []
+        let entries = state.selectedWorkspace?.entries.count ?? 0
         let selected = state.selectedWorkspace?.selectedTab
         let relay = tabs.first { $0.id == selected }?.relay
 
@@ -98,9 +99,10 @@ nonisolated extension AppCommand {
         case .closeTabsToTheRight: state.selectedWorkspace?.canCloseTabsToTheRight ?? false
         case .closeWorkspace: state.selectedWorkspace != nil
         case .clearScreen: state.selectedWorkspace?.selectedTab != nil
-        case .nextTab, .previousTab: tabs.count > 1
-        case .goToTab(let position): tabs.count >= position
-        case .lastTab: !tabs.isEmpty
+        // A split is one entry of the strip, which these go by.
+        case .nextTab, .previousTab: entries > 1
+        case .goToTab(let position): entries >= position
+        case .lastTab: entries > 0
         case .nextWorkspace, .previousWorkspace: state.shownWorkspaces.count > 1
         case .startSearch, .searchSelection: selected != nil && relay?.phase.hasView != false
         case .endSearch: state.selectedWorkspace?.selectedSearch != nil

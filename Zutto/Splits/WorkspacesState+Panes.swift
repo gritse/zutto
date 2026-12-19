@@ -11,6 +11,25 @@ import ZuttoRelay
 // shows, by its tab's phase.
 
 nonisolated extension WorkspacesState {
+    /// The note over the whole pane area, in place of every pane: a machine whose
+    /// agent is not reached, while no pane on screen is connected, and a workspace of
+    /// it with no tabs. One note for all of them, not one in each pane.
+    var areaNote: WorkspaceNote? {
+        guard let workspace = selectedWorkspace, case .machine(let machine)? = host(of: workspace) else {
+            return nil
+        }
+
+        let status = status(of: machine)
+
+        guard status.isAgentUnreachable else {
+            return nil
+        }
+
+        let connected = shownTabs.contains { workspace.tabs[id: $0]?.relay?.phase.isConnected == true }
+
+        return connected ? nil : .waiting(machine: machine.name, status)
+    }
+
     /// The panes the window shows, or `nil` without a focused tab.
     var shownPanes: ShownPanes? {
         guard let workspace = selectedWorkspace, let focused = workspace.selectedTab else {
@@ -23,9 +42,11 @@ nonisolated extension WorkspacesState {
             return ShownPanes(panes: [pane(focused, in: full, of: workspace, isDimmed: false)], dividers: [])
         }
 
-        var layout = split.layout
+        // Only the panes that have tabs, so that a pane the window closed leaves no
+        // hole before the mirror catches up.
+        var layout = split.layout.keeping { workspace.tab(ofSession: $0) != nil } ?? split.layout
 
-        if let resize = workspace.splitResize, resize.split == split.id {
+        if let resize = splitResize, resize.split == split.id, resize.sessions == layout.sessions {
             layout = layout.settingRatio(resize.ratio, at: resize.path)
         }
 
@@ -43,7 +64,6 @@ nonisolated extension WorkspacesState {
             id: id,
             frame: frame,
             content: content(of: id, in: workspace),
-            isFocused: id == workspace.selectedTab,
             isDimmed: isDimmed,
             search: tab?.search,
             imagePasteNote: imagePaste.notes[id]

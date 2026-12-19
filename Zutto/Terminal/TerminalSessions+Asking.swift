@@ -3,6 +3,7 @@
 //  Zutto
 //
 
+import AppKit
 import SwiftTerm
 import ZuttoRelay
 
@@ -11,8 +12,22 @@ import ZuttoRelay
 // as one in which nothing runs.
 
 extension TerminalSessions {
+    /// Gives the tab's terminal the keyboard. A tab whose terminal is not in the window,
+    /// a pane that shows a note or whose view has not landed yet, takes it from the
+    /// terminal that has it, so that nothing typed goes to another pane; its view
+    /// takes it when it lands (`TabTerminal.takesKeyboardOnArrival`).
     func focus(_ tab: WorkspaceTab.ID) {
-        sessions[tab]?.focus()
+        if let terminal = sessions[tab]?.terminal, terminal.window != nil {
+            sessions[tab]?.focus()
+
+            return
+        }
+
+        for session in sessions.values {
+            if let terminal = session.terminal, let window = terminal.window, window.firstResponder === terminal {
+                window.makeFirstResponder(nil)
+            }
+        }
     }
 
     func refuseTyping(in tab: WorkspaceTab.ID) {

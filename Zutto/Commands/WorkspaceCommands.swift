@@ -35,6 +35,8 @@ struct WorkspaceCommands: Commands {
             CommandButton(.newTab, store: store)
             CommandButton(.newSplit(.right), store: store)
             CommandButton(.newSplit(.down), store: store)
+            CommandButton(.newSplit(.left), store: store)
+            CommandButton(.newSplit(.up), store: store)
             CommandButton(.newWorkspace, store: store)
             NewWorkspaceOnMenu(store: store)
             ClaudeImportCommandButton(store: store)

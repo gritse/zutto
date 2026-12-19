@@ -3,8 +3,6 @@
 //  Zutto
 //
 
-import ZuttoRelay
-
 /// What an entry of the strip shows in its label: a tab's label, the two panes of a
 /// split side by side, or for three panes or more the active pane's label after an
 /// icon of the split's kind.
@@ -17,7 +15,7 @@ nonisolated enum TabStripContent: Equatable, Sendable {
     case pair(TabStripPane, TabStripPane)
 
     /// Three panes or more: the entry's label and dot are the active pane's label and
-    /// the most urgent dot among the panes, after an icon of how the whole tab is
-    /// divided, side by side or one above the other.
-    case split(CatalogSplitAxis)
+    /// the most urgent dot among the panes, after one of two icons, side by side or
+    /// one above the other, as the whole tab is divided.
+    case split(sideBySide: Bool, panes: Int)
 }

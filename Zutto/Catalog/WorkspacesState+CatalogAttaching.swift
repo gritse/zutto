@@ -20,14 +20,12 @@ nonisolated extension WorkspacesState {
     /// it ended (`endedTab`). One whose holder is being started at the window's request
     /// waits for that answer, and one that lost its session waits for the person. Tabs
     /// that are attached stay attached.
-    mutating func attachTabInFrontOfCatalog() -> [WorkspacesEffect] {
-        guard let index = selectedIndex, let focused = workspaces[index].selectedTab else {
+    mutating func attachShownTabsOfCatalog() -> [WorkspacesEffect] {
+        guard let index = selectedIndex else {
             return []
         }
 
-        let shown = [focused] + shownTabs.filter { $0 != focused }
-
-        return shown.flatMap { attachShownTab($0, ofWorkspaceAt: index) }
+        return shownTabsFocusedFirst.flatMap { attachShownTab($0, ofWorkspaceAt: index) }
     }
 
     /// Attaches one pane on screen, when it waits.

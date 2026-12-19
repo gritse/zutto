@@ -95,9 +95,6 @@ nonisolated extension WorkspacesState {
 
         case .newPane(let tab, let direction, let directory):
             return askForPane(beside: tab, direction: direction, directory: directory)
-
-        case .arrange(let split, let layout):
-            return askToArrange(split: split, layout: layout, in: id)
         }
     }
 

@@ -39,9 +39,9 @@ nonisolated extension WorkspacesState {
     }
 
     /// Whether the note about this Mac's agent takes the place of the terminal: the
-    /// window shows no workspace, or one of this Mac's catalog whose selected tab is
-    /// not connected to its session. A tab that is connected goes on, as its holder
-    /// runs without the agent, and the note is a bar above it.
+    /// window shows no workspace, or one of this Mac's catalog none of whose panes on
+    /// screen is connected to its session. A pane that is connected goes on, as its
+    /// holder runs without the agent, and the note is a bar above the panes.
     var catalogNoteFillsTheWindow: Bool {
         guard catalogNote != nil else {
             return false
@@ -51,8 +51,8 @@ nonisolated extension WorkspacesState {
             return true
         }
 
-        let tab = selected.tabs.first { $0.id == selected.selectedTab }
+        let connected = shownTabs.contains { selected.tabs[id: $0]?.relay?.phase.isConnected == true }
 
-        return catalogMachine(of: selected) == .thisMac && tab?.relay?.phase.isConnected != true
+        return catalogMachine(of: selected) == .thisMac && !connected
     }
 }

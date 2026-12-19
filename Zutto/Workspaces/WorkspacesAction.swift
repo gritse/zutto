@@ -18,6 +18,13 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// The window took the size the config gives it.
     case windowSized
 
+    /// A divider of the selected workspace's split is being dragged: the panes
+    /// follow it, and nothing is asked of the agent yet.
+    case splitResized(split: String, path: [SplitBranch], ratio: Double)
+
+    /// The drag of a divider ended: the split is asked for with the ratio it came to.
+    case splitResizeEnded
+
     /// The person started or stopped working in the window: it, or the app, came to
     /// the front or went behind another. Coming back, it looks at the daemon again:
     /// the person may come from System Settings, where they turn it on and off.

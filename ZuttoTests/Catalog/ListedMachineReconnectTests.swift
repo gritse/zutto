@@ -40,7 +40,7 @@ struct ListedMachineReconnectTests {
 
         #expect(Self.phase(of: tab, in: state) == .reconnecting(hasView: true))
         #expect(effects == [.tabs(.refuseTyping(tab)), .tabs(.reattachLater(tab))])
-        #expect(state.selectedWorkspaceNote == .reconnecting(machine: M.work.name))
+        #expect(state.focusedTab.flatMap(state.workspaceNote(for:)) == .reconnecting(machine: M.work.name))
     }
 
     /// Its agent still answers: the tab attaches again once its wait is over, under
@@ -210,8 +210,8 @@ struct ListedMachineReconnectTests {
         workspacesReduce(state: &state, action: .catalog(.retryDue(M.mac)))
         state.catalog.machines[M.mac]?.phase = .unreachable(.notReached("Host is down"))
 
-        #expect(state.selectedWorkspaceNote == .notTried(machine: M.work.name, .agentUnreachable(.notReached("Host is down"))))
-        #expect(state.selectedWorkspaceNote?.offersReconnect == true)
+        #expect(state.focusedTab.flatMap(state.workspaceNote(for:)) == .notTried(machine: M.work.name, .agentUnreachable(.notReached("Host is down"))))
+        #expect(state.focusedTab.flatMap(state.workspaceNote(for:))?.offersReconnect == true)
 
         let effects = workspacesReduce(state: &state, action: .tabs(.tab(tab, .reconnect), in: tab.workspace))
 

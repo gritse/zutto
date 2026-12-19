@@ -14,6 +14,9 @@ struct WorkspaceView: View {
     /// The panes on screen, or `nil` without a focused tab.
     var panes: ShownPanes?
 
+    /// What is said over the whole pane area, in place of every pane, or `nil`.
+    var note: WorkspaceNote?
+
     /// The terminal of a pane, while its session runs.
     let terminal: (WorkspaceTab.ID) -> (any TabTerminal)?
 
@@ -29,13 +32,19 @@ struct WorkspaceView: View {
 
     let send: (TabsAction) -> Void
 
+    /// Called with each ratio a divider's drag asks for, and once it ends.
+    var resize: (SplitDividerPlace, Double) -> Void = { _, _ in }
+    var resizeEnded: () -> Void = {}
+
     var body: some View {
         VStack(spacing: 0) {
             if let tabStrip {
-                TabStrip(entries: tabStrip, selection: tabStrip.first(where: \.isSelected)?.id, send: send)
+                TabStrip(entries: tabStrip, selection: workspace.selectedEntry, send: send)
             }
 
-            if workspace.tabs.isEmpty {
+            if let note {
+                WorkspaceNoteView(note: note, config: config)
+            } else if workspace.tabs.isEmpty {
                 ContentUnavailableView {
                     Label("No Tabs", systemImage: "rectangle.dashed")
                 } actions: {
@@ -45,7 +54,7 @@ struct WorkspaceView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let panes {
-                PaneAreaView(panes: panes, terminal: terminal, config: config, searchText: searchText, send: send)
+                PaneAreaView(panes: panes, terminal: terminal, config: config, searchText: searchText, send: send, resize: resize, resizeEnded: resizeEnded)
             }
         }
         // Up into the room of the title bar, which shows it when it is see-through. It takes

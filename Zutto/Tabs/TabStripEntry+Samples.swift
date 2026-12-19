@@ -15,13 +15,15 @@ nonisolated extension TabStripEntry {
         shortcutHint: String? = nil,
         isSelected: Bool = false,
         showsDivider: Bool = false,
-        canCloseToTheRight: Bool = true
+        canCloseToTheRight: Bool = true,
+        content: TabStripContent = .tab
     ) -> TabStripEntry {
         TabStripEntry(
             id: WorkspaceTab.ID(workspace: 1, number: number),
             label: label ?? number.formatted(),
             isFallbackLabel: label == nil,
             signal: signal,
+            content: content,
             shortcutHint: shortcutHint,
             isSelected: isSelected,
             showsDivider: showsDivider,

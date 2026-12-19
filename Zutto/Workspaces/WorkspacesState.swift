@@ -57,6 +57,10 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// The size the config gives the window when it opens, until the window has it.
     var windowGridToApply: WindowGrid?
 
+    /// A divider of the selected workspace's split being dragged, laid over the
+    /// split's layout until the drag ends and the agent is asked.
+    var splitResize: SplitResize?
+
     /// Whether the person is working in the window: it is in front, and so is the app.
     /// A tab that is on screen in a window they are not working in is not being looked at.
     var isWindowActive = true
@@ -135,17 +139,6 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// again.
     var tabsFindingTheirSessions: Set<WorkspaceTab.ID> {
         Set(allTabs.filter { $0.relay?.phase == .rejoining }.map(\.id))
-    }
-
-    /// The tab the person is looking at: the selected tab of the selected workspace, while
-    /// they are working in the window. In a window that is behind another, or of an app
-    /// that is not in front, no tab is being looked at.
-    var tabInFront: WorkspaceTab.ID? {
-        guard isWindowActive else {
-            return nil
-        }
-
-        return selectedWorkspace?.selectedTab
     }
 
     /// Why each tab that asks for attention does so. A tab that asks for nothing is not in it.

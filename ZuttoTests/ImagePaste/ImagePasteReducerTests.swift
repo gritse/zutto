@@ -243,7 +243,7 @@ struct ImagePasteReducerTests {
             $0.imagePaste.notes[Self.tab] = .sending(machine: "Playground", count: 1)
         }
 
-        #expect(state.selectedImagePasteNote == .sending(machine: "Playground", count: 1))
+        #expect(state.shownPanes?.panes.first?.imagePasteNote == .sending(machine: "Playground", count: 1))
     }
 
     @Test func aNoteThatWaitedStartsGoingAwayWhenItsTabIsSelected() {

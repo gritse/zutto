@@ -348,12 +348,12 @@ struct WorkspacesCatalogRenewingTests {
         // waits.
         state.workspaces[0].tabs[0].relay?.phase = wasAttached ? .lost(.sessionEnded) : .unattached
 
-        #expect(state.selectedEndedTab == EndedTab(tab: tab, reason: .renewing))
-        #expect(state.selectedEndedTab?.text == "This tab's session was ended to be started again under the newest Zutto Agent. If it stays like this, Start Again starts it.")
+        #expect(state.focusedTab.flatMap(state.endedTab(for:)) == EndedTab(tab: tab, reason: .renewing))
+        #expect(state.focusedTab.flatMap(state.endedTab(for:))?.text == "This tab's session was ended to be started again under the newest Zutto Agent. If it stays like this, Start Again starts it.")
 
         let effects = workspacesReduce(state: &state, action: Self.told(CatalogEvent.sessionRestartedWord, Self.build, in: state, revision: 5))
 
         #expect(effects.contains(.tabs(.rejoinSession(tab, CatalogWindowSamples.session, on: .thisMac))))
-        #expect(state.selectedEndedTab == nil)
+        #expect(state.focusedTab.flatMap(state.endedTab(for:)) == nil)
     }
 }

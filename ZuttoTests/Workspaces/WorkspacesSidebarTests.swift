@@ -308,13 +308,14 @@ struct WorkspacesSidebarTests {
     @Test func tabThatIsFindingItsSessionOnAMachineSaysWhichItConnectsTo() {
         let state = makeWindowWithARemoteTab(.rejoining, listed: [Self.playground])
 
-        #expect(state.selectedWorkspaceNote == .connecting(machine: "Playground"))
-        #expect(state.selectedWorkspaceNote?.text == "Connecting to Playground…")
+        #expect(state.workspaceNote(for: tabID(1, 2)) == .connecting(machine: "Playground"))
+        #expect(state.workspaceNote(for: tabID(1, 2))?.text == "Connecting to Playground…")
+        #expect(state.shownPanes?.panes.map(\.content) == [.note(.connecting(machine: "Playground"))])
     }
 
     @Test(arguments: [TabRelayPhase.attached, .detached, .lost(.connectionLost)])
     func tabOnAMachineThatHasItsSessionOrSaysItLostItShowsNoNote(phase: TabRelayPhase) {
-        #expect(makeWindowWithARemoteTab(phase, listed: [Self.playground]).selectedWorkspaceNote == nil)
+        #expect(makeWindowWithARemoteTab(phase, listed: [Self.playground]).workspaceNote(for: tabID(1, 2)) == nil)
     }
 
     /// A tab on this Mac that comes back from the last launch shows its background
@@ -325,7 +326,7 @@ struct WorkspacesSidebarTests {
         state.workspaces[0] = .sample(id: 1, tabs: [1], selected: 1)
         state.workspaces[0].tabs[0].relay = TabRelay(phase: .rejoining)
 
-        #expect(state.selectedWorkspaceNote == nil)
-        #expect(WorkspacesState().selectedWorkspaceNote == nil)
+        #expect(state.workspaceNote(for: tabID(1, 1)) == nil)
+        #expect(WorkspacesState().areaNote == nil)
     }
 }

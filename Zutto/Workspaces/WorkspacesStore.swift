@@ -243,24 +243,16 @@ final class WorkspacesStore {
         }
     }
 
-    /// The terminal of the selected tab, while its session is running.
+    /// The terminal of a pane, while its session is running.
     ///
-    /// The sessions are not observed, so a view is told of this only through the
-    /// selected workspace. That is enough: a tab's session starts as an effect of the
-    /// action that adds the tab, and the effects are done when `send` returns, which is
-    /// before a view that was told draws again. A tab on the relay gets another
-    /// terminal, or loses the one it has, when its session reports so. The report
-    /// changes the tab in the state (`TabRelay`), and the session has changed the
-    /// terminal before it reports.
-    var selectedTerminal: (any TabTerminal)? {
-        guard let tab = selectedWorkspace?.selectedTab else {
-            return nil
-        }
-
-        return sessions.terminal(for: tab)
-    }
-
-    /// The terminal of a pane, while its session runs.
+    /// The sessions are not observed, so a view is told of a new one only through
+    /// what it reads of the state: the view that asks reads the selected workspace
+    /// (`selectedWorkspace`, whose tabs say when a terminal changes), and that is
+    /// enough. A tab's session starts as an effect of the action that adds the tab,
+    /// and the effects are done when `send` returns, which is before a view that was
+    /// told draws again. A tab on the relay gets another terminal, or loses the one it
+    /// has, when its session reports so. The report changes the tab in the state
+    /// (`TabRelay`), and the session has changed the terminal before it reports.
     func terminal(for tab: WorkspaceTab.ID) -> (any TabTerminal)? {
         sessions.terminal(for: tab)
     }

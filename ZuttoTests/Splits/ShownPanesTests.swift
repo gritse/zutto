@@ -56,11 +56,12 @@ struct ShownPanesTests {
     }
 
     @Test func theDividerBeingDraggedIsLaidOverTheLayout() {
-        var workspace = Workspace.sample(tabs: [1, 2], selected: 1, splits: [[1, 2]])
+        let workspace = Workspace.sample(tabs: [1, 2], selected: 1, splits: [[1, 2]])
+        var state = Self.state(workspace)
 
-        workspace.splitResize = SplitResize(split: workspace.splits[0].id, path: [], ratio: 0.25)
+        state.resizeSplit(workspace.splits[0].id, at: [], to: 0.25)
 
-        let panes = Self.state(workspace).shownPanes
+        let panes = state.shownPanes
 
         #expect(panes?.panes.map(\.frame.width) == [0.25, 0.75])
         #expect(panes?.dividers.first?.ratio == 0.25)

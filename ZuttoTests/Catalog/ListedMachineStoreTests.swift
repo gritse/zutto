@@ -90,12 +90,12 @@ struct ListedMachineStoreTests {
 
         sessions.onImagesPasted(tab, .files([shot]), .commandV)
 
-        #expect(store.selectedImagePasteNote == .sending(machine: M.work.name, count: 1))
+        #expect(store.shownPanes?.panes.first?.imagePasteNote == .sending(machine: M.work.name, count: 1))
 
         await waitUntil(timeout: .seconds(30)) { sessions.calls.contains(.paste(tab, text: "/tmp/zutto-images-501/\(M.work.name)-1.png")) }
 
         #expect(connections.calls.contains(.stage([.file(path: shot)], M.work)))
-        #expect(store.selectedImagePasteNote == nil)
+        #expect(store.shownPanes?.panes.first?.imagePasteNote == nil)
     }
 
     @Test func anImageTheMacDidNotKeepPastesNothingAndTheTabSaysWhy() async throws {
@@ -104,9 +104,9 @@ struct ListedMachineStoreTests {
         connections.stagingFailures[M.work.id] = .failed(reason: "no space left on device")
         sessions.onImagesPasted(tab, .files(["/Users/me/shot.png"]), .commandV)
 
-        await waitUntil(timeout: .seconds(30)) { store.selectedImagePasteNote?.isSending == false }
+        await waitUntil(timeout: .seconds(30)) { store.shownPanes?.panes.first?.imagePasteNote?.isSending == false }
 
-        #expect(store.selectedImagePasteNote == .failed(.failed(reason: "no space left on device"), machine: M.work.name, count: 1))
+        #expect(store.shownPanes?.panes.first?.imagePasteNote == .failed(.failed(reason: "no space left on device"), machine: M.work.name, count: 1))
         #expect(!sessions.calls.contains { if case .paste = $0 { true } else { false } })
     }
 
@@ -117,7 +117,7 @@ struct ListedMachineStoreTests {
 
         #expect(sessions.calls.last == .type(tab, text: "\u{16}"))
         #expect(!connections.calls.contains { if case .stage = $0 { true } else { false } })
-        #expect(store.selectedImagePasteNote == nil)
+        #expect(store.shownPanes?.panes.first?.imagePasteNote == nil)
     }
 
     @Test func pathsATabWithoutATerminalCannotTakeAreSaid() async throws {
@@ -126,7 +126,7 @@ struct ListedMachineStoreTests {
         sessions.withoutTerminal = [tab]
         sessions.onImagesPasted(tab, .files(["/Users/me/shot.png"]), .commandV)
 
-        await waitUntil(timeout: .seconds(30)) { store.selectedImagePasteNote == .notPasted(machine: M.work.name) }
+        await waitUntil(timeout: .seconds(30)) { store.shownPanes?.panes.first?.imagePasteNote == .notPasted(machine: M.work.name) }
     }
 
     @Test func aTabOfTheMacAttachesByTheSocketItsAgentTold() async throws {

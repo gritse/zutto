@@ -85,6 +85,8 @@ protocol TerminalSessionManaging: AnyObject {
     func refuseTyping(in tab: WorkspaceTab.ID)
 
     /// Gives keyboard focus to the tab's terminal, if it is on screen.
+    /// Gives the tab's terminal the keyboard, or, while it is not in the window, takes
+    /// the keyboard from the terminal that has it.
     func focus(_ tab: WorkspaceTab.ID)
 
     /// Clears the screen and the scrollback of the tab's terminal. A shell that sits idle

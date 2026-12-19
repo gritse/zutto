@@ -61,6 +61,44 @@ struct ListedMachineAttachTests {
         #expect(state.catalog.machines[M.mac]?.attachOrder.count == WorkspacesState.machineTabsAttachedAtMost)
     }
 
+    /// A split's panes on screen stay attached: past the cap the tab shown longest ago
+    /// that is not on screen lets go, never a pane of the split shown.
+    @Test func aPaneOnScreenIsNeverLetGo() throws {
+        var state = Self.macWithTabs(WorkspacesState.machineTabsAttachedAtMost + 1)
+        var catalog = try #require(state.catalog.machines[M.mac]?.mirror)
+        let first = CatalogSamples.sessionID
+        let last = try #require(catalog.sessions.last?.id)
+
+        catalog.splits = [CatalogSplit(id: "5C0D1E2F-3A4B-4C5D-8E6F-7A8B9C0D1E2F", layout: .pair(first, last, direction: .right))]
+        catalog.revision = 5
+        workspacesReduce(state: &state, action: .catalog(.told(M.mac, .snapshot(catalog))))
+
+        let workspace = try #require(M.macWorkspace(state))
+        var lastEffects: [WorkspacesEffect] = []
+
+        state.selection = workspace.id
+
+        for entry in workspace.entries.reversed() {
+            let tab = workspace.activePane(of: entry)
+
+            lastEffects = workspacesReduce(state: &state, action: .tabs(.tab(tab, .select), in: workspace.id))
+
+            for pane in entry.panes {
+                workspacesReduce(state: &state, action: .tabs(.terminal(pane, .attached(title: nil, status: nil)), in: workspace.id))
+            }
+        }
+
+        let shown = state.shownTabs
+        let letGo = lastEffects.compactMap { effect -> WorkspaceTab.ID? in
+            if case .tabs(.letGoOfSession(let tab)) = effect { tab } else { nil }
+        }
+
+        #expect(shown.count == 2)
+        #expect(!letGo.isEmpty)
+        #expect(letGo.allSatisfy { !shown.contains($0) })
+        #expect(shown.allSatisfy { state.workspaces[id: workspace.id]?.tabs[id: $0]?.relay?.phase.isConnected == true })
+    }
+
     /// The agent did not tell the session yet: no socket, which the tab loses as a
     /// session that could not be reached.
     @Test func aSessionTheAgentDidNotTellHasNoSocket() {

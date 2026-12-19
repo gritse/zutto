@@ -1505,8 +1505,8 @@ struct WorkspacesStoreTests {
         #expect(layouts.layout?.isThisMacCollapsed == true)
 
         // The keyboard is back with the terminal in front.
-        #expect(sessions.focused.last == store.state.tabInFront)
-        #expect(store.state.tabInFront != nil)
+        #expect(sessions.focused.last == store.state.focusedTab)
+        #expect(store.state.focusedTab != nil)
     }
 
     @Test func togglingTheSidebarIsSavedAndComesBack() {

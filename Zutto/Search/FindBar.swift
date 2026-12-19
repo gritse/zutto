@@ -28,6 +28,9 @@ struct FindBar: View {
     let navigate: (SearchDirection) -> Void
     let end: () -> Void
 
+    /// Called when the field takes the keyboard: in a split, its pane is focused.
+    var tookKeyboard: () -> Void = {}
+
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -47,6 +50,11 @@ struct FindBar: View {
                     return .handled
                 }
                 .onExitCommand(perform: end)
+                .onChange(of: isFocused) { _, isFocused in
+                    if isFocused {
+                        tookKeyboard()
+                    }
+                }
 
             FindNavigationButtons(isEnabled: canNavigate, navigate: navigate)
 

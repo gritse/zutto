@@ -38,13 +38,15 @@ struct WindowView: View {
                     WorkspaceView(
                         workspace: workspace,
                         panes: store.shownPanes,
+                        note: store.areaNote,
                         terminal: { store.terminal(for: $0) },
                         config: store.config,
                         tabStrip: store.tabStrip,
-                        searchText: { $store[searchTextOf: $0] }
-                    ) { action in
-                        store.send(.tabs(action, in: workspace.id))
-                    }
+                        searchText: { $store[searchTextOf: $0] },
+                        send: { store.send(.tabs($0, in: workspace.id)) },
+                        resize: { store.send(.splitResized(split: $0.split, path: $0.path, ratio: $1)) },
+                        resizeEnded: { store.send(.splitResizeEnded) }
+                    )
                 }
             } else {
                 ContentUnavailableView("No Workspace Selected", systemImage: "sidebar.left")

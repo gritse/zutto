@@ -123,11 +123,12 @@ struct CatalogSplitWindowTests {
     @Test func aDividerDraggedAsksForTheLayoutOnce() {
         var state = S.mirrored(Self.catalog())
 
-        workspacesReduce(state: &state, action: .tabs(.resizeSplit(SplitResize(split: Self.split, path: [], ratio: 0.3)), in: 1))
+        workspacesReduce(state: &state, action: .splitResized(split: Self.split, path: [], ratio: 0.3))
 
-        #expect(S.sent(workspacesReduce(state: &state, action: .tabs(.resizeSplit(SplitResize(split: Self.split, path: [], ratio: 0.25)), in: 1))).isEmpty)
+        #expect(S.sent(workspacesReduce(state: &state, action: .splitResized(split: Self.split, path: [], ratio: 0.25))).isEmpty)
+        #expect(state.splitResize?.ratio == 0.25)
 
-        let sent = S.sent(workspacesReduce(state: &state, action: .tabs(.resizeSplitEnded, in: 1)))
+        let sent = S.sent(workspacesReduce(state: &state, action: .splitResizeEnded))
 
         #expect(sent == [.split(id: sent.first?.id ?? 0, split: Self.split, layout: Self.catalog().splits[0].layout.settingRatio(0.25, at: []))])
         #expect(state.workspaces[0].splits[0].layout.settingRatio(0.25, at: []) == state.workspaces[0].splits[0].layout)

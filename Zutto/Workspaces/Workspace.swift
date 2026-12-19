@@ -50,10 +50,6 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// of no catalog has none.
     var splits: [CatalogSplit] = []
 
-    /// A divider of one of its splits being dragged, laid over the split's layout
-    /// until the drag ends and the agent is asked.
-    var splitResize: SplitResize?
-
     /// The focused tab: in a split, the pane that has the keyboard.
     var selectedTab: WorkspaceTab.ID?
 
@@ -102,31 +98,6 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// has none, and without a selected tab.
     var selectedSearch: TabSearch? {
         tabs.first { $0.id == selectedTab }?.search
-    }
-
-    /// Whether the selected tab is on the relay and has no terminal view now. The
-    /// window shows a note in its place.
-    var isSelectedTabDetached: Bool {
-        tabs.first { $0.id == selectedTab }?.relay?.phase == .detached
-    }
-
-    /// Whether the selected tab waits for its machine to be reached again, its last
-    /// screen dimmed (`TabRelayPhase.reconnecting`).
-    var isSelectedTabReconnecting: Bool {
-        tabs.first { $0.id == selectedTab }?.relay?.phase.isReconnecting == true
-    }
-
-    /// The selected tab, when it is a catalog's and another Zutto took its session:
-    /// the window offers to take it back in place of its terminal. It is not taken
-    /// back by itself, so that two Zuttos never take a tab from each other in turn;
-    /// once no window shows the session, it waits as any tab that is not attached
-    /// (`freeTakenTabs`).
-    var selectedTabTakenByAnotherZutto: WorkspaceTab.ID? {
-        guard catalog != nil, let tab = tabs.first(where: { $0.id == selectedTab }), tab.relay?.phase == .lost(.replaced) else {
-            return nil
-        }
-
-        return tab.id
     }
 
     /// Whether "Close Other Tabs" on a tab would close anything: the workspace has
@@ -218,12 +189,10 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     ///     in the strip. Otherwise it shows the directory its shell is in.
     ///   - workspaceTitle: What the workspace is called while the person has not named it.
     func windowTitle(_ content: WindowTitle, numbersTabs: Bool, workspaceTitle: WorkspaceTitle) -> String {
-        guard content == .tab, let index = tabs.firstIndex(where: { $0.id == selectedTab }) else {
+        guard content == .tab, let selectedTab, tabs[id: selectedTab] != nil else {
             return displayName(following: workspaceTitle)
         }
 
-        let tab = tabs[index]
-
-        return tab.label ?? tab.fallbackLabel(position: index + 1, isNumbered: numbersTabs, in: labelPlace)
+        return label(of: selectedTab, isNumbered: numbersTabs)
     }
 }

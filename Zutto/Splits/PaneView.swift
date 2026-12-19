@@ -20,7 +20,9 @@ struct PaneView: View {
     /// The text in the pane's find bar, where the store keeps it.
     @Binding var searchText: String
 
-    let send: (TabsAction) -> Void
+    /// Takes what the person does to the pane, and to its find bar.
+    let send: (TabAction) -> Void
+    let searchSend: (SearchAction) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,8 +32,9 @@ struct PaneView: View {
                     summary: search.matches?.summary,
                     canNavigate: search.canNavigate,
                     focusRequests: search.focusRequests,
-                    navigate: { send(.search(.navigate($0), in: pane.id)) },
-                    end: { send(.search(.end, in: pane.id)) }
+                    navigate: { searchSend(.navigate($0)) },
+                    end: { searchSend(.end) },
+                    tookKeyboard: { send(.focusRequested) }
                 )
             }
 
@@ -59,44 +62,45 @@ struct PaneView: View {
                 }
 
         case .reconnecting(let note):
-            ReconnectingTabView(note: note, terminal: terminal, config: config, reconnect: note.offersReconnect ? { send(.tab(pane.id, .reconnect)) } : nil)
+            ReconnectingTabView(note: note, terminal: terminal, config: config, reconnect: note.offersReconnect ? { send(.reconnect) } : nil)
                 .contentShape(.rect)
-                .onTapGesture { send(.terminal(pane.id, .focused)) }
+                .onTapGesture { send(.focusRequested) }
 
         case .note(let note):
             WorkspaceNoteView(note: note, config: config)
                 .contentShape(.rect)
-                .onTapGesture { send(.terminal(pane.id, .focused)) }
+                .onTapGesture { send(.focusRequested) }
 
         case .detached:
             DetachedTabView(config: config)
                 .contentShape(.rect)
-                .onTapGesture { send(.terminal(pane.id, .focused)) }
+                .onTapGesture { send(.focusRequested) }
 
         case .ended(let ended):
             EndedTabView(ended: ended, config: config) {
-                send(.tab(ended.tab, .startAgain))
+                send(.startAgain)
             }
             .contentShape(.rect)
-            .onTapGesture { send(.terminal(pane.id, .focused)) }
+            .onTapGesture { send(.focusRequested) }
 
         case .taken:
             TakenTabView(config: config) {
-                send(.tab(pane.id, .reconnect))
+                send(.reconnect)
             }
             .contentShape(.rect)
-            .onTapGesture { send(.terminal(pane.id, .focused)) }
+            .onTapGesture { send(.focusRequested) }
         }
     }
 }
 
 #Preview {
     PaneView(
-        pane: ShownPane(id: WorkspaceTab.ID(workspace: 1, number: 1), frame: .zero, content: .detached, isFocused: false, isDimmed: true, search: nil, imagePasteNote: nil),
+        pane: ShownPane(id: WorkspaceTab.ID(workspace: 1, number: 1), frame: .zero, content: .detached, isDimmed: true, search: nil, imagePasteNote: nil),
         terminal: nil,
         config: Config(),
         searchText: .constant(""),
-        send: { _ in }
+        send: { _ in },
+        searchSend: { _ in }
     )
     .frame(width: 400, height: 300)
 }

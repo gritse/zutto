@@ -66,6 +66,11 @@ nonisolated extension Workspace {
         return recentTabs.ids.first(where: entry.panes.contains) ?? entry.id
     }
 
+    /// The id of the focused tab's entry, which the strip keeps in view.
+    var selectedEntry: WorkspaceTab.ID? {
+        selectedTab.flatMap(entry(of:))?.id
+    }
+
     /// The panes on screen: the panes of the focused tab's entry, in the layout's
     /// order, or none without a focused tab.
     var shownTabs: [WorkspaceTab.ID] {

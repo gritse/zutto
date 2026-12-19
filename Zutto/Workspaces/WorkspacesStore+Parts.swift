@@ -55,25 +55,19 @@ extension WorkspacesStore {
         observed(\.remotesNotice, as: \.remotesNotice)
     }
 
+    /// Whether the focused tab is a pane of a split, which "Close Pane" closes alone.
+    var closesAPane: Bool {
+        observed(\.closesAPane, as: \.closesAPane)
+    }
+
+    /// What is said over the whole pane area, in place of every pane, if anything.
+    var areaNote: WorkspaceNote? {
+        observed(\.areaNote, as: \.areaNote)
+    }
+
     /// The panes on screen, with what each shows and where.
     var shownPanes: ShownPanes? {
         observed(\.shownPanes, as: \.shownPanes)
-    }
-
-    /// What the window says in place of the selected tab's terminal, if anything.
-    var selectedWorkspaceNote: WorkspaceNote? {
-        observed(\.selectedWorkspaceNote, as: \.selectedWorkspaceNote)
-    }
-
-    /// What the window says over the selected tab's terminal about the images pasted
-    /// into it, if anything.
-    var selectedImagePasteNote: ImagePasteNote? {
-        observed(\.selectedImagePasteNote, as: \.selectedImagePasteNote)
-    }
-
-    /// The selected tab, when it is a catalog's whose session ended.
-    var selectedEndedTab: EndedTab? {
-        observed(\.selectedEndedTab, as: \.selectedEndedTab)
     }
 
     /// What the window says about this Mac's agent in place of a terminal, if anything.

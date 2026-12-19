@@ -30,10 +30,10 @@ struct TabStripItem: View {
             case .pair(let first, let second):
                 PairTabLabel(first: first, second: second, shortcutHint: entry.shortcutHint, isSelected: entry.isSelected)
 
-            case .split(let axis):
+            case .split(let sideBySide, let panes):
                 // A fallback label can be a directory, which is told apart by its end; a
                 // name or a title is told apart by its start.
-                TabLabel(text: entry.label, signal: entry.signal, axis: axis, truncatesAtStart: entry.isFallbackLabel, shortcutHint: entry.shortcutHint)
+                TabLabel(text: entry.label, signal: entry.signal, split: (sideBySide, panes), truncatesAtStart: entry.isFallbackLabel, shortcutHint: entry.shortcutHint)
 
             case .tab:
                 TabLabel(text: entry.label, signal: entry.signal, truncatesAtStart: entry.isFallbackLabel, shortcutHint: entry.shortcutHint)
@@ -41,7 +41,7 @@ struct TabStripItem: View {
 
             // A split's close button closes every pane of it, with one question.
             TabCloseButton {
-                send(.closeAllPanesRequested)
+                send(.closeEntryRequested)
             }
             .opacity(isHovered ? 1 : 0)
         }
@@ -74,7 +74,7 @@ struct TabStripItem: View {
         // Alongside the single click, so that selecting does not wait for a second click.
         .simultaneousGesture(TapGesture(count: 2).onEnded { isRenaming = true })
         .onMiddleClick {
-            send(.closeAllPanesRequested)
+            send(.closeEntryRequested)
         }
         .onHover { isHovered = $0 }
         .contextMenu {
@@ -83,7 +83,7 @@ struct TabStripItem: View {
             }
 
             Button("Close Tab") {
-                send(.closeAllPanesRequested)
+                send(.closeEntryRequested)
             }
 
             Button("Close Other Tabs") {
@@ -112,16 +112,27 @@ struct TabStripItem: View {
     let entries = [
         TabStripEntry.sample(1, shortcutHint: "⌘1", showsDivider: true),
         .sample(2, label: "Fix the build", signal: .finished, shortcutHint: "⌘2"),
-        .sample(3, label: "Deploy", shortcutHint: "⌘3", isSelected: true, canCloseToTheRight: false),
+        .sample(3, label: "Deploy", shortcutHint: "⌘3", isSelected: true),
+        .sample(4, label: "vim", signal: .needsInput, shortcutHint: "⌘4", content: .split(sideBySide: true, panes: 3)),
+        .sample(
+            5,
+            shortcutHint: "⌘5",
+            canCloseToTheRight: false,
+            content: .pair(
+                TabStripPane(label: "Fix tests", isFallbackLabel: false, signal: .working, isActive: true),
+                TabStripPane(label: "~/demo/app", isFallbackLabel: true, signal: nil, isActive: false)
+            )
+        ),
     ]
 
     HStack(spacing: 0) {
         ForEach(entries) { entry in
             TabStripItem(entry: entry, isRenaming: .constant(false), send: { _ in })
+                .frame(width: 120 * CGFloat(entry.shares))
         }
     }
     .padding(.horizontal, TabStripItem.gap / 2)
     .background(.quinary, in: .capsule)
     .padding()
-    .frame(width: 400)
+    .frame(width: 840)
 }

@@ -24,7 +24,7 @@ import Foundation
 /// the selection to return to when the selected one closes: see `noteSelections(movedBy:)`.
 ///
 /// Whatever the action did, the tab in front, when it is a catalog's and not attached
-/// yet, is attached: see `attachTabInFrontOfCatalog`.
+/// yet, is attached: see `attachShownTabsOfCatalog`.
 ///
 /// Whatever the action did, a workspace that got selected in a group of the sidebar
 /// that was collapsed has the group expanded: see `expandGroupOfNewSelection`.
@@ -47,23 +47,27 @@ nonisolated func workspacesReduce(
     let collapsedBefore = state.collapsedSections
     let clipboardBefore = (read: state.config.clipboardRead, write: state.config.clipboardWrite)
     let readsBefore = state.waitingClipboardReads
-    let focusedBefore = state.selectedWorkspace?.selectedTab
+    let focusedBefore = state.focusedTab
     let shownBefore = state.shownTabs
 
     var effects = reduce(state: &state, action: action)
 
-    // The focus moved to another pane that was on screen already, by a key, a pane
-    // that closed or the pointer: its view lands nowhere to take the keyboard, so it
-    // is given it. After a click the view has it already, which changes nothing.
-    if let focused = state.selectedWorkspace?.selectedTab, focused != focusedBefore, shownBefore.contains(focused) {
+    state.forgetStaleSplitResize()
+
+    // The focus moved within an entry that stays on screen, by a key, a pane that
+    // closed, a click or a new pane: no view lands to take the keyboard, so the
+    // focused pane is given it, or, with no terminal in the window yet, taken from
+    // the pane that has it. After a click the view has it already, which changes
+    // nothing.
+    if let focused = state.focusedTab, focused != focusedBefore, !Set(shownBefore).isDisjoint(with: state.shownTabs) {
         effects.append(.tabs(.focusTerminal(focused)))
     }
 
-    effects += state.attachTabInFrontOfCatalog()
+    effects += state.attachShownTabsOfCatalog()
     effects = state.attachingOnMachines(effects)
 
     expandGroupOfNewSelection(in: &state, selectedBefore: selectedBefore, collapsedBefore: collapsedBefore)
-    attendToTabInFront(in: &state)
+    attendToTabsInSight(in: &state)
     state.noteSelections(movedBy: effects)
     effects += state.followImagePasteNotes()
 
@@ -140,7 +144,7 @@ private nonisolated func expandGroupOfNewSelection(
 /// It runs after every action, so it does not matter how the tab came in front, by
 /// being selected or because another tab or workspace closed, nor whether it was in
 /// front already when its program asked.
-private nonisolated func attendToTabInFront(in state: inout WorkspacesState) {
+private nonisolated func attendToTabsInSight(in state: inout WorkspacesState) {
     guard let workspace = state.selectedIndex else {
         return
     }
@@ -276,6 +280,14 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
         state.windowGridToApply = nil
 
         return []
+
+    case .splitResized(let split, let path, let ratio):
+        state.resizeSplit(split, at: path, to: ratio)
+
+        return []
+
+    case .splitResizeEnded:
+        return state.endSplitResize()
 
     case .windowActivityChanged(let isActive):
         state.isWindowActive = isActive
@@ -742,7 +754,7 @@ private nonisolated func reconnectTabs(onMachineOf section: SidebarSection.ID, i
 /// Frees the tabs of a catalog that another Zutto took, whose sessions no window
 /// shows any more: that window went, or its Zutto quit. Nobody shows the session,
 /// so it is no taking back: the tab goes back to waiting, as one that is not attached,
-/// and attaches when it is in front (`attachTabInFrontOfCatalog`). While the other
+/// and attaches when it is in front (`attachShownTabsOfCatalog`). While the other
 /// window is there nothing is told, and the tab waits for its Take Back; an older
 /// holder never tells, and its tab waits so too.
 private nonisolated func freeTakenTabs(
@@ -1332,7 +1344,8 @@ private nonisolated func changeTabs(
 
     effects += state.askToCloseCatalogTabs(goneFrom: before)
 
-    if hadTabs, state.workspaces[index].tabs.isEmpty, closesWhenEmpty(in: state) {
+    // The mirror may have put the workspaces in another order.
+    if hadTabs, state.workspaces[id: id]?.tabs.isEmpty == true, closesWhenEmpty(in: state) {
         effects += closeWorkspace(id, in: &state)
     }
 

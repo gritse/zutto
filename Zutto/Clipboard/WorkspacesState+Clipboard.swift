@@ -20,7 +20,15 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        let effects = clipboardReduce(state: &workspaces[workspace].tabs[tab].clipboard, action: action, context: context)
+        // The sheet gives the keyboard back to the focused pane, which need not be
+        // the one whose program asked.
+        let effects = clipboardReduce(state: &workspaces[workspace].tabs[tab].clipboard, action: action, context: context).map { effect in
+            if case .focus = effect, let focused = focusedTab, shownTabs.contains(id) {
+                return ClipboardEffect.focus(focused)
+            }
+
+            return effect
+        }
 
         // The session the question or the allowance is of: another one is a new shell.
         if workspaces[workspace].tabs[tab].clipboard.hasAnything {
@@ -123,11 +131,11 @@ nonisolated extension WorkspacesState {
     /// was looked at for a read, while the tab takes replies. One at a time, and never
     /// a hidden tab's, nor one of a tab that waits for its Mac.
     var clipboardQuestionShown: (tab: WorkspaceTab.ID, question: ClipboardQuestion)? {
-        guard let workspace = selectedWorkspace, let focused = workspace.selectedTab else {
+        guard let workspace = selectedWorkspace else {
             return nil
         }
 
-        for id in [focused] + shownTabs.filter({ $0 != focused }) {
+        for id in shownTabsFocusedFirst {
             guard let tab = workspace.tabs[id: id], tab.relay == nil || tab.relay?.phase == .attached else {
                 continue
             }
@@ -152,8 +160,7 @@ nonisolated extension WorkspacesState {
             return nil
         }
 
-        let position = (workspace.tabs.firstIndex(id: shown.tab) ?? 0) + 1
-        let label = workspace.tabs[id: shown.tab].map { $0.label ?? $0.fallbackLabel(position: position, isNumbered: config.numbersTabs, in: workspace.labelPlace) } ?? ""
+        let label = workspace.label(of: shown.tab, isNumbered: config.numbersTabs)
 
         return ClipboardSheetItem(tab: shown.tab, question: shown.question, tabLabel: label, machine: workspace.machine)
     }

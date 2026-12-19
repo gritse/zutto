@@ -40,15 +40,9 @@ nonisolated extension WorkspacesState {
         return letGo + [.catalog(.send(machine, request))]
     }
 
-    /// The selected tab of the selected workspace, when it is a catalog's whose
-    /// session ended and it is not attached: the window says why, and offers to
-    /// start it again once its agent answers.
-    var selectedEndedTab: EndedTab? {
-        selectedWorkspace?.selectedTab.flatMap(endedTab(for:))
-    }
-
-    /// A pane, when it is a catalog's whose session ended, as for the selected tab
-    /// (`selectedEndedTab`).
+    /// A pane, when it is a catalog's whose session ended and it is not attached: the
+    /// window says why in its place, and offers to start it again once its agent
+    /// answers.
     func endedTab(for id: WorkspaceTab.ID) -> EndedTab? {
         guard let workspace = workspaces[id: id.workspace], let machine = catalogMachine(of: workspace) else {
             return nil

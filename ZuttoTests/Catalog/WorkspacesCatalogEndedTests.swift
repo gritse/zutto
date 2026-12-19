@@ -34,7 +34,7 @@ struct WorkspacesCatalogEndedTests {
         #expect(!CatalogWindowSamples.sent(effects).contains { $0.ask == CatalogRequest.restartWord })
         #expect(!effects.contains { if case .tabs(.rejoinSession) = $0 { true } else { false } })
         #expect(state.workspaces[0].tabs[0].relay?.phase == .unattached)
-        #expect(state.selectedEndedTab == EndedTab(tab: tabID(1, 1), reason: reason))
+        #expect(state.focusedTab.flatMap(state.endedTab(for:)) == EndedTab(tab: tabID(1, 1), reason: reason))
     }
 
     /// The session the agent starts again is attached once it is told restarted,
@@ -55,7 +55,7 @@ struct WorkspacesCatalogEndedTests {
 
         #expect(effects.contains(.tabs(.rejoinSession(tabID(1, 1), Self.session, on: .thisMac))))
         #expect(state.workspaces[0].tabs[0].relay?.phase == .rejoining)
-        #expect(state.selectedEndedTab == nil)
+        #expect(state.focusedTab.flatMap(state.endedTab(for:)) == nil)
     }
 
     /// Start Again has the agent start the session again, and the tab attaches once
@@ -73,7 +73,7 @@ struct WorkspacesCatalogEndedTests {
 
         #expect(CatalogWindowSamples.sent(effects) == [.restart(id: 2, session: CatalogSamples.sessionID)])
         #expect(state.workspaces[0].tabs[0].relay?.phase == .rejoining)
-        #expect(state.selectedEndedTab == nil)
+        #expect(state.focusedTab.flatMap(state.endedTab(for:)) == nil)
 
         let attached = workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .done(id: 2, revision: 4))))
 
@@ -103,8 +103,8 @@ struct WorkspacesCatalogEndedTests {
 
         #expect(state.workspaces[0].tabs[0].relay?.phase == .lost(.unreachable))
         #expect(!effects.contains { if case .catalog(.send(_, let request)) = $0 { request.ask == CatalogRequest.restartWord } else { false } })
-        #expect(state.selectedEndedTab?.startFailed == true)
-        #expect(state.selectedEndedTab?.text.hasSuffix("Starting it again failed.") == true)
+        #expect(state.focusedTab.flatMap(state.endedTab(for:))?.startFailed == true)
+        #expect(state.focusedTab.flatMap(state.endedTab(for:))?.text.hasSuffix("Starting it again failed.") == true)
     }
 
     /// While the agent is not reached, Start Again waits, and says so.
@@ -117,8 +117,8 @@ struct WorkspacesCatalogEndedTests {
 
         workspacesReduce(state: &state, action: .catalog(.unreachable(.thisMac, .connectionEnded)))
 
-        #expect(state.selectedEndedTab?.canStartAgain == false)
-        #expect(state.selectedEndedTab?.waitText != nil)
+        #expect(state.focusedTab.flatMap(state.endedTab(for:))?.canStartAgain == false)
+        #expect(state.focusedTab.flatMap(state.endedTab(for:))?.waitText != nil)
         #expect(CatalogWindowSamples.sent(workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 1), .startAgain), in: 1))).isEmpty)
     }
 

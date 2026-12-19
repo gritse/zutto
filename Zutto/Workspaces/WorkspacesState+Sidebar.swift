@@ -78,18 +78,14 @@ nonisolated extension WorkspacesState {
         return RemotesNotice(failure: remotes.failure, ignored: remotes.problems.map(\.message))
     }
 
-    /// What the window says in place of the selected tab's terminal, or `nil` when
-    /// the terminal, or what else the workspace shows, is there to see.
-    ///
-    /// On a machine, a tab that is still finding its session says which machine it
-    /// connects to: over a network that can take a moment, and the terminal's
-    /// background alone would say nothing.
-    var selectedWorkspaceNote: WorkspaceNote? {
-        selectedWorkspace?.selectedTab.flatMap(workspaceNote(for:))
-    }
-
-    /// What the window says in place of a pane's terminal, or over it, as for the
-    /// selected tab (`selectedWorkspaceNote`).
+    /// What the window says in place of a pane's terminal, or over its last screen,
+    /// for a tab on another machine: that it waits for its machine, with Reconnect
+    /// when nothing is tried by itself; that the machine's agent is not reached, while
+    /// the tab is not connected (a connected one goes on, as its holder runs without
+    /// the agent); or which machine it connects to, while it finds its session again,
+    /// over a network that can take a moment, where the terminal's background alone
+    /// would say nothing. `nil` for a tab on this Mac, and for one that shows its
+    /// terminal.
     func workspaceNote(for tab: WorkspaceTab.ID) -> WorkspaceNote? {
         guard let workspace = workspaces[id: tab.workspace], case .machine(let machine)? = host(of: workspace) else {
             return nil
