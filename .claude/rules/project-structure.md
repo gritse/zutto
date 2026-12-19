@@ -49,7 +49,8 @@ Zutto/
 │                   tabs attached by socket and how many at once, what the tabs
 │                   and a workspace's row hand back to be asked for, the window's
 │                   workspaces and their tabs as the catalog shows them, what is asked
-│                   of the agent, new and closed, changed and moved, with how a move
+│                   of the agent, new and closed, changed and moved, a new pane with
+│                   its split and a split's layout, with how a move
 │                   and a name are worded, when tabs attach, how the window shows a
 │                   catalog as the layout keeps it, what its agent tells of the
 │                   sessions as the tabs take it, the settings this Mac's agent is
@@ -103,31 +104,37 @@ Zutto/
 │                   window's answer to it: the protocol, the one for `NSApplication`, fake
 ├── Commands/       the menu commands, what each sends in the window as it is and which of
 │                   them do something there, the keys they are on, how they reach the
-│                   window's store, the menu items that only a tab on the relay has, the
-│                   one that only a tab on another machine has, the File menu's "Import
-│                   Claude Code Sessions…" with why it waits, the Zutto menu's "End All
-│                   Sessions and Quit…" and "Restart Sessions From Before the
-│                   Update…", and the File menu's list
-│                   of machines to make a workspace on
+│                   window's store, "Close Tab" called "Close Pane" in a split, the File
+│                   menu's Split Right, Down, Left and Up and the Window menu's Select
+│                   Previous and Next Pane, the menu items that only a tab on the relay
+│                   has, the one that only a tab on another machine has, the File menu's
+│                   "Import Claude Code Sessions…" with why it waits, the Zutto menu's
+│                   "End All Sessions and Quit…" and "Restart Sessions From Before the
+│                   Update…", and the File menu's list of machines to make a workspace on
 ├── Updates/        updating the app with Sparkle: the channel and the settings as the
 │                   config says them, the kinds of check, the part of the window's
 │                   state, its action, effect and reducer, what follows a read of
 │                   the config, the handler, and the updater as a service: the
 │                   protocol, Sparkle's, which is the only file that imports it, fake,
 │                   and why a check Sparkle starts by itself is refused
-├── Tabs/           a workspace's tabs: model, action, effect, reducer, what the person does to
-│                   one tab, the tabs they asked to close, which way a tab's shell runs,
-│                   what a tab on the relay records about its terminal view and its
-│                   session, where the tab is with them, a tab as
-│                   the strip shows it and how a workspace's tabs become that, tab strip
-│                   views, and what a dragged tab carries, with its type and the
-│                   drag-and-drop modifiers for it
+├── Tabs/           a workspace's tabs: model, action, effect, reducer, what the person
+│                   does to one tab or pane, the tabs they asked to close, which way a
+│                   tab's shell runs, what a tab on the relay records about its terminal
+│                   view and its session, where the tab is with them, what a tab is
+│                   called, one way for the strip, the window's title and the clipboard's
+│                   sheet, a tab as the strip shows it, what an entry's label shows (a
+│                   tab, two panes each in its half, or the icon of a split's kind) and
+│                   how a workspace's tabs become that, tab strip views, and what a
+│                   dragged tab carries, with its type and the drag-and-drop modifiers for
+│                   it
 ├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the shell
 │                   of a tab (the protocol, the one its terminal view runs, the one behind
 │                   the relay, which can lose its view and get a fresh one), the wait for a
 │                   shell's first prompt, the events a terminal reports, the status a
 │                   program reports in it and how it is read from SwiftTerm's records and
-│                   from the session side's, what a tab's terminal view is, the view that
+│                   from the session side's, what a tab's terminal view is, with what
+│                   it says when it takes the keyboard and whether it takes it as it
+│                   lands in the window (only a split's focused pane does), the view that
 │                   runs its shell and the one that is fed with bytes, how a view is styled,
 │                   what a paste of copied files sends (their escaped paths, as Ghostty),
 │                   and the images a paste hands the window for a tab's machine in its place,
@@ -205,6 +212,16 @@ Zutto/
 │                   and reducer, the window's part that follows every tab's questions,
 │                   the reply as it is typed, the handler that reads, writes and types
 │                   it, and the sheet with its text and what it is presented from
+├── Splits/         split tabs: the strip's entry of a tab or of a split's panes, a
+│                   workspace's tabs as its splits group them, the panes on screen, the
+│                   focused one first, and those in sight, the panes as the views take
+│                   them (what one shows, one with its frame on whole points, all of them,
+│                   a divider's place with its arithmetic and its sample, the way to a
+│                   node), a divider being dragged, kept in the window's state, a layout's
+│                   rooms and dividers and what the window makes of one, whether a tab can
+│                   split, which side a new pane goes and which pane takes the focus (both
+│                   compiled into the tool), samples of a layout, the note over the whole
+│                   pane area, and the pane area, a pane and a divider
 ├── Search/         finding text in a tab's terminal: the search of a tab, its action, effect and
 │                   reducer, the handler that searches once the typing pauses, the find bar
 ├── Layout/         what is kept between launches: the saved types, a tab's session and what the
