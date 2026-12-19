@@ -229,9 +229,9 @@ private nonisolated func apply(
 
         return []
 
-    // A click in a pane that shows no terminal, or the pointer coming into a pane
+    // A click in a pane that shows no terminal, or the pointer moving over a pane
     // when the window lets it focus one: the window gives it the keyboard.
-    case .focusRequested, .pointerEntered:
+    case .focusRequested, .pointerMoved:
         focusPane(id, in: &workspace)
 
         return []

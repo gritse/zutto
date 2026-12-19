@@ -491,7 +491,7 @@ private nonisolated func reduce(
 
         // The pointer focuses a pane only when the settings say so and nothing else
         // holds the keyboard.
-        if case .tab(let tab, .pointerEntered) = action, !state.focusFollowsPointer(into: tab) {
+        if case .tab(let tab, .pointerMoved) = action, !state.focusFollowsPointer(into: tab) {
             return []
         }
 

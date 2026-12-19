@@ -37,7 +37,7 @@ nonisolated extension WorkspacesState {
 }
 
 nonisolated extension WorkspacesState {
-    /// Whether the pointer coming into a pane focuses it: with `focus-follows-mouse`,
+    /// Whether the pointer moving over a pane focuses it: with `focus-follows-mouse`,
     /// in a window that has the keyboard (no sheet or alert of it, which takes the key,
     /// and no rename popover, which does not but has it all the same; a menu that is
     /// open holds the pointer itself), into another pane

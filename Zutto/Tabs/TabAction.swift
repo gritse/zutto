@@ -24,10 +24,11 @@ nonisolated enum TabAction: Equatable, Sendable {
     /// is on screen, and given the keyboard.
     case focusRequested
 
-    /// The pointer came into the pane. With `focus-follows-mouse` the window focuses it
-    /// as `focusRequested` does, when nothing else holds the keyboard
-    /// (`focusFollowsPointer(into:)`).
-    case pointerEntered
+    /// The pointer moved over the pane, as AppKit's `mouseMoved` says, not an enter
+    /// said again at a place it did not leave. With `focus-follows-mouse` the window
+    /// focuses it as `focusRequested` does, when nothing else holds the keyboard
+    /// (`focusFollowsPointer(into:)`), as Ghostty does.
+    case pointerMoved
 
     /// Move Pane: the pane swapped with the one that borders it on that side, or put
     /// along that whole side of the tab.

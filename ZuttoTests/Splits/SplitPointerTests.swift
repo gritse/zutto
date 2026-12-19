@@ -7,7 +7,7 @@ import Testing
 @testable import Zutto
 @testable import ZuttoRelay
 
-/// `focus-follows-mouse`: the pointer coming into a pane focuses it and gives it the
+/// `focus-follows-mouse`: the pointer moving over a pane focuses it and gives it the
 /// keyboard, only when the setting is on and nothing else holds the keyboard.
 struct SplitPointerTests {
     /// Panes 1 and 2 of a split on screen, the focus in 1, the setting on.
@@ -22,7 +22,7 @@ struct SplitPointerTests {
     }
 
     private static func enter(_ tab: WorkspaceTab.ID, in state: inout WorkspacesState) -> [WorkspacesEffect] {
-        workspacesReduce(state: &state, action: .tabs(.tab(tab, .pointerEntered), in: tab.workspace))
+        workspacesReduce(state: &state, action: .tabs(.tab(tab, .pointerMoved), in: tab.workspace))
     }
 
     @Test func thePaneUnderThePointerIsFocusedAndGivenTheKeyboard() {
