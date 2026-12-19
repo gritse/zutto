@@ -42,9 +42,14 @@ public nonisolated enum DaemonLine {
         return Array(json) + [newline]
     }
 
-    /// A line read as a message, or `nil` when it is not one.
+    /// A line read as a message, or `nil` when it is not one, as a line nested
+    /// deeper than any message is (`DaemonLine+Nesting.swift`).
     public static func decoded<Message: Decodable>(_ type: Message.Type, from line: [UInt8]) -> Message? {
-        try? JSONDecoder().decode(type, from: Data(line))
+        guard !isNestedTooDeep(line) else {
+            return nil
+        }
+
+        return try? JSONDecoder().decode(type, from: Data(line))
     }
 
     /// Reads the first line of what a connection receives.
