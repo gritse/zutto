@@ -31,13 +31,19 @@ nonisolated extension WorkspacesState {
 
     /// What a pane's context menu can do for it.
     func paneMenu(for tab: WorkspaceTab.ID) -> PaneMenu {
-        guard let workspace = workspaces[id: tab.workspace], canArrange(in: workspace) else {
+        guard let workspace = workspaces[id: tab.workspace] else {
             return .none
+        }
+
+        let isInASplit = workspace.split(of: tab) != nil
+
+        guard canArrange(in: workspace) else {
+            return PaneMenu(isInASplit: isInASplit)
         }
 
         let moves = PaneDirection.allCases.filter { workspace.changes(by: .movePane(tab, $0)) }
 
-        return PaneMenu(splits: canSplit(tab), moves: Set(moves), movesToNewTab: workspace.changes(by: .movePaneToNewTab(tab)))
+        return PaneMenu(splits: canSplit(tab), moves: Set(moves), movesToNewTab: workspace.changes(by: .movePaneToNewTab(tab)), isInASplit: isInASplit)
     }
 
     /// The strip's entries with what their menus can do to split tabs: the entries

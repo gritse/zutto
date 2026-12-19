@@ -144,7 +144,7 @@ struct CatalogArrangingWindowTests {
         state.catalog.machines[.thisMac]?.phase = .connecting
 
         #expect(!state.allows(.unsplit(tabID(1, 1))))
-        #expect(state.paneMenu(for: tabID(1, 1)) == .none)
+        #expect(state.paneMenu(for: tabID(1, 1)) == PaneMenu(isInASplit: true))
         #expect(state.tabStrip?.first?.offersArranging == false)
     }
 }

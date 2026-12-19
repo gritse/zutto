@@ -134,8 +134,8 @@ struct SplitCommandsTests {
     @Test func thePaneMenuSaysWhatChangesSomething() {
         let state = S.mirrored(S.sessions(3, splits: [[1, 2]]))
 
-        #expect(state.paneMenu(for: tabID(1, 2)) == PaneMenu(splits: true, moves: [.left, .up, .down], movesToNewTab: true))
-        #expect(state.paneMenu(for: tabID(1, 3)) == PaneMenu(splits: true, moves: [], movesToNewTab: false))
+        #expect(state.paneMenu(for: tabID(1, 2)) == PaneMenu(splits: true, moves: [.left, .up, .down], movesToNewTab: true, isInASplit: true))
+        #expect(state.paneMenu(for: tabID(1, 3)) == PaneMenu(splits: true, moves: [], movesToNewTab: false, isInASplit: false))
         #expect(state.shownPanes?.panes.first?.menu == state.paneMenu(for: tabID(1, 1)))
     }
 

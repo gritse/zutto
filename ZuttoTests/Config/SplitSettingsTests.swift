@@ -27,6 +27,7 @@ struct SplitSettingsTests {
             "keybind = cmd+shift+left=new_split:left",
             "keybind = cmd+alt+right=goto_split:next",
             "keybind = cmd+alt+up=goto_split:up",
+            "keybind = cmd+shift+enter=toggle_split_zoom",
         ]).lines
 
         #expect(lines == [
@@ -36,6 +37,7 @@ struct SplitSettingsTests {
             "split-inherit-working-directory = false",
             "keybind = cmd+shift+left=new_split:left",
             "keybind = cmd+alt+right=goto_split:next",
+            "keybind = cmd+alt+up=goto_split:up",
         ])
     }
 }

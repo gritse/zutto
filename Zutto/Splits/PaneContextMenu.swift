@@ -39,13 +39,13 @@ struct PaneContextMenu: View {
 
         Divider()
 
-        Button("Close Pane") { send(.closeRequested) }
+        Button(menu.isInASplit ? "Close Pane" : "Close Tab") { send(.closeRequested) }
     }
 }
 
 #Preview {
     Menu("Pane") {
-        PaneContextMenu(menu: PaneMenu(splits: true, moves: [.left, .down], movesToNewTab: true)) { _ in }
+        PaneContextMenu(menu: PaneMenu(splits: true, moves: [.left, .down], movesToNewTab: true, isInASplit: true)) { _ in }
     }
     .padding()
 }
