@@ -11,8 +11,8 @@ import Testing
 /// side in two shares of width, or for more the active pane's label after an icon of
 /// the split's kind and the most urgent dot of all its panes.
 struct TabStripSplitTests {
-    /// In the layout's order; never focused yet, the entry's earliest tab is the active
-    /// one.
+    /// In the layout's order; never focused yet, the first pane in that order is the
+    /// active one, not the entry's earliest tab.
     @Test func twoPanesAreOnePairOfTwoShares() {
         var workspace = Workspace.sample(tabs: [1, 2, 3], selected: 3, splits: [[2, 1]])
 
@@ -25,8 +25,8 @@ struct TabStripSplitTests {
         #expect(entries.map(\.shortcutHint) == ["⌘1", "⌘2"])
         #expect(entries[0].shares == 2)
         #expect(entries[0].content == .pair(
-            TabStripPane(label: "right", isFallbackLabel: false, signal: nil, isActive: false),
-            TabStripPane(label: "left", isFallbackLabel: false, signal: nil, isActive: true)
+            TabStripPane(label: "right", isFallbackLabel: false, signal: nil, isActive: true),
+            TabStripPane(label: "left", isFallbackLabel: false, signal: nil, isActive: false)
         ))
         #expect(!entries[0].isSelected)
         #expect(entries[1].isSelected)
