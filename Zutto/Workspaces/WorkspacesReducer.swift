@@ -54,6 +54,7 @@ nonisolated func workspacesReduce(
     var effects = reduce(state: &state, action: action, keyboardIsThere: &keyboardIsThere)
 
     state.forgetStaleSplitResize()
+    state.forgetRenamePopoversOffScreen()
     state.followAgentUpdateNotice()
 
     // The focus moved within an entry that stays on screen, by a key, a pane that

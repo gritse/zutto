@@ -123,6 +123,27 @@ struct SplitPointerTests {
         #expect(state.focusedTab == tabID(1, 2))
     }
 
+    /// A popover whose anchor left the screen is forgotten after the next action, so
+    /// that it does not count again once the anchor is back; and one of a tab that is
+    /// no entry of the strip, as a pane that is not its split's first, at once.
+    @Test func aPopoverOffScreenIsForgotten() {
+        var state = Self.state()
+
+        workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 3), .renameBegan), in: 1))
+        state.config = Config(values: ["focus-follows-mouse": ["true"], "window-show-tab-bar": ["never"]])
+        workspacesReduce(state: &state, action: .windowKeyChanged(isKey: true))
+
+        #expect(state.renamePopovers.isEmpty)
+
+        state.config = Config(values: ["focus-follows-mouse": ["true"]])
+
+        #expect(!state.isRenaming)
+
+        workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 2), .renameBegan), in: 1))
+
+        #expect(state.renamePopovers.isEmpty)
+    }
+
     /// The window that gets the keyboard back lets the pointer focus again.
     @Test func aWindowKeyAgainLetsThePointerFocus() {
         var state = Self.state()

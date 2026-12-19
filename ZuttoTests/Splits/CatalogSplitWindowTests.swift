@@ -119,6 +119,20 @@ struct CatalogSplitWindowTests {
         #expect(state.workspaces[id: 2]?.tabs.count == 2)
     }
 
+    /// The pane a split tab had focused when the layout was saved goes with it to the
+    /// other workspace, under its new id.
+    @Test func aKeptPaneGoesWithItsSplit() throws {
+        var state = S.mirrored(Self.catalog())
+
+        state.workspaces[0].keptActivePanes = [tabID(1, 2)]
+        workspacesReduce(state: &state, action: .workspace(2, .tabsDropped([tabID(1, 2)])))
+
+        let moved = try #require(state.workspaces[id: 2]?.tab(ofSession: Self.second))
+
+        #expect(state.workspaces[0].keptActivePanes.isEmpty)
+        #expect(state.workspaces[id: 2]?.keptActivePanes == [moved])
+    }
+
     /// The divider's ratio is asked for as the split's whole layout.
     @Test func aDividerDraggedAsksForTheLayoutOnce() {
         var state = S.mirrored(Self.catalog())

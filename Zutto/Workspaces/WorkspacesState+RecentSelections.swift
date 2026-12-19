@@ -58,6 +58,17 @@ nonisolated extension WorkspacesState {
                 workspaces[index].recentTabs = recent
             }
         }
+
+        // A split tab's kept pane goes with it to its new workspace.
+        for move in moves {
+            guard let source = workspaces.firstIndex(id: move.old.workspace), workspaces[source].keptActivePanes.remove(move.old) != nil else {
+                continue
+            }
+
+            if let destination = workspaces.firstIndex(id: move.new.workspace) {
+                workspaces[destination].keptActivePanes.insert(move.new)
+            }
+        }
     }
 
     /// The tab whose directory a new workspace made on the machine of `section` takes,
