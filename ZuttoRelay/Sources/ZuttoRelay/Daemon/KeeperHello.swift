@@ -18,15 +18,17 @@ public nonisolated enum KeeperHello {
         /// It answered without a build number: it cannot be ordered.
         case noNumber
 
-        /// Nothing listens, it said nothing in time, or it speaks no version in
-        /// common.
+        /// Nothing listens, it said nothing in time, or it refused the `hello`. An
+        /// agent that knows `retire` answers the pinned `hello` whatever versions
+        /// it speaks, also one with no version in common with it (from 0.1.4).
         case noAnswer
     }
 
     /// Says the pinned `hello` on a connection to the keeper and reads its answer.
     ///
     /// - Returns: The answer, or `nil` when none came that can be read, or it
-    ///   refused, as for no version in common.
+    ///   refused. An agent with no version in common with the pinned `hello`
+    ///   answers it all the same (`CatalogVersion.handover`).
     public static func exchange(on transport: DescriptorTransport, reading reader: inout DaemonLineReader) async -> CatalogReply? {
         transport.send(DaemonLine.encoded(CatalogRequest.handoverHello))
 

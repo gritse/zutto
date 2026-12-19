@@ -93,9 +93,17 @@ struct CatalogHelloTests {
         #expect(peer.replies.first == ServedCatalog.hello(catalog: daemon.kept.id))
         #expect(peer.replies.first?.catalog == .current)
 
+        var again = CatalogRequest.hello()
+
+        again.id = 5
+
         #expect(await peer.ask(.subscribe(id: 1, since: 0))?.status == SessionExitStatus.usage)
         #expect(await peer.ask(.list(id: 2))?.status == SessionExitStatus.usage)
+        #expect(await peer.ask(again)?.status == SessionExitStatus.usage)
+        #expect(await peer.ask(.create(id: 6, CatalogWorkspace(id: CatalogSamples.workspaceID, number: 1)))?.status == SessionExitStatus.usage)
+        #expect(await peer.ask(.split(id: 7, split: CatalogSamples.splitID, layout: nil))?.status == SessionExitStatus.usage)
         #expect(await peer.ask(.ping(id: 3)) == .done(id: 3, revision: 0))
+        #expect(daemon.kept.workspaces.isEmpty)
 
         // An agent that comes before this one is not handed the catalog: asked, not
         // refused.

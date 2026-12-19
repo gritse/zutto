@@ -123,14 +123,16 @@ final class CatalogConnection: CatalogSubscriber {
             return true
         }
 
-        guard request.ask != CatalogRequest.helloWord else {
-            send(await hello(to: request))
+        // A second `hello` does not make such a connection one that speaks the
+        // protocol.
+        guard !handsOverOnly || request.ask == CatalogRequest.retireWord || request.ask == CatalogRequest.pingWord else {
+            send(.refused(id: request.id, "a connection that said hello with version \(CatalogVersion.handover.version) asks only retire and ping"))
 
             return true
         }
 
-        guard !handsOverOnly || request.ask == CatalogRequest.retireWord || request.ask == CatalogRequest.pingWord else {
-            send(.refused(id: request.id, "a connection that said hello with version \(CatalogVersion.handover.version) asks only retire and ping"))
+        guard request.ask != CatalogRequest.helloWord else {
+            send(await hello(to: request))
 
             return true
         }

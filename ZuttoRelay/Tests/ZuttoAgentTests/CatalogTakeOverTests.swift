@@ -96,6 +96,40 @@ struct CatalogTakeOverTests {
         catalog.close()
     }
 
+    /// An agent before 0.1.4 speaks catalog version 1 alone: the pinned `hello` of
+    /// the hand-over is what it answers, and it is asked to hand over.
+    @Test func anAgentOfVersionOneIsAskedWithThePinnedHelloAndHandsOver() async throws {
+        let folder = try TemporaryFolder()
+        let place = CatalogPlace(folder: folder.url.path + "/c")
+        let socket = folder.url.path + "/a"
+        let keeper = try FakeKeeper(place: place, socket: socket, order: Self.older, retire: .letGoWithoutAnswer, speaks: .handover)
+
+        defer {
+            keeper.close()
+        }
+
+        let opening = await SessionDaemon.openTakingOver(
+            place,
+            socket: socket,
+            hello: ServedCatalog.hello(catalog: ""),
+            holding: FakeHolding(),
+            order: Self.newer,
+            times: Self.times,
+            log: .none
+        )
+
+        guard case .served(let catalog) = opening else {
+            Issue.record("the catalog was not taken over: \(opening.word)")
+
+            return
+        }
+
+        #expect(keeper.hellos.first == .handoverHello)
+        #expect(catalog.wasTakenOver)
+
+        catalog.close()
+    }
+
     /// A lock nobody holds is a start, not a take-over.
     @Test func catalogNobodyKeepsIsNotTakenOver() async throws {
         let folder = try TemporaryFolder()

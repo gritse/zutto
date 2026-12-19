@@ -60,6 +60,24 @@ struct CatalogSplitServingTests {
         await daemon.end()
     }
 
+    /// Ending everything closes every workspace with its sessions, and their splits
+    /// go with them.
+    @Test func endingEverythingTakesTheSplitsAway() async throws {
+        let daemon = try ServedCatalog()
+        let peer = try await daemon.peer()
+
+        await twoSessions(asking: peer)
+        _ = await peer.ask(.split(id: 1, split: Self.split, layout: Self.layout))
+
+        #expect(daemon.kept.splits.count == 1)
+        #expect(await peer.ask(.end(id: 2, all: true))?.status == SessionExitStatus.done)
+        #expect(daemon.kept.splits.isEmpty)
+        #expect(daemon.kept.sessions.isEmpty)
+        #expect(try CatalogFile(place: daemon.place).read().splits.isEmpty)
+
+        await daemon.end()
+    }
+
     /// The pane's `session_closed` is all that is told; the subscriber works out
     /// that the split is gone, as the agent did.
     @Test func aPaneClosedEndsItsSplitWithNoEventOfItsOwn() async throws {

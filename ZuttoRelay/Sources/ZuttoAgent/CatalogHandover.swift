@@ -28,7 +28,8 @@ nonisolated enum CatalogHandover {
         case askAgain
 
         /// Nobody answered `hello`: nothing listens, it said nothing in time, or it
-        /// speaks no version in common.
+        /// refused it, which no agent that knows `retire` does, whatever versions
+        /// it speaks (`CatalogVersion.handover`).
         case noAnswer
     }
 
