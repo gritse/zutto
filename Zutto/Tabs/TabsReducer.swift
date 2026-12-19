@@ -165,15 +165,9 @@ private nonisolated func reduce(
         return focusSelectedTerminal(in: workspace)
 
     case .selectPane(let focus):
-        let panes = workspace.shownTabs
-
-        guard panes.count > 1, let index = workspace.selectedTab.flatMap(panes.firstIndex(of:)) else {
-            return []
+        if let pane = workspace.pane(selectedBy: focus) {
+            workspace.selectedTab = pane
         }
-
-        let step = focus == .next ? 1 : -1
-
-        workspace.selectedTab = panes[(index + step + panes.count) % panes.count]
 
         return []
 
@@ -235,9 +229,31 @@ private nonisolated func apply(
 
         return []
 
-    // A click in a pane that shows no terminal: the window gives it the keyboard.
-    case .focusRequested:
+    // A click in a pane that shows no terminal, or the pointer coming into a pane
+    // when the window lets it focus one: the window gives it the keyboard.
+    case .focusRequested, .pointerEntered:
         focusPane(id, in: &workspace)
+
+        return []
+
+    // Arranged by the agent, as the window asks it, if it changes something there.
+    case .movePane(let direction):
+        catalogChange = .arrange(.movePane(id, direction))
+
+        return []
+
+    case .movePaneToNewTab:
+        catalogChange = .arrange(.movePaneToNewTab(id))
+
+        return []
+
+    case .unsplitAll:
+        catalogChange = .arrange(.unsplit(id))
+
+        return []
+
+    case .merge(let other):
+        catalogChange = .arrange(.merge(id, with: other))
 
         return []
 
@@ -258,6 +274,10 @@ private nonisolated func apply(
 
         workspace.tabs[id: id]?.name = named
 
+        return []
+
+    // The window's: a popover has the keyboard.
+    case .renameBegan:
         return []
 
     case .renameEnded:

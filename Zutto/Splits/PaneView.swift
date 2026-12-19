@@ -7,8 +7,9 @@ import SwiftUI
 
 /// One pane of the pane area: its find bar while a search is open in it, and its
 /// terminal or the note in its place, dimmed while another pane of the tab has the
-/// focus. A pane that shows no terminal takes a click as the focus; a terminal reports
-/// a click itself.
+/// focus, with its context menu. A pane that shows no terminal takes a click as the
+/// focus; a terminal reports a click itself. It says when the pointer comes into it,
+/// which the window may take as the focus (`focus-follows-mouse`).
 struct PaneView: View {
     let pane: ShownPane
 
@@ -39,6 +40,14 @@ struct PaneView: View {
             }
 
             content
+        }
+        .onHover { inside in
+            if inside {
+                send(.pointerEntered)
+            }
+        }
+        .contextMenu {
+            PaneContextMenu(menu: pane.menu, send: send)
         }
         .overlay {
             if pane.isDimmed {

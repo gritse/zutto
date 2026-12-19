@@ -76,6 +76,7 @@ struct WorkspaceCommands: Commands {
             CommandButton(.lastTab, store: store)
             CommandButton(.goToSplit(.previous), store: store)
             CommandButton(.goToSplit(.next), store: store)
+            PaneCommandMenus(store: store)
             RelayCommandButtons(store: store)
             RemoteCommandButtons(store: store)
 

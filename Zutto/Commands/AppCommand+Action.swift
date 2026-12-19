@@ -52,6 +52,9 @@ nonisolated extension AppCommand {
         case .checkForUpdates: return .updates(.checkRequested)
         case .newSplit(let direction): return tab.map { .tabs(.tab($0, .split(direction)), in: $0.workspace) }
         case .goToSplit(let focus): return workspace.map { .tabs(.selectPane(focus), in: $0.id) }
+        case .movePane(let direction): return tab.map { .tabs(.tab($0, .movePane(direction)), in: $0.workspace) }
+        case .movePaneToNewTab: return tab.map { .tabs(.tab($0, .movePaneToNewTab), in: $0.workspace) }
+        case .unsplitAll: return tab.map { .tabs(.tab($0, .unsplitAll), in: $0.workspace) }
         }
     }
 
@@ -117,7 +120,10 @@ nonisolated extension AppCommand {
         case .renewSessions: state.canRenewSessions
         case .checkForUpdates: state.updates.canCheck
         case .newSplit: state.canSplit
-        case .goToSplit: state.shownTabs.count > 1
+        case .goToSplit(let focus): state.canSelectPane(focus)
+        case .movePane(let direction): selected.map { state.allows(.movePane($0, direction)) } ?? false
+        case .movePaneToNewTab: selected.map { state.allows(.movePaneToNewTab($0)) } ?? false
+        case .unsplitAll: selected.map { state.allows(.unsplit($0)) } ?? false
         }
     }
 }

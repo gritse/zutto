@@ -30,6 +30,25 @@ enum CatalogWindowSamples {
         return catalog
     }
 
+    /// The id of the `number`th session of `sessions(_:splits:)`.
+    static func sessionID(_ number: Int) -> String {
+        String(format: "8F3A1C02-77E4-4B19-9A2B-%012d", number)
+    }
+
+    /// The samples' catalog with only "Work", of so many sessions, 1 first, in these
+    /// splits, each named by its sessions' numbers in the layout of
+    /// `CatalogSplitNode.sample` and given an id of its own.
+    static func sessions(_ count: Int, splits: [[Int]] = []) -> Catalog {
+        var catalog = CatalogSamples.catalog(revision: 3)
+
+        catalog.sessions = (1...count).map { session(sessionID($0), named: "s\($0)", in: CatalogSamples.workspaceID) }
+        catalog.splits = splits.enumerated().map { index, numbers in
+            CatalogSplit(id: String(format: "5C0D1E2F-3A4B-4C5D-8E6F-%012d", index + 1), layout: .sample(numbers.map(sessionID)))
+        }
+
+        return catalog
+    }
+
     private static func session(_ id: String, named name: String, in workspace: String) -> CatalogSession {
         var session = CatalogSamples.session
 

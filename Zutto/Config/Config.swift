@@ -50,6 +50,9 @@ nonisolated struct Config: Equatable, Sendable {
     /// Whether a new pane starts in the directory of the focused pane's shell.
     var splitsInheritDirectory: Bool { bool("split-inherit-working-directory") }
 
+    /// Whether the pane under the pointer takes the focus without a click.
+    var focusFollowsMouse: Bool { bool("focus-follows-mouse") }
+
     /// Whether a new workspace starts its shell in the directory of the selected tab's
     /// shell, where the window knows it: one that names no machine (⌘N, a "+" without
     /// one), made on the selected workspace's machine either way, and one made on a

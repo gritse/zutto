@@ -30,6 +30,15 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// the person may come from System Settings, where they turn it on and off.
     case windowActivityChanged(isActive: Bool)
 
+    /// The person put away the alert that machines in the list need this version of
+    /// Zutto.
+    case agentUpdateNoticeDismissed
+
+    /// The window became the key window, the one that takes the keyboard, or stopped
+    /// being it, as when a popover, a sheet or an alert of it, or another window, took
+    /// the keyboard.
+    case windowKeyChanged(isKey: Bool)
+
     /// The app is about to quit. The layout is saved one last time, at once, and from
     /// then on nothing is, so that whatever still closes on the way out is not forgotten.
     case appWillQuit

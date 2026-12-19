@@ -75,6 +75,7 @@ struct WindowView: View {
             )
         )
         .modifier(ConfigEditFailureAlert(failure: $store.configEditFailure))
+        .modifier(AgentUpdateAlert(notice: $store.agentUpdateNotice, version: Bundle.main.marketingVersion, releasePage: ReleasePage.ofThisApp.url))
         .sheet(item: $store.clipboardSheet) { item in
             ClipboardSheet(item: item) { answer in
                 store.send(.clipboard(.answered(item.tab, number: item.number, answer)))
@@ -115,6 +116,7 @@ struct WindowView: View {
         }
         .onChange(of: controlActiveState, initial: true) { _, controlActiveState in
             store.send(.windowActivityChanged(isActive: controlActiveState.isWindowActive))
+            store.send(.windowKeyChanged(isKey: controlActiveState == .key))
         }
     }
 }

@@ -73,7 +73,8 @@ nonisolated extension WorkspacesState {
             content: content(of: id, in: workspace),
             isDimmed: isDimmed,
             search: tab?.search,
-            imagePasteNote: imagePaste.notes[id]
+            imagePasteNote: imagePaste.notes[id],
+            menu: paneMenu(for: id)
         )
     }
 

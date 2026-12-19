@@ -58,4 +58,14 @@ nonisolated struct TabStripEntry: Identifiable, Equatable, Sendable {
 
     /// What the rename field shows while it is empty: what the tab is called without a name.
     let renamePlaceholder: String
+
+    /// Whether its menu has Merge with ▸ and Unsplit All: only in a workspace whose
+    /// split tabs can be arranged now.
+    var offersArranging = false
+
+    /// The entries it can be merged with, for Merge with ▸.
+    var mergeTargets: [TabStripMergeTarget] = []
+
+    /// Whether it is a split, for Unsplit All.
+    var canUnsplit = false
 }

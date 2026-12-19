@@ -65,6 +65,20 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// A tab that is on screen in a window they are not working in is not being looked at.
     var isWindowActive = true
 
+    /// The alert that machines in the list need this version of Zutto, while it is
+    /// open.
+    var agentUpdateNotice: AgentUpdateNotice?
+
+    /// Whether that alert was put away in this run, after which it is not shown again.
+    var agentUpdateNoticeWasShown = false
+
+    /// Whether a rename popover, of a workspace or a tab, is up and has the keyboard.
+    var isRenaming = false
+
+    /// Whether the window takes the keyboard: no popover, sheet or alert of it, and no
+    /// other window, has it.
+    var isWindowKey = true
+
     /// Where the window is with closing: the question that is open, and whether the app
     /// is on its way out.
     var closing = ClosingState()
@@ -193,6 +207,8 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
             return nil
         }
 
-        return selectedWorkspace.tabStripEntries(isNumbered: config.numbersTabs, keybindings: config.keybindings)
+        let entries = selectedWorkspace.tabStripEntries(isNumbered: config.numbersTabs, keybindings: config.keybindings)
+
+        return arranging(entries, in: selectedWorkspace)
     }
 }

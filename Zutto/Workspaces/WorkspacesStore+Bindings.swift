@@ -159,6 +159,19 @@ extension WorkspacesStore {
         }
     }
 
+    /// The alert that machines in the list need this version of Zutto, while it is
+    /// open. Clearing it puts the alert away for the rest of the run.
+    var agentUpdateNotice: AgentUpdateNotice? {
+        get {
+            observed(\.agentUpdateNotice, as: \.agentUpdateNotice)
+        }
+        set {
+            if newValue == nil {
+                send(.agentUpdateNoticeDismissed)
+            }
+        }
+    }
+
     /// Why Zutto's config could not be opened for editing, while the window says so.
     /// Clearing it puts the failure away.
     var configEditFailure: String? {

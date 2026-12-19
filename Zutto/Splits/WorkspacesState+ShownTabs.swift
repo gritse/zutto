@@ -36,3 +36,10 @@ nonisolated extension WorkspacesState {
         isWindowActive ? shownTabs : []
     }
 }
+
+nonisolated extension WorkspacesState {
+    /// Whether a `goto_split` would focus another pane now.
+    func canSelectPane(_ focus: PaneFocus) -> Bool {
+        selectedWorkspace?.pane(selectedBy: focus) != nil
+    }
+}

@@ -161,6 +161,8 @@ struct AppCommandTests {
             .navigateSearch(.next), .navigateSearch(.previous), .reattachTab, .detachTab, .reconnectTab,
             .endEverything, .renewSessions, .checkForUpdates,
             .newSplit(.right), .newSplit(.down), .newSplit(.left), .newSplit(.up), .goToSplit(.previous), .goToSplit(.next),
+            .goToSplit(.left), .goToSplit(.right), .goToSplit(.up), .goToSplit(.down),
+            .movePane(.left), .movePane(.right), .movePane(.up), .movePane(.down), .movePaneToNewTab, .unsplitAll,
         ]
 
         #expect(AppCommand.all == named.union(AppCommand.tabPositions.map(AppCommand.goToTab)))

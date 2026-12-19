@@ -21,4 +21,7 @@ nonisolated enum CatalogTabChange: Equatable, Sendable {
     /// A new pane beside a tab, its shell in a directory, or in the home folder with
     /// `nil`.
     case newPane(beside: WorkspaceTab.ID, direction: PaneDirection, directory: String?)
+
+    /// Split tabs arranged: a pane moved, taken out, a split undone or two tabs joined.
+    case arrange(SplitArrangement)
 }

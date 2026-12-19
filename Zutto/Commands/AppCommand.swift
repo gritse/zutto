@@ -91,6 +91,15 @@ nonisolated enum AppCommand: Hashable, Sendable {
     /// Focuses another pane of the focused tab's split.
     case goToSplit(PaneFocus)
 
+    /// Moves the focused pane toward a side (`TabAction.movePane`). No key by default.
+    case movePane(PaneDirection)
+
+    /// Takes the focused pane out of its split, a tab of its own. No key by default.
+    case movePaneToNewTab
+
+    /// Makes every pane of the focused tab's split a tab of its own. No key by default.
+    case unsplitAll
+
     /// The positions that have a command of their own. The ninth key selects the last
     /// tab, as in other tabbed Mac apps.
     static let tabPositions = 1...8
@@ -157,6 +166,18 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "new_split:up": .newSplit(.up),
         "goto_split:previous": .goToSplit(.previous),
         "goto_split:next": .goToSplit(.next),
+        "goto_split:left": .goToSplit(.left),
+        "goto_split:right": .goToSplit(.right),
+        "goto_split:up": .goToSplit(.up),
+        "goto_split:down": .goToSplit(.down),
+
+        // Zutto's own, for arranging them.
+        "move_pane:left": .movePane(.left),
+        "move_pane:right": .movePane(.right),
+        "move_pane:up": .movePane(.up),
+        "move_pane:down": .movePane(.down),
+        "move_pane_to_new_tab": .movePaneToNewTab,
+        "unsplit_all": .unsplitAll,
     ]
 
     /// The name of every command in a `keybind` line, as the settings reference lists them.
@@ -213,6 +234,16 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .newSplit(.up): "Split Up"
         case .goToSplit(.previous): "Select Previous Pane"
         case .goToSplit(.next): "Select Next Pane"
+        case .goToSplit(.left): "Select Pane on the Left"
+        case .goToSplit(.right): "Select Pane on the Right"
+        case .goToSplit(.up): "Select Pane Above"
+        case .goToSplit(.down): "Select Pane Below"
+        case .movePane(.left): "Move Pane Left"
+        case .movePane(.right): "Move Pane Right"
+        case .movePane(.up): "Move Pane Up"
+        case .movePane(.down): "Move Pane Down"
+        case .movePaneToNewTab: "Move Pane to New Tab"
+        case .unsplitAll: "Unsplit All"
         }
     }
 }

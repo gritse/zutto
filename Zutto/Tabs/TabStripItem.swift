@@ -78,27 +78,14 @@ struct TabStripItem: View {
         }
         .onHover { isHovered = $0 }
         .contextMenu {
-            Button("Rename…") {
-                isRenaming = true
-            }
-
-            Button("Close Tab") {
-                send(.closeEntryRequested)
-            }
-
-            Button("Close Other Tabs") {
-                send(.closeOthersRequested)
-            }
-            .disabled(!entry.canCloseOthers)
-
-            Button("Close Tabs to the Right") {
-                send(.closeToTheRightRequested)
-            }
-            .disabled(!entry.canCloseToTheRight)
+            TabStripMenu(entry: entry, rename: { isRenaming = true }, send: send)
         }
         .popover(isPresented: $isRenaming, arrowEdge: .bottom) {
             RenamePopover(text: entry.name, placeholder: entry.renamePlaceholder) {
                 send(.rename($0))
+            }
+            .onAppear {
+                send(.renameBegan)
             }
             .onDisappear {
                 send(.renameEnded)

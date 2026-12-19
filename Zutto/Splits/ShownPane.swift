@@ -23,4 +23,7 @@ nonisolated struct ShownPane: Identifiable, Equatable, Sendable {
 
     /// What is said over its terminal about the images pasted into it, or `nil`.
     let imagePasteNote: ImagePasteNote?
+
+    /// What its context menu can do for it.
+    var menu: PaneMenu = .none
 }

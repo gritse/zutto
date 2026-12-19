@@ -35,3 +35,22 @@ nonisolated extension WorkspacesState {
         shownTabs.count > 1
     }
 }
+
+nonisolated extension WorkspacesState {
+    /// Whether the pointer coming into a pane focuses it: with `focus-follows-mouse`,
+    /// in a window that has the keyboard (no sheet or alert of it, no rename popover;
+    /// a menu that is open holds the pointer itself), into another pane on screen,
+    /// while no question waits and the focused pane's find bar is not open, so that
+    /// what is typed there is never taken away by a passing pointer.
+    func focusFollowsPointer(into tab: WorkspaceTab.ID) -> Bool {
+        guard config.focusFollowsMouse, isWindowKey, isWindowActive, !isRenaming, let workspace = selectedWorkspace else {
+            return false
+        }
+
+        guard tab != workspace.selectedTab, shownTabs.contains(tab) else {
+            return false
+        }
+
+        return closing.confirmation == nil && clipboardSheet == nil && workspace.selectedSearch == nil
+    }
+}
