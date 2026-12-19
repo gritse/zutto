@@ -87,6 +87,9 @@ struct TabStripItem: View {
             RenamePopover(text: entry.name, placeholder: entry.renamePlaceholder) {
                 send(.rename($0))
             }
+            .onAppear {
+                send(.renameBegan)
+            }
             .onDisappear {
                 send(.renameEnded)
             }

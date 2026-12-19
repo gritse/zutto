@@ -43,3 +43,11 @@ nonisolated extension WorkspacesState {
         selectedWorkspace?.pane(selectedBy: focus) != nil
     }
 }
+
+nonisolated extension WorkspacesState {
+    /// Every tab that is a pane of a split, in any workspace, which a question about
+    /// closing it calls a pane.
+    var panesOfSplits: Set<WorkspaceTab.ID> {
+        Set(workspaces.flatMap { workspace in workspace.splits.flatMap(workspace.panes(of:)) })
+    }
+}

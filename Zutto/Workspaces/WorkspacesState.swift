@@ -76,8 +76,13 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// Whether that alert was put away in this run, after which it is not shown again.
     var agentUpdateNoticeWasShown = false
 
-    /// Whether the window takes the keyboard: no popover, sheet or alert of it, and no
-    /// other window, has it.
+    /// The rename popovers that are up, of tabs and workspaces, which have the keyboard
+    /// though the window stays key.
+    var renamePopovers: Set<RenamePopoverOwner> = []
+
+    /// Whether the window is the key window: no sheet or alert of it, and no other
+    /// window, has the keyboard. A popover of SwiftUI's leaves it key
+    /// (`renamePopovers`).
     var isWindowKey = true
 
     /// Where the window is with closing: the question that is open, and whether the app

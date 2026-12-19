@@ -38,13 +38,14 @@ nonisolated extension WorkspacesState {
 
 nonisolated extension WorkspacesState {
     /// Whether the pointer coming into a pane focuses it: with `focus-follows-mouse`,
-    /// in a window that has the keyboard (no popover, sheet or alert of it, which
-    /// takes the key; a menu that is open holds the pointer itself), into another pane
+    /// in a window that has the keyboard (no sheet or alert of it, which takes the key,
+    /// and no rename popover, which does not but has it all the same; a menu that is
+    /// open holds the pointer itself), into another pane
     /// on screen, while no question waits, no divider is being dragged, and the focused
     /// pane's find bar is not open, so that what is typed there is never taken away by a
     /// passing pointer, nor the focus by the end of a drag.
     func focusFollowsPointer(into tab: WorkspaceTab.ID) -> Bool {
-        guard config.focusFollowsMouse, isWindowKey, isWindowActive, splitResize == nil, let workspace = selectedWorkspace else {
+        guard config.focusFollowsMouse, isWindowKey, isWindowActive, renamePopovers.isEmpty, splitResize == nil, let workspace = selectedWorkspace else {
             return false
         }
 

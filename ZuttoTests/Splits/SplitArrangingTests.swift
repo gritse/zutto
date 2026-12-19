@@ -72,6 +72,23 @@ struct SplitArrangingTests {
         ))
     }
 
+    /// A pane deep in the layout that touches a side of the tab and spans it whole stays
+    /// on all four sides; one that touches it but does not span it is moved.
+    @Test func aNestedPaneAlongTheWholeSideStays() {
+        let right = CatalogSplitNode.split(axis: .horizontal, ratio: 0.5, first: Self.pane("X"), second: Self.pair)
+        let left = CatalogSplitNode.split(axis: .horizontal, ratio: 0.5, first: Self.pair, second: Self.pane("C"))
+        let column = CatalogSplitNode.split(axis: .vertical, ratio: 0.5, first: Self.pane("B"), second: Self.pane("C"))
+        let down = CatalogSplitNode.split(axis: .vertical, ratio: 0.5, first: Self.pane("A"), second: column)
+        let up = CatalogSplitNode.split(axis: .vertical, ratio: 0.5, first: column, second: Self.pane("A"))
+
+        #expect(right.moving("B", toward: .right) == right)
+        #expect(left.moving("A", toward: .left) == left)
+        #expect(down.moving("C", toward: .down) == down)
+        #expect(up.moving("B", toward: .up) == up)
+        #expect(Self.grid.moving("B", toward: .right) != Self.grid)
+        #expect(Self.grid.moving("C", toward: .down) != Self.grid)
+    }
+
     /// A pane that is the whole side already stays, whatever the ratio.
     @Test func aPaneAlongTheWholeSideStays() {
         let narrow = CatalogSplitNode.split(axis: .horizontal, ratio: 0.3, first: Self.pane("A"), second: Self.pane("B"))

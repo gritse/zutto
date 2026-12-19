@@ -11,6 +11,9 @@ nonisolated enum WorkspaceAction: Equatable, Sendable {
     /// workspace, which is called after its first tab.
     case rename(String)
 
+    /// The rename popover came up: it has the keyboard until it goes away.
+    case renameBegan
+
     /// The rename popover went away, however the renaming ended. The keyboard goes back
     /// to the terminal of the tab in front.
     case renameEnded
@@ -53,7 +56,7 @@ nonisolated enum WorkspaceAction: Equatable, Sendable {
         case .iconReset:
             return .resetLook
 
-        case .renameEnded, .closeRequested, .tabsDropped:
+        case .renameBegan, .renameEnded, .closeRequested, .tabsDropped:
             return nil
         }
     }

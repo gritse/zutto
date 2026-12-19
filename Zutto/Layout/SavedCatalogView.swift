@@ -20,6 +20,10 @@ nonisolated struct SavedCatalogView: Codable, Equatable, Sendable {
     /// Left out while there is none.
     var selectedTabs: [String: String]?
 
+    /// The pane each split tab had focused last, its session's id, so that a split tab
+    /// chosen after a launch focuses that pane again. Left out while there is none.
+    var activePanes: [String]?
+
     /// What the program in each tab had come to when the person had seen it, `done`
     /// or `failed` (`SavedSession.seen`), by its session's id. Left out while there
     /// is nothing they had seen.
@@ -27,6 +31,6 @@ nonisolated struct SavedCatalogView: Codable, Equatable, Sendable {
 
     /// Whether it keeps nothing, and is left out of the layout.
     var isEmpty: Bool {
-        selection == nil && selectedTabs == nil && seen == nil
+        selection == nil && selectedTabs == nil && activePanes == nil && seen == nil
     }
 }

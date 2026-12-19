@@ -475,7 +475,19 @@ private nonisolated func reduce(
     case .machine(let section, let action):
         return apply(action, toMachineOf: section, in: &state)
 
+    // A rename popover has the keyboard while it is up, which the pointer does not
+    // take from it (`focusFollowsPointer(into:)`): SwiftUI's popover leaves the
+    // window key.
+    case .tabs(.tab(let tab, .renameBegan), _):
+        state.renamePopovers.insert(.tab(tab))
+
+        return []
+
     case .tabs(let action, let id):
+        if case .tab(let tab, .renameEnded) = action {
+            state.renamePopovers.remove(.tab(tab))
+        }
+
         // The pointer focuses a pane only when the settings say so and nothing else
         // holds the keyboard.
         if case .tab(let tab, .pointerEntered) = action, !state.focusFollowsPointer(into: tab) {
@@ -531,7 +543,7 @@ private nonisolated func reduce(
         return [.closing(.answerQuit(false))]
 
     case .closing(let action):
-        let result = closingReduce(closing: &state.closing, tabs: state.tabsThatEndWithTheApp, action: action)
+        let result = closingReduce(closing: &state.closing, tabs: state.tabsThatEndWithTheApp, panes: state.panesOfSplits, action: action)
 
         var effects = result.effects.map(WorkspacesEffect.closing)
 
@@ -577,7 +589,14 @@ private nonisolated func apply(
 
         return []
 
+    case .renameBegan:
+        state.renamePopovers.insert(.workspace(id))
+
+        return []
+
     case .renameEnded:
+        state.renamePopovers.remove(.workspace(id))
+
         return focusTerminalInFront(in: state)
 
     case .iconPicked(let icon):

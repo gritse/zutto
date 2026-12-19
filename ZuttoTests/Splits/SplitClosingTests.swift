@@ -101,6 +101,17 @@ struct SplitClosingTests {
         #expect(workspace.selectedTab == tabID(1, 3))
     }
 
+    /// Close Pane on a pane that runs something asks about the pane.
+    @Test func theQuestionForOnePaneIsAboutAPane() {
+        var state = S.mirrored(Self.catalog())
+
+        workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: .tab(tabID(1, 2)), processNames: ["sleep"])))
+
+        #expect(state.closing.confirmation?.isAboutAPane == true)
+        #expect(state.closing.confirmation?.title == "Close This Pane?")
+        #expect(state.closing.confirmation?.message == "Closing this pane will end what is running in it: sleep.")
+    }
+
     @Test func theQuestionForOneSplitIsAboutOneTab() {
         let confirmation = CloseConfirmation(target: .tabs([tabID(1, 2), tabID(1, 3)], keeping: nil), processNames: ["sleep"])
 

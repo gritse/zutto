@@ -4,8 +4,8 @@
 //
 
 // How the window shows a machine's catalog, kept between launches by the catalog's
-// ids (`SavedCatalogView`): the selected workspace, the selected tab of each, and
-// what the person had seen of the program in each tab. The layout brings it back
+// ids (`SavedCatalogView`): the selected workspace, the selected tab of each, the pane
+// each split tab had focused, and what the person had seen of the program in each tab. The layout brings it back
 // before the catalog is known; the first mirror of the machine takes it.
 
 nonisolated extension WorkspacesState {
@@ -40,6 +40,14 @@ nonisolated extension WorkspacesState {
                 }
             }
 
+            // The panes the split tabs had focused, behind the selected tab, which
+            // `activePane(of:)` goes by.
+            for session in saved.activePanes ?? [] {
+                if let tab = workspaces[workspace].tab(ofSession: session) {
+                    workspaces[workspace].recentTabs.note(tab) { _ in true }
+                }
+            }
+
             let selected = workspaces[workspace].catalog.flatMap { saved.selectedTabs?[$0.workspace] }
 
             if let tab = workspaces[workspace].tabs.first(where: { $0.relay?.session?.name == selected }) {
@@ -57,6 +65,7 @@ nonisolated extension WorkspacesState {
         let shown = workspaces.filter { catalogMachine(of: $0) == machine }
         var view = SavedCatalogView(machine: machine.savedName)
         var selectedTabs: [String: String] = [:]
+        var activePanes: [String] = []
         var seen: [String: String] = [:]
 
         for workspace in shown {
@@ -72,6 +81,12 @@ nonisolated extension WorkspacesState {
                 selectedTabs[ref.workspace] = session.name
             }
 
+            for entry in workspace.entries where entry.isSplit {
+                if let session = workspace.session(of: workspace.activePane(of: entry)) {
+                    activePanes.append(session)
+                }
+            }
+
             for tab in workspace.tabs {
                 if let session = tab.relay?.session, let outcome = tab.seenOutcome?.savedOutcome {
                     seen[session.name] = outcome
@@ -80,6 +95,7 @@ nonisolated extension WorkspacesState {
         }
 
         view.selectedTabs = selectedTabs.isEmpty ? nil : selectedTabs
+        view.activePanes = activePanes.isEmpty ? nil : activePanes
         view.seen = seen.isEmpty ? nil : seen
 
         return view

@@ -18,11 +18,12 @@
 nonisolated func closingReduce(
     closing: inout ClosingState,
     tabs: [WorkspaceTab.ID],
+    panes: Set<WorkspaceTab.ID> = [],
     action: ClosingAction
 ) -> (effects: [ClosingEffect], toClose: CloseTarget?) {
     var toClose: CloseTarget?
 
-    let effects = reduce(closing: &closing, tabs: tabs, action: action, toClose: &toClose)
+    let effects = reduce(closing: &closing, tabs: tabs, panes: panes, action: action, toClose: &toClose)
 
     return (effects, toClose)
 }
@@ -30,6 +31,7 @@ nonisolated func closingReduce(
 private nonisolated func reduce(
     closing: inout ClosingState,
     tabs: [WorkspaceTab.ID],
+    panes: Set<WorkspaceTab.ID>,
     action: ClosingAction,
     toClose: inout CloseTarget?
 ) -> [ClosingEffect] {
@@ -59,7 +61,9 @@ private nonisolated func reduce(
             return close(target, closing: &closing, toClose: &toClose)
         }
 
-        let confirmation = CloseConfirmation(target: target, processNames: processNames)
+        // One pane of a split is asked about as a pane.
+        let isAboutAPane = if case .tab(let tab) = target { panes.contains(tab) } else { false }
+        let confirmation = CloseConfirmation(target: target, processNames: processNames, isAboutAPane: isAboutAPane)
 
         closing.confirmation = confirmation
 

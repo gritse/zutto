@@ -10,6 +10,9 @@ nonisolated enum TabAction: Equatable, Sendable {
     /// The person named the tab. An empty name turns it back into an unnamed tab.
     case rename(String)
 
+    /// The rename popover came up: it has the keyboard until it goes away.
+    case renameBegan
+
     /// The rename popover went away, however the renaming ended. The keyboard goes back
     /// to the terminal of the selected tab.
     case renameEnded

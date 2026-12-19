@@ -3,6 +3,7 @@
 //  Zutto
 //
 
+import CoreGraphics
 import ZuttoRelay
 
 // What the window makes of a split's layout before it asks the agent for it: a new pane
@@ -85,18 +86,21 @@ nonisolated extension CatalogSplitNode {
         return Self.joining(rest, with: .pane(session: session), toward: direction)
     }
 
-    /// Whether a pane is the whole side of the layout already, where Move Pane would
-    /// put it: the root's part on that side, by itself.
+    /// Whether a pane lies along the whole side of the tab already, where Move Pane
+    /// would put it: by its room in the unit square, it touches that side and spans
+    /// its whole length, however deep in the layout it is.
     private func isAlongTheWholeSide(_ session: String, _ direction: PaneDirection) -> Bool {
-        guard case .split(let axis, _, let first, let second) = self else {
+        guard let rect = paneFrames().first(where: { $0.session == session })?.rect else {
             return false
         }
 
+        let edge: CGFloat = 0.000_1
+
         switch direction {
-        case .left: return axis == .horizontal && first == .pane(session: session)
-        case .right: return axis == .horizontal && second == .pane(session: session)
-        case .up: return axis == .vertical && first == .pane(session: session)
-        case .down: return axis == .vertical && second == .pane(session: session)
+        case .left: return rect.minX < edge && rect.height > 1 - edge
+        case .right: return rect.maxX > 1 - edge && rect.height > 1 - edge
+        case .up: return rect.minY < edge && rect.width > 1 - edge
+        case .down: return rect.maxY > 1 - edge && rect.width > 1 - edge
         }
     }
 }

@@ -11,6 +11,7 @@ nonisolated extension CloseConfirmation {
     /// The question itself.
     var title: String {
         switch target {
+        case .tab where isAboutAPane: String(localized: "Close This Pane?")
         case .tab, .tabs where isAboutOneTab: String(localized: "Close This Tab?")
         case .tabs: String(localized: "Close These Tabs?")
         case .workspace: String(localized: "Close This Workspace?")
@@ -25,6 +26,9 @@ nonisolated extension CloseConfirmation {
         let processes = processNames.formatted(.list(type: .and))
 
         return switch target {
+        case .tab where isAboutAPane:
+            String(localized: "Closing this pane will end what is running in it: \(processes).")
+
         case .tab, .tabs where isAboutOneTab:
             String(localized: "Closing this tab will end what is running in it: \(processes).")
 

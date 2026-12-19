@@ -6,7 +6,7 @@
 import SwiftUI
 
 /// Hosts a `WindowKeyWatchView`. SwiftUI says whether a window is key only through
-/// `controlActiveState`, which a popover of the window leaves as it was.
+/// `controlActiveState`, whose `.key` is deprecated.
 struct WindowKeyWatch: NSViewRepresentable {
     let keyChanged: (Bool) -> Void
 
