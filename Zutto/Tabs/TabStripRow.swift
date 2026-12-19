@@ -11,7 +11,7 @@ import SwiftUI
 struct TabStripRow: View {
     let entries: [TabStripEntry]
 
-    /// How wide each tab is.
+    /// How wide each tab is: a two-pane tab takes two of these.
     let tabWidth: CGFloat
 
     /// The tab whose rename popover is open.
@@ -25,7 +25,7 @@ struct TabStripRow: View {
                 TabStripItem(entry: entry, isRenaming: $renaming[is: entry.id]) { action in
                     send(.tab(entry.id, action))
                 }
-                .frame(width: tabWidth)
+                .frame(width: tabWidth * CGFloat(entry.shares))
             }
             .reorderable()
         }

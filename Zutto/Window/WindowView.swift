@@ -37,13 +37,11 @@ struct WindowView: View {
 
                     WorkspaceView(
                         workspace: workspace,
-                        note: store.selectedWorkspaceNote,
-                        ended: store.selectedEndedTab,
-                        terminal: store.selectedTerminal,
-                        imagePasteNote: store.selectedImagePasteNote,
+                        panes: store.shownPanes,
+                        terminal: { store.terminal(for: $0) },
                         config: store.config,
                         tabStrip: store.tabStrip,
-                        searchText: $store[searchTextOf: workspace.selectedTab]
+                        searchText: { $store[searchTextOf: $0] }
                     ) { action in
                         store.send(.tabs(action, in: workspace.id))
                     }

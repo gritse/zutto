@@ -47,8 +47,17 @@ nonisolated func workspacesReduce(
     let collapsedBefore = state.collapsedSections
     let clipboardBefore = (read: state.config.clipboardRead, write: state.config.clipboardWrite)
     let readsBefore = state.waitingClipboardReads
+    let focusedBefore = state.selectedWorkspace?.selectedTab
+    let shownBefore = state.shownTabs
 
     var effects = reduce(state: &state, action: action)
+
+    // The focus moved to another pane that was on screen already, by a key, a pane
+    // that closed or the pointer: its view lands nowhere to take the keyboard, so it
+    // is given it. After a click the view has it already, which changes nothing.
+    if let focused = state.selectedWorkspace?.selectedTab, focused != focusedBefore, shownBefore.contains(focused) {
+        effects.append(.tabs(.focusTerminal(focused)))
+    }
 
     effects += state.attachTabInFrontOfCatalog()
     effects = state.attachingOnMachines(effects)
@@ -124,27 +133,27 @@ private nonisolated func expandGroupOfNewSelection(
     state.collapsedSections.remove(group)
 }
 
-/// Takes the attention mark off the tab the person is looking at, when seeing the tab
-/// answers it: its program finished or failed. A program that needs input keeps its
-/// mark there, because it goes on waiting.
+/// Takes the attention mark off the tabs the person is looking at, every pane on
+/// screen, when seeing a tab answers it: its program finished or failed. A program
+/// that needs input keeps its mark there, because it goes on waiting.
 ///
 /// It runs after every action, so it does not matter how the tab came in front, by
 /// being selected or because another tab or workspace closed, nor whether it was in
 /// front already when its program asked.
 private nonisolated func attendToTabInFront(in state: inout WorkspacesState) {
-    guard let inFront = state.tabInFront, let workspace = state.selectedIndex else {
+    guard let workspace = state.selectedIndex else {
         return
     }
 
-    guard let tab = state.workspaces[workspace].tabs.firstIndex(id: inFront) else {
-        return
-    }
+    for inSight in state.tabsInSight {
+        guard let tab = state.workspaces[workspace].tabs.firstIndex(id: inSight) else {
+            continue
+        }
 
-    guard state.workspaces[workspace].tabs[tab].attention?.endsWhenSeen == true else {
-        return
+        if state.workspaces[workspace].tabs[tab].attention?.endsWhenSeen == true {
+            state.workspaces[workspace].tabs[tab].outcomeWasSeen = true
+        }
     }
-
-    state.workspaces[workspace].tabs[tab].outcomeWasSeen = true
 }
 
 /// The sound for the tab that asks for attention now and did not before the action, or
@@ -152,7 +161,8 @@ private nonisolated func attendToTabInFront(in state: inout WorkspacesState) {
 /// is heard, for all of them. `nil` when no tab started asking, or the settings give
 /// that reason no sound.
 ///
-/// The tab the person is looking at is heard too, unless the settings keep it quiet.
+/// The tabs the person is looking at, every pane on screen, are heard too, unless the
+/// settings keep them quiet.
 ///
 /// - Parameter quiet: The tabs that were finding their sessions again before the
 ///   action. What such a tab asks for once it is painted happened while the app was
@@ -163,13 +173,14 @@ private nonisolated func soundOfTabThatStartedAsking(
     quiet: Set<WorkspaceTab.ID>
 ) -> WorkspacesEffect? {
     var loudest: (tab: WorkspaceTab.ID, attention: Attention)?
+    let inSight = state.tabsInSight
 
     for tab in state.allTabs {
         guard let attention = tab.attention, askingBefore[tab.id] != attention, !quiet.contains(tab.id) else {
             continue
         }
 
-        guard state.config.soundsInFocusedTab || tab.id != state.tabInFront else {
+        guard state.config.soundsInFocusedTab || !inSight.contains(tab.id) else {
             continue
         }
 
@@ -1345,7 +1356,11 @@ private nonisolated func close(_ target: CloseTarget, in state: inout Workspaces
         }
 
     case .tabs(let tabs, let kept):
-        return changeTabs(ofWorkspace: kept.workspace, in: &state) { workspace, _, _ in
+        guard let workspace = tabs.first?.workspace ?? kept?.workspace else {
+            return []
+        }
+
+        return changeTabs(ofWorkspace: workspace, in: &state) { workspace, _, _ in
             closeTabs(tabs, keeping: kept, in: &workspace)
         }
 
@@ -1363,7 +1378,7 @@ private nonisolated func close(_ target: CloseTarget, in state: inout Workspaces
 private nonisolated func workspace(closedBy target: CloseTarget) -> Workspace.ID? {
     switch target {
     case .tab(let tab): tab.workspace
-    case .tabs(_, let kept): kept.workspace
+    case .tabs(let tabs, let kept): tabs.first?.workspace ?? kept?.workspace
     case .workspace(let id): id
     case .app, .everything, .renewal: nil
     }

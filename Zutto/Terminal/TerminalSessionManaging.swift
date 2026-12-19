@@ -19,6 +19,10 @@ protocol TerminalSessionManaging: AnyObject {
     /// (`type(_:in:)`).
     var onClipboardAsked: (WorkspaceTab.ID, ClipboardAsk) -> Void { get set }
 
+    /// Which tab the window has focused now: a tab's view takes the keyboard when it
+    /// lands in the window only when it is that one.
+    var focusedTab: () -> WorkspaceTab.ID? { get set }
+
     /// Starts a shell on this Mac for the tab, styled with `config`.
     ///
     /// - Parameters:

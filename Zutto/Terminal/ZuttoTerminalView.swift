@@ -14,6 +14,23 @@ import ZuttoRelay
 final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
     var keyPressed: () -> Void = {}
     var returnPressed: () -> Void = {}
+    var keyboardTaken: () -> Void = {}
+    var takesKeyboardOnArrival: () -> Bool = { true }
+
+    /// SwiftTerm says here when the view takes the keyboard or gives it up: the
+    /// window is told when it takes it.
+    override var hasFocus: Bool {
+        get {
+            super.hasFocus
+        }
+        set {
+            super.hasFocus = newValue
+
+            if newValue {
+                keyboardTaken()
+            }
+        }
+    }
     var imagesPasted: ((ImagePasteTrigger, ImagePasteKey) -> Void)?
     var clipboardAsked: ((ClipboardAsk) -> Void)?
 
@@ -57,7 +74,9 @@ final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
 
-        window?.makeFirstResponder(self)
+        if takesKeyboardOnArrival() {
+            window?.makeFirstResponder(self)
+        }
 
         if let config {
             applyRenderer(of: config)

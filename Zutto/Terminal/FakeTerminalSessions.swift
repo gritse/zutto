@@ -35,6 +35,8 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     var onClipboardAsked: (WorkspaceTab.ID, ClipboardAsk) -> Void = { _, _ in }
 
+    var focusedTab: () -> WorkspaceTab.ID? = { nil }
+
     /// The tabs that pretend to have no terminal view, which take no paste.
     var withoutTerminal: Set<WorkspaceTab.ID> = []
 

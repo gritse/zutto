@@ -63,6 +63,32 @@ nonisolated extension Config {
     /// under the system's own.
     var workspaceBackground: NSColor { titlebarStyle == .transparent ? background : .clear }
 
+    // MARK: Splits
+
+    /// The least opacity of a pane without the focus, Ghostty's.
+    static let leastUnfocusedSplitOpacity: CGFloat = 0.15
+
+    /// How opaque a pane without the focus is, 0.15 to 1, Ghostty's default 0.7: 1
+    /// dims nothing.
+    var unfocusedSplitOpacity: CGFloat {
+        (number("unfocused-split-opacity") ?? 0.7).clamped(to: Self.leastUnfocusedSplitOpacity...1)
+    }
+
+    /// The colour a pane without the focus is dimmed with: the background by default.
+    var unfocusedSplitFill: NSColor { color("unfocused-split-fill") ?? background }
+
+    /// The line between two panes: as Ghostty's Mac app draws it by default, the
+    /// background darkened, by a little on a light one and more on a dark one.
+    var splitDividerColor: NSColor {
+        if let color = color("split-divider-color") {
+            return color
+        }
+
+        let isLight = WindowColor(Color(background)).isLight
+
+        return background.blended(withFraction: isLight ? 0.08 : 0.4, of: .black) ?? background
+    }
+
     var cursorColor: NSColor? { color("cursor-color") }
     var cursorText: NSColor? { color("cursor-text") }
     var selectionBackground: NSColor? { color("selection-background") }

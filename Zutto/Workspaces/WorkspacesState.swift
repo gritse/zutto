@@ -183,13 +183,14 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     }
 
     /// Whether the selected workspace shows its tab strip, which the settings can take
-    /// away from a workspace with a single tab, or from every workspace.
+    /// away from a workspace with a single entry, a tab or a split, or from every
+    /// workspace.
     var showsTabStrip: Bool {
         guard let selectedWorkspace else {
             return false
         }
 
-        return config.tabBarVisibility.shows(tabCount: selectedWorkspace.tabs.count)
+        return config.tabBarVisibility.shows(tabCount: selectedWorkspace.entries.count)
     }
 
     /// The tabs of the selected workspace as its tab strip shows them, or `nil` while

@@ -134,7 +134,7 @@ nonisolated extension WorkspacesState {
 
     /// A directory the agent takes, or `nil`, for the home folder, for one longer than
     /// it takes, which would have the whole request refused.
-    private static func fitting(_ directory: String?) -> String? {
+    static func fitting(_ directory: String?) -> String? {
         directory.flatMap { $0.utf8.count <= CatalogLimits.directoryBytes ? $0 : nil }
     }
 

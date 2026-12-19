@@ -46,6 +46,7 @@ nonisolated struct Config: Equatable, Sendable {
 
     /// Whether a new tab starts in the directory of the selected tab's shell.
     var newTabsInheritDirectory: Bool { bool("tab-inherit-working-directory") }
+    var splitsInheritDirectory: Bool { bool("split-inherit-working-directory") }
 
     /// Whether a new workspace starts its shell in the directory of the selected tab's
     /// shell, where the window knows it: one that names no machine (⌘N, a "+" without

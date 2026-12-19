@@ -5,73 +5,37 @@
 
 import SwiftUI
 
-/// The content of one workspace: its tab strip, the find bar of the selected tab while a
-/// search is open in it, and that tab's terminal below, or a note in its place while
-/// the tab is detached, or while a workspace on another machine has no terminal to show.
+/// The content of one workspace: its tab strip, and below it the panes of the focused
+/// tab's entry, a tab alone or a split's (`PaneAreaView`), each with its find bar while a
+/// search is open in it, and its terminal or a note in its place.
 struct WorkspaceView: View {
     let workspace: Workspace
 
-    /// What is said in place of the terminal while a workspace on another machine
-    /// has none to show: its tab is connecting, or its machine is not in the list.
-    var note: WorkspaceNote?
+    /// The panes on screen, or `nil` without a focused tab.
+    var panes: ShownPanes?
 
-    /// The selected tab, when it is a catalog's whose session ended: why, with a
-    /// button that starts it again, in place of its terminal.
-    var ended: EndedTab?
-
-    /// The terminal of the selected tab, while its session is running.
-    let terminal: (any TabTerminal)?
-
-    /// What is said over the terminal about the images pasted into the selected tab.
-    var imagePasteNote: ImagePasteNote?
+    /// The terminal of a pane, while its session runs.
+    let terminal: (WorkspaceTab.ID) -> (any TabTerminal)?
 
     let config: Config
 
     /// The workspace's tabs as the tab strip shows them. Without any, and while the
-    /// settings hide the strip, there is none: the terminal starts right below the
-    /// title bar.
+    /// settings hide the strip, there is none: the panes start right below the title
+    /// bar.
     var tabStrip: [TabStripEntry]?
 
-    /// The text in the find bar of the selected tab, where the store keeps it.
-    @Binding var searchText: String
+    /// The text in a pane's find bar, where the store keeps it.
+    let searchText: (WorkspaceTab.ID) -> Binding<String>
 
     let send: (TabsAction) -> Void
-
-    /// Has the selected tab tried again, when the note offers it.
-    private func reconnectSelectedTab(offered: Bool) -> (() -> Void)? {
-        guard offered, let tab = workspace.selectedTab else {
-            return nil
-        }
-
-        return {
-            send(.tab(tab, .reconnect))
-        }
-    }
 
     var body: some View {
         VStack(spacing: 0) {
             if let tabStrip {
-                TabStrip(entries: tabStrip, selection: workspace.selectedTab, send: send)
+                TabStrip(entries: tabStrip, selection: tabStrip.first(where: \.isSelected)?.id, send: send)
             }
 
-            if let tab = workspace.selectedTab, let search = workspace.selectedSearch {
-                FindBar(
-                    text: $searchText,
-                    summary: search.matches?.summary,
-                    canNavigate: search.canNavigate,
-                    focusRequests: search.focusRequests,
-                    navigate: { send(.search(.navigate($0), in: tab)) },
-                    end: { send(.search(.end, in: tab)) }
-                )
-                // A bar of its own for each tab, so that one tab's text is not typed into another's.
-                .id(tab)
-            }
-
-            if let note, note.isOverTheTerminal {
-                ReconnectingTabView(note: note, terminal: terminal, config: config, reconnect: reconnectSelectedTab(offered: note.offersReconnect))
-            } else if let note {
-                WorkspaceNoteView(note: note, config: config)
-            } else if workspace.tabs.isEmpty {
+            if workspace.tabs.isEmpty {
                 ContentUnavailableView {
                     Label("No Tabs", systemImage: "rectangle.dashed")
                 } actions: {
@@ -80,23 +44,8 @@ struct WorkspaceView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if workspace.isSelectedTabDetached {
-                DetachedTabView(config: config)
-            } else if let ended {
-                EndedTabView(ended: ended, config: config) {
-                    send(.tab(ended.tab, .startAgain))
-                }
-            } else if let taken = workspace.selectedTabTakenByAnotherZutto {
-                TakenTabView(config: config) {
-                    send(.tab(taken, .reconnect))
-                }
-            } else {
-                ShellView(terminal: terminal, config: config)
-                    .overlay(alignment: .bottom) {
-                        if let imagePasteNote {
-                            ImagePasteNoteView(note: imagePasteNote)
-                        }
-                    }
+            } else if let panes {
+                PaneAreaView(panes: panes, terminal: terminal, config: config, searchText: searchText, send: send)
             }
         }
         // Up into the room of the title bar, which shows it when it is see-through. It takes
@@ -122,60 +71,32 @@ struct WorkspaceView: View {
 
     WorkspaceView(
         workspace: workspace,
-        terminal: nil,
+        panes: WorkspacesState(workspaces: [workspace], selection: 1).shownPanes,
+        terminal: { _ in nil },
         config: Config(),
         tabStrip: workspace.tabStripEntries(),
-        searchText: .constant(""),
+        searchText: { _ in .constant("") },
         send: { _ in }
     )
     .frame(width: 500, height: 300)
 }
 
-#Preview("Without the tab strip") {
+#Preview("A split") {
+    let workspace = Workspace.sample(tabs: [1, 2, 3], selected: 2, splits: [[1, 2]])
+
     WorkspaceView(
-        workspace: .sample(tabs: [1], selected: 1),
-        terminal: nil,
-        config: Config(),
-        searchText: .constant(""),
-        send: { _ in }
-    )
-    .frame(width: 500, height: 300)
-}
-
-#Preview("Detached tab") {
-    var workspace = Workspace.sample(tabs: [1, 2], selected: 2)
-
-    workspace.tabs[1].relay = TabRelay(phase: .detached)
-
-    return WorkspaceView(
         workspace: workspace,
-        terminal: nil,
+        panes: WorkspacesState(workspaces: [workspace], selection: 1).shownPanes,
+        terminal: { _ in nil },
         config: Config(),
         tabStrip: workspace.tabStripEntries(),
-        searchText: .constant(""),
+        searchText: { _ in .constant("") },
         send: { _ in }
     )
-    .frame(width: 500, height: 300)
-}
-
-#Preview("Connecting to a machine") {
-    var workspace = Workspace.sample(tabs: [1, 2], selected: 2, machine: "Playground")
-
-    workspace.tabs[1].relay = TabRelay(phase: .rejoining)
-
-    return WorkspaceView(
-        workspace: workspace,
-        note: .connecting(machine: "Playground"),
-        terminal: nil,
-        config: Config(),
-        tabStrip: workspace.tabStripEntries(),
-        searchText: .constant(""),
-        send: { _ in }
-    )
-    .frame(width: 500, height: 300)
+    .frame(width: 600, height: 300)
 }
 
 #Preview("Empty") {
-    WorkspaceView(workspace: .sample(), terminal: nil, config: Config(), tabStrip: [], searchText: .constant(""), send: { _ in })
+    WorkspaceView(workspace: .sample(), terminal: { _ in nil }, config: Config(), tabStrip: [], searchText: { _ in .constant("") }, send: { _ in })
         .frame(width: 500, height: 300)
 }

@@ -84,6 +84,13 @@ nonisolated enum AppCommand: Hashable, Sendable {
     /// It has no key of its own.
     case checkForUpdates
 
+    /// A new pane beside the focused one, which shares its room. Only in a catalog's
+    /// workspace: greyed out without one, as this Mac's in the old view.
+    case newSplit(PaneDirection)
+
+    /// Focuses another pane of the focused tab's split.
+    case goToSplit(PaneFocus)
+
     /// The positions that have a command of their own. The ninth key selects the last
     /// tab, as in other tabbed Mac apps.
     static let tabPositions = 1...8
@@ -142,6 +149,14 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "end_all_sessions": .endEverything,
         "restart_outdated_sessions": .renewSessions,
         "check_for_updates": .checkForUpdates,
+
+        // Ghostty's names for its splits.
+        "new_split:right": .newSplit(.right),
+        "new_split:down": .newSplit(.down),
+        "new_split:left": .newSplit(.left),
+        "new_split:up": .newSplit(.up),
+        "goto_split:previous": .goToSplit(.previous),
+        "goto_split:next": .goToSplit(.next),
     ]
 
     /// The name of every command in a `keybind` line, as the settings reference lists them.
@@ -186,6 +201,12 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .endEverything: "End All Sessions and Quit…"
         case .renewSessions: "Restart Sessions From Before the Update…"
         case .checkForUpdates: "Check for Updates…"
+        case .newSplit(.right): "Split Right"
+        case .newSplit(.down): "Split Down"
+        case .newSplit(.left): "Split Left"
+        case .newSplit(.up): "Split Up"
+        case .goToSplit(.previous): "Select Previous Pane"
+        case .goToSplit(.next): "Select Next Pane"
         }
     }
 }

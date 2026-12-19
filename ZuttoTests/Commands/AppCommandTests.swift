@@ -160,6 +160,7 @@ struct AppCommandTests {
             .reloadConfig, .openConfig, .importClaudeSessions, .configureWithClaude, .startSearch, .endSearch, .searchSelection,
             .navigateSearch(.next), .navigateSearch(.previous), .reattachTab, .detachTab, .reconnectTab,
             .endEverything, .renewSessions, .checkForUpdates,
+            .newSplit(.right), .newSplit(.down), .newSplit(.left), .newSplit(.up), .goToSplit(.previous), .goToSplit(.next),
         ]
 
         #expect(AppCommand.all == named.union(AppCommand.tabPositions.map(AppCommand.goToTab)))

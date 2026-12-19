@@ -26,6 +26,8 @@ final class TerminalSessions: TerminalSessionManaging {
 
     var onClipboardAsked: (WorkspaceTab.ID, ClipboardAsk) -> Void = { _, _ in }
 
+    var focusedTab: () -> WorkspaceTab.ID? = { nil }
+
     /// The session of each tab that has one. What is asked of a running session is
     /// in `TerminalSessions+Asking.swift`, which is why this is not private.
     private(set) var sessions: [WorkspaceTab.ID: TerminalSession] = [:]
@@ -116,6 +118,10 @@ final class TerminalSessions: TerminalSessionManaging {
 
         session.onClipboardAsked = { [weak self] tab, ask in
             self?.onClipboardAsked(tab, ask)
+        }
+
+        session.focusedTab = { [weak self] in
+            self?.focusedTab()
         }
 
         if sendingImages {

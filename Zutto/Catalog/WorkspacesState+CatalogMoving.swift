@@ -31,7 +31,8 @@ nonisolated extension WorkspacesState {
     /// Asks for tabs of a catalog's workspaces to move to the end of another of the
     /// same catalog, from workspace to workspace in the order of the sidebar, and in
     /// the order of the strip within each. The mirror moves them with their sessions,
-    /// under new ids. A tab of another machine, or of none, stays where it is.
+    /// under new ids. A tab of a split takes the whole split along, which arrives as
+    /// the same split. A tab of another machine, or of none, stays where it is.
     ///
     /// - Returns: The effects, and the workspaces the tabs were taken from.
     mutating func askToMoveCatalogTabs(_ ids: [WorkspaceTab.ID], to target: Workspace.ID) -> (effects: [WorkspacesEffect], sources: [Workspace.ID]) {
@@ -45,11 +46,14 @@ nonisolated extension WorkspacesState {
 
         let picked = Set(ids)
         let sources = workspaces.filter { $0.id != target && $0.catalog != nil && catalogMachine(of: $0) == machine }
-        var moving: [String] = []
+        var moving: [(session: String, panes: Int)] = []
         var taken: [Workspace.ID] = []
 
         for source in sources {
-            let sessions = source.tabs.filter { picked.contains($0.id) }.compactMap { $0.relay?.session?.name }
+            // A split moves whole: one `move`, of its earliest session, which the agent
+            // takes the other panes along with, right after it.
+            let entries = source.entries.filter { entry in entry.panes.contains(where: picked.contains) }
+            let sessions = entries.compactMap { entry in source.session(of: entry.id).map { (session: $0, panes: entry.panes.count) } }
 
             if !sessions.isEmpty {
                 moving += sessions
@@ -57,10 +61,14 @@ nonisolated extension WorkspacesState {
             }
         }
 
-        let end = view.sessions(in: ref.workspace).count
+        var place = view.sessions(in: ref.workspace).count
+        var requests: [(Int) -> CatalogRequest] = []
 
-        let requests = moving.enumerated().map { place, session in
-            { (id: Int) in CatalogRequest.move(id: id, workspace: ref.workspace, session: session, to: end + place) }
+        for moved in moving {
+            let index = place
+
+            requests.append { CatalogRequest.move(id: $0, workspace: ref.workspace, session: moved.session, to: index) }
+            place += moved.panes
         }
 
         return (askForChanges(requests, on: machine), taken)

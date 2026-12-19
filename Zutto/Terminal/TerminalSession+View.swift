@@ -26,6 +26,24 @@ extension TerminalSession {
             self?.reportCommandSoon()
         }
 
+        terminal.keyboardTaken = { [weak self] in
+            guard let self else {
+                return
+            }
+
+            onEvent(tab, .focused)
+        }
+
+        // Only the focused pane takes the keyboard when it lands in the window; one
+        // whose window says nothing of it does, as a tab's always did.
+        terminal.takesKeyboardOnArrival = { [weak self] in
+            guard let self, let focused = focusedTab() else {
+                return true
+            }
+
+            return focused == tab
+        }
+
         takeImages(of: terminal)
         takeClipboard(of: terminal)
     }

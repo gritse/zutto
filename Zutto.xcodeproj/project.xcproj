@@ -69,6 +69,8 @@
             "Helpers/Comparable+Clamped.swift",
             "Helpers/String+Quotes.swift",
             "Search/SearchDirection.swift",
+            "Splits/PaneDirection.swift",
+            "Splits/PaneFocus.swift",
             "Tool/ToolAnswer+Writing.swift",
             "Tool/ToolAnswer.swift",
             "Tool/ToolBundle.swift",

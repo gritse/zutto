@@ -12,18 +12,26 @@ import ZuttoRelay
 // again a moment later (`tabsReduce`).
 
 nonisolated extension WorkspacesState {
-    /// Attaches the tab in front, the selected tab of the selected workspace, when it
-    /// is a catalog's, not attached yet, and its session runs. One whose session
-    /// ended is not started again by the window: its agent starts again the sessions
-    /// lost while it did not run, and the person the others (`restartCatalogTab`);
-    /// meanwhile the tab says why it ended (`selectedEndedTab`). One whose holder is
-    /// being started at the window's request waits for that answer, and one that
-    /// lost its session waits for the person. Tabs that are attached stay attached.
+    /// Attaches every pane on screen, the selected tab of the selected workspace and
+    /// the other panes of its split, when it is a catalog's, not attached yet, and its
+    /// session runs: the focused pane first. One whose session ended is not started
+    /// again by the window: its agent starts again the sessions lost while it did not
+    /// run, and the person the others (`restartCatalogTab`); meanwhile the tab says why
+    /// it ended (`endedTab`). One whose holder is being started at the window's request
+    /// waits for that answer, and one that lost its session waits for the person. Tabs
+    /// that are attached stay attached.
     mutating func attachTabInFrontOfCatalog() -> [WorkspacesEffect] {
-        guard let index = selectedIndex, let selected = workspaces[index].selectedTab else {
+        guard let index = selectedIndex, let focused = workspaces[index].selectedTab else {
             return []
         }
 
+        let shown = [focused] + shownTabs.filter { $0 != focused }
+
+        return shown.flatMap { attachShownTab($0, ofWorkspaceAt: index) }
+    }
+
+    /// Attaches one pane on screen, when it waits.
+    private mutating func attachShownTab(_ selected: WorkspaceTab.ID, ofWorkspaceAt index: Int) -> [WorkspacesEffect] {
         let workspace = workspaces[index]
 
         guard let machine = catalogMachine(of: workspace), let place = host(of: workspace)?.place else {

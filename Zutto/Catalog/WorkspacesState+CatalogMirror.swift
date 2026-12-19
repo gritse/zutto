@@ -12,7 +12,7 @@ nonisolated extension WorkspacesState {
     /// theirs. What the window has of them is kept, matched by the catalog's ids: a
     /// workspace keeps its id and its selected tab, a tab its id, its terminal and
     /// what it knows, and a tab whose session moved to another workspace moves along
-    /// with its session. A new session is a tab that is not attached yet (`unattached`):
+    /// with its session, a split's panes with theirs (`Workspace.splits`). A new session is a tab that is not attached yet (`unattached`):
     /// it is, once it is shown. A tab whose session is gone lets go of it; the agent
     /// ends it. The window's selection returns to the one before, or moves to a neighbour,
     /// when its workspace went.
@@ -69,13 +69,15 @@ nonisolated extension WorkspacesState {
                 }
             }
 
+            // A pane that went leaves the focus to another pane of its split first.
             workspace.selectedTab = Workspace.selection(
                 among: tabs,
                 before: before,
                 selected: workspace.selectedTab,
-                recent: workspace.recentTabs.ids
+                recent: workspace.recentTabs(goingFrom: workspace.selectedTab)
             )
             workspace.tabs = tabs
+            workspace.splits = Workspace.shownSplits(view.splits, among: tabs)
             mirrored.append(workspace)
         }
 

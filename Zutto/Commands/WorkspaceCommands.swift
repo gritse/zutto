@@ -33,6 +33,8 @@ struct WorkspaceCommands: Commands {
 
         CommandGroup(after: .newItem) {
             CommandButton(.newTab, store: store)
+            CommandButton(.newSplit(.right), store: store)
+            CommandButton(.newSplit(.down), store: store)
             CommandButton(.newWorkspace, store: store)
             NewWorkspaceOnMenu(store: store)
             ClaudeImportCommandButton(store: store)
@@ -70,6 +72,8 @@ struct WorkspaceCommands: Commands {
             }
 
             CommandButton(.lastTab, store: store)
+            CommandButton(.goToSplit(.previous), store: store)
+            CommandButton(.goToSplit(.next), store: store)
             RelayCommandButtons(store: store)
             RemoteCommandButtons(store: store)
 

@@ -35,6 +35,7 @@ struct ConfigSettingTests {
         "clipboard-write": { "\($0.clipboardWrite)" },
         "auto-update": { "\($0.updateSettings.checksAutomatically)" },
         "auto-update-channel": { "\($0.updateSettings.channel)" },
+        "unfocused-split-opacity": { "\($0.unfocusedSplitOpacity)" },
     ]
 
     @Test func defaultTheReferenceNamesIsTheOneZuttoUses() {

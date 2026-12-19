@@ -42,6 +42,12 @@ nonisolated struct Keybindings: Equatable, Sendable {
         "cmd+shift+,=reload_config",
         "cmd+,=open_config",
 
+        // Splits, on Ghostty's keys.
+        "cmd+d=new_split:right",
+        "cmd+shift+d=new_split:down",
+        "cmd+[=goto_split:previous",
+        "cmd+]=goto_split:next",
+
         // Finding text in the terminal, on Ghostty's keys, which are the system's too.
         "cmd+f=start_search",
         "cmd+shift+f=end_search",

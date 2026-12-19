@@ -17,6 +17,16 @@ nonisolated enum TabAction: Equatable, Sendable {
     /// The person asked to close the tab. A tab with a running process is confirmed first.
     case closeRequested
 
+    /// The person asked for a new pane beside this one, which shares its room: the two
+    /// are a split, or the split it was in has one pane more. Only a catalog's tab
+    /// can, in a split of fewer than the most panes.
+    case split(PaneDirection)
+
+    /// The person asked to close the strip's entry: the tab, or every pane of a split,
+    /// with one question for all of them (the close button, a middle click, the
+    /// strip's menu).
+    case closeAllPanesRequested
+
     /// The person asked to close every tab but this one. If one of them is running a
     /// process, that is confirmed first, once for all of them.
     case closeOthersRequested

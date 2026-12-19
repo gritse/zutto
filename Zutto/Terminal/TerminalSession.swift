@@ -46,6 +46,9 @@ final class TerminalSession {
     /// Receives what the terminal reports: a new title, a shell that exited.
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
 
+    /// Which tab the window has focused now, asked when the tab's view lands in it.
+    var focusedTab: () -> WorkspaceTab.ID? = { nil }
+
     /// Receives the images a paste in the tab would send to its machine. Set for a tab
     /// on another machine alone: with none, or with `remote-image-paste = false`, a
     /// paste in the tab pastes as on this Mac.

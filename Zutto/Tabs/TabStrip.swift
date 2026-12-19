@@ -41,7 +41,7 @@ struct TabStrip: View {
                             entries: entries,
                             tabWidth: TabStripLayout.tabWidth(
                                 sharing: bar.size.width - TabStripItem.gap,
-                                among: entries.count
+                                among: entries.map(\.shares).reduce(0, +)
                             ),
                             renaming: $renaming,
                             send: send

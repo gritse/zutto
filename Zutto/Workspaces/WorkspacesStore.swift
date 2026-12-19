@@ -216,6 +216,12 @@ final class WorkspacesStore {
             self?.clipboard.asked(ask, in: tab)
         }
 
+        // Asked when a view lands in the window, which is after `send` returned: the
+        // state is current then.
+        sessions.focusedTab = { [weak self] in
+            self?.state.selectedWorkspace?.selectedTab
+        }
+
         self.clipboard.onAction = { [weak self] action in
             self?.send(.clipboard(action))
         }
@@ -252,6 +258,11 @@ final class WorkspacesStore {
         }
 
         return sessions.terminal(for: tab)
+    }
+
+    /// The terminal of a pane, while its session runs.
+    func terminal(for tab: WorkspaceTab.ID) -> (any TabTerminal)? {
+        sessions.terminal(for: tab)
     }
 
     /// Whether every question the window asked Claude Code, about the session of a tab

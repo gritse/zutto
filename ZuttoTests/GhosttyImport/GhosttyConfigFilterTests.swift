@@ -20,7 +20,7 @@ struct GhosttyConfigFilterTests {
         cursor-style = block
         shell-integration = fish
         keybind = cmd+shift+n=new_workspace
-        keybind = cmd+d=new_split:right
+        keybind = cmd+d=toggle_split_zoom
         palette = 0=#1d1f21
         palette = 200=#ffffff
         background = "#101010"
@@ -59,7 +59,7 @@ struct GhosttyConfigFilterTests {
             unknownKeys: ["shell-integration", "cursor-style"],
             unusableValues: [
                 "font-size = big",
-                "keybind = cmd+d=new_split:right",
+                "keybind = cmd+d=toggle_split_zoom",
                 "palette = 200=#ffffff",
                 "foreground = black",
                 "window-padding-x = 4,8",

@@ -85,11 +85,17 @@ nonisolated extension WorkspacesState {
     /// connects to: over a network that can take a moment, and the terminal's
     /// background alone would say nothing.
     var selectedWorkspaceNote: WorkspaceNote? {
-        guard let workspace = selectedWorkspace, case .machine(let machine)? = host(of: workspace) else {
+        selectedWorkspace?.selectedTab.flatMap(workspaceNote(for:))
+    }
+
+    /// What the window says in place of a pane's terminal, or over it, as for the
+    /// selected tab (`selectedWorkspaceNote`).
+    func workspaceNote(for tab: WorkspaceTab.ID) -> WorkspaceNote? {
+        guard let workspace = workspaces[id: tab.workspace], case .machine(let machine)? = host(of: workspace) else {
             return nil
         }
 
-        let selected = workspace.tabs.first { $0.id == workspace.selectedTab }
+        let selected = workspace.tabs[id: tab]
         let status = status(of: machine)
 
         // A tab that waits for its machine shows its last screen, dimmed, with this:

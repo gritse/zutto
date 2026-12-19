@@ -92,6 +92,12 @@ nonisolated extension WorkspacesState {
             }
 
             return askForChanges(requests, on: machine)
+
+        case .newPane(let tab, let direction, let directory):
+            return askForPane(beside: tab, direction: direction, directory: directory)
+
+        case .arrange(let split, let layout):
+            return askToArrange(split: split, layout: layout, in: id)
         }
     }
 
@@ -110,7 +116,7 @@ nonisolated extension WorkspacesState {
             changing.append(request)
         }
 
-        guard changed.workspaces != view.workspaces || changed.sessions != view.sessions else {
+        guard changed.workspaces != view.workspaces || changed.sessions != view.sessions || changed.splits != view.splits else {
             return mirrorCatalog(of: machine)
         }
 

@@ -24,6 +24,15 @@ protocol TabTerminal: TerminalView {
     /// Called when Return is pressed in the terminal: a command may have been entered.
     var returnPressed: () -> Void { get set }
 
+    /// Called when the view takes the keyboard, by a click or because it was given it:
+    /// in a split, its pane is focused.
+    var keyboardTaken: () -> Void { get set }
+
+    /// Asked when the view lands in a window: whether it takes the keyboard then. Only
+    /// the focused pane does, so that the other panes of a split, which land beside
+    /// it, leave the keyboard where it is.
+    var takesKeyboardOnArrival: () -> Bool { get set }
+
     /// Called with the images a paste would send to the tab's machine, and its key,
     /// in place of pasting them or handing the key on (`sendPastedImages(from:for:)`).
     /// `nil` in a tab on this Mac, and with `remote-image-paste = false`: no paste

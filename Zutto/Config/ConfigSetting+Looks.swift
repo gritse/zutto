@@ -40,6 +40,12 @@ nonisolated extension ConfigSetting {
                       meaning: "The space between the terminal's text and the top and bottom edges of its pane, in points."),
         ConfigSetting(key: "macos-option-as-alt", kind: .choice(["true", "false", "left", "right"]), defaultValue: "true",
                       meaning: "Which Option keys send Alt, and do not type special characters: both, neither, the left or the right one."),
+        ConfigSetting(key: "unfocused-split-opacity", kind: .number(minimum: 0), defaultValue: "0.7",
+                      meaning: "How opaque a pane of a split tab is while another has the focus, from 0.15 to 1; 1 does not dim it. Ghostty's name and default."),
+        ConfigSetting(key: "unfocused-split-fill", kind: .color, defaultValue: "the background",
+                      meaning: "The colour a pane of a split tab is dimmed with while another has the focus. Ghostty's name."),
+        ConfigSetting(key: "split-divider-color", kind: .color, defaultValue: "the background, a little darker",
+                      meaning: "The colour of the line between the panes of a split tab. Ghostty's name."),
     ]
 
     static let keys: [ConfigSetting] = [

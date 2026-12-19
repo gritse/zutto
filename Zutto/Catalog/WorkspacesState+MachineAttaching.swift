@@ -45,17 +45,24 @@ nonisolated extension WorkspacesState {
     }
 
     /// Puts a session last among the attached ones of its machine, and lets go of the
-    /// first ones while there are too many.
+    /// first ones while there are too many, but never of a pane on screen: a split
+    /// has no more panes than may be attached, so one that is not shown is there to
+    /// let go of, or nothing need be.
     private mutating func keepFewAttached(on name: RemoteMachine.ID, newest: String) -> [WorkspacesEffect] {
         let machine = CatalogMachine.machine(name)
         let attached = attachedTabs(on: machine)
+        let shown = Set(shownTabs)
         var order = (catalog.machines[machine]?.attachOrder ?? []).filter { $0 != newest && attached[$0] != nil }
         var effects: [WorkspacesEffect] = []
 
         order.append(newest)
 
         while order.count > Self.machineTabsAttachedAtMost {
-            let oldest = order.removeFirst()
+            guard let place = order.firstIndex(where: { attached[$0].map { !shown.contains($0) } ?? true }) else {
+                break
+            }
+
+            let oldest = order.remove(at: place)
 
             guard let tab = attached[oldest] else {
                 continue

@@ -47,6 +47,10 @@ nonisolated enum TerminalEvent: Equatable, Sendable {
     /// tab behind the relay reports this.
     case sessionLost(SessionLoss)
 
+    /// The terminal view took the keyboard: the person clicked it, or it was given
+    /// the keyboard. In a split this focuses its pane.
+    case focused
+
     /// The shell ended.
     ///
     /// - Parameters:

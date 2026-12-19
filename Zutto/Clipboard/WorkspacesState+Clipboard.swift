@@ -6,7 +6,7 @@
 nonisolated extension WorkspacesState {
     /// What `clipboardReduce` is told of the tab.
     func clipboardContext(of tab: WorkspaceTab.ID) -> ClipboardContext {
-        ClipboardContext(read: config.clipboardRead, write: config.clipboardWrite, isShown: shownTab == tab)
+        ClipboardContext(read: config.clipboardRead, write: config.clipboardWrite, isShown: shownTabs.contains(tab))
     }
 
     /// What a program in a tab asked of the clipboard, or what was answered about it,
@@ -62,7 +62,7 @@ nonisolated extension WorkspacesState {
         readsBefore: [WorkspaceTab.ID: ClipboardReader],
         moved: Set<WorkspaceTab.ID>
     ) -> [WorkspacesEffect] {
-        let shown = shownTab
+        let shown = Set(shownTabs)
         let settingsChanged = before.read != config.clipboardRead || before.write != config.clipboardWrite
         let isQuitting = layoutPhase == .closing || layoutPhase == .closed
         let tabs = Set(allTabs.map(\.id))
@@ -100,7 +100,7 @@ nonisolated extension WorkspacesState {
                         effects += clipboard.decideAgain(tab.id, by: clipboardContext(of: tab.id))
                     }
 
-                    if tab.id == shown {
+                    if shown.contains(tab.id) {
                         effects += clipboard.shown(tab.id)
                     } else {
                         clipboard.hidden()
@@ -118,30 +118,43 @@ nonisolated extension WorkspacesState {
         return effects.map(WorkspacesEffect.clipboard)
     }
 
-    /// The question the sheet shows: the one of the tab the window shows, once the
-    /// clipboard was looked at for a read, while the tab takes replies. One at a time,
-    /// and never a hidden tab's, nor one of a tab that waits for its Mac.
-    var clipboardQuestion: ClipboardQuestion? {
-        guard let id = shownTab, let tab = workspaces[id: id.workspace]?.tabs[id: id] else {
+    /// The question the sheet shows, with its tab: of the panes the window shows, the
+    /// focused one's first, then the others' in the layout's order, once the clipboard
+    /// was looked at for a read, while the tab takes replies. One at a time, and never
+    /// a hidden tab's, nor one of a tab that waits for its Mac.
+    var clipboardQuestionShown: (tab: WorkspaceTab.ID, question: ClipboardQuestion)? {
+        guard let workspace = selectedWorkspace, let focused = workspace.selectedTab else {
             return nil
         }
 
-        guard tab.relay == nil || tab.relay?.phase == .attached else {
-            return nil
+        for id in [focused] + shownTabs.filter({ $0 != focused }) {
+            guard let tab = workspace.tabs[id: id], tab.relay == nil || tab.relay?.phase == .attached else {
+                continue
+            }
+
+            if let question = tab.clipboard.questionToShow {
+                return (id, question)
+            }
         }
 
-        return tab.clipboard.questionToShow
+        return nil
     }
 
-    /// What the clipboard's sheet is presented from, with the shown tab's label and
-    /// machine. It waits while the import's sheet is on screen, which has the window.
+    /// The question the sheet shows (`clipboardQuestionShown`).
+    var clipboardQuestion: ClipboardQuestion? {
+        clipboardQuestionShown?.question
+    }
+
+    /// What the clipboard's sheet is presented from, with its tab's label and machine.
+    /// It waits while the import's sheet is on screen, which has the window.
     var clipboardSheet: ClipboardSheetItem? {
-        guard claudeImportSheet == nil, let tab = shownTab, let question = clipboardQuestion, let workspace = selectedWorkspace else {
+        guard claudeImportSheet == nil, let shown = clipboardQuestionShown, let workspace = selectedWorkspace else {
             return nil
         }
 
-        let label = workspace.windowTitle(.tab, numbersTabs: config.numbersTabs, workspaceTitle: config.workspaceTitle)
+        let position = (workspace.tabs.firstIndex(id: shown.tab) ?? 0) + 1
+        let label = workspace.tabs[id: shown.tab].map { $0.label ?? $0.fallbackLabel(position: position, isNumbered: config.numbersTabs, in: workspace.labelPlace) } ?? ""
 
-        return ClipboardSheetItem(tab: tab, question: question, tabLabel: label, machine: workspace.machine)
+        return ClipboardSheetItem(tab: shown.tab, question: shown.question, tabLabel: label, machine: workspace.machine)
     }
 }

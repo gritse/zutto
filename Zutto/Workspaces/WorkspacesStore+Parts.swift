@@ -55,6 +55,11 @@ extension WorkspacesStore {
         observed(\.remotesNotice, as: \.remotesNotice)
     }
 
+    /// The panes on screen, with what each shows and where.
+    var shownPanes: ShownPanes? {
+        observed(\.shownPanes, as: \.shownPanes)
+    }
+
     /// What the window says in place of the selected tab's terminal, if anything.
     var selectedWorkspaceNote: WorkspaceNote? {
         observed(\.selectedWorkspaceNote, as: \.selectedWorkspaceNote)

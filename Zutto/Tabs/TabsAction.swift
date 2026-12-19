@@ -51,6 +51,17 @@ nonisolated enum TabsAction: Equatable, Sendable {
     /// Gives keyboard focus to the terminal of the selected tab.
     case focusTerminal
 
+    /// Focuses another pane of the focused tab's split, before or after it in the
+    /// layout's order, going round at its ends.
+    case selectPane(PaneFocus)
+
+    /// A divider of a split is being dragged: the panes follow it, and nothing is
+    /// asked of the agent yet.
+    case resizeSplit(SplitResize)
+
+    /// The drag of a divider ended: the split is asked for with the ratio it came to.
+    case resizeSplitEnded
+
     /// Clears the screen and the scrollback of the selected tab's terminal.
     case clearScreen
 

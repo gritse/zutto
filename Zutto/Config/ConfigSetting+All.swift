@@ -35,6 +35,8 @@ nonisolated extension ConfigSetting {
                       meaning: "Whether a Claude Code session that runs in a tab comes back in that tab after a relaunch."),
         ConfigSetting(key: "tab-inherit-working-directory", kind: .bool, defaultValue: "true",
                       meaning: "Whether a new tab starts in the directory of the selected tab's shell."),
+        ConfigSetting(key: "split-inherit-working-directory", kind: .bool, defaultValue: "true",
+                      meaning: "Whether a new pane of a split tab starts in the directory of the focused pane's shell. Ghostty's name and default."),
         ConfigSetting(key: "workspace-inherit-working-directory", kind: .bool, defaultValue: "true",
                       meaning: "Whether a new workspace starts in the directory of the selected tab's shell; one made on a machine's header, in that of the tab selected last on that machine. false starts it at home."),
         ConfigSetting(key: "remote-image-paste", kind: .bool, defaultValue: "true",

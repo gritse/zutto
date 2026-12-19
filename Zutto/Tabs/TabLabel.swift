@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import ZuttoRelay
 
 /// The text of a tab: its label in the middle and the keys that select the tab at the
 /// trailing edge. The keys are shown only while the whole label fits beside them; in a
@@ -15,6 +16,10 @@ struct TabLabel: View {
 
     /// What the tab's dot says, or `nil` when the tab has no dot.
     var signal: TabSignal?
+
+    /// For a tab of three panes or more, how it is divided, shown as an icon before
+    /// the dot; `nil` for a tab.
+    var axis: CatalogSplitAxis?
 
     /// Whether a text that does not fit loses its start, as a directory should, and not its end.
     let truncatesAtStart: Bool
@@ -51,6 +56,10 @@ struct TabLabel: View {
 
     private var label: some View {
         HStack(spacing: 6) {
+            if let axis {
+                SplitLayoutIcon(axis: axis)
+            }
+
             if let signal {
                 SignalDot(signal: signal)
             }

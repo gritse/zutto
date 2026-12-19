@@ -26,17 +26,22 @@ struct TabStripItem: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            // A fallback label can be a directory, which is told apart by its end; a
-            // name or a title is told apart by its start.
-            TabLabel(
-                text: entry.label,
-                signal: entry.signal,
-                truncatesAtStart: entry.isFallbackLabel,
-                shortcutHint: entry.shortcutHint
-            )
+            switch entry.content {
+            case .pair(let first, let second):
+                PairTabLabel(first: first, second: second, shortcutHint: entry.shortcutHint, isSelected: entry.isSelected)
 
+            case .split(let axis):
+                // A fallback label can be a directory, which is told apart by its end; a
+                // name or a title is told apart by its start.
+                TabLabel(text: entry.label, signal: entry.signal, axis: axis, truncatesAtStart: entry.isFallbackLabel, shortcutHint: entry.shortcutHint)
+
+            case .tab:
+                TabLabel(text: entry.label, signal: entry.signal, truncatesAtStart: entry.isFallbackLabel, shortcutHint: entry.shortcutHint)
+            }
+
+            // A split's close button closes every pane of it, with one question.
             TabCloseButton {
-                send(.closeRequested)
+                send(.closeAllPanesRequested)
             }
             .opacity(isHovered ? 1 : 0)
         }
@@ -69,7 +74,7 @@ struct TabStripItem: View {
         // Alongside the single click, so that selecting does not wait for a second click.
         .simultaneousGesture(TapGesture(count: 2).onEnded { isRenaming = true })
         .onMiddleClick {
-            send(.closeRequested)
+            send(.closeAllPanesRequested)
         }
         .onHover { isHovered = $0 }
         .contextMenu {
@@ -78,7 +83,7 @@ struct TabStripItem: View {
             }
 
             Button("Close Tab") {
-                send(.closeRequested)
+                send(.closeAllPanesRequested)
             }
 
             Button("Close Other Tabs") {

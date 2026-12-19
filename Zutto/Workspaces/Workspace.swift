@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ZuttoRelay
 
 /// One entry in a window's sidebar, holding its own strip of tabs.
 nonisolated struct Workspace: Identifiable, Equatable, Sendable {
@@ -42,6 +43,18 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
 
     var tabs: [WorkspaceTab] = []
 
+    /// The tabs of several panes, as its catalog has them (`CatalogSplit`), their
+    /// panes named by the sessions of its tabs: only those whose sessions have tabs
+    /// here, and each with two panes at least. Mirrored from the catalog and never
+    /// changed in the window beside it (`WorkspacesState+CatalogMirror`). A workspace
+    /// of no catalog has none.
+    var splits: [CatalogSplit] = []
+
+    /// A divider of one of its splits being dragged, laid over the split's layout
+    /// until the drag ends and the agent is asked.
+    var splitResize: SplitResize?
+
+    /// The focused tab: in a split, the pane that has the keyboard.
     var selectedTab: WorkspaceTab.ID?
 
     /// The tabs it had selected, for the selection to return to when the selected one
@@ -116,16 +129,38 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
         return tab.id
     }
 
-    /// Whether "Close Other Tabs" on a tab would close anything: the workspace has that
-    /// tab, and another one.
+    /// Whether "Close Other Tabs" on a tab would close anything: the workspace has
+    /// another entry in its strip than the tab's.
     func canCloseTabs(otherThan tab: WorkspaceTab.ID) -> Bool {
-        !tabs.ids(otherThan: tab).isEmpty
+        !tabs(otherThanEntryOf: tab).isEmpty
     }
 
-    /// Whether "Close Tabs to the Right" on a tab would close anything: a tab comes
-    /// after it in the strip.
+    /// Whether "Close Tabs to the Right" on a tab would close anything: an entry comes
+    /// after the tab's in the strip.
     func canCloseTabs(after tab: WorkspaceTab.ID) -> Bool {
-        !tabs.ids(after: tab).isEmpty
+        !tabs(afterEntryOf: tab).isEmpty
+    }
+
+    /// The tabs of the strip's other entries than the tab's, in the workspace's order.
+    func tabs(otherThanEntryOf tab: WorkspaceTab.ID) -> [WorkspaceTab.ID] {
+        guard let entry = entry(of: tab) else {
+            return []
+        }
+
+        return tabs.map(\.id).filter { !entry.panes.contains($0) }
+    }
+
+    /// The tabs of the strip's entries after the tab's, in the workspace's order.
+    func tabs(afterEntryOf tab: WorkspaceTab.ID) -> [WorkspaceTab.ID] {
+        let entries = entries
+
+        guard let index = entries.firstIndex(where: { $0.panes.contains(tab) }) else {
+            return []
+        }
+
+        let after = Set(entries[(index + 1)...].flatMap(\.panes))
+
+        return tabs.map(\.id).filter(after.contains)
     }
 
     /// Whether the commands that close the tabs around the selected one would close
