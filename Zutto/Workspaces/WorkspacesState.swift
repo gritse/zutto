@@ -69,6 +69,10 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// for the alert that names them (`agentUpdateNoticeToShow`), until it is put away.
     var agentUpdateNotice: AgentUpdateNotice?
 
+    /// Whether that alert is shown: once every machine in the list had its first answer,
+    /// and from then on until it is put away (`followAgentUpdateNotice`).
+    var agentUpdateNoticeIsDue = false
+
     /// Whether that alert was put away in this run, after which it is not shown again.
     var agentUpdateNoticeWasShown = false
 

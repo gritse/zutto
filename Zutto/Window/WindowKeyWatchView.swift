@@ -15,6 +15,12 @@ final class WindowKeyWatchView: NSView {
 
     private var observations: [any NSObjectProtocol] = []
 
+    deinit {
+        for observation in observations {
+            NotificationCenter.default.removeObserver(observation)
+        }
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
 

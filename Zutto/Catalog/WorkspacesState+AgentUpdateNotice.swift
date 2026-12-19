@@ -27,11 +27,18 @@ nonisolated extension WorkspacesState {
         agentUpdateNotice = notice
     }
 
-    /// The alert as the window shows it: held back while a machine in the list that is
-    /// switched on is still in its first connection, as it may be refused too.
+    /// The alert as the window shows it: once it is due, until it is put away.
     var agentUpdateNoticeToShow: AgentUpdateNotice? {
-        guard let agentUpdateNotice else {
-            return nil
+        agentUpdateNoticeIsDue ? agentUpdateNotice : nil
+    }
+
+    /// Makes the alert due, for good, once no machine in the list that is switched on
+    /// is still in its first connection, as it may be refused too. Called after every
+    /// action: a machine connecting again later, as after Reconnect, does not take an
+    /// alert that is up away.
+    mutating func followAgentUpdateNotice() {
+        guard agentUpdateNotice != nil, !agentUpdateNoticeIsDue else {
+            return
         }
 
         let waiting = remotes.machines.contains { machine in
@@ -44,12 +51,13 @@ nonisolated extension WorkspacesState {
             return phase == nil || phase == .connecting
         }
 
-        return waiting ? nil : agentUpdateNotice
+        agentUpdateNoticeIsDue = !waiting
     }
 
     /// The person put the alert away: it is not shown again in this run.
     mutating func dismissAgentUpdateNotice() {
         agentUpdateNotice = nil
+        agentUpdateNoticeIsDue = false
         agentUpdateNoticeWasShown = true
     }
 }

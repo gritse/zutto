@@ -72,6 +72,27 @@ struct AgentUpdateNoticeTests {
         #expect(state.agentUpdateNoticeToShow?.machines.map(\.name) == [Self.mac.name, "build-server"])
     }
 
+    /// Once up, the alert stays until it is put away, also while a machine connects
+    /// again, as after Reconnect.
+    @Test func anAlertThatIsUpStaysWhileAMachineConnectsAgain() {
+        var state = Self.state()
+
+        state.catalog.machines[.machine(Self.mac.id)] = MachineCatalog(phase: .unreachable(.olderVersion))
+        state.catalog.machines[.machine(Self.linux.id)] = MachineCatalog(phase: .ready)
+        Self.refuse(Self.mac, .olderVersion, in: &state)
+
+        #expect(state.agentUpdateNoticeToShow != nil)
+
+        state.catalog.machines[.machine(Self.linux.id)]?.phase = .connecting
+        workspacesReduce(state: &state, action: .windowKeyChanged(isKey: true))
+
+        #expect(state.agentUpdateNoticeToShow != nil)
+
+        workspacesReduce(state: &state, action: .agentUpdateNoticeDismissed)
+
+        #expect(state.agentUpdateNoticeToShow == nil)
+    }
+
     @Test func onceInARun() {
         var state = Self.state()
 

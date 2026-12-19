@@ -164,7 +164,7 @@ extension WorkspacesStore {
     /// the run.
     var agentUpdateNotice: AgentUpdateNotice? {
         get {
-            observed(\.agentUpdateNoticeToShow, as: \.agentUpdateNoticeToShow)
+            observed(\.agentUpdateNoticeToShow, as: \.agentUpdateNotice)
         }
         set {
             if newValue == nil {
