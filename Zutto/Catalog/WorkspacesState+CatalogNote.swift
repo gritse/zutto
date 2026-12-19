@@ -6,11 +6,10 @@
 nonisolated extension WorkspacesState {
     /// What the window says about this Mac's agent, or `nil`: while it was not
     /// reached, while it has not told its catalog yet, and after it refused a change
-    /// until one is done. An older agent, met while this Mac's daemon is still being
-    /// looked at, is the older Zutto's copy before it hands the catalog over to this
-    /// one's, as at the first launch after an update: the window says it connects, and
-    /// tries again once the daemon is found running (`.daemon` in `workspacesReduce`),
-    /// or says why when it is not.
+    /// until one is done. An older agent is said with Retry, also while it is the
+    /// older Zutto's copy before it hands the catalog over to this one's, as at the
+    /// first launch after an update: the note goes by itself once the daemon is found
+    /// running (`.daemon` in `workspacesReduce`).
     var catalogNote: CatalogNote? {
         guard let known = catalog.machines[.thisMac] else {
             return nil
@@ -28,9 +27,6 @@ nonisolated extension WorkspacesState {
         }
 
         switch known.phase {
-        case .unreachable(.olderVersion) where daemon == .unknown, .reconnecting(.olderVersion) where daemon == .unknown:
-            return known.view == nil ? .connecting : nil
-
         case .unreachable(let reason), .reconnecting(let reason):
             return .unreachable(reason)
 
