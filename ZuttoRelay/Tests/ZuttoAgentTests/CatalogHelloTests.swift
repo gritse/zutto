@@ -79,6 +79,50 @@ struct CatalogHelloTests {
         await daemon.end()
     }
 
+    /// The hand-over's `hello`, pinned to version 1, is answered with the agent's
+    /// own versions, which an older Zutto takes for another version, and the
+    /// connection is taken for `retire` and `ping` alone.
+    @Test func theHandOversHelloIsAnsweredAndTakesOnlyRetireAndPing() async throws {
+        let daemon = try ServedCatalog()
+        let peer = try CatalogPeer(socket: daemon.agentSocket)
+
+        peer.send(.handoverHello)
+
+        await waitUntil(timeout: .seconds(60)) { !peer.replies.isEmpty || peer.hasEnded }
+
+        #expect(peer.replies.first == ServedCatalog.hello(catalog: daemon.kept.id))
+        #expect(peer.replies.first?.catalog == .current)
+
+        #expect(await peer.ask(.subscribe(id: 1, since: 0))?.status == SessionExitStatus.usage)
+        #expect(await peer.ask(.list(id: 2))?.status == SessionExitStatus.usage)
+        #expect(await peer.ask(.ping(id: 3)) == .done(id: 3, revision: 0))
+
+        // An agent that comes before this one is not handed the catalog: asked, not
+        // refused.
+        #expect(await peer.ask(.retire(id: 4, agent: 1))?.status == CatalogReply.notApplicableStatus)
+        #expect(daemon.catalog.keeper.subscribers.isEmpty)
+        #expect(!peer.hasEnded)
+
+        await daemon.end()
+    }
+
+    /// A line nested far deeper than any layout, a thousand deep or as deep as a
+    /// line may be long, is no request, and the connection goes on.
+    @Test func aLineNestedFarIsRefusedAndTheNextIsAnswered() async throws {
+        let daemon = try ServedCatalog()
+        let peer = try await daemon.peer()
+        let open = String(repeating: #"{"axis":"vertical","ratio":0.5,"second":{"session":"x"},"first":"#, count: 1000)
+        let levels = DaemonLineReader.longLength / 2 - 64
+
+        peer.send(line: #"{"ask":"split","id":1,"split":"5D000000-0000-4000-8000-0000000000D5","layout":"# + open + #"{"session":"y"}"# + String(repeating: "}", count: 1000) + "}")
+        peer.send(line: #"{"ask":"split","id":2,"layout":"# + String(repeating: "[", count: levels) + String(repeating: "]", count: levels) + "}")
+
+        #expect(await peer.ask(.ping(id: 3)) == .done(id: 3, revision: 0))
+        #expect(peer.replies.map(\.status) == [nil, SessionExitStatus.usage, SessionExitStatus.usage, SessionExitStatus.done])
+
+        await daemon.end()
+    }
+
     @Test func helloThatIsSaidAgainIsAnsweredAgainWithItsId() async throws {
         let daemon = try ServedCatalog()
         let peer = try await daemon.peer()

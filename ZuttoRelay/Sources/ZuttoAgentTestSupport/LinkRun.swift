@@ -32,8 +32,8 @@ final class LinkRun {
         let complaints: Task<String, Never>
     }
 
-    /// The `hello` a client says on the agent's socket, pinned for good.
-    static let hello = Array(#"{"ask":"hello","min_version":1,"version":1}"#.utf8) + [0x0A]
+    /// The `hello` a client of this build says on the agent's socket.
+    static let hello = DaemonLine.encoded(CatalogRequest.hello())
 
     let child: Child
     let transport: DescriptorTransport

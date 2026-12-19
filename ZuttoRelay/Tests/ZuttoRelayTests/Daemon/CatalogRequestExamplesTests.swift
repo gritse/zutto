@@ -33,7 +33,8 @@ struct CatalogRequestExamplesTests {
     }
 
     private static let requests: [(json: String, request: CatalogRequest)] = [
-        (#"{"ask":"hello","min_version":1,"version":1}"#, .hello()),
+        // Version 2 (0.1.4) is the least this build speaks.
+        (#"{"ask":"hello","min_version":2,"version":2}"#, .hello()),
         (#"{"ask":"list","id":1}"#, .list(id: 1)),
         (#"{"ask":"subscribe","id":2,"since":0}"#, .subscribe(id: 2, since: 0)),
         (#"{"ask":"subscribe","catalog_id":"\#(k)","id":2,"since":12}"#, .subscribe(id: 2, since: 12, catalog: k)),
@@ -77,6 +78,12 @@ struct CatalogRequestExamplesTests {
         ),
         // The hand-over's hello is pinned to version 1 for good.
         (#"{"ask":"hello","min_version":1,"version":1}"#, .handoverHello),
+        // A split (version 2): made or changed whole, or gone without a layout.
+        (
+            #"{"ask":"split","id":23,"layout":\#(CatalogSamples.layoutLine),"split":"\#(CatalogSamples.splitID)"}"#,
+            .split(id: 23, split: CatalogSamples.splitID, layout: CatalogSamples.split.layout)
+        ),
+        (#"{"ask":"split","id":24,"split":"\#(CatalogSamples.splitID)"}"#, .split(id: 24, split: CatalogSamples.splitID, layout: nil)),
     ]
 
     @Test(arguments: requests.indices)
@@ -89,11 +96,11 @@ struct CatalogRequestExamplesTests {
 
     private static let replies: [(json: String, reply: CatalogReply)] = [
         (
-            #"{"agent":7,"build":"bc94","catalog":{"min_version":1,"version":1},"catalog_id":"\#(k)","daemon":3,"executable":"/Users/me/Agents/bc94/Zutto Agent","installed":1765158720123456,"pid":412}"#,
+            #"{"agent":7,"build":"bc94","catalog":{"min_version":2,"version":2},"catalog_id":"\#(k)","daemon":3,"executable":"/Users/me/Agents/bc94/Zutto Agent","installed":1765158720123456,"pid":412}"#,
             .hello(build: ProgramBuild(text: "bc94"), pid: 412, executable: "/Users/me/Agents/bc94/Zutto Agent", order: AgentOrder(number: 7, installed: 1765158720123456), catalog: k)
         ),
         (
-            #"{"agent":7,"build":"7-1765158720123456","catalog":{"min_version":1,"version":1},"catalog_id":"\#(k)","daemon":3,"ends_at_logout":true,"executable":"/usr/local/bin/zutto-session","installed":1765158720123456,"pid":4021}"#,
+            #"{"agent":7,"build":"7-1765158720123456","catalog":{"min_version":2,"version":2},"catalog_id":"\#(k)","daemon":3,"ends_at_logout":true,"executable":"/usr/local/bin/zutto-session","installed":1765158720123456,"pid":4021}"#,
             Self.endingAtLogout(
                 .hello(build: ProgramBuild(text: "7-1765158720123456"), pid: 4021, executable: "/usr/local/bin/zutto-session", order: AgentOrder(number: 7, installed: 1765158720123456), catalog: k)
             )
@@ -106,6 +113,10 @@ struct CatalogRequestExamplesTests {
             .list(id: 1, CatalogSamples.catalog(revision: 2))
         ),
         (
+            #"{"id":1,"revision":2,"sessions":[\#(CatalogSamples.sessionLine)],"splits":[\#(CatalogSamples.splitLine)],"status":0,"workspaces":[\#(CatalogSamples.workspaceLine)]}"#,
+            .list(id: 1, Self.catalogWithASplit)
+        ),
+        (
             #"{"claude_sessions":[{"directory":"/Users/me/work","has_conversation":true,"id":"\#(c)","name":"fix the build","pid":4242,"started_at":1765000000000,"state":"idle"}],"id":21,"revision":2,"status":0}"#,
             .claudeSessions(
                 id: 21,
@@ -116,6 +127,16 @@ struct CatalogRequestExamplesTests {
         (#"{"id":21,"message":"claude was not found on this Mac","status":69}"#, CatalogReply(id: 21, status: 69, message: "claude was not found on this Mac")),
         (#"{"id":21,"message":"claude did not list its sessions","status":75}"#, CatalogReply(id: 21, status: 75, message: "claude did not list its sessions")),
     ]
+
+    /// The sample catalog with the sample split, which names a session it does not
+    /// have: what a line says is all that counts here.
+    private static var catalogWithASplit: Catalog {
+        var catalog = CatalogSamples.catalog(revision: 2)
+
+        catalog.splits = [CatalogSamples.split]
+
+        return catalog
+    }
 
     /// The answer to `hello` of an agent whose sessions end at logout.
     private static func endingAtLogout(_ hello: CatalogReply) -> CatalogReply {

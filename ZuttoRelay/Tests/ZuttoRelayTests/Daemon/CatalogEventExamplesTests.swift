@@ -84,6 +84,20 @@ struct CatalogEventExamplesTests {
             #"{"event":"session_closed","revision":22,"session":\#(s)}"#,
             .session(CatalogEvent.sessionClosedWord, CatalogSamples.session, revision: 22)
         ),
+        // Splits (version 2): in a snapshot when there are any, and each change as
+        // the whole split, the one taken away as it was.
+        (
+            #"{"catalog_id":"\#(CatalogSamples.catalogID)","event":"snapshot","revision":12,"sessions":[\#(s)],"splits":[\#(CatalogSamples.splitLine)],"statuses":{},"workspaces":[\#(w)]}"#,
+            .snapshot(Self.catalogWithASplit)
+        ),
+        (
+            #"{"event":"split_changed","revision":23,"split":\#(CatalogSamples.splitLine)}"#,
+            .split(CatalogEvent.splitChangedWord, CatalogSamples.split, revision: 23)
+        ),
+        (
+            #"{"event":"split_removed","revision":24,"split":\#(CatalogSamples.splitLine)}"#,
+            .split(CatalogEvent.splitRemovedWord, CatalogSamples.split, revision: 24)
+        ),
         (#"{"event":"retiring"}"#, .retiring),
         (
             #"{"event":"facts","facts":{"\#(id)":{"at_prompt":false,"directory":"/tmp","executable":"/bin/sleep","pid":4321}}}"#,
@@ -105,6 +119,15 @@ struct CatalogEventExamplesTests {
         (#"{"event":"status","statuses":{},"windows":{"\#(id)":""}}"#, .status([:], windows: [id: ""])),
         (#"{"event":"status","statuses":{},"windows":{"\#(id)":"H"}}"#, .status([:], windows: [id: "H"])),
     ]
+
+    /// The sample catalog with the sample split, at revision 12.
+    private static var catalogWithASplit: Catalog {
+        var catalog = CatalogSamples.catalog(revision: 12)
+
+        catalog.splits = [CatalogSamples.split]
+
+        return catalog
+    }
 
     /// The session's line, ended by an agent that starts it again at once (0.1.4).
     private static let renewingLine = s

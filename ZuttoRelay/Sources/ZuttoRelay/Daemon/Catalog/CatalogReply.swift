@@ -10,7 +10,7 @@ import Foundation
 /// to the asker as to everyone who subscribed.
 ///
 /// ```
-/// {"agent":7,"build":"bc945e6c…","catalog":{"min_version":1,"version":1},"catalog_id":"6B1F…","daemon":3,"executable":"/Users/…/Zutto Agent","pid":412}
+/// {"agent":7,"build":"bc945e6c…","catalog":{"min_version":2,"version":2},"catalog_id":"6B1F…","daemon":3,"executable":"/Users/…/Zutto Agent","pid":412}
 /// {"agent":7,"build":"7-1797289471000000","catalog":{…},"catalog_id":"6B1F…","daemon":3,"ends_at_logout":true,"executable":"/usr/local/bin/zutto-session","installed":1797289471000000,"pid":4021}
 /// {"id":2,"revision":13,"status":0}
 /// {"id":3,"message":"no workspace 0C1D…","status":65}
@@ -38,6 +38,10 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
     /// In the answer to `list`: the catalog.
     public var workspaces: [CatalogWorkspace]?
     public var sessions: [CatalogSession]?
+
+    /// In the answer to `list` (version 2): the catalog's splits, left out when it
+    /// has none.
+    public var splits: [CatalogSplit]?
 
     /// In the answer to `claude_sessions`: the Claude Code sessions that run on the
     /// agent's Mac outside its catalog, at most `CatalogLimits.claudeSessions`.
@@ -128,6 +132,7 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
 
         reply.workspaces = catalog.workspaces
         reply.sessions = catalog.sessions
+        reply.splits = catalog.splits.isEmpty ? nil : catalog.splits
 
         return reply
     }
@@ -172,6 +177,7 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
         case revision
         case workspaces
         case sessions
+        case splits
         case claudeSessions = "claude_sessions"
         case daemon
         case build

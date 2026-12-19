@@ -11,17 +11,19 @@
 /// their lines are in `CatalogRequest+Asking.swift`.
 ///
 /// ```
-/// {"ask":"hello","min_version":1,"version":1}
+/// {"ask":"hello","min_version":2,"version":2}
 /// {"ask":"subscribe","id":1,"since":12}
 /// {"ask":"create","id":2,"index":0,"number":3,"workspace":"0C1D…"}
 /// {"ask":"move","id":3,"index":1,"session":"8F3A…","workspace":"0C1D…"}
+/// {"ask":"split","id":4,"layout":{"axis":"horizontal","first":{"session":"8F3A…"},"ratio":0.5,"second":{"session":"9A1B…"}},"split":"5C0D…"}
 /// ```
 ///
 /// A field that is not known is skipped, and an `ask` that is not known is answered
 /// with status 64, because the agent outlives the Zutto that installed it. So a
 /// new field may come in any version, but a new noun for a request to name, beside
 /// `workspace` and `session`, comes with a new `version`: an older agent would
-/// skip it and apply the request to what else it names.
+/// skip it and apply the request to what else it names. `split` is such a noun,
+/// which version 2 brought.
 public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// What is asked for.
     public var ask: String
@@ -46,6 +48,14 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
 
     /// The session that is asked about.
     public var session: String?
+
+    /// With `split` (version 2): the split that is asked about, a UUID as uppercase
+    /// text that the asker made.
+    public var split: String?
+
+    /// With `split`: what the split is to be, made or changed; `nil` to have it
+    /// gone, its sessions staying as tabs of their own.
+    public var layout: CatalogSplitNode?
 
     /// With `create` of a workspace: its number.
     public var number: Int?
@@ -121,6 +131,8 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
         case catalogID = "catalog_id"
         case workspace
         case session
+        case split
+        case layout
         case number
         case name
         case icon

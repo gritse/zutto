@@ -12,7 +12,7 @@ import Foundation
 /// subscribed follows (`Catalog+Following.swift`).
 ///
 /// ```
-/// {"id":"6B1F…","revision":12,"sessions":[{"id":"8F3A1C02-…","socket":"/var/folders/…/T/zutto/8F3A1C02-…","state":"running","workspace":"0C1D…"}],"workspaces":[{"id":"0C1D…","number":1}]}
+/// {"id":"6B1F…","revision":12,"sessions":[{"id":"8F3A1C02-…","socket":"/var/folders/…/T/zutto/8F3A1C02-…","state":"running","workspace":"0C1D…"}],"splits":[],"workspaces":[{"id":"0C1D…","number":1}]}
 /// ```
 ///
 /// What a program in a session says of itself, and what runs in it now, are not in
@@ -35,11 +35,29 @@ public nonisolated struct Catalog: Codable, Equatable, Sendable {
     /// are.
     public var sessions: [CatalogSession]
 
-    public init(id: String, revision: Int = 0, workspaces: [CatalogWorkspace] = [], sessions: [CatalogSession] = []) {
+    /// The tabs of several panes (0.1.4), each with its sessions by their ids
+    /// (`CatalogSplit`), in the order they were made. A session in none is a tab of
+    /// its own.
+    public var splits: [CatalogSplit]
+
+    public init(id: String, revision: Int = 0, workspaces: [CatalogWorkspace] = [], sessions: [CatalogSession] = [], splits: [CatalogSplit] = []) {
         self.id = id
         self.revision = revision
         self.workspaces = workspaces
         self.sessions = sessions
+        self.splits = splits
+    }
+
+    /// Reads a catalog, also one written before it had splits, as a file of format 1
+    /// is: it has none.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+
+        id = try container.decode(String.self, forKey: .id)
+        revision = try container.decode(Int.self, forKey: .revision)
+        workspaces = try container.decode([CatalogWorkspace].self, forKey: .workspaces)
+        sessions = try container.decode([CatalogSession].self, forKey: .sessions)
+        splits = try container.decodeIfPresent([CatalogSplit].self, forKey: .splits) ?? []
     }
 
     /// A new catalog, with nothing in it and an id of its own.
@@ -93,5 +111,6 @@ public nonisolated struct Catalog: Codable, Equatable, Sendable {
         case revision
         case workspaces
         case sessions
+        case splits
     }
 }

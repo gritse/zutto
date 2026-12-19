@@ -47,7 +47,8 @@ extension CatalogKeeper {
             return take(settingsOf: request)
 
         case CatalogRequest.createWord, CatalogRequest.renameWord, CatalogRequest.setWord,
-             CatalogRequest.moveWord, CatalogRequest.closeWord, CatalogRequest.restartWord:
+             CatalogRequest.moveWord, CatalogRequest.closeWord, CatalogRequest.restartWord,
+             CatalogRequest.splitWord:
             guard !isClosed else {
                 return .handingOver(id: request.id)
             }

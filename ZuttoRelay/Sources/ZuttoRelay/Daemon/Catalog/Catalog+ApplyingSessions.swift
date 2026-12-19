@@ -137,6 +137,9 @@ nonisolated extension Catalog {
             return nil
         }
 
+        // A pane moved to another workspace takes its split along.
+        bringSplit(of: session.id)
+
         events.append(.session(CatalogEvent.sessionMovedWord, session, at: place, revision: nextRevision()))
 
         return nil
@@ -148,6 +151,7 @@ nonisolated extension Catalog {
         }
 
         sessions.removeAll { $0.id == id }
+        takeClosedSessionsOutOfSplits()
         events.append(.session(CatalogEvent.sessionClosedWord, session, revision: nextRevision()))
     }
 }

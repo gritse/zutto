@@ -84,7 +84,8 @@ struct CatalogLimitsTests {
     }
 
     /// The fullest catalog, with every session's status and title at their longest,
-    /// as quotes that are written twice, fits the line its snapshot goes in.
+    /// as quotes that are written twice, and every session a pane of a split, fits
+    /// the line its snapshot goes in.
     @Test func fullestSnapshotFitsItsLine() {
         let text = String(repeating: "\"", count: CatalogLimits.textBytes)
         let directory = "/" + String(repeating: "d", count: CatalogLimits.directoryBytes - 1)
@@ -106,7 +107,13 @@ struct CatalogLimitsTests {
                 endReason: .lost
             )
         }
-        let catalog = Catalog(id: UUID().uuidString, revision: Int.max, workspaces: workspaces, sessions: sessions)
+        let splits = stride(from: 0, to: sessions.count, by: 2).map { index in
+            CatalogSplit(
+                id: UUID().uuidString,
+                layout: .split(axis: .horizontal, ratio: 0.123, first: .pane(session: sessions[index].id), second: .pane(session: sessions[index + 1].id))
+            )
+        }
+        let catalog = Catalog(id: UUID().uuidString, revision: Int.max, workspaces: workspaces, sessions: sessions, splits: splits)
         let word = String(repeating: "\"", count: CatalogLimits.statusTextBytes)
         let records = CatalogLimits.kept((0..<10).map { _ in CatalogProgramStatus(id: word, state: word, app: word) })
         let statuses = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, records) })

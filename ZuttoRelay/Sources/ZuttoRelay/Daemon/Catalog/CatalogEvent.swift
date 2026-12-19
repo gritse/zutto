@@ -14,6 +14,7 @@
 /// {"catalog_id":"6B1F…","event":"snapshot","revision":12,"sessions":[…],"statuses":{"8F3A…":[{"app":"claude","id":"","state":"working"}]},"workspaces":[…]}
 /// {"event":"workspace_added","index":0,"revision":13,"workspace":{"id":"0C1D…","number":3}}
 /// {"event":"session_closed","revision":14,"session":{"id":"8F3A…",…}}
+/// {"event":"split_changed","revision":15,"split":{"id":"5C0D…","layout":{…}}}
 /// {"event":"status","statuses":{"8F3A…":[{"app":"claude","id":"","state":"done"}]},"titles":{"8F3A…":"vim"}}
 /// {"event":"status","statuses":{},"windows":{"8F3A…":""}}
 /// ```
@@ -46,6 +47,10 @@ public nonisolated struct CatalogEvent: Codable, Equatable, Sendable {
     /// The session it is about, as it is now.
     public var session: CatalogSession?
 
+    /// The split it is about (version 2): as it is now, or, when it is gone, as it
+    /// was.
+    public var split: CatalogSplit?
+
     /// Where the workspace is now among the workspaces, or the session among those
     /// of its workspace.
     public var index: Int?
@@ -56,6 +61,10 @@ public nonisolated struct CatalogEvent: Codable, Equatable, Sendable {
     /// In a `snapshot`: the whole catalog.
     public var workspaces: [CatalogWorkspace]?
     public var sessions: [CatalogSession]?
+
+    /// In a `snapshot` (version 2): the catalog's splits, left out when it has
+    /// none.
+    public var splits: [CatalogSplit]?
 
     /// In a `snapshot` and a `status` event: what programs in sessions reported, by
     /// the session's id.
@@ -83,10 +92,12 @@ public nonisolated struct CatalogEvent: Codable, Equatable, Sendable {
         case revision
         case workspace
         case session
+        case split
         case index
         case catalogID = "catalog_id"
         case workspaces
         case sessions
+        case splits
         case statuses
         case titles
         case windows

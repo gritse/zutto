@@ -10,7 +10,8 @@ import ZuttoRelay
 ///
 /// The first line is `hello` with the versions the asker speaks, sent within a
 /// while, and answered with the agent's own (`CatalogVersion`). What else comes
-/// first, or versions with none in common, is answered and the connection closed.
+/// first, or versions with none in common, is answered and the connection closed,
+/// but for the hand-over's `hello`, after which only `retire` and `ping` are taken.
 /// After the hello a line may have up to `DaemonLineReader.longLength` bytes; a
 /// longer one closes the connection, and so does sending much more than is
 /// answered. Its requests are answered in order, each before the next is read. A
@@ -33,6 +34,11 @@ final class CatalogConnection: CatalogSubscriber {
     /// What says whether the agent's sessions end at logout, which `hello` is
     /// answered with, or `nil` where nothing does (`LogoutLook`).
     var logout: LogoutLook?
+
+    /// Whether the asker said the hand-over's `hello` and speaks no version of the
+    /// protocol in common with this agent: only `retire` and `ping` are taken from
+    /// it, and anything else is refused (`CatalogConnection+Greeting.swift`).
+    var handsOverOnly = false
 
     /// - Parameter hello: What `hello` is answered with, but the request's `id`.
     init(_ transport: any WireTransport, keeper: CatalogKeeper, hello: CatalogReply) {
@@ -119,6 +125,12 @@ final class CatalogConnection: CatalogSubscriber {
 
         guard request.ask != CatalogRequest.helloWord else {
             send(await hello(to: request))
+
+            return true
+        }
+
+        guard !handsOverOnly || request.ask == CatalogRequest.retireWord || request.ask == CatalogRequest.pingWord else {
+            send(.refused(id: request.id, "a connection that said hello with version \(CatalogVersion.handover.version) asks only retire and ping"))
 
             return true
         }

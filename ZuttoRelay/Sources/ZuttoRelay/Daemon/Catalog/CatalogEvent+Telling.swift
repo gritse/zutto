@@ -18,6 +18,8 @@ public nonisolated extension CatalogEvent {
     static let sessionEndedWord = "session_ended"
     static let sessionRestartedWord = "session_restarted"
     static let sessionClosedWord = "session_closed"
+    static let splitChangedWord = "split_changed"
+    static let splitRemovedWord = "split_removed"
     static let retiringWord = "retiring"
     static let factsWord = "facts"
     static let statusWord = "status"
@@ -35,6 +37,7 @@ public nonisolated extension CatalogEvent {
         event.catalogID = catalog.id
         event.workspaces = catalog.workspaces
         event.sessions = catalog.sessions
+        event.splits = catalog.splits.isEmpty ? nil : catalog.splits
         event.statuses = statuses
         event.titles = titles.isEmpty ? nil : titles
         event.windows = windows.isEmpty ? nil : windows
@@ -59,6 +62,17 @@ public nonisolated extension CatalogEvent {
 
         event.session = session
         event.index = index
+
+        return event
+    }
+
+    /// An event about a split: `split_changed` with the split as it is now, made or
+    /// changed, which a subscriber puts in place of the one with its id or adds;
+    /// `split_removed` with the split as it was.
+    static func split(_ word: String, _ split: CatalogSplit, revision: Int) -> CatalogEvent {
+        var event = CatalogEvent(event: word, revision: revision)
+
+        event.split = split
 
         return event
     }

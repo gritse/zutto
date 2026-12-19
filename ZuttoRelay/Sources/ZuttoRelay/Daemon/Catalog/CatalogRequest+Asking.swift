@@ -21,6 +21,7 @@ public nonisolated extension CatalogRequest {
     static let retireWord = "retire"
     static let settingsWord = "settings"
     static let claudeSessionsWord = "claude_sessions"
+    static let splitWord = "split"
 
     /// The fields of a workspace's look that `set` puts back to none (`clear`).
     static let iconField = "icon"
@@ -29,7 +30,7 @@ public nonisolated extension CatalogRequest {
     /// The `hello` an agent says to the one that holds the catalog, to have it
     /// handed over: version 1 and `min_version` 1, for good, whatever the agents
     /// speak otherwise, so that every agent that knows `retire` answers it.
-    static let handoverHello = hello(CatalogVersion(version: 1, minVersion: 1))
+    static let handoverHello = hello(.handover)
 
     /// The first line on a connection: which versions of the protocol the asker
     /// speaks.
@@ -168,6 +169,17 @@ public nonisolated extension CatalogRequest {
 
         request.agent = agent
         request.installed = installed
+
+        return request
+    }
+
+    /// Makes a split, or changes it, to be this layout; without one, the split is
+    /// gone and its sessions stay as tabs of their own.
+    static func split(id: Int, split: String, layout: CatalogSplitNode?) -> CatalogRequest {
+        var request = CatalogRequest(ask: splitWord, id: id)
+
+        request.split = split
+        request.layout = layout
 
         return request
     }

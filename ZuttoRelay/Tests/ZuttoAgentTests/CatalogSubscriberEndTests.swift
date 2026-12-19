@@ -41,7 +41,7 @@ struct CatalogSubscriberEndTests {
 
         let subscribing = "{\"ask\":\"subscribe\",\"id\":1,\"since\":0}\n"
 
-        DescriptorPipes.write(Array(("{\"ask\":\"hello\",\"version\":1}\n" + String(repeating: subscribing, count: 2000)).utf8), to: silent)
+        DescriptorPipes.write(Array(("{\"ask\":\"hello\",\"version\":2}\n" + String(repeating: subscribing, count: 2000)).utf8), to: silent)
 
         await waitUntil(timeout: .seconds(60)) { daemon.catalog.keeper.subscribers.isEmpty }
 

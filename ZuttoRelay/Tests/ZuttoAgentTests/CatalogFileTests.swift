@@ -16,8 +16,8 @@ import Testing
 struct CatalogFileTests {
     private static let catalog = CatalogSamples.catalog(revision: 3)
 
-    private static let line = #"{"format":1,"id":"\#(CatalogSamples.catalogID)","revision":3,"#
-        + #""sessions":[\#(CatalogSamples.sessionLine)],"workspaces":[\#(CatalogSamples.workspaceLine)]}"# + "\n"
+    private static let line = #"{"format":2,"id":"\#(CatalogSamples.catalogID)","revision":3,"#
+        + #""sessions":[\#(CatalogSamples.sessionLine)],"splits":[],"workspaces":[\#(CatalogSamples.workspaceLine)]}"# + "\n"
 
     private func file(in folder: TemporaryFolder) -> CatalogFile {
         CatalogFile(place: CatalogPlace(folder: folder.url.path + "/Zutto/Catalog"))
@@ -158,18 +158,49 @@ struct CatalogFileTests {
     @Test func fileOfAnotherFormatIsAnErrorAndIsNeverWrittenOver() throws {
         let folder = try TemporaryFolder()
         let file = file(in: folder)
-        let text = #"{"format":2,"revision":9,"machines":[]}"#
+        let text = #"{"format":3,"revision":9,"machines":[]}"#
 
         try put(text, at: file.place.file)
 
-        #expect(throws: CatalogFile.Failure.unknownFormat(2)) {
+        #expect(throws: CatalogFile.Failure.unknownFormat(3)) {
             try file.read()
         }
 
-        #expect(throws: CatalogFile.Failure.unknownFormat(2)) {
+        #expect(throws: CatalogFile.Failure.unknownFormat(3)) {
             try file.write(Self.catalog)
         }
 
         #expect(try contents(of: file.place.file) == text)
+    }
+
+    /// A catalog of 0.1.3's format has no splits, and is written in this one's at
+    /// the next change.
+    @Test func fileOfTheFormatBeforeIsReadWithoutSplitsAndWrittenAnew() throws {
+        let folder = try TemporaryFolder()
+        let file = file(in: folder)
+        let before = #"{"format":1,"id":"\#(CatalogSamples.catalogID)","revision":3,"#
+            + #""sessions":[\#(CatalogSamples.sessionLine)],"workspaces":[\#(CatalogSamples.workspaceLine)]}"# + "\n"
+
+        try put(before, at: file.place.file)
+
+        #expect(try file.read() == Self.catalog)
+
+        try file.write(Self.catalog)
+
+        #expect(try contents(of: file.place.file) == Self.line)
+        #expect(try contents(of: file.place.file + ".old") == before)
+    }
+
+    @Test func splitsAreWrittenAndReadBack() throws {
+        let folder = try TemporaryFolder()
+        let file = file(in: folder)
+        var catalog = Self.catalog
+
+        catalog.splits = [CatalogSamples.split]
+
+        try file.write(catalog)
+
+        #expect(try file.read() == catalog)
+        #expect(try contents(of: file.place.file).contains(#""splits":[\#(CatalogSamples.splitLine)]"#))
     }
 }

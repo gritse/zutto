@@ -8,9 +8,10 @@ import Testing
 @testable import ZuttoRelayTestSupport
 
 /// A catalog to change, which the tests of applying and keeping share: two
-/// workspaces, A and B, and three sessions, two in A with one of B's between them.
-/// Every change made through it is checked against a subscriber: one that follows
-/// the events from the catalog before has the catalog after.
+/// workspaces, A and B, and three sessions, two in A with one of B's between them,
+/// and the same with a split of A's two (`withSplit`). Every change made through it
+/// is checked against a subscriber: one that follows the events from the catalog
+/// before has the catalog after.
 enum CatalogBench {
     static let a = "0A000000-0000-4000-8000-00000000000A"
     static let b = "0B000000-0000-4000-8000-00000000000B"
@@ -18,6 +19,7 @@ enum CatalogBench {
     static let a2 = "2A000000-0000-4000-8000-0000000000A2"
     static let b1 = "1B000000-0000-4000-8000-0000000000B1"
     static let new = "3C000000-0000-4000-8000-0000000000C3"
+    static let split = "5D000000-0000-4000-8000-0000000000D5"
 
     static let folder = CatalogSamples.socketFolder
 
@@ -28,6 +30,30 @@ enum CatalogBench {
             workspaces: [CatalogWorkspace(id: a, number: 1), CatalogWorkspace(id: b, number: 2, name: "B")],
             sessions: [session(a1, in: a), session(b1, in: b), session(a2, in: a)]
         )
+    }
+
+    /// The start with A's two sessions side by side, a1 on the left.
+    static var withSplit: Catalog {
+        var catalog = start
+
+        catalog.splits = [CatalogSplit(id: split, layout: side(a1, a2))]
+
+        return catalog
+    }
+
+    /// Two panes side by side, the first taking `ratio` of the room.
+    static func side(_ first: String, _ second: String, ratio: Double = 0.5) -> CatalogSplitNode {
+        .split(axis: .horizontal, ratio: ratio, first: .pane(session: first), second: .pane(session: second))
+    }
+
+    /// Sessions in a row, each split off the rest: the deepest layout of so many
+    /// panes.
+    static func chain(_ sessions: [String]) -> CatalogSplitNode {
+        guard sessions.count > 1 else {
+            return .pane(session: sessions.first ?? "")
+        }
+
+        return .split(axis: .vertical, ratio: 0.5, first: .pane(session: sessions[0]), second: chain(Array(sessions.dropFirst())))
     }
 
     static func session(_ id: String, in workspace: String?, state: CatalogSessionState = .running) -> CatalogSession {

@@ -21,6 +21,7 @@ public nonisolated extension Catalog {
         }
 
         sessions.removeAll { $0.workspace == nil }
+        takeClosedSessionsOutOfSplits()
         _ = nextRevision()
 
         return true

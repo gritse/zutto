@@ -7,7 +7,9 @@
 // tells, in order, and so has what the agent has. An event that changes the
 // catalog must have the next revision, and a change must be to something the copy
 // has; anything else means the copy is not the agent's, and the subscriber
-// subscribes again, which brings a snapshot.
+// subscribes again, which brings a snapshot. What a session that closes or moves to
+// another workspace does to its split is worked out here as the agent worked it out
+// (`Catalog+Splits.swift`), with no event of its own.
 
 public nonisolated extension Catalog {
     /// Follows an event. Returns `false`, and changes nothing, when the event has a
@@ -23,7 +25,8 @@ public nonisolated extension Catalog {
                 id: event.catalogID ?? "",
                 revision: event.revision ?? 0,
                 workspaces: event.workspaces ?? [],
-                sessions: event.sessions ?? []
+                sessions: event.sessions ?? [],
+                splits: event.splits ?? []
             )
 
             return true
@@ -43,6 +46,8 @@ public nonisolated extension Catalog {
             follow(event.event, workspace, at: event.index)
         } else if let session = event.session {
             follow(event.event, session, at: event.index)
+        } else if let split = event.split {
+            follow(event.event, split)
         }
 
         return true
@@ -70,6 +75,7 @@ public nonisolated extension Catalog {
         case CatalogEvent.workspaceClosedWord:
             workspaces.removeAll { $0.id == workspace.id }
             sessions.removeAll { $0.workspace == workspace.id }
+            takeClosedSessionsOutOfSplits()
         default:
             break
         }
@@ -77,13 +83,33 @@ public nonisolated extension Catalog {
 
     private mutating func follow(_ word: String, _ session: CatalogSession, at index: Int?) {
         switch word {
-        case CatalogEvent.sessionAddedWord, CatalogEvent.sessionMovedWord:
+        case CatalogEvent.sessionAddedWord:
             sessions.removeAll { $0.id == session.id }
             _ = insert(session, at: index)
+        case CatalogEvent.sessionMovedWord:
+            sessions.removeAll { $0.id == session.id }
+            _ = insert(session, at: index)
+            bringSplit(of: session.id)
         case CatalogEvent.sessionChangedWord, CatalogEvent.sessionEndedWord, CatalogEvent.sessionRestartedWord:
             sessions = sessions.map { $0.id == session.id ? session : $0 }
         case CatalogEvent.sessionClosedWord:
             sessions.removeAll { $0.id == session.id }
+            takeClosedSessionsOutOfSplits()
+        default:
+            break
+        }
+    }
+
+    private mutating func follow(_ word: String, _ split: CatalogSplit) {
+        switch word {
+        case CatalogEvent.splitChangedWord:
+            if let index = splits.firstIndex(where: { $0.id == split.id }) {
+                splits[index] = split
+            } else {
+                splits.append(split)
+            }
+        case CatalogEvent.splitRemovedWord:
+            splits.removeAll { $0.id == split.id }
         default:
             break
         }

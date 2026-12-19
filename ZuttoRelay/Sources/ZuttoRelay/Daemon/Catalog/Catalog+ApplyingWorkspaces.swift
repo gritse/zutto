@@ -109,6 +109,7 @@ nonisolated extension Catalog {
 
         for session in sessions(in: id) {
             sessions.removeAll { $0.id == session.id }
+            takeClosedSessionsOutOfSplits()
             events.append(.session(CatalogEvent.sessionClosedWord, session, revision: nextRevision()))
         }
 

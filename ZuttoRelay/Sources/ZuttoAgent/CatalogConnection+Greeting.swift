@@ -7,6 +7,13 @@ import ZuttoRelay
 
 // The first line on a connection to the agent's socket: `hello` with the versions the
 // asker speaks, answered with the agent's own, or refused.
+//
+// The hand-over's `hello` is pinned to version 1 for good (`CatalogVersion.handover`),
+// which this agent no longer speaks: an asker that speaks that version and none of
+// this agent's is answered all the same, with the agent's real versions, so that a newer
+// agent can have the catalog handed over and an older Zutto finds another version
+// in the answer, as it would in a refusal. Such a connection is taken for `retire`
+// and `ping` alone (`CatalogConnection.handsOverOnly`).
 
 extension CatalogConnection {
     /// Answers the first line, and says whether the connection goes on.
@@ -31,7 +38,11 @@ extension CatalogConnection {
 
         let theirs = CatalogVersion(version: version, minVersion: request.minVersion ?? version)
 
-        guard CatalogVersion.current.spoken(with: theirs) != nil else {
+        if CatalogVersion.current.spoken(with: theirs) == nil, CatalogVersion.handover.spoken(with: theirs) != nil {
+            handsOverOnly = true
+        }
+
+        guard CatalogVersion.current.spoken(with: theirs) != nil || handsOverOnly else {
             var reply = await hello(to: request)
 
             reply.status = SessionExitStatus.usage

@@ -71,7 +71,11 @@ struct CatalogValuesTests {
         #expect(current.spoken(with: CatalogVersion(version: 5, minVersion: 2)) == 2)
         #expect(current.spoken(with: CatalogVersion(version: 5, minVersion: 3)) == nil)
         #expect(CatalogVersion(version: 5, minVersion: 3).spoken(with: current) == nil)
-        #expect(CatalogVersion.current.spoken(with: .current) == 1)
+        #expect(CatalogVersion.current.spoken(with: .current) == 2)
+
+        // From 0.1.4 on, an end before it is refused, and the hand-over's version is
+        // none of this build's.
+        #expect(CatalogVersion.current.spoken(with: .handover) == nil)
     }
 
     // MARK: Places

@@ -14,6 +14,10 @@ import Foundation
 // what is gone and a `restart` of what runs are done with no event. So is a change
 // to what something already is.
 //
+// What a change to the sessions does to their splits is worked out by the same
+// code here and where a subscriber follows its event (`Catalog+Splits.swift`), and
+// is told by no event of its own.
+//
 // What the agent changes by itself, not asked, is in `Catalog+Keeping.swift`.
 
 public nonisolated extension Catalog {
@@ -21,8 +25,8 @@ public nonisolated extension Catalog {
     /// tell every subscriber. A request that is refused leaves the catalog as it was.
     ///
     /// - Parameters:
-    ///   - request: A `create`, `rename`, `set`, `move`, `close` or `restart`. Any
-    ///     other is refused: the agent answers those itself.
+    ///   - request: A `create`, `rename`, `set`, `move`, `close`, `restart` or
+    ///     `split`. Any other is refused: the agent answers those itself.
     ///   - socketFolder: The folder a new session's socket goes in, without its last
     ///     slash.
     mutating func apply(_ request: CatalogRequest, socketFolder: String) -> (reply: CatalogReply, events: [CatalogEvent]) {
@@ -32,6 +36,8 @@ public nonisolated extension Catalog {
 
         if let overLong = CatalogLimits.overLong(request) {
             refusal = .notApplicable(id: request.id, overLong)
+        } else if request.ask == CatalogRequest.splitWord {
+            refusal = changed.applyToSplit(request, events: &events)
         } else if request.session != nil {
             refusal = changed.applyToSession(request, socketFolder: socketFolder, events: &events)
         } else if request.workspace != nil {

@@ -33,6 +33,20 @@ enum CatalogSamples {
     static let sessionLine = #"{"claude":{"id":"\#(claudeID)"},"directory":"/Users/me/work","id":"\#(sessionID)","name":"build","#
         + #""socket":"\#(socketFolder)/\#(sessionID)","state":"running","workspace":"\#(workspaceID)"}"#
 
+    static let splitID = "5C0D1E2F-3A4B-4C5D-8E6F-7A8B9C0D1E2F"
+    static let paneID = "9A1B2C3D-4E5F-4A6B-8C7D-8E9F0A1B2C3D"
+
+    /// A split of the session and another, side by side, the session on the left
+    /// with a third of the room.
+    static let split = CatalogSplit(
+        id: splitID,
+        layout: .split(axis: .horizontal, ratio: 0.333, first: .pane(session: sessionID), second: .pane(session: paneID))
+    )
+
+    static let layoutLine = #"{"axis":"horizontal","first":{"session":"\#(sessionID)"},"ratio":0.333,"second":{"session":"\#(paneID)"}}"#
+
+    static let splitLine = #"{"id":"\#(splitID)","layout":\#(layoutLine)}"#
+
     /// A catalog of the workspace and the session, at a revision.
     static func catalog(revision: Int) -> Catalog {
         Catalog(id: catalogID, revision: revision, workspaces: [workspace], sessions: [session])

@@ -26,6 +26,10 @@ public nonisolated enum CatalogLimits {
     /// The most sessions a catalog has.
     public static let sessions = 256
 
+    /// The most panes a split has: a window keeps every pane it shows attached, and
+    /// at most eight tabs of a machine attached over one `ssh` connection.
+    public static let splitPanes = 8
+
     /// The most records of a program's status the agent keeps of a session, and the
     /// most bytes of a record's `id` and `app`: what a program reports is the agent's
     /// to bound, as the snapshot that carries it, with the titles, has to fit its line.

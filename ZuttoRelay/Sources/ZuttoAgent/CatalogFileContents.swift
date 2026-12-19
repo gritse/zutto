@@ -9,11 +9,11 @@ import ZuttoRelay
 /// written in, side by side in one object.
 ///
 /// ```
-/// {"format":1,"id":"6B1F…","revision":12,"sessions":[…],"workspaces":[…]}
+/// {"format":2,"id":"6B1F…","revision":12,"sessions":[…],"splits":[…],"workspaces":[…]}
 /// ```
 ///
-/// The catalog is read only when the format is this agent's: one of another format
-/// is read as an empty catalog, and the file then refuses it (`CatalogFile`).
+/// The catalog is read only when the format is one this agent reads: one of another
+/// format is read as an empty catalog, and the file then refuses it (`CatalogFile`).
 nonisolated struct CatalogFileContents: Codable {
     var format: Int
 
@@ -28,7 +28,7 @@ nonisolated struct CatalogFileContents: Codable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 
         format = try container.decode(Int.self, forKey: .format)
-        catalog = format == CatalogFile.format ? try Catalog(from: decoder) : Catalog(id: "")
+        catalog = CatalogFile.formatsRead.contains(format) ? try Catalog(from: decoder) : Catalog(id: "")
     }
 
     func encode(to encoder: any Encoder) throws {

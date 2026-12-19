@@ -20,11 +20,13 @@ import ZuttoRelay
 /// older one. No file is a new, empty catalog (`Catalog.empty()`).
 ///
 /// ```
-/// {"format":1,"id":"6B1F…","revision":12,"sessions":[…],"workspaces":[…]}
+/// {"format":2,"id":"6B1F…","revision":12,"sessions":[…],"splits":[…],"workspaces":[…]}
 /// ```
 ///
 /// What the file keeps grows only with `format`: an older agent would read a field
-/// it does not know and write the catalog without it.
+/// it does not know and write the catalog without it. Format 2 (0.1.4) added
+/// `splits`; a file of format 1 is read as a catalog without splits, and written
+/// as format 2 at the next change.
 nonisolated struct CatalogFile: Sendable {
     /// Why the catalog could not be read or written.
     nonisolated enum Failure: Error, Equatable {
@@ -47,7 +49,7 @@ nonisolated struct CatalogFile: Sendable {
                 "the catalog \(place.file) cannot be read"
 
             case .unknownFormat(let format):
-                "the catalog \(place.file) is of format \(format), which this agent does not read (it reads \(CatalogFile.format))"
+                "the catalog \(place.file) is of format \(format), which this agent does not read (it reads \(CatalogFile.formatsRead.lowerBound) to \(CatalogFile.formatsRead.upperBound))"
 
             case .cannotWrite(let error):
                 "the catalog \(place.file) cannot be written: \(String(cString: strerror(error)))"
@@ -58,8 +60,12 @@ nonisolated struct CatalogFile: Sendable {
         }
     }
 
-    /// The format this agent reads and writes.
-    static let format = 1
+    /// The format this agent writes.
+    static let format = 2
+
+    /// The formats this agent reads: its own, and those before it, whose
+    /// catalogs are its own without what came later.
+    static let formatsRead = 1...format
 
     let place: CatalogPlace
 
@@ -85,7 +91,7 @@ nonisolated struct CatalogFile: Sendable {
             throw .unreadable
         }
 
-        guard contents.format == Self.format else {
+        guard Self.formatsRead.contains(contents.format) else {
             throw .unknownFormat(contents.format)
         }
 
