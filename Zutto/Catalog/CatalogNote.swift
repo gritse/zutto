@@ -48,8 +48,20 @@ nonisolated enum CatalogNote: Equatable, Sendable {
         }
     }
 
+    /// Why this Mac's agent was not reached. An agent of another version is said
+    /// with this Mac's words: the one that keeps its sessions is another Zutto's
+    /// copy, not a Zutto on a Mac in the list.
     private static func reason(_ trouble: CatalogTrouble) -> String {
-        trouble.reason
+        switch trouble {
+        case .olderVersion:
+            String(localized: "an older Zutto's agent still keeps this Mac's sessions and has not handed them over yet")
+
+        case .otherVersion:
+            String(localized: "a newer Zutto's agent keeps this Mac's sessions: update this Zutto")
+
+        default:
+            trouble.reason
+        }
     }
 
     /// Whether the note offers to try again.
