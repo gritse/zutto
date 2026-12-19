@@ -53,13 +53,14 @@ nonisolated struct SplitDividerPlace: Identifiable, Equatable, Sendable {
         return isStanding ? node.height : node.width
     }
 
-    /// Where its middle is in an area of points.
+    /// Where its middle is in an area of points: its line on the whole point the
+    /// panes on both sides meet at (`ShownPane.frame(in:)`).
     func center(in area: CGSize) -> CGPoint {
         let node = node(in: area)
 
         return isStanding
-            ? CGPoint(x: node.minX + node.width * ratio, y: node.midY)
-            : CGPoint(x: node.midX, y: node.minY + node.height * ratio)
+            ? CGPoint(x: (node.minX + node.width * ratio).rounded(), y: node.midY)
+            : CGPoint(x: node.midX, y: (node.minY + node.height * ratio).rounded())
     }
 
     /// The ratio a drag at a point of the area asks for.

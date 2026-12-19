@@ -38,8 +38,8 @@ struct PaneAreaView: View {
                         send: { send(.tab(pane.id, $0)) },
                         searchSend: { send(.search($0, in: pane.id)) }
                     )
-                    .frame(width: pane.frame.width * area.size.width, height: pane.frame.height * area.size.height)
-                    .offset(x: pane.frame.minX * area.size.width, y: pane.frame.minY * area.size.height)
+                    .frame(width: pane.frame(in: area.size).width, height: pane.frame(in: area.size).height)
+                    .offset(x: pane.frame(in: area.size).minX, y: pane.frame(in: area.size).minY)
                 }
 
                 ForEach(panes.dividers) { place in
