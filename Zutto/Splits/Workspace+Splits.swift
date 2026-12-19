@@ -57,13 +57,16 @@ nonisolated extension Workspace {
     }
 
     /// The pane of an entry that takes the focus when the entry is chosen: the focused
-    /// one, else the one focused last there, else the first in the layout's order.
+    /// one, else the one focused last there in this run, else the one it had focused
+    /// when the layout was saved, else the first in the layout's order.
     func activePane(of entry: TabEntry) -> WorkspaceTab.ID {
         if let selectedTab, entry.panes.contains(selectedTab) {
             return selectedTab
         }
 
-        return recentTabs.ids.first(where: entry.panes.contains) ?? entry.panes.first ?? entry.id
+        let recent = recentTabs.ids.first(where: entry.panes.contains)
+
+        return recent ?? entry.panes.first(where: keptActivePanes.contains) ?? entry.panes.first ?? entry.id
     }
 
     /// The id of the focused tab's entry, which the strip keeps in view.

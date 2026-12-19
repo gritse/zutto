@@ -57,6 +57,11 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// goes. Kept in step by `noteSelections(movedBy:)`.
     var recentTabs = RecentSelections<WorkspaceTab.ID>()
 
+    /// The pane each split tab had focused when the layout was saved, kept apart from
+    /// the history, so that a split tab not chosen yet in this run focuses it again
+    /// (`activePane(of:)`), and the selection does not go there when a tab closes.
+    var keptActivePanes: Set<WorkspaceTab.ID> = []
+
     /// How many tabs this workspace has created so far. New tab ids are numbered from it,
     /// and so are those of the tabs that are moved in from another workspace.
     var createdTabCount = 0

@@ -479,13 +479,13 @@ private nonisolated func reduce(
     // take from it (`focusFollowsPointer(into:)`): SwiftUI's popover leaves the
     // window key.
     case .tabs(.tab(let tab, .renameBegan), _):
-        state.renamePopovers.insert(.tab(tab))
+        state.renamePopoverBegan(for: .tab(tab))
 
         return []
 
     case .tabs(let action, let id):
         if case .tab(let tab, .renameEnded) = action {
-            state.renamePopovers.remove(.tab(tab))
+            state.renamePopoverEnded(for: .tab(tab))
         }
 
         // The pointer focuses a pane only when the settings say so and nothing else
@@ -590,12 +590,12 @@ private nonisolated func apply(
         return []
 
     case .renameBegan:
-        state.renamePopovers.insert(.workspace(id))
+        state.renamePopoverBegan(for: .workspace(id))
 
         return []
 
     case .renameEnded:
-        state.renamePopovers.remove(.workspace(id))
+        state.renamePopoverEnded(for: .workspace(id))
 
         return focusTerminalInFront(in: state)
 

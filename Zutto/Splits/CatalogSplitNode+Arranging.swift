@@ -94,7 +94,7 @@ nonisolated extension CatalogSplitNode {
             return false
         }
 
-        let edge: CGFloat = 0.000_1
+        let edge = Self.tolerance
 
         switch direction {
         case .left: return rect.minX < edge && rect.height > 1 - edge

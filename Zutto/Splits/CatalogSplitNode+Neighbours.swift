@@ -63,5 +63,5 @@ nonisolated extension CatalogSplitNode {
 
     /// What two edges may differ by and still be one, as ratios are kept to three
     /// decimals and multiplied.
-    private static let tolerance: CGFloat = 0.000_1
+    static let tolerance: CGFloat = 0.000_1
 }

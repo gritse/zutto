@@ -40,13 +40,9 @@ nonisolated extension WorkspacesState {
                 }
             }
 
-            // The panes the split tabs had focused, behind the selected tab, which
-            // `activePane(of:)` goes by.
-            for session in saved.activePanes ?? [] {
-                if let tab = workspaces[workspace].tab(ofSession: session) {
-                    workspaces[workspace].recentTabs.note(tab) { _ in true }
-                }
-            }
+            // The panes the split tabs had focused, apart from the history, which
+            // `activePane(of:)` falls back to.
+            workspaces[workspace].keptActivePanes = Set((saved.activePanes ?? []).compactMap(workspaces[workspace].tab(ofSession:)))
 
             let selected = workspaces[workspace].catalog.flatMap { saved.selectedTabs?[$0.workspace] }
 

@@ -35,6 +35,10 @@ struct LayoutSplitFocusTests {
 
         #expect(launched.workspaces.first?.selectedTab == tabID(1, 3))
         #expect(launched.workspaces.first?.activePane(of: entry) == tabID(1, 2))
+
+        // Apart from the history: closing the selected tab goes to its neighbour.
+        #expect(launched.workspaces.first?.recentTabs.ids.contains(tabID(1, 2)) == false)
+        #expect(launched.workspaces.first?.keptActivePanes == [tabID(1, 2)])
     }
 
     /// A workspace with no split keeps no pane.

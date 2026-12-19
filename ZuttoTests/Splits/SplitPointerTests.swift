@@ -84,6 +84,45 @@ struct SplitPointerTests {
         #expect(state.focusedTab == tabID(1, 2))
     }
 
+    /// The same popover opened again before the first said it went: the pointer takes
+    /// nothing until both said it.
+    @Test func aPopoverReopenedQuicklyIsCountedTwice() {
+        var state = Self.state()
+
+        workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 3), .renameBegan), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 3), .renameBegan), in: 1))
+        workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 3), .renameEnded), in: 1))
+
+        #expect(state.isRenaming)
+
+        workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 3), .renameEnded), in: 1))
+
+        #expect(!state.isRenaming)
+    }
+
+    /// A popover whose anchor is not on screen any more counts for nothing, as SwiftUI
+    /// may not say that it went: the strip hidden, or its tab gone.
+    @Test(arguments: [false, true])
+    func aPopoverWhoseAnchorWentCountsForNothing(tabGone: Bool) {
+        var state = Self.state()
+
+        workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 3), .renameBegan), in: 1))
+
+        #expect(state.isRenaming)
+
+        if tabGone {
+            state.workspaces[0].tabs.removeAll { $0.id == tabID(1, 3) }
+        } else {
+            state.config = Config(values: ["focus-follows-mouse": ["true"], "window-show-tab-bar": ["never"]])
+        }
+
+        #expect(!state.isRenaming)
+
+        Self.enter(tabID(1, 2), in: &state)
+
+        #expect(state.focusedTab == tabID(1, 2))
+    }
+
     /// The window that gets the keyboard back lets the pointer focus again.
     @Test func aWindowKeyAgainLetsThePointerFocus() {
         var state = Self.state()

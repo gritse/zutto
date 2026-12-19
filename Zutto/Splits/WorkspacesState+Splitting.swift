@@ -45,7 +45,7 @@ nonisolated extension WorkspacesState {
     /// pane's find bar is not open, so that what is typed there is never taken away by a
     /// passing pointer, nor the focus by the end of a drag.
     func focusFollowsPointer(into tab: WorkspaceTab.ID) -> Bool {
-        guard config.focusFollowsMouse, isWindowKey, isWindowActive, renamePopovers.isEmpty, splitResize == nil, let workspace = selectedWorkspace else {
+        guard config.focusFollowsMouse, isWindowKey, isWindowActive, !isRenaming, splitResize == nil, let workspace = selectedWorkspace else {
             return false
         }
 
