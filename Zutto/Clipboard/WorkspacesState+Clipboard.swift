@@ -21,9 +21,9 @@ nonisolated extension WorkspacesState {
         }
 
         // The sheet gives the keyboard back to the focused pane, which need not be
-        // the one whose program asked.
+        // the one whose program asked, nor on screen any more.
         let effects = clipboardReduce(state: &workspaces[workspace].tabs[tab].clipboard, action: action, context: context).map { effect in
-            if case .focus = effect, let focused = focusedTab, shownTabs.contains(id) {
+            if case .focus = effect, let focused = focusedTab {
                 return ClipboardEffect.focus(focused)
             }
 

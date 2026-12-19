@@ -210,8 +210,12 @@ struct ListedMachineReconnectTests {
         workspacesReduce(state: &state, action: .catalog(.retryDue(M.mac)))
         state.catalog.machines[M.mac]?.phase = .unreachable(.notReached("Host is down"))
 
-        #expect(state.focusedTab.flatMap(state.workspaceNote(for:)) == .notTried(machine: M.work.name, .agentUnreachable(.notReached("Host is down"))))
-        #expect(state.focusedTab.flatMap(state.workspaceNote(for:))?.offersReconnect == true)
+        let note = WorkspaceNote.notTried(machine: M.work.name, .agentUnreachable(.notReached("Host is down")))
+
+        // The tab's own last screen, dimmed under the note, not the whole area's note.
+        #expect(state.areaNote == nil)
+        #expect(state.shownPanes?.panes.map(\.content) == [.reconnecting(note)])
+        #expect(note.offersReconnect)
 
         let effects = workspacesReduce(state: &state, action: .tabs(.tab(tab, .reconnect), in: tab.workspace))
 

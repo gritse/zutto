@@ -38,6 +38,17 @@ struct SplitNotesTests {
         #expect(state.areaNote == nil)
     }
 
+    /// A tab that waits for its machine shows its last screen, dimmed, with Reconnect,
+    /// in place of the whole area's note.
+    @Test func aTabWaitingForItsMachineKeepsItsOwnView() throws {
+        var (state, workspace) = try Self.unreached()
+
+        state.workspaces[id: workspace]?.tabs[0].relay?.phase = .reconnecting(hasView: true)
+
+        #expect(state.areaNote == nil)
+        #expect(state.shownPanes?.panes.map(\.content) == [.reconnecting(.notTried(machine: "Work", .agentUnreachable(.agentNotRunning)))])
+    }
+
     /// No "No Tabs" with a New Tab that cannot be asked for.
     @Test func aWorkspaceWithNoTabsOnAnUnreachedMachineKeepsItsNote() throws {
         var (state, workspace) = try Self.unreached()

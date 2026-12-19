@@ -18,7 +18,7 @@ func tabsReduce(
     workspace: inout Workspace,
     config: Config,
     action: TabsAction
-) -> (effects: [TabsEffect], closeRequest: TabsCloseRequest?, catalogChange: CatalogTabChange?) {
+) -> (effects: [TabsEffect], closeRequest: TabsCloseRequest?, catalogChange: CatalogTabChange?, keyboardIsThere: Bool) {
     tabsReduce(workspace: &workspace, config: config, host: .thisMac, action: action)
 }
 

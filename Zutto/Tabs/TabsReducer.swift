@@ -29,9 +29,22 @@ nonisolated func tabsReduce(
     config: Config,
     host: WorkspaceHost,
     action: TabsAction
-) -> (effects: [TabsEffect], closeRequest: TabsCloseRequest?, catalogChange: CatalogTabChange?) {
+) -> (effects: [TabsEffect], closeRequest: TabsCloseRequest?, catalogChange: CatalogTabChange?, keyboardIsThere: Bool) {
     var closeRequest: TabsCloseRequest?
     var catalogChange: CatalogTabChange?
+
+    // A view of a pane, its terminal or its find bar, that took the keyboard focuses
+    // the pane: the window gives it no keyboard then, which would take it from the
+    // view (`keyboardIsThere`).
+    switch action {
+    case .terminal(let id, .focused), .search(.tookKeyboard, let id):
+        focusPane(id, in: &workspace)
+
+        return ([], nil, nil, true)
+
+    default:
+        break
+    }
 
     let effects = reduce(
         workspace: &workspace,
@@ -42,7 +55,7 @@ nonisolated func tabsReduce(
         catalogChange: &catalogChange
     )
 
-    return (effects, closeRequest, catalogChange)
+    return (effects, closeRequest, catalogChange, false)
 }
 
 private nonisolated func reduce(
@@ -222,12 +235,13 @@ private nonisolated func apply(
 
         return []
 
-    // The strip renames the pane of the entry that has the focus, or had it last.
+    // A click in a pane that shows no terminal: the window gives it the keyboard.
     case .focusRequested:
         focusPane(id, in: &workspace)
 
         return []
 
+    // The strip renames the pane of the entry that has the focus, or had it last.
     case .rename(let name):
         let id = workspace.entry(of: id).map(workspace.activePane(of:)) ?? id
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -300,7 +314,8 @@ private nonisolated func apply(
     }
 }
 
-/// Focuses a pane on screen; one that is not on screen is left alone.
+/// Focuses a pane on screen; one that is not on screen, as a late report of a view on
+/// its way out, is left alone.
 private nonisolated func focusPane(_ id: WorkspaceTab.ID, in workspace: inout Workspace) {
     if workspace.shownTabs.contains(id) {
         workspace.selectedTab = id
@@ -573,11 +588,8 @@ private nonisolated func apply(
 
         return []
 
-    // A click in a pane on screen focuses it. A late report of a view on its way
-    // out, of a pane that is not on screen, is dropped.
+    // Taken by `tabsReduce` before it comes here.
     case .focused:
-        focusPane(id, in: &workspace)
-
         return []
 
     case .commandEntered(let directory):

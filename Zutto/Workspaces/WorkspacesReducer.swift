@@ -49,17 +49,18 @@ nonisolated func workspacesReduce(
     let readsBefore = state.waitingClipboardReads
     let focusedBefore = state.focusedTab
     let shownBefore = state.shownTabs
+    var keyboardIsThere = false
 
-    var effects = reduce(state: &state, action: action)
+    var effects = reduce(state: &state, action: action, keyboardIsThere: &keyboardIsThere)
 
     state.forgetStaleSplitResize()
 
     // The focus moved within an entry that stays on screen, by a key, a pane that
-    // closed, a click or a new pane: no view lands to take the keyboard, so the
-    // focused pane is given it, or, with no terminal in the window yet, taken from
-    // the pane that has it. After a click the view has it already, which changes
-    // nothing.
-    if let focused = state.focusedTab, focused != focusedBefore, !Set(shownBefore).isDisjoint(with: state.shownTabs) {
+    // closed, a click on a note or a new pane: no view lands to take the keyboard, so
+    // the focused pane is given it, or, with no terminal in the window yet, taken from
+    // the pane that has it. A view that took the keyboard itself, a terminal or a find
+    // bar the person clicked, keeps it.
+    if let focused = state.focusedTab, focused != focusedBefore, !keyboardIsThere, !Set(shownBefore).isDisjoint(with: state.shownTabs) {
         effects.append(.tabs(.focusTerminal(focused)))
     }
 
@@ -225,7 +226,13 @@ private nonisolated func daemonCheck(in state: WorkspacesState) -> [WorkspacesEf
     state.usesCatalogOnThisMac ? [.daemon(.check)] : []
 }
 
-private nonisolated func reduce(state: inout WorkspacesState, action: WorkspacesAction) -> [WorkspacesEffect] {
+/// - Parameter keyboardIsThere: Set when a view of the focused pane took the keyboard
+///   itself, which the window then does not give it (`tabsReduce`).
+private nonisolated func reduce(
+    state: inout WorkspacesState,
+    action: WorkspacesAction,
+    keyboardIsThere: inout Bool
+) -> [WorkspacesEffect] {
     switch action {
     case .windowAppeared:
         // Only the first time. Once the window has its content, it finds out whether to
@@ -468,15 +475,19 @@ private nonisolated func reduce(state: inout WorkspacesState, action: Workspaces
 
         var closeRequest: TabsCloseRequest?
         var catalogChange: CatalogTabChange?
+        var tookKeyboard = false
 
         var effects = changeTabs(ofWorkspace: id, in: &state) { workspace, config, host in
             let result = tabsReduce(workspace: &workspace, config: config, host: host, action: action)
 
             closeRequest = result.closeRequest
             catalogChange = result.catalogChange
+            tookKeyboard = result.keyboardIsThere
 
             return result.effects
         }
+
+        keyboardIsThere = tookKeyboard
 
         if let catalogChange {
             effects += state.askForCatalogTabChange(catalogChange, in: id)

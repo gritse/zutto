@@ -34,7 +34,7 @@ struct PaneView: View {
                     focusRequests: search.focusRequests,
                     navigate: { searchSend(.navigate($0)) },
                     end: { searchSend(.end) },
-                    tookKeyboard: { send(.focusRequested) }
+                    tookKeyboard: { searchSend(.tookKeyboard) }
                 )
             }
 

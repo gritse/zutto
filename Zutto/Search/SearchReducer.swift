@@ -48,6 +48,10 @@ nonisolated func searchReduce(search: inout TabSearch?, action: SearchAction) ->
     case .useSelection:
         return [.readSelection]
 
+    // The tabs' reducer takes it: it is about which pane is focused.
+    case .tookKeyboard:
+        return []
+
     case .selectionRead(let selection):
         guard let selection, !selection.isEmpty else {
             return []

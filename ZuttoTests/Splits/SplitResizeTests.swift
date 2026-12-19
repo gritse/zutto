@@ -43,6 +43,30 @@ struct SplitResizeTests {
         #expect(S.sent(workspacesReduce(state: &state, action: .splitResizeEnded)).isEmpty)
     }
 
+    /// ⌘2 to another tab while the drag goes on forgets it: the split is not on
+    /// screen any more.
+    @Test func aDragIsForgottenWhenAnotherEntryIsChosen() {
+        var catalog = Self.catalog()
+        var other = CatalogSamples.session
+        let third = "8F3A1C02-77E4-4B19-9A2B-3C4D5E6F70A1"
+
+        other.id = third
+        other.socket = CatalogSamples.socketFolder + "/" + third
+        other.claude = nil
+        catalog.sessions.append(other)
+
+        var state = S.mirrored(catalog)
+
+        workspacesReduce(state: &state, action: .splitResized(split: Self.split, path: [], ratio: 0.3))
+
+        #expect(state.splitResize != nil)
+
+        workspacesReduce(state: &state, action: .tabs(.goToTab(2), in: 1))
+
+        #expect(state.splitResize == nil)
+        #expect(S.sent(workspacesReduce(state: &state, action: .splitResizeEnded)).isEmpty)
+    }
+
     @Test func aDragThatEndsWhereItBeganAsksNothing() {
         var state = S.mirrored(Self.catalog())
 

@@ -11,9 +11,9 @@ import ZuttoRelay
 // its view may never say that it ended.
 
 nonisolated extension WorkspacesState {
-    /// Lays a divider's new place over the selected workspace's split.
+    /// Lays a divider's new place over the split on screen.
     mutating func resizeSplit(_ id: String, at path: [SplitBranch], to ratio: Double) {
-        guard let split = selectedWorkspace?.splits.first(where: { $0.id == id }) else {
+        guard let split = splitOnScreen, split.id == id else {
             return
         }
 
@@ -45,16 +45,23 @@ nonisolated extension WorkspacesState {
         return askToArrange(split: split.id, layout: layout, in: workspace.id)
     }
 
-    /// Forgets a drag whose split is not shown any more, or has other panes now.
+    /// Forgets a drag whose split is not on screen any more, or has other panes now.
     mutating func forgetStaleSplitResize() {
         guard let resize = splitResize else {
             return
         }
 
-        let split = selectedWorkspace?.splits.first { $0.id == resize.split }
-
-        if split?.sessions != resize.sessions {
+        if splitOnScreen?.id != resize.split || splitOnScreen?.sessions != resize.sessions {
             splitResize = nil
         }
+    }
+
+    /// The split of the focused tab, the one the panes on screen are.
+    private var splitOnScreen: CatalogSplit? {
+        guard let workspace = selectedWorkspace else {
+            return nil
+        }
+
+        return workspace.selectedTab.flatMap(workspace.split(of:))
     }
 }

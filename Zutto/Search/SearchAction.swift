@@ -29,4 +29,8 @@ nonisolated enum SearchAction: Equatable, Sendable {
     /// The terminal searched for `text` and says where the match it went to is among
     /// all matches.
     case matched(text: String, SearchMatches)
+
+    /// The find bar's field took the keyboard, by a click: in a split its pane is
+    /// focused, and the keyboard stays in the field.
+    case tookKeyboard
 }

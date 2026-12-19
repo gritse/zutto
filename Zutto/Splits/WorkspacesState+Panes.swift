@@ -12,8 +12,9 @@ import ZuttoRelay
 
 nonisolated extension WorkspacesState {
     /// The note over the whole pane area, in place of every pane: a machine whose
-    /// agent is not reached, while no pane on screen is connected, and a workspace of
-    /// it with no tabs. One note for all of them, not one in each pane.
+    /// agent is not reached, while no pane on screen is connected or waits for its
+    /// machine (which shows its last screen, dimmed, with Reconnect), and a workspace
+    /// of it with no tabs. One note for all of them, not one in each pane.
     var areaNote: WorkspaceNote? {
         guard let workspace = selectedWorkspace, case .machine(let machine)? = host(of: workspace) else {
             return nil
@@ -25,9 +26,15 @@ nonisolated extension WorkspacesState {
             return nil
         }
 
-        let connected = shownTabs.contains { workspace.tabs[id: $0]?.relay?.phase.isConnected == true }
+        let showsItsOwn = shownTabs.contains { tab in
+            guard let phase = workspace.tabs[id: tab]?.relay?.phase else {
+                return false
+            }
 
-        return connected ? nil : .waiting(machine: machine.name, status)
+            return phase.isConnected || phase.isReconnecting
+        }
+
+        return showsItsOwn ? nil : .waiting(machine: machine.name, status)
     }
 
     /// The panes the window shows, or `nil` without a focused tab.

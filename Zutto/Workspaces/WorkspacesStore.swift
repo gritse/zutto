@@ -219,7 +219,7 @@ final class WorkspacesStore {
         // Asked when a view lands in the window, which is after `send` returned: the
         // state is current then.
         sessions.focusedTab = { [weak self] in
-            self?.state.selectedWorkspace?.selectedTab
+            self?.state.focusedTab
         }
 
         self.clipboard.onAction = { [weak self] action in

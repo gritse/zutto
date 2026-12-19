@@ -73,4 +73,25 @@ struct SplitFocusStoreTests {
 
         store.send(.appWillQuit)
     }
+
+    /// A click into the left pane's find bar focuses that pane and leaves the keyboard
+    /// in the field: the terminal is not given it.
+    @Test func aClickIntoAFindBarKeepsTheKeyboardThere() async throws {
+        await waitUntil(timeout: .seconds(30)) { store.state.shownTabs.count == 2 }
+
+        let left = try #require(store.state.shownTabs.first)
+        let right = try #require(store.state.shownTabs.last)
+
+        store.send(.tabs(.tab(right, .focusRequested), in: right.workspace))
+        store.send(.tabs(.search(.start, in: left), in: left.workspace))
+
+        let before = sessions.calls.count
+
+        store.send(.tabs(.search(.tookKeyboard, in: left), in: left.workspace))
+
+        #expect(store.state.focusedTab == left)
+        #expect(!sessions.calls.dropFirst(before).contains(.focus(left)))
+
+        store.send(.appWillQuit)
+    }
 }

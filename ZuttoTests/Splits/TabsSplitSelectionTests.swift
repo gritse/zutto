@@ -16,7 +16,7 @@ struct TabsSplitSelectionTests {
         Workspace.sample(tabs: [1, 2, 3, 4], selected: 1, splits: [[2, 3]])
     }
 
-    private static func reduce(_ action: TabsAction, on workspace: inout Workspace) -> (effects: [TabsEffect], closeRequest: TabsCloseRequest?, catalogChange: CatalogTabChange?) {
+    private static func reduce(_ action: TabsAction, on workspace: inout Workspace) -> (effects: [TabsEffect], closeRequest: TabsCloseRequest?, catalogChange: CatalogTabChange?, keyboardIsThere: Bool) {
         tabsReduce(workspace: &workspace, config: Config(), host: .thisMac, action: action)
     }
 
