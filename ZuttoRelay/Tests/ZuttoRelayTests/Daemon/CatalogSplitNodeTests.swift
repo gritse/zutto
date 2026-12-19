@@ -20,9 +20,9 @@ struct CatalogSplitNodeTests {
     )
 
     @Test func aRatioThatIsNoNumberIsKeptAsHalf() {
-        #expect(CatalogSplitNode.kept(.nan) == 0.5)
-        #expect(CatalogSplitNode.kept(.infinity) == 0.5)
-        #expect(CatalogSplitNode.kept(-.infinity) == 0.5)
+        #expect(CatalogSplitNode.keptRatio(.nan) == 0.5)
+        #expect(CatalogSplitNode.keptRatio(.infinity) == 0.5)
+        #expect(CatalogSplitNode.keptRatio(-.infinity) == 0.5)
     }
 
     @Test func panesAreInTheLayoutsOrder() {

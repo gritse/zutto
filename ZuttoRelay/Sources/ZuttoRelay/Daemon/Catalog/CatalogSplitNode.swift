@@ -47,7 +47,7 @@ public nonisolated indirect enum CatalogSplitNode: Codable, Equatable, Sendable 
             self
 
         case .split(let axis, let ratio, let first, let second):
-            .split(axis: axis, ratio: Self.kept(ratio), first: first.kept, second: second.kept)
+            .split(axis: axis, ratio: Self.keptRatio(ratio), first: first.kept, second: second.kept)
         }
     }
 
@@ -73,7 +73,7 @@ public nonisolated indirect enum CatalogSplitNode: Codable, Equatable, Sendable 
 
     /// A ratio as the catalog keeps it; one that is no number, which no JSON
     /// carries, is half.
-    static func kept(_ ratio: Double) -> Double {
+    public static func keptRatio(_ ratio: Double) -> Double {
         guard ratio.isFinite else {
             return 0.5
         }
