@@ -71,8 +71,13 @@ public nonisolated indirect enum CatalogSplitNode: Codable, Equatable, Sendable 
         }
     }
 
-    /// A ratio as the catalog keeps it.
+    /// A ratio as the catalog keeps it; one that is no number, which no JSON
+    /// carries, is half.
     static func kept(_ ratio: Double) -> Double {
+        guard ratio.isFinite else {
+            return 0.5
+        }
+
         let clamped = min(max(ratio, ratios.lowerBound), ratios.upperBound)
 
         return (clamped * 1000).rounded() / 1000

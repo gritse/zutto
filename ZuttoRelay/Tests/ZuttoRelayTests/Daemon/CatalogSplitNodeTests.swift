@@ -19,6 +19,12 @@ struct CatalogSplitNodeTests {
         second: .split(axis: .vertical, ratio: 0.5, first: .pane(session: T.a2), second: .pane(session: T.b1))
     )
 
+    @Test func aRatioThatIsNoNumberIsKeptAsHalf() {
+        #expect(CatalogSplitNode.kept(.nan) == 0.5)
+        #expect(CatalogSplitNode.kept(.infinity) == 0.5)
+        #expect(CatalogSplitNode.kept(-.infinity) == 0.5)
+    }
+
     @Test func panesAreInTheLayoutsOrder() {
         #expect(Self.layout.sessions == [T.a1, T.a2, T.b1])
     }

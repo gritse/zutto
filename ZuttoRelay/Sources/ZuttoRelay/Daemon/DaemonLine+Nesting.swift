@@ -10,7 +10,7 @@
 // message of the protocols nests deeper than a few levels, a split's layout of the
 // most panes included, so a line nested deeper than `deepest` is not read.
 
-public nonisolated extension DaemonLine {
+nonisolated extension DaemonLine {
     /// The most levels of objects and arrays a line is read with.
     static let deepest = 32
 

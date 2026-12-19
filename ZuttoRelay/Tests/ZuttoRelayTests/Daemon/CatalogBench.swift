@@ -103,5 +103,36 @@ enum CatalogBench {
 
         #expect(followed == after)
         #expect(after.revision == before.revision + events.count)
+
+        expectSplitsHold(in: after)
+    }
+
+    /// Checks what is true of every split of a catalog: each leaf a session it has,
+    /// no session a leaf twice, in one split or in two, 2 to the most panes, all of
+    /// them in one workspace, and every ratio as the catalog keeps it.
+    static func expectSplitsHold(in catalog: Catalog) {
+        let leaves = catalog.splits.flatMap(\.sessions)
+
+        #expect(Set(leaves).count == leaves.count)
+
+        for split in catalog.splits {
+            let workspaces = Set(split.sessions.map { catalog.session($0)?.workspace })
+
+            #expect(split.sessions.allSatisfy { catalog.session($0) != nil })
+            #expect((2...CatalogLimits.splitPanes).contains(split.sessions.count))
+            #expect(workspaces.count == 1 && !workspaces.contains(nil))
+            #expect(split.layout == split.layout.kept)
+            #expect(ratios(of: split.layout).allSatisfy { CatalogSplitNode.ratios.contains($0) })
+        }
+    }
+
+    private static func ratios(of node: CatalogSplitNode) -> [Double] {
+        switch node {
+        case .pane:
+            []
+
+        case .split(_, let ratio, let first, let second):
+            [ratio] + ratios(of: first) + ratios(of: second)
+        }
     }
 }
