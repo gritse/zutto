@@ -65,15 +65,12 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// A tab that is on screen in a window they are not working in is not being looked at.
     var isWindowActive = true
 
-    /// The alert that machines in the list need this version of Zutto, while it is
-    /// open.
+    /// The machines in the list whose agents were refused as older than this Zutto,
+    /// for the alert that names them (`agentUpdateNoticeToShow`), until it is put away.
     var agentUpdateNotice: AgentUpdateNotice?
 
     /// Whether that alert was put away in this run, after which it is not shown again.
     var agentUpdateNoticeWasShown = false
-
-    /// Whether a rename popover, of a workspace or a tab, is up and has the keyboard.
-    var isRenaming = false
 
     /// Whether the window takes the keyboard: no popover, sheet or alert of it, and no
     /// other window, has it.

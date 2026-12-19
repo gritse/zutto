@@ -42,6 +42,7 @@ struct WindowView: View {
                         terminal: { store.terminal(for: $0) },
                         config: store.config,
                         tabStrip: store.tabStrip,
+                        mergeTargets: store.tabStripMergeTargets,
                         searchText: { $store[searchTextOf: $0] },
                         send: { store.send(.tabs($0, in: workspace.id)) },
                         resize: { store.send(.splitResized(split: $0.split, path: $0.path, ratio: $1)) },
@@ -116,7 +117,9 @@ struct WindowView: View {
         }
         .onChange(of: controlActiveState, initial: true) { _, controlActiveState in
             store.send(.windowActivityChanged(isActive: controlActiveState.isWindowActive))
-            store.send(.windowKeyChanged(isKey: controlActiveState == .key))
+        }
+        .onWindowKeyChange { isKey in
+            store.send(.windowKeyChanged(isKey: isKey))
         }
     }
 }

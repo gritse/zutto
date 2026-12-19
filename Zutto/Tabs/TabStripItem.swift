@@ -15,6 +15,9 @@ struct TabStripItem: View {
 
     @Binding var isRenaming: Bool
 
+    /// What the entries' Merge with ▸ calls each entry.
+    var mergeTargets: [TabStripMergeTarget] = []
+
     /// Takes what the person does to the tab: selecting it, a new name, a request to
     /// close it or the tabs around it.
     let send: (TabAction) -> Void
@@ -78,14 +81,11 @@ struct TabStripItem: View {
         }
         .onHover { isHovered = $0 }
         .contextMenu {
-            TabStripMenu(entry: entry, rename: { isRenaming = true }, send: send)
+            TabStripMenu(entry: entry, targets: entry.mergeTargets(among: mergeTargets), rename: { isRenaming = true }, send: send)
         }
         .popover(isPresented: $isRenaming, arrowEdge: .bottom) {
             RenamePopover(text: entry.name, placeholder: entry.renamePlaceholder) {
                 send(.rename($0))
-            }
-            .onAppear {
-                send(.renameBegan)
             }
             .onDisappear {
                 send(.renameEnded)

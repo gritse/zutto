@@ -474,18 +474,7 @@ private nonisolated func reduce(
     case .machine(let section, let action):
         return apply(action, toMachineOf: section, in: &state)
 
-    // A rename popover has the keyboard while it is up, which the pointer does not
-    // take from it (`focusFollowsPointer(into:)`).
-    case .tabs(.tab(_, .renameBegan), _):
-        state.isRenaming = true
-
-        return []
-
     case .tabs(let action, let id):
-        if case .tab(_, .renameEnded) = action {
-            state.isRenaming = false
-        }
-
         // The pointer focuses a pane only when the settings say so and nothing else
         // holds the keyboard.
         if case .tab(let tab, .pointerEntered) = action, !state.focusFollowsPointer(into: tab) {
@@ -587,14 +576,7 @@ private nonisolated func apply(
 
         return []
 
-    case .renameBegan:
-        state.isRenaming = true
-
-        return []
-
     case .renameEnded:
-        state.isRenaming = false
-
         return focusTerminalInFront(in: state)
 
     case .iconPicked(let icon):

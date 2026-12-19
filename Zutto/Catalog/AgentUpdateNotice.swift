@@ -3,11 +3,11 @@
 //  Zutto
 //
 
-/// The alert that machines in the list need this version of Zutto too: shown once in
-/// a run, when the first machine's agent is refused as older than this Zutto
-/// (`CatalogTrouble.olderVersion`, `.tooOld`), and joined by every other one refused so
-/// while it is open. It asks nothing: their sessions run on, and their workspaces are
-/// back once each is updated.
+/// The alert that machines in the list need this version of Zutto too: the machines
+/// whose agents were refused as older than this Zutto (`CatalogTrouble.olderVersion`,
+/// `.tooOld`), shown once in a run, once every machine had its first answer
+/// (`WorkspacesState.agentUpdateNoticeToShow`). It asks nothing: their sessions run on,
+/// and their workspaces are back once each is updated.
 nonisolated struct AgentUpdateNotice: Equatable, Sendable {
     /// A machine to update, and what that takes there.
     nonisolated struct Machine: Identifiable, Equatable, Sendable {

@@ -159,11 +159,12 @@ extension WorkspacesStore {
         }
     }
 
-    /// The alert that machines in the list need this version of Zutto, while it is
-    /// open. Clearing it puts the alert away for the rest of the run.
+    /// The alert that machines in the list need this version of Zutto, once every one
+    /// switched on had its first answer. Clearing it puts the alert away for the rest of
+    /// the run.
     var agentUpdateNotice: AgentUpdateNotice? {
         get {
-            observed(\.agentUpdateNotice, as: \.agentUpdateNotice)
+            observed(\.agentUpdateNoticeToShow, as: \.agentUpdateNoticeToShow)
         }
         set {
             if newValue == nil {

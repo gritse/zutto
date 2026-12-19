@@ -99,3 +99,14 @@ nonisolated extension CatalogTrouble {
         }
     }
 }
+
+nonisolated extension CatalogTrouble {
+    /// Whether it says that the machine's agent is older than this Zutto, which an
+    /// update there mends.
+    var asksForAnUpdateThere: Bool {
+        switch self {
+        case .olderVersion, .tooOld: true
+        default: false
+        }
+    }
+}

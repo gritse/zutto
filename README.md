@@ -75,7 +75,7 @@ Zutto is a terminal made for that way of working: a workspace for each task down
 
 - **Workspaces down the side, tabs across the top.** One workspace for each project or task, with its own name, icon and colour, and as many tabs as it needs. Drag tabs to reorder them or move them to another workspace, and drag workspaces to reorder the sidebar.
 - **Your other machines in the same window.** Add another Mac or a Linux machine you reach with `ssh`. It gets its own section in the sidebar, with the same status dots, and its sessions keep running there when you disconnect: every Mac that lists it shows the same tabs, and after it restarts they come back, Claude Code too. [How →](#other-machines)
-- **Split tabs.** ⌘D and ⇧⌘D split a tab into panes side by side or one above the other, each its own session. Right-click a pane to move it, take it out to a tab of its own or close it; right-click a tab in the strip to merge it with another or unsplit it. Every Mac that shows the workspace shows the same split. `focus-follows-mouse = true` focuses the pane under the pointer, as in Ghostty.
+- **Split tabs.** ⌘D and ⇧⌘D split a tab into panes side by side or one above the other, each its own session (with background sessions, as by default). Right-click a pane to move it, take it out to a tab of its own or close it; right-click a tab in the strip to merge it with another or unsplit it. Every Mac that shows the workspace shows the same split. `focus-follows-mouse = true` focuses the pane under the pointer, as in Ghostty.
 - **Bring in what already runs.** File ▸ Import Claude Code Sessions… lists the Claude Code sessions running in your other terminals and resumes the ones you pick in Zutto tabs. Then quit them where they were.
 - **Paste images into Claude Code**, also in a tab on another machine: Zutto sends the image there.
 - **Configure it by asking.** Zutto ▸ Configure with Claude Code… opens Claude in Zutto's config folder. Say what you want changed.
@@ -168,7 +168,7 @@ ssh <destination> 'command -v zutto-session'    # from your Mac: Zutto will find
 
 - `/usr/local/bin` works everywhere. Without `sudo`, `mkdir -p ~/.local/bin && install -m 755 zutto-session ~/.local/bin/` works too: Zutto also looks there, which matters where a command run through `ssh` does not have that folder on its `PATH` (Alpine, for one). There `ssh <destination> 'command -v zutto-session'` prints nothing, and Zutto finds it all the same.
 - It carries the same build attestation as the app: `gh attestation verify zutto-session --repo gritse/zutto`. To build it yourself, see [below](#building-from-source).
-- **To update**, run the same lines with the new version. Always `install` over the program, never `cp`: the agent runs from that file, which `cp` would write into or refuse. Nothing stops: the next time a Zutto connects, the new program takes the sessions over from the old one. When the program there is older than your Zutto needs, the machine's header says so, with the release to take. From 0.1.4, which keeps split tabs, a Zutto refuses a `zutto-session` older than itself: the machine's header says it is too old, no workspace of it is shown until you update it, and an alert, once in a run, names every machine that needs the new version and what to do there. Its sessions keep running meanwhile; after the update choose Reconnect on its header.
+- **To update**, run the same lines with the new version. Always `install` over the program, never `cp`: the agent runs from that file, which `cp` would write into or refuse. Nothing stops: the next time a Zutto connects, the new program takes the sessions over from the old one. When the program there is older than your Zutto needs, the machine's header says so, with the release to take. From 0.1.4, which keeps split tabs, a Zutto refuses a `zutto-session` older than it needs: the machine's header says it is too old, no workspace of it is shown until you update it, and an alert, once in a run, names every machine that needs the new version and what to do there. Its sessions keep running meanwhile; after the update choose Reconnect on its header.
 - **From Zutto 0.1.2 or older**, the first start of the agent ends the sessions older Zuttos left there, once, and each Mac drops their tabs.
 - The agent keeps the machine's tabs in `~/.local/share/zutto/`, under the machine's id (`/etc/machine-id`, or else its host name). That matters only where machines share a home folder: each then needs an id of its own, which a machine cloned from another may not have.
 - An agent that hangs can be ended with `pkill -9 -f 'zutto-session daemon'`: the sessions run on, the system lets go of what the agent held, and the next connection starts an agent that finds them.
@@ -245,7 +245,7 @@ No program survives a restart. At login, Zutto Agent starts each tab's shell aga
 <details>
 <summary><b>Can I have a terminal without the background part?</b></summary>
 
-Yes: `background-sessions = false` in the config. Tabs then end with the app, as in any terminal, and nothing starts at login.
+Yes: `background-sessions = false` in the config. Tabs then end with the app, as in any terminal, and nothing starts at login. This Mac's tabs do not split then; the tabs of your other machines still do.
 </details>
 
 <details>

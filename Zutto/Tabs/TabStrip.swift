@@ -18,6 +18,9 @@ struct TabStrip: View {
     /// The selected tab, which the strip keeps in view.
     var selection: WorkspaceTab.ID?
 
+    /// What the entries' Merge with ▸ calls each entry.
+    var mergeTargets: [TabStripMergeTarget] = []
+
     let send: (TabsAction) -> Void
 
     /// How tall a tab is. The "+" is a circle of that size.
@@ -44,6 +47,7 @@ struct TabStrip: View {
                                 among: TabStripLayout.shares(of: entries)
                             ),
                             renaming: $renaming,
+                            mergeTargets: mergeTargets,
                             send: send
                         )
                     }

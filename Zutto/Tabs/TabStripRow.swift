@@ -17,12 +17,15 @@ struct TabStripRow: View {
     /// The tab whose rename popover is open.
     @Binding var renaming: WorkspaceTab.ID?
 
+    /// What the entries' Merge with ▸ calls each entry.
+    var mergeTargets: [TabStripMergeTarget] = []
+
     let send: (TabsAction) -> Void
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(entries) { entry in
-                TabStripItem(entry: entry, isRenaming: $renaming[is: entry.id]) { action in
+                TabStripItem(entry: entry, isRenaming: $renaming[is: entry.id], mergeTargets: mergeTargets) { action in
                     send(.tab(entry.id, action))
                 }
                 .frame(width: tabWidth * CGFloat(entry.shares))

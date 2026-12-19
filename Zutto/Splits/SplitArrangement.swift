@@ -20,4 +20,11 @@ nonisolated enum SplitArrangement: Equatable, Sendable {
     /// A tab, a split or not, joined with another: the first keeps its place and is on
     /// the left, the other's panes on its right.
     case merge(WorkspaceTab.ID, with: WorkspaceTab.ID)
+
+    /// The tab it is asked on.
+    var tab: WorkspaceTab.ID {
+        switch self {
+        case .movePane(let tab, _), .movePaneToNewTab(let tab), .unsplit(let tab), .merge(let tab, _): tab
+        }
+    }
 }

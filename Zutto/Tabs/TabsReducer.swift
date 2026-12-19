@@ -276,10 +276,6 @@ private nonisolated func apply(
 
         return []
 
-    // The window's: a popover has the keyboard.
-    case .renameBegan:
-        return []
-
     case .renameEnded:
         return focusSelectedTerminal(in: workspace)
 

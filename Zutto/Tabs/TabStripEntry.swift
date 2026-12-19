@@ -63,9 +63,26 @@ nonisolated struct TabStripEntry: Identifiable, Equatable, Sendable {
     /// split tabs can be arranged now.
     var offersArranging = false
 
-    /// The entries it can be merged with, for Merge with ▸.
-    var mergeTargets: [TabStripMergeTarget] = []
+    /// The entries it can be merged with, by id, for Merge with ▸, which names them as
+    /// the strip's targets do (`WorkspacesState.tabStripMergeTargets`), so that a title
+    /// that changes changes no other entry.
+    var mergeTargets: [WorkspaceTab.ID] = []
 
     /// Whether it is a split, for Unsplit All.
     var canUnsplit = false
+
+    /// The entries it can be merged with, as the strip's targets name them.
+    func mergeTargets(among targets: [TabStripMergeTarget]) -> [TabStripMergeTarget] {
+        targets.filter { mergeTargets.contains($0.id) }
+    }
+
+    /// What a menu calls the entry: its label, of two panes both, as the strip shows
+    /// them.
+    var menuLabel: String {
+        guard case .pair(let first, let second) = content else {
+            return label
+        }
+
+        return first.label + " | " + second.label
+    }
 }

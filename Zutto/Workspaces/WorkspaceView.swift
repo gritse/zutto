@@ -27,6 +27,9 @@ struct WorkspaceView: View {
     /// bar.
     var tabStrip: [TabStripEntry]?
 
+    /// What the strip's Merge with ▸ calls each entry.
+    var mergeTargets: [TabStripMergeTarget] = []
+
     /// The text in a pane's find bar, where the store keeps it.
     let searchText: (WorkspaceTab.ID) -> Binding<String>
 
@@ -39,7 +42,7 @@ struct WorkspaceView: View {
     var body: some View {
         VStack(spacing: 0) {
             if let tabStrip {
-                TabStrip(entries: tabStrip, selection: workspace.selectedEntry, send: send)
+                TabStrip(entries: tabStrip, selection: workspace.selectedEntry, mergeTargets: mergeTargets, send: send)
             }
 
             if let note {

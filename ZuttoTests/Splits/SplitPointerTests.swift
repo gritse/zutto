@@ -43,17 +43,19 @@ struct SplitPointerTests {
         #expect(state.focusedTab == tabID(1, 1))
     }
 
-    /// A popover, a sheet or an alert has the keyboard, a question waits, or the
-    /// focused pane's find bar is open: the pointer takes nothing.
-    @Test(arguments: ["notKey", "inactive", "renaming", "question", "findBar"])
+    /// A popover, a sheet or an alert has the keyboard (the window is not key), the
+    /// clipboard's sheet or a question waits, a divider is being dragged, or the focused
+    /// pane's find bar is open: the pointer takes nothing.
+    @Test(arguments: ["notKey", "inactive", "question", "clipboardSheet", "dividerDrag", "findBar"])
     func thePointerTakesNothingWhileSomethingElseHasTheKeyboard(holder: String) {
         var state = Self.state()
 
         switch holder {
         case "notKey": state.isWindowKey = false
         case "inactive": state.isWindowActive = false
-        case "renaming": workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 3), .renameBegan), in: 1))
         case "question": state.closing.confirmation = CloseConfirmation(target: .tab(tabID(1, 1)), processNames: ["vim"])
+        case "clipboardSheet": state.workspaces[0].tabs[0].clipboard.wait(for: .write, text: "hi", asksForAttention: false)
+        case "dividerDrag": state.splitResize = SplitResize(split: state.workspaces[0].splits[0].id, path: [], ratio: 0.3, sessions: state.workspaces[0].splits[0].sessions)
         default: state.workspaces[0].tabs[0].search = TabSearch()
         }
 
@@ -61,15 +63,16 @@ struct SplitPointerTests {
         #expect(state.focusedTab == tabID(1, 1))
     }
 
-    /// The rename popover gone, the pointer focuses again.
-    @Test func aRenameThatEndedLetsThePointerFocusAgain() {
+    /// The window that gets the keyboard back lets the pointer focus again.
+    @Test func aWindowKeyAgainLetsThePointerFocus() {
         var state = Self.state()
 
-        workspacesReduce(state: &state, action: .workspace(1, .renameBegan))
+        workspacesReduce(state: &state, action: .windowKeyChanged(isKey: false))
+        Self.enter(tabID(1, 2), in: &state)
 
-        #expect(state.isRenaming)
+        #expect(state.focusedTab == tabID(1, 1))
 
-        workspacesReduce(state: &state, action: .workspace(1, .renameEnded))
+        workspacesReduce(state: &state, action: .windowKeyChanged(isKey: true))
         Self.enter(tabID(1, 2), in: &state)
 
         #expect(state.focusedTab == tabID(1, 2))

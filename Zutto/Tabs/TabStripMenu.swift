@@ -11,6 +11,9 @@ import SwiftUI
 struct TabStripMenu: View {
     let entry: TabStripEntry
 
+    /// The entries it can be merged with, as Merge with ▸ names them.
+    let targets: [TabStripMergeTarget]
+
     /// Opens the rename popover.
     let rename: () -> Void
 
@@ -37,13 +40,13 @@ struct TabStripMenu: View {
             Divider()
 
             Menu("Merge with") {
-                ForEach(entry.mergeTargets) { target in
+                ForEach(targets) { target in
                     Button(target.label) {
                         send(.merge(with: target.id))
                     }
                 }
             }
-            .disabled(entry.mergeTargets.isEmpty)
+            .disabled(targets.isEmpty)
 
             Button("Unsplit All") {
                 send(.unsplitAll)
@@ -57,10 +60,10 @@ struct TabStripMenu: View {
     var entry = TabStripEntry.sample(1, shortcutHint: "⌘1")
 
     entry.offersArranging = true
-    entry.mergeTargets = [TabStripMergeTarget(id: WorkspaceTab.ID(workspace: 1, number: 2), label: "Deploy")]
+    entry.mergeTargets = [WorkspaceTab.ID(workspace: 1, number: 2)]
 
     return Menu("Tab") {
-        TabStripMenu(entry: entry, rename: {}) { _ in }
+        TabStripMenu(entry: entry, targets: [TabStripMergeTarget(id: WorkspaceTab.ID(workspace: 1, number: 2), label: "2. Deploy")], rename: {}) { _ in }
     }
     .padding()
 }

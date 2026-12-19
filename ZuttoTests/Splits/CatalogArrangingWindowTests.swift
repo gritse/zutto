@@ -58,6 +58,22 @@ struct CatalogArrangingWindowTests {
         #expect(state.workspaces[0].selectedTab == tabID(1, 2))
     }
 
+    /// A pane that is not focused, moved out, is focused and given the keyboard.
+    @Test func aPaneMovedOutIsFocusedAndGivenTheKeyboard() {
+        var state = S.mirrored(S.sessions(3, splits: [[1, 2, 3]]))
+        let effects = workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 2), .movePaneToNewTab), in: 1))
+
+        #expect(state.focusedTab == tabID(1, 2))
+        #expect(effects.contains(.tabs(.focusTerminal(tabID(1, 2)))))
+    }
+
+    /// The split's last session moved out needs no `move`: it stands after the rest.
+    @Test func theSplitsLastSessionMovedOutNeedsNoMove() {
+        var state = S.mirrored(S.sessions(3, splits: [[1, 2, 3]]))
+
+        #expect(Self.send(.movePaneToNewTab, to: tabID(1, 3), in: &state).map(\.ask) == [CatalogRequest.splitWord])
+    }
+
     /// Of two panes, the split goes: one pane is no split.
     @Test func aPaneMovedOutOfAPairUndoesTheSplit() {
         var state = S.mirrored(S.sessions(2, splits: [[1, 2]]))
@@ -102,6 +118,33 @@ struct CatalogArrangingWindowTests {
         #expect(sent.first?.layout == .split(axis: .horizontal, ratio: 0.5, first: Self.pane(1), second: split.layout))
     }
 
+    /// A split clicked and a tab chosen: the split keeps its id, the tab's session is
+    /// moved right after it.
+    @Test func aSplitMergedWithATabKeepsItsID() {
+        var state = S.mirrored(S.sessions(4, splits: [[1, 2]]))
+        let split = state.workspaces[0].splits[0]
+        let sent = Self.send(.merge(with: tabID(1, 4)), to: tabID(1, 1), in: &state)
+
+        #expect(sent.map(\.ask) == [CatalogRequest.splitWord, CatalogRequest.moveWord])
+        #expect(sent.first?.split == split.id)
+        #expect(sent.first?.layout == .split(axis: .horizontal, ratio: 0.5, first: split.layout, second: Self.pane(4)))
+        #expect(sent.last?.session == Self.id(4))
+        #expect(sent.last?.index == 2)
+    }
+
+    /// The chosen tab stands before the clicked one: the clicked one keeps its place,
+    /// as the chosen one's session is moved after it.
+    @Test func theClickedTabKeepsItsPlaceWhenTheChosenOneStandsBefore() {
+        var state = S.mirrored(S.sessions(3))
+        let sent = Self.send(.merge(with: tabID(1, 1)), to: tabID(1, 3), in: &state)
+
+        #expect(sent.map(\.ask) == [CatalogRequest.splitWord, CatalogRequest.moveWord])
+        #expect(sent.first?.layout == .pair(Self.id(3), Self.id(1), direction: .right))
+        #expect(sent.last?.session == Self.id(1))
+        #expect(sent.last?.index == 2)
+        #expect(state.workspaces[0].entries.map(\.panes) == [[tabID(1, 2)], [tabID(1, 3), tabID(1, 1)]])
+    }
+
     /// Two splits: the other one goes first, as a session is a pane of one split.
     @Test func twoSplitsMergeIntoTheFirsts() {
         var state = S.mirrored(S.sessions(4, splits: [[1, 2], [3, 4]]))
@@ -133,8 +176,10 @@ struct CatalogArrangingWindowTests {
 
         #expect(entries.map(\.offersArranging) == [true, true])
         #expect(entries.map(\.canUnsplit) == [true, false])
-        #expect(entries[0].mergeTargets.map(\.id) == [tabID(1, 3)])
-        #expect(entries[1].mergeTargets.first?.label == entries[0].menuLabel)
+        #expect(entries[0].mergeTargets == [tabID(1, 3)])
+        #expect(entries[1].mergeTargets == [tabID(1, 1)])
+        #expect(state.tabStripMergeTargets.map(\.label) == ["1. " + entries[0].menuLabel, "2. " + entries[1].menuLabel])
+        #expect(entries[1].mergeTargets(among: state.tabStripMergeTargets).map(\.id) == [tabID(1, 1)])
     }
 
     /// Before the agent answers nothing is offered or asked.

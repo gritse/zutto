@@ -47,8 +47,8 @@ nonisolated extension WorkspacesState {
     }
 
     /// The strip's entries with what their menus can do to split tabs: the entries
-    /// each can be merged with, and whether it is a split to undo. None in a workspace
-    /// whose split tabs cannot be arranged now.
+    /// each can be merged with, by id, and whether it is a split to undo. None in a
+    /// workspace whose split tabs cannot be arranged now.
     func arranging(_ entries: [TabStripEntry], in workspace: Workspace) -> [TabStripEntry] {
         guard canArrange(in: workspace) else {
             return entries
@@ -63,26 +63,30 @@ nonisolated extension WorkspacesState {
 
             entry.offersArranging = true
             entry.canUnsplit = count > 1
-            entry.mergeTargets = entries.filter { other in
-                other.id != entry.id && count + (panes[other.id] ?? 1) <= CatalogLimits.splitPanes
+            entry.mergeTargets = entries.map(\.id).filter { other in
+                other != entry.id && Workspace.fitInOneSplit(count, panes[other] ?? 1)
             }
-            .map { TabStripMergeTarget(id: $0.id, label: $0.menuLabel) }
 
             return entry
         }
     }
-}
 
-nonisolated extension SplitArrangement {
-    /// The tab it is asked on.
-    var tab: WorkspaceTab.ID {
-        switch self {
-        case .movePane(let tab, _), .movePaneToNewTab(let tab), .unsplit(let tab), .merge(let tab, _): tab
+    /// What Merge with ▸ calls each entry of the selected workspace's strip, for every
+    /// entry's menu at once: its position, and its label, of two panes both, so that
+    /// two tabs called alike are told apart. Empty while the strip does not show.
+    var tabStripMergeTargets: [TabStripMergeTarget] {
+        (tabStrip ?? []).enumerated().map { index, entry in
+            TabStripMergeTarget(id: entry.id, label: "\(index + 1). \(entry.menuLabel)")
         }
     }
 }
 
 nonisolated extension Workspace {
+    /// Whether two entries of so many panes together fit in one split.
+    static func fitInOneSplit(_ panes: Int, _ others: Int) -> Bool {
+        panes + others <= CatalogLimits.splitPanes
+    }
+
     /// Whether an arrangement changes the workspace's split tabs as the window shows
     /// them: a move that leaves the layout as it is, a pane that is in no split, two
     /// tabs that would have more panes than a split takes, do not.
@@ -103,19 +107,7 @@ nonisolated extension Workspace {
                 return false
             }
 
-            return one.panes.count + two.panes.count <= CatalogLimits.splitPanes
+            return Self.fitInOneSplit(one.panes.count, two.panes.count)
         }
-    }
-}
-
-nonisolated extension TabStripEntry {
-    /// What a menu calls the entry: its label, of two panes both, as the strip shows
-    /// them.
-    var menuLabel: String {
-        guard case .pair(let first, let second) = content else {
-            return label
-        }
-
-        return first.label + " | " + second.label
     }
 }

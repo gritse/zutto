@@ -35,8 +35,8 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     case agentUpdateNoticeDismissed
 
     /// The window became the key window, the one that takes the keyboard, or stopped
-    /// being it, as when a popover, a sheet or an alert of it, or another window, took
-    /// the keyboard.
+    /// being it, as AppKit says: a popover with a field, a sheet or an alert of it, or
+    /// another window, took the keyboard (`WindowKeyWatch`).
     case windowKeyChanged(isKey: Bool)
 
     /// The app is about to quit. The layout is saved one last time, at once, and from

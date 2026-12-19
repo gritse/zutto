@@ -58,14 +58,14 @@ nonisolated extension WorkspacesState {
 
         switch arrangement {
         case .movePane(let tab, let direction):
-            guard let session = workspace.session(of: tab), let split = Self.split(holding: session, in: view) else {
+            guard let session = workspace.session(of: tab), let split = view.split(of: session) else {
                 return []
             }
 
             return askToArrange(split: split.id, layout: split.layout.moving(session, toward: direction), in: workspace.id)
 
         case .movePaneToNewTab(let tab):
-            guard let session = workspace.session(of: tab), let split = Self.split(holding: session, in: view) else {
+            guard let session = workspace.session(of: tab), let split = view.split(of: session) else {
                 return []
             }
 
@@ -85,7 +85,7 @@ nonisolated extension WorkspacesState {
             return effects
 
         case .unsplit(let tab):
-            guard let session = workspace.session(of: tab), let split = Self.split(holding: session, in: view) else {
+            guard let session = workspace.session(of: tab), let split = view.split(of: session) else {
                 return []
             }
 
@@ -96,10 +96,12 @@ nonisolated extension WorkspacesState {
         }
     }
 
-    /// Asks for two tabs to be one: the first keeps its place and its split's id, on
-    /// the left, the other's panes on its right and its sessions right after the
-    /// first's. A split the other was is undone first, as a session is a pane of one
-    /// split at most.
+    /// Asks for two tabs to be one, the first on the left, the other's panes on its
+    /// right and its sessions moved right after the first's, so that the tab stands at
+    /// the first's place. The split keeps the first's id when it is a split, and the
+    /// other's when only that one is, which is then changed in place; two splits undo
+    /// the other's first, as a session is a pane of one split at most, and two tabs
+    /// make a new one.
     private mutating func askToMerge(
         _ tab: WorkspaceTab.ID,
         with other: WorkspaceTab.ID,
@@ -119,8 +121,8 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        let firstSplit = Self.split(holding: one, in: view)
-        let secondSplit = Self.split(holding: two, in: view)
+        let firstSplit = view.split(of: one)
+        let secondSplit = view.split(of: two)
 
         guard let id = firstSplit?.id ?? secondSplit?.id ?? catalog.machines[machine]?.makeID() else {
             return []
@@ -146,11 +148,6 @@ nonisolated extension WorkspacesState {
         requests += CatalogEditing.moves(of: order.filter(moving.contains), before: anchor, in: order).map { Self.moveRequest($0, in: ref.workspace) }
 
         return askForChanges(requests, on: machine)
-    }
-
-    /// The split of a catalog that shows a session.
-    private static func split(holding session: String, in catalog: Catalog) -> CatalogSplit? {
-        catalog.splits.first { $0.sessions.contains(session) }
     }
 
     /// A split asked to be a layout, or gone, as a layout of one pane is no split.

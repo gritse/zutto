@@ -54,6 +54,24 @@ struct AgentUpdateNoticeTests {
         #expect(state.agentUpdateNotice == nil)
     }
 
+    /// Held back while a machine switched on is still in its first connection, so that
+    /// the one alert names every machine refused then.
+    @Test func theAlertWaitsForEveryMachinesFirstAnswer() {
+        var state = Self.state()
+
+        state.catalog.machines[.machine(Self.mac.id)] = MachineCatalog(phase: .unreachable(.olderVersion))
+        state.catalog.machines[.machine(Self.linux.id)] = MachineCatalog(phase: .connecting)
+        Self.refuse(Self.mac, .olderVersion, in: &state)
+
+        #expect(state.agentUpdateNotice != nil)
+        #expect(state.agentUpdateNoticeToShow == nil)
+
+        state.catalog.machines[.machine(Self.linux.id)]?.phase = .unreachable(.tooOld)
+        Self.refuse(Self.linux, .tooOld, in: &state)
+
+        #expect(state.agentUpdateNoticeToShow?.machines.map(\.name) == [Self.mac.name, "build-server"])
+    }
+
     @Test func onceInARun() {
         var state = Self.state()
 

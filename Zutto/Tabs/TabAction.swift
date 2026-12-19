@@ -10,9 +10,6 @@ nonisolated enum TabAction: Equatable, Sendable {
     /// The person named the tab. An empty name turns it back into an unnamed tab.
     case rename(String)
 
-    /// The rename popover came up: it has the keyboard until it goes away.
-    case renameBegan
-
     /// The rename popover went away, however the renaming ended. The keyboard goes back
     /// to the terminal of the selected tab.
     case renameEnded
@@ -20,9 +17,8 @@ nonisolated enum TabAction: Equatable, Sendable {
     /// The person asked to close the tab. A tab with a running process is confirmed first.
     case closeRequested
 
-    /// The person clicked a pane that shows no terminal, or chose one of its pane
-    /// menu's items: the pane is focused, while it is on screen, and given the
-    /// keyboard.
+    /// The person clicked a pane that shows no terminal: the pane is focused, while it
+    /// is on screen, and given the keyboard.
     case focusRequested
 
     /// The pointer came into the pane. With `focus-follows-mouse` the window focuses it

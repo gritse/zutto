@@ -71,9 +71,6 @@ struct WorkspaceRow: View {
             ) {
                 send(.rename($0))
             }
-            .onAppear {
-                send(.renameBegan)
-            }
             .onDisappear {
                 send(.renameEnded)
             }

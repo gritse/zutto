@@ -60,6 +60,11 @@ extension WorkspacesStore {
         observed(\.closesAPane, as: \.closesAPane)
     }
 
+    /// What the strip's Merge with ▸ calls each entry.
+    var tabStripMergeTargets: [TabStripMergeTarget] {
+        observed(\.tabStripMergeTargets, as: \.tabStripMergeTargets)
+    }
+
     /// What is said over the whole pane area, in place of every pane, if anything.
     var areaNote: WorkspaceNote? {
         observed(\.areaNote, as: \.areaNote)

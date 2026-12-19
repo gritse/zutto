@@ -81,6 +81,30 @@ struct SplitArrangingTests {
         #expect(Self.pair.moving("X", toward: .left) == Self.pair)
     }
 
+    /// From A, the pane on the right with the longest shared edge is its partner, and
+    /// a ratio other than half stays through a swap and through a take-out.
+    @Test func aMoveKeepsTheRatiosItDoesNotChange() {
+        let layout = CatalogSplitNode.split(
+            axis: .horizontal,
+            ratio: 0.3,
+            first: Self.pane("A"),
+            second: .split(axis: .vertical, ratio: 0.3, first: Self.pane("B"), second: Self.pane("C"))
+        )
+
+        #expect(layout.moving("A", toward: .right) == .split(
+            axis: .horizontal,
+            ratio: 0.3,
+            first: Self.pane("C"),
+            second: .split(axis: .vertical, ratio: 0.3, first: Self.pane("B"), second: Self.pane("A"))
+        ))
+        #expect(layout.moving("B", toward: .right) == .split(
+            axis: .horizontal,
+            ratio: 0.5,
+            first: .split(axis: .horizontal, ratio: 0.3, first: Self.pane("A"), second: Self.pane("C")),
+            second: Self.pane("B")
+        ))
+    }
+
     @Test func neighboursInAGrid() {
         #expect(Self.grid.neighbour(of: "A", toward: .right) == "B")
         #expect(Self.grid.neighbour(of: "A", toward: .down) == "C")
