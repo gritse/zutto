@@ -12,10 +12,9 @@ import Testing
 struct PointerTrackTests {
     @Test func theSamePlaceAgainIsNoMove() {
         var track = PointerTrack()
+        let places = [CGPoint(x: 10, y: 20), CGPoint(x: 10, y: 20), CGPoint(x: 11, y: 20), CGPoint(x: 11, y: 20)]
+        let moves = places.map { track.moved(to: $0) }
 
-        #expect(track.moved(to: CGPoint(x: 10, y: 20)))
-        #expect(!track.moved(to: CGPoint(x: 10, y: 20)))
-        #expect(track.moved(to: CGPoint(x: 11, y: 20)))
-        #expect(!track.moved(to: CGPoint(x: 11, y: 20)))
+        #expect(moves == [true, false, true, false])
     }
 }
