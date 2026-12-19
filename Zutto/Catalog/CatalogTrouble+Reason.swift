@@ -44,7 +44,10 @@ nonisolated extension CatalogTrouble {
             String(localized: "Zutto Agent is not running there, or background sessions are switched off there")
 
         case .otherVersion:
-            String(localized: "it speaks another version of Zutto's protocol")
+            String(localized: "Zutto there is newer than this one: update this Zutto")
+
+        case .olderVersion:
+            String(localized: "Zutto there is older than this one: update Zutto on that Mac and open it once")
 
         case .handingOver:
             String(localized: "it is handing its sessions over to a newer Zutto")

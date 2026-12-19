@@ -83,7 +83,9 @@ final class AgentChannel: AgentConnecting {
 
     /// Reads the answer to `hello`, a while at most, and checks it: an agent with no
     /// version of the catalog's protocol in common, whether it says so or the app
-    /// finds it, speaks another version.
+    /// finds it, is older, when its newest version is below this app's least, or
+    /// newer. An agent before 0.1.4 answers this app's `hello` (2) with a refusal and
+    /// its own versions (1), and is older.
     ///
     /// - Returns: What the agent said of itself.
     static func greet(on transport: DescriptorTransport, within limit: Duration) async throws(CatalogTrouble) -> AgentGreeting {
@@ -98,7 +100,7 @@ final class AgentChannel: AgentConnecting {
         }
 
         if let version = hello.catalog, CatalogVersion.current.spoken(with: version) == nil {
-            throw .otherVersion
+            throw version.version < CatalogVersion.current.minVersion ? .olderVersion : .otherVersion
         }
 
         if let status = hello.status, status != SessionExitStatus.done {

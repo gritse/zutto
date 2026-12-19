@@ -98,7 +98,11 @@ final class RemoteAgentChannel: AgentConnecting {
         } catch {
             transport.close()
 
-            throw await troubleBeforeHello(error, of: child)
+            let trouble = await troubleBeforeHello(error, of: child)
+
+            // A Linux machine's agent that is older is said as too old, with where to
+            // take the current one from.
+            throw machine.kind == .linux && trouble == .olderVersion ? .tooOld : trouble
         }
 
         self.transport = transport

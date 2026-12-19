@@ -10,7 +10,7 @@
 /// |---|---|
 /// | It hands the catalog over (`retiring`, 75, 76) | after a moment, at most `handOversAtMost` times without a good connection between |
 /// | The machine, the connection or the agent was not reached, or stopped answering | after a wait that grows from half a second to two minutes, and at once when this Mac wakes |
-/// | Zutto is not installed there, the agent speaks another version, or refused | never by itself: the person chooses Reconnect |
+/// | Zutto is not installed there, the agent is older or newer, or refused | never by itself: the person chooses Reconnect |
 ///
 /// This Mac's agent is never tried again here: its handler tries it by itself, a
 /// limited number of times, and then the person chooses Retry. The tries in a row
@@ -50,7 +50,7 @@ nonisolated enum CatalogRetry: Equatable, Sendable {
             self = .growing
 
         // Only the person can install or update the program there.
-        case .notInstalled, .programNotFound, .tooOld, .otherVersion, .refused, .unreadable:
+        case .notInstalled, .programNotFound, .tooOld, .otherVersion, .olderVersion, .refused, .unreadable:
             self = .never
         }
     }

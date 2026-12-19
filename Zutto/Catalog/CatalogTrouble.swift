@@ -38,8 +38,15 @@ nonisolated enum CatalogTrouble: Error, Equatable, Sendable {
     /// Nobody listens on the Mac's agent socket (69): its agent is not running.
     case agentNotRunning
 
-    /// The agent speaks no version of the catalog's protocol this app speaks.
+    /// The agent speaks no version of the catalog's protocol this app speaks, and is
+    /// newer than this app: its least version is above this app's newest.
     case otherVersion
+
+    /// The agent speaks no version of the catalog's protocol this app speaks, and is
+    /// older than this app: its newest version is below this app's least, as an
+    /// agent from before 0.1.4 is to one that keeps splits. On a Linux machine it is
+    /// said as `tooOld`.
+    case olderVersion
 
     /// The agent was handing the catalog over to a newer one, and no keeper answered
     /// in time (75, or 76 again on the connection made after it).
@@ -86,7 +93,7 @@ nonisolated extension CatalogTrouble {
     /// whose socket nobody listens on leaves that open: the next try says.
     var saysTheMachineIsReached: Bool {
         switch self {
-        case .agentNotRunning, .notInstalled, .otherVersion, .handingOver, .refused, .unreadable, .linkFailed: true
+        case .agentNotRunning, .notInstalled, .otherVersion, .olderVersion, .handingOver, .refused, .unreadable, .linkFailed: true
         case .programNotFound, .tooOld, .agentNotStarted: true
         case .notReached, .noReply, .noAnswer, .connectionEnded, .notListening: false
         }

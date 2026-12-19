@@ -39,6 +39,8 @@ struct CatalogRetryTests {
         (.linkFailed(status: 1, said: ""), .growing),
         (.notInstalled, .never),
         (.otherVersion, .never),
+        (.olderVersion, .never),
+        (.tooOld, .never),
         (.refused(status: 64, message: "no version in common"), .never),
         (.unreadable, .never),
     ])
