@@ -54,6 +54,21 @@ struct CatalogVersionTroubleTests {
         }
     }
 
+    /// An answer that says no catalog versions at all is older than any agent that
+    /// keeps a catalog: on Linux, too old.
+    @Test(arguments: [(RemoteMachine.sampleMac(), CatalogTrouble.olderVersion), (.sample(), .tooOld)])
+    func anAgentThatSaysNoVersionIsOlder(machine: RemoteMachine, trouble: CatalogTrouble) async {
+        let ssh = LinkSSH(home: "/nonexistent", agentSocket: "", catalog: "")
+
+        ssh.scripted[DaemonProgram.connectWord] = .init(status: EXIT_SUCCESS, printed: #"{"agent":7,"daemon":3}"#)
+
+        let channel = RemoteAgentChannel(machine: machine, ssh: ssh, connections: FakeRemoteConnections(), commands: SSHCommandLine(for: machine), build: .tests, endLimit: .seconds(20))
+
+        await #expect(throws: trouble) {
+            _ = try await channel.connect()
+        }
+    }
+
     @Test func eachSaysWhatToUpdate() {
         #expect(CatalogTrouble.olderVersion.reason == "Zutto there is older than this one: update Zutto on that Mac and open it once")
         #expect(CatalogTrouble.otherVersion.reason == "Zutto there is newer than this one: update this Zutto")

@@ -107,8 +107,10 @@ final class AgentChannel: AgentConnecting {
             throw .refused(status: status, message: hello.message ?? "")
         }
 
+        // Every agent that keeps a catalog says its versions: one that says none
+        // is older than any.
         guard hello.catalog != nil else {
-            throw .otherVersion
+            throw .olderVersion
         }
 
         return AgentGreeting(hello)
