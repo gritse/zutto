@@ -85,10 +85,9 @@ struct WorkspaceSidebar: View {
                 rows(of: everything)
             }
         }
-        // A new list when it turns from plain to grouped or back: the outline drew a
-        // group's header inside a folder, and a stray copy of it, when its root
-        // changed from rows to sections with a folder's disclosure group in it.
-        .id(store.isSidebarGrouped)
+        // A new list when it turns from plain to grouped or back, or a folder comes or
+        // goes: the outline leaves stray rows and headers behind otherwise.
+        .id(store.sidebarListID)
         .contextMenu(forSelectionType: Workspace.ID.self) { ids in
             if let id = ids.first {
                 WorkspaceContextMenu(
