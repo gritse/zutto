@@ -26,4 +26,9 @@ nonisolated struct ShownPane: Identifiable, Equatable, Sendable {
 
     /// What its context menu can do for it.
     var menu: PaneMenu = .none
+
+    /// Whether a move of the pointer over it may focus it: `focus-follows-mouse` on,
+    /// and it is a pane of a split that is not focused. Otherwise its view says
+    /// nothing of the pointer, so that no move runs the window's reducer.
+    var followsPointer = false
 }

@@ -41,9 +41,9 @@ struct PaneView: View {
 
             content
         }
-        .onPointerMoved {
+        .modifier(PointerMoveWatch(frame: pane.frame, isOn: pane.followsPointer) {
             send(.pointerMoved)
-        }
+        })
         .contextMenu {
             PaneContextMenu(menu: pane.menu, send: send)
         }

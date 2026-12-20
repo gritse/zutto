@@ -24,8 +24,9 @@ nonisolated enum TabAction: Equatable, Sendable {
     /// is on screen, and given the keyboard.
     case focusRequested
 
-    /// The pointer moved over the pane, as AppKit's `mouseMoved` says, not an enter
-    /// said again at a place it did not leave. With `focus-follows-mouse` the window
+    /// The pointer moved over the pane, as SwiftUI's continuous hover says, to another
+    /// place than the last one seen there: not an event said again at a place it did
+    /// not leave (`PointerTrack`). With `focus-follows-mouse` the window
     /// focuses it as `focusRequested` does, when nothing else holds the keyboard
     /// (`focusFollowsPointer(into:)`), as Ghostty does.
     case pointerMoved

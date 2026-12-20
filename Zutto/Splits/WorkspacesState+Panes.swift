@@ -74,7 +74,8 @@ nonisolated extension WorkspacesState {
             isDimmed: isDimmed,
             search: tab?.search,
             imagePasteNote: imagePaste.notes[id],
-            menu: paneMenu(for: id)
+            menu: paneMenu(for: id),
+            followsPointer: config.focusFollowsMouse && isDimmed
         )
     }
 

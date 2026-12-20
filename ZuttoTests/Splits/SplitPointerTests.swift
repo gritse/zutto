@@ -34,6 +34,23 @@ struct SplitPointerTests {
         #expect(effects.contains(.tabs(.focusTerminal(tabID(1, 2)))))
     }
 
+    /// Only a pane that is not focused, in a split, with the setting on, says when the
+    /// pointer moves over it: no move runs the reducer otherwise.
+    @Test func onlyAPaneThatMayFollowThePointerHearsIt() {
+        var state = Self.state()
+
+        #expect(state.shownPanes?.panes.map(\.followsPointer) == [false, true])
+
+        state.config = Config()
+
+        #expect(state.shownPanes?.panes.map(\.followsPointer) == [false, false])
+
+        state.config = Config(values: ["focus-follows-mouse": ["true"]])
+        workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 3), .select), in: 1))
+
+        #expect(state.shownPanes?.panes.map(\.followsPointer) == [false])
+    }
+
     @Test func offByDefault() {
         var state = Self.state()
 
