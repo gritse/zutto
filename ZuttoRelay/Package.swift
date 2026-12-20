@@ -58,7 +58,7 @@ var products: [Product] = [
 var dependencies: [Package.Dependency] = [
     // The tag the app takes SwiftTerm at, on the fork's `hangar` branch: Xcode's
     // `Package.resolved` and this package's name the same revision of it (`build.sh` checks).
-    .package(url: "https://github.com/gritse/SwiftTerm", exact: "1.99.6-hangar.12"),
+    .package(url: "https://github.com/gritse/SwiftTerm", exact: "1.99.6-hangar.13"),
 ]
 
 // What is macOS's alone is in a folder `Mac/` of its own in a target, which the Linux

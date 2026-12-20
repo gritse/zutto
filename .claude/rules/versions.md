@@ -38,5 +38,6 @@ It is kept true by the change that alters it: the PR that raises the version add
 | 0.1.2 | 4 | 3 | 1 (1) | 1 (1), the same | 1, 2 | none | the same |
 | 0.1.3 | 7 | 6 | 1 (1) | 1 (1), the same | 1, 2 | 5 | `zutto-session` is the Linux agent; its first start ends the old model's sessions once |
 | 0.1.4 | 8 | 7 | 2 (2) | 1 (1), the same | 2, 2 | 7 | the same; a Zutto and an agent before 0.1.4 are refused by this one, and it by them |
+| 0.1.5 | 9 | 8 | 2 (2) | 1 (1), the same | 2, 2 | 7 | the same |
 
 `watch-1` is said by a session and by a watcher, not by a window. The least macOS is 27.0 in every release. The build numbers 0.1.3 skips (Zutto 5 and 6, Zutto Agent 4 and 5) were steps of one feature, numbered once per PR before the rule above; no release has them.
