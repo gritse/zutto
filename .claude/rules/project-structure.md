@@ -18,7 +18,8 @@ Zutto/
 ├── Window/         the window's root view, the guard that asks before the window closes,
 │                   the window's sizes (the one it first opens at, the smallest), and
 │                   `WindowSizer` with its view and request, which give it the size the
-│                   config asks for
+│                   config asks for, and `WindowKeyWatch` with its view, which says
+│                   whether the window is the key window
 ├── Workspaces/     the window's state: model, state, action, effect, reducer, store, the parts
 │                   of the state the views read and bind to, what was selected before (the
 │                   window's and each workspace's), what the person does to one
@@ -50,14 +51,16 @@ Zutto/
 │                   and a workspace's row hand back to be asked for, the window's
 │                   workspaces and their tabs as the catalog shows them, what is asked
 │                   of the agent, new and closed, changed and moved, a new pane with
-│                   its split and a split's layout, with how a move
+│                   its split, a split's layout and split tabs arranged, with how a move
 │                   and a name are worded, when tabs attach, how the window shows a
 │                   catalog as the layout keeps it, what its agent tells of the
 │                   sessions as the tabs take it, the settings this Mac's agent is
 │                   told, the colors in effect every agent is told, the import of Claude Code sessions through this Mac's
 │                   agent with its answer, the tabs whose sessions ended and the
-│                   one selected, the note with Retry, and this Mac's sessions from
-│                   before an update, which its agent is asked to start again
+│                   one selected, the note with Retry, this Mac's sessions from
+│                   before an update, which its agent is asked to start again, and the
+│                   alert that machines in the list need this version (the value, its
+│                   text, what sets it, the alert)
 ├── DaemonClient/   the app's side of Zutto Agent's daemon: asking it (the protocol and its
 │                   fake; the connection and its error are the package's, in `Daemon/`), asking the agent that keeps the catalog
 │                   who it is (the protocol, the connection, fake), the copies of the agent and their launch
@@ -106,11 +109,12 @@ Zutto/
 │                   them do something there, the keys they are on, how they reach the
 │                   window's store, "Close Tab" called "Close Pane" in a split, the File
 │                   menu's Split Right, Down, Left and Up and the Window menu's Select
-│                   Previous and Next Pane, the menu items that only a tab on the relay
-│                   has, the one that only a tab on another machine has, the File menu's
-│                   "Import Claude Code Sessions…" with why it waits, the Zutto menu's
-│                   "End All Sessions and Quit…" and "Restart Sessions From Before the
-│                   Update…", and the File menu's list of machines to make a workspace on
+│                   Previous and Next Pane, Select Pane ▸, Move Pane ▸ and Unsplit All,
+│                   the menu items that only a tab on the relay has, the one that only a
+│                   tab on another machine has, the File menu's "Import Claude Code
+│                   Sessions…" with why it waits, the Zutto menu's "End All Sessions and
+│                   Quit…" and "Restart Sessions From Before the Update…", and the File
+│                   menu's list of machines to make a workspace on
 ├── Updates/        updating the app with Sparkle: the channel and the settings as the
 │                   config says them, the kinds of check, the part of the window's
 │                   state, its action, effect and reducer, what follows a read of
@@ -123,10 +127,10 @@ Zutto/
 │                   view and its session, where the tab is with them, what a tab is
 │                   called, one way for the strip, the window's title and the clipboard's
 │                   sheet, a tab as the strip shows it, what an entry's label shows (a
-│                   tab, two panes each in its half, or the icon of a split's kind) and
-│                   how a workspace's tabs become that, tab strip views, and what a
-│                   dragged tab carries, with its type and the drag-and-drop modifiers for
-│                   it
+│                   tab, two panes each in its half, or the icon of a split's kind), the
+│                   entries one can be merged with, and how a workspace's tabs become
+│                   that, tab strip views with an entry's menu, and what a dragged tab
+│                   carries, with its type and the drag-and-drop modifiers for it
 ├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the shell
 │                   of a tab (the protocol, the one its terminal view runs, the one behind
 │                   the relay, which can lose its view and get a fresh one), the wait for a
@@ -218,10 +222,15 @@ Zutto/
 │                   them (what one shows, one with its frame on whole points, all of them,
 │                   a divider's place with its arithmetic and its sample, the way to a
 │                   node), a divider being dragged, kept in the window's state, a layout's
-│                   rooms and dividers and what the window makes of one, whether a tab can
-│                   split, which side a new pane goes and which pane takes the focus (both
-│                   compiled into the tool), samples of a layout, the note over the whole
-│                   pane area, and the pane area, a pane and a divider
+│                   rooms and dividers and what the window makes of one (a new pane beside
+│                   one, a pane moved toward a side, two layouts joined), which pane
+│                   borders another on a side, whether a tab can split and whether split
+│                   tabs can be arranged, how the person asked to arrange them, which side
+│                   a new pane goes and which pane takes the focus (both compiled into the
+│                   tool), the pane a `goto_split` goes to, whether the pointer may focus
+│                   a pane and what tells that it moved over one, a pane's menu as a value
+│                   and as a view, samples of a layout, the note over the whole pane area,
+│                   and the pane area, a pane and a divider
 ├── Search/         finding text in a tab's terminal: the search of a tab, its action, effect and
 │                   reducer, the handler that searches once the typing pauses, the find bar
 ├── Layout/         what is kept between launches: the saved types, a tab's session and what the
@@ -235,7 +244,9 @@ Zutto/
 │                   reducer, what it hands the window to do), the handler that carries the
 │                   effects out, the store protocol, file store, fake, and what decides
 │                   when a layout that changed is saved: the protocol, the delayed save, fake
-├── Renaming/       the rename popover shared by workspaces and tabs
+├── Renaming/       the rename popover shared by workspaces and tabs, what one that is up
+│                   renames, and which are up and whether one is on screen
+│                   (`WorkspacesState+RenamePopovers`)
 └── Helpers/        what belongs to no feature: extensions of standard types, the debouncer, the throttle,
                     the short list of what a list had selected (`RecentSelections`), the round glass button, MiddleClick/, middle-button clicks for SwiftUI views,
                     RowPointer/, middle-button clicks anywhere on a list row, ListKeyboard/,
