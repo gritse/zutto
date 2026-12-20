@@ -97,10 +97,11 @@ extension CatalogKeeper {
     }
 
     /// Whether a request asks for the sessions from before an update to be started
-    /// again: a `restart` with `outdated` that names neither a session nor a
-    /// workspace.
+    /// again: a `restart` with `outdated` that names no session, workspace or
+    /// folder.
     nonisolated static func restartsOutdated(_ request: CatalogRequest) -> Bool {
-        request.ask == CatalogRequest.restartWord && request.outdated == true && request.session == nil && request.workspace == nil
+        request.ask == CatalogRequest.restartWord && request.outdated == true
+            && request.session == nil && request.workspace == nil && request.folder == nil
     }
 
     /// Whether a request makes or restarts a session, which starts a holder.

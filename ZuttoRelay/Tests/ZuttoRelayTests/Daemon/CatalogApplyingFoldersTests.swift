@@ -157,13 +157,14 @@ struct CatalogApplyingFoldersTests {
         #expect(events.isEmpty)
     }
 
-    /// `set` and `restart` change no folder.
-    @Test(arguments: [CatalogRequest.setWord, CatalogRequest.restartWord, "juggle"])
-    func whatIsNoChangeToAFolderIsRefused(ask: String) {
+    /// `set` and `restart` change no folder, there or not.
+    @Test(arguments: [CatalogRequest.setWord, CatalogRequest.restartWord, "juggle"], [T.f, T.new])
+    func whatIsNoChangeToAFolderIsRefused(ask: String, folder: String) {
         var request = CatalogRequest(ask: ask, id: 1)
 
-        request.folder = T.f
+        request.folder = folder
         request.icon = "star"
+        request.outdated = true
 
         let reply = T.applying(request, to: T.withFolders).reply
 
@@ -178,6 +179,34 @@ struct CatalogApplyingFoldersTests {
         #expect(catalog.workspace(T.a)?.name == "Home")
         #expect(catalog.folder(T.f)?.name == "F")
         #expect(events.map(\.event) == [CatalogEvent.workspaceChangedWord])
+    }
+
+    /// A request that names a session is about the session, and leaves the folder
+    /// it names as it is.
+    @Test func aRequestThatNamesASessionIsAboutTheSession() {
+        var request = CatalogRequest.rename(id: 1, workspace: T.a, session: T.a1, to: "build")
+
+        request.folder = T.f
+
+        let (catalog, _, events) = T.applying(request, to: T.withFolders)
+
+        #expect(catalog.session(T.a1)?.name == "build")
+        #expect(catalog.folders == T.withFolders.folders)
+        #expect(catalog.workspaces == T.withFolders.workspaces)
+        #expect(events.map(\.event) == [CatalogEvent.sessionChangedWord])
+    }
+
+    /// The `split` word is about the split, whatever else the request names.
+    @Test func theSplitWordIsAboutTheSplit() {
+        var request = CatalogRequest.split(id: 1, split: T.split, layout: T.side(T.a1, T.a2))
+
+        request.folder = T.f
+
+        let (catalog, _, events) = T.applying(request, to: T.withFolders)
+
+        #expect(catalog.splits.map(\.id) == [T.split])
+        #expect(catalog.folders == T.withFolders.folders)
+        #expect(events.map(\.event) == [CatalogEvent.splitChangedWord])
     }
 
     @Test func folderOverTheMostIsRefusedAndOneThatIsThereIsStillDone() {

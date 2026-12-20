@@ -118,11 +118,12 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// (`CatalogSettings`). A Zutto from 0.6's step 11b on leaves it out.
     public var resume: Bool?
 
-    /// With a `restart` that names neither a session nor a workspace (0.1.4): `true`
+    /// With a `restart` that names no session, workspace or folder (0.1.4): `true`
     /// to have every running session whose holder runs another copy's program, one
     /// from before an update, started again under the agent's own (`CatalogFacts.outdated`).
     /// An agent before 0.1.4 refuses it with 64, as a `restart` that names nothing.
-    /// Beside a `session` it is not read.
+    /// Beside a `session` it is not read, and beside a `folder` the `restart` is
+    /// refused with 64, as it is no change to a folder.
     public var outdated: Bool?
 
     /// With `settings`: what the Zutto on the agent's Mac tells of its settings.

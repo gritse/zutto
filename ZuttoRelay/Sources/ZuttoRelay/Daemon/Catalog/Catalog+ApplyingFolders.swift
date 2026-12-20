@@ -28,18 +28,21 @@ nonisolated extension Catalog {
             return nil
         }
 
+        // What is no change to a folder is refused as such, whether the folder is
+        // there or not.
+        guard [CatalogRequest.renameWord, CatalogRequest.moveWord].contains(request.ask) else {
+            return .refused(id: request.id, "\(request.ask) is no change to a folder")
+        }
+
         guard let index = folders.firstIndex(where: { $0.id == id }) else {
             return .notApplicable(id: request.id, "no folder \(id)")
         }
 
-        switch request.ask {
-        case CatalogRequest.renameWord:
+        if request.ask == CatalogRequest.renameWord {
             return renameFolder(at: index, request, events: &events)
-        case CatalogRequest.moveWord:
-            return moveFolder(at: index, request, events: &events)
-        default:
-            return .refused(id: request.id, "\(request.ask) is no change to a folder")
         }
+
+        return moveFolder(at: index, request, events: &events)
     }
 
     private mutating func createFolder(_ id: String, _ request: CatalogRequest, events: inout [CatalogEvent]) -> CatalogReply? {

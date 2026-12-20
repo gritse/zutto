@@ -168,6 +168,25 @@ struct CatalogRenewingTests {
         await served.daemon.end()
     }
 
+    /// A `restart` with `outdated` beside a folder (0.1.6) is about the folder, which
+    /// it is no change to: refused with 64, and nothing is started again.
+    @Test func aRestartOfOutdatedSessionsThatNamesAFolderIsRefused() async throws {
+        let served = try await served()
+        var request = CatalogRequest.restartOutdated(id: 30)
+
+        request.folder = CatalogSamples.folderID
+
+        #expect(await served.peer.ask(request)?.status == SessionExitStatus.usage)
+
+        await served.settle()
+
+        #expect(!served.keeper.isRenewing)
+        #expect(served.told().isEmpty)
+        #expect(served.started().isEmpty)
+
+        await served.daemon.end()
+    }
+
     /// With the setting off, nothing is typed; a session whose folder is gone starts
     /// at home, typed nothing.
     @Test func settingOffAndFolderGoneTypeNothing() async throws {

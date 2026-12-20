@@ -174,6 +174,34 @@ struct CatalogBenchWorkspacesTests {
         #expect(catalog.workspace(T.new)?.folder == nil)
     }
 
+    /// A place before the first or past the last of the folder's is kept within
+    /// them, for a new workspace and a moved one.
+    @Test func aPlaceInAFolderIsKeptWithinItsWorkspaces() {
+        let early = T.applying(.create(id: 1, CatalogWorkspace(id: T.new, number: 5, folder: T.f), at: -3), to: T.withFolders)
+        let late = T.applying(.create(id: 1, CatalogWorkspace(id: T.new, number: 5, folder: T.f), at: 9), to: T.withFolders)
+        let movedEarly = T.applying(.move(id: 1, workspace: T.a, into: T.f, to: -1), to: T.withFolders)
+        let movedLate = T.applying(.move(id: 1, workspace: T.a, into: T.f, to: 9), to: T.withFolders)
+
+        #expect(T.order(inFolder: T.f, early.catalog) == [T.new, T.b, T.d])
+        #expect(early.events.first?.index == 0)
+        #expect(T.order(inFolder: T.f, late.catalog) == [T.b, T.d, T.new])
+        #expect(late.events.first?.index == 2)
+        #expect(T.order(inFolder: T.f, movedEarly.catalog) == [T.a, T.b, T.d])
+        #expect(movedEarly.events.first?.index == 0)
+        #expect(T.order(inFolder: T.f, movedLate.catalog) == [T.b, T.d, T.a])
+        #expect(movedLate.events.first?.index == 2)
+    }
+
+    /// A workspace made again, after a reconnection, is done with no event, also
+    /// when the folder it names is gone by now.
+    @Test func createOfAWorkspaceThatIsThereInAFolderThatIsGoneIsDoneWithNoEvent() {
+        let (catalog, reply, events) = T.applying(.create(id: 1, CatalogWorkspace(id: T.b, number: 2, folder: T.new)), to: T.withFolders)
+
+        #expect(reply == .done(id: 1, revision: 5))
+        #expect(catalog == T.withFolders)
+        #expect(events.isEmpty)
+    }
+
     @Test func createInAFolderThatIsNotThereDoesNotFitAndMakesNothing() {
         let reply = T.applying(.create(id: 1, CatalogWorkspace(id: T.new, number: 5, folder: T.new)), to: T.withFolders).reply
 

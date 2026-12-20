@@ -126,6 +126,7 @@ enum CatalogBench {
             let isFollowed = followed.follow(event)
 
             #expect(isFollowed)
+            expectPlaced(event, in: followed)
         }
 
         #expect(followed == after)
@@ -133,6 +134,19 @@ enum CatalogBench {
 
         expectSplitsHold(in: after)
         expectFoldersHold(in: after)
+    }
+
+    /// Checks that a workspace an event added or moved is where its `index` says,
+    /// among the workspaces of its folder, or the loose ones.
+    static func expectPlaced(_ event: CatalogEvent, in catalog: Catalog) {
+        guard [CatalogEvent.workspaceAddedWord, CatalogEvent.workspaceMovedWord].contains(event.event), let workspace = event.workspace else {
+            return
+        }
+
+        let siblings = catalog.workspaces(in: workspace.folder)
+        let index = event.index ?? -1
+
+        #expect(siblings.indices.contains(index) && siblings[index].id == workspace.id)
     }
 
     /// Checks what is true of every folder of a catalog: ids that are UUIDs, each
@@ -145,7 +159,7 @@ enum CatalogBench {
         #expect(ids.allSatisfy { UUID(uuidString: $0)?.uuidString == $0 })
         #expect(catalog.folders.allSatisfy { !$0.name.isEmpty && $0.name.utf8.count <= CatalogLimits.textBytes })
         #expect(catalog.folders.count <= CatalogLimits.folders)
-        #expect(catalog.workspaces.allSatisfy { $0.folder.map { catalog.folder($0) != nil } ?? true })
+        #expect(catalog.workspaces.allSatisfy { $0.folder.map { Set(ids).contains($0) } ?? true })
     }
 
     /// Checks what is true of every split of a catalog: each leaf a session it has,

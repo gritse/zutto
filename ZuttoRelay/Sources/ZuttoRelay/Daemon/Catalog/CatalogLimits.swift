@@ -7,10 +7,13 @@ import Foundation
 
 /// How much a Zutto may put into the catalog, so that the whole of it, as a
 /// snapshot or the answer to `list`, always fits a line on the agent's socket
-/// (`DaemonLineReader.longLength`): with every field at its longest, the workspaces
-/// come to about 120 KiB, the sessions to about 600 KiB and the folders, with
-/// every workspace in one, to about 45 KiB. A request over a limit does not fit the
-/// catalog, and is answered with 65.
+/// (`DaemonLineReader.longLength`, 2 MiB): with every field at its longest, the
+/// workspaces come to about 120 KiB, the sessions to about 600 KiB and the folders,
+/// with every workspace in one, to about 45 KiB. Each text being quotes, which are
+/// written twice, with every session's statuses and title and every session a pane
+/// of a split, the fullest snapshot is about 1.02 MiB without folders and 1.1 MiB
+/// with them (`CatalogLimitsTests`), which is why the line is 2 MiB from 0.1.6. A
+/// request over a limit does not fit the catalog, and is answered with 65.
 ///
 /// What the agent writes itself, a session's Claude Code session, keeps to the
 /// limits of text too, and so do the statuses and titles it tells in a snapshot.

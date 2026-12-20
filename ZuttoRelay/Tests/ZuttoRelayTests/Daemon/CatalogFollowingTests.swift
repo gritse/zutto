@@ -99,13 +99,33 @@ struct CatalogFollowingTests {
     }
 
     /// A workspace in a folder the copy does not have would be in none here.
-    @Test(arguments: [CatalogEvent.workspaceAddedWord, CatalogEvent.workspaceChangedWord, CatalogEvent.workspaceMovedWord])
+    @Test(arguments: [CatalogEvent.workspaceAddedWord, CatalogEvent.workspaceChangedWord, CatalogEvent.workspaceMovedWord, CatalogEvent.workspaceClosedWord])
     func workspaceInAFolderTheCopyDoesNotHaveIsAGap(word: String) {
         var catalog = T.withFolders
         let followed = catalog.follow(.workspace(word, CatalogWorkspace(id: T.a, number: 1, folder: T.new), at: 0, revision: 6))
 
         #expect(followed == false)
         #expect(catalog == T.withFolders)
+    }
+
+    /// A folder the copy does not have closed or moved is no gap, as a workspace's
+    /// is not: it is followed and its revision counted, a closed one changing
+    /// nothing and a moved one added where the event says.
+    @Test func folderClosedOrMovedThatTheCopyDoesNotHaveIsFollowed() {
+        var closed = T.withFolders
+        var moved = T.withFolders
+        let new = CatalogFolder(id: T.new, name: "N")
+
+        let closedIsFollowed = closed.follow(.folder(CatalogEvent.folderClosedWord, new, revision: 6))
+        let movedIsFollowed = moved.follow(.folder(CatalogEvent.folderMovedWord, new, at: 1, revision: 6))
+
+        #expect(closedIsFollowed)
+        #expect(closed.revision == 6)
+        #expect(closed.folders == T.withFolders.folders)
+        #expect(closed.workspaces == T.withFolders.workspaces)
+        #expect(movedIsFollowed)
+        #expect(moved.revision == 6)
+        #expect(moved.folders.map(\.id) == [T.f, T.new, T.g])
     }
 
     /// A snapshot from an agent before folders has none.
