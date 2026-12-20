@@ -24,7 +24,9 @@ struct PointerMoveWatch: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onContinuousHover { phase in
+            // The window's coordinates, so that the pane area moving under a pointer
+            // that rests (the sidebar, the strip, a note bar, zoom) changes no place.
+            .onContinuousHover(coordinateSpace: .global) { phase in
                 guard case .active(let location) = phase else {
                     pointer.left()
 
