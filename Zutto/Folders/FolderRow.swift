@@ -41,7 +41,7 @@ struct FolderRow: View {
             FolderContextMenu(folder: folder, rename: { isRenaming = true }, send: send)
         }
         .popover(isPresented: $isRenaming, arrowEdge: .trailing) {
-            RenamePopover(text: folder.name, placeholder: WorkspaceFolder.defaultName) {
+            RenamePopover(text: folder.name, placeholder: folder.name) {
                 send(.rename($0))
             }
             .onAppear {

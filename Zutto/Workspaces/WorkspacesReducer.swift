@@ -53,12 +53,20 @@ nonisolated func workspacesReduce(
     let readsBefore = state.waitingClipboardReads
     let focusedBefore = state.focusedTab
     let shownBefore = state.shownTabs
+    let listBefore = state.sidebarListID
     var keyboardIsThere = false
 
     var effects = reduce(state: &state, action: action, keyboardIsThere: &keyboardIsThere)
 
     state.forgetStaleSplitResize()
     state.forgetRenamePopoversOffScreen()
+
+    // The sidebar's list was made anew, and its popovers went with their rows: the
+    // keyboard they had goes back to the terminal.
+    if state.sidebarListID != listBefore, state.forgetRenamePopoversOfTheList() {
+        effects += focusTerminalInFront(in: state).filter { !effects.contains($0) }
+    }
+
     state.followAgentUpdateNotice()
 
     // The focus moved within an entry that stays on screen, by a key, a pane that
@@ -680,12 +688,28 @@ private nonisolated func apply(
 }
 
 /// What the person did to one folder, on its row in the sidebar. A folder that is gone
-/// by then is left alone.
+/// by then is left alone, but for its rename popover, which is counted and gives the
+/// keyboard back all the same: one whose folder went is forgotten after the action.
 private nonisolated func apply(
     _ action: FolderAction,
     toFolder id: WorkspaceFolder.ID,
     in state: inout WorkspacesState
 ) -> [WorkspacesEffect] {
+    switch action {
+    case .renameBegan:
+        state.renamePopoverBegan(for: .folder(id))
+
+        return []
+
+    case .renameEnded:
+        state.renamePopoverEnded(for: .folder(id))
+
+        return focusTerminalInFront(in: state)
+
+    default:
+        break
+    }
+
     guard state.folders[id: id] != nil else {
         return []
     }
@@ -701,15 +725,9 @@ private nonisolated func apply(
     case .rename(let name):
         return state.askToRenameFolder(id, to: name)
 
-    case .renameBegan:
-        state.renamePopoverBegan(for: .folder(id))
-
+    // Counted above, whether the folder is there or not.
+    case .renameBegan, .renameEnded:
         return []
-
-    case .renameEnded:
-        state.renamePopoverEnded(for: .folder(id))
-
-        return focusTerminalInFront(in: state)
 
     // In the directory the header's New Workspace would take, on the folder's machine.
     case .newWorkspace:

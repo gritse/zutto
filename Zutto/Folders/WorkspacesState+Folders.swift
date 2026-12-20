@@ -12,13 +12,20 @@ import ZuttoRelay
 // lands in, or is moved into, expands (`expandFolderOfSelection`).
 
 nonisolated extension WorkspacesState {
-    /// Makes the machine's folders what its catalog has, in its order, and forgets
-    /// those collapsed that went.
+    /// Makes the machine's folders what its catalog has, in its order, where the
+    /// machine's stood among the others' (at the end the first time), and forgets those
+    /// collapsed that went. A machine's are always together, so that mirroring one
+    /// machine leaves the others' where they are.
     mutating func mirrorFolders(of view: Catalog, on machine: CatalogMachine) {
         let mirrored = view.folders.map { WorkspaceFolder(id: WorkspaceFolder.ID(machine: machine, folder: $0.id), name: $0.name) }
         let ids = Set(mirrored.map(\.id))
+        let first = folders.firstIndex { $0.id.machine == machine } ?? folders.endIndex
+        let place = folders[..<first].filter { $0.id.machine != machine }.count
+        var others = folders.filter { $0.id.machine != machine }
 
-        folders = folders.filter { $0.id.machine != machine } + mirrored
+        others.insert(contentsOf: mirrored, at: place)
+
+        folders = others
         collapsedFolders = collapsedFolders.filter { $0.machine != machine || ids.contains($0) }
     }
 
@@ -76,7 +83,7 @@ nonisolated extension WorkspacesState {
 
     /// What the sidebar's list is made anew for.
     var sidebarListID: SidebarListID {
-        SidebarListID(isGrouped: isSidebarGrouped, folders: folders.map(\.id))
+        SidebarListID(isGrouped: isSidebarGrouped, folders: Set(folders.map(\.id)))
     }
 
     /// Whether the plain sidebar offers New Folder… on its empty space: there is no

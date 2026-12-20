@@ -118,4 +118,21 @@ struct FoldersSidebarTests {
         #expect(renamed == mirrored)
         #expect(state.sidebarListID.folders == [S.infra])
     }
+
+    /// With folders on two machines, a change to one of them keeps the list, and every
+    /// machine's folders where they stand.
+    @Test func theListIsKeptWhenAnotherMachineMirrors() {
+        var state = CatalogWindowSamples.foldersOnBoth()
+        let list = state.sidebarListID
+        let order = state.folders.map(\.id)
+
+        workspacesReduce(state: &state, action: .folder(S.infra, .rename("Ops")))
+
+        #expect(state.sidebarListID == list)
+
+        workspacesReduce(state: &state, action: .tabs(.newTab, in: 1))
+
+        #expect(state.sidebarListID == list)
+        #expect(state.folders.map(\.id) == order)
+    }
 }

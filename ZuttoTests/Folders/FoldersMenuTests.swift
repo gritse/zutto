@@ -93,6 +93,41 @@ struct FoldersMenuTests {
         #expect(state.selectedWorkspace?.folder == S.infraID)
     }
 
+    /// The directory is the Mac's own tab's, never that of This Mac's selected tab.
+    @Test func newWorkspaceInAMacsFolderTakesADirectoryOfThatMac() {
+        var state = Self.inTmp(S.foldersOnBoth())
+
+        for id in [Workspace.ID](5...8) {
+            if let tab = state.workspaces[id: id]?.selectedTab {
+                state.workspaces[id: id]?.tabs[id: tab]?.directory = "/srv"
+            }
+        }
+
+        #expect(state.selection == 1)
+
+        let sent = S.sent(workspacesReduce(state: &state, action: .folder(Self.macInfra, .newWorkspace)), to: L.mac)
+
+        #expect(sent.count == 2)
+        #expect(sent.last?.directory == "/srv")
+    }
+
+    /// Each folder is enabled by its own machine: This Mac's not while its agent does
+    /// not answer, the Mac's all the same.
+    @Test func eachSectionsFoldersAreEnabledByTheirMachine() throws {
+        var state = S.foldersOnBoth()
+
+        state.catalog.machines[.thisMac]?.phase = .connecting
+
+        let sections = state.sidebarSections
+        let thisMac = try #require(sections.first)
+        let mac = try #require(sections.last)
+
+        #expect(thisMac.folders.map(\.canChange) == [false, false])
+        #expect(thisMac.folders.map(\.takesNewWorkspaces) == [false, false])
+        #expect(mac.folders.map(\.canChange) == [true, true])
+        #expect(mac.folders.map(\.takesNewWorkspaces) == [true, true])
+    }
+
     @Test func noWorkspaceIsAskedForWhileTheAgentDoesNotAnswer() throws {
         var state = S.foldersWindow()
 
@@ -163,18 +198,51 @@ struct FoldersMenuTests {
         #expect(!state.isRenaming)
     }
 
-    /// A Mac's folder's popover is forgotten once the Mac is out of sight, switched
-    /// off, while This Mac's stays.
+    /// A Mac's folder's popover is forgotten once the Mac is switched off; the list
+    /// is made anew without its folders, so This Mac's goes too, and the keyboard goes
+    /// back to the terminal.
     @Test func theRenamePopoverOfAMachineOutOfSightIsForgotten() {
         var state = S.foldersOnBoth()
-        let work = L.work
 
         workspacesReduce(state: &state, action: .folder(Self.macInfra, .renameBegan))
         workspacesReduce(state: &state, action: .folder(S.infra, .renameBegan))
-        state.remotes.machines = [RemoteMachine(name: work.name, destination: work.destination, isEnabled: false, kind: work.kind)]
-        workspacesReduce(state: &state, action: .selectWorkspace(1))
 
-        #expect(state.renamePopovers == [.folder(S.infra): 1])
+        let effects = workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: [.sampleMac(isEnabled: false)]))))
+
+        #expect(state.renamePopovers.isEmpty)
+        #expect(effects.contains(Self.front))
+    }
+
+    /// A folder that comes, by another Zutto, makes the list anew: the popovers of its
+    /// rows, a folder's and a workspace's, are forgotten and the keyboard goes back,
+    /// while a tab's in the strip stays.
+    @Test func aFolderThatComesForgetsThePopoversOfTheList() {
+        var state = S.foldersWindow()
+        var catalog = S.withFolders()
+
+        workspacesReduce(state: &state, action: .folder(S.infra, .renameBegan))
+        workspacesReduce(state: &state, action: .workspace(2, .renameBegan))
+        workspacesReduce(state: &state, action: .tabs(.tab(WorkspaceTab.ID(workspace: 1, number: 1), .renameBegan), in: 1))
+        catalog.folders.append(CatalogFolder(id: "7E0F1A2B-3C4D-4E5F-8A6B-000000000001", name: "New"))
+        catalog.revision += 1
+
+        let effects = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .snapshot(catalog))))
+
+        #expect(state.renamePopovers == [.tab(WorkspaceTab.ID(workspace: 1, number: 1)): 1])
+        #expect(effects.filter { $0 == Self.front }.count == 1)
+    }
+
+    /// A folder's popover that says it went after its folder did gives the keyboard
+    /// back all the same.
+    @Test func theRenameEndOfAFolderThatWentGivesTheKeyboardBack() {
+        var state = S.foldersWindow()
+
+        workspacesReduce(state: &state, action: .folder(S.infra, .delete))
+
+        let effects = workspacesReduce(state: &state, action: .folder(S.infra, .renameEnded))
+
+        #expect(effects == [Self.front])
+        #expect(state.renamePopovers.isEmpty)
     }
 
     /// While the Mac is in sight, its folder's popover counts.
@@ -206,6 +274,37 @@ struct FoldersMenuTests {
         #expect(state.collapsedFolders.isEmpty)
         #expect(state.closing.confirmation == nil)
         #expect(effects.contains(Self.front))
+    }
+
+    /// The selected workspace in the folder stays selected, the last of the loose ones,
+    /// and its terminal gets the keyboard.
+    @Test func deleteKeepsTheSelectedWorkspaceInTheFolderSelected() {
+        var state = S.foldersWindow()
+
+        workspacesReduce(state: &state, action: .selectWorkspace(4))
+
+        let tab = state.selectedWorkspace?.selectedTab
+        let effects = workspacesReduce(state: &state, action: .folder(S.infra, .delete))
+
+        #expect(state.selection == 4)
+        #expect(state.workspaces.last?.id == 4)
+        #expect(state.selectedWorkspace?.folder == nil)
+        #expect(tab != nil)
+        #expect(effects.contains(.tabs(.focusTerminal(tab ?? WorkspaceTab.ID(workspace: 0, number: 0)))))
+    }
+
+    /// Nothing is asked while the agent does not answer.
+    @Test func renameAndDeleteAskNothingWhileTheAgentDoesNotAnswer() {
+        var state = S.foldersWindow()
+
+        state.catalog.machines[.thisMac]?.phase = .connecting
+
+        let renamed = workspacesReduce(state: &state, action: .folder(S.infra, .rename("Ops")))
+        let deleted = workspacesReduce(state: &state, action: .folder(S.infra, .delete))
+
+        #expect(S.sent(renamed).isEmpty)
+        #expect(S.sent(deleted).isEmpty)
+        #expect(state.folders.map(\.name) == ["Infra", "Empty"])
     }
 
     @Test func deleteOnAMacIsAskedOfItsAgentAlone() {

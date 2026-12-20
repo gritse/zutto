@@ -9,9 +9,13 @@
 /// disclosure group: a group's header inside a folder, a second header under the last
 /// folder, a selected row's highlight and title drawn twice where the selection was
 /// at launch, when the first mirror brought the folders in.
+///
+/// The folders are a set: which machine mirrored last, or in which order the folders
+/// stand, makes no new list, so that a new tab, a colour or a rename keeps it, with
+/// its scroll position, its popovers and a drag under way.
 nonisolated struct SidebarListID: Hashable, Sendable {
     let isGrouped: Bool
 
-    /// The folders in the window, of every machine, in their order.
-    let folders: [WorkspaceFolder.ID]
+    /// The folders in the window, of every machine.
+    let folders: Set<WorkspaceFolder.ID>
 }
