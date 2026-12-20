@@ -16,6 +16,10 @@ nonisolated struct WorkspaceFolderMenu: Equatable, Sendable {
     /// Whether its catalog's agent answers.
     let isEnabled: Bool
 
+    /// Whether New Folder… can make a folder in its group: not at the most folders
+    /// (`takesNewFolders`), where it is greyed out as the header's and ⇧⌘N are.
+    var takesNewFolder = true
+
     /// Whether there is a folder to move it to, beside a new one.
     var hasOtherFolders: Bool {
         !folders.isEmpty

@@ -16,6 +16,13 @@ nonisolated struct SidebarFolder: Identifiable, Equatable, Sendable {
 
     let isExpanded: Bool
 
+    /// Whether it can be renamed and deleted now: its catalog's agent answers.
+    var canChange = true
+
+    /// Whether a workspace can be made in it now (New Workspace in Folder): its
+    /// catalog may be asked for one.
+    var takesNewWorkspaces = true
+
     /// The most urgent signal of its workspaces, a dot on its icon, while it is
     /// collapsed; `nil` while it is expanded, as each workspace shows its own then.
     var signal: TabSignal? {

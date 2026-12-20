@@ -24,12 +24,15 @@ nonisolated extension WorkspacesState {
     ///     the agent resumes in it, or `nil`.
     ///   - line: A line entered in the tab once its holder listens and it is
     ///     attached, or `nil`.
+    ///   - folder: The folder of the catalog it is made in, its last (New Workspace in
+    ///     Folder), or `nil` for the loose ones.
     mutating func askForCatalogWorkspace(
         on machine: CatalogMachine,
         directory: String? = nil,
         loggingIn logIn: RemoteMachine? = nil,
         resuming claude: CatalogClaude? = nil,
-        entering line: String? = nil
+        entering line: String? = nil,
+        inFolder folder: String? = nil
     ) -> [WorkspacesEffect] {
         guard var known = catalog.machines[machine], known.phase == .ready, mayAskForSessions(on: machine) else {
             return []
@@ -43,7 +46,7 @@ nonisolated extension WorkspacesState {
         known.lines[session] = line
         catalog.machines[machine] = known
 
-        return ask(workspace, with: session, in: directory, resuming: claude, on: machine)
+        return ask(workspace, with: session, in: directory, resuming: claude, on: machine, inFolder: folder)
     }
 
     /// Asks for a first workspace, once each time the agent turned `ready`, when the
@@ -171,13 +174,14 @@ nonisolated extension WorkspacesState {
         in directory: String? = nil,
         resuming claude: CatalogClaude? = nil,
         on machine: CatalogMachine,
-        selecting: Bool = true
+        selecting: Bool = true,
+        inFolder folder: String? = nil
     ) -> [WorkspacesEffect] {
         guard var known = catalog.machines[machine] else {
             return []
         }
 
-        let entry = CatalogWorkspace(id: workspace, number: freeWorkspaceNumber)
+        let entry = CatalogWorkspace(id: workspace, number: freeWorkspaceNumber, folder: folder)
         let first = known.ask { .create(id: $0, entry) }
         let second = known.ask { .create(id: $0, session: session, in: workspace, directory: Self.fitting(directory), claude: claude) }
 

@@ -31,6 +31,7 @@ struct WorkspaceFolderMenuItems: View {
                 Button("New Folder…") {
                     send(.moveToNewFolderRequested)
                 }
+                .disabled(!menu.takesNewFolder)
             }
 
             if menu.isInFolder {

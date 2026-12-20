@@ -15,6 +15,9 @@ struct SidebarFolderRows<Rows: View>: View {
     /// Whether a folder shows its workspaces; writing it collapses or expands it.
     let isExpanded: (WorkspaceFolder.ID) -> Binding<Bool>
 
+    /// Whether a folder's rename popover is up.
+    let isRenaming: (WorkspaceFolder.ID) -> Binding<Bool>
+
     /// Takes what the person does to a folder.
     let send: (WorkspaceFolder.ID, FolderAction) -> Void
 
@@ -26,7 +29,7 @@ struct SidebarFolderRows<Rows: View>: View {
             DisclosureGroup(isExpanded: isExpanded(folder.id)) {
                 rows(folder)
             } label: {
-                FolderRow(folder: folder) { action in
+                FolderRow(folder: folder, isRenaming: isRenaming(folder.id)) { action in
                     send(folder.id, action)
                 }
             }
@@ -38,7 +41,7 @@ struct SidebarFolderRows<Rows: View>: View {
     @Previewable @State var isExpanded = true
 
     List {
-        SidebarFolderRows(folders: [.sample(showing: [.needsInput], [])], isExpanded: { _ in $isExpanded }, send: { _, _ in }) { folder in
+        SidebarFolderRows(folders: [.sample(showing: [.needsInput], [])], isExpanded: { _ in $isExpanded }, isRenaming: { _ in .constant(false) }, send: { _, _ in }) { folder in
             ForEach(folder.workspaces) { workspace in
                 Text(workspace.title)
             }

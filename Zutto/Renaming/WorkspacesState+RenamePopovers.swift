@@ -9,7 +9,8 @@
 // overlap, leave none forgotten; and one whose anchor is not on screen any more is
 // forgotten, as SwiftUI may not say that a popover went with its anchor: a tab's once
 // its workspace is not the selected one, its strip is hidden, or it is no entry of the
-// strip any more, a workspace's once it is out of sight or gone.
+// strip any more, a workspace's once it is out of sight or gone, a folder's once it is
+// gone or its machine out of sight.
 
 nonisolated extension WorkspacesState {
     /// Whether a rename popover is up whose tab or workspace is on screen.
@@ -50,6 +51,9 @@ nonisolated extension WorkspacesState {
 
         case .workspace(let id):
             shownWorkspaces[id: id] != nil
+
+        case .folder(let id):
+            isOnScreen(id)
         }
     }
 }

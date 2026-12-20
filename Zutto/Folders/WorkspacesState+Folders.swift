@@ -8,8 +8,8 @@ import ZuttoRelay
 // The folders of workspaces in the window (0.1.6): a machine's are its catalog's,
 // mirrored with its workspaces, and only a catalog has them, so This Mac in the old
 // view has none. Which are collapsed is the window's own. A folder is never selected:
-// the selection is a workspace's, and a workspace selected inside a collapsed folder
-// expands it (`expandFolderOfNewSelection`).
+// the selection is a workspace's, and a collapsed folder the selected workspace
+// lands in, or is moved into, expands (`expandFolderOfSelection`).
 
 nonisolated extension WorkspacesState {
     /// Makes the machine's folders what its catalog has, in its order, and forgets
@@ -36,12 +36,17 @@ nonisolated extension WorkspacesState {
             return []
         }
 
+        let canChange = catalogAnswers(on: machine)
+        let takesNewWorkspaces = catalogTakesAWorkspace(on: machine)
+
         return folders.filter { $0.id.machine == machine }.map { folder in
             SidebarFolder(
                 id: folder.id,
                 name: folder.name,
                 workspaces: shown.filter { $0.folder == folder.id.folder },
-                isExpanded: !collapsedFolders.contains(folder.id)
+                isExpanded: !collapsedFolders.contains(folder.id),
+                canChange: canChange,
+                takesNewWorkspaces: takesNewWorkspaces
             )
         }
     }
@@ -59,13 +64,34 @@ nonisolated extension WorkspacesState {
     }
 
     /// Puts up the question for a new folder's name, in a group that takes a folder
-    /// now, with the workspace to go into it or none.
+    /// now, with the workspace to go into it or none. One is up at a time: a second
+    /// would take the first one's place, and its workspace.
     mutating func askForNewFolderName(in section: SidebarSection.ID, moving workspace: Workspace.ID?) {
-        guard takesNewFolders(in: section) else {
+        guard newFolderPrompt == nil, takesNewFolders(in: section) else {
             return
         }
 
         newFolderPrompt = NewFolderPrompt(section: section, workspace: workspace)
+    }
+
+    /// Whether the plain sidebar offers New Folder… on its empty space: there is no
+    /// group header to offer it, and This Mac takes a folder.
+    var offersNewFolderInEmptySpace: Bool {
+        !isSidebarGrouped && takesNewFolders(in: .thisMac)
+    }
+
+    /// Whether a folder's rename popover has its anchor on screen: the folder is
+    /// there, and its machine in sight.
+    func isOnScreen(_ folder: WorkspaceFolder.ID) -> Bool {
+        guard folders[id: folder] != nil else {
+            return false
+        }
+
+        guard let name = folder.machine.remoteName else {
+            return true
+        }
+
+        return remotes.machine(named: name)?.isEnabled == true
     }
 
     /// The group File ▸ New Folder… makes a folder in: the selected workspace's, as
@@ -97,7 +123,8 @@ nonisolated extension WorkspacesState {
         return WorkspaceFolderMenu(
             folders: others,
             isInFolder: workspace.folder != nil,
-            isEnabled: catalogAnswers(on: machine)
+            isEnabled: catalogAnswers(on: machine),
+            takesNewFolder: takesNewFolders(in: SidebarSection.ID(machine: workspace.machine))
         )
     }
 

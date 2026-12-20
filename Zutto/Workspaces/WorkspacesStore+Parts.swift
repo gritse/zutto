@@ -40,6 +40,11 @@ extension WorkspacesStore {
         observed(\.collapsedFolders, as: \.collapsedFolders)
     }
 
+    /// Whether the plain sidebar offers New Folder… on its empty space.
+    var offersNewFolderInEmptySpace: Bool {
+        observed(\.offersNewFolderInEmptySpace, as: \.offersNewFolderInEmptySpace)
+    }
+
     /// What each catalog's workspace in sight offers of folders in its menu.
     var folderMenus: [Workspace.ID: WorkspaceFolderMenu] {
         observed(\.folderMenus, as: \.folderMenus)

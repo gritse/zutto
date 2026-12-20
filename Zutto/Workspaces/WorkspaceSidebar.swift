@@ -28,6 +28,9 @@ struct WorkspaceSidebar: View {
     /// The workspace whose icon popover is open.
     @State private var choosingIcon: Workspace.ID?
 
+    /// The folder whose rename popover is open.
+    @State private var renamingFolder: WorkspaceFolder.ID?
+
     /// How many times a row has come on screen. The body reads it, so that the list is
     /// updated once more after each row appears, which a row's drop target needs: see
     /// `body` and `TabDropTargetModifier`.
@@ -94,6 +97,11 @@ struct WorkspaceSidebar: View {
                     changeIcon: { choosingIcon = id },
                     send: { store.send(.workspace(id, $0)) }
                 )
+            } else if store.offersNewFolderInEmptySpace {
+                // The plain sidebar has no group header to offer it on.
+                Button("New Folder…") {
+                    store.send(.machine(.thisMac, .newFolderRequested))
+                }
             }
         } primaryAction: { ids in
             // A double-click on a row.
@@ -113,7 +121,6 @@ struct WorkspaceSidebar: View {
                 store.send(.moveWorkspaces(difference.sources, before: nil, in: rows))
             }
         }
-
         .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 320)
         // The button that adds a workspace is in the toolbar when the window has one, and
         // at the bottom of the sidebar when it has none, which keeps the title bar slim.
@@ -154,6 +161,7 @@ struct WorkspaceSidebar: View {
         SidebarFolderRows(
             folders: section.folders,
             isExpanded: { $store[isFolderExpanded: $0] },
+            isRenaming: { $renamingFolder[is: $0] },
             send: { store.send(.folder($0, $1)) }
         ) { folder in
             workspaceRows(folder.workspaces, rows: SidebarRowsID(section: section.id, folder: folder.id.folder))

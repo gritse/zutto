@@ -697,6 +697,30 @@ private nonisolated func apply(
         // The click on the row gave the keyboard to the sidebar, and selected no
         // workspace whose terminal would take it back.
         return focusTerminalInFront(in: state)
+
+    case .rename(let name):
+        return state.askToRenameFolder(id, to: name)
+
+    case .renameBegan:
+        state.renamePopoverBegan(for: .folder(id))
+
+        return []
+
+    case .renameEnded:
+        state.renamePopoverEnded(for: .folder(id))
+
+        return focusTerminalInFront(in: state)
+
+    // In the directory the header's New Workspace would take, on the folder's machine.
+    case .newWorkspace:
+        let section = SidebarSection.ID(machine: id.machine.remoteName)
+        let recent = state.config.newWorkspacesInheritDirectory ? state.recentTab(onMachineOf: section) : nil
+
+        return state.askForCatalogWorkspace(on: id.machine, directory: recent?.tab.directory, inFolder: id.folder)
+
+    // The menu that was chosen from gave the keyboard to the sidebar.
+    case .delete:
+        return state.askToDeleteFolder(id) + focusTerminalInFront(in: state)
     }
 }
 

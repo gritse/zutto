@@ -38,6 +38,23 @@ nonisolated extension WorkspacesState {
         return askForChanges(requests, on: machine)
     }
 
+    /// Asks for a folder to be named as the person typed it, cut as a name is
+    /// (`CatalogEditing.name`); one of which nothing is left is not asked, as a folder
+    /// has a name, nor one it has already.
+    mutating func askToRenameFolder(_ id: WorkspaceFolder.ID, to typed: String) -> [WorkspacesEffect] {
+        guard let name = CatalogEditing.name(typed) else {
+            return []
+        }
+
+        return askForChanges([{ .rename(id: $0, folder: id.folder, to: name) }], on: id.machine)
+    }
+
+    /// Asks for a folder to be deleted: its workspaces stay, the last of the loose
+    /// ones, in the order they had, and its collapsed id goes with it at the mirror.
+    mutating func askToDeleteFolder(_ id: WorkspaceFolder.ID) -> [WorkspacesEffect] {
+        askForChanges([{ .close(id: $0, folder: id.folder) }], on: id.machine)
+    }
+
     /// Asks for a catalog's workspace to go to the end of another folder of its
     /// catalog, or with `nil` to the end of the loose ones.
     mutating func askToMoveCatalogWorkspace(_ id: Workspace.ID, toFolder folder: String?) -> [WorkspacesEffect] {

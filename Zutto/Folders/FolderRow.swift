@@ -9,12 +9,17 @@ import SwiftUI
 /// its name in a workspace's row's text, at a workspace's row's height. While it is
 /// collapsed, its workspaces' most urgent dot is on the folder and the sum of their
 /// counts is where a workspace's row has its own. A click anywhere on it collapses or
-/// expands it; it is never selected, and leaves the keyboard with the terminal.
+/// expands it; it is never selected, and leaves the keyboard with the terminal. A
+/// right-click offers its own menu (`FolderContextMenu`), and Rename… a popover beside
+/// the row, as a workspace's does.
 ///
 /// Collapsed and expanded, with a dot or without, differ only in values: the row has
 /// one structure, which a list may change in place.
 struct FolderRow: View {
     let folder: SidebarFolder
+
+    /// Whether the rename popover is up.
+    @Binding var isRenaming: Bool
 
     /// Takes what the person does to the folder.
     let send: (FolderAction) -> Void
@@ -32,13 +37,27 @@ struct FolderRow: View {
         .gesture(TapGesture().onEnded { send(.setExpanded(!folder.isExpanded)) })
         .selectionDisabled()
         .listRefusesKeyboard()
+        .contextMenu {
+            FolderContextMenu(folder: folder, rename: { isRenaming = true }, send: send)
+        }
+        .popover(isPresented: $isRenaming, arrowEdge: .trailing) {
+            RenamePopover(text: folder.name, placeholder: WorkspaceFolder.defaultName) {
+                send(.rename($0))
+            }
+            .onAppear {
+                send(.renameBegan)
+            }
+            .onDisappear {
+                send(.renameEnded)
+            }
+        }
     }
 }
 
 #Preview {
     List {
-        FolderRow(folder: .sample(), send: { _ in })
-        FolderRow(folder: .sample(showing: [.needsInput, .needsInput], isExpanded: false), send: { _ in })
+        FolderRow(folder: .sample(), isRenaming: .constant(false), send: { _ in })
+        FolderRow(folder: .sample(showing: [.needsInput, .needsInput], isExpanded: false), isRenaming: .constant(false), send: { _ in })
     }
     .listStyle(.sidebar)
     .frame(width: 220, height: 120)

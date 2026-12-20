@@ -32,7 +32,7 @@ nonisolated extension WorkspacesState {
     }
 
     /// Whether a machine's catalog may be asked for a workspace now.
-    private func catalogTakesAWorkspace(on machine: CatalogMachine) -> Bool {
-        catalog.machines[machine]?.phase == .ready && mayAskForSessions(on: machine)
+    func catalogTakesAWorkspace(on machine: CatalogMachine) -> Bool {
+        catalogAnswers(on: machine) && mayAskForSessions(on: machine)
     }
 }
