@@ -27,8 +27,9 @@ import Foundation
 /// yet, is attached: see `attachShownTabsOfCatalog`.
 ///
 /// Whatever the action did, a workspace that got selected in a group of the sidebar
-/// that was collapsed has the group expanded, and the folder it is in too: see
-/// `expandGroupOfNewSelection` and `expandFolderOfNewSelection`.
+/// that was collapsed has the group expanded, and the folder it is in too, as has a
+/// collapsed folder the selected workspace was moved into: see
+/// `expandGroupOfNewSelection` and `expandFolderOfSelection`.
 ///
 /// Whatever the action changed in the layout is saved a moment later, once the layout of
 /// the last launch has been brought back and until the app quits: the action asks for a
@@ -47,6 +48,7 @@ nonisolated func workspacesReduce(
     let selectedBefore = state.selection
     let collapsedBefore = state.collapsedSections
     let collapsedFoldersBefore = state.collapsedFolders
+    let selectedFolderBefore = state.selectedWorkspace.flatMap(state.folder(of:))
     let clipboardBefore = (read: state.config.clipboardRead, write: state.config.clipboardWrite)
     let readsBefore = state.waitingClipboardReads
     let focusedBefore = state.focusedTab
@@ -72,7 +74,7 @@ nonisolated func workspacesReduce(
     effects = state.attachingOnMachines(effects)
 
     expandGroupOfNewSelection(in: &state, selectedBefore: selectedBefore, collapsedBefore: collapsedBefore)
-    state.expandFolderOfNewSelection(selectedBefore: selectedBefore, collapsedBefore: collapsedFoldersBefore)
+    state.expandFolderOfSelection(selectedBefore: selectedBefore, folderBefore: selectedFolderBefore, collapsedBefore: collapsedFoldersBefore)
     attendToTabsInSight(in: &state)
     state.noteSelections(movedBy: effects)
     effects += state.followImagePasteNotes()
@@ -479,18 +481,14 @@ private nonisolated func reduce(
     case .machine(let section, let action):
         return apply(action, toMachineOf: section, in: &state)
 
-    case .folder(let id, .setExpanded(let isExpanded)):
-        guard state.folders[id: id] != nil else {
+    case .folder(let id, let action):
+        return apply(action, toFolder: id, in: &state)
+
+    case .newFolderNamed(let name):
+        guard let prompt = state.newFolderPrompt else {
             return []
         }
 
-        state.setFolder(id, expanded: isExpanded)
-
-        // The click on the row gave the keyboard to the sidebar, and selected no
-        // workspace whose terminal would take it back.
-        return focusTerminalInFront(in: state)
-
-    case .newFolderNamed(let name, let prompt):
         state.newFolderPrompt = nil
 
         return state.askForNewFolder(named: name, in: prompt.section, moving: prompt.workspace) + focusTerminalInFront(in: state)
@@ -663,34 +661,43 @@ private nonisolated func apply(
     case .tabsDropped(let tabs):
         return moveTabs(tabs, to: id, in: &state)
 
+    // The menu that was chosen from gave the keyboard to the sidebar.
     case .moveToFolder(let folder):
-        return state.askToMoveCatalogWorkspace(id, toFolder: folder)
+        return state.askToMoveCatalogWorkspace(id, toFolder: folder) + focusTerminalInFront(in: state)
 
     case .removeFromFolder:
-        return state.askToMoveCatalogWorkspace(id, toFolder: nil)
+        return state.askToMoveCatalogWorkspace(id, toFolder: nil) + focusTerminalInFront(in: state)
 
     case .moveToNewFolderRequested:
         guard let workspace = state.workspaces[id: id] else {
             return []
         }
 
-        return askForNewFolderName(in: SidebarSection.ID(machine: workspace.machine), moving: id, in: &state)
+        state.askForNewFolderName(in: SidebarSection.ID(machine: workspace.machine), moving: id)
+
+        return []
     }
 }
 
-/// Puts up the question for a new folder's name, in a group that takes a folder now.
-private nonisolated func askForNewFolderName(
-    in section: SidebarSection.ID,
-    moving workspace: Workspace.ID?,
+/// What the person did to one folder, on its row in the sidebar. A folder that is gone
+/// by then is left alone.
+private nonisolated func apply(
+    _ action: FolderAction,
+    toFolder id: WorkspaceFolder.ID,
     in state: inout WorkspacesState
 ) -> [WorkspacesEffect] {
-    guard state.takesNewFolders(in: section) else {
+    guard state.folders[id: id] != nil else {
         return []
     }
 
-    state.newFolderPrompt = NewFolderPrompt(section: section, workspace: workspace)
+    switch action {
+    case .setExpanded(let isExpanded):
+        state.setFolder(id, expanded: isExpanded)
 
-    return []
+        // The click on the row gave the keyboard to the sidebar, and selected no
+        // workspace whose terminal would take it back.
+        return focusTerminalInFront(in: state)
+    }
 }
 
 /// Moves tabs of other workspaces to the end of the target's strip, with their shells
@@ -834,7 +841,9 @@ private nonisolated func apply(
         return focusTerminalInFront(in: state)
 
     case .newFolderRequested:
-        return askForNewFolderName(in: section, moving: nil, in: &state)
+        state.askForNewFolderName(in: section, moving: nil)
+
+        return []
     }
 }
 

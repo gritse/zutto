@@ -14,8 +14,6 @@ import Testing
 struct FoldersSidebarTests {
     private typealias S = CatalogWindowSamples
 
-    private static let infra = WorkspaceFolder.ID(machine: .thisMac, folder: S.infraID)
-    private static let empty = WorkspaceFolder.ID(machine: .thisMac, folder: S.emptyFolderID)
 
     @Test func aGroupHasItsLooseWorkspacesAndItsFoldersApart() throws {
         let state = S.mirrored(S.withFolders())
@@ -23,7 +21,7 @@ struct FoldersSidebarTests {
         let contents = section.folders.map { $0.workspaces.map(\.name) }
 
         #expect(section.workspaces.map(\.name) == ["Work", "Lab"])
-        #expect(section.folders.map(\.id) == [Self.infra, Self.empty])
+        #expect(section.folders.map(\.id) == [S.infra, S.emptyFolder])
         #expect(contents == [["Play", "Build"], []])
         #expect(section.folders.map(\.isExpanded) == [true, true])
         #expect(section.takesNewFolders)
@@ -32,7 +30,7 @@ struct FoldersSidebarTests {
     @Test func aCollapsedFolderSaysSo() throws {
         var state = S.mirrored(S.withFolders())
 
-        state.collapsedFolders = [Self.infra]
+        state.collapsedFolders = [S.infra]
 
         let section = try #require(state.sidebarSections.first)
 
@@ -47,8 +45,8 @@ struct FoldersSidebarTests {
             Workspace.sample(id: 2, showing: [.needsInput, .working]),
             Workspace.sample(id: 3, showing: [.finished]),
         ]
-        let collapsed = SidebarFolder(id: Self.infra, name: "Infra", workspaces: workspaces, isExpanded: false)
-        let expanded = SidebarFolder(id: Self.infra, name: "Infra", workspaces: workspaces, isExpanded: true)
+        let collapsed = SidebarFolder(id: S.infra, name: "Infra", workspaces: workspaces, isExpanded: false)
+        let expanded = SidebarFolder(id: S.infra, name: "Infra", workspaces: workspaces, isExpanded: true)
 
         #expect(collapsed.signal == workspaces.compactMap(\.signal).max())
         #expect(collapsed.signal != nil)
@@ -58,7 +56,7 @@ struct FoldersSidebarTests {
     }
 
     @Test func aCollapsedFolderWithNothingToSayShowsNothing() {
-        let folder = SidebarFolder(id: Self.infra, name: "Infra", workspaces: [.sample(id: 1, tabs: [1], selected: 1)], isExpanded: false)
+        let folder = SidebarFolder(id: S.infra, name: "Infra", workspaces: [.sample(id: 1, tabs: [1], selected: 1)], isExpanded: false)
 
         #expect(folder.signal == nil)
         #expect(folder.needsInputCount == nil)
@@ -94,6 +92,6 @@ struct FoldersSidebarTests {
         let state = S.mirrored(S.withFolders())
 
         #expect(state.folderMenus[1] == WorkspaceFolderMenu(folders: state.folders, isInFolder: false, isEnabled: true))
-        #expect(state.folderMenus[3] == WorkspaceFolderMenu(folders: [WorkspaceFolder(id: Self.empty, name: "Empty")], isInFolder: true, isEnabled: true))
+        #expect(state.folderMenus[3] == WorkspaceFolderMenu(folders: [WorkspaceFolder(id: S.emptyFolder, name: "Empty")], isInFolder: true, isEnabled: true))
     }
 }

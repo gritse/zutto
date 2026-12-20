@@ -47,24 +47,31 @@ nonisolated extension WorkspacesState {
     }
 
     /// Whether a folder can be made in a group of the sidebar now: the group is a
-    /// catalog's, whose agent answers.
+    /// catalog's, whose agent answers, and which has fewer than the most folders
+    /// (`CatalogLimits.folders`), so that New Folder… is greyed out, never a request
+    /// the agent refuses.
     func takesNewFolders(in section: SidebarSection.ID) -> Bool {
-        guard let machine = catalogMachine(ofSection: section) else {
+        guard let machine = catalogMachine(ofSection: section), catalogAnswers(on: machine) else {
             return false
         }
 
-        return catalog.machines[machine]?.phase == .ready
+        return (catalog.machines[machine]?.view?.folders.count ?? 0) < CatalogLimits.folders
+    }
+
+    /// Puts up the question for a new folder's name, in a group that takes a folder
+    /// now, with the workspace to go into it or none.
+    mutating func askForNewFolderName(in section: SidebarSection.ID, moving workspace: Workspace.ID?) {
+        guard takesNewFolders(in: section) else {
+            return
+        }
+
+        newFolderPrompt = NewFolderPrompt(section: section, workspace: workspace)
     }
 
     /// The group File ▸ New Folder… makes a folder in: the selected workspace's, as
     /// New Workspace's, or This Mac's with none selected.
     var newFolderSection: SidebarSection.ID {
         SidebarSection.ID(machine: selectedWorkspace?.machine)
-    }
-
-    /// Whether the question for a new folder's name is up.
-    var isAskingForFolderName: Bool {
-        newFolderPrompt != nil
     }
 
     /// What each catalog's workspace in sight offers of folders in its menu, by its id.
@@ -90,7 +97,7 @@ nonisolated extension WorkspacesState {
         return WorkspaceFolderMenu(
             folders: others,
             isInFolder: workspace.folder != nil,
-            isEnabled: catalog.machines[machine]?.phase == .ready
+            isEnabled: catalogAnswers(on: machine)
         )
     }
 
@@ -112,21 +119,31 @@ nonisolated extension WorkspacesState {
         }
     }
 
-    /// Expands the folder a workspace is in that got selected while the folder was
-    /// collapsed, as a group of the sidebar is: the selection never moves to where the
-    /// person cannot see it. A folder the action itself collapsed stays collapsed: the
-    /// one collapsed around the selected workspace, and those that come back collapsed
-    /// from the last launch.
+    /// Expands the collapsed folder the selected workspace is in when it got there in
+    /// this action, so that the selection never is where the person cannot see it: a
+    /// workspace selected inside a folder that was collapsed, as a group of the
+    /// sidebar is, and the selected workspace moved into a collapsed folder, by this
+    /// window or another Zutto. A folder the action itself collapsed stays collapsed:
+    /// the one collapsed around the selected workspace, and those that come back
+    /// collapsed from the last launch.
     ///
     /// - Parameters:
     ///   - selectedBefore: The workspace that was selected before the action.
+    ///   - folderBefore: The folder that one was in before the action.
     ///   - collapsedBefore: The folders that were collapsed before the action.
-    mutating func expandFolderOfNewSelection(selectedBefore: Workspace.ID?, collapsedBefore: Set<WorkspaceFolder.ID>) {
-        guard selection != selectedBefore, let selected = selectedWorkspace, let folder = folder(of: selected) else {
+    mutating func expandFolderOfSelection(
+        selectedBefore: Workspace.ID?,
+        folderBefore: WorkspaceFolder.ID?,
+        collapsedBefore: Set<WorkspaceFolder.ID>
+    ) {
+        guard let selected = selectedWorkspace, let folder = folder(of: selected), collapsedFolders.contains(folder) else {
             return
         }
 
-        guard collapsedBefore.contains(folder) else {
+        let landed = selection != selectedBefore && collapsedBefore.contains(folder)
+        let movedIn = selection == selectedBefore && folder != folderBefore
+
+        guard landed || movedIn else {
             return
         }
 

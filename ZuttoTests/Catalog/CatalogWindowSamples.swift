@@ -55,6 +55,44 @@ enum CatalogWindowSamples {
         return catalog
     }
 
+    /// This Mac's folders of `withFolders()`, by the window's ids.
+    static let infra = WorkspaceFolder.ID(machine: .thisMac, folder: infraID)
+    static let emptyFolder = WorkspaceFolder.ID(machine: .thisMac, folder: emptyFolderID)
+
+    /// A window that shows `withFolders()` on this Mac, Work (1) selected through the
+    /// reducer, so that its tab is attached already: Work (1), Lab (2), and Infra with
+    /// Play (3) and Build (4), and the empty folder Empty.
+    static func foldersWindow() -> WorkspacesState {
+        var state = mirrored(withFolders())
+
+        workspacesReduce(state: &state, action: .selectWorkspace(1))
+
+        return state
+    }
+
+    /// `foldersWindow()` with a Mac in the list, "Work", whose catalog is the same
+    /// `withFolders()`, as a clone of one disk has, mirrored and subscribed: its
+    /// workspaces are 5 (Work), 6 (Lab), 7 (Play) and 8 (Build).
+    static func foldersOnBoth() -> WorkspacesState {
+        var state = foldersWindow()
+        let mac = ListedMachineSamples.mac
+
+        state.remotes.machines = [ListedMachineSamples.work]
+        state.catalog.machines[mac] = MachineCatalog(subscription: 1, asked: 1, seed: ListedMachineSamples.seed, build: .tests)
+
+        workspacesReduce(state: &state, action: .catalog(.told(mac, .snapshot(withFolders()))))
+        workspacesReduce(state: &state, action: .catalog(.replied(mac, .done(id: 1, revision: 3))))
+
+        return state
+    }
+
+    /// The requests among a reducer's effects that are sent to one machine's agent.
+    static func sent(_ effects: [WorkspacesEffect], to machine: CatalogMachine) -> [CatalogRequest] {
+        effects.compactMap { effect in
+            if case .catalog(.send(machine, let request)) = effect { request } else { nil }
+        }
+    }
+
     /// The id of the `number`th session of `sessions(_:splits:)`.
     static func sessionID(_ number: Int) -> String {
         String(format: "8F3A1C02-77E4-4B19-9A2B-%012d", number)

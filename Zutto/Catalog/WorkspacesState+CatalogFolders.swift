@@ -13,8 +13,9 @@ import ZuttoRelay
 
 nonisolated extension WorkspacesState {
     /// Asks for a folder at the end of a group's folders, named as the person typed
-    /// it and cut as a name is (`CatalogEditing.name`), "New Folder" when nothing is
-    /// left of it, and for a workspace of the group to go into it.
+    /// it and cut as a name is (`CatalogEditing.name`), the default name when nothing
+    /// is left of it, and for a workspace of the group to go into it. A collapsed
+    /// group is expanded, so that the new folder is in sight.
     mutating func askForNewFolder(named typed: String, in section: SidebarSection.ID, moving workspace: Workspace.ID?) -> [WorkspacesEffect] {
         guard let machine = catalogMachine(ofSection: section), var known = catalog.machines[machine], known.phase == .ready else {
             return []
@@ -25,8 +26,9 @@ nonisolated extension WorkspacesState {
         }
 
         catalog.machines[machine] = known
+        collapsedSections.remove(section)
 
-        let folder = CatalogFolder(id: id, name: CatalogEditing.name(typed) ?? String(localized: "New Folder"))
+        let folder = CatalogFolder(id: id, name: CatalogEditing.name(typed) ?? WorkspaceFolder.defaultName)
         var requests: [(Int) -> CatalogRequest] = [{ .create(id: $0, folder: folder) }]
 
         if let moved = workspace.flatMap({ workspaces[id: $0] }), let ref = moved.catalog, catalogMachine(of: moved) == machine {

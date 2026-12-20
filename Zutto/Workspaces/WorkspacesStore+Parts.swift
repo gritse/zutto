@@ -45,11 +45,6 @@ extension WorkspacesStore {
         observed(\.folderMenus, as: \.folderMenus)
     }
 
-    /// The question for a new folder's name, while it is up.
-    var newFolderPrompt: NewFolderPrompt? {
-        observed(\.newFolderPrompt, as: \.newFolderPrompt)
-    }
-
     /// The machines a workspace can be made on.
     var machinesOffered: [RemoteMachine] {
         observed(\.machinesOffered, as: \.machinesOffered)

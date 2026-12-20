@@ -82,6 +82,13 @@ struct WindowView: View {
                 store.send(.clipboard(.answered(item.tab, number: item.number, answer)))
             }
         }
+        .sheet(item: $store.newFolderSheet) { _ in
+            NewFolderSheet(
+                placeholder: WorkspaceFolder.defaultName,
+                create: { store.send(.newFolderNamed($0)) },
+                cancel: { store.send(.newFolderCancelled) }
+            )
+        }
         .sheet(item: $store.claudeImportSheet) { item in
             ClaudeImportSheet(
                 claudeImport: item.claudeImport,

@@ -50,14 +50,14 @@ extension WorkspacesStore {
         }
     }
 
-    /// Whether the question for a new folder's name is up. Its going, by Cancel or
-    /// Escape, makes nothing; Create says so itself.
-    var isAskingForFolderName: Bool {
+    /// What the sheet that asks a new folder's name is presented from, while the
+    /// question is up. Dismissing the sheet makes nothing.
+    var newFolderSheet: NewFolderPrompt? {
         get {
-            observed(\.isAskingForFolderName, as: \.isAskingForFolderName)
+            observed(\.newFolderPrompt, as: \.newFolderSheet)
         }
         set {
-            if !newValue {
+            if newValue == nil {
                 send(.newFolderCancelled)
             }
         }

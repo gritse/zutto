@@ -152,11 +152,11 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// it or expanded it. A folder that is gone by then is left alone.
     case folder(WorkspaceFolder.ID, FolderAction)
 
-    /// The person named the new folder a question asked for, and chose Create. An
-    /// empty name is "New Folder". The question goes, and the keyboard goes back to
-    /// the terminal in front. It carries the question it answers, as the alert may
-    /// say it went before its button is taken.
-    case newFolderNamed(String, for: NewFolderPrompt)
+    /// The person named the new folder the question that is up asked for, and chose
+    /// Create. An empty name is the default one. The question goes, and the keyboard
+    /// goes back to the terminal in front. With no question up, as after a second
+    /// Create, it does nothing.
+    case newFolderNamed(String)
 
     /// The question for a new folder's name went without Create: nothing is made.
     case newFolderCancelled

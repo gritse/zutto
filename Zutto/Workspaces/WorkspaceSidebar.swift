@@ -88,30 +88,20 @@ struct WorkspaceSidebar: View {
         .id(store.isSidebarGrouped)
         .contextMenu(forSelectionType: Workspace.ID.self) { ids in
             if let id = ids.first {
-                Button("Rename…") {
-                    renaming = id
-                }
-
-                Button("Change Icon…") {
-                    choosingIcon = id
-                }
-
-                if let menu = store.folderMenus[id] {
-                    WorkspaceFolderMenuItems(menu: menu) { action in
-                        store.send(.workspace(id, action))
-                    }
-                }
-
-                Button("Close Workspace") {
-                    store.send(.workspace(id, .closeRequested))
-                }
+                WorkspaceContextMenu(
+                    folders: store.folderMenus[id],
+                    rename: { renaming = id },
+                    changeIcon: { choosingIcon = id },
+                    send: { store.send(.workspace(id, $0)) }
+                )
             }
         } primaryAction: { ids in
             // A double-click on a row.
             renaming = ids.first
         }
-        // An item can be dropped into another section than its own: whether that moves
-        // anything is for the reducer to say, told which section the drop was in.
+        // An item can be dropped among other rows than its own, another group's or
+        // another folder's: whether that moves anything is for the reducer to say, told
+        // which rows the drop was among.
         .reorderContainer(for: Workspace.self, in: SidebarRowsID.self) { difference in
             let rows = difference.destination.collectionID
 
@@ -123,7 +113,7 @@ struct WorkspaceSidebar: View {
                 store.send(.moveWorkspaces(difference.sources, before: nil, in: rows))
             }
         }
-        .newFolderQuestion(store: store)
+
         .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 320)
         // The button that adds a workspace is in the toolbar when the window has one, and
         // at the bottom of the sidebar when it has none, which keeps the title bar slim.
@@ -161,7 +151,11 @@ struct WorkspaceSidebar: View {
     @ViewBuilder private func rows(of section: SidebarSection) -> some View {
         workspaceRows(section.workspaces, rows: SidebarRowsID(section: section.id))
 
-        SidebarFolderRows(store: store, folders: section.folders) { folder in
+        SidebarFolderRows(
+            folders: section.folders,
+            isExpanded: { $store[isFolderExpanded: $0] },
+            send: { store.send(.folder($0, $1)) }
+        ) { folder in
             workspaceRows(folder.workspaces, rows: SidebarRowsID(section: section.id, folder: folder.id.folder))
         }
     }

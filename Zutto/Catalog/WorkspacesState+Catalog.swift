@@ -29,13 +29,18 @@ nonisolated extension WorkspacesState {
         return catalog.machines[machine] != nil ? machine : nil
     }
 
+    /// Whether a machine's catalog can be asked for changes now: its agent answered.
+    func catalogAnswers(on machine: CatalogMachine) -> Bool {
+        catalog.machines[machine]?.phase == .ready
+    }
+
     /// Whether changes to a catalog's workspace can be asked now: its agent answered.
     func canAskCatalog(of workspace: Workspace) -> Bool {
         guard let machine = catalogMachine(of: workspace) else {
             return true
         }
 
-        return catalog.machines[machine]?.phase == .ready
+        return catalogAnswers(on: machine)
     }
 
     /// The tabs among these that belong to a catalog and are not connected to their

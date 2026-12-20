@@ -31,9 +31,6 @@ struct WorkspaceRow: View {
     /// request to close it, tabs dropped on it.
     let send: (WorkspaceAction) -> Void
 
-    /// How much taller the row is than a plain sidebar row, to make it an easier target.
-    private static let extraHeight: CGFloat = 6
-
     var body: some View {
         Label {
             // A directory with its path loses its start where it does not fit, not its end.
@@ -52,10 +49,7 @@ struct WorkspaceRow: View {
                     )
                 }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, Self.extraHeight / 2)
-        // The system's own count for a row, gray, in the bold Mail has its unread count in.
-        .badge(workspace.needsInputCount.map { Text($0, format: .number).bold() })
+        .sidebarRowStyle(count: workspace.needsInputCount)
         // The whole row, not only its label, takes the tabs.
         .tabDropTarget(isEnabled: takesTabs) {
             send(.tabsDropped($0))

@@ -15,4 +15,9 @@ nonisolated struct WorkspaceFolderMenu: Equatable, Sendable {
 
     /// Whether its catalog's agent answers.
     let isEnabled: Bool
+
+    /// Whether there is a folder to move it to, beside a new one.
+    var hasOtherFolders: Bool {
+        !folders.isEmpty
+    }
 }

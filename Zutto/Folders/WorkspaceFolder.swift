@@ -3,6 +3,8 @@
 //  Zutto
 //
 
+import Foundation
+
 /// A folder of workspaces in the sidebar, as the window mirrors it from a machine's
 /// catalog (`CatalogFolder`): its name, and which it is, by the machine and the
 /// catalog's id, as two Macs cloned from one disk can have the same ids. Which
@@ -19,4 +21,9 @@ nonisolated struct WorkspaceFolder: Identifiable, Equatable, Sendable {
     let id: ID
 
     var name: String
+
+    /// What a folder is called when the person gave it no name.
+    static var defaultName: String {
+        String(localized: "New Folder")
+    }
 }

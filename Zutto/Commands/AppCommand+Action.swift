@@ -98,7 +98,8 @@ nonisolated extension AppCommand {
         return switch self {
         case .newTab, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig, .openConfig, .configureWithClaude: true
         case .newWorkspace: state.canAddWorkspace
-        case .newFolder: state.takesNewFolders(in: state.newFolderSection)
+        // A second question would take the first one's place, and its workspace.
+        case .newFolder: state.newFolderPrompt == nil && state.takesNewFolders(in: state.newFolderSection)
         case .importClaudeSessions: state.claudeImport?.hasSheet != true && state.claudeImportUnavailable == nil
         case .closeOtherTabs: state.selectedWorkspace?.canCloseOtherTabs ?? false
         case .closeTabsToTheRight: state.selectedWorkspace?.canCloseTabsToTheRight ?? false

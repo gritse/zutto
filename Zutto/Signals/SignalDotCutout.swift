@@ -1,13 +1,14 @@
 //
-//  WorkspaceIconCutout.swift
+//  SignalDotCutout.swift
 //  Zutto
 //
 
 import SwiftUI
 
-/// The area of a workspace's icon that stays visible around the dot on its corner: all of
-/// it but a round hole at the bottom trailing corner. It is meant for an even-odd clip.
-struct WorkspaceIconCutout: Shape {
+/// The area of an icon that stays visible around the dot on its corner, a workspace's
+/// or a folder's: all of it but a round hole at the bottom trailing corner. It is meant
+/// for an even-odd clip (`SignalDotCorner`).
+struct SignalDotCutout: Shape {
     /// The diameter of the hole. Zero leaves the icon whole.
     var diameter: CGFloat
 
@@ -37,6 +38,6 @@ struct WorkspaceIconCutout: Shape {
 #Preview {
     Image(systemName: "terminal")
         .font(.largeTitle)
-        .clipShape(WorkspaceIconCutout(diameter: 22, overhang: 8), style: FillStyle(eoFill: true))
+        .clipShape(SignalDotCutout(diameter: 22, overhang: 8), style: FillStyle(eoFill: true))
         .padding()
 }

@@ -23,7 +23,10 @@ struct WorkspaceFolderMenuItems: View {
                     }
                 }
 
-                Divider()
+                // Between the folders and New Folder…, and only then.
+                if menu.hasOtherFolders {
+                    Divider()
+                }
 
                 Button("New Folder…") {
                     send(.moveToNewFolderRequested)

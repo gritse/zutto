@@ -10,20 +10,24 @@ import SwiftUI
 /// its workspaces' rows inside, keyed by the folder's id. A folder is never a plain
 /// row in one state and a group in another, so that the list changes it in place.
 struct SidebarFolderRows<Rows: View>: View {
-    @Bindable var store: WorkspacesStore
-
     let folders: [SidebarFolder]
+
+    /// Whether a folder shows its workspaces; writing it collapses or expands it.
+    let isExpanded: (WorkspaceFolder.ID) -> Binding<Bool>
+
+    /// Takes what the person does to a folder.
+    let send: (WorkspaceFolder.ID, FolderAction) -> Void
 
     /// The rows of a folder's workspaces.
     @ViewBuilder let rows: (SidebarFolder) -> Rows
 
     var body: some View {
         ForEach(folders) { folder in
-            DisclosureGroup(isExpanded: $store[isFolderExpanded: folder.id]) {
+            DisclosureGroup(isExpanded: isExpanded(folder.id)) {
                 rows(folder)
             } label: {
                 FolderRow(folder: folder) { action in
-                    store.send(.folder(folder.id, action))
+                    send(folder.id, action)
                 }
             }
         }
@@ -31,14 +35,15 @@ struct SidebarFolderRows<Rows: View>: View {
 }
 
 #Preview {
+    @Previewable @State var isExpanded = true
+
     List {
-        SidebarFolderRows(
-            store: .preview(),
-            folders: [SidebarFolder(id: WorkspaceFolder.sample().id, name: "Infra", workspaces: [], isExpanded: true)]
-        ) { folder in
-            Text(folder.name)
+        SidebarFolderRows(folders: [.sample(showing: [.needsInput], [])], isExpanded: { _ in $isExpanded }, send: { _, _ in }) { folder in
+            ForEach(folder.workspaces) { workspace in
+                Text(workspace.title)
+            }
         }
     }
     .listStyle(.sidebar)
-    .frame(width: 220, height: 120)
+    .frame(width: 220, height: 160)
 }

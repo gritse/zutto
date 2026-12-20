@@ -26,7 +26,7 @@ struct SignalDotCorner: ViewModifier {
             // A clip, and not a blend in a compositing group, which the sidebar draws as
             // nothing.
             .clipShape(
-                WorkspaceIconCutout(diameter: signal == nil ? 0 : Self.cutout, overhang: Self.overhang + 1),
+                SignalDotCutout(diameter: signal == nil ? 0 : Self.cutout, overhang: Self.overhang + 1),
                 style: FillStyle(eoFill: true)
             )
             .overlay(alignment: .bottomTrailing) {

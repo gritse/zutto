@@ -14,8 +14,6 @@ import Testing
 struct FoldersMirrorTests {
     private typealias S = CatalogWindowSamples
 
-    private static let infra = WorkspaceFolder.ID(machine: .thisMac, folder: S.infraID)
-    private static let empty = WorkspaceFolder.ID(machine: .thisMac, folder: S.emptyFolderID)
 
     @Test func theWorkspacesAreInTheSidebarsOrderWithTheirFolders() {
         let state = S.mirrored(S.withFolders())
@@ -24,8 +22,8 @@ struct FoldersMirrorTests {
         #expect(state.workspaces.map(\.id) == [1, 2, 3, 4])
         #expect(state.workspaces.map(\.folder) == [nil, nil, S.infraID, S.infraID])
         #expect(state.folders == [
-            WorkspaceFolder(id: Self.infra, name: "Infra"),
-            WorkspaceFolder(id: Self.empty, name: "Empty"),
+            WorkspaceFolder(id: S.infra, name: "Infra"),
+            WorkspaceFolder(id: S.emptyFolder, name: "Empty"),
         ])
     }
 
@@ -55,7 +53,7 @@ struct FoldersMirrorTests {
 
         #expect(catalog.listedWorkspaces.map(\.name) == ["Play", "Work", "Build", "Lab"])
         #expect(state.workspaces.map(\.folder) == [nil, nil, nil, nil])
-        #expect(state.folders.map(\.id) == [Self.empty])
+        #expect(state.folders.map(\.id) == [S.emptyFolder])
     }
 
     /// A folder that went is no longer collapsed; one that stays is.
@@ -63,14 +61,14 @@ struct FoldersMirrorTests {
         var state = S.mirrored(S.withFolders())
         var catalog = S.withFolders()
 
-        state.collapsedFolders = [Self.infra, Self.empty]
+        state.collapsedFolders = [S.infra, S.emptyFolder]
         catalog.revision += 1
         catalog.folders.removeAll { $0.id == S.emptyFolderID }
 
         workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .snapshot(catalog))))
 
-        #expect(state.collapsedFolders == [Self.infra])
-        #expect(state.folders.map(\.id) == [Self.infra])
+        #expect(state.collapsedFolders == [S.infra])
+        #expect(state.folders.map(\.id) == [S.infra])
     }
 
     /// A folder of another machine with the same id is that machine's own.
@@ -91,7 +89,7 @@ struct FoldersMirrorTests {
     @Test func aCatalogThatEndsTakesItsFoldersAlong() {
         var state = S.mirrored(S.withFolders())
 
-        state.collapsedFolders = [Self.infra]
+        state.collapsedFolders = [S.infra]
 
         _ = state.endCatalog(of: .thisMac)
 

@@ -85,7 +85,7 @@ struct FoldersStoreTests {
         await mirrored()
 
         first.send(.workspace(2, .moveToNewFolderRequested))
-        first.send(.newFolderNamed("Ops", for: NewFolderPrompt(section: .thisMac, workspace: 2)))
+        first.send(.newFolderNamed("Ops"))
 
         await settled()
         await waitUntil(timeout: .seconds(30)) { second.state.folders.count == 3 }
@@ -101,11 +101,13 @@ struct FoldersStoreTests {
 
         let infra = WorkspaceFolder.ID(machine: .thisMac, folder: S.infraID)
 
+        // Lab, which neither window has selected: the selected workspace moved into a
+        // collapsed folder would expand it.
         first.send(.folder(infra, .setExpanded(false)))
-        second.send(.workspace(1, .moveToFolder(S.infraID)))
+        second.send(.workspace(2, .moveToFolder(S.infraID)))
 
         await settled()
-        await waitUntil(timeout: .seconds(30)) { first.state.workspaces[id: 1]?.folder == S.infraID }
+        await waitUntil(timeout: .seconds(30)) { first.state.workspaces.contains { $0.name == "Lab" && $0.folder == S.infraID } }
 
         #expect(first.state.collapsedFolders == [infra])
         #expect(second.state.collapsedFolders.isEmpty)
