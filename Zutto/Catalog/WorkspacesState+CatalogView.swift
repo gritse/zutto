@@ -5,8 +5,9 @@
 
 // How the window shows a machine's catalog, kept between launches by the catalog's
 // ids (`SavedCatalogView`): the selected workspace, the selected tab of each, the pane
-// each split tab had focused, and what the person had seen of the program in each tab. The layout brings it back
-// before the catalog is known; the first mirror of the machine takes it.
+// each split tab had focused, what the person had seen of the program in each tab,
+// and the folders they collapsed. The layout brings it back before the catalog is
+// known; the first mirror of the machine takes it.
 
 nonisolated extension WorkspacesState {
     /// How the window shows each catalog, as the layout keeps it: as it is now for a
@@ -22,7 +23,8 @@ nonisolated extension WorkspacesState {
 
     /// Gives the workspaces of a machine's catalog, the first time the window shows
     /// them, the selected tabs and what the person had seen, as the layout kept them,
-    /// and selects the workspace that was selected when nothing is. An id the catalog
+    /// collapses the folders that were, and selects the workspace that was selected
+    /// when nothing is, also in a folder that comes back collapsed. An id the catalog
     /// no longer has is passed over.
     mutating func takeSavedView(of machine: CatalogMachine) {
         guard let index = savedCatalogViews.firstIndex(where: { $0.machine == machine.savedName }) else {
@@ -30,6 +32,11 @@ nonisolated extension WorkspacesState {
         }
 
         let saved = savedCatalogViews.remove(at: index)
+        let kept = Set(saved.collapsedFolders ?? [])
+
+        for folder in folders where folder.id.machine == machine && kept.contains(folder.id.folder) {
+            collapsedFolders.insert(folder.id)
+        }
 
         for workspace in workspaces.indices where catalogMachine(of: workspaces[workspace]) == machine {
             for tab in workspaces[workspace].tabs.indices {
@@ -93,6 +100,10 @@ nonisolated extension WorkspacesState {
         view.selectedTabs = selectedTabs.isEmpty ? nil : selectedTabs
         view.activePanes = activePanes.isEmpty ? nil : activePanes
         view.seen = seen.isEmpty ? nil : seen
+
+        let collapsed = collapsedFolders.filter { $0.machine == machine }.map(\.folder).sorted()
+
+        view.collapsedFolders = collapsed.isEmpty ? nil : collapsed
 
         return view
     }

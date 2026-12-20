@@ -29,8 +29,13 @@ nonisolated struct SavedCatalogView: Codable, Equatable, Sendable {
     /// is nothing they had seen.
     var seen: [String: String]?
 
+    /// The folders the person collapsed (0.1.6), by the catalog's ids, sorted. Left out
+    /// while there is none: an older Zutto skips the key, so the layout's version
+    /// stays.
+    var collapsedFolders: [String]?
+
     /// Whether it keeps nothing, and is left out of the layout.
     var isEmpty: Bool {
-        selection == nil && selectedTabs == nil && activePanes == nil && seen == nil
+        selection == nil && selectedTabs == nil && activePanes == nil && seen == nil && collapsedFolders == nil
     }
 }

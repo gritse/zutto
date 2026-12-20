@@ -128,11 +128,12 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     case selectPreviousWorkspace
 
     /// Moves workspaces in front of another one, or to the end when `before` is `nil`,
-    /// among the workspaces of one machine: a workspace keeps its machine, so one that
-    /// is dragged into another machine's group stays where it is.
+    /// among the rows of one group of the sidebar, its loose workspaces or those of
+    /// one of its folders: a workspace keeps its machine and its folder, so one that
+    /// is dragged among other rows stays where it is.
     ///
-    /// - Parameter in: The group of the sidebar the workspaces were dropped in.
-    case moveWorkspaces([Workspace.ID], before: Workspace.ID?, in: SidebarSection.ID)
+    /// - Parameter in: The rows the workspaces were dropped among.
+    case moveWorkspaces([Workspace.ID], before: Workspace.ID?, in: SidebarRowsID)
 
     /// The person did something to one workspace, in its row of the sidebar: named it,
     /// gave it an icon or a colour, or asked to close it.
@@ -146,6 +147,19 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// and there is nothing to try again or to log in to on this Mac. A group is
     /// collapsed and expanded whatever its machine is.
     case machine(SidebarSection.ID, MachineHeaderAction)
+
+    /// The person did something to one folder, on its row in the sidebar: collapsed
+    /// it or expanded it. A folder that is gone by then is left alone.
+    case folder(WorkspaceFolder.ID, FolderAction)
+
+    /// The person named the new folder a question asked for, and chose Create. An
+    /// empty name is "New Folder". The question goes, and the keyboard goes back to
+    /// the terminal in front. It carries the question it answers, as the alert may
+    /// say it went before its button is taken.
+    case newFolderNamed(String, for: NewFolderPrompt)
+
+    /// The question for a new folder's name went without Create: nothing is made.
+    case newFolderCancelled
 
     // MARK: Sidebar
 

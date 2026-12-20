@@ -11,15 +11,22 @@ import ZuttoRelay
 
 nonisolated extension WorkspacesState {
     /// Asks for workspaces of a catalog to be moved before another of it, or after
-    /// the last with `nil`, keeping the order they had among themselves.
-    mutating func askToMoveCatalogWorkspaces(_ ids: [Workspace.ID], before target: Workspace.ID?, on machine: CatalogMachine) -> [WorkspacesEffect] {
+    /// the last with `nil`, keeping the order they had among themselves, among the
+    /// workspaces of one folder, or the loose ones with `nil`: each `move`'s index is
+    /// among those, which keep the folder they are in.
+    mutating func askToMoveCatalogWorkspaces(
+        _ ids: [Workspace.ID],
+        before target: Workspace.ID?,
+        on machine: CatalogMachine,
+        inFolder folder: String?
+    ) -> [WorkspacesEffect] {
         guard let view = catalog.machines[machine]?.view else {
             return []
         }
 
         let moving = ids.compactMap { workspaces[id: $0]?.catalog?.workspace }
         let anchor = target.flatMap { workspaces[id: $0]?.catalog?.workspace }
-        let moves = CatalogEditing.moves(of: moving, before: anchor, in: view.workspaces.map(\.id))
+        let moves = CatalogEditing.moves(of: moving, before: anchor, in: view.workspaces(in: folder).map(\.id))
 
         let requests = moves.map { move in
             { (id: Int) in CatalogRequest.move(id: id, workspace: move.id, to: move.index) }

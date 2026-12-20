@@ -1,0 +1,18 @@
+//
+//  WorkspaceFolderMenu.swift
+//  Zutto
+//
+
+/// What a catalog's workspace's menu offers of folders: the folders of its group it
+/// can be moved to, every one but its own, and whether it is in one, to be taken
+/// out of. Greyed out while the catalog's agent does not answer.
+nonisolated struct WorkspaceFolderMenu: Equatable, Sendable {
+    /// The other folders of its group, in their order.
+    let folders: [WorkspaceFolder]
+
+    /// Whether the workspace is in a folder, which "Remove from Folder" takes it out of.
+    let isInFolder: Bool
+
+    /// Whether its catalog's agent answers.
+    let isEnabled: Bool
+}

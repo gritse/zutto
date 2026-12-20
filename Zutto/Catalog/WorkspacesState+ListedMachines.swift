@@ -48,6 +48,7 @@ nonisolated extension WorkspacesState {
         let ids = Set(gone.map(\.id))
 
         workspaces.removeAll { ids.contains($0.id) }
+        forgetFolders(of: machine)
         catalog.machines[machine] = nil
 
         // One that went out of sight with its machine had no neighbour in sight.

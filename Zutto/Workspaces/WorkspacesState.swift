@@ -23,6 +23,18 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// and while its machine is not in the list.
     var collapsedSections: Set<SidebarSection.ID> = []
 
+    /// The folders of the catalogs the window shows, each machine's in its order: a
+    /// machine's are what its catalog shows (`mirrorCatalog`), and go with it.
+    var folders: [WorkspaceFolder] = []
+
+    /// The folders the person collapsed, each showing its row alone. The window's own,
+    /// kept in the layout by the catalog's ids (`SavedCatalogView.collapsedFolders`),
+    /// and forgotten once the catalog does not have the folder.
+    var collapsedFolders: Set<WorkspaceFolder.ID> = []
+
+    /// The question that asks for a new folder's name, while it is up.
+    var newFolderPrompt: NewFolderPrompt?
+
     /// How many workspaces the window has created so far, its own and those it shows
     /// of a catalog. New ids are numbered from it, so that none is handed out twice
     /// in a window; the layout keeps a catalog's by the catalog's ids, never these.

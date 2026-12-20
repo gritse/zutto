@@ -35,6 +35,21 @@ extension WorkspacesStore {
         observed(\.collapsedSections, as: \.collapsedSections)
     }
 
+    /// The folders of the sidebar that are collapsed.
+    var collapsedFolders: Set<WorkspaceFolder.ID> {
+        observed(\.collapsedFolders, as: \.collapsedFolders)
+    }
+
+    /// What each catalog's workspace in sight offers of folders in its menu.
+    var folderMenus: [Workspace.ID: WorkspaceFolderMenu] {
+        observed(\.folderMenus, as: \.folderMenus)
+    }
+
+    /// The question for a new folder's name, while it is up.
+    var newFolderPrompt: NewFolderPrompt? {
+        observed(\.newFolderPrompt, as: \.newFolderPrompt)
+    }
+
     /// The machines a workspace can be made on.
     var machinesOffered: [RemoteMachine] {
         observed(\.machinesOffered, as: \.machinesOffered)

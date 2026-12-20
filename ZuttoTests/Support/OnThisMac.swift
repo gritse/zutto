@@ -53,7 +53,7 @@ extension TabsEffect {
 extension WorkspacesAction {
     /// Moves workspaces among those on this Mac.
     static func moveWorkspaces(_ ids: [Workspace.ID], before target: Workspace.ID?) -> WorkspacesAction {
-        .moveWorkspaces(ids, before: target, in: .thisMac)
+        .moveWorkspaces(ids, before: target, in: SidebarRowsID(section: .thisMac))
     }
 }
 

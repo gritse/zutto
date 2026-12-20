@@ -21,6 +21,7 @@ nonisolated struct Keybindings: Equatable, Sendable {
     private static let defaults = [
         "cmd+t=new_tab",
         "cmd+n=new_workspace",
+        "cmd+shift+n=new_folder",
         "cmd+w=close_tab",
         "cmd+alt+w=close_workspace",
         "cmd+shift+w=close_window",

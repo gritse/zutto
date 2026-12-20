@@ -11,6 +11,12 @@ import Foundation
 nonisolated enum AppCommand: Hashable, Sendable {
     case newTab
     case newWorkspace
+
+    /// Asks for a folder's name and makes it, in the selected workspace's group, or
+    /// This Mac's with none selected, as New Workspace aims. Greyed out where that
+    /// group takes no folder: its agent does not answer, or it is no catalog's.
+    case newFolder
+
     case closeTab
 
     /// Closes every tab of the workspace but the selected one.
@@ -127,6 +133,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
     private static let named: [String: AppCommand] = [
         "new_tab": .newTab,
         "new_workspace": .newWorkspace,
+        "new_folder": .newFolder,
         "close_tab": .closeTab,
 
         // Ghostty's `close_tab` says which tabs after a colon: this one, the others, or
@@ -200,6 +207,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         switch self {
         case .newTab: "New Tab"
         case .newWorkspace: "New Workspace"
+        case .newFolder: "New Folder…"
         case .closeTab: "Close Tab"
         case .closeOtherTabs: "Close Other Tabs"
         case .closeTabsToTheRight: "Close Tabs to the Right"

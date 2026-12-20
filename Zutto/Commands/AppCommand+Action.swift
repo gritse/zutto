@@ -23,6 +23,7 @@ nonisolated extension AppCommand {
             return workspace.map { .tabs(.newTab, in: $0.id) } ?? .addWorkspace
 
         case .newWorkspace: return .addWorkspace
+        case .newFolder: return .machine(state.newFolderSection, .newFolderRequested)
         case .closeTab: return Self.closeFrontmost(in: state)
         case .closeOtherTabs: return tab.map { .tabs(.tab($0, .closeOthersRequested), in: $0.workspace) }
         case .closeTabsToTheRight: return tab.map { .tabs(.tab($0, .closeToTheRightRequested), in: $0.workspace) }
@@ -97,6 +98,7 @@ nonisolated extension AppCommand {
         return switch self {
         case .newTab, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig, .openConfig, .configureWithClaude: true
         case .newWorkspace: state.canAddWorkspace
+        case .newFolder: state.takesNewFolders(in: state.newFolderSection)
         case .importClaudeSessions: state.claudeImport?.hasSheet != true && state.claudeImportUnavailable == nil
         case .closeOtherTabs: state.selectedWorkspace?.canCloseOtherTabs ?? false
         case .closeTabsToTheRight: state.selectedWorkspace?.canCloseTabsToTheRight ?? false

@@ -39,6 +39,30 @@ extension WorkspacesStore {
         }
     }
 
+    /// Whether a folder shows its workspaces under its row. Writing it collapses the
+    /// folder, or expands it.
+    subscript(isFolderExpanded folder: WorkspaceFolder.ID) -> Bool {
+        get {
+            !collapsedFolders.contains(folder)
+        }
+        set {
+            send(.folder(folder, .setExpanded(newValue)))
+        }
+    }
+
+    /// Whether the question for a new folder's name is up. Its going, by Cancel or
+    /// Escape, makes nothing; Create says so itself.
+    var isAskingForFolderName: Bool {
+        get {
+            observed(\.isAskingForFolderName, as: \.isAskingForFolderName)
+        }
+        set {
+            if !newValue {
+                send(.newFolderCancelled)
+            }
+        }
+    }
+
     /// The text in the find bar of a tab of the selected workspace, which is the one
     /// whose find bar is on screen. Writing it searches the tab's terminal. For a tab
     /// without a find bar, and for no tab, it is empty and writing it does nothing.

@@ -155,7 +155,7 @@ struct AppCommandTests {
 
     @Test func everyCommandThereIsIsCounted() {
         let named: Set<AppCommand> = [
-            .newTab, .newWorkspace, .closeTab, .closeOtherTabs, .closeTabsToTheRight, .closeWorkspace, .closeWindow,
+            .newTab, .newWorkspace, .newFolder, .closeTab, .closeOtherTabs, .closeTabsToTheRight, .closeWorkspace, .closeWindow,
             .toggleSidebar, .clearScreen, .nextTab, .previousTab, .lastTab, .nextWorkspace, .previousWorkspace,
             .reloadConfig, .openConfig, .importClaudeSessions, .configureWithClaude, .startSearch, .endSearch, .searchSelection,
             .navigateSearch(.next), .navigateSearch(.previous), .reattachTab, .detachTab, .reconnectTab,

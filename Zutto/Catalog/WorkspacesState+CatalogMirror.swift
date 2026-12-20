@@ -8,8 +8,10 @@ import ZuttoRelay
 
 nonisolated extension WorkspacesState {
     /// Makes the window's workspaces of a machine what its catalog shows, in one step:
-    /// each workspace of the catalog, in its order, with its sessions as its tabs, in
-    /// theirs. What the window has of them is kept, matched by the catalog's ids: a
+    /// each workspace of the catalog, in the order the sidebar lists them (the loose
+    /// ones, then each folder's: `listedWorkspaces`), with its sessions as its tabs, in
+    /// theirs, and the machine's folders what the catalog has. A folder that went is
+    /// no longer collapsed. What the window has of them is kept, matched by the catalog's ids: a
     /// workspace keeps its id and its selected tab, a tab its id, its terminal and
     /// what it knows, and a tab whose session moved to another workspace moves along
     /// with its session, a split's panes with theirs (`Workspace.splits`). A new session is a tab that is not attached yet (`unattached`):
@@ -42,7 +44,7 @@ nonisolated extension WorkspacesState {
         var moves: [(old: WorkspaceTab.ID, new: WorkspaceTab.ID)] = []
         var mirrored: [Workspace] = []
 
-        for entry in view.workspaces {
+        for entry in view.listedWorkspaces {
             var workspace = old.first { $0.catalog?.workspace == entry.id } ?? newWorkspace(mirroring: entry, on: machine)
             let before = workspace.tabs
             var tabs: [WorkspaceTab] = []
@@ -51,6 +53,7 @@ nonisolated extension WorkspacesState {
             workspace.name = entry.name
             workspace.icon = entry.icon.flatMap(WorkspaceIconChoice.init(symbol:))
             workspace.color = entry.color.flatMap(WorkspaceColor.init(rawValue:))
+            workspace.folder = view.shownFolder(of: entry)
 
             for session in view.sessions(in: entry.id) {
                 guard let tab = Workspace.mirroredTab(of: session, from: oldTabs[session.id], in: &workspace, build: build, effects: &effects) else {
@@ -93,6 +96,7 @@ nonisolated extension WorkspacesState {
 
         workspaces = mirrored + workspaces.filter { catalogMachine(of: $0) != machine }
         renameInHistories(moves)
+        mirrorFolders(of: view, on: machine)
 
         takeSavedView(of: machine)
 

@@ -38,6 +38,18 @@ nonisolated enum WorkspaceAction: Equatable, Sendable {
     /// any order: the tabs keep the order they had.
     case tabsDropped([WorkspaceTab.ID])
 
+    /// The person moved a catalog's workspace into another folder of its group, by the
+    /// catalog's id: it is that folder's last.
+    case moveToFolder(String)
+
+    /// The person asked for a new folder to move the workspace into: its name is asked
+    /// first (`NewFolderPrompt`).
+    case moveToNewFolderRequested
+
+    /// The person took the workspace out of its folder: it is the last of its group's
+    /// loose workspaces.
+    case removeFromFolder
+
     /// What it changes of how the workspace is named or looks, for a catalog's
     /// workspace, whose look the agent keeps; `nil` for anything else.
     var catalogChange: CatalogWorkspaceChange? {
@@ -56,7 +68,7 @@ nonisolated enum WorkspaceAction: Equatable, Sendable {
         case .iconReset:
             return .resetLook
 
-        case .renameBegan, .renameEnded, .closeRequested, .tabsDropped:
+        case .renameBegan, .renameEnded, .closeRequested, .tabsDropped, .moveToFolder, .moveToNewFolderRequested, .removeFromFolder:
             return nil
         }
     }

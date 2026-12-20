@@ -5,13 +5,13 @@
 
 import SwiftUI
 
-/// The rows of the workspaces of one group in the sidebar, which can be dragged into
-/// another order among themselves.
+/// The rows of the workspaces of one group in the sidebar, its loose ones or those of
+/// one of its folders, which can be dragged into another order among themselves.
 struct SidebarWorkspaceRows: View {
     let workspaces: [Workspace]
 
-    /// The group the rows are of, which a drag that ends among them names.
-    let section: SidebarSection.ID
+    /// The rows they are, which a drag that ends among them names.
+    let rows: SidebarRowsID
 
     /// What a workspace is called after while the person has not named it.
     let workspaceTitle: WorkspaceTitle
@@ -46,7 +46,7 @@ struct SidebarWorkspaceRows: View {
             // A click in the sidebar leaves the keyboard with the terminal.
             .listRefusesKeyboard()
         }
-        .reorderable(collectionID: section)
+        .reorderable(collectionID: rows)
     }
 }
 
@@ -57,7 +57,7 @@ struct SidebarWorkspaceRows: View {
     List {
         SidebarWorkspaceRows(
             workspaces: [.sample(id: 1, tabs: [1], selected: 1), .sample(id: 2, tabs: [1], selected: 1, machine: "Playground")],
-            section: .thisMac,
+            rows: SidebarRowsID(section: .thisMac),
             workspaceTitle: .tab,
             tabDropTargets: [],
             renaming: $renaming,

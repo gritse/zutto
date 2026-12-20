@@ -35,6 +35,10 @@ nonisolated struct Workspace: Identifiable, Equatable, Sendable {
     /// to it, and to its tabs, is asked of the agent.
     var catalog: CatalogRef?
 
+    /// The folder of its catalog it is in, by the catalog's id, or `nil` for none,
+    /// as the catalog says it (0.1.6). A workspace the window keeps itself is in none.
+    var folder: String?
+
     /// Where the shells of its tabs are, as far as what a tab and the workspace are
     /// called goes.
     var labelPlace: TabLabelPlace {

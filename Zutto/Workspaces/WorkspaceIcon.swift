@@ -20,26 +20,9 @@ struct WorkspaceIcon: View {
     /// What the dot says, or `nil` when the icon has no dot.
     let signal: TabSignal?
 
-    /// How far the dot hangs over the icon's corner.
-    private static let overhang: CGFloat = 3
-
-    /// The diameter of the hole the dot sits in, a little wider than the dot.
-    private static let cutout: CGFloat = 11
-
     var body: some View {
         icon
-            // Cuts the icon away around the dot, on whatever the row is drawn over. A clip,
-            // and not a blend in a compositing group, which the sidebar draws as nothing.
-            .clipShape(
-                WorkspaceIconCutout(diameter: signal == nil ? 0 : Self.cutout, overhang: Self.overhang + 1),
-                style: FillStyle(eoFill: true)
-            )
-            .overlay(alignment: .bottomTrailing) {
-                if let signal {
-                    SignalDot(signal: signal)
-                        .offset(x: Self.overhang, y: Self.overhang)
-                }
-            }
+            .signalDotOnCorner(signal)
     }
 
     @ViewBuilder private var icon: some View {

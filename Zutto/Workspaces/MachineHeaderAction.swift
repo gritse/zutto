@@ -24,4 +24,8 @@ nonisolated enum MachineHeaderAction: Equatable, Sendable {
     /// header alone in sight, or expanded it again. The keyboard goes back to the
     /// terminal in front.
     case setExpanded(Bool)
+
+    /// The person asked for a folder in the machine's group (0.1.6), on its header or
+    /// with File ▸ New Folder…: its name is asked first (`NewFolderPrompt`).
+    case newFolderRequested
 }

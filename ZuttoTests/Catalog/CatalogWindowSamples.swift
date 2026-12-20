@@ -30,6 +30,31 @@ enum CatalogWindowSamples {
         return catalog
     }
 
+    static let infraID = CatalogSamples.folderID
+    static let emptyFolderID = "7E0F1A2B-3C4D-4E5F-8A6B-000000000002"
+    static let labID = "0C1D2E3F-4A5B-4C6D-8E9F-A0B1C2D3E4F7"
+    static let buildID = "0C1D2E3F-4A5B-4C6D-8E9F-A0B1C2D3E4F8"
+
+    /// `twoWorkspaces()` with folders (0.1.6): "Infra", with "Play" and "Build", and the
+    /// empty "Empty", and a loose "Lab" beside "Work". Among all of them the catalog
+    /// has Play, Work, Build, Lab, so that the sidebar's order, Work, Lab, Play, Build,
+    /// is the window's ids 1 to 4. Build and Lab have a tab each.
+    static func withFolders() -> Catalog {
+        var catalog = twoWorkspaces()
+
+        catalog.folders = [CatalogFolder(id: infraID, name: "Infra"), CatalogFolder(id: emptyFolderID, name: "Empty")]
+        catalog.workspaces = [
+            CatalogWorkspace(id: otherWorkspaceID, number: 4, name: "Play", folder: infraID),
+            CatalogSamples.workspace,
+            CatalogWorkspace(id: buildID, number: 5, name: "Build", folder: infraID),
+            CatalogWorkspace(id: labID, number: 6, name: "Lab"),
+        ]
+        catalog.sessions.append(session(sessionID(91), named: "make", in: buildID))
+        catalog.sessions.append(session(sessionID(92), named: "notes", in: labID))
+
+        return catalog
+    }
+
     /// The id of the `number`th session of `sessions(_:splits:)`.
     static func sessionID(_ number: Int) -> String {
         String(format: "8F3A1C02-77E4-4B19-9A2B-%012d", number)

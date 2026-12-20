@@ -11,8 +11,11 @@ import SwiftUI
 /// are on, this Mac first, each group under a header that names it. A group can be
 /// collapsed to its header, with the control the header shows under the pointer,
 /// beside a "+" that adds a workspace on the group's machine.
-/// Without a machine, the list is plain. Either way a workspace can be dragged to
-/// another place among those of its own machine, and nowhere else.
+/// Without a machine, the list is plain. Either way a group lists its loose workspaces
+/// first, then its folders, each a row that a click collapses or expands, with its
+/// workspaces under it (0.1.6). A workspace can be dragged to another place among the
+/// rows it is of, the loose ones of its machine or those of its folder, and nowhere
+/// else.
 ///
 /// The list takes no keyboard focus: a click in it, on a row or beside one, leaves the
 /// keyboard with the terminal, as a click in Mail's sidebar leaves it with the messages.
@@ -60,6 +63,13 @@ struct WorkspaceSidebar: View {
                     // workspace on the group's machine, as the header's menu offers it,
                     // and like it not for a machine the list does not have.
                     .sectionActions {
+                        if section.takesNewFolders {
+                            Button("New Folder…", systemImage: "folder.badge.plus") {
+                                store.send(.machine(section.id, .newFolderRequested))
+                            }
+                            .imageScale(.large)
+                        }
+
                         if section.takesNewWorkspaces {
                             Button("New Workspace", systemImage: "plus.circle") {
                                 store.send(.machine(section.id, .newWorkspace))
@@ -82,6 +92,12 @@ struct WorkspaceSidebar: View {
                     choosingIcon = id
                 }
 
+                if let menu = store.folderMenus[id] {
+                    WorkspaceFolderMenuItems(menu: menu) { action in
+                        store.send(.workspace(id, action))
+                    }
+                }
+
                 Button("Close Workspace") {
                     store.send(.workspace(id, .closeRequested))
                 }
@@ -92,17 +108,18 @@ struct WorkspaceSidebar: View {
         }
         // An item can be dropped into another section than its own: whether that moves
         // anything is for the reducer to say, told which section the drop was in.
-        .reorderContainer(for: Workspace.self, in: SidebarSection.ID.self) { difference in
-            let section = difference.destination.collectionID
+        .reorderContainer(for: Workspace.self, in: SidebarRowsID.self) { difference in
+            let rows = difference.destination.collectionID
 
             switch difference.destination.position {
             case .before(let target):
-                store.send(.moveWorkspaces(difference.sources, before: target, in: section))
+                store.send(.moveWorkspaces(difference.sources, before: target, in: rows))
 
             case .end:
-                store.send(.moveWorkspaces(difference.sources, before: nil, in: section))
+                store.send(.moveWorkspaces(difference.sources, before: nil, in: rows))
             }
         }
+        .newFolderAlert(store: store)
         .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 320)
         // The button that adds a workspace is in the toolbar when the window has one, and
         // at the bottom of the sidebar when it has none, which keeps the title bar slim.
@@ -134,11 +151,22 @@ struct WorkspaceSidebar: View {
         }
     }
 
-    /// The rows of one group's workspaces.
-    private func rows(of section: SidebarSection) -> some View {
+    /// The rows of one group: its loose workspaces, then its folders with theirs.
+    /// Always these two parts, also with no folder, so that a folder that comes or
+    /// goes changes the list in place.
+    @ViewBuilder private func rows(of section: SidebarSection) -> some View {
+        workspaceRows(section.workspaces, rows: SidebarRowsID(section: section.id))
+
+        SidebarFolderRows(store: store, folders: section.folders) { folder in
+            workspaceRows(folder.workspaces, rows: SidebarRowsID(section: section.id, folder: folder.id.folder))
+        }
+    }
+
+    /// The rows of some workspaces, which can be dragged among themselves.
+    private func workspaceRows(_ workspaces: [Workspace], rows: SidebarRowsID) -> some View {
         SidebarWorkspaceRows(
-            workspaces: section.workspaces,
-            section: section.id,
+            workspaces: workspaces,
+            rows: rows,
             workspaceTitle: store.config.workspaceTitle,
             tabDropTargets: store.tabDropTargets,
             renaming: $renaming,
