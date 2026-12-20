@@ -22,12 +22,14 @@ struct CatalogLimitsTests {
         CatalogRequest.set(id: 1, workspace: T.a, color: long),
         CatalogRequest.rename(id: 1, workspace: T.a, session: T.a1, to: long),
         CatalogRequest.create(id: 1, session: T.new, in: T.a, directory: "/" + String(repeating: "d", count: CatalogLimits.directoryBytes)),
+        CatalogRequest.create(id: 1, folder: CatalogFolder(id: T.new, name: long)),
+        CatalogRequest.rename(id: 1, folder: T.f, to: long),
     ])
     func textOverItsLimitDoesNotFitTheCatalog(request: CatalogRequest) {
-        let (catalog, reply, events) = T.applying(request)
+        let (catalog, reply, events) = T.applying(request, to: T.withFolders)
 
         #expect(reply.status == CatalogReply.notApplicableStatus)
-        #expect(catalog == T.start)
+        #expect(catalog == T.withFolders)
         #expect(events.isEmpty)
     }
 
@@ -35,6 +37,7 @@ struct CatalogLimitsTests {
         let name = String(repeating: "n", count: CatalogLimits.textBytes)
 
         #expect(T.applying(.rename(id: 1, workspace: T.a, to: name)).catalog.workspace(T.a)?.name == name)
+        #expect(T.applying(.rename(id: 1, folder: T.f, to: name), to: T.withFolders).catalog.folder(T.f)?.name == name)
     }
 
     @Test func workspaceOverTheMostIsRefusedAndOneThatIsThereIsStillDone() {
@@ -84,13 +87,16 @@ struct CatalogLimitsTests {
     }
 
     /// The fullest catalog, with every session's status and title at their longest,
-    /// as quotes that are written twice, and every session a pane of a split, fits
-    /// the line its snapshot goes in.
+    /// as quotes that are written twice, every session a pane of a split, and the
+    /// most folders with every workspace in one, fits the line its snapshot goes in.
     @Test func fullestSnapshotFitsItsLine() {
         let text = String(repeating: "\"", count: CatalogLimits.textBytes)
         let directory = "/" + String(repeating: "d", count: CatalogLimits.directoryBytes - 1)
+        let folders = (0..<CatalogLimits.folders).map { _ in
+            CatalogFolder(id: UUID().uuidString, name: text)
+        }
         let workspaces = (0..<CatalogLimits.workspaces).map { index in
-            CatalogWorkspace(id: UUID().uuidString, number: index, name: text, icon: text, color: text)
+            CatalogWorkspace(id: UUID().uuidString, number: index, name: text, icon: text, color: text, folder: folders[index % folders.count].id)
         }
         let sessions = (0..<CatalogLimits.sessions).map { index in
             let id = UUID().uuidString
@@ -113,7 +119,7 @@ struct CatalogLimitsTests {
                 layout: .split(axis: .horizontal, ratio: 0.123, first: .pane(session: sessions[index].id), second: .pane(session: sessions[index + 1].id))
             )
         }
-        let catalog = Catalog(id: UUID().uuidString, revision: Int.max, workspaces: workspaces, sessions: sessions, splits: splits)
+        let catalog = Catalog(id: UUID().uuidString, revision: Int.max, workspaces: workspaces, sessions: sessions, splits: splits, folders: folders)
         let word = String(repeating: "\"", count: CatalogLimits.statusTextBytes)
         let records = CatalogLimits.kept((0..<10).map { _ in CatalogProgramStatus(id: word, state: word, app: word) })
         let statuses = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, records) })

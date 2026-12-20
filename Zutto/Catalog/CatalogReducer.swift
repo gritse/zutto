@@ -326,10 +326,10 @@ private nonisolated func isStart(_ request: CatalogRequest) -> Bool {
 }
 
 /// The machine, when what the window shows of its catalog changed: its workspaces, its
-/// sessions or its splits, not only the revision.
+/// sessions, its splits or its folders, not only the revision.
 private nonisolated func changed(_ machine: CatalogMachine, from before: Catalog?, to after: Catalog?) -> CatalogMachine? {
     guard before?.workspaces != after?.workspaces || before?.sessions != after?.sessions || before?.splits != after?.splits
-        || (before == nil) != (after == nil) else {
+        || before?.folders != after?.folders || (before == nil) != (after == nil) else {
         return nil
     }
 

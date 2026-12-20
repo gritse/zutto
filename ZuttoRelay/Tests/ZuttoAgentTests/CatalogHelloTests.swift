@@ -10,7 +10,7 @@ import Testing
 @testable import ZuttoRelayTestSupport
 
 /// How a connection to the agent's socket begins, and how long its lines may be:
-/// `hello` with a version first, in time, and lines up to 1 MiB after it.
+/// `hello` with a version first, in time, and lines up to 2 MiB after it.
 @Suite(.serialized)
 @MainActor
 struct CatalogHelloTests {
@@ -79,6 +79,24 @@ struct CatalogHelloTests {
         await daemon.end()
     }
 
+    /// A Zutto of 0.1.4 or 0.1.5 speaks version 2 alone, which keeps no folders: its
+    /// `hello` is refused with the agent's versions, which it says as a newer
+    /// Zutto's, and the connection closed.
+    @Test func aHelloOfVersionTwoIsRefusedWithTheAgentsVersions() async throws {
+        let daemon = try ServedCatalog()
+        let peer = try CatalogPeer(socket: daemon.agentSocket)
+
+        peer.send(.hello(CatalogVersion(version: 2, minVersion: 2)))
+
+        await waitUntil(timeout: .seconds(60)) { peer.hasEnded }
+
+        #expect(peer.replies.first?.status == SessionExitStatus.usage)
+        #expect(peer.replies.first?.catalog == CatalogVersion(version: 3, minVersion: 3))
+        #expect(peer.hasEnded)
+
+        await daemon.end()
+    }
+
     /// The hand-over's `hello`, pinned to version 1, is answered with the agent's
     /// own versions, which an older Zutto takes for another version, and the
     /// connection is taken for `retire` and `ping` alone.
@@ -102,8 +120,10 @@ struct CatalogHelloTests {
         #expect(await peer.ask(again)?.status == SessionExitStatus.usage)
         #expect(await peer.ask(.create(id: 6, CatalogWorkspace(id: CatalogSamples.workspaceID, number: 1)))?.status == SessionExitStatus.usage)
         #expect(await peer.ask(.split(id: 7, split: CatalogSamples.splitID, layout: nil))?.status == SessionExitStatus.usage)
+        #expect(await peer.ask(.create(id: 8, folder: CatalogSamples.folder))?.status == SessionExitStatus.usage)
         #expect(await peer.ask(.ping(id: 3)) == .done(id: 3, revision: 0))
         #expect(daemon.kept.workspaces.isEmpty)
+        #expect(daemon.kept.folders.isEmpty)
 
         // An agent that comes before this one is not handed the catalog: asked, not
         // refused.
@@ -161,7 +181,7 @@ struct CatalogHelloTests {
     }
 
     /// A line before the hello has the per-build socket's limit; after it, one of
-    /// up to 1 MiB is taken.
+    /// up to 2 MiB is taken.
     @Test func longLineIsTakenAfterTheHelloAndRefusedBeforeIt() async throws {
         let daemon = try ServedCatalog()
         let peer = try await daemon.peer()
@@ -183,7 +203,7 @@ struct CatalogHelloTests {
         await daemon.end()
     }
 
-    @Test func lineOverOneMiBAfterTheHelloIsRefusedAndTheConnectionClosed() async throws {
+    @Test func lineOverTwoMiBAfterTheHelloIsRefusedAndTheConnectionClosed() async throws {
         let daemon = try ServedCatalog()
         let peer = try await daemon.peer()
 

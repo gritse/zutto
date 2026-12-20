@@ -3,15 +3,16 @@
 //  ZuttoRelayTests
 //
 
+import Foundation
 import Testing
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 
 /// A catalog to change, which the tests of applying and keeping share: two
 /// workspaces, A and B, and three sessions, two in A with one of B's between them,
-/// and the same with a split of A's two (`withSplit`). Every change made through it
-/// is checked against a subscriber: one that follows the events from the catalog
-/// before has the catalog after.
+/// the same with a split of A's two (`withSplit`), and the same with folders
+/// (`withFolders`). Every change made through it is checked against a subscriber:
+/// one that follows the events from the catalog before has the catalog after.
 enum CatalogBench {
     static let a = "0A000000-0000-4000-8000-00000000000A"
     static let b = "0B000000-0000-4000-8000-00000000000B"
@@ -20,6 +21,10 @@ enum CatalogBench {
     static let b1 = "1B000000-0000-4000-8000-0000000000B1"
     static let new = "3C000000-0000-4000-8000-0000000000C3"
     static let split = "5D000000-0000-4000-8000-0000000000D5"
+    static let c = "0C000000-0000-4000-8000-00000000000C"
+    static let d = "0D000000-0000-4000-8000-00000000000D"
+    static let f = "7F000000-0000-4000-8000-0000000000F7"
+    static let g = "7E000000-0000-4000-8000-0000000000E7"
 
     static let folder = CatalogSamples.socketFolder
 
@@ -39,6 +44,28 @@ enum CatalogBench {
         catalog.splits = [CatalogSplit(id: split, layout: side(a1, a2))]
 
         return catalog
+    }
+
+    /// The start with two more workspaces and two folders, F and the empty G: A, B
+    /// in F, C, and D in F, in that order among all of them, so that the loose ones
+    /// are A and C and F's are B and D.
+    static var withFolders: Catalog {
+        var catalog = start
+
+        catalog.folders = [CatalogFolder(id: f, name: "F"), CatalogFolder(id: g, name: "G")]
+        catalog.workspaces = [
+            CatalogWorkspace(id: a, number: 1),
+            CatalogWorkspace(id: b, number: 2, name: "B", folder: f),
+            CatalogWorkspace(id: c, number: 3),
+            CatalogWorkspace(id: d, number: 4, folder: f),
+        ]
+
+        return catalog
+    }
+
+    /// The ids of the workspaces of a folder, or the loose ones, in their order.
+    static func order(inFolder folder: String?, _ catalog: Catalog) -> [String] {
+        catalog.workspaces(in: folder).map(\.id)
     }
 
     /// Two panes side by side, the first taking `ratio` of the room.
@@ -105,6 +132,20 @@ enum CatalogBench {
         #expect(after.revision == before.revision + events.count)
 
         expectSplitsHold(in: after)
+        expectFoldersHold(in: after)
+    }
+
+    /// Checks what is true of every folder of a catalog: ids that are UUIDs, each
+    /// once, names that are not empty and not over the limit, no more than the most
+    /// folders, and every workspace's folder one the catalog has.
+    static func expectFoldersHold(in catalog: Catalog) {
+        let ids = catalog.folders.map(\.id)
+
+        #expect(Set(ids).count == ids.count)
+        #expect(ids.allSatisfy { UUID(uuidString: $0)?.uuidString == $0 })
+        #expect(catalog.folders.allSatisfy { !$0.name.isEmpty && $0.name.utf8.count <= CatalogLimits.textBytes })
+        #expect(catalog.folders.count <= CatalogLimits.folders)
+        #expect(catalog.workspaces.allSatisfy { $0.folder.map { catalog.folder($0) != nil } ?? true })
     }
 
     /// Checks what is true of every split of a catalog: each leaf a session it has,

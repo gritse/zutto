@@ -7,9 +7,10 @@ import Foundation
 
 /// How much a Zutto may put into the catalog, so that the whole of it, as a
 /// snapshot or the answer to `list`, always fits a line on the agent's socket
-/// (`DaemonLineReader.longLength`, 1 MiB): with every field at its longest, the
-/// workspaces come to about 120 KiB and the sessions to about 600 KiB. A request
-/// over a limit does not fit the catalog, and is answered with 65.
+/// (`DaemonLineReader.longLength`): with every field at its longest, the workspaces
+/// come to about 120 KiB, the sessions to about 600 KiB and the folders, with
+/// every workspace in one, to about 45 KiB. A request over a limit does not fit the
+/// catalog, and is answered with 65.
 ///
 /// What the agent writes itself, a session's Claude Code session, keeps to the
 /// limits of text too, and so do the statuses and titles it tells in a snapshot.
@@ -25,6 +26,9 @@ public nonisolated enum CatalogLimits {
 
     /// The most sessions a catalog has.
     public static let sessions = 256
+
+    /// The most folders a catalog has (0.1.6).
+    public static let folders = 128
 
     /// The most panes a split has: a window keeps every pane it shows attached, and
     /// at most eight tabs of a machine attached over one `ssh` connection.

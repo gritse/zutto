@@ -41,6 +41,13 @@ struct CatalogValuesTests {
         #expect(CatalogSamples.read(CatalogEvent.self, line) == snapshot)
     }
 
+    /// A folder or a workspace with fields a later version adds is read as it is.
+    @Test func foldersWithFieldsThatAreNotKnownAreRead() {
+        let folder = #"{"id":"\#(CatalogSamples.folderID)","name":"Infra","color":"red","parent":null}"#
+
+        #expect(CatalogSamples.read(CatalogFolder.self, folder) == CatalogSamples.folder)
+    }
+
     @Test func eventThatIsNotKnownIsReadWithItsWord() {
         #expect(CatalogSamples.read(CatalogEvent.self, #"{"event":"weather","revision":4,"sun":true}"#) == CatalogEvent(event: "weather", revision: 4))
     }
@@ -71,10 +78,11 @@ struct CatalogValuesTests {
         #expect(current.spoken(with: CatalogVersion(version: 5, minVersion: 2)) == 2)
         #expect(current.spoken(with: CatalogVersion(version: 5, minVersion: 3)) == nil)
         #expect(CatalogVersion(version: 5, minVersion: 3).spoken(with: current) == nil)
-        #expect(CatalogVersion.current.spoken(with: .current) == 2)
+        #expect(CatalogVersion.current.spoken(with: .current) == 3)
 
-        // From 0.1.4 on, an end before it is refused, and the hand-over's version is
-        // none of this build's.
+        // From 0.1.6 on, an end before it is refused, 0.1.4's and 0.1.5's too, and
+        // the hand-over's version is none of this build's.
+        #expect(CatalogVersion.current.spoken(with: CatalogVersion(version: 2, minVersion: 2)) == nil)
         #expect(CatalogVersion.current.spoken(with: .handover) == nil)
     }
 

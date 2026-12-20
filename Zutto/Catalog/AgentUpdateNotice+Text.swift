@@ -18,7 +18,7 @@ nonisolated extension AgentUpdateNotice {
             }
         }
 
-        return ([String(localized: "This Zutto keeps split tabs with each machine, and needs Zutto \(version) there too.")]
+        return ([String(localized: "This Zutto keeps split tabs and folders with each machine, and needs Zutto \(version) there too.")]
             + lines
             + [String(localized: "Their sessions keep running. Their workspaces are back here once each is updated; then choose Reconnect on its header.")])
             .joined(separator: "\n")

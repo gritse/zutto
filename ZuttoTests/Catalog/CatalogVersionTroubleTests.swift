@@ -10,7 +10,7 @@ import Testing
 @testable import ZuttoRelayTestSupport
 
 /// An agent that speaks no version of the catalog's protocol in common with this
-/// Zutto: older, as one before 0.1.4 is, or newer. Each is worded with what to
+/// Zutto: older, as one before 0.1.6 is, or newer. Each is worded with what to
 /// update, a Linux machine's older agent as too old, and none is tried again by
 /// itself.
 @MainActor
@@ -25,6 +25,9 @@ struct CatalogVersionTroubleTests {
         (RemoteMachine.sampleMac(), CatalogVersion(version: 1, minVersion: 1), CatalogTrouble.olderVersion),
         (.sampleMac(), CatalogVersion(version: 9, minVersion: 9), .otherVersion),
         (.sample(), CatalogVersion(version: 1, minVersion: 1), .tooOld),
+        // 0.1.4's and 0.1.5's, which keep no folders.
+        (.sampleMac(), CatalogVersion(version: 2, minVersion: 2), .olderVersion),
+        (.sample(), CatalogVersion(version: 2, minVersion: 2), .tooOld),
         (.sample(), CatalogVersion(version: 9, minVersion: 9), .otherVersion),
     ])
     func anAgentWithNoVersionInCommonIsOlderOrNewer(machine: RemoteMachine, version: CatalogVersion, trouble: CatalogTrouble) async {
@@ -74,9 +77,9 @@ struct CatalogVersionTroubleTests {
         #expect(CatalogTrouble.otherVersion.reason == "Zutto there is newer than this one: update this Zutto")
     }
 
-    /// The least Linux agent is 0.1.4's, the first that keeps splits.
-    @Test func theLeastLinuxAgentIsTheFirstThatKeepsSplits() {
-        #expect(LinuxAgent.least == 7)
-        #expect(CatalogVersion.current == CatalogVersion(version: 2, minVersion: 2))
+    /// The least Linux agent is 0.1.6's, the first that keeps folders.
+    @Test func theLeastLinuxAgentIsTheFirstThatKeepsFolders() {
+        #expect(LinuxAgent.least == 9)
+        #expect(CatalogVersion.current == CatalogVersion(version: 3, minVersion: 3))
     }
 }

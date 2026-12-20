@@ -8,11 +8,12 @@
 /// lower newest one, if that is one both still speak.
 ///
 /// ```
-/// {"min_version":2,"version":2}
+/// {"min_version":3,"version":3}
 /// ```
 ///
-/// Version 2 (0.1.4) brought splits (`CatalogSplit`), and is the least this build
-/// speaks: a Zutto or an agent before it is refused, and refuses this one.
+/// Version 2 (0.1.4) brought splits (`CatalogSplit`), and version 3 (0.1.6) folders
+/// of workspaces (`CatalogFolder`), which is the least this build speaks: a Zutto
+/// or an agent before it is refused, and refuses this one.
 public nonisolated struct CatalogVersion: Codable, Equatable, Sendable {
     public var version: Int
 
@@ -24,7 +25,7 @@ public nonisolated struct CatalogVersion: Codable, Equatable, Sendable {
     }
 
     /// What this build speaks.
-    public static let current = CatalogVersion(version: 2, minVersion: 2)
+    public static let current = CatalogVersion(version: 3, minVersion: 3)
 
     /// What an agent says to the one that keeps the catalog, to have it handed over
     /// (`CatalogRequest.handoverHello`): version 1, for good, so that every agent

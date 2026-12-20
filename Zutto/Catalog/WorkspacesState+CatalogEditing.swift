@@ -116,7 +116,8 @@ nonisolated extension WorkspacesState {
             changing.append(request)
         }
 
-        guard changed.workspaces != view.workspaces || changed.sessions != view.sessions || changed.splits != view.splits else {
+        guard changed.workspaces != view.workspaces || changed.sessions != view.sessions || changed.splits != view.splits
+            || changed.folders != view.folders else {
             return mirrorCatalog(of: machine)
         }
 

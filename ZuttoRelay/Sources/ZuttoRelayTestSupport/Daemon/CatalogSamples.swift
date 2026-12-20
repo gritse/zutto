@@ -47,6 +47,24 @@ enum CatalogSamples {
 
     static let splitLine = #"{"id":"\#(splitID)","layout":\#(layoutLine)}"#
 
+    static let folderID = "7E0F1A2B-3C4D-4E5F-8A6B-7C8D9E0F1A2B"
+
+    /// A folder of workspaces (0.1.6).
+    static let folder = CatalogFolder(id: folderID, name: "Infra")
+
+    static let folderLine = #"{"id":"\#(folderID)","name":"Infra"}"#
+
+    /// The workspace in the folder.
+    static var workspaceInFolder: CatalogWorkspace {
+        var workspace = workspace
+
+        workspace.folder = folderID
+
+        return workspace
+    }
+
+    static let workspaceInFolderLine = #"{"color":"blue","folder":"\#(folderID)","icon":"hammer","id":"\#(workspaceID)","name":"Work","number":3}"#
+
     /// A catalog of the workspace and the session, at a revision.
     static func catalog(revision: Int) -> Catalog {
         Catalog(id: catalogID, revision: revision, workspaces: [workspace], sessions: [session])

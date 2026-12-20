@@ -122,7 +122,7 @@ struct CatalogBenchSessionsTests {
         for request in [CatalogRequest(ask: CatalogRequest.restartWord, id: 1), .restartOutdated(id: 1)] {
             let (catalog, reply, events) = T.applying(request)
 
-            #expect(reply == .refused(id: 1, "restart names no workspace and no session"))
+            #expect(reply == .refused(id: 1, "restart names no workspace, session or folder"))
             #expect(catalog == T.start)
             #expect(events.isEmpty)
         }

@@ -140,6 +140,124 @@ struct CatalogBenchWorkspacesTests {
         }
     }
 
+    // MARK: Folders (version 3)
+
+    /// A workspace's place is its place among those of its folder: here F's are B
+    /// and D, with C between them among all of them.
+    @Test func createInAFolderPutsItAmongTheFoldersWorkspaces() {
+        let new = CatalogWorkspace(id: T.new, number: 5, folder: T.f)
+        let (catalog, reply, events) = T.applying(.create(id: 1, new, at: 1), to: T.withFolders)
+
+        #expect(reply == .done(id: 1, revision: 6))
+        #expect(T.order(inFolder: T.f, catalog) == [T.b, T.new, T.d])
+        #expect(T.order(inFolder: nil, catalog) == [T.a, T.c])
+        #expect(events == [.workspace(CatalogEvent.workspaceAddedWord, new, at: 1, revision: 6)])
+    }
+
+    @Test func createInAFolderWithoutAPlacePutsItLastThere() {
+        let new = CatalogWorkspace(id: T.new, number: 5, folder: T.g)
+        let (catalog, _, events) = T.applying(.create(id: 1, new), to: T.withFolders)
+
+        #expect(T.order(inFolder: T.g, catalog) == [T.new])
+        #expect(events.first?.index == 0)
+    }
+
+    /// An empty folder is none: the workspace is loose.
+    @Test func createInAnEmptyFolderMakesItLoose() {
+        var request = CatalogRequest.create(id: 1, CatalogWorkspace(id: T.new, number: 5), at: 0)
+
+        request.folder = ""
+
+        let catalog = T.applying(request, to: T.withFolders).catalog
+
+        #expect(T.order(inFolder: nil, catalog) == [T.new, T.a, T.c])
+        #expect(catalog.workspace(T.new)?.folder == nil)
+    }
+
+    @Test func createInAFolderThatIsNotThereDoesNotFitAndMakesNothing() {
+        let reply = T.applying(.create(id: 1, CatalogWorkspace(id: T.new, number: 5, folder: T.new)), to: T.withFolders).reply
+
+        #expect(reply == .notApplicable(id: 1, "no folder \(T.new)"))
+    }
+
+    @Test(arguments: [T.f.lowercased(), "infra"])
+    func aFolderThatIsNoUUIDIsRefused(folder: String) {
+        let create = CatalogRequest.create(id: 1, CatalogWorkspace(id: T.new, number: 5, folder: folder))
+        let move = CatalogRequest.move(id: 1, workspace: T.a, into: folder, to: 0)
+
+        #expect(T.applying(create, to: T.withFolders).reply.status == SessionExitStatus.usage)
+        #expect(T.applying(move, to: T.withFolders).reply.status == SessionExitStatus.usage)
+    }
+
+    @Test func moveIntoAFolderPutsItThereAndTellsTheWorkspaceWithItsFolder() {
+        let (catalog, reply, events) = T.applying(.move(id: 1, workspace: T.a, into: T.f, to: 1), to: T.withFolders)
+        let moved = CatalogWorkspace(id: T.a, number: 1, folder: T.f)
+
+        #expect(reply == .done(id: 1, revision: 6))
+        #expect(T.order(inFolder: T.f, catalog) == [T.b, T.a, T.d])
+        #expect(T.order(inFolder: nil, catalog) == [T.c])
+        #expect(events == [.workspace(CatalogEvent.workspaceMovedWord, moved, at: 1, revision: 6)])
+    }
+
+    /// At the same place among other siblings is a move all the same.
+    @Test func moveIntoAnotherFolderAtTheSamePlaceIsAMove() {
+        let (catalog, _, events) = T.applying(.move(id: 1, workspace: T.a, into: T.g, to: 0), to: T.withFolders)
+
+        #expect(T.order(inFolder: T.g, catalog) == [T.a])
+        #expect(events.map(\.index) == [0])
+    }
+
+    @Test func moveOutOfAFolderPutsItAmongTheLooseOnes() {
+        let (catalog, _, events) = T.applying(.move(id: 1, workspace: T.d, into: nil, to: 1), to: T.withFolders)
+
+        #expect(T.order(inFolder: nil, catalog) == [T.a, T.d, T.c])
+        #expect(T.order(inFolder: T.f, catalog) == [T.b])
+        #expect(events.first?.workspace?.folder == nil)
+        #expect(events.first?.index == 1)
+    }
+
+    /// Without a folder a move keeps the workspace in its own, and its index is
+    /// among the workspaces there.
+    @Test func moveWithoutAFolderMovesItAmongItsSiblings() {
+        let inFolder = T.applying(.move(id: 1, workspace: T.d, to: 0), to: T.withFolders)
+        let loose = T.applying(.move(id: 2, workspace: T.c, to: 0), to: T.withFolders)
+
+        #expect(T.order(inFolder: T.f, inFolder.catalog) == [T.d, T.b])
+        #expect(inFolder.events.first?.workspace?.folder == T.f)
+        #expect(T.order(inFolder: nil, loose.catalog) == [T.c, T.a])
+    }
+
+    /// Where it is already, among its siblings, it stays where it is among all of
+    /// them too: the subscriber is told nothing.
+    @Test(arguments: [
+        CatalogRequest.move(id: 1, workspace: T.c, to: 1),
+        .move(id: 1, workspace: T.c, to: 9),
+        .move(id: 1, workspace: T.b, into: T.f, to: 0),
+        .move(id: 1, workspace: T.a, into: nil, to: 0),
+    ])
+    func moveToWhereItIsIsDoneWithNoEvent(request: CatalogRequest) {
+        let (catalog, reply, events) = T.applying(request, to: T.withFolders)
+
+        #expect(reply == .done(id: 1, revision: 5))
+        #expect(catalog == T.withFolders)
+        #expect(events.isEmpty)
+    }
+
+    @Test func moveIntoAFolderThatIsNotThereDoesNotFit() {
+        let reply = T.applying(.move(id: 1, workspace: T.a, into: T.new, to: 0), to: T.withFolders).reply
+
+        #expect(reply == .notApplicable(id: 1, "no folder \(T.new)"))
+    }
+
+    /// A folder stays when its last workspace closes.
+    @Test func closingTheWorkspacesOfAFolderLeavesItEmpty() {
+        let (closed, _, _) = T.applying(.close(id: 1, workspace: T.b), to: T.withFolders)
+        let (catalog, _, _) = T.applying(.close(id: 2, workspace: T.d), to: closed)
+
+        #expect(catalog.folders == T.withFolders.folders)
+        #expect(T.order(inFolder: T.f, catalog).isEmpty)
+    }
+
     @Test func whatIsNoChangeToTheCatalogIsRefused() {
         for request in [CatalogRequest.list(id: 1), .ping(id: 1), .subscribe(id: 1, since: 0), .end(id: 1, all: true), .retire(id: 1, agent: 9)] {
             #expect(T.applying(request).reply.status == SessionExitStatus.usage)

@@ -37,10 +37,11 @@ struct AgentUpdateNoticeTests {
             AgentUpdateNotice.Machine(name: "build-server", kind: .linux),
         ])
 
-        let message = state.agentUpdateNotice?.message(version: "0.1.4") ?? ""
+        let message = state.agentUpdateNotice?.message(version: "0.1.6") ?? ""
 
-        #expect(message.contains("• \(Self.mac.name): update Zutto there to 0.1.4 and open it once."))
-        #expect(message.contains("• build-server: install zutto-session 0.1.4."))
+        #expect(message.hasPrefix("This Zutto keeps split tabs and folders with each machine, and needs Zutto 0.1.6 there too.\n"))
+        #expect(message.contains("• \(Self.mac.name): update Zutto there to 0.1.6 and open it once."))
+        #expect(message.contains("• build-server: install zutto-session 0.1.6."))
     }
 
     /// This Mac's own agent, and other troubles, are no reason for it.

@@ -6,16 +6,19 @@
 /// What Zutto Agent is asked on its socket (`AgentSocket`), as it is written: one
 /// line of JSON for each request, many on one connection. A request has an `id`,
 /// which its reply has too; `hello` has none, as it is the first line and has one
-/// reply. A change names a workspace or a session by its id: when it names a
-/// session, `workspace` is the one the session is in or goes to. The words and
-/// their lines are in `CatalogRequest+Asking.swift`.
+/// reply. A change names a workspace, a session or a folder by its id: when it
+/// names a session, `workspace` is the one the session is in or goes to, and when it
+/// names a workspace, `folder` is the one the workspace is in or goes to. The words
+/// and their lines are in `CatalogRequest+Asking.swift`.
 ///
 /// ```
-/// {"ask":"hello","min_version":2,"version":2}
+/// {"ask":"hello","min_version":3,"version":3}
 /// {"ask":"subscribe","id":1,"since":12}
 /// {"ask":"create","id":2,"index":0,"number":3,"workspace":"0C1D…"}
 /// {"ask":"move","id":3,"index":1,"session":"8F3A…","workspace":"0C1D…"}
 /// {"ask":"split","id":4,"layout":{"axis":"horizontal","first":{"session":"8F3A…"},"ratio":0.5,"second":{"session":"9A1B…"}},"split":"5C0D…"}
+/// {"ask":"create","folder":"7E0F…","id":5,"name":"Infra"}
+/// {"ask":"move","folder":"7E0F…","id":6,"index":2,"workspace":"0C1D…"}
 /// ```
 ///
 /// A field that is not known is skipped, and an `ask` that is not known is answered
@@ -23,7 +26,7 @@
 /// new field may come in any version, but a new noun for a request to name, beside
 /// `workspace` and `session`, comes with a new `version`: an older agent would
 /// skip it and apply the request to what else it names. `split` is such a noun,
-/// which version 2 brought.
+/// which version 2 brought, and `folder` another, which version 3 brought.
 public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// What is asked for.
     public var ask: String
@@ -57,6 +60,13 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// gone, its sessions staying as tabs of their own.
     public var layout: CatalogSplitNode?
 
+    /// The folder that is named (version 3, 0.1.6), a UUID as uppercase text that
+    /// the asker made: the one asked about, or, beside a `workspace`, the one the
+    /// workspace is made in or moved to, where an empty one is none, taking it out
+    /// of its folder. A `move` of a workspace without it keeps the workspace in its
+    /// folder.
+    public var folder: String?
+
     /// With `create` of a workspace: its number.
     public var number: Int?
 
@@ -89,8 +99,9 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// it is never ended by it. Otherwise it is done with no event.
     public var onlyIfEmpty: Bool?
 
-    /// With `create` and `move`: the place among the workspaces, or among the
-    /// sessions of the workspace; `nil` with `create` for the end.
+    /// With `create` and `move`: the place among the workspaces of the folder the
+    /// workspace is in or goes to (or of none), among the sessions of the
+    /// workspace, or among the folders; `nil` with `create` for the end.
     public var index: Int?
 
     /// With `end`: every session, not one.
@@ -133,6 +144,7 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
         case session
         case split
         case layout
+        case folder
         case number
         case name
         case icon

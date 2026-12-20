@@ -23,6 +23,20 @@ struct WorkspacesCatalogEditingTests {
         CatalogWindowSamples.mirrored(catalog)
     }
 
+    /// A change to the folders alone is asked and laid over the catalog; asked
+    /// again, it changes nothing, and is not.
+    @Test func aChangeToTheFoldersAloneIsAsked() {
+        var state = Self.mirrored()
+        let create = CatalogRequest.create(id: 2, folder: CatalogSamples.folder)
+
+        let effects = state.askForChanges([{ .create(id: $0, folder: CatalogSamples.folder) }], on: .thisMac)
+        let again = state.askForChanges([{ .create(id: $0, folder: CatalogSamples.folder) }], on: .thisMac)
+
+        #expect(CatalogWindowSamples.sent(effects) == [create])
+        #expect(CatalogWindowSamples.sent(again).isEmpty)
+        #expect(state.catalog.machines[.thisMac]?.view?.folders == [CatalogSamples.folder])
+    }
+
     @Test func renamingAWorkspaceAsksTheAgentAndShowsTheNameAtOnce() {
         var state = Self.mirrored()
         let rename = CatalogRequest.rename(id: 2, workspace: Self.work, to: "Elsewhere")

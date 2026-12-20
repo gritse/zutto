@@ -98,6 +98,36 @@ struct CatalogEventExamplesTests {
             #"{"event":"split_removed","revision":24,"split":\#(CatalogSamples.splitLine)}"#,
             .split(CatalogEvent.splitRemovedWord, CatalogSamples.split, revision: 24)
         ),
+        // Folders (version 3): in a snapshot when there are any, each change as the
+        // whole folder, the one closed as it was, and a workspace with its folder.
+        (
+            #"{"catalog_id":"\#(CatalogSamples.catalogID)","event":"snapshot","folders":[\#(CatalogSamples.folderLine)],"revision":12,"sessions":[\#(s)],"statuses":{},"workspaces":[\#(CatalogSamples.workspaceInFolderLine)]}"#,
+            .snapshot(Self.catalogWithAFolder)
+        ),
+        (
+            #"{"event":"folder_added","folder":\#(CatalogSamples.folderLine),"index":0,"revision":25}"#,
+            .folder(CatalogEvent.folderAddedWord, CatalogSamples.folder, at: 0, revision: 25)
+        ),
+        (
+            #"{"event":"folder_changed","folder":\#(CatalogSamples.folderLine),"revision":26}"#,
+            .folder(CatalogEvent.folderChangedWord, CatalogSamples.folder, revision: 26)
+        ),
+        (
+            #"{"event":"folder_moved","folder":\#(CatalogSamples.folderLine),"index":1,"revision":27}"#,
+            .folder(CatalogEvent.folderMovedWord, CatalogSamples.folder, at: 1, revision: 27)
+        ),
+        (
+            #"{"event":"folder_closed","folder":\#(CatalogSamples.folderLine),"revision":28}"#,
+            .folder(CatalogEvent.folderClosedWord, CatalogSamples.folder, revision: 28)
+        ),
+        (
+            #"{"event":"workspace_added","index":0,"revision":29,"workspace":\#(CatalogSamples.workspaceInFolderLine)}"#,
+            .workspace(CatalogEvent.workspaceAddedWord, CatalogSamples.workspaceInFolder, at: 0, revision: 29)
+        ),
+        (
+            #"{"event":"workspace_moved","index":2,"revision":30,"workspace":\#(CatalogSamples.workspaceInFolderLine)}"#,
+            .workspace(CatalogEvent.workspaceMovedWord, CatalogSamples.workspaceInFolder, at: 2, revision: 30)
+        ),
         (#"{"event":"retiring"}"#, .retiring),
         (
             #"{"event":"facts","facts":{"\#(id)":{"at_prompt":false,"directory":"/tmp","executable":"/bin/sleep","pid":4321}}}"#,
@@ -125,6 +155,17 @@ struct CatalogEventExamplesTests {
         var catalog = CatalogSamples.catalog(revision: 12)
 
         catalog.splits = [CatalogSamples.split]
+
+        return catalog
+    }
+
+    /// The sample catalog with the sample folder, its workspace in it, at revision
+    /// 12.
+    private static var catalogWithAFolder: Catalog {
+        var catalog = CatalogSamples.catalog(revision: 12)
+
+        catalog.folders = [CatalogSamples.folder]
+        catalog.workspaces = [CatalogSamples.workspaceInFolder]
 
         return catalog
     }

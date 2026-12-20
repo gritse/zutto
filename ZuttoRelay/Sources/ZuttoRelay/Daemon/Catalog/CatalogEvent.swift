@@ -15,6 +15,7 @@
 /// {"event":"workspace_added","index":0,"revision":13,"workspace":{"id":"0C1D…","number":3}}
 /// {"event":"session_closed","revision":14,"session":{"id":"8F3A…",…}}
 /// {"event":"split_changed","revision":15,"split":{"id":"5C0D…","layout":{…}}}
+/// {"event":"folder_added","folder":{"id":"7E0F…","name":"Infra"},"index":0,"revision":16}
 /// {"event":"status","statuses":{"8F3A…":[{"app":"claude","id":"","state":"done"}]},"titles":{"8F3A…":"vim"}}
 /// {"event":"status","statuses":{},"windows":{"8F3A…":""}}
 /// ```
@@ -51,8 +52,12 @@ public nonisolated struct CatalogEvent: Codable, Equatable, Sendable {
     /// was.
     public var split: CatalogSplit?
 
-    /// Where the workspace is now among the workspaces, or the session among those
-    /// of its workspace.
+    /// The folder it is about (version 3, 0.1.6): as it is now, or, when it is
+    /// gone, as it was.
+    public var folder: CatalogFolder?
+
+    /// Where the workspace is now among the workspaces of its folder (or of none),
+    /// the session among those of its workspace, or the folder among the folders.
     public var index: Int?
 
     /// In a `snapshot`: which catalog it is (`Catalog.id`).
@@ -65,6 +70,10 @@ public nonisolated struct CatalogEvent: Codable, Equatable, Sendable {
     /// In a `snapshot` (version 2): the catalog's splits, left out when it has
     /// none.
     public var splits: [CatalogSplit]?
+
+    /// In a `snapshot` (version 3): the catalog's folders, left out when it has
+    /// none.
+    public var folders: [CatalogFolder]?
 
     /// In a `snapshot` and a `status` event: what programs in sessions reported, by
     /// the session's id.
@@ -93,11 +102,13 @@ public nonisolated struct CatalogEvent: Codable, Equatable, Sendable {
         case workspace
         case session
         case split
+        case folder
         case index
         case catalogID = "catalog_id"
         case workspaces
         case sessions
         case splits
+        case folders
         case statuses
         case titles
         case windows

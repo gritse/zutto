@@ -15,6 +15,7 @@ struct CatalogRequestExamplesTests {
     private static let s = CatalogSamples.sessionID
     private static let k = CatalogSamples.catalogID
     private static let c = "5d6e7f80-1111-4222-8333-944455556666"
+    private static let f = CatalogSamples.folderID
 
     /// Colors as a window's `restyle` carries them: a foreground of `#a0b0c0`, a
     /// background of `#102030`, the 16 colors all `#cc0000`, and a cursor of `#ff0000`.
@@ -33,8 +34,8 @@ struct CatalogRequestExamplesTests {
     }
 
     private static let requests: [(json: String, request: CatalogRequest)] = [
-        // Version 2 (0.1.4) is the least this build speaks.
-        (#"{"ask":"hello","min_version":2,"version":2}"#, .hello()),
+        // Version 3 (0.1.6) is the least this build speaks.
+        (#"{"ask":"hello","min_version":3,"version":3}"#, .hello()),
         (#"{"ask":"list","id":1}"#, .list(id: 1)),
         (#"{"ask":"subscribe","id":2,"since":0}"#, .subscribe(id: 2, since: 0)),
         (#"{"ask":"subscribe","catalog_id":"\#(k)","id":2,"since":12}"#, .subscribe(id: 2, since: 12, catalog: k)),
@@ -84,6 +85,21 @@ struct CatalogRequestExamplesTests {
             .split(id: 23, split: CatalogSamples.splitID, layout: CatalogSamples.split.layout)
         ),
         (#"{"ask":"split","id":24,"split":"\#(CatalogSamples.splitID)"}"#, .split(id: 24, split: CatalogSamples.splitID, layout: nil)),
+        // Folders (version 3): made, renamed, moved among the folders and closed, a
+        // workspace made in one, moved into one, out of one with an empty folder,
+        // and moved among its folder's without one.
+        (#"{"ask":"create","folder":"\#(f)","id":25,"name":"Infra"}"#, .create(id: 25, folder: CatalogSamples.folder)),
+        (#"{"ask":"create","folder":"\#(f)","id":26,"index":0,"name":"Infra"}"#, .create(id: 26, folder: CatalogSamples.folder, at: 0)),
+        (#"{"ask":"rename","folder":"\#(f)","id":27,"name":"Infrastructure"}"#, .rename(id: 27, folder: f, to: "Infrastructure")),
+        (#"{"ask":"move","folder":"\#(f)","id":28,"index":0}"#, .move(id: 28, folder: f, to: 0)),
+        (#"{"ask":"close","folder":"\#(f)","id":29}"#, .close(id: 29, folder: f)),
+        (
+            #"{"ask":"create","color":"blue","folder":"\#(f)","icon":"hammer","id":30,"name":"Work","number":3,"workspace":"\#(w)"}"#,
+            .create(id: 30, CatalogSamples.workspaceInFolder)
+        ),
+        (#"{"ask":"move","folder":"\#(f)","id":31,"index":2,"workspace":"\#(w)"}"#, .move(id: 31, workspace: w, into: f, to: 2)),
+        (#"{"ask":"move","folder":"","id":32,"index":3,"workspace":"\#(w)"}"#, .move(id: 32, workspace: w, into: nil, to: 3)),
+        (#"{"ask":"move","id":33,"index":1,"workspace":"\#(w)"}"#, .move(id: 33, workspace: w, to: 1)),
     ]
 
     @Test(arguments: requests.indices)
@@ -96,17 +112,17 @@ struct CatalogRequestExamplesTests {
 
     private static let replies: [(json: String, reply: CatalogReply)] = [
         (
-            #"{"agent":7,"build":"bc94","catalog":{"min_version":2,"version":2},"catalog_id":"\#(k)","daemon":3,"executable":"/Users/me/Agents/bc94/Zutto Agent","installed":1765158720123456,"pid":412}"#,
+            #"{"agent":7,"build":"bc94","catalog":{"min_version":3,"version":3},"catalog_id":"\#(k)","daemon":3,"executable":"/Users/me/Agents/bc94/Zutto Agent","installed":1765158720123456,"pid":412}"#,
             .hello(build: ProgramBuild(text: "bc94"), pid: 412, executable: "/Users/me/Agents/bc94/Zutto Agent", order: AgentOrder(number: 7, installed: 1765158720123456), catalog: k)
         ),
         (
-            #"{"agent":7,"build":"7-1765158720123456","catalog":{"min_version":2,"version":2},"catalog_id":"\#(k)","daemon":3,"ends_at_logout":true,"executable":"/usr/local/bin/zutto-session","installed":1765158720123456,"pid":4021}"#,
+            #"{"agent":7,"build":"7-1765158720123456","catalog":{"min_version":3,"version":3},"catalog_id":"\#(k)","daemon":3,"ends_at_logout":true,"executable":"/usr/local/bin/zutto-session","installed":1765158720123456,"pid":4021}"#,
             Self.endingAtLogout(
                 .hello(build: ProgramBuild(text: "7-1765158720123456"), pid: 4021, executable: "/usr/local/bin/zutto-session", order: AgentOrder(number: 7, installed: 1765158720123456), catalog: k)
             )
         ),
         (#"{"id":3,"revision":13,"status":0}"#, .done(id: 3, revision: 13)),
-        (#"{"id":4,"message":"ask names no workspace and no session","status":64}"#, .refused(id: 4, "ask names no workspace and no session")),
+        (#"{"id":4,"message":"ask names no workspace, session or folder","status":64}"#, .refused(id: 4, "ask names no workspace, session or folder")),
         (#"{"id":5,"message":"no workspace \#(w)","status":65}"#, .notApplicable(id: 5, "no workspace \(w)")),
         (
             #"{"id":1,"revision":2,"sessions":[\#(CatalogSamples.sessionLine)],"status":0,"workspaces":[\#(CatalogSamples.workspaceLine)]}"#,
@@ -115,6 +131,10 @@ struct CatalogRequestExamplesTests {
         (
             #"{"id":1,"revision":2,"sessions":[\#(CatalogSamples.sessionLine)],"splits":[\#(CatalogSamples.splitLine)],"status":0,"workspaces":[\#(CatalogSamples.workspaceLine)]}"#,
             .list(id: 1, Self.catalogWithASplit)
+        ),
+        (
+            #"{"folders":[\#(CatalogSamples.folderLine)],"id":1,"revision":2,"sessions":[\#(CatalogSamples.sessionLine)],"status":0,"workspaces":[\#(CatalogSamples.workspaceInFolderLine)]}"#,
+            .list(id: 1, Self.catalogWithAFolder)
         ),
         (
             #"{"claude_sessions":[{"directory":"/Users/me/work","has_conversation":true,"id":"\#(c)","name":"fix the build","pid":4242,"started_at":1765000000000,"state":"idle"}],"id":21,"revision":2,"status":0}"#,
@@ -134,6 +154,16 @@ struct CatalogRequestExamplesTests {
         var catalog = CatalogSamples.catalog(revision: 2)
 
         catalog.splits = [CatalogSamples.split]
+
+        return catalog
+    }
+
+    /// The sample catalog with the sample folder, its workspace in it.
+    private static var catalogWithAFolder: Catalog {
+        var catalog = CatalogSamples.catalog(revision: 2)
+
+        catalog.folders = [CatalogSamples.folder]
+        catalog.workspaces = [CatalogSamples.workspaceInFolder]
 
         return catalog
     }

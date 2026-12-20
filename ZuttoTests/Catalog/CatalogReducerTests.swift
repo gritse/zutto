@@ -102,6 +102,17 @@ struct CatalogReducerTests {
         }
     }
 
+    /// A change to the folders alone is a change to what the window shows.
+    @Test func aFolderEventIsFollowedAndShown() {
+        var catalog = Self.following(revision: 4)
+        let added = CatalogEvent.folder(CatalogEvent.folderAddedWord, CatalogSamples.folder, at: 0, revision: 5)
+
+        expect(.told(.thisMac, added), on: &catalog, changes: CatalogChanges(changed: .thisMac)) {
+            $0.machines[.thisMac]?.mirror?.revision = 5
+            $0.machines[.thisMac]?.mirror?.folders = [CatalogSamples.folder]
+        }
+    }
+
     @Test func anEventWithoutARevisionChangesNothingShown() {
         var catalog = Self.following()
 

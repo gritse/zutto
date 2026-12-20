@@ -44,8 +44,8 @@ nonisolated enum CatalogTrouble: Error, Equatable, Sendable {
 
     /// The agent speaks no version of the catalog's protocol this app speaks, and is
     /// older than this app: its newest version is below this app's least, as an
-    /// agent from before 0.1.4 is to one that keeps splits. On a Linux machine it is
-    /// said as `tooOld`.
+    /// agent from before 0.1.6 is to one that keeps folders. On a Linux machine it
+    /// is said as `tooOld`.
     case olderVersion
 
     /// The agent was handing the catalog over to a newer one, and no keeper answered

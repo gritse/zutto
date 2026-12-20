@@ -4,10 +4,11 @@
 //
 
 /// A workspace as the catalog has it. Where it is in the sidebar is where it is
-/// among the catalog's workspaces.
+/// among the catalog's workspaces of the same folder, or of none.
 ///
 /// ```
 /// {"color":"blue","icon":"hammer","id":"0C1D2E3F-…","name":"Work","number":1}
+/// {"folder":"7E0F1A2B-…","id":"0D2E3F40-…","number":4}
 /// ```
 public nonisolated struct CatalogWorkspace: Codable, Equatable, Sendable {
     /// A UUID as text, which the Zutto that made it chose.
@@ -26,12 +27,17 @@ public nonisolated struct CatalogWorkspace: Codable, Equatable, Sendable {
     /// The colour the person gave its icon, or `nil` for the sidebar's.
     public var color: String?
 
-    public init(id: String, number: Int, name: String? = nil, icon: String? = nil, color: String? = nil) {
+    /// The folder it is in (0.1.6), by the folder's id, or `nil` for none: a
+    /// loose workspace. Always one the catalog has (`CatalogFolder`).
+    public var folder: String?
+
+    public init(id: String, number: Int, name: String? = nil, icon: String? = nil, color: String? = nil, folder: String? = nil) {
         self.id = id
         self.number = number
         self.name = name
         self.icon = icon
         self.color = color
+        self.folder = folder
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -40,5 +46,6 @@ public nonisolated struct CatalogWorkspace: Codable, Equatable, Sendable {
         case name
         case icon
         case color
+        case folder
     }
 }

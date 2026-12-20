@@ -14,10 +14,11 @@
 /// release's notice. A newer agent serves this Zutto as long as the protocol's
 /// versions have one in common.
 nonisolated enum LinuxAgent {
-    /// The least build number: the agent of Zutto 0.1.4, the first that keeps splits
-    /// (catalog version 2). One before it is refused by the protocol's versions
-    /// too, and said as too old all the same (`RemoteAgentChannel`).
-    static let least = 7
+    /// The least build number: the agent of Zutto 0.1.6, the first that keeps
+    /// folders of workspaces (catalog version 3). One before it is refused by the
+    /// protocol's versions too, and said as too old all the same
+    /// (`RemoteAgentChannel`).
+    static let least = 9
 
     /// Whether the agent that said this is older than this Zutto needs. One that
     /// says no number cannot be told, and is taken as it is.

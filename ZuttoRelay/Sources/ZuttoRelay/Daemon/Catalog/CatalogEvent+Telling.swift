@@ -20,6 +20,10 @@ public nonisolated extension CatalogEvent {
     static let sessionClosedWord = "session_closed"
     static let splitChangedWord = "split_changed"
     static let splitRemovedWord = "split_removed"
+    static let folderAddedWord = "folder_added"
+    static let folderChangedWord = "folder_changed"
+    static let folderMovedWord = "folder_moved"
+    static let folderClosedWord = "folder_closed"
     static let retiringWord = "retiring"
     static let factsWord = "facts"
     static let statusWord = "status"
@@ -38,6 +42,7 @@ public nonisolated extension CatalogEvent {
         event.workspaces = catalog.workspaces
         event.sessions = catalog.sessions
         event.splits = catalog.splits.isEmpty ? nil : catalog.splits
+        event.folders = catalog.folders.isEmpty ? nil : catalog.folders
         event.statuses = statuses
         event.titles = titles.isEmpty ? nil : titles
         event.windows = windows.isEmpty ? nil : windows
@@ -45,7 +50,8 @@ public nonisolated extension CatalogEvent {
         return event
     }
 
-    /// An event about a workspace: added and moved say where it is now.
+    /// An event about a workspace: added and moved say where it is now among the
+    /// workspaces of its folder, or of none.
     static func workspace(_ word: String, _ workspace: CatalogWorkspace, at index: Int? = nil, revision: Int) -> CatalogEvent {
         var event = CatalogEvent(event: word, revision: revision)
 
@@ -73,6 +79,19 @@ public nonisolated extension CatalogEvent {
         var event = CatalogEvent(event: word, revision: revision)
 
         event.split = split
+
+        return event
+    }
+
+    /// An event about a folder: `folder_added` and `folder_moved` say where it is
+    /// now among the folders, `folder_changed` has it as it is now, and
+    /// `folder_closed` as it was, its workspaces loose, which a subscriber works out
+    /// as the agent did (`Catalog+Folders.swift`).
+    static func folder(_ word: String, _ folder: CatalogFolder, at index: Int? = nil, revision: Int) -> CatalogEvent {
+        var event = CatalogEvent(event: word, revision: revision)
+
+        event.folder = folder
+        event.index = index
 
         return event
     }

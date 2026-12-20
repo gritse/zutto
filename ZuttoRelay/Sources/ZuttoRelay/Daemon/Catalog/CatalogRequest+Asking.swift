@@ -67,6 +67,18 @@ public nonisolated extension CatalogRequest {
         request.name = workspace.name
         request.icon = workspace.icon
         request.color = workspace.color
+        request.folder = workspace.folder
+        request.index = index
+
+        return request
+    }
+
+    /// Makes a folder, at a place among the folders, the end for `nil`.
+    static func create(id: Int, folder: CatalogFolder, at index: Int? = nil) -> CatalogRequest {
+        var request = CatalogRequest(ask: createWord, id: id)
+
+        request.folder = folder.id
+        request.name = folder.name
         request.index = index
 
         return request
@@ -91,9 +103,10 @@ public nonisolated extension CatalogRequest {
         return request
     }
 
-    static func rename(id: Int, workspace: String? = nil, session: String? = nil, to name: String?) -> CatalogRequest {
+    static func rename(id: Int, workspace: String? = nil, session: String? = nil, folder: String? = nil, to name: String?) -> CatalogRequest {
         var request = named(renameWord, id: id, session: session, workspace: workspace)
 
+        request.folder = folder
         request.name = name
 
         return request
@@ -111,10 +124,31 @@ public nonisolated extension CatalogRequest {
         return request
     }
 
-    /// Moves a workspace to a place, or a session to a place in a workspace.
+    /// Moves a workspace to a place among those of its folder, or a session to a
+    /// place in a workspace.
     static func move(id: Int, workspace: String, session: String? = nil, to index: Int) -> CatalogRequest {
         var request = named(moveWord, id: id, session: session, workspace: workspace)
 
+        request.index = index
+
+        return request
+    }
+
+    /// Moves a workspace into a folder, at a place among its workspaces, or out of
+    /// its folder for `nil`, at a place among the loose ones.
+    static func move(id: Int, workspace: String, into folder: String?, to index: Int) -> CatalogRequest {
+        var request = move(id: id, workspace: workspace, to: index)
+
+        request.folder = folder ?? ""
+
+        return request
+    }
+
+    /// Moves a folder to a place among the folders.
+    static func move(id: Int, folder: String, to index: Int) -> CatalogRequest {
+        var request = CatalogRequest(ask: moveWord, id: id)
+
+        request.folder = folder
         request.index = index
 
         return request
@@ -126,6 +160,15 @@ public nonisolated extension CatalogRequest {
         var request = named(closeWord, id: id, session: session, workspace: workspace)
 
         request.onlyIfEmpty = onlyIfEmpty
+
+        return request
+    }
+
+    /// Deletes a folder; its workspaces stay, loose.
+    static func close(id: Int, folder: String) -> CatalogRequest {
+        var request = CatalogRequest(ask: closeWord, id: id)
+
+        request.folder = folder
 
         return request
     }

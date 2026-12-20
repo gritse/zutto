@@ -90,6 +90,38 @@ struct CatalogFollowingTests {
         #expect(catalog == T.start)
     }
 
+    @Test func changeOfAFolderTheCopyDoesNotHaveIsAGap() {
+        var catalog = T.withFolders
+        let followed = catalog.follow(.folder(CatalogEvent.folderChangedWord, CatalogFolder(id: T.new, name: "N"), revision: 6))
+
+        #expect(followed == false)
+        #expect(catalog == T.withFolders)
+    }
+
+    /// A workspace in a folder the copy does not have would be in none here.
+    @Test(arguments: [CatalogEvent.workspaceAddedWord, CatalogEvent.workspaceChangedWord, CatalogEvent.workspaceMovedWord])
+    func workspaceInAFolderTheCopyDoesNotHaveIsAGap(word: String) {
+        var catalog = T.withFolders
+        let followed = catalog.follow(.workspace(word, CatalogWorkspace(id: T.a, number: 1, folder: T.new), at: 0, revision: 6))
+
+        #expect(followed == false)
+        #expect(catalog == T.withFolders)
+    }
+
+    /// A snapshot from an agent before folders has none.
+    @Test func snapshotWithoutFoldersHasNone() {
+        var catalog = T.withFolders
+        var snapshot = CatalogEvent.snapshot(T.start)
+
+        snapshot.folders = nil
+
+        let followed = catalog.follow(snapshot)
+
+        #expect(followed)
+        #expect(catalog.folders.isEmpty)
+        #expect(catalog == T.start)
+    }
+
     /// Many requests and changes one after another, followed from the start by one
     /// subscriber, come to the agent's catalog.
     @Test func subscriberThatFollowsEveryEventHasTheAgentsCatalog() {
