@@ -92,6 +92,6 @@ struct DaemonLineReaderTests {
         reader.maxLength = DaemonLineReader.longLength
 
         #expect(text(await reader.next()) == long)
-        #expect(DaemonLineReader.longLength == 1_048_576)
+        #expect(DaemonLineReader.longLength == 2_097_152)
     }
 }
