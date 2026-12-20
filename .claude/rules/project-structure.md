@@ -27,7 +27,8 @@ Zutto/
 │                   the list of machines has it now, the sidebar's groups by machine, a
 │                   machine's standing with its agent, its header and what the person
 │                   does on it, the buttons and menu
-│                   items that make a workspace on a machine, sidebar views, the line
+│                   items that make a workspace on a machine, sidebar views (a workspace's
+│                   menu, what a row of the sidebar looks like), the line
 │                   that says where this Mac's workspaces of the old view went, the note in
 │                   place of a terminal while a workspace on a machine has none, the last
 │                   screen of a tab that waits for its Mac, dimmed under that note, and the
@@ -51,7 +52,8 @@ Zutto/
 │                   and a workspace's row hand back to be asked for, the window's
 │                   workspaces and their tabs as the catalog shows them, what is asked
 │                   of the agent, new and closed, changed and moved, a new pane with
-│                   its split, a split's layout and split tabs arranged, with how a move
+│                   its split, a split's layout and split tabs arranged, a new folder
+│                   and a workspace moved into a folder or out of one, with how a move
 │                   and a name are worded, when tabs attach, how the window shows a
 │                   catalog as the layout keeps it, what its agent tells of the
 │                   sessions as the tabs take it, the settings this Mac's agent is
@@ -80,7 +82,8 @@ Zutto/
 │                   Agent's (see `ZuttoAgent/` below), and what the two say to each other
 │                   is the package's (`Daemon/`, see "The session side")
 ├── Signals/        what the dot on a tab or a workspace says about the program in it: the value,
-│                   how each signal looks, the dot
+│                   how each signal looks, the dot, and the dot on an icon's corner, a
+│                   workspace's or a folder's, with the hole it sits in
 ├── ClaudeCode/     what is about Claude Code itself: its logo and where that comes from, and
 │                   the session a tab runs: the value with the command that brings it back,
 │                   a session that runs anywhere on the Mac and that session as
@@ -114,7 +117,8 @@ Zutto/
 │                   tab on another machine has, the File menu's "Import Claude Code
 │                   Sessions…" with why it waits, the Zutto menu's "End All Sessions and
 │                   Quit…" and "Restart Sessions From Before the Update…", and the File
-│                   menu's list of machines to make a workspace on
+│                   menu's list of machines to make a workspace on, and its New
+│                   Folder… (⇧⌘N)
 ├── Updates/        updating the app with Sparkle: the channel and the settings as the
 │                   config says them, the kinds of check, the part of the window's
 │                   state, its action, effect and reducer, what follows a read of
@@ -216,6 +220,15 @@ Zutto/
 │                   and reducer, the window's part that follows every tab's questions,
 │                   the reply as it is typed, the handler that reads, writes and types
 │                   it, and the sheet with its text and what it is presented from
+├── Folders/        folders of workspaces in the sidebar (0.1.6): a folder as the window
+│                   mirrors it from a catalog, with its samples, a catalog's workspaces in
+│                   the sidebar's order, the window's part of the state (mirrored,
+│                   collapsed, a workspace's menu), a folder as the sidebar shows it,
+│                   the rows a workspace is dragged among, what the person does to a
+│                   folder, the question for a new folder's name (the sheet's item) and
+│                   its sheet, what a
+│                   workspace's menu offers of folders and its items, and the views:
+│                   the folders of a group, a folder's row and its icon
 ├── Splits/         split tabs: the strip's entry of a tab or of a split's panes, a
 │                   workspace's tabs as its splits group them, the panes on screen, the
 │                   focused one first, and those in sight, the panes as the views take
@@ -239,7 +252,8 @@ Zutto/
 │                   sessions, one from before 0.1.3 without the workspaces of machines in
 │                   the list, which are their catalogs' now, and
 │                   their mapping to the state,
-│                   the collapsed groups of the sidebar as they are kept,
+│                   the collapsed groups of the sidebar as they are kept, and the
+│                   collapsed folders, in how a catalog is shown (`SavedCatalogView`),
 │                   where the window is with reading and saving (phase, action, effect,
 │                   reducer, what it hands the window to do), the handler that carries the
 │                   effects out, the store protocol, file store, fake, and what decides
