@@ -57,7 +57,7 @@ nonisolated extension ConfigSetting {
                       meaning: "The window's height when it opens, in terminal rows, with the title bar and the tab strip above them: less than 4 counts as 4, and the screen is the most. 0 means not set, as for window-width."),
         ConfigSetting(key: "window-show-tab-bar", kind: .choice(TabBarVisibility.allCases.map(\.rawValue)), defaultValue: "auto",
                       meaning: "When a workspace shows its tab strip. auto shows it with more than one tab."),
-        ConfigSetting(key: "window-show-toolbar", kind: .bool, defaultValue: "false",
+        ConfigSetting(key: "window-show-toolbar", kind: .bool, defaultValue: "true",
                       meaning: "Whether the window has a toolbar with the buttons that hide the sidebar and add a workspace."),
         ConfigSetting(key: "macos-titlebar-style", kind: .choice(TitlebarStyle.allCases.map(\.rawValue)), defaultValue: "transparent",
                       meaning: "How the title bar looks: see-through over the terminal's background, or the system's own."),

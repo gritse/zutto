@@ -211,8 +211,8 @@ struct ConfigTests {
 
     // MARK: window-show-toolbar
 
-    @Test func windowHasNoToolbarWithoutAConfig() {
-        #expect(!Config().showsToolbar)
+    @Test func windowHasToolbarWithoutAConfig() {
+        #expect(Config().showsToolbar)
     }
 
     @Test(arguments: [("true", true), ("True", true), ("false", false)])
@@ -220,10 +220,10 @@ struct ConfigTests {
         #expect(Config(values: ["window-show-toolbar": [value]]).showsToolbar == expected)
     }
 
-    @Test func mistypedWindowToolbarStaysOffAndIsReported() {
+    @Test func mistypedWindowToolbarStaysOnAndIsReported() {
         let config = Config(values: ["window-show-toolbar": ["yes"]])
 
-        #expect(!config.showsToolbar)
+        #expect(config.showsToolbar)
         #expect(config.unreadableSettings == ["window-show-toolbar = yes"])
     }
 
