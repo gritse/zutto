@@ -27,8 +27,9 @@ Zutto/
 │                   the list of machines has it now, the sidebar's groups by machine, a
 │                   machine's standing with its agent, its header and what the person
 │                   does on it, the buttons and menu
-│                   items that make a workspace on a machine, sidebar views (a workspace's
-│                   menu, what a row of the sidebar looks like), the line
+│                   items that make a workspace on a machine, sidebar views (the sidebar
+│                   and its list, a workspace's menu, what a row of the sidebar looks
+│                   like), the line
 │                   that says where this Mac's workspaces of the old view went, the note in
 │                   place of a terminal while a workspace on a machine has none, the last
 │                   screen of a tab that waits for its Mac, dimmed under that note, and the
@@ -224,11 +225,11 @@ Zutto/
 │                   mirrors it from a catalog, with its samples, a catalog's workspaces in
 │                   the sidebar's order, the window's part of the state (mirrored,
 │                   collapsed, a workspace's menu), a folder as the sidebar shows it,
-│                   the rows a workspace is dragged among, what the person does to a
-│                   folder, the question for a new folder's name (the sheet's item) and
-│                   its sheet, what a
+│                   the rows a workspace is dragged among, what the sidebar's list is
+│                   made anew for, what the person does to a folder, the question for
+│                   a new folder's name (the sheet's item) and its sheet, what a
 │                   workspace's menu offers of folders and its items, and the views:
-│                   the folders of a group, a folder's row and its icon
+│                   the folders of a group, a folder's row, its icon and its menu
 ├── Splits/         split tabs: the strip's entry of a tab or of a split's panes, a
 │                   workspace's tabs as its splits group them, the panes on screen, the
 │                   focused one first, and those in sight, the panes as the views take
@@ -258,8 +259,8 @@ Zutto/
 │                   reducer, what it hands the window to do), the handler that carries the
 │                   effects out, the store protocol, file store, fake, and what decides
 │                   when a layout that changed is saved: the protocol, the delayed save, fake
-├── Renaming/       the rename popover shared by workspaces and tabs, what one that is up
-│                   renames, and which are up and whether one is on screen
+├── Renaming/       the rename popover shared by workspaces, tabs and folders, what one
+│                   that is up renames, and which are up and whether one is on screen
 │                   (`WorkspacesState+RenamePopovers`)
 └── Helpers/        what belongs to no feature: extensions of standard types, the debouncer, the throttle,
                     the short list of what a list had selected (`RecentSelections`), the round glass button, MiddleClick/, middle-button clicks for SwiftUI views,
