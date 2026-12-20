@@ -82,6 +82,10 @@ struct WorkspaceSidebar: View {
                 rows(of: everything)
             }
         }
+        // A new list when it turns from plain to grouped or back: the outline drew a
+        // group's header inside a folder, and a stray copy of it, when its root
+        // changed from rows to sections with a folder's disclosure group in it.
+        .id(store.isSidebarGrouped)
         .contextMenu(forSelectionType: Workspace.ID.self) { ids in
             if let id = ids.first {
                 Button("Rename…") {
@@ -119,7 +123,7 @@ struct WorkspaceSidebar: View {
                 store.send(.moveWorkspaces(difference.sources, before: nil, in: rows))
             }
         }
-        .newFolderAlert(store: store)
+        .newFolderQuestion(store: store)
         .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 320)
         // The button that adds a workspace is in the toolbar when the window has one, and
         // at the bottom of the sidebar when it has none, which keeps the title bar slim.
