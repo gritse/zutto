@@ -10,9 +10,10 @@ import Testing
 
 /// A workspace dragged into a folder, out of one or from one to another: between the
 /// rows where it lands, asked as one `move` with the folder, by its place among the new
-/// rows, or onto a folder's row, which takes it as its last. Nothing moves across
-/// machines, into a folder that is gone, or while the agent does not answer. The
-/// selection, the collapsed folders and the list follow as with the menu.
+/// rows, onto a folder's row, which takes it as its last, or onto the group's header,
+/// which makes it the last loose one. Nothing moves across machines, into a folder
+/// that is gone, or while the agent does not answer. The selection, the collapsed
+/// folders and the list follow as with the menu.
 ///
 /// The window (`CatalogWindowSamples.foldersWindow()`): Work (1, selected), Lab (2),
 /// and Infra with Play (3) and Build (4), and the empty folder Empty.
@@ -253,6 +254,47 @@ struct FoldersDragTests {
         #expect(S.sent(effects, to: .thisMac).isEmpty)
         #expect(state.workspaces.filter { $0.machine == L.work.id }.map(\.id) == [5, 7, 8, 6])
         #expect(state.workspaces.filter { $0.machine == nil }.map(\.id) == [1, 2, 3, 4])
+    }
+
+    // MARK: A group's header
+
+    /// The header takes a workspace out of its folder as the last loose one: the way
+    /// out when the group has no loose workspace to drop it between.
+    @Test func aWorkspaceDroppedOnTheHeaderIsTheLastLooseOne() {
+        var state = S.foldersWindow()
+        let effects = workspacesReduce(state: &state, action: .machine(.thisMac, .workspacesDropped([3])))
+
+        #expect(S.sent(effects) == [.move(id: 2, workspace: S.otherWorkspaceID, into: nil, to: 2)])
+        #expect(state.workspaces.map(\.id) == [1, 2, 3, 4])
+        #expect(state.workspaces[id: 3]?.folder == nil)
+    }
+
+    @Test func aDropOnAMachinesHeaderIsAskedOfItsAgentAlone() {
+        var state = S.foldersOnBoth()
+        let effects = workspacesReduce(state: &state, action: .machine(.machine(L.work.id), .workspacesDropped([7])))
+
+        #expect(S.sent(effects, to: L.mac) == [.move(id: 2, workspace: S.otherWorkspaceID, into: nil, to: 2)])
+        #expect(S.sent(effects, to: .thisMac).isEmpty)
+    }
+
+    @Test func anotherMachinesHeaderTakesNoWorkspace() {
+        var state = S.foldersOnBoth()
+
+        expect(.machine(.machine(L.work.id), .workspacesDropped([3])), on: &state)
+        expect(.machine(.thisMac, .workspacesDropped([7])), on: &state)
+    }
+
+    /// The header takes a drop while its catalog's agent answers, and never in the
+    /// old view.
+    @Test func theHeaderTakesDropsWhileTheAgentAnswers() throws {
+        var state = S.foldersWindow()
+
+        #expect(try #require(state.sidebarSections.first).takesDroppedWorkspaces)
+
+        state.catalog.machines[.thisMac]?.phase = .connecting
+
+        #expect(try #require(state.sidebarSections.first).takesDroppedWorkspaces == false)
+        #expect(try #require(WorkspacesState.sample(ids: [1, 2], selection: 1).sidebarSections.first).takesDroppedWorkspaces == false)
     }
 
     // MARK: Selection and collapse

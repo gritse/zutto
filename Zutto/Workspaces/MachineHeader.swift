@@ -9,6 +9,7 @@ import SwiftUI
 /// warning beside it when the list of machines does not have the machine or its
 /// agent was not reached, or its sessions end at logout, or a small spinner while
 /// its agent is connected to.
+/// A workspace of its group dragged onto it becomes the last of the loose ones.
 /// A right-click offers what can be done on the machine: a new workspace there, a new
 /// folder in its group while its catalog's agent answers, and for a machine that is
 /// not this Mac, trying its tabs again and logging in to it.
@@ -44,6 +45,8 @@ struct MachineHeader: View {
         // on one side alone would move the name away from them.
         .padding(.vertical, 10)
         .contentShape(.rect)
+        // A workspace dragged out of a folder onto the header is the last loose one.
+        .headerDropTarget(isEnabled: section.takesDroppedWorkspaces) { send(.workspacesDropped($0)) }
         .contextMenu {
             if section.takesNewWorkspaces {
                 Button("New Workspace") {

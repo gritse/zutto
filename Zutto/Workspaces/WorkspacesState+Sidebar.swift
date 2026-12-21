@@ -52,7 +52,8 @@ nonisolated extension WorkspacesState {
             id: id,
             workspaces: own.filter { $0.folder == nil },
             folders: sidebarFolders(of: id, among: own),
-            takesNewFolders: takesNewFolders(in: id)
+            takesNewFolders: takesNewFolders(in: id),
+            takesDroppedWorkspaces: catalogMachine(ofSection: id).map(catalogAnswers(on:)) ?? false
         )
     }
 

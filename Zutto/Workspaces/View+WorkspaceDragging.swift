@@ -7,7 +7,8 @@ import SwiftUI
 
 extension View {
     /// Lets the workspaces of the sidebar's `reorderContainer` be dragged as
-    /// `DraggedWorkspace`s, which a folder's row takes, besides among the rows.
+    /// `DraggedWorkspace`s, which a folder's row and a group's header take, besides
+    /// among the rows.
     ///
     /// Inside Zutto the workspace moves, and the pointer shows no copy badge. The drag
     /// cannot leave Zutto, for the reason `tabDragContainer` gives: the drag allows no

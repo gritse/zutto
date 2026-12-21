@@ -43,6 +43,11 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
     /// answers. Never in this Mac's of the old view, which is no catalog.
     var takesNewFolders = false
 
+    /// Whether workspaces dragged in the sidebar can be dropped on the header, which
+    /// makes them the last of the loose ones: the section is a catalog's whose agent
+    /// answers. Never in this Mac's of the old view, which has no folders.
+    var takesDroppedWorkspaces = false
+
     /// How the section's machine stands with its agent.
     var status = MachineStatus.ready
 

@@ -94,11 +94,11 @@ struct WorkspaceSidebarList: View {
             // A double-click on a row.
             renaming = ids.first
         }
-        // A dragged workspace carries its id, which a folder's row takes
-        // (`FolderDropTargetModifier`). Inside the reorder container, not after it as the
-        // tab strip has it: observed on macOS 27.2, a `List` whose drag container is
-        // outside its reorder container still draws the drop line, but never reports the
-        // move.
+        // A dragged workspace carries its id, which a folder's row and a group's header
+        // take (`FolderDropTargetModifier`, `HeaderDropTargetModifier`). Inside the
+        // reorder container, not after it as the tab strip has it: observed on macOS
+        // 27.2, a `List` whose drag container is outside its reorder container still
+        // draws the drop line, but never reports the move.
         .workspaceDragContainer()
         // An item can be dropped among other rows than its own, the loose ones, another
         // folder's or another group's: the reducer says what moves, told which rows the

@@ -892,6 +892,10 @@ private nonisolated func apply(
         state.askForNewFolderName(in: section, moving: nil)
 
         return []
+
+    // As a drop at the end of the group's loose rows.
+    case .workspacesDropped(let ids):
+        return moveWorkspaces(ids, before: nil, in: SidebarRowsID(section: section), state: &state)
     }
 }
 

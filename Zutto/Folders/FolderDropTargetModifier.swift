@@ -6,7 +6,8 @@
 import SwiftUI
 
 /// Makes a folder's row take workspaces dragged in the sidebar, anywhere on the row: a
-/// workspace dropped there becomes the folder's last.
+/// workspace dropped there becomes the folder's last. A group's header takes them
+/// another way (`HeaderDropTargetModifier`).
 ///
 /// The same trick as `TabDropTargetModifier`, which tells the behaviour it rests on, not
 /// documented: the list's table takes over the drag for a row whose content has a drop
