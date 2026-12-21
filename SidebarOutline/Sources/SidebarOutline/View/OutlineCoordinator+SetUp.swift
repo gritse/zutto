@@ -1,0 +1,87 @@
+//
+//  OutlineCoordinator+SetUp.swift
+//  SidebarOutline
+//
+
+import AppKit
+import SwiftUI
+
+// The views, set as SwiftUI sets those of a sidebar's `List` (measured on macOS 27.2: see
+// `Fidelity/README.md` in the tests).
+extension OutlineCoordinator {
+    func setUp() {
+        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("row"))
+
+        column.resizingMask = .autoresizingMask
+
+        outline.addTableColumn(column)
+        outline.outlineTableColumn = column
+        outline.headerView = nil
+        outline.style = .sourceList
+        outline.rowSizeStyle = .default
+        outline.usesAutomaticRowHeights = true
+        outline.intercellSpacing = NSSize(width: 3, height: 0)
+        outline.indentationPerLevel = 12
+        outline.autoresizesOutlineColumn = false
+        outline.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
+        outline.floatsGroupRows = false
+        outline.allowsMultipleSelection = false
+        outline.draggingDestinationFeedbackStyle = .sourceList
+        outline.setDraggingSourceOperationMask(.move, forLocal: true)
+        outline.setDraggingSourceOperationMask([], forLocal: false)
+
+        outline.dataSource = self
+        outline.delegate = self
+        outline.target = self
+        outline.action = #selector(clicked)
+        outline.doubleAction = #selector(doubleClicked)
+
+        scrollView.documentView = outline
+        scrollView.drawsBackground = false
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+    }
+
+    /// Lets go of the views when the outline is gone from SwiftUI.
+    func close() {
+        outline.dataSource = nil
+        outline.delegate = nil
+        cells = [:]
+    }
+
+    func box(_ id: ID) -> Box? {
+        boxes[id]
+    }
+
+    func box(_ item: Any?) -> Box? {
+        item as? Box
+    }
+
+    func id(of item: Any?) -> ID? {
+        box(item)?.id
+    }
+
+    /// The view of an item's row, made the first time the row is shown.
+    func cell(of box: Box) -> OutlineCell {
+        if let cell = cells[box.id] {
+            return cell
+        }
+
+        let look = OutlineRowLook(size: rowSize)
+        let hosting = NSHostingView(rootView: root(of: box, look: look))
+
+        // The row's height is the view's own; its width is the row's.
+        hosting.sizingOptions = [.intrinsicContentSize]
+        hosting.safeAreaRegions = []
+
+        let cell = OutlineCell(hosting: hosting, look: look)
+
+        cells[box.id] = cell
+
+        return cell
+    }
+
+    func root(of box: Box, look: OutlineRowLook) -> OutlineRowRoot<Row> {
+        OutlineRowRoot(row: row(box.node.item), isHeader: box.node.kind == .header, look: look)
+    }
+}
