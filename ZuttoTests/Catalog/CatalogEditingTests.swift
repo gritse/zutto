@@ -45,6 +45,48 @@ struct CatalogEditingTests {
         #expect(CatalogEditing.moves(of: moving, before: anchor, in: ["a", "b", "c", "d"]).isEmpty)
     }
 
+    /// An id that is not in the order is left out of the moves: the sessions and the
+    /// splits move only what is among them.
+    @Test func movesLeaveOutAnIdThatIsNotInTheOrder() {
+        let moves = CatalogEditing.moves(of: ["x", "c"], before: "a", in: ["a", "b", "c", "d"])
+
+        #expect(moves.map(\.id) == ["c"])
+        #expect(moves.map(\.index) == [0])
+    }
+
+    /// What comes from elsewhere is put into the order: the members first, in the
+    /// order's order, then the newcomers in the order given, each at its index once
+    /// the ones before it moved. An anchor that moves itself is the end.
+    @Test(arguments: [
+        (["x"], "c" as String?, [Placement("x", 2, true)]),
+        (["x"], nil, [Placement("x", 4, true)]),
+        (["x", "b"], "d", [Placement("b", 2, false), Placement("x", 3, true)]),
+        (["x", "y"], "a", [Placement("x", 0, true), Placement("y", 1, true)]),
+        (["x", "c"], "c", [Placement("c", 3, false), Placement("x", 4, true)]),
+        (["x", "x"], nil, [Placement("x", 4, true)]),
+    ] as [([String], String?, [Placement])])
+    func placementsPutNewcomersIntoTheOrder(_ moving: [String], _ anchor: String?, _ expected: [Placement]) {
+        let placements = CatalogEditing.placements(of: moving, before: anchor, among: ["a", "b", "c", "d"])
+
+        #expect(placements.map { Placement($0.id, $0.index, $0.isNew) } == expected)
+    }
+
+    /// Members alone are placed as `moves` places them, and nothing is placed when the
+    /// order ends as it began.
+    @Test(arguments: [
+        (["b"], "a" as String?),
+        (["a", "c"], "b"),
+        (["c"], "d"),
+        (["c", "d"], nil),
+    ] as [([String], String?)])
+    func placementsOfMembersAreTheMoves(_ moving: [String], _ anchor: String?) {
+        let order = ["a", "b", "c", "d"]
+        let placements = CatalogEditing.placements(of: moving, before: anchor, among: order)
+        let moves = CatalogEditing.moves(of: moving, before: anchor, in: order)
+
+        #expect(placements.map { Placement($0.id, $0.index, $0.isNew) } == moves.map { Placement($0.id, $0.index, false) })
+    }
+
     @Test(arguments: [
         ("  Work ", "Work" as String?),
         (String(repeating: "a", count: 256), String(repeating: "a", count: 256)),
@@ -60,5 +102,21 @@ struct CatalogEditingTests {
 
     private struct Letter: Identifiable {
         let id: String
+    }
+
+    struct Placement: Equatable, CustomStringConvertible {
+        let id: String
+        let index: Int
+        let isNew: Bool
+
+        init(_ id: String, _ index: Int, _ isNew: Bool) {
+            self.id = id
+            self.index = index
+            self.isNew = isNew
+        }
+
+        var description: String {
+            "\(id)@\(index)\(isNew ? " new" : "")"
+        }
     }
 }

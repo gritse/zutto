@@ -13,6 +13,10 @@ nonisolated enum CatalogEditing {
     /// the order they have, as `Array.move(ids:before:)` does: each is taken out and
     /// put before the anchor, at its place once the ones before it moved. An anchor
     /// that moves itself is the end. None when the order would end as it began.
+    ///
+    /// An id that is not in the order is left out: the sessions and the splits move
+    /// only what is among the order they are asked in. What comes into the order from
+    /// elsewhere is `placements(of:before:among:)`'s.
     static func moves(of moving: [String], before anchor: String?, in order: [String]) -> [(id: String, index: Int)] {
         let picked = Set(moving)
         let anchor = anchor.flatMap { picked.contains($0) ? nil : $0 }
@@ -29,6 +33,32 @@ nonisolated enum CatalogEditing {
         }
 
         return moved == order ? [] : moves
+    }
+
+    /// As `moves`, but an id that is not in the order comes into it: the members of the
+    /// order go first, in the order's order, then the newcomers in the order given, each
+    /// taken out when it is there and put before the anchor, or at the end with `nil`, at
+    /// its place once the ones before it moved. An anchor that moves itself is the end.
+    /// `isNew` says which came from elsewhere. None when the order would end as it began.
+    static func placements(of moving: [String], before anchor: String?, among order: [String]) -> [(id: String, index: Int, isNew: Bool)] {
+        let picked = Set(moving)
+        let anchor = anchor.flatMap { picked.contains($0) ? nil : $0 }
+        let members = order.filter(picked.contains)
+        var seen = Set(order)
+        let newcomers = moving.filter { seen.insert($0).inserted }
+        var placed = order
+        var placements: [(id: String, index: Int, isNew: Bool)] = []
+
+        for id in members + newcomers {
+            placed.removeAll { $0 == id }
+
+            let index = anchor.flatMap { placed.firstIndex(of: $0) } ?? placed.count
+
+            placed.insert(id, at: index)
+            placements.append((id, index, !order.contains(id)))
+        }
+
+        return placed == order ? [] : placements
     }
 
     /// A name the person typed as the agent takes it: at most
