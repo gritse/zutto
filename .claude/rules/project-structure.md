@@ -56,8 +56,9 @@ Zutto/
 │                   and a workspace's row hand back to be asked for, the window's
 │                   workspaces and their tabs as the catalog shows them, what is asked
 │                   of the agent, new and closed, changed and moved, a new pane with
-│                   its split, a split's layout and split tabs arranged, a new folder
-│                   and a workspace moved into a folder or out of one, with how a move
+│                   its split, a split's layout and split tabs arranged, a new folder,
+│                   a folder moved among the others, and a workspace moved into a
+│                   folder or out of one, with how a move
 │                   and a name are worded, when tabs attach, how the window shows a
 │                   catalog as the layout keeps it, what its agent tells of the
 │                   sessions as the tabs take it, the settings this Mac's agent is
@@ -227,12 +228,15 @@ Zutto/
 ├── Folders/        folders of workspaces in the sidebar (0.1.6): a folder as the window
 │                   mirrors it from a catalog, with its samples, a catalog's workspaces in
 │                   the sidebar's order, the window's part of the state (mirrored,
-│                   collapsed, a workspace's menu), a folder as the sidebar shows it,
+│                   collapsed, a workspace's menu), a folder as the sidebar shows it
+│                   and what the list's move of folders names,
 │                   the rows a workspace is dragged among, what the sidebar's list is
-│                   made anew for, what the person does to a folder, the question for
+│                   made anew for, what the person does to a folder and where they
+│                   chose it, the question for
 │                   a new folder's name (the sheet's item) and its sheet, what a
 │                   workspace's menu offers of folders and its items, and the views:
-│                   the folders of a group, a folder's row, its icon and its menu,
+│                   the folders of a group, a folder's row, its icon, its menu and its
+│                   menu's items as VoiceOver actions,
 │                   and the modifier that lets a folder's row take a dragged
 │                   workspace
 ├── Splits/         split tabs: the strip's entry of a tab or of a split's panes, a
