@@ -28,6 +28,9 @@ struct FolderRow: View {
     /// Takes what the person does to the folder.
     let send: (FolderAction) -> Void
 
+    /// Whether VoiceOver's cursor is on the folder's name.
+    @AccessibilityFocusState private var hasVoiceOver: Bool
+
     var body: some View {
         Label {
             Text(folder.name)
@@ -49,8 +52,13 @@ struct FolderRow: View {
         // On the folder's name inside its row, where VoiceOver's shortcut menu is this
         // menu too; on the row itself VoiceOver opens the list's menu.
         .accessibilityActions {
-            FolderAccessibilityActions(folder: folder, rename: { isRenaming = true }, send: send)
+            FolderAccessibilityActions(folder: folder, rename: { isRenaming = true }, send: send) {
+                // VoiceOver's cursor stays with the row's old place as the list moves
+                // the row: back to this folder, once the list has moved it.
+                Task { hasVoiceOver = true }
+            }
         }
+        .accessibilityFocused($hasVoiceOver)
         .popover(isPresented: $isRenaming, arrowEdge: .trailing) {
             RenamePopover(text: folder.name, placeholder: folder.name) {
                 send(.rename($0))

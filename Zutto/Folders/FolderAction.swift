@@ -25,8 +25,9 @@ nonisolated enum FolderAction: Equatable, Sendable {
     case newWorkspace
 
     /// The person deleted the folder. Nothing ends, so nothing is asked first: its
-    /// workspaces stay, the last of the loose ones.
-    case delete
+    /// workspaces stay, the last of the loose ones. From its menu, the keyboard goes
+    /// back to the terminal in front.
+    case delete(FolderActionOrigin)
 
     /// The person dropped workspaces dragged in the sidebar on the folder's row: they
     /// become its last, those in it already first. A workspace of another machine moves
@@ -40,11 +41,12 @@ nonisolated enum FolderAction: Equatable, Sendable {
     /// a folder that is gone by then, it moves nothing.
     case dropped(before: WorkspaceFolder.ID?)
 
-    /// The person chose Move Up in the folder's menu: it takes the place of the folder
-    /// above it. The keyboard goes back to the terminal in front.
-    case moveUp
+    /// The person chose Move Up in the folder's menu or as VoiceOver's action: it takes
+    /// the place of the folder above it. From its menu, the keyboard goes back to the
+    /// terminal in front; from VoiceOver, it stays, so that VoiceOver stays on the folder.
+    case moveUp(FolderActionOrigin)
 
-    /// The person chose Move Down in the folder's menu: it takes the place of the folder
-    /// below it. The keyboard goes back to the terminal in front.
-    case moveDown
+    /// The person chose Move Down in the folder's menu or as VoiceOver's action: it
+    /// takes the place of the folder below it. The keyboard goes as with Move Up.
+    case moveDown(FolderActionOrigin)
 }

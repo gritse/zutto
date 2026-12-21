@@ -30,19 +30,19 @@ struct FolderContextMenu: View {
         Divider()
 
         Button("Move Up") {
-            send(.moveUp)
+            send(.moveUp(.menu))
         }
         .disabled(!folder.canMoveUp)
 
         Button("Move Down") {
-            send(.moveDown)
+            send(.moveDown(.menu))
         }
         .disabled(!folder.canMoveDown)
 
         Divider()
 
         Button("Delete Folder") {
-            send(.delete)
+            send(.delete(.menu))
         }
         .disabled(!folder.canChange)
     }

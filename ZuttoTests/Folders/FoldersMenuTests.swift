@@ -237,7 +237,7 @@ struct FoldersMenuTests {
     @Test func theRenameEndOfAFolderThatWentGivesTheKeyboardBack() {
         var state = S.foldersWindow()
 
-        workspacesReduce(state: &state, action: .folder(S.infra, .delete))
+        workspacesReduce(state: &state, action: .folder(S.infra, .delete(.menu)))
 
         let effects = workspacesReduce(state: &state, action: .folder(S.infra, .renameEnded))
 
@@ -265,7 +265,7 @@ struct FoldersMenuTests {
 
         state.collapsedFolders = [S.infra]
 
-        let effects = workspacesReduce(state: &state, action: .folder(S.infra, .delete))
+        let effects = workspacesReduce(state: &state, action: .folder(S.infra, .delete(.menu)))
 
         #expect(S.sent(effects) == [.close(id: 2, folder: S.infraID)])
         #expect(state.folders.map(\.id) == [S.emptyFolder])
@@ -284,7 +284,7 @@ struct FoldersMenuTests {
         workspacesReduce(state: &state, action: .selectWorkspace(4))
 
         let tab = state.selectedWorkspace?.selectedTab
-        let effects = workspacesReduce(state: &state, action: .folder(S.infra, .delete))
+        let effects = workspacesReduce(state: &state, action: .folder(S.infra, .delete(.menu)))
 
         #expect(state.selection == 4)
         #expect(state.workspaces.last?.id == 4)
@@ -300,7 +300,7 @@ struct FoldersMenuTests {
         state.catalog.machines[.thisMac]?.phase = .connecting
 
         let renamed = workspacesReduce(state: &state, action: .folder(S.infra, .rename("Ops")))
-        let deleted = workspacesReduce(state: &state, action: .folder(S.infra, .delete))
+        let deleted = workspacesReduce(state: &state, action: .folder(S.infra, .delete(.menu)))
 
         #expect(S.sent(renamed).isEmpty)
         #expect(S.sent(deleted).isEmpty)
@@ -309,7 +309,7 @@ struct FoldersMenuTests {
 
     @Test func deleteOnAMacIsAskedOfItsAgentAlone() {
         var state = S.foldersOnBoth()
-        let effects = workspacesReduce(state: &state, action: .folder(Self.macInfra, .delete))
+        let effects = workspacesReduce(state: &state, action: .folder(Self.macInfra, .delete(.menu)))
 
         #expect(S.sent(effects, to: L.mac) == [.close(id: 2, folder: S.infraID)])
         #expect(S.sent(effects, to: .thisMac).isEmpty)

@@ -20,25 +20,31 @@ struct FolderAccessibilityActions: View {
     /// Takes what the person chose for the folder.
     let send: (FolderAction) -> Void
 
+    /// Called after a move, to bring VoiceOver back to the folder: the outline moves
+    /// the row, and VoiceOver's cursor stays behind with the row's old place.
+    let moved: () -> Void
+
     // Declared in the reverse of the menu's order: VoiceOver on macOS 27.2 lists the
     // actions in the reverse of the order declared, so that it shows them as the menu
     // does, New Workspace in Folder first and Delete Folder last.
     var body: some View {
         if folder.canChange {
             Button("Delete Folder") {
-                send(.delete)
+                send(.delete(.accessibility))
             }
         }
 
         if folder.canMoveDown {
             Button("Move Down") {
-                send(.moveDown)
+                send(.moveDown(.accessibility))
+                moved()
             }
         }
 
         if folder.canMoveUp {
             Button("Move Up") {
-                send(.moveUp)
+                send(.moveUp(.accessibility))
+                moved()
             }
         }
 
@@ -57,7 +63,7 @@ struct FolderAccessibilityActions: View {
 #Preview {
     Text("Infra")
         .accessibilityActions {
-            FolderAccessibilityActions(folder: .sample(), rename: {}, send: { _ in })
+            FolderAccessibilityActions(folder: .sample(), rename: {}, send: { _ in }, moved: {})
         }
         .padding()
 }

@@ -162,7 +162,7 @@ struct FoldersStoreTests {
 
         let empty = WorkspaceFolder.ID(machine: .thisMac, folder: S.emptyFolderID)
 
-        second.send(.folder(empty, .delete))
+        second.send(.folder(empty, .delete(.menu)))
         first.send(.folder(empty, .workspacesDropped([2])))
 
         await settled()
@@ -192,7 +192,7 @@ struct FoldersStoreTests {
 
         #expect(first.state.folders.map(\.id) == [empty, infra])
 
-        second.send(.folder(empty, .moveDown))
+        second.send(.folder(empty, .moveDown(.menu)))
 
         await settled()
         await waitUntil(timeout: .seconds(30)) { first.state.folders.map(\.id) == [infra, empty] }
@@ -221,7 +221,7 @@ struct FoldersStoreTests {
         }
 
         windows[0].send(.folder(WorkspaceFolder.ID(machine: .thisMac, folder: S.infraID), .dropped(before: nil)))
-        windows[1].send(.folder(WorkspaceFolder.ID(machine: .thisMac, folder: Self.spareID), .moveUp))
+        windows[1].send(.folder(WorkspaceFolder.ID(machine: .thisMac, folder: Self.spareID), .moveUp(.menu)))
 
         for store in windows {
             await waitUntil(timeout: .seconds(30)) { store.state.catalog.machines[.thisMac]?.pending.isEmpty == true }

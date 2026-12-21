@@ -116,8 +116,8 @@ struct FoldersReorderTests {
         #expect(folders.map(\.canMoveDown) == [false, false, false])
 
         expect(.folder(Self.spare, .dropped(before: S.infra)), on: &state)
-        expect(.folder(Self.spare, .moveUp), on: &state, effects: [Self.front])
-        expect(.folder(S.infra, .moveDown), on: &state, effects: [Self.front])
+        expect(.folder(Self.spare, .moveUp(.menu)), on: &state, effects: [Self.front])
+        expect(.folder(S.infra, .moveDown(.menu)), on: &state, effects: [Self.front])
     }
 
     /// A folder another Zutto deleted, dragged or chosen from its menu before the list
@@ -132,7 +132,7 @@ struct FoldersReorderTests {
         #expect(Self.names(state) == ["Infra", "Empty"])
 
         expect(.folder(Self.spare, .dropped(before: S.infra)), on: &state)
-        expect(.folder(Self.spare, .moveUp), on: &state)
+        expect(.folder(Self.spare, .moveUp(.menu)), on: &state)
         expect(.folder(S.infra, .dropped(before: Self.spare)), on: &state)
     }
 
@@ -164,7 +164,7 @@ struct FoldersReorderTests {
         var state = S.foldersOnBoth()
         let macInfra = WorkspaceFolder.ID(machine: L.mac, folder: S.infraID)
         let macEmpty = WorkspaceFolder.ID(machine: L.mac, folder: S.emptyFolderID)
-        let effects = workspacesReduce(state: &state, action: .folder(macInfra, .moveDown))
+        let effects = workspacesReduce(state: &state, action: .folder(macInfra, .moveDown(.menu)))
 
         #expect(S.sent(effects, to: L.mac) == [.move(id: 2, folder: S.infraID, to: 1)])
         #expect(S.sent(effects, to: .thisMac).isEmpty)
@@ -175,7 +175,7 @@ struct FoldersReorderTests {
 
     @Test func moveUpTakesThePlaceOfTheFolderAbove() {
         var state = Self.threeFolders()
-        let effects = workspacesReduce(state: &state, action: .folder(Self.spare, .moveUp))
+        let effects = workspacesReduce(state: &state, action: .folder(Self.spare, .moveUp(.menu)))
 
         #expect(S.sent(effects) == [.move(id: 2, folder: Self.spareID, to: 1)])
         #expect(effects.last == Self.front)
@@ -184,11 +184,40 @@ struct FoldersReorderTests {
 
     @Test func moveDownTakesThePlaceOfTheFolderBelow() {
         var state = Self.threeFolders()
-        let effects = workspacesReduce(state: &state, action: .folder(S.infra, .moveDown))
+        let effects = workspacesReduce(state: &state, action: .folder(S.infra, .moveDown(.menu)))
 
         #expect(S.sent(effects) == [.move(id: 2, folder: S.infraID, to: 1)])
         #expect(effects.last == Self.front)
         #expect(Self.names(state) == ["Empty", "Infra", "Spare"])
+    }
+
+    /// VoiceOver's Move Up and Move Down move the folder as the menu's do, and leave the
+    /// keyboard where it is, so that VoiceOver's cursor stays on the folder.
+    @Test func voiceOversMovesLeaveTheKeyboard() {
+        var state = Self.threeFolders()
+        let up = workspacesReduce(state: &state, action: .folder(Self.spare, .moveUp(.accessibility)))
+
+        #expect(!up.contains(Self.front))
+        #expect(S.sent(up) == [.move(id: 2, folder: Self.spareID, to: 1)])
+        #expect(Self.names(state) == ["Infra", "Spare", "Empty"])
+
+        let down = workspacesReduce(state: &state, action: .folder(S.infra, .moveDown(.accessibility)))
+
+        #expect(!down.contains(Self.front))
+        #expect(Self.names(state) == ["Spare", "Infra", "Empty"])
+    }
+
+    /// VoiceOver's Delete Folder deletes it as the menu's does, leaving the keyboard.
+    @Test func voiceOversDeleteLeavesTheKeyboard() {
+        var menu = Self.threeFolders()
+        var voiceOver = Self.threeFolders()
+        let fromMenu = workspacesReduce(state: &menu, action: .folder(Self.spare, .delete(.menu)))
+        let fromVoiceOver = workspacesReduce(state: &voiceOver, action: .folder(Self.spare, .delete(.accessibility)))
+
+        #expect(fromMenu.contains(Self.front))
+        #expect(!fromVoiceOver.contains(Self.front))
+        #expect(S.sent(fromVoiceOver) == S.sent(fromMenu))
+        #expect(voiceOver == menu)
     }
 
     /// The first does not move up and the last not down: greyed out, and asked
@@ -200,8 +229,8 @@ struct FoldersReorderTests {
         #expect(folders.map(\.canMoveUp) == [false, true, true])
         #expect(folders.map(\.canMoveDown) == [true, true, false])
 
-        expect(.folder(S.infra, .moveUp), on: &state, effects: [Self.front])
-        expect(.folder(Self.spare, .moveDown), on: &state, effects: [Self.front])
+        expect(.folder(S.infra, .moveUp(.menu)), on: &state, effects: [Self.front])
+        expect(.folder(Self.spare, .moveDown(.menu)), on: &state, effects: [Self.front])
     }
 
     /// One folder alone moves neither way.
@@ -216,7 +245,7 @@ struct FoldersReorderTests {
         #expect(!folder.canMoveUp)
         #expect(!folder.canMoveDown)
 
-        for action in [FolderAction.moveUp, .moveDown, .dropped(before: nil)] {
+        for action in [FolderAction.moveUp(.menu), .moveDown(.menu), .dropped(before: nil)] {
             #expect(S.sent(workspacesReduce(state: &state, action: .folder(S.infra, action))).isEmpty)
         }
 
@@ -235,8 +264,8 @@ struct FoldersReorderTests {
 
         #expect(ready.folders.map(\.canMoveUp) == [false, true])
         #expect(ready.folders.map(\.canMoveDown) == [true, false])
-        #expect(S.sent(workspacesReduce(state: &state, action: .folder(S.emptyFolder, .moveDown))).isEmpty)
-        #expect(S.sent(workspacesReduce(state: &state, action: .folder(macInfra, .moveUp))).isEmpty)
+        #expect(S.sent(workspacesReduce(state: &state, action: .folder(S.emptyFolder, .moveDown(.menu)))).isEmpty)
+        #expect(S.sent(workspacesReduce(state: &state, action: .folder(macInfra, .moveUp(.menu)))).isEmpty)
 
         state.catalog.machines[.thisMac]?.phase = .connecting
 
@@ -249,7 +278,7 @@ struct FoldersReorderTests {
         #expect(mac.folders.map(\.canMoveUp) == [false, true])
         #expect(mac.folders.map(\.canMoveDown) == [true, false])
 
-        let effects = workspacesReduce(state: &state, action: .folder(macEmpty, .moveUp))
+        let effects = workspacesReduce(state: &state, action: .folder(macEmpty, .moveUp(.menu)))
 
         #expect(S.sent(effects, to: L.mac) == [.move(id: 2, folder: S.emptyFolderID, to: 0)])
         #expect(S.sent(effects, to: .thisMac).isEmpty)
@@ -275,7 +304,7 @@ struct FoldersReorderTests {
         #expect(thisMac.folders.isEmpty)
         #expect(state.folders.map(\.id) == [macInfra, macEmpty])
 
-        expect(.folder(S.infra, .moveDown), on: &state)
+        expect(.folder(S.infra, .moveDown(.menu)), on: &state)
         expect(.folder(S.infra, .dropped(before: nil)), on: &state)
 
         let effects = workspacesReduce(state: &state, action: .folder(macEmpty, .dropped(before: macInfra)))
@@ -325,7 +354,7 @@ struct FoldersReorderTests {
         #expect(state.selectedWorkspace?.folder == S.infraID)
         #expect(state.collapsedFolders == [S.infra, S.emptyFolder])
 
-        workspacesReduce(state: &state, action: .folder(S.infra, .moveUp))
+        workspacesReduce(state: &state, action: .folder(S.infra, .moveUp(.menu)))
 
         #expect(Self.names(state) == ["Empty", "Infra", "Spare"])
         #expect(state.selection == 3)
@@ -349,7 +378,7 @@ struct FoldersReorderTests {
         let list = state.sidebarListID
 
         workspacesReduce(state: &state, action: .folder(Self.spare, .dropped(before: S.infra)))
-        workspacesReduce(state: &state, action: .folder(S.emptyFolder, .moveUp))
+        workspacesReduce(state: &state, action: .folder(S.emptyFolder, .moveUp(.menu)))
 
         #expect(Self.names(state) == ["Spare", "Empty", "Infra"])
         #expect(state.sidebarListID == list)

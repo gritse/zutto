@@ -737,8 +737,8 @@ private nonisolated func apply(
         return state.askForCatalogWorkspace(on: id.machine, directory: recent?.tab.directory, inFolder: id.folder)
 
     // The menu that was chosen from gave the keyboard to the sidebar.
-    case .delete:
-        return state.askToDeleteFolder(id) + focusTerminalInFront(in: state)
+    case .delete(let origin):
+        return state.askToDeleteFolder(id) + keyboardBack(after: origin, in: state)
 
     // As a drop at the end of the folder's rows.
     case .workspacesDropped(let ids):
@@ -750,13 +750,19 @@ private nonisolated func apply(
     case .dropped(let target):
         return state.askToMoveFolder(id, before: target)
 
-    // The menu that was chosen from gave the keyboard to the sidebar.
-    case .moveUp:
-        return state.askToMoveFolder(id, by: -1) + focusTerminalInFront(in: state)
+    case .moveUp(let origin):
+        return state.askToMoveFolder(id, by: -1) + keyboardBack(after: origin, in: state)
 
-    case .moveDown:
-        return state.askToMoveFolder(id, by: 1) + focusTerminalInFront(in: state)
+    case .moveDown(let origin):
+        return state.askToMoveFolder(id, by: 1) + keyboardBack(after: origin, in: state)
     }
+}
+
+/// Gives the keyboard back to the terminal after a folder's menu, which took it for the
+/// sidebar, and not after VoiceOver's action, whose cursor would follow it away from the
+/// folder.
+private nonisolated func keyboardBack(after origin: FolderActionOrigin, in state: WorkspacesState) -> [WorkspacesEffect] {
+    origin == .menu ? focusTerminalInFront(in: state) : []
 }
 
 /// Moves tabs of other workspaces to the end of the target's strip, with their shells
