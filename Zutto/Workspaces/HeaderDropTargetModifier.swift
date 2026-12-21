@@ -5,15 +5,17 @@
 
 import SwiftUI
 
-/// Makes a group's header in the sidebar take workspaces dragged in it, anywhere on the
-/// header, and tint the header while one is over it: they become the last of the
-/// group's loose workspaces, which is the way out of a folder when the group has none.
+/// Makes a group's header in the sidebar take workspaces dragged out of its folders,
+/// anywhere on the header, and tint the header while one is over it: they become the
+/// group's loose workspaces. It is enabled only while the group has none, when the
+/// list has no place between rows to drop one out of a folder.
 ///
-/// Unlike a row's (`WorkspaceDropTargetModifier`), the destination covers the whole
+/// Unlike a folder's row (`FolderDropTargetModifier`), the destination covers the whole
 /// header, and the header draws its own highlight. Observed on macOS 27.2: the list
 /// takes the place over a section's header for the end of the section above, draws its
 /// drop line there and gives a destination of no size nothing, while one of the
-/// header's size takes the drop, with no highlight of the list's.
+/// header's size takes the drop, with no highlight of the list's. So while it is
+/// enabled, a drop over the header is the header's, not the end of the section above.
 struct HeaderDropTargetModifier: ViewModifier {
     /// Whether workspaces can be dropped on the header.
     let isEnabled: Bool
@@ -26,7 +28,7 @@ struct HeaderDropTargetModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(.tint.opacity(isTargeted ? 0.25 : 0), in: .rect(cornerRadius: 6))
+            .background(.tint.opacity(isTargeted && isEnabled ? 0.25 : 0), in: .rect(cornerRadius: 6))
             .workspaceDropDestination(isEnabled: isEnabled, drop: drop)
             .onDropSessionUpdated { session in
                 isTargeted = session.phase == .entering || session.phase == .active

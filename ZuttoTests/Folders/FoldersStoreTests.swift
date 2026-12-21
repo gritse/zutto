@@ -165,6 +165,9 @@ struct FoldersStoreTests {
         await settled()
         await waitUntil(timeout: .seconds(30)) { first.state.folders.count == 1 && Self.shown(second) == Self.shown(first) }
 
+        let moved = agent.sent.filter { $0.ask == CatalogRequest.moveWord && $0.workspace == S.labID }
+
+        #expect(moved.map(\.folder) == [S.emptyFolderID])
         #expect(Self.shown(first) == ["Work", "Lab", "Infra/Play", "Infra/Build"])
         #expect(Self.shown(second) == Self.shown(first))
 

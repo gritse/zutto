@@ -12,7 +12,8 @@ import SwiftUI
 /// expands it; it is never selected, and leaves the keyboard with the terminal. A
 /// right-click offers its own menu (`FolderContextMenu`), and Rename… a popover beside
 /// the row, as a workspace's does. A workspace dragged onto it becomes its last, and a
-/// collapsed folder stays collapsed but for the selected workspace.
+/// collapsed folder stays collapsed but for the selected workspace, though the list
+/// springs it open by itself under a drag that rests on the row.
 ///
 /// Collapsed and expanded, with a dot or without, differ only in values: the row has
 /// one structure, which a list may change in place.

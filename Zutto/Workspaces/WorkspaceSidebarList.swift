@@ -22,22 +22,24 @@ struct WorkspaceSidebarList: View {
     /// The folder whose rename popover is open.
     @State private var renamingFolder: WorkspaceFolder.ID?
 
-    /// How many times a row has come on screen. The body reads it, so that the list is
-    /// updated once more after each row appears, which a row's drop target needs: see
-    /// `body` and `TabDropTargetModifier`.
+    /// How many times a row, a workspace's or a folder's, has come on screen. The body
+    /// reads it, so that the list is updated once more after each row appears, which a
+    /// row's drop target needs: see `body`, `TabDropTargetModifier` and
+    /// `FolderDropTargetModifier`.
     @State private var rowsShown = 0
 
     var body: some View {
-        // For the rows' drop targets (`TabDropTargetModifier`), which rest on behaviour that
-        // is not documented, observed with lldb on macOS 27.2: the list's table takes over
-        // the drag for a row whose content has a drop destination, and registers the type
-        // only on a list update after the row has rendered. Without such an update, a tab
-        // dropped on a workspace right after launch, or right after the workspace was
-        // added, does nothing until something else changes the list. Each row that appears
-        // updates the list once. Doing it when the sidebar appears, or at once in a task,
-        // is too early. Should a later SwiftUI change this, the drop itself stops working,
-        // not only the highlight: re-run the manual cases T-39, T-58 and T-59 after every
-        // macOS update.
+        // For the rows' drop targets (`TabDropTargetModifier` on a workspace's row,
+        // `FolderDropTargetModifier` on a folder's), which rest on behaviour that is not
+        // documented, observed with lldb on macOS 27.2: the list's table takes over the
+        // drag for a row whose content has a drop destination, and registers the type only
+        // on a list update after the row has rendered. Without such an update, a tab
+        // dropped on a workspace, or a workspace on a folder, right after launch, or right
+        // after the row was added, does nothing until something else changes the list.
+        // Each row that appears updates the list once. Doing it when the sidebar appears,
+        // or at once in a task, is too early. Should a later SwiftUI change this, the drop
+        // itself stops working, not only the highlight: re-run the manual cases T-39,
+        // T-58, T-59 and J-37 after every macOS update.
         let _ = rowsShown
 
         List(selection: $store.selection) {
@@ -135,7 +137,8 @@ struct WorkspaceSidebarList: View {
         }
     }
 
-    /// The rows of some workspaces, which can be dragged among themselves.
+    /// The rows of some workspaces, which can be dragged among themselves and to the
+    /// other rows of their group: into a folder, out of one or from one to another.
     private func workspaceRows(_ workspaces: [Workspace], rows: SidebarRowsID) -> some View {
         SidebarWorkspaceRows(
             workspaces: workspaces,

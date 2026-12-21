@@ -47,13 +47,14 @@ nonisolated extension WorkspacesState {
     /// A group with its workspaces among those shown: the loose ones, and its folders.
     private func section(_ id: SidebarSection.ID, among shown: [Workspace]) -> SidebarSection {
         let own = shown.filter { $0.machine == id.machine }
+        let loose = own.filter { $0.folder == nil }
 
         return SidebarSection(
             id: id,
-            workspaces: own.filter { $0.folder == nil },
+            workspaces: loose,
             folders: sidebarFolders(of: id, among: own),
             takesNewFolders: takesNewFolders(in: id),
-            takesDroppedWorkspaces: catalogMachine(ofSection: id).map(catalogAnswers(on:)) ?? false
+            takesDroppedWorkspaces: loose.isEmpty && (catalogMachine(ofSection: id).map(catalogAnswers(on:)) ?? false)
         )
     }
 
