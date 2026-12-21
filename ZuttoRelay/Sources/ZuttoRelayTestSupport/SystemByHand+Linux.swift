@@ -110,6 +110,21 @@ extension SystemByHand {
         return text[text.index(after: nameEnd)...].split(separator: " ").first == "Z"
     }
 
+    /// How much memory of its own this process has, in bytes, what was swapped out
+    /// too, or `nil` when the system does not say.
+    static func memoryInUse() -> Int? {
+        guard let status = FileManager.default.contents(atPath: "/proc/self/status") else {
+            return nil
+        }
+
+        let kilobytes = String(decoding: status, as: UTF8.self)
+            .split(separator: "\n")
+            .filter { $0.hasPrefix("RssAnon:") || $0.hasPrefix("VmSwap:") }
+            .compactMap { $0.split(whereSeparator: \.isWhitespace).dropFirst().first.flatMap { Int($0) } }
+
+        return kilobytes.isEmpty ? nil : kilobytes.reduce(0, +) * 1024
+    }
+
     /// The name the system shows for a process (`ps`, `top`, `pgrep`): its record's
     /// `comm`, or `nil` when it does not say.
     static func processName(of pid: pid_t) -> String? {

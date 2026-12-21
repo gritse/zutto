@@ -11,7 +11,7 @@ import Testing
 /// What `Platform` says of a process, asked of a real one this test started: that it
 /// is there, what it runs and was started with, whose child it is, its group, its
 /// directory and environment, how long ago it started, its first child, a program
-/// whose file is gone, and its end, a zombie's too.
+/// whose file is gone, and its end, a zombie's too. And that asking keeps no memory.
 @Suite(.serialized)
 @MainActor
 struct PlatformProcessesTests {
@@ -86,6 +86,28 @@ struct PlatformProcessesTests {
         kill(child, SIGKILL)
 
         await waitUntil(timeout: .seconds(20)) { !shell.isRunning }
+    }
+
+    /// The agent asks for the first child of every session's holder once a second. On
+    /// Linux the system answers with a file for each thread, empty for one without
+    /// children, and Foundation before Swift 6.4.4 lost 4 KB at each empty file it
+    /// read: 80 MB here. Other tests that run meanwhile take memory too, so a part
+    /// of that is let pass.
+    @Test func askingForAChildThatIsNotThereKeepsNoMemory() async throws {
+        let sleeping = try ProgramByHand("/bin/sleep", arguments: ["60"])
+        let pid = sleeping.processIdentifier
+        let before = try #require(SystemByHand.memoryInUse())
+
+        for _ in 0 ..< 20_000 {
+            _ = Platform.firstChild(of: pid)
+        }
+
+        let after = try #require(SystemByHand.memoryInUse())
+
+        #expect(Platform.firstChild(of: pid) == nil)
+        #expect(after - before < 40_000_000)
+
+        await Self.ends(sleeping)
     }
 
     /// A program whose file was removed while it runs, as an update replaces it, is

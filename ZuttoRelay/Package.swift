@@ -39,7 +39,7 @@ let settings: [SwiftSetting] = [
 
 let swiftTerm: Target.Dependency = .product(name: "SwiftTerm", package: "SwiftTerm")
 
-// Swift Testing as a package, at the toolchain's release, which is Xcode's
+// Swift Testing as a package, at the release of the toolchain that builds for Linux
 // (`build.sh` checks), on Linux alone.
 let testing: [Target.Dependency] = isLinuxBuild ? [.product(name: "Testing", package: "swift-testing")] : []
 
@@ -124,7 +124,7 @@ var targets: [Target] = [
 if isLinuxBuild {
     products.append(.executable(name: "zutto-session", targets: ["ZuttoSession"]))
 
-    dependencies.append(.package(url: "https://github.com/swiftlang/swift-testing", exact: "6.4.2"))
+    dependencies.append(.package(url: "https://github.com/swiftlang/swift-testing", exact: "6.4.4"))
 
     // The program has the app's default isolation, as Xcode's target has.
     targets.append(

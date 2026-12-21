@@ -294,11 +294,12 @@ jobs:
         shell: bash
 
     env:
-      # The Swift that ZuttoRelay/build.sh builds with, which is Xcode's, and its
-      # static Linux SDK as swift.org lists it (https://www.swift.org/api/v1/install/releases.json).
-      SWIFT_VERSION: 6.4.2
+      # The Swift that ZuttoRelay/build.sh builds with, which says why it is newer
+      # than Xcode 27.2's, and its static Linux SDK as swift.org lists it
+      # (https://www.swift.org/api/v1/install/releases.json).
+      SWIFT_VERSION: 6.4.4
       STATIC_SDK_VERSION: 0.1.0
-      STATIC_SDK_CHECKSUM: 3786b179936d9cc9e266dd506bd1654176358d7b25288e243359f4d17cc4dc5a
+      STATIC_SDK_CHECKSUM: 3360d7f1266fa76c74dd5ab91faab000486d536b3fcebea7166e36580c398e2c
 
     steps:
       - name: Check out the tagged commit

@@ -32,6 +32,20 @@ extension SystemByHand {
         false
     }
 
+    /// How much memory of its own this process has, in bytes, what was compressed
+    /// or swapped out too, or `nil` when the system does not say.
+    static func memoryInUse() -> Int? {
+        var usage = rusage_info_v4()
+
+        let status = withUnsafeMutablePointer(to: &usage) { usage in
+            usage.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0)
+            }
+        }
+
+        return status == 0 ? Int(usage.ri_phys_footprint) : nil
+    }
+
     /// The name the system shows for a process (`ps`, `top`), or `nil` when it
     /// does not say.
     static func processName(of pid: pid_t) -> String? {

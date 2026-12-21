@@ -11,9 +11,10 @@
 #   zutto-session.debug    the program as it was linked
 #   zutto-session-tests    with --tests: the session side's tests, to run on Linux
 #
-# It needs the swift.org toolchain of Xcode's Swift version under
+# It needs the swift.org toolchain of SWIFT_VERSION (below) under
 # ~/Library/Developer/Toolchains, because Xcode's own cannot use the static Linux SDK,
-# and that version's SDK.
+# and that version's SDK. It is Xcode's Swift version, but for the time being a newer
+# one than Xcode 27.2's (OLDER_XCODES_SWIFT, below).
 #
 # Xcode builds the same package for the app, so the library and its tests are the same
 # code with the same settings in both builds. What is still said twice is compared: the
@@ -30,7 +31,15 @@
 
 set -euo pipefail
 
-SWIFT_VERSION=6.4.2
+SWIFT_VERSION=6.4.4
+
+# For the time being: the one other Swift that Xcode may have, 27.2's. Up to 6.4.3
+# Foundation on Linux loses 4 KB each time it reads an empty file
+# (https://github.com/swiftlang/swift-foundation/issues/2304), as the agent does many
+# times a second under /proc. This and its check below go once every Xcode that builds
+# Zutto, release.yml's too, has SWIFT_VERSION.
+OLDER_XCODES_SWIFT=6.4.2
+
 TOOLCHAIN="$HOME/Library/Developer/Toolchains/swift-$SWIFT_VERSION-RELEASE.xctoolchain"
 SDK="swift-$SWIFT_VERSION-RELEASE_static-linux"
 
@@ -88,8 +97,11 @@ esac
 
 xcodes_swift=$(xcrun swift --version 2>&1 | sed -n 's/.*Apple Swift version \([0-9.]*\).*/\1/p' | head -1)
 
-[ "$xcodes_swift" = "$SWIFT_VERSION" ] ||
-    fail "Xcode's Swift is $xcodes_swift and this script builds with $SWIFT_VERSION: SWIFT_VERSION here, the toolchain, the SDK and swift-testing in Package.swift follow Xcode's"
+case $xcodes_swift in
+"$SWIFT_VERSION") ;;
+"$OLDER_XCODES_SWIFT") echo "build.sh: Xcode's Swift is $xcodes_swift, this builds with $SWIFT_VERSION" ;;
+*) fail "Xcode's Swift is $xcodes_swift and this script builds with $SWIFT_VERSION: SWIFT_VERSION here, the toolchain, the SDK and swift-testing in Package.swift follow Xcode's" ;;
+esac
 
 grep -q "swift-testing\", exact: \"$SWIFT_VERSION\"" "$package/Package.swift" ||
     fail "swift-testing in Package.swift is not at $SWIFT_VERSION"
