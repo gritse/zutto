@@ -191,20 +191,33 @@ struct FoldersReorderTests {
         #expect(Self.names(state) == ["Empty", "Infra", "Spare"])
     }
 
-    /// VoiceOver's Move Up and Move Down move the folder as the menu's do, and leave the
-    /// keyboard where it is, so that VoiceOver's cursor stays on the folder.
-    @Test func voiceOversMovesLeaveTheKeyboard() {
-        var state = Self.threeFolders()
-        let up = workspacesReduce(state: &state, action: .folder(Self.spare, .moveUp(.accessibility)))
+    /// VoiceOver's Move Up moves the folder as the menu's does, and leaves the keyboard
+    /// where it is, so that VoiceOver's cursor stays on the folder.
+    @Test func voiceOversMoveUpLeavesTheKeyboard() {
+        var menu = Self.threeFolders()
+        var voiceOver = Self.threeFolders()
+        let fromMenu = workspacesReduce(state: &menu, action: .folder(Self.spare, .moveUp(.menu)))
+        let fromVoiceOver = workspacesReduce(state: &voiceOver, action: .folder(Self.spare, .moveUp(.accessibility)))
 
-        #expect(!up.contains(Self.front))
-        #expect(S.sent(up) == [.move(id: 2, folder: Self.spareID, to: 1)])
-        #expect(Self.names(state) == ["Infra", "Spare", "Empty"])
+        #expect(fromMenu.contains(Self.front))
+        #expect(!fromVoiceOver.contains(Self.front))
+        #expect(S.sent(fromVoiceOver) == S.sent(fromMenu))
+        #expect(voiceOver == menu)
+        #expect(Self.names(voiceOver) == ["Infra", "Spare", "Empty"])
+    }
 
-        let down = workspacesReduce(state: &state, action: .folder(S.infra, .moveDown(.accessibility)))
+    /// VoiceOver's Move Down moves the folder as the menu's does, leaving the keyboard.
+    @Test func voiceOversMoveDownLeavesTheKeyboard() {
+        var menu = Self.threeFolders()
+        var voiceOver = Self.threeFolders()
+        let fromMenu = workspacesReduce(state: &menu, action: .folder(S.infra, .moveDown(.menu)))
+        let fromVoiceOver = workspacesReduce(state: &voiceOver, action: .folder(S.infra, .moveDown(.accessibility)))
 
-        #expect(!down.contains(Self.front))
-        #expect(Self.names(state) == ["Spare", "Infra", "Empty"])
+        #expect(fromMenu.contains(Self.front))
+        #expect(!fromVoiceOver.contains(Self.front))
+        #expect(S.sent(fromVoiceOver) == S.sent(fromMenu))
+        #expect(voiceOver == menu)
+        #expect(Self.names(voiceOver) == ["Empty", "Infra", "Spare"])
     }
 
     /// VoiceOver's Delete Folder deletes it as the menu's does, leaving the keyboard.

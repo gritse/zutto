@@ -54,7 +54,8 @@ struct FolderRow: View {
         .accessibilityActions {
             FolderAccessibilityActions(folder: folder, rename: { isRenaming = true }, send: send) {
                 // VoiceOver's cursor stays with the row's old place as the list moves
-                // the row: back to this folder, once the list has moved it.
+                // the row: back to this folder on the main actor's next turn, seen to
+                // be late enough on macOS 27.2 (J-50).
                 Task { hasVoiceOver = true }
             }
         }

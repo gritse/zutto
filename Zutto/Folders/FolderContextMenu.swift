@@ -9,7 +9,10 @@ import SwiftUI
 /// popover beside the row, moving it above the folder before it or below the one after
 /// it, as a drag does, for VoiceOver and for those who don't drag, and deleting it,
 /// which asks nothing as nothing ends. Each is greyed out while it cannot be asked of
-/// the folder's catalog, and a move at the end it would go past.
+/// the folder's catalog, and a move at the end it would go past. Its moves and Delete
+/// Folder give the keyboard back to the terminal, also when VoiceOver opened the menu
+/// (VO-Shift-M on the folder's name), its cursor going with it: VoiceOver's actions on
+/// the name keep it there (`FolderAccessibilityActions`).
 struct FolderContextMenu: View {
     let folder: SidebarFolder
 
