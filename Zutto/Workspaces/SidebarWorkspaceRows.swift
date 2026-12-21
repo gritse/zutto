@@ -6,7 +6,8 @@
 import SwiftUI
 
 /// The rows of the workspaces of one group in the sidebar, its loose ones or those of
-/// one of its folders, which can be dragged into another order among themselves.
+/// one of its folders, which can be dragged into another order among themselves, and
+/// among the other rows of their group: into a folder, out of one or from one to another.
 struct SidebarWorkspaceRows: View {
     let workspaces: [Workspace]
 

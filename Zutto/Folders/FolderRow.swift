@@ -11,7 +11,8 @@ import SwiftUI
 /// counts is where a workspace's row has its own. A click anywhere on it collapses or
 /// expands it; it is never selected, and leaves the keyboard with the terminal. A
 /// right-click offers its own menu (`FolderContextMenu`), and Rename… a popover beside
-/// the row, as a workspace's does.
+/// the row, as a workspace's does. A workspace dragged onto it becomes its last, and a
+/// collapsed folder stays collapsed but for the selected workspace.
 ///
 /// Collapsed and expanded, with a dot or without, differ only in values: the row has
 /// one structure, which a list may change in place.
@@ -32,6 +33,8 @@ struct FolderRow: View {
             FolderIcon(signal: folder.signal)
         }
         .sidebarRowStyle(count: folder.needsInputCount)
+        // A workspace dragged in the sidebar becomes its last, while its agent answers.
+        .workspaceDropTarget(isEnabled: folder.canChange) { send(.workspacesDropped($0)) }
         // Anywhere on the row, not only over its name.
         .contentShape(.rect)
         .gesture(TapGesture().onEnded { send(.setExpanded(!folder.isExpanded)) })

@@ -13,9 +13,10 @@ import SwiftUI
 /// beside a "+" that adds a workspace on the group's machine.
 /// Without a machine, the list is plain. Either way a group lists its loose workspaces
 /// first, then its folders, each a row that a click collapses or expands, with its
-/// workspaces under it (0.1.6). A workspace can be dragged to another place among the
-/// rows it is of, the loose ones of its machine or those of its folder, and nowhere
-/// else.
+/// workspaces under it (0.1.6). A workspace can be dragged to another place in its
+/// group: among the loose ones, between a folder's rows or onto a folder's row, which
+/// takes it as its last, so into a folder, out of one or from one to another. A drop
+/// in another machine's group moves nothing.
 ///
 /// The list takes no keyboard focus: a click in it, on a row or beside one, leaves the
 /// keyboard with the terminal, as a click in Mail's sidebar leaves it with the messages.

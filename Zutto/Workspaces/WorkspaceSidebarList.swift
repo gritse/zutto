@@ -94,9 +94,16 @@ struct WorkspaceSidebarList: View {
             // A double-click on a row.
             renaming = ids.first
         }
-        // An item can be dropped among other rows than its own, another group's or
-        // another folder's: whether that moves anything is for the reducer to say, told
-        // which rows the drop was among.
+        // A dragged workspace carries its id, which a folder's row takes
+        // (`FolderDropTargetModifier`). Inside the reorder container, not after it as the
+        // tab strip has it: observed on macOS 27.2, a `List` whose drag container is
+        // outside its reorder container still draws the drop line, but never reports the
+        // move.
+        .workspaceDragContainer()
+        // An item can be dropped among other rows than its own, the loose ones, another
+        // folder's or another group's: the reducer says what moves, told which rows the
+        // drop was among. A workspace of the group's machine lands there, into a folder,
+        // out of one or from one to another; one of another machine moves nothing.
         .reorderContainer(for: Workspace.self, in: SidebarRowsID.self) { difference in
             let rows = difference.destination.collectionID
 
@@ -121,7 +128,8 @@ struct WorkspaceSidebarList: View {
             folders: section.folders,
             isExpanded: { $store[isFolderExpanded: $0] },
             isRenaming: { $renamingFolder[is: $0] },
-            send: { store.send(.folder($0, $1)) }
+            send: { store.send(.folder($0, $1)) },
+            rowAppeared: { rowsShown += 1 }
         ) { folder in
             workspaceRows(folder.workspaces, rows: SidebarRowsID(section: section.id, folder: folder.id.folder))
         }
