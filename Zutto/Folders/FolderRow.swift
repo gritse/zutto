@@ -46,6 +46,11 @@ struct FolderRow: View {
         .contextMenu {
             FolderContextMenu(folder: folder, rename: { isRenaming = true }, send: send)
         }
+        // On the folder's name inside its row, where VoiceOver's shortcut menu is this
+        // menu too; on the row itself VoiceOver opens the list's menu.
+        .accessibilityActions {
+            FolderAccessibilityActions(folder: folder, rename: { isRenaming = true }, send: send)
+        }
         .popover(isPresented: $isRenaming, arrowEdge: .trailing) {
             RenamePopover(text: folder.name, placeholder: folder.name) {
                 send(.rename($0))
