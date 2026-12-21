@@ -231,6 +231,10 @@ struct FoldersReorderTests {
         let macInfra = WorkspaceFolder.ID(machine: L.mac, folder: S.infraID)
         let macEmpty = WorkspaceFolder.ID(machine: L.mac, folder: S.emptyFolderID)
 
+        let ready = try #require(state.sidebarSections.first)
+
+        #expect(ready.folders.map(\.canMoveUp) == [false, true])
+        #expect(ready.folders.map(\.canMoveDown) == [true, false])
         #expect(S.sent(workspacesReduce(state: &state, action: .folder(S.emptyFolder, .moveDown))).isEmpty)
         #expect(S.sent(workspacesReduce(state: &state, action: .folder(macInfra, .moveUp))).isEmpty)
 
