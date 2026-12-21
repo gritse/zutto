@@ -30,7 +30,8 @@ nonisolated enum FolderAction: Equatable, Sendable {
 
     /// The person dropped workspaces dragged in the sidebar on the folder's row: they
     /// become its last, those in it already first. A workspace of another machine moves
-    /// nothing. A collapsed folder stays so, but for the selected workspace, though the
-    /// list springs it open by itself under a drag that rests on its row.
+    /// nothing. The action leaves a collapsed folder collapsed but for the selected
+    /// workspace; the list itself opens it, as a drag that reaches its row may
+    /// (`FolderRow`).
     case workspacesDropped([Workspace.ID])
 }

@@ -406,8 +406,9 @@ struct FoldersDragTests {
         #expect(state.collapsedFolders == [S.emptyFolder])
     }
 
-    /// Another workspace leaves the folder collapsed, and the folder's dot and count
-    /// take it in.
+    /// The action leaves the folder collapsed for another workspace, and the folder's
+    /// dot and count take it in. On screen the list opens it as the drop lands, through
+    /// `isExpanded`'s binding, which is macOS's own and kept (J-37).
     @Test func anotherWorkspaceDroppedOnACollapsedFoldersRowLeavesItCollapsed() throws {
         var state = S.foldersWindow()
 

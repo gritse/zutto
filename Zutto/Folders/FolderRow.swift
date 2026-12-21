@@ -11,9 +11,10 @@ import SwiftUI
 /// counts is where a workspace's row has its own. A click anywhere on it collapses or
 /// expands it; it is never selected, and leaves the keyboard with the terminal. A
 /// right-click offers its own menu (`FolderContextMenu`), and Rename… a popover beside
-/// the row, as a workspace's does. A workspace dragged onto it becomes its last, and a
-/// collapsed folder stays collapsed but for the selected workspace, though the list
-/// springs it open by itself under a drag that rests on the row.
+/// the row, as a workspace's does. A workspace dragged onto it becomes its last. A drag
+/// that reaches a collapsed folder's row may open it: the list's outline expands the
+/// item a drop lands on, and one a drag rests on, and writes `isExpanded` (observed on
+/// macOS 27.2: `NSOutlineView`'s own expansion), which is kept.
 ///
 /// Collapsed and expanded, with a dot or without, differ only in values: the row has
 /// one structure, which a list may change in place.
