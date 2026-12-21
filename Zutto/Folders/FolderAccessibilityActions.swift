@@ -11,7 +11,7 @@ import SwiftUI
 /// there is the folder's menu too. On the row itself VoiceOver offers the list's menu
 /// and actions, not the folder's: the row is the outline's, which no modifier reaches
 /// (seen on macOS 27.2). An action is listed only while its menu item is enabled, as an
-/// action cannot be greyed out.
+/// action cannot be greyed out. VoiceOver shows them in the menu's order.
 struct FolderAccessibilityActions: View {
     let folder: SidebarFolder
 
@@ -20,10 +20,13 @@ struct FolderAccessibilityActions: View {
     /// Takes what the person chose for the folder.
     let send: (FolderAction) -> Void
 
+    // Declared in the reverse of the menu's order: VoiceOver on macOS 27.2 lists the
+    // actions in the reverse of the order declared, so that it shows them as the menu
+    // does, New Workspace in Folder first and Delete Folder last.
     var body: some View {
-        if folder.canMoveUp {
-            Button("Move Up") {
-                send(.moveUp)
+        if folder.canChange {
+            Button("Delete Folder") {
+                send(.delete)
             }
         }
 
@@ -33,17 +36,19 @@ struct FolderAccessibilityActions: View {
             }
         }
 
-        if folder.takesNewWorkspaces {
-            Button("New Workspace in Folder") {
-                send(.newWorkspace)
+        if folder.canMoveUp {
+            Button("Move Up") {
+                send(.moveUp)
             }
         }
 
         if folder.canChange {
             Button("Rename…", action: rename)
+        }
 
-            Button("Delete Folder") {
-                send(.delete)
+        if folder.takesNewWorkspaces {
+            Button("New Workspace in Folder") {
+                send(.newWorkspace)
             }
         }
     }
