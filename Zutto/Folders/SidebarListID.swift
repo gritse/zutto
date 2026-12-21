@@ -11,8 +11,9 @@
 /// at launch, when the first mirror brought the folders in.
 ///
 /// The folders are a set: which machine mirrored last, or in which order the folders
-/// stand, makes no new list, so that a new tab, a colour or a rename keeps it, with
-/// its scroll position, its popovers and a drag under way.
+/// stand, makes no new list, so that a new tab, a colour, a rename or a workspace moved
+/// into or out of a folder keeps it, with its scroll position, its popovers and a drag
+/// under way.
 nonisolated struct SidebarListID: Hashable, Sendable {
     let isGrouped: Bool
 

@@ -65,6 +65,14 @@ struct FoldersOnAMachineTests {
         #expect(S.sent(effects).isEmpty)
     }
 
+    /// Nor on the row of the Mac's folder of the same id as this Mac's.
+    @Test func aDropOnAnotherMachinesFolderRowMovesNothing() {
+        var state = S.foldersOnBoth()
+
+        expect(.folder(Self.macInfra, .workspacesDropped([3])), on: &state)
+        expect(.folder(Self.macEmpty, .workspacesDropped([2])), on: &state)
+    }
+
     @Test func aMoveToFolderIsAskedOfTheWorkspacesMachine() {
         var state = S.foldersOnBoth()
         let effects = workspacesReduce(state: &state, action: .workspace(6, .moveToFolder(S.emptyFolderID)))

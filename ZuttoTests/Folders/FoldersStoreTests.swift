@@ -10,8 +10,9 @@ import Testing
 @testable import ZuttoRelayTestSupport
 
 /// Two windows on one fake agent that keeps a catalog with folders and answers as an
-/// agent does: a folder one makes, and a workspace it moves into it, the other shows
-/// too; which folders are collapsed is each window's own.
+/// agent does: a folder one makes, and a workspace it moves into it, by its menu or by a
+/// drag, the other shows too, and two that move one workspace at once end alike;
+/// which folders are collapsed is each window's own.
 @MainActor
 struct FoldersStoreTests {
     private typealias S = CatalogWindowSamples
@@ -112,6 +113,60 @@ struct FoldersStoreTests {
         #expect(first.state.collapsedFolders == [infra])
         #expect(second.state.collapsedFolders.isEmpty)
         #expect(Self.shown(first) == Self.shown(second))
+
+        quit()
+    }
+
+    /// A workspace dragged into a folder in one window is there in the other, at the
+    /// same place.
+    @Test func aDragInOneWindowIsInTheOther() async {
+        await mirrored()
+
+        first.send(.moveWorkspaces([2], before: 4, in: SidebarRowsID(section: .thisMac, folder: S.infraID)))
+
+        await settled()
+        await waitUntil(timeout: .seconds(30)) { Self.shown(second) == Self.shown(first) }
+
+        #expect(Self.shown(first) == ["Work", "Infra/Play", "Infra/Lab", "Infra/Build"])
+        #expect(Self.shown(second) == Self.shown(first))
+
+        quit()
+    }
+
+    /// Both windows drag one workspace into different folders: both end as the agent
+    /// applied the two moves.
+    @Test func twoWindowsDraggingOneWorkspaceEndAlike() async {
+        await mirrored()
+
+        let empty = WorkspaceFolder.ID(machine: .thisMac, folder: S.emptyFolderID)
+
+        first.send(.moveWorkspaces([2], before: nil, in: SidebarRowsID(section: .thisMac, folder: S.infraID)))
+        second.send(.folder(empty, .workspacesDropped([2])))
+
+        await settled()
+        await waitUntil(timeout: .seconds(30)) { Self.shown(second) == Self.shown(first) }
+
+        #expect(Self.shown(first) == Self.shown(second))
+        #expect(Self.shown(first).filter { $0.hasSuffix("/Lab") }.count == 1)
+
+        quit()
+    }
+
+    /// A move into a folder the other window deleted first is refused: the window
+    /// subscribes again and ends as the agent has it, the workspace loose.
+    @Test func aDragIntoAFolderTheOtherWindowDeletedEndsAsTheAgentHasIt() async {
+        await mirrored()
+
+        let empty = WorkspaceFolder.ID(machine: .thisMac, folder: S.emptyFolderID)
+
+        second.send(.folder(empty, .delete))
+        first.send(.folder(empty, .workspacesDropped([2])))
+
+        await settled()
+        await waitUntil(timeout: .seconds(30)) { first.state.folders.count == 1 && Self.shown(second) == Self.shown(first) }
+
+        #expect(Self.shown(first) == ["Work", "Lab", "Infra/Play", "Infra/Build"])
+        #expect(Self.shown(second) == Self.shown(first))
 
         quit()
     }

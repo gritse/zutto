@@ -5,31 +5,39 @@
 
 import ZuttoRelay
 
-// What the person moves of a catalog's: its workspaces among themselves, and tabs to
-// another of its workspaces. Asked and shown as every change to a catalog is
-// (`WorkspacesState+CatalogEditing`).
+// What the person moves of a catalog's: its workspaces among themselves and into,
+// out of and between its folders, and tabs to another of its workspaces. Asked and
+// shown as every change to a catalog is (`WorkspacesState+CatalogEditing`).
 
 nonisolated extension WorkspacesState {
     /// Asks for workspaces of a catalog to be moved before another of it, or after
-    /// the last with `nil`, keeping the order they had among themselves, among the
-    /// workspaces of one folder, or the loose ones with `nil`: each `move`'s index is
-    /// among those, which keep the folder they are in.
+    /// the last with `nil`, among the workspaces of one folder, or the loose ones with
+    /// `nil`, keeping the order they had among themselves: those that are there first,
+    /// then those that come from another folder or from the loose ones. Each `move`'s
+    /// index is among the workspaces where it lands, once those before it moved; one
+    /// that is there already keeps its folder (a `move` without one), and one that
+    /// comes from elsewhere names the folder, empty for the loose ones. A folder the
+    /// catalog does not have any more is asked nothing, as the agent would refuse it.
     mutating func askToMoveCatalogWorkspaces(
         _ ids: [Workspace.ID],
         before target: Workspace.ID?,
         on machine: CatalogMachine,
         inFolder folder: String?
     ) -> [WorkspacesEffect] {
-        guard let view = catalog.machines[machine]?.view else {
+        guard let view = catalog.machines[machine]?.view, folder.map({ view.folder($0) != nil }) ?? true else {
             return []
         }
 
         let moving = ids.compactMap { workspaces[id: $0]?.catalog?.workspace }
         let anchor = target.flatMap { workspaces[id: $0]?.catalog?.workspace }
-        let moves = CatalogEditing.moves(of: moving, before: anchor, in: view.workspaces(in: folder).map(\.id))
+        let placements = CatalogEditing.placements(of: moving, before: anchor, among: view.workspaces(in: folder).map(\.id))
 
-        let requests = moves.map { move in
-            { (id: Int) in CatalogRequest.move(id: id, workspace: move.id, to: move.index) }
+        let requests = placements.map { placement in
+            { (id: Int) in
+                placement.isNew
+                    ? CatalogRequest.move(id: id, workspace: placement.id, into: folder, to: placement.index)
+                    : CatalogRequest.move(id: id, workspace: placement.id, to: placement.index)
+            }
         }
 
         return askForChanges(requests, on: machine)

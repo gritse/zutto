@@ -9,8 +9,8 @@ import Testing
 @testable import ZuttoRelayTestSupport
 
 /// The order of workspaces dragged among the rows they are of, a folder's or the loose
-/// ones, asked by their place among those, while a drop among other rows moves
-/// nothing.
+/// ones, asked by their place among those, with no folder. Into, out of and between
+/// folders is `FoldersDragTests`'.
 ///
 /// The window (`CatalogWindowSamples.foldersWindow()`): Work (1), Lab (2), and Infra
 /// with Play (3) and Build (4), and the empty folder Empty.
@@ -43,17 +43,10 @@ struct FoldersOrderTests {
         #expect(state.workspaces.map(\.id) == [2, 1, 3, 4])
     }
 
-    /// A drop among the rows of another folder, or among the loose ones from a folder,
-    /// moves nothing: that is no way into or out of a folder.
-    @Test(arguments: [
-        ([2], 3 as Int?, S.infraID as String?),
-        ([3], 1, nil),
-        ([3], nil, nil),
-        ([1], nil, S.emptyFolderID),
-    ])
-    func aWorkspaceDroppedAmongOtherRowsMovesNothing(ids: [Int], target: Int?, folder: String?) {
+    /// Nothing moves in front of a workspace that is not among the rows of the drop.
+    @Test func aDropBeforeAWorkspaceOfOtherRowsMovesNothing() {
         var state = S.foldersWindow()
 
-        expect(.moveWorkspaces(ids, before: target, in: SidebarRowsID(section: .thisMac, folder: folder)), on: &state)
+        expect(.moveWorkspaces([2], before: 3, in: SidebarRowsID(section: .thisMac)), on: &state)
     }
 }

@@ -27,4 +27,9 @@ nonisolated enum FolderAction: Equatable, Sendable {
     /// The person deleted the folder. Nothing ends, so nothing is asked first: its
     /// workspaces stay, the last of the loose ones.
     case delete
+
+    /// The person dropped workspaces dragged in the sidebar on the folder's row: they
+    /// become its last, in the order they were dragged. A workspace of another machine
+    /// moves nothing.
+    case workspacesDropped([Workspace.ID])
 }

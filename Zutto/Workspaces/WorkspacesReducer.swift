@@ -739,6 +739,12 @@ private nonisolated func apply(
     // The menu that was chosen from gave the keyboard to the sidebar.
     case .delete:
         return state.askToDeleteFolder(id) + focusTerminalInFront(in: state)
+
+    // As a drop at the end of the folder's rows.
+    case .workspacesDropped(let ids):
+        let rows = SidebarRowsID(section: SidebarSection.ID(machine: id.machine.remoteName), folder: id.folder)
+
+        return moveWorkspaces(ids, before: nil, in: rows, state: &state)
     }
 }
 
@@ -953,16 +959,19 @@ private nonisolated func freeTakenTabsOfEndedSessions(on machine: CatalogMachine
     return freeTakenTabs(unshown: state.endedCatalogSessions(on: machine), on: machine, in: &state)
 }
 
-/// Moves workspaces among the rows of one group of the sidebar, its loose workspaces
-/// or those of one folder, which keep the places they have among the others in the
-/// window: only their order among themselves changes.
+/// Moves workspaces to the rows of one group of the sidebar, its loose workspaces or
+/// those of one folder, before a workspace there, or after the last with `nil`. Nothing
+/// moves in front of a workspace that is not among those rows.
 ///
-/// A workspace of another machine, or of another folder or none, is not moved: it was
-/// dragged among rows it is not of. Nothing moves in front of a workspace that is not
-/// among them either.
+/// In a group that is a catalog's, the dragged workspaces of its machine land there from
+/// wherever in the group they are, and keep the order they have in the window: into a
+/// folder, out of one or from one to another, as the agent is asked
+/// (`askToMoveCatalogWorkspaces`). A workspace of another machine moves nothing, as a
+/// workspace is its machine's agent's.
 ///
-/// The order of a catalog's workspaces is the agent's, which the window asks: a group
-/// that is a catalog's has no other workspace.
+/// In a group that is no catalog's, this Mac's in the old view, which has no folders,
+/// only its own rows move among themselves, keeping the places they have among the
+/// others in the window.
 private nonisolated func moveWorkspaces(
     _ ids: [Workspace.ID],
     before target: Workspace.ID?,
@@ -972,7 +981,6 @@ private nonisolated func moveWorkspaces(
     let section = rows.section
     let places = state.workspaces.indices.filter { state.workspaces[$0].machine == section.machine && state.workspaces[$0].folder == rows.folder }
     var members = places.map { state.workspaces[$0] }
-    let moving = ids.filter { members[id: $0] != nil }
 
     if let target, members[id: target] == nil {
         return []
@@ -980,8 +988,13 @@ private nonisolated func moveWorkspaces(
 
     // The group's machine says whose catalog it shows, and not its first workspace.
     if let machine = state.catalogMachine(ofSection: section) {
+        let picked = Set(ids)
+        let moving = state.workspaces.filter { picked.contains($0.id) && state.catalogMachine(of: $0) == machine }.map(\.id)
+
         return moving.isEmpty ? [] : state.askToMoveCatalogWorkspaces(moving, before: target, on: machine, inFolder: rows.folder)
     }
+
+    let moving = ids.filter { members[id: $0] != nil }
 
     members.move(ids: moving, before: target)
 

@@ -8,7 +8,8 @@ import ZuttoRelay
 
 // What the person asks of a catalog's folders (0.1.6): a new one, with a workspace to
 // put into it or none, a folder renamed or deleted, and a workspace moved into another
-// folder or out of its own.
+// folder or out of its own by its menu (a drag is `askToMoveCatalogWorkspaces`'s, in
+// `WorkspacesState+CatalogMoving`).
 // Each is asked and shown as every change to a catalog is (`askForChanges`): laid over
 // the catalog and mirrored at once, and not asked when it changes nothing.
 
