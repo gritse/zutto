@@ -18,6 +18,8 @@ import Testing
 struct FoldersStoreTests {
     private typealias S = CatalogWindowSamples
 
+    private static let spareID = "7E0F1A2B-3C4D-4E5F-8A6B-000000000003"
+
     private let agent = FakeAgentChannel(catalog: S.withFolders())
     private let first: WorkspacesStore
     private let second: WorkspacesStore
@@ -202,23 +204,46 @@ struct FoldersStoreTests {
         quit()
     }
 
-    /// Both windows move the folders at once, each its own way: both end as the agent
-    /// applied the two moves.
+    /// Both windows move the folders at once, each its own way, Infra to the end in
+    /// one and Spare up in the other: two moves are asked, and both end as the agent
+    /// applied them.
     @Test func twoWindowsMovingTheFoldersEndAlike() async {
-        await mirrored()
+        var catalog = S.withFolders()
 
-        let infra = WorkspaceFolder.ID(machine: .thisMac, folder: S.infraID)
-        let empty = WorkspaceFolder.ID(machine: .thisMac, folder: S.emptyFolderID)
+        catalog.folders.append(CatalogFolder(id: Self.spareID, name: "Spare"))
 
-        first.send(.folder(infra, .dropped(before: nil)))
-        second.send(.folder(empty, .moveDown))
+        let agent = FakeAgentChannel(catalog: catalog)
+        let other = agent.joined()
+        let windows = [Self.window(on: agent), Self.window(on: other)]
 
-        await settled()
-        await waitUntil(timeout: .seconds(30)) { first.state.folders.map(\.id) == second.state.folders.map(\.id) }
+        for store in windows {
+            await waitUntil(timeout: .seconds(30)) { store.state.folders.count == 3 && store.state.catalog.machines[.thisMac]?.phase == .ready }
+        }
 
-        #expect(first.state.folders.map(\.id) == second.state.folders.map(\.id))
-        #expect(Set(first.state.folders.map(\.id)) == [infra, empty])
-        #expect(Self.shown(second) == Self.shown(first))
+        windows[0].send(.folder(WorkspaceFolder.ID(machine: .thisMac, folder: S.infraID), .dropped(before: nil)))
+        windows[1].send(.folder(WorkspaceFolder.ID(machine: .thisMac, folder: Self.spareID), .moveUp))
+
+        for store in windows {
+            await waitUntil(timeout: .seconds(30)) { store.state.catalog.machines[.thisMac]?.pending.isEmpty == true }
+        }
+
+        let order = agent.catalog?.folders.map(\.id) ?? []
+
+        for store in windows {
+            await waitUntil(timeout: .seconds(30)) { store.state.folders.map(\.id.folder) == order }
+        }
+
+        let moves = (agent.sent + other.sent).filter { $0.ask == CatalogRequest.moveWord && $0.workspace == nil }
+
+        #expect(moves.count == 2)
+        #expect(Set(moves.compactMap(\.folder)) == [S.infraID, Self.spareID])
+        #expect(Set(order) == [S.infraID, S.emptyFolderID, Self.spareID])
+        #expect(windows[0].state.folders.map(\.id.folder) == order)
+        #expect(windows[1].state.folders.map(\.id.folder) == order)
+
+        for store in windows {
+            store.send(.appWillQuit)
+        }
 
         quit()
     }

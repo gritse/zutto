@@ -3,6 +3,7 @@
 //  ZuttoTests
 //
 
+import Foundation
 import Testing
 @testable import Zutto
 @testable import ZuttoRelay
@@ -209,11 +210,97 @@ struct FoldersReorderTests {
 
         catalog.folders.removeLast()
 
-        let state = S.mirrored(catalog)
+        var state = S.mirrored(catalog)
         let folder = try #require(state.sidebarSections.first?.folders.first)
 
         #expect(!folder.canMoveUp)
         #expect(!folder.canMoveDown)
+
+        for action in [FolderAction.moveUp, .moveDown, .dropped(before: nil)] {
+            #expect(S.sent(workspacesReduce(state: &state, action: .folder(S.infra, action))).isEmpty)
+        }
+
+        #expect(state.folders.map(\.id) == [S.infra])
+    }
+
+    /// Each group's ends and agent are its own: This Mac's folders are greyed out while
+    /// its agent does not answer, and the Mac's move all the same; with both answering,
+    /// This Mac's last does not move down and the Mac's first does not move up.
+    @Test func eachSectionsEndsAndAgentAreItsOwn() throws {
+        var state = S.foldersOnBoth()
+        let macInfra = WorkspaceFolder.ID(machine: L.mac, folder: S.infraID)
+        let macEmpty = WorkspaceFolder.ID(machine: L.mac, folder: S.emptyFolderID)
+
+        #expect(S.sent(workspacesReduce(state: &state, action: .folder(S.emptyFolder, .moveDown))).isEmpty)
+        #expect(S.sent(workspacesReduce(state: &state, action: .folder(macInfra, .moveUp))).isEmpty)
+
+        state.catalog.machines[.thisMac]?.phase = .connecting
+
+        let sections = state.sidebarSections
+        let thisMac = try #require(sections.first)
+        let mac = try #require(sections.last)
+
+        #expect(thisMac.folders.map(\.canMoveUp) == [false, false])
+        #expect(thisMac.folders.map(\.canMoveDown) == [false, false])
+        #expect(mac.folders.map(\.canMoveUp) == [false, true])
+        #expect(mac.folders.map(\.canMoveDown) == [true, false])
+
+        let effects = workspacesReduce(state: &state, action: .folder(macEmpty, .moveUp))
+
+        #expect(S.sent(effects, to: L.mac) == [.move(id: 2, folder: S.emptyFolderID, to: 0)])
+        #expect(S.sent(effects, to: .thisMac).isEmpty)
+    }
+
+    // MARK: The old view
+
+    /// This Mac in the old view has no folders, and a Mac in the list moves its own.
+    @Test func theOldViewMovesAListedMachinesFolders() throws {
+        var state = WorkspacesState.sample(ids: [1], selection: 1)
+        let macInfra = WorkspaceFolder.ID(machine: L.mac, folder: S.infraID)
+        let macEmpty = WorkspaceFolder.ID(machine: L.mac, folder: S.emptyFolderID)
+
+        state.layoutPhase = .loaded
+        state.remotes.machines = [L.work]
+        state.catalog.machines[L.mac] = MachineCatalog(subscription: 1, asked: 1, seed: L.seed, build: .tests)
+        workspacesReduce(state: &state, action: .catalog(.told(L.mac, .snapshot(S.withFolders()))))
+        workspacesReduce(state: &state, action: .catalog(.replied(L.mac, .done(id: 1, revision: 3))))
+
+        let thisMac = try #require(state.sidebarSections.first)
+
+        #expect(thisMac.id == .thisMac)
+        #expect(thisMac.folders.isEmpty)
+        #expect(state.folders.map(\.id) == [macInfra, macEmpty])
+
+        expect(.folder(S.infra, .moveDown), on: &state)
+        expect(.folder(S.infra, .dropped(before: nil)), on: &state)
+
+        let effects = workspacesReduce(state: &state, action: .folder(macEmpty, .dropped(before: macInfra)))
+
+        #expect(S.sent(effects, to: L.mac) == [.move(id: 2, folder: S.emptyFolderID, to: 0)])
+        #expect(state.folders.map(\.id) == [macEmpty, macInfra])
+    }
+
+    // MARK: The list's report
+
+    /// The list's place counts the dragged folder still among them: down, up, to the
+    /// end, onto itself and onto the next, which asks nothing; an offset that is not
+    /// among them names nothing.
+    @Test(arguments: [
+        ([0], 2, [0], 2 as Int?),
+        ([2], 0, [2], 0),
+        ([0], 3, [0], nil),
+        ([1], 1, [1], 1),
+        ([1], 2, [1], 2),
+        ([5], 1, [] as [Int], 1),
+    ])
+    func theListsReportNamesTheFoldersAndTheTarget(offsets: [Int], place: Int, dragged: [Int], target: Int?) {
+        let folders = ["A", "B", "C"].enumerated().map { index, name in
+            SidebarFolder.sample(id: String(format: "7E0F1A2B-3C4D-4E5F-8A6B-%012d", index + 1), name: name)
+        }
+        let drop = folders.drop(of: IndexSet(offsets), at: place)
+
+        #expect(drop.dragged == dragged.map { folders[$0].id })
+        #expect(drop.target == target.map { folders[$0].id })
     }
 
     // MARK: What stays

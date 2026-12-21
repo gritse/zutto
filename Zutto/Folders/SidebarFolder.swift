@@ -16,7 +16,9 @@ nonisolated struct SidebarFolder: Identifiable, Equatable, Sendable {
 
     let isExpanded: Bool
 
-    /// Whether it can be renamed and deleted now: its catalog's agent answers.
+    /// Whether it can be changed now, its catalog's agent answering: renamed, deleted,
+    /// dragged among its group's folders (`moveDisabled`), and given a workspace dropped
+    /// on its row.
     var canChange = true
 
     /// Whether a workspace can be made in it now (New Workspace in Folder): its

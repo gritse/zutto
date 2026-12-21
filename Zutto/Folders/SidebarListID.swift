@@ -13,9 +13,12 @@
 /// The folders are a set: which machine mirrored last, or in which order the folders
 /// stand, makes no new list, so that a new tab, a colour, a rename, a workspace moved
 /// into or out of a folder, or a folder moved among the others, by a drag, its menu or
-/// another Zutto, keeps it, with its scroll position, its popovers and a drag under
-/// way. The outline moves a folder's disclosure group in place without a stray row (seen
-/// on macOS 27.2); a list made anew for it would scroll back to the top at every move.
+/// another Zutto, keeps it, with its scroll position, its popovers and a workspace's
+/// drag under way. The outline moves a folder's disclosure group in place without a
+/// stray row (seen on macOS 27.2); a list made anew for it would scroll back to the top
+/// at every move. Whether a folder held mid-drag while another Zutto reorders the
+/// folders still drops the folder it took is not settled: the list reports offsets into
+/// the folders it shows (`SidebarFolderRows`).
 nonisolated struct SidebarListID: Hashable, Sendable {
     let isGrouped: Bool
 

@@ -46,13 +46,11 @@ struct SidebarFolderRows<Rows: View>: View {
             }
             .moveDisabled(!folder.canChange)
         }
-        // The place the list reports is among these folders, the dragged one still in
-        // them: before the folder at that place, or after the last.
         .onMove { offsets, place in
-            let target = folders.indices.contains(place) ? folders[place].id : nil
+            let drop = folders.drop(of: offsets, at: place)
 
-            for offset in offsets {
-                send(folders[offset].id, .dropped(before: target))
+            for folder in drop.dragged {
+                send(folder, .dropped(before: drop.target))
             }
         }
     }
