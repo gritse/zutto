@@ -32,8 +32,11 @@ Zutto/
 │                   like), the line
 │                   that says where this Mac's workspaces of the old view went, the note in
 │                   place of a terminal while a workspace on a machine has none, the last
-│                   screen of a tab that waits for its Mac, dimmed under that note, and the
-│                   modifier that lets a row take a tab dragged from the tab strip
+│                   screen of a tab that waits for its Mac, dimmed under that note, the
+│                   modifier that lets a row take a tab dragged from the tab strip, what a
+│                   workspace dragged in the sidebar carries, with its type and the
+│                   drag-and-drop modifiers for it, and the modifier that lets a group's
+│                   header with no loose workspace and one in a folder take one
 ├── Attention/      why a tab asks for attention, and its sound: the value, the player protocol,
 │                   system player, fake, what keeps a tab that was just heard quiet, and Sounds/,
 │                   the sound files that come with the app
@@ -229,7 +232,9 @@ Zutto/
 │                   made anew for, what the person does to a folder, the question for
 │                   a new folder's name (the sheet's item) and its sheet, what a
 │                   workspace's menu offers of folders and its items, and the views:
-│                   the folders of a group, a folder's row, its icon and its menu
+│                   the folders of a group, a folder's row, its icon and its menu,
+│                   and the modifier that lets a folder's row take a dragged
+│                   workspace
 ├── Splits/         split tabs: the strip's entry of a tab or of a split's panes, a
 │                   workspace's tabs as its splits group them, the panes on screen, the
 │                   focused one first, and those in sight, the panes as the views take
@@ -407,4 +412,4 @@ The shared schemes gather no code coverage: their test action has no `shouldAuto
 
 The texts macOS shows when a program in a tab asks for something Zutto is asked about (`NS…UsageDescription`) are `INFOPLIST_KEY_…` build settings of the `Zutto` target, each beginning "A program running in Zutto would like to", and the entitlements a release build needs for them are build settings too (`ENABLE_RESOURCE_ACCESS_…`, `AUTOMATION_APPLE_EVENTS`). A test reads them from the built app. A program in a session the daemon started asks as Zutto Agent, so the `Zutto Agent` target has texts and entitlements of its own, each text beginning "A program running in a Zutto tab wants to".
 
-One file in `Zutto/` is the exception: `Zutto/Info.plist`. It holds only what the generated Info.plist cannot: the exported type of a dragged tab (`com.secfolder.Zutto.tab`, see `Tabs/UTType+ZuttoTab.swift`), `ATSApplicationFontsPath`, which makes the font in `Config/Fonts/` available to the app, and what Sparkle reads: the feed and the public key, each from a build setting that Release and Debug give a value of their own (`SUFeedURL` from `ZUTTO_UPDATE_FEED`, `SUPublicEDKey` from `ZUTTO_UPDATE_PUBLIC_KEY`), and the settings it goes by (automatic checks on, no offer to install by itself, an archive verified before it is unpacked, no key rotation, a signed feed that names the bundle identifier, and a feed whose signature fails ignored for good). The `INFOPLIST_FILE` build setting points to it, and the `Zutto` folder entry in `project.xcproj` excludes it from the app's membership with `membership-exceptions`, so that it is not also copied in as a resource.
+One file in `Zutto/` is the exception: `Zutto/Info.plist`. It holds only what the generated Info.plist cannot: the exported types of a dragged tab (`com.secfolder.Zutto.tab`, see `Tabs/UTType+ZuttoTab.swift`) and of a dragged workspace (`com.secfolder.Zutto.workspace`, see `Workspaces/UTType+ZuttoWorkspace.swift`), `ATSApplicationFontsPath`, which makes the font in `Config/Fonts/` available to the app, and what Sparkle reads: the feed and the public key, each from a build setting that Release and Debug give a value of their own (`SUFeedURL` from `ZUTTO_UPDATE_FEED`, `SUPublicEDKey` from `ZUTTO_UPDATE_PUBLIC_KEY`), and the settings it goes by (automatic checks on, no offer to install by itself, an archive verified before it is unpacked, no key rotation, a signed feed that names the bundle identifier, and a feed whose signature fails ignored for good). The `INFOPLIST_FILE` build setting points to it, and the `Zutto` folder entry in `project.xcproj` excludes it from the app's membership with `membership-exceptions`, so that it is not also copied in as a resource.
