@@ -6,8 +6,10 @@
 import SwiftUI
 
 /// What a right-click on a folder's row offers: a workspace in it, renaming it in a
-/// popover beside the row, and deleting it, which asks nothing as nothing ends. Each
-/// is greyed out while it cannot be asked of the folder's catalog.
+/// popover beside the row, moving it above the folder before it or below the one after
+/// it, as a drag does, for the keyboard and VoiceOver too, and deleting it, which asks
+/// nothing as nothing ends. Each is greyed out while it cannot be asked of the
+/// folder's catalog, and a move at the end it would go past.
 struct FolderContextMenu: View {
     let folder: SidebarFolder
 
@@ -24,6 +26,20 @@ struct FolderContextMenu: View {
 
         Button("Rename…", action: rename)
             .disabled(!folder.canChange)
+
+        Divider()
+
+        Button("Move Up") {
+            send(.moveUp)
+        }
+        .disabled(!folder.canMoveUp)
+
+        Button("Move Down") {
+            send(.moveDown)
+        }
+        .disabled(!folder.canMoveDown)
+
+        Divider()
 
         Button("Delete Folder") {
             send(.delete)

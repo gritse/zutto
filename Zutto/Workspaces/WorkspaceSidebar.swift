@@ -17,7 +17,8 @@ import SwiftUI
 /// group: among the loose ones, between a folder's rows, or onto a folder's row, which
 /// takes it as its last, so into a folder, out of one or from one to another; and,
 /// while the group has no loose workspace, onto the group's header, which makes it a
-/// loose one. A drop in another machine's group moves nothing.
+/// loose one. A folder can be dragged among its group's folders, or moved one place up
+/// or down by its menu. A drop in another machine's group moves nothing.
 ///
 /// The list takes no keyboard focus: a click in it, on a row or beside one, leaves the
 /// keyboard with the terminal, as a click in Mail's sidebar leaves it with the messages.

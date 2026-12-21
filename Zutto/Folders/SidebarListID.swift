@@ -11,9 +11,11 @@
 /// at launch, when the first mirror brought the folders in.
 ///
 /// The folders are a set: which machine mirrored last, or in which order the folders
-/// stand, makes no new list, so that a new tab, a colour, a rename or a workspace moved
-/// into or out of a folder keeps it, with its scroll position, its popovers and a drag
-/// under way.
+/// stand, makes no new list, so that a new tab, a colour, a rename, a workspace moved
+/// into or out of a folder, or a folder moved among the others, by a drag, its menu or
+/// another Zutto, keeps it, with its scroll position, its popovers and a drag under
+/// way. The outline moves a folder's disclosure group in place without a stray row (seen
+/// on macOS 27.2); a list made anew for it would scroll back to the top at every move.
 nonisolated struct SidebarListID: Hashable, Sendable {
     let isGrouped: Bool
 

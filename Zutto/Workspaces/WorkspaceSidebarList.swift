@@ -6,7 +6,8 @@
 import SwiftUI
 
 /// The sidebar's list: the groups by machine or the plain rows, with the workspaces'
-/// and the empty space's menus and the drag that reorders the workspaces. It holds what
+/// and the empty space's menus and the drag that reorders the workspaces; the folders'
+/// own drag is their rows' (`SidebarFolderRows`). It holds what
 /// is up in it, a rename or icon popover, as state of its own, which goes with it when
 /// the list is made anew (`SidebarListID`, set by `WorkspaceSidebar`), as the rows
 /// that anchor them go: none is left open with no row, or kept as open when it is not.
