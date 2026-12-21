@@ -11,8 +11,8 @@ import SwiftUI
 /// which asks nothing as nothing ends. Each is greyed out while it cannot be asked of
 /// the folder's catalog, and a move at the end it would go past. Its moves and Delete
 /// Folder give the keyboard back to the terminal, also when VoiceOver opened the menu
-/// (VO-Shift-M on the folder's name), its cursor going with it: VoiceOver's actions on
-/// the name keep it there (`FolderAccessibilityActions`).
+/// (VO-Shift-M on the folder's name), its cursor going with it: VoiceOver's Move Up and
+/// Move Down actions on the name keep it there (`FolderAccessibilityActions`).
 struct FolderContextMenu: View {
     let folder: SidebarFolder
 
@@ -45,7 +45,7 @@ struct FolderContextMenu: View {
         Divider()
 
         Button("Delete Folder") {
-            send(.delete(.menu))
+            send(.delete)
         }
         .disabled(!folder.canChange)
     }

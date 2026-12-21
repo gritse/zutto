@@ -162,7 +162,7 @@ struct FoldersStoreTests {
 
         let empty = WorkspaceFolder.ID(machine: .thisMac, folder: S.emptyFolderID)
 
-        second.send(.folder(empty, .delete(.menu)))
+        second.send(.folder(empty, .delete))
         first.send(.folder(empty, .workspacesDropped([2])))
 
         await settled()

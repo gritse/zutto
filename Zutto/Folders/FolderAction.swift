@@ -24,10 +24,11 @@ nonisolated enum FolderAction: Equatable, Sendable {
     /// is the folder's last, and selected.
     case newWorkspace
 
-    /// The person deleted the folder. Nothing ends, so nothing is asked first: its
-    /// workspaces stay, the last of the loose ones. From its menu, the keyboard goes
-    /// back to the terminal in front.
-    case delete(FolderActionOrigin)
+    /// The person deleted the folder, from its menu or as VoiceOver's action. Nothing
+    /// ends, so nothing is asked first: its workspaces stay, the last of the loose ones.
+    /// The keyboard goes back to the terminal in front, either way: VoiceOver's cursor,
+    /// whose folder is gone, follows it there.
+    case delete
 
     /// The person dropped workspaces dragged in the sidebar on the folder's row: they
     /// become its last, those in it already first. A workspace of another machine moves

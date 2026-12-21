@@ -7,9 +7,10 @@ import SwiftUI
 
 /// What a folder's menu offers, as the actions VoiceOver lists for the folder's name
 /// (VO-Command-Space), which a VoiceOver user reaches by interacting with the folder's
-/// row (VO-Shift-Down) and moving to the name. Move Up, Move Down and Delete Folder
-/// chosen here leave the keyboard where it is, and a move puts VoiceOver back on the
-/// folder's name, so that a move can be chosen again at once. VoiceOver's shortcut menu
+/// row (VO-Shift-Down) and moving to the name. Move Up and Move Down chosen here leave
+/// the keyboard where it is, and put VoiceOver back on the folder's name, so that a
+/// move can be chosen again at once; Delete Folder gives the keyboard, and VoiceOver's
+/// cursor, to the terminal, as the folder is gone. VoiceOver's shortcut menu
 /// (VO-Shift-M) on the name is the folder's own menu (`FolderContextMenu`), which gives
 /// the keyboard back to the terminal, VoiceOver's cursor going with it: repeated moves
 /// are this list's. On the row itself VoiceOver offers the list's menu and actions, not
@@ -35,7 +36,7 @@ struct FolderAccessibilityActions: View {
     var body: some View {
         if folder.canChange {
             Button("Delete Folder") {
-                send(.delete(.accessibility))
+                send(.delete)
             }
         }
 

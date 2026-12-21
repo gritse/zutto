@@ -220,19 +220,6 @@ struct FoldersReorderTests {
         #expect(Self.names(voiceOver) == ["Empty", "Infra", "Spare"])
     }
 
-    /// VoiceOver's Delete Folder deletes it as the menu's does, leaving the keyboard.
-    @Test func voiceOversDeleteLeavesTheKeyboard() {
-        var menu = Self.threeFolders()
-        var voiceOver = Self.threeFolders()
-        let fromMenu = workspacesReduce(state: &menu, action: .folder(Self.spare, .delete(.menu)))
-        let fromVoiceOver = workspacesReduce(state: &voiceOver, action: .folder(Self.spare, .delete(.accessibility)))
-
-        #expect(fromMenu.contains(Self.front))
-        #expect(!fromVoiceOver.contains(Self.front))
-        #expect(S.sent(fromVoiceOver) == S.sent(fromMenu))
-        #expect(voiceOver == menu)
-    }
-
     /// The first does not move up and the last not down: greyed out, and asked
     /// nothing should it be sent, the keyboard going back all the same.
     @Test func theEndsDoNotMovePastThemselves() throws {

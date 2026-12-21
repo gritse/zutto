@@ -111,7 +111,7 @@ struct FoldersSidebarTests {
 
         let renamed = state.sidebarListID
 
-        workspacesReduce(state: &state, action: .folder(S.emptyFolder, .delete(.menu)))
+        workspacesReduce(state: &state, action: .folder(S.emptyFolder, .delete))
 
         #expect(empty != mirrored)
         #expect(mirrored.folders == [S.infra, S.emptyFolder])

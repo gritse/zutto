@@ -736,9 +736,10 @@ private nonisolated func apply(
 
         return state.askForCatalogWorkspace(on: id.machine, directory: recent?.tab.directory, inFolder: id.folder)
 
-    // The menu that was chosen from gave the keyboard to the sidebar.
-    case .delete(let origin):
-        return state.askToDeleteFolder(id) + keyboardBack(after: origin, in: state)
+    // The menu that was chosen from gave the keyboard to the sidebar; after VoiceOver's
+    // action the folder is gone, and VoiceOver goes with the keyboard to the terminal.
+    case .delete:
+        return state.askToDeleteFolder(id) + focusTerminalInFront(in: state)
 
     // As a drop at the end of the folder's rows.
     case .workspacesDropped(let ids):
