@@ -7,9 +7,9 @@ import Foundation
 import ZuttoRelay
 
 // What the person asks of a catalog's folders (0.1.6): a new one, with a workspace to
-// put into it or none, a folder renamed or deleted, and a workspace moved into another
-// folder or out of its own by its menu (a drag is `askToMoveCatalogWorkspaces`'s, in
-// `WorkspacesState+CatalogMoving`).
+// put into it or none, a folder renamed, deleted or moved among the others, by a drag
+// or by its menu, and a workspace moved into another folder or out of its own by its
+// menu (a drag is `askToMoveCatalogWorkspaces`'s, in `WorkspacesState+CatalogMoving`).
 // Each is asked and shown as every change to a catalog is (`askForChanges`): laid over
 // the catalog and mirrored at once, and not asked when it changes nothing.
 
@@ -71,5 +71,55 @@ nonisolated extension WorkspacesState {
         let index = view.workspaces(in: folder).filter { $0.id != ref.workspace }.count
 
         return askForChanges([{ .move(id: $0, workspace: ref.workspace, into: folder, to: index) }], on: machine)
+    }
+
+    /// Asks for a folder to stand before another folder of its catalog, or with `nil`
+    /// after the last, as it was dropped among its group's folders. Nothing is asked
+    /// before a folder the catalog lacks, another machine's or itself.
+    mutating func askToMoveFolder(_ id: WorkspaceFolder.ID, before target: WorkspaceFolder.ID?) -> [WorkspacesEffect] {
+        guard (target?.machine ?? id.machine) == id.machine, let others = otherFolders(than: id) else {
+            return []
+        }
+
+        guard let target else {
+            return askToMoveFolder(id, to: others.count)
+        }
+
+        guard let index = others.firstIndex(of: target.folder) else {
+            return []
+        }
+
+        return askToMoveFolder(id, to: index)
+    }
+
+    /// Asks for a folder to take the place of the folder above it (`-1`) or below it
+    /// (`1`), as Move Up and Move Down do; nothing at the ends.
+    mutating func askToMoveFolder(_ id: WorkspaceFolder.ID, by step: Int) -> [WorkspacesEffect] {
+        guard let index = catalog.machines[id.machine]?.view?.folders.firstIndex(where: { $0.id == id.folder }) else {
+            return []
+        }
+
+        return askToMoveFolder(id, to: index + step)
+    }
+
+    /// Asks for one `move` of a folder to a place among the other folders of its
+    /// catalog, as the agent takes it out first and then puts it there, while its agent
+    /// answers. A place it stands in already is not asked (`askForChanges`).
+    private mutating func askToMoveFolder(_ id: WorkspaceFolder.ID, to index: Int) -> [WorkspacesEffect] {
+        guard catalogAnswers(on: id.machine), let others = otherFolders(than: id), (0...others.count).contains(index) else {
+            return []
+        }
+
+        return askForChanges([{ .move(id: $0, folder: id.folder, to: index) }], on: id.machine)
+    }
+
+    /// The ids of the other folders of a folder's catalog, in its order, or `nil` for a
+    /// folder the catalog does not have.
+    private func otherFolders(than id: WorkspaceFolder.ID) -> [String]? {
+        guard let view = catalog.machines[id.machine]?.view, view.folder(id.folder) != nil else {
+            return nil
+        }
+
+        return view.folders.map(\.id).filter { $0 != id.folder }
     }
 }

@@ -34,4 +34,17 @@ nonisolated enum FolderAction: Equatable, Sendable {
     /// workspace; the list itself opens it, as a drag that reaches its row may
     /// (`FolderRow`).
     case workspacesDropped([Workspace.ID])
+
+    /// The person dragged the folder among its group's folders and dropped it before
+    /// another of them, or with `nil` after the last. Dropped where it stands, or before
+    /// a folder that is gone by then, it moves nothing.
+    case dropped(before: WorkspaceFolder.ID?)
+
+    /// The person chose Move Up in the folder's menu: it takes the place of the folder
+    /// above it. The keyboard goes back to the terminal in front.
+    case moveUp
+
+    /// The person chose Move Down in the folder's menu: it takes the place of the folder
+    /// below it. The keyboard goes back to the terminal in front.
+    case moveDown
 }

@@ -37,7 +37,7 @@ nonisolated extension WorkspacesState {
     }
 
     /// The folders of a group of the sidebar, each with its workspaces among those
-    /// shown, in its order.
+    /// shown, in its order, the first not moving up and the last not moving down.
     func sidebarFolders(of section: SidebarSection.ID, among shown: [Workspace]) -> [SidebarFolder] {
         guard let machine = catalogMachine(ofSection: section) else {
             return []
@@ -45,15 +45,18 @@ nonisolated extension WorkspacesState {
 
         let canChange = catalogAnswers(on: machine)
         let takesNewWorkspaces = catalogTakesAWorkspace(on: machine)
+        let mine = folders.filter { $0.id.machine == machine }
 
-        return folders.filter { $0.id.machine == machine }.map { folder in
+        return mine.enumerated().map { index, folder in
             SidebarFolder(
                 id: folder.id,
                 name: folder.name,
                 workspaces: shown.filter { $0.folder == folder.id.folder },
                 isExpanded: !collapsedFolders.contains(folder.id),
                 canChange: canChange,
-                takesNewWorkspaces: takesNewWorkspaces
+                takesNewWorkspaces: takesNewWorkspaces,
+                canMoveUp: canChange && index > 0,
+                canMoveDown: canChange && index < mine.count - 1
             )
         }
     }

@@ -11,8 +11,9 @@ import Testing
 
 /// Two windows on one fake agent that keeps a catalog with folders and answers as an
 /// agent does: a folder one makes, and a workspace it moves into it, by its menu or by a
-/// drag, the other shows too, and two that move one workspace at once end alike;
-/// which folders are collapsed is each window's own.
+/// drag, the other shows too, and so a folder one moves among the others; two that move
+/// one workspace, or the folders, at once end alike; which folders are collapsed is
+/// each window's own.
 @MainActor
 struct FoldersStoreTests {
     private typealias S = CatalogWindowSamples
@@ -169,6 +170,54 @@ struct FoldersStoreTests {
 
         #expect(moved.map(\.folder) == [S.emptyFolderID])
         #expect(Self.shown(first) == ["Work", "Lab", "Infra/Play", "Infra/Build"])
+        #expect(Self.shown(second) == Self.shown(first))
+
+        quit()
+    }
+
+    /// A folder dragged in one window, and one moved by its menu, stand there in the
+    /// other too.
+    @Test func aFolderMovedInOneWindowIsMovedInTheOther() async {
+        await mirrored()
+
+        let infra = WorkspaceFolder.ID(machine: .thisMac, folder: S.infraID)
+        let empty = WorkspaceFolder.ID(machine: .thisMac, folder: S.emptyFolderID)
+
+        first.send(.folder(empty, .dropped(before: infra)))
+
+        await settled()
+        await waitUntil(timeout: .seconds(30)) { second.state.folders.map(\.id) == [empty, infra] }
+
+        #expect(first.state.folders.map(\.id) == [empty, infra])
+
+        second.send(.folder(empty, .moveDown))
+
+        await settled()
+        await waitUntil(timeout: .seconds(30)) { first.state.folders.map(\.id) == [infra, empty] }
+
+        #expect(second.state.folders.map(\.id) == [infra, empty])
+        #expect(Self.shown(first) == ["Work", "Lab", "Infra/Play", "Infra/Build"])
+        #expect(Self.shown(second) == Self.shown(first))
+
+        quit()
+    }
+
+    /// Both windows move the folders at once, each its own way: both end as the agent
+    /// applied the two moves.
+    @Test func twoWindowsMovingTheFoldersEndAlike() async {
+        await mirrored()
+
+        let infra = WorkspaceFolder.ID(machine: .thisMac, folder: S.infraID)
+        let empty = WorkspaceFolder.ID(machine: .thisMac, folder: S.emptyFolderID)
+
+        first.send(.folder(infra, .dropped(before: nil)))
+        second.send(.folder(empty, .moveDown))
+
+        await settled()
+        await waitUntil(timeout: .seconds(30)) { first.state.folders.map(\.id) == second.state.folders.map(\.id) }
+
+        #expect(first.state.folders.map(\.id) == second.state.folders.map(\.id))
+        #expect(Set(first.state.folders.map(\.id)) == [infra, empty])
         #expect(Self.shown(second) == Self.shown(first))
 
         quit()

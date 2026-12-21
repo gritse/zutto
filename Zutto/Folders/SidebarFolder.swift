@@ -23,6 +23,14 @@ nonisolated struct SidebarFolder: Identifiable, Equatable, Sendable {
     /// catalog may be asked for one.
     var takesNewWorkspaces = true
 
+    /// Whether Move Up can be asked now: a folder of its group is above it, and its
+    /// catalog's agent answers.
+    var canMoveUp = true
+
+    /// Whether Move Down can be asked now: a folder of its group is below it, and its
+    /// catalog's agent answers.
+    var canMoveDown = true
+
     /// The most urgent signal of its workspaces, a dot on its icon, while it is
     /// collapsed; `nil` while it is expanded, as each workspace shows its own then.
     var signal: TabSignal? {

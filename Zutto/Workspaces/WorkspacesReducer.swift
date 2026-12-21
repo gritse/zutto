@@ -745,6 +745,17 @@ private nonisolated func apply(
         let rows = SidebarRowsID(section: SidebarSection.ID(machine: id.machine.remoteName), folder: id.folder)
 
         return moveWorkspaces(ids, before: nil, in: rows, state: &state)
+
+    // Among its group's folders: the list offers no other place for it.
+    case .dropped(let target):
+        return state.askToMoveFolder(id, before: target)
+
+    // The menu that was chosen from gave the keyboard to the sidebar.
+    case .moveUp:
+        return state.askToMoveFolder(id, by: -1) + focusTerminalInFront(in: state)
+
+    case .moveDown:
+        return state.askToMoveFolder(id, by: 1) + focusTerminalInFront(in: state)
     }
 }
 
