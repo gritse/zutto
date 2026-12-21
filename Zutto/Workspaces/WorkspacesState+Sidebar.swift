@@ -54,7 +54,7 @@ nonisolated extension WorkspacesState {
             workspaces: loose,
             folders: sidebarFolders(of: id, among: own),
             takesNewFolders: takesNewFolders(in: id),
-            takesDroppedWorkspaces: loose.isEmpty && (catalogMachine(ofSection: id).map(catalogAnswers(on:)) ?? false)
+            takesDroppedWorkspaces: loose.isEmpty && !own.isEmpty && (catalogMachine(ofSection: id).map(catalogAnswers(on:)) ?? false)
         )
     }
 

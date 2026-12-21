@@ -977,8 +977,9 @@ private nonisolated func freeTakenTabsOfEndedSessions(on machine: CatalogMachine
 /// In a group that is a catalog's, the dragged workspaces of its machine land there from
 /// wherever in the group they are: into a folder, out of one or from one to another, as
 /// the agent is asked (`askToMoveCatalogWorkspaces`). Those already among the rows come
-/// first and those that come in after them, each part in the order it has in the window. A workspace of another machine moves nothing, as a
-/// workspace is its machine's agent's.
+/// first and those that come in after them, each part in the order it has in the
+/// window. A workspace of another machine moves nothing, as a workspace is its
+/// machine's agent's.
 ///
 /// In a group that is no catalog's, this Mac's in the old view, which has no folders,
 /// only its own rows move among themselves, keeping the places they have among the

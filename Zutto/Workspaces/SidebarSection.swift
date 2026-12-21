@@ -44,11 +44,11 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
     var takesNewFolders = false
 
     /// Whether workspaces dragged in the sidebar can be dropped on the header, which
-    /// makes them the loose ones: only while the section has no loose workspace, when
-    /// the list has no place between rows to drop one out of a folder, and is a
-    /// catalog's whose agent answers. Otherwise the list takes the place over the
-    /// header for the end of the section above. Never in this Mac's of the old view,
-    /// which has no folders.
+    /// makes them the loose ones: only while the section has no loose workspace and one
+    /// in a folder, when the list has no place between rows to drop that one out of its
+    /// folder, and is a catalog's whose agent answers. Otherwise, an empty section too,
+    /// the list takes the place over the header for the end of the section above.
+    /// Never in this Mac's of the old view, which has no folders.
     var takesDroppedWorkspaces = false
 
     /// How the section's machine stands with its agent.

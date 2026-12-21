@@ -280,17 +280,27 @@ struct FoldersDragTests {
         return S.mirrored(catalog)
     }
 
-    /// The header takes a drop only while the group has no loose workspace, where the
-    /// list has no place between rows to drop one out of a folder, and its agent
-    /// answers; never in the old view. Otherwise the place over the header is the end
-    /// of the group above.
+    /// The header takes a drop only while the group has no loose workspace and one in a
+    /// folder, where the list has no place between rows to drop that one out of its
+    /// folder, and its agent answers; never in the old view. Otherwise, an empty group
+    /// too, the place over the header is the end of the group above.
     @Test func theHeaderTakesDropsOnlyWithNoLooseWorkspace() throws {
         var state = Self.noLooseWindow()
+        var emptyMac = S.foldersOnBoth()
+        var empty = S.withFolders()
+
+        empty.workspaces = []
+        empty.sessions = []
+        empty.revision = 4
+        workspacesReduce(state: &emptyMac, action: .catalog(.told(L.mac, .snapshot(empty))))
 
         #expect(try #require(state.sidebarSections.first).workspaces.isEmpty)
         #expect(try #require(state.sidebarSections.first).takesDroppedWorkspaces)
         #expect(try #require(S.foldersWindow().sidebarSections.first).takesDroppedWorkspaces == false)
         #expect(L.section(S.foldersOnBoth())?.takesDroppedWorkspaces == false)
+        #expect(L.section(emptyMac)?.folders.count == 2)
+        #expect(L.section(emptyMac)?.workspaces.isEmpty == true)
+        #expect(L.section(emptyMac)?.takesDroppedWorkspaces == false)
         #expect(try #require(WorkspacesState.sample(ids: [1, 2], selection: 1).sidebarSections.first).takesDroppedWorkspaces == false)
 
         state.catalog.machines[.thisMac]?.phase = .connecting

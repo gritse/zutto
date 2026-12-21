@@ -88,8 +88,8 @@ struct WorkspacesSidebarTests {
 
         #expect(state.sidebarSections == [
             SidebarSection(id: .thisMac),
-            SidebarSection(id: .machine("Playground"), takesNewFolders: true, takesDroppedWorkspaces: true),
-            SidebarSection(id: .machine("Attic"), takesNewFolders: true, takesDroppedWorkspaces: true),
+            SidebarSection(id: .machine("Playground"), takesNewFolders: true),
+            SidebarSection(id: .machine("Attic"), takesNewFolders: true),
         ])
     }
 
