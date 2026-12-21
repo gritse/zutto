@@ -1,0 +1,112 @@
+//
+//  DemoStore.swift
+//  SidebarOutlineDemo
+//
+
+import Foundation
+import Observation
+import SidebarOutline
+
+/// The demo's state: what the sidebar shows, and what was done in it.
+@Observable final class DemoStore {
+    private(set) var groups: [DemoNode]
+    private(set) var log: [String] = []
+
+    /// Whether the sidebar is without headers.
+    let isPlain: Bool
+
+    /// Which sidebar is shown: today's `List`, or the outline.
+    var showsOutline: Bool
+
+    var selection: DemoItem.ID? {
+        didSet {
+            note("selected \(selection ?? "nothing")")
+        }
+    }
+
+    var renaming: DemoItem.ID?
+
+    /// Counts the changes made by "Update".
+    private var updates = 0
+
+    init(content: DemoContent, showsOutline: Bool) {
+        groups = content.groups
+        isPlain = content == .plain
+        self.showsOutline = showsOutline
+        selection = content == .looks ? "selected" : nil
+    }
+
+    /// Whether a group or a folder shows what is in it, to bind to.
+    subscript(isExpanded id: DemoItem.ID) -> Bool {
+        get { groups.node(id)?.isExpanded ?? false }
+        set { setExpanded(id, newValue) }
+    }
+
+    /// Whether an item's rename popover is up, to bind to.
+    subscript(isRenaming id: DemoItem.ID) -> Bool {
+        get { renaming == id }
+        set { renaming = newValue ? id : nil }
+    }
+
+    /// The whole order, written short, which the UI tests read.
+    var summary: String {
+        groups.map(\.summary).joined(separator: " ")
+    }
+
+    func note(_ what: String) {
+        log.append(what)
+    }
+
+    func setExpanded(_ id: DemoItem.ID, _ isExpanded: Bool) {
+        groups.change(id) { $0.isExpanded = isExpanded }
+        note((isExpanded ? "expanded " : "collapsed ") + id)
+    }
+
+    func rename(_ id: DemoItem.ID, to name: String) {
+        groups.change(id) { $0.item.name = name }
+        note("renamed \(id) to \(name)")
+    }
+
+    func remove(_ id: DemoItem.ID) {
+        _ = groups.take(id)
+        note("removed \(id)")
+    }
+
+    func move(_ ids: [DemoItem.ID], to place: OutlinePlace<DemoItem.ID>) {
+        note("moved \(ids.joined(separator: " ")) \(place.summary)")
+
+        var moved: [DemoNode] = []
+
+        for id in ids {
+            if let node = groups.take(id) {
+                moved.append(node)
+            }
+        }
+
+        switch place {
+        case .on(let id):
+            groups.change(id) { $0.children += moved }
+
+        case .between(let parent, let before):
+            // Without headers the root is the one group.
+            groups.change(parent ?? groups[0].id) { node in
+                let index = before.flatMap { id in node.children.firstIndex { $0.id == id } }
+
+                node.children.insert(contentsOf: moved, at: index ?? node.children.count)
+            }
+        }
+    }
+
+    /// What another Zutto may do at any time: a count and a name change, and a workspace
+    /// comes first or goes again.
+    func update() {
+        updates += 1
+
+        groups.change("w1") { $0.item.count = updates % 5 }
+        groups.change("a1") { $0.item.name = "a1 · \(updates)" }
+
+        if groups.take("new") == nil {
+            groups[0].children.insert(DemoNode(item: DemoItem(id: "new", kind: .workspace, name: "new")), at: 0)
+        }
+    }
+}

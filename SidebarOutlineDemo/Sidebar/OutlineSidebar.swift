@@ -1,0 +1,43 @@
+//
+//  OutlineSidebar.swift
+//  SidebarOutlineDemo
+//
+
+import SidebarOutline
+import SwiftUI
+
+/// The demo's sidebar as an outline, whose rows can be dragged.
+struct OutlineSidebar: View {
+    @Bindable var store: DemoStore
+
+    var body: some View {
+        SidebarOutline(store.isPlain ? nodes(store.groups[0].children) : nodes(store.groups), selection: $store.selection) { item in
+            DemoItemRow(item: item, store: store)
+        }
+        .onExpansionChange(store.setExpanded)
+        .onDoubleClick { store.renaming = $0 }
+        .onMove(type: .demoRow, rule: DemoDropRule(items: store.groups).place, perform: store.move)
+        .refusesKeyboard()
+        .ignoresSafeArea()
+    }
+
+    private func nodes(_ nodes: [DemoNode]) -> [OutlineNode<DemoItem>] {
+        nodes.map { node in
+            OutlineNode(
+                node.item,
+                kind: node.item.kind == .group ? .header : .row,
+                isExpandable: node.item.kind != .workspace,
+                isExpanded: node.isExpanded,
+                isSelectable: node.item.kind == .workspace,
+                isDraggable: node.item.kind != .group,
+                togglesOnClick: node.item.kind == .folder,
+                children: self.nodes(node.children)
+            )
+        }
+    }
+}
+
+#Preview {
+    OutlineSidebar(store: DemoStore(content: .mixed, showsOutline: true))
+        .frame(width: 220, height: 500)
+}
