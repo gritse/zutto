@@ -11,9 +11,9 @@ import Testing
 
 /// A folder moved among its group's folders: dropped before another or after the last,
 /// or one place up or down by its menu, asked as one `move` by its place among the
-/// other workspaces and folders beside it. Nothing is asked where it stands already, at the ends, for a folder
-/// that is gone, across machines or while the agent does not answer. The selection,
-/// the collapsed folders and the list stay.
+/// other workspaces and folders beside it. Nothing is asked where it stands already, at
+/// the ends, for a folder that is gone, across machines or while the agent does not
+/// answer. The selection, the collapsed folders and the list stay.
 ///
 /// The window (`threeFolders()`): Work (1, selected), Lab (2), and Infra with Play (3)
 /// and Build (4), the empty folder Empty, and the empty folder Spare, in that order, so

@@ -71,7 +71,8 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// With `create` and `move` of a folder (version 4): the folder it goes into, by
     /// that one's id, where an empty one is none, putting it at the top level. Left
     /// out, a `create` puts it there too, and a `move` keeps the folder in the one it
-    /// is in. Not `folder`, which names the folder that is asked about.
+    /// is in. Not `folder`, which names the folder that is asked about. With a request
+    /// about a workspace it is ignored: that one's folder is `folder`.
     public var parent: String?
 
     /// With `create` of a workspace: its number.

@@ -117,10 +117,12 @@ struct CatalogArrangingTests {
             }
 
             let order = (0..<Int.random(in: 0...20, using: &random)).map { _ in (workspaces + folders + ["y"]).randomElement(using: &random)! }
-            let catalog = try Self.read(workspaces: some(workspaces), folders: some(folders), order: Self.ids(order.joined()))
+            let (workspacesText, foldersText) = (some(workspaces), some(folders))
+            let catalog = try Self.read(workspaces: workspacesText, folders: foldersText, order: Self.ids(order.joined()))
+            let input = Comment(rawValue: "workspaces \(workspacesText), folders \(foldersText), order \(order.joined())")
 
-            #expect(Self.shape(catalog).filter(\.isLetter).sorted() == (workspaces + folders).joined().sorted())
-            #expect(try JSONDecoder().decode(Catalog.self, from: JSONEncoder().encode(catalog)) == catalog)
+            #expect(Self.shape(catalog).filter(\.isLetter).sorted() == (workspaces + folders).joined().sorted(), input)
+            #expect(try JSONDecoder().decode(Catalog.self, from: JSONEncoder().encode(catalog)) == catalog, input)
         }
     }
 }
