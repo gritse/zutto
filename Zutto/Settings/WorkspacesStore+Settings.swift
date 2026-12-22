@@ -83,6 +83,15 @@ extension WorkspacesStore {
         }
     }
 
+    subscript(settingWindowSize side: WindowSizeSide) -> Double {
+        get {
+            settingsForm.number(side.key)
+        }
+        set {
+            send(.settings(.changed(settingsForm.edits(entering: newValue, for: side))))
+        }
+    }
+
     var settingsScrollMultiplier: ScrollMultiplier {
         get {
             settingsForm.scrollMultiplier

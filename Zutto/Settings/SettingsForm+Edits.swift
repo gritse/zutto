@@ -36,6 +36,12 @@ nonisolated extension SettingsForm {
         return number == old ? [] : [.set(key: key, value: ConfigNumber.text(number))]
     }
 
+    /// A side of the window's size was typed. While the config gives no size, there is none
+    /// to change: a side by itself does nothing.
+    func edits(entering number: Double, for side: WindowSizeSide) -> [ConfigEdit] {
+        givesWindowSize ? edits(entering: number, for: side.key, in: side.range) : []
+    }
+
     /// The person wants the window to open at a size of its own, or no longer does. A side
     /// the config gives already stays as it is.
     func edits(givingWindowSize isGiven: Bool) -> [ConfigEdit] {

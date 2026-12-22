@@ -51,6 +51,11 @@ final class SettingsHandler {
         }
     }
 
+    /// Whether nothing waits for the person to pause any more. Tests wait for it.
+    var isIdle: Bool {
+        pause?.isIdle ?? true
+    }
+
     private func write(_ edits: [ConfigEdit]) {
         do throws(ConfigFileError) {
             try loader.edit(edits)

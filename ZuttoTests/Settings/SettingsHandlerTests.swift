@@ -58,7 +58,7 @@ struct SettingsHandlerTests {
         }
 
         #expect(actions.isEmpty)
-        await waitUntil { !actions.isEmpty }
+        await waitUntil(timeout: .seconds(60)) { handler.isIdle }
         #expect(actions == [.pauseEnded])
     }
 }

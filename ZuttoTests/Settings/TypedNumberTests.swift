@@ -11,7 +11,7 @@ import Testing
 struct TypedNumberTests {
     @Test func fieldThatWasNotTypedInGivesNothing() {
         #expect(TypedNumber(80).typed == nil)
-        #expect(TypedNumber(12.3456).typed == nil)
+        #expect(TypedNumber(12.34567891).typed == nil)
     }
 
     @Test func typedNumberIsGiven() {

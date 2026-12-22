@@ -28,8 +28,13 @@ struct NumberField: View {
                 end()
             }
         }
-        // The window closes without taking the keyboard from the field.
-        .onDisappear(perform: end)
+        // The window that closes, or gives the keyboard to another one, leaves the field its
+        // focus. A field that goes for another reason, as its row was reset, gives nothing.
+        .onWindowKeyChange { isKey in
+            if !isKey {
+                end()
+            }
+        }
         .onChange(of: number, initial: true) {
             typed.follow(number)
         }

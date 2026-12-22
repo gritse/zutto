@@ -121,6 +121,23 @@ struct SettingsFormTests {
         #expect(form.edits(entering: 90, for: "window-width", in: 10...1000) == [.set(key: "window-width", value: "90")])
     }
 
+    /// A field may still give what was typed when the box was cleared.
+    @Test func sideIsNotWrittenWhileTheConfigGivesNoSize() {
+        #expect(form([:]).edits(entering: 100, for: .columns).isEmpty)
+        #expect(form(["window-width": ["80"]]).edits(entering: 100, for: .rows).isEmpty)
+        #expect(form(["window-width": ["80"], "window-height": ["24"]]).edits(entering: 100, for: .columns)
+            == [.set(key: "window-width", value: "100")])
+    }
+
+    @Test func speedThatWasNotTypedStaysAsItIs() {
+        let form = form(["mouse-scroll-multiplier": ["precision:0.125,discrete:3"]])
+        var speeds = form.scrollMultiplier
+
+        speeds.discrete = 5
+
+        #expect(form.edits(scrollingBy: speeds) == [.set(key: "mouse-scroll-multiplier", value: "precision:0.125,discrete:5")])
+    }
+
     @Test func scrollSpeedIsKeptWithinItsRange() {
         #expect(form([:]).edits(scrollingBy: { var speeds = ScrollMultiplier(); speeds.discrete = -1; return speeds }())
             == [.set(key: "mouse-scroll-multiplier", value: "precision:1,discrete:0.01")])

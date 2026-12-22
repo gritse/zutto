@@ -11,15 +11,15 @@ nonisolated enum ConfigNumber {
     /// types the one of their language, or the config's own. None is for thousands.
     private static let decimalSigns: Set<Character> = [".", ",", "٫"]
 
-    /// The number as the config has it: with a point, no more than two decimals, and none
-    /// that say nothing.
+    /// The number as the config has it: with a point, and no decimals that say
+    /// nothing.
     static func text(_ number: Double) -> String {
         shown(number, in: Locale(identifier: "en_US_POSIX"))
     }
 
-    /// The number as the person reads it.
+    /// The number as the person reads it, with every decimal somebody would type.
     static func shown(_ number: Double, in locale: Locale = .current) -> String {
-        number.formatted(.number.precision(.fractionLength(0...2)).grouping(.never).locale(locale))
+        number.formatted(.number.precision(.fractionLength(0...6)).grouping(.never).locale(locale))
     }
 
     /// The number the person typed, or `nil` for a text with anything else in it.

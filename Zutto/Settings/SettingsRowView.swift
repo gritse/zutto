@@ -39,8 +39,8 @@ struct SettingsRowView: View {
             case .windowSize:
                 WindowSizeControl(
                     isGiven: $store.settingsGiveWindowSize,
-                    columns: $store[settingNumber: WindowSizeSide.columns.key, in: WindowSizeSide.columns.range],
-                    rows: $store[settingNumber: WindowSizeSide.rows.key, in: WindowSizeSide.rows.range]
+                    columns: $store[settingWindowSize: .columns],
+                    rows: $store[settingWindowSize: .rows]
                 )
 
             case .scrollSpeeds:

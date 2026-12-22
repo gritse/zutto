@@ -22,6 +22,10 @@ struct LabeledSetting<Control: View>: View {
 
     @ViewBuilder let control: Control
 
+    /// How often the setting was reset here, which makes the control anew each time: a
+    /// number that was typed and not ended goes with it.
+    @State private var resets = 0
+
     /// As wide as the texts under a control get before they wrap. The form gives a longer
     /// line its room from the labels, which it then cuts off.
     private static var textWidth: CGFloat { 420 }
@@ -31,13 +35,17 @@ struct LabeledSetting<Control: View>: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
                     control
+                        .id(resets)
 
                     if isSet {
-                        Button("Take Out of the Config", systemImage: "arrow.uturn.backward", action: reset)
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.borderless)
-                            .controlSize(.small)
-                            .help("Take this out of the config: the theme’s value or Zutto’s own counts then")
+                        Button("Take Out of the Config", systemImage: "arrow.uturn.backward") {
+                            resets += 1
+                            reset()
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .controlSize(.small)
+                        .help("Take this out of the config: the theme’s value or Zutto’s own counts then")
                     }
                 }
 

@@ -120,7 +120,7 @@ final class SettingsStoreTests {
 
     @Test func windowSizeIsWrittenAndTakenOutAsOne() throws {
         store.settingsGiveWindowSize = true
-        store[settingNumber: "window-width", in: 10...1000] = 120.4
+        store[settingWindowSize: .columns] = 120.4
 
         #expect(try text() == Self.start + "window-width = 120\nwindow-height = 24\n")
 
