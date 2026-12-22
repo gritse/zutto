@@ -40,37 +40,20 @@ struct MenuTests {
         #expect(try shown.outline.menu(for: rightClick(at: shown.middle("w1"))) == nil)
     }
 
-    /// AppKit's own way opens the selected row's. One at a time, as each hears of every
-    /// menu that opens.
-    @Test(.serialized, arguments: ["mac", "A", "a1"]) func voiceOverOpensTheRowsMenuFromItsCell(_ id: String) async throws {
-        let opened = Opened()
+    /// AppKit's own way asks for the selected row's. No menu opens here: it would hold up
+    /// every other test until it closes.
+    @Test(arguments: ["mac", "A", "a1"]) func voiceOverAsksForTheRowsMenuFromItsCell(_ id: String) async throws {
+        var asked: [Int] = []
 
-        let observer = NotificationCenter.default.addObserver(
-            forName: NSMenu.didBeginTrackingNotification,
-            object: nil,
-            queue: nil
-        ) { notification in
-            MainActor.assumeIsolated {
-                let menu = notification.object as? NSMenu
+        shown.outline.menuOfRow = { row in
+            asked.append(row)
 
-                opened.titles.append(menu?.items.first?.title ?? "?")
-                menu?.cancelTracking()
-            }
+            return nil
         }
 
-        defer {
-            NotificationCenter.default.removeObserver(observer)
-        }
-
-        shown.window.orderFrontRegardless()
         #expect(shown.coordinator.cells[id]?.accessibilityPerformShowMenu() == true)
-        try await wait { !opened.titles.isEmpty }
-        #expect(opened.titles == ["Menu of \(id)"])
-        shown.window.close()
-    }
-
-    private final class Opened {
-        var titles: [String] = []
+        try await wait { !asked.isEmpty }
+        #expect(asked == [shown.row(id)])
     }
 
     private func titles(of menu: NSMenu) -> [String] {
