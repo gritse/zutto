@@ -41,6 +41,9 @@ struct SidebarItemRow: View, Equatable {
 extension SidebarItemRow {
     /// Whether the two draw the same. What they do is not compared: it is the same for a row
     /// as long as it is there.
+    ///
+    /// Whatever else the row is given to draw has to be compared here too: a change of it
+    /// would not be shown otherwise, and nothing would tell.
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.row == rhs.row && lhs.workspaceTitle == rhs.workspaceTitle
     }

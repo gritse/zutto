@@ -16,13 +16,9 @@ struct FolderIcon: View {
     var body: some View {
         // Decoration: the folder says nothing its name does not.
         Image(systemName: "folder")
-            .imageScale(.medium)
             .foregroundStyle(.secondary)
             .accessibilityHidden(true)
             .signalDotOnCorner(signal)
-            // The dot at the scale a workspace's row draws its own at; the folder keeps
-            // its own scale, set on it.
-            .imageScale(.large)
     }
 }
 
