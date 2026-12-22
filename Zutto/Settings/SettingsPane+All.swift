@@ -10,7 +10,7 @@ import Foundation
 // writes the config (`ConfigSetting.meaning`).
 
 nonisolated extension SettingsPane {
-    static let all = [general, appearance, colors, window, terminal, sounds, advanced]
+    static let all = [general, appearance, colors, window, terminal, sounds, shortcuts, advanced]
 
     static let general = SettingsPane(title: "General", symbol: "gearshape", groups: [
         SettingsGroup(
@@ -160,6 +160,8 @@ nonisolated extension SettingsPane {
                         explanation: "The image is copied there and its path pasted.")
         ),
     ])
+
+    static let shortcuts = SettingsPane(title: "Shortcuts", symbol: "keyboard", content: .shortcuts)
 
     static let advanced = SettingsPane(title: "Advanced", symbol: "gearshape.2", groups: [
         SettingsGroup(

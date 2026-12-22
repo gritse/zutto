@@ -17,10 +17,9 @@ struct SettingsPaneTests {
         #expect(Set(keys).count == keys.count)
     }
 
-    /// A new setting gets a row: this names those without one. The keys have a pane of
-    /// their own.
+    /// A new setting gets a row. The keys have a pane of their own.
     @Test func everySettingHasARow() {
-        #expect(Set(ConfigSetting.all.map(\.key)).subtracting(Self.rows.flatMap(\.keys)) == ["keybind"])
+        #expect(Set(ConfigSetting.all.map(\.key)) == Set(Self.rows.flatMap(\.keys) + ["keybind"]))
     }
 
     @Test func rowsOfColoursAreSettingsThatTakeOne() throws {

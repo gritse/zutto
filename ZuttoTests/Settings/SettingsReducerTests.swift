@@ -15,6 +15,7 @@ struct SettingsReducerTests {
         on settings: inout SettingsState,
         effects expected: [SettingsEffect] = [],
         didWrite: Bool = false,
+        keybindings: Keybindings = Keybindings(),
         sourceLocation: SourceLocation = #_sourceLocation,
         changes: (inout SettingsState) -> Void = { _ in }
     ) {
@@ -22,7 +23,7 @@ struct SettingsReducerTests {
 
         changes(&expectedState)
 
-        let result = settingsReduce(settings: &settings, action: action)
+        let result = settingsReduce(settings: &settings, action: action, keybindings: keybindings)
 
         #expect(settings == expectedState, sourceLocation: sourceLocation)
         #expect(result.effects == expected, sourceLocation: sourceLocation)

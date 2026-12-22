@@ -33,6 +33,19 @@ extension WorkspacesStore {
         }
     }
 
+    /// The question whether a command takes keys that something else has. Dismissing it
+    /// leaves them.
+    var settingsKeyTakeover: KeyTakeover? {
+        get {
+            observed(\.settings.keyTakeover, as: \.settingsKeyTakeover)
+        }
+        set {
+            if newValue == nil {
+                send(.settings(.takeoverDeclined))
+            }
+        }
+    }
+
     /// Whether a setting has another value than the one that turns it off.
     subscript(setting key: String, on on: String, off off: String) -> Bool {
         get {

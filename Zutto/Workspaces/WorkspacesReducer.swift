@@ -374,7 +374,7 @@ private nonisolated func reduce(
         return []
 
     case .settings(let action):
-        let result = settingsReduce(settings: &state.settings, action: action)
+        let result = settingsReduce(settings: &state.settings, action: action, keybindings: state.config.keybindings)
         let effects = result.effects.map(WorkspacesEffect.settings)
 
         // What was changed counts at once, but for what is written as the app quits.

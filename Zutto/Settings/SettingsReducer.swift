@@ -9,9 +9,14 @@
 /// A change Zutto could not read back is dropped (`ConfigEdit.isValid`), so that nothing
 /// unreadable is ever written.
 ///
+/// - Parameter keybindings: What the keys do now.
 /// - Returns: The effects, and whether the config was just changed: the window then
 ///   reads it again.
-nonisolated func settingsReduce(settings: inout SettingsState, action: SettingsAction) -> (effects: [SettingsEffect], didWrite: Bool) {
+nonisolated func settingsReduce(
+    settings: inout SettingsState,
+    action: SettingsAction,
+    keybindings: Keybindings
+) -> (effects: [SettingsEffect], didWrite: Bool) {
     switch action {
     case .openRequested:
         settings.windowRequest = .open
@@ -66,6 +71,28 @@ nonisolated func settingsReduce(settings: inout SettingsState, action: SettingsA
         settings.drafts += edits
 
         return ([.writeAfterPause], false)
+
+    case .keysRecorded(let stroke, let command):
+        guard stroke != keybindings[command], ConfigEdit.setKeys(stroke, of: command).isValid else {
+            return ([], false)
+        }
+
+        // Keys do one thing: the person says whether these are to do another from now on.
+        if let stroke, let takeover = KeyTakeover(of: stroke, for: command, in: keybindings) {
+            settings.keyTakeover = takeover
+
+            return ([], false)
+        }
+
+        return (writeDrafts(in: &settings, followedBy: [.setKeys(stroke, of: command)]), false)
+
+    case .takeoverAccepted(let takeover):
+        settings.keyTakeover = nil
+
+        return (writeDrafts(in: &settings, followedBy: [.setKeys(takeover.stroke, of: takeover.command)]), false)
+
+    case .takeoverDeclined:
+        settings.keyTakeover = nil
 
     case .written:
         return ([], true)

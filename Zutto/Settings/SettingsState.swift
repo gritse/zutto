@@ -22,6 +22,9 @@ nonisolated struct SettingsState: Equatable, Sendable {
     /// What there is to choose from, as it was listed last.
     var choices = SettingsChoices()
 
+    /// The question whether a command takes keys that something else has.
+    var keyTakeover: KeyTakeover?
+
     /// Why the config could not be changed or opened, while the settings window says so.
     var failure: String?
 }

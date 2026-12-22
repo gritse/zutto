@@ -37,6 +37,15 @@ nonisolated enum SettingsAction: Equatable, Sendable {
     /// It is written once they pause.
     case adjusted([ConfigEdit])
 
+    /// The person recorded keys for a command, or cleared them with `nil`.
+    case keysRecorded(KeyStroke?, for: AppCommand)
+
+    /// The command takes the keys from what has them.
+    case takeoverAccepted(KeyTakeover)
+
+    /// It does not.
+    case takeoverDeclined
+
     /// They paused.
     case pauseEnded
 

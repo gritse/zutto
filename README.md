@@ -80,7 +80,7 @@ Zutto is a terminal made for that way of working: a workspace for each task down
 - **Bring in what already runs.** File ▸ Import Claude Code Sessions… lists the Claude Code sessions running in your other terminals and resumes the ones you pick in Zutto tabs. Then quit them where they were.
 - **Paste images into Claude Code**, also in a tab on another machine: Zutto sends the image there.
 - **Configure it by asking.** Zutto ▸ Configure with Claude Code… opens Claude in Zutto's config folder. Say what you want changed.
-- **A settings window that edits your file.** **⌘,** opens it. A change rewrites that setting's line in the config and leaves the rest as you wrote it, comments and all.
+- **A settings window that edits your file.** **⌘,** opens it. A change rewrites that setting's line in the config and leaves the rest as you wrote it, comments and all. Keys are recorded by pressing them.
 - **Ghostty's config format.** One plain `key = value` file, Ghostty's names for the settings both have, and Ghostty's themes. Zutto offers once to copy your Ghostty settings.
 - **Native.** SwiftUI and AppKit, on [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm). No Electron, no web view.
 
