@@ -47,7 +47,7 @@ struct LinuxAgentGreetingTests {
     ])
     func anAgentThatSaysAnOlderBuildIsTooOld(machine: RemoteMachine, agent: Int, trouble: CatalogTrouble?) async {
         let ssh = LinkSSH(home: "/nonexistent", agentSocket: "", catalog: "")
-        let hello = #"{"agent":\#(agent),"catalog":{"min_version":3,"version":3},"daemon":3}"#
+        let hello = #"{"agent":\#(agent),"catalog":{"min_version":4,"version":4},"daemon":3}"#
 
         ssh.scripted[DaemonProgram.connectWord] = .init(status: EXIT_SUCCESS, printed: hello)
 

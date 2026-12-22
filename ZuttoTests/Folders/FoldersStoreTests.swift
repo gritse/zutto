@@ -210,7 +210,7 @@ struct FoldersStoreTests {
     @Test func twoWindowsMovingTheFoldersEndAlike() async {
         var catalog = S.withFolders()
 
-        catalog.folders.append(CatalogFolder(id: Self.spareID, name: "Spare"))
+        catalog.items.append(.folder(CatalogFolder(id: Self.spareID, name: "Spare")))
 
         let agent = FakeAgentChannel(catalog: catalog)
         let other = agent.joined()

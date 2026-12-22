@@ -9,7 +9,7 @@ import ZuttoRelay
 /// written in, side by side in one object.
 ///
 /// ```
-/// {"folders":[…],"format":3,"id":"6B1F…","revision":12,"sessions":[…],"splits":[…],"workspaces":[…]}
+/// {"folders":[…],"format":3,"id":"6B1F…","order":[…],"revision":12,"sessions":[…],"splits":[…],"workspaces":[…]}
 /// ```
 ///
 /// The catalog is read only when the format is one this agent reads: one of another

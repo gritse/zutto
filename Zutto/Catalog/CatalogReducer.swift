@@ -325,11 +325,11 @@ private nonisolated func isStart(_ request: CatalogRequest) -> Bool {
     request.session != nil && (request.ask == CatalogRequest.createWord || request.ask == CatalogRequest.restartWord)
 }
 
-/// The machine, when what the window shows of its catalog changed: its workspaces, its
-/// sessions, its splits or its folders, not only the revision.
+/// The machine, when what the window shows of its catalog changed: its workspaces and
+/// folders, its sessions or its splits, not only the revision.
 private nonisolated func changed(_ machine: CatalogMachine, from before: Catalog?, to after: Catalog?) -> CatalogMachine? {
-    guard before?.workspaces != after?.workspaces || before?.sessions != after?.sessions || before?.splits != after?.splits
-        || before?.folders != after?.folders || (before == nil) != (after == nil) else {
+    guard before?.items != after?.items || before?.sessions != after?.sessions || before?.splits != after?.splits
+        || (before == nil) != (after == nil) else {
         return nil
     }
 

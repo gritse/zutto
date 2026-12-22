@@ -49,10 +49,17 @@ enum CatalogSamples {
 
     static let folderID = "7E0F1A2B-3C4D-4E5F-8A6B-7C8D9E0F1A2B"
 
-    /// A folder of workspaces (0.1.6).
+    /// A folder (0.1.6).
     static let folder = CatalogFolder(id: folderID, name: "Infra")
 
     static let folderLine = #"{"id":"\#(folderID)","name":"Infra"}"#
+
+    static let innerFolderID = "8A1B2C3D-4E5F-4A6B-9C7D-8E9F0A1B2C3D"
+
+    /// A folder in that one.
+    static let innerFolder = CatalogFolder(id: innerFolderID, name: "DNS", folder: folderID)
+
+    static let innerFolderLine = #"{"folder":"\#(folderID)","id":"\#(innerFolderID)","name":"DNS"}"#
 
     /// The workspace in the folder.
     static var workspaceInFolder: CatalogWorkspace {
@@ -69,6 +76,21 @@ enum CatalogSamples {
     static func catalog(revision: Int) -> Catalog {
         Catalog(id: catalogID, revision: revision, workspaces: [workspace], sessions: [session])
     }
+
+    /// That catalog with the two folders: the workspace is in the outer one, after the
+    /// inner one.
+    static func catalogWithFolders(revision: Int) -> Catalog {
+        Catalog(
+            id: catalogID,
+            revision: revision,
+            workspaces: [workspaceInFolder],
+            sessions: [session],
+            folders: [folder, innerFolder],
+            order: [folderID, innerFolderID, workspaceID]
+        )
+    }
+
+    static let orderLine = #"["\#(folderID)","\#(innerFolderID)","\#(workspaceID)"]"#
 
     /// A message as its line, without the newline.
     static func line<Message: Encodable>(_ message: Message) -> String {

@@ -38,8 +38,8 @@ struct FoldersCollapsingTests {
     private static func twoFolders() -> Catalog {
         var catalog = S.withFolders()
 
-        if let lab = catalog.workspaces.firstIndex(where: { $0.id == S.labID }) {
-            catalog.workspaces[lab].folder = S.emptyFolderID
+        if let lab = catalog.items.firstIndex(where: { $0.id == S.labID }) {
+            catalog.items[lab].parent = S.emptyFolderID
         }
 
         return catalog
@@ -204,7 +204,7 @@ struct FoldersCollapsingTests {
         var closed = Self.twoFolders()
 
         closed.revision += 1
-        closed.workspaces.removeAll { $0.id == S.labID }
+        closed.items.removeAll { $0.id == S.labID }
         closed.sessions.removeAll { $0.workspace == S.labID }
         workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .snapshot(closed))))
 

@@ -57,11 +57,13 @@ struct PerBuildStartTests {
         let folder = try TemporaryFolder()
         let file = CatalogFile(place: CatalogPlace(folder: folder.url.path))
         let workspace = CatalogWorkspace(id: "0C1D2E3F-0000-4000-8000-000000000003", number: 1)
-        var catalog = try file.load().catalog
         let filed = CatalogSession(id: UUID().uuidString, socket: "/t/zutto/filed", workspace: workspace.id)
+        let catalog = Catalog(
+            id: UUID().uuidString,
+            workspaces: [workspace],
+            sessions: [CatalogSession(id: UUID().uuidString, socket: "/t/zutto/unfiled", workspace: nil), filed]
+        )
 
-        catalog.workspaces = [workspace]
-        catalog.sessions = [CatalogSession(id: UUID().uuidString, socket: "/t/zutto/unfiled", workspace: nil), filed]
         try file.write(catalog)
 
         let keeper = try CatalogKeeper(file: file, socketFolder: "/t/zutto", holding: FakeHolding(), log: .none)

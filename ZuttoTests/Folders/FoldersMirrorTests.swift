@@ -47,7 +47,7 @@ struct FoldersMirrorTests {
     @Test func aWorkspaceOfAFolderTheCatalogLacksIsLoose() {
         var catalog = S.withFolders()
 
-        catalog.folders.removeAll { $0.id == S.infraID }
+        catalog.items.removeAll { $0.id == S.infraID }
 
         let state = S.mirrored(catalog)
 
@@ -63,7 +63,7 @@ struct FoldersMirrorTests {
 
         state.collapsedFolders = [S.infra, S.emptyFolder]
         catalog.revision += 1
-        catalog.folders.removeAll { $0.id == S.emptyFolderID }
+        catalog.items.removeAll { $0.id == S.emptyFolderID }
 
         workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .snapshot(catalog))))
 

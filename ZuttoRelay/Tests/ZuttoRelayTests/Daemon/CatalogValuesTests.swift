@@ -78,11 +78,13 @@ struct CatalogValuesTests {
         #expect(current.spoken(with: CatalogVersion(version: 5, minVersion: 2)) == 2)
         #expect(current.spoken(with: CatalogVersion(version: 5, minVersion: 3)) == nil)
         #expect(CatalogVersion(version: 5, minVersion: 3).spoken(with: current) == nil)
-        #expect(CatalogVersion.current.spoken(with: .current) == 3)
+        #expect(CatalogVersion.current.spoken(with: .current) == 4)
 
         // From 0.1.6 on, an end before it is refused, 0.1.4's and 0.1.5's too, and
         // the hand-over's version is none of this build's.
         #expect(CatalogVersion.current.spoken(with: CatalogVersion(version: 2, minVersion: 2)) == nil)
+        // An unreleased build's version 3 counted each kind by itself.
+        #expect(CatalogVersion.current.spoken(with: CatalogVersion(version: 3, minVersion: 3)) == nil)
         #expect(CatalogVersion.current.spoken(with: .handover) == nil)
     }
 

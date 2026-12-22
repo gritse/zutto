@@ -98,7 +98,7 @@ struct CatalogReducerTests {
 
         expect(.told(.thisMac, added), on: &catalog, changes: CatalogChanges(changed: .thisMac)) {
             $0.machines[.thisMac]?.mirror?.revision = 5
-            $0.machines[.thisMac]?.mirror?.workspaces.append(other)
+            $0.machines[.thisMac]?.mirror?.items.append(.workspace(other))
         }
     }
 
@@ -109,7 +109,7 @@ struct CatalogReducerTests {
 
         expect(.told(.thisMac, added), on: &catalog, changes: CatalogChanges(changed: .thisMac)) {
             $0.machines[.thisMac]?.mirror?.revision = 5
-            $0.machines[.thisMac]?.mirror?.folders = [CatalogSamples.folder]
+            $0.machines[.thisMac]?.mirror?.items.insert(.folder(CatalogSamples.folder), at: 0)
         }
     }
 

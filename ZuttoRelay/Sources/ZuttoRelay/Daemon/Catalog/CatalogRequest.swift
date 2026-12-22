@@ -12,13 +12,14 @@
 /// and their lines are in `CatalogRequest+Asking.swift`.
 ///
 /// ```
-/// {"ask":"hello","min_version":3,"version":3}
+/// {"ask":"hello","min_version":4,"version":4}
 /// {"ask":"subscribe","id":1,"since":12}
 /// {"ask":"create","id":2,"index":0,"number":3,"workspace":"0C1D…"}
 /// {"ask":"move","id":3,"index":1,"session":"8F3A…","workspace":"0C1D…"}
 /// {"ask":"split","id":4,"layout":{"axis":"horizontal","first":{"session":"8F3A…"},"ratio":0.5,"second":{"session":"9A1B…"}},"split":"5C0D…"}
 /// {"ask":"create","folder":"7E0F…","id":5,"name":"Infra"}
 /// {"ask":"move","folder":"7E0F…","id":6,"index":2,"workspace":"0C1D…"}
+/// {"ask":"move","folder":"8A1B…","id":7,"index":0,"parent":"7E0F…"}
 /// ```
 ///
 /// A field that is not known is skipped, and an `ask` that is not known is answered
@@ -26,7 +27,7 @@
 /// new field may come in any version, but a new noun for a request to name, beside
 /// `workspace` and `session`, comes with a new `version`: an older agent would
 /// skip it and apply the request to what else it names. `split` is such a noun,
-/// which version 2 brought, and `folder` another, which version 3 brought.
+/// which version 2 brought, and `folder` another, which came before version 4.
 public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// What is asked for.
     public var ask: String
@@ -60,12 +61,18 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// gone, its sessions staying as tabs of their own.
     public var layout: CatalogSplitNode?
 
-    /// The folder that is named (version 3, 0.1.6), a UUID as uppercase text that
+    /// The folder that is named (0.1.6), a UUID as uppercase text that
     /// the asker made: the one asked about, or, beside a `workspace`, the one the
     /// workspace is made in or moved to, where an empty one is none, taking it out
     /// of its folder. A `move` of a workspace without it keeps the workspace in its
     /// folder.
     public var folder: String?
+
+    /// With `create` and `move` of a folder (version 4): the folder it goes into, by
+    /// that one's id, where an empty one is none, putting it at the top level. Left
+    /// out, a `create` puts it there too, and a `move` keeps the folder in the one it
+    /// is in. Not `folder`, which names the folder that is asked about.
+    public var parent: String?
 
     /// With `create` of a workspace: its number.
     public var number: Int?
@@ -99,9 +106,10 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// it is never ended by it. Otherwise it is done with no event.
     public var onlyIfEmpty: Bool?
 
-    /// With `create` and `move`: the place among the workspaces of the folder the
-    /// workspace is in or goes to (or of none), among the sessions of the
-    /// workspace, or among the folders; `nil` with `create` for the end.
+    /// With `create` and `move`: the place of a workspace or a folder among the
+    /// workspaces and folders, both counted, of the folder it is in or goes to (or of
+    /// none), or of a session among those of its workspace; `nil` with `create` for the
+    /// end. What moves is taken out first, and the place counted among the others.
     public var index: Int?
 
     /// With `end`: every session, not one.
@@ -146,6 +154,7 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
         case split
         case layout
         case folder
+        case parent
         case number
         case name
         case icon

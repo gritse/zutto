@@ -27,17 +27,17 @@ nonisolated extension Catalog {
             return nil
         }
 
-        guard let index = workspaces.firstIndex(where: { $0.id == id }) else {
+        guard let workspace = workspace(id) else {
             return .notApplicable(id: request.id, "no workspace \(id)")
         }
 
         switch request.ask {
         case CatalogRequest.renameWord:
-            change(workspaceAt: index, events: &events) { $0.name = Self.kept(request.name) }
+            change(workspace, events: &events) { $0.name = Self.kept(request.name) }
         case CatalogRequest.setWord:
-            change(workspaceAt: index, events: &events) { $0.set(request) }
+            change(workspace, events: &events) { $0.set(request) }
         case CatalogRequest.moveWord:
-            return moveWorkspace(at: index, request, events: &events)
+            return moveWorkspace(workspace, request, events: &events)
         default:
             return .refused(id: request.id, "\(request.ask) is no change to a workspace")
         }
@@ -58,7 +58,11 @@ nonisolated extension Catalog {
             return .notApplicable(id: request.id, "a catalog has at most \(CatalogLimits.workspaces) workspaces")
         }
 
-        if let unfit = unfitFolder(request) {
+        guard folder(id) == nil else {
+            return .notApplicable(id: request.id, "a folder has the id \(id)")
+        }
+
+        if let unfit = unfit(parent: request.folder, id: request.id) {
             return unfit
         }
 
@@ -71,71 +75,45 @@ nonisolated extension Catalog {
             folder: Self.kept(request.folder)
         )
 
-        let index = insert(workspace, at: request.index)
+        let index = insert(.workspace(workspace), at: request.index)
 
         events.append(.workspace(CatalogEvent.workspaceAddedWord, workspace, at: index, revision: nextRevision()))
 
         return nil
     }
 
-    private mutating func change(workspaceAt index: Int, events: inout [CatalogEvent], _ changing: (inout CatalogWorkspace) -> Void) {
-        var workspace = workspaces[index]
+    private mutating func change(_ before: CatalogWorkspace, events: inout [CatalogEvent], _ changing: (inout CatalogWorkspace) -> Void) {
+        var workspace = before
 
         changing(&workspace)
 
-        guard workspace != workspaces[index] else {
+        guard workspace != before else {
             return
         }
 
-        workspaces[index] = workspace
+        replace(.workspace(workspace))
         events.append(.workspace(CatalogEvent.workspaceChangedWord, workspace, revision: nextRevision()))
     }
 
-    /// Moves a workspace to a place among the workspaces of its folder, or of the
-    /// folder the request names, where an empty one is none. A workspace that is
-    /// where it is asked to be stays where it is among all of them, too.
-    private mutating func moveWorkspace(at index: Int, _ request: CatalogRequest, events: inout [CatalogEvent]) -> CatalogReply? {
+    /// Moves a workspace to a place among the workspaces and folders of its folder, or of
+    /// the folder the request names, where an empty one is none.
+    private mutating func moveWorkspace(_ workspace: CatalogWorkspace, _ request: CatalogRequest, events: inout [CatalogEvent]) -> CatalogReply? {
         guard let target = request.index else {
             return .refused(id: request.id, "a move needs its index")
         }
 
-        if let unfit = unfitFolder(request) {
+        if let unfit = unfit(parent: request.folder, id: request.id) {
             return unfit
         }
 
-        var moved = self
-        var workspace = moved.workspaces.remove(at: index)
-        let before = (folder: workspace.folder, place: workspaces[..<index].filter { $0.folder == workspace.folder }.count)
+        var workspace = workspace
 
         if let folder = request.folder {
             workspace.folder = Self.kept(folder)
         }
 
-        let place = moved.insert(workspace, at: target)
-
-        guard place != before.place || workspace.folder != before.folder else {
-            return nil
-        }
-
-        self = moved
-        events.append(.workspace(CatalogEvent.workspaceMovedWord, workspace, at: place, revision: nextRevision()))
-
-        return nil
-    }
-
-    /// Why a request cannot put a workspace into the folder it names, or `nil` when
-    /// it can, or names none: an empty folder is none.
-    private func unfitFolder(_ request: CatalogRequest) -> CatalogReply? {
-        guard let folder = Self.kept(request.folder) else {
-            return nil
-        }
-
-        guard Self.isID(folder) else {
-            return .refused(id: request.id, "the folder's id is not a UUID")
-        }
-
-        guard self.folder(folder) != nil else {
-            return .notApplicable(id: request.id, "no folder \(folder)")
+        if let place = move(.workspace(workspace), to: target) {
+            events.append(.workspace(CatalogEvent.workspaceMovedWord, workspace, at: place, revision: nextRevision()))
         }
 
         return nil
@@ -153,7 +131,7 @@ nonisolated extension Catalog {
             events.append(.session(CatalogEvent.sessionClosedWord, session, revision: nextRevision()))
         }
 
-        workspaces.removeAll { $0.id == id }
+        remove(.workspace(workspace))
         events.append(.workspace(CatalogEvent.workspaceClosedWord, workspace, revision: nextRevision()))
     }
 }

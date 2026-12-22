@@ -211,17 +211,37 @@ struct CatalogFileTests {
     @Test func foldersAreWrittenAndReadBack() throws {
         let folder = try TemporaryFolder()
         let file = file(in: folder)
-        var catalog = Self.catalog
-
-        catalog.folders = [CatalogSamples.folder]
-        catalog.workspaces = [CatalogSamples.workspaceInFolder]
+        let catalog = CatalogSamples.catalogWithFolders(revision: 3)
 
         try file.write(catalog)
 
-        let written = try contents(of: file.place.file)
-
         #expect(try file.read() == catalog)
-        #expect(written.hasPrefix(#"{"folders":[\#(CatalogSamples.folderLine)],"format":3,"#))
-        #expect(written.contains(#""workspaces":[\#(CatalogSamples.workspaceInFolderLine)]"#))
+        #expect(
+            try contents(of: file.place.file)
+                == #"{"folders":[\#(CatalogSamples.folderLine),\#(CatalogSamples.innerFolderLine)],"format":3,"id":"\#(CatalogSamples.catalogID)","order":\#(CatalogSamples.orderLine),"revision":3,"#
+                + #""sessions":[\#(CatalogSamples.sessionLine)],"splits":[],"workspaces":[\#(CatalogSamples.workspaceInFolderLine)]}"# + "\n"
+        )
+    }
+
+    /// A pre-release build of 0.1.6 wrote folders without an order: the workspaces come
+    /// first then, as Zutto listed them, and the next change writes the order.
+    @Test func aFileWithFoldersAndNoOrderHasTheWorkspacesFirst() throws {
+        let folder = try TemporaryFolder()
+        let file = file(in: folder)
+
+        try put(
+            #"{"folders":[\#(CatalogSamples.folderLine)],"format":3,"id":"\#(CatalogSamples.catalogID)","revision":3,"#
+                + #""sessions":[],"splits":[],"workspaces":[\#(CatalogSamples.workspaceLine)]}"# + "\n",
+            at: file.place.file
+        )
+
+        let read = try file.read()
+
+        #expect(read.siblings(in: nil) == [.workspace(CatalogSamples.workspace), .folder(CatalogSamples.folder)])
+
+        try file.write(read)
+
+        #expect(try contents(of: file.place.file).contains(#""order":["\#(CatalogSamples.workspaceID)","\#(CatalogSamples.folderID)"]"#))
+        #expect(try file.read() == read)
     }
 }

@@ -11,12 +11,13 @@ import Testing
 
 /// A folder moved among its group's folders: dropped before another or after the last,
 /// or one place up or down by its menu, asked as one `move` by its place among the
-/// other folders. Nothing is asked where it stands already, at the ends, for a folder
+/// other workspaces and folders beside it. Nothing is asked where it stands already, at the ends, for a folder
 /// that is gone, across machines or while the agent does not answer. The selection,
 /// the collapsed folders and the list stay.
 ///
 /// The window (`threeFolders()`): Work (1, selected), Lab (2), and Infra with Play (3)
-/// and Build (4), the empty folder Empty, and the empty folder Spare, in that order.
+/// and Build (4), the empty folder Empty, and the empty folder Spare, in that order, so
+/// that the first folder's place is 2. `FoldersMixedOrderTests` has them mixed.
 struct FoldersReorderTests {
     private typealias S = CatalogWindowSamples
     private typealias L = ListedMachineSamples
@@ -29,7 +30,7 @@ struct FoldersReorderTests {
     private static func threeFolders() -> WorkspacesState {
         var catalog = S.withFolders()
 
-        catalog.folders.append(CatalogFolder(id: spareID, name: "Spare"))
+        catalog.items.append(.folder(CatalogFolder(id: spareID, name: "Spare")))
 
         var state = S.mirrored(catalog)
 
@@ -48,7 +49,7 @@ struct FoldersReorderTests {
         var state = Self.threeFolders()
         let effects = workspacesReduce(state: &state, action: .folder(Self.spare, .dropped(before: S.infra)))
 
-        #expect(S.sent(effects) == [.move(id: 2, folder: Self.spareID, to: 0)])
+        #expect(S.sent(effects) == [.move(id: 2, folder: Self.spareID, to: 2)])
         #expect(Self.names(state) == ["Spare", "Infra", "Empty"])
     }
 
@@ -56,7 +57,7 @@ struct FoldersReorderTests {
         var state = Self.threeFolders()
         let effects = workspacesReduce(state: &state, action: .folder(S.infra, .dropped(before: nil)))
 
-        #expect(S.sent(effects) == [.move(id: 2, folder: S.infraID, to: 2)])
+        #expect(S.sent(effects) == [.move(id: 2, folder: S.infraID, to: 4)])
         #expect(Self.names(state) == ["Empty", "Spare", "Infra"])
     }
 
@@ -65,7 +66,7 @@ struct FoldersReorderTests {
         var state = Self.threeFolders()
         let effects = workspacesReduce(state: &state, action: .folder(S.infra, .dropped(before: Self.spare)))
 
-        #expect(S.sent(effects) == [.move(id: 2, folder: S.infraID, to: 1)])
+        #expect(S.sent(effects) == [.move(id: 2, folder: S.infraID, to: 3)])
         #expect(Self.names(state) == ["Empty", "Infra", "Spare"])
     }
 
@@ -73,7 +74,7 @@ struct FoldersReorderTests {
         var state = Self.threeFolders()
         let effects = workspacesReduce(state: &state, action: .folder(Self.spare, .dropped(before: S.emptyFolder)))
 
-        #expect(S.sent(effects) == [.move(id: 2, folder: Self.spareID, to: 1)])
+        #expect(S.sent(effects) == [.move(id: 2, folder: Self.spareID, to: 3)])
         #expect(Self.names(state) == ["Infra", "Spare", "Empty"])
     }
 
@@ -81,7 +82,7 @@ struct FoldersReorderTests {
         var state = Self.threeFolders()
         let sent = S.sent(workspacesReduce(state: &state, action: .folder(Self.spare, .dropped(before: S.infra))))
 
-        #expect(sent.map(Self.line) == [#"{"ask":"move","folder":"\#(Self.spareID)","id":2,"index":0}"#])
+        #expect(sent.map(Self.line) == [#"{"ask":"move","folder":"\#(Self.spareID)","id":2,"index":2}"#])
     }
 
     private static func line(_ request: CatalogRequest) -> String {
@@ -155,7 +156,7 @@ struct FoldersReorderTests {
         let macEmpty = WorkspaceFolder.ID(machine: L.mac, folder: S.emptyFolderID)
         let effects = workspacesReduce(state: &state, action: .folder(macEmpty, .dropped(before: macInfra)))
 
-        #expect(S.sent(effects, to: L.mac) == [.move(id: 2, folder: S.emptyFolderID, to: 0)])
+        #expect(S.sent(effects, to: L.mac) == [.move(id: 2, folder: S.emptyFolderID, to: 2)])
         #expect(S.sent(effects, to: .thisMac).isEmpty)
         #expect(state.folders.map(\.id) == [S.infra, S.emptyFolder, macEmpty, macInfra])
     }
@@ -166,7 +167,7 @@ struct FoldersReorderTests {
         let macEmpty = WorkspaceFolder.ID(machine: L.mac, folder: S.emptyFolderID)
         let effects = workspacesReduce(state: &state, action: .folder(macInfra, .moveDown(.menu)))
 
-        #expect(S.sent(effects, to: L.mac) == [.move(id: 2, folder: S.infraID, to: 1)])
+        #expect(S.sent(effects, to: L.mac) == [.move(id: 2, folder: S.infraID, to: 3)])
         #expect(S.sent(effects, to: .thisMac).isEmpty)
         #expect(state.folders.map(\.id) == [S.infra, S.emptyFolder, macEmpty, macInfra])
     }
@@ -177,7 +178,7 @@ struct FoldersReorderTests {
         var state = Self.threeFolders()
         let effects = workspacesReduce(state: &state, action: .folder(Self.spare, .moveUp(.menu)))
 
-        #expect(S.sent(effects) == [.move(id: 2, folder: Self.spareID, to: 1)])
+        #expect(S.sent(effects) == [.move(id: 2, folder: Self.spareID, to: 3)])
         #expect(effects.last == Self.front)
         #expect(Self.names(state) == ["Infra", "Spare", "Empty"])
     }
@@ -186,7 +187,7 @@ struct FoldersReorderTests {
         var state = Self.threeFolders()
         let effects = workspacesReduce(state: &state, action: .folder(S.infra, .moveDown(.menu)))
 
-        #expect(S.sent(effects) == [.move(id: 2, folder: S.infraID, to: 1)])
+        #expect(S.sent(effects) == [.move(id: 2, folder: S.infraID, to: 3)])
         #expect(effects.last == Self.front)
         #expect(Self.names(state) == ["Empty", "Infra", "Spare"])
     }
@@ -237,7 +238,7 @@ struct FoldersReorderTests {
     @Test func aFolderAloneMovesNeitherWay() throws {
         var catalog = S.withFolders()
 
-        catalog.folders.removeLast()
+        catalog.items.removeLast()
 
         var state = S.mirrored(catalog)
         let folder = try #require(state.sidebarSections.first?.folders.first)
@@ -280,7 +281,7 @@ struct FoldersReorderTests {
 
         let effects = workspacesReduce(state: &state, action: .folder(macEmpty, .moveUp(.menu)))
 
-        #expect(S.sent(effects, to: L.mac) == [.move(id: 2, folder: S.emptyFolderID, to: 0)])
+        #expect(S.sent(effects, to: L.mac) == [.move(id: 2, folder: S.emptyFolderID, to: 2)])
         #expect(S.sent(effects, to: .thisMac).isEmpty)
     }
 
@@ -309,7 +310,7 @@ struct FoldersReorderTests {
 
         let effects = workspacesReduce(state: &state, action: .folder(macEmpty, .dropped(before: macInfra)))
 
-        #expect(S.sent(effects, to: L.mac) == [.move(id: 2, folder: S.emptyFolderID, to: 0)])
+        #expect(S.sent(effects, to: L.mac) == [.move(id: 2, folder: S.emptyFolderID, to: 2)])
         #expect(state.folders.map(\.id) == [macEmpty, macInfra])
     }
 

@@ -13,8 +13,8 @@ import Testing
 /// Folders on the agent's socket, served in the test's own process (`ServedCatalog`):
 /// what one Zutto asks is told to another, kept in the file and across a restart of
 /// the daemon, in a snapshot and in the answer to `list`; a folder closed is one
-/// event, its workspaces loose with none of their own; and ending everything leaves
-/// the folders, empty.
+/// event, its workspaces in its place with none of their own; and ending everything
+/// leaves the folders, empty.
 @Suite(.serialized)
 @MainActor
 struct CatalogFolderServingTests {
@@ -44,7 +44,7 @@ struct CatalogFolderServingTests {
 
         await aWorkspaceInAFolder(asking: asker)
 
-        let added = CatalogEvent.folder(CatalogEvent.folderAddedWord, Self.infra, at: 0, revision: 4)
+        let added = CatalogEvent.folder(CatalogEvent.folderAddedWord, Self.infra, at: 2, revision: 4)
         let filed = CatalogWorkspace(id: Self.workspace, number: 1, folder: Self.folder)
         let moved = CatalogEvent.workspace(CatalogEvent.workspaceMovedWord, filed, at: 0, revision: 5)
 
@@ -76,7 +76,7 @@ struct CatalogFolderServingTests {
     }
 
     /// The folder's `folder_closed` is all that is told; the subscriber works out
-    /// that its workspace is loose, last, as the agent did.
+    /// that its workspace is where the folder was, as the agent did.
     @Test func aFolderClosedIsOneEventAndItsWorkspacesFollow() async throws {
         let daemon = try ServedCatalog()
         let peer = try await daemon.peer()

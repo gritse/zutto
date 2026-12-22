@@ -140,10 +140,10 @@ struct CatalogBenchWorkspacesTests {
         }
     }
 
-    // MARK: Folders (version 3)
+    // MARK: Folders
 
-    /// A workspace's place is its place among those of its folder: here F's are B
-    /// and D, with C between them among all of them.
+    /// A workspace's place is its place among those with the same parent: here F has B
+    /// and D, with C between them among all items.
     @Test func createInAFolderPutsItAmongTheFoldersWorkspaces() {
         let new = CatalogWorkspace(id: T.new, number: 5, folder: T.f)
         let (catalog, reply, events) = T.applying(.create(id: 1, new, at: 1), to: T.withFolders)
@@ -162,7 +162,7 @@ struct CatalogBenchWorkspacesTests {
         #expect(events.first?.index == 0)
     }
 
-    /// An empty folder is none: the workspace is loose.
+    /// An empty folder is none: the workspace is at the top level.
     @Test func createInAnEmptyFolderMakesItLoose() {
         var request = CatalogRequest.create(id: 1, CatalogWorkspace(id: T.new, number: 5), at: 0)
 
@@ -245,7 +245,7 @@ struct CatalogBenchWorkspacesTests {
     }
 
     /// Without a folder a move keeps the workspace in its own, and its index is
-    /// among the workspaces there.
+    /// among the workspaces and folders there.
     @Test func moveWithoutAFolderMovesItAmongItsSiblings() {
         let inFolder = T.applying(.move(id: 1, workspace: T.d, to: 0), to: T.withFolders)
         let loose = T.applying(.move(id: 2, workspace: T.c, to: 0), to: T.withFolders)
@@ -259,7 +259,7 @@ struct CatalogBenchWorkspacesTests {
     /// them too: the subscriber is told nothing.
     @Test(arguments: [
         CatalogRequest.move(id: 1, workspace: T.c, to: 1),
-        .move(id: 1, workspace: T.c, to: 9),
+        .move(id: 1, workspace: T.d, to: 9),
         .move(id: 1, workspace: T.b, into: T.f, to: 0),
         .move(id: 1, workspace: T.a, into: nil, to: 0),
     ])
@@ -269,6 +269,26 @@ struct CatalogBenchWorkspacesTests {
         #expect(reply == .done(id: 1, revision: 5))
         #expect(catalog == T.withFolders)
         #expect(events.isEmpty)
+    }
+
+    /// Its place counts the folders too, and is told as it is among both.
+    @Test func aWorkspaceGoesAfterAFolder() {
+        let last = T.applying(.move(id: 1, workspace: T.a, to: 9), to: T.withFolders)
+        let between = T.applying(.move(id: 1, workspace: T.a, to: 2), to: T.withFolders)
+        let new = T.applying(.create(id: 1, CatalogWorkspace(id: T.new, number: 5), at: 3), to: T.withFolders)
+
+        #expect(T.siblings(in: nil, last.catalog) == [T.c, T.f, T.g, T.a])
+        #expect(last.events.map(\.index) == [3])
+        #expect(T.siblings(in: nil, between.catalog) == [T.c, T.f, T.a, T.g])
+        #expect(between.events.map(\.index) == [2])
+        #expect(T.siblings(in: nil, new.catalog) == [T.a, T.c, T.f, T.new, T.g])
+    }
+
+    /// An id names one item in the order, so a folder's is not a workspace's too.
+    @Test func createWithAFoldersIdDoesNotFit() {
+        let reply = T.applying(.create(id: 1, CatalogWorkspace(id: T.f, number: 5)), to: T.withFolders).reply
+
+        #expect(reply == .notApplicable(id: 1, "a folder has the id \(T.f)"))
     }
 
     @Test func moveIntoAFolderThatIsNotThereDoesNotFit() {

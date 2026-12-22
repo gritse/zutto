@@ -98,11 +98,24 @@ struct CatalogEventExamplesTests {
             #"{"event":"split_removed","revision":24,"split":\#(CatalogSamples.splitLine)}"#,
             .split(CatalogEvent.splitRemovedWord, CatalogSamples.split, revision: 24)
         ),
-        // Folders (version 3): in a snapshot when there are any, each change as the
-        // whole folder, the one closed as it was, and a workspace with its folder.
+        // Folders (version 4): in a snapshot when there are any, with the one order of
+        // workspaces and folders, each change as the whole folder, with the folder it is
+        // in, the one closed as it was, and a workspace with its folder.
         (
-            #"{"catalog_id":"\#(CatalogSamples.catalogID)","event":"snapshot","folders":[\#(CatalogSamples.folderLine)],"revision":12,"sessions":[\#(s)],"statuses":{},"workspaces":[\#(CatalogSamples.workspaceInFolderLine)]}"#,
-            .snapshot(Self.catalogWithAFolder)
+            #"{"catalog_id":"\#(CatalogSamples.catalogID)","event":"snapshot","folders":[\#(CatalogSamples.folderLine),\#(CatalogSamples.innerFolderLine)],"order":\#(CatalogSamples.orderLine),"revision":12,"sessions":[\#(s)],"statuses":{},"workspaces":[\#(CatalogSamples.workspaceInFolderLine)]}"#,
+            .snapshot(CatalogSamples.catalogWithFolders(revision: 12))
+        ),
+        (
+            #"{"event":"folder_added","folder":\#(CatalogSamples.innerFolderLine),"index":0,"revision":25}"#,
+            .folder(CatalogEvent.folderAddedWord, CatalogSamples.innerFolder, at: 0, revision: 25)
+        ),
+        (
+            #"{"event":"folder_moved","folder":\#(CatalogSamples.innerFolderLine),"index":1,"revision":27}"#,
+            .folder(CatalogEvent.folderMovedWord, CatalogSamples.innerFolder, at: 1, revision: 27)
+        ),
+        (
+            #"{"event":"folder_closed","folder":\#(CatalogSamples.innerFolderLine),"revision":28}"#,
+            .folder(CatalogEvent.folderClosedWord, CatalogSamples.innerFolder, revision: 28)
         ),
         (
             #"{"event":"folder_added","folder":\#(CatalogSamples.folderLine),"index":0,"revision":25}"#,
@@ -155,17 +168,6 @@ struct CatalogEventExamplesTests {
         var catalog = CatalogSamples.catalog(revision: 12)
 
         catalog.splits = [CatalogSamples.split]
-
-        return catalog
-    }
-
-    /// The sample catalog with the sample folder, its workspace in it, at revision
-    /// 12.
-    private static var catalogWithAFolder: Catalog {
-        var catalog = CatalogSamples.catalog(revision: 12)
-
-        catalog.folders = [CatalogSamples.folder]
-        catalog.workspaces = [CatalogSamples.workspaceInFolder]
 
         return catalog
     }

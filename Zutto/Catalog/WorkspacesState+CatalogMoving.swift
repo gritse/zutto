@@ -14,10 +14,11 @@ nonisolated extension WorkspacesState {
     /// the last with `nil`, among the workspaces of one folder, or the loose ones with
     /// `nil`, keeping the order they had among themselves: those that are there first,
     /// then those that come from another folder or from the loose ones. Each `move`'s
-    /// index is among the workspaces where it lands, once those before it moved; one
-    /// that is there already keeps its folder (a `move` without one), and one that
-    /// comes from elsewhere names the folder, empty for the loose ones. A folder the
-    /// catalog does not have any more is asked nothing, as the agent would refuse it.
+    /// index is among the workspaces and folders where it lands, both counted, once
+    /// those before it moved; one that is there already keeps its folder (a `move`
+    /// without one), and one that comes from elsewhere names the folder, empty for the
+    /// loose ones. A folder the catalog does not have any more is asked nothing, as the
+    /// agent would refuse it.
     mutating func askToMoveCatalogWorkspaces(
         _ ids: [Workspace.ID],
         before target: Workspace.ID?,
@@ -30,13 +31,32 @@ nonisolated extension WorkspacesState {
 
         let moving = ids.compactMap { workspaces[id: $0]?.catalog?.workspace }
         let anchor = target.flatMap { workspaces[id: $0]?.catalog?.workspace }
-        let placements = CatalogEditing.placements(of: moving, before: anchor, among: view.workspaces(in: folder).map(\.id))
+            .flatMap { moving.contains($0) ? nil : $0 } ?? view.idAfterLast(folder: false, in: folder, without: moving)
+        let placements = CatalogEditing.placements(of: moving, before: anchor, among: view.siblings(in: folder).map(\.id))
 
         let requests = placements.map { placement in
             { (id: Int) in
                 placement.isNew
                     ? CatalogRequest.move(id: id, workspace: placement.id, into: folder, to: placement.index)
                     : CatalogRequest.move(id: id, workspace: placement.id, to: placement.index)
+            }
+        }
+
+        return askForMoves(requests, on: machine)
+    }
+
+    /// Asks for workspaces or folders to move (`askForChanges`), unless the list would
+    /// look the same: it does not show how the two are mixed (`listedWorkspaces`).
+    mutating func askForMoves(_ requests: [(Int) -> CatalogRequest], on machine: CatalogMachine) -> [WorkspacesEffect] {
+        if let view = catalog.machines[machine]?.view {
+            var moved = view
+
+            for request in requests {
+                _ = moved.apply(request(0), socketFolder: "")
+            }
+
+            guard moved.listedWorkspaces != view.listedWorkspaces || moved.folders != view.folders else {
+                return mirrorCatalog(of: machine)
             }
         }
 

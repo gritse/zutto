@@ -150,8 +150,8 @@ struct FoldersAskingTests {
     @Test func aGroupWithTheMostFoldersTakesNoMore() {
         var catalog = S.withFolders()
 
-        catalog.folders += (catalog.folders.count..<CatalogLimits.folders).map { index in
-            CatalogFolder(id: String(format: "7E0F1A2B-3C4D-4E5F-8A6B-%012d", index + 100), name: "F\(index)")
+        catalog.items += (catalog.folders.count..<CatalogLimits.folders).map { index in
+            .folder(CatalogFolder(id: String(format: "7E0F1A2B-3C4D-4E5F-8A6B-%012d", index + 100), name: "F\(index)"))
         }
 
         var state = S.mirrored(catalog)

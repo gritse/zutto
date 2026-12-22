@@ -117,7 +117,7 @@ struct CatalogFollowingTests {
         let new = CatalogFolder(id: T.new, name: "N")
 
         let closedIsFollowed = closed.follow(.folder(CatalogEvent.folderClosedWord, new, revision: 6))
-        let movedIsFollowed = moved.follow(.folder(CatalogEvent.folderMovedWord, new, at: 1, revision: 6))
+        let movedIsFollowed = moved.follow(.folder(CatalogEvent.folderMovedWord, new, at: 3, revision: 6))
 
         #expect(closedIsFollowed)
         #expect(closed.revision == 6)
@@ -125,10 +125,21 @@ struct CatalogFollowingTests {
         #expect(closed.workspaces == T.withFolders.workspaces)
         #expect(movedIsFollowed)
         #expect(moved.revision == 6)
-        #expect(moved.folders.map(\.id) == [T.f, T.new, T.g])
+        #expect(T.siblings(in: nil, moved) == [T.a, T.c, T.f, T.new, T.g])
     }
 
-    /// A snapshot from an agent before folders has none.
+    /// A folder in one the copy does not have, or in itself, would be nowhere here.
+    @Test(arguments: [CatalogEvent.folderAddedWord, CatalogEvent.folderChangedWord, CatalogEvent.folderMovedWord], [T.new, T.f, T.g])
+    func folderInOneThatCannotHoldItIsAGap(word: String, parent: String) {
+        var catalog = T.applying(.move(id: 1, folder: T.g, into: T.f, to: 0), to: T.withFolders).catalog
+        let before = catalog
+        let followed = catalog.follow(.folder(word, CatalogFolder(id: T.f, name: "F", folder: parent), at: 0, revision: 7))
+
+        #expect(followed == false)
+        #expect(catalog == before)
+    }
+
+    /// A catalog without folders leaves them out of its snapshot.
     @Test func snapshotWithoutFoldersHasNone() {
         var catalog = T.withFolders
         var snapshot = CatalogEvent.snapshot(T.start)

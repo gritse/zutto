@@ -77,9 +77,9 @@ struct CatalogVersionTroubleTests {
         #expect(CatalogTrouble.otherVersion.reason == "Zutto there is newer than this one: update this Zutto")
     }
 
-    /// The least Linux agent is 0.1.6's, the first that keeps folders.
+    /// The least Linux agent is 0.1.6's, the first that keeps folders and one order.
     @Test func theLeastLinuxAgentIsTheFirstThatKeepsFolders() {
-        #expect(LinuxAgent.least == 9)
-        #expect(CatalogVersion.current == CatalogVersion(version: 3, minVersion: 3))
+        #expect(LinuxAgent.least == 10)
+        #expect(CatalogVersion.current == CatalogVersion(version: 4, minVersion: 4))
     }
 }

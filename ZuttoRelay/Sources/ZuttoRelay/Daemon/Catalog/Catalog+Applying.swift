@@ -15,7 +15,7 @@ import Foundation
 // to what something already is.
 //
 // What a change to the sessions does to their splits, and what closing a folder
-// does to its workspaces, is worked out by the same code here and where a
+// does to what is in it, is worked out by the same code here and where a
 // subscriber follows its event (`Catalog+Splits.swift`, `Catalog+Folders.swift`),
 // and is told by no event of its own.
 //

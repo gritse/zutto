@@ -23,7 +23,7 @@ enum CatalogWindowSamples {
     static func twoWorkspaces() -> Catalog {
         var catalog = CatalogSamples.catalog(revision: 3)
 
-        catalog.workspaces.append(CatalogWorkspace(id: otherWorkspaceID, number: 4, name: "Play"))
+        catalog.items.append(.workspace(CatalogWorkspace(id: otherWorkspaceID, number: 4, name: "Play")))
         catalog.sessions.append(session(testID, named: "test", in: CatalogSamples.workspaceID))
         catalog.sessions.append(session(shellID, named: "shell", in: otherWorkspaceID))
 
@@ -36,18 +36,20 @@ enum CatalogWindowSamples {
     static let buildID = "0C1D2E3F-4A5B-4C6D-8E9F-A0B1C2D3E4F8"
 
     /// `twoWorkspaces()` with folders (0.1.6): "Infra", with "Play" and "Build", and the
-    /// empty "Empty", and a loose "Lab" beside "Work". Among all of them the catalog
-    /// has Play, Work, Build, Lab, so that the sidebar's order, Work, Lab, Play, Build,
-    /// is the window's ids 1 to 4. Build and Lab have a tab each.
+    /// empty "Empty", and a loose "Lab" beside "Work". Among all items the catalog
+    /// has Play, Work, Build, Lab, Infra, Empty, so that the top level is Work, Lab,
+    /// Infra, Empty, and the sidebar's order, Work, Lab, Play, Build, is the window's ids
+    /// 1 to 4. Build and Lab have a tab each.
     static func withFolders() -> Catalog {
         var catalog = twoWorkspaces()
 
-        catalog.folders = [CatalogFolder(id: infraID, name: "Infra"), CatalogFolder(id: emptyFolderID, name: "Empty")]
-        catalog.workspaces = [
-            CatalogWorkspace(id: otherWorkspaceID, number: 4, name: "Play", folder: infraID),
-            CatalogSamples.workspace,
-            CatalogWorkspace(id: buildID, number: 5, name: "Build", folder: infraID),
-            CatalogWorkspace(id: labID, number: 6, name: "Lab"),
+        catalog.items = [
+            .workspace(CatalogWorkspace(id: otherWorkspaceID, number: 4, name: "Play", folder: infraID)),
+            .workspace(CatalogSamples.workspace),
+            .workspace(CatalogWorkspace(id: buildID, number: 5, name: "Build", folder: infraID)),
+            .workspace(CatalogWorkspace(id: labID, number: 6, name: "Lab")),
+            .folder(CatalogFolder(id: infraID, name: "Infra")),
+            .folder(CatalogFolder(id: emptyFolderID, name: "Empty")),
         ]
         catalog.sessions.append(session(sessionID(91), named: "make", in: buildID))
         catalog.sessions.append(session(sessionID(92), named: "notes", in: labID))

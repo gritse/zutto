@@ -273,8 +273,8 @@ struct FoldersDragTests {
     private static func noLooseWindow() -> WorkspacesState {
         var catalog = S.withFolders()
 
-        for index in catalog.workspaces.indices where catalog.workspaces[index].folder == nil {
-            catalog.workspaces[index].folder = S.emptyFolderID
+        for index in catalog.items.indices where catalog.items[index].workspace != nil && catalog.items[index].parent == nil {
+            catalog.items[index].parent = S.emptyFolderID
         }
 
         return S.mirrored(catalog)
@@ -289,7 +289,7 @@ struct FoldersDragTests {
         var emptyMac = S.foldersOnBoth()
         var empty = S.withFolders()
 
-        empty.workspaces = []
+        empty.items = empty.folders.map(CatalogItem.folder)
         empty.sessions = []
         empty.revision = 4
         workspacesReduce(state: &emptyMac, action: .catalog(.told(L.mac, .snapshot(empty))))

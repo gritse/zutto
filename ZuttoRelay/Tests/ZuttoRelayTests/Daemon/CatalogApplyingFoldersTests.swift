@@ -8,11 +8,11 @@ import Testing
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 
-/// The requests that change a folder (version 3): made, renamed, moved among the
-/// folders and closed, each with one event, its workspaces loose when it closes with
-/// no event of their own, what does not fit refused, and what is asked again done
-/// with none. Every change is checked against a subscriber that follows its events
-/// (`CatalogBench`).
+/// The requests that change a folder at the top level: made, renamed, moved among the
+/// workspaces and folders there and closed, each with one event, what was in it in its
+/// place with no event of its own, what does not fit refused, and what is asked again
+/// done with none. Every change is checked against a subscriber that follows its events
+/// (`CatalogBench`). Folders in folders are in `CatalogNestedFoldersTests`.
 struct CatalogApplyingFoldersTests {
     private typealias T = CatalogBench
 
@@ -26,7 +26,7 @@ struct CatalogApplyingFoldersTests {
 
         #expect(reply == .done(id: 1, revision: 6))
         #expect(catalog.folders.map(\.id) == [T.f, T.g, T.new])
-        #expect(events == [.folder(CatalogEvent.folderAddedWord, new, at: 2, revision: 6)])
+        #expect(events == [.folder(CatalogEvent.folderAddedWord, new, at: 4, revision: 6)])
         #expect(catalog.workspaces == T.withFolders.workspaces)
     }
 
@@ -34,7 +34,8 @@ struct CatalogApplyingFoldersTests {
         let new = CatalogFolder(id: T.new, name: "Infra")
 
         #expect(T.applying(.create(id: 1, folder: new, at: 0), to: T.withFolders).catalog.folders.map(\.id) == [T.new, T.f, T.g])
-        #expect(T.applying(.create(id: 1, folder: new, at: 9), to: T.withFolders).events.first?.index == 2)
+        #expect(T.siblings(in: nil, T.applying(.create(id: 1, folder: new, at: 1), to: T.withFolders).catalog) == [T.a, T.new, T.c, T.f, T.g])
+        #expect(T.applying(.create(id: 1, folder: new, at: 9), to: T.withFolders).events.first?.index == 4)
         #expect(T.applying(.create(id: 1, folder: new, at: -1), to: T.withFolders).events.first?.index == 0)
     }
 
@@ -105,7 +106,15 @@ struct CatalogApplyingFoldersTests {
         #expect(catalog.workspaces == T.withFolders.workspaces)
     }
 
-    @Test(arguments: [1, 7])
+    @Test func moveGoesBetweenTheWorkspaces() {
+        let (catalog, _, events) = T.applying(.move(id: 1, folder: T.f, to: 1), to: T.withFolders)
+
+        #expect(T.siblings(in: nil, catalog) == [T.a, T.f, T.c, T.g])
+        #expect(T.siblings(in: T.f, catalog) == [T.b, T.d])
+        #expect(events.map(\.index) == [1])
+    }
+
+    @Test(arguments: [3, 7])
     func moveToWhereItIsIsDoneWithNoEvent(index: Int) {
         let (catalog, reply, events) = T.applying(.move(id: 1, folder: T.g, to: index), to: T.withFolders)
 
@@ -128,14 +137,14 @@ struct CatalogApplyingFoldersTests {
         }
     }
 
-    /// Its workspaces stay, loose, after the loose ones in the order they had: one
-    /// event tells it, and the subscriber works out the rest.
+    /// Its workspaces stay, in the order they had, where the folder was: one event tells
+    /// it, and the subscriber works out the rest.
     @Test func closeTakesTheFolderAwayAndItsWorkspacesOutOfIt() {
         let (catalog, reply, events) = T.applying(.close(id: 1, folder: T.f), to: T.withFolders)
 
         #expect(reply == .done(id: 1, revision: 6))
         #expect(catalog.folders.map(\.id) == [T.g])
-        #expect(T.order(inFolder: nil, catalog) == [T.a, T.c, T.b, T.d])
+        #expect(T.siblings(in: nil, catalog) == [T.a, T.c, T.b, T.d, T.g])
         #expect(catalog.workspaces.allSatisfy { $0.folder == nil })
         #expect(catalog.sessions == T.withFolders.sessions)
         #expect(events == [.folder(CatalogEvent.folderClosedWord, Self.folderF, revision: 6)])
@@ -254,7 +263,7 @@ struct CatalogApplyingFoldersTests {
 
         #expect(agent.folders.map(\.id) == [T.g, T.f])
         #expect(T.order(inFolder: T.f, agent) == [T.c])
-        #expect(T.order(inFolder: nil, agent) == [T.a, T.d, CatalogSamples.workspaceID])
+        #expect(T.siblings(in: nil, agent) == [T.a, T.d, T.g, CatalogSamples.workspaceID, T.f])
         T.expectFollowed(events, from: T.withFolders, to: agent)
     }
 }

@@ -3,8 +3,8 @@
 //  Zutto
 //
 
-/// A workspace as the catalog has it. Where it is in the sidebar is where it is
-/// among the catalog's workspaces of the same folder, or of none.
+/// A workspace as the catalog has it. Where it is in the sidebar is where it is among the
+/// catalog's workspaces and folders of the same folder, or of none (`Catalog.items`).
 ///
 /// ```
 /// {"color":"blue","icon":"hammer","id":"0C1D2E3F-…","name":"Work","number":1}
@@ -27,8 +27,8 @@ public nonisolated struct CatalogWorkspace: Codable, Equatable, Sendable {
     /// The colour the person gave its icon, or `nil` for the sidebar's.
     public var color: String?
 
-    /// The folder it is in (0.1.6), by the folder's id, or `nil` for none: a
-    /// loose workspace. Always one the catalog has (`CatalogFolder`).
+    /// The folder it is in (0.1.6), by the folder's id, or `nil` at the top level.
+    /// Always one the catalog has (`CatalogFolder`).
     public var folder: String?
 
     public init(id: String, number: Int, name: String? = nil, icon: String? = nil, color: String? = nil, folder: String? = nil) {

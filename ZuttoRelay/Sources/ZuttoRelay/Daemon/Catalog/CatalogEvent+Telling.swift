@@ -43,6 +43,7 @@ public nonisolated extension CatalogEvent {
         event.sessions = catalog.sessions
         event.splits = catalog.splits.isEmpty ? nil : catalog.splits
         event.folders = catalog.folders.isEmpty ? nil : catalog.folders
+        event.order = catalog.order
         event.statuses = statuses
         event.titles = titles.isEmpty ? nil : titles
         event.windows = windows.isEmpty ? nil : windows
@@ -51,7 +52,7 @@ public nonisolated extension CatalogEvent {
     }
 
     /// An event about a workspace: added and moved say where it is now among the
-    /// workspaces of its folder, or of none.
+    /// workspaces and folders of its folder, or of none.
     static func workspace(_ word: String, _ workspace: CatalogWorkspace, at index: Int? = nil, revision: Int) -> CatalogEvent {
         var event = CatalogEvent(event: word, revision: revision)
 
@@ -83,10 +84,11 @@ public nonisolated extension CatalogEvent {
         return event
     }
 
-    /// An event about a folder: `folder_added` and `folder_moved` say where it is
-    /// now among the folders, `folder_changed` has it as it is now, and
-    /// `folder_closed` as it was, its workspaces loose, which a subscriber works out
-    /// as the agent did (`Catalog+Folders.swift`).
+    /// An event about a folder: `folder_added` and `folder_moved` say where it is now
+    /// among the workspaces and folders of the folder it is in, or of none,
+    /// `folder_changed` has it as it is now, and `folder_closed` as it was: what was in it
+    /// is where it was, which a subscriber works out as the agent did
+    /// (`Catalog+Folders.swift`).
     static func folder(_ word: String, _ folder: CatalogFolder, at index: Int? = nil, revision: Int) -> CatalogEvent {
         var event = CatalogEvent(event: word, revision: revision)
 

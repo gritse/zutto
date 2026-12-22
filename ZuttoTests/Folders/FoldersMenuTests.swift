@@ -12,7 +12,7 @@ import Testing
 /// A folder's own menu: New Workspace in Folder, in the directory the header's New
 /// Workspace takes, selected and in sight; Rename…, its popover counted while it is up
 /// and forgotten off screen, a name cut and trimmed and one of nothing not asked;
-/// Delete Folder, asking nothing first, its workspaces loose at the end. And New
+/// Delete Folder, asking nothing first, its workspaces loose where it was. And New
 /// Folder… on the plain sidebar's empty space. On this Mac and on a Mac in the list.
 ///
 /// The window (`CatalogWindowSamples.foldersWindow()`): Work (1, selected), Lab (2),
@@ -223,7 +223,7 @@ struct FoldersMenuTests {
         workspacesReduce(state: &state, action: .folder(S.infra, .renameBegan))
         workspacesReduce(state: &state, action: .workspace(2, .renameBegan))
         workspacesReduce(state: &state, action: .tabs(.tab(WorkspaceTab.ID(workspace: 1, number: 1), .renameBegan), in: 1))
-        catalog.folders.append(CatalogFolder(id: "7E0F1A2B-3C4D-4E5F-8A6B-000000000001", name: "New"))
+        catalog.items.append(.folder(CatalogFolder(id: "7E0F1A2B-3C4D-4E5F-8A6B-000000000001", name: "New")))
         catalog.revision += 1
 
         let effects = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .snapshot(catalog))))
@@ -258,9 +258,9 @@ struct FoldersMenuTests {
 
     // MARK: Delete Folder
 
-    /// Deleted, its workspaces are the last of the loose ones in their order, nothing
+    /// Deleted, its workspaces are loose where it was, in their order, nothing
     /// is asked first, its collapsed id is forgotten, and the keyboard goes back.
-    @Test func deleteLeavesItsWorkspacesLooseAtTheEnd() {
+    @Test func deleteLeavesItsWorkspacesLooseWhereItWas() {
         var state = S.foldersWindow()
 
         state.collapsedFolders = [S.infra]
@@ -276,8 +276,8 @@ struct FoldersMenuTests {
         #expect(effects.contains(Self.front))
     }
 
-    /// The selected workspace in the folder stays selected, the last of the loose ones,
-    /// and its terminal gets the keyboard.
+    /// The selected workspace in the folder stays selected, loose, and its terminal gets
+    /// the keyboard.
     @Test func deleteKeepsTheSelectedWorkspaceInTheFolderSelected() {
         var state = S.foldersWindow()
 
@@ -351,8 +351,8 @@ struct FoldersMenuTests {
     @Test func aWorkspacesNewFolderIsGreyedOutAtTheMostFolders() {
         var catalog = S.withFolders()
 
-        catalog.folders += (catalog.folders.count..<CatalogLimits.folders).map { index in
-            CatalogFolder(id: String(format: "7E0F1A2B-3C4D-4E5F-8A6B-%012d", index), name: "F\(index)")
+        catalog.items += (catalog.folders.count..<CatalogLimits.folders).map { index in
+            .folder(CatalogFolder(id: String(format: "7E0F1A2B-3C4D-4E5F-8A6B-%012d", index), name: "F\(index)"))
         }
 
         let state = S.mirrored(catalog)

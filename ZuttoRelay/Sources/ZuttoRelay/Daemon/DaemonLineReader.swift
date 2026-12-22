@@ -18,10 +18,10 @@ import Synchronization
 /// memory without end.
 public nonisolated struct DaemonLineReader {
     /// How many bytes a line may have on a connection that said `hello` with a
-    /// version: 2 MiB from 0.1.6 (catalog version 3), 1 MiB before, which the
+    /// version: 2 MiB from 0.1.6 (catalog version 4), 1 MiB before, which the
     /// fullest catalog with folders does not fit (`CatalogLimits`). A line that long
     /// is a snapshot or the answer to `list`, which only an end that speaks version
-    /// 3 is sent, so an older end never meets one.
+    /// 4 is sent, so an older end never meets one.
     public static let longLength = 2 << 20
 
     /// How many bytes the next line may have, without its end.

@@ -6,14 +6,14 @@
 import Foundation
 
 /// What Zutto Agent keeps of a Mac's sessions and how they are arranged: the
-/// workspaces in their order, the sessions in theirs, and the folders of
-/// workspaces in theirs. The agent is its only writer: it applies one request at a
+/// workspaces and the folders they are in, in one order, and the sessions in
+/// theirs. The agent is its only writer: it applies one request at a
 /// time (`Catalog+Applying.swift`), and every change it makes is an event with a
 /// revision of its own, which each Zutto that subscribed follows
 /// (`Catalog+Following.swift`).
 ///
 /// ```
-/// {"folders":[{"id":"7E0F…","name":"Infra"}],"id":"6B1F…","revision":12,"sessions":[{"id":"8F3A1C02-…","socket":"/var/folders/…/T/zutto/8F3A1C02-…","state":"running","workspace":"0C1D…"}],"splits":[],"workspaces":[{"folder":"7E0F…","id":"0C1D…","number":1}]}
+/// {"folders":[{"id":"7E0F…","name":"Infra"}],"id":"6B1F…","order":["7E0F…","0C1D…"],"revision":12,"sessions":[{"id":"8F3A1C02-…","socket":"/var/folders/…/T/zutto/8F3A1C02-…","state":"running","workspace":"0C1D…"}],"splits":[],"workspaces":[{"folder":"7E0F…","id":"0C1D…","number":1}]}
 /// ```
 ///
 /// What a program in a session says of itself, and what runs in it now, are not in
@@ -28,10 +28,11 @@ public nonisolated struct Catalog: Codable, Equatable, Sendable {
     /// number.
     public var revision: Int
 
-    /// The workspaces. A workspace's place is its place among those of its folder,
-    /// or among those of none (0.1.6), wherever the others are: the order the
-    /// sidebar shows each folder's in, and the loose ones'.
-    public var workspaces: [CatalogWorkspace]
+    /// The workspaces and the folders in one list (0.1.6, `CatalogItem`), which alone
+    /// is kept: an item's place is its place among those with the same parent, of both
+    /// kinds, wherever the others are. Every item's parent is a folder the catalog has,
+    /// and no folder is inside itself (`Catalog+Items.swift`).
+    public internal(set) var items: [CatalogItem]
 
     /// The sessions, in the order of their workspace's tabs. The sessions of one
     /// workspace are in the order they have among all of them, wherever the others
@@ -43,38 +44,71 @@ public nonisolated struct Catalog: Codable, Equatable, Sendable {
     /// its own.
     public var splits: [CatalogSplit]
 
-    /// The folders of workspaces (0.1.6), each with its id and name
-    /// (`CatalogFolder`), in the order the sidebar shows them. Which workspaces are
-    /// in one each workspace says (`CatalogWorkspace.folder`).
-    public var folders: [CatalogFolder]
+    /// The workspaces, in the order of the items.
+    public var workspaces: [CatalogWorkspace] {
+        items.compactMap(\.workspace)
+    }
 
+    /// The folders (0.1.6), in the order of the items.
+    public var folders: [CatalogFolder] {
+        items.compactMap(\.folder)
+    }
+
+    /// The ids of all items in their order, as a file, a `snapshot` and the answer to
+    /// `list` have it beside the workspaces and the folders. `nil` without folders, as
+    /// the order of the workspaces says it all then.
+    public var order: [String]? {
+        folders.isEmpty ? nil : items.map(\.id)
+    }
+
+    /// - Parameters:
+    ///   - order: The ids of the workspaces and the folders in one order, or `nil` for
+    ///     the workspaces first. Nothing is left out, whatever it says
+    ///     (`arranged(_:_:order:)`).
     public init(
         id: String,
         revision: Int = 0,
         workspaces: [CatalogWorkspace] = [],
         sessions: [CatalogSession] = [],
         splits: [CatalogSplit] = [],
-        folders: [CatalogFolder] = []
+        folders: [CatalogFolder] = [],
+        order: [String]? = nil
     ) {
         self.id = id
         self.revision = revision
-        self.workspaces = workspaces
+        items = Self.arranged(workspaces, folders, order: order)
         self.sessions = sessions
         self.splits = splits
-        self.folders = folders
     }
 
-    /// Reads a catalog, also one written before it had splits or folders, as a file
-    /// of format 1 or 2 is: it has none.
+    /// Reads a catalog, also one written before it had splits, folders or an order, as a
+    /// file of format 1 or 2 is.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 
         id = try container.decode(String.self, forKey: .id)
         revision = try container.decode(Int.self, forKey: .revision)
-        workspaces = try container.decode([CatalogWorkspace].self, forKey: .workspaces)
         sessions = try container.decode([CatalogSession].self, forKey: .sessions)
         splits = try container.decodeIfPresent([CatalogSplit].self, forKey: .splits) ?? []
-        folders = try container.decodeIfPresent([CatalogFolder].self, forKey: .folders) ?? []
+
+        items = Self.arranged(
+            try container.decode([CatalogWorkspace].self, forKey: .workspaces),
+            try container.decodeIfPresent([CatalogFolder].self, forKey: .folders) ?? [],
+            // A wrong order is as good as none: it costs nothing but the order.
+            order: try? container.decodeIfPresent([String].self, forKey: .order)
+        )
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+
+        try container.encode(id, forKey: .id)
+        try container.encode(revision, forKey: .revision)
+        try container.encode(workspaces, forKey: .workspaces)
+        try container.encode(sessions, forKey: .sessions)
+        try container.encode(splits, forKey: .splits)
+        try container.encode(folders, forKey: .folders)
+        try container.encodeIfPresent(order, forKey: .order)
     }
 
     /// A new catalog, with nothing in it and an id of its own.
@@ -84,7 +118,7 @@ public nonisolated struct Catalog: Codable, Equatable, Sendable {
 
     /// The workspace with this id.
     public func workspace(_ id: String) -> CatalogWorkspace? {
-        workspaces.first { $0.id == id }
+        items.lazy.compactMap(\.workspace).first { $0.id == id }
     }
 
     /// The session with this id.
@@ -95,17 +129,6 @@ public nonisolated struct Catalog: Codable, Equatable, Sendable {
     /// The sessions of a workspace, in their order, or those of none.
     public func sessions(in workspace: String?) -> [CatalogSession] {
         sessions.filter { $0.workspace == workspace }
-    }
-
-    /// Puts a workspace at a place among the workspaces of its folder, or of none,
-    /// the end for `nil`, and says which place it got.
-    mutating func insert(_ workspace: CatalogWorkspace, at index: Int?) -> Int {
-        let siblings = workspaces.indices.filter { workspaces[$0].folder == workspace.folder }
-        let (place, position) = Self.place(index, among: siblings, of: workspaces.count)
-
-        workspaces.insert(workspace, at: position)
-
-        return place
     }
 
     /// Puts a session at a place among the sessions of its workspace, the end for
@@ -122,7 +145,7 @@ public nonisolated struct Catalog: Codable, Equatable, Sendable {
     /// A place among siblings, kept within them, and where it is in the whole
     /// array: before the sibling at that place, or right after the last one, or at
     /// the end when there is none.
-    private static func place(_ index: Int?, among siblings: [Int], of count: Int) -> (place: Int, position: Int) {
+    static func place(_ index: Int?, among siblings: [Int], of count: Int) -> (place: Int, position: Int) {
         let place = clamped(index, count: siblings.count)
 
         guard place < siblings.count else {
@@ -143,5 +166,6 @@ public nonisolated struct Catalog: Codable, Equatable, Sendable {
         case sessions
         case splits
         case folders
+        case order
     }
 }

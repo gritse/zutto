@@ -3,53 +3,74 @@
 //  Zutto
 //
 
-// The folders of a catalog (`CatalogFolder`), and what closing one does to its
-// workspaces. That is worked out the same way by the agent, when it applies the
-// `close`, and by a subscriber, when it follows `folder_closed`, so that no event is
-// told for the workspaces: they lose their folder and go to the end of the loose
-// ones, in the order they had.
+// The folders of a catalog (`CatalogFolder`), and what closing one does to what is in it.
+// That is worked out the same way by the agent, when it applies the `close`, and by a
+// subscriber, when it follows `folder_closed`, so that no event is told for what was in
+// it: that goes, in its order, to where the folder was among its siblings.
 
 public nonisolated extension Catalog {
     /// The folder with this id.
     func folder(_ id: String) -> CatalogFolder? {
-        folders.first { $0.id == id }
+        items.lazy.compactMap(\.folder).first { $0.id == id }
     }
 
-    /// The workspaces of a folder, or the loose ones for `nil`, in their order.
+    /// The workspaces right in a folder, or at the top level for `nil`, in their order.
     func workspaces(in folder: String?) -> [CatalogWorkspace] {
         workspaces.filter { $0.folder == folder }
     }
 }
 
 nonisolated extension Catalog {
-    /// Takes a folder away, and its workspaces out of it, to the end of the loose
-    /// ones in the order they had; says the folder as it was, or `nil` when the
-    /// catalog has none of that id.
+    /// Takes a folder away, and puts what was in it, the workspaces and the folders in
+    /// their order, in its place in its own parent; says the folder as it was, or `nil`
+    /// when the catalog has none of that id.
     mutating func closeFolder(_ id: String) -> CatalogFolder? {
-        guard let index = folders.firstIndex(where: { $0.id == id }) else {
+        guard let folder = folder(id) else {
             return nil
         }
 
-        let folder = folders.remove(at: index)
-        var loosened = workspaces(in: id)
+        var freed = siblings(in: id)
 
-        for member in loosened.indices {
-            loosened[member].folder = nil
+        for index in freed.indices {
+            freed[index].parent = folder.folder
         }
 
-        workspaces.removeAll { $0.folder == id }
-        workspaces += loosened
+        items.removeAll { $0.parent == id }
+
+        if let position = position(of: .folder(folder)) {
+            items.replaceSubrange(position...position, with: freed)
+        }
 
         return folder
     }
 
-    /// Puts a folder at a place among the folders, the end for `nil`, and says which
-    /// place it got.
-    mutating func insert(_ folder: CatalogFolder, at index: Int?) -> Int {
-        let place = Self.clamped(index, count: folders.count)
+    /// Whether a folder is another one, or somewhere inside it.
+    func isFolder(_ id: String, within other: String) -> Bool {
+        var seen: Set<String> = []
+        var next: String? = id
 
-        folders.insert(folder, at: place)
+        while let folder = next, folder != other, seen.insert(folder).inserted {
+            next = self.folder(folder)?.folder
+        }
 
-        return place
+        return next == other
+    }
+
+    /// Why a request cannot put something into the folder it names, or `nil` when it can,
+    /// or names none: an empty one is none.
+    func unfit(parent: String?, id: Int?) -> CatalogReply? {
+        guard let parent = Self.kept(parent) else {
+            return nil
+        }
+
+        guard Self.isID(parent) else {
+            return .refused(id: id, "the folder's id is not a UUID")
+        }
+
+        guard folder(parent) != nil else {
+            return .notApplicable(id: id, "no folder \(parent)")
+        }
+
+        return nil
     }
 }

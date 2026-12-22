@@ -24,7 +24,7 @@ struct CatalogSplitWindowTests {
     private static func catalog() -> Catalog {
         var catalog = CatalogSamples.catalog(revision: 3)
 
-        catalog.workspaces.append(CatalogWorkspace(id: S.otherWorkspaceID, number: 4, name: "Play"))
+        catalog.items.append(.workspace(CatalogWorkspace(id: S.otherWorkspaceID, number: 4, name: "Play")))
 
         for id in [second, third] {
             var session = CatalogSamples.session

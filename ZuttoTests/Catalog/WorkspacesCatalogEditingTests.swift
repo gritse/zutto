@@ -118,7 +118,13 @@ struct WorkspacesCatalogEditingTests {
     @Test func anUnknownSymbolSurvivesAColourChange() {
         var catalog = CatalogWindowSamples.twoWorkspaces()
 
-        catalog.workspaces[0].icon = "symbol.of.a.newer.zutto"
+        catalog.items = catalog.workspaces.map { workspace in
+            var workspace = workspace
+
+            workspace.icon = "symbol.of.a.newer.zutto"
+
+            return .workspace(workspace)
+        }
 
         var state = Self.mirrored(catalog)
 

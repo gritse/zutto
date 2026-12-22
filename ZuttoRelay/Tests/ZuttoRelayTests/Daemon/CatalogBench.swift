@@ -47,25 +47,32 @@ enum CatalogBench {
     }
 
     /// The start with two more workspaces and two folders, F and the empty G: A, B
-    /// in F, C, and D in F, in that order among all of them, so that the loose ones
-    /// are A and C and F's are B and D.
+    /// in F, C, D in F, F and G, in that order among all of them, so that the top level
+    /// has A, C, F and G, and F has B and D.
     static var withFolders: Catalog {
-        var catalog = start
-
-        catalog.folders = [CatalogFolder(id: f, name: "F"), CatalogFolder(id: g, name: "G")]
-        catalog.workspaces = [
-            CatalogWorkspace(id: a, number: 1),
-            CatalogWorkspace(id: b, number: 2, name: "B", folder: f),
-            CatalogWorkspace(id: c, number: 3),
-            CatalogWorkspace(id: d, number: 4, folder: f),
-        ]
-
-        return catalog
+        Catalog(
+            id: start.id,
+            revision: start.revision,
+            workspaces: [
+                CatalogWorkspace(id: a, number: 1),
+                CatalogWorkspace(id: b, number: 2, name: "B", folder: f),
+                CatalogWorkspace(id: c, number: 3),
+                CatalogWorkspace(id: d, number: 4, folder: f),
+            ],
+            sessions: start.sessions,
+            folders: [CatalogFolder(id: f, name: "F"), CatalogFolder(id: g, name: "G")]
+        )
     }
 
-    /// The ids of the workspaces of a folder, or the loose ones, in their order.
+    /// The ids of the workspaces of a folder, or of the top level, in their order.
     static func order(inFolder folder: String?, _ catalog: Catalog) -> [String] {
         catalog.workspaces(in: folder).map(\.id)
+    }
+
+    /// The ids of the workspaces and folders of a folder, or of the top level, in their
+    /// order.
+    static func siblings(in folder: String?, _ catalog: Catalog) -> [String] {
+        catalog.siblings(in: folder).map(\.id)
     }
 
     /// Two panes side by side, the first taking `ratio` of the room.
@@ -136,26 +143,37 @@ enum CatalogBench {
         expectFoldersHold(in: after)
     }
 
-    /// Checks that a workspace an event added or moved is where its `index` says,
-    /// among the workspaces of its folder, or the loose ones.
+    /// Checks that a workspace or a folder an event added or moved is where its `index`
+    /// says, among the workspaces and folders with the same parent.
     static func expectPlaced(_ event: CatalogEvent, in catalog: Catalog) {
-        guard [CatalogEvent.workspaceAddedWord, CatalogEvent.workspaceMovedWord].contains(event.event), let workspace = event.workspace else {
+        let words = [CatalogEvent.workspaceAddedWord, CatalogEvent.workspaceMovedWord, CatalogEvent.folderAddedWord, CatalogEvent.folderMovedWord]
+
+        guard words.contains(event.event), let item = event.workspace.map(CatalogItem.workspace) ?? event.folder.map(CatalogItem.folder) else {
             return
         }
 
-        let siblings = catalog.workspaces(in: workspace.folder)
+        let siblings = catalog.siblings(in: item.parent)
         let index = event.index ?? -1
 
-        #expect(siblings.indices.contains(index) && siblings[index].id == workspace.id)
+        #expect(siblings.indices.contains(index) && siblings[index] == item)
     }
 
-    /// Checks what is true of every folder of a catalog: ids that are UUIDs, each
-    /// once, names that are not empty and not over the limit, no more than the most
-    /// folders, and every workspace's folder one the catalog has.
+    /// Checks what is true of the items of every catalog: each id once among both kinds,
+    /// each folder's id a UUID, names that are not empty and not over the limit, no more
+    /// than the most folders, every item's folder one the catalog has, and no folder in
+    /// itself: all items are found from the top level down.
     static func expectFoldersHold(in catalog: Catalog) {
         let ids = catalog.folders.map(\.id)
+        var found = catalog.siblings(in: nil)
+        var next = 0
 
-        #expect(Set(ids).count == ids.count)
+        while next < found.count, found.count <= catalog.items.count {
+            found += found[next].folder.map { catalog.siblings(in: $0.id) } ?? []
+            next += 1
+        }
+
+        #expect(Set(catalog.items.map(\.id)).count == catalog.items.count)
+        #expect(found.count == catalog.items.count)
         #expect(ids.allSatisfy { UUID(uuidString: $0)?.uuidString == $0 })
         #expect(catalog.folders.allSatisfy { !$0.name.isEmpty && $0.name.utf8.count <= CatalogLimits.textBytes })
         #expect(catalog.folders.count <= CatalogLimits.folders)

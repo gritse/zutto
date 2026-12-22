@@ -8,15 +8,15 @@
 // catalog must have the next revision, and a change must be to something the copy
 // has; anything else means the copy is not the agent's, and the subscriber
 // subscribes again, which brings a snapshot. What a session that closes or moves to
-// another workspace does to its split, and what a folder that closes does to its
-// workspaces, is worked out here as the agent worked it out (`Catalog+Splits.swift`,
+// another workspace does to its split, and what a folder that closes does to what is in
+// it, is worked out here as the agent worked it out (`Catalog+Splits.swift`,
 // `Catalog+Folders.swift`), with no event of its own.
 
 public nonisolated extension Catalog {
     /// Follows an event. Returns `false`, and changes nothing, when the event has a
     /// revision that does not follow this catalog's, changes a workspace, a session
-    /// or a folder this catalog does not have, or puts a workspace into a folder it
-    /// does not have.
+    /// or a folder this catalog does not have, or puts something into a folder it does
+    /// not have, or a folder into itself.
     ///
     /// A `snapshot` replaces the catalog whatever its revision. An event without a
     /// revision changes nothing in it, and one that is not known only counts its
@@ -29,7 +29,8 @@ public nonisolated extension Catalog {
                 workspaces: event.workspaces ?? [],
                 sessions: event.sessions ?? [],
                 splits: event.splits ?? [],
-                folders: event.folders ?? []
+                folders: event.folders ?? [],
+                order: event.order
             )
 
             return true
@@ -58,9 +59,14 @@ public nonisolated extension Catalog {
         return true
     }
 
-    /// Whether what a change replaces is here, and the folder a workspace is in.
+    /// Whether what a change replaces is here, and the folder something is in, which is
+    /// not inside the folder the event is about.
     private func isKnown(_ event: CatalogEvent) -> Bool {
-        if let named = event.workspace?.folder, folder(named) == nil {
+        if let parent = event.workspace?.folder ?? event.folder?.folder, folder(parent) == nil {
+            return false
+        }
+
+        if let folder = event.folder, let parent = folder.folder, isFolder(parent, within: folder.id) {
             return false
         }
 
@@ -79,12 +85,12 @@ public nonisolated extension Catalog {
     private mutating func follow(_ word: String, _ workspace: CatalogWorkspace, at index: Int?) {
         switch word {
         case CatalogEvent.workspaceAddedWord, CatalogEvent.workspaceMovedWord:
-            workspaces.removeAll { $0.id == workspace.id }
-            _ = insert(workspace, at: index)
+            remove(.workspace(workspace))
+            _ = insert(.workspace(workspace), at: index)
         case CatalogEvent.workspaceChangedWord:
-            workspaces = workspaces.map { $0.id == workspace.id ? workspace : $0 }
+            replace(.workspace(workspace))
         case CatalogEvent.workspaceClosedWord:
-            workspaces.removeAll { $0.id == workspace.id }
+            remove(.workspace(workspace))
             sessions.removeAll { $0.workspace == workspace.id }
             takeClosedSessionsOutOfSplits()
         default:
@@ -129,10 +135,10 @@ public nonisolated extension Catalog {
     private mutating func follow(_ word: String, _ folder: CatalogFolder, at index: Int?) {
         switch word {
         case CatalogEvent.folderAddedWord, CatalogEvent.folderMovedWord:
-            folders.removeAll { $0.id == folder.id }
-            _ = insert(folder, at: index)
+            remove(.folder(folder))
+            _ = insert(.folder(folder), at: index)
         case CatalogEvent.folderChangedWord:
-            folders = folders.map { $0.id == folder.id ? folder : $0 }
+            replace(.folder(folder))
         case CatalogEvent.folderClosedWord:
             _ = closeFolder(folder.id)
         default:

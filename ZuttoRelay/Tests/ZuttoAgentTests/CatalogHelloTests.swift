@@ -79,19 +79,20 @@ struct CatalogHelloTests {
         await daemon.end()
     }
 
-    /// A Zutto of 0.1.4 or 0.1.5 speaks version 2 alone, which keeps no folders: its
-    /// `hello` is refused with the agent's versions, which it says as a newer
-    /// Zutto's, and the connection closed.
-    @Test func aHelloOfVersionTwoIsRefusedWithTheAgentsVersions() async throws {
+    /// A Zutto of 0.1.4 or 0.1.5 speaks version 2 alone, which keeps no folders, and one
+    /// from before 0.1.6 was out version 3, which counts each kind by itself: its `hello`
+    /// is refused with the agent's versions, which it says as a newer Zutto's, and the
+    /// connection closed.
+    @Test(arguments: [2, 3]) func aHelloOfAnOlderVersionIsRefusedWithTheAgentsVersions(version: Int) async throws {
         let daemon = try ServedCatalog()
         let peer = try CatalogPeer(socket: daemon.agentSocket)
 
-        peer.send(.hello(CatalogVersion(version: 2, minVersion: 2)))
+        peer.send(.hello(CatalogVersion(version: version, minVersion: version)))
 
         await waitUntil(timeout: .seconds(60)) { peer.hasEnded }
 
         #expect(peer.replies.first?.status == SessionExitStatus.usage)
-        #expect(peer.replies.first?.catalog == CatalogVersion(version: 3, minVersion: 3))
+        #expect(peer.replies.first?.catalog == CatalogVersion(version: 4, minVersion: 4))
         #expect(peer.hasEnded)
 
         await daemon.end()

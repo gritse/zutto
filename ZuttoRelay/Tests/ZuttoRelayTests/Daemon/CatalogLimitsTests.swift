@@ -88,13 +88,19 @@ struct CatalogLimitsTests {
 
     /// The fullest catalog, with every session's status and title at their longest,
     /// as quotes that are written twice, every session a pane of a split, and the
-    /// most folders with every workspace in one, fits the line its snapshot goes in.
+    /// most folders, each in the one before, with every workspace in one, fits the line
+    /// its snapshot goes in.
     @Test func fullestSnapshotFitsItsLine() {
         let text = String(repeating: "\"", count: CatalogLimits.textBytes)
         let directory = "/" + String(repeating: "d", count: CatalogLimits.directoryBytes - 1)
-        let folders = (0..<CatalogLimits.folders).map { _ in
+        var folders = (0..<CatalogLimits.folders).map { _ in
             CatalogFolder(id: UUID().uuidString, name: text)
         }
+
+        for index in folders.indices.dropFirst() {
+            folders[index].folder = folders[index - 1].id
+        }
+
         let workspaces = (0..<CatalogLimits.workspaces).map { index in
             CatalogWorkspace(id: UUID().uuidString, number: index, name: text, icon: text, color: text, folder: folders[index % folders.count].id)
         }

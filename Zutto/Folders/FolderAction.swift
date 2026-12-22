@@ -25,7 +25,7 @@ nonisolated enum FolderAction: Equatable, Sendable {
     case newWorkspace
 
     /// The person deleted the folder, from its menu or as VoiceOver's action. Nothing
-    /// ends, so nothing is asked first: its workspaces stay, the last of the loose ones.
+    /// ends, so nothing is asked first: its workspaces stay, loose, where it was.
     /// The keyboard goes back to the terminal in front, either way: VoiceOver's cursor,
     /// whose folder is gone, follows it there.
     case delete

@@ -20,14 +20,16 @@ import ZuttoRelay
 /// older one. No file is a new, empty catalog (`Catalog.empty()`).
 ///
 /// ```
-/// {"folders":[…],"format":3,"id":"6B1F…","revision":12,"sessions":[…],"splits":[…],"workspaces":[…]}
+/// {"folders":[…],"format":3,"id":"6B1F…","order":[…],"revision":12,"sessions":[…],"splits":[…],"workspaces":[…]}
 /// ```
 ///
 /// What the file keeps grows only with `format`: an older agent would read a field
 /// it does not know and write the catalog without it. Format 2 (0.1.4) added
-/// `splits`, and format 3 (0.1.6) `folders` and a workspace's `folder`; a file of
-/// format 1 or 2 is read as a catalog without what came after it, and written as
-/// format 3 at the next change.
+/// `splits`, and format 3 (0.1.6) `folders`, the `folder` a workspace or a folder is in
+/// and `order`, the ids of both in one order, which is left out without folders; a file
+/// of format 1 or 2 is read as a catalog without what came after it, and written as
+/// format 3 at the next change. Folders and an order that do not fit together, as in a
+/// file that was edited, lose nothing (`Catalog.arranged`): the order says what it can.
 nonisolated struct CatalogFile: Sendable {
     /// Why the catalog could not be read or written.
     nonisolated enum Failure: Error, Equatable {

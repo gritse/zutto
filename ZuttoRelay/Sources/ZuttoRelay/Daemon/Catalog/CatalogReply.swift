@@ -10,8 +10,8 @@ import Foundation
 /// to the asker as to everyone who subscribed.
 ///
 /// ```
-/// {"agent":9,"build":"bc945e6c…","catalog":{"min_version":3,"version":3},"catalog_id":"6B1F…","daemon":3,"executable":"/Users/…/Zutto Agent","pid":412}
-/// {"agent":9,"build":"9-1797289471000000","catalog":{…},"catalog_id":"6B1F…","daemon":3,"ends_at_logout":true,"executable":"/usr/local/bin/zutto-session","installed":1797289471000000,"pid":4021}
+/// {"agent":10,"build":"bc945e6c…","catalog":{"min_version":4,"version":4},"catalog_id":"6B1F…","daemon":3,"executable":"/Users/…/Zutto Agent","pid":412}
+/// {"agent":10,"build":"10-1797289471000000","catalog":{…},"catalog_id":"6B1F…","daemon":3,"ends_at_logout":true,"executable":"/usr/local/bin/zutto-session","installed":1797289471000000,"pid":4021}
 /// {"id":2,"revision":13,"status":0}
 /// {"id":3,"message":"no workspace 0C1D…","status":65}
 /// {"id":4,"revision":13,"sessions":[…],"status":0,"workspaces":[…]}
@@ -43,9 +43,12 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
     /// has none.
     public var splits: [CatalogSplit]?
 
-    /// In the answer to `list` (version 3): the catalog's folders, left out when it
-    /// has none.
+    /// In the answer to `list` (0.1.6): the catalog's folders, left out when it has none.
     public var folders: [CatalogFolder]?
+
+    /// In the answer to `list` (version 4): the ids of the workspaces and the folders in
+    /// one order (`Catalog.order`), left out when there are no folders.
+    public var order: [String]?
 
     /// In the answer to `claude_sessions`: the Claude Code sessions that run on the
     /// agent's Mac outside its catalog, at most `CatalogLimits.claudeSessions`.
@@ -138,6 +141,7 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
         reply.sessions = catalog.sessions
         reply.splits = catalog.splits.isEmpty ? nil : catalog.splits
         reply.folders = catalog.folders.isEmpty ? nil : catalog.folders
+        reply.order = catalog.order
 
         return reply
     }
@@ -184,6 +188,7 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
         case sessions
         case splits
         case folders
+        case order
         case claudeSessions = "claude_sessions"
         case daemon
         case build

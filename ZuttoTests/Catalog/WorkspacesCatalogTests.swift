@@ -74,7 +74,7 @@ struct WorkspacesCatalogTests {
 
         var catalog = CatalogSamples.catalog(revision: 3)
 
-        catalog.workspaces.append(second)
+        catalog.items.append(.workspace(second))
         catalog.sessions.append(other)
 
         var state = CatalogWindowSamples.mirrored(catalog)

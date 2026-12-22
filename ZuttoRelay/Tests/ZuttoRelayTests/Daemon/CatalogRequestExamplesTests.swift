@@ -34,8 +34,8 @@ struct CatalogRequestExamplesTests {
     }
 
     private static let requests: [(json: String, request: CatalogRequest)] = [
-        // Version 3 (0.1.6) is the least this build speaks.
-        (#"{"ask":"hello","min_version":3,"version":3}"#, .hello()),
+        // Version 4 (0.1.6) is the least this build speaks.
+        (#"{"ask":"hello","min_version":4,"version":4}"#, .hello()),
         (#"{"ask":"list","id":1}"#, .list(id: 1)),
         (#"{"ask":"subscribe","id":2,"since":0}"#, .subscribe(id: 2, since: 0)),
         (#"{"ask":"subscribe","catalog_id":"\#(k)","id":2,"since":12}"#, .subscribe(id: 2, since: 12, catalog: k)),
@@ -85,9 +85,22 @@ struct CatalogRequestExamplesTests {
             .split(id: 23, split: CatalogSamples.splitID, layout: CatalogSamples.split.layout)
         ),
         (#"{"ask":"split","id":24,"split":"\#(CatalogSamples.splitID)"}"#, .split(id: 24, split: CatalogSamples.splitID, layout: nil)),
-        // Folders (version 3): made, renamed, moved among the folders and closed, a
-        // workspace made in one, moved into one, out of one with an empty folder,
-        // and moved among its folder's without one.
+        // Folders (version 4): made, at the top level or in another, renamed, moved
+        // among the workspaces and folders where it is, into another and out of one with
+        // an empty parent, and closed; a workspace made in one, moved into one, out of
+        // one with an empty folder, and moved where it is without one.
+        (
+            #"{"ask":"create","folder":"\#(CatalogSamples.innerFolderID)","id":34,"index":1,"name":"DNS","parent":"\#(f)"}"#,
+            .create(id: 34, folder: CatalogSamples.innerFolder, at: 1)
+        ),
+        (
+            #"{"ask":"move","folder":"\#(CatalogSamples.innerFolderID)","id":35,"index":0,"parent":"\#(f)"}"#,
+            .move(id: 35, folder: CatalogSamples.innerFolderID, into: f, to: 0)
+        ),
+        (
+            #"{"ask":"move","folder":"\#(CatalogSamples.innerFolderID)","id":36,"index":2,"parent":""}"#,
+            .move(id: 36, folder: CatalogSamples.innerFolderID, into: nil, to: 2)
+        ),
         (#"{"ask":"create","folder":"\#(f)","id":25,"name":"Infra"}"#, .create(id: 25, folder: CatalogSamples.folder)),
         (#"{"ask":"create","folder":"\#(f)","id":26,"index":0,"name":"Infra"}"#, .create(id: 26, folder: CatalogSamples.folder, at: 0)),
         (#"{"ask":"rename","folder":"\#(f)","id":27,"name":"Infrastructure"}"#, .rename(id: 27, folder: f, to: "Infrastructure")),
@@ -112,11 +125,11 @@ struct CatalogRequestExamplesTests {
 
     private static let replies: [(json: String, reply: CatalogReply)] = [
         (
-            #"{"agent":7,"build":"bc94","catalog":{"min_version":3,"version":3},"catalog_id":"\#(k)","daemon":3,"executable":"/Users/me/Agents/bc94/Zutto Agent","installed":1765158720123456,"pid":412}"#,
+            #"{"agent":7,"build":"bc94","catalog":{"min_version":4,"version":4},"catalog_id":"\#(k)","daemon":3,"executable":"/Users/me/Agents/bc94/Zutto Agent","installed":1765158720123456,"pid":412}"#,
             .hello(build: ProgramBuild(text: "bc94"), pid: 412, executable: "/Users/me/Agents/bc94/Zutto Agent", order: AgentOrder(number: 7, installed: 1765158720123456), catalog: k)
         ),
         (
-            #"{"agent":7,"build":"7-1765158720123456","catalog":{"min_version":3,"version":3},"catalog_id":"\#(k)","daemon":3,"ends_at_logout":true,"executable":"/usr/local/bin/zutto-session","installed":1765158720123456,"pid":4021}"#,
+            #"{"agent":7,"build":"7-1765158720123456","catalog":{"min_version":4,"version":4},"catalog_id":"\#(k)","daemon":3,"ends_at_logout":true,"executable":"/usr/local/bin/zutto-session","installed":1765158720123456,"pid":4021}"#,
             Self.endingAtLogout(
                 .hello(build: ProgramBuild(text: "7-1765158720123456"), pid: 4021, executable: "/usr/local/bin/zutto-session", order: AgentOrder(number: 7, installed: 1765158720123456), catalog: k)
             )
@@ -133,8 +146,8 @@ struct CatalogRequestExamplesTests {
             .list(id: 1, Self.catalogWithASplit)
         ),
         (
-            #"{"folders":[\#(CatalogSamples.folderLine)],"id":1,"revision":2,"sessions":[\#(CatalogSamples.sessionLine)],"status":0,"workspaces":[\#(CatalogSamples.workspaceInFolderLine)]}"#,
-            .list(id: 1, Self.catalogWithAFolder)
+            #"{"folders":[\#(CatalogSamples.folderLine),\#(CatalogSamples.innerFolderLine)],"id":1,"order":\#(CatalogSamples.orderLine),"revision":2,"sessions":[\#(CatalogSamples.sessionLine)],"status":0,"workspaces":[\#(CatalogSamples.workspaceInFolderLine)]}"#,
+            .list(id: 1, CatalogSamples.catalogWithFolders(revision: 2))
         ),
         (
             #"{"claude_sessions":[{"directory":"/Users/me/work","has_conversation":true,"id":"\#(c)","name":"fix the build","pid":4242,"started_at":1765000000000,"state":"idle"}],"id":21,"revision":2,"status":0}"#,
@@ -154,16 +167,6 @@ struct CatalogRequestExamplesTests {
         var catalog = CatalogSamples.catalog(revision: 2)
 
         catalog.splits = [CatalogSamples.split]
-
-        return catalog
-    }
-
-    /// The sample catalog with the sample folder, its workspace in it.
-    private static var catalogWithAFolder: Catalog {
-        var catalog = CatalogSamples.catalog(revision: 2)
-
-        catalog.folders = [CatalogSamples.folder]
-        catalog.workspaces = [CatalogSamples.workspaceInFolder]
 
         return catalog
     }

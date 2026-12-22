@@ -3,9 +3,9 @@
 //  Zutto
 //
 
-// The requests that name a folder and no workspace or session (version 3, 0.1.6,
-// `Catalog+Applying.swift`): `create`, `rename`, `move` among the folders and
-// `close`. Each returns the reply that refuses it, or `nil` when it was applied.
+// The requests that name a folder and no workspace or session (0.1.6,
+// `Catalog+Applying.swift`): `create`, `rename`, `move` and `close`. Each returns the
+// reply that refuses it, or `nil` when it was applied.
 //
 // A folder made again, one closed that is gone, a name it has and a place it is at
 // are done with no event, so that asking again after a reconnection is safe.
@@ -34,15 +34,15 @@ nonisolated extension Catalog {
             return .refused(id: request.id, "\(request.ask) is no change to a folder")
         }
 
-        guard let index = folders.firstIndex(where: { $0.id == id }) else {
+        guard let folder = folder(id) else {
             return .notApplicable(id: request.id, "no folder \(id)")
         }
 
         if request.ask == CatalogRequest.renameWord {
-            return renameFolder(at: index, request, events: &events)
+            return renameFolder(folder, request, events: &events)
         }
 
-        return moveFolder(at: index, request, events: &events)
+        return moveFolder(folder, request, events: &events)
     }
 
     private mutating func createFolder(_ id: String, _ request: CatalogRequest, events: inout [CatalogEvent]) -> CatalogReply? {
@@ -54,42 +54,68 @@ nonisolated extension Catalog {
             return nil
         }
 
+        guard workspace(id) == nil else {
+            return .notApplicable(id: request.id, "a workspace has the id \(id)")
+        }
+
+        if let unfit = unfit(parent: request.parent, id: request.id) {
+            return unfit
+        }
+
         guard folders.count < CatalogLimits.folders else {
             return .notApplicable(id: request.id, "a catalog has at most \(CatalogLimits.folders) folders")
         }
 
-        let folder = CatalogFolder(id: id, name: name)
-        let index = insert(folder, at: request.index)
+        let folder = CatalogFolder(id: id, name: name, folder: Self.kept(request.parent))
+        let index = insert(.folder(folder), at: request.index)
 
         events.append(.folder(CatalogEvent.folderAddedWord, folder, at: index, revision: nextRevision()))
 
         return nil
     }
 
-    private mutating func renameFolder(at index: Int, _ request: CatalogRequest, events: inout [CatalogEvent]) -> CatalogReply? {
+    private mutating func renameFolder(_ folder: CatalogFolder, _ request: CatalogRequest, events: inout [CatalogEvent]) -> CatalogReply? {
         guard let name = Self.kept(request.name) else {
             return .refused(id: request.id, "a folder needs a name")
         }
 
-        guard folders[index].name != name else {
+        guard folder.name != name else {
             return nil
         }
 
-        folders[index].name = name
-        events.append(.folder(CatalogEvent.folderChangedWord, folders[index], revision: nextRevision()))
+        var folder = folder
+
+        folder.name = name
+        replace(.folder(folder))
+        events.append(.folder(CatalogEvent.folderChangedWord, folder, revision: nextRevision()))
 
         return nil
     }
 
-    private mutating func moveFolder(at index: Int, _ request: CatalogRequest, events: inout [CatalogEvent]) -> CatalogReply? {
+    /// Moves a folder to a place among the workspaces and folders of the folder it is in,
+    /// or of the one the request names as its `parent`, where an empty one is none. One
+    /// cannot go into itself, or into a folder inside it: two Zuttos that move two folders
+    /// into each other at once come to that, so it is not refused as a mistake (64).
+    private mutating func moveFolder(_ folder: CatalogFolder, _ request: CatalogRequest, events: inout [CatalogEvent]) -> CatalogReply? {
         guard let target = request.index else {
             return .refused(id: request.id, "a move needs its index")
         }
 
-        let folder = folders.remove(at: index)
-        let place = insert(folder, at: target)
+        if let unfit = unfit(parent: request.parent, id: request.id) {
+            return unfit
+        }
 
-        if place != index {
+        var folder = folder
+
+        if let parent = request.parent {
+            folder.folder = Self.kept(parent)
+        }
+
+        if let parent = folder.folder, isFolder(parent, within: folder.id) {
+            return .notApplicable(id: request.id, "the folder \(parent) is in the folder \(folder.id)")
+        }
+
+        if let place = move(.folder(folder), to: target) {
             events.append(.folder(CatalogEvent.folderMovedWord, folder, at: place, revision: nextRevision()))
         }
 
