@@ -47,6 +47,9 @@ final class OutlineView: NSOutlineView {
     /// The line AppKit shows between rows for a drop, a view it adds beside the rows.
     private weak var dropLine: NSView?
 
+    /// The drag that is over the outline.
+    private var visitor: (any NSDraggingInfo)?
+
     override func didAddSubview(_ subview: NSView) {
         super.didAddSubview(subview)
 
@@ -63,7 +66,22 @@ final class OutlineView: NSOutlineView {
         }
     }
 
+    // MARK: Drags
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        visitor = sender
+
+        return super.draggingEntered(sender)
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        visitor = sender
+
+        return super.draggingUpdated(sender)
+    }
+
     override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+        visitor = nil
         super.draggingExited(sender)
 
         dragLeft()
@@ -72,8 +90,30 @@ final class OutlineView: NSOutlineView {
     /// AppKit's own outline has no such method, so there is no `super` to call
     /// (`IncomingTests` tells when it gets one).
     override func draggingEnded(_ sender: any NSDraggingInfo) {
+        visitor = nil
         dragLeft()
     }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        visitor = nil
+
+        return super.performDragOperation(sender)
+    }
+
+    /// Finds the place under the pointer anew when the rows have moved under a drag, as they
+    /// do while it rests at an edge. AppKit asks again only once the pointer moves, and shows
+    /// the place it had till then, which scrolls away.
+    func findDropAgain() {
+        guard let visitor else {
+            return
+        }
+
+        super.draggingExited(visitor)
+        _ = super.draggingEntered(visitor)
+        _ = super.draggingUpdated(visitor)
+    }
+
+    // MARK: Rows
 
     /// AppKit draws its ring around the row only for a menu that is the outline's own.
     override func menu(for event: NSEvent) -> NSMenu? {

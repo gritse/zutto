@@ -105,6 +105,51 @@ struct DropTests {
         #expect(shown.row("w1") == shown.row("E") + 1)
     }
 
+    /// The rule is told the row under the pointer, over its whole height.
+    @Test(arguments: ["mac", "a2", "C", "N", "bare"], [-0.45, 0, 0.45]) func theRuleKnowsTheRowUnderThePointer(_ id: String, part: Double) {
+        let shown = ShownOutline(Self.mixed)
+        var drops: [OutlineDrop<String>] = []
+
+        shown.rule = { drop, _ in
+            drops.append(drop)
+
+            return drop.proposal
+        }
+
+        let drag = shown.drag("w1")
+
+        shown.hover(drag, x: 100, y: shown.middle(id) + part * shown.outline.rect(ofRow: shown.row(id)).height)
+        #expect(drops.last?.over == id)
+        #expect(drops.last?.isInUpperHalf == (part < 0))
+
+        shown.hover(drag, x: 100, y: shown.below("bare") + 40)
+        #expect(drops.last?.over == nil)
+    }
+
+    /// The place between two groups is proposed from the row above it too, whatever that is.
+    @Test(arguments: [["w1", "w2"], ["w1", "C" - ["c1"]], ["w1", "A" + ["a1", "a2"]], ["w1", "E" + []]] as [[Outline]])
+    func theEndOfAGroupIsReachedFromItsLastRow(_ rows: [Outline]) throws {
+        let shown = ShownOutline([.group("mac", rows), .group("other", ["o"])])
+        let last = shown.row("other") - 1
+        let id = try #require(shown.coordinator.id(of: shown.outline.item(atRow: last)))
+        var drops: [OutlineDrop<String>] = []
+
+        shown.rule = { drop, _ in
+            drops.append(drop)
+
+            return drop.proposal
+        }
+
+        let drag = shown.drag("w1")
+
+        for x in stride(from: 2.0, to: 200, by: 4) {
+            shown.hover(drag, x: x, y: shown.below(id) - 2)
+        }
+
+        #expect(drops.allSatisfy { $0.over == id })
+        #expect(drops.contains { $0.proposal == .between(parent: "mac", before: nil) || $0.proposal == .between(parent: nil, before: "other") })
+    }
+
     /// The dragged item leaves its place: before it is before the next one that stays.
     @Test func theRuleMayAnswerWithThePlaceBeforeADraggedRow() {
         let shown = ShownOutline(["w1", "w2", "w3"])

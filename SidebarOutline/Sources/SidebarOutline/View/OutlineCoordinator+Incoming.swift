@@ -10,19 +10,22 @@ import AppKit
 extension OutlineCoordinator {
     func validateIncoming(_ info: any NSDraggingInfo) -> NSDragOperation {
         isVisited = true
+        taker = nil
 
-        guard let box = target(of: info) else {
+        guard let operation = operation(of: info), let box = target(of: info) else {
             return []
         }
 
+        taker = box.id
         outline.dropLevel = nil
         outline.setDropItem(box, dropChildIndex: NSOutlineViewDropOnItemIndex)
 
-        return info.draggingSourceOperationMask.contains(.move) ? .move : .copy
+        return operation
     }
 
+    /// Hands what is dropped to the item whose row is highlighted, and to no other.
     func acceptIncoming(_ info: any NSDraggingInfo) -> Bool {
-        guard let incoming = actions.incoming, let box = target(of: info) else {
+        guard let incoming = actions.incoming, let taker else {
             return false
         }
 
@@ -33,11 +36,11 @@ extension OutlineCoordinator {
         visitEnded()
 
         // What came during the drag is shown now: the item may be gone, or take it no more.
-        guard !dropped.isEmpty, self.box(box.id) != nil, actions.incoming?.isTaken(box.id) == true else {
+        guard !dropped.isEmpty, box(taker) != nil, actions.incoming?.isTaken(taker) == true else {
             return false
         }
 
-        incoming.perform(dropped, box.id)
+        incoming.perform(dropped, taker)
 
         return true
     }
@@ -45,7 +48,18 @@ extension OutlineCoordinator {
     /// Has the drag gone from the outline, or been dropped, and shows what came meanwhile.
     func visitEnded() {
         isVisited = false
+        taker = nil
         showWhatWaited()
+    }
+
+    /// What a drop would do, or `nil` for a drag that is not of this app or may do neither.
+    /// What a second copy of the app drags is of the same type, and means nothing here.
+    private func operation(of info: any NSDraggingInfo) -> NSDragOperation? {
+        guard info.draggingSource != nil else {
+            return nil
+        }
+
+        return [.move, .copy].first { info.draggingSourceOperationMask.contains($0) }
     }
 
     /// The item of the row under the pointer, if it takes what is dragged.
