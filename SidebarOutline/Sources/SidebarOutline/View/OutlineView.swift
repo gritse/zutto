@@ -189,12 +189,15 @@ final class OutlineView: NSOutlineView {
             return frame
         }
 
+        // Up to the arrow while there is one, with the header's buttons before it.
+        let arrow = (rowView(atRow: row, makeIfNecessary: false) as? OutlineRowView)?.shownArrow
         let row = rect(ofRow: row)
+        let end = arrow?.frame.minX ?? row.width - Self.headerInsets.trailing
 
         return NSRect(
             x: row.minX + Self.headerInsets.leading,
             y: frame.minY,
-            width: row.width - Self.headerInsets.leading - Self.headerInsets.trailing,
+            width: end - Self.headerInsets.leading,
             height: frame.height
         )
     }
