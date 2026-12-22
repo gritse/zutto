@@ -312,6 +312,50 @@
         "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/Zutto.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Zutto",
       },
     }, {
+      "name": "SidebarOutlineDemo",
+      "id": "69733E8030B6A000000E9CE1",
+      "product": "Products/SidebarOutlineDemo.app",
+      "product-type": "application",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "package-product-members": [
+        {
+          "product-name": "SidebarOutline",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+      "build-settings": {
+        "ENABLE_APP_SANDBOX": "NO",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.secfolder.Zutto.SidebarOutlineDemo",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SKIP_INSTALL": "YES",
+        "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
+      },
+    }, {
+      "name": "SidebarOutlineUITests",
+      "id": "69733E8230B6A000000E9CE1",
+      "product": "Products/SidebarOutlineUITests.xctest",
+      "product-type": "bundle.ui-testing",
+      "dependencies": [
+        "SidebarOutlineDemo",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.secfolder.Zutto.SidebarOutlineUITests",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SWIFT_EMIT_LOC_STRINGS": "NO",
+        "TEST_TARGET_NAME": "SidebarOutlineDemo",
+      },
+    }, {
       "name": "zutto-tool",
       "id": "69733E6030B68000000E9CE1",
       "product": "Products/zutto",
@@ -360,50 +404,6 @@
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
         "SWIFT_VERSION": "5.0",
-      },
-    }, {
-      "name": "SidebarOutlineDemo",
-      "id": "69733E8030B6A000000E9CE1",
-      "product": "Products/SidebarOutlineDemo.app",
-      "product-type": "application",
-      "build-phases": [
-        "compile-sources",
-        "frameworks",
-        "resources",
-      ],
-      "package-product-members": [
-        {
-          "product-name": "SidebarOutline",
-          "build-phase": { "build-phase": "frameworks" },
-        },
-      ],
-      "build-settings": {
-        "ENABLE_APP_SANDBOX": "NO",
-        "GENERATE_INFOPLIST_FILE": "YES",
-        "PRODUCT_BUNDLE_IDENTIFIER": "com.secfolder.Zutto.SidebarOutlineDemo",
-        "PRODUCT_NAME": "$(TARGET_NAME)",
-        "SKIP_INSTALL": "YES",
-        "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
-      },
-    }, {
-      "name": "SidebarOutlineUITests",
-      "id": "69733E8230B6A000000E9CE1",
-      "product": "Products/SidebarOutlineUITests.xctest",
-      "product-type": "bundle.ui-testing",
-      "dependencies": [
-        "SidebarOutlineDemo",
-      ],
-      "build-phases": [
-        "compile-sources",
-        "frameworks",
-        "resources",
-      ],
-      "build-settings": {
-        "GENERATE_INFOPLIST_FILE": "YES",
-        "PRODUCT_BUNDLE_IDENTIFIER": "com.secfolder.Zutto.SidebarOutlineUITests",
-        "PRODUCT_NAME": "$(TARGET_NAME)",
-        "SWIFT_EMIT_LOC_STRINGS": "NO",
-        "TEST_TARGET_NAME": "SidebarOutlineDemo",
       },
     },
   ],
