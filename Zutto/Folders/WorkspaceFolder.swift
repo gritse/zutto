@@ -6,9 +6,9 @@
 import Foundation
 
 /// A folder in the sidebar, as the window mirrors it from a machine's catalog
-/// (`CatalogFolder`): its name, the folder it is in itself, and which it is, by the machine and the
-/// catalog's id, as two Macs cloned from one disk can have the same ids. Which
-/// workspaces are in it each workspace says (`Workspace.folder`).
+/// (`CatalogFolder`): its name, the folder it is in itself, and which it is, by the
+/// machine and the catalog's id, as two Macs cloned from one disk can have the same ids.
+/// Which workspaces are in it each workspace says (`Workspace.folder`).
 nonisolated struct WorkspaceFolder: Identifiable, Equatable, Sendable {
     /// A folder of one machine's catalog.
     nonisolated struct ID: Hashable, Sendable {

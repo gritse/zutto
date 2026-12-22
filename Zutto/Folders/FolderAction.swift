@@ -25,14 +25,15 @@ nonisolated enum FolderAction: Equatable, Sendable {
     case newWorkspace
 
     /// The person deleted the folder, from its menu or as VoiceOver's action. Nothing
-    /// ends, so nothing is asked first: what is in it stays, where it was.
-    /// The keyboard goes back to the terminal in front, either way: VoiceOver's cursor,
-    /// whose folder is gone, follows it there.
+    /// ends, so nothing is asked first: what is in it stays, where it was. The keyboard
+    /// goes back to the terminal in front, either way: VoiceOver's cursor, whose folder is
+    /// gone, follows it there.
     case delete
 
     /// The person chose Move Up in the folder's menu or as VoiceOver's action: it goes
-    /// above the workspace or the folder above it. From its menu, the keyboard goes back to the
-    /// terminal in front; from VoiceOver, it stays, so that VoiceOver stays on the folder.
+    /// above the workspace or the folder above it. From its menu, the keyboard goes back to
+    /// the terminal in front; from VoiceOver, it stays, so that VoiceOver stays on the
+    /// folder.
     case moveUp(FolderActionOrigin)
 
     /// The person chose Move Down in the folder's menu or as VoiceOver's action: it

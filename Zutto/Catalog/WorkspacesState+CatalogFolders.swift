@@ -9,15 +9,15 @@ import ZuttoRelay
 // What the person asks of a catalog's folders (0.1.6): a new one, with a workspace to
 // put into it or none, a folder renamed, deleted or moved one place by its menu, and a
 // workspace moved into another folder or out of its own by its menu (a drag of either is
-// `askToMove`'s, in `WorkspacesState+CatalogMoving`).
-// Each is asked and shown as every change to a catalog is (`askForChanges`): laid over
-// the catalog and mirrored at once, and not asked when it changes nothing.
+// `askToMove`'s, in `WorkspacesState+CatalogMoving`). Each is asked and shown as every
+// change to a catalog is (`askForChanges`): laid over the catalog and mirrored at once,
+// and not asked when it changes nothing.
 
 nonisolated extension WorkspacesState {
-    /// Asks for a folder at the end of a group, named as the person typed
-    /// it and cut as a name is (`CatalogEditing.name`), the default name when nothing
-    /// is left of it, and for a workspace of the group to go into it. A collapsed
-    /// group is expanded, so that the new folder is in sight.
+    /// Asks for a folder at the end of a group, named as the person typed it and cut as a
+    /// name is (`CatalogEditing.name`), the default name when nothing is left of it, and
+    /// for a workspace of the group to go into it. A collapsed group is expanded, so that
+    /// the new folder is in sight.
     mutating func askForNewFolder(named typed: String, in section: SidebarSection.ID, moving workspace: Workspace.ID?) -> [WorkspacesEffect] {
         guard let machine = catalogMachine(ofSection: section), var known = catalog.machines[machine], known.phase == .ready else {
             return []

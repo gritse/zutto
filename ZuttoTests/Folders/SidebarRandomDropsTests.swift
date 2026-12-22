@@ -10,23 +10,26 @@ import Testing
 @testable import ZuttoRelay
 
 /// Random drags in random sidebars, folders in folders too, from the rule's answer to the
-/// sidebar after the drop: it is just as the line or the highlight showed.
+/// sidebar after the drop: it is just as the line or the highlight showed, and nothing else
+/// has moved. In every other seed a Mac in the list has a catalog of its own, with the ids
+/// This Mac's has, so that the sidebar has groups, some of them collapsed.
 struct SidebarRandomDropsTests {
     private typealias S = CatalogWindowSamples
+    private typealias L = ListedMachineSamples
     private typealias Place = OutlinePlace<SidebarRowID>
 
-    @Test(arguments: 0..<60)
+    @Test(arguments: 0..<120)
     func aDropIsWhereItWasShown(seed: Int) {
         var random = Seeded(state: UInt64(seed))
         var landed = 0
 
         for _ in 0..<40 {
-            var state = Self.window(&random)
+            var state = Self.window(hasGroups: !seed.isMultiple(of: 2), &random)
             let nodes = state.sidebarNodes
             let tree = OutlineTree(nodes)
             let rows = Self.rows(of: tree)
             let shown = rows.filter { row in !rows.contains { !tree.isExpanded($0) && tree.isInside(row, $0) } }
-            let dragged = Array(shown.shuffled(using: &random).prefix([1, 1, 1, 2, 3].randomElement(using: &random) ?? 1))
+            let dragged = Array(shown.filter { !Self.isHeader($0) }.shuffled(using: &random).prefix([1, 1, 1, 2, 3].randomElement(using: &random) ?? 1))
             let drop = OutlineDrop(dragged: dragged, proposal: Self.place(in: tree, shown, &random), isInUpperHalf: .random(using: &random))
             let rule = state.sidebarDropRule
 
@@ -34,7 +37,7 @@ struct SidebarRandomDropsTests {
                 continue
             }
 
-            let failure = Comment(rawValue: "seed \(seed): \(state.sidebarOutline), \(dragged) at \(drop.proposal), upper half \(drop.isInUpperHalf): \(answer)")
+            let failure = Comment(rawValue: "seed \(seed): \(state.sidebarSections.map { WorkspacesState.outline($0.items) }), \(dragged) at \(drop.proposal), upper half \(drop.isInUpperHalf): \(answer)")
 
             landed += 1
 
@@ -100,15 +103,36 @@ struct SidebarRandomDropsTests {
             return .on(row)
         }
 
-        let folders = rows.filter { if case .folder = $0 { true } else { false } }
-        let parent = ([nil] + folders).randomElement(using: &random) ?? nil
+        let parents = rows.filter { if case .workspace = $0 { false } else { true } }
+        let parent = ([nil] + parents).randomElement(using: &random) ?? nil
 
         return .between(parent: parent, before: (tree.children(of: parent) + [nil]).randomElement(using: &random) ?? nil)
     }
 
-    /// A window on a catalog of this Mac with up to nine workspaces and folders, in any
-    /// order and any of them in a folder, some folders collapsed.
-    private static func window(_ random: inout Seeded) -> WorkspacesState {
+    private static func isHeader(_ row: SidebarRowID) -> Bool {
+        if case .section = row { true } else { false }
+    }
+
+    /// A window on a catalog of this Mac, and with groups on one of a Mac in the list, some
+    /// folders and groups collapsed.
+    private static func window(hasGroups: Bool, _ random: inout Seeded) -> WorkspacesState {
+        var state = S.mirrored(catalog(&random))
+
+        if hasGroups {
+            state.remotes.machines = [L.work]
+            state.catalog.machines[L.mac] = MachineCatalog(subscription: 1, asked: 1, seed: L.seed, build: .tests)
+            workspacesReduce(state: &state, action: .catalog(.told(L.mac, .snapshot(catalog(&random)))))
+            workspacesReduce(state: &state, action: .catalog(.replied(L.mac, .done(id: 1, revision: 3))))
+            state.collapsedSections = Set(state.sidebarSections.map(\.id).filter { _ in Int.random(in: 0..<5, using: &random) == 0 })
+        }
+
+        state.collapsedFolders = Set(state.folders.map(\.id).filter { _ in Int.random(in: 0..<3, using: &random) == 0 })
+
+        return state
+    }
+
+    /// Up to nine workspaces and folders, in any order and any of them in a folder.
+    private static func catalog(_ random: inout Seeded) -> Catalog {
         var items: [CatalogItem] = []
         var folders: [String] = []
 
@@ -129,10 +153,6 @@ struct SidebarRandomDropsTests {
         catalog.sessions = []
         catalog.items = items.shuffled(using: &random)
 
-        var state = S.mirrored(catalog)
-
-        state.collapsedFolders = Set(state.folders.map(\.id).filter { _ in Int.random(in: 0..<3, using: &random) == 0 })
-
-        return state
+        return catalog
     }
 }

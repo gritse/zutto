@@ -6,8 +6,8 @@
 import ZuttoRelay
 
 // What the person moves of a catalog's: its workspaces and folders to another place in
-// its one order, and tabs to another of its workspaces. Asked and
-// shown as every change to a catalog is (`WorkspacesState+CatalogEditing`).
+// its one order, and tabs to another of its workspaces. Asked and shown as every change to
+// a catalog is (`WorkspacesState+CatalogEditing`).
 
 nonisolated extension WorkspacesState {
     /// Asks for workspaces and folders of a catalog to be moved to a place of the sidebar,

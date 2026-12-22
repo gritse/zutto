@@ -987,17 +987,17 @@ private nonisolated func moveSidebarItems(
 
     let places = state.workspaces.indices.filter { state.workspaces[$0].machine == place.section.machine }
     var members = places.map { state.workspaces[$0] }
+    let moving = members.map(\.id).filter { ids.contains(.workspace($0)) }
     var target: Workspace.ID?
 
     if let before = place.before {
-        guard case .workspace(let id) = before, members[id: id] != nil else {
+        guard case .workspace(let id) = before, let index = members.firstIndex(where: { $0.id == id }) else {
             return []
         }
 
-        target = id
+        // One that moves itself is no row to stand before: the next one that stays is.
+        target = members[index...].first { !moving.contains($0.id) }?.id
     }
-
-    let moving = members.map(\.id).filter { ids.contains(.workspace($0)) }
 
     members.move(ids: moving, before: target)
 

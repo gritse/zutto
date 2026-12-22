@@ -13,9 +13,9 @@ import ZuttoRelay
 
 nonisolated extension WorkspacesState {
     /// Makes the machine's folders what its catalog has, in the order the sidebar lists
-    /// them, where the machine's stood among the others' (at the end the first time), and forgets those
-    /// collapsed that went. A machine's are always together, so that mirroring one
-    /// machine leaves the others' where they are.
+    /// them, where the machine's stood among the others' (at the end the first time), and
+    /// forgets those collapsed that went. A machine's are always together, so that
+    /// mirroring one machine leaves the others' where they are.
     mutating func mirrorFolders(of view: Catalog, on machine: CatalogMachine) {
         let mirrored = view.listedFolders.map { folder in
             WorkspaceFolder(id: WorkspaceFolder.ID(machine: machine, folder: folder.id), name: folder.name, parent: folder.folder)

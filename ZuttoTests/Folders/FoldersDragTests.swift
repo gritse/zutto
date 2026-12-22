@@ -265,6 +265,8 @@ struct FoldersDragTests {
         expect(.moveWorkspaces([3], before: 1), on: &state) {
             $0.workspaces = [$0.workspaces[2], $0.workspaces[0], $0.workspaces[1]]
         }
+        expect(.moveWorkspaces([1], before: 1), on: &state)
+        expect(.moveWorkspaces([3, 1], before: 3), on: &state)
         expect(.moveWorkspaces([3], before: nil, folder: S.infraID), on: &state)
         expect(.moveWorkspaces([3], before: 1, folder: S.infraID), on: &state)
         expect(.sidebarItemsMoved([.workspace(3)], to: SidebarPlace(section: .thisMac, before: .folder(S.infra))), on: &state)
