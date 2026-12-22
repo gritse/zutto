@@ -26,9 +26,16 @@ extension OutlineCoordinator {
         dragged = tree.topmost(of: Set(items.compactMap { id(of: $0) }))
     }
 
+    /// Forgets the drag, and shows what came meanwhile.
     func dragEnded() {
         dragged = []
         target = nil
+        outline.dropLevel = nil
+
+        if let waiting {
+            self.waiting = nil
+            show(waiting.nodes, selection: waiting.selection, isAnimated: waiting.isAnimated)
+        }
     }
 
     func validateDrop(_ info: any NSDraggingInfo, onto item: Any?, at index: Int) -> NSDragOperation {
@@ -37,7 +44,7 @@ extension OutlineCoordinator {
         guard
             info.draggingSource as? NSOutlineView === outline,
             let place = place(onto: item, at: index),
-            let answer = answer(to: place, isInUpperHalf: isInUpperHalf(info)),
+            let answer = answer(to: place, dragging: dragged, isInUpperHalf: isInUpperHalf(info)),
             point(at: answer)
         else {
             return []
@@ -48,14 +55,23 @@ extension OutlineCoordinator {
         return .move
     }
 
-    /// Lets go of the items at the place that was shown last. It is asked about once more:
-    /// the outline may have changed since.
+    /// Lets go of the items at the place that was shown last. It is asked about once more,
+    /// with what came during the drag shown: an item or the place may be gone.
     func acceptDrop(_ info: any NSDraggingInfo) -> Bool {
-        guard let target, let answer = answer(to: target, isInUpperHalf: isInUpperHalf(info)) else {
+        let items = dragged
+        let isInUpperHalf = isInUpperHalf(info)
+
+        guard let target else {
             return false
         }
 
-        actions.move?.perform(dragged, answer)
+        dragEnded()
+
+        guard let answer = answer(to: target, dragging: items, isInUpperHalf: isInUpperHalf) else {
+            return false
+        }
+
+        actions.move?.perform(items, answer)
 
         return true
     }
@@ -72,10 +88,8 @@ extension OutlineCoordinator {
 
     /// Where a drop at a place lands, or `nil` where it cannot: what it names is gone, it
     /// is inside a dragged item, or the rule refuses.
-    private func answer(to place: OutlinePlace<ID>, isInUpperHalf: Bool) -> OutlinePlace<ID>? {
-        let items = dragged.filter(tree.contains)
-
-        guard !items.isEmpty, items == dragged, isThere(place), !tree.isPlace(place, inside: Set(items)) else {
+    private func answer(to place: OutlinePlace<ID>, dragging items: [ID], isInUpperHalf: Bool) -> OutlinePlace<ID>? {
+        guard !items.isEmpty, items.allSatisfy(tree.contains), isThere(place), !tree.isPlace(place, inside: Set(items)) else {
             return nil
         }
 
@@ -100,13 +114,17 @@ extension OutlineCoordinator {
         switch place {
         case .on(let id):
             outline.setDropItem(box(id), dropChildIndex: NSOutlineViewDropOnItemIndex)
+            outline.dropLevel = nil
 
         case .between(let parent, let before):
             guard let index = tree.index(before: before, under: parent) else {
                 return false
             }
 
-            outline.setDropItem(parent.flatMap(box), dropChildIndex: index)
+            let item = parent.flatMap(box)
+
+            outline.setDropItem(item, dropChildIndex: index)
+            outline.dropLevel = outline.level(forItem: item)
         }
 
         return true

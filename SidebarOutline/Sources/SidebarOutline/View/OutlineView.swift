@@ -12,6 +12,44 @@ final class OutlineView: NSOutlineView {
     /// cell is further in.
     private static let headerInsets = (leading: 14.0, trailing: 2.0)
 
+    /// The level of the item a drop between rows goes into, while there is one.
+    ///
+    /// AppKit places its drop line by this level when it adds the line, and it adds a new
+    /// one only for another gap between rows. Below a folder's last row the gap is the
+    /// same for the folder's end and for right after the folder, so the line is moved here.
+    var dropLevel: Int? {
+        didSet {
+            guard let dropLevel, let dropLine, let oldValue, dropLevel != oldValue else {
+                return
+            }
+
+            let shift = CGFloat(dropLevel - oldValue) * indentationPerLevel
+
+            dropLine.frame.origin.x += shift
+            dropLine.frame.size.width -= shift
+            dropLine.needsDisplay = true
+        }
+    }
+
+    /// The line AppKit shows between rows for a drop, a view it adds beside the rows.
+    private weak var dropLine: NSView?
+
+    override func didAddSubview(_ subview: NSView) {
+        super.didAddSubview(subview)
+
+        if dropLevel != nil, !(subview is NSTableRowView) {
+            dropLine = subview
+        }
+    }
+
+    override func willRemoveSubview(_ subview: NSView) {
+        super.willRemoveSubview(subview)
+
+        if subview === dropLine {
+            dropLine = nil
+        }
+    }
+
     override func frameOfCell(atColumn column: Int, row: Int) -> NSRect {
         let frame = super.frameOfCell(atColumn: column, row: row)
 

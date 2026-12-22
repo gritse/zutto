@@ -21,14 +21,23 @@ extension OutlineCoordinator {
         follow(actions)
         keep(nodes)
 
+        // A drag from here goes on with the rows it began with: AppKit forgets where it
+        // would land when a row comes or goes, and drops nothing then.
+        guard dragged.isEmpty else {
+            waiting = OutlineWaiting(nodes: nodes, selection: selection, isAnimated: isAnimated)
+
+            return
+        }
+
         // Nothing moves before the eyes at the first look, nor where there is no window.
         change(to: new, isAnimated: isAnimated && !isFirst && outline.window != nil)
         expand(as: new)
         mark(selection)
 
-        for id in cells.keys where boxes[id] == nil {
-            cells[id] = nil
-        }
+        boxes = boxes.filter { new.contains($0.key) }
+        cells = cells.filter { new.contains($0.key) }
+
+        showPopover()
     }
 
     private func follow(_ actions: OutlineActions<ID>) {
@@ -40,6 +49,14 @@ extension OutlineCoordinator {
         }
 
         outline.refusesFirstResponder = actions.refusesKeyboard
+    }
+
+    private func showPopover() {
+        popover.show(actions.popover, on: outline) { id in
+            let row = outline.row(forItem: box(id))
+
+            return row >= 0 ? outline.frameOfCell(atColumn: 0, row: row) : nil
+        }
     }
 
     /// Hands every item to its box, and every row that has been shown its view anew:
@@ -80,10 +97,6 @@ extension OutlineCoordinator {
         }
 
         outline.endUpdates()
-
-        for id in boxes.keys where !new.contains(id) {
-            boxes[id] = nil
-        }
     }
 
     private func take(_ step: OutlineStep<ID>, animation: NSTableView.AnimationOptions) {

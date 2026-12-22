@@ -84,6 +84,13 @@ extension SidebarOutline {
         with { $0.move = OutlineMove(type: type, rule: rule, perform: perform) }
     }
 
+    /// Shows a popover beside a row, at its trailing edge, while `item` names it. It stays
+    /// up, with what was typed in it, while the rows change and also when its own moves,
+    /// which a `.popover` in the row does not.
+    public func rowPopover(_ item: Binding<ID?>, @ViewBuilder content: @escaping (ID) -> some View) -> Self {
+        with { $0.popover = OutlinePopover(item: item, content: { AnyView(content($0)) }) }
+    }
+
     /// Leaves the keyboard with whatever has it when the outline is clicked.
     public func refusesKeyboard(_ refuses: Bool = true) -> Self {
         with { $0.refusesKeyboard = refuses }

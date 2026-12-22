@@ -1,0 +1,184 @@
+//
+//  DropTests.swift
+//  SidebarOutlineTests
+//
+
+import AppKit
+import Testing
+@testable import SidebarOutline
+
+/// Drags without a mouse: AppKit finds the places itself, from points in the outline.
+struct DropTests {
+    private static let mixed: [Outline] = [
+        .group("mac", [
+            "w1",
+            "A" + ["a1", "a2"],
+            "C" - ["c1"],
+            "w2",
+            "E" + [],
+            "w3",
+            "N" + ["N1" - ["n1"], "N2" + [], "n2"],
+        ]),
+        .group("bare", []),
+    ]
+
+    @Test func aRowBetweenTwoOthers() {
+        let shown = ShownOutline(Self.mixed)
+        let drag = shown.drag("w1")
+
+        #expect(shown.hover(drag, x: 100, y: shown.below("a1")) == .move)
+        #expect(shown.drop(drag))
+        #expect(shown.rows.prefix(5) == ["0 mac", "1 A", "2 a1", "2 w1", "2 a2"])
+    }
+
+    @Test func belowAFoldersLastRowTheLevelFollowsThePointer() {
+        let shown = ShownOutline(Self.mixed)
+        let drag = shown.drag("w1")
+
+        shown.hover(drag, x: 100, y: shown.below("a2"))
+        #expect(shown.coordinator.target == .between(parent: "A", before: nil))
+
+        shown.hover(drag, x: 15, y: shown.below("a2"))
+        #expect(shown.coordinator.target == .between(parent: "mac", before: "C"))
+    }
+
+    /// Every row dropped at every place of the outline, at every level: SwiftUI's list
+    /// crashed the app at some of them, under a collapsed folder and under an empty one.
+    @Test(arguments: ["w1", "a1", "C", "E", "N", "N2", "n2"]) func everyPlaceTakesARowOrRefusesIt(_ id: String) {
+        let shown = ShownOutline(Self.mixed)
+        let height = shown.outline.frame.height
+        let count = Self.count(shown.nodes)
+        var moves = 0
+
+        for x in [8.0, 26, 38, 50, 120] {
+            for y in stride(from: 1, through: height + 20, by: 8) {
+                let drag = shown.drag(id)
+                let answer = shown.hover(drag, x: x, y: y)
+                let isTaken = shown.drop(drag)
+
+                #expect(isTaken == (answer == .move))
+                #expect(shown.rows == shown.wantedRows)
+                #expect(Self.count(shown.nodes) == count)
+
+                moves += isTaken ? 1 : 0
+                shown.show(Self.mixed)
+            }
+        }
+
+        #expect(moves > 50)
+    }
+
+    private static func count(_ nodes: [OutlineNode<Entry>]) -> Int {
+        nodes.reduce(0) { $0 + 1 + count($1.children) }
+    }
+
+    @Test func nothingGoesIntoItself() {
+        let shown = ShownOutline(Self.mixed)
+        let drag = shown.drag("N")
+
+        #expect(shown.hover(drag, x: 100, y: shown.middle("N2")) == [])
+        #expect(!shown.drop(drag))
+        #expect(shown.said.isEmpty)
+    }
+
+    @Test func aRefusedPlaceTakesNothing() {
+        let shown = ShownOutline(Self.mixed)
+
+        shown.rule = { _, _ in nil }
+
+        let drag = shown.drag("w1")
+
+        #expect(shown.hover(drag, x: 100, y: shown.below("a1")) == [])
+        #expect(!shown.drop(drag))
+    }
+
+    @Test func theRulesAnswerIsWhereItLands() {
+        let shown = ShownOutline(Self.mixed)
+
+        shown.rule = { _, _ in .on("E") }
+
+        let drag = shown.drag("w1")
+
+        shown.hover(drag, x: 100, y: shown.below("a1"))
+        #expect(shown.drop(drag))
+        #expect(shown.rows.contains("2 w1"))
+        #expect(shown.row("w1") == shown.row("E") + 1)
+    }
+
+    // MARK: Changes during a drag
+
+    @Test func rowsStayUntilTheDragEndsAndItLandsWhereItWasLetGo() {
+        let shown = ShownOutline(["w1", "w2", "w3"])
+        let drag = shown.drag("w1")
+
+        shown.hover(drag, x: 100, y: shown.below("w2"))
+        shown.show(["new", "w1", "w2", "w3"])
+        #expect(shown.rows == ["0 w1", "0 w2", "0 w3"])
+
+        #expect(shown.drop(drag))
+        #expect(shown.rows == ["0 new", "0 w2", "0 w1", "0 w3"])
+    }
+
+    @Test func whatChangedMeanwhileShowsAfterADragThatMovesNothing() {
+        let shown = ShownOutline(["w1", "w2"])
+
+        _ = shown.drag("w1")
+        shown.show(["w2", "new"])
+        shown.coordinator.dragEnded()
+        #expect(shown.rows == ["0 w2", "0 new"])
+    }
+
+    @Test func aDraggedRowThatIsGoneLandsNowhere() {
+        let shown = ShownOutline(["w1", "w2", "w3"])
+        let drag = shown.drag("w1")
+
+        shown.hover(drag, x: 100, y: shown.below("w2"))
+        shown.show(["w2", "w3"])
+        #expect(!shown.drop(drag))
+        #expect(shown.rows == ["0 w2", "0 w3"])
+        #expect(shown.said.isEmpty)
+    }
+
+    @Test func aPlaceThatIsGoneTakesNothing() {
+        let shown = ShownOutline(["w1", "A" + ["a1"], "w3"])
+        let drag = shown.drag("w1")
+
+        shown.hover(drag, x: 100, y: shown.middle("A"))
+        shown.show(["w1", "w3"])
+        #expect(!shown.drop(drag))
+        #expect(shown.rows == ["0 w1", "0 w3"])
+    }
+
+    @Test func aFolderTheDragExpandsIsExpandedForTheRuleToo() {
+        let shown = ShownOutline(["w1", "C" - ["c1"]])
+
+        _ = shown.drag("w1")
+        shown.outline.expandItem(shown.coordinator.box("C"))
+        shown.show()
+
+        #expect(shown.coordinator.tree.isExpanded("C"))
+        #expect(shown.rows == ["0 w1", "0 C", "1 c1"])
+        #expect(shown.said == ["expanded C"])
+    }
+
+    // MARK: The line
+
+    @Test func theLineShowsTheLevelItLandsAt() throws {
+        let shown = ShownOutline(Self.mixed)
+        let drag = shown.drag("w1")
+
+        func line() throws -> CGFloat {
+            try #require(shown.outline.subviews.first { !($0 is NSTableRowView) }).frame.minX
+        }
+
+        shown.hover(drag, x: 100, y: shown.below("a2"))
+
+        let inside = try line()
+
+        shown.hover(drag, x: 15, y: shown.below("a2"))
+        #expect(try line() == inside - shown.outline.indentationPerLevel)
+
+        shown.hover(drag, x: 100, y: shown.below("a2"))
+        #expect(try line() == inside)
+    }
+}

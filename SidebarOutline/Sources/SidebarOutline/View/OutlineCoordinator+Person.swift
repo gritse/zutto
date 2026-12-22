@@ -24,6 +24,8 @@ extension OutlineCoordinator {
             return
         }
 
+        // The outline shows it already.
+        tree.setExpanded(id, isExpanded)
         actions.expansionChanged(id, isExpanded)
     }
 

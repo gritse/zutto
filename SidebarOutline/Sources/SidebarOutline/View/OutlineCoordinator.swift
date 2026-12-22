@@ -16,6 +16,7 @@ where Item.ID: Sendable {
 
     let scrollView = NSScrollView()
     let outline = OutlineView()
+    let popover = OutlinePopoverPresenter<ID>()
 
     var row: (Item) -> Row
     var actions = OutlineActions<ID>()
@@ -49,6 +50,9 @@ where Item.ID: Sendable {
 
     /// Where the drag lands if it ends now.
     var target: OutlinePlace<ID>?
+
+    /// What to show once the drag has ended.
+    var waiting: OutlineWaiting<Item>?
 
     init(row: @escaping (Item) -> Row) {
         self.row = row

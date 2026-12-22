@@ -113,6 +113,14 @@ nonisolated extension OutlineTree {
         insert(id, at: index, under: parent)
     }
 
+    mutating func setExpanded(_ id: ID, _ isExpanded: Bool) {
+        if isExpanded {
+            expanded.insert(id)
+        } else {
+            expanded.remove(id)
+        }
+    }
+
     private mutating func detach(_ id: ID) {
         let parent = parent(of: id)
 
