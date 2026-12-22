@@ -38,9 +38,13 @@ enum RecordedKey: Equatable {
         }
     }
 
-    /// The keys of the standard menu items beside Zutto's commands. A command on one of
-    /// them would take Copy or Quit away, or not work.
+    /// The keys of the menu items beside Zutto's commands, as its menu bar and the Apple
+    /// menu have them on macOS 27.2. A command on one of them would take Copy or Quit away,
+    /// or not work.
     private static let ofTheMac: Set<KeyStroke> = Set(
-        ["cmd+q", "cmd+h", "cmd+alt+h", "cmd+m", "cmd+x", "cmd+c", "cmd+v", "cmd+a", "cmd+z", "cmd+shift+z"].compactMap(KeyStroke.init(trigger:))
+        [
+            "cmd+q", "cmd+h", "cmd+alt+h", "cmd+m", "cmd+alt+m", "cmd+x", "cmd+c", "cmd+v", "cmd+a", "cmd+z", "cmd+shift+z",
+            "cmd+ctrl+q", "cmd+shift+q", "cmd+alt+shift+q", "cmd+alt+escape", "cmd+alt+shift+escape",
+        ].compactMap(KeyStroke.init(trigger:))
     )
 }

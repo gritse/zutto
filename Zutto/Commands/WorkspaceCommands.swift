@@ -6,7 +6,8 @@
 import SwiftUI
 
 /// The app's menu commands for tabs, workspaces, the sidebar, finding text and the config. Each one
-/// is an `AppCommand`, with a key that the config can change.
+/// is an `AppCommand`, with a key that the config can change. The settings window lists the
+/// same commands under the same menus (`ShortcutsTable`): one that comes here, comes there.
 ///
 /// "Check for Updates…" comes after "About Zutto". "Settings…" takes the place of the
 /// system's own, for its key to be the config's.

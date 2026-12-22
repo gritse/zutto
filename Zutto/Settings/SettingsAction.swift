@@ -41,7 +41,7 @@ nonisolated enum SettingsAction: Equatable, Sendable {
     case keysRecorded(KeyStroke?, for: AppCommand)
 
     /// The command takes the keys from what has them.
-    case takeoverAccepted(KeyTakeover)
+    case takeoverAccepted
 
     /// It does not.
     case takeoverDeclined

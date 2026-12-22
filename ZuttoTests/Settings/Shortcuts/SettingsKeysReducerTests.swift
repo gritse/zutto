@@ -54,16 +54,25 @@ struct SettingsKeysReducerTests {
         #expect(try #require(settings.keyTakeover).owner == nil)
     }
 
-    /// The alert may have been put away already when its button is told of.
-    @Test func yesWritesTheKeysAlsoOnceTheQuestionWent() throws {
-        let takeover = try #require(KeyTakeover(of: Self.commandT, for: .clearScreen, in: Keybindings()))
+    @Test func yesWritesTheKeys() {
+        var settings = SettingsState(keyTakeover: KeyTakeover(of: Self.commandT, for: .clearScreen, in: Keybindings()))
 
-        for asked in [takeover, nil] {
-            var settings = SettingsState(keyTakeover: asked)
+        #expect(reduce(&settings, .takeoverAccepted) == [.write([.setKeys(Self.commandT, of: .clearScreen)])])
+        #expect(settings == SettingsState())
+    }
 
-            #expect(reduce(&settings, .takeoverAccepted(takeover)) == [.write([.setKeys(Self.commandT, of: .clearScreen)])])
-            #expect(settings.keyTakeover == nil)
-        }
+    @Test func yesToNoQuestionWritesNothing() {
+        var settings = SettingsState()
+
+        #expect(reduce(&settings, .takeoverAccepted).isEmpty)
+    }
+
+    @Test(arguments: [SettingsAction.paneLeft, .windowClosed])
+    func questionNobodyAnsweredGoesWithItsTab(action: SettingsAction) {
+        var settings = SettingsState(keyTakeover: KeyTakeover(of: Self.commandT, for: .clearScreen, in: Keybindings()))
+
+        #expect(reduce(&settings, action) == [.closeColorPanel])
+        #expect(settings == SettingsState())
     }
 
     @Test func noLeavesTheKeys() {

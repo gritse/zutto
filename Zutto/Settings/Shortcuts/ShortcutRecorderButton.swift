@@ -94,6 +94,8 @@ final class ShortcutRecorderButton: NSButton {
     }
 
     private func take(_ event: NSEvent) {
+        KeyRepeats.swallow()
+
         switch RecordedKey(event) {
         case .stroke(let stroke):
             isRecording = false

@@ -32,7 +32,13 @@ struct ShortcutRecorderTests {
         #expect(RecordedKey(try keyDown(kVK_LeftArrow, [.option, .function, .numericPad])) == .stroke(KeyStroke(.leftArrow, modifiers: .option)))
     }
 
-    @Test(arguments: [(kVK_Return, NSEvent.ModifierFlags()), (kVK_UpArrow, .shift), (kVK_F5, .command), (kVK_Home, .command), (kVK_ForwardDelete, .command)])
+    private static let refused: [(Int, NSEvent.ModifierFlags)] = [
+        (kVK_Return, []), (kVK_UpArrow, .shift), (kVK_F5, .command), (kVK_Home, .command), (kVK_ForwardDelete, .command),
+        // The Mac's own: Force Quit.
+        (kVK_Escape, [.command, .option]),
+    ]
+
+    @Test(arguments: refused)
     func typingAndKeysWithoutANameAreRefused(keyCode: Int, flags: NSEvent.ModifierFlags) throws {
         #expect(RecordedKey(try keyDown(keyCode, flags)) == .refused)
     }

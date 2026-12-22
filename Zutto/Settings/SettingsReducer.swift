@@ -42,10 +42,14 @@ nonisolated func settingsReduce(
     case .windowClosed:
         settings.isWindowInFront = false
         settings.windowRequest = nil
+        settings.keyTakeover = nil
 
         return (writeDrafts(in: &settings) + [.closeColorPanel], false)
 
+    // A question nobody answered goes with the tab it was asked in.
     case .paneLeft:
+        settings.keyTakeover = nil
+
         return ([.closeColorPanel], false)
 
     case .changed(let edits):
@@ -86,7 +90,11 @@ nonisolated func settingsReduce(
 
         return (writeDrafts(in: &settings, followedBy: [.setKeys(stroke, of: command)]), false)
 
-    case .takeoverAccepted(let takeover):
+    case .takeoverAccepted:
+        guard let takeover = settings.keyTakeover else {
+            return ([], false)
+        }
+
         settings.keyTakeover = nil
 
         return (writeDrafts(in: &settings, followedBy: [.setKeys(takeover.stroke, of: takeover.command)]), false)

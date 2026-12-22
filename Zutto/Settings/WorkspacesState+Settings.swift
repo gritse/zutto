@@ -8,4 +8,9 @@ nonisolated extension WorkspacesState {
     var settingsForm: SettingsForm {
         SettingsForm(config: config, drafts: settings.drafts)
     }
+
+    /// What its Shortcuts tab lists.
+    var shortcutsTable: ShortcutsTable {
+        ShortcutsTable(config: config)
+    }
 }

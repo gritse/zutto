@@ -11,7 +11,7 @@ struct ShortcutsPaneView: View {
     @Bindable var store: WorkspacesStore
 
     var body: some View {
-        let table = ShortcutsTable(config: store.config)
+        let table = store.shortcutsTable
 
         VStack(alignment: .leading) {
             List {
@@ -31,8 +31,8 @@ struct ShortcutsPaneView: View {
                     }
                 }
 
-                KeybindLines(title: "Keys that type text, from the config", lines: table.textLines)
-                KeybindLines(title: "Lines of the config Zutto cannot read", lines: table.unreadableLines)
+                KeybindLinesSection(title: "Keys that type text, from the config", lines: table.textLines)
+                KeybindLinesSection(title: "Lines of the config Zutto cannot read", lines: table.unreadableLines)
             }
             .frame(height: 440)
             .border(.separator)
@@ -41,7 +41,7 @@ struct ShortcutsPaneView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
-        .modifier(KeyTakeoverAlert(takeover: $store.settingsKeyTakeover) { store.send(.settings(.takeoverAccepted($0))) })
+        .modifier(KeyTakeoverAlert(takeover: $store.settingsKeyTakeover) { store.send(.settings(.takeoverAccepted)) })
     }
 }
 

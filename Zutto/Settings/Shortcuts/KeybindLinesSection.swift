@@ -1,5 +1,5 @@
 //
-//  KeybindLines.swift
+//  KeybindLinesSection.swift
 //  Zutto
 //
 
@@ -7,7 +7,7 @@ import SwiftUI
 
 /// Some `keybind` lines of the config under a title, as they are written, to be changed
 /// there. Nothing without a line.
-struct KeybindLines: View {
+struct KeybindLinesSection: View {
     let title: LocalizedStringResource
     let lines: [ShortcutsTable.Line]
 
@@ -28,6 +28,6 @@ struct KeybindLines: View {
 
 #Preview {
     List {
-        KeybindLines(title: "Keys that type text", lines: ShortcutsTable.Line.lines(["cmd+e=text:echo"], group: "text"))
+        KeybindLinesSection(title: "Keys that type text", lines: ShortcutsTable.Line.lines(["cmd+e=text:echo"], group: "text"))
     }
 }

@@ -11,6 +11,10 @@ extension WorkspacesStore {
         observed(\.settingsForm, as: \.settingsForm)
     }
 
+    var shortcutsTable: ShortcutsTable {
+        observed(\.shortcutsTable, as: \.shortcutsTable)
+    }
+
     var settingsWindowRequest: SettingsWindowRequest? {
         observed(\.settings.windowRequest, as: \.settingsWindowRequest)
     }
