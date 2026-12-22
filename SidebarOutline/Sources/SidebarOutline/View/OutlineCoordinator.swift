@@ -170,6 +170,7 @@ where Item.ID: Sendable {
     }
 
     @objc func scrolled() {
+        outline.findDropAgain()
         placePopover()
     }
 }

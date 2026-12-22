@@ -21,6 +21,9 @@ final class ShownOutline {
     /// What the outline said, in words.
     private(set) var said: [String] = []
 
+    /// Where the rows that were moved last landed.
+    private(set) var landed: OutlinePlace<String>?
+
     var rule: (OutlineDrop<String>, OutlineTree<String>) -> OutlinePlace<String>? = { drop, _ in drop.proposal }
 
     var outline: OutlineView { coordinator.outline }
@@ -55,6 +58,7 @@ final class ShownOutline {
             rule: { [weak self] in self?.rule($0, $1) },
             perform: { [weak self] ids, place in
                 self?.said.append("moved")
+                self?.landed = place
                 self?.move(ids, to: place)
             }
         )
@@ -86,6 +90,24 @@ final class ShownOutline {
     /// The rows there should be.
     var wantedRows: [String] {
         Self.rows(of: nodes, level: 0)
+    }
+
+    /// Where every row in sight has its content and its arrow: what is drawn, not what
+    /// AppKit would answer.
+    var places: [String] {
+        let rows = outline.rows(in: outline.visibleRect)
+
+        return (rows.location..<rows.location + rows.length).compactMap { row in
+            guard let rowView = outline.rowView(atRow: row, makeIfNecessary: false) else {
+                return nil
+            }
+
+            let cell = rowView.subviews.first { $0 is OutlineCell }
+            let arrow = rowView.subviews.first { $0.identifier == NSOutlineView.disclosureButtonIdentifier }
+            let id = coordinator.id(of: outline.item(atRow: row)) ?? "?"
+
+            return "\(id) at \(cell?.frame.minX ?? -1) to \(cell?.frame.maxX ?? -1), arrow \(arrow?.frame.minX ?? -1), top \(rowView.frame.minY)"
+        }
     }
 
     var selectedRow: String? {

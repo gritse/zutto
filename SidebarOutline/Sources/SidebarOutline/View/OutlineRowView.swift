@@ -50,6 +50,25 @@ final class OutlineRowView: NSTableRowView {
         }
     }
 
+    /// Lays out the cell at this place in the outline.
+    ///
+    /// As the cells give the rows their heights, AppKit ties each cell to its row with
+    /// constraints. When a row moves to another level it moves the cell but not the constraint,
+    /// and the next layout puts the cell back at the level it came from.
+    func pinCell(at place: NSRect) {
+        guard let cell else {
+            return
+        }
+
+        for pin in constraints + cell.constraints where pin.firstItem === cell {
+            switch pin.firstAttribute {
+            case .left, .leading: pin.constant = place.minX
+            case .width: pin.constant = place.width
+            default: break
+            }
+        }
+    }
+
     private var cell: OutlineCell? {
         subviews.lazy.compactMap { $0 as? OutlineCell }.first
     }
