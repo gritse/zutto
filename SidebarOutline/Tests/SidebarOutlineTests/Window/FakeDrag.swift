@@ -22,12 +22,12 @@ final class FakeDrag: NSObject, NSDraggingInfo {
     var numberOfValidItemsForDrop = 1
     var springLoadingHighlight = NSSpringLoadingHighlight.none
 
-    init(from source: NSView, type: NSPasteboard.PasteboardType) {
+    init(from source: NSView, type: NSPasteboard.PasteboardType, data: Data = Data()) {
         draggingSource = source
         draggingDestinationWindow = source.window
         draggingPasteboard = NSPasteboard(name: NSPasteboard.Name("SidebarOutlineTests"))
         draggingPasteboard.clearContents()
-        draggingPasteboard.setData(Data(), forType: type)
+        draggingPasteboard.setData(data, forType: type)
     }
 
     func slideDraggedImage(to screenPoint: NSPoint) {}

@@ -110,6 +110,11 @@ import SidebarOutline
         id != nil || isPlain
     }
 
+    /// Whether tabs can be dropped onto an item: a workspace that is not the selected one.
+    func takesTabs(_ id: DemoItem.ID) -> Bool {
+        id != selection && groups.node(id)?.item.kind == .workspace
+    }
+
     /// Tabs dropped onto a workspace.
     func drop(_ tabs: [String], on id: DemoItem.ID) {
         note("dropped \(tabs.joined(separator: " ")) on \(id)")

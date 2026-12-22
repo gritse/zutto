@@ -111,11 +111,11 @@ where Item.ID: Sendable {
         proposedItem item: Any?,
         proposedChildIndex index: Int
     ) -> NSDragOperation {
-        validateDrop(info, onto: item, at: index)
+        isOwn(info) ? validateDrop(info, onto: item, at: index) : validateIncoming(info)
     }
 
     func outlineView(_ outlineView: NSOutlineView, acceptDrop info: any NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
-        acceptDrop(info)
+        isOwn(info) ? acceptDrop(info) : acceptIncoming(info)
     }
 
     // MARK: Delegate

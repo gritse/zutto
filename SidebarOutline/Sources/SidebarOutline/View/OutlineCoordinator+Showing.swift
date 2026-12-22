@@ -43,7 +43,7 @@ extension OutlineCoordinator {
     }
 
     private func follow(_ actions: OutlineActions<ID>) {
-        let types = actions.move.map { [$0.type] } ?? []
+        let types = [actions.move?.type, actions.incoming?.type].compactMap(\.self)
 
         if outline.registeredDraggedTypes != types {
             outline.unregisterDraggedTypes()

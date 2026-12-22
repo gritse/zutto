@@ -92,15 +92,4 @@ import XCTest
         demo.title("w3").hover()
         XCTAssertTrue(button.waitForNonExistence(timeout: 5))
     }
-
-    func testATabDropsOntoAWorkspaceAndRowsStillDrag() {
-        let demo = Demo()
-
-        demo.app.staticTexts["tab 2"].click(forDuration: 0.2, thenDragTo: demo.title("w2"))
-        demo.waitFor("dropped tab 2 on w2", in: "log")
-
-        demo.drag("w2", to: demo.point("a1", below: Demo.halfRow))
-        demo.waitFor("A(a1 w2 a2)")
-        XCTAssertFalse(demo.log.contains("dropped tab 2 on a1"))
-    }
 }

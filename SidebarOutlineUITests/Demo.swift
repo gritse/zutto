@@ -69,6 +69,13 @@ import XCTest
         return arrow
     }
 
+    /// Drags a tab onto a place.
+    func dragTab(_ number: Int, to place: XCUICoordinate, holding: TimeInterval = 0.2) {
+        app.staticTexts["tab \(number)"]
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .click(forDuration: 0.1, thenDragTo: place, withVelocity: .default, thenHoldForDuration: holding)
+    }
+
     /// Drags a row by its title.
     func drag(_ id: String, to place: XCUICoordinate, holding: TimeInterval = 0.2) {
         point(id).click(forDuration: 0.1, thenDragTo: place, withVelocity: .default, thenHoldForDuration: holding)

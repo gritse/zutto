@@ -41,6 +41,10 @@ At medium a header is 36 high, a workspace 33, a folder 32.5, and a header after
 
 They show while AppKit shows the header's arrow: with the pointer on the header's row, in the active window. They are 8 apart, 8 after the header's text, which makes room for them, and end 3 before the arrow. They are grey as the header's text, `.secondary` while pressed, and look the same under the pointer. They are in the accessibility tree only while they show.
 
+## What is dropped on it
+
+A tab from the strip lands anywhere on a workspace's row, margins included. The whole row is drawn in the accent colour then, and the icon, which has that colour, cannot be seen. Folders, headers, the selected workspace and the empty space take none and show nothing. A collapsed folder expands under a resting tab all the same, and the list scrolls at its edges. SwiftUI puts a dragged value on the pasteboard as plain data under its type's identifier, in lower case.
+
 ## What it does
 
 - A row is selected as the mouse button comes up, not as it goes down.

@@ -15,6 +15,7 @@ struct DemoTabs: View {
                     .padding(.vertical, 4)
                     .background(.quaternary, in: .capsule)
                     .draggable("tab \(number)")
+                    .dragConfiguration(DragConfiguration(operationsWithinApp: .init(allowCopy: false, allowMove: true)))
                     .accessibilityIdentifier("tab \(number)")
             }
         }

@@ -21,6 +21,9 @@ struct OutlineSidebar: View {
         .onExpansionChange(store.setExpanded)
         .onDoubleClick { store.renaming = $0 }
         .onMove(type: .demoRow, rule: DemoDropRule(items: store.groups).place, perform: store.move)
+        .onDrop(of: .string, isTaken: store.takesTabs) { tabs, id in
+            store.drop(tabs.map { String(decoding: $0, as: UTF8.self) }, on: id)
+        }
         .rowMenu(isOffered: store.offersMenu) { id in
             DemoRowMenu(id: id, store: store)
         }

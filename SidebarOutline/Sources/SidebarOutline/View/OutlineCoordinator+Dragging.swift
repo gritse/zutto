@@ -22,6 +22,11 @@ extension OutlineCoordinator {
         return pasteboardItem
     }
 
+    /// Whether a drag is of this outline's rows.
+    func isOwn(_ info: any NSDraggingInfo) -> Bool {
+        info.draggingSource as? NSOutlineView === outline
+    }
+
     func dragBegan(_ items: [Any]) {
         dragged = tree.topmost(of: Set(items.compactMap { id(of: $0) }))
     }
@@ -42,7 +47,6 @@ extension OutlineCoordinator {
         target = nil
 
         guard
-            info.draggingSource as? NSOutlineView === outline,
             let place = place(onto: item, at: index),
             let answer = answer(to: place, dragging: dragged, isInUpperHalf: isInUpperHalf(info))
         else {

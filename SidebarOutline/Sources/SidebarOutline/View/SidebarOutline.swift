@@ -94,6 +94,22 @@ extension SidebarOutline {
         with { $0.move = OutlineMove(type: type, rule: rule, perform: perform) }
     }
 
+    /// Takes what is dragged from elsewhere in the app, onto a row and anywhere on it, which
+    /// AppKit highlights. A folder that such a drag rests on expands, whether it takes it
+    /// or not. A row dragged from an outline never comes here.
+    ///
+    /// - Parameters:
+    ///   - type: What the drag is on the pasteboard.
+    ///   - isTaken: Whether an item takes it.
+    ///   - perform: Called with the data of what was dropped, and the item.
+    public func onDrop(
+        of type: NSPasteboard.PasteboardType,
+        isTaken: @escaping (ID) -> Bool,
+        perform: @escaping ([Data], ID) -> Void
+    ) -> Self {
+        with { $0.incoming = OutlineIncoming(type: type, isTaken: isTaken, perform: perform) }
+    }
+
     /// Gives the rows a menu, with AppKit's ring around the row it is of. A `.contextMenu` in
     /// a row opens without the ring, and VoiceOver does not find it from the row.
     ///
