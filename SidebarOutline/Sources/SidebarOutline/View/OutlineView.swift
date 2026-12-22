@@ -12,6 +12,15 @@ final class OutlineView: NSOutlineView {
     /// cell is further in.
     private static let headerInsets = (leading: 14.0, trailing: 2.0)
 
+    /// How far each level is indented, at every icon size.
+    static let indentation: CGFloat = 12
+
+    /// AppKit sets a step of its own when the sidebar's icon size changes.
+    override var indentationPerLevel: CGFloat {
+        get { super.indentationPerLevel }
+        set { super.indentationPerLevel = Self.indentation }
+    }
+
     /// The level of the item a drop between rows goes into, while there is one.
     ///
     /// AppKit places its drop line by this level when it adds the line, and it adds a new

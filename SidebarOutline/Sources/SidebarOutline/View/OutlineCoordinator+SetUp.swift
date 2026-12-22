@@ -21,7 +21,7 @@ extension OutlineCoordinator {
         outline.rowSizeStyle = .default
         outline.usesAutomaticRowHeights = true
         outline.intercellSpacing = NSSize(width: 3, height: 0)
-        outline.indentationPerLevel = 12
+        outline.indentationPerLevel = OutlineView.indentation
         outline.autoresizesOutlineColumn = false
         outline.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
         outline.floatsGroupRows = false
