@@ -8,14 +8,12 @@ import Testing
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 
-/// What the sidebar shows of folders: a group's loose workspaces apart from its
-/// folders, each folder with its workspaces, and while it is collapsed their most
-/// urgent dot and the sum of their counts; none in the old view.
+/// What the sidebar shows of folders: each with its workspaces, and while it is
+/// collapsed their most urgent dot and the sum of their counts; none in the old view.
 struct FoldersSidebarTests {
     private typealias S = CatalogWindowSamples
 
-
-    @Test func aGroupHasItsLooseWorkspacesAndItsFoldersApart() throws {
+    @Test func aGroupHasItsWorkspacesAndItsFolders() throws {
         let state = S.mirrored(S.withFolders())
         let section = try #require(state.sidebarSections.first)
         let contents = section.folders.map { $0.workspaces.map(\.name) }
