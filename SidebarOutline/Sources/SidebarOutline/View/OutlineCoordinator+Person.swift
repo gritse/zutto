@@ -7,6 +7,16 @@ import AppKit
 
 // What the person selects, collapses, expands and clicks.
 extension OutlineCoordinator {
+    /// The rows a click selects: the one that is selected stays where the click selects
+    /// none, as one with ⌘ on it does, or a row that cannot be.
+    func selection(for proposed: IndexSet) -> IndexSet {
+        guard let row = proposed.first, box(outline.item(atRow: row))?.node.isSelectable == true else {
+            return outline.selectedRowIndexes
+        }
+
+        return proposed
+    }
+
     /// Tells of the row the person selected. A selection that went, as its folder was
     /// collapsed, is no choice of theirs: the item stays the selected one.
     func selectionChanged() {
@@ -18,32 +28,25 @@ extension OutlineCoordinator {
         select(id)
     }
 
-    /// Tells of an item the person expanded, or a drag that rested on it. AppKit then
-    /// expands what was expanded in it, which is no news.
-    func didExpand(_ notification: Notification) {
-        guard let id = item(of: notification), !tree.isExpanded(id) else {
+    /// Notes the item the person collapses or expands, or a drag that rests on it. AppKit
+    /// does the same with what is in it, and says so for each: it collapses everything in
+    /// an item before the item, though that stays expanded for the next time, and expands
+    /// after it what it knows to have been expanded, though that may have been collapsed
+    /// from outside meanwhile. So the item stays noted until the next nodes come.
+    func willFold(_ notification: Notification) {
+        guard let id = item(of: notification), folding.map({ tree.isInside(id, $0) }) != true else {
             return
         }
 
-        report(id, isExpanded: true)
+        folding = id
     }
 
-    /// Notes the item the person collapses: AppKit collapses everything in it first, and
-    /// says so for each, though those stay expanded for when it is expanded again.
-    func willCollapse(_ notification: Notification) {
-        collapsing = collapsing ?? item(of: notification)
-    }
-
-    func didCollapse(_ notification: Notification) {
-        guard let id = item(of: notification), id == collapsing else {
+    /// Tells of that item alone. What is in it is as the next nodes say.
+    func didFold(_ notification: Notification, isExpanded: Bool) {
+        guard let id = item(of: notification), id == folding else {
             return
         }
 
-        collapsing = nil
-        report(id, isExpanded: false)
-    }
-
-    private func report(_ id: ID, isExpanded: Bool) {
         // The outline shows it already.
         tree.setExpanded(id, isExpanded)
         actions.expansionChanged(id, isExpanded)

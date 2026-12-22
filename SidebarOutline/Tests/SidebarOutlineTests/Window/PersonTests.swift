@@ -28,11 +28,20 @@ struct PersonTests {
         #expect(shown.said.isEmpty)
     }
 
-    @Test func foldersAndHeadersAreNotSelected() {
+    /// AppKit asks which rows a click may select: none for a click with ⌘ on the selected
+    /// one, which would take the highlight off an item that is still the selected one.
+    @Test func aClickLeavesTheSelectionWhereItSelectsNothing() {
         let shown = ShownOutline([.group("mac", ["w", "A" + ["a"]])], selection: "w")
+        let selected: IndexSet = [shown.row("w")]
 
-        #expect(!shown.coordinator.outlineView(shown.outline, shouldSelectItem: shown.coordinator.box("A") as Any))
-        #expect(!shown.coordinator.outlineView(shown.outline, shouldSelectItem: shown.coordinator.box("mac") as Any))
+        func answer(_ rows: IndexSet) -> IndexSet? {
+            shown.outline.delegate?.outlineView?(shown.outline, selectionIndexesForProposedSelection: rows)
+        }
+
+        #expect(answer([]) == selected)
+        #expect(answer([shown.row("A")]) == selected)
+        #expect(answer([shown.row("mac")]) == selected)
+        #expect(answer([shown.row("a")]) == [shown.row("a")])
     }
 
     @Test func theSelectedItemStaysSelectedWhileItsFolderIsCollapsed() {
@@ -85,5 +94,38 @@ struct PersonTests {
         shown.outline.collapseItem(shown.coordinator.box("A"))
         shown.show(["A" + ["a"]])
         #expect(shown.rows == ["0 A", "1 a"])
+    }
+
+    /// AppKit remembers what was expanded in a collapsed item, and expands it again with it.
+    @Test func whatWasCollapsedFromOutsideInACollapsedItemStaysCollapsed() {
+        let shown = ShownOutline([.group("mac", ["A" + ["a"], "w"])])
+
+        shown.outline.collapseItem(shown.coordinator.box("mac"))
+        shown.show([.group("mac", ["A" - ["a"], "w"], isExpanded: false)])
+        shown.outline.expandItem(shown.coordinator.box("mac"))
+
+        #expect(shown.said == ["collapsed mac", "expanded mac"])
+
+        shown.show()
+        #expect(shown.rows == ["0 mac", "1 A", "1 w"])
+    }
+
+    @Test func everyFoldingIsSaidAlsoBeforeTheNextNodesCome() {
+        let shown = ShownOutline(["A" + ["a"], "B" + ["b"]])
+
+        shown.outline.collapseItem(shown.coordinator.box("A"))
+        shown.outline.collapseItem(shown.coordinator.box("B"))
+        shown.outline.expandItem(shown.coordinator.box("A"))
+        #expect(shown.said == ["collapsed A", "collapsed B", "expanded A"])
+    }
+
+    /// AppKit began to collapse an item and never said that it did.
+    @Test func aFoldingThatNeverEndedDoesNotSilenceTheNextOne() {
+        let shown = ShownOutline(["A" + ["B" + ["b"]]])
+
+        shown.coordinator.folding = "A"
+        shown.show()
+        shown.outline.collapseItem(shown.coordinator.box("B"))
+        #expect(shown.said == ["collapsed B"])
     }
 }

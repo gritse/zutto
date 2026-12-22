@@ -20,6 +20,9 @@ import XCTest
     static let insideFolder = 100.0
     static let outsideFolder = 26.0
 
+    /// Where the arrow of a folder of the group is, from the window's leading edge.
+    static let folderArrow = 18.0
+
     init(content: String = "mixed") {
         app.launchArguments = ["-content", content, "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
@@ -36,6 +39,14 @@ import XCTest
     /// The title of a row: a text, or a heading for a folder.
     func title(_ id: String) -> XCUIElement {
         app.outlines.descendants(matching: .any)[id].firstMatch
+    }
+
+    /// The titles of the rows that are drawn as selected.
+    var selectedRows: [String] {
+        app.outlines.outlineRows
+            .matching(NSPredicate(format: "selected == true"))
+            .allElementsBoundByIndex
+            .map { $0.staticTexts.firstMatch.value as? String ?? "?" }
     }
 
     func point(_ id: String, x: Double? = nil, below: Double = 0) -> XCUICoordinate {

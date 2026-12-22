@@ -45,8 +45,9 @@ where Item.ID: Sendable {
     /// meanwhile is not the person's doing.
     var isApplying = false
 
-    /// The item being collapsed by the person, while AppKit collapses what is in it.
-    var collapsing: ID?
+    /// The item the person collapsed or expanded, until the next nodes come: AppKit does
+    /// the same with what is in it.
+    var folding: ID?
 
     /// The items being dragged, from this outline.
     var dragged: [ID] = []
@@ -129,24 +130,28 @@ where Item.ID: Sendable {
         box(item)?.node.kind == .header
     }
 
-    func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool {
-        box(item)?.node.isSelectable ?? false
+    func outlineView(_ outlineView: NSOutlineView, selectionIndexesForProposedSelection proposed: IndexSet) -> IndexSet {
+        selection(for: proposed)
     }
 
     func outlineViewSelectionDidChange(_ notification: Notification) {
         selectionChanged()
     }
 
+    func outlineViewItemWillExpand(_ notification: Notification) {
+        willFold(notification)
+    }
+
     func outlineViewItemDidExpand(_ notification: Notification) {
-        didExpand(notification)
+        didFold(notification, isExpanded: true)
     }
 
     func outlineViewItemWillCollapse(_ notification: Notification) {
-        willCollapse(notification)
+        willFold(notification)
     }
 
     func outlineViewItemDidCollapse(_ notification: Notification) {
-        didCollapse(notification)
+        didFold(notification, isExpanded: false)
     }
 
     // MARK: Clicks

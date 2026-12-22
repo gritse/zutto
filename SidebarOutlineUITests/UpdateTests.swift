@@ -37,6 +37,25 @@ import XCTest
         demo.waitFor("mac(w1 w3 A(")
     }
 
+    /// The rows slide for a quarter of a second, and change meanwhile.
+    func testAnArrowFoldsItsFolderWhileTheRowsChange() {
+        let demo = Demo()
+        let arrow = demo.point("A", x: Demo.folderArrow)
+
+        demo.app.checkBoxes["Keep Updating"].click()
+        demo.waitFor("new")
+
+        for _ in 0..<4 {
+            arrow.click()
+            demo.waitFor("A-(")
+            arrow.click()
+            demo.waitFor("A(")
+        }
+
+        XCTAssertEqual(demo.log.components(separatedBy: "collapsed A").count, 5)
+        XCTAssertEqual(demo.log.components(separatedBy: "expanded A").count, 5)
+    }
+
     func testARenameKeepsItsTextAndTheKeyboardWhileTheRowsChangeAndItsRowMoves() {
         let demo = Demo()
 

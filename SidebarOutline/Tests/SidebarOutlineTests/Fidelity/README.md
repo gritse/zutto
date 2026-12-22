@@ -1,6 +1,6 @@
 # The outline against a sidebar's `List`
 
-What a sidebar's SwiftUI `List` draws and does on macOS 27.2.1, measured in Zutto 0.1.6 and in the demo, and what the outline does instead. The numbers in `Rows/` and in `OutlineCoordinator+SetUp.swift` come from here. All lengths are in points, on a display of 2 pixels a point.
+What a sidebar's SwiftUI `List` draws and does on macOS 27.2.1, measured in Zutto 0.1.6 and in the demo, and what the outline does instead. The numbers in `Rows/`, in `OutlineCoordinator+SetUp.swift` and in `OutlineView.swift` come from here. All lengths are in points, on a display of 2 pixels a point.
 
 ## How to repeat it
 
@@ -40,9 +40,12 @@ At medium a header is 36 high, a workspace 33, a folder 32.5, and a header after
 - A row is selected as the mouse button comes up, not as it goes down.
 - A right click draws a ring around the row, whatever its kind. AppKit draws it only for a menu that is the outline's: a `.contextMenu` in a row opens without a ring.
 - The list does not scroll to a selection made elsewhere.
+- A click beside the rows leaves the selection.
+- When a row above the visible ones comes or goes, the list stays scrolled as far as it was: what is seen moves by that row's height.
 - A folder that a drag opened by resting on it stays open, and one that takes a drop while it is collapsed opens.
 - A click on the arrow, and a drag that rests, slide the rows for a quarter of a second. Nothing else is animated: not a click on a folder's name, not a drop, not rows that come and go.
 - Collapsing a header leaves the folders in it as they were.
+- A press on a header's arrow does nothing when a row comes or goes before the button is up. AppKit loses it, in both lists, and only a header's: a folder's arrow takes every press.
 - What is dragged is the icon and the title alone, without a background.
 - VoiceOver is told that the list is “Sidebar” and that a header and a folder are headings that can be pressed.
 
@@ -56,5 +59,7 @@ In light and dark, active and not, at every icon size, every row has the same pl
 - **A bar below the rows**: the `List` lets the rows show through it faintly, and draws a line at its top. The outline ends at the bar, and the bar draws the line.
 - **A popover** beside a row is 1 point lower.
 - **The progress wheel** is at another moment in each picture.
+- **A click with ⌘ on the selected row** takes the selection away in the `List`, and Zutto's window is empty then. The outline keeps it.
+- **A click with ⌥ on an arrow** also collapses or expands every folder inside in the `List`. In the outline those stay as they were.
 
 The buttons of a header that show as the pointer is on it are not there yet.

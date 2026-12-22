@@ -26,6 +26,27 @@ import XCTest
         XCTAssertFalse(demo.log.contains("selected A"))
     }
 
+    /// Neither a click beside the rows nor one with ⌘ takes the highlight off.
+    func testTheSelectedWorkspaceStaysSelected() {
+        let demo = Demo(content: "plain")
+
+        demo.title("w2").click()
+        demo.waitFor("selected w2", in: "log")
+        XCTAssertEqual(demo.selectedRows, ["w2"])
+
+        demo.point("n2", below: 80).click()
+        XCTAssertEqual(demo.selectedRows, ["w2"])
+
+        XCUIElement.perform(withKeyModifiers: .command) {
+            demo.title("w2").click()
+        }
+        XCTAssertEqual(demo.selectedRows, ["w2"])
+
+        demo.title("w3").click()
+        demo.waitFor("selected w3", in: "log")
+        XCTAssertEqual(demo.selectedRows, ["w3"])
+    }
+
     func testADoubleClickRenamesAWorkspaceAndTogglesAFolderTwice() {
         let demo = Demo()
 
@@ -54,8 +75,6 @@ import XCTest
         demo.app.staticTexts["tab 2"].click(forDuration: 0.2, thenDragTo: demo.title("w2"))
         demo.waitFor("dropped tab 2 on w2", in: "log")
 
-        demo.drag("w1", to: demo.point("w2"))
-        demo.waitFor("A(a1 a2)")
         demo.drag("w2", to: demo.point("a1", below: Demo.halfRow))
         demo.waitFor("A(a1 w2 a2)")
         XCTAssertFalse(demo.log.contains("dropped tab 2 on a1"))

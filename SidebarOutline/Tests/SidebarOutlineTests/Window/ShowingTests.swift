@@ -53,16 +53,33 @@ struct ShowingTests {
         #expect(Set(shown.coordinator.boxes.keys) == ["b"])
     }
 
-    @Test func aChangeAboveKeepsTheScrolledRowsInPlace() {
+    /// As in SwiftUI's list: the list stays scrolled as far as it was, so what is seen of it
+    /// moves by the height of the row that came or went.
+    @Test func aChangeAboveLeavesTheListScrolledAsFar() {
         let many = (0..<60).map { Outline(stringLiteral: "w\($0)") }
         let shown = ShownOutline(many, height: 300)
 
         shown.outline.scroll(NSPoint(x: 0, y: 700))
         shown.window.layoutIfNeeded()
 
-        let place = shown.outline.visibleRect.minY
+        let scrolled = shown.outline.visibleRect.minY
+        let place = shown.middle("w25")
+        let height = shown.outline.rect(ofRow: 0).height
 
-        shown.show(many.dropLast(), selection: nil)
-        #expect(shown.outline.visibleRect.minY == place)
+        shown.show(["new"] + many)
+        #expect(shown.outline.visibleRect.minY == scrolled)
+        #expect(shown.middle("w25") == place + height)
+
+        shown.show(Array(many.dropFirst()))
+        #expect(shown.outline.visibleRect.minY == scrolled)
+        #expect(shown.middle("w25") == place - height)
+    }
+
+    /// The first of two items with one id is the one shown, and the only one.
+    @Test func anIdThatComesTwiceIsShownOnce() {
+        let shown = ShownOutline(["A" - ["a"], "b", "A" + ["c"]])
+
+        #expect(shown.rows == ["0 A", "0 b"])
+        #expect(shown.coordinator.box("A")?.node.children.map(\.item.id) == ["a"])
     }
 }

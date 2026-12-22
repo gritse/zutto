@@ -18,8 +18,13 @@ extension OutlineCoordinator {
             isApplying = false
         }
 
+        folding = nil
+
         follow(actions)
-        keep(nodes)
+
+        var kept: Set<ID> = []
+
+        keep(nodes, among: &kept)
 
         // A drag from here goes on with the rows it began with: AppKit forgets where it
         // would land when a row comes or goes, and drops nothing then.
@@ -51,9 +56,10 @@ extension OutlineCoordinator {
     }
 
     /// Hands every item to its box, and every row that has been shown its view anew:
-    /// SwiftUI finds what changed in it, and the row keeps its state.
-    private func keep(_ nodes: [OutlineNode<Item>]) {
-        for node in nodes {
+    /// SwiftUI finds what changed in it, and the row keeps its state. An id that comes twice
+    /// counts where it comes first, as in the tree.
+    private func keep(_ nodes: [OutlineNode<Item>], among kept: inout Set<ID>) {
+        for node in nodes where kept.insert(node.item.id).inserted {
             let id = node.item.id
 
             if let box = boxes[id] {
@@ -66,7 +72,7 @@ extension OutlineCoordinator {
                 (cell.hosted as? NSHostingView<OutlineRowRoot<Row>>)?.rootView = root(of: box, look: cell.look)
             }
 
-            keep(node.children)
+            keep(node.children, among: &kept)
         }
     }
 
