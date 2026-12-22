@@ -1,12 +1,12 @@
 //
-//  ConfigEditFailureAlert.swift
+//  ConfigFailureAlert.swift
 //  Zutto
 //
 
 import SwiftUI
 
 /// Says why Zutto's config could not be opened for editing.
-struct ConfigEditFailureAlert: ViewModifier {
+struct ConfigFailureAlert: ViewModifier {
     /// Why it could not, or `nil` while nothing failed.
     @Binding var failure: String?
 
@@ -23,5 +23,5 @@ struct ConfigEditFailureAlert: ViewModifier {
 #Preview {
     Color.clear
         .frame(width: 420, height: 300)
-        .modifier(ConfigEditFailureAlert(failure: .constant(ConfigFileError.noEditor.message)))
+        .modifier(ConfigFailureAlert(failure: .constant(ConfigFileError.noEditor.message)))
 }

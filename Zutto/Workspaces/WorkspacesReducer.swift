@@ -363,7 +363,7 @@ private nonisolated func reduce(
 
     case .config(let action):
         let resumedClaude = state.config.restoresClaudeSessions
-        let result = configReduce(config: &state.config, isDark: &state.isDark, editFailure: &state.configEditFailure, action: action)
+        let result = configReduce(config: &state.config, isDark: &state.isDark, openFailure: &state.configOpenFailure, action: action)
         var effects = result.effects.map(WorkspacesEffect.config)
 
         // This Mac's agent has the setting for what it starts again by itself.

@@ -75,7 +75,7 @@ struct WindowView: View {
                 openAnyway: { store.send(.claudeSkill(.openedAnyway)) }
             )
         )
-        .modifier(ConfigEditFailureAlert(failure: $store.configEditFailure))
+        .modifier(ConfigFailureAlert(failure: $store.configOpenFailure))
         .modifier(AgentUpdateAlert(notice: $store.agentUpdateNotice, version: Bundle.main.marketingVersion, releasePage: ReleasePage.ofThisApp.url))
         .sheet(item: $store.clipboardSheet) { item in
             ClipboardSheet(item: item) { answer in

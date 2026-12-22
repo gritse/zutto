@@ -10,17 +10,17 @@
 ///   - config: The settings for the current appearance.
 ///   - isDark: Whether the system shows the dark appearance, which decides the theme
 ///     the settings are read for.
-///   - editFailure: Why the config could not be opened for editing, while the window
+///   - openFailure: Why the config could not be opened for editing, while the window
 ///     says so.
 /// - Returns: The effects, and whether the person just asked to read the settings again.
 ///   What else in Zutto's folder is read again then is the window's to say.
 nonisolated func configReduce(
     config: inout Config,
     isDark: inout Bool,
-    editFailure: inout String?,
+    openFailure: inout String?,
     action: ConfigAction
 ) -> (effects: [ConfigEffect], wasAskedToReload: Bool) {
-    let effects = reduce(config: &config, isDark: &isDark, editFailure: &editFailure, action: action)
+    let effects = reduce(config: &config, isDark: &isDark, openFailure: &openFailure, action: action)
 
     return (effects, action == .reloadRequested)
 }
@@ -28,7 +28,7 @@ nonisolated func configReduce(
 private nonisolated func reduce(
     config: inout Config,
     isDark: inout Bool,
-    editFailure: inout String?,
+    openFailure: inout String?,
     action: ConfigAction
 ) -> [ConfigEffect] {
     switch action {
@@ -40,16 +40,16 @@ private nonisolated func reduce(
     case .reloadRequested:
         return [.load(isDark: isDark)]
 
-    case .editRequested:
-        return [.edit]
+    case .openRequested:
+        return [.open]
 
-    case .editFailed(let message):
-        editFailure = message
+    case .openFailed(let message):
+        openFailure = message
 
         return []
 
-    case .editFailureDismissed:
-        editFailure = nil
+    case .openFailureDismissed:
+        openFailure = nil
 
         return []
 

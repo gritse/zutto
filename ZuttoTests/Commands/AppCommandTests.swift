@@ -83,7 +83,7 @@ struct AppCommandTests {
         (.nextWorkspace, .selectNextWorkspace),
         (.previousWorkspace, .selectPreviousWorkspace),
         (.reloadConfig, .config(.reloadRequested)),
-        (.openConfig, .config(.editRequested)),
+        (.openConfig, .config(.openRequested)),
         (.importClaudeSessions, .claudeImport(.requested)),
         (.configureWithClaude, .claudeSkill(.requested)),
         (.startSearch, .tabs(.search(.start, in: tabID(2, 2)), in: 2)),

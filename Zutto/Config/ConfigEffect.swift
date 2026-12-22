@@ -11,7 +11,7 @@ nonisolated enum ConfigEffect: Equatable, Sendable {
 
     /// Open the config file in the person's text editor, writing the default config
     /// first when there is none. Zutto reads what they change when they ask it to.
-    case edit
+    case open
 
     /// Restyle every running terminal.
     case apply(Config)

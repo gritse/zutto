@@ -179,13 +179,13 @@ extension WorkspacesStore {
 
     /// Why Zutto's config could not be opened for editing, while the window says so.
     /// Clearing it puts the failure away.
-    var configEditFailure: String? {
+    var configOpenFailure: String? {
         get {
-            observed(\.configEditFailure, as: \.configEditFailure)
+            observed(\.configOpenFailure, as: \.configOpenFailure)
         }
         set {
             if newValue == nil {
-                send(.config(.editFailureDismissed))
+                send(.config(.openFailureDismissed))
             }
         }
     }

@@ -355,7 +355,7 @@ final class WorkspacesStore {
             do throws(ConfigFileError) {
                 try await loader.openForEditing()
             } catch {
-                self?.send(.config(.editFailed(message: error.message)))
+                self?.send(.config(.openFailed(message: error.message)))
             }
         }
     }
@@ -462,7 +462,7 @@ final class WorkspacesStore {
         case .config(.load(let isDark)):
             send(.config(.loaded(configLoader.load(isDark: isDark))))
 
-        case .config(.edit):
+        case .config(.open):
             openConfigForEditing()
 
         case .config(.apply(let config)):

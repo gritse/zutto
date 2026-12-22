@@ -111,7 +111,7 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     var claudeSkill = ClaudeSkillPhase.idle
 
     /// Why Zutto's config could not be opened for editing, while the window says so.
-    var configEditFailure: String?
+    var configOpenFailure: String?
 
     /// The import of Claude Code sessions running elsewhere, while it is under way: its
     /// sheet is open, or the first launch asks whether there is anything to offer.

@@ -38,7 +38,7 @@ nonisolated extension AppCommand {
         case .nextWorkspace: return .selectNextWorkspace
         case .previousWorkspace: return .selectPreviousWorkspace
         case .reloadConfig: return .config(.reloadRequested)
-        case .openConfig: return .config(.editRequested)
+        case .openConfig: return .config(.openRequested)
         case .importClaudeSessions: return .claudeImport(.requested)
         case .configureWithClaude: return .claudeSkill(.requested)
         case .startSearch: return tab.map { Self.search(.start, in: $0) }

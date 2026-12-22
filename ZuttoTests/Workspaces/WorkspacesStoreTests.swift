@@ -67,7 +67,7 @@ struct WorkspacesStoreTests {
         await waitUntil { configLoader.openedForEditing == 1 }
 
         #expect(configLoader.openedForEditing == 1)
-        #expect(store.state.configEditFailure == nil)
+        #expect(store.state.configOpenFailure == nil)
     }
 
     @Test func configThatCannotBeOpenedIsSaidInTheWindow() async {
@@ -76,9 +76,9 @@ struct WorkspacesStoreTests {
         store.appear()
         store.perform(.openConfig)
 
-        await waitUntil { store.state.configEditFailure != nil }
+        await waitUntil { store.state.configOpenFailure != nil }
 
-        #expect(store.state.configEditFailure == ConfigFileError.noEditor.message)
+        #expect(store.state.configOpenFailure == ConfigFileError.noEditor.message)
     }
 
     // MARK: Attention
