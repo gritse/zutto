@@ -23,6 +23,22 @@ struct HeaderTests {
         #expect(shown.coordinator.cells["mac"]?.look.showsActions == false)
     }
 
+    /// AppKit makes the room itself as the pointer comes, and forgets it when the rows change.
+    @Test func theButtonsStayBesideTheArrowWhenTheRowsChange() async throws {
+        let shown = ShownOutline([.group("mac", ["w"])])
+        let arrow = try #require(arrow(of: "mac", in: shown))
+        let cell = try #require(shown.coordinator.cells["mac"])
+        let width = cell.frame.maxX
+
+        arrow.isHidden = false
+        shown.show([.group("mac", ["w", "new"])])
+        try await wait { cell.frame.maxX == arrow.frame.minX }
+
+        arrow.isHidden = true
+        shown.show([.group("mac", ["w"])])
+        try await wait { cell.frame.maxX == width }
+    }
+
     /// AppKit may take the arrow out and put it back, or another.
     @Test func anArrowThatIsPutBackIsWatchedOnce() throws {
         let shown = ShownOutline([.group("mac", ["w"])])
