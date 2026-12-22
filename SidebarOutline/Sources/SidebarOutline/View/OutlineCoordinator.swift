@@ -60,6 +60,9 @@ where Item.ID: Sendable {
     /// Whether something dragged from elsewhere is over the outline.
     var isVisited = false
 
+    /// The item whose row is highlighted for that drag, which takes what is dropped.
+    var taker: ID?
+
     /// What to show once the drag has ended, or has left.
     var waiting: OutlineWaiting<Item>?
 

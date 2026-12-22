@@ -17,21 +17,9 @@ struct ScrolledDragTests {
 
     private let shown = ShownOutline([.group("mac", ["w"] + Self.rows)], height: 300)
 
-    /// The items whose rows are lit.
-    private var lit: [String] {
-        (0..<shown.outline.numberOfRows)
-            .filter { shown.outline.rowView(atRow: $0, makeIfNecessary: false)?.isTargetForDropOperation == true }
-            .compactMap { shown.coordinator.id(of: shown.outline.item(atRow: $0)) }
-    }
-
     /// The edge between rows the line is at.
     private var line: CGFloat? {
         shown.outline.subviews.first { !($0 is NSTableRowView) }?.frame.midY
-    }
-
-    private func scroll(to y: CGFloat) {
-        shown.outline.scroll(NSPoint(x: 0, y: y))
-        shown.window.layoutIfNeeded()
     }
 
     @Test(arguments: [1.0, 8, 32, 50, 96, 250]) func theLitFolderFollowsThePointer(step: CGFloat) throws {
@@ -47,14 +35,14 @@ struct ScrolledDragTests {
         shown.hover(drag, x: 100, y: 200)
 
         for count in 1...12 {
-            scroll(to: CGFloat(count) * step)
+            shown.scroll(to: CGFloat(count) * step)
 
             let target = try #require(shown.coordinator.target)
 
-            #expect(lit.map { OutlinePlace.on($0) } == [target])
+            #expect(shown.lit.map { OutlinePlace.on($0) } == [target])
         }
 
-        let folder = try #require(lit.first)
+        let folder = try #require(shown.lit.first)
 
         #expect(shown.drop(drag))
         #expect(shown.coordinator.tree.parent(of: "w") == folder)
@@ -66,17 +54,17 @@ struct ScrolledDragTests {
         shown.hover(drag, x: 100, y: shown.below("f1a"))
 
         for count in 1...12 {
-            scroll(to: CGFloat(count) * step)
+            shown.scroll(to: CGFloat(count) * step)
 
             switch try #require(shown.coordinator.target) {
             case .on(let id):
-                #expect(lit == [id])
+                #expect(shown.lit == [id])
                 #expect(line == nil)
 
             case .between(_, let before):
                 let line = try #require(line)
 
-                #expect(lit == [])
+                #expect(shown.lit == [])
 
                 if let before {
                     #expect(abs(line - shown.outline.rect(ofRow: shown.row(before)).minY) < 8)
@@ -98,9 +86,9 @@ struct ScrolledDragTests {
 
         shown.hover(drag, x: 100, y: shown.below("f1a"))
         shown.outline.draggingExited(drag)
-        scroll(to: 96)
+        shown.scroll(to: 96)
 
-        #expect(lit == [])
+        #expect(shown.lit == [])
         #expect(line == nil)
     }
 }

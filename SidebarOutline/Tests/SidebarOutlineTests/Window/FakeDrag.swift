@@ -22,9 +22,10 @@ final class FakeDrag: NSObject, NSDraggingInfo {
     var numberOfValidItemsForDrop = 1
     var springLoadingHighlight = NSSpringLoadingHighlight.none
 
-    init(from source: NSView, type: NSPasteboard.PasteboardType, data: Data = Data()) {
+    /// From nothing for a drag that comes from another app.
+    init(from source: NSView?, type: NSPasteboard.PasteboardType, data: Data = Data()) {
         draggingSource = source
-        draggingDestinationWindow = source.window
+        draggingDestinationWindow = source?.window
         draggingPasteboard = NSPasteboard(name: NSPasteboard.Name("SidebarOutlineTests"))
         draggingPasteboard.clearContents()
         draggingPasteboard.setData(data, forType: type)

@@ -110,6 +110,13 @@ final class ShownOutline {
         }
     }
 
+    /// The items whose rows are lit, as a drop would land on them.
+    var lit: [String] {
+        (0..<outline.numberOfRows)
+            .filter { outline.rowView(atRow: $0, makeIfNecessary: false)?.isTargetForDropOperation == true }
+            .compactMap { coordinator.id(of: outline.item(atRow: $0)) }
+    }
+
     var selectedRow: String? {
         coordinator.id(of: outline.item(atRow: outline.selectedRow))
     }
@@ -136,6 +143,11 @@ final class ShownOutline {
         drag.draggingLocation = outline.convert(NSPoint(x: x, y: y), to: nil)
 
         return outline.draggingUpdated(drag)
+    }
+
+    func scroll(to y: CGFloat) {
+        outline.scroll(NSPoint(x: 0, y: y))
+        window.layoutIfNeeded()
     }
 
     /// Lets go. Says whether the outline took the rows.
