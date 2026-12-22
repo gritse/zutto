@@ -71,6 +71,25 @@ struct CatalogReducerTests {
         }
     }
 
+    /// Another Zutto moves a workspace to the other side of a folder: the workspaces have
+    /// the order they had, and the folders too, and what is shown is not the same.
+    @Test func aWorkspaceThatOnlyPassesAFolderIsAChange() throws {
+        let window = CatalogWindowSamples.mirrored(CatalogWindowSamples.withFolders())
+        var catalog = window.catalog
+        var agent = CatalogWindowSamples.withFolders()
+        let lab = CatalogRequest.move(id: 1, workspace: CatalogWindowSamples.labID, to: 2)
+        let event = try #require(agent.apply(lab, socketFolder: "").events.first)
+        let before = try #require(catalog.machines[.thisMac]?.view)
+
+        #expect(event.event == CatalogEvent.workspaceMovedWord)
+        #expect(agent.workspaces == before.workspaces)
+        #expect(agent.folders == before.folders)
+
+        expect(.told(.thisMac, event), on: &catalog, changes: CatalogChanges(changed: .thisMac)) {
+            $0.machines[.thisMac]?.mirror = agent
+        }
+    }
+
     @Test func theAnswerToSubscribeMakesTheMachineReadyAndAFirstWorkspaceDue() {
         var catalog = CatalogState(machines: [.thisMac: MachineCatalog(mirror: CatalogSamples.catalog(revision: 7), subscription: 1)])
 

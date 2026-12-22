@@ -37,6 +37,20 @@ struct WorkspacesCatalogEditingTests {
         #expect(state.catalog.machines[.thisMac]?.view?.folders == [CatalogSamples.folder])
     }
 
+    /// So is a workspace that only passes a folder, which leaves the workspaces and the
+    /// folders each in the order they had.
+    @Test func aWorkspaceThatOnlyPassesAFolderIsAsked() throws {
+        var state = Self.mirrored(CatalogWindowSamples.withFolders())
+        let before = try #require(state.catalog.machines[.thisMac]?.view)
+        let effects = state.askForChanges([{ .move(id: $0, workspace: CatalogWindowSamples.labID, to: 2) }], on: .thisMac)
+        let view = try #require(state.catalog.machines[.thisMac]?.view)
+
+        #expect(CatalogWindowSamples.sent(effects) == [.move(id: 2, workspace: CatalogWindowSamples.labID, to: 2)])
+        #expect(view.workspaces == before.workspaces)
+        #expect(view.folders == before.folders)
+        #expect(view.items != before.items)
+    }
+
     @Test func renamingAWorkspaceAsksTheAgentAndShowsTheNameAtOnce() {
         var state = Self.mirrored()
         let rename = CatalogRequest.rename(id: 2, workspace: Self.work, to: "Elsewhere")

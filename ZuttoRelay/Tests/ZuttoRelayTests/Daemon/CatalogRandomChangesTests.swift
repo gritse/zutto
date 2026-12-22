@@ -9,34 +9,40 @@ import Testing
 @testable import ZuttoRelayTestSupport
 
 /// Thousands of random changes to the workspaces and folders, applied as the agent does
-/// and followed by a subscriber that knows only the events, as lines of JSON.
+/// and followed by a subscriber that knows only the events, as lines of JSON. What they
+/// mean is checked against lists of ids (`CatalogOrderModel`).
 struct CatalogRandomChangesTests {
     private typealias T = CatalogBench
 
     @Test func whoFollowsHasTheAgentsOrder() {
         var agent = Catalog(id: CatalogSamples.catalogID)
         var follower = agent
+        var model = CatalogOrderModel()
         var changes = 0
 
         for step in 0..<4000 {
             let before = agent
             let request = Self.request(to: agent, step: step)
             let (reply, events) = agent.apply(request, socketFolder: T.folder)
+            let isApplied = model.apply(request)
+            let failure = Comment(rawValue: "step \(step): \(CatalogSamples.line(request)) to \(CatalogSamples.line(before))")
 
             for event in events {
                 let told = CatalogSamples.read(CatalogEvent.self, CatalogSamples.line(event))
                 let isFollowed = told.map { follower.follow($0) }
 
-                #expect(isFollowed == true)
+                #expect(isFollowed == true, failure)
                 T.expectPlaced(event, in: agent)
             }
 
             changes += events.count
 
-            #expect(follower == agent, "step \(step): \(CatalogSamples.line(request))")
-            #expect(reply.status == SessionExitStatus.done || agent == before)
+            #expect(follower == agent, failure)
+            #expect(CatalogOrderModel(agent) == model, failure)
+            #expect((reply.status == SessionExitStatus.done) == isApplied, failure)
+            #expect(isApplied || agent == before, failure)
 
-            guard follower == agent else {
+            guard follower == agent, CatalogOrderModel(agent) == model else {
                 return
             }
 
