@@ -202,6 +202,25 @@ struct AppCommandTests {
         #expect(window.enabledCommands == [.closeTab, .closeWindow, .openSettings, .openConfig, .reloadConfig, .checkForUpdates])
     }
 
+    /// They are the app's: with Zutto's window in the Dock they are chosen all the same,
+    /// and none of them does anything to what the window shows.
+    @Test func onlyWhatIsTheAppsWorksWithoutAWindow() {
+        #expect(AppCommand.worksWithoutWindow == [.openSettings, .openConfig, .reloadConfig, .checkForUpdates])
+
+        for command in AppCommand.worksWithoutWindow {
+            var window = makeWindow()
+
+            window.updates.canCheck = true
+
+            let before = window
+
+            workspacesReduce(state: &window, command: command)
+
+            #expect(command.isEnabled(in: before))
+            #expect(window.workspaces == before.workspaces && window.selection == before.selection, "\(command.title)")
+        }
+    }
+
     @Test(arguments: [AppCommand.closeTab, .closeWindow])
     func closingWhileTheSettingsWindowIsInFrontClosesThatOne(command: AppCommand) {
         var window = makeWindow()
