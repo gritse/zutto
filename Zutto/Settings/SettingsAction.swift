@@ -20,6 +20,12 @@ nonisolated enum SettingsAction: Equatable, Sendable {
     /// The settings window went away.
     case windowClosed
 
+    /// What there is to choose from was listed.
+    case choicesListed(SettingsChoices)
+
+    /// The person chose this sound, and is to hear it.
+    case soundChosen(AttentionSound)
+
     /// The person changed something in one step: ticked a box, chose from a menu, ended
     /// typing a number, or took a setting out of the config. All of it is one write; none is no change.
     case changed([ConfigEdit])

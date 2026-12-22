@@ -17,13 +17,18 @@ nonisolated struct ThemeSetting: Equatable, Sendable {
     /// The theme for an appearance: the name after `dark:` or `light:`. A value that
     /// names none for that appearance, as a plain name does, is the name itself.
     func name(isDark: Bool) -> String {
+        nameGiven(isDark: isDark) ?? value
+    }
+
+    /// The name after `dark:` or `light:`, or `nil` when the value names none so.
+    func nameGiven(isDark: Bool) -> String? {
         let prefix = isDark ? Self.dark : Self.light
 
         for part in parts where part.hasPrefix(prefix) {
             return String(part.dropFirst(prefix.count))
         }
 
-        return value
+        return nil
     }
 
     /// Every theme the setting names, in the order it names them.

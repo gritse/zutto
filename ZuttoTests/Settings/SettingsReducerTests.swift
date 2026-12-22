@@ -52,7 +52,7 @@ struct SettingsReducerTests {
     @Test func windowThatBecomesKeyIsInFront() {
         var settings = SettingsState()
 
-        expect(.windowKeyChanged(isKey: true), on: &settings) { $0.isWindowInFront = true }
+        expect(.windowKeyChanged(isKey: true), on: &settings, effects: [.listChoices]) { $0.isWindowInFront = true }
     }
 
     /// Its own alert and the panel of colours take the keyboard from it.
@@ -69,6 +69,21 @@ struct SettingsReducerTests {
             $0.isWindowInFront = false
             $0.windowRequest = nil
         }
+    }
+
+    // MARK: What there is to choose from
+
+    @Test func whatWasListedIsKept() {
+        let choices = SettingsChoices(themes: ["Nord"], fonts: ["Menlo"], sounds: ["Glass"])
+        var settings = SettingsState()
+
+        expect(.choicesListed(choices), on: &settings) { $0.choices = choices }
+    }
+
+    @Test func soundThatWasChosenIsPlayed() {
+        var settings = SettingsState()
+
+        expect(.soundChosen(.named("Glass")), on: &settings, effects: [.playSound(.named("Glass"))])
     }
 
     // MARK: Changes

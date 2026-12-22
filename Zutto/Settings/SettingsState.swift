@@ -19,6 +19,9 @@ nonisolated struct SettingsState: Equatable, Sendable {
     /// shown and not written yet. One change at most for each setting.
     var drafts: [ConfigEdit] = []
 
+    /// What there is to choose from, as it was listed last.
+    var choices = SettingsChoices()
+
     /// Why the config could not be changed or opened, while the settings window says so.
     var failure: String?
 }

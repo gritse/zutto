@@ -12,8 +12,10 @@ import Testing
 struct SettingsHandlerTests {
     private static let edits = [ConfigEdit.set(key: "font-size", value: "14")]
 
+    private let sounds = FakeSoundPlayer()
+
     private func makeHandler(_ loader: FixedConfigLoader, pause: Duration? = nil, onAction: @escaping (SettingsAction) -> Void) -> SettingsHandler {
-        let handler = SettingsHandler(loader: loader, pause: pause)
+        let handler = SettingsHandler(loader: loader, sounds: sounds, system: SystemChoices(fontFamilies: { ["Menlo"] }, soundNames: { ["Glass"] }), pause: pause)
 
         handler.onAction = onAction
 
@@ -60,5 +62,27 @@ struct SettingsHandlerTests {
         #expect(actions.isEmpty)
         await waitUntil(timeout: .seconds(60)) { handler.isIdle }
         #expect(actions == [.pauseEnded])
+    }
+
+    @Test func themesFontsAndSoundsAreListed() {
+        let loader = FixedConfigLoader()
+        var actions: [SettingsAction] = []
+
+        loader.themes = ["Mine", "Nord"]
+        makeHandler(loader) { actions.append($0) }.execute(.listChoices)
+
+        #expect(actions == [.choicesListed(SettingsChoices(themes: ["Mine", "Nord"], fonts: ["Menlo"], sounds: ["Glass"]))])
+    }
+
+    @Test func soundIsPlayedAndOneThatIsMissingIsNoFailure() {
+        var actions: [SettingsAction] = []
+        let handler = makeHandler(FixedConfigLoader()) { actions.append($0) }
+
+        sounds.missing = [.named("Gone")]
+        handler.execute(.playSound(.named("Gone")))
+        handler.execute(.playSound(.named("Glass")))
+
+        #expect(sounds.played == [.named("Glass")])
+        #expect(actions.isEmpty)
     }
 }

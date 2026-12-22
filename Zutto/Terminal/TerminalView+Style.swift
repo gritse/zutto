@@ -82,9 +82,9 @@ extension TerminalView {
             installColors(config.palette)
             nativeBackgroundColor = config.background
             nativeForegroundColor = config.foreground
-            caretTextColor = config.cursorText ?? config.background
-            selectedTextBackgroundColor = config.selectionBackground ?? .selectedTextBackgroundColor
-            selectedTextForegroundColor = config.selectionForeground ?? config.foreground
+            caretTextColor = config.drawnCursorText
+            selectedTextBackgroundColor = config.drawnSelectionBackground
+            selectedTextForegroundColor = config.drawnSelectionForeground
 
             setDefaultCursorColor(config.cursorColor.map { Color($0) })
 

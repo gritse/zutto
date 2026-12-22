@@ -94,6 +94,31 @@ nonisolated extension Config {
     var selectionBackground: NSColor? { color("selection-background") }
     var selectionForeground: NSColor? { color("selection-foreground") }
 
+    /// What a terminal is drawn with, also where nothing gives the colour.
+    var drawnCursorText: NSColor { cursorText ?? background }
+    var drawnSelectionBackground: NSColor { selectionBackground ?? .selectedTextBackgroundColor }
+    var drawnSelectionForeground: NSColor { selectionForeground ?? foreground }
+
+    /// The colour a setting that takes one comes to. The cursor without one of its own is
+    /// drawn in the text's.
+    func drawnColor(of key: String) -> NSColor {
+        switch key {
+        case "background": background
+        case "cursor-color": cursorColor ?? foreground
+        case "cursor-text": drawnCursorText
+        case "selection-background": drawnSelectionBackground
+        case "selection-foreground": drawnSelectionForeground
+        case "unfocused-split-fill": unfocusedSplitFill
+        case "split-divider-color": splitDividerColor
+        default: foreground
+        }
+    }
+
+    /// One of the 16 ANSI colours.
+    func paletteColor(_ index: Int) -> NSColor {
+        Self.nsColor(palette[index])
+    }
+
     /// The 16 ANSI colors: Zutto's defaults for a light or a dark background, as the
     /// background is (`WindowColor.isLight`), with each `palette = N=#rrggbb` applied, a
     /// theme's among them. The background may be a system color, so this is read in the
@@ -141,11 +166,11 @@ nonisolated extension Config {
     // MARK: Reading colors
 
     private func color(_ key: String) -> NSColor? {
-        guard let text = string(key), let color = Self.parseColor(text) else {
-            return nil
-        }
+        string(key).flatMap(Self.parseColor).map(Self.nsColor)
+    }
 
-        return NSColor(
+    static func nsColor(_ color: Color) -> NSColor {
+        NSColor(
             srgbRed: CGFloat(color.red) / 65535,
             green: CGFloat(color.green) / 65535,
             blue: CGFloat(color.blue) / 65535,

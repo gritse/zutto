@@ -25,6 +25,15 @@ nonisolated func settingsReduce(settings: inout SettingsState, action: SettingsA
     case .windowKeyChanged(isKey: true):
         settings.isWindowInFront = true
 
+        // A theme, a font or a sound may have come or gone since the last time.
+        return ([.listChoices], false)
+
+    case .choicesListed(let choices):
+        settings.choices = choices
+
+    case .soundChosen(let sound):
+        return ([.playSound(sound)], false)
+
     case .windowKeyChanged(isKey: false), .pauseEnded:
         return (writeDrafts(in: &settings), false)
 

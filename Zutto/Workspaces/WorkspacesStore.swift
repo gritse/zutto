@@ -98,6 +98,8 @@ final class WorkspacesStore {
     ///     tab's terminal. Tests shorten it.
     ///   - settingsPause: How long after the last step of a slider in the settings window
     ///     the config is written. With `nil` it is written at once, as tests want it.
+    ///   - systemChoices: The Mac's fonts and sounds, listed only as the settings window
+    ///     comes to the front.
     ///   - clipboard: The clipboard a program in a tab reads and writes, as the
     ///     person allows it. Tests give one of their own.
     ///
@@ -135,6 +137,7 @@ final class WorkspacesStore {
         searchDelay: Duration? = SearchHandler.usualDelay,
         imagePasteNoteDuration: Duration = ImagePasteHandler.usualNoteDuration,
         settingsPause: Duration? = SettingsHandler.usualPause,
+        systemChoices: SystemChoices = .live,
         clipboard: NSPasteboard = .general
     ) {
         self.sessions = sessions
@@ -175,7 +178,7 @@ final class WorkspacesStore {
 
         claudeImports = ClaudeImportLister(listing: claudeSessions, foregroundProgram: sessions.foregroundProgram(in:))
         self.updates = UpdatesHandler(updater: updates)
-        settings = SettingsHandler(loader: configLoader, pause: settingsPause)
+        settings = SettingsHandler(loader: configLoader, sounds: sounds, system: systemChoices, pause: settingsPause)
 
         sessions.onEvent = { [weak self] tab, event in
             self?.send(.tabs(.terminal(tab, event), in: tab.workspace))
