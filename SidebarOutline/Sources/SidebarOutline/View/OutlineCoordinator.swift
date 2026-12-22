@@ -57,7 +57,10 @@ where Item.ID: Sendable {
     /// Where the drag lands if it ends now.
     var target: OutlinePlace<ID>?
 
-    /// What to show once the drag has ended.
+    /// Whether something dragged from elsewhere is over the outline.
+    var isVisited = false
+
+    /// What to show once the drag has ended, or has left.
     var waiting: OutlineWaiting<Item>?
 
     init(popoverPlace: OutlinePopoverPlace<ID> = OutlinePopoverPlace(), row: @escaping (Item) -> Row) {

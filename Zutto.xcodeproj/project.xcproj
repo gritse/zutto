@@ -105,7 +105,14 @@
       ],
     },
     { "path": "SidebarOutline" },
-    { "kind": "folder", "path": "SidebarOutlineDemo", "target-membership": [ "SidebarOutlineDemo" ] },
+    {
+      "kind": "folder",
+      "path": "SidebarOutlineDemo",
+      "target-membership": [ "SidebarOutlineDemo" ],
+      "membership-exceptions": [
+        { "target": "SidebarOutlineDemo", "exclusions": [ "Info.plist" ] },
+      ],
+    },
     { "kind": "folder", "path": "SidebarOutlineUITests", "target-membership": [ "SidebarOutlineUITests" ] },
     { "kind": "folder", "path": "ZuttoAgent", "target-membership": [ "Zutto Agent" ] },
     { "path": "ZuttoRelay" },
@@ -330,6 +337,7 @@
       "build-settings": {
         "ENABLE_APP_SANDBOX": "NO",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "SidebarOutlineDemo/Info.plist",
         "PRODUCT_BUNDLE_IDENTIFIER": "com.secfolder.Zutto.SidebarOutlineDemo",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "SKIP_INSTALL": "YES",

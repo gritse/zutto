@@ -43,7 +43,7 @@ They show while AppKit shows the header's arrow: with the pointer on the header'
 
 ## What is dropped on it
 
-A tab from the strip lands anywhere on a workspace's row, margins included. The whole row is drawn in the accent colour then, and the icon, which has that colour, cannot be seen. Folders, headers, the selected workspace and the empty space take none and show nothing. A collapsed folder expands under a resting tab all the same, and the list scrolls at its edges. SwiftUI puts a dragged value on the pasteboard as plain data under its type's identifier, in lower case.
+A tab from the strip lands anywhere on a workspace's row, margins included. The whole row is drawn in the accent colour then, and the icon, which has that colour, cannot be seen. Folders, headers, the selected workspace and the empty space take none and show nothing. A collapsed folder expands under a resting tab all the same, and the list scrolls at its edges. SwiftUI puts a dragged value on the pasteboard as plain data under its type's identifier, in lower case however the type is declared; a `Codable` one is there as JSON, also out of a `dragContainer` and with `.visibility(.ownProcess)`. A tab lands where it is let go also when rows come and go meanwhile. The `List` moves its rows under the tab then; the outline's wait until it is dropped or has left.
 
 ## What it does
 

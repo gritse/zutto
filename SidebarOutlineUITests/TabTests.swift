@@ -44,6 +44,25 @@ import XCTest
         demo.waitFor("dropped tab 1 on w3", in: "log")
     }
 
+    func testATabLandsWhileTheRowsChange() {
+        let demo = Demo()
+
+        demo.app.checkBoxes["Keep Updating"].click()
+        demo.waitFor("new")
+
+        demo.dragTab(1, to: demo.point("a2"), holding: 1.5)
+        demo.waitFor("dropped tab 1 on a2", in: "log")
+    }
+
+    /// The rows wait while a tab is over them, and no longer.
+    func testTheRowsGoOnAfterATabThatNoneTook() {
+        let demo = Demo()
+
+        demo.dragTab(1, to: demo.point("This Mac"))
+        demo.app.buttons["Update"].click()
+        XCTAssertTrue(demo.title("new").waitForExistence(timeout: 5))
+    }
+
     func testACollapsedFolderExpandsUnderARestingTab() {
         let demo = Demo()
 

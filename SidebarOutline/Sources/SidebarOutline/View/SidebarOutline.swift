@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// A sidebar's list of rows, some of them under others, whose rows are SwiftUI views and
 /// can be dragged into any order. It is AppKit's `NSOutlineView`, which draws the
@@ -100,11 +101,11 @@ extension SidebarOutline {
     /// or not. A row dragged from an outline never comes here.
     ///
     /// - Parameters:
-    ///   - type: What the drag is on the pasteboard.
+    ///   - type: What the drag is on the pasteboard, in upper or lower case.
     ///   - isTaken: Whether an item takes it.
     ///   - perform: Called with the data of what was dropped, and the item.
     public func onDrop(
-        of type: NSPasteboard.PasteboardType,
+        of type: UTType,
         isTaken: @escaping (ID) -> Bool,
         perform: @escaping ([Data], ID) -> Void
     ) -> Self {

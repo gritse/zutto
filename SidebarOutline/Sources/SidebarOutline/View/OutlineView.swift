@@ -41,6 +41,9 @@ final class OutlineView: NSOutlineView {
     /// How far a folder's arrow is below where AppKit puts it.
     var arrowOffset: CGFloat = 0
 
+    /// Called when a drag has left the outline or has ended.
+    var dragLeft: () -> Void = {}
+
     /// The line AppKit shows between rows for a drop, a view it adds beside the rows.
     private weak var dropLine: NSView?
 
@@ -58,6 +61,17 @@ final class OutlineView: NSOutlineView {
         if subview === dropLine {
             dropLine = nil
         }
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+        super.draggingExited(sender)
+
+        dragLeft()
+    }
+
+    /// AppKit's own outline has no such method, so there is nothing to call.
+    override func draggingEnded(_ sender: any NSDraggingInfo) {
+        dragLeft()
     }
 
     /// AppKit draws its ring around the row only for a menu that is the outline's own.

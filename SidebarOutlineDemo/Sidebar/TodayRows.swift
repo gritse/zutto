@@ -25,7 +25,7 @@ struct TodayRows: View {
                 }
             } else {
                 DemoWorkspaceRow(item: node.item, store: store)
-                    .dropDestination(for: String.self) { tabs, _ in
+                    .dropDestination(for: DemoTab.self) { tabs, _ in
                         store.drop(tabs, on: node.id)
                     }
             }

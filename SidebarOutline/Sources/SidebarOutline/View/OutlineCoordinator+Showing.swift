@@ -24,9 +24,9 @@ extension OutlineCoordinator {
 
         keep(nodes, among: &kept)
 
-        // A drag from here goes on with the rows it began with: AppKit forgets where it
+        // A drag goes on with the rows it began with, or came to: AppKit forgets where it
         // would land when a row comes or goes, and drops nothing then.
-        guard dragged.isEmpty else {
+        guard dragged.isEmpty, !isVisited else {
             waiting = OutlineWaiting(nodes: nodes, selection: selection)
 
             return
@@ -42,10 +42,20 @@ extension OutlineCoordinator {
         placePopover()
     }
 
-    private func follow(_ actions: OutlineActions<ID>) {
-        let types = [actions.move?.type, actions.incoming?.type].compactMap(\.self)
+    /// Shows what came during a drag that has ended.
+    func showWhatWaited() {
+        guard dragged.isEmpty, !isVisited, let waiting else {
+            return
+        }
 
-        if outline.registeredDraggedTypes != types {
+        self.waiting = nil
+        show(waiting.nodes, selection: waiting.selection)
+    }
+
+    private func follow(_ actions: OutlineActions<ID>) {
+        let types = [actions.move?.type].compactMap(\.self) + (actions.incoming?.pasteboardTypes ?? [])
+
+        if Set(outline.registeredDraggedTypes) != Set(types) {
             outline.unregisterDraggedTypes()
             outline.registerForDraggedTypes(types)
         }

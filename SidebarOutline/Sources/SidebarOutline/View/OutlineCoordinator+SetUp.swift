@@ -32,6 +32,7 @@ extension OutlineCoordinator {
 
         outline.refusesFirstResponder = true
         outline.menuOfRow = { [weak self] in self?.menu(ofRow: $0) }
+        outline.dragLeft = { [weak self] in self?.visitEnded() }
 
         outline.dataSource = self
         outline.delegate = self

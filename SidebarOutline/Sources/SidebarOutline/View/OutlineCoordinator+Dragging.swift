@@ -36,11 +36,7 @@ extension OutlineCoordinator {
         dragged = []
         target = nil
         outline.dropLevel = nil
-
-        if let waiting {
-            self.waiting = nil
-            show(waiting.nodes, selection: waiting.selection)
-        }
+        showWhatWaited()
     }
 
     func validateDrop(_ info: any NSDraggingInfo, onto item: Any?, at index: Int) -> NSDragOperation {

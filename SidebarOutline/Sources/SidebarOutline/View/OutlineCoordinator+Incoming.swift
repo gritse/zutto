@@ -9,6 +9,8 @@ import AppKit
 // the row's highlight, and expands a collapsed folder the drag rests on.
 extension OutlineCoordinator {
     func validateIncoming(_ info: any NSDraggingInfo) -> NSDragOperation {
+        isVisited = true
+
         guard let box = target(of: info) else {
             return []
         }
@@ -24,9 +26,14 @@ extension OutlineCoordinator {
             return false
         }
 
-        let dropped = (info.draggingPasteboard.pasteboardItems ?? []).compactMap { $0.data(forType: incoming.type) }
+        let dropped = (info.draggingPasteboard.pasteboardItems ?? []).compactMap { item in
+            incoming.type(among: item.types).flatMap(item.data)
+        }
 
-        guard !dropped.isEmpty else {
+        visitEnded()
+
+        // What came during the drag is shown now: the item may be gone, or take it no more.
+        guard !dropped.isEmpty, self.box(box.id) != nil, actions.incoming?.isTaken(box.id) == true else {
             return false
         }
 
@@ -35,11 +42,17 @@ extension OutlineCoordinator {
         return true
     }
 
+    /// Has the drag gone from the outline, or been dropped, and shows what came meanwhile.
+    func visitEnded() {
+        isVisited = false
+        showWhatWaited()
+    }
+
     /// The item of the row under the pointer, if it takes what is dragged.
     private func target(of info: any NSDraggingInfo) -> Box? {
         guard
             let incoming = actions.incoming,
-            info.draggingPasteboard.availableType(from: [incoming.type]) != nil,
+            incoming.type(among: info.draggingPasteboard.types) != nil,
             let box = box(outline.item(atRow: outline.row(at: outline.convert(info.draggingLocation, from: nil)))),
             incoming.isTaken(box.id)
         else {

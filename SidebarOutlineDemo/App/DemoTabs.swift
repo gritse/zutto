@@ -5,20 +5,32 @@
 
 import SwiftUI
 
-/// A few tabs to drag onto the sidebar's rows, as Zutto's tab strip has them.
+/// A few tabs to drag onto the sidebar's rows, dragged as those of Zutto's tab strip are:
+/// out of a container that also puts them in another order.
 struct DemoTabs: View {
+    @State private var tabs = (1...3).map { DemoTab(id: $0) }
+
     var body: some View {
         HStack {
-            ForEach(1...3, id: \.self) { number in
-                Text("tab \(number)")
+            ForEach(tabs) { tab in
+                Text("tab \(tab.id)")
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(.quaternary, in: .capsule)
-                    .draggable("tab \(number)")
-                    .dragConfiguration(DragConfiguration(operationsWithinApp: .init(allowCopy: false, allowMove: true)))
-                    .accessibilityIdentifier("tab \(number)")
+                    .accessibilityIdentifier("tab \(tab.id)")
             }
+            .reorderable()
         }
+        .reorderContainer(for: DemoTab.self) { _ in }
+        .dragContainer(for: DemoTab.self) { ids in
+            ids.map { DemoTab(id: $0) }
+        }
+        .dragConfiguration(
+            DragConfiguration(
+                operationsWithinApp: .init(allowCopy: false, allowMove: true),
+                operationsOutsideApp: .init(allowCopy: false)
+            )
+        )
     }
 }
 

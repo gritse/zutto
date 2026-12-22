@@ -5,11 +5,13 @@
 
 import AppKit
 import Testing
+import UniformTypeIdentifiers
 @testable import SidebarOutline
 
 /// Drops of what is dragged from elsewhere in the app, as tabs are.
 struct IncomingTests {
-    private static let type = NSPasteboard.PasteboardType("test.tab")
+    /// As SwiftUI writes it, in lower case.
+    private static let type = NSPasteboard.PasteboardType("com.secfolder.zutto.test-tab")
 
     private let shown = ShownOutline([.group("mac", ["w1", "A" + ["a1"], "w2"])], selection: "w2")
     private let elsewhere = NSView()
@@ -22,7 +24,7 @@ struct IncomingTests {
 
     init() {
         shown.coordinator.actions.incoming = OutlineIncoming(
-            type: Self.type,
+            type: UTType(exportedAs: "com.secfolder.Zutto.Test-Tab"),
             isTaken: { ["w1", "a1"].contains($0) },
             perform: { [received] data, id in
                 received.drops.append(data.map { String(decoding: $0, as: UTF8.self) }.joined(separator: " ") + " on " + id)
@@ -81,5 +83,50 @@ struct IncomingTests {
 
         drag.draggingSourceOperationMask = .copy
         #expect(shown.hover(drag, x: 100, y: shown.middle("a1")) == .copy)
+    }
+
+    @Test func theOutlineRegistersForTheTypeInEitherCase() {
+        #expect(shown.outline.registeredDraggedTypes.contains(Self.type))
+        #expect(shown.outline.registeredDraggedTypes.contains(ShownOutline.dragType))
+    }
+
+    /// Another Zutto may add a workspace at any time. The rows stay where the drag found them
+    /// until it is dropped, and it lands on the one that was highlighted.
+    @Test(arguments: ["above", "below"]) func rowsThatComeMeanwhileWaitForTheDrop(_ place: String) {
+        let drag = drag()
+        let before = shown.rows
+
+        shown.hover(drag, x: 100, y: shown.middle("a1"))
+        shown.show([.group("mac", place == "above" ? ["new", "w1", "A" + ["a1"], "w2"] : ["w1", "A" + ["a1"], "w2", "new"])])
+        #expect(shown.rows == before)
+
+        #expect(shown.drop(drag))
+        #expect(received.drops == ["tab on a1"])
+        #expect(shown.rows == shown.wantedRows)
+    }
+
+    @Test func theRowUnderTheDragMayBeGoneWhenItIsDropped() {
+        let drag = drag()
+
+        shown.hover(drag, x: 100, y: shown.middle("a1"))
+        shown.show([.group("mac", ["w1", "A" + [], "w2"])])
+
+        #expect(!shown.drop(drag))
+        #expect(received.drops.isEmpty)
+        #expect(shown.rows == shown.wantedRows)
+    }
+
+    @Test func whatWaitedIsShownWhenTheDragLeaves() {
+        let drag = drag()
+
+        shown.hover(drag, x: 100, y: shown.middle("w2"))
+        shown.show([.group("mac", ["w1", "new"])])
+        #expect(shown.rows != shown.wantedRows)
+
+        shown.outline.draggingExited(drag)
+        #expect(shown.rows == shown.wantedRows)
+
+        shown.show([.group("mac", ["w1"])])
+        #expect(shown.rows == shown.wantedRows)
     }
 }

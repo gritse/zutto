@@ -116,8 +116,8 @@ import SidebarOutline
     }
 
     /// Tabs dropped onto a workspace.
-    func drop(_ tabs: [String], on id: DemoItem.ID) {
-        note("dropped \(tabs.joined(separator: " ")) on \(id)")
+    func drop(_ tabs: [DemoTab], on id: DemoItem.ID) {
+        note("dropped tab \(tabs.map { "\($0.id)" }.joined(separator: " ")) on \(id)")
     }
 
     /// What another Zutto may do at any time: a count and a name change, and a workspace

@@ -121,6 +121,7 @@ final class ShownOutline {
         let isTaken = outline.prepareForDragOperation(drag) && outline.performDragOperation(drag)
 
         coordinator.dragEnded()
+        outline.draggingEnded(drag)
         // AppKit expands a collapsed folder that took a drop: the owner shows that too.
         show()
 
