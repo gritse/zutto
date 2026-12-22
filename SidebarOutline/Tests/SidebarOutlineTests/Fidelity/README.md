@@ -18,9 +18,9 @@ A pixel differs when one of its colours is off by more than 8 of 255. The scroll
 | space between cells | 3 × 0 |
 | indentation of a level | 12, from the outline's own column, which does not resize for it |
 | group rows | do not float |
-| row heights | automatic, at least 24, 32 and 40 at the sidebar's icon sizes small, medium and large |
+| row heights | each row's view's own, at least 24, 32 and 40 at the sidebar's icon sizes small, medium and large. The `List` has AppKit measure them (`usesAutomaticRowHeights`); the outline says them itself, and they are the same |
 
-At medium a header is 36 high, a workspace and a folder 33, and a header after other rows has 13 above it. The content begins at 25 on the first level and 37 on the second, and ends 16 before the row's end; a header's begins at 14 and ends 2 before. The arrow is 13 wide, from 12. A folder's is 0, 0.5 and 2 below where AppKit puts it, at small, medium and large (`frameOfOutlineCell(atRow:)`).
+At medium a header is 36 high, a workspace and a folder 33, and a header has 13 above it, which AppKit adds for a group's row and which is no part of the row's height. The content begins at 25 on the first level and 37 on the second, and ends 16 before the row's end; a header's begins at 14 and ends 2 before. A folder's arrow is 13 wide, from 12. It is 0, 0.5 and 2 below where AppKit puts it, at small, medium and large (`frameOfOutlineCell(atRow:)`).
 
 ## A row
 
@@ -37,9 +37,11 @@ At medium a header is 36 high, a workspace and a folder 33, and a header after o
 - A header's text is subheadline, semibold and `.tertiary`, at every icon size.
 - On the accent colour, under a drop, the text is white and the icon's grey white at 0.7.
 
-## A header's buttons
+## A header's arrow and buttons
 
-They show while AppKit shows the header's arrow: with the pointer on the header's row, in the active window. They are 8 apart, 8 after the header's text, which makes room for them, and end 3 before the arrow. They are grey as the header's text, `.secondary` while pressed, and look the same under the pointer. They are in the accessibility tree only while they show.
+In the `List` they show while AppKit shows the header's arrow: with the pointer on the header's row, 10 in from either edge, in the active window. AppKit's arrow is a button 15 wide that ends 10 before the row's end, with `chevron.down` in it, 9.5 wide and 5.5 high as it is drawn, grey (`secondaryLabelColor`); it points to the side while the group is collapsed. The buttons are 8 apart, 8 after the header's text, which makes room for them, and end 3 before the arrow. They are grey as the header's text, `.secondary` while pressed, and look the same under the pointer. They are in the accessibility tree only while they show.
+
+The outline draws the arrow itself, in the header's row and at the same place (`OutlineHeaderArrow`: `chevron.down` at 11 points and semibold, which has the same box to the pixel), and shows it and the buttons by where the pointer is (`OutlineView.followPointer`). AppKit's own arrow is there and shows nothing (`OutlineNoArrow`).
 
 ## What is dropped on it
 
@@ -73,7 +75,7 @@ In light and dark, active and not, at every icon size, every row has the same pl
 - **A bar below the rows**: the `List` lets the rows show through it faintly, and draws a line at its top. The outline ends at the bar, and draws the same line while there are more rows further down, as the `List` does (`barBelow`).
 - **A popover** beside a row is 1 point lower, and one beside an icon at most 1.5. A `.popover` on an icon in the `List` hands its content the icon's font, scale and colours, and the outline does the same (`OutlinePopoverContent`): 0.05 % of the pixels differ.
 - **The scroller's knob** is a few points longer in the `List` until its last rows have been seen: it only guesses their height.
-- **The rows' indentation after the icon size was changed** while the list is on screen: AppKit keeps the rows it has at the old size's place, up to 1 point off, in both lists. Which rows it has out of sight differs, so at the edge a row may be a point beside where the `List` has it.
+- **A header's arrow** is the outline's own drawing, and no element of the accessibility tree: VoiceOver collapses and expands a group by pressing its header, as before. In the `List` the arrow is a disclosure triangle there while it shows. Its grey may differ a little from AppKit's.
 - **The progress wheel** is at another moment in each picture.
 - **A click with ⌘ on the selected row** takes the selection away in the `List`, and Zutto's window is empty then. The outline keeps it.
 - **VoiceOver's menu of a row** (VO-Shift-M) is the row's own. In the `List` it is the selected workspace's, from a folder's row too.
