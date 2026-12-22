@@ -17,11 +17,17 @@ nonisolated struct Config: Equatable, Sendable {
     /// settings.
     let values: [String: [String]]
 
+    /// The values the config file itself gives, without a theme's: what the settings
+    /// window can take back.
+    let own: [String: [String]]
+
     /// Which key each command is on: the defaults with every `keybind` line applied.
     let keybindings: Keybindings
 
-    init(values: [String: [String]] = [:]) {
+    /// - Parameter own: What the config file gives, when a theme gives some of the values.
+    init(values: [String: [String]] = [:], own: [String: [String]]? = nil) {
         self.values = values
+        self.own = own ?? values
         keybindings = Keybindings(lines: values["keybind"] ?? [])
     }
 

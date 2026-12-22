@@ -47,7 +47,7 @@ struct FileConfigLoader: ConfigLoading {
             themed["font-family"] = nil
         }
 
-        let config = Config(values: themed.merging(main) { $0 + $1 })
+        let config = Config(values: themed.merging(main) { $0 + $1 }, own: main)
 
         Self.logWhatWasIgnored(in: config, fontFamilies: main["font-family"]?.count ?? 0)
 

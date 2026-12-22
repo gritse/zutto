@@ -179,8 +179,20 @@ final class FileConfigLoaderTests {
         let light = loader.load(isDark: false)
         let dark = loader.load(isDark: true)
 
-        #expect(light == Config(values: ["theme": ["light:Day,dark:Night"], "background": ["#ffffff"]]))
-        #expect(dark == Config(values: ["theme": ["light:Day,dark:Night"], "background": ["#000000"]]))
+        let own = ["theme": ["light:Day,dark:Night"]]
+
+        #expect(light == Config(values: ["theme": ["light:Day,dark:Night"], "background": ["#ffffff"]], own: own))
+        #expect(dark == Config(values: ["theme": ["light:Day,dark:Night"], "background": ["#000000"]], own: own))
+    }
+
+    @Test func whatTheFileGivesIsKeptApartFromTheThemes() throws {
+        try write("theme = Mine\npalette = 1=#111111", to: "config")
+        try write("background = #101010\npalette = 1=#ffffff", to: "themes/Mine")
+
+        let config = loader.load(isDark: true)
+
+        #expect(config.own == ["theme": ["Mine"], "palette": ["1=#111111"]])
+        #expect(config.values["palette"] == ["1=#ffffff", "1=#111111"])
     }
 
     @Test func aPlainThemeNameIsUsedForBothAppearances() throws {
