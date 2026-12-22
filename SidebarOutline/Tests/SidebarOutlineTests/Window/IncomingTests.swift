@@ -122,7 +122,7 @@ struct IncomingTests {
 
             let drag = drag()
 
-            shown.outline.draggingEntered(drag)
+            _ = shown.outline.draggingEntered(drag)
             shown.hover(drag, x: 100, y: shown.middle("r4"))
             #expect(shown.lit == ["r4"])
 
