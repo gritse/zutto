@@ -40,7 +40,7 @@ extension OutlineCoordinator {
         indentRows()
         NSAnimationContext.endGrouping()
 
-        outline.hideArrowsLeftBehind()
+        outline.followPointer()
 
         mark(selection)
 

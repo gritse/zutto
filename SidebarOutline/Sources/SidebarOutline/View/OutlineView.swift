@@ -56,6 +56,15 @@ final class OutlineView: NSOutlineView {
     /// Where the pointer is in the window; a test has one of its own.
     lazy var pointer: () -> NSPoint? = { [weak self] in self?.window?.mouseLocationOutsideOfEventStream }
 
+    /// Whether the pointer is over the outline, and no drag is.
+    var canShowArrows: Bool {
+        isPointerOver && visitor == nil
+    }
+
+    private var isPointerOver = false
+
+    private lazy var pointerWatch = OutlinePointerWatch { [weak self] in self?.pointerMoved(isOver: $0) }
+
     /// The line AppKit shows between rows for a drop, a view it adds beside the rows.
     private weak var dropLine: NSView?
 
@@ -136,11 +145,32 @@ final class OutlineView: NSOutlineView {
 
     // MARK: Rows
 
-    /// Hides the arrows of headers the pointer is no longer on, as when the rows have moved
-    /// under it.
-    func hideArrowsLeftBehind() {
+    /// Begins to follow the pointer, for the headers' arrows and buttons.
+    func watchPointer() {
+        let options: NSTrackingArea.Options = [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect]
+
+        addTrackingArea(NSTrackingArea(rect: .zero, options: options, owner: pointerWatch))
+    }
+
+    /// The pointer has moved over the outline, or has left it, for a window above it too.
+    func pointerMoved(isOver: Bool) {
+        isPointerOver = isOver
+
+        guard !isOver else {
+            followPointer()
+
+            return
+        }
+
         enumerateAvailableRowViews { rowView, _ in
-            (rowView as? OutlineRowView)?.hideArrowLeftBehind()
+            (rowView as? OutlineRowView)?.hideArrow()
+        }
+    }
+
+    /// Has the arrow of each header shown or hidden by where the pointer is.
+    func followPointer() {
+        enumerateAvailableRowViews { rowView, _ in
+            (rowView as? OutlineRowView)?.followPointer()
         }
     }
 

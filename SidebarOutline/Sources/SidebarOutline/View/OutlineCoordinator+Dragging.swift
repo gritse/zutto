@@ -39,7 +39,7 @@ extension OutlineCoordinator {
         dragged = []
         target = nil
         outline.dropLevel = nil
-        outline.hideArrowsLeftBehind()
+        outline.followPointer()
         showWhatWaited()
     }
 

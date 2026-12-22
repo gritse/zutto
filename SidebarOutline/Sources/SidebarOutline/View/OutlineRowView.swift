@@ -40,6 +40,7 @@ final class OutlineRowView: NSTableRowView {
             arrow = subview
             arrowWatch = watch
             subview.addSubview(watch)
+            followPointer()
         }
 
         tellCell()
@@ -55,27 +56,35 @@ final class OutlineRowView: NSTableRowView {
         }
     }
 
-    /// Hides the header's arrow when the pointer is not on the header, up to the arrow's end.
+    /// Shows the header's arrow while the pointer is on the header, and hides it otherwise.
     ///
-    /// AppKit shows it for a pointer that has gone, too: it hears that one came to the header
-    /// only when a drag that passed over it has ended, and when the rows change it takes a
-    /// pointer beside the arrow for one on the header. Nothing hides the arrow then, as the
-    /// pointer does not leave.
-    func hideArrowLeftBehind() {
-        guard let arrow = shownArrow, let outline = superview as? OutlineView, let pointer = outline.pointer() else {
+    /// AppKit does so itself, but by what it was told of the pointer, not by where that is. It
+    /// may show the arrow late, once a drag that passed over the header has ended, and then
+    /// takes the pointer to be there: it neither hides the arrow nor shows it at the next visit.
+    func followPointer() {
+        guard let arrow, let outline = superview as? OutlineView, let pointer = outline.pointer() else {
             return
         }
 
+        // AppKit's own area for it: as far in from either edge as the arrow is from its own.
         let header = bounds.insetBy(dx: bounds.maxX - arrow.frame.maxX, dy: 0)
+        let isOnHeader = header.contains(convert(pointer, from: nil))
 
-        if !header.contains(convert(pointer, from: nil)) {
+        if !isOnHeader, !arrow.isHidden {
             arrow.isHidden = true
+        } else if isOnHeader, arrow.isHidden, outline.canShowArrows {
+            arrow.isHidden = false
         }
+    }
+
+    /// Hides the header's arrow, and its buttons with it.
+    func hideArrow() {
+        arrow?.isHidden = true
     }
 
     /// Has the header's buttons come and go with the arrow, and the header end before it.
     private func arrowChanged() {
-        hideArrowLeftBehind()
+        followPointer()
         tellCell()
 
         if let outline = superview as? OutlineView, outline.row(for: self) >= 0 {
