@@ -41,7 +41,7 @@ nonisolated struct Keybindings: Equatable, Sendable {
         "cmd+alt+down=next_workspace",
         "cmd+alt+up=previous_workspace",
         "cmd+shift+,=reload_config",
-        "cmd+,=open_config",
+        "cmd+,=open_settings",
 
         // Splits, on Ghostty's keys.
         "cmd+d=new_split:right",

@@ -1,0 +1,122 @@
+//
+//  SettingsPane+All.swift
+//  Zutto
+//
+
+import Foundation
+
+// The panes of the settings window, in the order of its tabs. The words here are for
+// somebody who looks at the window; the table of settings has its own, for somebody who
+// writes the config (`ConfigSetting.meaning`).
+
+nonisolated extension SettingsPane {
+    static let all = [general, window, terminal, advanced]
+
+    static let general = SettingsPane(title: "General", symbol: "gearshape", groups: [
+        SettingsGroup(
+            SettingsRow(["background-sessions"], label: "Sessions:", .toggle("Keep tabs running when Zutto quits"),
+                        explanation: "Zutto Agent holds this Mac’s tabs and brings them back. Takes effect the next time Zutto opens.")
+        ),
+        SettingsGroup(
+            SettingsRow(["window-save-state"], label: "At launch:", .toggle("Bring back workspaces and tabs", on: "default", off: "never")),
+            SettingsRow(["tab-restore-working-directory"], .toggle("Start restored tabs in the folder they were in")),
+            SettingsRow(["tab-restore-claude-code-session"], .toggle("Bring Claude Code sessions back in their tabs"))
+        ),
+        SettingsGroup(
+            SettingsRow(["tab-inherit-working-directory"], label: "Start in the current folder:", .toggle("New tabs")),
+            SettingsRow(["split-inherit-working-directory"], .toggle("New panes of a split tab")),
+            SettingsRow(["workspace-inherit-working-directory"], .toggle("New workspaces"),
+                        explanation: "Otherwise they start in your home folder.")
+        ),
+        SettingsGroup(
+            SettingsRow(["workspace-close-on-last-tab"], label: "Workspaces:", .toggle("Close a workspace with its last tab"),
+                        explanation: "Otherwise it stays in the sidebar without tabs.")
+        ),
+        SettingsGroup(
+            SettingsRow(["auto-update"], label: "Updates:", .toggle("Check for updates once a day", on: "check", off: "off"),
+                        explanation: "Sends nothing about you or your Mac."),
+            SettingsRow(["auto-update-channel"], label: "Offer:", .choice([
+                SettingsOption("stable", "Stable releases"),
+                SettingsOption("beta", "Beta versions too"),
+            ]))
+        ),
+    ])
+
+    static let window = SettingsPane(title: "Window", symbol: "macwindow", groups: [
+        SettingsGroup(
+            SettingsRow(["window-width", "window-height"], label: "Size:", .windowSize,
+                        explanation: "Otherwise the window opens as it was left. Changing this does not resize an open window.")
+        ),
+        SettingsGroup(
+            SettingsRow(["macos-titlebar-style"], label: "Title bar:", .choice([
+                SettingsOption("transparent", "Transparent"),
+                SettingsOption("native", "Native"),
+            ])),
+            SettingsRow(["window-title"], label: "Title shows:", .choice([
+                SettingsOption("tab", "Selected tab"),
+                SettingsOption("workspace", "Workspace name"),
+            ])),
+            SettingsRow(["window-show-toolbar"], .toggle("Show toolbar"),
+                        explanation: "With the buttons that hide the sidebar and add a workspace.")
+        ),
+        SettingsGroup(
+            SettingsRow(["window-show-tab-bar"], label: "Tab bar:", .choice([
+                SettingsOption("always", "Always"),
+                SettingsOption("auto", "With more than one tab"),
+                SettingsOption("never", "Never"),
+            ])),
+            SettingsRow(["tab-numbering"], .toggle("Number tabs without a name"),
+                        explanation: "Otherwise such a tab shows its folder."),
+            SettingsRow(["workspace-title"], label: "Unnamed workspaces show:", .choice([
+                SettingsOption("tab", "First tab’s title"),
+                SettingsOption("directory", "First tab’s folder"),
+            ]))
+        ),
+        SettingsGroup(
+            SettingsRow(["focus-follows-mouse"], label: "Split tabs:", .toggle("Focus the pane under the pointer"),
+                        explanation: "Without a click, while the window has the keyboard.")
+        ),
+    ])
+
+    static let terminal = SettingsPane(title: "Terminal", symbol: "terminal", groups: [
+        SettingsGroup(
+            SettingsRow(["macos-option-as-alt"], label: "Option sends Alt:", .choice([
+                SettingsOption("true", "Both keys"),
+                SettingsOption("left", "Left key"),
+                SettingsOption("right", "Right key"),
+                SettingsOption("false", "Neither"),
+            ]), explanation: "A key that sends Alt types no special characters.")
+        ),
+        SettingsGroup(
+            SettingsRow(["mouse-scroll-multiplier"], label: "Scrolling speed:", .scrollSpeeds)
+        ),
+        SettingsGroup(
+            SettingsRow(["clipboard-read"], label: "Programs reading the clipboard:", .choice([
+                SettingsOption("ask", "Ask"),
+                SettingsOption("allow", "Allow"),
+                SettingsOption("deny", "Deny"),
+            ]), explanation: "Ask shows you first what the program would get."),
+            SettingsRow(["clipboard-write"], label: "Programs writing the clipboard:", .choice([
+                SettingsOption("allow", "Allow"),
+                SettingsOption("ask", "Ask"),
+                SettingsOption("deny", "Deny"),
+            ]))
+        ),
+        SettingsGroup(
+            SettingsRow(["remote-image-paste"], label: "Pasting:", .toggle("Send pasted images to tabs on other machines"),
+                        explanation: "The image is copied there and its path pasted.")
+        ),
+    ])
+
+    static let advanced = SettingsPane(title: "Advanced", symbol: "gearshape.2", groups: [
+        SettingsGroup(
+            SettingsRow(["metal-renderer"], label: "Experimental:", .toggle("Draw terminals on the GPU")),
+            SettingsRow(["experimental-relay-compare"], .toggle("Compare repainted terminals with their sessions"),
+                        explanation: "For finding faults: the log says whether the two agree.")
+        ),
+        SettingsGroup(
+            SettingsRow([], label: "Config file:", .editConfigFile,
+                        explanation: "Every setting here is a line in this file. After a change of your own, choose Zutto ▸ Reload Configuration.")
+        ),
+    ])
+}

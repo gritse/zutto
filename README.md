@@ -80,6 +80,7 @@ Zutto is a terminal made for that way of working: a workspace for each task down
 - **Bring in what already runs.** File ▸ Import Claude Code Sessions… lists the Claude Code sessions running in your other terminals and resumes the ones you pick in Zutto tabs. Then quit them where they were.
 - **Paste images into Claude Code**, also in a tab on another machine: Zutto sends the image there.
 - **Configure it by asking.** Zutto ▸ Configure with Claude Code… opens Claude in Zutto's config folder. Say what you want changed.
+- **A settings window that edits your file.** **⌘,** opens it. A change rewrites that setting's line in the config and leaves the rest as you wrote it, comments and all.
 - **Ghostty's config format.** One plain `key = value` file, Ghostty's names for the settings both have, and Ghostty's themes. Zutto offers once to copy your Ghostty settings.
 - **Native.** SwiftUI and AppKit, on [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm). No Electron, no web view.
 
@@ -118,7 +119,7 @@ gh attestation verify Zutto-<version>.zip --repo gritse/zutto
 2. **Open more.** **⌘N** makes a workspace, an entry in the sidebar. **⌘T** adds a tab to it.
 3. **Quit.** Then open Zutto again. Everything is where it was.
 
-To change a setting, choose Zutto ▸ Configure with Claude Code… and ask. Or press **⌘,** to edit `~/.config/zutto/config` yourself. In any Zutto tab:
+To change a setting, press **⌘,**, or choose Zutto ▸ Configure with Claude Code… and ask. Every setting is a line in `~/.config/zutto/config`, which Zutto ▸ Edit Config File… opens in your editor. In any Zutto tab:
 
 ```sh
 zutto config --help          # the format and every setting
@@ -246,7 +247,7 @@ No program survives a restart. At login, Zutto Agent starts each tab's shell aga
 <details>
 <summary><b>Can I have a terminal without the background part?</b></summary>
 
-Yes: `background-sessions = false` in the config. Tabs then end with the app, as in any terminal, and nothing starts at login. This Mac's tabs do not split then; the tabs of your other machines still do.
+Yes: clear Zutto ▸ Settings… ▸ General ▸ Keep tabs running when Zutto quits, or write `background-sessions = false` in the config, and open Zutto again. Tabs then end with the app, as in any terminal, and nothing starts at login. This Mac's tabs do not split then; the tabs of your other machines still do.
 </details>
 
 <details>

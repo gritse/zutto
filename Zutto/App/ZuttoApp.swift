@@ -29,5 +29,9 @@ struct ZuttoApp: App {
         .commands {
             WorkspaceCommands()
         }
+
+        Settings {
+            SettingsView(store: appDelegate.store)
+        }
     }
 }

@@ -9,7 +9,7 @@ import SwiftUI
 /// is an `AppCommand`, with a key that the config can change.
 ///
 /// "Check for Updates…" comes after "About Zutto". "Settings…" takes the place of the
-/// system's own, and opens the config file.
+/// system's own, for its key to be the config's.
 /// The close commands replace the system "Close" item, so that ⌘W closes a tab, ⌥⌘W a
 /// workspace and ⇧⌘W the window.
 struct WorkspaceCommands: Commands {
@@ -21,6 +21,7 @@ struct WorkspaceCommands: Commands {
         }
 
         CommandGroup(replacing: .appSettings) {
+            CommandButton(.openSettings, store: store)
             CommandButton(.openConfig, store: store)
             CommandButton(.reloadConfig, store: store)
             CommandButton(.configureWithClaude, store: store)

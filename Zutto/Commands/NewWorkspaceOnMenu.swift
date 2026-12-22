@@ -22,6 +22,7 @@ struct NewWorkspaceOnMenu: View {
                     store.send(.machine(section, .newWorkspace))
                 }
             }
+            .disabled(store.isSettingsWindowInFront)
         }
     }
 }

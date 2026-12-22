@@ -28,6 +28,7 @@ struct AppCommandTests {
         ("next_workspace", .nextWorkspace),
         ("previous_workspace", .previousWorkspace),
         ("reload_config", .reloadConfig),
+        ("open_settings", .openSettings),
         ("open_config", .openConfig),
         ("import_claude_sessions", .importClaudeSessions),
         ("configure_with_claude", .configureWithClaude),
@@ -83,6 +84,7 @@ struct AppCommandTests {
         (.nextWorkspace, .selectNextWorkspace),
         (.previousWorkspace, .selectPreviousWorkspace),
         (.reloadConfig, .config(.reloadRequested)),
+        (.openSettings, .settings(.openRequested)),
         (.openConfig, .config(.openRequested)),
         (.importClaudeSessions, .claudeImport(.requested)),
         (.configureWithClaude, .claudeSkill(.requested)),
@@ -157,7 +159,7 @@ struct AppCommandTests {
         let named: Set<AppCommand> = [
             .newTab, .newWorkspace, .newFolder, .closeTab, .closeOtherTabs, .closeTabsToTheRight, .closeWorkspace, .closeWindow,
             .toggleSidebar, .clearScreen, .nextTab, .previousTab, .lastTab, .nextWorkspace, .previousWorkspace,
-            .reloadConfig, .openConfig, .importClaudeSessions, .configureWithClaude, .startSearch, .endSearch, .searchSelection,
+            .reloadConfig, .openSettings, .openConfig, .importClaudeSessions, .configureWithClaude, .startSearch, .endSearch, .searchSelection,
             .navigateSearch(.next), .navigateSearch(.previous), .reattachTab, .detachTab, .reconnectTab,
             .endEverything, .renewSessions, .checkForUpdates,
             .newSplit(.right), .newSplit(.down), .newSplit(.left), .newSplit(.up), .goToSplit(.previous), .goToSplit(.next),
@@ -185,10 +187,28 @@ struct AppCommandTests {
         return WorkspacesState(workspaces: [workspace], selection: 1)
     }
 
-    @Test(arguments: [AppCommand.newTab, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig, .openConfig])
+    @Test(arguments: [AppCommand.newTab, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig, .openSettings, .openConfig])
     func commandThatAlwaysDoesSomethingIsAlwaysEnabled(command: AppCommand) {
         #expect(command.isEnabled(in: WorkspacesState()))
         #expect(command.isEnabled(in: makeState(tabs: 3)))
+    }
+
+    @Test func onlyWhatIsNotAboutTheWindowBehindWorksFromTheSettingsWindow() {
+        var window = makeWindow()
+
+        window.updates.canCheck = true
+        window.settings.isWindowInFront = true
+
+        #expect(window.enabledCommands == [.closeTab, .closeWindow, .openSettings, .openConfig, .reloadConfig, .checkForUpdates])
+    }
+
+    @Test(arguments: [AppCommand.closeTab, .closeWindow])
+    func closingWhileTheSettingsWindowIsInFrontClosesThatOne(command: AppCommand) {
+        var window = makeWindow()
+
+        window.settings.isWindowInFront = true
+
+        #expect(command.action(in: window) == .settings(.closeRequested))
     }
 
     @Test func closeWorkspaceNeedsASelectedWorkspace() {

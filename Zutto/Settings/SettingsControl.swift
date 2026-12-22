@@ -1,0 +1,28 @@
+//
+//  SettingsControl.swift
+//  Zutto
+//
+
+import Foundation
+
+/// How a setting is changed in the settings window. Those that are the same for several
+/// settings carry what differs; the others are controls of one setting.
+nonisolated enum SettingsControl: Sendable {
+    /// A box to tick, with its words. The setting is written as one of the two values.
+    case toggle(LocalizedStringResource, on: String = "true", off: String = "false")
+
+    /// A menu of the values a setting takes, each with its words.
+    case choice([SettingsOption])
+
+    /// A field for a number, with a stepper beside it that goes by ones.
+    case number(in: ClosedRange<Double>, unit: LocalizedStringResource)
+
+    /// The window's size in columns and rows.
+    case windowSize
+
+    /// How far the trackpad and the mouse wheel scroll.
+    case scrollSpeeds
+
+    /// The button that opens the config file.
+    case editConfigFile
+}

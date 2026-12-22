@@ -18,7 +18,7 @@ nonisolated enum ClaudeSkillEffect: Equatable, Sendable {
     /// Write the skill (an edited one is kept).
     case install
 
-    /// Make the config folder and the default config where there is none, as ⌘,
+    /// Make the config folder and the default config where there is none, as "Edit Config File…"
     /// does, and the line for the tab.
     case prepareTab
 }

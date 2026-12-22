@@ -40,8 +40,11 @@ nonisolated enum AppCommand: Hashable, Sendable {
     case previousWorkspace
     case reloadConfig
 
+    /// Opens the settings window: the app's "Settings…".
+    case openSettings
+
     /// Opens Zutto's config file in the person's text editor, written first with the
-    /// defaults when there is none: the app's "Settings…".
+    /// defaults when there is none. It has no key of its own.
     case openConfig
 
     /// Opens the sheet that imports Claude Code sessions running elsewhere.
@@ -151,6 +154,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "next_workspace": .nextWorkspace,
         "previous_workspace": .previousWorkspace,
         "reload_config": .reloadConfig,
+        "open_settings": .openSettings,
         "open_config": .openConfig,
         "import_claude_sessions": .importClaudeSessions,
         "configure_with_claude": .configureWithClaude,
@@ -222,7 +226,8 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .nextWorkspace: "Select Next Workspace"
         case .previousWorkspace: "Select Previous Workspace"
         case .reloadConfig: "Reload Configuration"
-        case .openConfig: "Settings…"
+        case .openSettings: "Settings…"
+        case .openConfig: "Edit Config File…"
         case .importClaudeSessions: "Import Claude Code Sessions…"
         case .configureWithClaude: "Configure with Claude Code…"
         case .startSearch: "Find…"

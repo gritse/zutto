@@ -124,6 +124,20 @@ final class ConfigReferenceTests {
         #expect(text.split(separator: "\n").compactMap(ConfigLine.init).isEmpty)
     }
 
+    /// The one a Zutto before the settings window wrote is in people's configs.
+    @Test func headerZuttoWroteIsKnownAlsoTheOneFromBefore() {
+        let earlier = """
+            # Zutto's config. Each line is `key = value`, as in Ghostty's config, and a line
+            # that starts with `#` is a comment. Zutto ▸ Settings… (⌘,) opens this file, and
+            # Reload Configuration (⇧⌘,) reads it again after a change.
+
+            """
+
+        #expect(DefaultConfig.isHeader(ConfigReference.linesAbove(in: DefaultConfig.text)))
+        #expect(DefaultConfig.isHeader(ConfigReference.linesAbove(in: ConfigReference.replacingSection(in: earlier))))
+        #expect(!DefaultConfig.isHeader(ConfigReference.linesAbove(in: earlier + "# mine\n")))
+    }
+
     @Test func configWithTheReferenceReadsAsWithoutIt() throws {
         let settings = "font-size = 15\nkeybind = cmd+shift+n=new_workspace\n"
 

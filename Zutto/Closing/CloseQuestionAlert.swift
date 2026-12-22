@@ -45,6 +45,9 @@ final class CloseQuestionAlert: CloseQuestionAsking {
         open = alert
 
         if let window = window(), window.isVisible, !window.isMiniaturized {
+            // The settings window may be in front of it, and the question behind that.
+            window.makeKeyAndOrderFront(nil)
+
             // On the sheet the window already shows, if it shows one: a sheet for the
             // window itself would wait unseen behind that one.
             alert.beginSheetModal(for: window.attachedSheet ?? window) { [weak self] response in

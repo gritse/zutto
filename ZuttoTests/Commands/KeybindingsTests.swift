@@ -30,7 +30,7 @@ struct KeybindingsTests {
         (.nextWorkspace, "cmd+alt+down"),
         (.previousWorkspace, "cmd+alt+up"),
         (.reloadConfig, "cmd+shift+,"),
-        (.openConfig, "cmd+,"),
+        (.openSettings, "cmd+,"),
     ])
     func commandHasItsDefaultKey(command: AppCommand, trigger: String) {
         #expect(Keybindings()[command] == stroke(trigger))
@@ -40,7 +40,7 @@ struct KeybindingsTests {
         let commands: [AppCommand] = [
             .newTab, .newWorkspace, .closeTab, .closeWorkspace, .closeWindow, .toggleSidebar,
             .clearScreen, .nextTab, .previousTab, .lastTab, .nextWorkspace, .previousWorkspace,
-            .reloadConfig, .openConfig,
+            .reloadConfig, .openSettings,
         ] + AppCommand.tabPositions.map(AppCommand.goToTab)
 
         #expect(commands.allSatisfy { Keybindings()[$0] != nil })
@@ -48,6 +48,21 @@ struct KeybindingsTests {
 
     @Test func defaultsHaveNothingUnreadable() {
         #expect(Keybindings().unreadable.isEmpty)
+    }
+
+    /// "Edit Config File…" has none of its own, and is where a person's own line puts it.
+    @Test func editingTheConfigFileIsOnThePersonsKeyAlone() {
+        #expect(Keybindings()[.openConfig] == nil)
+
+        let moved = Keybindings(lines: ["cmd+;=open_config"])
+
+        #expect(moved[.openConfig] == stroke("cmd+;"))
+        #expect(moved[.openSettings] == stroke("cmd+,"))
+
+        let kept = Keybindings(lines: ["cmd+,=open_config"])
+
+        #expect(kept[.openConfig] == stroke("cmd+,"))
+        #expect(kept[.openSettings] == nil)
     }
 
     // MARK: Lines from the config

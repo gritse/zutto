@@ -125,6 +125,7 @@ struct WindowView: View {
         .onChange(of: controlActiveState, initial: true) { _, controlActiveState in
             store.send(.windowActivityChanged(isActive: controlActiveState.isWindowActive))
         }
+        .modifier(SettingsWindowOpener(store: store))
         .onWindowKeyChange { isKey in
             store.send(.windowKeyChanged(isKey: isKey))
         }

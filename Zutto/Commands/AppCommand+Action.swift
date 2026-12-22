@@ -28,7 +28,7 @@ nonisolated extension AppCommand {
         case .closeOtherTabs: return tab.map { .tabs(.tab($0, .closeOthersRequested), in: $0.workspace) }
         case .closeTabsToTheRight: return tab.map { .tabs(.tab($0, .closeToTheRightRequested), in: $0.workspace) }
         case .closeWorkspace: return workspace.map { .workspace($0.id, .closeRequested) }
-        case .closeWindow: return .closing(.windowCloseRequested)
+        case .closeWindow: return state.settings.isWindowInFront ? .settings(.closeRequested) : .closing(.windowCloseRequested)
         case .toggleSidebar: return .toggleSidebar
         case .clearScreen: return workspace.map { .tabs(.clearScreen, in: $0.id) }
         case .nextTab: return workspace.map { .tabs(.selectNextTab, in: $0.id) }
@@ -38,6 +38,7 @@ nonisolated extension AppCommand {
         case .nextWorkspace: return .selectNextWorkspace
         case .previousWorkspace: return .selectPreviousWorkspace
         case .reloadConfig: return .config(.reloadRequested)
+        case .openSettings: return .settings(.openRequested)
         case .openConfig: return .config(.openRequested)
         case .importClaudeSessions: return .claudeImport(.requested)
         case .configureWithClaude: return .claudeSkill(.requested)
@@ -67,8 +68,12 @@ nonisolated extension AppCommand {
     /// What "Close Tab" asks to close: what is in front, the innermost first. That is
     /// the selected tab of the selected workspace, like its close button. In a workspace
     /// with no tabs, that workspace. When it is the only workspace, or none is selected,
-    /// the window, which quits the app.
+    /// the window, which quits the app. While the settings window is in front, that one.
     private static func closeFrontmost(in state: WorkspacesState) -> WorkspacesAction {
+        guard !state.settings.isWindowInFront else {
+            return .settings(.closeRequested)
+        }
+
         guard let workspace = state.selectedWorkspace else {
             return .closing(.windowCloseRequested)
         }
@@ -80,6 +85,10 @@ nonisolated extension AppCommand {
         return .tabs(.tab(tab, .closeRequested), in: workspace.id)
     }
 
+    /// What works while the settings window is in front. Every other command is about the
+    /// window behind it, which must not change unseen.
+    private static let worksFromSettings: Set<AppCommand> = [.closeTab, .closeWindow, .openSettings, .openConfig, .reloadConfig, .checkForUpdates]
+
     /// Whether choosing the command would do something in this state. A command that
     /// would do nothing is greyed out in the menu, and its key is left to the terminal.
     ///
@@ -90,13 +99,17 @@ nonisolated extension AppCommand {
     /// what happened, and can be searched. Only a tab on a machine that can be worked
     /// on is tried again, and only after a loss that trying again can mend.
     func isEnabled(in state: WorkspacesState) -> Bool {
+        guard !state.settings.isWindowInFront || Self.worksFromSettings.contains(self) else {
+            return false
+        }
+
         let tabs = state.selectedWorkspace?.tabs ?? []
         let entries = state.selectedWorkspace?.entries.count ?? 0
         let selected = state.selectedWorkspace?.selectedTab
         let relay = tabs.first { $0.id == selected }?.relay
 
         return switch self {
-        case .newTab, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig, .openConfig, .configureWithClaude: true
+        case .newTab, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig, .openSettings, .openConfig, .configureWithClaude: true
         case .newWorkspace: state.canAddWorkspace
         // A second question would take the first one's place, and its workspace.
         case .newFolder: state.newFolderPrompt == nil && state.takesNewFolders(in: state.newFolderSection)
