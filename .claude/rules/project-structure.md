@@ -312,16 +312,20 @@ SidebarOutline/Sources/SidebarOutline/
 ├── Update/     the steps from one tree to the next, and what waits for a drag to end
 ├── View/       the public view, the outline view, its rows and cells, and the coordinator,
 │               with an extension for each thing it does: setting up, showing, the person's
-│               clicks, dragging, the popover
+│               clicks, dragging, what is dropped from elsewhere, the menus, the popover
 ├── Rows/       how a SwiftUI row looks in it, as a sidebar's `List` would draw it
 └── Popover/    the popover beside a row
 ```
 
 - The outline looks and behaves as SwiftUI's sidebar `List` did. What was measured of that, how to measure it again and what still differs is in `Fidelity/README.md` in its tests, and a number in `Rows/`, `OutlineCoordinator+SetUp.swift` or `OutlineView.swift` changes only with it.
-- Rows are changed one step at a time, in the outline and in the coordinator's `tree` alike, as AppKit reads the tree back meanwhile. While a drag from the outline goes on, rows stay as they are and what comes meanwhile is shown when it ends (`OutlineWaiting`): AppKit forgets where a drag would land when a row comes or goes.
-- Of an item that the person collapses or expands AppKit says the same for everything in it: the outline tells of that item alone (`folding`), and what is in it is as the next nodes say.
-- A popover beside a row is the outline's (`rowPopover`), not the row's: AppKit takes a row that moves out of its window for a moment, which closes a `.popover` in it.
-- Its tests, `SidebarOutlineTests`, are run by both shared schemes. `Pure/` tests the model against a simple one, with random trees; `Window/` shows an outline in a window no one sees and drags through AppKit's own search for the place (`ShownOutline`, `FakeDrag`); a test of a popover puts its window on the screen, as a popover needs it there (`PopoverOutline`).
+- Rows are changed one step at a time, in the outline and in the coordinator's `tree` alike, as AppKit reads the tree back meanwhile. While a drag from the outline goes on, or one from elsewhere is over it, rows stay as they are and what comes meanwhile is shown when it ends (`OutlineWaiting`): AppKit forgets where a drag would land when a row comes or goes.
+- Of an item that the person collapses or expands AppKit says the same for everything in it: the outline tells of that item alone (`folding`) or, with ⌥, of everything in it (`foldsWhatIsInside`), and what is in it is as the next nodes say.
+- A popover beside a row is the outline's (`rowPopover`), not the row's: AppKit takes a row that moves out of its window for a moment, which closes a `.popover` in it. An outline has one, and its caller says which kind it is and what it points at, the row or its icon (`OutlineSpot`).
+- The menu of a row is the outline's too (`rowMenu`), never a `.contextMenu` in the row: AppKit draws its ring only around the row of the outline's own menu, and VoiceOver opens the selected row's menu otherwise.
+- The buttons of a header are handed over apart from its row (`headerActions`), as they come and go with AppKit's arrow.
+- What is dragged from elsewhere is taken by the outline (`onDrop(of:isTaken:perform:)`), never by a drop modifier in a row, so that the whole row takes it. SwiftUI writes a dragged type in lower case, so types are compared without regard to case. The outline tells it from its own rows by the drag's source.
+- The outline never takes the keyboard, so that what is typed goes on to the terminal.
+- Its tests, `SidebarOutlineTests`, are run by both shared schemes. `Pure/` tests the model against a simple one, with random trees; `Window/` shows an outline in a window no one sees and drags through AppKit's own search for the place (`ShownOutline`, `FakeDrag`); a test of a popover puts its window on the screen, as a popover needs it there (`PopoverOutline`). `FidelityTests` compares the places of its rows with those of a real `List`, and fails when a new macOS moves the `List`'s.
 
 `SidebarOutlineDemo/` is an app that shows the outline with rows made of Zutto's own parts, which are named one by one in the project file as members of its target too, and beside it the `List` it is compared with. `SidebarOutlineUITests/` drags its rows with the real mouse. Neither is part of Zutto: no target depends on them, and only the scheme `SidebarOutlineDemo` builds and tests them, on a Mac whose mouse nobody needs meanwhile.
 
