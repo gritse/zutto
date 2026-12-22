@@ -34,8 +34,14 @@ extension OutlineCoordinator {
             return
         }
 
+        // AppKit slides rows to their places if it has the time.
+        NSAnimationContext.beginGrouping()
+        NSAnimationContext.current.duration = 0
         change(to: new)
         expand(as: new)
+        indentRows()
+        NSAnimationContext.endGrouping()
+
         mark(selection)
 
         boxes = boxes.filter { new.contains($0.key) }
@@ -132,6 +138,17 @@ extension OutlineCoordinator {
         }
 
         tree = new
+    }
+
+    /// Has every row lay out its cell at the level it is at now.
+    private func indentRows() {
+        outline.enumerateAvailableRowViews { rowView, row in
+            guard row >= 0 else {
+                return
+            }
+
+            (rowView as? OutlineRowView)?.pinCell(at: self.outline.frameOfCell(atColumn: 0, row: row))
+        }
     }
 
     /// Selects the row of the selected item, or none while it has no row.
