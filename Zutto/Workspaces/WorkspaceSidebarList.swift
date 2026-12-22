@@ -27,6 +27,7 @@ struct WorkspaceSidebarList: View {
                 rename: { popover = .rename(row.id) },
                 send: store.send
             )
+            .equatable()
         }
         .onExpansionChange(store.setExpanded)
         .onDoubleClick { popover = .rename($0) }

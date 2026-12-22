@@ -6,7 +6,10 @@
 import SwiftUI
 
 /// A row of the sidebar: a group's header, a workspace or a folder.
-struct SidebarItemRow: View {
+///
+/// The outline hands every row its view anew at each change of the store, so a row that
+/// shows the same is told apart by what it draws (`==`) and left alone.
+struct SidebarItemRow: View, Equatable {
     let row: SidebarRow
 
     /// What a workspace is called after while the person has not named it.
@@ -32,6 +35,14 @@ struct SidebarItemRow: View {
                 send(.folder(folder.id, $0))
             }
         }
+    }
+}
+
+extension SidebarItemRow {
+    /// Whether the two draw the same. What they do is not compared: it is the same for a row
+    /// as long as it is there.
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.row == rhs.row && lhs.workspaceTitle == rhs.workspaceTitle
     }
 }
 
