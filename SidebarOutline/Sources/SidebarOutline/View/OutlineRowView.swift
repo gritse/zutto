@@ -11,6 +11,9 @@ final class OutlineRowView: NSTableRowView {
     /// The arrow of a header, which AppKit hides while the pointer is elsewhere.
     private weak var arrow: NSView?
 
+    /// Tells when that is.
+    private weak var arrowWatch: NSView?
+
     override var isSelected: Bool {
         didSet { tellCell() }
     }
@@ -27,11 +30,24 @@ final class OutlineRowView: NSTableRowView {
         super.didAddSubview(subview)
 
         if subview.identifier == NSOutlineView.showHideButtonIdentifier {
+            let watch = OutlineArrowWatch { [weak self] in self?.tellCell() }
+
             arrow = subview
-            subview.addSubview(OutlineArrowWatch { [weak self] in self?.tellCell() })
+            arrowWatch = watch
+            subview.addSubview(watch)
         }
 
         tellCell()
+    }
+
+    override func willRemoveSubview(_ subview: NSView) {
+        super.willRemoveSubview(subview)
+
+        if subview === arrow {
+            arrowWatch?.removeFromSuperview()
+            arrow = nil
+            tellCell()
+        }
     }
 
     private var cell: OutlineCell? {

@@ -56,6 +56,27 @@ struct MenuTests {
         #expect(asked == [shown.row(id)])
     }
 
+    @Test func voiceOverIsToldThatARowHasNoMenu() {
+        #expect(shown.coordinator.cells["w1"]?.accessibilityPerformShowMenu() == false)
+    }
+
+    /// A row that comes in between moves the others down.
+    @Test func voiceOverGetsTheRowsMenuAlsoWhenRowsChangeBeforeItOpens() async throws {
+        var asked: [Int] = []
+
+        shown.outline.menuOfRow = { row in
+            asked.append(row)
+
+            return nil
+        }
+
+        #expect(shown.coordinator.cells["A"]?.accessibilityPerformShowMenu() == true)
+        shown.show([.group("mac", ["new", "w1", "A" + ["a1"]])])
+        try await wait { !asked.isEmpty }
+        #expect(asked == [shown.row("A")])
+        #expect(asked == [3])
+    }
+
     private func titles(of menu: NSMenu) -> [String] {
         menu.update()
 

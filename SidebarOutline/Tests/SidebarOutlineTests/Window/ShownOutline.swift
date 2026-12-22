@@ -31,8 +31,9 @@ final class ShownOutline {
 
         nodes = outline.map(\.node)
         self.selection = selection
+        // Far from the Mac's real pointer: AppKit shows the arrow of a header under it.
         window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 220, height: height),
+            contentRect: NSRect(x: -10_000, y: -10_000, width: 220, height: height),
             styleMask: .borderless,
             backing: .buffered,
             defer: false

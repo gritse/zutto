@@ -18,8 +18,15 @@ extension OutlineCoordinator {
         return NSHostingMenu(rootView: menu.content(id))
     }
 
-    /// Opens an item's menu for VoiceOver, whose own way opens the selected row's.
-    func showMenu(of box: Box) {
-        outline.showMenu(ofRow: outline.row(forItem: box))
+    /// Opens an item's menu for VoiceOver, whose own way opens the selected row's, and says
+    /// whether it has one.
+    func showMenu(of box: Box) -> Bool {
+        guard let menu = actions.menu, menu.isOffered(box.id) else {
+            return false
+        }
+
+        outline.showMenu(ofItem: box)
+
+        return true
     }
 }

@@ -13,9 +13,10 @@ final class OutlineCell: NSTableCellView {
     let hosted: NSView
     let look: OutlineRowLook
 
-    private let showMenu: () -> Void
+    /// Opens the row's menu, and says whether it has one.
+    private let showMenu: () -> Bool
 
-    init(hosting hosted: NSView, look: OutlineRowLook, showMenu: @escaping () -> Void) {
+    init(hosting hosted: NSView, look: OutlineRowLook, showMenu: @escaping () -> Bool) {
         self.hosted = hosted
         self.look = look
         self.showMenu = showMenu
@@ -56,8 +57,6 @@ final class OutlineCell: NSTableCellView {
     /// which is the selected row's.
     override func accessibilityPerformShowMenu() -> Bool {
         showMenu()
-
-        return true
     }
 
     @available(*, unavailable)

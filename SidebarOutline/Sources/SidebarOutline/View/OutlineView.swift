@@ -67,11 +67,31 @@ final class OutlineView: NSOutlineView {
         return super.menu(for: event)
     }
 
-    /// Opens a row's menu as a right click in its middle does.
-    func showMenu(ofRow row: Int) {
+    /// Opens the menu of an item's row as a right click in the row's middle does.
+    ///
+    /// Not now, as whoever asked waits for the answer until the menu closes; and not in a
+    /// task, as no other one on the main actor would run until then. Rows may have come or
+    /// gone by the time it opens, so it finds the item's row then.
+    func showMenu(ofItem item: Any) {
+        RunLoop.main.perform(inModes: [.common]) {
+            MainActor.assumeIsolated {
+                if let click = self.rightClick(onItem: item) {
+                    self.rightMouseDown(with: click)
+                }
+            }
+        }
+    }
+
+    private func rightClick(onItem item: Any) -> NSEvent? {
+        let row = row(forItem: item)
+
+        guard row >= 0, let window else {
+            return nil
+        }
+
         let place = rect(ofRow: row)
 
-        guard row >= 0, let window, let click = NSEvent.mouseEvent(
+        return NSEvent.mouseEvent(
             with: .rightMouseDown,
             location: convert(NSPoint(x: place.midX, y: place.midY), to: nil),
             modifierFlags: [],
@@ -81,29 +101,23 @@ final class OutlineView: NSOutlineView {
             eventNumber: 0,
             clickCount: 1,
             pressure: 1
-        ) else {
-            return
-        }
-
-        // Not now, as whoever asked waits for the answer until the menu closes; and not in
-        // a task, as no other one on the main actor would run until then.
-        RunLoop.main.perform(inModes: [.common]) {
-            MainActor.assumeIsolated {
-                self.rightMouseDown(with: click)
-            }
-        }
+        )
     }
 
     override func expandItem(_ item: Any?, expandChildren: Bool) {
+        let before = foldsWhatIsInside
+
         foldsWhatIsInside = expandChildren
         super.expandItem(item, expandChildren: expandChildren)
-        foldsWhatIsInside = false
+        foldsWhatIsInside = before
     }
 
     override func collapseItem(_ item: Any?, collapseChildren: Bool) {
+        let before = foldsWhatIsInside
+
         foldsWhatIsInside = collapseChildren
         super.collapseItem(item, collapseChildren: collapseChildren)
-        foldsWhatIsInside = false
+        foldsWhatIsInside = before
     }
 
     override func frameOfOutlineCell(atRow row: Int) -> NSRect {

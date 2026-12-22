@@ -6,7 +6,7 @@ What a sidebar's SwiftUI `List` draws and does on macOS 27.2.1, measured in Zutt
 
 `SidebarOutlineDemo` shows the same rows in either list: `-list YES` for the `List`, `-list NO` for the outline, `-content looks` for a row of every kind, `mixed` for the drags, `long` for scrolling, `-bar YES` for a bar below the rows. Start it once with each at the same place of the screen, take a picture of the sidebar, and compare the pictures pixel by pixel. The sidebar lets the desktop through, so a window that has moved compares badly.
 
-`FidelityTests` compares the places of the rows with those of a real `List` at every run of the tests.
+`FidelityTests` compares the places of the rows with those of a real `List` at every run of the tests, at the sidebar's icon size the Mac is set to and no other.
 
 A pixel differs when one of its colours is off by more than 8 of 255. The scroller is left out. The aim is every edge within half a point, the same height for every row, at most 0.5 % of the pixels, and no patch over 4 × 4 points without its cause below.
 

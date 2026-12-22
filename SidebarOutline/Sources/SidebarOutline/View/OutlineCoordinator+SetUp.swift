@@ -85,7 +85,7 @@ extension OutlineCoordinator {
         hosting.safeAreaRegions = []
 
         let cell = OutlineCell(hosting: hosting, look: look) { [weak self, weak box] in
-            box.map { self?.showMenu(of: $0) }
+            box.map { self?.showMenu(of: $0) == true } ?? false
         }
 
         cells[box.id] = cell
@@ -106,7 +106,7 @@ extension OutlineCoordinator {
     private func access(to box: Box) -> OutlineRowAccess {
         OutlineRowAccess(
             toggle: { [weak self] in self?.toggle(box) },
-            showMenu: actions.menu == nil ? nil : { [weak self] in self?.showMenu(of: box) }
+            showMenu: actions.menu?.isOffered(box.id) == true ? { [weak self] in _ = self?.showMenu(of: box) } : nil
         )
     }
 }

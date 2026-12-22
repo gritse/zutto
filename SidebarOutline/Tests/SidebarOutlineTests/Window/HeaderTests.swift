@@ -23,6 +23,21 @@ struct HeaderTests {
         #expect(shown.coordinator.cells["mac"]?.look.showsActions == false)
     }
 
+    /// AppKit may take the arrow out and put it back, or another.
+    @Test func anArrowThatIsPutBackIsWatchedOnce() throws {
+        let shown = ShownOutline([.group("mac", ["w"])])
+        let arrow = try #require(arrow(of: "mac", in: shown))
+        let row = try #require(arrow.superview)
+
+        arrow.isHidden = false
+        arrow.removeFromSuperview()
+        #expect(shown.coordinator.cells["mac"]?.look.showsActions == false)
+
+        row.addSubview(arrow)
+        #expect(shown.coordinator.cells["mac"]?.look.showsActions == true)
+        #expect(arrow.subviews.count { $0 is OutlineArrowWatch } == 1)
+    }
+
     @Test func aFoldersArrowBringsNoButtons() {
         let shown = ShownOutline([.group("mac", ["A" + ["a"]])])
 

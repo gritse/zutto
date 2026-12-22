@@ -25,7 +25,8 @@ public nonisolated struct OutlineNode<Item: Identifiable> {
     public var isSelectable: Bool
     public var isDraggable: Bool
 
-    /// Whether a click anywhere on the row collapses or expands it.
+    /// Whether a click anywhere on the row collapses or expands it. For rows only: a click
+    /// on a header does so by itself.
     public var togglesOnClick: Bool
 
     public var children: [OutlineNode]
