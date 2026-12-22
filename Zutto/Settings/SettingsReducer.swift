@@ -1,0 +1,75 @@
+//
+//  SettingsReducer.swift
+//  Zutto
+//
+
+/// Applies an action to the settings window's part of the state and returns the side
+/// effects it calls for. The workspaces reducer hands these actions on to it.
+///
+/// A change Zutto could not read back is dropped (`ConfigEdit.isValid`), so that nothing
+/// unreadable is ever written.
+///
+/// - Returns: The effects, and whether the config was just changed: the window then
+///   reads it again.
+nonisolated func settingsReduce(settings: inout SettingsState, action: SettingsAction) -> (effects: [SettingsEffect], didWrite: Bool) {
+    switch action {
+    case .openRequested:
+        settings.windowRequest = .open
+
+    case .closeRequested:
+        settings.windowRequest = .close
+
+    case .windowRequestDone:
+        settings.windowRequest = nil
+
+    case .windowKeyChanged(isKey: true):
+        settings.isWindowInFront = true
+
+    case .windowKeyChanged(isKey: false), .pauseEnded:
+        return (writeDrafts(in: &settings), false)
+
+    case .windowClosed:
+        settings.isWindowInFront = false
+        settings.windowRequest = nil
+
+        return (writeDrafts(in: &settings), false)
+
+    case .changed(let edits):
+        guard !edits.isEmpty, edits.allSatisfy(\.isValid) else {
+            return ([], false)
+        }
+
+        return (writeDrafts(in: &settings, followedBy: edits), false)
+
+    case .adjusted(let edit):
+        guard edit.isValid else {
+            return ([], false)
+        }
+
+        settings.drafts.removeAll { $0.isAboutTheSame(as: edit) }
+        settings.drafts.append(edit)
+
+        return ([.writeAfterPause], false)
+
+    case .written:
+        return ([], true)
+
+    case .writeFailed(let message):
+        settings.failure = message
+
+    case .failureDismissed:
+        settings.failure = nil
+    }
+
+    return ([], false)
+}
+
+/// Writes what was not written yet, and what came after it. From then on the controls
+/// show what the file says, also when the write fails.
+nonisolated func writeDrafts(in settings: inout SettingsState, followedBy edits: [ConfigEdit] = []) -> [SettingsEffect] {
+    let edits = settings.drafts + edits
+
+    settings.drafts = []
+
+    return edits.isEmpty ? [] : [.cancelPause, .write(edits)]
+}

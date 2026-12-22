@@ -283,8 +283,9 @@ private nonisolated func reduce(
         let unclaimed = state.layoutPhase.keepsNoLayout ? endSessionsNobodyWouldFindAgain(in: state) : []
         let connections: [WorkspacesEffect] = isFirstNotice ? [.remotes(.disconnectAll)] : []
         let agents: [WorkspacesEffect] = isFirstNotice ? state.catalog.machines.keys.map { .catalog(.disconnect($0)) } : []
+        let settings = writeDrafts(in: &state.settings).map(WorkspacesEffect.settings)
 
-        return endLayout(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id)).map(WorkspacesEffect.layout) + unclaimed + connections + agents
+        return settings + endLayout(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id)).map(WorkspacesEffect.layout) + unclaimed + connections + agents
 
     case .layout(let action):
         let result = layoutReduce(phase: &state.layoutPhase, tabs: state.allTabs.map(\.id), action: action)
@@ -306,6 +307,11 @@ private nonisolated func reduce(
 
     case .windowKeyChanged(let isKey):
         state.isWindowKey = isKey
+
+        // The person went back from the settings window.
+        if isKey {
+            state.settings.isWindowInFront = false
+        }
 
         return []
 
@@ -360,6 +366,23 @@ private nonisolated func reduce(
         // The person asked to try this Mac's agent again: whatever keeps it from
         // running is tried again too.
         return changes.retried && action.machine == .thisMac ? effects + [.daemon(.prepare)] : effects
+
+    // Said where the person asked for it.
+    case .config(.openFailed(let message)) where state.settings.isWindowInFront:
+        state.settings.failure = message
+
+        return []
+
+    case .settings(let action):
+        let result = settingsReduce(settings: &state.settings, action: action)
+        let effects = result.effects.map(WorkspacesEffect.settings)
+
+        // What was changed counts at once, but for what is written as the app quits.
+        guard result.didWrite, state.layoutPhase != .closing, state.layoutPhase != .closed else {
+            return effects
+        }
+
+        return effects + [.config(.load(isDark: state.isDark))]
 
     case .config(let action):
         let resumedClaude = state.config.restoresClaudeSessions

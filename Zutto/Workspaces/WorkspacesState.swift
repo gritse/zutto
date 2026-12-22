@@ -110,6 +110,9 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// Where the window is with configuring Zutto through Claude Code.
     var claudeSkill = ClaudeSkillPhase.idle
 
+    /// The settings window: whether it is in front, and what is changed in it.
+    var settings = SettingsState()
+
     /// Why Zutto's config could not be opened for editing, while the window says so.
     var configOpenFailure: String?
 

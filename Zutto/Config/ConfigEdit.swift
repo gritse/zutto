@@ -39,6 +39,16 @@ nonisolated enum ConfigEdit: Equatable, Sendable {
         }
     }
 
+    /// Whether it changes what the other changes, so that the later one of the two is
+    /// enough.
+    func isAboutTheSame(as other: ConfigEdit) -> Bool {
+        switch (self, other) {
+        case (.set(let key, _), .set(let otherKey, _)): key == otherKey
+        case (.setPaletteColor(let index, _), .setPaletteColor(let otherIndex, _)): index == otherIndex
+        default: false
+        }
+    }
+
     /// Whether the text can be written in one line: nothing in it ends a line, and
     /// nothing is a control character, and it reads back as it is.
     private static func fitsALine(_ text: String) -> Bool {

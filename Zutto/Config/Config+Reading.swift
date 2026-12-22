@@ -22,15 +22,21 @@ nonisolated extension Config {
         var unreadable: [String] = []
 
         for setting in ConfigSetting.all where setting.key != "keybind" {
-            let given = values[setting.key] ?? []
-            let counted = setting.repeats ? given : given.suffix(1)
-
-            for value in counted where !setting.accepts(value) {
+            for value in Self.unreadableValues(of: setting, in: values) {
                 unreadable.append("\(setting.key) = \(value)")
             }
         }
 
         return unreadable
+    }
+
+    /// The values that count for a setting, among those given for each key, and are none
+    /// it takes: the last one, or each of them for a setting that repeats.
+    static func unreadableValues(of setting: ConfigSetting, in values: [String: [String]]) -> [String] {
+        let given = values[setting.key] ?? []
+        let counted = setting.repeats ? given : given.suffix(1)
+
+        return counted.filter { !setting.accepts($0) }
     }
 
     /// The keys given that Zutto has no setting for, in alphabetical order.

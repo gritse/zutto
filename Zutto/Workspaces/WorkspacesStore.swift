@@ -57,6 +57,7 @@ final class WorkspacesStore {
     private let claudeSessions: ClaudeSessionTracker
     private let claudeImports: ClaudeImportLister
     private let updates: UpdatesHandler
+    private let settings: SettingsHandler
 
     /// Creating a store starts nothing: the window brings its workspaces back when it appears.
     ///
@@ -95,6 +96,8 @@ final class WorkspacesStore {
     ///     searched. With `nil` it is searched at once, as tests want it.
     ///   - imagePasteNoteDuration: How long a note about pasted images stays over a
     ///     tab's terminal. Tests shorten it.
+    ///   - settingsPause: How long after the last step of a slider in the settings window
+    ///     the config is written. With `nil` it is written at once, as tests want it.
     ///   - clipboard: The clipboard a program in a tab reads and writes, as the
     ///     person allows it. Tests give one of their own.
     ///
@@ -131,6 +134,7 @@ final class WorkspacesStore {
         claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay,
         searchDelay: Duration? = SearchHandler.usualDelay,
         imagePasteNoteDuration: Duration = ImagePasteHandler.usualNoteDuration,
+        settingsPause: Duration? = SettingsHandler.usualPause,
         clipboard: NSPasteboard = .general
     ) {
         self.sessions = sessions
@@ -171,6 +175,7 @@ final class WorkspacesStore {
 
         claudeImports = ClaudeImportLister(listing: claudeSessions, foregroundProgram: sessions.foregroundProgram(in:))
         self.updates = UpdatesHandler(updater: updates)
+        settings = SettingsHandler(loader: configLoader, pause: settingsPause)
 
         sessions.onEvent = { [weak self] tab, event in
             self?.send(.tabs(.terminal(tab, event), in: tab.workspace))
@@ -240,6 +245,10 @@ final class WorkspacesStore {
 
         self.updates.onAction = { [weak self] action in
             self?.send(.updates(action))
+        }
+
+        settings.onAction = { [weak self] action in
+            self?.send(.settings(action))
         }
     }
 
@@ -468,6 +477,9 @@ final class WorkspacesStore {
         case .config(.apply(let config)):
             sessions.apply(config)
             send(.colorsApplied(config.windowColorsInEffect))
+
+        case .settings(let effect):
+            settings.execute(effect)
 
         case .remotes(let effect):
             remotes.execute(effect)

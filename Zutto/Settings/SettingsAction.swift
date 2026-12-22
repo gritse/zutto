@@ -1,0 +1,42 @@
+//
+//  SettingsAction.swift
+//  Zutto
+//
+
+/// Everything that can happen to the settings window and what is changed in it.
+nonisolated enum SettingsAction: Equatable, Sendable {
+    /// The person chose "Settings…".
+    case openRequested
+
+    /// The person chose to close what is in front while that is the settings window.
+    case closeRequested
+
+    /// The settings window was opened or closed as requested.
+    case windowRequestDone
+
+    /// The settings window became the key window, or stopped being it.
+    case windowKeyChanged(isKey: Bool)
+
+    /// The settings window went away.
+    case windowClosed
+
+    /// The person changed something in one step: ticked a box, chose from a menu, ended
+    /// typing a number, or took a setting out of the config. All of it is one write.
+    case changed([ConfigEdit])
+
+    /// The person is changing something that goes on for a while, as dragging a slider.
+    /// It is written once they pause.
+    case adjusted(ConfigEdit)
+
+    /// They paused.
+    case pauseEnded
+
+    /// The config was changed.
+    case written
+
+    /// The config could not be changed. The message says why.
+    case writeFailed(message: String)
+
+    /// The person has read why.
+    case failureDismissed
+}

@@ -26,6 +26,9 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
     /// A side effect of reading the settings.
     case config(ConfigEffect)
 
+    /// A side effect of changing the settings in the settings window.
+    case settings(SettingsEffect)
+
     /// A side effect of knowing the remote machines.
     case remotes(RemotesEffect)
 

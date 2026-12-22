@@ -107,6 +107,10 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// can be asked for.
     case updates(UpdatesAction)
 
+    /// The person opened, used or closed the settings window, or a change they made in it
+    /// was written.
+    case settings(SettingsAction)
+
     // MARK: Workspaces
 
     /// The person asked for a workspace that names no machine (⌘N, a "+" without one):
