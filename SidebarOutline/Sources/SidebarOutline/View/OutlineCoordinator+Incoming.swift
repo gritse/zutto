@@ -49,6 +49,7 @@ extension OutlineCoordinator {
     func visitEnded() {
         isVisited = false
         taker = nil
+        outline.hideArrowsLeftBehind()
         showWhatWaited()
     }
 

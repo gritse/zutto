@@ -44,6 +44,9 @@ final class OutlineView: NSOutlineView {
     /// Called when a drag has left the outline or has ended.
     var dragLeft: () -> Void = {}
 
+    /// Where the pointer is in the window; a test has one of its own.
+    lazy var pointer: () -> NSPoint? = { [weak self] in self?.window?.mouseLocationOutsideOfEventStream }
+
     /// The line AppKit shows between rows for a drop, a view it adds beside the rows.
     private weak var dropLine: NSView?
 
@@ -123,6 +126,14 @@ final class OutlineView: NSOutlineView {
     }
 
     // MARK: Rows
+
+    /// Hides the arrows of headers the pointer is no longer on, as when the rows have moved
+    /// under it.
+    func hideArrowsLeftBehind() {
+        enumerateAvailableRowViews { rowView, _ in
+            (rowView as? OutlineRowView)?.hideArrowLeftBehind()
+        }
+    }
 
     /// AppKit draws its ring around the row only for a menu that is the outline's own.
     override func menu(for event: NSEvent) -> NSMenu? {

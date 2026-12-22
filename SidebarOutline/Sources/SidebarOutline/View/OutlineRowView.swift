@@ -35,7 +35,7 @@ final class OutlineRowView: NSTableRowView {
         super.didAddSubview(subview)
 
         if subview.identifier == NSOutlineView.showHideButtonIdentifier {
-            let watch = OutlineArrowWatch { [weak self] in self?.tellCell() }
+            let watch = OutlineArrowWatch { [weak self] in self?.arrowChanged() }
 
             arrow = subview
             arrowWatch = watch
@@ -52,6 +52,34 @@ final class OutlineRowView: NSTableRowView {
             arrowWatch?.removeFromSuperview()
             arrow = nil
             tellCell()
+        }
+    }
+
+    /// Hides the header's arrow when the pointer is not on the header, up to the arrow's end.
+    ///
+    /// AppKit shows it for a pointer that has gone, too: it hears that one came to the header
+    /// only when a drag that passed over it has ended, and when the rows change it takes a
+    /// pointer beside the arrow for one on the header. Nothing hides the arrow then, as the
+    /// pointer does not leave.
+    func hideArrowLeftBehind() {
+        guard let arrow = shownArrow, let outline = superview as? OutlineView, let pointer = outline.pointer() else {
+            return
+        }
+
+        let header = bounds.insetBy(dx: bounds.maxX - arrow.frame.maxX, dy: 0)
+
+        if !header.contains(convert(pointer, from: nil)) {
+            arrow.isHidden = true
+        }
+    }
+
+    /// Has the header's buttons come and go with the arrow, and the header end before it.
+    private func arrowChanged() {
+        hideArrowLeftBehind()
+        tellCell()
+
+        if let outline = superview as? OutlineView, outline.row(for: self) >= 0 {
+            pinCell(at: outline.frameOfCell(atColumn: 0, row: outline.row(for: self)))
         }
     }
 

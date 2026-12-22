@@ -174,6 +174,7 @@ where Item.ID: Sendable {
 
     @objc func scrolled() {
         outline.findDropAgain()
+        outline.hideArrowsLeftBehind()
         placePopover()
     }
 }
