@@ -37,6 +37,10 @@ At medium a header is 36 high, a workspace 33, a folder 32.5, and a header after
 - A header's text is subheadline, semibold and `.tertiary`, at every icon size.
 - On the accent colour, under a drop, the text is white and the icon's grey white at 0.7.
 
+## A header's buttons
+
+They show while AppKit shows the header's arrow: with the pointer on the header's row, in the active window. They are 8 apart, 8 after the header's text, which makes room for them, and end 3 before the arrow. They are grey as the header's text, `.secondary` while pressed, and look the same under the pointer. They are in the accessibility tree only while they show.
+
 ## What it does
 
 - A row is selected as the mouse button comes up, not as it goes down.

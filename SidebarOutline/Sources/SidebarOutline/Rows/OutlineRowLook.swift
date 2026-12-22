@@ -17,6 +17,9 @@ import SwiftUI
     /// Whether what is dragged lands on this row, which is then drawn in the accent colour.
     var isDropTarget = false
 
+    /// Whether a header's buttons show, beside its arrow.
+    var showsActions = false
+
     /// The sidebar's icon size from System Settings.
     var size: SidebarRowSize
 

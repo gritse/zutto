@@ -25,11 +25,7 @@ struct TodaySidebar: View {
                             }
                     }
                     .sectionActions {
-                        Button("New Folder…", systemImage: "folder.badge.plus") {}
-                            .imageScale(.large)
-
-                        Button("New Workspace", systemImage: "plus.circle") {}
-                            .imageScale(.large)
+                        DemoHeaderActions(id: group.id, store: store)
                     }
                 }
             }

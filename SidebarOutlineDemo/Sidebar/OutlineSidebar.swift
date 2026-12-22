@@ -24,6 +24,9 @@ struct OutlineSidebar: View {
         .rowMenu(isOffered: store.offersMenu) { id in
             DemoRowMenu(id: id, store: store)
         }
+        .headerActions { group in
+            DemoHeaderActions(id: group.id, store: store)
+        }
         .rowPopover($store.renaming) { id in
             DemoRenamePopover(id: id, store: store)
         }

@@ -12,6 +12,9 @@ struct OutlineRowRoot<Row: View>: View {
     let isHeader: Bool
     let look: OutlineRowLook
 
+    /// A header's buttons.
+    let actions: AnyView?
+
     /// What VoiceOver can do with the row, or `nil` for one that does not expand.
     let access: OutlineRowAccess?
 
@@ -20,8 +23,7 @@ struct OutlineRowRoot<Row: View>: View {
 
         Group {
             if isHeader {
-                accessibleRow
-                    .modifier(OutlineHeaderText())
+                OutlineHeader(row: accessibleRow, actions: actions, showsActions: look.showsActions)
             } else {
                 accessibleRow
                     .labelStyle(OutlineLabelStyle(metrics: metrics))
@@ -46,8 +48,8 @@ struct OutlineRowRoot<Row: View>: View {
     let look = OutlineRowLook(size: .medium)
 
     VStack(alignment: .leading, spacing: 0) {
-        OutlineRowRoot(row: Text("This Mac"), isHeader: true, look: look, access: nil)
-        OutlineRowRoot(row: Label("Build server", systemImage: "terminal"), isHeader: false, look: look, access: nil)
+        OutlineRowRoot(row: Text("This Mac"), isHeader: true, look: look, actions: nil, access: nil)
+        OutlineRowRoot(row: Label("Build server", systemImage: "terminal"), isHeader: false, look: look, actions: nil, access: nil)
     }
     .padding()
 }

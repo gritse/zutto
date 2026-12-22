@@ -22,6 +22,7 @@ public struct SidebarOutline<Item: Identifiable, Row: View>: View where Item.ID:
     let label: String
     let row: (Item) -> Row
     var actions = OutlineActions<ID>()
+    var headerActions: ((Item) -> AnyView)?
 
     @State private var popoverPlace = OutlinePopoverPlace<ID>()
 
@@ -50,6 +51,7 @@ public struct SidebarOutline<Item: Identifiable, Row: View>: View where Item.ID:
             selection: $selection,
             label: label,
             actions: actions,
+            headerActions: headerActions,
             popoverPlace: popoverPlace,
             row: row
         )
@@ -103,6 +105,15 @@ extension SidebarOutline {
         @ViewBuilder _ menu: @escaping (ID?) -> some View
     ) -> Self {
         with { $0.menu = OutlineMenu(isOffered: isOffered, content: { AnyView(menu($0)) }) }
+    }
+
+    /// Gives a header's row buttons, which show with its arrow while the pointer is on it.
+    public func headerActions(@ViewBuilder _ actions: @escaping (Item) -> some View) -> Self {
+        var changed = self
+
+        changed.headerActions = { AnyView(actions($0)) }
+
+        return changed
     }
 
     /// Shows a popover beside a row, at its trailing edge, while `item` names it. It stays

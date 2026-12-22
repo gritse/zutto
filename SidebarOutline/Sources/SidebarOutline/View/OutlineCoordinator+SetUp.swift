@@ -98,6 +98,7 @@ extension OutlineCoordinator {
             row: row(box.node.item),
             isHeader: box.node.kind == .header,
             look: look,
+            actions: box.node.kind == .header ? headerActions?(box.node.item) : nil,
             access: box.node.isExpandable ? access(to: box) : nil
         )
     }

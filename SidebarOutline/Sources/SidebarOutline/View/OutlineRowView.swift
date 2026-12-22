@@ -8,6 +8,9 @@ import AppKit
 /// A row of the outline. It draws what AppKit draws, the selection and the drop
 /// highlight, and tells the SwiftUI view in it how it is drawn, as a `List` tells its own.
 final class OutlineRowView: NSTableRowView {
+    /// The arrow of a header, which AppKit hides while the pointer is elsewhere.
+    private weak var arrow: NSView?
+
     override var isSelected: Bool {
         didSet { tellCell() }
     }
@@ -23,14 +26,26 @@ final class OutlineRowView: NSTableRowView {
     override func didAddSubview(_ subview: NSView) {
         super.didAddSubview(subview)
 
+        if subview.identifier == NSOutlineView.showHideButtonIdentifier {
+            arrow = subview
+            subview.addSubview(OutlineArrowWatch { [weak self] in self?.tellCell() })
+        }
+
         tellCell()
     }
 
+    private var cell: OutlineCell? {
+        subviews.lazy.compactMap { $0 as? OutlineCell }.first
+    }
+
     private func tellCell() {
-        for case let cell as OutlineCell in subviews {
-            cell.look.isSelected = isSelected
-            cell.look.isEmphasized = isEmphasized
-            cell.look.isDropTarget = isTargetForDropOperation
+        guard let look = cell?.look else {
+            return
         }
+
+        look.isSelected = isSelected
+        look.isEmphasized = isEmphasized
+        look.isDropTarget = isTargetForDropOperation
+        look.showsActions = arrow?.isHidden == false
     }
 }

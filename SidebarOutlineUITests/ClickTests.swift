@@ -72,6 +72,27 @@ import XCTest
         demo.waitFor("mac-(w1 A-(a1 a2)")
     }
 
+    func testAHeadersButtonsShowWithThePointer() {
+        let demo = Demo()
+        let button = demo.app.outlines.buttons["New Workspace"]
+
+        XCTAssertFalse(button.exists)
+
+        demo.title("This Mac").hover()
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        button.click()
+        demo.waitFor("new workspace on mac", in: "log")
+
+        demo.app.outlines.buttons["New Folder…"].click()
+        demo.waitFor("new folder on mac", in: "log")
+
+        // The group stays as it was.
+        XCTAssertTrue(demo.order.hasPrefix("mac(w1"))
+
+        demo.title("w3").hover()
+        XCTAssertTrue(button.waitForNonExistence(timeout: 5))
+    }
+
     func testATabDropsOntoAWorkspaceAndRowsStillDrag() {
         let demo = Demo()
 
