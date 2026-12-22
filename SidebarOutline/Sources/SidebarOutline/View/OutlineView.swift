@@ -35,6 +35,9 @@ final class OutlineView: NSOutlineView {
     /// on its arrow does.
     private(set) var foldsWhatIsInside = false
 
+    /// How far a folder's arrow is below where AppKit puts it.
+    var arrowOffset: CGFloat = 0
+
     /// The line AppKit shows between rows for a drop, a view it adds beside the rows.
     private weak var dropLine: NSView?
 
@@ -64,6 +67,13 @@ final class OutlineView: NSOutlineView {
         foldsWhatIsInside = collapseChildren
         super.collapseItem(item, collapseChildren: collapseChildren)
         foldsWhatIsInside = false
+    }
+
+    override func frameOfOutlineCell(atRow row: Int) -> NSRect {
+        let frame = super.frameOfOutlineCell(atRow: row)
+        let isHeader = item(atRow: row).map { delegate?.outlineView?(self, isGroupItem: $0) } == true
+
+        return isHeader ? frame : frame.offsetBy(dx: 0, dy: arrowOffset)
     }
 
     override func frameOfCell(atColumn column: Int, row: Int) -> NSRect {

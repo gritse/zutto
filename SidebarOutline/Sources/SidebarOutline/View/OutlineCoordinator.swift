@@ -24,6 +24,8 @@ where Item.ID: Sendable {
     /// The sidebar's icon size from System Settings, which the rows follow.
     var rowSize = SidebarRowSize.medium {
         didSet {
+            outline.arrowOffset = OutlineRowMetrics(rowSize).arrowOffset
+
             for cell in cells.values where cell.look.size != rowSize {
                 cell.look.size = rowSize
             }

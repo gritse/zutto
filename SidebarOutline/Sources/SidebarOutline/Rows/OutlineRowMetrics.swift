@@ -22,6 +22,9 @@ nonisolated struct OutlineRowMetrics: Equatable {
     /// this size.
     let leastHeight: CGFloat
 
+    /// How far below the middle of its row a folder's arrow is.
+    let arrowOffset: CGFloat
+
     let textStyle: NSFont.TextStyle
 
     init(_ size: SidebarRowSize) {
@@ -29,16 +32,19 @@ nonisolated struct OutlineRowMetrics: Equatable {
         case .small:
             iconColumn = 22
             leastHeight = 24
+            arrowOffset = 0
             textStyle = .subheadline
 
         case .large:
             iconColumn = 28
             leastHeight = 40
+            arrowOffset = 2
             textStyle = .title3
 
         default:
             iconColumn = 26
             leastHeight = 32
+            arrowOffset = 0.5
             textStyle = .body
         }
     }

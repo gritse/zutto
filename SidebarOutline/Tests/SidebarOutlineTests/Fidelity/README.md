@@ -6,6 +6,8 @@ What a sidebar's SwiftUI `List` draws and does on macOS 27.2.1, measured in Zutt
 
 `SidebarOutlineDemo` shows the same rows in either list: `-list YES` for the `List`, `-list NO` for the outline, `-content looks` for a row of every kind, `mixed` for the drags, `long` for scrolling, `-bar YES` for a bar below the rows. Start it once with each at the same place of the screen, take a picture of the sidebar, and compare the pictures pixel by pixel. The sidebar lets the desktop through, so a window that has moved compares badly.
 
+`FidelityTests` compares the places of the rows with those of a real `List` at every run of the tests.
+
 A pixel differs when one of its colours is off by more than 8 of 255. The scroller is left out. The aim is every edge within half a point, the same height for every row, at most 0.5 % of the pixels, and no patch over 4 × 4 points without its cause below.
 
 ## The outline view
@@ -18,7 +20,7 @@ A pixel differs when one of its colours is off by more than 8 of 255. The scroll
 | group rows | do not float |
 | row heights | automatic, at least 24, 32 and 40 at the sidebar's icon sizes small, medium and large |
 
-At medium a header is 36 high, a workspace 33, a folder 32.5, and a header after other rows has 13 above it. The content begins at 25 on the first level and 37 on the second, and ends 16 before the row's end; a header's begins at 14 and ends 2 before. The arrow is 13 wide, from 12.
+At medium a header is 36 high, a workspace 33, a folder 32.5, and a header after other rows has 13 above it. The content begins at 25 on the first level and 37 on the second, and ends 16 before the row's end; a header's begins at 14 and ends 2 before. The arrow is 13 wide, from 12. A folder's is 0, 0.5 and 2 below where AppKit puts it, at small, medium and large (`frameOfOutlineCell(atRow:)`).
 
 ## A row
 
@@ -51,13 +53,14 @@ At medium a header is 36 high, a workspace 33, a folder 32.5, and a header after
 
 ## What differs
 
-In light and dark, active and not, at every icon size, every row has the same place and height. Between 0.01 and 0.05 % of the pixels differ, 0.07 % at the large size, 0.15 % in the dark with an orange accent, and 0.19 % with increased contrast.
+In light and dark, active and not, at every icon size, every row has the same place and height. At most 0.03 % of the pixels differ, none at all in a window that is not active, 0.15 % in the dark with an orange accent, and 0.19 % with increased contrast.
 
-- **The arrows** are up to half a point off: the `List` rounds them to 9.5 or 10.5 from the row's top, the outline to 10. Each is a patch of 8.5 × 6.
+- **The arrow of a folder with a count and a dot** is 0.5, 1 and 2.5 points higher in the `List`, at small, medium and large, than those of the other folders. In the outline all are where the others are.
 - **A folder's grey icon in the dark with another accent colour**: the `List` makes the grey a little lighter or darker by the accent, by at most 17 of 255 with orange. The outline has the default's.
 - **A folder's icon with increased contrast** is a little blue in the `List` and grey here.
 - **A bar below the rows**: the `List` lets the rows show through it faintly, and draws a line at its top. The outline ends at the bar, and the bar draws the line.
 - **A popover** beside a row is 1 point lower.
+- **The scroller's knob** is a few points longer in the `List` until its last rows have been seen: it only guesses their height.
 - **The progress wheel** is at another moment in each picture.
 - **A click with ⌘ on the selected row** takes the selection away in the `List`, and Zutto's window is empty then. The outline keeps it.
 
