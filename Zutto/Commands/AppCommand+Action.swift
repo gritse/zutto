@@ -85,9 +85,13 @@ nonisolated extension AppCommand {
         return .tabs(.tab(tab, .closeRequested), in: workspace.id)
     }
 
-    /// What works while the settings window is in front. Every other command is about the
-    /// window behind it, which must not change unseen.
-    private static let worksFromSettings: Set<AppCommand> = [.closeTab, .closeWindow, .openSettings, .openConfig, .reloadConfig, .checkForUpdates]
+    /// What is about the app and not about its window, and so works also with no window in
+    /// front, as while Zutto's own is in the Dock.
+    static let worksWithoutWindow: Set<AppCommand> = [.openSettings, .openConfig, .reloadConfig, .checkForUpdates]
+
+    /// What works while the settings window is in front: that, and closing the settings.
+    /// Every other command is about the window behind it, which must not change unseen.
+    private static let worksFromSettings = worksWithoutWindow.union([.closeTab, .closeWindow])
 
     /// Whether choosing the command would do something in this state. A command that
     /// would do nothing is greyed out in the menu, and its key is left to the terminal.
