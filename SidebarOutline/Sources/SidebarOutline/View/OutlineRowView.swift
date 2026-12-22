@@ -45,6 +45,14 @@ final class OutlineRowView: NSTableRowView {
         }
     }
 
+    /// Puts a folder's arrow at this place in the outline. AppKit leaves it where it was
+    /// when the row moves to another level.
+    func placeArrow(at place: NSRect) {
+        let arrow = subviews.first { $0.identifier == NSOutlineView.disclosureButtonIdentifier }
+
+        arrow?.frame.origin.x = place.minX
+    }
+
     private func tellCell() {
         for case let cell as OutlineCell in subviews {
             cell.look.isSelected = isSelected
