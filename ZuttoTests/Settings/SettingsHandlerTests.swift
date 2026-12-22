@@ -61,15 +61,4 @@ struct SettingsHandlerTests {
         await waitUntil { !actions.isEmpty }
         #expect(actions == [.pauseEnded])
     }
-
-    @Test func pauseThatIsCancelledNeverEnds() async throws {
-        var actions: [SettingsAction] = []
-        let handler = makeHandler(FixedConfigLoader(), pause: .milliseconds(10)) { actions.append($0) }
-
-        handler.execute(.writeAfterPause)
-        handler.execute(.cancelPause)
-        try await Task.sleep(for: .milliseconds(200))
-
-        #expect(actions.isEmpty)
-    }
 }

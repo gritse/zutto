@@ -76,14 +76,14 @@ struct SettingsReducerTests {
     @Test func changeIsWrittenAtOnce() {
         var settings = SettingsState()
 
-        expect(.changed([Self.size]), on: &settings, effects: [.cancelPause, .write([Self.size])])
+        expect(.changed([Self.size]), on: &settings, effects: [.write([Self.size])])
     }
 
     @Test func changeTakesWhatWaitedWithIt() {
         let padding = ConfigEdit.set(key: "window-padding-x", value: "4")
         var settings = SettingsState(drafts: [padding])
 
-        expect(.changed([Self.size]), on: &settings, effects: [.cancelPause, .write([padding, Self.size])]) {
+        expect(.changed([Self.size]), on: &settings, effects: [.write([padding, Self.size])]) {
             $0.drafts = []
         }
     }
@@ -102,14 +102,14 @@ struct SettingsReducerTests {
     @Test func adjustmentIsShownAndWaits() {
         var settings = SettingsState()
 
-        expect(.adjusted(Self.size), on: &settings, effects: [.writeAfterPause]) { $0.drafts = [Self.size] }
+        expect(.adjusted([Self.size]), on: &settings, effects: [.writeAfterPause]) { $0.drafts = [Self.size] }
     }
 
     @Test func laterAdjustmentTakesThePlaceOfTheOneBefore() {
         let padding = ConfigEdit.set(key: "window-padding-x", value: "4")
         var settings = SettingsState(drafts: [Self.size, padding])
 
-        expect(.adjusted(.set(key: "font-size", value: "15")), on: &settings, effects: [.writeAfterPause]) {
+        expect(.adjusted([.set(key: "font-size", value: "15")]), on: &settings, effects: [.writeAfterPause]) {
             $0.drafts = [padding, .set(key: "font-size", value: "15")]
         }
     }
@@ -117,14 +117,14 @@ struct SettingsReducerTests {
     @Test func adjustmentZuttoCouldNotReadIsDropped() {
         var settings = SettingsState()
 
-        expect(.adjusted(.set(key: "font-size", value: "0")), on: &settings)
+        expect(.adjusted([.set(key: "font-size", value: "0")]), on: &settings)
     }
 
     @Test(arguments: [SettingsAction.pauseEnded, .windowKeyChanged(isKey: false), .windowClosed])
     func whatWaitedIsWrittenOnceThePersonPausesOrLeaves(action: SettingsAction) {
         var settings = SettingsState(drafts: [Self.size])
 
-        expect(action, on: &settings, effects: [.cancelPause, .write([Self.size])]) { $0.drafts = [] }
+        expect(action, on: &settings, effects: [.write([Self.size])]) { $0.drafts = [] }
     }
 
     @Test func pauseWithNothingWaitingWritesNothing() {

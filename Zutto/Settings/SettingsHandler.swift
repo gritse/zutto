@@ -3,6 +3,8 @@
 //  Zutto
 //
 
+import os
+
 /// Carries out what changing the settings asks for: writing the config, and waiting for
 /// the person to pause. Reports the outcome as actions.
 final class SettingsHandler {
@@ -13,6 +15,7 @@ final class SettingsHandler {
     var onAction: (SettingsAction) -> Void = { _ in }
 
     private let loader: any ConfigLoading
+    private let logger = Logger(subsystem: "com.secfolder.Zutto", category: "Settings")
 
     /// The one thing that waits here.
     private enum Pending {
@@ -45,9 +48,6 @@ final class SettingsHandler {
             pause.schedule(.write) { [weak self] in
                 self?.onAction(.pauseEnded)
             }
-
-        case .cancelPause:
-            pause?.cancel(.write)
         }
     }
 
@@ -56,6 +56,8 @@ final class SettingsHandler {
             try loader.edit(edits)
             onAction(.written)
         } catch {
+            // The window may be gone by now, and then nobody is told.
+            logger.error("Settings were not written: \(error.message, privacy: .public)")
             onAction(.writeFailed(message: error.message))
         }
     }

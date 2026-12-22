@@ -1,12 +1,12 @@
 //
-//  SettingChoice.swift
+//  SettingChoiceMenu.swift
 //  Zutto
 //
 
 import SwiftUI
 
 /// The menu of the values a setting takes.
-struct SettingChoice: View {
+struct SettingChoiceMenu: View {
     /// What VoiceOver calls it: the row's label.
     let label: LocalizedStringResource?
     let options: [SettingsOption]
@@ -29,6 +29,6 @@ struct SettingChoice: View {
 }
 
 #Preview {
-    SettingChoice(label: "Offer:", options: [SettingsOption("stable", "Stable releases")], value: .constant("stable"))
+    SettingChoiceMenu(label: "Offer:", options: [SettingsOption("stable", "Stable releases")], value: .constant("stable"))
         .padding()
 }

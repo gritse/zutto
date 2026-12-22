@@ -41,13 +41,13 @@ nonisolated func settingsReduce(settings: inout SettingsState, action: SettingsA
 
         return (writeDrafts(in: &settings, followedBy: edits), false)
 
-    case .adjusted(let edit):
-        guard edit.isValid else {
+    case .adjusted(let edits):
+        guard !edits.isEmpty, edits.allSatisfy(\.isValid) else {
             return ([], false)
         }
 
-        settings.drafts.removeAll { $0.isAboutTheSame(as: edit) }
-        settings.drafts.append(edit)
+        settings.drafts.removeAll { draft in edits.contains { $0.isAboutTheSame(as: draft) } }
+        settings.drafts += edits
 
         return ([.writeAfterPause], false)
 
@@ -65,11 +65,12 @@ nonisolated func settingsReduce(settings: inout SettingsState, action: SettingsA
 }
 
 /// Writes what was not written yet, and what came after it. From then on the controls
-/// show what the file says, also when the write fails.
+/// show what the file says, also when the write fails. A pause that is still waited for
+/// ends with nothing to write.
 nonisolated func writeDrafts(in settings: inout SettingsState, followedBy edits: [ConfigEdit] = []) -> [SettingsEffect] {
     let edits = settings.drafts + edits
 
     settings.drafts = []
 
-    return edits.isEmpty ? [] : [.cancelPause, .write(edits)]
+    return edits.isEmpty ? [] : [.write(edits)]
 }

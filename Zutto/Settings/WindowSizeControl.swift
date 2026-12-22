@@ -14,21 +14,15 @@ struct WindowSizeControl: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            Toggle("Open at a fixed size", isOn: $isGiven)
+            Toggle("Always open at this size", isOn: $isGiven)
 
             if isGiven {
                 HStack {
-                    TextField("Columns", value: $columns, format: .number.grouping(.never))
-                        .frame(width: 48)
-
+                    NumberField(label: "Columns", number: $columns)
                     Text("columns by")
-
-                    TextField("Rows", value: $rows, format: .number.grouping(.never))
-                        .frame(width: 48)
-
+                    NumberField(label: "Rows", number: $rows)
                     Text("rows")
                 }
-                .labelsHidden()
             }
         }
     }

@@ -1,5 +1,5 @@
 //
-//  SettingRow.swift
+//  LabeledSetting.swift
 //  Zutto
 //
 
@@ -8,7 +8,7 @@ import SwiftUI
 /// What every setting's row has around its control: the label, the explanation, a button
 /// that takes the setting out of the config while it is in it, and a warning while the
 /// config gives it a value Zutto cannot read.
-struct SettingRow<Control: View>: View {
+struct LabeledSetting<Control: View>: View {
     let label: LocalizedStringResource?
     let explanation: LocalizedStringResource?
 
@@ -65,7 +65,7 @@ struct SettingRow<Control: View>: View {
 
 #Preview {
     Form {
-        SettingRow(label: "Sessions:", explanation: "Zutto Agent holds them.", unreadable: "flase", isSet: true, reset: {}) {
+        LabeledSetting(label: "Sessions:", explanation: "Zutto Agent holds them.", unreadable: "flase", isSet: true, reset: {}) {
             Toggle("Keep tabs running", isOn: .constant(true))
         }
     }

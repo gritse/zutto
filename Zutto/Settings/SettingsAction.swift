@@ -21,12 +21,12 @@ nonisolated enum SettingsAction: Equatable, Sendable {
     case windowClosed
 
     /// The person changed something in one step: ticked a box, chose from a menu, ended
-    /// typing a number, or took a setting out of the config. All of it is one write.
+    /// typing a number, or took a setting out of the config. All of it is one write; none is no change.
     case changed([ConfigEdit])
 
     /// The person is changing something that goes on for a while, as dragging a slider.
     /// It is written once they pause.
-    case adjusted(ConfigEdit)
+    case adjusted([ConfigEdit])
 
     /// They paused.
     case pauseEnded

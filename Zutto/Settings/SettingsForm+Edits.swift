@@ -1,0 +1,61 @@
+//
+//  SettingsForm+Edits.swift
+//  Zutto
+//
+
+// What a control's new value changes in the config. The value that is shown changes
+// nothing, also one the control would not give itself or that is written in other words,
+// as `13` where the file has `13.0`.
+
+nonisolated extension SettingsForm {
+    /// A box was ticked or cleared.
+    func edits(turning key: String, isOn: Bool, on: String, off: String) -> [ConfigEdit] {
+        isOn == self.isOn(key, off: off) ? [] : [.set(key: key, value: isOn ? on : off)]
+    }
+
+    /// A word was chosen from a menu.
+    func edits(choosing word: String, for key: String) -> [ConfigEdit] {
+        word == choice(key) ? [] : [.set(key: key, value: word)]
+    }
+
+    /// A number was typed or stepped to. It is kept within the range, and whole where the
+    /// setting is.
+    func edits(entering number: Double, for key: String, in range: ClosedRange<Double>) -> [ConfigEdit] {
+        let old = self.number(key)
+
+        guard number != old else {
+            return []
+        }
+
+        var number = number.clamped(to: range)
+
+        if case .wholeNumber = ConfigSetting.named(key)?.kind {
+            number = number.rounded()
+        }
+
+        return number == old ? [] : [.set(key: key, value: ConfigNumber.text(number))]
+    }
+
+    /// The person wants the window to open at a size of its own, or no longer does. A side
+    /// the config gives already stays as it is.
+    func edits(givingWindowSize isGiven: Bool) -> [ConfigEdit] {
+        guard isGiven != givesWindowSize else {
+            return []
+        }
+
+        guard isGiven else {
+            return WindowSizeSide.allCases.map { .reset(key: $0.key) }
+        }
+
+        return WindowSizeSide.allCases
+            .filter { number($0.key) <= 0 }
+            .map { .set(key: $0.key, value: ConfigNumber.text($0.usual)) }
+    }
+
+    /// A speed was typed.
+    func edits(scrollingBy multiplier: ScrollMultiplier) -> [ConfigEdit] {
+        let multiplier = ScrollMultiplier(precision: multiplier.precision, discrete: multiplier.discrete)
+
+        return multiplier == scrollMultiplier ? [] : [.set(key: "mouse-scroll-multiplier", value: multiplier.configValue)]
+    }
+}

@@ -12,17 +12,12 @@ struct ScrollSpeedFields: View {
     var body: some View {
         HStack {
             Text("Trackpad")
-
-            TextField("Trackpad", value: $multiplier.precision, format: .number.grouping(.never))
-                .frame(width: 48)
+            NumberField(label: "Trackpad", number: $multiplier.precision)
 
             Text("Mouse wheel")
                 .padding(.leading, 8)
-
-            TextField("Mouse wheel", value: $multiplier.discrete, format: .number.grouping(.never))
-                .frame(width: 48)
+            NumberField(label: "Mouse wheel", number: $multiplier.discrete)
         }
-        .labelsHidden()
     }
 }
 

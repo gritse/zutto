@@ -5,12 +5,11 @@
 
 import SwiftUI
 
-/// A field for a number, with a stepper. What is typed counts once it is ended, with
-/// Return or by leaving the field; the stepper's clicks are bound apart, as they come in
-/// bursts.
+/// A field for a number, with a stepper and the unit. The stepper's clicks are bound
+/// apart, as they come in bursts.
 struct SettingNumberField: View {
     /// What VoiceOver calls it: the row's label.
-    let label: LocalizedStringResource?
+    let label: LocalizedStringResource
     let range: ClosedRange<Double>
     let unit: LocalizedStringResource
     @Binding var number: Double
@@ -18,23 +17,14 @@ struct SettingNumberField: View {
 
     var body: some View {
         HStack {
-            TextField(value: $number, format: .number.grouping(.never)) {
-                name
-            }
-            .frame(width: 56)
+            NumberField(label: label, number: $number)
 
             Stepper(value: $stepped, in: range) {
-                name
+                Text(label)
             }
+            .labelsHidden()
 
             Text(unit)
-        }
-        .labelsHidden()
-    }
-
-    @ViewBuilder private var name: some View {
-        if let label {
-            Text(label)
         }
     }
 }

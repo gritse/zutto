@@ -3,11 +3,8 @@
 //  Zutto
 //
 
-import Foundation
-
-// What the settings window reads and binds to. A control may write the value it shows
-// back to its binding, as a number field does when it loses the keyboard: that is no
-// change, and nothing is written for it.
+// What the settings window reads and binds to. Writing one sends what the new value
+// changes in the config, which the form knows (`SettingsForm+Edits.swift`).
 
 extension WorkspacesStore {
     var settingsForm: SettingsForm {
@@ -39,12 +36,10 @@ extension WorkspacesStore {
     /// Whether a setting has another value than the one that turns it off.
     subscript(setting key: String, on on: String, off off: String) -> Bool {
         get {
-            settingsForm.choice(key) != off
+            settingsForm.isOn(key, off: off)
         }
         set {
-            if newValue != self[setting: key, on: on, off: off] {
-                send(.settings(.changed([.set(key: key, value: newValue ? on : off)])))
-            }
+            send(.settings(.changed(settingsForm.edits(turning: key, isOn: newValue, on: on, off: off))))
         }
     }
 
@@ -54,9 +49,7 @@ extension WorkspacesStore {
             settingsForm.choice(key)
         }
         set {
-            if newValue != self[settingChoice: key] {
-                send(.settings(.changed([.set(key: key, value: newValue)])))
-            }
+            send(.settings(.changed(settingsForm.edits(choosing: newValue, for: key))))
         }
     }
 
@@ -66,11 +59,7 @@ extension WorkspacesStore {
             settingsForm.number(key)
         }
         set {
-            let number = SettingsForm.number(newValue, for: key, in: range)
-
-            if number != settingsForm.number(key) {
-                send(.settings(.changed([.set(key: key, value: ConfigNumber.text(number))])))
-            }
+            send(.settings(.changed(settingsForm.edits(entering: newValue, for: key, in: range))))
         }
     }
 
@@ -80,43 +69,26 @@ extension WorkspacesStore {
             settingsForm.number(key)
         }
         set {
-            let number = SettingsForm.number(newValue, for: key, in: range)
-
-            if number != settingsForm.number(key) {
-                send(.settings(.adjusted(.set(key: key, value: ConfigNumber.text(number)))))
-            }
+            send(.settings(.adjusted(settingsForm.edits(entering: newValue, for: key, in: range))))
         }
     }
 
-    /// Whether the config gives the size the window opens at. Both sides are given, or
-    /// neither counts.
+    /// Whether the config gives the size the window opens at.
     var settingsGiveWindowSize: Bool {
         get {
-            settingsForm.config.windowGrid != nil
+            settingsForm.givesWindowSize
         }
         set {
-            guard newValue != settingsGiveWindowSize else {
-                return
-            }
-
-            send(.settings(.changed(
-                newValue
-                    ? [.set(key: "window-width", value: "80"), .set(key: "window-height", value: "24")]
-                    : [.reset(key: "window-width"), .reset(key: "window-height")]
-            )))
+            send(.settings(.changed(settingsForm.edits(givingWindowSize: newValue))))
         }
     }
 
     var settingsScrollMultiplier: ScrollMultiplier {
         get {
-            settingsForm.config.scrollMultiplier
+            settingsForm.scrollMultiplier
         }
         set {
-            let multiplier = ScrollMultiplier(precision: newValue.precision, discrete: newValue.discrete)
-
-            if multiplier != settingsScrollMultiplier {
-                send(.settings(.changed([.set(key: "mouse-scroll-multiplier", value: multiplier.configValue)])))
-            }
+            send(.settings(.changed(settingsForm.edits(scrollingBy: newValue))))
         }
     }
 }

@@ -43,17 +43,16 @@ nonisolated struct SettingsForm: Equatable, Sendable {
         Double(value(key)) ?? 0
     }
 
-    /// The number a setting takes for one that was typed: within the range, and whole
-    /// where the setting is.
-    static func number(_ typed: Double, for key: String, in range: ClosedRange<Double>) -> Double {
-        let number = typed.clamped(to: range)
-
-        if case .wholeNumber = ConfigSetting.named(key)?.kind {
-            return number.rounded()
-        }
-
-        return number
+    /// Whether a setting has another value than the one that turns it off.
+    func isOn(_ key: String, off: String) -> Bool {
+        choice(key) != off
     }
+
+    /// Whether the config gives the size the window opens at: both sides, or neither
+    /// counts.
+    var givesWindowSize: Bool { config.windowGrid != nil }
+
+    var scrollMultiplier: ScrollMultiplier { config.scrollMultiplier }
 
     private func draft(_ key: String) -> String? {
         for case .set(key, let value) in drafts {

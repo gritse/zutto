@@ -11,7 +11,7 @@ struct SettingsRowView: View {
     let row: SettingsRow
 
     var body: some View {
-        SettingRow(
+        LabeledSetting(
             label: row.label,
             explanation: row.explanation,
             unreadable: store.settingsForm.unreadable(row.keys),
@@ -25,11 +25,11 @@ struct SettingsRowView: View {
                 }
 
             case .choice(let options):
-                SettingChoice(label: row.label, options: options, value: $store[settingChoice: row.id])
+                SettingChoiceMenu(label: row.label, options: options, value: $store[settingChoice: row.id])
 
             case .number(let range, let unit):
                 SettingNumberField(
-                    label: row.label,
+                    label: row.label ?? "",
                     range: range,
                     unit: unit,
                     number: $store[settingNumber: row.id, in: range],
@@ -39,8 +39,8 @@ struct SettingsRowView: View {
             case .windowSize:
                 WindowSizeControl(
                     isGiven: $store.settingsGiveWindowSize,
-                    columns: $store[settingNumber: "window-width", in: Double(WindowGrid.minimumColumns)...1000],
-                    rows: $store[settingNumber: "window-height", in: Double(WindowGrid.minimumRows)...1000]
+                    columns: $store[settingNumber: WindowSizeSide.columns.key, in: WindowSizeSide.columns.range],
+                    rows: $store[settingNumber: WindowSizeSide.rows.key, in: WindowSizeSide.rows.range]
                 )
 
             case .scrollSpeeds:

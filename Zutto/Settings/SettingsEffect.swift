@@ -11,7 +11,4 @@ nonisolated enum SettingsEffect: Equatable, Sendable {
 
     /// Say `pauseEnded` once this was not asked again for a moment.
     case writeAfterPause
-
-    /// Do not say it: what waited is being written.
-    case cancelPause
 }

@@ -69,9 +69,60 @@ struct SettingsFormTests {
         #expect(form(["window-height": ["40"]]).isSet(["window-width", "window-height"]))
     }
 
-    @Test func typedNumberIsKeptToWhatTheSettingTakes() {
-        #expect(SettingsForm.number(12.5, for: "font-size", in: 1...300) == 12.5)
-        #expect(SettingsForm.number(-3, for: "font-size", in: 1...300) == 1)
-        #expect(SettingsForm.number(80.4, for: "window-width", in: 10...1000) == 80)
+    // MARK: What a new value changes
+
+    @Test func valueThatIsShownChangesNothing() {
+        let form = form(["font-size": ["13.0"], "tab-numbering": ["TRUE"], "window-title": ["Tab"], "window-width": ["80"]])
+
+        #expect(form.edits(entering: 13, for: "font-size", in: 1...300).isEmpty)
+        #expect(form.edits(turning: "tab-numbering", isOn: true, on: "true", off: "false").isEmpty)
+        #expect(form.edits(choosing: "tab", for: "window-title").isEmpty)
+        #expect(form.edits(givingWindowSize: false).isEmpty)
+        #expect(form.edits(scrollingBy: ScrollMultiplier()).isEmpty)
+    }
+
+    @Test func boxWritesTheWordForWhatItIs() {
+        #expect(form([:]).edits(turning: "window-save-state", isOn: false, on: "default", off: "never")
+            == [.set(key: "window-save-state", value: "never")])
+        #expect(form(["window-save-state": ["never"]]).edits(turning: "window-save-state", isOn: true, on: "default", off: "never")
+            == [.set(key: "window-save-state", value: "default")])
+    }
+
+    /// A box that is on by a word Zutto writes no more stays as it is.
+    @Test func boxThatIsOnByAnotherWordIsNotWrittenAnew() {
+        #expect(form(["window-save-state": ["always"]]).edits(turning: "window-save-state", isOn: true, on: "default", off: "never").isEmpty)
+    }
+
+    @Test(arguments: [
+        ("font-size", 12.5, 1...300, "12.5"), ("font-size", -3, 1...300, "1"), ("window-width", 80.4, 10...1000, "80"),
+    ] as [(String, Double, ClosedRange<Double>, String)])
+    func typedNumberIsKeptToWhatTheSettingTakes(key: String, typed: Double, range: ClosedRange<Double>, value: String) {
+        #expect(form([:]).edits(entering: typed, for: key, in: range) == [.set(key: key, value: value)])
+    }
+
+    @Test func windowSizeIsGivenAndTakenOutAsOne() {
+        #expect(form([:]).edits(givingWindowSize: true)
+            == [.set(key: "window-width", value: "80"), .set(key: "window-height", value: "24")])
+        #expect(form(["window-width": ["120"], "window-height": ["30"]]).edits(givingWindowSize: false)
+            == [.reset(key: "window-width"), .reset(key: "window-height")])
+    }
+
+    @Test func sideOfTheWindowsSizeThatIsGivenStays() {
+        #expect(form(["window-width": ["132"]]).edits(givingWindowSize: true) == [.set(key: "window-height", value: "24")])
+        #expect(form(["window-width": ["132"], "window-height": ["tall"]]).edits(givingWindowSize: true) == [.set(key: "window-height", value: "24")])
+    }
+
+    /// The file may give more or less than the window would write.
+    @Test(arguments: ["5", "1200"])
+    func numberOutsideTheRangeStaysUntilAnotherIsTyped(value: String) throws {
+        let form = form(["window-width": [value]])
+
+        #expect(form.edits(entering: try #require(Double(value)), for: "window-width", in: 10...1000).isEmpty)
+        #expect(form.edits(entering: 90, for: "window-width", in: 10...1000) == [.set(key: "window-width", value: "90")])
+    }
+
+    @Test func scrollSpeedIsKeptWithinItsRange() {
+        #expect(form([:]).edits(scrollingBy: { var speeds = ScrollMultiplier(); speeds.discrete = -1; return speeds }())
+            == [.set(key: "mouse-scroll-multiplier", value: "precision:1,discrete:0.01")])
     }
 }

@@ -44,7 +44,7 @@ nonisolated extension SettingsPane {
 
     static let window = SettingsPane(title: "Window", symbol: "macwindow", groups: [
         SettingsGroup(
-            SettingsRow(["window-width", "window-height"], label: "Size:", .windowSize,
+            SettingsRow(WindowSizeSide.allCases.map(\.key), label: "Size:", .windowSize,
                         explanation: "Otherwise the window opens as it was left. Changing this does not resize an open window.")
         ),
         SettingsGroup(

@@ -3,6 +3,7 @@
 //  ZuttoTests
 //
 
+import Foundation
 import Testing
 @testable import Zutto
 
@@ -13,6 +14,26 @@ struct ConfigNumberTests {
     ] as [(Double, String)])
     func numberIsShortWithAPointAndNoGrouping(number: Double, text: String) {
         #expect(ConfigNumber.text(number) == text)
+    }
+
+    /// Whatever the language, both signs are the decimal one.
+    @Test(arguments: [
+        ("0.5", 0.5), ("0,5", 0.5), (" 12 ", 12), ("12.", 12), (",5", 0.5), ("٠٫٥", 0.5), ("१२", 12),
+    ] as [(String, Double)])
+    func typedNumberIsRead(text: String, number: Double) {
+        #expect(ConfigNumber.read(text) == number)
+    }
+
+    @Test(arguments: ["", " ", "8o", "1.000,5", "1,2,3", "-3", "1e3", "0x10", "nan", "inf", "12 pt", ".", "½"])
+    func textWithAnythingElseIsNoNumber(text: String) {
+        #expect(ConfigNumber.read(text) == nil)
+    }
+
+    @Test(arguments: ["en_US", "de_DE", "pl_PL", "fr_FR", "sv_SE", "ar_EG", "hi_IN", "fa_IR"])
+    func numberReadsBackAsItIsShown(locale: String) {
+        for number in [0.5, 13, 1234.25] {
+            #expect(ConfigNumber.read(ConfigNumber.shown(number, in: Locale(identifier: locale))) == number, "\(locale) \(number)")
+        }
     }
 
     @Test func scrollMultiplierReadsBackAsItIsWritten() {

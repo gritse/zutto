@@ -5,9 +5,9 @@
 
 import Foundation
 
-/// The config Zutto writes where there is none, when the person changes a setting or asks to edit it: a few
-/// lines on how it is written, and the settings reference. It sets nothing, so every
-/// setting keeps its default.
+/// The config Zutto writes where there is none, when the person changes a setting or
+/// asks to edit the file: a few lines on how it is written, and the settings reference.
+/// It sets nothing, so every setting keeps its default.
 nonisolated enum DefaultConfig {
     static let header = """
         # Zutto's config. Each line is `key = value`, as in Ghostty's config, and a line

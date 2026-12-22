@@ -6,8 +6,8 @@
 import Foundation
 
 /// One tab of the settings window, as a value: its rows, in groups set apart by space.
-/// Every setting Zutto has is in one row of one pane, which a test checks against the
-/// table of settings (`ConfigSetting.all`).
+/// A setting is in one row of one pane, which a test checks against the table of
+/// settings (`ConfigSetting.all`).
 nonisolated struct SettingsPane: Identifiable, Sendable {
     let title: LocalizedStringResource
 
