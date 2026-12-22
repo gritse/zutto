@@ -14,7 +14,9 @@ struct SettingsWindowOpener: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: store.settingsWindowRequest) { _, request in
+            // Also a request from before the view was there: it would stay, and the next
+            // one would change nothing.
+            .onChange(of: store.settingsWindowRequest, initial: true) { _, request in
                 if request == .open {
                     store.send(.settings(.windowRequestDone))
                     openSettings()
