@@ -7,13 +7,13 @@ import SwiftUI
 
 /// What every setting's row has around its control: the label, the explanation, a button
 /// that takes the setting out of the config while it is in it, and a warning while the
-/// config gives it a value Zutto cannot read.
+/// config gives it a value Zutto cannot use.
 struct LabeledSetting<Control: View>: View {
     let label: LocalizedStringResource?
     let explanation: LocalizedStringResource?
 
-    /// The value that cannot be read, or `nil`.
-    let unreadable: String?
+    /// What is wrong with the value the config gives, or `nil`.
+    let warning: LocalizedStringResource?
 
     /// Whether the config gives the setting.
     let isSet: Bool
@@ -50,8 +50,12 @@ struct LabeledSetting<Control: View>: View {
                 }
 
                 Group {
-                    if let unreadable {
-                        Label("The config says “\(unreadable)”, which Zutto cannot read. Zutto’s own value counts.", systemImage: "exclamationmark.triangle")
+                    if let warning {
+                        Label {
+                            Text(warning)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle")
+                        }
                     }
 
                     if let explanation {
@@ -73,7 +77,7 @@ struct LabeledSetting<Control: View>: View {
 
 #Preview {
     Form {
-        LabeledSetting(label: "Sessions:", explanation: "Zutto Agent holds them.", unreadable: "flase", isSet: true, reset: {}) {
+        LabeledSetting(label: "Sessions:", explanation: "Zutto Agent holds them.", warning: "The config says “flase”, which Zutto cannot read.", isSet: true, reset: {}) {
             Toggle("Keep tabs running", isOn: .constant(true))
         }
     }

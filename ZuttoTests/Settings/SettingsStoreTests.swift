@@ -3,7 +3,7 @@
 //  ZuttoTests
 //
 
-import Foundation
+import SwiftUI
 import Testing
 @testable import Zutto
 @testable import ZuttoRelayTestSupport
@@ -16,6 +16,7 @@ final class SettingsStoreTests {
 
     private let folder: TemporaryFolder
     private let sessions = FakeTerminalSessions()
+    private let sounds = FakeSoundPlayer()
     private let store: WorkspacesStore
 
     private var config: URL { folder.url.appending(path: "config") }
@@ -30,7 +31,7 @@ final class SettingsStoreTests {
             configLoader: FileConfigLoader(directory: folder.url),
             layoutStore: InMemoryLayoutStore(),
             layoutSaves: FakeLayoutSaveSchedule(),
-            sounds: FakeSoundPlayer(),
+            sounds: sounds,
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),
             ghosttyImporter: FakeGhosttyConfigImporter(),
@@ -45,7 +46,8 @@ final class SettingsStoreTests {
             remoteAgents: { _ in FakeAgentChannel() },
             updates: FakeAppUpdates(),
             searchDelay: nil,
-            settingsPause: .seconds(3600)
+            settingsPause: .seconds(3600),
+            systemChoices: SystemChoices(fontFamilies: { [] }, soundNames: { [] })
         )
 
         store.appear()
@@ -162,5 +164,60 @@ final class SettingsStoreTests {
         store.settingsFailure = nil
 
         #expect(store.state.settings.failure == nil)
+    }
+
+    // MARK: Looks
+
+    /// As dragging in the panel of colours does.
+    @Test func manyColoursAreOneWrite() throws {
+        let before = applied
+
+        for blue in 0...50 {
+            store[settingColor: "background"] = Color(.sRGB, red: 0, green: 0, blue: Double(blue) / 255)
+            store[settingPaletteColor: 3] = Color(.sRGB, red: 0, green: 0, blue: Double(blue) / 255)
+        }
+
+        #expect(store.state.settings.drafts.count == 2)
+        #expect(store.settingsForm.colorHex("background", isDark: false) == "#000032")
+        #expect(try text() == Self.start)
+
+        store.send(.settings(.pauseEnded))
+
+        #expect(try text() == Self.start + "background = #000032\npalette = 3=#000032\n")
+        #expect(applied == before + 1)
+    }
+
+    /// As a well does that writes back the colour it shows.
+    @Test func coloursThatAreShownAreNotWritten() throws {
+        for row in SettingsPane.colors.groups.flatMap(\.rows) {
+            if case .color = row.control {
+                store[settingColor: row.id] = store[settingColor: row.id]
+            }
+        }
+
+        for index in ConfigValueKind.paletteIndices {
+            store[settingPaletteColor: index] = store[settingPaletteColor: index]
+        }
+
+        store.send(.settings(.pauseEnded))
+
+        #expect(try text() == Self.start)
+    }
+
+    @Test func soundThatIsChosenIsHeard() throws {
+        store[settingSound: .failed] = "Glass"
+        store[settingSound: .failed] = "none"
+        store[settingSound: .failed] = nil
+
+        #expect(sounds.played == [.named("Glass"), .named("Basso")])
+        #expect(try text() == Self.start)
+    }
+
+    @Test func themeAndFontsAreWritten() throws {
+        store.settingsTheme.both = "Nord"
+        store.send(.settings(.pauseEnded))
+        store.settingsFonts = ["Menlo", "Monaco"]
+
+        #expect(try text() == Self.start + "theme = Nord\nfont-family = Menlo\nfont-family = Monaco\n")
     }
 }

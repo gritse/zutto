@@ -17,6 +17,20 @@ struct SettingsPaneTests {
         #expect(Set(keys).count == keys.count)
     }
 
+    /// A new setting gets a row: this names those without one. The keys have a pane of
+    /// their own.
+    @Test func everySettingHasARow() {
+        #expect(Set(ConfigSetting.all.map(\.key)).subtracting(Self.rows.flatMap(\.keys)) == ["keybind"])
+    }
+
+    @Test func rowsOfColoursAreSettingsThatTakeOne() throws {
+        for row in Self.rows {
+            if case .color = row.control {
+                #expect(try #require(ConfigSetting.named(row.id)).kind == .color, "\(row.id)")
+            }
+        }
+    }
+
     /// `ForEach` tells the rows of a pane and its groups apart by them.
     @Test func rowsAndGroupsHaveIDsOfTheirOwn() {
         for pane in SettingsPane.all {
@@ -48,13 +62,13 @@ struct SettingsPaneTests {
                 #expect(Set(options.map(\.value)) == Set(words), "\(row.id)")
                 #expect(words.contains(setting.defaultValue), "\(row.id)")
 
-            case .number(let range, _):
+            case .number(let range, _), .share(let range):
                 let setting = try #require(ConfigSetting.named(row.id))
 
                 #expect(setting.accepts(ConfigNumber.text(range.lowerBound)), "\(row.id)")
                 #expect(Double(setting.defaultValue).map(range.contains) == true, "\(row.id)")
 
-            case .windowSize, .scrollSpeeds, .editConfigFile:
+            case .color, .theme, .fonts, .palette, .sound, .windowSize, .scrollSpeeds, .editConfigFile:
                 break
             }
         }

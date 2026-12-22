@@ -17,6 +17,24 @@ nonisolated enum SettingsControl: Sendable {
     /// A field for a number, with a stepper beside it that goes by ones.
     case number(in: ClosedRange<Double>, unit: LocalizedStringResource)
 
+    /// A slider for a share, shown in percent.
+    case share(in: ClosedRange<Double>)
+
+    /// A well for a colour.
+    case color
+
+    /// The theme, or the two of them.
+    case theme
+
+    /// The fonts, in order.
+    case fonts
+
+    /// A well for each of the 16 ANSI colours.
+    case palette
+
+    /// A sound for a reason, or for all of them with `nil`.
+    case sound(Attention?)
+
     /// The window's size in columns and rows.
     case windowSize
 

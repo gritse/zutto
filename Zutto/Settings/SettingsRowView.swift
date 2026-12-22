@@ -5,54 +5,20 @@
 
 import SwiftUI
 
-/// One row of a pane: the control its setting has, bound to the store.
+/// One row of a pane: its setting's control, with what is beside and under it.
 struct SettingsRowView: View {
-    @Bindable var store: WorkspacesStore
+    let store: WorkspacesStore
     let row: SettingsRow
 
     var body: some View {
         LabeledSetting(
             label: row.label,
             explanation: row.explanation,
-            unreadable: store.settingsForm.unreadable(row.keys),
+            warning: store.settingsForm.warning(row.keys, themes: store.settingsChoices.themes),
             isSet: store.settingsForm.isSet(row.keys),
             reset: { store.send(.settings(.changed(row.keys.map(ConfigEdit.reset)))) }
         ) {
-            switch row.control {
-            case .toggle(let title, let on, let off):
-                Toggle(isOn: $store[setting: row.id, on: on, off: off]) {
-                    Text(title)
-                }
-
-            case .choice(let options):
-                SettingChoiceMenu(label: row.label, options: options, value: $store[settingChoice: row.id])
-
-            case .number(let range, let unit):
-                SettingNumberField(
-                    label: row.label ?? "",
-                    range: range,
-                    unit: unit,
-                    number: $store[settingNumber: row.id, in: range],
-                    stepped: $store[steppedSetting: row.id, in: range]
-                )
-
-            case .windowSize:
-                WindowSizeControl(
-                    isGiven: $store.settingsGiveWindowSize,
-                    columns: $store[settingWindowSize: .columns],
-                    rows: $store[settingWindowSize: .rows]
-                )
-
-            case .scrollSpeeds:
-                ScrollSpeedFields(multiplier: $store.settingsScrollMultiplier)
-
-            case .editConfigFile:
-                Button {
-                    store.perform(.openConfig)
-                } label: {
-                    Text(AppCommand.openConfig.title)
-                }
-            }
+            SettingControlView(store: store, row: row)
         }
     }
 }

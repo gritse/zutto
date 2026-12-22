@@ -39,6 +39,11 @@ struct SettingsView: View {
             }
         }
         .onDisappear {
+            // Without a well to change, the panel would stay over Zutto's own window.
+            if NSColorPanel.sharedColorPanelExists {
+                NSColorPanel.shared.close()
+            }
+
             store.send(.settings(.windowClosed))
         }
     }

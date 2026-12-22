@@ -10,7 +10,7 @@ import Foundation
 // writes the config (`ConfigSetting.meaning`).
 
 nonisolated extension SettingsPane {
-    static let all = [general, window, terminal, advanced]
+    static let all = [general, appearance, colors, window, terminal, sounds, advanced]
 
     static let general = SettingsPane(title: "General", symbol: "gearshape", groups: [
         SettingsGroup(
@@ -39,6 +39,59 @@ nonisolated extension SettingsPane {
                 SettingsOption("stable", "Stable releases"),
                 SettingsOption("beta", "Beta versions too"),
             ]))
+        ),
+    ])
+
+    static let appearance = SettingsPane(title: "Appearance", symbol: "textformat.size", groups: [
+        SettingsGroup(
+            SettingsRow(["theme"], label: "Theme:", .theme,
+                        explanation: "One that comes with Zutto, or a file in the themes folder beside the config. What you choose under Colors wins over it.")
+        ),
+        SettingsGroup(
+            SettingsRow(["font-family"], label: "Fonts:", .fonts,
+                        explanation: "The first one installed is used. With none, it is the JetBrains Mono that comes with Zutto."),
+            SettingsRow(["font-size"], label: "Size:", .number(in: 1...300, unit: "pt")),
+            SettingsRow(["font-thicken"], .toggle("Thicken text"),
+                        explanation: "Draws text smoothed, a little bolder.")
+        ),
+        SettingsGroup(
+            SettingsRow(["window-padding-x"], label: "Side padding:", .number(in: 0...500, unit: "pt")),
+            SettingsRow(["window-padding-y"], label: "Top and bottom padding:", .number(in: 0...500, unit: "pt"),
+                        explanation: "The space between the text and the edges of a pane.")
+        ),
+    ])
+
+    static let colors = SettingsPane(title: "Colors", symbol: "paintpalette", groups: [
+        SettingsGroup(
+            SettingsRow(["background"], label: "Background:", .color),
+            SettingsRow(["foreground"], label: "Text:", .color),
+            SettingsRow(["cursor-color"], label: "Cursor:", .color),
+            SettingsRow(["cursor-text"], label: "Text under the cursor:", .color),
+            SettingsRow(["selection-background"], label: "Selection:", .color),
+            SettingsRow(["selection-foreground"], label: "Selected text:", .color)
+        ),
+        SettingsGroup(
+            SettingsRow(["palette"], label: "ANSI colors:", .palette,
+                        explanation: "The colors programs use, the normal ones above the bright ones. Those you leave are the theme’s, or Zutto’s own for a light or a dark background.")
+        ),
+        SettingsGroup(
+            SettingsRow(["unfocused-split-fill"], label: "Dim other panes with:", .color),
+            SettingsRow(["unfocused-split-opacity"], label: "Other panes’ opacity:", .share(in: 0.15...1),
+                        explanation: "100% does not dim them."),
+            SettingsRow(["split-divider-color"], label: "Line between panes:", .color)
+        ),
+    ])
+
+    static let sounds = SettingsPane(title: "Sounds", symbol: "speaker.wave.2", groups: [
+        SettingsGroup(
+            SettingsRow(["attention-sound"], label: "All alerts:", .sound(nil),
+                        explanation: "For each reason that has no sound of its own below.")
+        ),
+        SettingsGroup(
+            SettingsRow(["attention-sound-needs-input"], label: "Needs input:", .sound(.needsInput)),
+            SettingsRow(["attention-sound-in-focused-tab"], .toggle("Also in the tab you are looking at")),
+            SettingsRow(["attention-sound-finished"], label: "Finished:", .sound(.finished)),
+            SettingsRow(["attention-sound-failed"], label: "Failed:", .sound(.failed))
         ),
     ])
 
