@@ -61,6 +61,17 @@
                ReferencedContainer = "container:ZuttoRelay">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "SidebarOutlineTests"
+               BuildableName = "SidebarOutlineTests"
+               BlueprintName = "SidebarOutlineTests"
+               ReferencedContainer = "container:SidebarOutline">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction
