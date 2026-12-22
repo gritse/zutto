@@ -6,7 +6,7 @@
 import SwiftUI
 
 /// A field for a number, which counts once it was typed: with Return, or by leaving the
-/// field or the window. What cannot be read as one is dropped, and the field shows the number there is.
+/// field, its tab or the window. What cannot be read as one is dropped, and the field shows the number there is.
 struct NumberField: View {
     /// What VoiceOver calls it.
     let label: LocalizedStringResource
@@ -14,6 +14,9 @@ struct NumberField: View {
 
     @State private var typed = TypedNumber(0)
     @FocusState private var isFocused: Bool
+
+    /// Changes when the row is reset, which drops what was typed.
+    @Environment(\.settingResets) private var resets
 
     var body: some View {
         TextField(text: $typed.text) {
@@ -28,12 +31,10 @@ struct NumberField: View {
                 end()
             }
         }
-        // The window that closes, or gives the keyboard to another one, leaves the field its
-        // focus. A field that goes for another reason, as its row was reset, gives nothing.
-        .onWindowKeyChange { isKey in
-            if !isKey {
-                end()
-            }
+        // The field goes without losing its focus first, as its tab or its window does.
+        .onDisappear(perform: end)
+        .onChange(of: resets) {
+            typed = TypedNumber(number)
         }
         .onChange(of: number, initial: true) {
             typed.follow(number)

@@ -22,8 +22,8 @@ struct LabeledSetting<Control: View>: View {
 
     @ViewBuilder let control: Control
 
-    /// How often the setting was reset here, which makes the control anew each time: a
-    /// number that was typed and not ended goes with it.
+    /// How often the setting was reset here: a number that was typed and not ended goes
+    /// with it (`NumberField`).
     @State private var resets = 0
 
     /// As wide as the texts under a control get before they wrap. The form gives a longer
@@ -35,7 +35,7 @@ struct LabeledSetting<Control: View>: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
                     control
-                        .id(resets)
+                        .environment(\.settingResets, resets)
 
                     if isSet {
                         Button("Take Out of the Config", systemImage: "arrow.uturn.backward") {

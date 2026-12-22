@@ -33,5 +33,8 @@ struct ZuttoApp: App {
         Settings {
             SettingsView(store: appDelegate.store)
         }
+        // The scene would add a "Settings…" of its own beside the one whose key is the
+        // config's.
+        .commandsRemoved()
     }
 }
