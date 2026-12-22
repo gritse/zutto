@@ -8,13 +8,15 @@
 // sends an action.
 
 extension WorkspacesStore {
-    /// The selected workspace.
-    var selection: Workspace.ID? {
+    /// The row of the selected workspace. No other row is ever selected.
+    var sidebarSelection: SidebarRowID? {
         get {
-            observed(\.selection, as: \.selection)
+            observed(\.selection, as: \.sidebarSelection).map(SidebarRowID.workspace)
         }
         set {
-            send(.selectWorkspace(newValue))
+            if case .workspace(let id) = newValue {
+                send(.selectWorkspace(id))
+            }
         }
     }
 
@@ -25,28 +27,6 @@ extension WorkspacesStore {
         }
         set {
             send(.setSidebarHidden(newValue))
-        }
-    }
-
-    /// Whether a group of the sidebar shows its workspaces under its header. Writing
-    /// it collapses the group, or expands it.
-    subscript(isExpanded section: SidebarSection.ID) -> Bool {
-        get {
-            !collapsedSections.contains(section)
-        }
-        set {
-            send(.machine(section, .setExpanded(newValue)))
-        }
-    }
-
-    /// Whether a folder shows its workspaces under its row. Writing it collapses the
-    /// folder, or expands it.
-    subscript(isFolderExpanded folder: WorkspaceFolder.ID) -> Bool {
-        get {
-            !collapsedFolders.contains(folder)
-        }
-        set {
-            send(.folder(folder, .setExpanded(newValue)))
         }
     }
 

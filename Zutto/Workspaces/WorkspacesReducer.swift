@@ -53,19 +53,12 @@ nonisolated func workspacesReduce(
     let readsBefore = state.waitingClipboardReads
     let focusedBefore = state.focusedTab
     let shownBefore = state.shownTabs
-    let listBefore = state.sidebarListID
     var keyboardIsThere = false
 
     var effects = reduce(state: &state, action: action, keyboardIsThere: &keyboardIsThere)
 
     state.forgetStaleSplitResize()
     state.forgetRenamePopoversOffScreen()
-
-    // The sidebar's list was made anew, and its popovers went with their rows: the
-    // keyboard they had goes back to the terminal.
-    if state.sidebarListID != listBefore, state.forgetRenamePopoversOfTheList() {
-        effects += focusTerminalInFront(in: state).filter { !effects.contains($0) }
-    }
 
     state.followAgentUpdateNotice()
 

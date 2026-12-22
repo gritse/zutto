@@ -62,11 +62,6 @@ nonisolated extension WorkspacesState {
         newFolderPrompt = NewFolderPrompt(section: section, workspace: workspace)
     }
 
-    /// What the sidebar's list is made anew for.
-    var sidebarListID: SidebarListID {
-        SidebarListID(isGrouped: isSidebarGrouped, folders: Set(folders.map(\.id)))
-    }
-
     /// Whether the plain sidebar offers New Folder… on its empty space: there is no
     /// group header to offer it, and This Mac takes a folder.
     var offersNewFolderInEmptySpace: Bool {

@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import SidebarOutline
 import Testing
 @testable import Zutto
 @testable import ZuttoRelayTestSupport
@@ -1493,15 +1494,13 @@ struct WorkspacesStoreTests {
         #expect(layouts.layout?.isSidebarHidden == true)
     }
 
-    @Test func groupPropertyReadsAndWritesTheState() {
+    @Test func collapsingAGroupIsKeptAndGivesTheKeyboardBack() {
         store.appear()
 
-        // What the list does when the person collapses a group.
-        store[isExpanded: .thisMac] = false
+        // What the outline does when the person collapses a group.
+        store.setExpanded(.section(.thisMac), false)
 
         #expect(store.state.collapsedSections == [.thisMac])
-        #expect(!store[isExpanded: .thisMac])
-        #expect(store[isExpanded: .machine("Playground")])
         #expect(layouts.layout?.isThisMacCollapsed == true)
 
         // The keyboard is back with the terminal in front.
@@ -1699,7 +1698,7 @@ struct WorkspacesStoreTests {
         store.appear()
         store.send(.addWorkspace)
 
-        let toldSelection = isToldOfChange(to: store.selection) {
+        let toldSelection = isToldOfChange(to: store.sidebarSelection) {
             store.send(.selectWorkspace(1))
         }
 
@@ -1707,8 +1706,8 @@ struct WorkspacesStoreTests {
             store.send(.toggleSidebar)
         }
 
-        let toldGroup = isToldOfChange(to: store[isExpanded: .thisMac]) {
-            store.send(.machine(.thisMac, .setExpanded(false)))
+        let toldRows = isToldOfChange(to: store.sidebarNodes) {
+            store.send(.workspace(1, .rename("Work")))
         }
 
         let toldSettings = isToldOfChange(to: store.config) {
@@ -1721,7 +1720,7 @@ struct WorkspacesStoreTests {
 
         #expect(toldSelection)
         #expect(toldSidebar)
-        #expect(toldGroup)
+        #expect(toldRows)
         #expect(toldSettings)
         #expect(toldTabStrip)
     }
@@ -1736,7 +1735,8 @@ struct WorkspacesStoreTests {
         #expect(store.config == store.state.config)
         #expect(store.tabStrip == store.state.tabStrip)
         #expect(store.enabledCommands == store.state.enabledCommands)
-        #expect(store.selection == store.state.selection)
+        #expect(store.sidebarSelection == store.state.selection.map(SidebarRowID.workspace))
+        #expect(store.sidebarNodes == store.state.sidebarNodes)
         #expect(store.isSidebarHidden == store.state.isSidebarHidden)
     }
 
@@ -1746,10 +1746,16 @@ struct WorkspacesStoreTests {
         store.appear()
         store.send(.addWorkspace)
 
-        store.selection = 1
+        store.sidebarSelection = .workspace(1)
 
         #expect(store.state.selection == 1)
-        #expect(store.selection == 1)
+        #expect(store.sidebarSelection == .workspace(1))
+
+        // No row but a workspace's is ever selected.
+        store.sidebarSelection = .section(.thisMac)
+        store.sidebarSelection = nil
+
+        #expect(store.state.selection == 1)
     }
 }
 

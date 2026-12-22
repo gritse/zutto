@@ -11,12 +11,12 @@ import SwiftUI
 /// the keyboard where it is, and put VoiceOver back on the folder's name, so that a
 /// move can be chosen again at once; Delete Folder gives the keyboard, and VoiceOver's
 /// cursor, to the terminal, as the folder is gone. VoiceOver's shortcut menu
-/// (VO-Shift-M) on the name is the folder's own menu (`FolderContextMenu`), which gives
-/// the keyboard back to the terminal, VoiceOver's cursor going with it: repeated moves
-/// are this list's. On the row itself VoiceOver offers the list's menu and actions, not
-/// the folder's: the row is the outline's, which no modifier reaches (seen on macOS
-/// 27.2). An action is listed only while its menu item is enabled, as an action cannot
-/// be greyed out. Re-run the manual case J-50 after every macOS update.
+/// (VO-Shift-M), on the row as on the name, is the folder's own (`FolderContextMenu`),
+/// which gives the keyboard back to the terminal, VoiceOver's cursor going with it:
+/// repeated moves are this list's. The actions are on the name alone, as no modifier
+/// reaches the outline's row (seen on macOS 27.2). An action is listed only while its menu
+/// item is enabled, as an action cannot be greyed out. Re-run the manual case J-50 after
+/// every macOS update.
 struct FolderAccessibilityActions: View {
     let folder: SidebarFolder
 

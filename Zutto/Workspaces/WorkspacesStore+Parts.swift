@@ -3,6 +3,8 @@
 //  Zutto
 //
 
+import SidebarOutline
+
 // The parts of the state the views show, each as a property that is observed on its
 // own: a view that reads `selectedWorkspace` draws again when that workspace changes,
 // and not when a tab in another workspace reports a new title.
@@ -18,31 +20,15 @@ extension WorkspacesStore {
         observed(\.selectedWorkspace, as: \.selectedWorkspace)
     }
 
-    /// Whether the sidebar groups the workspaces by machine.
-    var isSidebarGrouped: Bool {
-        observed(\.isSidebarGrouped, as: \.isSidebarGrouped)
+    /// The rows of the sidebar: its groups under their headers, or, for a sidebar that does
+    /// not group, This Mac's rows.
+    var sidebarNodes: [OutlineNode<SidebarRow>] {
+        observed(\.sidebarNodes, as: \.sidebarNodes)
     }
 
-    /// The sidebar's groups of workspaces, one for this Mac and one for each machine.
-    /// A sidebar that does not group shows the first, which holds every workspace
-    /// in sight.
-    var sidebarSections: [SidebarSection] {
-        observed(\.sidebarSections, as: \.sidebarSections)
-    }
-
-    /// The groups of the sidebar that are collapsed.
-    var collapsedSections: Set<SidebarSection.ID> {
-        observed(\.collapsedSections, as: \.collapsedSections)
-    }
-
-    /// The folders of the sidebar that are collapsed.
-    var collapsedFolders: Set<WorkspaceFolder.ID> {
-        observed(\.collapsedFolders, as: \.collapsedFolders)
-    }
-
-    /// What the sidebar's list is made anew for.
-    var sidebarListID: SidebarListID {
-        observed(\.sidebarListID, as: \.sidebarListID)
+    /// Where a drag in the sidebar may land.
+    var sidebarDropRule: SidebarDropRule {
+        observed(\.sidebarDropRule, as: \.sidebarDropRule)
     }
 
     /// Whether the plain sidebar offers New Folder… on its empty space.

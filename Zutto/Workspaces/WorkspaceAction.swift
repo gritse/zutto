@@ -46,8 +46,7 @@ nonisolated enum WorkspaceAction: Equatable, Sendable {
     /// first (`NewFolderPrompt`).
     case moveToNewFolderRequested
 
-    /// The person took the workspace out of its folder: it is the last of its group's
-    /// loose workspaces.
+    /// The person took the workspace out of its folder: it goes right below the folder.
     case removeFromFolder
 
     /// What it changes of how the workspace is named or looks, for a catalog's

@@ -3,15 +3,13 @@
 //  ZuttoTests
 //
 
-import Foundation
 import Testing
 @testable import Zutto
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 
 /// A folder's Move Up and Move Down, by its menu and by VoiceOver: one place among the
-/// workspaces and folders where it is, both kinds. And what the list's own move of folders
-/// names.
+/// workspaces and folders where it is, both kinds.
 ///
 /// The window (`CatalogWindowSamples.foldersWindow()`): Work (1, selected), Lab (2),
 /// Infra with Play (3) and Build (4), and the empty folder Empty.
@@ -99,28 +97,5 @@ struct FoldersStepTests {
 
         #expect(S.sent(effects, to: L.mac) == [.move(id: 2, folder: S.infraID, into: nil, to: 3)])
         #expect(S.sent(effects, to: .thisMac).isEmpty)
-    }
-
-    // MARK: The list's report
-
-    /// The list's place counts the dragged folder still among them: down, up, to the
-    /// end, onto itself and onto the next, which asks nothing; an offset that is not
-    /// among them names nothing.
-    @Test(arguments: [
-        ([0], 2, [0], 2 as Int?),
-        ([2], 0, [2], 0),
-        ([0], 3, [0], nil),
-        ([1], 1, [1], 1),
-        ([1], 2, [1], 2),
-        ([5], 1, [] as [Int], 1),
-    ])
-    func theListsReportNamesTheFoldersAndTheTarget(offsets: [Int], place: Int, dragged: [Int], target: Int?) {
-        let folders = ["A", "B", "C"].enumerated().map { index, name in
-            SidebarFolder.sample(id: String(format: "7E0F1A2B-3C4D-4E5F-8A6B-%012d", index + 1), name: name)
-        }
-        let drop = folders.drop(of: IndexSet(offsets), at: place)
-
-        #expect(drop.dragged == dragged.map { folders[$0].id })
-        #expect(drop.target == target.map { folders[$0].id })
     }
 }

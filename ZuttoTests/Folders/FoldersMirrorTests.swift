@@ -8,9 +8,9 @@ import Testing
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 
-/// A catalog's folders in the window: its workspaces in the sidebar's order, the loose
-/// ones first and then each folder's, each with its folder, the machine's folders as
-/// the catalog has them, and the collapsed ones forgotten with their folder.
+/// A catalog's folders in the window: its workspaces in the sidebar's order, from the top
+/// down, each with its folder, the machine's folders as the catalog has them, and the
+/// collapsed ones forgotten with their folder.
 struct FoldersMirrorTests {
     private typealias S = CatalogWindowSamples
 

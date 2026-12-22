@@ -10,9 +10,7 @@
 // on screen any more is forgotten, as SwiftUI may not say that a popover went with
 // its anchor: a tab's once its workspace is not the selected one, its strip is
 // hidden, or it is no entry of the strip any more, a workspace's once it is out of
-// sight or gone, a folder's once it is gone or its machine out of sight. A
-// workspace's and a folder's are forgotten too when the sidebar's list is made anew,
-// as their rows go with it.
+// sight or gone, a folder's once it is gone or its machine out of sight.
 
 nonisolated extension WorkspacesState {
     /// Whether a rename popover is up whose tab, workspace or folder is on screen.
@@ -42,19 +40,6 @@ nonisolated extension WorkspacesState {
         }
 
         renamePopovers = renamePopovers.filter { isOnScreen($0.key) }
-    }
-
-    /// Forgets the popovers of the sidebar's list, a workspace's and a folder's, as the
-    /// list was made anew (`SidebarListID`), and its rows with them: SwiftUI may not say
-    /// that they went. Whether any was up.
-    mutating func forgetRenamePopoversOfTheList() -> Bool {
-        let before = renamePopovers.count
-
-        renamePopovers = renamePopovers.filter { owner, _ in
-            if case .tab = owner { true } else { false }
-        }
-
-        return renamePopovers.count != before
     }
 
     /// Whether what a rename popover renames is on screen, where its anchor is: a tab

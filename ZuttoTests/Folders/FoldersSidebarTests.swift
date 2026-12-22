@@ -95,44 +95,15 @@ struct FoldersSidebarTests {
         #expect(state.folderMenus[3] == WorkspaceFolderMenu(folders: [WorkspaceFolder(id: S.emptyFolder, name: "Empty")], isInFolder: true, isEnabled: true))
     }
 
-    /// The list is made anew when the folders come with the first mirror, and when one
-    /// comes or goes, but not for a rename or a workspace moved into one.
-    @Test func theListIsMadeAnewWhenAFolderComesOrGoes() {
-        var state = S.connected()
-        let empty = state.sidebarListID
-
-        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .snapshot(S.withFolders()))))
-        workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .done(id: 1, revision: 3))))
-
-        let mirrored = state.sidebarListID
-
-        workspacesReduce(state: &state, action: .folder(S.infra, .rename("Ops")))
-        workspacesReduce(state: &state, action: .workspace(1, .moveToFolder(S.infraID)))
-
-        let renamed = state.sidebarListID
-
-        workspacesReduce(state: &state, action: .folder(S.emptyFolder, .delete))
-
-        #expect(empty != mirrored)
-        #expect(mirrored.folders == [S.infra, S.emptyFolder])
-        #expect(renamed == mirrored)
-        #expect(state.sidebarListID.folders == [S.infra])
-    }
-
-    /// With folders on two machines, a change to one of them keeps the list, and every
-    /// machine's folders where they stand.
-    @Test func theListIsKeptWhenAnotherMachineMirrors() {
+    /// With folders on two machines, a change to one of them keeps every machine's folders
+    /// where they stand.
+    @Test func theFoldersStayWhereTheyAreWhenAnotherMachineMirrors() {
         var state = CatalogWindowSamples.foldersOnBoth()
-        let list = state.sidebarListID
         let order = state.folders.map(\.id)
 
         workspacesReduce(state: &state, action: .folder(S.infra, .rename("Ops")))
-
-        #expect(state.sidebarListID == list)
-
         workspacesReduce(state: &state, action: .tabs(.newTab, in: 1))
 
-        #expect(state.sidebarListID == list)
         #expect(state.folders.map(\.id) == order)
     }
 }

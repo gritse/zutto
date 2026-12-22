@@ -3,6 +3,7 @@
 //  ZuttoTests
 //
 
+import Foundation
 import SidebarOutline
 import Testing
 @testable import Zutto
@@ -89,6 +90,48 @@ struct SidebarNodesTests {
         let tree = OutlineTree(WorkspacesState.sample(ids: [2, 1], selection: 1).sidebarNodes)
 
         #expect(tree.children(of: nil) == [.workspace(2), .workspace(1)])
+    }
+
+    // MARK: What a row has
+
+    @Test func aRowIsFoundAtAnyDepth() {
+        let nodes = S.foldersWindow().sidebarNodes
+
+        #expect(nodes.row(.workspace(4))?.id == .workspace(4))
+        #expect(nodes.row(.folder(S.emptyFolder))?.id == .folder(S.emptyFolder))
+        #expect(nodes.row(.workspace(99)) == nil)
+    }
+
+    /// A header has a menu while it offers something: This Mac's nothing while its agent is
+    /// not reached, a machine's always Reconnect.
+    @Test func aHeadersMenu() {
+        #expect(SidebarRow.header(SidebarSection(id: .thisMac)).offersMenu)
+        #expect(!SidebarRow.header(SidebarSection(id: .thisMac, status: .connecting)).offersMenu)
+        #expect(SidebarRow.header(SidebarSection(id: .machine("Work"), status: .connecting)).offersMenu)
+        #expect(SidebarRow.item(.folder(.sample())).offersMenu)
+    }
+
+    /// Tabs dropped on a workspace's row, as the strip's drag has them on the pasteboard, a
+    /// `Codable` value as JSON; and only on the rows that take them.
+    @Test @MainActor func droppedTabsMoveToTheWorkspace() throws {
+        let store = WorkspacesStore.preview()
+
+        store.appear()
+        store.send(.addWorkspace)
+        store.send(.selectWorkspace(1))
+        store.send(.tabs(.newTab, in: 1))
+
+        let tab = try #require(store.state.workspaces[id: 1]?.tabs.last)
+        let count = try #require(store.state.workspaces[id: 2]?.tabs.count)
+
+        #expect(store.takesTabs(on: .workspace(2)))
+        #expect(!store.takesTabs(on: .workspace(1)))
+        #expect(!store.takesTabs(on: .section(.thisMac)))
+
+        store.dropTabs([try JSONEncoder().encode(DraggedTab(id: tab.id)), Data("not a tab".utf8)], on: .workspace(2))
+
+        #expect(store.state.workspaces[id: 1]?.tabs.contains { $0.id == tab.id } == false)
+        #expect(store.state.workspaces[id: 2]?.tabs.count == count + 1)
     }
 
     // MARK: A place of the outline

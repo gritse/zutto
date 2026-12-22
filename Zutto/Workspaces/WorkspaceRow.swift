@@ -3,15 +3,14 @@
 //  Zutto
 //
 
+import SidebarOutline
 import SwiftUI
 
-/// One workspace in the sidebar. A middle click on the row closes it. Renaming it and
-/// changing its icon happen in popovers next to the row. Its icon is the one the person
-/// chose, or else says whether Claude Code runs in it, with the
-/// most urgent signal among its tabs as a dot on the corner. The number of its tabs that
-/// need the person is at the trailing edge, where Mail has its count of unread messages.
-/// Tabs dragged from the tab strip can be dropped on it, to move them to the workspace.
-/// While one is over the row, the whole row is highlighted.
+/// One workspace in the sidebar. A middle click on the row closes it. Its icon is the one
+/// the person chose, or else says whether Claude Code runs in it, with the most urgent
+/// signal among its tabs as a dot on the corner. The number of its tabs that need the
+/// person is at the trailing edge, where Mail has its count of unread messages. Its menu,
+/// its popovers and what is dropped on it are the outline's (`WorkspaceSidebarList`).
 struct WorkspaceRow: View {
     let workspace: Workspace
 
@@ -19,16 +18,7 @@ struct WorkspaceRow: View {
     /// first tab shows, or the directory that tab's shell is in.
     var workspaceTitle = WorkspaceTitle.tab
 
-    /// Whether tabs dragged from the tab strip can be dropped on the row.
-    var takesTabs = false
-
-    @Binding var isRenaming: Bool
-
-    /// Whether the popover that changes the icon is open.
-    @Binding var isChoosingIcon: Bool
-
-    /// Takes what the person does to the workspace: a new name, an icon, a colour, a
-    /// request to close it, tabs dropped on it.
+    /// Takes what the person does to the workspace on the row: a request to close it.
     let send: (WorkspaceAction) -> Void
 
     var body: some View {
@@ -39,65 +29,19 @@ struct WorkspaceRow: View {
                 .truncationMode(workspace.isCalledAfterPath(following: workspaceTitle) ? .head : .tail)
         } icon: {
             WorkspaceIcon(kind: workspace.iconKind, color: workspace.color, signal: workspace.signal)
-                .popover(isPresented: $isChoosingIcon, arrowEdge: .trailing) {
-                    WorkspaceIconPopover(
-                        icon: workspace.icon,
-                        color: workspace.color,
-                        chooseIcon: { send(.iconPicked($0)) },
-                        chooseColor: { send(.colorPicked($0)) },
-                        reset: { send(.iconReset) }
-                    )
-                }
         }
         .sidebarRowStyle(count: workspace.needsInputCount)
-        // The whole row, not only its label, takes the tabs.
-        .tabDropTarget(isEnabled: takesTabs) {
-            send(.tabsDropped($0))
-        }
         // Anywhere on the row's highlight, not only over what the row shows.
         .onRowMiddleClick {
             send(.closeRequested)
-        }
-        .popover(isPresented: $isRenaming, arrowEdge: .trailing) {
-            RenamePopover(
-                text: workspace.name ?? "",
-                placeholder: workspace.automaticName(following: workspaceTitle)
-            ) {
-                send(.rename($0))
-            }
-            .onAppear {
-                send(.renameBegan)
-            }
-            .onDisappear {
-                send(.renameEnded)
-            }
         }
     }
 }
 
 #Preview("Named") {
-    WorkspaceRow(
-        workspace: Workspace(id: 1, number: 1, name: "Build server"),
-        isRenaming: .constant(false),
-        isChoosingIcon: .constant(false),
-        send: { _ in }
-    )
-    .padding()
-    .frame(width: 220)
-}
-
-#Preview("Taking tabs") {
-    List {
-        WorkspaceRow(
-            workspace: .sample(tabs: [1, 2], selected: 1),
-            takesTabs: true,
-            isRenaming: .constant(false),
-            isChoosingIcon: .constant(false),
-            send: { _ in }
-        )
-    }
-    .listStyle(.sidebar)
-    .frame(width: 220, height: 80)
+    WorkspaceRow(workspace: Workspace(id: 1, number: 1, name: "Build server"), send: { _ in })
+        .padding()
+        .frame(width: 220)
 }
 
 #Preview("Signals") {
@@ -110,39 +54,8 @@ struct WorkspaceRow: View {
         Workspace.sample(id: 6, tabs: [1], selected: 1),
     ]
 
-    List(selection: .constant(Workspace.ID?.some(1))) {
-        ForEach(workspaces) { workspace in
-            WorkspaceRow(
-                workspace: workspace,
-                isRenaming: .constant(false),
-                isChoosingIcon: .constant(false),
-                send: { _ in }
-            )
-        }
+    SidebarOutline(workspaces.map { OutlineNode($0) }, selection: .constant(1), label: "Preview") { workspace in
+        WorkspaceRow(workspace: workspace, send: { _ in })
     }
-    .listStyle(.sidebar)
     .frame(width: 220, height: 280)
-}
-
-#Preview("Choosing an icon") {
-    var workspace = Workspace.sample(tabs: [1], selected: 1)
-
-    workspace.name = "Build server"
-    workspace.icon = WorkspaceIconChoice(symbol: "hammer")
-    workspace.color = .orange
-
-    return WorkspaceRow(
-        workspace: workspace,
-        isRenaming: .constant(false),
-        isChoosingIcon: .constant(true),
-        send: { _ in }
-    )
-    .padding()
-    .frame(width: 220, height: 320, alignment: .top)
-}
-
-#Preview("Renaming") {
-    WorkspaceRow(workspace: .sample(), isRenaming: .constant(true), isChoosingIcon: .constant(false), send: { _ in })
-        .padding()
-        .frame(width: 220, height: 120, alignment: .top)
 }

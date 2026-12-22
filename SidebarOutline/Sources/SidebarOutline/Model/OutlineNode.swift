@@ -53,3 +53,5 @@ public nonisolated struct OutlineNode<Item: Identifiable> {
 }
 
 extension OutlineNode: Sendable where Item: Sendable {}
+
+extension OutlineNode: Equatable where Item: Equatable {}

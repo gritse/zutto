@@ -3,12 +3,13 @@
 //  Zutto
 //
 
+import SidebarOutline
 import SwiftUI
 
 /// What a workspace's row and a folder's row share in the sidebar: the whole width,
 /// a little more height than a plain sidebar row, to make it an easier target, and the
 /// count of tabs that need the person at the trailing edge, as the system's own count
-/// for a row, gray, in the bold Mail has its unread count in.
+/// for a row (`outlineBadge`), gray, in the bold Mail has its unread count in.
 struct SidebarRowStyle: ViewModifier {
     /// The count, or `nil` for none: no zero is shown.
     let count: Int?
@@ -20,7 +21,7 @@ struct SidebarRowStyle: ViewModifier {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, Self.extraHeight / 2)
-            .badge(count.map { Text($0, format: .number).bold() })
+            .outlineBadge(count.map { Text($0, format: .number).bold() })
     }
 }
 
@@ -33,10 +34,10 @@ extension View {
 }
 
 #Preview {
-    List {
+    VStack {
         Label("Work", systemImage: "terminal").sidebarRowStyle(count: 2)
         Label("Infra", systemImage: "folder").sidebarRowStyle(count: nil)
     }
-    .listStyle(.sidebar)
-    .frame(width: 220, height: 120)
+    .padding()
+    .frame(width: 220)
 }

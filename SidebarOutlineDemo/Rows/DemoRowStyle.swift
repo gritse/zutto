@@ -14,8 +14,8 @@ struct DemoRowStyle: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sidebarRowStyle(count: isInOutline ? nil : count)
-            .outlineBadge(isInOutline ? count.map { Text($0, format: .number).bold() } : nil)
+            .sidebarRowStyle(count: isInOutline ? count : nil)
+            .badge(isInOutline ? nil : count.map { Text($0, format: .number).bold() })
     }
 }
 

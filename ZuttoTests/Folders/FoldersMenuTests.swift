@@ -198,25 +198,21 @@ struct FoldersMenuTests {
         #expect(!state.isRenaming)
     }
 
-    /// A Mac's folder's popover is forgotten once the Mac is switched off; the list
-    /// is made anew without its folders, so This Mac's goes too, and the keyboard goes
-    /// back to the terminal.
+    /// A Mac's folder's popover is forgotten once the Mac is switched off; This Mac's stays.
     @Test func theRenamePopoverOfAMachineOutOfSightIsForgotten() {
         var state = S.foldersOnBoth()
 
         workspacesReduce(state: &state, action: .folder(Self.macInfra, .renameBegan))
         workspacesReduce(state: &state, action: .folder(S.infra, .renameBegan))
 
-        let effects = workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: [.sampleMac(isEnabled: false)]))))
+        workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: [.sampleMac(isEnabled: false)]))))
 
-        #expect(state.renamePopovers.isEmpty)
-        #expect(effects.contains(Self.front))
+        #expect(state.renamePopovers == [.folder(S.infra): 1])
     }
 
-    /// A folder that comes, by another Zutto, makes the list anew: the popovers of its
-    /// rows, a folder's and a workspace's, are forgotten and the keyboard goes back,
-    /// while a tab's in the strip stays.
-    @Test func aFolderThatComesForgetsThePopoversOfTheList() {
+    /// A folder that comes, by another Zutto, closes no popover, a folder's, a workspace's or
+    /// a tab's: they stay counted, and none gives the keyboard back.
+    @Test func aFolderThatComesLeavesThePopovers() {
         var state = S.foldersWindow()
         var catalog = S.withFolders()
 
@@ -228,8 +224,12 @@ struct FoldersMenuTests {
 
         let effects = workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .snapshot(catalog))))
 
-        #expect(state.renamePopovers == [.tab(WorkspaceTab.ID(workspace: 1, number: 1)): 1])
-        #expect(effects.filter { $0 == Self.front }.count == 1)
+        #expect(state.renamePopovers == [
+            .folder(S.infra): 1,
+            .workspace(2): 1,
+            .tab(WorkspaceTab.ID(workspace: 1, number: 1)): 1,
+        ])
+        #expect(!effects.contains(Self.front))
     }
 
     /// A folder's popover that says it went after its folder did gives the keyboard

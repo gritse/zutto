@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import SidebarOutline
 import Testing
 @testable import Zutto
 @testable import ZuttoRelay
@@ -57,9 +58,9 @@ struct WorkspacesRemoteStoreTests {
         remotes.list = RemoteMachineList()
         store.appear()
 
-        #expect(!store.isSidebarGrouped)
+        #expect(!store.state.isSidebarGrouped)
         #expect(store.machinesOffered.isEmpty)
-        #expect(store.sidebarSections.map(\.workspaces) == [store.workspaces])
+        #expect(store.sidebarNodes.map(\.item.id) == store.workspaces.map { .workspace($0.id) })
         #expect(store.remotesNotice == nil)
     }
 

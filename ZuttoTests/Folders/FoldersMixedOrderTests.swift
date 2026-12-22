@@ -74,31 +74,4 @@ struct FoldersMixedOrderTests {
         #expect(last.id == .workspace(5))
         #expect(state.selection == 5)
     }
-
-    /// The list, which draws the workspaces first, has every folder and workspace too.
-    @Test func theListHasThemAll() throws {
-        let section = try #require(Self.mixed().sidebarSections.first)
-
-        #expect(section.workspaces.map(\.name) == ["Work", "Lab"])
-        #expect(section.folders.map(\.name) == ["Infra", "Empty"])
-        #expect(section.folders.first?.workspaces.map(\.name) == ["Play", "Build"])
-    }
-
-    /// The list's header takes a drop only while the group has no loose workspace and one
-    /// in a folder, and its agent answers: the place between rows is not there then.
-    @Test func theListsHeaderTakesDropsOnlyWithNoLooseWorkspace() throws {
-        var state = Self.mixed()
-
-        #expect(try #require(state.sidebarSections.first).takesDroppedWorkspaces == false)
-
-        for id in [1, 4] {
-            workspacesReduce(state: &state, action: .dropWorkspaces([id], on: S.emptyFolder))
-        }
-
-        #expect(try #require(state.sidebarSections.first).takesDroppedWorkspaces)
-
-        state.catalog.machines[.thisMac]?.phase = .connecting
-
-        #expect(try #require(state.sidebarSections.first).takesDroppedWorkspaces == false)
-    }
 }

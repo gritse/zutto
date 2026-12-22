@@ -292,7 +292,7 @@ struct FoldersDragTests {
         #expect(state.sidebarOutline == "?")
     }
 
-    // MARK: Selection, collapsed folders and the list
+    // MARK: Selection and collapsed folders
 
     /// The selected workspace keeps its id, its selection and its tabs: nothing but the
     /// ask and the mirror comes of it, and no terminal is given the keyboard.
@@ -350,20 +350,17 @@ struct FoldersDragTests {
         #expect(state.selection == 3)
     }
 
-    /// The set of folders is the same, so the list is not made anew, and a rename
-    /// popover that is up stays counted.
-    @Test func aDropKeepsTheList() {
+    /// A rename popover that is up stays counted.
+    @Test func aDropKeepsAPopover() {
         var state = S.foldersWindow()
 
         workspacesReduce(state: &state, action: .workspace(1, .renameBegan))
 
-        let list = state.sidebarListID
         let popovers = state.renamePopovers
 
         workspacesReduce(state: &state, action: .moveWorkspaces([2], before: 4, folder: S.infraID))
         workspacesReduce(state: &state, action: .dropFolder(S.emptyFolder, before: .workspace(1)))
 
-        #expect(state.sidebarListID == list)
         #expect(state.renamePopovers == popovers)
     }
 }

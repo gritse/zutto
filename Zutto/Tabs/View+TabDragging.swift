@@ -25,23 +25,4 @@ extension View {
             )
         )
     }
-
-    /// Takes tabs dropped on the view, while `isEnabled`. It takes them as a move, which is
-    /// what the tab strip's drag allows: a drop destination takes a copy unless it says
-    /// otherwise.
-    ///
-    /// - Parameter drop: Called with the ids of the dropped tabs.
-    func tabDropDestination(
-        isEnabled: Bool,
-        drop: @escaping (_ tabs: [WorkspaceTab.ID]) -> Void
-    ) -> some View {
-        dropDestination(for: DraggedTab.self, isEnabled: isEnabled) { tabs, _ in
-            drop(tabs.map(\.id))
-        }
-        .dropConfiguration { session in
-            let canMove = session.suggestedOperations.contains(.move)
-
-            return DropConfiguration(operation: canMove ? .move : .copy)
-        }
-    }
 }
