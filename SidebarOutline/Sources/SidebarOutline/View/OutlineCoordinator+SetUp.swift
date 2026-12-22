@@ -79,6 +79,8 @@ extension OutlineCoordinator {
         }
 
         let look = OutlineRowLook(size: rowSize)
+        look.iconMoved = { [weak self] in self?.placePopover() }
+
         let hosting = NSHostingView(rootView: root(of: box, look: look))
 
         // The row's height is the view's own; its width is the row's.

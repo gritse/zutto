@@ -71,7 +71,7 @@ In light and dark, active and not, at every icon size, every row has the same pl
 - **A folder's grey icon in the dark with another accent colour**: the `List` makes the grey a little lighter or darker by the accent, by at most 17 of 255 with orange. The outline has the default's.
 - **A folder's icon with increased contrast** is a little blue in the `List` and grey here.
 - **A bar below the rows**: the `List` lets the rows show through it faintly, and draws a line at its top. The outline ends at the bar, and the bar draws the line.
-- **A popover** beside a row is 1 point lower.
+- **A popover** beside a row is 1 point lower, and one beside an icon at most 1.5. A `.popover` on an icon in the `List` hands its content the icon's font, scale and colours, and the outline does the same (`OutlinePopoverContent`): 0.05 % of the pixels differ.
 - **The scroller's knob** is a few points longer in the `List` until its last rows have been seen: it only guesses their height.
 - **The progress wheel** is at another moment in each picture.
 - **A click with ⌘ on the selected row** takes the selection away in the `List`, and Zutto's window is empty then. The outline keeps it.

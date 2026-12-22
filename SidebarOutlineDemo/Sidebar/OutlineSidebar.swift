@@ -19,7 +19,7 @@ struct OutlineSidebar: View {
             DemoItemRow(item: item, store: store)
         }
         .onExpansionChange(store.setExpanded)
-        .onDoubleClick { store.renaming = $0 }
+        .onDoubleClick { store.popover = .rename($0) }
         .onMove(type: .demoRow, rule: DemoDropRule(items: store.groups).place, perform: store.move)
         .onDrop(of: .demoTab, isTaken: store.takesTabs) { tabs, id in
             store.drop(tabs.compactMap { try? JSONDecoder().decode(DemoTab.self, from: $0) }, on: id)
@@ -30,8 +30,11 @@ struct OutlineSidebar: View {
         .headerActions { group in
             DemoHeaderActions(id: group.id, store: store)
         }
-        .rowPopover($store.renaming) { id in
-            DemoRenamePopover(id: id, store: store)
+        .rowPopover($store.popover, beside: \.spot) { popover in
+            switch popover {
+            case .rename(let id): DemoRenamePopover(id: id, store: store)
+            case .icon(let id): DemoIconPopover(id: id, store: store)
+            }
         }
         // Under the toolbar, where the rows fade out, and down to the bar below the rows.
         .ignoresSafeArea(edges: .top)

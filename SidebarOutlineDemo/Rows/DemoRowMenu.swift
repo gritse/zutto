@@ -20,7 +20,7 @@ struct DemoRowMenu: View {
 
             case .folder:
                 Button("Rename \(id)…") {
-                    store.renaming = id
+                    store.popover = .rename(id)
                 }
 
                 Button("Delete \(id)") {
@@ -29,7 +29,11 @@ struct DemoRowMenu: View {
 
             case .workspace:
                 Button("Rename \(id)…") {
-                    store.renaming = id
+                    store.popover = .rename(id)
+                }
+
+                Button("Change Icon of \(id)…") {
+                    store.popover = .icon(id)
                 }
             }
         } else {

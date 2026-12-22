@@ -35,7 +35,7 @@ struct TodaySidebar: View {
                 DemoRowMenu(id: ids.first, store: store)
             }
         } primaryAction: { ids in
-            store.renaming = ids.first
+            store.popover = ids.first.map(DemoPopover.rename)
         }
     }
 }

@@ -26,10 +26,11 @@ struct OutlineRowRoot<Row: View>: View {
                 OutlineHeader(row: accessibleRow, actions: actions, showsActions: look.showsActions)
             } else {
                 accessibleRow
-                    .labelStyle(OutlineLabelStyle(metrics: metrics))
+                    .labelStyle(OutlineLabelStyle(metrics: metrics) { look.iconFrame = $0 })
                     .modifier(OutlineRowText(metrics: metrics, isStrong: look.isSelected || look.isDropTarget))
             }
         }
+        .coordinateSpace(.outlineRow)
         .environment(\.sidebarRowSize, look.size)
         .environment(\.backgroundProminence, look.isProminent ? .increased : .standard)
     }
@@ -42,6 +43,11 @@ struct OutlineRowRoot<Row: View>: View {
             row
         }
     }
+}
+
+nonisolated extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace {
+    /// The row a view is in, from its top leading corner.
+    static var outlineRow: NamedCoordinateSpace { .named("SidebarOutline.row") }
 }
 
 #Preview {

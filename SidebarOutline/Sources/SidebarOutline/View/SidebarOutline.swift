@@ -58,7 +58,7 @@ public struct SidebarOutline<Item: Identifiable, Row: View>: View where Item.ID:
         )
         .overlay(alignment: .topLeading) {
             if let popover = actions.popover {
-                OutlinePopoverAnchor(popover: popover, place: popoverPlace)
+                popover.anchor(popoverPlace)
             }
         }
     }
@@ -134,11 +134,30 @@ extension SidebarOutline {
         return changed
     }
 
-    /// Shows a popover beside a row, at its trailing edge, while `item` names it. It stays
-    /// up, with what was typed in it, while the rows change and also when its own moves,
-    /// which a `.popover` in the row does not.
-    public func rowPopover(_ item: Binding<ID?>, @ViewBuilder content: @escaping (ID) -> some View) -> Self {
-        with { $0.popover = OutlinePopover(item: item, content: { AnyView(content($0)) }) }
+    /// Shows a popover beside a row, or beside the icon in it, while `popover` says which. It
+    /// stays up, with what was typed in it, while the rows change and also when its own
+    /// moves, which a `.popover` in the row does not.
+    ///
+    /// An outline has one, and a second `rowPopover` takes the place of the first: an app
+    /// with several kinds says with `popover` which it is, and for which item, and makes
+    /// the content for it.
+    ///
+    /// - Parameters:
+    ///   - popover: The one that is up. It is written with `nil` once that closes, or when
+    ///     its item has no row.
+    ///   - spot: What it points at.
+    public func rowPopover<Popover: Identifiable>(
+        _ popover: Binding<Popover?>,
+        beside spot: (Popover) -> OutlineSpot<ID>,
+        @ViewBuilder content: @escaping (Popover) -> some View
+    ) -> Self {
+        let shown = popover.wrappedValue.map { (AnyHashable($0.id), spot($0)) }
+
+        return with {
+            $0.popover = OutlinePopover(shown: shown) { place in
+                AnyView(OutlinePopoverAnchor(popover: popover, place: place, content: content))
+            }
+        }
     }
 
     private func with(_ change: (inout OutlineActions<ID>) -> Void) -> Self {

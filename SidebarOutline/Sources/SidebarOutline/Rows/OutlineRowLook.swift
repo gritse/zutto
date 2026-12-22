@@ -20,6 +20,14 @@ import SwiftUI
     /// Whether a header's buttons show, beside its arrow.
     var showsActions = false
 
+    /// Where the icon of the row's label is in the row, once it has been laid out.
+    @ObservationIgnored var iconFrame: CGRect? {
+        didSet { iconMoved() }
+    }
+
+    /// Called when the icon has another place in the row.
+    @ObservationIgnored var iconMoved: () -> Void = {}
+
     /// The sidebar's icon size from System Settings.
     var size: SidebarRowSize
 

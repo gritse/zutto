@@ -10,6 +10,9 @@ import SwiftUI
 struct OutlineLabelStyle: LabelStyle {
     let metrics: OutlineRowMetrics
 
+    /// Called with the icon's place in the row.
+    let iconMoved: (CGRect) -> Void
+
     @Environment(\.displayScale) private var displayScale
 
     func makeBody(configuration: Configuration) -> some View {
@@ -18,15 +21,13 @@ struct OutlineLabelStyle: LabelStyle {
 
         HStack(alignment: .capitalsCenter, spacing: metrics.iconSpacing) {
             configuration.icon
-                .imageScale(.large)
-                .fontWeight(.medium)
-                // The accent colour, and for what is `.secondary` in the icon its grey.
-                .foregroundStyle(.tint, OutlineIconGrey())
+                .modifier(OutlineIconStyle())
                 // A symbol stands on the text's baseline as a letter does, its capitals
                 // on whole pixels. Anything else has no baseline of its own.
                 .alignmentGuide(.capitalsCenter) { icon in
                     icon[explicit: .firstTextBaseline].map { $0 - symbolCapitals / 2 } ?? icon[VerticalAlignment.center]
                 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .outlineRow) } action: { iconMoved($0) }
                 .frame(width: metrics.iconColumn)
 
             configuration.title

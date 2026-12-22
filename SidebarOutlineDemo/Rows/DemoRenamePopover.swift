@@ -11,7 +11,7 @@ struct DemoRenamePopover: View {
     let store: DemoStore
 
     var body: some View {
-        RenamePopover(text: store.name(of: id), placeholder: id) {
+        RenamePopover(text: store.item(id)?.name ?? "", placeholder: id) {
             store.rename(id, to: $0)
         }
         .onAppear {

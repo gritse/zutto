@@ -30,7 +30,7 @@ struct DemoFolderRow: View {
             }
         }
         .accessibilityFocused($hasVoiceOver)
-        .popover(isPresented: $store[isRenaming: item.id], arrowEdge: .trailing) {
+        .popover(isPresented: $store[shows: .rename(item.id)], arrowEdge: .trailing) {
             DemoRenamePopover(id: item.id, store: store)
         }
     }

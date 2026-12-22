@@ -27,7 +27,8 @@ import SidebarOutline
         }
     }
 
-    var renaming: DemoItem.ID?
+    /// The popover that is up.
+    var popover: DemoPopover?
 
     /// Counts the changes made by "Update".
     private var updates = 0
@@ -46,10 +47,10 @@ import SidebarOutline
         set { setExpanded(id, newValue) }
     }
 
-    /// Whether an item's rename popover is up in today's list, to bind to.
-    subscript(isRenaming id: DemoItem.ID) -> Bool {
-        get { renaming == id && !showsOutline }
-        set { renaming = newValue ? id : nil }
+    /// Whether a popover is up in today's list, to bind to.
+    subscript(shows popover: DemoPopover) -> Bool {
+        get { self.popover == popover && !showsOutline }
+        set { self.popover = newValue ? popover : nil }
     }
 
     /// The whole order, written short, which the UI tests read.
@@ -57,8 +58,8 @@ import SidebarOutline
         groups.map(\.summary).joined(separator: " ")
     }
 
-    func name(of id: DemoItem.ID) -> String {
-        groups.node(id)?.item.name ?? ""
+    func item(_ id: DemoItem.ID) -> DemoItem? {
+        groups.node(id)?.item
     }
 
     func note(_ what: String) {
@@ -73,6 +74,16 @@ import SidebarOutline
     func rename(_ id: DemoItem.ID, to name: String) {
         groups.change(id) { $0.item.name = name }
         note("renamed \(id) to \(name)")
+    }
+
+    func setIcon(_ symbol: String, of id: DemoItem.ID) {
+        groups.change(id) { $0.item.symbol = symbol }
+        note("icon \(symbol) for \(id)")
+    }
+
+    func setColor(_ color: WorkspaceColor?, of id: DemoItem.ID) {
+        groups.change(id) { $0.item.color = color }
+        note("color for \(id)")
     }
 
     func remove(_ id: DemoItem.ID) {

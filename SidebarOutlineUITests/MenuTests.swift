@@ -31,6 +31,23 @@ import XCTest
         XCTAssertEqual(demo.selectedRows, ["w2"])
     }
 
+    /// The popover points at the icon, and stays open while icons are tried.
+    func testTheIconsPopover() {
+        let demo = Demo()
+
+        choose("Change Icon of w1…", from: demo.title("w1"), in: demo)
+
+        let popover = demo.app.popovers.firstMatch
+
+        XCTAssertTrue(popover.waitForExistence(timeout: 5))
+        XCTAssertLessThan(popover.frame.minX, demo.title("w1").frame.maxX)
+
+        popover.buttons["hammer"].click()
+        demo.waitFor("icon hammer for w1", in: "log")
+        popover.buttons["globe"].click()
+        demo.waitFor("icon globe for w1", in: "log")
+    }
+
     func testAHeadersMenu() {
         let demo = Demo()
 

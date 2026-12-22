@@ -5,10 +5,11 @@
 
 import SwiftUI
 
-/// A popover beside a row: see `SidebarOutline.rowPopover`.
+/// The popover beside a row: see `SidebarOutline.rowPopover`.
 struct OutlinePopover<ID: Hashable & Sendable> {
-    /// The item whose popover is up, written with `nil` once it has closed.
-    let item: Binding<ID?>
+    /// Which one is up, by its own id, and what it points at; `nil` for none.
+    let shown: (id: AnyHashable, spot: OutlineSpot<ID>)?
 
-    let content: (ID) -> AnyView
+    /// The view that has it, for the place the coordinator keeps.
+    let anchor: (OutlinePopoverPlace<ID>) -> AnyView
 }
