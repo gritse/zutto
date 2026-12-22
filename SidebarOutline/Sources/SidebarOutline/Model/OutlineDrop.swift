@@ -13,12 +13,17 @@ public nonisolated struct OutlineDrop<ID: Hashable & Sendable>: Equatable, Senda
     /// is never inside one.
     public var proposal: OutlinePlace<ID>
 
+    /// The item whose row is under the pointer, which may be a dragged one. `nil` below the
+    /// last row. A place between two rows is proposed from either of them.
+    public var over: ID?
+
     /// Whether the pointer is over the upper half of the row under it.
     public var isInUpperHalf: Bool
 
-    public init(dragged: [ID], proposal: OutlinePlace<ID>, isInUpperHalf: Bool) {
+    public init(dragged: [ID], proposal: OutlinePlace<ID>, over: ID?, isInUpperHalf: Bool) {
         self.dragged = dragged
         self.proposal = proposal
+        self.over = over
         self.isInUpperHalf = isInUpperHalf
     }
 }
