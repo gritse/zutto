@@ -54,6 +54,15 @@ nonisolated extension ConfigFileLines {
             return
         }
 
+        // An empty line that is there starts the list, and nothing is to follow it.
+        if names == [""], lines.contains(where: { $0.setting == ConfigLine("\(Self.fonts) =") }) {
+            for index in countedFontLines.reversed() {
+                lines.remove(at: index)
+            }
+
+            return
+        }
+
         // With fewer names than lines, the lines of the fonts that were taken away go,
         // so that the others stay as they are.
         for index in countedFontLines.reversed() where countedFontLines.count > names.count {

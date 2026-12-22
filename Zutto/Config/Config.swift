@@ -31,6 +31,18 @@ nonisolated struct Config: Equatable, Sendable {
         keybindings = Keybindings(lines: values["keybind"] ?? [])
     }
 
+    /// The settings with other values, for keys other than `keybind`, whose lines are not
+    /// read again.
+    func with(values: [String: [String]], own: [String: [String]]) -> Config {
+        Config(values: values, own: own, keybindings: keybindings)
+    }
+
+    private init(values: [String: [String]], own: [String: [String]], keybindings: Keybindings) {
+        self.values = values
+        self.own = own
+        self.keybindings = keybindings
+    }
+
     // MARK: Behaviour
 
     /// Whether the layout of workspaces and tabs is kept between launches. Off with
@@ -149,11 +161,11 @@ nonisolated struct Config: Equatable, Sendable {
     /// is the name of a system sound such as `Glass`, the path of a sound file, `none`,
     /// or `default` for the sound the reason has when no setting covers it.
     func attentionSound(for attention: Attention) -> AttentionSound? {
-        guard let value = string(attention.soundSetting) ?? string("attention-sound") else {
+        guard let value = string(attention.soundSetting) ?? string(Attention.soundSetting(for: nil)) else {
             return attention.defaultSound
         }
 
-        guard value.lowercased() != "default" else {
+        guard value.lowercased() != AttentionSound.ownWord else {
             return attention.defaultSound
         }
 

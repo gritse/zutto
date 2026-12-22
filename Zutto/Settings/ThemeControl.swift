@@ -28,8 +28,8 @@ struct ThemeControl: View {
                 NamePicker(label: "Theme", names: names, choice: $theme.both)
             }
 
-            Toggle("Another theme in the dark appearance", isOn: $theme.followsAppearance)
-                .disabled(theme.both == nil)
+            Toggle("Use a different theme in Dark Mode", isOn: $theme.followsAppearance)
+                .disabled(!theme.canFollowAppearance)
         }
     }
 }

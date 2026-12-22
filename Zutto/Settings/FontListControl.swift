@@ -5,8 +5,8 @@
 
 import SwiftUI
 
-/// The fonts in the order they are tried, dragged into another one, with buttons to add
-/// and to remove.
+/// The fonts in the order they are tried, dragged or moved into another one, with
+/// buttons to add and to remove.
 struct FontListControl: View {
     /// The fonts the Mac has.
     let installed: [String]
@@ -18,11 +18,7 @@ struct FontListControl: View {
     /// The font chosen in the list to add from.
     @State private var added: String?
 
-    /// The two symbols are not equally tall, and the buttons are to be.
-    private static func icon(_ symbol: String, for title: LocalizedStringKey) -> some View {
-        Label(title, systemImage: symbol)
-            .frame(width: 12, height: 12)
-    }
+    private var list: FontList { FontList(fonts: fonts, installed: installed) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -31,7 +27,7 @@ struct FontListControl: View {
                     HStack {
                         Text(font)
 
-                        if !installed.isEmpty, !installed.contains(font) {
+                        if list.isMissing(font) {
                             Text("not installed")
                                 .foregroundStyle(.secondary)
                         }
@@ -40,40 +36,58 @@ struct FontListControl: View {
                 .onMove { fonts.move(fromOffsets: $0, toOffset: $1) }
             }
             .frame(width: 280, height: 84)
+            .overlay {
+                if fonts.isEmpty {
+                    Text("JetBrains Mono, Zutto’s own")
+                        .foregroundStyle(.secondary)
+                }
+            }
             .border(.separator)
 
             HStack(spacing: 2) {
-                Button {
+                button("Add a Font", symbol: "plus") {
                     isAdding = true
-                } label: {
-                    Self.icon("plus", for: "Add a Font")
                 }
                 .popover(isPresented: $isAdding, arrowEdge: .bottom) {
                     NameList(names: installed, choice: $added)
                 }
 
-                Button {
-                    fonts.removeAll { $0 == selection }
+                button("Remove the Font", symbol: "minus") {
+                    fonts = selection.map(list.removing) ?? fonts
                     selection = nil
-                } label: {
-                    Self.icon("minus", for: "Remove the Font")
                 }
                 .disabled(selection == nil)
+
+                moveButton("Move the Font Up", symbol: "chevron.up", by: -1)
+                moveButton("Move the Font Down", symbol: "chevron.down", by: 1)
             }
-            .labelStyle(.iconOnly)
         }
         .onChange(of: added) { _, font in
             guard let font else {
                 return
             }
 
-            if !fonts.contains(font) {
-                fonts.append(font)
-            }
-
+            fonts = list.adding(font)
             added = nil
             isAdding = false
         }
+    }
+
+    private func moveButton(_ title: LocalizedStringKey, symbol: String, by step: Int) -> some View {
+        button(title, symbol: symbol) {
+            fonts = list.moving(selection, by: step) ?? fonts
+        }
+        .disabled(list.moving(selection, by: step) == nil)
+    }
+
+    /// The symbols are not equally tall, and the buttons are to be.
+    private func button(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .labelStyle(.iconOnly)
+                .frame(width: 12, height: 12)
+        }
+        .help(title)
     }
 }
 

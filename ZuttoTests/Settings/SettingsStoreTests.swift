@@ -3,7 +3,8 @@
 //  ZuttoTests
 //
 
-import SwiftUI
+import CoreGraphics
+import Foundation
 import Testing
 @testable import Zutto
 @testable import ZuttoRelayTestSupport
@@ -173,8 +174,8 @@ final class SettingsStoreTests {
         let before = applied
 
         for blue in 0...50 {
-            store[settingColor: "background"] = Color(.sRGB, red: 0, green: 0, blue: Double(blue) / 255)
-            store[settingPaletteColor: 3] = Color(.sRGB, red: 0, green: 0, blue: Double(blue) / 255)
+            store[settingColor: "background"] = CGColor(srgbRed: 0, green: 0, blue: Double(blue) / 255, alpha: 1)
+            store[settingPaletteColor: 3] = CGColor(srgbRed: 0, green: 0, blue: Double(blue) / 255, alpha: 1)
         }
 
         #expect(store.state.settings.drafts.count == 2)

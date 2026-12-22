@@ -31,6 +31,9 @@ struct SettingsPaneView: View {
         .padding(20)
         .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
+        .onDisappear {
+            store.send(.settings(.paneLeft))
+        }
     }
 }
 

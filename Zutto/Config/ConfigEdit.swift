@@ -11,7 +11,8 @@ nonisolated enum ConfigEdit: Equatable, Sendable {
     /// Takes a setting out of the file, so that the theme's value or the default counts.
     case reset(key: String)
 
-    /// Makes these the config's fonts, in order. None is as taking them out.
+    /// Makes these the config's fonts, in order. None is as taking them out, and one empty
+    /// name is none, a theme's neither.
     case setFonts([String])
 
     /// Gives one of the 16 colours a value, or takes it out with `nil`.
@@ -32,7 +33,7 @@ nonisolated enum ConfigEdit: Equatable, Sendable {
             return ConfigSetting.named(key) != nil
 
         case .setFonts(let names):
-            return names.allSatisfy { !$0.isEmpty && Self.fitsALine($0) }
+            return names == [""] || names.allSatisfy { !$0.isEmpty && Self.fitsALine($0) }
 
         case .setPaletteColor(let index, let color):
             return ConfigValueKind.paletteIndices.contains(index) && color.map { ConfigColor.hexDigits($0) != nil } ?? true

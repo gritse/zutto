@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import SwiftUI
+import CoreGraphics
 
 // What the settings window binds to of the theme, the fonts, the colours and the sounds.
 // What goes on for a while, as dragging in the panel of colours or going through the
@@ -33,22 +33,22 @@ extension WorkspacesStore {
     }
 
     /// The colour of a setting, as its well shows it.
-    subscript(settingColor key: String) -> Color {
+    subscript(settingColor key: String) -> CGColor {
         get {
-            Color(nsColor: ConfigColor.color(settingsForm.colorHex(key, isDark: isDark)))
+            ConfigColor.color(settingsForm.colorHex(key, isDark: isDark))
         }
         set {
-            send(.settings(.adjusted(settingsForm.edits(coloring: key, with: NSColor(newValue), isDark: state.isDark))))
+            send(.settings(.adjusted(settingsForm.edits(coloring: key, with: newValue, isDark: state.isDark))))
         }
     }
 
     /// One of the 16 ANSI colours.
-    subscript(settingPaletteColor index: Int) -> Color {
+    subscript(settingPaletteColor index: Int) -> CGColor {
         get {
-            Color(nsColor: ConfigColor.color(settingsForm.paletteHex(index, isDark: isDark)))
+            ConfigColor.color(settingsForm.paletteHex(index, isDark: isDark))
         }
         set {
-            send(.settings(.adjusted(settingsForm.edits(coloringPaletteEntry: index, with: NSColor(newValue), isDark: state.isDark))))
+            send(.settings(.adjusted(settingsForm.edits(coloringPaletteEntry: index, with: newValue, isDark: state.isDark))))
         }
     }
 
@@ -61,11 +61,20 @@ extension WorkspacesStore {
             settingsForm.sound(for: attention)
         }
         set {
-            send(.settings(.changed(settingsForm.edits(sounding: newValue, for: attention))))
+            send(.settings(.soundChosen(
+                settingsForm.edits(sounding: newValue, for: attention),
+                heard: settingsForm.sound(chosen: newValue, for: attention)
+            )))
+        }
+    }
 
-            if let sound = state.config.attentionSound(for: attention ?? .needsInput) {
-                send(.settings(.soundChosen(sound)))
-            }
+    /// A share, as a slider goes through its values.
+    subscript(settingShare key: String, in range: ClosedRange<Double>) -> Double {
+        get {
+            settingsForm.share(key, in: range)
+        }
+        set {
+            send(.settings(.adjusted(settingsForm.edits(sharing: newValue, for: key, in: range))))
         }
     }
 

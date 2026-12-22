@@ -3,6 +3,7 @@
 //  Zutto
 //
 
+import AppKit
 import os
 
 /// Carries out what changing the settings asks for: writing the config, waiting for the
@@ -45,15 +46,13 @@ final class SettingsHandler {
         case .listChoices:
             onAction(.choicesListed(SettingsChoices(themes: loader.themeNames(), fonts: system.fontFamilies(), sounds: system.soundNames())))
 
-        case .playSound(let sound):
-            do {
-                try sounds.play(sound)
-            } catch {
-                logger.error("\(error.message, privacy: .public)")
-            }
+        case .write(let edits, let sound):
+            write(edits, heard: sound)
 
-        case .write(let edits):
-            write(edits)
+        case .closeColorPanel:
+            if NSColorPanel.sharedColorPanelExists {
+                NSColorPanel.shared.close()
+            }
 
         case .writeAfterPause:
             guard let pause else {
@@ -73,14 +72,29 @@ final class SettingsHandler {
         pause?.isIdle ?? true
     }
 
-    private func write(_ edits: [ConfigEdit]) {
+    private func write(_ edits: [ConfigEdit], heard sound: AttentionSound?) {
         do throws(ConfigFileError) {
             try loader.edit(edits)
-            onAction(.written)
         } catch {
             // The window may be gone by now, and then nobody is told.
             logger.error("Settings were not written: \(error.message, privacy: .public)")
             onAction(.writeFailed(message: error.message))
+
+            return
+        }
+
+        onAction(.written)
+
+        if let sound {
+            play(sound)
+        }
+    }
+
+    private func play(_ sound: AttentionSound) {
+        do {
+            try sounds.play(sound)
+        } catch {
+            logger.error("\(error.message, privacy: .public)")
         }
     }
 }

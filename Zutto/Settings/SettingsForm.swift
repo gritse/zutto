@@ -71,32 +71,49 @@ nonisolated struct SettingsForm: Equatable, Sendable {
     /// The word the config gives for the sound of a reason, or of all of them, or `nil` for
     /// none. `default` for all of them says what no line says.
     func sound(for attention: Attention?) -> String? {
-        let value = config.string(attention?.soundSetting ?? "attention-sound")
+        let value = config.string(Attention.soundSetting(for: attention))
 
         return switch value?.lowercased() {
-        case "none": "none"
-        case "default": attention == nil ? nil : "default"
+        case AttentionSound.silenceWord: AttentionSound.silenceWord
+        case AttentionSound.ownWord: attention == nil ? nil : AttentionSound.ownWord
         default: value
         }
     }
 
+    /// A share as a slider shows it: the one that is used, within its range.
+    func share(_ key: String, in range: ClosedRange<Double>) -> Double {
+        number(key).clamped(to: range)
+    }
+
     /// What is wrong with what the config gives the settings of a row, or `nil`: a value
-    /// that cannot be read, or a theme that is not there.
+    /// that cannot be read, or a theme or a sound of the Mac's that is not there.
     ///
-    /// - Parameter themes: The themes there are, or none before they were listed.
-    func warning(_ keys: [String], themes: [String]) -> LocalizedStringResource? {
-        if let value = unreadable(keys) {
+    /// - Parameter choices: Those there are, or none before they were listed.
+    func warning(_ row: SettingsRow, choices: SettingsChoices) -> LocalizedStringResource? {
+        if let value = unreadable(row.keys) {
             return "The config says “\(value)”, which Zutto cannot read. Zutto’s own value counts."
         }
 
-        guard keys == ["theme"], !themes.isEmpty, let theme = config.string("theme") else {
+        switch row.control {
+        case .theme:
+            // A name with a path in it is not listed.
+            let names = config.string(row.id).map { ThemeSetting(value: $0).names } ?? []
+            let missing = names.first { !$0.contains("/") && !SettingsChoices.has($0, among: choices.themes) }
+
+            return choices.themes.isEmpty ? nil : missing.map { "There is no theme “\($0)”." }
+
+        case .sound(let attention):
+            guard let sound = sound(for: attention), case .named(let name) = AttentionSound(sound), sound != AttentionSound.ownWord,
+                  !choices.sounds.isEmpty, !SettingsChoices.has(name, among: choices.sounds)
+            else {
+                return nil
+            }
+
+            return "This Mac has no sound “\(name)”."
+
+        default:
             return nil
         }
-
-        // A name with a path in it is not listed.
-        let missing = ThemeSetting(value: theme).names.first { !$0.contains("/") && !themes.contains($0) }
-
-        return missing.map { "There is no theme “\($0)”." }
     }
 }
 
@@ -124,6 +141,6 @@ private nonisolated extension Config {
             }
         }
 
-        return Config(values: values, own: own)
+        return with(values: values, own: own)
     }
 }

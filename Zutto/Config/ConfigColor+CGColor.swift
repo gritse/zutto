@@ -1,5 +1,5 @@
 //
-//  ConfigColor+NSColor.swift
+//  ConfigColor+CGColor.swift
 //  Zutto
 //
 
@@ -7,14 +7,14 @@ import AppKit
 
 nonisolated extension ConfigColor {
     /// The colour the config writes so. What is none is black.
-    static func color(_ text: String) -> NSColor {
-        Config.parseColor(text).map(Config.nsColor) ?? .black
+    static func color(_ text: String) -> CGColor {
+        (Config.parseColor(text).map(Config.nsColor) ?? .black).cgColor
     }
 
     /// How the config writes a colour: `#rrggbb`, in sRGB, to which one outside of it is
     /// brought.
-    static func hex(_ color: NSColor) -> String {
-        guard let color = color.usingColorSpace(.sRGB) else {
+    static func hex(_ color: CGColor) -> String {
+        guard let color = NSColor(cgColor: color)?.usingColorSpace(.sRGB) else {
             return "#000000"
         }
 

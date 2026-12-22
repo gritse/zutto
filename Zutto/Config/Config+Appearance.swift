@@ -110,7 +110,8 @@ nonisolated extension Config {
         case "selection-foreground": drawnSelectionForeground
         case "unfocused-split-fill": unfocusedSplitFill
         case "split-divider-color": splitDividerColor
-        default: foreground
+        case "foreground": foreground
+        default: preconditionFailure("Nothing is drawn with \(key)")
         }
     }
 

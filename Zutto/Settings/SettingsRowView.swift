@@ -14,11 +14,11 @@ struct SettingsRowView: View {
         LabeledSetting(
             label: row.label,
             explanation: row.explanation,
-            warning: store.settingsForm.warning(row.keys, themes: store.settingsChoices.themes),
+            warning: store.settingsForm.warning(row, choices: store.settingsChoices),
             isSet: store.settingsForm.isSet(row.keys),
             reset: { store.send(.settings(.changed(row.keys.map(ConfigEdit.reset)))) }
         ) {
-            SettingControlView(store: store, row: row)
+            SettingsControlView(store: store, row: row)
         }
     }
 }

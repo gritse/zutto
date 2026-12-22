@@ -39,7 +39,7 @@ nonisolated extension SettingsForm {
 
         // A system colour is what it is in the drawing appearance.
         NSAppearance(named: isDark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
-            hex = ConfigColor.hex(color())
+            hex = ConfigColor.hex(color().cgColor)
         }
 
         return hex

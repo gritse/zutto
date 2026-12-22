@@ -13,7 +13,7 @@ struct SettingColorWell: View {
     /// Where the colour comes from, or `nil` for the config's own.
     let origin: LocalizedStringResource?
 
-    @Binding var color: Color
+    @Binding var color: CGColor
 
     var body: some View {
         HStack {
@@ -35,6 +35,6 @@ struct SettingColorWell: View {
 }
 
 #Preview {
-    SettingColorWell(label: "Background:", origin: "From the theme", color: .constant(.blue))
+    SettingColorWell(label: "Background:", origin: "From the theme", color: .constant(ConfigColor.color("#0000ff")))
         .padding()
 }

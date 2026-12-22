@@ -15,10 +15,14 @@ nonisolated enum AttentionSound: Equatable, Sendable {
     /// A sound file, by its path. The path may start with `~`.
     case file(String)
 
+    /// The words of the settings for no sound, and for the one a reason has by itself.
+    static let silenceWord = "none"
+    static let ownWord = "default"
+
     /// Reads the value of a setting: a path when it has a slash in it, the name of a
     /// system sound otherwise. `none`, in any letter case, is no sound.
     init?(_ value: String) {
-        if value.lowercased() == "none" {
+        if value.lowercased() == Self.silenceWord {
             return nil
         }
 

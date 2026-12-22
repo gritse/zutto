@@ -46,7 +46,7 @@ struct SettingsFormLooksTests {
     }
 
     @Test func colourOutsideOfSRGBIsBroughtIntoIt() {
-        #expect(ConfigColor.hex(NSColor(displayP3Red: 1, green: 0, blue: 0, alpha: 1)) == "#ff0000")
+        #expect(ConfigColor.hex(NSColor(displayP3Red: 1, green: 0, blue: 0, alpha: 1).cgColor) == "#ff0000")
     }
 
     @Test func paletteShowsTheEntryThatCountsAndWhetherTheConfigGivesIt() {
@@ -63,12 +63,26 @@ struct SettingsFormLooksTests {
     // MARK: Themes
 
     @Test func themeThatIsNotThereIsSaid() {
-        let form = form(["theme": ["light:Day,dark:Gone"]])
+        let row = SettingsRow(["theme"], .theme)
+        let form = form(["theme": ["light:day,dark:Gone"]])
 
-        #expect(form.warning(["theme"], themes: ["Day"]) != nil)
-        #expect(form.warning(["theme"], themes: ["Day", "Gone"]) == nil)
-        #expect(form.warning(["theme"], themes: []) == nil)
-        #expect(self.form(["theme": ["mine/Night"]]).warning(["theme"], themes: ["Day"]) == nil)
+        #expect(form.warning(row, choices: SettingsChoices(themes: ["Day"])) != nil)
+        #expect(form.warning(row, choices: SettingsChoices(themes: ["Day", "gone"])) == nil)
+        #expect(form.warning(row, choices: SettingsChoices()) == nil)
+        #expect(self.form(["theme": ["mine/Night"]]).warning(row, choices: SettingsChoices(themes: ["Day"])) == nil)
+    }
+
+    /// A comma would end the name in the setting.
+    @Test func themeWithACommaIsNotChosenForOneAppearance() {
+        var choice = ThemeChoice("My, Theme")
+
+        #expect(!choice.canFollowAppearance)
+
+        choice.followsAppearance = true
+
+        #expect(form(["theme": ["My, Theme"]]).edits(choosing: choice, isDark: false).isEmpty)
+        #expect(ThemeChoice("Nord").canFollowAppearance)
+        #expect(!ThemeChoice(nil).canFollowAppearance)
     }
 
     @Test func themeThatIsShownChangesNothing() {
@@ -90,6 +104,35 @@ struct SettingsFormLooksTests {
         #expect(form.edits(listing: []) == [.setFonts([])])
     }
 
+    @Test func fontsOfTheThemeAreKeptAwayByAnEmptyLine() {
+        #expect(form(["font-family": ["Menlo"]], own: [:]).edits(listing: []) == [.setFonts([""])])
+    }
+
+    @Test func fontIsAddedOnceAndMovedWithinTheList() {
+        let list = FontList(fonts: ["Menlo", "Monaco", "Courier"], installed: ["menlo", "Monaco"])
+
+        #expect(list.adding("Monaco") == list.fonts)
+        #expect(list.adding("Andale") == ["Menlo", "Monaco", "Courier", "Andale"])
+        #expect(list.removing("Monaco") == ["Menlo", "Courier"])
+        #expect(list.moving("Monaco", by: -1) == ["Monaco", "Menlo", "Courier"])
+        #expect(list.moving("Monaco", by: 1) == ["Menlo", "Courier", "Monaco"])
+        #expect(list.moving("Menlo", by: -1) == nil)
+        #expect(list.moving("Courier", by: 1) == nil)
+        #expect(list.moving(nil, by: 1) == nil)
+        #expect(!list.isMissing("Menlo") && list.isMissing("Courier"))
+        #expect(!FontList(fonts: ["Menlo"], installed: []).isMissing("Menlo"))
+    }
+
+    // MARK: Shares
+
+    @Test func shareIsShownAsItIsUsedAndWrittenInPercents() {
+        let form = form(["unfocused-split-opacity": ["2"]])
+
+        #expect(form.share("unfocused-split-opacity", in: 0.15...1) == 1)
+        #expect(form.edits(sharing: 1, for: "unfocused-split-opacity", in: 0.15...1).isEmpty)
+        #expect(form.edits(sharing: 0.3333, for: "unfocused-split-opacity", in: 0.15...1) == [.set(key: "unfocused-split-opacity", value: "0.33")])
+    }
+
     // MARK: Sounds
 
     @Test func wordsForSoundsAreReadInAnyLetterCase() {
@@ -107,5 +150,28 @@ struct SettingsFormLooksTests {
         #expect(form.edits(sounding: "Glass", for: .failed).isEmpty)
         #expect(form.edits(sounding: nil, for: .failed) == [.reset(key: "attention-sound-failed")])
         #expect(form.edits(sounding: "none", for: nil) == [.set(key: "attention-sound", value: "none")])
+    }
+
+    /// What is heard goes by the word that was chosen, not by what the config says yet.
+    @Test func chosenWordSaysWhatIsHeard() {
+        let form = form(["attention-sound": ["Funk"], "attention-sound-needs-input": ["Hero"]])
+
+        #expect(form.sound(chosen: "Glass", for: nil) == .named("Glass"))
+        #expect(form.sound(chosen: "Glass", for: .failed) == .named("Glass"))
+        #expect(form.sound(chosen: nil, for: .needsInput) == .named("Funk"))
+        #expect(form.sound(chosen: nil, for: nil) == Attention.needsInput.defaultSound)
+        #expect(form.sound(chosen: "default", for: .failed) == Attention.failed.defaultSound)
+        #expect(form.sound(chosen: "none", for: .failed) == nil)
+    }
+
+    @Test func soundTheMacDoesNotHaveIsSaid() {
+        let row = SettingsRow(["attention-sound-failed"], .sound(.failed))
+        let choices = SettingsChoices(sounds: ["Glass"])
+
+        #expect(form(["attention-sound-failed": ["Gone"]]).warning(row, choices: choices) != nil)
+
+        for word in ["glass", "none", "default", "~/bell.wav"] {
+            #expect(form(["attention-sound-failed": [word]]).warning(row, choices: choices) == nil, "\(word)")
+        }
     }
 }

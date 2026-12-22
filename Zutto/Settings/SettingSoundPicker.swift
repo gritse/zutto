@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 /// system's; and a button for a file.
 struct SettingSoundPicker: View {
     /// What VoiceOver calls it: the row's label.
-    let label: LocalizedStringResource?
+    let label: LocalizedStringResource
 
     /// Whether it is the sound of all reasons, and not of one that follows it.
     let isForAll: Bool
@@ -30,10 +30,10 @@ struct SettingSoundPicker: View {
                     Text("Zutto’s own").tag(String?.none)
                 } else {
                     Text("Same as all alerts").tag(String?.none)
-                    Text("Zutto’s own").tag(String?.some("default"))
+                    Text("Zutto’s own").tag(String?.some(AttentionSound.ownWord))
                 }
 
-                Text("None").tag(String?.some("none"))
+                Text("None").tag(String?.some(AttentionSound.silenceWord))
 
                 Divider()
 
@@ -41,15 +41,13 @@ struct SettingSoundPicker: View {
                     Text(name).tag(String?.some(name))
                 }
 
-                if let sound, !names.contains(sound), !["none", "default"].contains(sound) {
+                if let sound, !names.contains(sound), ![AttentionSound.silenceWord, AttentionSound.ownWord].contains(sound) {
                     Divider()
 
                     Text((sound as NSString).lastPathComponent).tag(String?.some(sound))
                 }
             } label: {
-                if let label {
-                    Text(label)
-                }
+                Text(label)
             }
             .labelsHidden()
             .fixedSize()
@@ -57,6 +55,7 @@ struct SettingSoundPicker: View {
             Button("Choose File…") {
                 isChoosingFile = true
             }
+            .accessibilityLabel(Text("Choose File… \(String(localized: label))"))
             .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.audio]) { result in
                 if case .success(let file) = result {
                     sound = file.path(percentEncoded: false)

@@ -10,7 +10,7 @@ import SwiftUI
 struct PaletteWells: View {
     /// Whether the config gives the colour.
     let isSet: (Int) -> Bool
-    let color: (Int) -> Binding<Color>
+    let color: (Int) -> Binding<CGColor>
     let reset: (Int) -> Void
 
     private static let columns = 8
@@ -27,10 +27,17 @@ struct PaletteWells: View {
                             .wellBaseline()
                             .help("Color \(index)")
                             .contextMenu {
-                                Button("Take Out of the Config") {
+                                Button("Reset") {
                                     reset(index)
                                 }
                                 .disabled(!isSet(index))
+                            }
+                            .accessibilityActions {
+                                if isSet(index) {
+                                    Button("Reset") {
+                                        reset(index)
+                                    }
+                                }
                             }
                     }
                 }
@@ -40,6 +47,6 @@ struct PaletteWells: View {
 }
 
 #Preview {
-    PaletteWells(isSet: { $0 == 1 }, color: { _ in .constant(.red) }, reset: { _ in })
+    PaletteWells(isSet: { $0 == 1 }, color: { _ in .constant(ConfigColor.color("#ff0000")) }, reset: { _ in })
         .padding()
 }

@@ -31,9 +31,6 @@ nonisolated func settingsReduce(settings: inout SettingsState, action: SettingsA
     case .choicesListed(let choices):
         settings.choices = choices
 
-    case .soundChosen(let sound):
-        return ([.playSound(sound)], false)
-
     case .windowKeyChanged(isKey: false), .pauseEnded:
         return (writeDrafts(in: &settings), false)
 
@@ -41,7 +38,10 @@ nonisolated func settingsReduce(settings: inout SettingsState, action: SettingsA
         settings.isWindowInFront = false
         settings.windowRequest = nil
 
-        return (writeDrafts(in: &settings), false)
+        return (writeDrafts(in: &settings) + [.closeColorPanel], false)
+
+    case .paneLeft:
+        return ([.closeColorPanel], false)
 
     case .changed(let edits):
         guard !edits.isEmpty, edits.allSatisfy(\.isValid) else {
@@ -49,6 +49,13 @@ nonisolated func settingsReduce(settings: inout SettingsState, action: SettingsA
         }
 
         return (writeDrafts(in: &settings, followedBy: edits), false)
+
+    case .soundChosen(let edits, let sound):
+        guard !edits.isEmpty, edits.allSatisfy(\.isValid) else {
+            return ([], false)
+        }
+
+        return (writeDrafts(in: &settings, followedBy: edits, heard: sound), false)
 
     case .adjusted(let edits):
         guard !edits.isEmpty, edits.allSatisfy(\.isValid) else {
@@ -76,10 +83,14 @@ nonisolated func settingsReduce(settings: inout SettingsState, action: SettingsA
 /// Writes what was not written yet, and what came after it. From then on the controls
 /// show what the file says, also when the write fails. A pause that is still waited for
 /// ends with nothing to write.
-nonisolated func writeDrafts(in settings: inout SettingsState, followedBy edits: [ConfigEdit] = []) -> [SettingsEffect] {
+nonisolated func writeDrafts(
+    in settings: inout SettingsState,
+    followedBy edits: [ConfigEdit] = [],
+    heard sound: AttentionSound? = nil
+) -> [SettingsEffect] {
     let edits = settings.drafts + edits
 
     settings.drafts = []
 
-    return edits.isEmpty ? [] : [.write(edits)]
+    return edits.isEmpty ? [] : [.write(edits, heard: sound)]
 }

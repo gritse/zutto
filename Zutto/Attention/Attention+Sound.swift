@@ -7,6 +7,11 @@
 // has until a setting does.
 
 nonisolated extension Attention {
+    /// The setting that chooses the sound for a reason, or for all of them with `nil`.
+    static func soundSetting(for attention: Attention?) -> String {
+        attention?.soundSetting ?? "attention-sound"
+    }
+
     /// The setting that chooses the sound for this reason alone.
     var soundSetting: String {
         switch self {

@@ -168,6 +168,10 @@ struct ConfigFileEditingTests {
         // The list that an empty value starts anew is the one that counts.
         ("font-family = A\nfont-family =\nfont-family = B\n", ["C"], "font-family = A\nfont-family =\nfont-family = C\n"),
         ("font-family =\n", ["C"], "font-family =\nfont-family = C\n"),
+        // One empty name is no font, a theme's neither.
+        ("theme = T\n", [""], "theme = T\nfont-family = \n"),
+        ("font-family =\nfont-family = B\n", [""], "font-family =\n"),
+        ("font-family = A\nfont-family = B\n", [""], "font-family = \n"),
     ] as [(String, [String], String)])
     func fontsAreWrittenInOrder(before: String, fonts: [String], after: String) {
         #expect(edited(before, .setFonts(fonts)) == after)

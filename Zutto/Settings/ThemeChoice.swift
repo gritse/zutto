@@ -44,8 +44,12 @@ nonisolated struct ThemeChoice: Equatable, Sendable {
             return isDark ? dark ?? light : light ?? dark
         }
 
-        let parts = [light.map { "light:" + $0 }, dark.map { "dark:" + $0 }].compactMap(\.self)
+        return ThemeSetting.value(light: light, dark: dark)
+    }
 
-        return parts.isEmpty ? nil : parts.joined(separator: ",")
+    /// Whether the two can be chosen apart: from a theme there is, whose name has no comma,
+    /// which would end it in the setting.
+    var canFollowAppearance: Bool {
+        followsAppearance || both.map { !$0.contains(",") } ?? false
     }
 }

@@ -31,6 +31,14 @@ nonisolated struct ThemeSetting: Equatable, Sendable {
         return nil
     }
 
+    /// The setting that names a theme for each appearance, or for one of them. `nil` for
+    /// none.
+    static func value(light: String?, dark: String?) -> String? {
+        let parts = [light.map { Self.light + $0 }, dark.map { Self.dark + $0 }].compactMap(\.self)
+
+        return parts.isEmpty ? nil : parts.joined(separator: ",")
+    }
+
     /// Every theme the setting names, in the order it names them.
     var names: [String] {
         parts.map { part in

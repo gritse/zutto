@@ -1,12 +1,12 @@
 //
-//  SettingControlView.swift
+//  SettingsControlView.swift
 //  Zutto
 //
 
 import SwiftUI
 
 /// The control of a row, bound to the store.
-struct SettingControlView: View {
+struct SettingsControlView: View {
     @Bindable var store: WorkspacesStore
     let row: SettingsRow
 
@@ -30,7 +30,7 @@ struct SettingControlView: View {
             )
 
         case .share(let range):
-            SettingShareSlider(label: row.label, range: range, share: $store[steppedSetting: row.id, in: range])
+            SettingShareSlider(label: row.label, range: range, share: $store[settingShare: row.id, in: range])
 
         case .color:
             SettingColorWell(label: row.label, origin: store.settingsForm.origin(of: row.id), color: $store[settingColor: row.id])
@@ -50,7 +50,7 @@ struct SettingControlView: View {
 
         case .sound(let attention):
             SettingSoundPicker(
-                label: row.label,
+                label: row.label ?? "",
                 isForAll: attention == nil,
                 names: store.settingsChoices.sounds,
                 sound: $store[settingSound: attention]
@@ -75,6 +75,6 @@ struct SettingControlView: View {
 }
 
 #Preview {
-    SettingControlView(store: .preview(), row: SettingsPane.general.groups[0].rows[0])
+    SettingsControlView(store: .preview(), row: SettingsPane.general.groups[0].rows[0])
         .padding()
 }

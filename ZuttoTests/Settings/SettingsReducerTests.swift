@@ -65,7 +65,7 @@ struct SettingsReducerTests {
     @Test func windowThatClosesIsNotInFrontAndAsksForNothing() {
         var settings = SettingsState(isWindowInFront: true, windowRequest: .close)
 
-        expect(.windowClosed, on: &settings) {
+        expect(.windowClosed, on: &settings, effects: [.closeColorPanel]) {
             $0.isWindowInFront = false
             $0.windowRequest = nil
         }
@@ -80,10 +80,23 @@ struct SettingsReducerTests {
         expect(.choicesListed(choices), on: &settings) { $0.choices = choices }
     }
 
-    @Test func soundThatWasChosenIsPlayed() {
+    @Test func soundThatWasChosenIsHeardWithItsWrite() {
+        let edits = [ConfigEdit.set(key: "attention-sound", value: "Glass")]
         var settings = SettingsState()
 
-        expect(.soundChosen(.named("Glass")), on: &settings, effects: [.playSound(.named("Glass"))])
+        expect(.soundChosen(edits, heard: .named("Glass")), on: &settings, effects: [.write(edits, heard: .named("Glass"))])
+    }
+
+    @Test func soundThatWasThereIsNotHeard() {
+        var settings = SettingsState()
+
+        expect(.soundChosen([], heard: .named("Glass")), on: &settings)
+    }
+
+    @Test func panelOfColoursGoesWithTheTabItsWellsAreOn() {
+        var settings = SettingsState()
+
+        expect(.paneLeft, on: &settings, effects: [.closeColorPanel])
     }
 
     // MARK: Changes
@@ -135,11 +148,17 @@ struct SettingsReducerTests {
         expect(.adjusted([.set(key: "font-size", value: "0")]), on: &settings)
     }
 
-    @Test(arguments: [SettingsAction.pauseEnded, .windowKeyChanged(isKey: false), .windowClosed])
+    @Test(arguments: [SettingsAction.pauseEnded, .windowKeyChanged(isKey: false)])
     func whatWaitedIsWrittenOnceThePersonPausesOrLeaves(action: SettingsAction) {
         var settings = SettingsState(drafts: [Self.size])
 
         expect(action, on: &settings, effects: [.write([Self.size])]) { $0.drafts = [] }
+    }
+
+    @Test func whatWaitedIsWrittenAsTheWindowCloses() {
+        var settings = SettingsState(drafts: [Self.size])
+
+        expect(.windowClosed, on: &settings, effects: [.write([Self.size]), .closeColorPanel]) { $0.drafts = [] }
     }
 
     @Test func pauseWithNothingWaitingWritesNothing() {

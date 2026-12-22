@@ -79,10 +79,19 @@ struct SettingsHandlerTests {
         let handler = makeHandler(FixedConfigLoader()) { actions.append($0) }
 
         sounds.missing = [.named("Gone")]
-        handler.execute(.playSound(.named("Gone")))
-        handler.execute(.playSound(.named("Glass")))
+        handler.execute(.write(Self.edits, heard: .named("Gone")))
+        handler.execute(.write(Self.edits, heard: .named("Glass")))
 
         #expect(sounds.played == [.named("Glass")])
-        #expect(actions.isEmpty)
+        #expect(actions == [.written, .written])
+    }
+
+    @Test func soundIsNotHeardWhenItWasNotWritten() {
+        let loader = FixedConfigLoader()
+
+        loader.editError = .unwritable(reason: "No")
+        makeHandler(loader) { _ in }.execute(.write(Self.edits, heard: .named("Glass")))
+
+        #expect(sounds.played.isEmpty)
     }
 }
