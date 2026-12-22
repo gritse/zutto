@@ -37,6 +37,8 @@ struct ConfigEditTests {
         .reset(key: "no-such-setting"),
         .setFonts(["Menlo", ""]),
         .setFonts(["Menlo\r"]),
+        .setFonts(["Menlo", "\u{301}Mono "]),
+        .set(key: "theme", value: "\u{301}Day"),
         .setPaletteColor(index: 16, color: "#fff"),
         .setPaletteColor(index: -1, color: nil),
         .setPaletteColor(index: 3, color: "red"),

@@ -45,6 +45,8 @@ struct ConfigFileEditingTests {
         ("theme = A\n\n# the end\n", "theme = A\nfont-size = 14\n\n# the end\n"),
         ("# mine\n", "# mine\n\nfont-size = 14\n"),
         ("# mine", "# mine\n\nfont-size = 14\n"),
+        ("# mine\n\n", "# mine\n\nfont-size = 14\n"),
+        ("# mine\n\n\n", "# mine\n\nfont-size = 14\n\n"),
         ("\(marker)\n# x\n", "font-size = 14\n\n\(marker)\n# x\n"),
         ("theme = A\n\(marker)\n", "theme = A\nfont-size = 14\n\n\(marker)\n"),
         ("theme = A\n\n\(marker)\n", "theme = A\nfont-size = 14\n\n\(marker)\n"),
@@ -114,6 +116,30 @@ struct ConfigFileEditingTests {
 
     @Test func resetOfASettingTheFileDoesNotGiveWritesNothing() {
         #expect(edited("# font-size = 1\n", .reset(key: "font-size")) == nil)
+    }
+
+    /// The first setting of a config of comments gets its blank lines once.
+    @Test(arguments: [DefaultConfig.text, "# mine\n", "# mine", "# mine\n\n", "# mine\n\(marker)\n", "", "\(marker)\n"])
+    func settingAndTakingOutAgainAndAgainAddsNothing(text: String) throws {
+        func roundTrip(_ text: String) throws -> String {
+            let set = try #require(edited(text, .set(key: "font-size", value: "14")))
+
+            return try #require(edited(set, .reset(key: "font-size")))
+        }
+
+        let once = try roundTrip(text)
+
+        #expect(try roundTrip(once) == once)
+        #expect(once.count <= text.count + 2)
+    }
+
+    // MARK: Colours
+
+    @Test(arguments: ["#abcdef", "#ABCDEF", "abcdef", "\"#AbCdEf\""])
+    func colourThatIsThereAlreadyIsNotSpelledAnew(value: String) {
+        #expect(edited("background = \(value)\n", .set(key: "background", value: "#abcdef")) == nil)
+        #expect(edited("palette = 3 = \(value.trimmingCharacters(in: ["\""]))\n", .setPaletteColor(index: 3, color: "#abcdef")) == nil)
+        #expect(edited("background = \(value)\n", .set(key: "background", value: "#abcdee")) == "background = \(value.hasPrefix("\"") ? "\"#abcdee\"" : "#abcdee")\n")
     }
 
     // MARK: No file
@@ -208,7 +234,7 @@ struct ConfigFileEditingTests {
     /// with its end; the reference is the same to the byte; the change reads as asked; and
     /// making it again changes nothing.
     @Test func whateverTheFileOnlyTheSettingChanges() throws {
-        var generator = SeededGenerator(seed: 4)
+        var generator = Seeded(state: 4)
 
         for _ in 0..<1500 {
             // Not `\r` among the others: with a blank line that ends in `\n` after it, the
@@ -232,22 +258,28 @@ struct ConfigFileEditingTests {
             let data = ConfigFile.edited(before.data, by: [edit]) ?? before.data
             let after = ConfigFileLines(data)
 
-            func others(_ file: ConfigFileLines) -> [ConfigFileLines.Line] {
-                file.lines.filter { $0.setting?.key != key && !$0.content.isEmpty }
+            func others(_ file: ConfigFileLines, withBlank: Bool) -> [ConfigFileLines.Line] {
+                file.lines.filter { $0.setting?.key != key && (withBlank || !$0.content.isEmpty) }
             }
 
             func values(_ file: ConfigFileLines) -> [String] {
                 file.lines.compactMap(\.setting).filter { $0.key == key }.map(\.value)
             }
 
-            var kept = others(before)
+            // Blank lines come only with the first line of a setting, two at most.
+            let isNew = values(before).isEmpty
+            let blankLines = others(after, withBlank: true).count - others(before, withBlank: true).count
+
+            #expect((0...(isNew ? 2 : 0)).contains(blankLines), "\(text.debugDescription) \(edit)")
+
+            var kept = others(before, withBlank: !isNew)
 
             // A last line without an end gets one when a line follows it.
-            if let last = kept.last, last.end.isEmpty, let now = others(after).last, now.content == last.content {
+            if let last = kept.last, last.end.isEmpty, let now = others(after, withBlank: !isNew).last, now.content == last.content {
                 kept[kept.count - 1].end = now.end
             }
 
-            #expect(others(after) == kept, "\(text.debugDescription) \(edit)")
+            #expect(others(after, withBlank: !isNew) == kept, "\(text.debugDescription) \(edit)")
             #expect(after.reference == before.reference)
             #expect(text.hasPrefix("\u{FEFF}") == String(decoding: data, as: UTF8.self).hasPrefix("\u{FEFF}"))
             #expect(ConfigFile.edited(data, by: [edit]) == nil, "\(text.debugDescription) \(edit)")

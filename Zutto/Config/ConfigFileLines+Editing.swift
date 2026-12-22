@@ -34,7 +34,11 @@ nonisolated extension ConfigFileLines {
             return
         }
 
-        rewrite(last, to: value)
+        let isColor = ConfigSetting.named(key)?.kind == .color
+
+        if !isColor || !Config.isSameColor(lines[last].setting?.value, value) {
+            rewrite(last, to: value)
+        }
     }
 
     // MARK: Fonts
@@ -109,7 +113,11 @@ nonisolated extension ConfigFileLines {
             return
         }
 
-        rewrite(last, to: "\(index)=\(color)")
+        let given = lines[last].setting.flatMap { ConfigValueKind.paletteEntry($0.value)?.color }
+
+        if !Config.isSameColor(given, color) {
+            rewrite(last, to: "\(index)=\(color)")
+        }
     }
 
     // MARK: Lines
@@ -137,8 +145,8 @@ nonisolated extension ConfigFileLines {
     }
 
     /// Adds a line for a key the file does not have: after the last line that sets
-    /// something; else after the last one that is not blank, a comment as a rule, with a
-    /// blank line between; else first. A reference that would follow at once gets a
+    /// something; else after the last one that is not blank, a comment as a rule, and the
+    /// blank line after that, which is added where there is none; else first. A reference that would follow at once gets a
     /// blank line before it.
     private mutating func add(_ key: String, _ value: String) {
         guard let line = Line(setting: key, to: value) else {
@@ -148,7 +156,10 @@ nonisolated extension ConfigFileLines {
         var place = lines.lastIndex { $0.setting != nil }
 
         if place == nil, let comment = lines.lastIndex(where: { !$0.isBlank }) {
-            insert(.blank, after: comment)
+            if comment == lines.count - 1 {
+                insert(.blank, after: comment)
+            }
+
             place = comment + 1
         }
 
@@ -162,59 +173,13 @@ nonisolated extension ConfigFileLines {
     }
 
     /// Puts a line after another, or first with `nil`, and ends it as the file's lines
-    /// end. The line before it gets an end if it has none, as the file's last one may.
+    /// end. In a file that mixes a lone `\r` with `\n`, a blank line after one that ends in
+    /// `\r` can become one end with it: the bytes are the same, and no setting is lost. The line before it gets an end if it has none, as the file's last one may.
     private mutating func insert(_ line: Line, after index: Int?) {
         if let index, lines[index].end.isEmpty {
             lines[index].end = lineEnd
         }
 
         lines.insert(Line(content: line.content, end: lineEnd), at: index.map { $0 + 1 } ?? 0)
-    }
-}
-
-// New lines, and a line with another value. `insert` says how a new one ends.
-private nonisolated extension ConfigFileLines.Line {
-    static let blank = Self(content: [], end: [])
-
-    /// A new line that gives the key the value, or `nil` when no line can.
-    init?(setting key: String, to value: String) {
-        guard let line = Self(content: Array("\(key) = ".utf8), end: []).giving(value) else {
-            return nil
-        }
-
-        self = line
-    }
-
-    /// The line with another value in the place of the one it has: the space around the
-    /// value stays, and so do the quotes it is written in. A value that would read as
-    /// another one is written in quotes, or without them, as reads right; `nil` when
-    /// neither does.
-    func giving(_ value: String) -> Self? {
-        guard let key = setting?.key, let separator = content.firstIndex(of: UInt8(ascii: "=")) else {
-            return nil
-        }
-
-        let written = String(decoding: content[(separator + 1)...], as: UTF8.self)
-        let old = written.trimmingCharacters(in: .whitespaces)
-        let before = written.unicodeScalars.prefix(while: CharacterSet.whitespaces.contains)
-        let after = old.isEmpty ? [] : written.unicodeScalars.reversed().prefix(while: CharacterSet.whitespaces.contains).reversed()
-
-        let isQuoted = old != old.withoutSurroundingQuotes
-        let forms = isQuoted ? ["\"\(value)\"", value] : [value, "\"\(value)\""]
-
-        for form in forms {
-            var text = String.UnicodeScalarView(before)
-
-            text.append(contentsOf: form.unicodeScalars)
-            text.append(contentsOf: after)
-
-            let line = Self(content: content[...separator] + Array(String(text).utf8), end: end)
-
-            if line.setting?.key == key, line.setting?.value == value {
-                return line
-            }
-        }
-
-        return nil
     }
 }

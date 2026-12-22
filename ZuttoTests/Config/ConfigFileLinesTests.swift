@@ -17,12 +17,12 @@ struct ConfigFileLinesTests {
         "font-size = 14", "# comment", "=", "\"", ConfigReference.marker,
     ].map { Array($0.utf8) } + [[0xE2], [0xE2, 0x80], [0x80], [0xA8], [0xC2], [0x85], [0xFF], [0x00], [0xEF, 0xBB]]
 
-    private static func file(_ generator: inout SeededGenerator) -> Data {
+    private static func file(_ generator: inout Seeded) -> Data {
         Data((0..<Int.random(in: 0...12, using: &generator)).flatMap { _ in pieces.randomElement(using: &generator) ?? [] })
     }
 
     @Test func anyFileComesBackToTheByte() {
-        var generator = SeededGenerator(seed: 1)
+        var generator = Seeded(state: 1)
 
         for _ in 0..<1000 {
             let data = Self.file(&generator)
@@ -32,7 +32,7 @@ struct ConfigFileLinesTests {
     }
 
     @Test func anyBytesComeBack() {
-        var generator = SeededGenerator(seed: 2)
+        var generator = Seeded(state: 2)
 
         for _ in 0..<256 {
             let data = Data((0..<200).map { _ in UInt8.random(in: 0...255, using: &generator) })
@@ -44,7 +44,7 @@ struct ConfigFileLinesTests {
     /// The loader decodes the whole file and cuts the text; this cuts the bytes. A last
     /// line that is empty is one to the loader and none here.
     @Test func linesAreTheLoaders() {
-        var generator = SeededGenerator(seed: 3)
+        var generator = Seeded(state: 3)
 
         for _ in 0..<1000 {
             let data = Self.file(&generator)
@@ -66,6 +66,15 @@ struct ConfigFileLinesTests {
 
     @Test func newLinesEndInANewlineWhereNoLineEnds() {
         #expect(ConfigFileLines(Data("a = 1".utf8)).lineEnd == Array("\n".utf8))
+    }
+
+    /// Once it is the file's first, its mark would be taken for the file's.
+    @Test func lineWithAMarkOfItsOwnSetsNothingWhenItComesFirst() {
+        var file = ConfigFileLines(Data("a = 1\n\u{FEFF}theme = A\n".utf8))
+
+        file.lines.removeFirst()
+
+        #expect(ConfigReference.linesAbove(in: ConfigText.decode(file.data)).compactMap(ConfigLine.init).map(\.key) == ["\u{FEFF}theme"])
     }
 
     @Test func whatIsBelowTheMarkerIsNoLine() {

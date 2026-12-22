@@ -48,26 +48,31 @@ nonisolated struct ConfigFileLines: Equatable, Sendable {
     /// Those a text file is written with.
     private static let usualEnds = ends.prefix(3)
 
+    private static let mark = Array("\u{FEFF}".utf8)
+
     init(_ data: Data) {
-        let mark = Array("\u{FEFF}".utf8)
         let bytes = [UInt8](data)
 
-        byteOrderMark = bytes.starts(with: mark) ? mark : []
+        byteOrderMark = bytes.starts(with: Self.mark) ? Self.mark : []
 
         var all = Self.lines(of: bytes[byteOrderMark.count...])
 
         lineEnd = all.first { Self.usualEnds.contains($0.end) }?.end ?? Array("\n".utf8)
 
-        let start = all.firstIndex { $0.text.trimmingCharacters(in: .whitespaces) == ConfigReference.marker } ?? all.endIndex
+        let start = all.firstIndex { ConfigReference.isMarker($0.text) } ?? all.endIndex
 
         reference = all[start...].flatMap { $0.content + $0.end }
         all.removeSubrange(start...)
         lines = all
     }
 
-    /// The file's bytes.
+    /// The file's bytes. A line that begins with a mark of its own and has come first, as
+    /// those before it were taken out, gets the file's before it: the loader takes one
+    /// off, and would read the line as another one.
     var data: Data {
-        Data(byteOrderMark + lines.flatMap { $0.content + $0.end } + reference)
+        let mark = lines.first?.content.starts(with: Self.mark) == true ? Self.mark : byteOrderMark
+
+        return Data(mark + lines.flatMap { $0.content + $0.end } + reference)
     }
 
     /// The bytes cut after each end of a line. What is left after the last one is a line

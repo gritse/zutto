@@ -20,13 +20,24 @@ nonisolated enum ConfigFile {
             return URL(filePath: String(cString: resolved))
         }
 
-        guard let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: file.path) else {
-            return file
+        // Links that go round, or a folder that may not be looked into.
+        guard errno == ENOENT else {
+            throw .unreadable(reason: String(cString: strerror(errno)))
         }
 
-        let target = URL(fileURLWithPath: destination, relativeTo: file.deletingLastPathComponent()).standardizedFileURL
+        var target = file
 
-        throw .danglingLink(path: file.path, target: target.path)
+        while let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: target.path) {
+            let folder = target.deletingLastPathComponent().resolvingSymlinksInPath()
+
+            target = URL(fileURLWithPath: destination, relativeTo: folder).standardizedFileURL
+        }
+
+        guard target == file else {
+            throw .danglingLink(path: file.path, target: target.path)
+        }
+
+        return file
     }
 
     /// Writes the text over the file, or the file its links lead to, at once and whole.
@@ -59,12 +70,19 @@ nonisolated enum ConfigFile {
             if data == nil {
                 try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try edited.write(to: target, options: .withoutOverwriting)
-            } else {
-                try replace(target, with: edited)
+
+                return
+            }
+
+            if try replace(target, having: data, with: edited) {
+                return
             }
         } catch {
             throw .unwritable(reason: error.localizedDescription)
         }
+
+        // An editor saved the file meanwhile: the changes are made in what it saved.
+        try edit(file, edits)
     }
 
     /// A config's bytes with the changes made, in order, or `nil` when they change
@@ -93,10 +111,13 @@ nonisolated enum ConfigFile {
     }
 
     /// Puts the bytes in the file's place at once and whole. The file keeps what belongs
-    /// to it beside its bytes: its permissions, its access list, its Finder tags and the
-    /// date it was made, which a plain atomic write drops. A file the person made
+    /// to it beside its bytes: its access list, its Finder tags and the date it was made,
+    /// which a plain atomic write drops, and its permissions. A file the person made
     /// read-only stays as it is, although its folder would let it be replaced.
-    private static func replace(_ file: URL, with data: Data) throws {
+    ///
+    /// - Returns: Whether it did. It does not when the file has other bytes by now than
+    ///   those the change was made in.
+    private static func replace(_ file: URL, having original: Data?, with data: Data) throws -> Bool {
         guard FileManager.default.isWritableFile(atPath: file.path) else {
             throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: file.path])
         }
@@ -110,6 +131,13 @@ nonisolated enum ConfigFile {
         let new = folder.appending(path: file.lastPathComponent)
 
         try data.write(to: new)
+
+        guard try Data(contentsOf: file) == original else {
+            return false
+        }
+
         _ = try FileManager.default.replaceItemAt(file, withItemAt: new)
+
+        return true
     }
 }

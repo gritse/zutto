@@ -123,6 +123,25 @@ final class ConfigFileOnDiskTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.url.path) == ["config"])
     }
 
+    /// What is missing is named, and not a link on the way there.
+    @Test func linkToALinkToNothingNamesWhatIsMissing() throws {
+        try FileManager.default.createSymbolicLink(atPath: config.path, withDestinationPath: "second")
+        try FileManager.default.createSymbolicLink(atPath: folder.url.appending(path: "second").path, withDestinationPath: "missing")
+
+        #expect(throws: ConfigFileError.danglingLink(path: config.path, target: folder.url.appending(path: "missing").path)) {
+            try loader.edit([.set(key: "theme", value: "B")])
+        }
+    }
+
+    @Test func linksThatGoRoundAreNoMissingFile() throws {
+        try FileManager.default.createSymbolicLink(atPath: config.path, withDestinationPath: "second")
+        try FileManager.default.createSymbolicLink(atPath: folder.url.appending(path: "second").path, withDestinationPath: "config")
+
+        #expect(throws: ConfigFileError.unreadable(reason: String(cString: strerror(ELOOP)))) {
+            try loader.edit([.set(key: "theme", value: "B")])
+        }
+    }
+
     // MARK: Files that are not Zutto's to replace
 
     private func setPermissions(_ permissions: Int, of file: URL) throws {
@@ -151,9 +170,35 @@ final class ConfigFileOnDiskTests {
     @Test func folderInTheFilesPlaceIsAnError() throws {
         try FileManager.default.createDirectory(at: config, withIntermediateDirectories: false)
 
-        #expect(throws: ConfigFileError.self) {
+        #expect {
             try loader.edit([.set(key: "theme", value: "B")])
+        } throws: { error in
+            guard case ConfigFileError.unreadable = error else {
+                return false
+            }
+
+            return true
         }
+    }
+
+    @Test func writeThatFailsLeavesTheFileAndNothingBesideIt() throws {
+        try write("theme = A\n", to: config)
+        try setPermissions(0o500, of: folder.url)
+
+        #expect {
+            try loader.edit([.set(key: "theme", value: "B")])
+        } throws: { error in
+            guard case ConfigFileError.unwritable = error else {
+                return false
+            }
+
+            return true
+        }
+
+        try setPermissions(0o700, of: folder.url)
+
+        #expect(try text(of: config) == "theme = A\n")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.url.path) == ["config"])
     }
 
     @Test func readOnlyFileIsNotWritten() throws {

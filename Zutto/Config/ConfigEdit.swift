@@ -40,8 +40,10 @@ nonisolated enum ConfigEdit: Equatable, Sendable {
     }
 
     /// Whether the text can be written in one line: nothing in it ends a line, and
-    /// nothing is a control character.
+    /// nothing is a control character, and it reads back as it is.
     private static func fitsALine(_ text: String) -> Bool {
-        !text.contains(where: \.isNewline) && !text.unicodeScalars.contains { $0.properties.generalCategory == .control }
+        !text.contains(where: \.isNewline)
+            && !text.unicodeScalars.contains { $0.properties.generalCategory == .control }
+            && ConfigFileLines.Line.canGive(text)
     }
 }

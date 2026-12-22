@@ -153,6 +153,15 @@ nonisolated extension Config {
         )
     }
 
+    /// Whether the two are one colour, however each is written. What is no colour is none.
+    static func isSameColor(_ text: String?, _ other: String) -> Bool {
+        guard let color = text.flatMap(parseColor), let other = parseColor(other) else {
+            return false
+        }
+
+        return color == other
+    }
+
     /// Reads a colour the way the config writes it (`ConfigColor`), with SwiftTerm.
     static func parseColor(_ text: String) -> Color? {
         guard let digits = ConfigColor.hexDigits(text) else {
