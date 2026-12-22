@@ -40,6 +40,8 @@ extension OutlineCoordinator {
         indentRows()
         NSAnimationContext.endGrouping()
 
+        outline.hideArrowsLeftBehind()
+
         mark(selection)
 
         boxes = boxes.filter { new.contains($0.key) }
