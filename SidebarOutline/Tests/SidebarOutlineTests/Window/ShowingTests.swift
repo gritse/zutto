@@ -16,15 +16,15 @@ struct ShowingTests {
         #expect(shown.said.isEmpty)
     }
 
-    /// Thousands of changes from one random tree to another, each read back from AppKit.
-    @Test(arguments: [false, true]) func randomTreesShowOneAfterTheOther(isAnimated: Bool) {
+    /// Hundreds of changes from one random tree to another, each read back from AppKit.
+    @Test func randomTreesShowOneAfterTheOther() {
         var generator = Seeded(state: 7)
         let shown = ShownOutline([])
 
-        for _ in 0..<(isAnimated ? 40 : 200) {
+        for _ in 0..<300 {
             let nodes = [OutlineNode<Entry>].random(using: &generator)
 
-            shown.show(nodes.map(Outline.init(node:)), selection: .some(nodes.randomElement(using: &generator)?.item.id), isAnimated: isAnimated)
+            shown.show(nodes.map(Outline.init(node:)), selection: .some(nodes.randomElement(using: &generator)?.item.id))
 
             #expect(shown.rows == shown.wantedRows)
             #expect(shown.selectedRow == shown.selection)

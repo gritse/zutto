@@ -7,5 +7,4 @@
 struct OutlineWaiting<Item: Identifiable> {
     let nodes: [OutlineNode<Item>]
     let selection: Item.ID?
-    let isAnimated: Bool
 }

@@ -8,9 +8,9 @@ import SwiftUI
 
 // From what is shown to what is to be shown.
 extension OutlineCoordinator {
-    func show(_ nodes: [OutlineNode<Item>], selection: ID?, isAnimated: Bool) {
+    /// Shows other nodes, without any animation, as SwiftUI's list does in Zutto.
+    func show(_ nodes: [OutlineNode<Item>], selection: ID?) {
         let new = OutlineTree(nodes)
-        let isFirst = boxes.isEmpty
 
         isApplying = true
 
@@ -24,20 +24,19 @@ extension OutlineCoordinator {
         // A drag from here goes on with the rows it began with: AppKit forgets where it
         // would land when a row comes or goes, and drops nothing then.
         guard dragged.isEmpty else {
-            waiting = OutlineWaiting(nodes: nodes, selection: selection, isAnimated: isAnimated)
+            waiting = OutlineWaiting(nodes: nodes, selection: selection)
 
             return
         }
 
-        // Nothing moves before the eyes at the first look, nor where there is no window.
-        change(to: new, isAnimated: isAnimated && !isFirst && outline.window != nil)
+        change(to: new)
         expand(as: new)
         mark(selection)
 
         boxes = boxes.filter { new.contains($0.key) }
         cells = cells.filter { new.contains($0.key) }
 
-        showPopover()
+        placePopover()
     }
 
     private func follow(_ actions: OutlineActions<ID>) {
@@ -49,14 +48,6 @@ extension OutlineCoordinator {
         }
 
         outline.refusesFirstResponder = actions.refusesKeyboard
-    }
-
-    private func showPopover() {
-        popover.show(actions.popover, on: outline) { id in
-            let row = outline.row(forItem: box(id))
-
-            return row >= 0 ? outline.frameOfCell(atColumn: 0, row: row) : nil
-        }
     }
 
     /// Hands every item to its box, and every row that has been shown its view anew:
@@ -81,36 +72,34 @@ extension OutlineCoordinator {
 
     /// Takes the steps to the new tree one by one, in the outline and in `tree` alike, as
     /// AppKit reads the tree back meanwhile.
-    private func change(to new: OutlineTree<ID>, isAnimated: Bool) {
+    private func change(to new: OutlineTree<ID>) {
         let steps = OutlineDiff.steps(from: tree, to: new)
 
         guard !steps.isEmpty else {
             return
         }
 
-        let animation: NSTableView.AnimationOptions = isAnimated ? .effectGap : []
-
         outline.beginUpdates()
 
         for step in steps {
-            take(step, animation: animation)
+            take(step)
         }
 
         outline.endUpdates()
     }
 
-    private func take(_ step: OutlineStep<ID>, animation: NSTableView.AnimationOptions) {
+    private func take(_ step: OutlineStep<ID>) {
         switch step {
         case .remove(let id):
             let parent = tree.parent(of: id)
             let index = tree.children(of: parent).firstIndex(of: id) ?? 0
 
             tree.take(step)
-            outline.removeItems(at: [index], inParent: parent.flatMap(box), withAnimation: animation)
+            outline.removeItems(at: [index], inParent: parent.flatMap(box))
 
         case .insert(_, let index, let parent):
             tree.take(step)
-            outline.insertItems(at: [index], inParent: parent.flatMap(box), withAnimation: animation)
+            outline.insertItems(at: [index], inParent: parent.flatMap(box))
 
         case .move(let id, let index, let parent):
             let old = tree.parent(of: id)

@@ -12,8 +12,11 @@ nonisolated struct OutlineIconGrey: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
         let isActive = environment.appearsActive
 
-        return environment.colorScheme == .dark
-            ? Color.white.opacity(isActive ? 0.4 : 0.3).blendMode(.plusLighter)
-            : Color.black.opacity(isActive ? 0.5 : 0.4).blendMode(.plusDarker)
+        // On the accent colour, plain white. In the dark a lighter grey, in the light a darker.
+        return environment.backgroundProminence == .increased
+            ? Color.white.opacity(0.7).blendMode(.normal)
+            : environment.colorScheme == .dark
+                ? Color.white.opacity(isActive ? 0.4 : 0.3).blendMode(.plusLighter)
+                : Color.black.opacity(isActive ? 0.5 : 0.4).blendMode(.plusDarker)
     }
 }

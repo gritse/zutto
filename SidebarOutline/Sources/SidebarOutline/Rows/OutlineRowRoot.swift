@@ -12,6 +12,9 @@ struct OutlineRowRoot<Row: View>: View {
     let isHeader: Bool
     let look: OutlineRowLook
 
+    /// Collapses or expands the row, or `nil` for a row that does neither.
+    let toggle: (() -> Void)?
+
     var body: some View {
         let metrics = OutlineRowMetrics(look.size)
 
@@ -25,6 +28,7 @@ struct OutlineRowRoot<Row: View>: View {
                     .modifier(OutlineRowText(metrics: metrics, isStrong: look.isSelected || look.isDropTarget))
             }
         }
+        .modifier(OutlineRowAccess(toggle: toggle))
         .environment(\.sidebarRowSize, look.size)
         .environment(\.backgroundProminence, look.isProminent ? .increased : .standard)
     }

@@ -9,14 +9,14 @@ import SwiftUI
 /// Keeps an outline view showing the nodes it is handed, and says what the person does in
 /// it. What AppKit asks is here, as a generic class can answer it only in its own body;
 /// what is answered is in the extensions.
-public final class OutlineCoordinator<Item: Identifiable, Row: View>: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate
+final class OutlineCoordinator<Item: Identifiable, Row: View>: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate
 where Item.ID: Sendable {
     typealias ID = Item.ID
     typealias Box = OutlineBox<Item>
 
     let scrollView = NSScrollView()
     let outline = OutlineView()
-    let popover = OutlinePopoverPresenter<ID>()
+    let popoverPlace: OutlinePopoverPlace<ID>
 
     var row: (Item) -> Row
     var actions = OutlineActions<ID>()
@@ -45,6 +45,9 @@ where Item.ID: Sendable {
     /// meanwhile is not the person's doing.
     var isApplying = false
 
+    /// The item being collapsed by the person, while AppKit collapses what is in it.
+    var collapsing: ID?
+
     /// The items being dragged, from this outline.
     var dragged: [ID] = []
 
@@ -54,7 +57,8 @@ where Item.ID: Sendable {
     /// What to show once the drag has ended.
     var waiting: OutlineWaiting<Item>?
 
-    init(row: @escaping (Item) -> Row) {
+    init(popoverPlace: OutlinePopoverPlace<ID> = OutlinePopoverPlace(), row: @escaping (Item) -> Row) {
+        self.popoverPlace = popoverPlace
         self.row = row
 
         super.init()
@@ -64,23 +68,23 @@ where Item.ID: Sendable {
 
     // MARK: Data source
 
-    public func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
+    func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
         tree.children(of: id(of: item)).count
     }
 
-    public func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
+    func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
         box(tree.children(of: id(of: item))[index]) as Any
     }
 
-    public func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
+    func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
         box(item)?.node.isExpandable ?? false
     }
 
-    public func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> NSPasteboardWriting? {
+    func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> NSPasteboardWriting? {
         pasteboardItem(for: item)
     }
 
-    public func outlineView(
+    func outlineView(
         _ outlineView: NSOutlineView,
         draggingSession session: NSDraggingSession,
         willBeginAt screenPoint: NSPoint,
@@ -89,7 +93,7 @@ where Item.ID: Sendable {
         dragBegan(draggedItems)
     }
 
-    public func outlineView(
+    func outlineView(
         _ outlineView: NSOutlineView,
         draggingSession session: NSDraggingSession,
         endedAt screenPoint: NSPoint,
@@ -98,7 +102,7 @@ where Item.ID: Sendable {
         dragEnded()
     }
 
-    public func outlineView(
+    func outlineView(
         _ outlineView: NSOutlineView,
         validateDrop info: any NSDraggingInfo,
         proposedItem item: Any?,
@@ -107,38 +111,42 @@ where Item.ID: Sendable {
         validateDrop(info, onto: item, at: index)
     }
 
-    public func outlineView(_ outlineView: NSOutlineView, acceptDrop info: any NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
+    func outlineView(_ outlineView: NSOutlineView, acceptDrop info: any NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
         acceptDrop(info)
     }
 
     // MARK: Delegate
 
-    public func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
+    func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
         box(item).map(cell)
     }
 
-    public func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
+    func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
         OutlineRowView()
     }
 
-    public func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool {
+    func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool {
         box(item)?.node.kind == .header
     }
 
-    public func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool {
+    func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool {
         box(item)?.node.isSelectable ?? false
     }
 
-    public func outlineViewSelectionDidChange(_ notification: Notification) {
+    func outlineViewSelectionDidChange(_ notification: Notification) {
         selectionChanged()
     }
 
-    public func outlineViewItemDidExpand(_ notification: Notification) {
-        expansionChanged(notification, isExpanded: true)
+    func outlineViewItemDidExpand(_ notification: Notification) {
+        didExpand(notification)
     }
 
-    public func outlineViewItemDidCollapse(_ notification: Notification) {
-        expansionChanged(notification, isExpanded: false)
+    func outlineViewItemWillCollapse(_ notification: Notification) {
+        willCollapse(notification)
+    }
+
+    func outlineViewItemDidCollapse(_ notification: Notification) {
+        didCollapse(notification)
     }
 
     // MARK: Clicks
@@ -149,5 +157,9 @@ where Item.ID: Sendable {
 
     @objc func doubleClicked() {
         reportDoubleClick()
+    }
+
+    @objc func scrolled() {
+        placePopover()
     }
 }

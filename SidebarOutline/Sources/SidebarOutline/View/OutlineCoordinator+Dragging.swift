@@ -34,7 +34,7 @@ extension OutlineCoordinator {
 
         if let waiting {
             self.waiting = nil
-            show(waiting.nodes, selection: waiting.selection, isAnimated: waiting.isAnimated)
+            show(waiting.nodes, selection: waiting.selection)
         }
     }
 

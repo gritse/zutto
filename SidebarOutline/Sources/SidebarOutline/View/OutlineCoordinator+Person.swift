@@ -18,15 +18,40 @@ extension OutlineCoordinator {
         select(id)
     }
 
-    /// Tells of an item the person collapsed or expanded, or a drag that rested on it.
-    func expansionChanged(_ notification: Notification, isExpanded: Bool) {
-        guard !isApplying, let id = id(of: notification.userInfo?["NSObject"]) else {
+    /// Tells of an item the person expanded, or a drag that rested on it. AppKit then
+    /// expands what was expanded in it, which is no news.
+    func didExpand(_ notification: Notification) {
+        guard let id = item(of: notification), !tree.isExpanded(id) else {
             return
         }
 
+        report(id, isExpanded: true)
+    }
+
+    /// Notes the item the person collapses: AppKit collapses everything in it first, and
+    /// says so for each, though those stay expanded for when it is expanded again.
+    func willCollapse(_ notification: Notification) {
+        collapsing = collapsing ?? item(of: notification)
+    }
+
+    func didCollapse(_ notification: Notification) {
+        guard let id = item(of: notification), id == collapsing else {
+            return
+        }
+
+        collapsing = nil
+        report(id, isExpanded: false)
+    }
+
+    private func report(_ id: ID, isExpanded: Bool) {
         // The outline shows it already.
         tree.setExpanded(id, isExpanded)
         actions.expansionChanged(id, isExpanded)
+    }
+
+    /// The item the person folded, or `nil` while the outline follows what it was handed.
+    private func item(of notification: Notification) -> ID? {
+        isApplying ? nil : id(of: notification.userInfo?["NSObject"])
     }
 
     /// A click on a row that collapses and expands with one. AppKit calls it when the
@@ -36,10 +61,15 @@ extension OutlineCoordinator {
             return
         }
 
+        toggle(box)
+    }
+
+    /// At once, as in SwiftUI's list: only AppKit's own arrow slides the rows.
+    func toggle(_ box: Box) {
         if outline.isItemExpanded(box) {
-            outline.animator().collapseItem(box)
+            outline.collapseItem(box)
         } else {
-            outline.animator().expandItem(box)
+            outline.expandItem(box)
         }
     }
 

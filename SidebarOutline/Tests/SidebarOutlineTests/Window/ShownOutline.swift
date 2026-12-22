@@ -64,14 +64,14 @@ final class ShownOutline {
     // MARK: What is shown
 
     /// Shows other nodes, as when the app's state changed.
-    func show(_ outline: [Outline], selection: String?? = nil, isAnimated: Bool = false) {
+    func show(_ outline: [Outline], selection: String?? = nil) {
         nodes = outline.map(\.node)
         self.selection = selection ?? self.selection
-        show(isAnimated: isAnimated)
+        show()
     }
 
-    func show(isAnimated: Bool = false) {
-        coordinator.show(nodes, selection: selection, isAnimated: isAnimated)
+    func show() {
+        coordinator.show(nodes, selection: selection)
         window.layoutIfNeeded()
     }
 

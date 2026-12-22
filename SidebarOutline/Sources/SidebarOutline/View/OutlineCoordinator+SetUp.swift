@@ -30,6 +30,8 @@ extension OutlineCoordinator {
         outline.setDraggingSourceOperationMask(.move, forLocal: true)
         outline.setDraggingSourceOperationMask([], forLocal: false)
 
+        outline.setAccessibilityLabel("Sidebar")
+
         outline.dataSource = self
         outline.delegate = self
         outline.target = self
@@ -40,6 +42,13 @@ extension OutlineCoordinator {
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(scrolled),
+            name: NSView.boundsDidChangeNotification,
+            object: scrollView.contentView
+        )
     }
 
     /// Lets go of the views when the outline is gone from SwiftUI.
@@ -82,6 +91,11 @@ extension OutlineCoordinator {
     }
 
     func root(of box: Box, look: OutlineRowLook) -> OutlineRowRoot<Row> {
-        OutlineRowRoot(row: row(box.node.item), isHeader: box.node.kind == .header, look: look)
+        OutlineRowRoot(
+            row: row(box.node.item),
+            isHeader: box.node.kind == .header,
+            look: look,
+            toggle: box.node.isExpandable ? { [weak self] in self?.toggle(box) } : nil
+        )
     }
 }

@@ -12,13 +12,15 @@ import SwiftUI
 ///
 /// It shows the nodes it is handed. What the person does comes back through closures, and
 /// shows once the next nodes have it.
-public struct SidebarOutline<Item: Identifiable, Row: View>: NSViewRepresentable where Item.ID: Sendable {
+public struct SidebarOutline<Item: Identifiable, Row: View>: View where Item.ID: Sendable {
     public typealias ID = Item.ID
 
     let nodes: [OutlineNode<Item>]
     @Binding var selection: ID?
     let row: (Item) -> Row
     var actions = OutlineActions<ID>()
+
+    @State private var popoverPlace = OutlinePopoverPlace<ID>()
 
     /// - Parameters:
     ///   - selection: The selected item. It is written when the person selects a row, and
@@ -31,26 +33,13 @@ public struct SidebarOutline<Item: Identifiable, Row: View>: NSViewRepresentable
         self.row = row
     }
 
-    public func makeCoordinator() -> OutlineCoordinator<Item, Row> {
-        OutlineCoordinator(row: row)
-    }
-
-    public func makeNSView(context: Context) -> NSScrollView {
-        context.coordinator.scrollView
-    }
-
-    public func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        let coordinator = context.coordinator
-
-        coordinator.row = row
-        coordinator.actions = actions
-        coordinator.rowSize = context.environment.sidebarRowSize
-        coordinator.select = { selection = $0 }
-        coordinator.show(nodes, selection: selection, isAnimated: !context.environment.accessibilityReduceMotion)
-    }
-
-    public static func dismantleNSView(_ scrollView: NSScrollView, coordinator: OutlineCoordinator<Item, Row>) {
-        coordinator.close()
+    public var body: some View {
+        OutlineRepresentable(nodes: nodes, selection: $selection, actions: actions, popoverPlace: popoverPlace, row: row)
+            .overlay(alignment: .topLeading) {
+                if let popover = actions.popover {
+                    OutlinePopoverAnchor(popover: popover, place: popoverPlace)
+                }
+            }
     }
 }
 
@@ -103,4 +92,17 @@ extension SidebarOutline {
 
         return changed
     }
+}
+
+#Preview {
+    struct Entry: Identifiable {
+        let id: String
+    }
+
+    @Previewable @State var selection: String?
+
+    return SidebarOutline([Entry(id: "One"), Entry(id: "Two")].map { OutlineNode($0) }, selection: $selection) { entry in
+        Label(entry.id, systemImage: "terminal")
+    }
+    .frame(width: 220, height: 200)
 }

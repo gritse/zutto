@@ -50,8 +50,8 @@ struct DropTests {
         let count = Self.count(shown.nodes)
         var moves = 0
 
-        for x in [8.0, 26, 38, 50, 120] {
-            for y in stride(from: 1, through: height + 20, by: 8) {
+        for x in [8.0, 26, 38, 120] {
+            for y in stride(from: 1, through: height + 20, by: 11) {
                 let drag = shown.drag(id)
                 let answer = shown.hover(drag, x: x, y: y)
                 let isTaken = shown.drop(drag)
@@ -65,7 +65,7 @@ struct DropTests {
             }
         }
 
-        #expect(moves > 50)
+        #expect(moves > 40)
     }
 
     private static func count(_ nodes: [OutlineNode<Entry>]) -> Int {

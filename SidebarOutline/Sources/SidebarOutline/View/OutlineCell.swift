@@ -30,6 +30,25 @@ final class OutlineCell: NSTableCellView {
         ])
     }
 
+    /// What is dragged is the row's content alone, as in SwiftUI's list: AppKit's own image
+    /// has a platter of glass under it.
+    override var draggingImageComponents: [NSDraggingImageComponent] {
+        guard let picture = hosted.bitmapImageRepForCachingDisplay(in: hosted.bounds) else {
+            return super.draggingImageComponents
+        }
+
+        hosted.cacheDisplay(in: hosted.bounds, to: picture)
+
+        let image = NSImage(size: hosted.bounds.size)
+        let component = NSDraggingImageComponent(key: .icon)
+
+        image.addRepresentation(picture)
+        component.contents = image
+        component.frame = hosted.frame
+
+        return [component]
+    }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         nil

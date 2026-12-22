@@ -49,6 +49,24 @@ struct PersonTests {
         #expect(shown.selectedRow == "a")
     }
 
+    /// AppKit collapses what is expanded in an item with it, and expands it again with it.
+    @Test func whatIsInACollapsedItemKeepsItsState() {
+        let outline: [Outline] = [.group("mac", ["A" + ["a"], "N" + ["N1" - ["n1"], "N2" + ["n2"]]])]
+        let shown = ShownOutline(outline)
+        let rows = shown.rows
+
+        shown.outline.collapseItem(shown.coordinator.box("mac"))
+        #expect(shown.said == ["collapsed mac"])
+        #expect(shown.nodes[0].children.filter(\.isExpanded).map(\.item.id) == ["A", "N"])
+
+        shown.show()
+        shown.outline.expandItem(shown.coordinator.box("mac"))
+        #expect(shown.said == ["collapsed mac", "expanded mac"])
+
+        shown.show()
+        #expect(shown.rows == rows)
+    }
+
     @Test func foldingFromOutsideIsNotSaid() {
         let shown = ShownOutline(["A" + ["a", "B" + ["b"]]])
 

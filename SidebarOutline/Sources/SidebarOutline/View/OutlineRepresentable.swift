@@ -1,0 +1,37 @@
+//
+//  OutlineRepresentable.swift
+//  SidebarOutline
+//
+
+import SwiftUI
+
+/// The outline view with its scroll view, in SwiftUI.
+struct OutlineRepresentable<Item: Identifiable, Row: View>: NSViewRepresentable where Item.ID: Sendable {
+    let nodes: [OutlineNode<Item>]
+    @Binding var selection: Item.ID?
+    let actions: OutlineActions<Item.ID>
+    let popoverPlace: OutlinePopoverPlace<Item.ID>
+    let row: (Item) -> Row
+
+    func makeCoordinator() -> OutlineCoordinator<Item, Row> {
+        OutlineCoordinator(popoverPlace: popoverPlace, row: row)
+    }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        context.coordinator.scrollView
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        let coordinator = context.coordinator
+
+        coordinator.row = row
+        coordinator.actions = actions
+        coordinator.rowSize = context.environment.sidebarRowSize
+        coordinator.select = { selection = $0 }
+        coordinator.show(nodes, selection: selection)
+    }
+
+    static func dismantleNSView(_ scrollView: NSScrollView, coordinator: OutlineCoordinator<Item, Row>) {
+        coordinator.close()
+    }
+}

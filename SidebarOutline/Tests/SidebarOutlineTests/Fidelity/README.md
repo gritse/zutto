@@ -1,0 +1,60 @@
+# The outline against a sidebar's `List`
+
+What a sidebar's SwiftUI `List` draws and does on macOS 27.2.1, measured in Zutto 0.1.6 and in the demo, and what the outline does instead. The numbers in `Rows/` and in `OutlineCoordinator+SetUp.swift` come from here. All lengths are in points, on a display of 2 pixels a point.
+
+## How to repeat it
+
+`SidebarOutlineDemo` shows the same rows in either list: `-list YES` for the `List`, `-list NO` for the outline, `-content looks` for a row of every kind, `mixed` for the drags, `long` for scrolling, `-bar YES` for a bar below the rows. Start it once with each at the same place of the screen, take a picture of the sidebar, and compare the pictures pixel by pixel. The sidebar lets the desktop through, so a window that has moved compares badly.
+
+A pixel differs when one of its colours is off by more than 8 of 255. The scroller is left out. The aim is every edge within half a point, the same height for every row, at most 0.5 % of the pixels, and no patch over 4 × 4 points without its cause below.
+
+## The outline view
+
+| | |
+|---|---|
+| style, row size style | `sourceList`, `default` |
+| space between cells | 3 × 0 |
+| indentation of a level | 12, from the outline's own column, which does not resize for it |
+| group rows | do not float |
+| row heights | automatic, at least 24, 32 and 40 at the sidebar's icon sizes small, medium and large |
+
+At medium a header is 36 high, a workspace 33, a folder 32.5, and a header after other rows has 13 above it. The content begins at 25 on the first level and 37 on the second, and ends 16 before the row's end; a header's begins at 14 and ends 2 before. The arrow is 13 wide, from 12.
+
+## A row
+
+| | small | medium | large |
+|---|---|---|---|
+| text style | subheadline, 11 | body, 13 | title 3, 15 |
+| width of the icon's column | 22 | 26 | 28 |
+
+- 4 between icon and title, 4 above and below the text.
+- The icon is at the large scale and medium weight, in the middle of the title's capital letters. A symbol's own capitals are first rounded to a pixel.
+- The icon has the accent colour. What is `.secondary` in it is black at 0.5 with `plusDarker`, or white at 0.4 with `plusLighter` in the dark. In a window that is not active it is 0.4 and 0.3.
+- The title is semibold in a selected row and in one that takes a drop. In a window that is not active it is `.secondary`.
+- The badge is `.caption` and `.secondary`, `.tertiary` in a window that is not active, 10 after the title and 4 before the end.
+- A header's text is subheadline, semibold and `.tertiary`, at every icon size.
+- On the accent colour, under a drop, the text is white and the icon's grey white at 0.7.
+
+## What it does
+
+- A row is selected as the mouse button comes up, not as it goes down.
+- A right click draws a ring around the row, whatever its kind. AppKit draws it only for a menu that is the outline's: a `.contextMenu` in a row opens without a ring.
+- The list does not scroll to a selection made elsewhere.
+- A folder that a drag opened by resting on it stays open, and one that takes a drop while it is collapsed opens.
+- A click on the arrow, and a drag that rests, slide the rows for a quarter of a second. Nothing else is animated: not a click on a folder's name, not a drop, not rows that come and go.
+- Collapsing a header leaves the folders in it as they were.
+- What is dragged is the icon and the title alone, without a background.
+- VoiceOver is told that the list is “Sidebar” and that a header and a folder are headings that can be pressed.
+
+## What differs
+
+In light and dark, active and not, at every icon size, every row has the same place and height. Between 0.01 and 0.05 % of the pixels differ, 0.07 % at the large size, 0.15 % in the dark with an orange accent, and 0.19 % with increased contrast.
+
+- **The arrows** are up to half a point off: the `List` rounds them to 9.5 or 10.5 from the row's top, the outline to 10. Each is a patch of 8.5 × 6.
+- **A folder's grey icon in the dark with another accent colour**: the `List` makes the grey a little lighter or darker by the accent, by at most 17 of 255 with orange. The outline has the default's.
+- **A folder's icon with increased contrast** is a little blue in the `List` and grey here.
+- **A bar below the rows**: the `List` lets the rows show through it faintly, and draws a line at its top. The outline ends at the bar, and the bar draws the line.
+- **A popover** beside a row is 1 point lower.
+- **The progress wheel** is at another moment in each picture.
+
+The buttons of a header that show as the pointer is on it are not there yet.
