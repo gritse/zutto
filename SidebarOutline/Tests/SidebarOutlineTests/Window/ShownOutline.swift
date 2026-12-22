@@ -145,6 +145,13 @@ final class ShownOutline {
         return outline.draggingUpdated(drag)
     }
 
+    /// Has the pointer on an item's row, this far from the leading edge, or nowhere near.
+    func point(at id: String?, x: CGFloat = 60) {
+        let place = id.map { outline.convert(NSPoint(x: x, y: middle($0)), to: nil) } ?? NSPoint(x: -500, y: -500)
+
+        outline.pointer = { place }
+    }
+
     func scroll(to y: CGFloat) {
         outline.scroll(NSPoint(x: 0, y: y))
         window.layoutIfNeeded()
