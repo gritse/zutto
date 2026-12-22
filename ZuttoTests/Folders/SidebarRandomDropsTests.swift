@@ -27,7 +27,12 @@ struct SidebarRandomDropsTests {
             let rows = Self.rows(of: tree)
             let shown = rows.filter { row in !rows.contains { !tree.isExpanded($0) && tree.isInside(row, $0) } }
             let dragged = Array(shown.shuffled(using: &random).prefix([1, 1, 1, 2, 3].randomElement(using: &random) ?? 1))
-            let drop = OutlineDrop(dragged: dragged, proposal: Self.place(in: tree, shown, &random), isInUpperHalf: .random(using: &random))
+            let drop = OutlineDrop(
+                dragged: dragged,
+                proposal: Self.place(in: tree, shown, &random),
+                over: shown.randomElement(using: &random),
+                isInUpperHalf: .random(using: &random)
+            )
             let rule = state.sidebarDropRule
 
             guard let answer = rule.place(for: drop, in: tree) else {
@@ -39,7 +44,7 @@ struct SidebarRandomDropsTests {
             landed += 1
 
             for half in [true, false] {
-                #expect(rule.place(for: OutlineDrop(dragged: dragged, proposal: answer, isInUpperHalf: half), in: tree) == answer, failure)
+                #expect(rule.place(for: OutlineDrop(dragged: dragged, proposal: answer, over: drop.over, isInUpperHalf: half), in: tree) == answer, failure)
             }
 
             guard let place = SidebarPlace(answer) else {
