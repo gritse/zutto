@@ -20,7 +20,7 @@ A pixel differs when one of its colours is off by more than 8 of 255. The scroll
 | group rows | do not float |
 | row heights | automatic, at least 24, 32 and 40 at the sidebar's icon sizes small, medium and large |
 
-At medium a header is 36 high, a workspace 33, a folder 32.5, and a header after other rows has 13 above it. The content begins at 25 on the first level and 37 on the second, and ends 16 before the row's end; a header's begins at 14 and ends 2 before. The arrow is 13 wide, from 12. A folder's is 0, 0.5 and 2 below where AppKit puts it, at small, medium and large (`frameOfOutlineCell(atRow:)`).
+At medium a header is 36 high, a workspace and a folder 33, and a header after other rows has 13 above it. The content begins at 25 on the first level and 37 on the second, and ends 16 before the row's end; a header's begins at 14 and ends 2 before. The arrow is 13 wide, from 12. A folder's is 0, 0.5 and 2 below where AppKit puts it, at small, medium and large (`frameOfOutlineCell(atRow:)`).
 
 ## A row
 
