@@ -27,8 +27,20 @@ where Item.ID: Sendable {
         didSet {
             outline.arrowOffset = OutlineRowMetrics(rowSize).arrowOffset
 
-            for cell in cells.values where cell.look.size != rowSize {
+            for (id, cell) in cells where cell.look.size != rowSize {
                 cell.look.size = rowSize
+                // A view that is in no row now does not say that it wants another size.
+                sizeChanged(of: id)
+            }
+        }
+    }
+
+    /// How many pixels a point has where the outline is shown, which the rows are told.
+    var displayScale: CGFloat = NSScreen.main?.backingScaleFactor ?? 2 {
+        didSet {
+            for (id, cell) in cells where cell.look.displayScale != displayScale {
+                cell.look.displayScale = displayScale
+                sizeChanged(of: id)
             }
         }
     }
@@ -65,6 +77,9 @@ where Item.ID: Sendable {
 
     /// What to show once the drag has ended, or has left.
     var waiting: OutlineWaiting<Item>?
+
+    /// The items whose views said that they may want another height, until they are asked.
+    var resized: Set<ID> = []
 
     init(popoverPlace: OutlinePopoverPlace<ID> = OutlinePopoverPlace(), row: @escaping (Item) -> Row) {
         self.popoverPlace = popoverPlace
@@ -132,6 +147,14 @@ where Item.ID: Sendable {
 
     func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
         OutlineRowView()
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, didAdd rowView: NSTableRowView, forRow row: Int) {
+        outline.followPointer(with: rowView, at: row)
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
+        box(item).map(cell)?.height ?? outlineView.rowHeight
     }
 
     func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool {

@@ -19,7 +19,8 @@ extension OutlineCoordinator {
         outline.headerView = nil
         outline.style = .sourceList
         outline.rowSizeStyle = .default
-        outline.usesAutomaticRowHeights = true
+        // A row is as high as its view wants (`heightOfRowByItem`), not as AppKit measures it.
+        outline.usesAutomaticRowHeights = false
         outline.intercellSpacing = NSSize(width: 3, height: 0)
         outline.indentationPerLevel = OutlineView.indentation
         outline.autoresizesOutlineColumn = false
@@ -33,6 +34,7 @@ extension OutlineCoordinator {
         outline.refusesFirstResponder = true
         outline.menuOfRow = { [weak self] in self?.menu(ofRow: $0) }
         outline.dragLeft = { [weak self] in self?.visitEnded() }
+        outline.scaleChanged = { [weak self] in self?.displayScale = $0 }
         outline.watchPointer()
 
         outline.dataSource = self
@@ -79,14 +81,16 @@ extension OutlineCoordinator {
             return cell
         }
 
-        let look = OutlineRowLook(size: rowSize)
+        let look = OutlineRowLook(size: rowSize, displayScale: displayScale)
         look.iconMoved = { [weak self] in self?.placePopover() }
 
-        let hosting = NSHostingView(rootView: root(of: box, look: look))
+        let hosting = OutlineHostingView(rootView: root(of: box, look: look))
+        let id = box.id
 
         // The row's height is the view's own; its width is the row's.
         hosting.sizingOptions = [.intrinsicContentSize]
         hosting.safeAreaRegions = []
+        hosting.sizeChanged = { [weak self] in self?.sizeChanged(of: id) }
 
         let cell = OutlineCell(hosting: hosting, look: look) { [weak self, weak box] in
             box.map { self?.showMenu(of: $0) == true } ?? false
@@ -103,6 +107,12 @@ extension OutlineCoordinator {
             isHeader: box.node.kind == .header,
             look: look,
             actions: box.node.kind == .header ? headerActions?(box.node.item) : nil,
+            isExpanded: box.node.isExpanded,
+            toggle: { [weak self, weak box] in
+                if let box {
+                    self?.toggleSliding(box)
+                }
+            },
             access: box.node.isExpandable ? access(to: box) : nil
         )
     }

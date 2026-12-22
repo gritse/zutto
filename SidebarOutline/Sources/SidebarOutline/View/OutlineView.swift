@@ -12,6 +12,10 @@ final class OutlineView: NSOutlineView {
     /// cell is further in.
     private static let headerInsets = (leading: 14.0, trailing: 2.0)
 
+    /// How far in from either edge of its row a header begins for the pointer: as far as
+    /// the header's arrow ends before the row's end.
+    private static let headerPointerInset: CGFloat = 10
+
     /// How far each level is indented, at every icon size.
     static let indentation: CGFloat = 12
 
@@ -53,14 +57,22 @@ final class OutlineView: NSOutlineView {
     /// Called when a drag has left the outline or has ended.
     var dragLeft: () -> Void = {}
 
-    /// Where the pointer is in the window; a test has one of its own.
-    lazy var pointer: () -> NSPoint? = { [weak self] in self?.window?.mouseLocationOutsideOfEventStream }
+    /// Called with how many pixels a point has in the outline's window, when it has one and
+    /// when that changes, as on another display.
+    var scaleChanged: (CGFloat) -> Void = { _ in }
 
-    /// Whether the pointer is over the outline, and no drag is.
-    var canShowArrows: Bool {
-        isPointerOver && visitor == nil
+    /// Where the pointer is in the window, while that is the active one: a sidebar's `List`
+    /// shows a header's arrow and buttons in no other. A test has a pointer of its own.
+    lazy var pointer: () -> NSPoint? = { [weak self] in
+        guard let window = self?.window, window.isKeyWindow || window.isMainWindow else {
+            return nil
+        }
+
+        return window.mouseLocationOutsideOfEventStream
     }
 
+    /// Whether the pointer is over the outline, as AppKit last said: not while another
+    /// window is above it there.
     private var isPointerOver = false
 
     private lazy var pointerWatch = OutlinePointerWatch { [weak self] in self?.pointerMoved(isOver: $0) }
@@ -155,23 +167,100 @@ final class OutlineView: NSOutlineView {
     /// The pointer has moved over the outline, or has left it, for a window above it too.
     func pointerMoved(isOver: Bool) {
         isPointerOver = isOver
+        followPointer()
+    }
 
-        guard !isOver else {
-            followPointer()
+    /// Has the header the pointer is on show its arrow and its buttons, and no other.
+    ///
+    /// It is the one place that decides this, by where the pointer is now, and it is asked
+    /// whenever that may be on another header: the pointer moved, the rows scrolled, came,
+    /// went or got another height, a drag ended, or the window is the active one or no more.
+    func followPointer() {
+        let point = pointerOnRows
+
+        enumerateAvailableRowViews { rowView, row in
+            self.follow(point, with: rowView, at: row)
+        }
+    }
+
+    /// The same for one row, which AppKit has just made.
+    func followPointer(with rowView: NSTableRowView, at row: Int) {
+        follow(pointerOnRows, with: rowView, at: row)
+    }
+
+    /// Where the pointer is among the rows, or `nil` while no header shows anything: the
+    /// pointer is elsewhere, the window is not the active one, or something is dragged
+    /// over the rows.
+    private var pointerOnRows: NSPoint? {
+        guard isPointerOver, visitor == nil, let pointer = pointer() else {
+            return nil
+        }
+
+        return convert(pointer, from: nil)
+    }
+
+    private func follow(_ point: NSPoint?, with rowView: NSTableRowView, at row: Int) {
+        guard let rowView = rowView as? OutlineRowView else {
+            return
+        }
+
+        guard let point, isHeader(row) else {
+            rowView.isUnderPointer = false
 
             return
         }
 
-        enumerateAvailableRowViews { rowView, _ in
-            (rowView as? OutlineRowView)?.hideArrow()
+        rowView.isUnderPointer = rect(ofRow: row).insetBy(dx: Self.headerPointerInset, dy: 0).contains(point)
+    }
+
+    private func isHeader(_ row: Int) -> Bool {
+        guard row >= 0, let item = item(atRow: row) else {
+            return false
+        }
+
+        return delegate?.outlineView?(self, isGroupItem: item) == true
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+
+        for name in Self.activity {
+            NotificationCenter.default.removeObserver(self, name: name, object: window)
         }
     }
 
-    /// Has the arrow of each header shown or hidden by where the pointer is.
-    func followPointer() {
-        enumerateAvailableRowViews { rowView, _ in
-            (rowView as? OutlineRowView)?.followPointer()
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+
+        guard let window else {
+            return
         }
+
+        scaleChanged(window.backingScaleFactor)
+
+        for name in Self.activity {
+            NotificationCenter.default.addObserver(self, selector: #selector(windowActivityChanged), name: name, object: window)
+        }
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+
+        if let window {
+            scaleChanged(window.backingScaleFactor)
+        }
+    }
+
+    /// What says that the window is the active one, or no more.
+    private static let activity = [
+        NSWindow.didBecomeKeyNotification,
+        NSWindow.didResignKeyNotification,
+        NSWindow.didBecomeMainNotification,
+        NSWindow.didResignMainNotification,
+    ]
+
+    @objc private func windowActivityChanged() {
+        followPointer()
     }
 
     /// AppKit draws its ring around the row only for a menu that is the outline's own.
@@ -234,29 +323,37 @@ final class OutlineView: NSOutlineView {
         foldsWhatIsInside = before
     }
 
-    override func frameOfOutlineCell(atRow row: Int) -> NSRect {
-        let frame = super.frameOfOutlineCell(atRow: row)
-        let isHeader = item(atRow: row).map { delegate?.outlineView?(self, isGroupItem: $0) } == true
+    /// AppKit asks here for the arrow of a group's header, and gets one that shows nothing:
+    /// the header's arrow is its row's own.
+    override func makeView(withIdentifier identifier: NSUserInterfaceItemIdentifier, owner: Any?) -> NSView? {
+        guard identifier == Self.showHideButtonIdentifier else {
+            return super.makeView(withIdentifier: identifier, owner: owner)
+        }
 
-        return isHeader ? frame : frame.offsetBy(dx: 0, dy: arrowOffset)
+        return OutlineNoArrow()
     }
 
+    override func frameOfOutlineCell(atRow row: Int) -> NSRect {
+        let frame = super.frameOfOutlineCell(atRow: row)
+
+        return isHeader(row) ? frame : frame.offsetBy(dx: 0, dy: arrowOffset)
+    }
+
+    /// A header has the same place whether its arrow and buttons show or not: they are in
+    /// it, at its end.
     override func frameOfCell(atColumn column: Int, row: Int) -> NSRect {
         let frame = super.frameOfCell(atColumn: column, row: row)
 
-        guard row >= 0, delegate?.outlineView?(self, isGroupItem: item(atRow: row) as Any) == true else {
+        guard isHeader(row) else {
             return frame
         }
 
-        // Up to the arrow while there is one, with the header's buttons before it.
-        let arrow = (rowView(atRow: row, makeIfNecessary: false) as? OutlineRowView)?.shownArrow
         let row = rect(ofRow: row)
-        let end = arrow?.frame.minX ?? row.width - Self.headerInsets.trailing
 
         return NSRect(
             x: row.minX + Self.headerInsets.leading,
             y: frame.minY,
-            width: end - Self.headerInsets.leading,
+            width: row.width - Self.headerInsets.leading - Self.headerInsets.trailing,
             height: frame.height
         )
     }

@@ -59,14 +59,19 @@ import XCTest
         )
     }
 
-    /// Puts the pointer on a header, which shows its arrow.
-    func showArrow(of title: String) -> XCUIElement {
-        let arrow = app.outlines.disclosureTriangles.firstMatch
+    /// Puts the pointer on a header, which shows its arrow, and says where the arrow is: its
+    /// middle is 10.5 points after the header's last button. The arrow is the outline's own
+    /// drawing, and nothing to the accessibility tree.
+    func showArrow(of title: String) -> XCUICoordinate {
+        let window = app.windows.firstMatch
+        let buttons = app.outlines.buttons
 
         self.title(title).hover()
-        XCTAssertTrue(arrow.waitForExistence(timeout: 5))
+        XCTAssertTrue(buttons["New Workspace"].waitForExistence(timeout: 5))
 
-        return arrow
+        let end = buttons.allElementsBoundByIndex.map(\.frame.maxX).max() ?? 0
+
+        return point(title, x: end - window.frame.minX + 10.5)
     }
 
     /// Drags a tab onto a place.
@@ -95,6 +100,14 @@ import XCTest
 }
 
 extension XCUIElement {
+    func optionClick() {
+        XCUIElement.perform(withKeyModifiers: .option) {
+            click()
+        }
+    }
+}
+
+extension XCUICoordinate {
     func optionClick() {
         XCUIElement.perform(withKeyModifiers: .option) {
             click()

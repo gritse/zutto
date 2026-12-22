@@ -31,12 +31,18 @@ import SwiftUI
     /// The sidebar's icon size from System Settings.
     var size: SidebarRowSize
 
+    /// How many pixels a point has where the outline is shown. The row is told, as its
+    /// view is asked for its height also while it is in no window, where SwiftUI takes a
+    /// point for a pixel and rounds to other heights.
+    var displayScale: CGFloat
+
     /// Whether the row's text is white on the accent colour.
     var isProminent: Bool {
         isDropTarget || isSelected && isEmphasized
     }
 
-    init(size: SidebarRowSize) {
+    init(size: SidebarRowSize, displayScale: CGFloat = 2) {
         self.size = size
+        self.displayScale = displayScale
     }
 }

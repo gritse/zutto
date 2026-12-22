@@ -28,13 +28,14 @@ final class ShownOutline {
 
     var outline: OutlineView { coordinator.outline }
 
-    init(_ outline: [Outline], selection: String? = nil, height: CGFloat = 700) {
+    /// - Parameter size: The sidebar's icon size the rows are first shown at.
+    init(_ outline: [Outline], selection: String? = nil, height: CGFloat = 700, size: SidebarRowSize = .medium) {
         // The first window of a process needs the application to be there.
         _ = NSApplication.shared
 
         nodes = outline.map(\.node)
         self.selection = selection
-        // Far from the Mac's real pointer: AppKit shows the arrow of a header under it.
+        // Far from the Mac's real pointer.
         window = NSWindow(
             contentRect: NSRect(x: -10_000, y: -10_000, width: 220, height: height),
             styleMask: .borderless,
@@ -43,6 +44,7 @@ final class ShownOutline {
         )
         window.isReleasedWhenClosed = false
         coordinator = OutlineCoordinator { EntryRow(entry: $0) }
+        coordinator.rowSize = size
         window.contentView = coordinator.scrollView
 
         coordinator.select = { [weak self] in
@@ -121,6 +123,18 @@ final class ShownOutline {
         coordinator.id(of: outline.item(atRow: outline.selectedRow))
     }
 
+    /// The items whose rows show a header's arrow and buttons.
+    var showingActions: [String] {
+        (0..<outline.numberOfRows)
+            .compactMap { coordinator.id(of: outline.item(atRow: $0)) }
+            .filter { coordinator.cells[$0]?.look.showsActions == true }
+    }
+
+    /// How high each row is.
+    var heights: [CGFloat] {
+        (0..<outline.numberOfRows).map { outline.rect(ofRow: $0).height }
+    }
+
     // MARK: What a person does
 
     func row(_ id: String) -> Int {
@@ -145,11 +159,13 @@ final class ShownOutline {
         return outline.draggingUpdated(drag)
     }
 
-    /// Has the pointer on an item's row, this far from the leading edge, or nowhere near.
+    /// Moves the pointer onto an item's row, this far from the leading edge, or out of the
+    /// outline, as AppKit tells the outline of it. It rests there until it is moved again.
     func point(at id: String?, x: CGFloat = 60) {
         let place = id.map { outline.convert(NSPoint(x: x, y: middle($0)), to: nil) } ?? NSPoint(x: -500, y: -500)
 
         outline.pointer = { place }
+        outline.pointerMoved(isOver: id != nil)
     }
 
     func scroll(to y: CGFloat) {

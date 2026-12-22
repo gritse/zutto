@@ -15,6 +15,12 @@ struct OutlineRowRoot<Row: View>: View {
     /// A header's buttons.
     let actions: AnyView?
 
+    /// Whether the item is expanded, which a header's arrow shows.
+    let isExpanded: Bool
+
+    /// Collapses or expands a header's group, as its arrow does.
+    let toggle: () -> Void
+
     /// What VoiceOver can do with the row, or `nil` for one that does not expand.
     let access: OutlineRowAccess?
 
@@ -23,7 +29,13 @@ struct OutlineRowRoot<Row: View>: View {
 
         Group {
             if isHeader {
-                OutlineHeader(row: accessibleRow, actions: actions, showsActions: look.showsActions)
+                OutlineHeader(
+                    row: accessibleRow,
+                    actions: actions,
+                    showsActions: look.showsActions,
+                    isExpanded: isExpanded,
+                    toggle: toggle
+                )
             } else {
                 accessibleRow
                     .labelStyle(OutlineLabelStyle(metrics: metrics) { look.iconFrame = $0 })
@@ -32,6 +44,7 @@ struct OutlineRowRoot<Row: View>: View {
         }
         .coordinateSpace(.outlineRow)
         .environment(\.sidebarRowSize, look.size)
+        .environment(\.displayScale, look.displayScale)
         .environment(\.backgroundProminence, look.isProminent ? .increased : .standard)
     }
 
@@ -54,8 +67,16 @@ nonisolated extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace
     let look = OutlineRowLook(size: .medium)
 
     VStack(alignment: .leading, spacing: 0) {
-        OutlineRowRoot(row: Text("This Mac"), isHeader: true, look: look, actions: nil, access: nil)
-        OutlineRowRoot(row: Label("Build server", systemImage: "terminal"), isHeader: false, look: look, actions: nil, access: nil)
+        OutlineRowRoot(row: Text("This Mac"), isHeader: true, look: look, actions: nil, isExpanded: true, toggle: {}, access: nil)
+        OutlineRowRoot(
+            row: Label("Build server", systemImage: "terminal"),
+            isHeader: false,
+            look: look,
+            actions: nil,
+            isExpanded: false,
+            toggle: {},
+            access: nil
+        )
     }
     .padding()
 }

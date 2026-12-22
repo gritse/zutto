@@ -62,14 +62,24 @@ extension OutlineCoordinator {
         isApplying ? nil : id(of: notification.userInfo?["NSObject"])
     }
 
-    /// A click on a row that collapses and expands with one. AppKit calls it when the
-    /// button comes up and no drag began, and not for a click on the arrow.
+    /// A click on a row that collapses and expands with one: a header, as in a sidebar's
+    /// `List`, sliding as its arrow does, and a row that says so, at once. AppKit calls it
+    /// when the button comes up and no drag began, and not for a click on an arrow or on a
+    /// button in the row.
     func toggleClickedRow() {
-        guard let box = box(outline.item(atRow: outline.clickedRow)), box.node.togglesOnClick else {
+        guard let box = box(outline.item(atRow: outline.clickedRow)) else {
             return
         }
 
-        toggle(box)
+        if isHeaderThatFolds(box) {
+            toggleSliding(box)
+        } else if box.node.togglesOnClick {
+            toggle(box)
+        }
+    }
+
+    private func isHeaderThatFolds(_ box: Box) -> Bool {
+        box.node.kind == .header && box.node.isExpandable
     }
 
     /// At once, as in SwiftUI's list: only AppKit's own arrow slides the rows.
@@ -81,12 +91,35 @@ extension OutlineCoordinator {
         }
     }
 
+    /// Collapses or expands a group as the arrow of its header does when it is clicked: the
+    /// rows slide, and with ⌥ everything in the group is collapsed or expanded with it.
+    ///
+    /// - Parameter withChildren: Whether ⌥ is down now. Not the click's own keys: a button of
+    ///   SwiftUI's acts after its click's event.
+    func toggleSliding(_ box: Box, withChildren: Bool = NSEvent.modifierFlags.contains(.option)) {
+        // What slides the rows stands in for the outline, and is another object: as AppKit's
+        // own type it is asked as AppKit asks. As an `OutlineView`, which is final, Swift
+        // would run the outline's own methods on it and write into what is not an outline.
+        let sliding: NSOutlineView = outline.animator()
+
+        NSAnimationContext.runAnimationGroup { _ in
+            if outline.isItemExpanded(box) {
+                sliding.collapseItem(box, collapseChildren: withChildren)
+            } else {
+                sliding.expandItem(box, expandChildren: withChildren)
+            }
+        } completionHandler: { [weak outline] in
+            // Other headers may have slid under the pointer, or away from it.
+            outline?.followPointer()
+        }
+    }
+
     func reportDoubleClick() {
         guard let box = box(outline.item(atRow: outline.clickedRow)) else {
             return
         }
 
-        if box.node.togglesOnClick {
+        if box.node.togglesOnClick || isHeaderThatFolds(box) {
             // The second of two quick clicks, which is a click like the first.
             toggleClickedRow()
         } else if box.node.isSelectable {
