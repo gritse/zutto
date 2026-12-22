@@ -13,7 +13,8 @@ import SidebarOutline
 /// |---|---|---|
 /// | any | another machine's group, or one whose agent does not answer | nowhere |
 /// | any | above the first header, or on a collapsed one | nowhere |
-/// | any | between two groups | last in the one above, if that is expanded |
+/// | any | on another machine's header, at its edges too | nowhere |
+/// | any | between two groups, from the row above | last in the one above, if that is expanded |
 /// | any | on an expanded header | first in its group |
 /// | workspace | on a folder, or right under a collapsed one | last in it |
 /// | workspace | on a workspace | before or after it, by the half |
@@ -41,6 +42,12 @@ nonisolated struct SidebarDropRule: Equatable, Sendable {
         }
 
         guard isThere(drop.proposal, dragging: dragged, in: tree) else {
+            return nil
+        }
+
+        // At its upper edge the place is the end of the group above, which may be this one:
+        // the pointer is on another machine all the same.
+        if let over = drop.over, over.isSection, self.section(of: over, in: tree) != section {
             return nil
         }
 

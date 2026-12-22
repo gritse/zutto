@@ -64,13 +64,18 @@ struct SidebarDropRuleTests {
 
     /// The answer in the upper half of the row, and in the lower one, each checked to be
     /// its own answer again, as the outline asks once more at the drop.
-    private static func answers(_ dragged: [SidebarRowID], at proposal: Place, in tree: OutlineTree<SidebarRowID> = tree) -> [Place?] {
+    private static func answers(
+        _ dragged: [SidebarRowID],
+        at proposal: Place,
+        over: SidebarRowID? = nil,
+        in tree: OutlineTree<SidebarRowID> = tree
+    ) -> [Place?] {
         [true, false].map { isInUpperHalf in
-            let answer = rule.place(for: OutlineDrop(dragged: dragged, proposal: proposal, isInUpperHalf: isInUpperHalf), in: tree)
+            let answer = rule.place(for: OutlineDrop(dragged: dragged, proposal: proposal, over: over, isInUpperHalf: isInUpperHalf), in: tree)
 
             if let answer {
                 for half in [true, false] {
-                    #expect(rule.place(for: OutlineDrop(dragged: dragged, proposal: answer, isInUpperHalf: half), in: tree) == answer)
+                    #expect(rule.place(for: OutlineDrop(dragged: dragged, proposal: answer, over: over, isInUpperHalf: half), in: tree) == answer)
                 }
             }
 
@@ -212,6 +217,34 @@ struct SidebarDropRuleTests {
         #expect(Self.answers([Self.f("c")], at: proposal) == [nil, nil])
     }
 
+    /// The place between two groups is the end of the upper one, from that one's last row
+    /// alone. From the header below it is nothing, also at its upper edge, and also where
+    /// the place is in or under a collapsed folder at the end.
+    @Test(arguments: [.workspace(1), f("a")] as [SidebarRowID])
+    func theEndOfAGroupIsNotReachedFromTheNextHeader(dragged: SidebarRowID) {
+        let end = Place.between(parent: Self.thisMac, before: nil)
+        let folderAtTheEnd = OutlineTree([
+            Self.header(Self.thisMac, [Self.row(1), Self.folder("a"), Self.folder("d", [Self.row(5)], isExpanded: false)]),
+            Self.header(Self.work, [Self.row(7)]),
+        ])
+        let places: [Place] = [.between(parent: nil, before: Self.work), end]
+
+        for place in places {
+            #expect(Self.answers([dragged], at: place, over: .workspace(6)) == [end, end])
+            #expect(Self.answers([dragged], at: place, over: Self.work) == [nil, nil])
+            #expect(Self.answers([dragged], at: place, over: Self.f("d"), in: folderAtTheEnd) == [end, end])
+        }
+
+        #expect(Self.answers([dragged], at: .between(parent: Self.f("d"), before: nil), over: Self.work, in: folderAtTheEnd) == [nil, nil])
+    }
+
+    @Test func aMachinesOwnHeaderTakesWhatIsItsOwn() {
+        let first = Place.between(parent: Self.work, before: .workspace(7))
+
+        #expect(Self.answers([.workspace(9)], at: .on(Self.work), over: Self.work) == [first, first])
+        #expect(Self.answers([.workspace(9)], at: .between(parent: nil, before: Self.attic), over: Self.attic) == [nil, nil])
+    }
+
     @Test func aMachinesOwnGroup() {
         let folder = Self.f("e", on: .machine("Work"))
 
@@ -233,7 +266,7 @@ struct SidebarDropRuleTests {
             .between(parent: nil, before: Self.f("a")),
         ])
         #expect(Self.answers([Self.f("c")], at: .on(.workspace(4)), in: tree) == Array(repeating: .between(parent: nil, before: Self.f("d")), count: 2))
-        #expect(SidebarDropRule(openSections: []).place(for: OutlineDrop(dragged: [.workspace(1)], proposal: .on(Self.f("a")), isInUpperHalf: true), in: tree) == nil)
+        #expect(SidebarDropRule(openSections: []).place(for: OutlineDrop(dragged: [.workspace(1)], proposal: .on(Self.f("a")), over: Self.f("a"), isInUpperHalf: true), in: tree) == nil)
     }
 
     // MARK: What is gone

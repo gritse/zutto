@@ -8,6 +8,9 @@ import AppKit
 // The drag of rows to another place. AppKit finds the place under the pointer, the level
 // too; the rule says where that lands; and AppKit draws its line or its highlight there.
 extension OutlineCoordinator {
+    /// The item whose row the pointer is over, if any, and in which half of it.
+    typealias Pointer = (over: ID?, isInUpperHalf: Bool)
+
     /// What a dragged row has on the pasteboard: only that it is one. `nil` for a row that
     /// is not dragged.
     func pasteboardItem(for item: Any) -> NSPasteboardWriting? {
@@ -44,7 +47,7 @@ extension OutlineCoordinator {
 
         guard
             let place = place(onto: item, at: index),
-            let answer = answer(to: place, dragging: dragged, isInUpperHalf: isInUpperHalf(info))
+            let answer = answer(to: place, dragging: dragged, at: pointer(of: info))
         else {
             return []
         }
@@ -66,7 +69,7 @@ extension OutlineCoordinator {
     /// with what came during the drag shown: an item or the place may be gone.
     func acceptDrop(_ info: any NSDraggingInfo) -> Bool {
         let items = dragged
-        let isInUpperHalf = isInUpperHalf(info)
+        let pointer = pointer(of: info)
 
         guard let target else {
             return false
@@ -74,7 +77,7 @@ extension OutlineCoordinator {
 
         dragEnded()
 
-        guard let answer = answer(to: target, dragging: items, isInUpperHalf: isInUpperHalf) else {
+        guard let answer = answer(to: target, dragging: items, at: pointer) else {
             return false
         }
 
@@ -90,7 +93,7 @@ extension OutlineCoordinator {
             return true
         }
 
-        switch answer(to: .on(id), dragging: dragged, isInUpperHalf: false) {
+        switch answer(to: .on(id), dragging: dragged, at: (over: id, isInUpperHalf: false)) {
         case .on(let taker): return taker == id
         case .between(let parent, _): return parent == id
         case nil: return false
@@ -109,12 +112,13 @@ extension OutlineCoordinator {
 
     /// Where a drop at a place lands, or `nil` where it cannot: what it names is gone, it
     /// is inside a dragged item, or the rule refuses.
-    private func answer(to place: OutlinePlace<ID>, dragging items: [ID], isInUpperHalf: Bool) -> OutlinePlace<ID>? {
+    private func answer(to place: OutlinePlace<ID>, dragging items: [ID], at pointer: Pointer) -> OutlinePlace<ID>? {
         guard !items.isEmpty, items.allSatisfy(tree.contains), isThere(place), !tree.isPlace(place, inside: Set(items)) else {
             return nil
         }
 
-        let drop = OutlineDrop(dragged: items, proposal: place, isInUpperHalf: isInUpperHalf)
+        let over = pointer.over.flatMap { tree.contains($0) ? $0 : nil }
+        let drop = OutlineDrop(dragged: items, proposal: place, over: over, isInUpperHalf: pointer.isInUpperHalf)
 
         guard let answer = actions.move?.rule(drop, tree), isThere(answer), !tree.isPlace(answer, inside: Set(items)) else {
             return nil
@@ -149,10 +153,14 @@ extension OutlineCoordinator {
         }
     }
 
-    private func isInUpperHalf(_ info: any NSDraggingInfo) -> Bool {
+    private func pointer(of info: any NSDraggingInfo) -> Pointer {
         let point = outline.convert(info.draggingLocation, from: nil)
         let row = outline.row(at: point)
 
-        return row >= 0 && point.y < outline.rect(ofRow: row).midY
+        guard row >= 0 else {
+            return (over: nil, isInUpperHalf: false)
+        }
+
+        return (over: id(of: outline.item(atRow: row)), isInUpperHalf: point.y < outline.rect(ofRow: row).midY)
     }
 }

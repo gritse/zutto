@@ -85,6 +85,61 @@ struct IncomingTests {
         #expect(shown.hover(drag, x: 100, y: shown.middle("a1")) == .copy)
     }
 
+    @Test func whatMayNeitherMoveNorCopyTakesNothing() {
+        let drag = drag()
+
+        drag.draggingSourceOperationMask = .link
+        #expect(shown.hover(drag, x: 100, y: shown.middle("a1")) == [])
+        #expect(!shown.drop(drag))
+        #expect(received.drops.isEmpty)
+    }
+
+    /// Another Zutto's tabs are of the same type, and are none of this one's.
+    @Test func whatIsDraggedFromAnotherAppTakesNothing() {
+        let drag = FakeDrag(from: nil, type: Self.type, data: Data("tab".utf8))
+
+        #expect(shown.hover(drag, x: 100, y: shown.middle("a1")) == [])
+        #expect(shown.lit.isEmpty)
+        #expect(!shown.drop(drag))
+        #expect(received.drops.isEmpty)
+    }
+
+    /// The rows scroll while the drag rests at an edge: what is lit is what takes it, and
+    /// where nothing is lit nothing does.
+    @Test(arguments: [8.0, 32, 50, 250]) func itLandsOnTheLitRowWhenTheRowsScrollUnderIt(step: Double) {
+        let rows = (0..<60).map { Outline(stringLiteral: "r\($0)") }
+
+        shown.coordinator.actions.incoming = OutlineIncoming(
+            type: UTType(exportedAs: "com.secfolder.Zutto.Test-Tab"),
+            isTaken: { $0.hasSuffix("3") || $0.hasSuffix("4") },
+            perform: { [received] in received.drops.append($1) }
+        )
+
+        for count in 1...8 {
+            shown.show([.group("mac", rows)])
+            shown.scroll(to: 0)
+            received.drops = []
+
+            let drag = drag()
+
+            shown.outline.draggingEntered(drag)
+            shown.hover(drag, x: 100, y: shown.middle("r4"))
+            #expect(shown.lit == ["r4"])
+
+            for turn in 1...count {
+                shown.scroll(to: Double(turn) * step)
+            }
+
+            let lit = shown.lit
+            let point = shown.outline.convert(drag.draggingLocation, from: nil)
+            let under = shown.coordinator.id(of: shown.outline.item(atRow: shown.outline.row(at: point))) ?? ""
+
+            #expect(lit == (under.hasSuffix("3") || under.hasSuffix("4") ? [under] : []))
+            #expect(shown.drop(drag) == !lit.isEmpty)
+            #expect(received.drops == lit)
+        }
+    }
+
     @Test func theOutlineRegistersForTheTypeInEitherCase() {
         #expect(shown.outline.registeredDraggedTypes.contains(Self.type))
         #expect(shown.outline.registeredDraggedTypes.contains(ShownOutline.dragType))
