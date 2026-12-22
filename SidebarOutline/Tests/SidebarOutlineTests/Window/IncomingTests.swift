@@ -129,4 +129,23 @@ struct IncomingTests {
         shown.show([.group("mac", ["w1"])])
         #expect(shown.rows == shown.wantedRows)
     }
+
+    /// Escape, or the button let go elsewhere: AppKit says that the drag ended, and nothing
+    /// else of it.
+    @Test func whatWaitedIsShownWhenTheDragEndsWithNoDrop() {
+        let drag = drag()
+
+        shown.hover(drag, x: 100, y: shown.middle("a1"))
+        shown.show([.group("mac", ["w1", "new"])])
+        #expect(shown.rows != shown.wantedRows)
+
+        shown.outline.draggingEnded(drag)
+        #expect(shown.rows == shown.wantedRows)
+    }
+
+    /// `OutlineView` does not call `super` there, and would have to if AppKit's outline had
+    /// such a method.
+    @Test func appKitsOutlineIsNotToldThatADragEnded() {
+        #expect(!NSOutlineView.instancesRespond(to: #selector(NSDraggingDestination.draggingEnded(_:))))
+    }
 }

@@ -10,7 +10,8 @@ import Testing
 
 /// The outline against a sidebar's `List` with the same rows, in a window each: it tells
 /// when a new macOS changes the `List`, whose numbers are in this folder's `README.md`.
-/// It knows only the icon size the Mac is set to. What it cannot see, the colours and where the text is, the demo app's pictures show.
+/// It knows only the icon size the Mac is set to. What it cannot see, the colours and
+/// where the text is, the demo app's pictures show.
 struct FidelityTests {
     private static let tree: [Outline] = [
         .group("This Mac", ["w1", "A" + ["a1", "a2"], "w2", "C" - ["c1"], "E" + [], "N" + ["N1" + ["n1"], "n2"]]),

@@ -63,6 +63,18 @@ import XCTest
         XCTAssertTrue(demo.title("new").waitForExistence(timeout: 5))
     }
 
+    /// The way there goes over the rows, and out of the window at the bottom.
+    func testTheRowsGoOnAfterATabWasLetGoOutsideTheWindow() {
+        let demo = Demo()
+        let window = demo.app.windows.firstMatch
+        let outside = window.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1)).withOffset(CGVector(dx: 40, dy: 30))
+
+        demo.dragTab(1, to: outside)
+        demo.app.buttons["Update"].click()
+        XCTAssertTrue(demo.title("new").waitForExistence(timeout: 5))
+        XCTAssertFalse(demo.log.contains("dropped"))
+    }
+
     func testACollapsedFolderExpandsUnderARestingTab() {
         let demo = Demo()
 

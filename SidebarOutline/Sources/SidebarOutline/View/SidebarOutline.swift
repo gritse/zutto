@@ -80,8 +80,8 @@ extension SidebarOutline {
     ///
     /// - Parameters:
     ///   - type: What the drag is on the pasteboard, a type of the app's own and another
-    ///     than that of `onDrop`. The items
-    ///     themselves are not on it: the drag never leaves this outline.
+    ///     than that of `onDrop`. The items themselves are not on it: the drag never
+    ///     leaves this outline.
     ///   - rule: Says where a drag lands, for the place under the pointer, or `nil` where
     ///     it cannot. The outline draws its line or its highlight at the answer. It is
     ///     asked again with its own answer when the items are dropped, and has to give

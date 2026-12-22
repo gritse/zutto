@@ -6,7 +6,7 @@
 import SwiftUI
 
 /// A few tabs to drag onto the sidebar's rows, dragged as those of Zutto's tab strip are:
-/// out of a container that also puts them in another order.
+/// out of a `reorderContainer`, which takes part in the drag. The order stays as it is.
 struct DemoTabs: View {
     @State private var tabs = (1...3).map { DemoTab(id: $0) }
 

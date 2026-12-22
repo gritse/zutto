@@ -69,7 +69,8 @@ final class OutlineView: NSOutlineView {
         dragLeft()
     }
 
-    /// AppKit's own outline has no such method, so there is nothing to call.
+    /// AppKit's own outline has no such method, so there is no `super` to call
+    /// (`IncomingTests` tells when it gets one).
     override func draggingEnded(_ sender: any NSDraggingInfo) {
         dragLeft()
     }
