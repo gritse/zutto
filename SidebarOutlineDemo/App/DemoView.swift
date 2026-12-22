@@ -19,6 +19,11 @@ struct DemoView: View {
                     TodaySidebar(store: store)
                 }
             }
+            .safeAreaBar(edge: .bottom) {
+                if store.hasBottomBar {
+                    DemoBottomBar(store: store)
+                }
+            }
             .navigationSplitViewColumnWidth(min: 160, ideal: 210, max: 320)
         } detail: {
             DemoDetail(store: store)

@@ -17,8 +17,12 @@ struct OutlineSidebar: View {
         .onExpansionChange(store.setExpanded)
         .onDoubleClick { store.renaming = $0 }
         .onMove(type: .demoRow, rule: DemoDropRule(items: store.groups).place, perform: store.move)
+        .rowPopover($store.renaming) { id in
+            DemoRenamePopover(id: id, store: store)
+        }
         .refusesKeyboard()
-        .ignoresSafeArea()
+        // Under the toolbar, where the rows fade out, and down to the bar below the rows.
+        .ignoresSafeArea(edges: .top)
     }
 
     private func nodes(_ nodes: [DemoNode]) -> [OutlineNode<DemoItem>] {

@@ -9,7 +9,7 @@ import SwiftUI
 /// count, the menu, the actions for VoiceOver with its focus, and the rename popover.
 struct DemoFolderRow: View {
     let item: DemoItem
-    let store: DemoStore
+    @Bindable var store: DemoStore
 
     @AccessibilityFocusState private var hasVoiceOver: Bool
 
@@ -39,7 +39,9 @@ struct DemoFolderRow: View {
             }
         }
         .accessibilityFocused($hasVoiceOver)
-        .demoRenamePopover(of: item, store: store)
+        .popover(isPresented: $store[isRenaming: item.id], arrowEdge: .trailing) {
+            DemoRenamePopover(id: item.id, store: store)
+        }
     }
 }
 

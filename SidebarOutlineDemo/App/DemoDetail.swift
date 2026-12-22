@@ -3,6 +3,7 @@
 //  SidebarOutlineDemo
 //
 
+import SidebarOutline
 import SwiftUI
 
 /// What the UI tests and a person use beside the sidebar: which list is shown, the
@@ -12,10 +13,6 @@ struct DemoDetail: View {
 
     /// Whether the outline changes five times a second.
     @State private var isUpdating = false
-
-    /// Whether the updates began: a moment after "Update Later", so that a drag can be
-    /// under way by then.
-    @State private var isWaiting = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -29,10 +26,16 @@ struct DemoDetail: View {
 
                 Toggle("Keep Updating", isOn: $isUpdating)
 
-                Button("Remove w2 Soon") {
-                    isWaiting = true
+                SoonButton(title: "Remove w2 Soon") {
+                    store.remove("w2")
+                }
+
+                SoonButton(title: "Move w1 Soon") {
+                    store.move(["w1"], to: .on("A"))
                 }
             }
+
+            DemoTabs()
 
             Text(store.summary)
                 .accessibilityIdentifier("order")
@@ -52,15 +55,6 @@ struct DemoDetail: View {
                 store.update()
                 try? await Task.sleep(for: .milliseconds(200))
             }
-        }
-        .task(id: isWaiting) {
-            guard isWaiting else {
-                return
-            }
-
-            try? await Task.sleep(for: .seconds(2))
-            store.remove("w2")
-            isWaiting = false
         }
     }
 }

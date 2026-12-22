@@ -5,30 +5,24 @@
 
 import SwiftUI
 
-/// The rename popover of a row, Zutto's own, up while the store says that the item is
-/// being renamed.
-struct DemoRenamePopover: ViewModifier {
-    let item: DemoItem
-    @Bindable var store: DemoStore
+/// What is in the rename popover of a row: Zutto's own.
+struct DemoRenamePopover: View {
+    let id: DemoItem.ID
+    let store: DemoStore
 
-    func body(content: Content) -> some View {
-        content
-            .popover(isPresented: $store[isRenaming: item.id], arrowEdge: .trailing) {
-                RenamePopover(text: item.name, placeholder: item.name) {
-                    store.rename(item.id, to: $0)
-                }
-                .onAppear {
-                    store.note("rename began \(item.id)")
-                }
-                .onDisappear {
-                    store.note("rename ended \(item.id)")
-                }
-            }
+    var body: some View {
+        RenamePopover(text: store.name(of: id), placeholder: id) {
+            store.rename(id, to: $0)
+        }
+        .onAppear {
+            store.note("rename began \(id)")
+        }
+        .onDisappear {
+            store.note("rename ended \(id)")
+        }
     }
 }
 
-extension View {
-    func demoRenamePopover(of item: DemoItem, store: DemoStore) -> some View {
-        modifier(DemoRenamePopover(item: item, store: store))
-    }
+#Preview {
+    DemoRenamePopover(id: "w1", store: DemoStore(content: .mixed, showsOutline: true))
 }

@@ -15,6 +15,9 @@ import SidebarOutline
     /// Whether the sidebar is without headers.
     let isPlain: Bool
 
+    /// Whether a bar is below the sidebar's rows.
+    let hasBottomBar: Bool
+
     /// Which sidebar is shown: today's `List`, or the outline.
     var showsOutline: Bool
 
@@ -29,10 +32,11 @@ import SidebarOutline
     /// Counts the changes made by "Update".
     private var updates = 0
 
-    init(content: DemoContent, showsOutline: Bool) {
+    init(content: DemoContent, showsOutline: Bool, hasBottomBar: Bool = false) {
         groups = content.groups
         isPlain = content == .plain
         self.showsOutline = showsOutline
+        self.hasBottomBar = hasBottomBar
         selection = content == .looks ? "selected" : nil
     }
 
@@ -42,15 +46,19 @@ import SidebarOutline
         set { setExpanded(id, newValue) }
     }
 
-    /// Whether an item's rename popover is up, to bind to.
+    /// Whether an item's rename popover is up in today's list, to bind to.
     subscript(isRenaming id: DemoItem.ID) -> Bool {
-        get { renaming == id }
+        get { renaming == id && !showsOutline }
         set { renaming = newValue ? id : nil }
     }
 
     /// The whole order, written short, which the UI tests read.
     var summary: String {
         groups.map(\.summary).joined(separator: " ")
+    }
+
+    func name(of id: DemoItem.ID) -> String {
+        groups.node(id)?.item.name ?? ""
     }
 
     func note(_ what: String) {
@@ -97,8 +105,13 @@ import SidebarOutline
         }
     }
 
+    /// Tabs dropped onto a workspace.
+    func drop(_ tabs: [String], on id: DemoItem.ID) {
+        note("dropped \(tabs.joined(separator: " ")) on \(id)")
+    }
+
     /// What another Zutto may do at any time: a count and a name change, and a workspace
-    /// comes first or goes again.
+    /// comes to the last group or goes again.
     func update() {
         updates += 1
 
@@ -106,7 +119,7 @@ import SidebarOutline
         groups.change("a1") { $0.item.name = "a1 · \(updates)" }
 
         if groups.take("new") == nil {
-            groups[0].children.insert(DemoNode(item: DemoItem(id: "new", kind: .workspace, name: "new")), at: 0)
+            groups[groups.count - 1].children.append(DemoNode(item: DemoItem(id: "new", kind: .workspace, name: "new")))
         }
     }
 }

@@ -1,0 +1,53 @@
+//
+//  ClickTests.swift
+//  SidebarOutlineUITests
+//
+
+import XCTest
+
+/// Clicks on rows, which hold SwiftUI views that see the mouse first.
+@MainActor final class ClickTests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    func testAClickSelectsAWorkspaceAndTogglesAFolder() {
+        let demo = Demo()
+        let before = demo.order
+
+        demo.title("w2").click()
+        demo.waitFor("selected w2", in: "log")
+        XCTAssertEqual(demo.order, before)
+
+        demo.title("A").click()
+        demo.waitFor("A-(a1 a2)")
+        demo.title("A").click()
+        demo.waitFor("A(a1 a2)")
+        XCTAssertFalse(demo.log.contains("selected A"))
+    }
+
+    func testAFoldersMenuOpensFromItsRow() {
+        let demo = Demo()
+
+        demo.title("A").rightClick()
+
+        let rename = demo.app.menuItems["Rename A…"]
+
+        XCTAssertTrue(rename.waitForExistence(timeout: 5))
+        rename.click()
+        XCTAssertTrue(demo.app.popovers.textFields.firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testATabDropsOntoAWorkspaceAndRowsStillDrag() {
+        let demo = Demo()
+
+        demo.app.staticTexts["tab 2"].click(forDuration: 0.2, thenDragTo: demo.title("w2"))
+        demo.waitFor("dropped tab 2 on w2", in: "log")
+
+        demo.drag("w1", to: demo.point("w2"))
+        demo.waitFor("A(a1 a2)")
+        demo.drag("w2", to: demo.point("a1", below: Demo.halfRow))
+        demo.waitFor("A(a1 w2 a2)")
+        XCTAssertFalse(demo.log.contains("dropped tab 2 on a1"))
+    }
+}

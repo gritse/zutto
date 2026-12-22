@@ -6,7 +6,7 @@
 import SwiftUI
 
 /// A workspace's row with what Zutto's `WorkspaceRow` has on it: the icon with its dot,
-/// the count, the middle click and the rename popover.
+/// the count, the drop of tabs, the middle click and the rename popover.
 struct DemoWorkspaceRow: View {
     let item: DemoItem
     @Bindable var store: DemoStore
@@ -19,10 +19,15 @@ struct DemoWorkspaceRow: View {
             WorkspaceIcon(kind: .symbol(item.symbol), color: item.color, signal: item.signal)
         }
         .modifier(DemoRowStyle(count: item.count, isInOutline: store.showsOutline))
+        .dropDestination(for: String.self) { tabs, _ in
+            store.drop(tabs, on: item.id)
+        }
         .onRowMiddleClick {
             store.note("middle click \(item.id)")
         }
-        .demoRenamePopover(of: item, store: store)
+        .popover(isPresented: $store[isRenaming: item.id], arrowEdge: .trailing) {
+            DemoRenamePopover(id: item.id, store: store)
+        }
     }
 }
 
