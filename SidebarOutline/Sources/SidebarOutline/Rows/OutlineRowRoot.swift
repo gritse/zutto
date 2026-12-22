@@ -33,3 +33,13 @@ struct OutlineRowRoot<Row: View>: View {
         .environment(\.backgroundProminence, look.isProminent ? .increased : .standard)
     }
 }
+
+#Preview {
+    let look = OutlineRowLook(size: .medium)
+
+    VStack(alignment: .leading, spacing: 0) {
+        OutlineRowRoot(row: Text("This Mac"), isHeader: true, look: look, toggle: nil)
+        OutlineRowRoot(row: Label("Build server", systemImage: "terminal"), isHeader: false, look: look, toggle: nil)
+    }
+    .padding()
+}

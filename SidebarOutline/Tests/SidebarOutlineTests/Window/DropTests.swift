@@ -105,6 +105,40 @@ struct DropTests {
         #expect(shown.row("w1") == shown.row("E") + 1)
     }
 
+    /// The dragged item leaves its place: before it is before the next one that stays.
+    @Test func theRuleMayAnswerWithThePlaceBeforeADraggedRow() {
+        let shown = ShownOutline(["w1", "w2", "w3"])
+
+        shown.rule = { _, _ in .between(parent: nil, before: "w2") }
+
+        let drag = shown.drag("w2")
+
+        shown.hover(drag, x: 100, y: shown.below("w3"))
+        #expect(shown.coordinator.target == .between(parent: nil, before: "w3"))
+        #expect(shown.drop(drag))
+        #expect(shown.rows == ["0 w1", "0 w2", "0 w3"])
+    }
+
+    @Test func onlyWhatCanMoveIsDragged() {
+        let shown = ShownOutline(Self.mixed)
+
+        #expect(shown.coordinator.pasteboardItem(for: shown.coordinator.box("w1") as Any) != nil)
+        #expect(shown.coordinator.pasteboardItem(for: shown.coordinator.box("mac") as Any) == nil)
+
+        shown.coordinator.actions.move = nil
+        #expect(shown.coordinator.pasteboardItem(for: shown.coordinator.box("w1") as Any) == nil)
+    }
+
+    @Test func aDragFromAnotherOutlineTakesNothing() {
+        let shown = ShownOutline(["w1", "w2"])
+        let other = ShownOutline(["w1", "w2"])
+        let drag = other.drag("w1")
+
+        #expect(shown.hover(drag, x: 100, y: shown.below("w2")) == [])
+        #expect(!shown.drop(drag))
+        #expect(shown.said.isEmpty)
+    }
+
     // MARK: Changes during a drag
 
     @Test func rowsStayUntilTheDragEndsAndItLandsWhereItWasLetGo() {

@@ -106,7 +106,7 @@ extension OutlineCoordinator {
             return nil
         }
 
-        return answer
+        return tree.place(answer, dragging: Set(items))
     }
 
     private func isThere(_ place: OutlinePlace<ID>) -> Bool {

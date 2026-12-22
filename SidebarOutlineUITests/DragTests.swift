@@ -112,8 +112,11 @@ import XCTest
         demo.drag("A", to: demo.point("a1", below: Demo.halfRow))
         demo.drag("w1", to: demo.point("x1", below: Demo.halfRow))
         demo.drag("w1", to: demo.point("w1", x: 500))
-
         XCTAssertEqual(demo.order, before)
+
+        // The mouse does drag.
+        demo.drag("w1", to: demo.point("w2", below: Demo.halfRow))
+        demo.waitFor("w2 w1 C")
     }
 
     func testWithoutHeaders() {

@@ -3,8 +3,6 @@
 //  SidebarOutline
 //
 
-import AppKit
-
 /// What the outline is told to do with what the person does in it.
 struct OutlineActions<ID: Hashable & Sendable> {
     var expansionChanged: (ID, Bool) -> Void = { _, _ in }

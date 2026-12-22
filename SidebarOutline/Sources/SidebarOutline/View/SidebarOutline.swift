@@ -26,7 +26,8 @@ public struct SidebarOutline<Item: Identifiable, Row: View>: View where Item.ID:
     ///   - selection: The selected item. It is written when the person selects a row, and
     ///     never with `nil`: a click beside the rows leaves the selection.
     ///   - row: The row of an item. It keeps its state for as long as its item is among
-    ///     the nodes, wherever it moves.
+    ///     the nodes, wherever it moves. It is in a view of AppKit's of its own, so it has
+    ///     nothing of the environment around the outline: it is handed what it needs.
     public init(_ nodes: [OutlineNode<Item>], selection: Binding<ID?>, @ViewBuilder row: @escaping (Item) -> Row) {
         self.nodes = nodes
         _selection = selection
@@ -63,7 +64,8 @@ extension SidebarOutline {
     ///   - rule: Says where a drag lands, for the place under the pointer, or `nil` where
     ///     it cannot. The outline draws its line or its highlight at the answer. It is
     ///     asked again with its own answer when the items are dropped, and has to give
-    ///     the same one then.
+    ///     the same one then. While the drag goes on it is handed the tree as it was when
+    ///     the drag began, so an item in it may be gone from the app by then.
     ///   - perform: Called with the dropped items and their place.
     public func onMove(
         type: NSPasteboard.PasteboardType,

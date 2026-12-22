@@ -35,3 +35,19 @@ struct OutlineRepresentable<Item: Identifiable, Row: View>: NSViewRepresentable 
         coordinator.close()
     }
 }
+
+#Preview {
+    struct Entry: Identifiable {
+        let id: String
+    }
+
+    return OutlineRepresentable(
+        nodes: [OutlineNode(Entry(id: "One")), OutlineNode(Entry(id: "Two"))],
+        selection: .constant("One"),
+        actions: OutlineActions(),
+        popoverPlace: OutlinePopoverPlace()
+    ) { entry in
+        Label(entry.id, systemImage: "terminal")
+    }
+    .frame(width: 220, height: 200)
+}

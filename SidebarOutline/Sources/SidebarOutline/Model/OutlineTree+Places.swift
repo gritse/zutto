@@ -14,6 +14,16 @@ nonisolated extension OutlineTree {
         return .between(parent: parent, before: before)
     }
 
+    /// The same place without a dragged item to go before, as it leaves: the next one that
+    /// stays instead.
+    func place(_ place: OutlinePlace<ID>, dragging dragged: Set<ID>) -> OutlinePlace<ID> {
+        guard case .between(let parent, let before?) = place, dragged.contains(before) else {
+            return place
+        }
+
+        return .between(parent: parent, before: sibling(after: before, skipping: dragged))
+    }
+
     /// The child index of a place among the items as they are, the dragged ones too, or
     /// `nil` when what it names is not there any more.
     func index(before: ID?, under parent: ID?) -> Int? {
