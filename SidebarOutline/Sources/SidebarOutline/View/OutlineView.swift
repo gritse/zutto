@@ -37,6 +37,9 @@ final class OutlineView: NSOutlineView {
     /// The drag that is over the outline.
     private var visitor: (any NSDraggingInfo)?
 
+    /// Whether the drag's place is being found anew, which may scroll the rows once more.
+    private var isFindingDrop = false
+
     override func didAddSubview(_ subview: NSView) {
         super.didAddSubview(subview)
 
@@ -82,8 +85,14 @@ final class OutlineView: NSOutlineView {
     /// do while it rests at an edge. AppKit asks again only once the pointer moves, and shows
     /// the place it had till then, which scrolls away.
     func findDropAgain() {
-        guard let visitor else {
+        guard let visitor, !isFindingDrop else {
             return
+        }
+
+        isFindingDrop = true
+
+        defer {
+            isFindingDrop = false
         }
 
         super.draggingExited(visitor)
