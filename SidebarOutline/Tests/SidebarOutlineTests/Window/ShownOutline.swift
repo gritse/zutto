@@ -21,6 +21,9 @@ final class ShownOutline {
     /// What the outline said, in words.
     private(set) var said: [String] = []
 
+    /// Where the rows that were moved last landed.
+    private(set) var landed: OutlinePlace<String>?
+
     var rule: (OutlineDrop<String>, OutlineTree<String>) -> OutlinePlace<String>? = { drop, _ in drop.proposal }
 
     var outline: OutlineView { coordinator.outline }
@@ -54,6 +57,7 @@ final class ShownOutline {
             rule: { [weak self] in self?.rule($0, $1) },
             perform: { [weak self] ids, place in
                 self?.said.append("moved")
+                self?.landed = place
                 self?.move(ids, to: place)
             }
         )
