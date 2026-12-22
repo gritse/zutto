@@ -32,11 +32,12 @@ import XCTest
         demo.waitFor("A(a1 a2 w2) C")
     }
 
-    func testOntoACollapsedFolderWithoutExpandingIt() {
+    /// AppKit expands it for what was dropped, as in SwiftUI's list.
+    func testOntoACollapsedFolder() {
         let demo = Demo()
 
         demo.drag("w1", to: demo.point("C"))
-        demo.waitFor("C-(c1 w1)")
+        demo.waitFor("C(c1 w1)")
     }
 
     func testACollapsedFolderExpandsUnderARestingDragAndStaysExpanded() {

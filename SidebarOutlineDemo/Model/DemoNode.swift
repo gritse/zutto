@@ -51,6 +51,17 @@ nonisolated extension Array where Element == DemoNode {
         return nil
     }
 
+    /// The lowest workspace.
+    var lastWorkspace: DemoItem.ID? {
+        for node in reversed() {
+            if let id = node.item.kind == .workspace ? node.id : node.children.lastWorkspace {
+                return id
+            }
+        }
+
+        return nil
+    }
+
     func node(_ id: DemoItem.ID) -> DemoNode? {
         for node in self {
             if let found = node.id == id ? node : node.children.node(id) {

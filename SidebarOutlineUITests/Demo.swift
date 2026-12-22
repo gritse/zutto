@@ -33,9 +33,9 @@ import XCTest
         app.staticTexts["log"].value as? String ?? ""
     }
 
-    /// The title of a row.
+    /// The title of a row: a text, or a heading for a folder.
     func title(_ id: String) -> XCUIElement {
-        app.outlines.staticTexts[id]
+        app.outlines.descendants(matching: .any)[id].firstMatch
     }
 
     func point(_ id: String, x: Double? = nil, below: Double = 0) -> XCUICoordinate {
@@ -48,7 +48,7 @@ import XCTest
         )
     }
 
-    /// Drags a row by its title, and lets go before a folder the pointer comes to opens.
+    /// Drags a row by its title.
     func drag(_ id: String, to place: XCUICoordinate, holding: TimeInterval = 0.2) {
         point(id).click(forDuration: 0.1, thenDragTo: place, withVelocity: .default, thenHoldForDuration: holding)
     }

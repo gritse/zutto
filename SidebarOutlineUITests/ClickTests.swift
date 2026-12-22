@@ -26,6 +26,16 @@ import XCTest
         XCTAssertFalse(demo.log.contains("selected A"))
     }
 
+    func testADoubleClickRenamesAWorkspaceAndTogglesAFolderTwice() {
+        let demo = Demo()
+
+        demo.title("A").doubleClick()
+        demo.waitFor("collapsed A\nexpanded A", in: "log")
+
+        demo.title("w2").doubleClick()
+        XCTAssertTrue(demo.app.popovers.textFields.firstMatch.waitForExistence(timeout: 5))
+    }
+
     func testAFoldersMenuOpensFromItsRow() {
         let demo = Demo()
 

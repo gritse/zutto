@@ -35,7 +35,13 @@ struct DemoDetail: View {
                 }
             }
 
-            DemoTabs()
+            HStack {
+                DemoTabs()
+
+                Button("Select Last") {
+                    store.selection = store.groups.lastWorkspace
+                }
+            }
 
             Text(store.summary)
                 .accessibilityIdentifier("order")
