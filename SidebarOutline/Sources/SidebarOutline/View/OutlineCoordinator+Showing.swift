@@ -18,8 +18,6 @@ extension OutlineCoordinator {
             isApplying = false
         }
 
-        folding = nil
-
         follow(actions)
 
         var kept: Set<ID> = []

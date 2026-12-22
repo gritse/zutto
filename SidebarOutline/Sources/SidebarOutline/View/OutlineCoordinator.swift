@@ -45,8 +45,7 @@ where Item.ID: Sendable {
     /// meanwhile is not the person's doing.
     var isApplying = false
 
-    /// The item the person collapsed or expanded, until the next nodes come: AppKit does
-    /// the same with what is in it.
+    /// The item the person collapses or expands, while AppKit does so with what is in it.
     var folding: ID?
 
     /// The items being dragged, from this outline.

@@ -44,7 +44,7 @@ At medium a header is 36 high, a workspace 33, a folder 32.5, and a header after
 - When a row above the visible ones comes or goes, the list stays scrolled as far as it was: what is seen moves by that row's height.
 - A folder that a drag opened by resting on it stays open, and one that takes a drop while it is collapsed opens.
 - A click on the arrow, and a drag that rests, slide the rows for a quarter of a second. Nothing else is animated: not a click on a folder's name, not a drop, not rows that come and go.
-- Collapsing a header leaves the folders in it as they were.
+- Collapsing a header leaves the folders in it as they were. A click with ⌥ on the arrow, or on a header's name, collapses or expands them with it.
 - A press on a header's arrow does nothing when a row comes or goes before the button is up. AppKit loses it, in both lists, and only a header's: a folder's arrow takes every press.
 - What is dragged is the icon and the title alone, without a background.
 - VoiceOver is told that the list is “Sidebar” and that a header and a folder are headings that can be pressed.
@@ -60,6 +60,5 @@ In light and dark, active and not, at every icon size, every row has the same pl
 - **A popover** beside a row is 1 point lower.
 - **The progress wheel** is at another moment in each picture.
 - **A click with ⌘ on the selected row** takes the selection away in the `List`, and Zutto's window is empty then. The outline keeps it.
-- **A click with ⌥ on an arrow** also collapses or expands every folder inside in the `List`. In the outline those stay as they were.
 
 The buttons of a header that show as the pointer is on it are not there yet.

@@ -29,21 +29,26 @@ extension OutlineCoordinator {
     }
 
     /// Notes the item the person collapses or expands, or a drag that rests on it. AppKit
-    /// does the same with what is in it, and says so for each: it collapses everything in
-    /// an item before the item, though that stays expanded for the next time, and expands
-    /// after it what it knows to have been expanded, though that may have been collapsed
-    /// from outside meanwhile. So the item stays noted until the next nodes come.
+    /// does the same with what is in it, and says so for each, all in one go: it collapses
+    /// everything in an item before the item, though that stays expanded for the next time,
+    /// and expands after it what it knows to have been expanded, though that may have been
+    /// collapsed from outside meanwhile.
     func willFold(_ notification: Notification) {
         guard let id = item(of: notification), folding.map({ tree.isInside(id, $0) }) != true else {
             return
         }
 
         folding = id
+
+        Task {
+            folding = nil
+        }
     }
 
-    /// Tells of that item alone. What is in it is as the next nodes say.
+    /// Tells of that item alone, as what is in it is as the nodes say, or with ⌥ of
+    /// everything in it that AppKit collapsed or expanded.
     func didFold(_ notification: Notification, isExpanded: Bool) {
-        guard let id = item(of: notification), id == folding else {
+        guard let id = item(of: notification), id == folding || outline.foldsWhatIsInside else {
             return
         }
 

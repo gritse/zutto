@@ -119,13 +119,30 @@ struct PersonTests {
         #expect(shown.said == ["collapsed A", "collapsed B", "expanded A"])
     }
 
-    /// AppKit began to collapse an item and never said that it did.
-    @Test func aFoldingThatNeverEndedDoesNotSilenceTheNextOne() {
-        let shown = ShownOutline(["A" + ["B" + ["b"]]])
+    /// The next nodes may be long in coming, as during a drag.
+    @Test func whatIsInAnExpandedItemIsSaidAlsoBeforeTheNextNodesCome() async throws {
+        let shown = ShownOutline([.group("mac", ["A" - ["a"]], isExpanded: false)])
 
-        shown.coordinator.folding = "A"
+        shown.outline.expandItem(shown.coordinator.box("mac"))
+        try await wait { shown.coordinator.folding == nil }
+        shown.outline.expandItem(shown.coordinator.box("A"))
+
+        #expect(shown.said == ["expanded mac", "expanded A"])
+        #expect(shown.coordinator.tree.isExpanded("A"))
+    }
+
+    /// As a click with ⌥ on an arrow does.
+    @Test func anItemIsFoldedWithEverythingInIt() {
+        let shown = ShownOutline([.group("mac", ["A" + ["a"], "C" - ["c"]])])
+
+        shown.outline.collapseItem(shown.coordinator.box("mac"), collapseChildren: true)
+        #expect(shown.said == ["collapsed A", "collapsed mac"])
+
         shown.show()
-        shown.outline.collapseItem(shown.coordinator.box("B"))
-        #expect(shown.said == ["collapsed B"])
+        shown.outline.expandItem(shown.coordinator.box("mac"), expandChildren: true)
+        #expect(shown.said.dropFirst(2) == ["expanded mac", "expanded A", "expanded C"])
+
+        shown.show()
+        #expect(shown.rows == ["0 mac", "1 A", "2 a", "1 C", "2 c"])
     }
 }

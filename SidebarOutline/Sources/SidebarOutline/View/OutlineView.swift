@@ -31,6 +31,10 @@ final class OutlineView: NSOutlineView {
         }
     }
 
+    /// Whether an item is collapsed or expanded now with everything in it, as a click with ⌥
+    /// on its arrow does.
+    private(set) var foldsWhatIsInside = false
+
     /// The line AppKit shows between rows for a drop, a view it adds beside the rows.
     private weak var dropLine: NSView?
 
@@ -48,6 +52,18 @@ final class OutlineView: NSOutlineView {
         if subview === dropLine {
             dropLine = nil
         }
+    }
+
+    override func expandItem(_ item: Any?, expandChildren: Bool) {
+        foldsWhatIsInside = expandChildren
+        super.expandItem(item, expandChildren: expandChildren)
+        foldsWhatIsInside = false
+    }
+
+    override func collapseItem(_ item: Any?, collapseChildren: Bool) {
+        foldsWhatIsInside = collapseChildren
+        super.collapseItem(item, collapseChildren: collapseChildren)
+        foldsWhatIsInside = false
     }
 
     override func frameOfCell(atColumn column: Int, row: Int) -> NSRect {

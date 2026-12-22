@@ -14,9 +14,6 @@ final class PopoverOutline {
         var nodes: [OutlineNode<Entry>] = []
         var popover: String?
         var selection: String?
-
-        /// The popovers whose content is shown.
-        var contents: [String] = []
     }
 
     private struct Shown: View {
@@ -27,8 +24,6 @@ final class PopoverOutline {
                 .rowPopover($model.popover) { id in
                     Text(id)
                         .padding()
-                        .onAppear { model.contents.append(id) }
-                        .onDisappear { model.contents.removeAll { $0 == id } }
                 }
         }
     }
@@ -36,7 +31,10 @@ final class PopoverOutline {
     let model = Model()
     let window: NSWindow
 
-    var contents: [String] { model.contents }
+    /// Whether a popover is up beside a row, which is a window of its own.
+    var hasPopover: Bool {
+        window.childWindows?.isEmpty == false
+    }
 
     var outline: OutlineView? {
         Self.outline(in: window.contentView)
@@ -65,17 +63,7 @@ final class PopoverOutline {
     func openPopover(of id: String) async throws {
         try await wait { self.outline?.numberOfRows ?? 0 > 0 }
         model.popover = id
-        try await wait { self.contents == [id] }
-    }
-
-    /// Waits until something is so, for at most five seconds.
-    func wait(until isSo: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async throws {
-        let end = ContinuousClock.now + .seconds(5)
-
-        while !isSo() {
-            try #require(ContinuousClock.now < end, sourceLocation: sourceLocation)
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await wait { self.hasPopover }
     }
 
     private static func outline(in view: NSView?) -> OutlineView? {
