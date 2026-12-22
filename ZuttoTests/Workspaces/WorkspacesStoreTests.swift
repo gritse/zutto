@@ -1778,6 +1778,12 @@ private final class ChangingConfigLoader: ConfigLoading {
     func fileToEdit() throws(ConfigFileError) -> URL {
         URL(filePath: "/tmp/zutto-changing-config/config")
     }
+
+    func edit(_ edits: [ConfigEdit]) throws(ConfigFileError) {}
+
+    func themeNames() -> [String] {
+        []
+    }
 }
 
 /// A Ghostty importer that tells what the window looked like at the moment it was asked.

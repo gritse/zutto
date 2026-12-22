@@ -103,17 +103,11 @@ nonisolated extension Config {
         var colors = DefaultPalette.colors(onLightBackground: WindowColor(Color(background)).isLight)
 
         for entry in strings("palette") {
-            let parts = entry.split(separator: "=", maxSplits: 1)
-
-            guard parts.count == 2,
-                  let index = Int(parts[0].trimmingCharacters(in: .whitespaces)),
-                  colors.indices.contains(index),
-                  let color = Self.parseColor(String(parts[1]))
-            else {
+            guard let entry = ConfigValueKind.paletteEntry(entry), let color = Self.parseColor(entry.color) else {
                 continue
             }
 
-            colors[index] = color
+            colors[entry.index] = color
         }
 
         return colors

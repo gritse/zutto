@@ -57,7 +57,7 @@ nonisolated enum ConfigValueKind: Equatable, Sendable {
             ConfigColor.hexDigits(value) != nil
 
         case .paletteEntry:
-            Self.isPaletteEntry(value)
+            Self.paletteEntry(value) != nil
 
         case .keybind:
             Keybindings(lines: [value]).unreadable.isEmpty
@@ -90,13 +90,18 @@ nonisolated enum ConfigValueKind: Equatable, Sendable {
 
     // MARK: Reading values
 
-    private static func isPaletteEntry(_ value: String) -> Bool {
+    /// The entry a `palette` value is about and its colour, as `N=COLOR` says them, or
+    /// `nil` when it says neither.
+    static func paletteEntry(_ value: String) -> (index: Int, color: String)? {
         let parts = value.split(separator: "=", maxSplits: 1)
 
-        guard parts.count == 2, let index = Int(parts[0].trimmingCharacters(in: .whitespaces)) else {
-            return false
+        guard parts.count == 2,
+              let index = Int(parts[0].trimmingCharacters(in: .whitespaces)), paletteIndices.contains(index),
+              let digits = ConfigColor.hexDigits(String(parts[1]))
+        else {
+            return nil
         }
 
-        return paletteIndices.contains(index) && ConfigColor.hexDigits(String(parts[1])) != nil
+        return (index, "#" + digits)
     }
 }

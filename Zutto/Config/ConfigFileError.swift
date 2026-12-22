@@ -11,6 +11,9 @@ nonisolated enum ConfigFileError: Error, Equatable {
     /// in its place, so that the link stays.
     case danglingLink(path: String, target: String)
 
+    /// The file is there and could not be read. Nothing is written over it.
+    case unreadable(reason: String)
+
     /// The file or its folder could not be written.
     case unwritable(reason: String)
 
@@ -25,6 +28,9 @@ nonisolated enum ConfigFileError: Error, Equatable {
         switch self {
         case .danglingLink(let path, let target):
             String(localized: "\(path) is a link to \(target), which is not there. Create that file, or remove the link.")
+
+        case .unreadable(let reason):
+            String(localized: "The config could not be read: \(reason)")
 
         case .unwritable(let reason):
             String(localized: "The config could not be written: \(reason)")

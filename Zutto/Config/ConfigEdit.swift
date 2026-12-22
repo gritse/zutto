@@ -1,0 +1,47 @@
+//
+//  ConfigEdit.swift
+//  Zutto
+//
+
+/// One change of a setting in the config file, as the settings window makes it.
+nonisolated enum ConfigEdit: Equatable, Sendable {
+    /// Gives a setting that is given once a value.
+    case set(key: String, value: String)
+
+    /// Takes a setting out of the file, so that the theme's value or the default counts.
+    case reset(key: String)
+
+    /// Makes these the config's fonts, in order. None is as taking them out.
+    case setFonts([String])
+
+    /// Gives one of the 16 colours a value, or takes it out with `nil`.
+    case setPaletteColor(index: Int, color: String?)
+
+    /// Whether Zutto could read what the change writes. One it could not is never
+    /// written: a value its setting does not take, and one that would break its line.
+    var isValid: Bool {
+        switch self {
+        case .set(let key, let value):
+            guard let setting = ConfigSetting.named(key), !setting.repeats else {
+                return false
+            }
+
+            return !value.isEmpty && Self.fitsALine(value) && setting.accepts(value)
+
+        case .reset(let key):
+            return ConfigSetting.named(key) != nil
+
+        case .setFonts(let names):
+            return names.allSatisfy { !$0.isEmpty && Self.fitsALine($0) }
+
+        case .setPaletteColor(let index, let color):
+            return ConfigValueKind.paletteIndices.contains(index) && color.map { ConfigColor.hexDigits($0) != nil } ?? true
+        }
+    }
+
+    /// Whether the text can be written in one line: nothing in it ends a line, and
+    /// nothing is a control character.
+    private static func fitsALine(_ text: String) -> Bool {
+        !text.contains(where: \.isNewline) && !text.unicodeScalars.contains { $0.properties.generalCategory == .control }
+    }
+}

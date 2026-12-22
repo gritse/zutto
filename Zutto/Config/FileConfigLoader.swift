@@ -6,8 +6,8 @@
 import Foundation
 import os
 
-/// Loads settings from a `config` file in Ghostty's `key = value` format, and opens it
-/// for editing.
+/// Loads settings from a `config` file in Ghostty's `key = value` format, changes
+/// them there, and opens it for editing.
 ///
 /// A `theme` setting names a file in the `themes` folder next to it, written in the
 /// same format, or else one of the themes that come with the app. The config file
@@ -63,6 +63,14 @@ struct FileConfigLoader: ConfigLoading {
         try DefaultConfig.writeIfMissing(to: folder.config)
 
         return folder.config
+    }
+
+    func edit(_ edits: [ConfigEdit]) throws(ConfigFileError) {
+        try ConfigFile.edit(folder.config, edits)
+    }
+
+    func themeNames() -> [String] {
+        ConfigThemes(own: folder.themes, bundled: bundledThemes).names
     }
 
     /// The file of a theme: the person's own, or else the one that comes with the app.
