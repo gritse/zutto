@@ -12,25 +12,33 @@ struct OutlineRowRoot<Row: View>: View {
     let isHeader: Bool
     let look: OutlineRowLook
 
-    /// Collapses or expands the row, or `nil` for a row that does neither.
-    let toggle: (() -> Void)?
+    /// What VoiceOver can do with the row, or `nil` for one that does not expand.
+    let access: OutlineRowAccess?
 
     var body: some View {
         let metrics = OutlineRowMetrics(look.size)
 
         Group {
             if isHeader {
-                row
+                accessibleRow
                     .modifier(OutlineHeaderText())
             } else {
-                row
+                accessibleRow
                     .labelStyle(OutlineLabelStyle(metrics: metrics))
                     .modifier(OutlineRowText(metrics: metrics, isStrong: look.isSelected || look.isDropTarget))
             }
         }
-        .modifier(OutlineRowAccess(toggle: toggle))
         .environment(\.sidebarRowSize, look.size)
         .environment(\.backgroundProminence, look.isProminent ? .increased : .standard)
+    }
+
+    @ViewBuilder private var accessibleRow: some View {
+        if let access {
+            row
+                .modifier(access)
+        } else {
+            row
+        }
     }
 }
 
@@ -38,8 +46,8 @@ struct OutlineRowRoot<Row: View>: View {
     let look = OutlineRowLook(size: .medium)
 
     VStack(alignment: .leading, spacing: 0) {
-        OutlineRowRoot(row: Text("This Mac"), isHeader: true, look: look, toggle: nil)
-        OutlineRowRoot(row: Label("Build server", systemImage: "terminal"), isHeader: false, look: look, toggle: nil)
+        OutlineRowRoot(row: Text("This Mac"), isHeader: true, look: look, access: nil)
+        OutlineRowRoot(row: Label("Build server", systemImage: "terminal"), isHeader: false, look: look, access: nil)
     }
     .padding()
 }

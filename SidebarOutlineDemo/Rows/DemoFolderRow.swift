@@ -6,7 +6,7 @@
 import SwiftUI
 
 /// A folder's row with what Zutto's `FolderRow` has on it: the icon with its dot, the
-/// count, the menu, the actions for VoiceOver with its focus, and the rename popover.
+/// count, the actions for VoiceOver with its focus, and the rename popover.
 struct DemoFolderRow: View {
     let item: DemoItem
     @Bindable var store: DemoStore
@@ -22,15 +22,6 @@ struct DemoFolderRow: View {
         }
         .modifier(DemoRowStyle(count: item.count, isInOutline: store.showsOutline))
         .contentShape(.rect)
-        .contextMenu {
-            Button("Rename \(item.id)…") {
-                store.renaming = item.id
-            }
-
-            Button("Delete \(item.id)") {
-                store.remove(item.id)
-            }
-        }
         .accessibilityActions {
             Button("Focus Here") {
                 store.note("action on \(item.id)")

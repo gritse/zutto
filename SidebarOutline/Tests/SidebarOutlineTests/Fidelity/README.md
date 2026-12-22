@@ -40,16 +40,20 @@ At medium a header is 36 high, a workspace 33, a folder 32.5, and a header after
 ## What it does
 
 - A row is selected as the mouse button comes up, not as it goes down.
-- A right click draws a ring around the row, whatever its kind. AppKit draws it only for a menu that is the outline's: a `.contextMenu` in a row opens without a ring.
+- A right click opens the menu of the row under the pointer and draws a ring around it, whatever its kind, and the selection stays. AppKit draws the ring only for a menu that is the outline's: a `.contextMenu` in a row opens without a ring.
 - The list does not scroll to a selection made elsewhere.
 - A click beside the rows leaves the selection.
 - When a row above the visible ones comes or goes, the list stays scrolled as far as it was: what is seen moves by that row's height.
 - A folder that a drag opened by resting on it stays open, and one that takes a drop while it is collapsed opens.
 - A click on the arrow, and a drag that rests, slide the rows for a quarter of a second. Nothing else is animated: not a click on a folder's name, not a drop, not rows that come and go.
 - Collapsing a header leaves the folders in it as they were. A click with ⌥ on the arrow, or on a header's name, collapses or expands them with it.
+- A click on a header's name collapses or expands the group, sliding as its arrow does.
+- The keyboard stays where it is, whatever is clicked, dragged or renamed, as Zutto's own `List` refuses it: arrows, Return and letters do nothing in the sidebar. Only VoiceOver and Full Keyboard Access can give it to a folder's arrow, and the selection is drawn in the accent colour then.
 - A press on a header's arrow does nothing when a row comes or goes before the button is up. AppKit loses it, in both lists, and only a header's: a folder's arrow takes every press.
 - What is dragged is the icon and the title alone, without a background.
-- VoiceOver is told that the list is “Sidebar” and that a header and a folder are headings that can be pressed.
+- VoiceOver is told that the list is “Sidebar”, which the outline is handed, and that a header and a folder are headings that can be pressed.
+
+AppKit logs “Application performed a reentrant operation in its NSTableView delegate” once at a launch with a long list. It does so for the `List` as well, from its own measuring of the rows.
 
 ## What differs
 
@@ -63,5 +67,4 @@ In light and dark, active and not, at every icon size, every row has the same pl
 - **The scroller's knob** is a few points longer in the `List` until its last rows have been seen: it only guesses their height.
 - **The progress wheel** is at another moment in each picture.
 - **A click with ⌘ on the selected row** takes the selection away in the `List`, and Zutto's window is empty then. The outline keeps it.
-
-The buttons of a header that show as the pointer is on it are not there yet.
+- **VoiceOver's menu of a row** (VO-Shift-M) is the row's own. In the `List` it is the selected workspace's, from a folder's row too.

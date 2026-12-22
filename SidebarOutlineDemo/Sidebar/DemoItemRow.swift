@@ -12,7 +12,7 @@ struct DemoItemRow: View {
 
     var body: some View {
         switch item.kind {
-        case .group: DemoHeader(item: item, store: store)
+        case .group: DemoHeader(item: item)
         case .folder: DemoFolderRow(item: item, store: store)
         case .workspace: DemoWorkspaceRow(item: item, store: store)
         }

@@ -105,6 +105,11 @@ import SidebarOutline
         }
     }
 
+    /// Only without headers is there a menu below the rows, as in Zutto.
+    func offersMenu(of id: DemoItem.ID?) -> Bool {
+        id != nil || isPlain
+    }
+
     /// Tabs dropped onto a workspace.
     func drop(_ tabs: [String], on id: DemoItem.ID) {
         note("dropped \(tabs.joined(separator: " ")) on \(id)")

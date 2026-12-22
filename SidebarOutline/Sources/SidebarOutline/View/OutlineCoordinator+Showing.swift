@@ -49,8 +49,6 @@ extension OutlineCoordinator {
             outline.unregisterDraggedTypes()
             outline.registerForDraggedTypes(types)
         }
-
-        outline.refusesFirstResponder = actions.refusesKeyboard
     }
 
     /// Hands every item to its box, and every row that has been shown its view anew:

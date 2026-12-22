@@ -14,6 +14,8 @@ struct DemoDetail: View {
     /// Whether the outline changes five times a second.
     @State private var isUpdating = false
 
+    @State private var typed = ""
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Toggle("Outline", isOn: $store.showsOutline)
@@ -51,6 +53,9 @@ struct DemoDetail: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("log")
             }
+
+            TextField("What has the keyboard, as Zutto's terminal does", text: $typed)
+                .accessibilityIdentifier("typed")
         }
         .font(.callout.monospaced())
         .textSelection(.disabled)

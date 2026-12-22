@@ -30,7 +30,8 @@ extension OutlineCoordinator {
         outline.setDraggingSourceOperationMask(.move, forLocal: true)
         outline.setDraggingSourceOperationMask([], forLocal: false)
 
-        outline.setAccessibilityLabel("Sidebar")
+        outline.refusesFirstResponder = true
+        outline.menuOfRow = { [weak self] in self?.menu(ofRow: $0) }
 
         outline.dataSource = self
         outline.delegate = self
@@ -83,7 +84,9 @@ extension OutlineCoordinator {
         hosting.sizingOptions = [.intrinsicContentSize]
         hosting.safeAreaRegions = []
 
-        let cell = OutlineCell(hosting: hosting, look: look)
+        let cell = OutlineCell(hosting: hosting, look: look) { [weak self, weak box] in
+            box.map { self?.showMenu(of: $0) }
+        }
 
         cells[box.id] = cell
 
@@ -95,7 +98,14 @@ extension OutlineCoordinator {
             row: row(box.node.item),
             isHeader: box.node.kind == .header,
             look: look,
-            toggle: box.node.isExpandable ? { [weak self] in self?.toggle(box) } : nil
+            access: box.node.isExpandable ? access(to: box) : nil
+        )
+    }
+
+    private func access(to box: Box) -> OutlineRowAccess {
+        OutlineRowAccess(
+            toggle: { [weak self] in self?.toggle(box) },
+            showMenu: actions.menu == nil ? nil : { [weak self] in self?.showMenu(of: box) }
         )
     }
 }

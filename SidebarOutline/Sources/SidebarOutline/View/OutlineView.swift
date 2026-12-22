@@ -35,6 +35,9 @@ final class OutlineView: NSOutlineView {
     /// on its arrow does.
     private(set) var foldsWhatIsInside = false
 
+    /// Makes the menu of a row, or of the empty space for -1.
+    var menuOfRow: (Int) -> NSMenu? = { _ in nil }
+
     /// How far a folder's arrow is below where AppKit puts it.
     var arrowOffset: CGFloat = 0
 
@@ -54,6 +57,40 @@ final class OutlineView: NSOutlineView {
 
         if subview === dropLine {
             dropLine = nil
+        }
+    }
+
+    /// AppKit draws its ring around the row only for a menu that is the outline's own.
+    override func menu(for event: NSEvent) -> NSMenu? {
+        menu = menuOfRow(row(at: convert(event.locationInWindow, from: nil)))
+
+        return super.menu(for: event)
+    }
+
+    /// Opens a row's menu as a right click in its middle does.
+    func showMenu(ofRow row: Int) {
+        let place = rect(ofRow: row)
+
+        guard row >= 0, let window, let click = NSEvent.mouseEvent(
+            with: .rightMouseDown,
+            location: convert(NSPoint(x: place.midX, y: place.midY), to: nil),
+            modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber,
+            context: nil,
+            eventNumber: 0,
+            clickCount: 1,
+            pressure: 1
+        ) else {
+            return
+        }
+
+        // Not now, as whoever asked waits for the answer until the menu closes; and not in
+        // a task, as no other one on the main actor would run until then.
+        RunLoop.main.perform(inModes: [.common]) {
+            MainActor.assumeIsolated {
+                self.rightMouseDown(with: click)
+            }
         }
     }
 

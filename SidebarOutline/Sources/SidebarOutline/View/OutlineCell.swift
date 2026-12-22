@@ -13,9 +13,12 @@ final class OutlineCell: NSTableCellView {
     let hosted: NSView
     let look: OutlineRowLook
 
-    init(hosting hosted: NSView, look: OutlineRowLook) {
+    private let showMenu: () -> Void
+
+    init(hosting hosted: NSView, look: OutlineRowLook, showMenu: @escaping () -> Void) {
         self.hosted = hosted
         self.look = look
+        self.showMenu = showMenu
 
         super.init(frame: .zero)
 
@@ -47,6 +50,14 @@ final class OutlineCell: NSTableCellView {
         component.frame = hosted.frame
 
         return [component]
+    }
+
+    /// VoiceOver's menu of the row is the row's. Without this it asks the outline for one,
+    /// which is the selected row's.
+    override func accessibilityPerformShowMenu() -> Bool {
+        showMenu()
+
+        return true
     }
 
     @available(*, unavailable)

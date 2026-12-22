@@ -145,4 +145,19 @@ struct PersonTests {
         shown.show()
         #expect(shown.rows == ["0 mac", "1 A", "2 a", "1 C", "2 c"])
     }
+
+    /// Also after a drag.
+    @Test func theKeyboardIsRefused() {
+        let shown = ShownOutline(["w1", "A" + ["a1"], "w2"])
+        let drag = shown.drag("w1")
+
+        #expect(!shown.outline.acceptsFirstResponder)
+
+        shown.hover(drag, x: 100, y: shown.below("a1"))
+        shown.drop(drag)
+        shown.click("w2")
+        shown.window.selectNextKeyView(nil)
+        #expect(!shown.outline.acceptsFirstResponder)
+        #expect(shown.window.firstResponder !== shown.outline)
+    }
 }

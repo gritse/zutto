@@ -21,7 +21,7 @@ struct FidelityTests {
     @Test func everyRowIsWhereTheListHasIt() async throws {
         let nodes = nodes(Self.tree)
         let today = window(of: TodayList(nodes: nodes))
-        let ours = window(of: SidebarOutline(nodes, selection: .constant("a1")) { ListedRow(entry: $0) })
+        let ours = window(of: SidebarOutline(nodes, selection: .constant("a1"), label: "Rows") { ListedRow(entry: $0) })
 
         try await wait { rows(in: today).count == 17 && rows(in: ours).count == 17 }
 

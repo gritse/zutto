@@ -10,8 +10,8 @@ import SwiftUI
 @Observable final class OutlineRowLook {
     var isSelected = false
 
-    /// Whether the selection is drawn in the accent colour: only while the outline has the
-    /// keyboard, in the key window.
+    /// Whether the selection is drawn in the accent colour. The outline never has the
+    /// keyboard, but VoiceOver and Full Keyboard Access give it to a folder's arrow.
     var isEmphasized = false
 
     /// Whether what is dragged lands on this row, which is then drawn in the accent colour.

@@ -11,16 +11,22 @@ struct OutlineSidebar: View {
     @Bindable var store: DemoStore
 
     var body: some View {
-        SidebarOutline(store.isPlain ? nodes(store.groups[0].children) : nodes(store.groups), selection: $store.selection) { item in
+        SidebarOutline(
+            nodes(store.isPlain ? store.groups[0].children : store.groups),
+            selection: $store.selection,
+            label: "Sidebar"
+        ) { item in
             DemoItemRow(item: item, store: store)
         }
         .onExpansionChange(store.setExpanded)
         .onDoubleClick { store.renaming = $0 }
         .onMove(type: .demoRow, rule: DemoDropRule(items: store.groups).place, perform: store.move)
+        .rowMenu(isOffered: store.offersMenu) { id in
+            DemoRowMenu(id: id, store: store)
+        }
         .rowPopover($store.renaming) { id in
             DemoRenamePopover(id: id, store: store)
         }
-        .refusesKeyboard()
         // Under the toolbar, where the rows fade out, and down to the bar below the rows.
         .ignoresSafeArea(edges: .top)
     }

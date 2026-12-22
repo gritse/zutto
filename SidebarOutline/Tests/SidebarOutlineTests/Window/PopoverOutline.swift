@@ -20,7 +20,7 @@ final class PopoverOutline {
         @Bindable var model: Model
 
         var body: some View {
-            SidebarOutline(model.nodes, selection: $model.selection) { EntryRow(entry: $0) }
+            SidebarOutline(model.nodes, selection: $model.selection, label: "Rows") { EntryRow(entry: $0) }
                 .rowPopover($model.popover) { id in
                     Text(id)
                         .padding()

@@ -8,6 +8,6 @@ struct OutlineActions<ID: Hashable & Sendable> {
     var expansionChanged: (ID, Bool) -> Void = { _, _ in }
     var doubleClicked: ((ID) -> Void)?
     var move: OutlineMove<ID>?
+    var menu: OutlineMenu<ID>?
     var popover: OutlinePopover<ID>?
-    var refusesKeyboard = false
 }

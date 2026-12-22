@@ -9,6 +9,7 @@ import SwiftUI
 struct OutlineRepresentable<Item: Identifiable, Row: View>: NSViewRepresentable where Item.ID: Sendable {
     let nodes: [OutlineNode<Item>]
     @Binding var selection: Item.ID?
+    let label: String
     let actions: OutlineActions<Item.ID>
     let popoverPlace: OutlinePopoverPlace<Item.ID>
     let row: (Item) -> Row
@@ -26,6 +27,7 @@ struct OutlineRepresentable<Item: Identifiable, Row: View>: NSViewRepresentable 
 
         coordinator.row = row
         coordinator.actions = actions
+        coordinator.outline.setAccessibilityLabel(label)
         coordinator.rowSize = context.environment.sidebarRowSize
         coordinator.select = { selection = $0 }
         coordinator.show(nodes, selection: selection)
@@ -44,6 +46,7 @@ struct OutlineRepresentable<Item: Identifiable, Row: View>: NSViewRepresentable 
     return OutlineRepresentable(
         nodes: [OutlineNode(Entry(id: "One")), OutlineNode(Entry(id: "Two"))],
         selection: .constant("One"),
+        label: "Preview",
         actions: OutlineActions(),
         popoverPlace: OutlinePopoverPlace()
     ) { entry in

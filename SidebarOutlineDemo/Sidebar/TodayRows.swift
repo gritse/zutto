@@ -17,6 +17,9 @@ struct TodayRows: View {
                     TodayRows(nodes: node.children, store: store)
                 } label: {
                     DemoFolderRow(item: node.item, store: store)
+                        .contextMenu {
+                            DemoRowMenu(id: node.id, store: store)
+                        }
                         .gesture(TapGesture().onEnded { store.setExpanded(node.id, !node.isExpanded) })
                         .selectionDisabled()
                 }

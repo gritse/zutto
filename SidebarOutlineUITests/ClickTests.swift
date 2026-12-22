@@ -57,16 +57,19 @@ import XCTest
         XCTAssertTrue(demo.app.popovers.textFields.firstMatch.waitForExistence(timeout: 5))
     }
 
-    func testAFoldersMenuOpensFromItsRow() {
+    /// With ⌥ the folders in it are collapsed and expanded too.
+    func testAnOptionClickOnAHeaderFoldsItsFoldersToo() {
         let demo = Demo()
 
-        demo.title("A").rightClick()
+        demo.showArrow(of: "This Mac").optionClick()
+        demo.waitFor("mac-(w1 A-(a1 a2) w2 C-(c1) w3 E-() w4 N-(N1-(n1) N2-() n2))")
 
-        let rename = demo.app.menuItems["Rename A…"]
+        demo.showArrow(of: "This Mac").optionClick()
+        demo.waitFor("mac(w1 A(a1 a2) w2 C(c1) w3 E() w4 N(N1(n1) N2() n2))")
 
-        XCTAssertTrue(rename.waitForExistence(timeout: 5))
-        rename.click()
-        XCTAssertTrue(demo.app.popovers.textFields.firstMatch.waitForExistence(timeout: 5))
+        // Its name does the same.
+        demo.title("This Mac").optionClick()
+        demo.waitFor("mac-(w1 A-(a1 a2)")
     }
 
     func testATabDropsOntoAWorkspaceAndRowsStillDrag() {

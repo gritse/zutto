@@ -19,7 +19,10 @@ struct TodaySidebar: View {
                     Section(isExpanded: $store[isExpanded: group.id]) {
                         TodayRows(nodes: group.children, store: store)
                     } header: {
-                        DemoHeader(item: group.item, store: store)
+                        DemoHeader(item: group.item)
+                            .contextMenu {
+                                DemoRowMenu(id: group.id, store: store)
+                            }
                     }
                     .sectionActions {
                         Button("New Folder…", systemImage: "folder.badge.plus") {}
@@ -32,10 +35,8 @@ struct TodaySidebar: View {
             }
         }
         .contextMenu(forSelectionType: DemoItem.ID.self) { ids in
-            if let id = ids.first {
-                Button("Rename \(id)…") {
-                    store.renaming = id
-                }
+            if store.offersMenu(of: ids.first) {
+                DemoRowMenu(id: ids.first, store: store)
             }
         } primaryAction: { ids in
             store.renaming = ids.first

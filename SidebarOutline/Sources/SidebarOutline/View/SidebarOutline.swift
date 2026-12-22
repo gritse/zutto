@@ -12,11 +12,14 @@ import SwiftUI
 ///
 /// It shows the nodes it is handed. What the person does comes back through closures, and
 /// shows once the next nodes have it.
+///
+/// It never takes the keyboard: a click in it leaves that with whatever has it.
 public struct SidebarOutline<Item: Identifiable, Row: View>: View where Item.ID: Sendable {
     public typealias ID = Item.ID
 
     let nodes: [OutlineNode<Item>]
     @Binding var selection: ID?
+    let label: String
     let row: (Item) -> Row
     var actions = OutlineActions<ID>()
 
@@ -25,22 +28,36 @@ public struct SidebarOutline<Item: Identifiable, Row: View>: View where Item.ID:
     /// - Parameters:
     ///   - selection: The selected item. It is written when the person selects a row, and
     ///     never with `nil`: a click beside the rows leaves the selection.
+    ///   - label: What VoiceOver calls the outline.
     ///   - row: The row of an item. It keeps its state for as long as its item is among
     ///     the nodes, wherever it moves. It is in a view of AppKit's of its own, so it has
     ///     nothing of the environment around the outline: it is handed what it needs.
-    public init(_ nodes: [OutlineNode<Item>], selection: Binding<ID?>, @ViewBuilder row: @escaping (Item) -> Row) {
+    public init(
+        _ nodes: [OutlineNode<Item>],
+        selection: Binding<ID?>,
+        label: String,
+        @ViewBuilder row: @escaping (Item) -> Row
+    ) {
         self.nodes = nodes
         _selection = selection
+        self.label = label
         self.row = row
     }
 
     public var body: some View {
-        OutlineRepresentable(nodes: nodes, selection: $selection, actions: actions, popoverPlace: popoverPlace, row: row)
-            .overlay(alignment: .topLeading) {
-                if let popover = actions.popover {
-                    OutlinePopoverAnchor(popover: popover, place: popoverPlace)
-                }
+        OutlineRepresentable(
+            nodes: nodes,
+            selection: $selection,
+            label: label,
+            actions: actions,
+            popoverPlace: popoverPlace,
+            row: row
+        )
+        .overlay(alignment: .topLeading) {
+            if let popover = actions.popover {
+                OutlinePopoverAnchor(popover: popover, place: popoverPlace)
             }
+        }
     }
 }
 
@@ -75,16 +92,24 @@ extension SidebarOutline {
         with { $0.move = OutlineMove(type: type, rule: rule, perform: perform) }
     }
 
+    /// Gives the rows a menu, with AppKit's ring around the row it is of. A `.contextMenu` in
+    /// a row opens without the ring, and VoiceOver does not find it from the row.
+    ///
+    /// - Parameters:
+    ///   - isOffered: Whether an item has a menu, or for `nil` the empty space.
+    ///   - menu: The menu of an item, or for `nil` of the empty space, made as it opens.
+    public func rowMenu(
+        isOffered: @escaping (ID?) -> Bool = { _ in true },
+        @ViewBuilder _ menu: @escaping (ID?) -> some View
+    ) -> Self {
+        with { $0.menu = OutlineMenu(isOffered: isOffered, content: { AnyView(menu($0)) }) }
+    }
+
     /// Shows a popover beside a row, at its trailing edge, while `item` names it. It stays
     /// up, with what was typed in it, while the rows change and also when its own moves,
     /// which a `.popover` in the row does not.
     public func rowPopover(_ item: Binding<ID?>, @ViewBuilder content: @escaping (ID) -> some View) -> Self {
         with { $0.popover = OutlinePopover(item: item, content: { AnyView(content($0)) }) }
-    }
-
-    /// Leaves the keyboard with whatever has it when the outline is clicked.
-    public func refusesKeyboard(_ refuses: Bool = true) -> Self {
-        with { $0.refusesKeyboard = refuses }
     }
 
     private func with(_ change: (inout OutlineActions<ID>) -> Void) -> Self {
@@ -103,7 +128,7 @@ extension SidebarOutline {
 
     @Previewable @State var selection: String?
 
-    return SidebarOutline([Entry(id: "One"), Entry(id: "Two")].map { OutlineNode($0) }, selection: $selection) { entry in
+    return SidebarOutline([Entry(id: "One"), Entry(id: "Two")].map { OutlineNode($0) }, selection: $selection, label: "Preview") { entry in
         Label(entry.id, systemImage: "terminal")
     }
     .frame(width: 220, height: 200)

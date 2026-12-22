@@ -59,6 +59,16 @@ import XCTest
         )
     }
 
+    /// Puts the pointer on a header, which shows its arrow.
+    func showArrow(of title: String) -> XCUIElement {
+        let arrow = app.outlines.disclosureTriangles.firstMatch
+
+        self.title(title).hover()
+        XCTAssertTrue(arrow.waitForExistence(timeout: 5))
+
+        return arrow
+    }
+
     /// Drags a row by its title.
     func drag(_ id: String, to place: XCUICoordinate, holding: TimeInterval = 0.2) {
         point(id).click(forDuration: 0.1, thenDragTo: place, withVelocity: .default, thenHoldForDuration: holding)
@@ -73,6 +83,14 @@ import XCTest
 
         if XCTWaiter().wait(for: [shown], timeout: 5) != .completed {
             XCTFail("“\(text)” is not in \(identifier): \(identifier == "log" ? log : order)", file: file, line: line)
+        }
+    }
+}
+
+extension XCUIElement {
+    func optionClick() {
+        XCUIElement.perform(withKeyModifiers: .option) {
+            click()
         }
     }
 }
