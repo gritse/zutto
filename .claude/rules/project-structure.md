@@ -185,8 +185,12 @@ Zutto/
 │                   (`Config+CellSize`), the
 │                   settings reference written from the table, the default config,
 │                   writing the config through a link (`ConfigFile`) and its error,
-│                   what opens it in the person's text editor and the alert when that
-│                   fails, where the config,
+│                   changing it in place: a change of a setting (`ConfigEdit`), the file
+│                   as its lines (`ConfigFileLines`), a line with another value and the
+│                   changes made in them, with a command's keys apart
+│                   (`ConfigFileLines+Keys`),
+│                   how a number, a colour and the scrolling speeds are written, what opens it in
+│                   the person's text editor and the alert when that or a change fails, where the config,
 │                   the themes and `remotes.json` are in Zutto's folder, Themes/, the
 │                   themes that come with the app, and Fonts/, the font that comes with it,
 │                   a config's 16 colours where neither a theme nor a
@@ -197,6 +201,20 @@ Zutto/
 │                   (`ConfigThemes`), and `zutto reload`: the signal, and the app's side
 │                   that answers it (`ConfigReloadRequests`, the protocol of its center,
 │                   the distributed one, fake)
+├── Settings/       the settings window: its part of the window's state (what is changed and
+│                   not written yet, whether the window is in front, what it is asked to
+│                   do), action, effect, reducer and handler, what it shows of a setting,
+│                   and what a new value changes in the config, what there is to choose
+│                   from (themes, the Mac's fonts and sounds), the theme as one or two,
+│                   the list of fonts and what is done to it, a side of the window's size,
+│                   what a number field reads, what the controls bind to, the panes as
+│                   values (a pane, a group, a row, its control, an option of a menu, all
+│                   of them), and the views: the window's tabs, what opens it, a pane, a
+│                   row with its label, its text and its reset, and the controls; and
+│                   Shortcuts/, the tab of the keys: every command under its menu, the
+│                   lines only shown, what a key press means while keys are recorded, the
+│                   field that records them, what swallows a held key's repeats, and the
+│                   question before keys are taken from what has them
 ├── Remotes/        the remote machines the person lists in `remotes.json`: the machine and its
 │                   kind (Linux, or a Mac whose agent keeps its workspaces), its ssh
 │                   destination and why one is refused, what reading the file gives and what was
