@@ -99,27 +99,37 @@ nonisolated struct Keybindings: Equatable, Sendable {
         texts[stroke]
     }
 
+    /// The command that is on the keys, or `nil` when none is.
+    func command(on stroke: KeyStroke) -> AppCommand? {
+        strokes.first { $0.value == stroke }?.key
+    }
+
+    /// Reads a line: the keys, and what they do. `nil` for one that cannot be read, which
+    /// changes nothing.
+    static func binding(of line: String) -> (stroke: KeyStroke, action: KeyAction)? {
+        guard let (stroke, name) = parts(of: line), let action = KeyAction(configName: name) else {
+            return nil
+        }
+
+        switch action {
+        case .command where !stroke.hasCommandModifier, .text where stroke.isTyping: return nil
+        default: return (stroke, action)
+        }
+    }
+
     /// Applies one line and says whether it could be read.
     @discardableResult
     private mutating func apply(_ line: String) -> Bool {
-        guard let (stroke, name) = Self.parts(of: line), let action = KeyAction(configName: name) else {
+        guard let (stroke, action) = Self.binding(of: line) else {
             return false
         }
 
         switch action {
         case .command(let command):
-            guard stroke.hasCommandModifier else {
-                return false
-            }
-
             release(stroke)
             strokes[command] = stroke
 
         case .text(let text):
-            guard !stroke.isTyping else {
-                return false
-            }
-
             release(stroke)
             texts[stroke] = text
 

@@ -216,7 +216,8 @@ struct ConfigFileEditingTests {
     private static let lines = [
         "", "  ", "# comment", "no equals sign", "unknown = x", "= x", "font-size = 12", "font-size=\"15\"", " font-size = big ",
         "theme = A", "font-family = A", "font-family = \"B\"", "font-family =", "palette = 3=#333333", "palette = 3 = #fff",
-        "palette = 4=#444", "palette = 3=red", "keybind = cmd+k=new_tab", "keybind = cmd+==text:=", "café = é", "\u{A0}theme\u{A0}=\u{A0}B\u{A0}",
+        "palette = 4=#444", "palette = 3=red", "keybind = cmd+k=new_tab", "keybind = cmd+==text:=",
+        "keybind = \"cmd+t=clear_screen\"", "keybind = cmd+t=unbind", "keybind = cmd+j=text:x", "keybind = k=new_tab", "keybind = cmd+j=new_tab", "café = é", "\u{A0}theme\u{A0}=\u{A0}B\u{A0}",
         "font-size =\u{338} 3",
     ]
 
@@ -224,6 +225,8 @@ struct ConfigFileEditingTests {
         .set(key: "font-size", value: "14"), .set(key: "theme", value: "C"), .set(key: "theme", value: " \"D\" "),
         .reset(key: "font-size"), .reset(key: "theme"), .reset(key: "background"), .setFonts([]), .setFonts(["A"]), .setFonts(["B", "A", "C"]),
         .setPaletteColor(index: 3, color: "#abcdef"), .setPaletteColor(index: 4, color: nil), .setPaletteColor(index: 7, color: "#777777"),
+        .setKeys(nil, of: .newTab), .setKeys(KeyStroke(trigger: "cmd+t"), of: .newTab), .setKeys(KeyStroke(trigger: "cmd+j"), of: .newTab),
+        .setKeys(KeyStroke(trigger: "cmd+t"), of: .clearScreen), .setKeys(nil, of: .unsplitAll),
     ]
 
     private static func key(of edit: ConfigEdit) -> String {
@@ -231,6 +234,7 @@ struct ConfigFileEditingTests {
         case .set(let key, _), .reset(let key): key
         case .setFonts: "font-family"
         case .setPaletteColor: "palette"
+        case .setKeys: "keybind"
         }
     }
 
@@ -298,6 +302,18 @@ struct ConfigFileEditingTests {
 
             case .setFonts(let names):
                 #expect(Array(values(after).split(separator: "", omittingEmptySubsequences: false).last ?? []) == names)
+
+            case .setKeys(let stroke, let command):
+                func isAboutIt(_ line: String) -> Bool {
+                    guard let binding = Keybindings.binding(of: line) else {
+                        return false
+                    }
+
+                    return binding.action == .command(command) || binding.stroke == stroke || binding.action == .unbind
+                }
+
+                #expect(Keybindings(lines: values(after))[command] == stroke, "\(text.debugDescription) \(edit)")
+                #expect(values(after).filter { !isAboutIt($0) } == values(before).filter { !isAboutIt($0) }, "\(text.debugDescription) \(edit)")
 
             case .setPaletteColor(let index, let color):
                 let entries = values(after).compactMap(ConfigValueKind.paletteEntry)

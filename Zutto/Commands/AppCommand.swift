@@ -196,6 +196,17 @@ nonisolated enum AppCommand: Hashable, Sendable {
         named.keys.sorted() + tabPositions.map { "goto_tab:\($0)" }
     }
 
+    /// Its name in a `keybind` line, the shortest one of a command that has two.
+    var configName: String {
+        if case .goToTab(let position) = self {
+            return "goto_tab:\(position)"
+        }
+
+        return Self.names[self] ?? ""
+    }
+
+    private static let names = Dictionary(named.map { ($0.value, $0.key) }) { $0.count <= $1.count ? $0 : $1 }
+
     /// Every command there is: the ones with a name of their own, and one for each tab
     /// position.
     static let all = Set(named.values).union(tabPositions.map(AppCommand.goToTab))

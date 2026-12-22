@@ -59,6 +59,14 @@ nonisolated struct KeyStroke: Hashable, Sendable {
         return modifiers == .shift
     }
 
+    /// The part of a `keybind` line before the `=` that reads as this stroke, as Zutto's
+    /// own defaults are written.
+    var configTrigger: String {
+        let names: [(Modifiers, String)] = [(.command, "cmd"), (.control, "ctrl"), (.option, "alt"), (.shift, "shift")]
+
+        return (names.filter { modifiers.contains($0.0) }.map(\.1) + [key.configName]).joined(separator: "+")
+    }
+
     /// Reads the part of a `keybind` line before the `=`, such as `cmd+shift+]`:
     /// modifiers and one key, joined by `+`, in any letter case.
     init?(trigger: String) {

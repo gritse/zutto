@@ -39,6 +39,22 @@ nonisolated enum Key: Hashable, Sendable {
         self = .character(character)
     }
 
+    /// The name a `keybind` line gives the key.
+    var configName: String {
+        switch self {
+        case .character(let character): String(character)
+        case .upArrow: "up"
+        case .downArrow: "down"
+        case .leftArrow: "left"
+        case .rightArrow: "right"
+        case .tab: "tab"
+        case .enter: "enter"
+        case .escape: "escape"
+        case .space: "space"
+        case .delete: "backspace"
+        }
+    }
+
     private static let named: [String: Key] = [
         "up": .upArrow,
         "arrow_up": .upArrow,

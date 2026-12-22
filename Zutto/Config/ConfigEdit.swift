@@ -18,6 +18,10 @@ nonisolated enum ConfigEdit: Equatable, Sendable {
     /// Gives one of the 16 colours a value, or takes it out with `nil`.
     case setPaletteColor(index: Int, color: String?)
 
+    /// Puts a command on these keys, which are taken from what has them, or takes its keys
+    /// away with `nil`.
+    case setKeys(KeyStroke?, of: AppCommand)
+
     /// Whether Zutto could read what the change writes. One it could not is never
     /// written: a value its setting does not take, and one that would break its line.
     var isValid: Bool {
@@ -29,15 +33,27 @@ nonisolated enum ConfigEdit: Equatable, Sendable {
 
             return !value.isEmpty && Self.fitsALine(value) && setting.accepts(value)
 
+        // The keys are never taken out all at once: among their lines are those that type
+        // text, and those Zutto cannot read, which nothing in the window shows how to
+        // write again.
         case .reset(let key):
-            return ConfigSetting.named(key) != nil
+            return ConfigSetting.named(key) != nil && key != "keybind"
 
         case .setFonts(let names):
             return names == [""] || names.allSatisfy { !$0.isEmpty && Self.fitsALine($0) }
 
         case .setPaletteColor(let index, let color):
             return ConfigValueKind.paletteIndices.contains(index) && color.map { ConfigColor.hexDigits($0) != nil } ?? true
+
+        case .setKeys(let stroke, _):
+            return stroke.map(Self.canBind) ?? true
         }
+    }
+
+    /// Whether a command can be on the keys: a line can say them, and they are more than
+    /// typing.
+    static func canBind(_ stroke: KeyStroke) -> Bool {
+        stroke.hasCommandModifier && KeyStroke(trigger: stroke.configTrigger) == stroke && fitsALine(stroke.configTrigger)
     }
 
     /// Whether it changes what the other changes, so that the later one of the two is

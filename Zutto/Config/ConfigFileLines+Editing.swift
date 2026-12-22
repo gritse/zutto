@@ -21,6 +21,7 @@ nonisolated extension ConfigFileLines {
         case .reset(let key): lines.removeAll { $0.setting?.key == key }
         case .setFonts(let names): setFonts(names)
         case .setPaletteColor(let index, let color): setPaletteColor(index, to: color)
+        case .setKeys(let stroke, let command): setKeys(stroke, of: command)
         }
     }
 
@@ -136,7 +137,7 @@ nonisolated extension ConfigFileLines {
     // MARK: Lines
 
     /// Gives a line another value, and leaves it as it is when it has that already.
-    private mutating func rewrite(_ index: Int, to value: String) {
+    mutating func rewrite(_ index: Int, to value: String) {
         guard lines[index].setting?.value != value, let line = lines[index].giving(value) else {
             return
         }
@@ -145,7 +146,7 @@ nonisolated extension ConfigFileLines {
     }
 
     /// Adds a line after the last one of the same key, or where a new setting goes.
-    private mutating func addBesideOthers(_ key: String, _ value: String) {
+    mutating func addBesideOthers(_ key: String, _ value: String) {
         guard let last = lines.lastIndex(where: { $0.setting?.key == key }) else {
             add(key, value)
 
