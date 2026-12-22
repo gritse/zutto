@@ -42,6 +42,20 @@ struct DropTests {
         #expect(shown.coordinator.target == .between(parent: "mac", before: "C"))
     }
 
+    /// A drag that rests on a collapsed item opens it where it may land in it.
+    @Test func aDragOpensOnlyWhatItMayLandIn() throws {
+        let shown = ShownOutline(Self.mixed)
+        let folder = try #require(shown.outline.item(atRow: shown.row("C")))
+
+        #expect(shown.coordinator.canOpen(folder))
+
+        _ = shown.drag("w1")
+        #expect(shown.coordinator.canOpen(folder))
+
+        shown.rule = { _, _ in nil }
+        #expect(!shown.coordinator.canOpen(folder))
+    }
+
     /// Every row dropped at every place of the outline, at every level: SwiftUI's list
     /// crashed the app at some of them, under a collapsed folder and under an empty one.
     @Test(arguments: ["w1", "a1", "C", "E", "N", "N2", "n2"]) func everyPlaceTakesARowOrRefusesIt(_ id: String) {

@@ -143,6 +143,10 @@ where Item.ID: Sendable {
         selectionChanged()
     }
 
+    func outlineView(_ outlineView: NSOutlineView, shouldExpandItem item: Any) -> Bool {
+        canOpen(item)
+    }
+
     func outlineViewItemWillExpand(_ notification: Notification) {
         willFold(notification)
     }

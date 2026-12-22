@@ -83,6 +83,20 @@ extension OutlineCoordinator {
         return true
     }
 
+    /// Whether a drag of rows that rests on a collapsed item opens it: only one it may land
+    /// in. The rule is asked, as another group, say, would stay open for nothing.
+    func canOpen(_ item: Any) -> Bool {
+        guard !dragged.isEmpty, let id = id(of: item) else {
+            return true
+        }
+
+        switch answer(to: .on(id), dragging: dragged, isInUpperHalf: false) {
+        case .on(let taker): return taker == id
+        case .between(let parent, _): return parent == id
+        case nil: return false
+        }
+    }
+
     /// The place AppKit proposes, by the items it names.
     private func place(onto item: Any?, at index: Int) -> OutlinePlace<ID>? {
         guard index != NSOutlineViewDropOnItemIndex else {
