@@ -228,8 +228,11 @@ Zutto/
 ├── Folders/        folders of workspaces in the sidebar (0.1.6): a folder as the window
 │                   mirrors it from a catalog, with its samples, a catalog's workspaces in
 │                   the sidebar's order, the window's part of the state (mirrored,
-│                   collapsed, a workspace's menu), a folder as the sidebar shows it
-│                   and what the list's move of folders names,
+│                   collapsed, a workspace's menu), what a group and a folder have in
+│                   their one order, a workspace or a folder, as rows with their ids and
+│                   as the outline's nodes, where a dragged one goes and the rule that
+│                   says where it may, what the list draws of a group, a folder as the
+│                   sidebar shows it and what the list's move of folders names,
 │                   the rows a workspace is dragged among, what the sidebar's list is
 │                   made anew for, what the person does to a folder and where they
 │                   chose it, the question for
