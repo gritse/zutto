@@ -146,14 +146,15 @@ extension OutlineCoordinator {
         tree = new
     }
 
-    /// Has every row lay out its cell at the level it is at now.
+    /// Has every row show its cell and its arrow at the level it is at now.
     private func indentRows() {
         outline.enumerateAvailableRowViews { rowView, row in
-            guard row >= 0 else {
+            guard row >= 0, let rowView = rowView as? OutlineRowView else {
                 return
             }
 
-            (rowView as? OutlineRowView)?.pinCell(at: self.outline.frameOfCell(atColumn: 0, row: row))
+            rowView.pinCell(at: self.outline.frameOfCell(atColumn: 0, row: row))
+            rowView.placeArrow(at: self.outline.frameOfOutlineCell(atRow: row))
         }
     }
 
