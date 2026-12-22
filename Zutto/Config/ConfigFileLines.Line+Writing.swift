@@ -17,7 +17,10 @@ nonisolated extension ConfigFileLines.Line {
 
     /// A new line that gives the key the value, or `nil` when no line can.
     init?(setting key: String, to value: String) {
-        guard let line = Self(content: Array("\(key) = ".utf8), end: []).giving(value) else {
+        // No space at the end of the line for an empty value.
+        let start = value.isEmpty ? "\(key) =" : "\(key) = "
+
+        guard let line = Self(content: Array(start.utf8), end: []).giving(value) else {
             return nil
         }
 
