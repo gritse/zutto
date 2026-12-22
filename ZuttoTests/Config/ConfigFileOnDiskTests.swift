@@ -133,6 +133,26 @@ final class ConfigFileOnDiskTests {
         }
     }
 
+    /// Read as text, `d/..` is the folder `d` is in, and the link leads to itself.
+    @Test func linkThroughALinkedFolderToNothingIsAnError() throws {
+        let manager = FileManager.default
+
+        try manager.createDirectory(at: folder.url.appending(path: "elsewhere/inner"), withIntermediateDirectories: true)
+        try manager.createSymbolicLink(atPath: folder.url.appending(path: "d").path, withDestinationPath: "elsewhere/inner")
+        try manager.createSymbolicLink(atPath: config.path, withDestinationPath: "d/../config")
+
+        #expect {
+            try loader.edit([.set(key: "theme", value: "B")])
+        } throws: { error in
+            guard case ConfigFileError.danglingLink = error else {
+                return false
+            }
+
+            return true
+        }
+        #expect(try manager.destinationOfSymbolicLink(atPath: config.path) == "d/../config")
+    }
+
     @Test func linksThatGoRoundAreNoMissingFile() throws {
         try FileManager.default.createSymbolicLink(atPath: config.path, withDestinationPath: "second")
         try FileManager.default.createSymbolicLink(atPath: folder.url.appending(path: "second").path, withDestinationPath: "config")

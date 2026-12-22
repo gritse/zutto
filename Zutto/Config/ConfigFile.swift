@@ -26,14 +26,18 @@ nonisolated enum ConfigFile {
         }
 
         var target = file
+        var links = 0
 
-        while let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: target.path) {
+        // No more than the system follows: `..` after a link is taken here as it is
+        // written, which can lead back to where it began.
+        while links < MAXSYMLINKS, let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: target.path) {
             let folder = target.deletingLastPathComponent().resolvingSymlinksInPath()
 
             target = URL(fileURLWithPath: destination, relativeTo: folder).standardizedFileURL
+            links += 1
         }
 
-        guard target == file else {
+        guard links == 0 else {
             throw .danglingLink(path: file.path, target: target.path)
         }
 
@@ -54,35 +58,41 @@ nonisolated enum ConfigFile {
 
     // MARK: Changing settings in place
 
+    /// How often the changes are made anew at most, when the file changes meanwhile.
+    private static let tries = 5
+
     /// Makes the changes in the file, or the file its links lead to: read now and
     /// written at once, so that what an editor saved a moment ago stays. Changes that
     /// change nothing write nothing. Where there is no file, the default config is
     /// written with the changes in it.
     static func edit(_ file: URL, _ edits: [ConfigEdit]) throws(ConfigFileError) {
-        let target = try target(of: file)
-        let data = try contents(of: target)
+        for _ in 0..<tries {
+            let target = try target(of: file)
+            let data = try contents(of: target)
 
-        guard let edited = edited(data, by: edits) else {
-            return
-        }
-
-        do {
-            if data == nil {
-                try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try edited.write(to: target, options: .withoutOverwriting)
-
+            guard let edited = edited(data, by: edits) else {
                 return
             }
 
-            if try replace(target, having: data, with: edited) {
-                return
+            do {
+                if data == nil {
+                    try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try edited.write(to: target, options: .withoutOverwriting)
+
+                    return
+                }
+
+                if try replace(target, having: data, with: edited) {
+                    return
+                }
+            } catch {
+                throw .unwritable(reason: error.localizedDescription)
             }
-        } catch {
-            throw .unwritable(reason: error.localizedDescription)
+
+            // An editor saved the file meanwhile: the changes are made in what it saved.
         }
 
-        // An editor saved the file meanwhile: the changes are made in what it saved.
-        try edit(file, edits)
+        throw .unwritable(reason: String(localized: "Another program keeps changing it."))
     }
 
     /// A config's bytes with the changes made, in order, or `nil` when they change
@@ -132,7 +142,8 @@ nonisolated enum ConfigFile {
 
         try data.write(to: new)
 
-        guard try Data(contentsOf: file) == original else {
+        // Also when it is gone, as an editor may take it away and write it anew.
+        guard (try? Data(contentsOf: file)) == original else {
             return false
         }
 
