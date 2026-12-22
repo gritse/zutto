@@ -63,6 +63,20 @@ struct ShowingTests {
         #expect(shown.outline.view(atColumn: 0, row: 0, makeIfNecessary: false) === cell)
     }
 
+    /// AppKit measures the outline anew when the icon size changes in System Settings.
+    @Test func theRowsStayIndentedAsTheyWereWhenTheIconSizeChanges() {
+        let shown = ShownOutline([.group("mac", ["w", "A" + ["a", "B" + ["b"]]])])
+        let places = shown.places
+
+        for size in [NSTableView.RowSizeStyle.small, .large, .default] {
+            shown.outline.rowSizeStyle = size
+            #expect(shown.outline.indentationPerLevel == 12)
+        }
+
+        shown.show()
+        #expect(shown.places == places)
+    }
+
     @Test func aRowThatGoesLosesItsView() {
         let shown = ShownOutline(["a", "b"])
 
