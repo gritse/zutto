@@ -20,6 +20,9 @@ struct MachineHeader: View {
     /// Takes what the person asks for on the header.
     let send: (MachineHeaderAction) -> Void
 
+    /// Takes the workspaces dropped on the header.
+    let drop: ([Workspace.ID]) -> Void
+
     var body: some View {
         HStack(spacing: 4) {
             Text(section.name)
@@ -48,7 +51,7 @@ struct MachineHeader: View {
         .contentShape(.rect)
         // A workspace dragged out of a folder onto the header is a loose one, while the
         // group has none.
-        .headerDropTarget(isEnabled: section.takesDroppedWorkspaces) { send(.workspacesDropped($0)) }
+        .headerDropTarget(isEnabled: section.takesDroppedWorkspaces, drop: drop)
         .contextMenu {
             if section.takesNewWorkspaces {
                 Button("New Workspace") {
@@ -87,13 +90,13 @@ struct MachineHeader: View {
         Section {
             Text("Workspace 1")
         } header: {
-            MachineHeader(section: SidebarSection(id: .thisMac), send: { _ in })
+            MachineHeader(section: SidebarSection(id: .thisMac), send: { _ in }, drop: { _ in })
         }
 
         Section {
             Text("Workspace 2")
         } header: {
-            MachineHeader(section: SidebarSection(id: .machine("Playground")), send: { _ in })
+            MachineHeader(section: SidebarSection(id: .machine("Playground")), send: { _ in }, drop: { _ in })
         }
 
     }

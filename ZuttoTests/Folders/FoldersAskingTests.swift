@@ -176,13 +176,13 @@ struct FoldersAskingTests {
         #expect(effects.contains(Self.front))
     }
 
-    /// Out of its folder, a workspace is the last of the loose ones.
-    @Test func removeFromFolderPutsItLastAmongTheLoose() {
+    /// Out of its folder, a workspace is right below the folder.
+    @Test func removeFromFolderPutsItRightBelowTheFolder() {
         var state = S.foldersWindow()
         let effects = workspacesReduce(state: &state, action: .workspace(3, .removeFromFolder))
 
-        #expect(S.sent(effects) == [.move(id: 2, workspace: S.otherWorkspaceID, into: nil, to: 2)])
-        #expect(state.workspaces.map(\.id) == [1, 2, 3, 4])
+        #expect(S.sent(effects) == [.move(id: 2, workspace: S.otherWorkspaceID, into: nil, to: 3)])
+        #expect(state.workspaces.map(\.id) == [1, 2, 4, 3])
         #expect(state.workspaces[id: 3]?.folder == nil)
         #expect(effects.contains(Self.front))
     }

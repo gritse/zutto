@@ -8,16 +8,19 @@ import ZuttoRelay
 // The folders of workspaces in the window (0.1.6): a machine's are its catalog's,
 // mirrored with its workspaces, and only a catalog has them, so This Mac in the old
 // view has none. Which are collapsed is the window's own. A folder is never selected:
-// the selection is a workspace's, and a collapsed folder the selected workspace
-// lands in, or is moved into, expands (`expandFolderOfSelection`).
+// the selection is a workspace's, and the collapsed folders the selected workspace
+// lands in, or is moved into, expand (`expandFoldersOfSelection`).
 
 nonisolated extension WorkspacesState {
-    /// Makes the machine's folders what its catalog has, in its order, where the
-    /// machine's stood among the others' (at the end the first time), and forgets those
+    /// Makes the machine's folders what its catalog has, in the order the sidebar lists
+    /// them, where the machine's stood among the others' (at the end the first time), and forgets those
     /// collapsed that went. A machine's are always together, so that mirroring one
     /// machine leaves the others' where they are.
     mutating func mirrorFolders(of view: Catalog, on machine: CatalogMachine) {
-        let mirrored = view.folders.map { WorkspaceFolder(id: WorkspaceFolder.ID(machine: machine, folder: $0.id), name: $0.name) }
+        let mirrored = view.listedFolders.map { folder in
+            WorkspaceFolder(id: WorkspaceFolder.ID(machine: machine, folder: folder.id), name: folder.name, parent: folder.folder)
+        }
+
         let ids = Set(mirrored.map(\.id))
         let first = folders.firstIndex { $0.id.machine == machine } ?? folders.endIndex
         let place = folders[..<first].filter { $0.id.machine != machine }.count
@@ -34,31 +37,6 @@ nonisolated extension WorkspacesState {
     mutating func forgetFolders(of machine: CatalogMachine) {
         folders.removeAll { $0.id.machine == machine }
         collapsedFolders = collapsedFolders.filter { $0.machine != machine }
-    }
-
-    /// The folders of a group of the sidebar, each with its workspaces among those
-    /// shown, in its order, the first not moving up and the last not moving down.
-    func sidebarFolders(of section: SidebarSection.ID, among shown: [Workspace]) -> [SidebarFolder] {
-        guard let machine = catalogMachine(ofSection: section) else {
-            return []
-        }
-
-        let canChange = catalogAnswers(on: machine)
-        let takesNewWorkspaces = catalogTakesAWorkspace(on: machine)
-        let mine = folders.filter { $0.id.machine == machine }
-
-        return mine.enumerated().map { index, folder in
-            SidebarFolder(
-                id: folder.id,
-                name: folder.name,
-                workspaces: shown.filter { $0.folder == folder.id.folder },
-                isExpanded: !collapsedFolders.contains(folder.id),
-                canChange: canChange,
-                takesNewWorkspaces: takesNewWorkspaces,
-                canMoveUp: canChange && index > 0,
-                canMoveDown: canChange && index < mine.count - 1
-            )
-        }
     }
 
     /// Whether a folder can be made in a group of the sidebar now: the group is a
@@ -143,13 +121,24 @@ nonisolated extension WorkspacesState {
         )
     }
 
-    /// The folder a workspace is shown in, by the window's id.
-    func folder(of workspace: Workspace) -> WorkspaceFolder.ID? {
-        guard let folder = workspace.folder, let machine = catalogMachine(of: workspace) else {
-            return nil
+    /// The folders a workspace is in, by the window's ids: its own first, then the one
+    /// that is in, up to the top level. None for a workspace at the top level.
+    func foldersAbove(_ workspace: Workspace) -> [WorkspaceFolder.ID] {
+        guard let machine = catalogMachine(of: workspace) else {
+            return []
         }
 
-        return WorkspaceFolder.ID(machine: machine, folder: folder)
+        var above: [WorkspaceFolder.ID] = []
+        var next = workspace.folder
+
+        while let folder = next {
+            let id = WorkspaceFolder.ID(machine: machine, folder: folder)
+
+            above.append(id)
+            next = folders[id: id]?.parent
+        }
+
+        return above
     }
 
     /// Collapses a folder or expands it.
@@ -161,34 +150,31 @@ nonisolated extension WorkspacesState {
         }
     }
 
-    /// Expands the collapsed folder the selected workspace is in when it got there in
+    /// Expands every collapsed folder the selected workspace is in when it got there in
     /// this action, so that the selection never is where the person cannot see it: a
     /// workspace selected inside a folder that was collapsed, as a group of the
-    /// sidebar is, and the selected workspace moved into a collapsed folder, by this
-    /// window or another Zutto. A folder the action itself collapsed stays collapsed:
-    /// the one collapsed around the selected workspace, and those that come back
-    /// collapsed from the last launch.
+    /// sidebar is, and the selected workspace moved into a collapsed folder, or a folder
+    /// it is in moved into one, by this window or another Zutto. A folder the action
+    /// itself collapsed stays collapsed: the one collapsed around the selected
+    /// workspace, and those that come back collapsed from the last launch.
     ///
     /// - Parameters:
     ///   - selectedBefore: The workspace that was selected before the action.
-    ///   - folderBefore: The folder that one was in before the action.
+    ///   - foldersBefore: The folders that one was in before the action.
     ///   - collapsedBefore: The folders that were collapsed before the action.
-    mutating func expandFolderOfSelection(
+    mutating func expandFoldersOfSelection(
         selectedBefore: Workspace.ID?,
-        folderBefore: WorkspaceFolder.ID?,
+        foldersBefore: [WorkspaceFolder.ID],
         collapsedBefore: Set<WorkspaceFolder.ID>
     ) {
-        guard let selected = selectedWorkspace, let folder = folder(of: selected), collapsedFolders.contains(folder) else {
+        guard let selected = selectedWorkspace else {
             return
         }
 
-        let landed = selection != selectedBefore && collapsedBefore.contains(folder)
-        let movedIn = selection == selectedBefore && folder != folderBefore
-
-        guard landed || movedIn else {
-            return
+        let entered = foldersAbove(selected).filter { folder in
+            selection == selectedBefore ? !foldersBefore.contains(folder) : collapsedBefore.contains(folder)
         }
 
-        collapsedFolders.remove(folder)
+        collapsedFolders.subtract(entered)
     }
 }

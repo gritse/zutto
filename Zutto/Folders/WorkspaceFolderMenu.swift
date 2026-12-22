@@ -7,7 +7,8 @@
 /// can be moved to, every one but its own, and whether it is in one, to be taken
 /// out of. Greyed out while the catalog's agent does not answer.
 nonisolated struct WorkspaceFolderMenu: Equatable, Sendable {
-    /// The other folders of its group, in their order.
+    /// The other folders of its group, those in another one too, in the order the
+    /// sidebar lists them.
     let folders: [WorkspaceFolder]
 
     /// Whether the workspace is in a folder, which "Remove from Folder" takes it out of.

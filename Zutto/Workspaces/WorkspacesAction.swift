@@ -127,15 +127,12 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     case selectNextWorkspace
     case selectPreviousWorkspace
 
-    /// Moves workspaces in front of another one, or to the end when `before` is `nil`,
-    /// to the rows of one group of the sidebar, its loose workspaces or those of one of
-    /// its folders, from wherever in the group they are: into a folder, out of one or
-    /// from one to another. A workspace keeps its machine, so one that is dragged into
-    /// another machine's group stays where it is, and so does one of this Mac's in the
-    /// old view, which has no folders, dragged among other rows than its own.
-    ///
-    /// - Parameter in: The rows the workspaces were dropped among.
-    case moveWorkspaces([Workspace.ID], before: Workspace.ID?, in: SidebarRowsID)
+    /// The person dropped workspaces or folders, dragged in the sidebar, at another place
+    /// of it: into a folder, out of one, or among what is beside them. Each keeps its
+    /// machine, so one that is dragged into another machine's group stays where it is,
+    /// and nothing goes to a place that is gone by then. In This Mac's group of the old
+    /// view, which has no folders, its workspaces change their order.
+    case sidebarItemsMoved([SidebarRowID], to: SidebarPlace)
 
     /// The person did something to one workspace, in its row of the sidebar: named it,
     /// gave it an icon or a colour, or asked to close it.

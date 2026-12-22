@@ -46,7 +46,7 @@ struct WorkspacesSidebarTests {
         let state = makeWindow(on: [nil, nil], listed: [])
 
         #expect(!state.isSidebarGrouped)
-        #expect(state.sidebarSections == [SidebarSection(id: .thisMac, workspaces: state.workspaces)])
+        #expect(state.sidebarSections == [SidebarSection(id: .thisMac, items: state.workspaces.map(SidebarItem.workspace))])
         #expect(state.machinesOffered.isEmpty)
     }
 
@@ -240,14 +240,14 @@ struct WorkspacesSidebarTests {
     func workspaceDraggedIntoAnotherMachinesGroupStaysWhereItIs(ids: [Int], target: Int?, section: SidebarSection.ID) {
         var state = makeWindow(on: [nil, "Playground", nil, "Playground"], listed: [Self.playground, Self.attic])
 
-        expect(.moveWorkspaces(ids, before: target, in: SidebarRowsID(section: section)), on: &state)
+        expect(.moveWorkspaces(ids, before: target, on: section), on: &state)
     }
 
     /// Of several that are dragged, those of the group move and the others stay.
     @Test func ofSeveralDraggedWorkspacesOnlyThoseOfTheGroupMove() {
         var state = makeWindow(on: [nil, "Playground", nil, "Playground", nil], listed: [Self.playground])
 
-        workspacesReduce(state: &state, action: .moveWorkspaces([5, 4], before: 1, in: SidebarRowsID(section: .thisMac)))
+        workspacesReduce(state: &state, action: .moveWorkspaces([5, 4], before: 1))
 
         #expect(state.workspaces.map(\.id) == [5, 2, 1, 4, 3])
     }
@@ -256,7 +256,7 @@ struct WorkspacesSidebarTests {
     @Test func moveInFrontOfAWorkspaceOfAnotherGroupDoesNothing() {
         var state = makeWindow(on: [nil, "Playground", nil], listed: [Self.playground])
 
-        expect(.moveWorkspaces([3], before: 2, in: SidebarRowsID(section: .thisMac)), on: &state)
+        expect(.moveWorkspaces([3], before: 2), on: &state)
     }
 
     /// In a plain sidebar every workspace is on this Mac, and moves as it always did.

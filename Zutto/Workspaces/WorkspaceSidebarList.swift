@@ -49,9 +49,15 @@ struct WorkspaceSidebarList: View {
                     Section(isExpanded: $store[isExpanded: section.id]) {
                         rows(of: section)
                     } header: {
-                        MachineHeader(section: section) { action in
-                            store.send(.machine(section.id, action))
-                        }
+                        MachineHeader(
+                            section: section,
+                            send: { store.send(.machine(section.id, $0)) },
+                            drop: { ids in
+                                let place = SidebarPlace(section: section.id, before: section.items.first?.id)
+
+                                store.send(.sidebarItemsMoved(ids.map(SidebarRowID.workspace), to: place))
+                            }
+                        )
                         // The headers too: every group can be collapsed, which
                         // leaves the list without a row.
                         .listRefusesKeyboard()
@@ -109,14 +115,13 @@ struct WorkspaceSidebarList: View {
         // out of one or from one to another; one of another machine moves nothing.
         .reorderContainer(for: Workspace.self, in: SidebarRowsID.self) { difference in
             let rows = difference.destination.collectionID
+            var place = SidebarPlace(section: rows.section, folder: rows.folder)
 
-            switch difference.destination.position {
-            case .before(let target):
-                store.send(.moveWorkspaces(difference.sources, before: target, in: rows))
-
-            case .end:
-                store.send(.moveWorkspaces(difference.sources, before: nil, in: rows))
+            if case .before(let target) = difference.destination.position {
+                place.before = .workspace(target)
             }
+
+            store.send(.sidebarItemsMoved(difference.sources.map(SidebarRowID.workspace), to: place))
         }
     }
 
@@ -132,6 +137,7 @@ struct WorkspaceSidebarList: View {
             isExpanded: { $store[isFolderExpanded: $0] },
             isRenaming: { $renamingFolder[is: $0] },
             send: { store.send(.folder($0, $1)) },
+            move: { store.send(.sidebarItemsMoved($0, to: $1)) },
             rowAppeared: { rowsShown += 1 }
         ) { folder in
             workspaceRows(folder.workspaces, rows: SidebarRowsID(section: section.id, folder: folder.id.folder))

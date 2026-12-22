@@ -5,62 +5,75 @@
 
 import ZuttoRelay
 
-// What the person moves of a catalog's: its workspaces among themselves and into,
-// out of and between its folders, and tabs to another of its workspaces. Asked and
+// What the person moves of a catalog's: its workspaces and folders to another place in
+// its one order, and tabs to another of its workspaces. Asked and
 // shown as every change to a catalog is (`WorkspacesState+CatalogEditing`).
 
 nonisolated extension WorkspacesState {
-    /// Asks for workspaces of a catalog to be moved before another of it, or after
-    /// the last with `nil`, among the workspaces of one folder, or the loose ones with
-    /// `nil`, keeping the order they had among themselves: those that are there first,
-    /// then those that come from another folder or from the loose ones. Each `move`'s
-    /// index is among the workspaces and folders where it lands, both counted, once
-    /// those before it moved; one that is there already keeps its folder (a `move`
-    /// without one), and one that comes from elsewhere names the folder, empty for the
-    /// loose ones. A folder the catalog does not have any more is asked nothing, as the
-    /// agent would refuse it.
-    mutating func askToMoveCatalogWorkspaces(
-        _ ids: [Workspace.ID],
-        before target: Workspace.ID?,
-        on machine: CatalogMachine,
-        inFolder folder: String?
-    ) -> [WorkspacesEffect] {
-        guard let view = catalog.machines[machine]?.view, folder.map({ view.folder($0) != nil }) ?? true else {
+    /// Asks for workspaces and folders of a catalog to be moved to a place of the sidebar,
+    /// keeping the order they are listed in: those that are in the place's folder first,
+    /// or at the top level for none, then those that come from elsewhere. Each `move`'s
+    /// index counts the workspaces and folders where it lands, once those before it
+    /// moved. What is of another machine, or gone, is left out, and nothing is asked for
+    /// a place that is gone: its folder, or the row to stand before.
+    ///
+    /// Each `move` names the folder it goes to, empty for the top level, also when it is
+    /// in it already: without one it would be about wherever the item is once the agent
+    /// reads it, and the index for a place another Zutto took it away from meanwhile.
+    mutating func askToMove(_ ids: [SidebarRowID], to place: SidebarPlace, on machine: CatalogMachine) -> [WorkspacesEffect] {
+        guard let view = catalog.machines[machine]?.view, place.folder.map({ view.folder($0) != nil }) ?? true else {
             return []
         }
 
-        let moving = ids.compactMap { workspaces[id: $0]?.catalog?.workspace }
-        let anchor = target.flatMap { workspaces[id: $0]?.catalog?.workspace }
-            .flatMap { moving.contains($0) ? nil : $0 } ?? view.idAfterLast(folder: false, in: folder, without: moving)
-        let placements = CatalogEditing.placements(of: moving, before: anchor, among: view.siblings(in: folder).map(\.id))
+        let picked = Set(ids.compactMap { catalogID(of: $0, on: machine) })
+        let moving = view.listed.filter { picked.contains($0.id) }
+        let siblings = view.siblings(in: place.folder).map(\.id)
+        var anchor: String?
 
-        let requests = placements.map { placement in
-            { (id: Int) in
-                placement.isNew
-                    ? CatalogRequest.move(id: id, workspace: placement.id, into: folder, to: placement.index)
-                    : CatalogRequest.move(id: id, workspace: placement.id, to: placement.index)
+        if let before = place.before {
+            guard let id = catalogID(of: before, on: machine), let index = siblings.firstIndex(of: id) else {
+                return []
             }
+
+            // One that moves itself is no row to stand before: the next one that stays is.
+            anchor = siblings[index...].first { !picked.contains($0) }
         }
 
-        return askForMoves(requests, on: machine)
-    }
+        let folders = Set(moving.compactMap(\.folder?.id))
+        let placements = CatalogEditing.placements(of: moving.map(\.id), before: anchor, among: siblings)
 
-    /// Asks for workspaces or folders to move (`askForChanges`), unless the list would
-    /// look the same: it does not show how the two are mixed (`listedWorkspaces`).
-    mutating func askForMoves(_ requests: [(Int) -> CatalogRequest], on machine: CatalogMachine) -> [WorkspacesEffect] {
-        if let view = catalog.machines[machine]?.view {
-            var moved = view
+        guard !placements.isEmpty else {
+            return []
+        }
 
-            for request in requests {
-                _ = moved.apply(request(0), socketFolder: "")
-            }
-
-            guard moved.listedWorkspaces != view.listedWorkspaces || moved.folders != view.folders else {
-                return mirrorCatalog(of: machine)
+        let requests = placements.map { placement in
+            { (id: Int) -> CatalogRequest in
+                folders.contains(placement.id)
+                    ? .move(id: id, folder: placement.id, into: place.folder, to: placement.index)
+                    : .move(id: id, workspace: placement.id, into: place.folder, to: placement.index)
             }
         }
 
         return askForChanges(requests, on: machine)
+    }
+
+    /// The catalog's id of a row of the sidebar, or `nil` for one of another machine, one
+    /// that is gone and a header.
+    private func catalogID(of row: SidebarRowID, on machine: CatalogMachine) -> String? {
+        switch row {
+        case .workspace(let id):
+            guard let workspace = workspaces[id: id], catalogMachine(of: workspace) == machine else {
+                return nil
+            }
+
+            return workspace.catalog?.workspace
+
+        case .folder(let id):
+            return id.machine == machine ? id.folder : nil
+
+        case .section:
+            return nil
+        }
     }
 
     /// Asks for tabs of a catalog's workspaces to move to the end of another of the

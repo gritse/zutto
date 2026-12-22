@@ -8,8 +8,8 @@ import ZuttoRelay
 
 nonisolated extension WorkspacesState {
     /// Makes the window's workspaces of a machine what its catalog shows, in one step:
-    /// each workspace of the catalog, in the order the sidebar lists them (the loose
-    /// ones, then each folder's: `listedWorkspaces`), with its sessions as its tabs, in
+    /// each workspace of the catalog, in the order the sidebar lists them, a folder's
+    /// where the folder is (`listedWorkspaces`), with its sessions as its tabs, in
     /// theirs, and the machine's folders what the catalog has. A folder that went is
     /// no longer collapsed. What the window has of them is kept, matched by the catalog's ids: a
     /// workspace keeps its id and its selected tab, a tab its id, its terminal and
@@ -53,7 +53,7 @@ nonisolated extension WorkspacesState {
             workspace.name = entry.name
             workspace.icon = entry.icon.flatMap(WorkspaceIconChoice.init(symbol:))
             workspace.color = entry.color.flatMap(WorkspaceColor.init(rawValue:))
-            workspace.folder = view.shownFolder(of: entry)
+            workspace.folder = entry.folder
 
             for session in view.sessions(in: entry.id) {
                 guard let tab = Workspace.mirroredTab(of: session, from: oldTabs[session.id], in: &workspace, build: build, effects: &effects) else {

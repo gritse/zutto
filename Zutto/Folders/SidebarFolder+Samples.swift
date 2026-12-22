@@ -15,7 +15,7 @@ nonisolated extension SidebarFolder {
         SidebarFolder(
             id: WorkspaceFolder.sample(id: id, name: name).id,
             name: name,
-            workspaces: signals.enumerated().map { index, showing in Workspace.sample(id: index + 1, showing: showing) },
+            items: signals.enumerated().map { index, showing in .workspace(.sample(id: index + 1, showing: showing)) },
             isExpanded: isExpanded
         )
     }

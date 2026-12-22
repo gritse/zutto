@@ -153,7 +153,7 @@ struct WorkspacesCatalogEditingTests {
 
     @Test func reorderingWorkspacesAsksAMove() {
         var state = Self.mirrored()
-        let move = CatalogRequest.move(id: 2, workspace: Self.play, to: 0)
+        let move = CatalogRequest.move(id: 2, workspace: Self.play, into: nil, to: 0)
         let work = state.workspaces[0]
         let play = state.workspaces[1]
 

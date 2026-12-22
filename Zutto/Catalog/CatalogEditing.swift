@@ -39,15 +39,15 @@ nonisolated enum CatalogEditing {
     /// order go first, in the order's order, then the newcomers in the order given, each
     /// taken out when it is there and put before the anchor, or at the end with `nil`, at
     /// its place once the ones before it moved. An anchor that moves itself is the end.
-    /// `isNew` says which came from elsewhere. None when the order would end as it began.
-    static func placements(of moving: [String], before anchor: String?, among order: [String]) -> [(id: String, index: Int, isNew: Bool)] {
+    /// None when the order would end as it began.
+    static func placements(of moving: [String], before anchor: String?, among order: [String]) -> [(id: String, index: Int)] {
         let picked = Set(moving)
         let anchor = anchor.flatMap { picked.contains($0) ? nil : $0 }
         let members = order.filter(picked.contains)
         var seen = Set(order)
         let newcomers = moving.filter { seen.insert($0).inserted }
         var placed = order
-        var placements: [(id: String, index: Int, isNew: Bool)] = []
+        var placements: [(id: String, index: Int)] = []
 
         for id in members + newcomers {
             placed.removeAll { $0 == id }
@@ -55,7 +55,7 @@ nonisolated enum CatalogEditing {
             let index = anchor.flatMap { placed.firstIndex(of: $0) } ?? placed.count
 
             placed.insert(id, at: index)
-            placements.append((id, index, !order.contains(id)))
+            placements.append((id, index))
         }
 
         return placed == order ? [] : placements

@@ -51,9 +51,25 @@ extension TabsEffect {
 }
 
 extension WorkspacesAction {
-    /// Moves workspaces among those on this Mac.
-    static func moveWorkspaces(_ ids: [Workspace.ID], before target: Workspace.ID?) -> WorkspacesAction {
-        .moveWorkspaces(ids, before: target, in: SidebarRowsID(section: .thisMac))
+    /// Workspaces dropped before another one, or last with `nil`, at the top level of a
+    /// group or in a folder of it.
+    static func moveWorkspaces(
+        _ ids: [Workspace.ID],
+        before target: Workspace.ID?,
+        on section: SidebarSection.ID = .thisMac,
+        folder: String? = nil
+    ) -> WorkspacesAction {
+        .sidebarItemsMoved(ids.map(SidebarRowID.workspace), to: SidebarPlace(section: section, folder: folder, before: target.map(SidebarRowID.workspace)))
+    }
+
+    /// Workspaces dropped on a folder.
+    static func dropWorkspaces(_ ids: [Workspace.ID], on folder: WorkspaceFolder.ID) -> WorkspacesAction {
+        .sidebarItemsMoved(ids.map(SidebarRowID.workspace), to: SidebarPlace(in: folder))
+    }
+
+    /// A folder dropped at the top level of its group, before a row there or last.
+    static func dropFolder(_ folder: WorkspaceFolder.ID, before target: SidebarRowID?) -> WorkspacesAction {
+        .sidebarItemsMoved([.folder(folder)], to: SidebarPlace(section: SidebarSection.ID(machine: folder.machine.remoteName), before: target))
     }
 }
 

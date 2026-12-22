@@ -48,10 +48,9 @@ struct FoldersOnAMachineTests {
     /// that folder's workspaces; this Mac's are left as they are.
     @Test func aDragWithinTheMachinesFolderIsAskedOfItsAgent() {
         var state = S.foldersOnBoth()
-        let rows = SidebarRowsID(section: .machine(L.work.id), folder: S.infraID)
-        let effects = workspacesReduce(state: &state, action: .moveWorkspaces([8], before: 7, in: rows))
+        let effects = workspacesReduce(state: &state, action: .moveWorkspaces([8], before: 7, on: .machine(L.work.id), folder: S.infraID))
 
-        #expect(S.sent(effects, to: L.mac) == [.move(id: 2, workspace: S.buildID, to: 0)])
+        #expect(S.sent(effects, to: L.mac) == [.move(id: 2, workspace: S.buildID, into: S.infraID, to: 0)])
         #expect(S.sent(effects, to: .thisMac).isEmpty)
         #expect(state.workspaces.filter { $0.machine == L.work.id }.map(\.id) == [5, 6, 8, 7])
         #expect(state.workspaces.filter { $0.machine == nil }.map(\.id) == [1, 2, 3, 4])
@@ -60,7 +59,7 @@ struct FoldersOnAMachineTests {
     /// A drop of this Mac's workspace among the Mac's rows moves nothing.
     @Test func aDropAmongAnotherMachinesRowsMovesNothing() {
         var state = S.foldersOnBoth()
-        let effects = workspacesReduce(state: &state, action: .moveWorkspaces([3], before: 7, in: SidebarRowsID(section: .machine(L.work.id), folder: S.infraID)))
+        let effects = workspacesReduce(state: &state, action: .moveWorkspaces([3], before: 7, on: .machine(L.work.id), folder: S.infraID))
 
         #expect(S.sent(effects).isEmpty)
     }
@@ -69,8 +68,8 @@ struct FoldersOnAMachineTests {
     @Test func aDropOnAnotherMachinesFolderRowMovesNothing() {
         var state = S.foldersOnBoth()
 
-        expect(.folder(Self.macInfra, .workspacesDropped([3])), on: &state)
-        expect(.folder(Self.macEmpty, .workspacesDropped([2])), on: &state)
+        expect(.dropWorkspaces([3], on: Self.macInfra), on: &state)
+        expect(.dropWorkspaces([2], on: Self.macEmpty), on: &state)
     }
 
     @Test func aMoveToFolderIsAskedOfTheWorkspacesMachine() {

@@ -27,9 +27,9 @@ import Foundation
 /// yet, is attached: see `attachShownTabsOfCatalog`.
 ///
 /// Whatever the action did, a workspace that got selected in a group of the sidebar
-/// that was collapsed has the group expanded, and the folder it is in too, as has a
-/// collapsed folder the selected workspace was moved into: see
-/// `expandGroupOfNewSelection` and `expandFolderOfSelection`.
+/// that was collapsed has the group expanded, and the folders it is in too, as have the
+/// collapsed folders the selected workspace was moved into: see
+/// `expandGroupOfNewSelection` and `expandFoldersOfSelection`.
 ///
 /// Whatever the action changed in the layout is saved a moment later, once the layout of
 /// the last launch has been brought back and until the app quits: the action asks for a
@@ -48,7 +48,7 @@ nonisolated func workspacesReduce(
     let selectedBefore = state.selection
     let collapsedBefore = state.collapsedSections
     let collapsedFoldersBefore = state.collapsedFolders
-    let selectedFolderBefore = state.selectedWorkspace.flatMap(state.folder(of:))
+    let foldersOfSelectionBefore = state.selectedWorkspace.map(state.foldersAbove) ?? []
     let clipboardBefore = (read: state.config.clipboardRead, write: state.config.clipboardWrite)
     let readsBefore = state.waitingClipboardReads
     let focusedBefore = state.focusedTab
@@ -82,7 +82,7 @@ nonisolated func workspacesReduce(
     effects = state.attachingOnMachines(effects)
 
     expandGroupOfNewSelection(in: &state, selectedBefore: selectedBefore, collapsedBefore: collapsedBefore)
-    state.expandFolderOfSelection(selectedBefore: selectedBefore, folderBefore: selectedFolderBefore, collapsedBefore: collapsedFoldersBefore)
+    state.expandFoldersOfSelection(selectedBefore: selectedBefore, foldersBefore: foldersOfSelectionBefore, collapsedBefore: collapsedFoldersBefore)
     attendToTabsInSight(in: &state)
     state.noteSelections(movedBy: effects)
     effects += state.followImagePasteNotes()
@@ -480,8 +480,8 @@ private nonisolated func reduce(
 
         return []
 
-    case .moveWorkspaces(let ids, let target, let rows):
-        return moveWorkspaces(ids, before: target, in: rows, state: &state)
+    case .sidebarItemsMoved(let ids, let place):
+        return moveSidebarItems(ids, to: place, in: &state)
 
     case .workspace(let id, let action):
         return apply(action, toWorkspace: id, in: &state)
@@ -674,7 +674,7 @@ private nonisolated func apply(
         return state.askToMoveCatalogWorkspace(id, toFolder: folder) + focusTerminalInFront(in: state)
 
     case .removeFromFolder:
-        return state.askToMoveCatalogWorkspace(id, toFolder: nil) + focusTerminalInFront(in: state)
+        return state.askToTakeOutOfFolder(id) + focusTerminalInFront(in: state)
 
     case .moveToNewFolderRequested:
         guard let workspace = state.workspaces[id: id] else {
@@ -740,16 +740,6 @@ private nonisolated func apply(
     // action the folder is gone, and VoiceOver goes with the keyboard to the terminal.
     case .delete:
         return state.askToDeleteFolder(id) + focusTerminalInFront(in: state)
-
-    // As a drop at the end of the folder's rows.
-    case .workspacesDropped(let ids):
-        let rows = SidebarRowsID(section: SidebarSection.ID(machine: id.machine.remoteName), folder: id.folder)
-
-        return moveWorkspaces(ids, before: nil, in: rows, state: &state)
-
-    // Among its group's folders: the list offers no other place for it.
-    case .dropped(let target):
-        return state.askToMoveFolder(id, before: target)
 
     case .moveUp(let origin):
         return state.askToMoveFolder(id, by: -1) + keyboardBack(after: origin, in: state)
@@ -910,17 +900,6 @@ private nonisolated func apply(
         state.askForNewFolderName(in: section, moving: nil)
 
         return []
-
-    // As a drop at the end of the group's loose rows, for a workspace in a folder alone:
-    // the header is the way out of one. The old view's This Mac has no folders.
-    case .workspacesDropped(let ids):
-        guard state.catalogMachine(ofSection: section) != nil else {
-            return []
-        }
-
-        let inFolders = ids.filter { state.workspaces[id: $0]?.folder != nil }
-
-        return inFolders.isEmpty ? [] : moveWorkspaces(inFolders, before: nil, in: SidebarRowsID(section: section), state: &state)
     }
 }
 
@@ -988,43 +967,37 @@ private nonisolated func freeTakenTabsOfEndedSessions(on machine: CatalogMachine
     return freeTakenTabs(unshown: state.endedCatalogSessions(on: machine), on: machine, in: &state)
 }
 
-/// Moves workspaces to the rows of one group of the sidebar, its loose workspaces or
-/// those of one folder, before a workspace there, or after the last with `nil`. Nothing
-/// moves in front of a workspace that is not among those rows.
-///
-/// In a group that is a catalog's, the dragged workspaces of its machine land there from
-/// wherever in the group they are: into a folder, out of one or from one to another, as
-/// the agent is asked (`askToMoveCatalogWorkspaces`). Those already among the rows come
-/// first and those that come in after them, each part in the order it has in the
-/// window. A workspace of another machine moves nothing, as a workspace is its
-/// machine's agent's.
-///
-/// In a group that is no catalog's, this Mac's in the old view, which has no folders,
-/// only its own rows move among themselves, keeping the places they have among the
-/// others in the window.
-private nonisolated func moveWorkspaces(
-    _ ids: [Workspace.ID],
-    before target: Workspace.ID?,
-    in rows: SidebarRowsID,
-    state: inout WorkspacesState
+/// Moves workspaces and folders to a place of the sidebar: in a group that is a catalog's
+/// as its agent is asked (`askToMove`), from wherever in the group they are. In a group
+/// that is no catalog's, This Mac's in the old view, which has no folders, its workspaces
+/// move among themselves, keeping the places they have among the others in the window.
+private nonisolated func moveSidebarItems(
+    _ ids: [SidebarRowID],
+    to place: SidebarPlace,
+    in state: inout WorkspacesState
 ) -> [WorkspacesEffect] {
-    let section = rows.section
-    let places = state.workspaces.indices.filter { state.workspaces[$0].machine == section.machine && state.workspaces[$0].folder == rows.folder }
-    var members = places.map { state.workspaces[$0] }
+    // The group's machine says whose catalog it shows, and not its first workspace.
+    if let machine = state.catalogMachine(ofSection: place.section) {
+        return state.askToMove(ids, to: place, on: machine)
+    }
 
-    if let target, members[id: target] == nil {
+    guard place.folder == nil else {
         return []
     }
 
-    // The group's machine says whose catalog it shows, and not its first workspace.
-    if let machine = state.catalogMachine(ofSection: section) {
-        let picked = Set(ids)
-        let moving = state.workspaces.filter { picked.contains($0.id) && state.catalogMachine(of: $0) == machine }.map(\.id)
+    let places = state.workspaces.indices.filter { state.workspaces[$0].machine == place.section.machine }
+    var members = places.map { state.workspaces[$0] }
+    var target: Workspace.ID?
 
-        return moving.isEmpty ? [] : state.askToMoveCatalogWorkspaces(moving, before: target, on: machine, inFolder: rows.folder)
+    if let before = place.before {
+        guard case .workspace(let id) = before, members[id: id] != nil else {
+            return []
+        }
+
+        target = id
     }
 
-    let moving = ids.filter { members[id: $0] != nil }
+    let moving = members.map(\.id).filter { ids.contains(.workspace($0)) }
 
     members.move(ids: moving, before: target)
 

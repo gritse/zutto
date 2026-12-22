@@ -31,25 +31,13 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
 
     let id: ID
 
-    /// The section's loose workspaces, those in no folder, in the order they have in
-    /// the window, which the sidebar lists before its folders. A machine without any
+    /// The section's workspaces and folders, in their one order. A machine without any
     /// has its header all the same.
-    var workspaces: [Workspace] = []
-
-    /// The section's folders, each with its workspaces, after the loose ones (0.1.6).
-    var folders: [SidebarFolder] = []
+    var items: [SidebarItem] = []
 
     /// Whether a folder can be made in the section now: its machine's catalog's agent
     /// answers. Never in this Mac's of the old view, which is no catalog.
     var takesNewFolders = false
-
-    /// Whether workspaces dragged in the sidebar can be dropped on the header, which
-    /// makes them the loose ones: only while the section has no loose workspace and one
-    /// in a folder, when the list has no place between rows to drop that one out of its
-    /// folder, and is a catalog's whose agent answers. Otherwise, an empty section too,
-    /// the list takes the place over the header for the end of the section above.
-    /// Never in this Mac's of the old view, which has no folders.
-    var takesDroppedWorkspaces = false
 
     /// How the section's machine stands with its agent.
     var status = MachineStatus.ready

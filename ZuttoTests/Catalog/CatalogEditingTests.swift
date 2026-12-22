@@ -58,17 +58,17 @@ struct CatalogEditingTests {
     /// order's order, then the newcomers in the order given, each at its index once
     /// the ones before it moved. An anchor that moves itself is the end.
     @Test(arguments: [
-        (["x"], "c" as String?, [Placement("x", 2, true)]),
-        (["x"], nil, [Placement("x", 4, true)]),
-        (["x", "b"], "d", [Placement("b", 2, false), Placement("x", 3, true)]),
-        (["x", "y"], "a", [Placement("x", 0, true), Placement("y", 1, true)]),
-        (["x", "c"], "c", [Placement("c", 3, false), Placement("x", 4, true)]),
-        (["x", "x"], nil, [Placement("x", 4, true)]),
+        (["x"], "c" as String?, [Placement("x", 2)]),
+        (["x"], nil, [Placement("x", 4)]),
+        (["x", "b"], "d", [Placement("b", 2), Placement("x", 3)]),
+        (["x", "y"], "a", [Placement("x", 0), Placement("y", 1)]),
+        (["x", "c"], "c", [Placement("c", 3), Placement("x", 4)]),
+        (["x", "x"], nil, [Placement("x", 4)]),
     ] as [([String], String?, [Placement])])
     func placementsPutNewcomersIntoTheOrder(_ moving: [String], _ anchor: String?, _ expected: [Placement]) {
         let placements = CatalogEditing.placements(of: moving, before: anchor, among: ["a", "b", "c", "d"])
 
-        #expect(placements.map { Placement($0.id, $0.index, $0.isNew) } == expected)
+        #expect(placements.map { Placement($0.id, $0.index) } == expected)
     }
 
     /// Members alone are placed as `moves` places them, and nothing is placed when the
@@ -84,7 +84,7 @@ struct CatalogEditingTests {
         let placements = CatalogEditing.placements(of: moving, before: anchor, among: order)
         let moves = CatalogEditing.moves(of: moving, before: anchor, in: order)
 
-        #expect(placements.map { Placement($0.id, $0.index, $0.isNew) } == moves.map { Placement($0.id, $0.index, false) })
+        #expect(placements.map { Placement($0.id, $0.index) } == moves.map { Placement($0.id, $0.index) })
     }
 
     @Test(arguments: [
@@ -107,16 +107,14 @@ struct CatalogEditingTests {
     struct Placement: Equatable, CustomStringConvertible {
         let id: String
         let index: Int
-        let isNew: Bool
 
-        init(_ id: String, _ index: Int, _ isNew: Bool) {
+        init(_ id: String, _ index: Int) {
             self.id = id
             self.index = index
-            self.isNew = isNew
         }
 
         var description: String {
-            "\(id)@\(index)\(isNew ? " new" : "")"
+            "\(id)@\(index)"
         }
     }
 }

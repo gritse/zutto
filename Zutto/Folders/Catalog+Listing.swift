@@ -6,35 +6,27 @@
 import ZuttoRelay
 
 nonisolated extension Catalog {
-    /// The workspaces in the order the sidebar lists them: the loose ones first, then
-    /// each folder's, in the folders' order, each in its order among its siblings. A
-    /// workspace whose folder the catalog does not have counts as loose, so that none
-    /// is out of sight.
+    /// The workspaces in the order the sidebar lists them: from the top down, a folder's
+    /// where the folder is, and so on in the folders in it.
     var listedWorkspaces: [CatalogWorkspace] {
-        let known = Set(folders.map(\.id))
-        let loose = workspaces.filter { $0.folder.map { !known.contains($0) } ?? true }
-
-        return loose + folders.flatMap { workspaces(in: $0.id) }
+        listed.compactMap(\.workspace)
     }
 
-    /// What stands right after the last workspace, or the last folder, among the items of
-    /// a folder, or of the top level for `nil`, once those that move are taken out; `nil`
-    /// when nothing does. The list shows workspaces before folders, however the catalog
-    /// has them mixed, so an item that goes to the end of its kind goes before that one,
-    /// and not past what it is shown above anyway. The first workspace there goes before
-    /// everything, as it is shown.
-    func idAfterLast(folder isFolder: Bool, in parent: String?, without moving: [String]) -> String? {
-        let others = siblings(in: parent).filter { !moving.contains($0.id) }
+    /// The folders in the order the sidebar lists them, one right before what is in it.
+    var listedFolders: [CatalogFolder] {
+        listed.compactMap(\.folder)
+    }
 
-        guard let last = others.lastIndex(where: { ($0.folder != nil) == isFolder }) else {
-            return isFolder ? nil : others.first?.id
+    /// Every workspace and folder in the order the sidebar lists them.
+    var listed: [CatalogItem] {
+        let siblings = Dictionary(grouping: items, by: \.parent)
+
+        func listed(in parent: String?) -> [CatalogItem] {
+            (siblings[parent] ?? []).flatMap { item in
+                [item] + (item.folder.map { listed(in: $0.id) } ?? [])
+            }
         }
 
-        return others.dropFirst(last + 1).first?.id
-    }
-
-    /// The folder a workspace is shown in: its own, when the catalog has it.
-    func shownFolder(of workspace: CatalogWorkspace) -> String? {
-        workspace.folder.flatMap { folder($0)?.id }
+        return listed(in: nil)
     }
 }

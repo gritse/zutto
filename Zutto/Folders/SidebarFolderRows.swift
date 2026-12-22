@@ -28,6 +28,9 @@ struct SidebarFolderRows<Rows: View>: View {
     /// Takes what the person does to a folder.
     let send: (WorkspaceFolder.ID, FolderAction) -> Void
 
+    /// Takes what was dropped at a place in the group.
+    let move: ([SidebarRowID], SidebarPlace) -> Void
+
     /// Called each time a folder's row comes on screen.
     let rowAppeared: () -> Void
 
@@ -39,9 +42,12 @@ struct SidebarFolderRows<Rows: View>: View {
             DisclosureGroup(isExpanded: isExpanded(folder.id)) {
                 rows(folder)
             } label: {
-                FolderRow(folder: folder, isRenaming: isRenaming(folder.id)) { action in
-                    send(folder.id, action)
-                }
+                FolderRow(
+                    folder: folder,
+                    isRenaming: isRenaming(folder.id),
+                    send: { send(folder.id, $0) },
+                    drop: { move($0.map(SidebarRowID.workspace), SidebarPlace(in: folder.id)) }
+                )
                 .onAppear(perform: rowAppeared)
             }
             .moveDisabled(!folder.canChange)
@@ -49,8 +55,10 @@ struct SidebarFolderRows<Rows: View>: View {
         .onMove { offsets, place in
             let drop = folders.drop(of: offsets, at: place)
 
-            for folder in drop.dragged {
-                send(folder, .dropped(before: drop.target))
+            if let folder = drop.dragged.first {
+                let section = SidebarSection.ID(machine: folder.machine.remoteName)
+
+                move([.folder(folder)], SidebarPlace(section: section, before: drop.target.map(SidebarRowID.folder)))
             }
         }
     }
@@ -60,7 +68,14 @@ struct SidebarFolderRows<Rows: View>: View {
     @Previewable @State var isExpanded = true
 
     List {
-        SidebarFolderRows(folders: [.sample(showing: [.needsInput], [])], isExpanded: { _ in $isExpanded }, isRenaming: { _ in .constant(false) }, send: { _, _ in }, rowAppeared: {}) { folder in
+        SidebarFolderRows(
+            folders: [.sample(showing: [.needsInput], [])],
+            isExpanded: { _ in $isExpanded },
+            isRenaming: { _ in .constant(false) },
+            send: { _, _ in },
+            move: { _, _ in },
+            rowAppeared: {}
+        ) { folder in
             ForEach(folder.workspaces) { workspace in
                 Text(workspace.title)
             }

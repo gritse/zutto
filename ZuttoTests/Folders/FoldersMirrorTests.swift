@@ -45,10 +45,14 @@ struct FoldersMirrorTests {
     /// A workspace whose folder the catalog does not have is shown loose, so that none
     /// is out of sight.
     @Test func aWorkspaceOfAFolderTheCatalogLacksIsLoose() {
-        var catalog = S.withFolders()
-
-        catalog.items.removeAll { $0.id == S.infraID }
-
+        let whole = S.withFolders()
+        let catalog = Catalog(
+            id: whole.id,
+            revision: whole.revision,
+            workspaces: whole.workspaces,
+            sessions: whole.sessions,
+            folders: whole.folders.filter { $0.id != S.infraID }
+        )
         let state = S.mirrored(catalog)
 
         #expect(catalog.listedWorkspaces.map(\.name) == ["Play", "Work", "Build", "Lab"])

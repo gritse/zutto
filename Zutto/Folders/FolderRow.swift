@@ -28,6 +28,9 @@ struct FolderRow: View {
     /// Takes what the person does to the folder.
     let send: (FolderAction) -> Void
 
+    /// Takes the workspaces dropped on the row.
+    let drop: ([Workspace.ID]) -> Void
+
     /// Whether VoiceOver's cursor is on the folder's name.
     @AccessibilityFocusState private var hasVoiceOver: Bool
 
@@ -40,7 +43,7 @@ struct FolderRow: View {
         }
         .sidebarRowStyle(count: folder.needsInputCount)
         // A workspace dragged in the sidebar becomes its last, while its agent answers.
-        .workspaceDropTarget(isEnabled: folder.canChange) { send(.workspacesDropped($0)) }
+        .workspaceDropTarget(isEnabled: folder.canChange, drop: drop)
         // Anywhere on the row, not only over its name.
         .contentShape(.rect)
         .gesture(TapGesture().onEnded { send(.setExpanded(!folder.isExpanded)) })
@@ -76,8 +79,8 @@ struct FolderRow: View {
 
 #Preview {
     List {
-        FolderRow(folder: .sample(), isRenaming: .constant(false), send: { _ in })
-        FolderRow(folder: .sample(showing: [.needsInput, .needsInput], isExpanded: false), isRenaming: .constant(false), send: { _ in })
+        FolderRow(folder: .sample(), isRenaming: .constant(false), send: { _ in }, drop: { _ in })
+        FolderRow(folder: .sample(showing: [.needsInput, .needsInput], isExpanded: false), isRenaming: .constant(false), send: { _ in }, drop: { _ in })
     }
     .listStyle(.sidebar)
     .frame(width: 220, height: 120)

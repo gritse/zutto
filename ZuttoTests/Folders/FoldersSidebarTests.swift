@@ -45,8 +45,8 @@ struct FoldersSidebarTests {
             Workspace.sample(id: 2, showing: [.needsInput, .working]),
             Workspace.sample(id: 3, showing: [.finished]),
         ]
-        let collapsed = SidebarFolder(id: S.infra, name: "Infra", workspaces: workspaces, isExpanded: false)
-        let expanded = SidebarFolder(id: S.infra, name: "Infra", workspaces: workspaces, isExpanded: true)
+        let collapsed = SidebarFolder(id: S.infra, name: "Infra", items: workspaces.map(SidebarItem.workspace), isExpanded: false)
+        let expanded = SidebarFolder(id: S.infra, name: "Infra", items: workspaces.map(SidebarItem.workspace), isExpanded: true)
 
         #expect(collapsed.signal == workspaces.compactMap(\.signal).max())
         #expect(collapsed.signal != nil)
@@ -56,7 +56,7 @@ struct FoldersSidebarTests {
     }
 
     @Test func aCollapsedFolderWithNothingToSayShowsNothing() {
-        let folder = SidebarFolder(id: S.infra, name: "Infra", workspaces: [.sample(id: 1, tabs: [1], selected: 1)], isExpanded: false)
+        let folder = SidebarFolder(id: S.infra, name: "Infra", items: [.workspace(.sample(id: 1, tabs: [1], selected: 1))], isExpanded: false)
 
         #expect(folder.signal == nil)
         #expect(folder.needsInputCount == nil)

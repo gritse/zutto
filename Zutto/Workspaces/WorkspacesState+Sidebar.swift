@@ -26,8 +26,7 @@ nonisolated extension WorkspacesState {
 
     /// The sidebar's groups, in order: this Mac, then every machine a workspace can be
     /// made on, in the order the list has them and also without a workspace, each with
-    /// what is wrong. A machine that is switched off has no group. Each has its loose
-    /// workspaces and its folders apart, the loose ones listed first.
+    /// what is wrong. A machine that is switched off has no group.
     var sidebarSections: [SidebarSection] {
         let shown = shownWorkspaces
         var sections = [section(.thisMac, among: shown)]
@@ -44,17 +43,12 @@ nonisolated extension WorkspacesState {
         return sections
     }
 
-    /// A group with its workspaces among those shown: the loose ones, and its folders.
+    /// A group with its workspaces among those shown, in its folders or in none.
     private func section(_ id: SidebarSection.ID, among shown: [Workspace]) -> SidebarSection {
-        let own = shown.filter { $0.machine == id.machine }
-        let loose = own.filter { $0.folder == nil }
-
-        return SidebarSection(
+        SidebarSection(
             id: id,
-            workspaces: loose,
-            folders: sidebarFolders(of: id, among: own),
-            takesNewFolders: takesNewFolders(in: id),
-            takesDroppedWorkspaces: loose.isEmpty && !own.isEmpty && (catalogMachine(ofSection: id).map(catalogAnswers(on:)) ?? false)
+            items: sidebarItems(of: id, among: shown.filter { $0.machine == id.machine }),
+            takesNewFolders: takesNewFolders(in: id)
         )
     }
 

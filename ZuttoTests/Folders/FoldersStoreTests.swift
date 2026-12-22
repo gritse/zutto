@@ -125,7 +125,7 @@ struct FoldersStoreTests {
     @Test func aDragInOneWindowIsInTheOther() async {
         await mirrored()
 
-        first.send(.moveWorkspaces([2], before: 4, in: SidebarRowsID(section: .thisMac, folder: S.infraID)))
+        first.send(.moveWorkspaces([2], before: 4, folder: S.infraID))
 
         await settled()
         await waitUntil(timeout: .seconds(30)) { Self.shown(second) == Self.shown(first) }
@@ -143,8 +143,8 @@ struct FoldersStoreTests {
 
         let empty = WorkspaceFolder.ID(machine: .thisMac, folder: S.emptyFolderID)
 
-        first.send(.moveWorkspaces([2], before: nil, in: SidebarRowsID(section: .thisMac, folder: S.infraID)))
-        second.send(.folder(empty, .workspacesDropped([2])))
+        first.send(.moveWorkspaces([2], before: nil, folder: S.infraID))
+        second.send(.dropWorkspaces([2], on: empty))
 
         await settled()
         await waitUntil(timeout: .seconds(30)) { Self.shown(second) == Self.shown(first) }
@@ -163,7 +163,7 @@ struct FoldersStoreTests {
         let empty = WorkspaceFolder.ID(machine: .thisMac, folder: S.emptyFolderID)
 
         second.send(.folder(empty, .delete))
-        first.send(.folder(empty, .workspacesDropped([2])))
+        first.send(.dropWorkspaces([2], on: empty))
 
         await settled()
         await waitUntil(timeout: .seconds(30)) { first.state.folders.count == 1 && Self.shown(second) == Self.shown(first) }
@@ -185,7 +185,7 @@ struct FoldersStoreTests {
         let infra = WorkspaceFolder.ID(machine: .thisMac, folder: S.infraID)
         let empty = WorkspaceFolder.ID(machine: .thisMac, folder: S.emptyFolderID)
 
-        first.send(.folder(empty, .dropped(before: infra)))
+        first.send(.dropFolder(empty, before: .folder(infra)))
 
         await settled()
         await waitUntil(timeout: .seconds(30)) { second.state.folders.map(\.id) == [empty, infra] }
@@ -220,7 +220,7 @@ struct FoldersStoreTests {
             await waitUntil(timeout: .seconds(30)) { store.state.folders.count == 3 && store.state.catalog.machines[.thisMac]?.phase == .ready }
         }
 
-        windows[0].send(.folder(WorkspaceFolder.ID(machine: .thisMac, folder: S.infraID), .dropped(before: nil)))
+        windows[0].send(.dropFolder(WorkspaceFolder.ID(machine: .thisMac, folder: S.infraID), before: nil))
         windows[1].send(.folder(WorkspaceFolder.ID(machine: .thisMac, folder: Self.spareID), .moveUp(.menu)))
 
         for store in windows {

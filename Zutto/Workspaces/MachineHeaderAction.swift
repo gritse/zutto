@@ -28,10 +28,4 @@ nonisolated enum MachineHeaderAction: Equatable, Sendable {
     /// The person asked for a folder in the machine's group (0.1.6), on its header or
     /// with File ▸ New Folder…: its name is asked first (`NewFolderPrompt`).
     case newFolderRequested
-
-    /// The person dropped workspaces dragged in the sidebar on the group's header,
-    /// which takes them only while the group has no loose workspace to drop them
-    /// between: those in a folder of the group become its loose ones. A loose
-    /// workspace, one of another machine, and any in the old view move nothing.
-    case workspacesDropped([Workspace.ID])
 }
