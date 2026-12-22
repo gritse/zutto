@@ -14,6 +14,11 @@ final class OutlineRowView: NSTableRowView {
     /// Tells when that is.
     private weak var arrowWatch: NSView?
 
+    /// The arrow of a header while it is shown.
+    var shownArrow: NSView? {
+        arrow?.isHidden == false ? arrow : nil
+    }
+
     override var isSelected: Bool {
         didSet { tellCell() }
     }
@@ -89,6 +94,6 @@ final class OutlineRowView: NSTableRowView {
         look.isSelected = isSelected
         look.isEmphasized = isEmphasized
         look.isDropTarget = isTargetForDropOperation
-        look.showsActions = arrow?.isHidden == false
+        look.showsActions = shownArrow != nil
     }
 }
