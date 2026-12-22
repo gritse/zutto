@@ -240,9 +240,28 @@ struct SidebarDropRuleTests {
 
     @Test func aMachinesOwnHeaderTakesWhatIsItsOwn() {
         let first = Place.between(parent: Self.work, before: .workspace(7))
+        let folder = Self.f("e", on: .machine("Work"))
 
-        #expect(Self.answers([.workspace(9)], at: .on(Self.work), over: Self.work) == [first, first])
+        // From its upper edge, where AppKit proposes the end of what is above it at one
+        // level or another, to its lower one.
+        let places: [Place] = [
+            .between(parent: nil, before: Self.work),
+            .between(parent: Self.thisMac, before: nil),
+            .between(parent: Self.f("d"), before: nil),
+            .on(Self.work),
+            first,
+        ]
+
+        for place in places {
+            #expect(Self.answers([.workspace(9)], at: place, over: Self.work) == [first, first])
+            #expect(Self.answers([folder], at: place, over: Self.work) == [first, first])
+        }
+
+        let thisMacsFirst = Place.between(parent: Self.thisMac, before: .workspace(1))
+
+        #expect(Self.answers([.workspace(6)], at: .between(parent: nil, before: Self.thisMac), over: Self.thisMac) == [thisMacsFirst, thisMacsFirst])
         #expect(Self.answers([.workspace(9)], at: .between(parent: nil, before: Self.attic), over: Self.attic) == [nil, nil])
+        #expect(Self.answers([.workspace(10)], at: .between(parent: nil, before: Self.attic), over: Self.attic) == [nil, nil])
     }
 
     @Test func aMachinesOwnGroup() {
