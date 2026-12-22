@@ -44,10 +44,17 @@ extension OutlineCoordinator {
         guard
             info.draggingSource as? NSOutlineView === outline,
             let place = place(onto: item, at: index),
-            let answer = answer(to: place, dragging: dragged, isInUpperHalf: isInUpperHalf(info)),
-            point(at: answer)
+            let answer = answer(to: place, dragging: dragged, isInUpperHalf: isInUpperHalf(info))
         else {
             return []
+        }
+
+        if answer == place, index != NSOutlineViewDropOnItemIndex {
+            // AppKit's own place stays: beside a dragged row it is at the pointer, where
+            // the one by the next row that stays is at the dragged row's other side.
+            outline.dropLevel = outline.level(forItem: item)
+        } else {
+            point(at: answer)
         }
 
         target = answer
@@ -110,7 +117,7 @@ extension OutlineCoordinator {
     }
 
     /// Has AppKit draw the drop at a place, wherever the pointer is.
-    private func point(at place: OutlinePlace<ID>) -> Bool {
+    private func point(at place: OutlinePlace<ID>) {
         switch place {
         case .on(let id):
             outline.setDropItem(box(id), dropChildIndex: NSOutlineViewDropOnItemIndex)
@@ -118,7 +125,7 @@ extension OutlineCoordinator {
 
         case .between(let parent, let before):
             guard let index = tree.index(before: before, under: parent) else {
-                return false
+                return
             }
 
             let item = parent.flatMap(box)
@@ -126,8 +133,6 @@ extension OutlineCoordinator {
             outline.setDropItem(item, dropChildIndex: index)
             outline.dropLevel = outline.level(forItem: item)
         }
-
-        return true
     }
 
     private func isInUpperHalf(_ info: any NSDraggingInfo) -> Bool {

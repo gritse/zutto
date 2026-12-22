@@ -163,6 +163,18 @@ struct DropTests {
 
     // MARK: The line
 
+    @Test(arguments: ["A", "w2"]) func theLineIsAtThePointerAlsoBesideTheDraggedRow(_ above: String) throws {
+        let shown = ShownOutline(["w1", "A" - ["a1"], "w2", "w3"])
+        let drag = shown.drag("w2")
+
+        shown.hover(drag, x: 26, y: shown.below(above))
+
+        let line = try #require(shown.outline.subviews.first { !($0 is NSTableRowView) })
+
+        #expect(abs(line.frame.midY - shown.below(above)) < 8)
+        #expect(shown.coordinator.target == .between(parent: nil, before: "w3"))
+    }
+
     @Test func theLineShowsTheLevelItLandsAt() throws {
         let shown = ShownOutline(Self.mixed)
         let drag = shown.drag("w1")
