@@ -15,7 +15,7 @@ import SidebarOutline
 /// | any | above the first header, or on a collapsed one | nowhere |
 /// | any | on another machine's header, at its edges too | nowhere |
 /// | any | between two groups, from the row above | last in the one above, if that is expanded |
-/// | any | on an expanded header | first in its group |
+/// | any | on its own expanded header, at its edges too | first in its group |
 /// | workspace | on a folder, or right under a collapsed one | last in it |
 /// | workspace | on a workspace | before or after it, by the half |
 /// | workspace | between rows, at any level | there |
@@ -41,19 +41,26 @@ nonisolated struct SidebarDropRule: Equatable, Sendable {
             return nil
         }
 
-        guard isThere(drop.proposal, dragging: dragged, in: tree) else {
-            return nil
+        var proposal = drop.proposal
+
+        // At a header's upper edge the place is the end of the group above, but the pointer
+        // is on the header all the same: on another machine's nothing lands, and the
+        // dragged row's own is one place from edge to edge.
+        if let over = drop.over, over.isSection {
+            guard self.section(of: over, in: tree) == section else {
+                return nil
+            }
+
+            proposal = .on(over)
         }
 
-        // At its upper edge the place is the end of the group above, which may be this one:
-        // the pointer is on another machine all the same.
-        if let over = drop.over, over.isSection, self.section(of: over, in: tree) != section {
+        guard isThere(proposal, dragging: dragged, in: tree) else {
             return nil
         }
 
         let place = dragged.contains(where: \.isFolder)
-            ? folderPlace(for: drop.proposal, isInUpperHalf: drop.isInUpperHalf, dragging: Set(dragged), in: tree)
-            : workspacePlace(for: drop.proposal, isInUpperHalf: drop.isInUpperHalf, dragging: Set(dragged), in: tree)
+            ? folderPlace(for: proposal, isInUpperHalf: drop.isInUpperHalf, dragging: Set(dragged), in: tree)
+            : workspacePlace(for: proposal, isInUpperHalf: drop.isInUpperHalf, dragging: Set(dragged), in: tree)
 
         guard let place, self.section(of: place, in: tree) == section else {
             return nil
