@@ -70,9 +70,10 @@ In light and dark, active and not, at every icon size, every row has the same pl
 - **The arrow of a folder with a count and a dot** is 0.5, 1 and 2.5 points higher in the `List`, at small, medium and large, than those of the other folders. In the outline all are where the others are.
 - **A folder's grey icon in the dark with another accent colour**: the `List` makes the grey a little lighter or darker by the accent, by at most 17 of 255 with orange. The outline has the default's.
 - **A folder's icon with increased contrast** is a little blue in the `List` and grey here.
-- **A bar below the rows**: the `List` lets the rows show through it faintly, and draws a line at its top. The outline ends at the bar, and the bar draws the line.
+- **A bar below the rows**: the `List` lets the rows show through it faintly, and draws a line at its top. The outline ends at the bar, and draws the same line while there are more rows further down, as the `List` does (`barBelow`).
 - **A popover** beside a row is 1 point lower, and one beside an icon at most 1.5. A `.popover` on an icon in the `List` hands its content the icon's font, scale and colours, and the outline does the same (`OutlinePopoverContent`): 0.05 % of the pixels differ.
 - **The scroller's knob** is a few points longer in the `List` until its last rows have been seen: it only guesses their height.
+- **The rows' indentation after the icon size was changed** while the list is on screen: AppKit keeps the rows it has at the old size's place, up to 1 point off, in both lists. Which rows it has out of sight differs, so at the edge a row may be a point beside where the `List` has it.
 - **The progress wheel** is at another moment in each picture.
 - **A click with ⌘ on the selected row** takes the selection away in the `List`, and Zutto's window is empty then. The outline keeps it.
 - **VoiceOver's menu of a row** (VO-Shift-M) is the row's own. In the `List` it is the selected workspace's, from a folder's row too.

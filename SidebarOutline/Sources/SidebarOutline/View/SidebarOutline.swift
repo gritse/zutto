@@ -125,6 +125,12 @@ extension SidebarOutline {
         with { $0.menu = OutlineMenu(isOffered: isOffered, content: { AnyView(menu($0)) }) }
     }
 
+    /// Says whether a bar is right below the outline. It draws a line above one while there
+    /// are more rows further down, as SwiftUI's list does.
+    public func barBelow(_ isThere: Bool) -> Self {
+        with { $0.hasBarBelow = isThere }
+    }
+
     /// Gives a header's row buttons, which show with its arrow while the pointer is on it.
     public func headerActions(@ViewBuilder _ actions: @escaping (Item) -> some View) -> Self {
         var changed = self

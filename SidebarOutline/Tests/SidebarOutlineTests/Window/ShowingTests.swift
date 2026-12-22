@@ -9,6 +9,24 @@ import Testing
 
 /// What the outline shows after it is handed other nodes.
 struct ShowingTests {
+    /// The line above a bar is there while there are more rows further down.
+    @Test func theLineAboveABar() {
+        let short = ShownOutline(["a", "b"], height: 200)
+        let long = ShownOutline((0..<20).map { Outline(stringLiteral: "row \($0)") }, height: 200)
+
+        #expect(long.coordinator.scrollView.line.isHidden)
+
+        short.coordinator.scrollView.hasBarBelow = true
+        long.coordinator.scrollView.hasBarBelow = true
+
+        #expect(short.coordinator.scrollView.line.isHidden)
+        #expect(!long.coordinator.scrollView.line.isHidden)
+
+        long.outline.scrollRowToVisible(19)
+        long.outline.scroll(NSPoint(x: 0, y: long.outline.frame.maxY))
+        #expect(long.coordinator.scrollView.line.isHidden)
+    }
+
     @Test func theRowsAreTheNodes() {
         let shown = ShownOutline([.group("mac", ["w1", "A" + ["a1"], "C" - ["c1"], "E" + []]), .group("bare", [])])
 

@@ -55,6 +55,7 @@ struct WorkspaceSidebarList: View {
             }
         }
         .onDrop(of: .zuttoTab, isTaken: store.takesTabs, perform: store.dropTabs)
+        .barBelow(store.showsSetAsideNote || !store.config.showsToolbar || store.remotesNotice != nil)
         // Up under the toolbar, where the rows fade out.
         .ignoresSafeArea(edges: .top)
     }

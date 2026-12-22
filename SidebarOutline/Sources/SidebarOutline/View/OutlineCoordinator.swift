@@ -14,7 +14,7 @@ where Item.ID: Sendable {
     typealias ID = Item.ID
     typealias Box = OutlineBox<Item>
 
-    let scrollView = NSScrollView()
+    let scrollView = OutlineScrollView()
     let outline = OutlineView()
     let popoverPlace: OutlinePopoverPlace<ID>
 

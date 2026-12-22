@@ -31,6 +31,7 @@ struct OutlineRepresentable<Item: Identifiable, Row: View>: NSViewRepresentable 
         coordinator.headerActions = headerActions
         coordinator.outline.setAccessibilityLabel(label)
         coordinator.rowSize = context.environment.sidebarRowSize
+        coordinator.scrollView.hasBarBelow = actions.hasBarBelow
         coordinator.select = { selection = $0 }
         coordinator.show(nodes, selection: selection)
     }
