@@ -27,7 +27,7 @@ nonisolated extension RemoteMachinesText {
     ///   - after: The blanks before the closing bracket.
     static func entry(for machine: RemoteMachine, before: String = " ", colon: String = ": ", after: String = " ") -> String {
         let said = values(of: machine).filter { $0.field != .enabled || !machine.isEnabled }
-        let fields = said.map { "\(before)\"\($0.field.stringValue)\"\(colon)\($0.value)" }
+        let fields = said.map { "\(before)\(key($0.field))\(colon)\($0.value)" }
 
         return "{" + fields.joined(separator: ",") + after + "}"
     }
@@ -37,9 +37,19 @@ nonisolated extension RemoteMachinesText {
         Array("[\(lineBreak)    \(entry(for: machine))\(lineBreak)  ]".utf8)
     }
 
+    /// `machines` with a list of one machine.
+    static func listField(of machine: RemoteMachine, lineBreak: String) -> [UInt8] {
+        Array("\(key(.machines)): ".utf8) + list(of: machine, lineBreak: lineBreak)
+    }
+
     /// A file of one machine.
     static func wholeFile(with machine: RemoteMachine) -> [UInt8] {
-        Array("{\n  \"machines\": ".utf8) + list(of: machine, lineBreak: "\n") + Array("\n}\n".utf8)
+        Array("{\n  ".utf8) + listField(of: machine, lineBreak: "\n") + Array("\n}\n".utf8)
+    }
+
+    /// A field's name as it is written.
+    static func key(_ field: RemoteMachinesField) -> String {
+        "\"\(field.stringValue)\""
     }
 
     /// A text as a JSON string. Only what has to be escaped is.

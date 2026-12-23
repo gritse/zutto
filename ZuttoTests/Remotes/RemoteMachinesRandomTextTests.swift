@@ -80,10 +80,10 @@ struct RemoteMachinesRandomTextTests {
             return .remove(machine.id)
 
         case 1:
-            return .move(machine.id, .before(other.id))
+            return .move(machine.id, before: other.id)
 
         case 2:
-            return .move(machine.id, .after(other.id))
+            return .move(machine.id, before: nil)
 
         default:
             return .change(machine.id, MachineChange(
@@ -114,11 +114,11 @@ struct RemoteMachinesRandomTextTests {
         case .remove(let id):
             entries.remove(at: try place(id))
 
-        case .move(let id, let to):
+        case .move(let id, before: let target):
             let moved = entries.remove(at: try place(id))
-            let other = try #require(entries.firstIndex(of: file.entries[try place(to.other)]))
+            let before = try target.map { file.entries[try place($0)] }
 
-            entries.insert(moved, at: to == .after(to.other) ? other + 1 : other)
+            entries.insert(moved, at: entries.firstIndex { $0 == before } ?? entries.endIndex)
         }
 
         return entries

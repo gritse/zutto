@@ -211,7 +211,7 @@ struct ListedMachineStoreTests {
 
     @Test func machinesPutInAnotherOrderStayConnected() async throws {
         await appearWithTwoReady()
-        store.send(.remotes(.changed(.move("Other", .before(M.work.id)))))
+        store.send(.remotes(.changed(.move("Other", before: M.work.id))))
 
         #expect(store.state.sidebarSections.map(\.id) == [.thisMac, .machine("Other"), .machine(M.work.id)])
         #expect(made.agents.count == 2)

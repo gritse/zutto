@@ -155,18 +155,18 @@ struct RemoteMachinesTextTests {
     }
 
     @Test(arguments: [
-        (RemotesEdit.move("a", .after("b")), [b, a, c]),
-        (.move("a", .before("c")), [b, a, c]),
-        (.move("a", .after("c")), [b, c, a]),
-        (.move("c", .before("a")), [c, a, b]),
-        (.move("c", .after("a")), [a, c, b]),
-        (.move("b", .before("a")), [b, a, c]),
+        (RemotesEdit.move("a", before: "c"), [b, a, c]),
+        (.move("a", before: nil), [b, c, a]),
+        (.move("c", before: "a"), [c, a, b]),
+        (.move("c", before: "b"), [a, c, b]),
+        (.move("b", before: "a"), [b, a, c]),
+        (.move("b", before: nil), [a, c, b]),
     ])
     func entriesChangePlacesAndNothingElseMoves(edit: RemotesEdit, order: [String]) throws {
         #expect(try edited(Self.three, edit) == "{\"machines\": [ \(order[0]) , \(order[1]),  \(order[2]) ]}")
     }
 
-    @Test(arguments: [RemotesEdit.move("a", .before("b")), .move("b", .after("a")), .move("c", .after("b")), .move("b", .before("b")), .move("b", .after("b"))])
+    @Test(arguments: [RemotesEdit.move("a", before: "b"), .move("b", before: "c"), .move("c", before: nil), .move("a", before: "a"), .move("b", before: "b"), .move("c", before: "c")])
     func moveToThePlaceItHasWritesNothing(edit: RemotesEdit) throws {
         #expect(try edited(Self.three, edit) == nil)
     }
@@ -175,9 +175,9 @@ struct RemoteMachinesTextTests {
     @Test func entryWithAProblemKeepsItsNeighbours() throws {
         let file = #"{"machines":[{"name":"a","destination":"1"},{"name":"bad"},7,{"name":"b","destination":"2"}]}"#
 
-        #expect(try edited(file, .move("a", .after("b"))) == #"{"machines":[{"name":"bad"},7,{"name":"b","destination":"2"},{"name":"a","destination":"1"}]}"#)
-        #expect(try edited(file, .move("b", .before("a"))) == #"{"machines":[{"name":"b","destination":"2"},{"name":"a","destination":"1"},{"name":"bad"},7]}"#)
-        #expect(try edited(file, .move("a", .before("b"))) == nil)
+        #expect(try edited(file, .move("a", before: nil)) == #"{"machines":[{"name":"bad"},7,{"name":"b","destination":"2"},{"name":"a","destination":"1"}]}"#)
+        #expect(try edited(file, .move("b", before: "a")) == #"{"machines":[{"name":"b","destination":"2"},{"name":"a","destination":"1"},{"name":"bad"},7]}"#)
+        #expect(try edited(file, .move("a", before: "b")) == nil)
         #expect(try edited(file, .remove("b")) == #"{"machines":[{"name":"a","destination":"1"},{"name":"bad"},7]}"#)
         #expect(try edited(file, .change("b", Self.off)) == file.replacing(#""2"}"#, with: #""2","enabled":false}"#))
     }
@@ -191,7 +191,7 @@ struct RemoteMachinesTextTests {
         try expect(.change("a", Self.off), in: file, toReplace: #""note":null}"#, by: #""note":null, "enabled":false}"#)
         try expect(.change("b", Self.off), in: file, toReplace: #""2"}"#, by: #""2","enabled":false}"#)
         try expect(.remove("b"), in: file, toReplace: ", " + Self.b, by: "")
-        try expect(.move("b", .before("a")), in: file, toReplace: "\(odd), \(Self.b)", by: "\(Self.b), \(odd)")
+        try expect(.move("b", before: "a"), in: file, toReplace: "\(odd), \(Self.b)", by: "\(Self.b), \(odd)")
         try expect(.add(Self.new), in: file, toReplace: Self.b, by: Self.b + ", " + Self.newLine)
     }
 
@@ -199,7 +199,7 @@ struct RemoteMachinesTextTests {
 
     @Test func machineThatIsGoneOrANameThatIsTakenIsRefused() {
         expectRefused(Self.three, .remove("z"), because: "no machine named “z” any more")
-        expectRefused(Self.three, .move("a", .after("z")), because: "no machine named “z” any more")
+        expectRefused(Self.three, .move("a", before: "z"), because: "no machine named “z” any more")
         expectRefused("", .change("a", Self.off), because: "no machine named “a” any more")
         expectRefused(Self.three, .change("a", Change(name: "b")), because: "a machine named “b” already")
         expectRefused(Self.three, .add(.sample(name: "b")), because: "a machine named “b” already")
