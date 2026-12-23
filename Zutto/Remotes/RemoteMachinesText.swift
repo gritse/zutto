@@ -54,7 +54,7 @@ nonisolated struct RemoteMachinesText {
         guard edited.isRead(as: machines) else {
             // The other machine of that name takes its place in the list.
             if let id = edit.machine, before.list.problems.contains(.duplicateName(id)) {
-                throw .unwritable(reason: String(localized: "It lists more than one machine named “\(id)”. Leave one of them in it with a text editor, and the change can be made."))
+                throw .unwritable(reason: String(localized: "It lists more than one machine named “\(id)”. Keep only one of them, with a text editor, and the change can be made."))
             }
 
             throw .cannotEdit
