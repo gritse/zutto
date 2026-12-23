@@ -186,7 +186,8 @@ Zutto/
 │                   window's size in cells (`WindowGrid`) and a cell's with the font
 │                   (`Config+CellSize`), the
 │                   settings reference written from the table, the default config,
-│                   writing the config through a link (`ConfigFile`) and its error,
+│                   writing the config or `remotes.json` through a link (`ConfigFile`) and
+│                   its error,
 │                   changing it in place: a change of a setting (`ConfigEdit`), the file
 │                   as its lines (`ConfigFileLines`), a line with another value and the
 │                   changes made in them, with a command's keys apart
@@ -219,7 +220,9 @@ Zutto/
 ├── Remotes/        the remote machines the person lists in `remotes.json`: the machine and its
 │                   kind (Linux, or a Mac whose agent keeps its workspaces), its ssh
 │                   destination and why one is refused, what reading the file gives and what was
-│                   ignored in it, the file, an entry of it and why one is no machine, and the
+│                   ignored in it, a change of one machine (`RemotesEdit`) and making it in
+│                   the file's bytes (`RemoteMachinesText`, `JSONPlaces`),
+│                   the file, an entry of it and why one is no machine, and the
 │                   name of a field, as they are written, its error, the loader protocol, file
 │                   loader, fake, and the state, action, effect and reducer for reading them,
 │                   with the handler that carries the effects out, and what the sidebar
