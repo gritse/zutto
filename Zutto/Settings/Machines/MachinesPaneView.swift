@@ -73,7 +73,7 @@ struct MachinesPaneView: View {
             }
         }
         .sheet(item: $draft) { draft in
-            MachineSheet(draft: draft, sessionsWithoutZutto: pane.machines[id: draft.original?.id ?? ""]?.sessionsWithoutZutto) { edit, draft in
+            MachineSheet(draft: draft, sessionsWithoutZutto: pane.machines[id: draft.original?.id ?? ""]?.header.sessionsWithoutZutto) { edit, draft in
                 sent = edit.map { ($0, draft) }
                 change(edit)
             }

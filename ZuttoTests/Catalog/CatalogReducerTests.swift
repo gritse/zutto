@@ -40,6 +40,7 @@ struct CatalogReducerTests {
         expect(.connected(.thisMac, seed: Self.seed, build: .tests), on: &catalog, changes: CatalogChanges(effects: [.send(.thisMac, .subscribe(id: 1, since: 0))])) {
             $0.machines[.thisMac]?.seed = Self.seed
             $0.machines[.thisMac]?.build = .tests
+            $0.machines[.thisMac]?.greeting = AgentGreeting()
             $0.machines[.thisMac]?.asked = 1
             $0.machines[.thisMac]?.subscription = 1
             $0.machines[.thisMac]?.awaitsSnapshot = true
@@ -57,6 +58,7 @@ struct CatalogReducerTests {
         expect(.connected(.thisMac, seed: UUID(), build: .tests), on: &catalog, changes: CatalogChanges(effects: [
             .send(.thisMac, subscribe), .send(.thisMac, create), .send(.thisMac, close),
         ])) {
+            $0.machines[.thisMac]?.greeting = AgentGreeting()
             $0.machines[.thisMac]?.asked = 3
             $0.machines[.thisMac]?.subscription = 3
         }

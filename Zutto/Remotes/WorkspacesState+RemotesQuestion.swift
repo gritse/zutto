@@ -4,7 +4,8 @@
 //
 
 // Asking before a change of the list of machines that takes something away. Whether a
-// machine's sessions outlive Zutto's connection is known of one that is connected.
+// machine's sessions outlive Zutto's connection is what its agent said last: a question that
+// turns out needless costs a click, and sessions that end cost work.
 
 nonisolated extension WorkspacesState {
     /// Makes a change the person asked for in the window in front, or asks first.
@@ -32,11 +33,10 @@ nonisolated extension WorkspacesState {
         return asks ? RemotesQuestion(edit: edit, machine: machine, endsAtLogout: header(of: machine).endsAtLogout, isInSettings: frontWindow == .settings) : nil
     }
 
-    /// Whether the sessions of a machine may end with Zutto's connection to it.
+    /// Whether the sessions of a machine may end with Zutto's connection to it, also while
+    /// that is made anew or was lost.
     private func losesSessions(_ machine: RemoteMachine) -> Bool {
-        let header = header(of: machine)
-
-        return header.status == .ready && header.endsAtLogout
+        machine.isEnabled && header(of: machine).endsAtLogout == true
     }
 
     /// Takes the question back once it is not true any more: its machine went or is
@@ -46,7 +46,7 @@ nonisolated extension WorkspacesState {
             return
         }
 
-        if remotes.machine(named: question.machine.id) != question.machine || (losesSessions(question.machine) && !question.endsAtLogout) {
+        if remotes.machine(named: question.machine.id) != question.machine || (losesSessions(question.machine) && question.endsAtLogout != true) {
             remotes.question = nil
         }
     }

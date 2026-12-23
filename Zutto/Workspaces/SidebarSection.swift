@@ -47,9 +47,9 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
     /// not reached yet (`WorkspacesState.logInUnavailable`).
     var logInUnavailable: String?
 
-    /// Whether the section's machine's agent said that its sessions end when the
-    /// person logs out there.
-    var endsAtLogout = false
+    /// Whether the section's machine's agent said, when it was last connected, that its
+    /// sessions end when the person logs out there, or `nil` when it said nothing yet.
+    var endsAtLogout: Bool?
 
     /// What is wrong with the section's machine, in words for its header, or `nil`
     /// when nothing is: why its agent is not reached, or else, for one that is,
@@ -59,18 +59,21 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
             return problem
         }
 
-        guard endsAtLogout, status == .ready else {
+        guard endsAtLogout == true, status == .ready else {
             return nil
         }
 
         return String(localized: "Sessions on \(name) end when your last login there ends, Zutto's own connection included. Zutto's README says how to keep them, in “Keeping sessions after logout, and starting at boot”.")
     }
 
-    /// What becomes of the machine's sessions once Zutto is not connected to it.
-    var sessionsWithoutZutto: String {
-        endsAtLogout
-            ? String(localized: "Its sessions end if Zutto’s connection is your last login there.")
-            : String(localized: "Its sessions keep running.")
+    /// What becomes of the machine's sessions once Zutto is not connected to it, or `nil`
+    /// while that is not known, as of one that is switched off.
+    var sessionsWithoutZutto: String? {
+        endsAtLogout.map { ends in
+            ends
+                ? String(localized: "Its sessions end if Zutto’s connection is your last login there.")
+                : String(localized: "Its sessions keep running.")
+        }
     }
 
     /// Whether the header says that the machine's agent is being connected to.

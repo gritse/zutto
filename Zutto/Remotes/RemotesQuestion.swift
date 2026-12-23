@@ -15,8 +15,9 @@ nonisolated struct RemotesQuestion: Equatable, Sendable {
     /// The machine it is about, as the list had it.
     let machine: RemoteMachine
 
-    /// Whether the machine's agent said that its sessions end at logout.
-    let endsAtLogout: Bool
+    /// Whether the machine's agent said last that its sessions end at logout, or `nil` when
+    /// it said nothing yet.
+    let endsAtLogout: Bool?
 
     /// Whether it was asked in the settings window, and not in Zutto's own.
     let isInSettings: Bool
@@ -47,10 +48,16 @@ nonisolated struct RemotesQuestion: Equatable, Sendable {
             sentences.append(String(localized: "Its entry is taken out of remotes.json, with everything written in it."))
         }
 
-        if endsAtLogout {
+        if endsAtLogout == true {
             sentences.append(String(localized: "Its sessions will end if Zutto’s connection is your last login there: \(name) ends them at logout. Zutto’s README says how to keep them, in “Keeping sessions after logout, and starting at boot”."))
-        } else if machine.isEnabled {
-            sentences.append(String(localized: "Its sessions keep running. To only hide it, untick it instead."))
+        } else {
+            if endsAtLogout == false {
+                sentences.append(String(localized: "Its sessions keep running."))
+            }
+
+            if machine.isEnabled {
+                sentences.append(String(localized: "To only hide it, untick it instead."))
+            }
         }
 
         return sentences.joined(separator: " ")
