@@ -53,7 +53,12 @@ public nonisolated struct CatalogPlace: Equatable, Sendable {
     /// The folder the holders of the catalog's sessions write the scripts of the shell
     /// integration under, each program's in a folder of its own named by what they
     /// say (`ShellIntegration.write(under:)`), which a shell reads as it starts.
-    public var shellIntegration: String {
-        folder + "/shell-integration"
+    ///
+    /// `nil` for a catalog whose folder is no absolute path, as that of a Linux agent
+    /// whose `HOME` is a relative one: a holder takes the folder only as an absolute
+    /// path, and refuses its whole command line otherwise (`HolderShell`), so the
+    /// session would not start. Such a catalog's shells are started as they are.
+    public var shellIntegration: String? {
+        folder.hasPrefix("/") ? folder + "/shell-integration" : nil
     }
 }

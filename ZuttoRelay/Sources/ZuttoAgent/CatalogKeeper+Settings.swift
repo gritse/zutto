@@ -77,8 +77,9 @@ extension CatalogKeeper {
 
     /// The folder a holder writes the scripts of the shell integration under and has
     /// its shell read them from, beside the catalog, or `nil` while the settings say
-    /// that shells are started as they are: what a new shell of a session is handed
-    /// (`HolderShell.integration`), whoever starts it and why.
+    /// that shells are started as they are, and for a catalog that has no such folder
+    /// to name (`CatalogPlace.shellIntegration`): what a new shell of a session is
+    /// handed (`HolderShell.integration`), whoever starts it and why.
     var shellIntegrationFolder: String? {
         settings.integratesShells ? file.place.shellIntegration : nil
     }

@@ -36,6 +36,30 @@ struct LinuxAgentPlacesTests {
         #expect(places.lock == "/tmp/zutto-1000/agent-debug/lock")
     }
 
+    /// The scripts of the shell integration are beside the catalog. A home folder
+    /// that is no absolute path, which `HOME` may be, gives a catalog that names no
+    /// folder for them: a holder refuses a command line with a relative one, and the
+    /// session would not start, so its shells are started as they are.
+    @Test func catalogUnderARelativeHomeNamesNoFolderForTheScripts() {
+        let usual = LinuxAgentPlaces(home: "/home/ann", uid: 1000, machine: "m", kind: .usual)
+
+        #expect(usual.catalog.shellIntegration == "/home/ann/.local/share/zutto/catalog/m/shell-integration")
+
+        for home in ["ann", "./ann", "~"] {
+            let places = LinuxAgentPlaces(home: home, uid: 1000, machine: "m", kind: .usual)
+
+            #expect(places.catalog.shellIntegration == nil, "\(home)")
+        }
+
+        #expect(CatalogPlace(folder: "catalog").shellIntegration == nil)
+
+        // What is handed over is a word a holder takes.
+        let folder = usual.catalog.shellIntegration
+        let words = HolderShell(integration: folder).words
+
+        #expect(HolderShell(words: words)?.integration == folder)
+    }
+
     @Test func homeAtTheRootHasNoDoubleSlash() {
         let places = LinuxAgentPlaces(home: "/", uid: 0, machine: "m", kind: .usual)
 
