@@ -15,7 +15,7 @@ nonisolated extension RemoteMachinesText {
             throw .cannotEdit
         }
 
-        let fields = try Self.fields(ofObjectAt: list.entries[index].lowerBound, in: places)
+        let fields = try Self.fields(ofObjectAt: list.entries[index].lowerBound, in: places, of: old.id)
 
         guard let last = fields.last else {
             throw .cannotEdit

@@ -217,8 +217,8 @@ struct RemoteMachinesTextTests {
         (#"{"machines":[{"name":"a","destination":"1","en\u0061bled":true}]}"#, "backslash"),
         (#"{"m\u0061chines":[{"name":"a","destination":"1"}]}"#, "backslash"),
         (#"{"machines":[{"name":"a","destination":"1"},]}"#, "comma after the last machine"),
-        (#"{"machines":[{"name":"a","destination":"1", }]}"#, "comma after the last field"),
-        (#"{"machines":[{"name":"a","destination":"1"}],}"#, "comma after the last field"),
+        (#"{"machines":[{"name":"a","destination":"1", }]}"#, "comma after the last field of “a”."),
+        (#"{"machines":[{"name":"a","destination":"1"}],}"#, "comma after the last field."),
     ])
     func fileThatCannotBeChangedForSureIsRefusedAndSaysWhy(file: String, reason: String) throws {
         #expect(try RemoteMachineList(json: Data(file.utf8)).machines.count == 1)

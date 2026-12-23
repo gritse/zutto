@@ -112,11 +112,19 @@ nonisolated struct RemoteMachinesText {
     }
 
     /// The fields of an object, or why the file cannot be changed.
-    static func fields(ofObjectAt start: Int, in places: JSONPlaces) throws(RemoteMachinesError) -> [JSONPlaces.Field] {
+    ///
+    /// - Parameter machine: The machine the object is, or `nil` for the top of the file.
+    static func fields(
+        ofObjectAt start: Int,
+        in places: JSONPlaces,
+        of machine: RemoteMachine.ID? = nil
+    ) throws(RemoteMachinesError) -> [JSONPlaces.Field] {
         do {
             return try places.fields(ofObjectAt: start)
         } catch .commaAfterTheLast {
-            throw .unwritable(reason: String(localized: "It has a comma after the last field. Take the comma out with a text editor, and the change can be made."))
+            throw .unwritable(reason: machine.map {
+                String(localized: "It has a comma after the last field of “\($0)”. Take the comma out with a text editor, and the change can be made.")
+            } ?? String(localized: "It has a comma after the last field. Take the comma out with a text editor, and the change can be made."))
         } catch {
             throw .cannotEdit
         }
