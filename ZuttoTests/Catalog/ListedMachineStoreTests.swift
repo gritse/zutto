@@ -209,6 +209,17 @@ struct ListedMachineStoreTests {
         #expect(store.state.remotes.writeFailure == nil)
     }
 
+    /// It was taken out in an editor, and the window did not know.
+    @Test func aMachineThatIsGoneFromTheFileGoesFromTheWindowToo() async throws {
+        await appearWithTwoReady()
+
+        remotes.list.machines.removeFirst()
+        store.send(.machine(.machine(M.work.id), .disable))
+
+        #expect(store.remotesWriteFailure?.contains("no machine named “Work” any more") == true)
+        #expect(store.state.sidebarSections.map(\.id) == [.thisMac, .machine("Other")])
+    }
+
     @Test func machinesPutInAnotherOrderStayConnected() async throws {
         await appearWithTwoReady()
         store.send(.remotes(.changed(.move("Other", before: M.work.id))))

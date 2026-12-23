@@ -5,12 +5,20 @@
 
 /// Where the fields of an object and the items of a list are among the bytes of a JSON
 /// text. It looks one level deep, decodes nothing, and is meant for a text Foundation
-/// has read: what it does not understand it answers with `nil`.
+/// has read: what it does not understand is a `Failure`.
 nonisolated struct JSONPlaces {
     /// A field of an object: its key with the quotes, and its value.
     nonisolated struct Field: Equatable {
         let key: Range<Int>
         let value: Range<Int>
+    }
+
+    /// Why the places cannot be told.
+    nonisolated enum Failure: Error, Equatable {
+        /// A comma follows the last field or item, which Foundation reads past.
+        case commaAfterTheLast
+
+        case notUnderstood
     }
 
     let bytes: [UInt8]
@@ -43,10 +51,10 @@ nonisolated struct JSONPlaces {
     }
 
     /// The fields of the object that begins at a place, in their order.
-    func fields(ofObjectAt start: Int) -> [Field]? {
+    func fields(ofObjectAt start: Int) throws(Failure) -> [Field] {
         var fields: [Field] = []
 
-        let end = parts(at: start, from: "{", to: "}") { place in
+        try parts(at: start, from: "{", to: "}") { place in
             guard let key = string(at: place) else {
                 return nil
             }
@@ -62,14 +70,14 @@ nonisolated struct JSONPlaces {
             return value.upperBound
         }
 
-        return end == nil ? nil : fields
+        return fields
     }
 
     /// The items of the list that begins at a place, in their order.
-    func items(ofListAt start: Int) -> [Range<Int>]? {
+    func items(ofListAt start: Int) throws(Failure) -> [Range<Int>] {
         var items: [Range<Int>] = []
 
-        let end = parts(at: start, from: "[", to: "]") { place in
+        try parts(at: start, from: "[", to: "]") { place in
             guard let item = value(at: place) else {
                 return nil
             }
@@ -79,7 +87,7 @@ nonisolated struct JSONPlaces {
             return item.upperBound
         }
 
-        return end == nil ? nil : items
+        return items
     }
 
     // MARK: What it is made of
@@ -90,30 +98,37 @@ nonisolated struct JSONPlaces {
 
     /// Goes through what is between two brackets and separated by commas.
     ///
-    /// - Parameter part: Reads the part at a place and says where it ends.
-    /// - Returns: Where the closing bracket is.
-    private func parts(at start: Int, from open: Unicode.Scalar, to close: Unicode.Scalar, _ part: (Int) -> Int?) -> Int? {
+    /// - Parameter part: Reads the part at a place and says where it ends, or `nil`.
+    private func parts(at start: Int, from open: Unicode.Scalar, to close: Unicode.Scalar, _ part: (Int) -> Int?) throws(Failure) {
         guard byte(at: start) == UInt8(ascii: open) else {
-            return nil
+            throw .notUnderstood
         }
 
         var place = pastBlanks(from: start + 1)
 
         if byte(at: place) == UInt8(ascii: close) {
-            return place
+            return
         }
 
         while let end = part(place) {
             place = pastBlanks(from: end)
 
             guard byte(at: place) == UInt8(ascii: ",") else {
-                return byte(at: place) == UInt8(ascii: close) ? place : nil
+                guard byte(at: place) == UInt8(ascii: close) else {
+                    throw .notUnderstood
+                }
+
+                return
             }
 
             place = pastBlanks(from: place + 1)
+
+            guard byte(at: place) != UInt8(ascii: close) else {
+                throw .commaAfterTheLast
+            }
         }
 
-        return nil
+        throw .notUnderstood
     }
 
     /// The string that begins at a place, with its quotes.

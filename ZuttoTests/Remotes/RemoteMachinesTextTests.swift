@@ -214,13 +214,37 @@ struct RemoteMachinesTextTests {
     }
 
     @Test(arguments: [
-        #"{"machines":[{"name":"a","destination":"1","en\u0061bled":true}]}"#,
-        #"{"m\u0061chines":[{"name":"a","destination":"1"}]}"#,
-        // The second becomes the machine once the first is renamed.
-        #"{"machines":[{"name":"a","destination":"1"},{"name":"a","destination":"2","enabled":false}]}"#,
+        (#"{"machines":[{"name":"a","destination":"1","en\u0061bled":true}]}"#, "backslash"),
+        (#"{"m\u0061chines":[{"name":"a","destination":"1"}]}"#, "backslash"),
+        (#"{"machines":[{"name":"a","destination":"1"},]}"#, "comma after the last machine"),
+        (#"{"machines":[{"name":"a","destination":"1", }]}"#, "comma after the last field"),
+        (#"{"machines":[{"name":"a","destination":"1"}],}"#, "comma after the last field"),
     ])
-    func fileThatCannotBeChangedForSureIsRefused(file: String) {
-        expectRefused(file, .change("a", Change(name: "z", isEnabled: false)))
+    func fileThatCannotBeChangedForSureIsRefusedAndSaysWhy(file: String, reason: String) throws {
+        #expect(try RemoteMachineList(json: Data(file.utf8)).machines.count == 1)
+
+        expectRefused(file, .change("a", Self.off), because: reason)
+    }
+
+    /// The second would become the machine once the first is gone, renamed or behind it.
+    @Test func machineOfWhichThereAreTwoIsOnlyChangedInItsPlace() throws {
+        let file = #"{"machines":[{"name":"a","destination":"1"},{"name":"a","destination":"2","enabled":false}]}"#
+
+        for edit in [RemotesEdit.change("a", Change(name: "z")), .remove("a")] {
+            expectRefused(file, edit, because: "more than one machine named “a”")
+        }
+
+        let between = file.replacing("},{", with: "},\(Self.b),{")
+
+        expectRefused(between, .move("a", before: nil), because: "more than one machine named “a”")
+        #expect(try edited(file, .change("a", Self.off)) == file.replacing(#""1"}"#, with: #""1","enabled":false}"#))
+    }
+
+    /// Nothing gets round the look at what was written.
+    @Test func nameThatWouldNotBeReadIsNotWrittenInANewFileEither() {
+        for file in ["", "{}", "{\"x\":1}"] {
+            expectRefused(file, .add(.sample(name: " a")))
+        }
     }
 
     @Test(arguments: ["{\"machines\": [", "[]", "{\"machines\": {}}", "machines"])

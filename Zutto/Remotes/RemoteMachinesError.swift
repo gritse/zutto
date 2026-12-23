@@ -20,7 +20,7 @@ nonisolated enum RemoteMachinesError: Error, Equatable {
 
     /// The change cannot be made with everything else in the file left as it is.
     static let cannotEdit = RemoteMachinesError.unwritable(
-        reason: String(localized: "Zutto could not make this change and leave the rest of the file as it is. Change it in a text editor, then choose Reload Configuration.")
+        reason: String(localized: "Zutto could not make this change and leave the rest of the file as it is. Change it with a text editor, then choose Reload Configuration.")
     )
 
     /// The failure in words, for the person, where the window shows it, and for the log.

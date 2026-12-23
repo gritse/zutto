@@ -11,7 +11,13 @@ nonisolated extension RemoteMachinesText {
     /// The fields of the entry that differ get their new value where they stand, and one
     /// the entry does not have goes after its last. Nothing is taken out.
     func changing(_ index: Int, from old: RemoteMachine, to new: RemoteMachine) throws(RemoteMachinesError) -> Edited {
-        guard let list, let fields = places.fields(ofObjectAt: list.entries[index].lowerBound), let last = fields.last else {
+        guard let list else {
+            throw .cannotEdit
+        }
+
+        let fields = try Self.fields(ofObjectAt: list.entries[index].lowerBound, in: places)
+
+        guard let last = fields.last else {
             throw .cannotEdit
         }
 
@@ -136,7 +142,7 @@ nonisolated extension RemoteMachinesText {
 
     /// A machine's entry: on lines of its own when the other is, and otherwise on one.
     private func entry(for machine: RemoteMachine, like other: Range<Int>) -> [UInt8] {
-        let fields = places.fields(ofObjectAt: other.lowerBound) ?? []
+        let fields = (try? places.fields(ofObjectAt: other.lowerBound)) ?? []
 
         guard let first = fields.first, blanks(before: first.key.lowerBound).contains(UInt8(ascii: "\n")) else {
             return Array(Self.entry(for: machine).utf8)
