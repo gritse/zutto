@@ -18,8 +18,9 @@ Zutto/
 ├── Window/         the window's root view, the guard that asks before the window closes,
 │                   the window's sizes (the one it first opens at, the smallest), and
 │                   `WindowSizer` with its view and request, which give it the size the
-│                   config asks for, and `WindowKeyWatch` with its view, which says
-│                   whether the window is the key window
+│                   config asks for, `WindowKeyWatch` with its view, which says
+│                   whether the window is the key window, whether the window is light
+│                   or dark, and whether the Mac is (`SystemAppearance`)
 ├── Workspaces/     the window's state: model, state, action, effect, reducer, store, the parts
 │                   of the state the views read and bind to, what was selected before (the
 │                   window's and each workspace's), what the person does to one
