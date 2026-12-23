@@ -15,6 +15,9 @@ struct MachineSheet: View {
 
     @State private var isRemoving = false
 
+    /// Whether the change was sent: the buttons still work while the sheet goes away.
+    @State private var isFinished = false
+
     @FocusState private var isTypingName: Bool
 
     @Environment(\.dismiss) private var dismiss
@@ -97,6 +100,11 @@ struct MachineSheet: View {
     }
 
     private func finish(with edit: RemotesEdit?) {
+        guard !isFinished else {
+            return
+        }
+
+        isFinished = true
         dismiss()
         change(edit)
     }

@@ -93,6 +93,20 @@ struct MachinesPaneTests {
         #expect(state.machinesPane.notice == state.remotesNotice)
     }
 
+    @Test func fileThatCouldNotBeReadIsNoEmptyOne() {
+        var state = WorkspacesState()
+
+        #expect(state.machinesPane.hasNoMachines)
+
+        state.remotes.problems = [.unreadableEntry(position: 1, reason: .noName)]
+        #expect(state.machinesPane.hasNoMachines)
+
+        state.remotes.failure = "not JSON"
+        #expect(!state.machinesPane.hasNoMachines)
+
+        #expect(!M.both().machinesPane.hasNoMachines)
+    }
+
     // MARK: Another order
 
     private static func pane(_ names: String...) -> MachinesPane {

@@ -42,9 +42,9 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
     /// How the section's machine stands with its agent.
     var status = MachineStatus.ready
 
-    /// Why "Log In…" cannot be used now, or `nil` when it can: the tab it opens is
-    /// one of this Mac's catalog, which is asked of its agent, and the agent is not
-    /// reached yet (0.6).
+    /// Why "Log In…" cannot be used now, or `nil` when it can: the window its tab would
+    /// open in is in the Dock, or the tab is one of this Mac's catalog, whose agent is
+    /// not reached yet (`WorkspacesState.logInUnavailable`).
     var logInUnavailable: String?
 
     /// Whether the section's machine's agent said that its sessions end when the

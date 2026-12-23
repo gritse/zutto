@@ -35,7 +35,7 @@ struct MachinesPaneView: View {
             .frame(height: 300)
             .border(.separator)
             .overlay {
-                if pane.machines.isEmpty {
+                if pane.hasNoMachines {
                     Text("No machines yet.")
                         .foregroundStyle(.secondary)
                 }
@@ -50,8 +50,12 @@ struct MachinesPaneView: View {
                 .foregroundStyle(.secondary)
 
             if let notice = pane.notice {
-                RemotesNoticeView(notice: notice)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                // However much is wrong with the file, the window has to fit the screen.
+                ScrollView {
+                    RemotesNoticeView(notice: notice)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 140)
             }
         }
         .sheet(item: $draft) { draft in

@@ -194,6 +194,32 @@ struct ListedMachineStoreTests {
         #expect(!connections.calls.contains(.disconnect(.sample(name: "Other"))))
     }
 
+    /// The checkbox shows what the file says, also after a write that failed.
+    @Test func theCheckboxOfTheSettingsSwitchesTheMachineOffAndOn() async throws {
+        await appearWithTheMacReady()
+        store.send(.settings(.windowKeyChanged(isKey: true)))
+
+        #expect(store[usesMachine: M.work.id])
+
+        store[usesMachine: M.work.id] = false
+
+        #expect(remotes.edits == [.change(M.work.id, MachineChange(isEnabled: false))])
+        #expect(!store[usesMachine: M.work.id])
+        #expect(store.state.remotes.offered.isEmpty)
+
+        store[usesMachine: M.work.id] = true
+
+        #expect(remotes.edits.last == .change(M.work.id, MachineChange(isEnabled: true)))
+        #expect(store[usesMachine: M.work.id])
+
+        remotes.editError = .cannotEdit
+        store[usesMachine: M.work.id] = false
+
+        #expect(store[usesMachine: M.work.id])
+        #expect(store.settingsFailure == RemoteMachinesError.cannotEdit.message)
+        #expect(store.remotesWriteFailure == nil)
+    }
+
     @Test func aChangeThatIsNotMadeIsSaidAndLeavesTheMachine() async throws {
         await appearWithTwoReady()
 

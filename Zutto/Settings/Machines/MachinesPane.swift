@@ -11,6 +11,11 @@ nonisolated struct MachinesPane: Equatable, Sendable {
     var machines: [ListedMachine] = []
     var notice: RemotesNotice?
 
+    /// Whether the file lists no machine. One that could not be read does not say.
+    var hasNoMachines: Bool {
+        machines.isEmpty && notice?.failure == nil
+    }
+
     /// What the sheet of a machine begins with, or of a new one.
     func draft(of machine: RemoteMachine? = nil) -> MachineDraft {
         MachineDraft(of: machine, among: machines.map(\.machine))
