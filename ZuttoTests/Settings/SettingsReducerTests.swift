@@ -39,7 +39,7 @@ struct SettingsReducerTests {
     }
 
     @Test func closingIsAskedOfTheWindow() {
-        var settings = SettingsState(isWindowInFront: true)
+        var settings = SettingsState()
 
         expect(.closeRequested, on: &settings) { $0.windowRequest = .close }
     }
@@ -50,26 +50,17 @@ struct SettingsReducerTests {
         expect(.windowRequestDone, on: &settings) { $0.windowRequest = nil }
     }
 
-    @Test func windowThatBecomesKeyIsInFront() {
+    @Test func windowThatBecomesKeyListsWhatThereIs() {
         var settings = SettingsState()
 
-        expect(.windowKeyChanged(isKey: true), on: &settings, effects: [.listChoices]) { $0.isWindowInFront = true }
-    }
-
-    /// Its own alert and the panel of colours take the keyboard from it.
-    @Test func windowThatLosesTheKeyboardStaysInFront() {
-        var settings = SettingsState(isWindowInFront: true)
-
+        expect(.windowKeyChanged(isKey: true), on: &settings, effects: [.listChoices])
         expect(.windowKeyChanged(isKey: false), on: &settings)
     }
 
-    @Test func windowThatClosesIsNotInFrontAndAsksForNothing() {
-        var settings = SettingsState(isWindowInFront: true, windowRequest: .close)
+    @Test func windowThatClosesAsksForNothing() {
+        var settings = SettingsState(windowRequest: .close)
 
-        expect(.windowClosed, on: &settings, effects: [.closeColorPanel]) {
-            $0.isWindowInFront = false
-            $0.windowRequest = nil
-        }
+        expect(.windowClosed, on: &settings, effects: [.closeColorPanel]) { $0.windowRequest = nil }
     }
 
     // MARK: What there is to choose from

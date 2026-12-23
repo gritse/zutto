@@ -58,7 +58,6 @@ struct WindowView: View {
         // SwiftUI gives the window this appearance, and takes back any other it is given.
         .preferredColorScheme(store.config.colorScheme(isMacDark: systemAppearance.isDark))
         .toolbarBackgroundVisibility(store.config.titlebarStyle.backgroundVisibility, for: .windowToolbar)
-        .focusedSceneValue(\.workspacesStore, store)
         .modifier(
             GhosttyImportAlerts(
                 isOffered: $store.isOfferingGhosttyImport,
@@ -132,6 +131,8 @@ struct WindowView: View {
         .modifier(SettingsWindowOpener(store: store))
         .onWindowKeyChange { isKey in
             store.send(.windowKeyChanged(isKey: isKey))
+        } minimized: { isMinimized in
+            store.send(.windowMinimized(isMinimized))
         }
     }
 }

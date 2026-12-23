@@ -39,6 +39,16 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// keyboard (`WindowKeyWatch`). SwiftUI's popover leaves it key.
     case windowKeyChanged(isKey: Bool)
 
+    /// The window went to the Dock, or came back from it.
+    case windowMinimized(Bool)
+
+    /// A window that is neither this one nor the settings, as About Zutto, took the
+    /// keyboard, or the one that had it is closing (`OtherWindowWatch`).
+    case otherWindowInFront(Bool)
+
+    /// The person asked to close it.
+    case otherWindowCloseRequested
+
     /// The app is about to quit. The layout is saved one last time, at once, and from
     /// then on nothing is, so that whatever still closes on the way out is not forgotten.
     case appWillQuit

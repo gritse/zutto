@@ -97,6 +97,13 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// (`renamePopovers`).
     var isWindowKey = true
 
+    /// Whether the window is in the Dock.
+    var isWindowMinimized = false
+
+    /// The window the person works in, which the menu's commands are about, or `nil` with
+    /// none, as while this one is in the Dock and no other is open.
+    var frontWindow: FrontWindow? = .own
+
     /// Where the window is with closing: the question that is open, and whether the app
     /// is on its way out.
     var closing = ClosingState()

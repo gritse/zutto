@@ -26,8 +26,6 @@ struct SettingsView: View {
                 }
             }
         }
-        // The menu's commands go on working from here.
-        .focusedSceneValue(\.workspacesStore, store)
         .modifier(ConfigFailureAlert(title: "There is a problem with the config", failure: $store.settingsFailure))
         .onWindowKeyChange { isKey in
             store.send(.settings(.windowKeyChanged(isKey: isKey)))

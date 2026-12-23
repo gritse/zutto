@@ -35,4 +35,7 @@ nonisolated enum ClosingEffect: Equatable, Sendable {
 
     /// Tell the app, which asked whether it may quit and is waiting, whether it does.
     case answerQuit(Bool)
+
+    /// Close the window in front, which is neither Zutto's own nor the settings.
+    case closeOtherWindow
 }

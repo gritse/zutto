@@ -86,10 +86,17 @@ enum TerminalKeyMonitor {
         return event
     }
 
-    /// Whether keys without Command are a command's in this window: in Zutto's own, but not
-    /// while text is edited there, as in the find bar, where Option types characters.
+    /// Whether keys without Command are a command's in this window: in every window of the
+    /// app, as the menu's are, but not in what belongs to one, as a sheet, and not where text
+    /// is edited, as in the find bar, where Option types characters, or keys are recorded.
     private static func takesCommandKeys(_ window: NSWindow?) -> Bool {
-        window?.delegate is WindowCloseGuard && !(window?.firstResponder is NSText)
+        guard let window, !window.belongsToAnother else {
+            return false
+        }
+
+        let isRecording = (window.firstResponder as? ShortcutRecorderButton)?.isRecording == true
+
+        return !isRecording && !(window.firstResponder is NSText)
     }
 
     /// The key code of V where a US keyboard has it (`kVK_ANSI_V`). ⌃V is that key,

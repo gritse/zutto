@@ -13,11 +13,10 @@ import SwiftUI
 /// read again when what it read of the store changes, which makes the items come and go
 /// with the setting.
 struct RelayCommandButtons: View {
-    /// The store of the window, or `nil` when the app has no window to act on.
-    let store: WorkspacesStore?
+    let store: WorkspacesStore
 
     var body: some View {
-        if store?.showsRelayCommands == true {
+        if store.showsRelayCommands {
             CommandButton(.reattachTab, store: store)
             CommandButton(.detachTab, store: store)
         }
@@ -27,7 +26,6 @@ struct RelayCommandButtons: View {
 #Preview {
     VStack {
         RelayCommandButtons(store: .preview())
-        RelayCommandButtons(store: nil)
     }
     .padding()
 }

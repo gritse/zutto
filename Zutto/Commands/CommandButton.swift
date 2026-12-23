@@ -7,18 +7,18 @@ import SwiftUI
 
 /// The menu item of one command. It shows the command's title, carries the key the
 /// config gives it, and has the window's store do what the command says. It is greyed
-/// out while the command would do nothing.
+/// out while the command would do nothing, and keeps its key: AppKit goes on missing keys that
+/// were pressed once while no item had them, until a menu is opened.
 struct CommandButton: View {
     let command: AppCommand
 
-    /// The store of the window, or `nil` when the app has no window to act on.
-    let store: WorkspacesStore?
+    let store: WorkspacesStore
 
     /// What the item reads in a submenu whose title says the rest, or `nil` for the
     /// command's own title.
     let title: LocalizedStringResource?
 
-    init(_ command: AppCommand, title: LocalizedStringResource? = nil, store: WorkspacesStore?) {
+    init(_ command: AppCommand, title: LocalizedStringResource? = nil, store: WorkspacesStore) {
         self.command = command
         self.title = title
         self.store = store
@@ -26,12 +26,12 @@ struct CommandButton: View {
 
     var body: some View {
         Button {
-            store?.perform(command)
+            store.perform(command)
         } label: {
-            Text(title ?? command.title(closesAPane: store?.closesAPane == true))
+            Text(title ?? command.title(closesAPane: store.closesAPane))
         }
-        .keyboardShortcut(store?.config.keybindings[command]?.keyboardShortcut)
-        .disabled(store?.enabledCommands.contains(command) != true)
+        .keyboardShortcut(store.config.keybindings[command]?.keyboardShortcut)
+        .disabled(!store.enabledCommands.contains(command))
     }
 }
 
@@ -39,7 +39,6 @@ struct CommandButton: View {
     VStack {
         CommandButton(.newTab, store: .preview())
         CommandButton(.goToTab(3), store: .preview())
-        CommandButton(.newWorkspace, store: nil)
     }
     .padding()
 }

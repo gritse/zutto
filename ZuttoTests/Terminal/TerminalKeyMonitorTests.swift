@@ -96,9 +96,37 @@ struct TerminalKeyMonitorTests {
         #expect(result.performed.isEmpty)
     }
 
-    /// The settings window records keys.
-    @Test func otherWindowsKeepTheirKeys() throws {
+    /// As About Zutto and the settings: which commands do something there is the state's to say.
+    @Test func otherWindowsGiveACommandItsKeysToo() throws {
+        let optionLeft = KeyStroke(.leftArrow, modifiers: .option)
+
         window.delegate = nil
+        window.contentView = NSView()
+
+        #expect(handle(try press(kVK_LeftArrow, .option), command: optionLeft).performed == [optionLeft])
+    }
+
+    @Test func fieldThatRecordsKeysKeepsThem() throws {
+        let optionLeft = KeyStroke(.leftArrow, modifiers: .option)
+        let field = ShortcutRecorderButton()
+
+        window.contentView?.addSubview(field)
+        field.performClick(nil)
+
+        #expect(field.isRecording)
+        #expect(handle(try press(kVK_LeftArrow, .option), command: optionLeft).performed.isEmpty)
+
+        window.makeFirstResponder(nil)
+
+        #expect(handle(try press(kVK_LeftArrow, .option), command: optionLeft).performed == [optionLeft])
+    }
+
+    @Test func popoverKeepsItsKeys() throws {
+        let popover = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: .borderless, backing: .buffered, defer: false)
+
+        popover.isReleasedWhenClosed = false
+        popover.addChildWindow(window, ordered: .above)
+        defer { popover.removeChildWindow(window) }
 
         #expect(handle(try press(kVK_LeftArrow, .option), command: KeyStroke(.leftArrow, modifiers: .option)).performed.isEmpty)
     }

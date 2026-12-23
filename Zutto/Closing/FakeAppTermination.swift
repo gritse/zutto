@@ -10,6 +10,7 @@ final class FakeAppTermination: AppTerminating {
     enum Call: Equatable {
         case quit
         case answer(Bool)
+        case closeOtherWindow
     }
 
     /// Everything the fake was asked to do, in order.
@@ -21,5 +22,9 @@ final class FakeAppTermination: AppTerminating {
 
     func answer(_ shouldQuit: Bool) {
         calls.append(.answer(shouldQuit))
+    }
+
+    func closeOtherWindow() {
+        calls.append(.closeOtherWindow)
     }
 }

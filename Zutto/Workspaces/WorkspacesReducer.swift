@@ -308,12 +308,37 @@ private nonisolated func reduce(
     case .windowKeyChanged(let isKey):
         state.isWindowKey = isKey
 
-        // The person went back from the settings window.
+        // The person went back from another window.
         if isKey {
-            state.settings.isWindowInFront = false
+            state.frontWindow = .own
         }
 
         return []
+
+    case .windowMinimized(let isMinimized):
+        state.isWindowMinimized = isMinimized
+
+        if state.frontWindow == .own || state.frontWindow == nil {
+            state.frontWindow = state.frontWindowOnceClosed
+        }
+
+        return []
+
+    case .otherWindowInFront(true):
+        state.frontWindow = .other
+
+        return []
+
+    // Whichever takes the keyboard next says so.
+    case .otherWindowInFront(false):
+        if state.frontWindow == .other {
+            state.frontWindow = state.frontWindowOnceClosed
+        }
+
+        return []
+
+    case .otherWindowCloseRequested:
+        return state.frontWindow == .other ? [.closing(.closeOtherWindow)] : []
 
     case .agentUpdateNoticeDismissed:
         state.dismissAgentUpdateNotice()
@@ -368,7 +393,7 @@ private nonisolated func reduce(
         return changes.retried && action.machine == .thisMac ? effects + [.daemon(.prepare)] : effects
 
     // Said where the person asked for it.
-    case .config(.openFailed(let message)) where state.settings.isWindowInFront:
+    case .config(.openFailed(let message)) where state.frontWindow == .settings:
         state.settings.failure = message
 
         return []
@@ -376,6 +401,14 @@ private nonisolated func reduce(
     case .settings(let action):
         let result = settingsReduce(settings: &state.settings, action: action, keybindings: state.config.keybindings)
         let effects = result.effects.map(WorkspacesEffect.settings)
+
+        if case .windowKeyChanged(isKey: true) = action {
+            state.frontWindow = .settings
+        }
+
+        if action == .windowClosed, state.frontWindow == .settings {
+            state.frontWindow = state.frontWindowOnceClosed
+        }
 
         // What was changed counts at once, but for what is written as the app quits.
         guard result.didWrite, state.layoutPhase != .closing, state.layoutPhase != .closed else {

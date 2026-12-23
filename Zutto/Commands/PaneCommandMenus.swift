@@ -10,8 +10,7 @@ import SwiftUI
 /// their titles say the rest. Each item is greyed out while it would do nothing, as
 /// every command is.
 struct PaneCommandMenus: View {
-    /// The store of the window, or `nil` when the app has no window to act on.
-    let store: WorkspacesStore?
+    let store: WorkspacesStore
 
     var body: some View {
         Menu("Select Pane") {
@@ -38,7 +37,7 @@ struct PaneCommandMenus: View {
 
 #Preview {
     VStack {
-        PaneCommandMenus(store: nil)
+        PaneCommandMenus(store: .preview())
     }
     .padding()
 }

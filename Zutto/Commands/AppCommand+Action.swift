@@ -28,7 +28,7 @@ nonisolated extension AppCommand {
         case .closeOtherTabs: return tab.map { .tabs(.tab($0, .closeOthersRequested), in: $0.workspace) }
         case .closeTabsToTheRight: return tab.map { .tabs(.tab($0, .closeToTheRightRequested), in: $0.workspace) }
         case .closeWorkspace: return workspace.map { .workspace($0.id, .closeRequested) }
-        case .closeWindow: return state.settings.isWindowInFront ? .settings(.closeRequested) : .closing(.windowCloseRequested)
+        case .closeWindow: return Self.closeOtherWindow(in: state) ?? .closing(.windowCloseRequested)
         case .toggleSidebar: return .toggleSidebar
         case .clearScreen: return workspace.map { .tabs(.clearScreen, in: $0.id) }
         case .showContextMenu: return workspace.map { .tabs(.showContextMenu, in: $0.id) }
@@ -69,10 +69,10 @@ nonisolated extension AppCommand {
     /// What "Close Tab" asks to close: what is in front, the innermost first. That is
     /// the selected tab of the selected workspace, like its close button. In a workspace
     /// with no tabs, that workspace. When it is the only workspace, or none is selected,
-    /// the window, which quits the app. While the settings window is in front, that one.
+    /// the window, which quits the app. While another window is in front, that one.
     private static func closeFrontmost(in state: WorkspacesState) -> WorkspacesAction {
-        guard !state.settings.isWindowInFront else {
-            return .settings(.closeRequested)
+        if let other = closeOtherWindow(in: state) {
+            return other
         }
 
         guard let workspace = state.selectedWorkspace else {
@@ -86,13 +86,32 @@ nonisolated extension AppCommand {
         return .tabs(.tab(tab, .closeRequested), in: workspace.id)
     }
 
+    /// What closes the window in front when it is another than Zutto's own, or `nil`.
+    private static func closeOtherWindow(in state: WorkspacesState) -> WorkspacesAction? {
+        switch state.frontWindow {
+        case .own, nil: nil
+        case .settings: .settings(.closeRequested)
+        case .other: .otherWindowCloseRequested
+        }
+    }
+
     /// What is about the app and not about its window, and so works also with no window in
     /// front, as while Zutto's own is in the Dock.
     static let worksWithoutWindow: Set<AppCommand> = [.openSettings, .openConfig, .reloadConfig, .checkForUpdates]
 
-    /// What works while the settings window is in front: that, and closing the settings.
-    /// Every other command is about the window behind it, which must not change unseen.
-    private static let worksFromSettings = worksWithoutWindow.union([.closeTab, .closeWindow])
+    /// What works while another window than Zutto's own is in front: that, and closing the
+    /// one in front. Every other command is about the window behind it, which must not
+    /// change unseen.
+    private static let worksFromOtherWindows = worksWithoutWindow.union([.closeTab, .closeWindow])
+
+    /// Whether it works with that window in front, or with none.
+    private func works(from window: FrontWindow?) -> Bool {
+        switch window {
+        case .own: true
+        case .settings, .other: Self.worksFromOtherWindows.contains(self)
+        case nil: Self.worksWithoutWindow.contains(self)
+        }
+    }
 
     /// Whether choosing the command would do something in this state. A command that
     /// would do nothing is greyed out in the menu.
@@ -104,7 +123,7 @@ nonisolated extension AppCommand {
     /// what happened, and can be searched. Only a tab on a machine that can be worked
     /// on is tried again, and only after a loss that trying again can mend.
     func isEnabled(in state: WorkspacesState) -> Bool {
-        guard !state.settings.isWindowInFront || Self.worksFromSettings.contains(self) else {
+        guard works(from: state.frontWindow) else {
             return false
         }
 

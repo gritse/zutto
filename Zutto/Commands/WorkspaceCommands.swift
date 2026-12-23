@@ -14,22 +14,17 @@ import SwiftUI
 /// The close commands replace the system "Close" item, so that ⌘W closes a tab, ⌥⌘W a
 /// workspace and ⇧⌘W the window.
 struct WorkspaceCommands: Commands {
-    /// The app's store, for the commands that need no window in front.
-    let app: WorkspacesStore
-
-    /// The store of the window in front, or `nil` with none, as while it is in the Dock:
-    /// what is about a window is greyed out then.
-    @FocusedValue(\.workspacesStore) private var store
+    let store: WorkspacesStore
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
-            CommandButton(.checkForUpdates, store: store(for: .checkForUpdates))
+            CommandButton(.checkForUpdates, store: store)
         }
 
         CommandGroup(replacing: .appSettings) {
-            CommandButton(.openSettings, store: store(for: .openSettings))
-            CommandButton(.openConfig, store: store(for: .openConfig))
-            CommandButton(.reloadConfig, store: store(for: .reloadConfig))
+            CommandButton(.openSettings, store: store)
+            CommandButton(.openConfig, store: store)
+            CommandButton(.reloadConfig, store: store)
             CommandButton(.configureWithClaude, store: store)
         }
 
@@ -96,9 +91,5 @@ struct WorkspaceCommands: Commands {
 
             Divider()
         }
-    }
-
-    private func store(for command: AppCommand) -> WorkspacesStore? {
-        AppCommand.worksWithoutWindow.contains(command) ? app : store
     }
 }

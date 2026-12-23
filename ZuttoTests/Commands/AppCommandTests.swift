@@ -195,11 +195,12 @@ struct AppCommandTests {
         #expect(command.isEnabled(in: makeState(tabs: 3)))
     }
 
-    @Test func onlyWhatIsNotAboutTheWindowBehindWorksFromTheSettingsWindow() {
+    @Test(arguments: [FrontWindow.settings, .other])
+    func onlyWhatIsNotAboutTheWindowBehindWorksFromAnotherOne(front: FrontWindow) {
         var window = makeWindow()
 
         window.updates.canCheck = true
-        window.settings.isWindowInFront = true
+        window.frontWindow = front
 
         #expect(window.enabledCommands == [.closeTab, .closeWindow, .openSettings, .openConfig, .reloadConfig, .checkForUpdates])
     }
@@ -213,6 +214,9 @@ struct AppCommandTests {
             var window = makeWindow()
 
             window.updates.canCheck = true
+            window.frontWindow = nil
+
+            #expect(window.enabledCommands == AppCommand.worksWithoutWindow)
 
             let before = window
 
@@ -223,13 +227,21 @@ struct AppCommandTests {
         }
     }
 
-    @Test(arguments: [AppCommand.closeTab, .closeWindow])
-    func closingWhileTheSettingsWindowIsInFrontClosesThatOne(command: AppCommand) {
+    @Test(arguments: [AppCommand.closeTab, .closeWindow], [
+        (FrontWindow.settings, WorkspacesAction.settings(.closeRequested)), (.other, .otherWindowCloseRequested),
+    ])
+    func closingWhileAnotherWindowIsInFrontClosesThatOne(command: AppCommand, front: (window: FrontWindow, action: WorkspacesAction)) {
         var window = makeWindow()
 
-        window.settings.isWindowInFront = true
+        window.frontWindow = front.window
 
-        #expect(command.action(in: window) == .settings(.closeRequested))
+        #expect(command.action(in: window) == front.action)
+
+        // Also with nothing left in Zutto's own.
+        window.workspaces = []
+        window.selection = nil
+
+        #expect(command.action(in: window) == front.action)
     }
 
     @Test func closeWorkspaceNeedsASelectedWorkspace() {

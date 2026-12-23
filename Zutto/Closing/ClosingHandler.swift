@@ -65,6 +65,9 @@ final class ClosingHandler {
 
         case .answerQuit(let shouldQuit):
             app.answer(shouldQuit)
+
+        case .closeOtherWindow:
+            app.closeOtherWindow()
         }
     }
 }

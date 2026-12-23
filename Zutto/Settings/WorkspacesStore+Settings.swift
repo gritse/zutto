@@ -19,11 +19,6 @@ extension WorkspacesStore {
         observed(\.settings.windowRequest, as: \.settingsWindowRequest)
     }
 
-    /// Whether the settings window is in front, and the menu is not about this one.
-    var isSettingsWindowInFront: Bool {
-        observed(\.settings.isWindowInFront, as: \.isSettingsWindowInFront)
-    }
-
     /// Why the config could not be changed, while the settings window says so. Clearing
     /// it puts the failure away.
     var settingsFailure: String? {

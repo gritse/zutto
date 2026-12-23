@@ -17,6 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// What quits the app for the store, and tells the app what the store answered.
     private let termination: AppTermination
 
+    /// What says that About Zutto or another window that is not ours is in front.
+    private var otherWindows: OtherWindowWatch?
+
     /// What has `zutto reload` read the config again.
     private var reloadRequests: ConfigReloadRequests?
 
@@ -60,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         super.init()
 
         TerminalKeyMonitor.install { [store] in store.perform($0) }
+        otherWindows = OtherWindowWatch { [store] in store.send(.otherWindowInFront($0)) }
 
         // The tests' host listens to no other program, and writes nothing into
         // Application Support.

@@ -104,4 +104,10 @@ final class AppTermination: AppTerminating {
             break
         }
     }
+
+    func closeOtherWindow() {
+        if let window = NSApp.keyWindow, window.isAnotherOne {
+            window.performClose(nil)
+        }
+    }
 }

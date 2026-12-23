@@ -12,11 +12,10 @@ import SwiftUI
 /// `RelayCommandButtons` is: its body is read again when what it read of the store
 /// changes, which makes the item come and go with the workspaces.
 struct RemoteCommandButtons: View {
-    /// The store of the window, or `nil` when the app has no window to act on.
-    let store: WorkspacesStore?
+    let store: WorkspacesStore
 
     var body: some View {
-        if store?.showsRemoteCommands == true {
+        if store.showsRemoteCommands {
             CommandButton(.reconnectTab, store: store)
         }
     }
@@ -26,7 +25,6 @@ struct RemoteCommandButtons: View {
     VStack {
         RemoteCommandButtons(store: .preview(machines: [.sample(name: "Playground")]))
         RemoteCommandButtons(store: .preview())
-        RemoteCommandButtons(store: nil)
     }
     .padding()
 }

@@ -12,17 +12,16 @@ import SwiftUI
 /// A view of its own, and not a condition in the menu's commands, as
 /// `RelayCommandButtons` is: its body is read again when the machines change.
 struct NewWorkspaceOnMenu: View {
-    /// The store of the window, or `nil` when the app has no window to act on.
-    let store: WorkspacesStore?
+    let store: WorkspacesStore
 
     var body: some View {
-        if let store, !store.machinesOffered.isEmpty {
+        if !store.machinesOffered.isEmpty {
             Menu("New Workspace On") {
                 NewWorkspaceOnItems(machines: store.machinesOffered) { section in
                     store.send(.machine(section, .newWorkspace))
                 }
             }
-            .disabled(store.isSettingsWindowInFront)
+            .disabled(store.frontWindow != .own)
         }
     }
 }
@@ -30,7 +29,6 @@ struct NewWorkspaceOnMenu: View {
 #Preview {
     VStack {
         NewWorkspaceOnMenu(store: .preview())
-        NewWorkspaceOnMenu(store: nil)
     }
     .padding()
 }

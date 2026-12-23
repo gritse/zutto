@@ -25,7 +25,7 @@ struct ZuttoApp: App {
         // size it was left at, or at the config's (`window-width`, `window-height`).
         .defaultSize(WindowSizing.defaultSceneSize)
         .commands {
-            WorkspaceCommands(app: appDelegate.store)
+            WorkspaceCommands(store: appDelegate.store)
         }
 
         Settings {

@@ -28,8 +28,6 @@ nonisolated func settingsReduce(
         settings.windowRequest = nil
 
     case .windowKeyChanged(isKey: true):
-        settings.isWindowInFront = true
-
         // A font or a sound may have come or gone since the last time.
         return ([.listChoices], false)
 
@@ -40,7 +38,6 @@ nonisolated func settingsReduce(
         return (writeDrafts(in: &settings), false)
 
     case .windowClosed:
-        settings.isWindowInFront = false
         settings.windowRequest = nil
         settings.keyTakeover = nil
 

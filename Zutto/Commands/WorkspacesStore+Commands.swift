@@ -10,6 +10,11 @@ extension WorkspacesStore {
         observed(\.enabledCommands, as: \.enabledCommands)
     }
 
+    /// The window in front, which the menu is about, or `nil` with none.
+    var frontWindow: FrontWindow? {
+        observed(\.frontWindow, as: \.frontWindow)
+    }
+
     /// Whether the menu shows the commands for a tab on the relay.
     var showsRelayCommands: Bool {
         observed(\.showsRelayCommands, as: \.showsRelayCommands)
