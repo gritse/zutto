@@ -92,6 +92,10 @@ protocol TerminalSessionManaging: AnyObject {
     /// at its prompt draws the prompt again; a full-screen program is left as it is.
     func clear(_ tab: WorkspaceTab.ID)
 
+    /// Opens the context menu of the tab's terminal, as a right-click in it does. A tab
+    /// without a terminal in the window opens none.
+    func showContextMenu(of tab: WorkspaceTab.ID)
+
     /// Searches the tab's terminal, screen and scrollback, for `text` and goes to a
     /// match: selects it and scrolls it into view.
     ///

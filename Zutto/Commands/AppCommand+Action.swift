@@ -31,6 +31,7 @@ nonisolated extension AppCommand {
         case .closeWindow: return state.settings.isWindowInFront ? .settings(.closeRequested) : .closing(.windowCloseRequested)
         case .toggleSidebar: return .toggleSidebar
         case .clearScreen: return workspace.map { .tabs(.clearScreen, in: $0.id) }
+        case .showContextMenu: return workspace.map { .tabs(.showContextMenu, in: $0.id) }
         case .nextTab: return workspace.map { .tabs(.selectNextTab, in: $0.id) }
         case .previousTab: return workspace.map { .tabs(.selectPreviousTab, in: $0.id) }
         case .goToTab(let position): return workspace.map { .tabs(.goToTab(position), in: $0.id) }
@@ -94,7 +95,7 @@ nonisolated extension AppCommand {
     private static let worksFromSettings = worksWithoutWindow.union([.closeTab, .closeWindow])
 
     /// Whether choosing the command would do something in this state. A command that
-    /// would do nothing is greyed out in the menu, and its key is left to the terminal.
+    /// would do nothing is greyed out in the menu.
     ///
     /// A tab that is not on the relay has one terminal view for as long as it is open,
     /// so the two commands that change the view do nothing for it. A tab that is
@@ -127,7 +128,7 @@ nonisolated extension AppCommand {
         case .goToTab(let position): entries >= position
         case .lastTab: entries > 0
         case .nextWorkspace, .previousWorkspace: state.shownWorkspaces.count > 1
-        case .startSearch, .searchSelection: selected != nil && relay?.phase.hasView != false
+        case .startSearch, .searchSelection, .showContextMenu: selected != nil && relay?.phase.hasView != false
         case .endSearch: state.selectedWorkspace?.selectedSearch != nil
         case .navigateSearch: state.selectedWorkspace?.selectedSearch?.canNavigate == true
         case .reattachTab: relay?.phase.isConnected == true

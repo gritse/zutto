@@ -82,6 +82,9 @@ nonisolated enum TabsEffect: Equatable, Sendable {
     /// Clear the screen and the scrollback of the tab's terminal.
     case clearScreen(WorkspaceTab.ID)
 
+    /// Open the context menu of the tab's terminal.
+    case showContextMenu(WorkspaceTab.ID)
+
     /// Say in the tab's terminal that its shell ended right after it started, with this
     /// exit code when there is one.
     case showExitMessage(WorkspaceTab.ID, code: Int32?)

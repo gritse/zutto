@@ -20,6 +20,7 @@ struct AppCommandTests {
         ("close_window", .closeWindow),
         ("toggle_sidebar", .toggleSidebar),
         ("clear_screen", .clearScreen),
+        ("show_context_menu", .showContextMenu),
         ("next_tab", .nextTab),
         ("previous_tab", .previousTab),
         ("goto_tab:1", .goToTab(1)),
@@ -77,6 +78,7 @@ struct AppCommandTests {
         (.closeWindow, .closing(.windowCloseRequested)),
         (.toggleSidebar, .toggleSidebar),
         (.clearScreen, .tabs(.clearScreen, in: 2)),
+        (.showContextMenu, .tabs(.showContextMenu, in: 2)),
         (.nextTab, .tabs(.selectNextTab, in: 2)),
         (.previousTab, .tabs(.selectPreviousTab, in: 2)),
         (.goToTab(3), .tabs(.goToTab(3), in: 2)),
@@ -158,7 +160,7 @@ struct AppCommandTests {
     @Test func everyCommandThereIsIsCounted() {
         let named: Set<AppCommand> = [
             .newTab, .newWorkspace, .newFolder, .closeTab, .closeOtherTabs, .closeTabsToTheRight, .closeWorkspace, .closeWindow,
-            .toggleSidebar, .clearScreen, .nextTab, .previousTab, .lastTab, .nextWorkspace, .previousWorkspace,
+            .toggleSidebar, .clearScreen, .showContextMenu, .nextTab, .previousTab, .lastTab, .nextWorkspace, .previousWorkspace,
             .reloadConfig, .openSettings, .openConfig, .importClaudeSessions, .configureWithClaude, .startSearch, .endSearch, .searchSelection,
             .navigateSearch(.next), .navigateSearch(.previous), .reattachTab, .detachTab, .reconnectTab,
             .endEverything, .renewSessions, .checkForUpdates,

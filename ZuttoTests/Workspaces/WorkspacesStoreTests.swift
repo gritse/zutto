@@ -1352,6 +1352,15 @@ struct WorkspacesStoreTests {
         #expect(sessions.cleared == [tabID(1, 1)])
     }
 
+    @Test func contextMenuIsTheSelectedTabsTerminals() {
+        store.appear()
+        store.perform(.newTab)
+        store.send(.tabs(.tab(tabID(1, 1), .select), in: 1))
+        store.perform(.showContextMenu)
+
+        #expect(sessions.calls.last == .showContextMenu(tabID(1, 1)))
+    }
+
     /// The menu finds none of them by Option alone.
     @Test func keysOfACommandDoWhatItsMenuItemDoes() {
         store.appear()

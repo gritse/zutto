@@ -38,6 +38,10 @@ extension TerminalSessions {
         sessions[tab]?.clear()
     }
 
+    func showContextMenu(of tab: WorkspaceTab.ID) {
+        sessions[tab]?.terminal?.showContextMenu()
+    }
+
     func search(
         for text: String,
         isCaseSensitive: Bool,

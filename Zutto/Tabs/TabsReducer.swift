@@ -180,6 +180,13 @@ private nonisolated func reduce(
         }
 
         return [.clearScreen(tab)]
+
+    case .showContextMenu:
+        guard let tab = workspace.selectedTab else {
+            return []
+        }
+
+        return [.showContextMenu(tab)]
     }
 }
 

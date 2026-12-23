@@ -38,7 +38,7 @@ nonisolated struct ShortcutsTable: Equatable, Sendable {
         Section(title: "Edit", commands: [
             .startSearch, .navigateSearch(.next), .navigateSearch(.previous), .searchSelection, .endSearch,
         ]),
-        Section(title: "View", commands: [.clearScreen, .toggleSidebar]),
+        Section(title: "View", commands: [.clearScreen, .showContextMenu, .toggleSidebar]),
         Section(title: "Window", commands: [.nextTab, .previousTab]
             + AppCommand.tabPositions.map(AppCommand.goToTab)
             + [

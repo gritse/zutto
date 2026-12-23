@@ -29,6 +29,10 @@ nonisolated enum AppCommand: Hashable, Sendable {
     case closeWindow
     case toggleSidebar
     case clearScreen
+
+    /// Opens the context menu of the focused pane, as a right-click does. No key by default.
+    case showContextMenu
+
     case nextTab
     case previousTab
 
@@ -148,6 +152,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         "close_window": .closeWindow,
         "toggle_sidebar": .toggleSidebar,
         "clear_screen": .clearScreen,
+        "show_context_menu": .showContextMenu,
         "next_tab": .nextTab,
         "previous_tab": .previousTab,
         "last_tab": .lastTab,
@@ -230,6 +235,7 @@ nonisolated enum AppCommand: Hashable, Sendable {
         case .closeWindow: "Close Window"
         case .toggleSidebar: "Toggle Sidebar"
         case .clearScreen: "Clear Screen"
+        case .showContextMenu: "Show Context Menu"
         case .nextTab: "Select Next Tab"
         case .previousTab: "Select Previous Tab"
         case .goToTab(let position): "Select Tab \(position)"

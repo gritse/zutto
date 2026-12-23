@@ -426,6 +426,9 @@ final class WorkspacesStore {
         case .tabs(.clearScreen(let tab)):
             sessions.clear(tab)
 
+        case .tabs(.showContextMenu(let tab)):
+            sessions.showContextMenu(of: tab)
+
         case .tabs(.search(let effect, let tab)):
             search.execute(effect, in: tab)
 

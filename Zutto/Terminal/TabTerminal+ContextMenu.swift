@@ -21,4 +21,20 @@ extension TabTerminal {
 
         return true
     }
+
+    /// Opens the menu a right-click in the terminal opens (`PaneContextMenu`).
+    ///
+    /// Not at once: the menu waits for the person, and what asked for it has to end first,
+    /// so that the other tabs go on meanwhile.
+    func showContextMenu() {
+        RunLoop.main.perform { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.window != nil else {
+                    return
+                }
+
+                self.showContextMenuForSelection(nil)
+            }
+        }
+    }
 }

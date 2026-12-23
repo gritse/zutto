@@ -58,6 +58,9 @@ nonisolated enum TabsAction: Equatable, Sendable {
     /// Clears the screen and the scrollback of the selected tab's terminal.
     case clearScreen
 
+    /// Opens the context menu of the selected tab's terminal.
+    case showContextMenu
+
     // MARK: Search
 
     /// Something happened to the search of one tab: the person typed in its find bar,
