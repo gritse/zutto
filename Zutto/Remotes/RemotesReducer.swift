@@ -45,8 +45,11 @@ nonisolated func remotesReduce(
     case .written:
         return ([.load], [], [])
 
+    // The file may say something else by now than the window shows.
     case .writeFailed(let message):
         remotes.writeFailure = message
+
+        return ([.load], [], [])
 
     case .writeFailureDismissed:
         remotes.writeFailure = nil

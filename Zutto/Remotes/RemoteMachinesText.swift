@@ -49,34 +49,49 @@ nonisolated struct RemoteMachinesText {
             return nil
         }
 
-        let places = JSONPlaces(bytes: Array(data))
-
-        let text = places.isBlank ? nil : try RemoteMachinesText(places)
-
-        guard let text, !text.fields.isEmpty else {
-            // A file that says nothing yet is written whole.
-            guard case .add(let machine) = edit else {
-                throw .cannotEdit
-            }
-
-            return Data(places.bytes[..<places.start] + wholeFile(with: machine))
-        }
-
-        let edited = try text.edited(by: edit, places: before.places, machines: before.list.machines)
+        let edited = try edited(JSONPlaces(bytes: Array(data)), by: edit, places: before.places, machines: before.list.machines)
 
         guard edited.isRead(as: machines) else {
+            // The other machine of that name takes its place in the list.
+            if let id = edit.machine, before.list.problems.contains(.duplicateName(id)) {
+                throw .unwritable(reason: String(localized: "It lists more than one machine named “\(id)”. Leave one of them in it with a text editor, and the change can be made."))
+            }
+
             throw .cannotEdit
         }
 
         return Data(edited.bytes)
     }
 
+    /// The change made, before the result is read back.
+    private static func edited(
+        _ file: JSONPlaces,
+        by edit: RemotesEdit,
+        places: [Int],
+        machines: [RemoteMachine]
+    ) throws(RemoteMachinesError) -> Edited {
+        let text = file.isBlank ? nil : try RemoteMachinesText(file)
+
+        if let text, !text.fields.isEmpty {
+            return try text.edited(by: edit, places: places, machines: machines)
+        }
+
+        // A file that says nothing yet is written whole.
+        guard case .add(let machine) = edit else {
+            throw .cannotEdit
+        }
+
+        return Edited(bytes: file.bytes[..<file.start] + wholeFile(with: machine), entries: [nil])
+    }
+
     init(_ places: JSONPlaces) throws(RemoteMachinesError) {
         let start = places.pastBlanks(from: places.start)
 
-        guard String(validating: places.bytes, as: UTF8.self) != nil, let fields = places.fields(ofObjectAt: start) else {
+        guard String(validating: places.bytes, as: UTF8.self) != nil else {
             throw .cannotEdit
         }
+
+        let fields = try Self.fields(ofObjectAt: start, in: places)
 
         self.places = places
         self.fields = fields
@@ -87,11 +102,24 @@ nonisolated struct RemoteMachinesText {
             return
         }
 
-        guard let entries = places.items(ofListAt: value.lowerBound) else {
+        do {
+            list = List(value: value, entries: try places.items(ofListAt: value.lowerBound))
+        } catch .commaAfterTheLast {
+            throw .unwritable(reason: String(localized: "It has a comma after the last machine. Take the comma out with a text editor, and the change can be made."))
+        } catch {
             throw .cannotEdit
         }
+    }
 
-        list = List(value: value, entries: entries)
+    /// The fields of an object, or why the file cannot be changed.
+    static func fields(ofObjectAt start: Int, in places: JSONPlaces) throws(RemoteMachinesError) -> [JSONPlaces.Field] {
+        do {
+            return try places.fields(ofObjectAt: start)
+        } catch .commaAfterTheLast {
+            throw .unwritable(reason: String(localized: "It has a comma after the last field. Take the comma out with a text editor, and the change can be made."))
+        } catch {
+            throw .cannotEdit
+        }
     }
 
     /// The field of this name, or `nil` when there is none. Keys are compared as they are
@@ -102,13 +130,13 @@ nonisolated struct RemoteMachinesText {
         in places: JSONPlaces
     ) throws(RemoteMachinesError) -> JSONPlaces.Field? {
         guard !fields.contains(where: { places.bytes[$0.key].contains(UInt8(ascii: "\\")) }) else {
-            throw .cannotEdit
+            throw .unwritable(reason: String(localized: "The name of a field in it is spelled with a backslash. Write the name plainly with a text editor, and the change can be made."))
         }
 
         let found = fields.filter { places.bytes[$0.key].elementsEqual(key(name).utf8) }
 
         guard found.count <= 1 else {
-            throw .unwritable(reason: String(localized: "It says “\(name.stringValue)” twice in one place. Take one of them out in a text editor, then choose Reload Configuration."))
+            throw .unwritable(reason: String(localized: "It says “\(name.stringValue)” twice in one place. Take one of them out with a text editor, and the change can be made."))
         }
 
         return found.first

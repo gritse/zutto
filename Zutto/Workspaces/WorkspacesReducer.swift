@@ -393,11 +393,15 @@ private nonisolated func reduce(
         return changes.retried && action.machine == .thisMac ? effects + [.daemon(.prepare)] : effects
 
     // Said where the person asked for it.
-    case .config(.openFailed(let message)) where state.frontWindow == .settings,
-         .remotes(.writeFailed(let message)) where state.frontWindow == .settings:
+    case .config(.openFailed(let message)) where state.frontWindow == .settings:
         state.settings.failure = message
 
         return []
+
+    case .remotes(.writeFailed(let message)) where state.frontWindow == .settings:
+        state.settings.failure = message
+
+        return [.remotes(.load)]
 
     case .settings(let action):
         let result = settingsReduce(settings: &state.settings, action: action, keybindings: state.config.keybindings)

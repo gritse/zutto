@@ -49,7 +49,7 @@ struct RemotesReducerTests {
     @Test func changeThatWasNotMadeIsSaidUntilItIsRead() {
         var remotes = RemotesState(machines: [playground])
 
-        #expect(remotesReduce(remotes: &remotes, action: .writeFailed(message: "read-only")).effects.isEmpty)
+        #expect(remotesReduce(remotes: &remotes, action: .writeFailed(message: "read-only")).effects == [.load])
         #expect(remotes == RemotesState(machines: [playground], writeFailure: "read-only"))
 
         remotesReduce(remotes: &remotes, action: .writeFailureDismissed)

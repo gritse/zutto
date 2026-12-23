@@ -200,12 +200,12 @@ struct WorkspacesRemotesTests {
     @Test func changeThatWasNotMadeIsSaidWhereThePersonAsked() {
         var state = makeWindow()
 
-        expect(.remotes(.writeFailed(message: "No")), on: &state) { $0.remotes.writeFailure = "No" }
+        expect(.remotes(.writeFailed(message: "No")), on: &state, effects: [.remotes(.load)]) { $0.remotes.writeFailure = "No" }
         expect(.remotes(.writeFailureDismissed), on: &state) { $0.remotes.writeFailure = nil }
 
         state.frontWindow = .settings
 
-        expect(.remotes(.writeFailed(message: "No")), on: &state) { $0.settings.failure = "No" }
+        expect(.remotes(.writeFailed(message: "No")), on: &state, effects: [.remotes(.load)]) { $0.settings.failure = "No" }
     }
 
     /// The sidebar follows the list's order, and nothing else happens.

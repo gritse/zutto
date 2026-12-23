@@ -19,6 +19,14 @@ nonisolated enum RemotesEdit: Equatable, Sendable {
     /// order the machines are shown in.
     case move(RemoteMachine.ID, before: RemoteMachine.ID?)
 
+    /// The machine in the list it is about, or `nil` for a new one.
+    var machine: RemoteMachine.ID? {
+        switch self {
+        case .add: nil
+        case .change(let id, _), .remove(let id), .move(let id, before: _): id
+        }
+    }
+
     /// Whether it gives no machine a name that would not be read back as written.
     var isValid: Bool {
         switch self {
