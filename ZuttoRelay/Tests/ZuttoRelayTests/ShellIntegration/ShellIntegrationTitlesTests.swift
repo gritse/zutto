@@ -250,6 +250,47 @@ struct ShellIntegrationTitlesTests {
         }
     }
 
+    /// The whole way of a session's shell: a holder that was handed the folder writes
+    /// the scripts under it and starts the account's shell with them, on a machine
+    /// the test makes up around the real shell.
+    @Test(.enabled(if: !shells.isEmpty, RealShell.noShell), arguments: shells)
+    func shellAHolderStartsSetsItsTitles(kind: IntegratedShell) async throws {
+        let shell = try Self.shell(kind)
+        let home = try ShellHome(files: Self.plainPrompt)
+
+        let machine = HostMachine(
+            environment: ["HOME": home.path, "PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8", "ZUTTO_BASH_ENV": "stale"],
+            account: HostAccount(name: "tester", home: home.path, shell: shell.path),
+            canRun: { $0 == shell.path }
+        )
+
+        let holder = HolderShell(directory: home.path, integration: home.path + "/a catalog/shell-integration")
+        let start = await holder.start(on: machine, version: "0.6")
+
+        #expect(start.executable == shell.path)
+
+        try await ShellOnAPty.run(start) { shell in
+            shell.type("cat")
+
+            await shell.waitForTitle("cat")
+
+            shell.endInput()
+
+            await shell.waitForTitle("")
+
+            shell.type("env > $HOME/said; exit")
+
+            await shell.waitForItsEnd()
+
+            let names = Set(home.text(of: "said").split(separator: "\n").map { String($0.prefix { $0 != "=" }) })
+
+            #expect(shell.titlesThatSaySomething.first == "cat")
+            #expect(names.contains("TERM_PROGRAM"))
+            #expect(!names.contains { $0.hasPrefix("ZUTTO_") })
+            #expect(names.isDisjoint(with: ["ZDOTDIR", "ENV", "POSIXLY_CORRECT", "HISTFILE"]))
+        }
+    }
+
     // MARK: zsh
 
     /// The terminal reads a title as UTF-8 whatever the shell's own locale is, so a

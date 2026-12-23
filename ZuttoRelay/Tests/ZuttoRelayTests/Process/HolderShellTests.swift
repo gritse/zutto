@@ -32,6 +32,8 @@ struct HolderShellTests {
         HolderShell(directory: "/tmp", program: "/bin/cat"),
         HolderShell(directory: "/tmp", input: "CLAUDE_CONFIG_DIR='/a b' claude --resume 5d6e"),
         HolderShell(tools: "/Users/me/Library/Application Support/Zutto/bin"),
+        HolderShell(integration: "/Users/me/Library/Application Support/Zutto/Catalog/shell-integration"),
+        HolderShell(directory: "/tmp", program: "/bin/cat", input: "claude", tools: "/a/bin", integration: "/a/b c"),
     ])
     func wordsAreReadBack(shell: HolderShell) {
         #expect(HolderShell(words: shell.words) == shell)
@@ -46,6 +48,8 @@ struct HolderShellTests {
         ["--shell", "--shell-input", "claude\rrm -rf ~"],
         ["--shell", "--shell-input", ""],
         ["--shell", "--shell-tools", "bin"],
+        ["--shell", "--shell-integration", "shell-integration"],
+        ["--shell", "--shell-integration"],
     ])
     func wordsThatAreNoShellAreRefused(words: [String]) {
         #expect(HolderShell(words: words) == nil)
@@ -144,5 +148,87 @@ struct HolderShellTests {
         let start = await HolderShell(tools: "/opt/zutto/bin").start(on: machine, version: "0.6")
 
         #expect(start.environment?.contains { $0.hasPrefix("ZUTTO_BIN_DIR=") } == false)
+    }
+
+    // MARK: The shell integration
+
+    /// The names of the variables a shell is started with.
+    private static func names(in start: ShellStart) -> Set<String> {
+        Set((start.environment ?? []).map { String($0.prefix { $0 != "=" }) })
+    }
+
+    /// zsh is told the folder of its script, written under the folder the holder was
+    /// handed, in place of the person's own, which the script puts back.
+    @Test(.enabled(if: ShellIntegration.suits(.zsh), "LEFT OUT: this machine's own zsh startup file names ZDOTDIR, so zsh gets no script here"))
+    func zshIsToldItsScriptWhichIsWrittenUnderTheFolder() async throws {
+        let folder = try TemporaryFolder()
+        let place = folder.url.path + "/shell-integration"
+        var mac = Self.mac
+
+        mac.environment["ZDOTDIR"] = "/Users/me/.config/zsh"
+
+        let start = await HolderShell(integration: place).start(on: mac, version: "0.6")
+        let scripts = place + "/" + ShellIntegration.fingerprint
+
+        #expect(start.executable == "/bin/zsh")
+        #expect(start.environment?.contains("ZDOTDIR=" + scripts + "/zsh") == true)
+        #expect(start.environment?.contains("ZUTTO_ZSH_ZDOTDIR=/Users/me/.config/zsh") == true)
+        #expect(FileManager.default.contents(atPath: scripts + "/zsh/.zshenv") == Data(ShellIntegration.zshScript.utf8))
+    }
+
+    /// A bash the integration is for, as one from Homebrew on a Mac, is started in
+    /// POSIX mode with its script to read, and the tool's folder beside it as ever.
+    @Test func bashIsToldItsScriptBesideTheToolsFolder() async throws {
+        let folder = try TemporaryFolder()
+        let tools = "/Users/me/Library/Application Support/Zutto/bin"
+        var mac = Self.mac
+
+        mac.account?.shell = "/opt/homebrew/bin/bash"
+        mac.canRun = { ["/opt/homebrew/bin/bash", tools + "/zutto"].contains($0) }
+
+        let start = await HolderShell(tools: tools, integration: folder.url.path).start(on: mac, version: "0.6")
+        let script = folder.url.path + "/" + ShellIntegration.fingerprint + "/bash/zutto.bash"
+
+        #expect(start.executable == "/opt/homebrew/bin/bash")
+        #expect(start.name == "-bash")
+        #expect(start.environment?.contains("ENV=" + script) == true)
+        #expect(start.environment?.contains("POSIXLY_CORRECT=1") == true)
+        #expect(start.environment?.contains("ZUTTO_BIN_DIR=" + tools) == true)
+        #expect(start.environment == start.environment?.sorted())
+        #expect(FileManager.default.isReadableFile(atPath: script))
+    }
+
+    /// Any other program is started as it is, and nothing is written for it: the
+    /// program of the tests, and a shell without a script.
+    @Test(arguments: ["/bin/cat", "/usr/bin/fish", "/bin/sh"])
+    func programWithoutAScriptIsStartedAsItIs(program: String) async throws {
+        let folder = try TemporaryFolder()
+        let place = folder.url.path + "/shell-integration"
+        let plain = await HolderShell(program: program).start(on: Self.mac, version: "0.6")
+        let start = await HolderShell(program: program, integration: place).start(on: Self.mac, version: "0.6")
+
+        #expect(start == plain)
+        #expect(!FileManager.default.fileExists(atPath: place))
+    }
+
+    /// Without the word a shell is started as before, whichever it is.
+    @Test func shellIsStartedAsItIsWithoutTheFolder() async {
+        let start = await HolderShell().start(on: Self.mac, version: "0.6")
+
+        #expect(Self.names(in: start).isDisjoint(with: ["ZDOTDIR", "ENV", "POSIXLY_CORRECT", "HISTFILE"]))
+        #expect(!Self.names(in: start).contains { $0.hasPrefix("ZUTTO_") })
+    }
+
+    /// Scripts that cannot be written leave the shell as it is, and it starts.
+    @Test func shellIsStartedAsItIsWhenItsScriptCannotBeWritten() async throws {
+        let folder = try TemporaryFolder()
+        let file = folder.url.path + "/a file"
+
+        try Data().write(to: URL(fileURLWithPath: file))
+
+        let plain = await HolderShell().start(on: Self.mac, version: "0.6")
+        let start = await HolderShell(integration: file).start(on: Self.mac, version: "0.6")
+
+        #expect(start == plain)
     }
 }

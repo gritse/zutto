@@ -25,6 +25,10 @@ struct SessionCommandTests {
             ["zutto-session", "serve", "/t/s", "--ready-fd", "5", "--watchable", "--shell", "--shell-input", "claude --resume 5d6e"],
             .serve(socket: "/t/s", readyDescriptor: 5, shell: HolderShell(input: "claude --resume 5d6e"))
         ),
+        (
+            ["zutto-session", "serve", "/t/s", "--ready-fd", "5", "--watchable", "--shell", "--shell-integration", "/Users/me/a b/shell-integration"],
+            .serve(socket: "/t/s", readyDescriptor: 5, shell: HolderShell(integration: "/Users/me/a b/shell-integration"))
+        ),
         (["zutto-session", "connect", "/t/s"], .connect(socket: "/t/s")),
         (["zutto-session", "end", "/t/s"], .end(socket: "/t/s")),
         (["/Applications/Zutto.app/Contents/MacOS/zutto-session", "start", "/t/a b"], .start(socket: "/t/a b")),

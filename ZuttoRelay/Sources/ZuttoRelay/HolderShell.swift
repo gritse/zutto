@@ -9,8 +9,8 @@ import Foundation
 /// that it listens, so that a session the catalog says is `running` has a shell that
 /// runs, whether a window comes or not. A window's later `start` is ignored, as a
 /// second one always is. Handed down on the holder's command line, after its
-/// `--ready-fd`: `--shell`, then `--shell-in <directory>`, `--shell-tools <folder>`
-/// and, for tests, `--shell-program <path>`.
+/// `--ready-fd`: `--shell`, then `--shell-in <directory>`, `--shell-tools <folder>`,
+/// `--shell-integration <folder>` and, for tests, `--shell-program <path>`.
 ///
 /// The shell is chosen on the holder's machine as `HostShell` does, with what a Mac
 /// needs beside it: the account's shell before a `SHELL` that may be stale, the
@@ -33,11 +33,23 @@ public nonisolated struct HolderShell: Equatable, Sendable {
     /// `ssh`, or `nil`.
     public var tools: String?
 
-    public init(directory: String? = nil, program: String? = nil, input: String? = nil, tools: String? = nil) {
+    /// The folder the scripts of the shell integration are written under, which the
+    /// shell then reads as it starts (`ShellIntegration`), when it is a shell that
+    /// has one (`IntegratedShell`), or `nil` for a shell that is started as it is.
+    public var integration: String?
+
+    public init(
+        directory: String? = nil,
+        program: String? = nil,
+        input: String? = nil,
+        tools: String? = nil,
+        integration: String? = nil
+    ) {
         self.directory = directory
         self.program = program
         self.input = input
         self.tools = tools
+        self.integration = integration
     }
 
     static let option = "--shell"
@@ -45,9 +57,11 @@ public nonisolated struct HolderShell: Equatable, Sendable {
     static let programOption = "--shell-program"
     static let inputOption = "--shell-input"
     static let toolsOption = "--shell-tools"
+    static let integrationOption = "--shell-integration"
 
     /// How long the directory is looked for before the holder says it listens: one
-    /// on a volume that does not answer is given up for the home folder.
+    /// on a volume that does not answer is given up for the home folder. The scripts
+    /// of the shell integration are given as long to be written, meanwhile.
     static let directoryLimit = Duration.seconds(1)
 
     /// The language a shell gets when none is set, as the window's has.
@@ -66,6 +80,7 @@ public nonisolated struct HolderShell: Equatable, Sendable {
             + (program.map { [Self.programOption, $0] } ?? [])
             + (input.flatMap(Self.typeable).map { [Self.inputOption, $0] } ?? [])
             + (tools.map { [Self.toolsOption, $0] } ?? [])
+            + (integration.map { [Self.integrationOption, $0] } ?? [])
     }
 
     /// The line when it can be typed: not empty, and without control characters,
@@ -101,6 +116,9 @@ public nonisolated struct HolderShell: Equatable, Sendable {
             case Self.toolsOption where words[index + 1].hasPrefix("/"):
                 shell.tools = words[index + 1]
 
+            case Self.integrationOption where words[index + 1].hasPrefix("/"):
+                shell.integration = words[index + 1]
+
             default:
                 return nil
             }
@@ -115,12 +133,23 @@ public nonisolated struct HolderShell: Equatable, Sendable {
     func start(on machine: HostMachine, version: String) async -> ShellStart {
         let executable = program ?? Self.shell(on: machine)
         let home = machine.account?.home ?? machine.environment["HOME"] ?? "/"
+        let integrated = IntegratedShell(executable: executable)
+
+        async let found = Self.existing(directory)
+        async let written = Self.scripts(under: integration, for: integrated)
+
+        var variables = Self.variables(on: machine, shell: executable, version: version, tools: tools)
+
+        // Last, so that the shell's script puts back what the shell would have had.
+        if let integrated, let scripts = await written {
+            ShellIntegration.add(scripts, for: integrated, to: &variables)
+        }
 
         return ShellStart(
             executable: executable,
-            environment: Self.environment(on: machine, shell: executable, version: version, tools: tools),
+            environment: variables.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" },
             name: "-" + (executable.split(separator: "/").last.map(String.init) ?? executable),
-            directory: await Self.existing(directory) ?? home
+            directory: await found ?? home
         )
     }
 
@@ -135,7 +164,7 @@ public nonisolated struct HolderShell: Equatable, Sendable {
         return HostShell.fallbackShell
     }
 
-    private static func environment(on machine: HostMachine, shell: String, version: String, tools: String?) -> [String] {
+    private static func variables(on machine: HostMachine, shell: String, version: String, tools: String?) -> [String: String] {
         let throughSSH = machine.environment["SSH_CONNECTION"] != nil
 
         var variables = machine.environment.filter { name, _ in
@@ -165,7 +194,23 @@ public nonisolated struct HolderShell: Equatable, Sendable {
             ToolFolder.add(tools, to: &variables)
         }
 
-        return variables.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+        return variables
+    }
+
+    /// The scripts of the shell integration, written under the folder within the
+    /// limit, or `nil` when they could not be, for no folder, for a program that has
+    /// none, and for a shell that cannot be handed its script on this machine
+    /// (`ShellIntegration.suits`): the shell is then started without them.
+    private static func scripts(under folder: String?, for shell: IntegratedShell?) async -> String? {
+        guard let folder, let shell else {
+            return nil
+        }
+
+        let written = await TimeLimit.result(within: directoryLimit) {
+            ShellIntegration.suits(shell) ? ShellIntegration.write(under: folder) : nil
+        }
+
+        return written ?? nil
     }
 
     /// The directory when it is one, within the limit.
