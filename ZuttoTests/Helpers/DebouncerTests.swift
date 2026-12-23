@@ -3,6 +3,7 @@
 //  ZuttoTests
 //
 
+import Foundation
 import Testing
 @testable import Zutto
 @testable import ZuttoRelayTestSupport
@@ -145,6 +146,100 @@ struct DebouncerTests {
         debouncer.cancel("a")
 
         #expect(!debouncer.isScheduled("a"))
+    }
+
+    // MARK: A wait whose sleep ended and that has not gone on yet
+
+    /// Brings the wait for "a" to the moment these tests are about: its sleep is
+    /// over, and it has not gone on yet. The wait's task first has to begin its
+    /// sleep, which it can only once the test lets go of the main actor, so the test
+    /// yields; then it holds the main actor for far longer than the delay, as a busy
+    /// app does, while the sleep ends. The hold is kept short, as every other test on
+    /// the main actor waits through it too.
+    ///
+    /// - Returns: Whether the wait was brought there. On a main actor that is busy
+    ///   with other tests the yields can take longer than the delay: the wait has
+    ///   then run its work already, and the test tries once more.
+    private static func sleepEndsBeforeTheWaitGoesOn(in debouncer: Debouncer<String>) async -> Bool {
+        for _ in 1...5 {
+            await Task.yield()
+        }
+
+        guard debouncer.isScheduled("a") else {
+            return false
+        }
+
+        holdTheMainActor()
+
+        return true
+    }
+
+    private static func holdTheMainActor() {
+        Thread.sleep(forTimeInterval: 0.06)
+    }
+
+    private static let tries = 50
+
+    @Test func workCancelledAfterItsSleepEndedDoesNotRun() async {
+        for _ in 1...Self.tries {
+            let debouncer = Debouncer<String>(delay: Self.delay)
+            var runs = 0
+
+            debouncer.schedule("a") { runs += 1 }
+
+            let wasThere = await Self.sleepEndsBeforeTheWaitGoesOn(in: debouncer)
+
+            debouncer.cancel("a")
+
+            await waitUntil { debouncer.isIdle }
+
+            guard wasThere else {
+                continue
+            }
+
+            #expect(debouncer.isIdle)
+            #expect(runs == 0)
+
+            return
+        }
+
+        Issue.record("The main actor was never free long enough to bring a wait to that moment.")
+    }
+
+    /// The older wait neither runs its work nor takes the newer one off the list.
+    @Test func requestMadeAfterTheSleepOfTheOneBeforeEndedTakesItsPlace() async {
+        for _ in 1...Self.tries {
+            let debouncer = Debouncer<String>(delay: Self.delay)
+            var ran: [Int] = []
+
+            debouncer.schedule("a") { ran.append(1) }
+
+            let wasThere = await Self.sleepEndsBeforeTheWaitGoesOn(in: debouncer)
+
+            debouncer.schedule("a") { ran.append(2) }
+
+            // The older wait goes on first, and finds that the key's wait is not its
+            // own: the newer one is still on the list, unless it ran already.
+            await Task.yield()
+
+            let olderRan = ran.contains(1)
+            let newerIsKept = debouncer.isScheduled("a") || ran.contains(2)
+
+            await waitUntil { debouncer.isIdle }
+
+            guard wasThere else {
+                continue
+            }
+
+            #expect(!olderRan)
+            #expect(newerIsKept)
+            #expect(debouncer.isIdle)
+            #expect(ran == [2])
+
+            return
+        }
+
+        Issue.record("The main actor was never free long enough to bring a wait to that moment.")
     }
 
     // MARK: Nothing on its way

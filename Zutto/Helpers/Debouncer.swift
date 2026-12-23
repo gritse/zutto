@@ -13,8 +13,18 @@ final class Debouncer<Key: Hashable> {
     private let delay: Duration
     private let maxDelay: Duration?
 
+    /// A wait that is still running, with the number of the request it is for.
+    private struct Wait {
+        var request: UInt64
+        var task: Task<Void, Never>
+    }
+
     /// The waits that are still running, by key.
-    private var pending: [Key: Task<Void, Never>] = [:]
+    private var pending: [Key: Wait] = [:]
+
+    /// How many requests were made, which numbers each: a wait whose sleep ended goes
+    /// on only when the key's wait is still its own, and takes only its own away.
+    private var requests: UInt64 = 0
 
     /// When the first request that has not run yet was made, by key.
     private var firstRequest: [Key: ContinuousClock.Instant] = [:]
@@ -35,13 +45,16 @@ final class Debouncer<Key: Hashable> {
     /// Runs `work` after the delay, unless the key is scheduled again or cancelled first.
     /// Scheduled again, the newer work takes its place.
     func schedule(_ key: Key, _ work: @escaping () -> Void) {
-        pending[key]?.cancel()
+        pending[key]?.task.cancel()
 
         let wait = wait(for: key)
 
+        requests += 1
         waitsUnderWay += 1
 
-        pending[key] = Task {
+        let request = requests
+
+        let task = Task {
             defer {
                 waitsUnderWay -= 1
             }
@@ -53,11 +66,20 @@ final class Debouncer<Key: Hashable> {
                 return
             }
 
+            // A cancel or a newer request may have come after the sleep ended and
+            // before this went on: the sleep does not throw then, and the key's wait,
+            // if it has one, is the newer request's.
+            guard !Task.isCancelled, pending[key]?.request == request else {
+                return
+            }
+
             pending[key] = nil
             firstRequest[key] = nil
 
             work()
         }
+
+        pending[key] = Wait(request: request, task: task)
     }
 
     /// Whether nothing is on its way, for any key: every wait has run its work or
@@ -75,7 +97,7 @@ final class Debouncer<Key: Hashable> {
 
     /// Drops what is waiting for the key, without running it.
     func cancel(_ key: Key) {
-        pending.removeValue(forKey: key)?.cancel()
+        pending.removeValue(forKey: key)?.task.cancel()
         firstRequest[key] = nil
     }
 
