@@ -50,7 +50,7 @@ public nonisolated enum SessionExitStatus {
     public static let noSession = EX_UNAVAILABLE
 
     /// `start`: the session ended before it said anything.
-    static let endedEarly = EX_SOFTWARE
+    package static let endedEarly = EX_SOFTWARE
 
     /// The system refused something: a pipe, a process, a connection to something
     /// that is there, a signal.
@@ -65,5 +65,5 @@ public nonisolated enum SessionExitStatus {
     public static let noAnswer = EX_TEMPFAIL
 
     /// What listens there is another user's, and is neither connected to nor ended.
-    static let notOurs = EX_NOPERM
+    package static let notOurs = EX_NOPERM
 }

@@ -44,4 +44,20 @@ public nonisolated struct RelayPaint: Equatable, Sendable {
     /// The parts of the fingerprint a terminal that read the paint is not expected to
     /// agree in.
     public var uncompared: [ScreenFingerprint.Part] = []
+
+    package init(
+        steps: [RelayPaintStep],
+        title: String? = nil,
+        programStatus: [RelayProgramStatus],
+        isShowingAlternateScreen: Bool,
+        fingerprint: ScreenFingerprint? = nil,
+        uncompared: [ScreenFingerprint.Part] = []
+    ) {
+        self.steps = steps
+        self.title = title
+        self.programStatus = programStatus
+        self.isShowingAlternateScreen = isShowingAlternateScreen
+        self.fingerprint = fingerprint
+        self.uncompared = uncompared
+    }
 }

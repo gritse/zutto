@@ -23,6 +23,11 @@ public nonisolated struct ShellProcesses: Equatable, Sendable, Codable {
         case shell, foreground
     }
 
+    package init(shell: pid_t, foreground: pid_t) {
+        self.shell = shell
+        self.foreground = foreground
+    }
+
     /// Whether the shell has the terminal's foreground: it sits at its prompt and takes
     /// what is typed. A job it runs in the background does not change that.
     public var isShellInForeground: Bool {

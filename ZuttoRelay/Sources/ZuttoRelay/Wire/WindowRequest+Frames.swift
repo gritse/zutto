@@ -43,7 +43,7 @@ nonisolated extension WindowRequest {
     ///   on a channel or with a type of message this build does not know.
     /// - Throws: `WireError` for a frame that is known and wrong, also for one with a
     ///   number out of bounds (`WireLimits`).
-    static func decode(_ frame: WireFrame) throws(WireError) -> WindowRequest? {
+    package static func decode(_ frame: WireFrame) throws(WireError) -> WindowRequest? {
         switch (WireChannel(rawValue: frame.channel), frame.kind) {
         case (.control, WireFrame.data):
             try request(from: WireJSON.decode(WindowMessage.self, from: frame.payload))

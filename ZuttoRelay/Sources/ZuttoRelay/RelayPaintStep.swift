@@ -10,4 +10,10 @@ public nonisolated struct RelayPaintStep: Equatable, Sendable {
 
     /// What the terminal reads once it has that size.
     public var bytes: [UInt8]
+
+    package init(cols: Int, rows: Int, bytes: [UInt8]) {
+        self.cols = cols
+        self.rows = rows
+        self.bytes = bytes
+    }
 }

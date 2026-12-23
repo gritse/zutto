@@ -39,7 +39,7 @@ public nonisolated struct RelayProgramStatus: Equatable, Sendable {
     }
 
     /// The record as the headless terminal read it.
-    init(_ record: TerminalProgramStatus) {
+    package init(_ record: TerminalProgramStatus) {
         id = record.id
         app = record.app
 

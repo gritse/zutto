@@ -18,24 +18,24 @@
 /// session up as one of an older program (`SessionClient(requiring:)`).
 public nonisolated struct ShellStart: Codable, Equatable, Sendable {
     /// The shell's path, or `nil` for the shell of the account the session runs as.
-    var executable: String?
+    package var executable: String?
 
     /// Its environment, as `NAME=value` entries, or `nil` for the session's own,
     /// without what is about the session and not the shell.
-    var environment: [String]?
+    package var environment: [String]?
 
     /// What the shell finds as its own name, in `argv[0]`, or `nil` for the name
     /// that makes it a login shell.
-    var name: String?
+    package var name: String?
 
     /// Where it starts, or `nil` for the home folder there.
-    var directory: String?
+    package var directory: String?
 
     /// What the window's terminal is to a program, as `NAME=value` entries: `TERM`
     /// and the like. They are set over whatever environment the shell gets, because
     /// only the window knows them. `nil` from a window that says the whole
     /// environment, which has them in it.
-    var terminalEnvironment: [String]?
+    package var terminalEnvironment: [String]?
 
     private enum CodingKeys: String, CodingKey {
         case executable, environment, name, directory

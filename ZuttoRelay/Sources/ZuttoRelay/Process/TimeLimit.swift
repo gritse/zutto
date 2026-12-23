@@ -43,7 +43,7 @@ public nonisolated enum TimeLimit {
     }
 
     /// Whether the work ended within the limit.
-    static func finishes(within limit: Duration, _ work: @escaping @Sendable () async -> Void) async -> Bool {
+    package static func finishes(within limit: Duration, _ work: @escaping @Sendable () async -> Void) async -> Bool {
         let finished = await result(within: limit) {
             await work()
 

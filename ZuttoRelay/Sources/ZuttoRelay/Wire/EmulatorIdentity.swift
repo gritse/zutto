@@ -7,10 +7,12 @@ import SwiftTerm
 
 /// Which terminal emulator this build reads output with: what SwiftTerm answers a
 /// program that asks for its name and version (XTVERSION, `CSI > q`), such as
-/// `SwiftTerm+6d86d9f71f35:`, with the commit it was built from.
+/// `SwiftTerm 1.99.6-hangar.13+1.99.6-hangar.13:`, with the tag it was built at, or
+/// `SwiftTerm+21d5ded0979a:`, with the commit, where its build knew of no tag.
 ///
-/// SwiftTerm does not hand out its build information otherwise (`SwiftTermBuildInfo`
-/// is internal), so a terminal is asked, once.
+/// SwiftTerm does not hand out that text otherwise: it words it from its build
+/// information where it answers (`Terminal.xtVersionIdentity`, which is internal), so
+/// a terminal is asked, once.
 nonisolated enum EmulatorIdentity {
     /// The identity of the SwiftTerm in this build.
     static let current = ask()
@@ -26,12 +28,12 @@ nonisolated enum EmulatorIdentity {
 
     private static func ask() -> String {
         // The terminal does not keep its delegate alive, so this does until it answered.
-        let host = RelayScreenHost()
+        let host = EmulatorAnswer()
         let terminal = Terminal(delegate: host, options: TerminalOptions.default)
 
         terminal.feed(byteArray: Array("\u{1B}[>q".utf8))
 
-        let answer = host.takeSent()
+        let answer = host.sent
 
         guard answer.starts(with: opening), answer.suffix(closing.count) == closing[...] else {
             return unknown

@@ -35,7 +35,7 @@ public nonisolated struct WindowColor: Equatable, Sendable, Codable {
     }
 
     /// The color as a terminal takes it.
-    var terminalColor: Color {
+    package var terminalColor: Color {
         Color(red: red, green: green, blue: blue)
     }
 

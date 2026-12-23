@@ -12,7 +12,7 @@
 
 nonisolated extension SessionEvent {
     /// The event as frames, in the order they are sent.
-    var frames: [WireFrame] {
+    package var frames: [WireFrame] {
         switch self {
         case .hello(let hello):
             Self.message(.hello) { $0.hello = hello }

@@ -65,7 +65,7 @@ public nonisolated struct ScreenFingerprint: Equatable, Sendable {
     ///   - normalText: The rows of `normal` as `ansiRepresentation()` writes them
     ///     without colors, for a caller that has made the text already.
     ///   - alternateText: The same of `alternate`.
-    init(
+    package init(
         normal: TerminalContentSnapshot,
         normalText: String,
         alternate: TerminalContentSnapshot?,

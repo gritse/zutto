@@ -45,10 +45,6 @@ public nonisolated enum DaemonProgram {
     /// catalog start in place of the account's shell (`HolderShell.program`).
     public static let holderShellOption = "--holder-shell"
 
-    /// The option of `daemon` that names the descriptor it says on whether it serves
-    /// the catalog, for the `connect` that started it on Linux (`AgentReadiness`).
-    public static let readyOption = SessionCommand.readyOption
-
     /// The word `zutto-session` prints its version for.
     public static let versionWord = "--version"
 
@@ -64,12 +60,6 @@ public nonisolated enum DaemonProgram {
     /// The program of Zutto Agent's bundle at a path.
     public static func executable(inBundle bundle: String) -> String {
         bundle + "/" + executableInBundle
-    }
-
-    /// Zutto Agent's program at a path as a session's program, asked with
-    /// `session` before the command.
-    public static func session(executable: String) -> SessionProgram {
-        SessionProgram(executable: executable, words: [sessionWord], name: sessionName)
     }
 
     /// The program of Zutto Agent's bundle that is inside the app at a path.

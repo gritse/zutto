@@ -12,20 +12,20 @@
 /// with a window from before it was answered.
 public nonisolated struct WindowColors: Equatable, Sendable, Codable {
     /// The color of text that has none of its own, which answers `OSC 10 ; ?`.
-    var foreground: WindowColor
+    package var foreground: WindowColor
 
     /// The color behind text that has none of its own, which answers `OSC 11 ; ?`.
-    var background: WindowColor
+    package var background: WindowColor
 
     /// The 16 ANSI colors, which the 256 that answer `OSC 4 ; N ; ?` are made of.
-    var palette: [WindowColor]
+    package var palette: [WindowColor]
 
     /// The color the cursor is drawn in while no program set one, which answers
     /// `OSC 12 ; ?` then. `nil` when the window draws it in the foreground color, which
     /// is then the answer. A window from before it was told leaves it out, and a
     /// session from before it was told does not read it: both answer with the
     /// foreground, as they did.
-    var cursor: WindowColor?
+    package var cursor: WindowColor?
 
     /// The colors of a window: its text and background, the 16 ANSI colors, and the
     /// cursor's when it has one of its own.

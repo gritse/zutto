@@ -10,7 +10,7 @@ import SwiftTerm
 nonisolated extension TerminalContentSnapshot {
     /// The same rows without the colors of the terminal, so that
     /// `ansiRepresentation()` writes the rows alone.
-    var withoutColors: TerminalContentSnapshot {
+    package var withoutColors: TerminalContentSnapshot {
         TerminalContentSnapshot(
             inputState: inputState,
             bufferKind: bufferKind,
@@ -30,7 +30,7 @@ nonisolated extension TerminalContentSnapshot {
 
     /// The cells of a row of the screen, counted from 0 at the top, or none when that row
     /// was not copied.
-    func cells(onScreenRow row: Int) -> [TerminalCellSnapshot] {
+    package func cells(onScreenRow row: Int) -> [TerminalCellSnapshot] {
         rows.first { $0.absoluteRow == liveTopRow + row }?.cells ?? []
     }
 }

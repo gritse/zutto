@@ -88,7 +88,7 @@ public nonisolated struct WireHello: Codable, Equatable, Sendable {
 
     /// The Zutto the window names, as a session takes it: none for an empty name or
     /// one longer than `zuttoBytes`.
-    var namedZutto: String? {
+    package var namedZutto: String? {
         guard let zutto, !zutto.isEmpty, zutto.utf8.count <= Self.zuttoBytes else {
             return nil
         }

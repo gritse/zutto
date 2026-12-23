@@ -29,6 +29,6 @@ public nonisolated extension ProgramBuild {
             return nil
         }
 
-        text = hash.map { String(format: "%02x", $0) }.joined()
+        self.init(text: hash.map { String(format: "%02x", $0) }.joined())
     }
 }

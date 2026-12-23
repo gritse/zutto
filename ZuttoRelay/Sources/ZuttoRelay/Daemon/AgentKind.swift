@@ -62,7 +62,7 @@ public nonisolated struct AgentKind: Equatable, Sendable {
     public static let refusal = "\(variable) has to be 1 to \(maxNameLength) of the letters a to z and the digits"
 
     /// The ending a place of this kind has: nothing, or a dash and the name.
-    var suffix: String {
+    package var suffix: String {
         name.map { "-" + $0 } ?? ""
     }
 

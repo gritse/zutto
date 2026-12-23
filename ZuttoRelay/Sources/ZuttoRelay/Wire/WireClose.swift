@@ -35,7 +35,7 @@ public nonisolated struct WireClose: Codable, Equatable, Sendable {
     public static let terminated = "terminated"
 
     /// The end a session gives the window it served when another one connects.
-    static let replacedByAnotherWindow = WireClose(
+    package static let replacedByAnotherWindow = WireClose(
         reason: replaced,
         message: "another window connected to the session"
     )
@@ -44,19 +44,19 @@ public nonisolated struct WireClose: Codable, Equatable, Sendable {
     /// (`WireHello.keepsOthers`) while another Zutto's shows it: the same reason as
     /// a window that was replaced, as for the window it is the same, another shows
     /// the session.
-    static let shownByAnotherZutto = WireClose(
+    package static let shownByAnotherZutto = WireClose(
         reason: replaced,
         message: "another Zutto's window shows the session"
     )
 
     /// The end a session gives its window when it is told to end.
-    static let sessionTerminated = WireClose(
+    package static let sessionTerminated = WireClose(
         reason: terminated,
         message: "the session was told to end"
     )
 
     /// The end a session gives a window whose `hello` it cannot agree with.
-    static func versionMismatch(session: WireHello, window: WireHello) -> WireClose {
+    package static func versionMismatch(session: WireHello, window: WireHello) -> WireClose {
         WireClose(
             reason: version,
             message: "the session speaks versions \(session.minVersion) to \(session.version), "
@@ -65,7 +65,7 @@ public nonisolated struct WireClose: Codable, Equatable, Sendable {
     }
 
     /// The end a session gives a window that sent what cannot be read.
-    init(_ error: WireError) {
+    package init(_ error: WireError) {
         reason = Self.malformed
         message = error.message
     }

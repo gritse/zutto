@@ -35,7 +35,7 @@ public nonisolated struct TerminalSize: Equatable, Sendable, Codable {
 
     /// The size as a pty takes it: cells, and the pixels they cover together. A pty
     /// counts each in 16 bits, and a number beyond that is told as the largest.
-    var winsize: winsize {
+    package var winsize: winsize {
         .init(
             ws_row: UInt16(clamping: rows),
             ws_col: UInt16(clamping: cols),
