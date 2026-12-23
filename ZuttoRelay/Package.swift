@@ -18,7 +18,8 @@ import PackageDescription
 // protocol, the catalog's, and what travels in them. `ZuttoRelay` depends on it and
 // hands it on, so that whoever imports `ZuttoRelay` has both. It is the one target
 // that also builds for iOS, for an app there to link: it needs nothing of the machine
-// it runs on, has no `#if`, and names nothing of the other targets.
+// it runs on, has no `#if`, and names nothing of the other targets. `build.sh` builds
+// it for iOS on a Mac (`--check-ios`), as nothing else does.
 //
 // The same manifest builds `zutto-session` for Linux (`build.sh`), which sets
 // `ZUTTO_LINUX_BUILD`. Only then does the package have the program as a target of

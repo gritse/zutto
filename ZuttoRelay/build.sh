@@ -4,6 +4,7 @@
 #
 #   ZuttoRelay/build.sh [x86_64|aarch64|all] [--tests]
 #   ZuttoRelay/build.sh --check-xcode
+#   ZuttoRelay/build.sh --check-ios
 #
 # What comes out is in ZuttoRelay/.build/linux/<cpu>/:
 #
@@ -28,6 +29,12 @@
 # no Xcode to ask for its Swift: a build there leaves that one out, and --check-xcode,
 # which compares it and builds nothing, is run on a Mac beside it, as release.yml does.
 #
+# On a Mac it first builds the one target that has to build for iOS too (IOS_TARGET,
+# below), with Xcode's Swift and its iOS SDK: nothing else builds that target for iOS,
+# and neither a build for the Mac nor one for Linux finds what only iOS lacks. Where
+# Xcode has no iOS SDK it says that this was left out, and builds for Linux all the
+# same. --check-ios does that alone, on a Mac, and fails without the SDK.
+#
 # It sets ZUTTO_LINUX_BUILD, which gives the package the program as a target of its
 # own and Swift Testing as a package (Package.swift says why), and ZUTTO_AGENT_NUMBER,
 # Zutto Agent's build number (the CURRENT_PROJECT_VERSION of its target in the
@@ -45,6 +52,9 @@ SWIFT_VERSION=6.4.4
 # times a second under /proc. This and its check below go once every Xcode that builds
 # Zutto, release.yml's too, has SWIFT_VERSION.
 OLDER_XCODES_SWIFT=6.4.2
+
+# What both ends say, which an app for iOS links too (Package.swift).
+IOS_TARGET=ZuttoProtocol
 
 TOOLCHAIN=${TOOLCHAIN:-"$HOME/Library/Developer/Toolchains/swift-$SWIFT_VERSION-RELEASE.xctoolchain"}
 SDK="swift-$SWIFT_VERSION-RELEASE_static-linux"
@@ -75,6 +85,52 @@ check_xcode() {
     esac
 }
 
+# Whether Xcode has an iOS SDK.
+has_ios_sdk() {
+    xcrun --sdk iphoneos --show-sdk-path > /dev/null 2>&1
+}
+
+# The target that an app for iOS links, built for iOS with Xcode's Swift, into a folder
+# of its own. It keeps to the versions in Package.resolved: resolved anew on a Mac, the
+# package would lose the pins that only the Linux build has. It is the package as Xcode
+# has it, not the one for Linux, whatever the caller exported.
+#
+# First what no compiler holds of the target's rule is looked for as text: an `#if`,
+# and a module other than the three it may import.
+check_ios() {
+    local sources=$package/Sources/$IOS_TARGET
+    local found
+
+    [ "$(uname -s)" = Darwin ] ||
+        fail "--check-ios needs a Mac: Xcode's Swift and its iOS SDK build $IOS_TARGET for iOS"
+
+    found=$(grep -rnE --include='*.swift' '^[[:space:]]*#(if|elseif|else|endif)' "$sources" || true)
+
+    [ -z "$found" ] ||
+        fail "$IOS_TARGET may have no #if: $found"
+
+    found=$(grep -rnE --include='*.swift' '^[[:space:]]*(@[A-Za-z_]+[[:space:]]+)*((public|package|internal|fileprivate|private)[[:space:]]+)?import[[:space:]]' "$sources" |
+        grep -vE ':[[:space:]]*import (Foundation|Synchronization|SwiftTerm)[[:space:]]*$' || true)
+
+    [ -z "$found" ] ||
+        fail "$IOS_TARGET imports Foundation, Synchronization and SwiftTerm alone: $found"
+
+    has_ios_sdk ||
+        fail "Xcode has no iOS SDK, which $IOS_TARGET is built with"
+
+    echo "== $IOS_TARGET for iOS"
+
+    env -u ZUTTO_LINUX_BUILD -u SWIFTTERM_EXCLUDE_APPLE \
+        xcrun swift build \
+        --only-use-versions-from-resolved-file \
+        --package-path "$package" \
+        --scratch-path "$package/.build/ios" \
+        --target "$IOS_TARGET" \
+        --triple arm64-apple-ios27.0 \
+        --sdk "$(xcrun --sdk iphoneos --show-sdk-path)" ||
+        fail "$IOS_TARGET does not build for iOS"
+}
+
 # What was asked for.
 
 cpus=()
@@ -89,7 +145,11 @@ for word in "$@"; do
         check_xcode
         exit 0
         ;;
-    *) fail "usage: build.sh [x86_64|aarch64|all] [--tests], or build.sh --check-xcode" ;;
+    --check-ios)
+        check_ios
+        exit 0
+        ;;
+    *) fail "usage: build.sh [x86_64|aarch64|all] [--tests], build.sh --check-xcode, or build.sh --check-ios" ;;
     esac
 done
 
@@ -160,6 +220,17 @@ xcodes=$(pins "$resolved" | sed -n 's/^swiftterm //p')
 
 [ -n "$ours" ] && [ "$ours" = "$xcodes" ] ||
     fail "SwiftTerm is at '$ours' in the package's Package.resolved and at '$xcodes' in Xcode's"
+
+# What an app for iOS links still builds for iOS: on a Mac, once the package is known
+# to be the one Xcode has, and before anything here makes it the one for Linux. A Mac
+# whose Xcode has no iOS SDK builds for Linux all the same.
+if [ "$(uname -s)" = Darwin ]; then
+    if has_ios_sdk; then
+        check_ios
+    else
+        echo "build.sh: WARNING: Xcode has no iOS SDK here, so $IOS_TARGET was NOT built for iOS (build.sh --check-ios, on a Mac that has it)" >&2
+    fi
+fi
 
 # Zutto Agent's build number, from its target in the project's file: the agent the
 # program is orders by it against another (`AgentOrder`), so a build without one, or
