@@ -231,6 +231,22 @@ struct CatalogRetryTests {
         }
     }
 
+    /// Its program may have been updated: the next connection finds out. One that is being
+    /// made already is left alone.
+    @Test func reconnectByThePersonMakesAGoodConnectionAnew() {
+        var catalog = Self.following()
+
+        catalog.machines[Self.work]?.awaitsSnapshot = true
+
+        expect(.retry(Self.work), on: &catalog, changes: CatalogChanges(effects: [.disconnect(Self.work), .connect(Self.work)], retried: true)) {
+            $0.machines[Self.work]?.phase = .connecting
+            $0.machines[Self.work]?.subscription = nil
+            $0.machines[Self.work]?.awaitsSnapshot = false
+        }
+
+        expect(.retry(Self.work), on: &catalog)
+    }
+
     @Test func aConnectionThatStayedCountsTheTriesAnew() {
         var catalog = Self.following()
 

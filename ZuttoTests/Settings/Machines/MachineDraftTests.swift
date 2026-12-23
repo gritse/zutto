@@ -29,8 +29,8 @@ struct MachineDraftTests {
     }
 
     @Test(arguments: [
-        (" ", "shows nothing"),
-        ("\u{200B}", "shows nothing"),
+        (" ", "at least one visible character"),
+        ("\u{200B}", "at least one visible character"),
         ("x\ny", "line break"),
         ("a", "Another machine is called “a”"),
         (" b ", "Another machine is called “b”"),
@@ -43,7 +43,7 @@ struct MachineDraftTests {
         #expect(draft.edit == nil)
     }
 
-    @Test(arguments: [("-oX", "cannot start with “-”"), (" a b ", "can’t contain spaces"), (" a\tb", "no blank or control")])
+    @Test(arguments: [("-oX", "can’t start with “-”"), (" a b ", "can’t contain spaces"), (" a\tb", "blanks or control characters")])
     func destinationThatCannotBeIsSaid(destination: String, problem: String) {
         let draft = draft { $0.name = "c"; $0.destination = destination }
 

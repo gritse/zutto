@@ -256,12 +256,23 @@ struct RemoteMachinesTextTests {
         }
     }
 
+    @Test func fileThatDoesNotReadSaysWhatToDo() {
+        for reason in ["Unexpected end of file", "Unexpected end of file."] {
+            #expect(RemoteMachinesError.unreadable(reason: reason).messageOfAChange
+                == "remotes.json could not be read: Unexpected end of file. Put it right with a text editor, and the change can be made.")
+        }
+
+        #expect(RemoteMachinesError.cannotEdit.messageOfAChange == RemoteMachinesError.cannotEdit.message)
+    }
+
     @Test(arguments: [String.Encoding.utf16, .utf16LittleEndian, .utf16BigEndian, .utf32])
     func otherEncodingIsRefused(encoding: String.Encoding) throws {
         let data = try #require(Self.three.data(using: encoding))
 
-        #expect(throws: RemoteMachinesError.self) {
+        #expect {
             try RemoteMachinesText.edited(data, by: .remove("a"))
+        } throws: { error in
+            (error as? RemoteMachinesError)?.messageOfAChange.contains("Save it as UTF-8") == true
         }
     }
 

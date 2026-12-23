@@ -8,8 +8,8 @@ import ZuttoRelay
 
 /// Everything that can change what the window knows of a machine's catalog.
 nonisolated enum CatalogAction: Equatable, Sendable {
-    /// The person asked to try an agent that could not be reached again, or the
-    /// agent is known to run now.
+    /// The person asked to try an agent that could not be reached again, or to connect
+    /// anew to a machine in the list, or the agent is known to run now.
     case retry(CatalogMachine)
 
     /// The agent answered `hello`: the window subscribes, from the revision it has,

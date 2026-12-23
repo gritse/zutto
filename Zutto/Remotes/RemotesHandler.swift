@@ -74,7 +74,7 @@ final class RemotesHandler {
             try loader.edit(edit)
         } catch {
             logger.error("\(error.message, privacy: .public)")
-            onAction(.writeFailed(message: error.message))
+            onAction(.writeFailed(message: error.messageOfAChange))
 
             return
         }

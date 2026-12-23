@@ -23,6 +23,19 @@ nonisolated enum RemoteMachinesError: Error, Equatable {
         reason: String(localized: "Zutto could not make this change and leave the rest of the file as it is. Change it with a text editor, then choose Reload Configuration.")
     )
 
+    /// The failure in words for the person who asked for a change of the file: also what to
+    /// do about a file that cannot be read.
+    var messageOfAChange: String {
+        guard case .unreadable = self else {
+            return message
+        }
+
+        // What the reader says ends with a full stop or without one.
+        let sentence = message.hasSuffix(".") ? message : message + "."
+
+        return String(localized: "\(sentence) Put it right with a text editor, and the change can be made.")
+    }
+
     /// The failure in words, for the person, where the window shows it, and for the log.
     var message: String {
         switch self {

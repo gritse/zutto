@@ -42,6 +42,12 @@ nonisolated struct RemoteMachinesText {
     /// - Throws: Why the file cannot be read, or the change not be made in it.
     static func edited(_ data: Data?, by edit: RemotesEdit) throws(RemoteMachinesError) -> Data? {
         let data = data ?? Data()
+
+        // Foundation reads UTF-16 and UTF-32 too, whose zero bytes no JSON in UTF-8 has.
+        guard String(validating: data, as: UTF8.self) != nil, !data.contains(0) else {
+            throw .unwritable(reason: String(localized: "It is not saved as UTF-8. Save it as UTF-8 with a text editor, and the change can be made."))
+        }
+
         let before = try RemoteMachineList.read(json: data)
         let machines = try edit.machines(from: before.list.machines)
 
@@ -86,10 +92,6 @@ nonisolated struct RemoteMachinesText {
 
     init(_ places: JSONPlaces) throws(RemoteMachinesError) {
         let start = places.pastBlanks(from: places.start)
-
-        guard String(validating: places.bytes, as: UTF8.self) != nil else {
-            throw .cannotEdit
-        }
 
         let fields = try Self.fields(ofObjectAt: start, in: places)
 

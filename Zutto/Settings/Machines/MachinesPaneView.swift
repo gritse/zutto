@@ -14,6 +14,9 @@ struct MachinesPaneView: View {
     /// The machine whose sheet is up, or a new one.
     @State private var draft: MachineDraft?
 
+    /// The machine added last, to be scrolled to once it is in the list.
+    @State private var added: RemoteMachine.ID?
+
     var body: some View {
         let pane = store.machinesPane
 
@@ -22,17 +25,25 @@ struct MachinesPaneView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
 
-            List {
-                ForEach(pane.machines) { listed in
-                    ListedMachineRow(listed: listed, isOn: $store[usesMachine: listed.id]) { action in
-                        apply(action, to: listed.machine, in: pane)
+            ScrollViewReader { list in
+                List {
+                    ForEach(pane.machines) { listed in
+                        ListedMachineRow(listed: listed, isOn: $store[usesMachine: listed.id]) { action in
+                            apply(action, to: listed.machine, in: pane)
+                        }
+                    }
+                    .onMove { places, target in
+                        change(pane.edit(moving: places, to: target))
                     }
                 }
-                .onMove { places, target in
-                    change(pane.edit(moving: places, to: target))
+                .onChange(of: pane.machines.last?.id) { _, last in
+                    if let last, last == added {
+                        list.scrollTo(last)
+                    }
                 }
             }
-            .frame(height: 300)
+            // With the file's problems under it the window still has to fit a small screen.
+            .frame(height: pane.notice == nil ? 300 : 220)
             .border(.separator)
             .overlay {
                 if pane.hasNoMachines {
@@ -50,12 +61,11 @@ struct MachinesPaneView: View {
                 .foregroundStyle(.secondary)
 
             if let notice = pane.notice {
-                // However much is wrong with the file, the window has to fit the screen.
                 ScrollView {
                     RemotesNoticeView(notice: notice)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxHeight: 140)
+                .frame(maxHeight: 120)
             }
         }
         .sheet(item: $draft) { draft in
@@ -74,6 +84,10 @@ struct MachinesPaneView: View {
     }
 
     private func change(_ edit: RemotesEdit?) {
+        if case .add(let machine) = edit {
+            added = machine.id
+        }
+
         if let edit {
             store.send(.remotes(.changed(edit)))
         }

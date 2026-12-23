@@ -44,10 +44,10 @@ nonisolated struct MachineDraft: Identifiable, Equatable, Sendable {
 
         switch RemoteMachineList.rejection(ofName: keptName) {
         case .badCharacterInName:
-            return String(localized: "A name cannot have a line break or a control character in it.")
+            return String(localized: "A name can’t contain a line break or a control character.")
 
         case .some:
-            return String(localized: "This name shows nothing.")
+            return String(localized: "A name needs at least one visible character.")
 
         case nil:
             return taken.contains(keptName) ? String(localized: "Another machine is called “\(keptName)”.") : nil
@@ -63,10 +63,10 @@ nonisolated struct MachineDraft: Identifiable, Equatable, Sendable {
         } catch {
             return switch error {
             case .empty: nil
-            case .startsWithDash: String(localized: "A destination cannot start with “-”: ssh would read it as an option.")
+            case .startsWithDash: String(localized: "A destination can’t start with “-”: ssh would read it as an option.")
             case .hasBlankOrControlCharacter where destination.trimmingCharacters(in: .whitespacesAndNewlines).contains(" "):
                 String(localized: "A destination can’t contain spaces.")
-            case .hasBlankOrControlCharacter: String(localized: "A destination has no blank or control character in it.")
+            case .hasBlankOrControlCharacter: String(localized: "A destination can’t contain blanks or control characters.")
             }
         }
     }

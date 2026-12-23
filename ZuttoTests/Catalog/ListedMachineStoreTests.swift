@@ -168,6 +168,31 @@ struct ListedMachineStoreTests {
         await waitUntil(timeout: .seconds(30)) { store.state.catalog.machines[.machine("Other")]?.phase == .ready }
     }
 
+    /// After an update of the machine's program: a new connection to the agent, and the
+    /// machine's tabs, the selection and the shared connection as they were.
+    @Test func reconnectOnAConnectedMachineConnectsAnewAndKeepsItsTabs() async throws {
+        let tab = try await attachedTab()
+        let before = store.state.workspaces
+        let selection = store.state.selection
+        let calls = sessions.calls
+
+        try #require(made.agents.count == 1)
+        store.send(.machine(.machine(M.work.id), .reconnect))
+
+        #expect(store.state.workspaces == before)
+        #expect(!made.agents[0].isConnected)
+
+        await waitUntil(timeout: .seconds(30)) { store.state.catalog.machines[M.mac]?.phase == .ready }
+
+        #expect(made.agents.count == 2)
+        #expect(made.agents.last?.isConnected == true)
+        #expect(store.state.workspaces == before)
+        #expect(store.state.selection == selection)
+        #expect(store.state.selectedWorkspace?.selectedTab == tab)
+        #expect(sessions.calls == calls)
+        #expect(!connections.calls.contains(.disconnect(M.work)))
+    }
+
     /// Disable goes through the file: the machine's workspaces leave the window, the one
     /// before is selected again, and the other machine notices nothing.
     @Test func aMachineDisabledOnItsHeaderGoesAndTheOtherStaysConnected() async throws {

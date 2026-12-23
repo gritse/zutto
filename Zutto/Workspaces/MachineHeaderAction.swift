@@ -12,8 +12,8 @@ nonisolated enum MachineHeaderAction: Equatable, Sendable {
     /// when none was selected yet; at home without one.
     case newWorkspace
 
-    /// The person asked to try the machine's agent again, and every tab on the
-    /// machine.
+    /// The person asked to connect to the machine's agent anew, also when it is connected
+    /// to, and to try every tab on the machine again that lost its session.
     case reconnect
 
     /// The person asked to log in to the machine in a terminal, where `ssh` can ask

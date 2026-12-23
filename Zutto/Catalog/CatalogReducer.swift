@@ -35,13 +35,24 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
 
     switch action {
     case .retry(let machine):
-        guard catalog.machines[machine]?.phase.trouble != nil else {
+        guard let phase = catalog.machines[machine]?.phase else {
+            return changes
+        }
+
+        // A machine in the list that is connected is connected to anew: its program may be
+        // another by now, which takes the sessions over once it is asked. Its tabs have
+        // connections of their own. This Mac's agent says by itself that it hands over.
+        let isMadeAnew = phase == .ready && machine != .thisMac
+
+        guard isMadeAnew || phase.trouble != nil else {
             return changes
         }
 
         catalog.machines[machine]?.forgetRetries()
         catalog.machines[machine]?.phase = .connecting
-        changes.effects = [.connect(machine)]
+        catalog.machines[machine]?.subscription = nil
+        catalog.machines[machine]?.awaitsSnapshot = false
+        changes.effects = (isMadeAnew ? [.disconnect(machine)] : []) + [.connect(machine)]
         changes.retried = true
 
     // Tried while it stays `reconnecting`, as the person sees it, until the try says.

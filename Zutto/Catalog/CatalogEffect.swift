@@ -15,7 +15,8 @@ nonisolated enum CatalogEffect: Equatable, Sendable {
     /// Send a request to the machine's agent. Its reply comes back as `replied`.
     case send(CatalogMachine, CatalogRequest)
 
-    /// End the connection to the machine's agent, and try no more: the app quits.
+    /// End the connection to the machine's agent, and try no more: the app quits, the
+    /// machine leaves the window, or `connect` follows to make it anew.
     case disconnect(CatalogMachine)
 
     /// Try the machine's agent again after this wait, or at once when this Mac wakes

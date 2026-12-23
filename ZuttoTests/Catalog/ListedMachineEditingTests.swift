@@ -282,7 +282,7 @@ struct ListedMachineEditingTests {
 
         let effects = workspacesReduce(state: &state, action: .machine(.machine("Work"), .reconnect))
 
-        #expect(effects.isEmpty)
+        #expect(effects == [.catalog(.disconnect(M.mac)), .catalog(.connect(M.mac))])
         #expect(state.shownPanes?.panes.first { $0.content == .taken }?.id == tab)
     }
 }
