@@ -82,11 +82,6 @@ nonisolated struct MachineCatalog: Equatable, Sendable {
     /// it does (`dueCleanUp(afterSessionsFromBeforeAnUpdate:)`).
     var cleanUpOwed: Set<String> = []
 
-    /// The machines logged in to from the sessions the window asked for "Log In…",
-    /// by session: the line is entered once its holder listens and its tab is
-    /// attached.
-    var logIns: [String: RemoteMachine] = [:]
-
     /// The lines to enter in the tabs of sessions the window asked for with one, as
     /// the one that starts Claude Code to configure Zutto, by session: entered once
     /// its holder listens and its tab is attached, as a login line is.

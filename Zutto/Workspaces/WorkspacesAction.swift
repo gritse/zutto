@@ -107,6 +107,10 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// reached, told an event or answered a request.
     case catalog(CatalogAction)
 
+    /// A tab whose holder did not listen a moment ago, or whose connection went, is to
+    /// attach again now (`TabReattaching`).
+    case reattachDue(WorkspaceTab.ID)
+
     /// Something that happened to the images pasted into a tab on another machine.
     case imagePaste(ImagePasteAction)
 

@@ -42,7 +42,8 @@ struct CatalogStoreTests {
             agent: agent,
             remoteAgents: { _ in FakeAgentChannel() },
             updates: FakeAppUpdates(),
-            catalogTimes: CatalogHandler.Times(pause: .milliseconds(10), tries: 3, reattach: .milliseconds(10)),
+            catalogTimes: CatalogHandler.Times(pause: .milliseconds(10), tries: 3),
+            reattachWait: .milliseconds(10),
             searchDelay: nil
         )
 
@@ -249,7 +250,8 @@ struct CatalogStoreTests {
             agent: failing,
             remoteAgents: { _ in FakeAgentChannel() },
             updates: FakeAppUpdates(),
-            catalogTimes: CatalogHandler.Times(pause: .milliseconds(10), tries: 2, reattach: .milliseconds(10)),
+            catalogTimes: CatalogHandler.Times(pause: .milliseconds(10), tries: 2),
+            reattachWait: .milliseconds(10),
             searchDelay: nil
         )
 

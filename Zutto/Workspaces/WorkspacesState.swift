@@ -145,6 +145,12 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// this Mac's workspaces and tabs are its agent's.
     var catalog = CatalogState()
 
+    /// The machines logged in to from the sessions the window asked for "Log In…", by
+    /// the machine whose catalog has the session and by session: the line is entered
+    /// once its holder listens and its tab is attached. A machine or a session
+    /// nothing waits for has no entry, and a machine's go with its catalog.
+    var logIns: [CatalogMachine: [String: RemoteMachine]] = [:]
+
     /// The images pasted into tabs on other machines, on their way there or not sent.
     var imagePaste = ImagePasteState()
 

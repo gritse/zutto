@@ -52,6 +52,9 @@ final class WorkspacesStore {
     private let remotes: RemotesHandler
     private let daemon: DaemonHandler
     private let catalogs: CatalogHandlers
+
+    /// The tabs that attach again a moment from now.
+    private let reattaching: TabReattaching
     private let imagePaste: ImagePasteHandler
     private let clipboard: ClipboardHandler
     private let claudeSessions: ClaudeSessionTracker
@@ -88,6 +91,8 @@ final class WorkspacesStore {
     ///   - remoteAgents: Makes the connection to the agent of a machine in the list.
     ///   - updates: What looks for a new version of the app and installs it.
     ///   - catalogTimes: How long and how often the agent is tried. Tests shorten it.
+    ///   - reattachWait: How long a tab waits before it attaches again to a holder
+    ///     that did not listen yet. Tests shorten it.
     ///   - retryTiming: What the window's retries wait on, and what says this Mac
     ///     woke. Tests play it.
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
@@ -132,6 +137,7 @@ final class WorkspacesStore {
         remoteAgents: @escaping (RemoteMachine) -> any AgentConnecting,
         updates: any AppUpdating,
         catalogTimes: CatalogHandler.Times = CatalogHandler.Times(),
+        reattachWait: Duration = TabReattaching.usualWait,
         retryTiming: any RetryTiming = SystemRetryTiming(),
         claudeSessionDelay: Duration = ClaudeSessionTracker.usualDelay,
         searchDelay: Duration? = SearchHandler.usualDelay,
@@ -169,6 +175,7 @@ final class WorkspacesStore {
             pasteboard: clipboard
         )
         catalogs = CatalogHandlers(agent: agent, remoteAgent: remoteAgents, build: .ofThisApp, timing: retryTiming, times: catalogTimes)
+        reattaching = TabReattaching(timing: retryTiming, wait: reattachWait)
 
         self.claudeSessions = ClaudeSessionTracker(
             listing: claudeSessions,
@@ -210,6 +217,10 @@ final class WorkspacesStore {
 
         catalogs.onAction = { [weak self] action in
             self?.send(.catalog(action))
+        }
+
+        reattaching.onDue = { [weak self] tab in
+            self?.send(.reattachDue(tab))
         }
 
         sessions.onImagesPasted = { [weak self] tab, trigger, key in
@@ -442,7 +453,7 @@ final class WorkspacesStore {
             sessions.detach(tab)
 
         case .tabs(.reattachLater(let tab)):
-            catalogs.reattachLater(tab)
+            reattaching.reattachLater(tab)
 
         case .tabs(.refuseTyping(let tab)):
             sessions.refuseTyping(in: tab)

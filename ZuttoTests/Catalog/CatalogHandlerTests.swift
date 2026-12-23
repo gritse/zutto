@@ -13,7 +13,7 @@ import Testing
 /// connection is the reducer's (`CatalogReducerTests`, `CatalogStoreTests`).
 @MainActor
 struct CatalogHandlerTests {
-    private static let times = CatalogHandler.Times(pause: .milliseconds(10), tries: 3, reattach: .milliseconds(10), answer: .seconds(300))
+    private static let times = CatalogHandler.Times(pause: .milliseconds(10), tries: 3, answer: .seconds(300))
     private static let workspace = CatalogSamples.workspaceID
     private static let session = "8F3A1C02-77E4-4B19-9A2B-3C4D5E6F7083"
 

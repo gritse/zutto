@@ -91,7 +91,7 @@ nonisolated extension WorkspacesState {
                 effects.append(.tabs(.rejoinSession(attached.id, session, on: place)))
             }
 
-            if let logIn = catalog.machines[machine]?.logIns.removeValue(forKey: session.name) {
+            if let logIn = takeLogIn(of: session.name, on: machine) {
                 effects.append(.remotes(.logIn(logIn, inTab: attached.id)))
             }
 
@@ -131,9 +131,23 @@ nonisolated extension WorkspacesState {
     /// holders were started, or refused.
     private mutating func forgetLogIns(of sessions: [String], on machine: CatalogMachine) {
         for session in sessions {
-            catalog.machines[machine]?.logIns[session] = nil
+            _ = takeLogIn(of: session, on: machine)
             catalog.machines[machine]?.lines[session] = nil
         }
+    }
+
+    /// Takes the machine to log in to from a session's tab out of what waits, if the
+    /// window asked for one.
+    private mutating func takeLogIn(of session: String, on machine: CatalogMachine) -> RemoteMachine? {
+        guard let logIn = logIns[machine]?.removeValue(forKey: session) else {
+            return nil
+        }
+
+        if logIns[machine]?.isEmpty == true {
+            logIns[machine] = nil
+        }
+
+        return logIn
     }
 
     /// Where the tabs of these sessions are, among the workspaces of a machine's

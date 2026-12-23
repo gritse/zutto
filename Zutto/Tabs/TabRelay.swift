@@ -42,7 +42,7 @@ nonisolated struct TabRelay: Equatable, Sendable {
     var takesBack = false
 
     /// How many times in a row a catalog's tab tries to attach to a holder that does
-    /// not listen yet, a moment apart (`CatalogHandler.Times.reattach`), or has its
+    /// not listen yet, a moment apart (`TabReattaching.usualWait`), or has its
     /// ended session started again: a holder that is started listens within a few
     /// seconds.
     static let attachTriesAtMost = 20

@@ -43,9 +43,6 @@ nonisolated struct CatalogChanges: Equatable, Sendable {
     /// any more: the import takes it.
     var claudeSessions: CatalogClaudeAnswer?
 
-    /// The tabs to attach again now, whose holders did not listen a moment ago.
-    var reattach: [WorkspaceTab.ID] = []
-
     /// The machine whose agent told what its sessions' programs reported, their
     /// titles or what runs in them, which the tabs take (`takeAgentReports`).
     var reported: CatalogMachine?

@@ -3,11 +3,11 @@
 //  Zutto
 //
 
-/// The one driver of everything the window tries again a while later: a machine's
-/// agent the reducer tries again by itself (`CatalogEffect.retryLater`, then
-/// `retryDue`), and a tab whose holder did not listen yet, or whose connection went
-/// (`reattachDue`). The reducer decides what and when (`CatalogRetry`); this only
-/// waits, on what `RetryTiming` says. A wake is `CatalogHandlers`'.
+/// The one driver of the agents that are tried again a while later: a machine's agent
+/// the reducer tries again by itself (`CatalogEffect.retryLater`, then `retryDue`).
+/// The reducer decides what and when (`CatalogRetry`); this only waits, on what
+/// `RetryTiming` says. A wake is `CatalogHandlers`'. A tab that attaches again waits
+/// in the window's own driver (`TabReattaching`).
 final class CatalogRetrying {
     var onAction: (CatalogAction) -> Void = { _ in }
 
@@ -19,12 +19,8 @@ final class CatalogRetrying {
 
     private var waits = 0
 
-    /// The wait under way for each tab that attaches again.
-    private var reattaching: [WorkspaceTab.ID: Task<Void, Never>] = [:]
-
     init(timing: any RetryTiming) {
         self.timing = timing
-
     }
 
     /// Whether a machine's agent waits to be tried again.
@@ -60,23 +56,5 @@ final class CatalogRetrying {
     /// Gives up the wait for a machine's agent, if one is under way.
     func cancel(_ machine: CatalogMachine) {
         waiting.removeValue(forKey: machine)?.task.cancel()
-    }
-
-    /// Attaches a tab again after the wait. A wait under way for it is given up.
-    func reattachLater(_ tab: WorkspaceTab.ID, after wait: Duration) {
-        reattaching[tab]?.cancel()
-        reattaching[tab] = Task { [timing] in
-            guard (try? await timing.sleep(for: wait)) != nil, !Task.isCancelled else {
-                return
-            }
-
-            reattaching[tab] = nil
-            onAction(.reattachDue(tab))
-        }
-    }
-
-    /// How many tabs wait to attach again.
-    var reattachingCount: Int {
-        reattaching.count
     }
 }

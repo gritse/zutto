@@ -8,9 +8,8 @@ import Testing
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 
-/// The one driver of what the window tries again later, on a fake clock and wake: a
-/// machine's agent once its wait is over or at once on a wake, and a tab a moment
-/// later.
+/// The one driver of the agents the window tries again later, on a fake clock and
+/// wake: a machine's agent once its wait is over or at once on a wake.
 @MainActor
 struct CatalogRetryingTests {
     private static let work = CatalogMachine.machine("Work")
@@ -73,20 +72,6 @@ struct CatalogRetryingTests {
         try? await Task.sleep(for: .milliseconds(100))
 
         #expect(run.actions.isEmpty)
-    }
-
-    @Test func aTabIsDueToAttachAgainAfterItsWait() async {
-        let run = Run()
-
-        run.retrying.reattachLater(tabID(1, 2), after: .milliseconds(250))
-        await waitUntil(timeout: .seconds(30)) { run.timing.waiting == 1 }
-
-        run.timing.elapse(.milliseconds(250))
-        await waitUntil(timeout: .seconds(30)) { !run.actions.isEmpty }
-
-        #expect(run.timing.waits == [.milliseconds(250)])
-        #expect(run.retrying.reattachingCount == 0)
-        #expect(run.actions == [.reattachDue(tabID(1, 2))])
     }
 
     /// A wait whose task is given up ends at once: nothing is left waiting.

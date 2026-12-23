@@ -13,10 +13,6 @@ extension CatalogHandler {
         /// enough to ride out a hand-over, which takes the socket away for a while.
         var tries = 30
 
-        /// How long a tab waits before it attaches again to a holder that did not
-        /// listen yet.
-        var reattach = Duration.milliseconds(250)
-
         /// How long a request may go unanswered before the connection is given up:
         /// longer than a holder takes to start, which a `create` waits for.
         var answer = Duration.seconds(30)

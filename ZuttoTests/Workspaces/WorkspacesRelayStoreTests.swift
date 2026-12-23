@@ -52,7 +52,8 @@ struct WorkspacesRelayStoreTests {
             agent: agent,
             remoteAgents: { _ in FakeAgentChannel() },
             updates: FakeAppUpdates(),
-            catalogTimes: CatalogHandler.Times(pause: .milliseconds(10), tries: 3, reattach: .milliseconds(10)),
+            catalogTimes: CatalogHandler.Times(pause: .milliseconds(10), tries: 3),
+            reattachWait: .milliseconds(10),
             searchDelay: nil
         )
 
@@ -116,6 +117,33 @@ struct WorkspacesRelayStoreTests {
 
         #expect(store.state.workspaces[0].tabs.count == 2)
         #expect(!sessions.calls.contains { if case .start = $0 { true } else { false } })
+    }
+
+    /// A new tab's holder does not listen yet: the tab lets go of what it had, waits
+    /// a moment, which the store's own driver waits for (`TabReattaching`), and
+    /// attaches again when that says it is due.
+    @Test func aTabWhoseHolderDoesNotListenYetAttachesAgainAMomentLater() async throws {
+        store.send(.tabs(.newTabDirectoryChecked(nil), in: 1))
+
+        let added = try #require(store.state.workspaces[0].tabs.last)
+        let session = try #require(added.relay?.session)
+
+        await waitUntil(timeout: .seconds(30)) { sessions.calls.last == .rejoin(added.id, session: session) }
+
+        #expect(store.state.workspaces[0].tabs[id: added.id]?.relay?.phase == .rejoining)
+
+        let before = sessions.calls.count
+
+        sessions.onEvent(added.id, .sessionLost(.unreachable))
+
+        #expect(calls(since: before).contains(.letGo(added.id)))
+        #expect(!calls(since: before).contains(.rejoin(added.id, session: session)))
+
+        await waitUntil(timeout: .seconds(30)) { calls(since: before).contains(.rejoin(added.id, session: session)) }
+
+        #expect(calls(since: before).contains(.rejoin(added.id, session: session)))
+        #expect(store.state.workspaces[0].tabs[id: added.id]?.relay?.phase == .rejoining)
+        #expect(store.state.workspaces[0].tabs[id: added.id]?.relay?.attachTries == 1)
     }
 
     @Test func reattachingAsksTheSessionsForAFreshView() {

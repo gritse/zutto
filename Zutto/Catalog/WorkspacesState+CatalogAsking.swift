@@ -42,9 +42,12 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        known.logIns[session] = logIn
         known.lines[session] = line
         catalog.machines[machine] = known
+
+        if let logIn {
+            logIns[machine, default: [:]][session] = logIn
+        }
 
         return ask(workspace, with: session, in: directory, resuming: claude, on: machine, inFolder: folder)
     }

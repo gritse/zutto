@@ -46,8 +46,8 @@ Zutto/
 │                   to one, the part of the state, the machine's catalog with what is shown
 │                   of it, its phase, why its agent was not reached and how that is worded,
 │                   when a machine's agent is tried again by itself and how its tries are
-│                   counted, the one driver that waits for it and for a tab (with what
-│                   it waits on: the protocol, the system's, fake), a machine's tabs while
+│                   counted, the driver that waits for it and the one that waits for a
+│                   tab (with what they wait on: the protocol, the system's, fake), a machine's tabs while
 │                   it is not reached and when it is again,
 │                   action, effect, reducer with what it hands back, and handler, the
 │                   connection to the agent (the protocol, the one on the agent's socket,

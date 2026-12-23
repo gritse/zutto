@@ -245,7 +245,7 @@ struct ListedMachineEditingTests {
         #expect(state.attachReconnectingTabs(on: M.mac).isEmpty)
 
         // A wait for its attach that was due meanwhile leaves it as it is.
-        let due = workspacesReduce(state: &state, action: .catalog(.reattachDue(tab)))
+        let due = workspacesReduce(state: &state, action: .reattachDue(tab))
 
         #expect(!due.contains { if case .tabs(.attachSession) = $0 { true } else { false } })
         #expect(state.shownPanes?.panes.first { $0.content == .taken }?.id == tab)

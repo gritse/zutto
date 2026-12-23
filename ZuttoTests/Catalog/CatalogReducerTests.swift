@@ -238,12 +238,6 @@ struct CatalogReducerTests {
         expect(.retry(.thisMac), on: &catalog)
     }
 
-    @Test func aTabDueToAttachAgainIsHandedBack() {
-        var catalog = Self.following()
-
-        expect(.reattachDue(tabID(1, 2)), on: &catalog, changes: CatalogChanges(reattach: [tabID(1, 2)]))
-    }
-
     @Test func theCatalogShownHasTheChangesOnTheirWayLaidOverIt() {
         let create = CatalogRequest.create(id: 1, CatalogWorkspace(id: "0C1D2E3F-4A5B-4C6D-8E9F-A0B1C2D3E4F6", number: 4))
         let close = CatalogRequest.close(id: 2, workspace: Self.workspace)

@@ -22,7 +22,7 @@ final class CatalogHandlers {
     private let build: SessionBuild
     private let remoteTimes: CatalogHandler.Times
 
-    /// What waits to try an agent or a tab again.
+    /// What waits to try an agent again.
     let retrying: CatalogRetrying
 
     private let timing: any RetryTiming
@@ -114,11 +114,6 @@ final class CatalogHandlers {
     /// Whether a machine's catalog has a handler: it was connected to and not ended.
     func isKept(_ name: RemoteMachine.ID) -> Bool {
         macs[name] != nil
-    }
-
-    /// Attaches a tab again a moment from now.
-    func reattachLater(_ tab: WorkspaceTab.ID) {
-        retrying.reattachLater(tab, after: thisMac.times.reattach)
     }
 
     private func handler(of name: RemoteMachine.ID, listed: RemoteMachine?) -> CatalogHandler? {

@@ -50,6 +50,7 @@ nonisolated extension WorkspacesState {
         workspaces.removeAll { ids.contains($0.id) }
         forgetFolders(of: machine)
         catalog.machines[machine] = nil
+        logIns[machine] = nil
 
         // One that went out of sight with its machine had no neighbour in sight.
         if let selected = selection, workspaces[id: selected] == nil {

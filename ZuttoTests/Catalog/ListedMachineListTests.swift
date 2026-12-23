@@ -46,6 +46,19 @@ struct ListedMachineListTests {
         #expect(state.savedCatalogViews.map(\.machine) == ["Work"])
     }
 
+    /// What waits to be logged in to is kept by the catalog's machine, and goes with
+    /// that catalog. Zutto asks only this Mac's catalog for such a session, and that
+    /// one never ends: the test puts one under a listed machine's by hand.
+    @Test func aMacSwitchedOffTakesWhatWaitedToLogInAway() {
+        var state = M.both()
+
+        state.logIns[M.mac] = [CatalogSamples.sessionID: .sample(name: "Playground")]
+
+        workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: [.sampleMac(isEnabled: false)]))))
+
+        #expect(state.logIns.isEmpty)
+    }
+
     /// Every machine of the list is its agent's catalog: a workspace the layout kept
     /// of a machine, of either kind, is of a version before that, and is gone.
     @Test func workspacesOfMachinesTheLayoutKeptAreDroppedWhenItIsBroughtBack() {
@@ -113,6 +126,5 @@ struct CatalogChangesMachineTests {
         catalog.machines[.machine("Work")] = MachineCatalog(phase: .unreachable(.agentNotRunning))
 
         #expect(catalogReduce(catalog: &catalog, action: .retry(.machine("Work"))).machine == .machine("Work"))
-        #expect(catalogReduce(catalog: &catalog, action: .reattachDue(WorkspaceTab.ID(workspace: 1, number: 1))).machine == nil)
     }
 }

@@ -51,7 +51,7 @@ struct ListedMachineReconnectTests {
 
         workspacesReduce(state: &state, action: .tabs(.terminal(tab, .sessionLost(.connectionLost)), in: tab.workspace))
 
-        let effects = workspacesReduce(state: &state, action: .catalog(.reattachDue(tab)))
+        let effects = workspacesReduce(state: &state, action: .reattachDue(tab))
 
         #expect(Self.phase(of: tab, in: state) == .rejoining)
         #expect(effects.contains(.tabs(.letGoOfSession(tab))))
@@ -68,7 +68,7 @@ struct ListedMachineReconnectTests {
         #expect(Self.phase(of: tab, in: state) == .reconnecting(hasView: true))
         #expect(lost.contains(.tabs(.refuseTyping(tab))))
         #expect(lost.contains(.catalog(.retryLater(M.mac, after: .milliseconds(500)))))
-        #expect(workspacesReduce(state: &state, action: .catalog(.reattachDue(tab))) == [])
+        #expect(workspacesReduce(state: &state, action: .reattachDue(tab)) == [])
 
         // The wait is over, the agent answers and subscribes again: the tab attaches.
         workspacesReduce(state: &state, action: .catalog(.retryDue(M.mac)))
@@ -159,7 +159,7 @@ struct ListedMachineReconnectTests {
         workspacesReduce(state: &state, action: .catalog(.unreachable(M.mac, .noReply)))
         workspacesReduce(state: &state, action: .tabs(.terminal(tab, .sessionLost(.connectionLost)), in: tab.workspace))
 
-        #expect(workspacesReduce(state: &state, action: .catalog(.reattachDue(tab))) == [])
+        #expect(workspacesReduce(state: &state, action: .reattachDue(tab)) == [])
         #expect(Self.phase(of: tab, in: state) == .reconnecting(hasView: true))
     }
 
@@ -181,7 +181,7 @@ struct ListedMachineReconnectTests {
         workspacesReduce(state: &state, action: .catalog(.unreachable(M.mac, .agentNotRunning)))
         workspacesReduce(state: &state, action: .tabs(.terminal(tab, .sessionLost(.connectionLost)), in: tab.workspace))
 
-        let effects = workspacesReduce(state: &state, action: .catalog(.reattachDue(tab)))
+        let effects = workspacesReduce(state: &state, action: .reattachDue(tab))
 
         #expect(Self.phase(of: tab, in: state) == .rejoining)
         #expect(effects.contains { if case .tabs(.attachSession(tab, _, M.work)) = $0 { true } else { false } })
@@ -231,13 +231,13 @@ struct ListedMachineReconnectTests {
         workspacesReduce(state: &state, action: .tabs(.terminal(tab, .sessionLost(.connectionLost)), in: tab.workspace))
 
         for _ in 0..<TabRelay.attachTriesAtMost {
-            workspacesReduce(state: &state, action: .catalog(.reattachDue(tab)))
+            workspacesReduce(state: &state, action: .reattachDue(tab))
             workspacesReduce(state: &state, action: .tabs(.terminal(tab, .sessionLost(.couldNotReach(.hostNotReached(reason: "x")))), in: tab.workspace))
 
             #expect(Self.phase(of: tab, in: state) == .reconnecting(hasView: false))
         }
 
-        workspacesReduce(state: &state, action: .catalog(.reattachDue(tab)))
+        workspacesReduce(state: &state, action: .reattachDue(tab))
         workspacesReduce(state: &state, action: .tabs(.terminal(tab, .sessionLost(.couldNotReach(.hostNotReached(reason: "x")))), in: tab.workspace))
 
         #expect(Self.phase(of: tab, in: state) == .lost(.couldNotReach(.hostNotReached(reason: "x"))))

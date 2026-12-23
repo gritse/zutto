@@ -34,7 +34,7 @@ struct WorkspacesCatalogLogInTests {
         #expect(added.catalog != nil)
         #expect(added.machine == nil)
         #expect(state.selection == added.id)
-        #expect(state.catalog.machines[.thisMac]?.logIns == [session: Self.playground])
+        #expect(state.logIns == [.thisMac: [session: Self.playground]])
         // Not before its holder listens.
         #expect(!asked.contains { if case .remotes = $0 { true } else { false } })
 
@@ -50,7 +50,7 @@ struct WorkspacesCatalogLogInTests {
 
         #expect(attached.contains(.tabs(.rejoinSession(tab, SessionID(build: .tests, uuid: UUID(uuidString: session) ?? UUID()), on: .thisMac))))
         #expect(attached.contains(.remotes(.logIn(Self.playground, inTab: tab))))
-        #expect(state.catalog.machines[.thisMac]?.logIns.isEmpty == true)
+        #expect(state.logIns.isEmpty)
         #expect(state.layout.workspaces.isEmpty)
     }
 
@@ -60,7 +60,15 @@ struct WorkspacesCatalogLogInTests {
         let refused = workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .notApplicable(id: requests[1].id, "no room"))))
 
         #expect(!refused.contains { if case .remotes = $0 { true } else { false } })
-        #expect(state.catalog.machines[.thisMac]?.logIns.isEmpty == true)
+        #expect(state.logIns.isEmpty)
+    }
+
+    /// A workspace asked for without "Log In…" keeps nothing to log in to.
+    @Test func aWorkspaceAskedForWithoutALogInKeepsNone() {
+        var state = Self.window()
+
+        #expect(!state.askForCatalogWorkspace(on: .thisMac).isEmpty)
+        #expect(state.logIns.isEmpty)
     }
 
     /// The tab that was attached before the agent's answer came, as the tab in

@@ -203,9 +203,6 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
         } else if machine != .thisMac, trouble.saysTheMachineIsReached {
             changes.reached = machine
         }
-
-    case .reattachDue(let tab):
-        changes.reattach = [tab]
     }
 
     return changes
