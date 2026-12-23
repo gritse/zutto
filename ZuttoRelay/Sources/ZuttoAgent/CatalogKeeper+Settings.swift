@@ -42,7 +42,7 @@ extension CatalogKeeper {
 
         take(colors: told.colors)
 
-        let changed = settings.taking(CatalogSettings(resumeClaude: told.resumeClaude))
+        let changed = settings.taking(CatalogSettings(resumeClaude: told.resumeClaude, shellIntegration: told.shellIntegration))
 
         guard changed != settings else {
             return .done(id: request.id, revision: catalog.revision)
@@ -56,6 +56,10 @@ extension CatalogKeeper {
             object[CatalogSettings.resumeClaudeKey] = resume
         }
 
+        if let integration = told.shellIntegration {
+            object[CatalogSettings.shellIntegrationKey] = integration
+        }
+
         do {
             try JSONSerialization.data(withJSONObject: object, options: .sortedKeys).write(to: URL(fileURLWithPath: path), options: .atomic)
         } catch {
@@ -65,8 +69,17 @@ extension CatalogKeeper {
         }
 
         settings.resumeClaude = changed.resumeClaude
-        log.notice("The settings are now \(changed.resumesClaude ? "to" : "not to") bring Claude Code sessions back")
+        settings.shellIntegration = changed.shellIntegration
+        log.notice("The settings are now \(changed.resumesClaude ? "to" : "not to") bring Claude Code sessions back, and \(changed.integratesShells ? "to" : "not to") start shells with the script that names their tabs")
 
         return .done(id: request.id, revision: catalog.revision)
+    }
+
+    /// The folder a holder writes the scripts of the shell integration under and has
+    /// its shell read them from, beside the catalog, or `nil` while the settings say
+    /// that shells are started as they are: what a new shell of a session is handed
+    /// (`HolderShell.integration`), whoever starts it and why.
+    var shellIntegrationFolder: String? {
+        settings.integratesShells ? file.place.shellIntegration : nil
     }
 }

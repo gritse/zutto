@@ -29,7 +29,7 @@ extension CatalogKeeper {
         }
 
         // A session of the catalog has its shell from the start, in its directory.
-        var shell = HolderShell(directory: session.directory)
+        var shell = HolderShell(directory: session.directory, integration: shellIntegrationFolder)
 
         // A new shell of a session brings back the program it ran, or the one it
         // imports.

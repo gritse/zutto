@@ -76,7 +76,7 @@ extension CatalogKeeper {
             return false
         }
 
-        var shell = HolderShell()
+        var shell = HolderShell(integration: shellIntegrationFolder)
 
         if let directory = session.directory, Self.isFolder(directory) {
             shell.directory = directory

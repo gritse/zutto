@@ -68,6 +68,9 @@ struct CatalogRequestExamplesTests {
         (#"{"agent":8,"ask":"retire","id":19,"installed":1765158720123456}"#, .retire(id: 19, agent: 8, installed: 1765158720123456)),
         (#"{"ask":"settings","id":-2,"settings":{"resume_claude":false}}"#, .settings(id: -2, CatalogSettings(resumeClaude: false))),
         (#"{"ask":"settings","id":20,"settings":{}}"#, .settings(id: 20, CatalogSettings())),
+        // Whether shells are started with the script that names their tabs, from 0.1.8.
+        (#"{"ask":"settings","id":-2,"settings":{"resume_claude":true,"shell_integration":"none"}}"#, .settings(id: -2, CatalogSettings(resumeClaude: true, shellIntegration: "none"))),
+        (#"{"ask":"settings","id":-2,"settings":{"shell_integration":"detect"}}"#, .settings(id: -2, CatalogSettings(shellIntegration: "detect"))),
         // The colors in effect: this Mac's Zutto tells them beside its settings, a
         // Zutto on another Mac them alone.
         (#"{"ask":"settings","id":-2,"settings":{"colors":\#(colors),"resume_claude":true}}"#, .settings(id: -2, CatalogSettings(resumeClaude: true, colors: windowColors))),

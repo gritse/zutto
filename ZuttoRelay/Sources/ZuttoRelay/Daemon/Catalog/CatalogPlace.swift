@@ -49,4 +49,11 @@ public nonisolated struct CatalogPlace: Equatable, Sendable {
     public var colors: String {
         folder + "/colors.json"
     }
+
+    /// The folder the holders of the catalog's sessions write the scripts of the shell
+    /// integration under, each program's in a folder of its own named by what they
+    /// say (`ShellIntegration.write(under:)`), which a shell reads as it starts.
+    public var shellIntegration: String {
+        folder + "/shell-integration"
+    }
 }

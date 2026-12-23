@@ -68,6 +68,49 @@ struct CatalogSettingsTests {
         await next.end()
     }
 
+    /// Whether shells are started with the script that names their tabs is kept as
+    /// the word that was told, beside the other settings: never told is yes, `none`
+    /// is no, and a word this agent does not know is yes. A tell of something else
+    /// leaves it as it was.
+    @Test func theShellIntegrationSettingIsKeptAsTheWordThatWasTold() async throws {
+        let folder = try TemporaryFolder()
+        let first = try ServedCatalog(in: folder)
+        let peer = try await first.peer()
+
+        #expect(first.catalog.keeper.settings.integratesShells)
+        #expect(first.catalog.keeper.shellIntegrationFolder == first.place.folder + "/shell-integration")
+
+        #expect(await peer.ask(.settings(id: 1, CatalogSettings(resumeClaude: false)))?.status == SessionExitStatus.done)
+        #expect(await peer.ask(.settings(id: 2, CatalogSettings(shellIntegration: "none")))?.status == SessionExitStatus.done)
+
+        #expect(Self.text(at: first.place.settings) == #"{"resume_claude":false,"shell_integration":"none"}"#)
+        #expect(!first.catalog.keeper.settings.integratesShells)
+        #expect(first.catalog.keeper.shellIntegrationFolder == nil)
+
+        #expect(await peer.ask(.settings(id: 3, CatalogSettings(resumeClaude: true, colors: .sample)))?.status == SessionExitStatus.done)
+
+        #expect(Self.text(at: first.place.settings) == #"{"resume_claude":true,"shell_integration":"none"}"#)
+
+        await first.end()
+
+        let next = try ServedCatalog(in: folder)
+        let again = try await next.peer()
+
+        #expect(next.catalog.keeper.settings.shellIntegration == "none")
+        #expect(next.catalog.keeper.shellIntegrationFolder == nil)
+
+        #expect(await again.ask(.settings(id: 1, CatalogSettings(shellIntegration: "zsh")))?.status == SessionExitStatus.done)
+
+        #expect(next.catalog.keeper.settings.integratesShells)
+        #expect(Self.text(at: next.place.settings) == #"{"resume_claude":true,"shell_integration":"zsh"}"#)
+
+        #expect(await again.ask(.settings(id: 2, CatalogSettings(shellIntegration: "detect")))?.status == SessionExitStatus.done)
+
+        #expect(next.catalog.keeper.shellIntegrationFolder == next.place.shellIntegration)
+
+        await next.end()
+    }
+
     /// The colors in effect go to the holders at every tell, also the same ones
     /// again, as a holder takes only other ones, and are kept in a file of their own,
     /// not in the settings' file: the next agent hands them to its holders at its
