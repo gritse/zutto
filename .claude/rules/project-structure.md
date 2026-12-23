@@ -19,7 +19,9 @@ Zutto/
 │                   the window's sizes (the one it first opens at, the smallest), and
 │                   `WindowSizer` with its view and request, which give it the size the
 │                   config asks for, `WindowKeyWatch` with its view, which says
-│                   whether the window is the key window, whether the window is light
+│                   whether the window is the key window and whether it is in the
+│                   Dock, which of the app's windows is in front (`FrontWindow`,
+│                   `OtherWindowWatch`), whether the window is light
 │                   or dark, and whether the Mac is (`SystemAppearance`)
 ├── Workspaces/     the window's state: model, state, action, effect, reducer, store, the parts
 │                   of the state the views read and bind to, what was selected before (the
@@ -113,8 +115,7 @@ Zutto/
 │                   sessions from before an update are started again, and what quits the app and takes the
 │                   window's answer to it: the protocol, the one for `NSApplication`, fake
 ├── Commands/       the menu commands, what each sends in the window as it is and which of
-│                   them do something there, the keys they are on, how they reach the
-│                   window's store, "Close Tab" called "Close Pane" in a split, the File
+│                   them do something there, the keys they are on, "Close Tab" called "Close Pane" in a split, the File
 │                   menu's Split Right, Down, Left and Up and the Window menu's Select
 │                   Previous and Next Pane, Select Pane ▸, Move Pane ▸ and Unsplit All,
 │                   the menu items that only a tab on the relay has, the one that only a
@@ -203,8 +204,7 @@ Zutto/
 │                   that answers it (`ConfigReloadRequests`, the protocol of its center,
 │                   the distributed one, fake)
 ├── Settings/       the settings window: its part of the window's state (what is changed and
-│                   not written yet, whether the window is in front, what it is asked to
-│                   do), action, effect, reducer and handler, what it shows of a setting,
+│                   not written yet, what it is asked to do), action, effect, reducer and handler, what it shows of a setting,
 │                   what a new value changes in the config and whether the config changes
 │                   anything, what there is to choose from (the Mac's fonts and sounds), a
 │                   side of the window's size, what a number field reads, what the controls bind to, the panes as
