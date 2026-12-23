@@ -212,7 +212,10 @@ Zutto/
 │                   side of the window's size, what a number field reads, what the controls bind to, the panes as
 │                   values (a pane, a group, a row, its control, an option of a menu, all
 │                   of them), and the views: the window's tabs, what opens it, a pane, a
-│                   row with its label, its text and its reset, and the controls; and
+│                   row with its label, its text and its reset, and the controls;
+│                   Machines/, the tab of `remotes.json`'s machines: what it lists and how
+│                   each stands, its rows, the sheet of one with its fields and what is wrong
+│                   with them, and the question before one is removed; and
 │                   Shortcuts/, the tab of the keys: every command under its menu, the
 │                   lines only shown, what a key press means while keys are recorded, the
 │                   field that records them, what swallows a held key's repeats, and the
