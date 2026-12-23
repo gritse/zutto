@@ -160,7 +160,7 @@ nonisolated extension SettingsPane {
         ),
         SettingsGroup(
             SettingsRow(["shell-integration"], label: "Tab names:", .toggle("Name a tab after the command that runs in it", on: "detect", off: "none"),
-                        explanation: "In zsh and bash. Counts for tabs opened from now on.")
+                        explanation: "In zsh, and in bash 4.4 or newer. Counts for tabs opened from now on.")
         ),
     ])
 
