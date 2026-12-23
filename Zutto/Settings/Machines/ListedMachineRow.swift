@@ -59,6 +59,8 @@ struct ListedMachineRow: View {
             }
         }
         .padding(.vertical, 4)
+        // Else the line under a row begins at its last text.
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
     }
 
     private var standing: some View {
