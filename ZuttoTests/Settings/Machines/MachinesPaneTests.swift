@@ -33,7 +33,7 @@ struct MachinesPaneTests {
         #expect(try listed(state).standing == "Connected")
         #expect(try listed(state).version == "0.1.7 (11)")
         #expect(try listed(state).warning == nil)
-        #expect(try !listed(state).offersConnecting)
+        #expect(try !listed(state).needsConnecting)
 
         // What an agent said is not said of one that is not reached.
         state.catalog.machines[M.mac]?.phase = .connecting
@@ -55,7 +55,7 @@ struct MachinesPaneTests {
             #expect(listed.standing == standing)
             #expect(listed.warning != nil)
             #expect(listed.warning == M.section(state)?.warning)
-            #expect(listed.offersConnecting)
+            #expect(listed.needsConnecting)
             #expect(listed.version == nil)
         }
     }
@@ -67,7 +67,7 @@ struct MachinesPaneTests {
 
         #expect(try listed(state).warning == M.section(state)?.warning)
         #expect(try listed(state).warning != nil)
-        #expect(try !listed(state).offersConnecting)
+        #expect(try !listed(state).needsConnecting)
     }
 
     @Test func machineThatIsOffIsListedAndSaysNothingElse() throws {
@@ -79,7 +79,7 @@ struct MachinesPaneTests {
         #expect(try listed(state).warning == nil)
         #expect(try listed(state).version == nil)
         #expect(try !listed(state).isConnecting)
-        #expect(try !listed(state).offersConnecting)
+        #expect(try !listed(state).needsConnecting)
     }
 
     @Test func whatIsWrongWithTheFileIsWhatTheSidebarTells() {

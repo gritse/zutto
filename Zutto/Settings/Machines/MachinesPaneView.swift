@@ -42,7 +42,7 @@ struct MachinesPaneView: View {
             }
 
             Button("Add Machine…") {
-                draft = MachineDraft(among: pane.machines.map(\.machine))
+                draft = pane.draft()
             }
 
             Text("Kept in remotes.json, beside the config. Drag a machine to give it another place in the sidebar.")
@@ -61,7 +61,7 @@ struct MachinesPaneView: View {
 
     private func apply(_ action: ListedMachineAction, to machine: RemoteMachine, in pane: MachinesPane) {
         switch action {
-        case .edit: draft = MachineDraft(of: machine, among: pane.machines.map(\.machine))
+        case .edit: draft = pane.draft(of: machine)
         case .reconnect: store.send(.machine(.machine(machine.id), .reconnect))
         case .logIn: store.send(.machine(.machine(machine.id), .logIn))
         case .moveUp: change(pane.edit(moving: machine.id, by: -1))

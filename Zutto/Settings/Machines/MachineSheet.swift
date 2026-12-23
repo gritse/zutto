@@ -54,7 +54,7 @@ struct MachineSheet: View {
                         .horizontalRadioGroupLayout()
                         .labelsHidden()
 
-                        Text(ReleasePage.linked(needs))
+                        Text(draft.needs)
                             .font(.callout)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -94,14 +94,6 @@ struct MachineSheet: View {
 
     private var title: LocalizedStringKey {
         draft.original.map { "Edit “\($0.name)”" } ?? "New Machine"
-    }
-
-    /// What has to be on the machine.
-    private var needs: String {
-        switch draft.kind {
-        case .linux: String(localized: "Needs zutto-session there, of this Zutto’s version: \(ReleasePage.ofThisApp.url)")
-        case .mac: String(localized: "Needs Zutto there, opened once, with “Keep tabs running when Zutto quits” on.")
-        }
     }
 
     private func finish(with edit: RemotesEdit?) {

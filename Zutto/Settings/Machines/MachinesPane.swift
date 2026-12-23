@@ -11,6 +11,11 @@ nonisolated struct MachinesPane: Equatable, Sendable {
     var machines: [ListedMachine] = []
     var notice: RemotesNotice?
 
+    /// What the sheet of a machine begins with, or of a new one.
+    func draft(of machine: RemoteMachine? = nil) -> MachineDraft {
+        MachineDraft(of: machine, among: machines.map(\.machine))
+    }
+
     /// The change that puts the machines at these places before the one at `target`, or
     /// after the last: one is dragged at a time.
     func edit(moving places: IndexSet, to target: Int) -> RemotesEdit? {

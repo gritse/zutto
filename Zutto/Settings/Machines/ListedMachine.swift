@@ -51,8 +51,14 @@ nonisolated struct ListedMachine: Identifiable, Equatable, Sendable {
         machine.isEnabled ? header.warning : nil
     }
 
-    /// Whether trying it again and logging in to it are offered.
-    var offersConnecting: Bool {
+    /// The warning with the release's page, should it name it, as a link.
+    var linkedWarning: AttributedString? {
+        warning.map { ReleasePage.linked($0) }
+    }
+
+    /// Whether it is on and not reached, so that trying it again and logging in to it are
+    /// offered.
+    var needsConnecting: Bool {
         machine.isEnabled && header.status.isAgentUnreachable
     }
 }

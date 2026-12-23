@@ -41,9 +41,9 @@ struct ListedMachineRow: View {
                     .accessibilityLabel("Edit \(listed.machine.name)…")
                 }
 
-                if let warning = listed.warning {
+                if let warning = listed.linkedWarning {
                     Label {
-                        Text(ReleasePage.linked(warning))
+                        Text(warning)
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                     } icon: {
@@ -53,7 +53,7 @@ struct ListedMachineRow: View {
                     .font(.callout)
                 }
 
-                if listed.offersConnecting {
+                if listed.needsConnecting {
                     connecting
                 }
             }

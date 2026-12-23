@@ -160,6 +160,9 @@ nonisolated extension SettingsPane {
         ),
     ])
 
+    /// The machines of `remotes.json`, which is a file of its own: none of it is a setting.
+    static let machines = SettingsPane(title: "Machines", symbol: "server.rack", content: .machines)
+
     static let shortcuts = SettingsPane(title: "Shortcuts", symbol: "keyboard", content: .shortcuts)
 
     static let advanced = SettingsPane(title: "Advanced", symbol: "gearshape.2", groups: [

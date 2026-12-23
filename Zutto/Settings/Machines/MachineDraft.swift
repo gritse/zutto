@@ -64,8 +64,23 @@ nonisolated struct MachineDraft: Identifiable, Equatable, Sendable {
             return switch error {
             case .empty: nil
             case .startsWithDash: String(localized: "A destination cannot start with “-”: ssh would read it as an option.")
+            case .hasBlankOrControlCharacter where destination.trimmingCharacters(in: .whitespacesAndNewlines).contains(" "):
+                String(localized: "A destination can’t contain spaces.")
             case .hasBlankOrControlCharacter: String(localized: "A destination has no blank or control character in it.")
             }
+        }
+    }
+
+    /// What has to be on a machine of this kind.
+    var needs: AttributedString {
+        switch kind {
+        case .linux:
+            let link = String(localized: "releases page")
+
+            return ReleasePage.linked(String(localized: "Needs zutto-session there, of this Zutto’s version, from the \(link)."), on: link)
+
+        case .mac:
+            return AttributedString(localized: "Needs Zutto there, opened once, with “Keep tabs running when Zutto quits” on.")
         }
     }
 

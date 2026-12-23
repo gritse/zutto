@@ -3,6 +3,7 @@
 //  ZuttoTests
 //
 
+import Foundation
 import Testing
 @testable import Zutto
 
@@ -42,13 +43,22 @@ struct MachineDraftTests {
         #expect(draft.edit == nil)
     }
 
-    @Test(arguments: [("-oX", "cannot start with “-”"), ("a b", "no blank")])
+    @Test(arguments: [("-oX", "cannot start with “-”"), (" a b ", "can’t contain spaces"), (" a\tb", "no blank or control")])
     func destinationThatCannotBeIsSaid(destination: String, problem: String) {
         let draft = draft { $0.name = "c"; $0.destination = destination }
 
         #expect(draft.destinationProblem?.contains(problem) == true)
         #expect(!draft.isComplete)
         #expect(draft.edit == nil)
+    }
+
+    @Test func whatALinuxMachineNeedsLinksTheReleases() throws {
+        let needs = draft().needs
+        let range = try #require(needs.range(of: "releases page"))
+
+        #expect(needs[range].link?.absoluteString == ReleasePage.ofThisApp.url)
+        #expect(String(needs.characters).hasSuffix("from the releases page."))
+        #expect(draft { $0.kind = .mac }.needs.runs.allSatisfy { $0.link == nil })
     }
 
     @Test func newMachineIsAddedInUse() {

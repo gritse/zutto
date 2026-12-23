@@ -35,12 +35,13 @@ nonisolated struct ReleasePage: Equatable, Sendable {
         ReleasePage(version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, build: .ofThisApp)
     }
 
-    /// A text with this Zutto's page, should it name it, as a link the person can follow.
-    static func linked(_ text: String) -> AttributedString {
+    /// A text with a link to this Zutto's page the person can follow: where it names the
+    /// page's address, or on these words of it.
+    static func linked(_ text: String, on words: String? = nil) -> AttributedString {
         var linked = AttributedString(text)
         let page = ofThisApp.url
 
-        if let range = linked.range(of: page) {
+        if let range = linked.range(of: words ?? page) {
             linked[range].link = URL(string: page)
         }
 

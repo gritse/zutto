@@ -29,17 +29,8 @@ nonisolated extension WorkspacesState {
     /// what is wrong. A machine that is switched off has no group.
     var sidebarSections: [SidebarSection] {
         let shown = shownWorkspaces
-        var sections = [section(.thisMac, among: shown)]
 
-        for machine in machinesOffered {
-            var section = header(of: machine)
-
-            section.items = sidebarItems(of: section.id, among: shown.filter { $0.machine == machine.id })
-            section.takesNewFolders = takesNewFolders(in: section.id)
-            sections.append(section)
-        }
-
-        return sections
+        return ([SidebarSection(id: .thisMac)] + machinesOffered.map(header(of:))).map { filled($0, among: shown) }
     }
 
     /// A machine's group without what is in it: how the machine stands, and what is wrong
@@ -55,12 +46,13 @@ nonisolated extension WorkspacesState {
     }
 
     /// A group with its workspaces among those shown, in its folders or in none.
-    private func section(_ id: SidebarSection.ID, among shown: [Workspace]) -> SidebarSection {
-        SidebarSection(
-            id: id,
-            items: sidebarItems(of: id, among: shown.filter { $0.machine == id.machine }),
-            takesNewFolders: takesNewFolders(in: id)
-        )
+    private func filled(_ section: SidebarSection, among shown: [Workspace]) -> SidebarSection {
+        var section = section
+
+        section.items = sidebarItems(of: section.id, among: shown.filter { $0.machine == section.id.machine })
+        section.takesNewFolders = takesNewFolders(in: section.id)
+
+        return section
     }
 
     /// How a machine in use stands: as far as its agent answered.
