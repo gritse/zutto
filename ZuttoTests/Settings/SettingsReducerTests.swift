@@ -66,7 +66,7 @@ struct SettingsReducerTests {
     // MARK: What there is to choose from
 
     @Test func whatWasListedIsKept() {
-        let choices = SettingsChoices(fonts: ["Menlo"], sounds: ["Glass"])
+        let choices = SettingsChoices(themes: ["Nord"], fonts: ["Menlo"], sounds: ["Glass"])
         var settings = SettingsState()
 
         expect(.choicesListed(choices), on: &settings) { $0.choices = choices }

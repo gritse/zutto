@@ -24,7 +24,7 @@ nonisolated extension SettingsForm {
     func origin(of key: String) -> LocalizedStringResource? {
         let given = changed(by: [.reset(key: key)])
 
-        guard unreadable([key]) == nil, look(key) == given.look(key) else {
+        guard unreadable([key]) == nil, look(key) == given.look(key), !(hasTwoThemes && isSet([key])) else {
             return nil
         }
 

@@ -92,7 +92,7 @@ nonisolated struct SettingsForm: Equatable, Sendable {
     }
 
     /// What is wrong with what the config gives the settings of a row, or `nil`: a value
-    /// that cannot be read, or a sound of the Mac's that is not there.
+    /// that cannot be read, or a theme, a font or a sound that is not there.
     ///
     /// - Parameter choices: Those there are, or none before they were listed.
     func warning(_ row: SettingsRow, choices: SettingsChoices) -> LocalizedStringResource? {
@@ -101,6 +101,13 @@ nonisolated struct SettingsForm: Equatable, Sendable {
         }
 
         switch row.control {
+        case .theme:
+            // A name with a path in it is not listed.
+            let names = config.string(row.id).map { ThemeSetting(value: $0).names } ?? []
+            let missing = names.first { !$0.contains("/") && !SettingsChoices.has($0, among: choices.themes) }
+
+            return choices.themes.isEmpty ? nil : missing.map { "There is no theme “\($0)”." }
+
         case .font:
             guard let font, !choices.fonts.isEmpty, !SettingsChoices.has(font, among: choices.fonts) else {
                 return nil

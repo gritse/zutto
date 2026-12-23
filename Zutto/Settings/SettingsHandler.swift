@@ -30,7 +30,7 @@ final class SettingsHandler {
     private let pause: Debouncer<Pending>?
 
     /// - Parameters:
-    ///   - loader: What changes the config file.
+    ///   - loader: What changes the config file, and knows the themes.
     ///   - sounds: What plays a sound that was chosen.
     ///   - system: The fonts and sounds the Mac has.
     ///   - pause: How long the wait is. With `nil` there is none, as tests want it.
@@ -44,7 +44,7 @@ final class SettingsHandler {
     func execute(_ effect: SettingsEffect) {
         switch effect {
         case .listChoices:
-            onAction(.choicesListed(SettingsChoices(fonts: system.fontFamilies(), sounds: system.soundNames())))
+            onAction(.choicesListed(SettingsChoices(themes: loader.themeNames(), fonts: system.fontFamilies(), sounds: system.soundNames())))
 
         case .write(let edits, let sound):
             write(edits, heard: sound)

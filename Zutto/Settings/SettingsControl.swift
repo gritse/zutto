@@ -23,6 +23,9 @@ nonisolated enum SettingsControl: Sendable {
     /// A well for a colour.
     case color
 
+    /// The theme, or the two of them.
+    case theme
+
     /// The font, one of those the Mac has or the one that comes with Zutto.
     case font
 

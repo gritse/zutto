@@ -38,11 +38,13 @@ struct FileConfigLoader: ConfigLoading {
         var themed: [String: [String]] = [:]
 
         if let theme = main["theme"]?.last {
-            let name = ThemeSetting(value: theme).name(isDark: isDark)
+            let setting = ThemeSetting(value: theme)
+            let name = setting.name(isDark: isDark)
 
             themed = Self.read(themeFile(named: name))
 
-            if !name.isEmpty, !ConfigThemes(own: folder.themes, bundled: bundledThemes).contains(name) {
+            // With `dark:` alone there is none for the light appearance, and none is missing.
+            if setting.names.contains(name), !ConfigThemes(own: folder.themes, bundled: bundledThemes).contains(name) {
                 Self.logOnce("Ignored a theme that is not there: \(name)")
             }
         }
@@ -71,6 +73,10 @@ struct FileConfigLoader: ConfigLoading {
 
     func edit(_ edits: [ConfigEdit]) throws(ConfigFileError) {
         try ConfigFile.edit(folder.config, edits)
+    }
+
+    func themeNames() -> [String] {
+        ConfigThemes(own: folder.themes, bundled: bundledThemes).names
     }
 
     /// The file of a theme: the person's own, or else the one that comes with the app.

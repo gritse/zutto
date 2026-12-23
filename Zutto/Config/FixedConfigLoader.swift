@@ -23,6 +23,9 @@ final class FixedConfigLoader: ConfigLoading {
     /// The changes asked for, a list for each write.
     private(set) var edits: [[ConfigEdit]] = []
 
+    /// The themes there are.
+    var themes: [String] = []
+
     init(config: Config = Config()) {
         self.config = config
     }
@@ -54,5 +57,9 @@ final class FixedConfigLoader: ConfigLoading {
         }
 
         self.edits.append(edits)
+    }
+
+    func themeNames() -> [String] {
+        themes
     }
 }

@@ -29,14 +29,14 @@ struct SettingsFormChangesTests {
     @Test(arguments: [
         ("window-save-state", ["default"]), ("window-save-state", ["Always"]), ("window-show-tab-bar", ["auto"]), ("font-size", ["20", "13.0"]),
         ("unfocused-split-opacity", ["0.70"]), ("mouse-scroll-multiplier", ["discrete:3"]), ("attention-sound", ["default"]),
-        ("font-family", ["JetBrainsMono Nerd Font", "Menlo"]), ("font-family", [""]), ("window-width", ["0"]), ("window-width", ["80"]),
+        ("font-family", ["JetBrainsMono Nerd Font", "Menlo"]), ("font-family", [""]), ("theme", [""]), ("window-width", ["0"]), ("window-width", ["80"]),
     ])
     func lineThatSaysTheDefaultChangesNothing(key: String, values: [String]) throws {
         #expect(try !isChanged(key, form([key: values])))
     }
 
     @Test(arguments: [
-        ("window-save-state", "never"), ("window-show-tab-bar", "never"), ("font-size", "14"), ("unfocused-split-opacity", "0.5"),
+        ("theme", "Nord"), ("window-save-state", "never"), ("window-show-tab-bar", "never"), ("font-size", "14"), ("unfocused-split-opacity", "0.5"),
         ("mouse-scroll-multiplier", "2"), ("attention-sound", "none"), ("attention-sound-failed", "Glass"), ("font-family", "Menlo"),
         ("background", "#102030"), ("palette", "3=#102030"),
         // What cannot be read counts for nothing, and can be taken out.
@@ -102,6 +102,40 @@ struct SettingsFormChangesTests {
 
         #expect(form.edits(coloring: "background", with: ConfigColor.color("#102030"), isDark: false) == [.reset(key: "background")])
         #expect(form.edits(coloringPaletteEntry: 3, with: ConfigColor.color("#111111"), isDark: false) == [.setPaletteColor(index: 3, color: nil)])
+    }
+
+    // MARK: A theme for each appearance
+
+    private static let colors = ["background": ["#102030"], "palette": ["3=#111111"]]
+
+    /// The colour the theme shown has may be another in the other theme.
+    @Test func colourAsTheThemeShownHasItIsWrittenBesideTwoThemes() throws {
+        let own = ["theme": ["light:Day,dark:Night"], "background": ["#000000"], "palette": ["3=#222222"]]
+        let form = form(Self.colors.merging(own) { $0 + $1 }, own: own)
+
+        #expect(form.edits(coloring: "background", with: ConfigColor.color("#102030"), isDark: false) == [.set(key: "background", value: "#102030")])
+        #expect(form.edits(coloringPaletteEntry: 3, with: ConfigColor.color("#111111"), isDark: false) == [.setPaletteColor(index: 3, color: "#111111")])
+    }
+
+    @Test func lineOfAColourSaysSomethingBesideTwoThemesAlone() throws {
+        for (theme, says) in [("light:Day,dark:Night", true), ("light:Day,dark:Day", false), ("Day", false)] {
+            let own = ["theme": [theme], "background": ["#102030"], "palette": ["3=#111111"]]
+            let form = form(Self.colors.merging(own) { $0 + $1 }, own: own)
+
+            #expect(try isChanged("background", form) == says, "\(theme)")
+            #expect(try isChanged("palette", form) == says, "\(theme)")
+            #expect(form.isPaletteColorChanged(3) == says && !form.isPaletteColorChanged(4), "\(theme)")
+            #expect((form.origin(of: "background") == nil) == says, "\(theme)")
+        }
+    }
+
+    /// A well that was opened and closed again.
+    @Test func colourThatIsShownChangesNothingBesideTwoThemesEither() throws {
+        let own = ["theme": ["light:Day,dark:Night"]]
+        let form = form(Self.colors.merging(own) { $0 + $1 }, own: own)
+
+        #expect(form.edits(coloring: "background", with: ConfigColor.color("#102030"), isDark: false).isEmpty)
+        #expect(try !isChanged("background", form) && form.origin(of: "background") == "From the theme")
     }
 
     // MARK: Step by step

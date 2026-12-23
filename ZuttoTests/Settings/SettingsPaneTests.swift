@@ -17,13 +17,9 @@ struct SettingsPaneTests {
         #expect(Set(keys).count == keys.count)
     }
 
-    /// Settings that are in no row: the keys have a pane of their own, and a theme is only
-    /// chosen in the config for now, as many of them do not look right yet.
-    private static let withoutARow = ["keybind", "theme"]
-
-    /// A new setting gets a row.
+    /// A new setting gets a row. The keys have a pane of their own.
     @Test func everySettingHasARow() {
-        #expect(Set(ConfigSetting.all.map(\.key)) == Set(Self.rows.flatMap(\.keys) + Self.withoutARow))
+        #expect(Set(ConfigSetting.all.map(\.key)) == Set(Self.rows.flatMap(\.keys) + ["keybind"]))
     }
 
     @Test func rowsOfColoursAreSettingsThatTakeOne() throws {
@@ -71,7 +67,7 @@ struct SettingsPaneTests {
                 #expect(setting.accepts(ConfigNumber.text(range.lowerBound)), "\(row.id)")
                 #expect(Double(setting.defaultValue).map(range.contains) == true, "\(row.id)")
 
-            case .color, .font, .palette, .sound, .windowSize, .scrollSpeeds, .editConfigFile:
+            case .color, .theme, .font, .palette, .sound, .windowSize, .scrollSpeeds, .editConfigFile:
                 break
             }
         }

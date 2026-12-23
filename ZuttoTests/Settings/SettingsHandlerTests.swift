@@ -64,12 +64,14 @@ struct SettingsHandlerTests {
         #expect(actions == [.pauseEnded])
     }
 
-    @Test func fontsAndSoundsAreListed() {
+    @Test func themesFontsAndSoundsAreListed() {
+        let loader = FixedConfigLoader()
         var actions: [SettingsAction] = []
 
-        makeHandler(FixedConfigLoader()) { actions.append($0) }.execute(.listChoices)
+        loader.themes = ["Mine", "Nord"]
+        makeHandler(loader) { actions.append($0) }.execute(.listChoices)
 
-        #expect(actions == [.choicesListed(SettingsChoices(fonts: ["Menlo"], sounds: ["Glass"]))])
+        #expect(actions == [.choicesListed(SettingsChoices(themes: ["Mine", "Nord"], fonts: ["Menlo"], sounds: ["Glass"]))])
     }
 
     @Test func soundIsPlayedAndOneThatIsMissingIsNoFailure() {

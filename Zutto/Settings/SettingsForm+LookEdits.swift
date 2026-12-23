@@ -5,11 +5,40 @@
 
 import CoreGraphics
 
-// What a new font, colour or sound changes in the config, as in
+// What a new theme, font, colour or sound changes in the config, as in
 // `SettingsForm+Edits.swift`: the one that is shown changes nothing. So a well that
 // shows a theme's colour, or a system colour, never writes it by itself.
 
 nonisolated extension SettingsForm {
+    var theme: ThemeChoice {
+        ThemeChoice(config.string("theme"))
+    }
+
+    /// Whether the config names a theme for each appearance, and not the same. Then the
+    /// theme shown is one of two, and a colour as it has it may be another in the other.
+    var hasTwoThemes: Bool {
+        theme.followsAppearance && theme.light != theme.dark
+    }
+
+    /// - Parameter isDark: The Mac's appearance, whose theme stays when there is to be one
+    ///   for both.
+    func edits(choosing theme: ThemeChoice, isDark: Bool) -> [ConfigEdit] {
+        guard theme != self.theme else {
+            return []
+        }
+
+        guard let value = theme.value(isDark: isDark) else {
+            return [.reset(key: "theme")]
+        }
+
+        // A comma in a name would end it.
+        if theme.followsAppearance, ThemeChoice(value) != theme {
+            return []
+        }
+
+        return [.set(key: "theme", value: value)]
+    }
+
     /// A font was chosen, or the one that comes with Zutto with `nil`. It takes the place of
     /// the first one the config names, and those after it stay. Zutto's own takes them all
     /// out; an empty line keeps away a theme's, which would count then.
@@ -30,7 +59,13 @@ nonisolated extension SettingsForm {
     func edits(coloring key: String, with color: CGColor, isDark: Bool) -> [ConfigEdit] {
         let hex = ConfigColor.hex(color)
 
-        return hex == colorHex(key, isDark: isDark) ? [] : edits(.set(key: key, value: hex), unless: .reset(key: key)) { $0.look(key) }
+        guard hex != colorHex(key, isDark: isDark) else {
+            return []
+        }
+
+        let edit = ConfigEdit.set(key: key, value: hex)
+
+        return hasTwoThemes ? [edit] : edits(edit, unless: .reset(key: key)) { $0.look(key) }
     }
 
     func edits(coloringPaletteEntry index: Int, with color: CGColor, isDark: Bool) -> [ConfigEdit] {
@@ -40,7 +75,9 @@ nonisolated extension SettingsForm {
             return []
         }
 
-        return edits(.setPaletteColor(index: index, color: hex), unless: .setPaletteColor(index: index, color: nil)) { $0.paletteLook(index) }
+        let edit = ConfigEdit.setPaletteColor(index: index, color: hex)
+
+        return hasTwoThemes ? [edit] : edits(edit, unless: .setPaletteColor(index: index, color: nil)) { $0.paletteLook(index) }
     }
 
     /// - Parameters:

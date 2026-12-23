@@ -7,7 +7,7 @@ import AppKit
 import Testing
 @testable import Zutto
 
-/// What the settings window shows of the fonts, the colours and the sounds,
+/// What the settings window shows of the theme, the fonts, the colours and the sounds,
 /// and what a new one changes.
 struct SettingsFormLooksTests {
     private func form(_ values: [String: [String]], own: [String: [String]]? = nil, drafts: [ConfigEdit] = []) -> SettingsForm {
@@ -78,12 +78,56 @@ struct SettingsFormLooksTests {
         #expect(form.edits(coloringPaletteEntry: 5, with: ConfigColor.color("#555555"), isDark: true) == [.setPaletteColor(index: 5, color: "#555555")])
     }
 
-    // MARK: Fonts
+    // MARK: Themes
+
+    @Test func themeThatIsNotThereIsSaid() {
+        let row = SettingsRow(["theme"], .theme)
+        let form = form(["theme": ["light:day,dark:Gone"]])
+
+        #expect(form.warning(row, choices: SettingsChoices(themes: ["Day"])) != nil)
+        #expect(form.warning(row, choices: SettingsChoices(themes: ["Day", "gone"])) == nil)
+        #expect(form.warning(row, choices: SettingsChoices()) == nil)
+        #expect(self.form(["theme": ["mine/Night"]]).warning(row, choices: SettingsChoices(themes: ["Day"])) == nil)
+        #expect(self.form([:]).warning(row, choices: SettingsChoices(themes: ["Day"])) == nil)
+    }
+
+    /// A comma would end the name in the setting.
+    @Test func themeWithACommaIsNotChosenForOneAppearance() {
+        var choice = ThemeChoice("My, Theme")
+
+        #expect(!choice.canFollowAppearance)
+
+        choice.followsAppearance = true
+
+        #expect(form(["theme": ["My, Theme"]]).edits(choosing: choice, isDark: false).isEmpty)
+        #expect(ThemeChoice("Nord").canFollowAppearance)
+        #expect(!ThemeChoice(nil).canFollowAppearance)
+    }
+
+    @Test func themeThatIsShownChangesNothing() {
+        #expect(form(["theme": ["light:Day, dark:Night"]]).edits(choosing: ThemeChoice("light:Day,dark:Night"), isDark: false).isEmpty)
+    }
+
+    @Test func noThemeTakesTheLineOut() {
+        var neither = ThemeChoice("light:Day,dark:Night")
+
+        #expect(form(["theme": ["Nord"]]).edits(choosing: ThemeChoice(nil), isDark: false) == [.reset(key: "theme")])
+
+        neither.light = nil
+        #expect(form(["theme": ["light:Day,dark:Night"]]).edits(choosing: neither, isDark: false) == [.set(key: "theme", value: "dark:Night")])
+
+        neither.dark = nil
+        #expect(form(["theme": ["dark:Night"]]).edits(choosing: neither, isDark: false) == [.reset(key: "theme")])
+    }
+
+    // MARK: Names
 
     @Test(arguments: [("sol", ["Solarized", "iTerm Solar"]), ("", ["Nord", "Solarized", "iTerm Solar"]), (" nord ", ["Nord"]), ("x", [])] as [(String, [String])])
     func namesAreFiltered(text: String, names: [String]) {
         #expect(SettingsChoices.names(["Nord", "Solarized", "iTerm Solar"], with: text) == names)
     }
+
+    // MARK: Fonts
 
     @Test func firstFontOfTheListIsShownFromWhereItStarts() {
         #expect(form(["font-family": ["Old", "", "Menlo", "Monaco"]]).font == "Menlo")

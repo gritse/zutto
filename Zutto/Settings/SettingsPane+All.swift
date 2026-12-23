@@ -44,6 +44,10 @@ nonisolated extension SettingsPane {
 
     static let appearance = SettingsPane(title: "Appearance", symbol: "textformat.size", groups: [
         SettingsGroup(
+            SettingsRow(["theme"], label: "Theme:", .theme,
+                        explanation: "One that comes with Zutto, or a file in the themes folder beside the config. What you choose under Colors wins over it.")
+        ),
+        SettingsGroup(
             SettingsRow(["font-family"], label: "Font:", .font),
             SettingsRow(["font-size"], label: "Size:", .number(in: 1...300, unit: "pt")),
             SettingsRow(["font-thicken"], .toggle("Thicken text"),

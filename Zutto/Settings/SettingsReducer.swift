@@ -28,7 +28,7 @@ nonisolated func settingsReduce(
         settings.windowRequest = nil
 
     case .windowKeyChanged(isKey: true):
-        // A font or a sound may have come or gone since the last time.
+        // A theme, a font or a sound may have come or gone since the last time.
         return ([.listChoices], false)
 
     case .choicesListed(let choices):

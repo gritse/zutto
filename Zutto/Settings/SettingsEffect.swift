@@ -5,7 +5,7 @@
 
 /// Side effects of changing the settings.
 nonisolated enum SettingsEffect: Equatable, Sendable {
-    /// List the fonts and sounds there are, and answer with `choicesListed`.
+    /// List the themes, fonts and sounds there are, and answer with `choicesListed`.
     case listChoices
 
     /// Change the config file, at once and in one write. The answer comes back as

@@ -214,6 +214,29 @@ final class SettingsStoreTests {
         #expect(try text() == Self.start)
     }
 
+    /// As the arrow keys go through the list.
+    @Test func themesThatAreGoneThroughAreWrittenOnceAndNoneTakesTheLineOut() throws {
+        for name in ["Dracula", "Gruvbox", "Nord"] {
+            store.settingsTheme.both = name
+        }
+
+        #expect(store.settingsTheme == ThemeChoice("Nord"))
+        #expect(try text() == Self.start)
+
+        store.send(.settings(.pauseEnded))
+        #expect(try text() == Self.start + "theme = Nord\n")
+
+        store.settingsTheme.followsAppearance = true
+        store.settingsTheme.dark = "Dracula"
+        store.send(.settings(.pauseEnded))
+        #expect(try text() == Self.start + "theme = light:Nord,dark:Dracula\n")
+
+        store.settingsTheme.followsAppearance = false
+        store.settingsTheme.both = nil
+        store.send(.settings(.pauseEnded))
+        #expect(try text() == Self.start)
+    }
+
     @Test func fontIsWrittenOverTheFirstOneAndTheOthersStay() throws {
         try Data((Self.start + "font-family = Menlo\n# if it is missing\nfont-family = Monaco\n").utf8).write(to: config)
         store.send(.config(.reloadRequested))
