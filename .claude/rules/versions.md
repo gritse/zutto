@@ -41,5 +41,6 @@ It is kept true by the change that alters it: the PR that raises the version add
 | 0.1.5 | 9 | 8 | 2 (2) | 1 (1), the same | 2, 2 | 7 | the same |
 | 0.1.6 | 10 | 10 | 4 (4) | 1 (1), the same | 3, 2 | 10 | the same; a Zutto and an agent before 0.1.6 are refused by this one, and it by them |
 | 0.1.7 | 11 | 11 | 4 (4) | 1 (1), the same | 3, 2 | 10 | the same |
+| 0.1.8 | 12 | 12 | 4 (4) | 1 (1), the same | 3, 2 | 10 | the same |
 
 `watch-1` is said by a session and by a watcher, not by a window. The least macOS is 27.0 in every release. The build numbers 0.1.3 skips (Zutto 5 and 6, Zutto Agent 4 and 5) were steps of one feature, numbered once per PR before the rule above; no release has them. Zutto Agent 9 with catalog version 3 was a step of 0.1.6, whose folders had an order of their own; no release has it either, and its file, format 3 without `order`, is read by 10, while 9 reads 10's and drops the order and the folders' own folders at its next commit.
