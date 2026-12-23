@@ -46,6 +46,17 @@ struct SettingsFormLooksTests {
         #expect(form.colorHex("cursor-text", isDark: true) == form.colorHex("background", isDark: true))
     }
 
+    /// A terminal takes the system's colours in the appearance that goes with its background,
+    /// whatever the Mac's is.
+    @Test func systemColourOnABackgroundTheConfigGivesIsTheOneThatIsReadThere() {
+        let light = form(["background": ["#eff1f5"]])
+        let dark = form(["background": ["#2e3440"]])
+
+        #expect(light.colorHex("foreground", isDark: true) == form([:]).colorHex("foreground", isDark: false))
+        #expect(dark.colorHex("foreground", isDark: false) == form([:]).colorHex("foreground", isDark: true))
+        #expect(light.colorHex("foreground", isDark: true) != dark.colorHex("foreground", isDark: false))
+    }
+
     @Test(arguments: ["#000000", "#0a0b0c", "#ffffff", "#7f8081"])
     func colourIsWrittenAsItIsRead(hex: String) {
         #expect(ConfigColor.hex(ConfigColor.color(hex)) == hex)

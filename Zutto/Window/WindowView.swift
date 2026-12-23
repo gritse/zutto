@@ -9,8 +9,10 @@ import SwiftUI
 struct WindowView: View {
     @Bindable private var store: WorkspacesStore
 
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.controlActiveState) private var controlActiveState
+
+    /// Not the window's `colorScheme`, which the theme decides.
+    @State private var systemAppearance = SystemAppearance()
 
     init(store: WorkspacesStore) {
         self.store = store
@@ -53,6 +55,8 @@ struct WindowView: View {
                 ContentUnavailableView("No Workspace Selected", systemImage: "sidebar.left")
             }
         }
+        // SwiftUI gives the window this appearance, and takes back any other it is given.
+        .preferredColorScheme(store.config.colorScheme(isMacDark: systemAppearance.isDark))
         .toolbarBackgroundVisibility(store.config.titlebarStyle.backgroundVisibility, for: .windowToolbar)
         .focusedSceneValue(\.workspacesStore, store)
         .modifier(
@@ -116,11 +120,11 @@ struct WindowView: View {
         }
         .onAppear {
             // The settings come first, so the first terminal starts with them.
-            store.send(.config(.appearanceChanged(isDark: colorScheme == .dark)))
+            store.send(.config(.appearanceChanged(isDark: systemAppearance.isDark)))
             store.send(.windowAppeared)
         }
-        .onChange(of: colorScheme) { _, colorScheme in
-            store.send(.config(.appearanceChanged(isDark: colorScheme == .dark)))
+        .onChange(of: systemAppearance.isDark) { _, isDark in
+            store.send(.config(.appearanceChanged(isDark: isDark)))
         }
         .onChange(of: controlActiveState, initial: true) { _, controlActiveState in
             store.send(.windowActivityChanged(isActive: controlActiveState.isWindowActive))

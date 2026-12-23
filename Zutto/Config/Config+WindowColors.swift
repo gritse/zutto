@@ -36,10 +36,19 @@ nonisolated extension Config {
         return colors ?? currentWindowColors
     }
 
-    /// The colors in the appearance the app shows now, which its windows' views take
-    /// theirs from: what the window tells its agents for the tabs no view shows.
+    /// The colors in the appearance a terminal is drawn in now: what the window tells its
+    /// agents for the tabs no view shows.
     @MainActor
     var windowColorsInEffect: WindowColors {
-        windowColors(in: NSApplication.shared.effectiveAppearance)
+        windowColors(in: drawingAppearance)
+    }
+
+    /// The appearance of Zutto's window with these settings, which decides what the system
+    /// colors in it are: the one that goes with the background, or else the Mac's, as the
+    /// app shows it. The window gets it only once the settings are applied, so it is not
+    /// asked for it.
+    @MainActor
+    var drawingAppearance: NSAppearance {
+        isBackgroundDark.flatMap(NSAppearance.named(isDark:)) ?? NSApplication.shared.effectiveAppearance
     }
 }

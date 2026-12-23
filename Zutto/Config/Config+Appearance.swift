@@ -58,6 +58,15 @@ nonisolated extension Config {
     var background: NSColor { color("background") ?? .textBackgroundColor }
     var foreground: NSColor { color("foreground") ?? .textColor }
 
+    /// Whether the background the config or its theme gives is a dark one, or `nil` when
+    /// neither gives one: it is the system's then, in the Mac's appearance. Zutto's window
+    /// takes its appearance from it, whatever the title bar is like, as in Ghostty, so that
+    /// the tabs, the notes and the buttons on that background can be read, and so do the
+    /// system colors the config leaves (`drawingAppearance`).
+    var isBackgroundDark: Bool? {
+        string("background").flatMap(Self.parseColor).map { !WindowColor($0).isLight }
+    }
+
     /// What a workspace paints behind its tab strip and, above it, behind the window's
     /// title bar: the terminal's background under a see-through title bar, and nothing
     /// under the system's own.
@@ -78,15 +87,21 @@ nonisolated extension Config {
     var unfocusedSplitFill: NSColor { color("unfocused-split-fill") ?? background }
 
     /// The line between two panes: as Ghostty's Mac app draws it by default, the
-    /// background darkened, by a little on a light one and more on a dark one.
+    /// background darkened, by a little on a light one and more on a dark one. A system
+    /// background is taken in the appearance the line is drawn in, and not in the one of
+    /// the moment, which the window may be about to change.
     var splitDividerColor: NSColor {
-        if let color = color("split-divider-color") {
-            return color
+        color("split-divider-color") ?? NSColor(name: nil) { appearance in
+            var line = background
+
+            appearance.performAsCurrentDrawingAppearance {
+                let isLight = WindowColor(Color(background)).isLight
+
+                line = background.blended(withFraction: isLight ? 0.08 : 0.4, of: .black) ?? background
+            }
+
+            return line
         }
-
-        let isLight = WindowColor(Color(background)).isLight
-
-        return background.blended(withFraction: isLight ? 0.08 : 0.4, of: .black) ?? background
     }
 
     var cursorColor: NSColor? { color("cursor-color") }
