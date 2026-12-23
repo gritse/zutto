@@ -32,7 +32,8 @@
 # own and Swift Testing as a package (Package.swift says why), and ZUTTO_AGENT_NUMBER,
 # Zutto Agent's build number (the CURRENT_PROJECT_VERSION of its target in the
 # project), which the program is built with: it stops when there is none, or it is 0;
-# and ZUTTO_AGENT_VERSION, the project's MARKETING_VERSION, which it prints.
+# ZUTTO_AGENT_VERSION, the project's MARKETING_VERSION, which it prints; and
+# SWIFTTERM_BUILD_TAG, the tag Package.swift takes SwiftTerm at.
 
 set -euo pipefail
 
@@ -179,6 +180,19 @@ agent_version=$(sed -n 's/^    "MARKETING_VERSION": "\([0-9.]*\)",$/\1/p' "$proj
     fail "the project's MARKETING_VERSION in project.xcproj is missing, or more than digits and dots"
 
 export ZUTTO_AGENT_VERSION=$agent_version
+
+# SwiftTerm's tag, the one Package.swift takes it at, told to SwiftTerm's build, which
+# names the emulator after it in a session's `hello`. That build asks git for the tag,
+# and on a Mac git is Xcode's, which does not run where the program is built: SwiftPM
+# hands that build this toolchain as DEVELOPER_DIR, and the tests' build not. So the
+# program named the emulator without the tag, and other than its tests and a program
+# built on Linux do.
+swiftterm_tag=$(sed -n 's/.*\/SwiftTerm", exact: "\([^"]*\)".*/\1/p' "$package/Package.swift")
+
+[ -n "$swiftterm_tag" ] ||
+    fail "Package.swift takes SwiftTerm at no exact tag"
+
+export SWIFTTERM_BUILD_TAG=$swiftterm_tag
 
 # The program as a target of its own, and Swift Testing as a package.
 export ZUTTO_LINUX_BUILD=1
