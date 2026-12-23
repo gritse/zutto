@@ -42,6 +42,13 @@ nonisolated extension Platform {
         UInt64(max(status.st_mtim.tv_sec, 0)) * 1_000_000 + UInt64(max(status.st_mtim.tv_nsec, 0) / 1000)
     }
 
+    // MARK: Shells
+
+    /// The bash that comes with the system, when it is too old for the shell
+    /// integration (`IntegratedShell`): none on Linux, where the script itself looks
+    /// at the version of the bash that reads it.
+    static let outdatedBash: String? = nil
+
     // MARK: The agent
 
     /// Whether `zutto-session` is the agent of this system, which `daemon` and

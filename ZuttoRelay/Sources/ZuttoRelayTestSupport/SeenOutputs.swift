@@ -13,14 +13,38 @@ final class SeenOutputs {
     private(set) var outputs: [RelayOutput] = []
     private(set) var hasEnded = false
 
-    init(_ outputs: AsyncStream<RelayOutput>) {
+    /// - Parameter shown: Told how many bytes of the shell's output each output
+    ///   read, as a window says what it has shown: a test whose shell prints more
+    ///   than a session lets wait unshown gives them back with it.
+    init(_ outputs: AsyncStream<RelayOutput>, shown: @escaping @MainActor (Int) -> Void = { _ in }) {
         Task {
             for await output in outputs {
                 self.outputs.append(output)
+
+                if case .shellPrinted(_, let read) = output {
+                    shown(read)
+                }
             }
 
             self.hasEnded = true
         }
+    }
+
+    /// The titles so far, in order.
+    var titles: [String] {
+        outputs.compactMap { output in
+            if case .titleChanged(let title) = output { title } else { nil }
+        }
+    }
+
+    /// The status the shell ended with, once it has: `nil` inside for one that the
+    /// system did not say.
+    var exit: Int32?? {
+        for case .shellExited(let code) in outputs {
+            return .some(code)
+        }
+
+        return nil
     }
 
     /// What the shell printed so far, as text.

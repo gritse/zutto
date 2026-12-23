@@ -115,6 +115,22 @@ struct TerminalRelayTests {
         #expect(outputs == [.shellPrinted(printed, read: printed.count), .titleChanged("two")])
     }
 
+    /// Why the scripts of the shell integration keep out of a title every byte that
+    /// is part of no character: the reader takes a byte 0x9C on its own for the end
+    /// of the title, and what follows it is text on the screen. A letter that has
+    /// that byte in it, as the Cyrillic М, is a letter.
+    @Test func byte9CThatIsPartOfNoCharacterEndsATitleAndInALetterDoesNot() async {
+        let relay = TerminalRelay()
+        let lone = Array("\u{1B}]2;one".utf8) + [0x9C] + Array("two\u{07}".utf8)
+        let letter = Array("\u{1B}]2;Москва\u{07}".utf8)
+
+        let (first, _) = await relay.take(.shellPrinted(lone))
+        let (second, _) = await relay.take(.shellPrinted(letter))
+
+        #expect(first.dropFirst() == [.titleChanged("one")])
+        #expect(second.dropFirst() == [.titleChanged("Москва")])
+    }
+
     @Test func titleIsToldOnceAndAgainWhenItIsSetAgain() async {
         let relay = TerminalRelay()
         let title = Array("\u{1B}]2;same\u{07}".utf8)

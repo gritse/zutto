@@ -63,6 +63,13 @@ nonisolated extension Platform {
         UInt64(max(status.st_mtimespec.tv_sec, 0)) * 1_000_000 + UInt64(max(status.st_mtimespec.tv_nsec, 0) / 1000)
     }
 
+    // MARK: Shells
+
+    /// The bash that comes with the system, when it is too old for the shell
+    /// integration (`IntegratedShell`): a Mac's is 3.2, without `PS0`, and is left as
+    /// it is. A bash the person installed is elsewhere.
+    static let outdatedBash: String? = "/bin/bash"
+
     // MARK: The agent
 
     /// Whether `zutto-session` is the agent of this system: not on macOS, where the

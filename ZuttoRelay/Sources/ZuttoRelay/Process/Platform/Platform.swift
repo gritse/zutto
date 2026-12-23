@@ -39,6 +39,8 @@
 ///   its own, with nothing of this process's but the pipe it prints to.
 /// - **A file:** its flush to the disk, and when it last changed.
 /// - **The system's log** (`systemLog`).
+/// - **The bash that comes with the system**, where it is too old for the shell
+///   integration (`outdatedBash`).
 /// - **Where things are:** the folder of the sessions that are asked for by name, the
 ///   user's temporary folder on macOS, and what keeps the system's cleaner of
 ///   temporary files from a session's folder on Linux.
