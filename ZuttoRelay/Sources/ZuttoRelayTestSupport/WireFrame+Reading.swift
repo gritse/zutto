@@ -3,6 +3,7 @@
 //  ZuttoTests
 //
 
+@testable import ZuttoProtocol
 @testable import ZuttoRelay
 
 // Frames as a test reads and makes them: what a list of frames says to the end that

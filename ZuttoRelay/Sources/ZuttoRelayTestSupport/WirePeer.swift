@@ -4,6 +4,7 @@
 //
 
 import Synchronization
+@testable import ZuttoProtocol
 @testable import ZuttoRelay
 
 /// Plays one end of the session protocol by hand, for a test of the other end: it

@@ -6,6 +6,7 @@
 import Foundation
 import Testing
 @testable import Zutto
+@testable import ZuttoProtocol
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 

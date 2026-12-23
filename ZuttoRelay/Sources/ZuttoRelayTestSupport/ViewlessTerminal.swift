@@ -5,6 +5,7 @@
 
 import Foundation
 import SwiftTerm
+@testable import ZuttoProtocol
 @testable import ZuttoRelay
 
 extension RelayPaint {

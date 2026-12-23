@@ -3,6 +3,7 @@
 //  ZuttoTests
 //
 
+@testable import ZuttoProtocol
 @testable import ZuttoRelay
 
 extension WireHello {

@@ -7,6 +7,7 @@ import Foundation
 import SidebarOutline
 import Testing
 @testable import Zutto
+@testable import ZuttoProtocol
 @testable import ZuttoRelay
 
 /// Random drags in random sidebars, folders in folders too, from the rule's answer to the

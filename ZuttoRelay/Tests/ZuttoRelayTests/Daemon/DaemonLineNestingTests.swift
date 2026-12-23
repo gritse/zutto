@@ -4,6 +4,7 @@
 //
 
 import Testing
+@testable import ZuttoProtocol
 @testable import ZuttoRelay
 
 /// A line nested deeper than any message is not read, counted outside its strings.

@@ -14,6 +14,12 @@ import PackageDescription
 // beside the package, is Xcode's `Zutto Agent` target; `zutto-session` takes the
 // agent's words on a socket of its own too, on both systems.
 //
+// `ZuttoProtocol` is what both ends say, and the values it is made of: the session
+// protocol, the catalog's, and what travels in them. `ZuttoRelay` depends on it and
+// hands it on, so that whoever imports `ZuttoRelay` has both. It is the one target
+// that also builds for iOS, for an app there to link: it needs nothing of the machine
+// it runs on, has no `#if`, and names nothing of the other targets.
+//
 // The same manifest builds `zutto-session` for Linux (`build.sh`), which sets
 // `ZUTTO_LINUX_BUILD`. Only then does the package have the program as a target of
 // its own: in Xcode the program is Xcode's target, and a second product of the same
@@ -49,6 +55,7 @@ let agentNumber = Context.environment["ZUTTO_AGENT_NUMBER"]
 let agentVersion = Context.environment["ZUTTO_AGENT_VERSION"]
 
 var products: [Product] = [
+    .library(name: "ZuttoProtocol", targets: ["ZuttoProtocol"]),
     .library(name: "ZuttoRelay", targets: ["ZuttoRelay"]),
     .library(name: "ZuttoRelayTestSupport", targets: ["ZuttoRelayTestSupport"]),
     .library(name: "ZuttoAgent", targets: ["ZuttoAgent"]),
@@ -66,11 +73,19 @@ var dependencies: [Package.Dependency] = [
 let macOnly = isLinuxBuild ? ["Mac"] : []
 
 var targets: [Target] = [
+    // What both ends say, and the values it is made of: the one target that builds
+    // for iOS too, which the package names as a platform for it alone.
+    .target(
+        name: "ZuttoProtocol",
+        dependencies: [swiftTerm],
+        swiftSettings: settings
+    ),
+
     // `Daemon/` is what Zutto's daemon and the app speak to each other; its `Mac/`
     // is what only a Mac has: a bundle's build, the stable link, the login job.
     .target(
         name: "ZuttoRelay",
-        dependencies: [swiftTerm, "ZuttoAgentNumber"],
+        dependencies: ["ZuttoProtocol", swiftTerm, "ZuttoAgentNumber"],
         exclude: isLinuxBuild ? ["Daemon/Mac"] : [],
         swiftSettings: settings
     ),
@@ -138,7 +153,7 @@ if isLinuxBuild {
 
 let package = Package(
     name: "ZuttoRelay",
-    platforms: [.macOS("27.0")],
+    platforms: [.macOS("27.0"), .iOS("27.0")],
     products: products,
     dependencies: dependencies,
     targets: targets

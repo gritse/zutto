@@ -7,6 +7,7 @@ import AppKit
 import SwiftTerm
 import Testing
 @testable import Zutto
+@testable import ZuttoProtocol
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 
