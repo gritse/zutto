@@ -3,6 +3,8 @@
 //  Zutto
 //
 
+import Foundation
+
 nonisolated extension AgentGreeting {
     /// Which agent it is, as the person reads it: the release with the build number, or the
     /// one of them it says. `nil` for an agent that says neither.
