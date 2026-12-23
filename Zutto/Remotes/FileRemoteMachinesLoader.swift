@@ -5,10 +5,11 @@
 
 import Foundation
 
-/// Reads the machines from `remotes.json` in Zutto's config folder.
+/// Reads the machines from `remotes.json` in Zutto's config folder, and changes them there.
 ///
 /// The file may be a symbolic link, as it is when a dotfiles manager puts it in place:
-/// the link is followed. Nothing is ever written to the file.
+/// the link is followed. The file is written only when the person changes a machine in
+/// the window (`RemoteMachinesText`), with the care the config is (`ConfigFile.change`).
 struct FileRemoteMachinesLoader: RemoteMachinesLoading {
     /// The folder holding `remotes.json`. The app takes it from `StorageLocations`.
     let directory: URL
@@ -29,7 +30,7 @@ struct FileRemoteMachinesLoader: RemoteMachinesLoading {
             // So does a config folder that is such a link, as a dotfiles manager
             // leaves one whose folder is on a volume that is not there now.
             guard !Self.isLinkToNowhere(directory) else {
-                throw .inaccessible(reason: String(localized: "Zutto's config folder is a link to a folder that is not there."))
+                throw Self.folderIsLinkToNowhere
             }
 
             // Nobody has to list a machine: without the file there are none.
@@ -40,6 +41,36 @@ struct FileRemoteMachinesLoader: RemoteMachinesLoading {
 
         return try RemoteMachineList(json: data)
     }
+
+    func edit(_ edit: RemotesEdit) throws(RemoteMachinesError) {
+        guard !Self.isLinkToNowhere(directory) else {
+            throw Self.folderIsLinkToNowhere
+        }
+
+        var refusal: RemoteMachinesError?
+
+        do {
+            try ConfigFile.change(ConfigFolder(url: directory).remotes) { data in
+                do throws(RemoteMachinesError) {
+                    return try RemoteMachinesText.edited(data, by: edit)
+                } catch {
+                    refusal = error
+
+                    return nil
+                }
+            }
+        } catch {
+            throw RemoteMachinesError(error)
+        }
+
+        if let refusal {
+            throw refusal
+        }
+    }
+
+    private static let folderIsLinkToNowhere = RemoteMachinesError.inaccessible(
+        reason: String(localized: "Zutto's config folder is a link to a folder that is not there.")
+    )
 
     private static func isLink(_ file: URL) -> Bool {
         (try? FileManager.default.destinationOfSymbolicLink(atPath: file.path)) != nil

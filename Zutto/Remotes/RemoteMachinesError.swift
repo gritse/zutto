@@ -15,11 +15,31 @@ nonisolated enum RemoteMachinesError: Error, Equatable {
     /// The file is there and cannot be opened.
     case inaccessible(reason: String)
 
+    /// The change was not made. The file is as it was.
+    case unwritable(reason: String)
+
+    /// The change cannot be made with everything else in the file left as it is.
+    static let cannotEdit = RemoteMachinesError.unwritable(
+        reason: String(localized: "Zutto could not make this change and leave the rest of the file as it is. Change it in a text editor, then choose Reload Configuration.")
+    )
+
     /// The failure in words, for the person, where the window shows it, and for the log.
     var message: String {
         switch self {
         case .unreadable(let reason): String(localized: "remotes.json could not be read: \(reason)")
         case .inaccessible(let reason): String(localized: "remotes.json could not be opened: \(reason)")
+        case .unwritable(let reason): String(localized: "remotes.json could not be changed: \(reason)")
+        }
+    }
+}
+
+nonisolated extension RemoteMachinesError {
+    /// Why the file could not be changed, from what changes Zutto's files.
+    init(_ error: ConfigFileError) {
+        switch error {
+        case .unreadable(let reason): self = .inaccessible(reason: reason)
+        case .unwritable(let reason), .notOpened(let reason): self = .unwritable(reason: reason)
+        case .danglingLink, .noEditor: self = .unwritable(reason: error.message)
         }
     }
 }

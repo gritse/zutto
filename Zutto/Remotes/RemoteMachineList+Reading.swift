@@ -13,6 +13,11 @@ nonisolated extension RemoteMachineList {
     /// past it, and a file of nothing but the mark and blanks lists no machines either.
     private static let byteOrderMark: [UInt8] = [0xEF, 0xBB, 0xBF]
 
+    /// The machines `remotes.json` holds, and what was left out.
+    init(json: Data) throws(RemoteMachinesError) {
+        self = try Self.read(json: json).list
+    }
+
     /// Reads what `remotes.json` holds. It opens no file: the loader does that.
     ///
     /// A machine that cannot be read, or cannot be taken, is left out and told in
@@ -22,15 +27,18 @@ nonisolated extension RemoteMachineList {
     /// is told and otherwise ignored, so that a file written for a newer Zutto still
     /// reads. The content is JSON as Foundation reads it: no comments.
     ///
+    /// - Returns: The list, and which entry of the file each machine in it is, counted
+    ///   from 0.
     /// - Throws: `unreadable` when the content is not JSON, its top is not an object,
     ///   or `machines` in it is not a list. No machine is read then.
-    init(json: Data) throws(RemoteMachinesError) {
-        self.init()
+    static func read(json: Data) throws(RemoteMachinesError) -> (list: RemoteMachineList, places: [Int]) {
+        var list = RemoteMachineList()
+        var places: [Int] = []
 
-        let content = json.starts(with: Self.byteOrderMark) ? json.dropFirst(Self.byteOrderMark.count) : json
+        let content = json.starts(with: byteOrderMark) ? json.dropFirst(byteOrderMark.count) : json
 
-        guard !content.allSatisfy(Self.blanks.contains) else {
-            return
+        guard !content.allSatisfy(blanks.contains) else {
+            return (list, places)
         }
 
         let file: RemoteMachinesFile
@@ -38,16 +46,24 @@ nonisolated extension RemoteMachineList {
         do {
             file = try JSONDecoder().decode(RemoteMachinesFile.self, from: json)
         } catch let error as DecodingError {
-            throw .unreadable(reason: Self.reason(of: error))
+            throw .unreadable(reason: reason(of: error))
         } catch {
             throw .unreadable(reason: error.localizedDescription)
         }
 
-        problems = file.unknownFields.map { .unknownField($0, position: nil) }
+        list.problems = file.unknownFields.map { .unknownField($0, position: nil) }
 
         for (index, entry) in file.entries.enumerated() {
-            add(entry, at: index + 1)
+            let count = list.machines.count
+
+            list.add(entry, at: index + 1)
+
+            if list.machines.count > count {
+                places.append(index)
+            }
         }
+
+        return (list, places)
     }
 
     /// Takes an entry of the list as a machine, or tells why it is left out.

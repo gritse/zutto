@@ -12,6 +12,12 @@ final class FakeRemoteMachinesLoader: RemoteMachinesLoading {
     /// Set to make reading fail.
     var error: RemoteMachinesError?
 
+    /// Set to make a change fail.
+    var editError: RemoteMachinesError?
+
+    /// The changes that were asked for, in their order.
+    private(set) var edits: [RemotesEdit] = []
+
     /// How many times the machines were read.
     private(set) var loadCount = 0
 
@@ -23,5 +29,15 @@ final class FakeRemoteMachinesLoader: RemoteMachinesLoading {
         }
 
         return list
+    }
+
+    func edit(_ edit: RemotesEdit) throws(RemoteMachinesError) {
+        edits.append(edit)
+
+        if let editError {
+            throw editError
+        }
+
+        list.machines = try edit.machines(from: list.machines)
     }
 }
