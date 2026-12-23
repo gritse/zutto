@@ -10,23 +10,12 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
       <sparkle:version>10</sparkle:version>
       <sparkle:shortVersionString>0.1.6</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
       <sparkle:fullReleaseNotesLink>https://github.com/gritse/zutto/releases</sparkle:fullReleaseNotesLink>
-      <pubDate>Wed, 23 Dec 2026 17:27:39 +0000</pubDate>
+      <pubDate>Wed, 23 Dec 2026 19:24:40 +0000</pubDate>
       <enclosure url="https://github.com/gritse/zutto/releases/download/v0.1.6/Zutto-0.1.6.zip" sparkle:edSignature="/kudyCfugpRw0o6aD4pC+eOlSMO9JLv0FO+kmsTFia+GtDYpAeJLjoeLkxKeF7XgWD9O5PTeDw9qF9531Q77Cg==" length="14303531" type="application/octet-stream"></enclosure>
-    </item>
-    <item>
-      <title>Zutto 0.1.5</title>
-      <link>https://github.com/gritse/zutto/releases/tag/v0.1.5</link>
-      <sparkle:version>9</sparkle:version>
-      <sparkle:shortVersionString>0.1.5</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
-      <sparkle:fullReleaseNotesLink>https://github.com/gritse/zutto/releases</sparkle:fullReleaseNotesLink>
-      <pubDate>Sun, 20 Dec 2026 16:19:08 +0000</pubDate>
-      <enclosure url="https://github.com/gritse/zutto/releases/download/v0.1.5/Zutto-0.1.5.zip" sparkle:edSignature="YcZuZDVNLes5Z/ehZdLfYgCjoxb1E0S7KhbzHwCE7bX22n2G8NX/gvD0gn51IIcy7KsboSXv+viqevEVOkwcCA==" length="13827802" type="application/octet-stream"></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: rWD1Xi7Rkmlk6v/2mfJY0yZ1s7TV/Wh+MbviwlxdFs9AsdnAuk53vaGjCUPDSZdxaQdyGIHLHO4OggQb8/d8Dg==
-length: 2051
+edSignature: KCz+5QXokBcm3x/BE1NozQs3DMwhDmhxRufi7+wdq/2huHJE8i7dyu/09GgRrgrZ6ffrPb7WTUQq39tn2XWHDw==
+length: 1259
 -->
