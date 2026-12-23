@@ -129,7 +129,9 @@ zutto reload                 # apply the file without restarting
 
 ## Other machines
 
-List them in `~/.config/zutto/remotes.json`:
+Add them in Zutto ▸ Settings… ▸ Machines. It shows how each one stands, what is wrong when it is not reached, and which version of Zutto's agent runs there. Drag a machine to give it another place in the sidebar. To switch one off for a while, untick it, or right-click its name in the sidebar and choose Disable; its sessions keep running, and ticking it brings it back.
+
+The machines are kept in `~/.config/zutto/remotes.json`, which you can write yourself too:
 
 ```json
 {
@@ -143,6 +145,9 @@ List them in `~/.config/zutto/remotes.json`:
 - `name`: what the sidebar calls its section.
 - `destination`: what you would type after `ssh`: a `Host` from `~/.ssh/config`, `user@host`, or a host name or address. Zutto runs your own `ssh`, so your keys, ports and jump hosts apply.
 - `kind`: `mac` for a Mac with Zutto, `linux` for a Linux machine.
+- `enabled`: `false` switches the machine off. Zutto then does not connect to it, and its group is not in the sidebar.
+
+The settings change only what you change there, and leave the rest of the file as you wrote it. After a change of your own, choose Zutto ▸ Reload Configuration.
 
 What each needs:
 

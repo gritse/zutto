@@ -76,10 +76,14 @@ nonisolated extension WorkspacesState {
         }
     }
 
-    /// Why "Log In…" cannot be used now, or `nil` when it can: in a window that
-    /// mirrors this Mac's catalog, the tab to log in from is the catalog's, and a
-    /// catalog is asked nothing before its agent answers.
+    /// Why "Log In…" cannot be used now, or `nil` when it can: the tab to log in from
+    /// would open unseen in a window that is in the Dock, and in one that mirrors this
+    /// Mac's catalog it is the catalog's, which is asked nothing before its agent answers.
     var logInUnavailable: String? {
+        guard !isWindowMinimized else {
+            return String(localized: "Zutto’s window is in the Dock: open it to log in.")
+        }
+
         guard let known = catalog.machines[.thisMac], known.phase != .ready else {
             return nil
         }

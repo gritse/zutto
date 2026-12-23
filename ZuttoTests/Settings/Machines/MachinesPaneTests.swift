@@ -130,6 +130,17 @@ struct MachinesPaneTests {
 
     // MARK: The window
 
+    /// Its tab would open unseen.
+    @Test func logInWaitsForTheWindowInTheDock() throws {
+        var state = M.both()
+
+        state.catalog.machines[M.mac]?.phase = .unreachable(.noReply)
+        #expect(try listed(state).header.logInUnavailable == nil)
+
+        state.isWindowMinimized = true
+        #expect(try listed(state).header.logInUnavailable?.contains("in the Dock") == true)
+    }
+
     /// The login is in a tab of Zutto's own window.
     @Test func logInFromTheSettingsWindowClosesIt() {
         var state = M.both()
