@@ -13,7 +13,7 @@ nonisolated struct AgentGreeting: Equatable, Sendable {
 
     /// The release it is of (`CatalogReply.agentVersion`), or `nil` when it does not say,
     /// as before 0.1.7, or says what is no version.
-    var version: String?
+    private(set) var version: String?
 
     /// Whether the sessions on its machine end once the person logs out there: only
     /// the agent of a Linux machine says so (`CatalogReply.endsAtLogout`).
