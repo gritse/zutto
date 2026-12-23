@@ -62,6 +62,10 @@ jobs:
           sudo xcode-select -s "$XCODE_APP"
           xcodebuild -version
 
+      # The Linux job has no Xcode to compare its Swift with.
+      - name: Check build.sh follows this Xcode's Swift
+        run: ZuttoRelay/build.sh --check-xcode
+
       # A release whose key is not the maintainer's could never be updated from. The
       # key is the Release configuration's in project.xcproj; the Debug one's is the
       # test key, whose private half is not the maintainer's to keep.
@@ -283,7 +287,7 @@ jobs:
 
   linux:
     name: zutto-session for Linux
-    runs-on: xcode-27
+    runs-on: ubuntu-latest
     timeout-minutes: 60
 
     permissions:
@@ -300,17 +304,14 @@ jobs:
       SWIFT_VERSION: 6.4.4
       STATIC_SDK_VERSION: 0.1.0
       STATIC_SDK_CHECKSUM: 3360d7f1266fa76c74dd5ab91faab000486d536b3fcebea7166e36580c398e2c
+      # The "Swift 6.x Release Signing Key" (https://www.swift.org/keys/all-keys.asc).
+      SWIFT_SIGNING_KEY: 52BB7E3DE28A71BE22EC05FFEF80A866B47A981F
 
     steps:
       - name: Check out the tagged commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Select Xcode
-        run: |
-          sudo xcode-select -s "$XCODE_APP"
-          xcodebuild -version
 
       - name: Check build.sh builds with this Swift
         run: |
@@ -321,36 +322,51 @@ jobs:
             exit 1
           fi
 
+      # The toolchain of the Ubuntu the runner is, which ubuntu-latest changes now and
+      # then, signed by the key above and no other.
       - name: Install the swift.org toolchain
         run: |
-          base="https://download.swift.org/swift-$SWIFT_VERSION-release"
-          pkg="$RUNNER_TEMP/swift.pkg"
+          ubuntu=$(. /etc/os-release && echo "$VERSION_ID")
+          name="swift-$SWIFT_VERSION-RELEASE-ubuntu$ubuntu.tar.gz"
+          base="https://download.swift.org/swift-$SWIFT_VERSION-release/ubuntu${ubuntu/./}/swift-$SWIFT_VERSION-RELEASE"
+          archive="$RUNNER_TEMP/$name"
 
-          curl -fsSL "$base/xcode/swift-$SWIFT_VERSION-RELEASE/swift-$SWIFT_VERSION-RELEASE-osx.pkg" -o "$pkg"
+          curl -fsSL "$base/$name" -o "$archive"
+          curl -fsSL "$base/$name.sig" -o "$archive.sig"
 
-          pkgutil --check-signature "$pkg" | tee "$RUNNER_TEMP/signature.txt"
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          curl -fsSL https://www.swift.org/keys/all-keys.asc | gpg --quiet --import
 
-          grep -q 'signed by a developer certificate issued by Apple' "$RUNNER_TEMP/signature.txt" || {
-            echo "::error::The toolchain's package is not signed with a Developer ID"
+          gpg --status-fd 1 --verify "$archive.sig" "$archive" > "$RUNNER_TEMP/signature.txt"
+
+          grep -q "^\[GNUPG:\] VALIDSIG $SWIFT_SIGNING_KEY " "$RUNNER_TEMP/signature.txt" || {
+            echo "::error::The toolchain is not signed with Swift's release key"
             exit 1
           }
 
-          installer -pkg "$pkg" -target CurrentUserHomeDirectory
-          rm -f "$pkg"
+          toolchain="$RUNNER_TEMP/swift-$SWIFT_VERSION-RELEASE"
+          mkdir "$toolchain"
+          tar -xzf "$archive" -C "$toolchain" --strip-components=1
+          rm -f "$archive"
 
-          toolchain="$HOME/Library/Developer/Toolchains/swift-$SWIFT_VERSION-RELEASE.xctoolchain"
           "$toolchain/usr/bin/swift" --version
 
           echo "TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
+      # Fetched with curl, as `swift sdk install` with an address can crash on Linux once
+      # it has the file (Foundation's networking), and checked here, as the checksum it
+      # takes is for an address.
       - name: Install the static Linux SDK
         run: |
-          base="https://download.swift.org/swift-$SWIFT_VERSION-release"
+          base="https://download.swift.org/swift-$SWIFT_VERSION-release/static-sdk/swift-$SWIFT_VERSION-RELEASE"
           bundle="swift-$SWIFT_VERSION-RELEASE_static-linux-$STATIC_SDK_VERSION.artifactbundle.tar.gz"
 
-          "$TOOLCHAIN/usr/bin/swift" sdk install \
-            "$base/static-sdk/swift-$SWIFT_VERSION-RELEASE/$bundle" \
-            --checksum "$STATIC_SDK_CHECKSUM"
+          curl -fsSL "$base/$bundle" -o "$RUNNER_TEMP/$bundle"
+          echo "$STATIC_SDK_CHECKSUM  $RUNNER_TEMP/$bundle" | sha256sum --check
+
+          "$TOOLCHAIN/usr/bin/swift" sdk install "$RUNNER_TEMP/$bundle"
+          rm -f "$RUNNER_TEMP/$bundle"
 
           "$TOOLCHAIN/usr/bin/swift" sdk list
 
@@ -370,7 +386,7 @@ jobs:
 
             cp "$built/zutto-session.gz" "out/$name.gz"
 
-            digest=$(shasum -a 256 "$built/zutto-session" | cut -d ' ' -f 1)
+            digest=$(sha256sum "$built/zutto-session" | cut -d ' ' -f 1)
             echo "$digest  $name" >> out/programs.txt
           done
 

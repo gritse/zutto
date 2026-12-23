@@ -1,8 +1,9 @@
 #!/bin/bash
 #
-# Builds zutto-session for Linux, on a Mac: one static program for each CPU.
+# Builds zutto-session for Linux, on a Mac or on Linux: one static program for each CPU.
 #
 #   ZuttoRelay/build.sh [x86_64|aarch64|all] [--tests]
+#   ZuttoRelay/build.sh --check-xcode
 #
 # What comes out is in ZuttoRelay/.build/linux/<cpu>/:
 #
@@ -11,17 +12,21 @@
 #   zutto-session.debug    the program as it was linked
 #   zutto-session-tests    with --tests: the session side's tests, to run on Linux
 #
-# It needs the swift.org toolchain of SWIFT_VERSION (below) under
-# ~/Library/Developer/Toolchains, because Xcode's own cannot use the static Linux SDK,
-# and that version's SDK. It is Xcode's Swift version, but for the time being a newer
-# one than Xcode 27.2's (OLDER_XCODES_SWIFT, below).
+# It needs the swift.org toolchain of SWIFT_VERSION (below), because Xcode's own cannot
+# use the static Linux SDK, and that version's SDK. The toolchain is the folder TOOLCHAIN
+# names, the one with `usr` in it, and without it the one of that version under
+# ~/Library/Developer/Toolchains, where the installer puts it on a Mac. It is Xcode's
+# Swift version, but for the time being a newer one than Xcode 27.2's
+# (OLDER_XCODES_SWIFT, below).
 #
 # Xcode builds the same package for the app, so the library and its tests are the same
 # code with the same settings in both builds. What is still said twice is compared: the
 # Swift version, the Swift settings of Xcode's `zutto-session` target, which compiles
 # ZuttoSession/ as the package's program does here through its link, and the revisions
 # of the packages, which Xcode resolves into its own Package.resolved. The script stops
-# when one of them differs, so that the two builds cannot drift apart unnoticed.
+# when one of them differs, so that the two builds cannot drift apart unnoticed. Linux has
+# no Xcode to ask for its Swift: a build there leaves that one out, and --check-xcode,
+# which compares it and builds nothing, is run on a Mac beside it, as release.yml does.
 #
 # It sets ZUTTO_LINUX_BUILD, which gives the package the program as a target of its
 # own and Swift Testing as a package (Package.swift says why), and ZUTTO_AGENT_NUMBER,
@@ -40,7 +45,7 @@ SWIFT_VERSION=6.4.4
 # Zutto, release.yml's too, has SWIFT_VERSION.
 OLDER_XCODES_SWIFT=6.4.2
 
-TOOLCHAIN="$HOME/Library/Developer/Toolchains/swift-$SWIFT_VERSION-RELEASE.xctoolchain"
+TOOLCHAIN=${TOOLCHAIN:-"$HOME/Library/Developer/Toolchains/swift-$SWIFT_VERSION-RELEASE.xctoolchain"}
 SDK="swift-$SWIFT_VERSION-RELEASE_static-linux"
 
 # The tool's Swift settings in Xcode's project, which Package.swift is written for.
@@ -57,6 +62,18 @@ fail() {
     exit 1
 }
 
+# Xcode's Swift, compared with the one this builds with.
+check_xcode() {
+    local xcodes_swift
+    xcodes_swift=$(xcrun swift --version 2>&1 | sed -n 's/.*Apple Swift version \([0-9.]*\).*/\1/p' | head -1)
+
+    case $xcodes_swift in
+    "$SWIFT_VERSION") ;;
+    "$OLDER_XCODES_SWIFT") echo "build.sh: Xcode's Swift is $xcodes_swift, this builds with $SWIFT_VERSION" ;;
+    *) fail "Xcode's Swift is $xcodes_swift and this script builds with $SWIFT_VERSION: SWIFT_VERSION here, the toolchain, the SDK and swift-testing in Package.swift follow Xcode's" ;;
+    esac
+}
+
 # What was asked for.
 
 cpus=()
@@ -67,7 +84,11 @@ for word in "$@"; do
     x86_64 | aarch64) cpus+=("$word") ;;
     all) cpus=(x86_64 aarch64) ;;
     --tests) tests=yes ;;
-    *) fail "usage: build.sh [x86_64|aarch64|all] [--tests]" ;;
+    --check-xcode)
+        check_xcode
+        exit 0
+        ;;
+    *) fail "usage: build.sh [x86_64|aarch64|all] [--tests], or build.sh --check-xcode" ;;
     esac
 done
 
@@ -84,6 +105,13 @@ swift() {
     "$TOOLCHAIN/usr/bin/swift" "$@"
 }
 
+toolchains_swift=$(swift --version 2>&1)
+
+case $toolchains_swift in
+*"swift-$SWIFT_VERSION-RELEASE"*) ;;
+*) fail "the toolchain at $TOOLCHAIN is not swift.org's $SWIFT_VERSION: $toolchains_swift" ;;
+esac
+
 # Listed whole first: a search that stops at its first find would end the listing
 # early, which counts as a failure here.
 sdks=$(swift sdk list)
@@ -95,13 +123,11 @@ esac
 
 # What the package repeats, compared with where it is said first.
 
-xcodes_swift=$(xcrun swift --version 2>&1 | sed -n 's/.*Apple Swift version \([0-9.]*\).*/\1/p' | head -1)
-
-case $xcodes_swift in
-"$SWIFT_VERSION") ;;
-"$OLDER_XCODES_SWIFT") echo "build.sh: Xcode's Swift is $xcodes_swift, this builds with $SWIFT_VERSION" ;;
-*) fail "Xcode's Swift is $xcodes_swift and this script builds with $SWIFT_VERSION: SWIFT_VERSION here, the toolchain, the SDK and swift-testing in Package.swift follow Xcode's" ;;
-esac
+if [ "$(uname -s)" = Darwin ]; then
+    check_xcode
+else
+    echo "build.sh: no Xcode here to compare Swift $SWIFT_VERSION with (build.sh --check-xcode, on a Mac)"
+fi
 
 grep -q "swift-testing\", exact: \"$SWIFT_VERSION\"" "$package/Package.swift" ||
     fail "swift-testing in Package.swift is not at $SWIFT_VERSION"
@@ -157,8 +183,7 @@ export ZUTTO_AGENT_VERSION=$agent_version
 # The program as a target of its own, and Swift Testing as a package.
 export ZUTTO_LINUX_BUILD=1
 
-# SwiftTerm's manifest runs on the Mac, where it would add its views for Apple's
-# systems.
+# SwiftTerm's manifest, run on a Mac, would add its views for Apple's systems.
 export SWIFTTERM_EXCLUDE_APPLE=1
 
 cd "$package"
@@ -176,7 +201,7 @@ for part in SWT_NO_EXIT_TESTS SWT_NO_PROCESS_SPAWNING SWT_NO_INTEROP; do
 done
 
 size() {
-    stat -f %z "$1"
+    wc -c < "$1" | tr -d ' '
 }
 
 build() {
