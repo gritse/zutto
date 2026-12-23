@@ -85,24 +85,35 @@ final class TerminalSession {
     /// that is gone is forgotten. One report waits, so holding Return down makes one.
     let afterReturn = Debouncer<WorkspaceTab.ID>(delay: .milliseconds(300))
 
+    /// The wait a title is passed on after, so that a command that is over at once
+    /// does not make the tab's name blink.
+    let titleSettle: TitleSettle
+
     private var hasEnded = false
 
     /// Creating a session starts no shell: `start(in:)` does.
     ///
     /// - Parameter session: The session side of a tab on the relay. Without one, the
     ///   tab's terminal view runs the shell itself.
-    convenience init(tab: WorkspaceTab.ID, config: Config, session: (any ShellRelaying)? = nil) {
+    /// - Parameter settle: How long a title has to hold before it is passed on. A test
+    ///   hands in a short one.
+    convenience init(
+        tab: WorkspaceTab.ID,
+        config: Config,
+        session: (any ShellRelaying)? = nil,
+        settle: TitleSettle.Times = .usual
+    ) {
         guard let session else {
             let terminal = ZuttoTerminalView(frame: .zero)
 
-            self.init(tab: tab, config: config, backing: .direct(DirectShell(terminal: terminal), terminal))
+            self.init(tab: tab, config: config, backing: .direct(DirectShell(terminal: terminal), terminal), settle: settle)
 
             return
         }
 
         let shell = RelayedShell(terminal: RelayedTerminalView(frame: .zero), session: session)
 
-        self.init(tab: tab, config: config, backing: .relayed(shell))
+        self.init(tab: tab, config: config, backing: .relayed(shell), settle: settle)
     }
 
     /// The session of a tab that finds the session it ran in again, after a launch.
@@ -111,14 +122,20 @@ final class TerminalSession {
     /// no view until its session has painted one, which `reattach()` asks for.
     ///
     /// - Parameter session: The session side of the session the tab ran in.
-    convenience init(tab: WorkspaceTab.ID, config: Config, rejoining session: any ShellRelaying) {
-        self.init(tab: tab, config: config, backing: .relayed(RelayedShell(terminal: nil, session: session)))
+    convenience init(
+        tab: WorkspaceTab.ID,
+        config: Config,
+        rejoining session: any ShellRelaying,
+        settle: TitleSettle.Times = .usual
+    ) {
+        self.init(tab: tab, config: config, backing: .relayed(RelayedShell(terminal: nil, session: session)), settle: settle)
     }
 
-    private init(tab: WorkspaceTab.ID, config: Config, backing: Backing) {
+    private init(tab: WorkspaceTab.ID, config: Config, backing: Backing, settle: TitleSettle.Times) {
         self.tab = tab
         self.config = config
         self.backing = backing
+        titleSettle = TitleSettle(settle)
 
         relayed?.comparesRepaints = config.comparesRepaints
 
@@ -239,6 +256,7 @@ final class TerminalSession {
         shell.stopReporting()
         firstPrompt.cancel()
         afterReturn.cancel(tab)
+        titleSettle.cancel()
 
         shell.terminate()
 
@@ -265,6 +283,7 @@ final class TerminalSession {
         relayed.stopReporting()
         firstPrompt.cancel()
         afterReturn.cancel(tab)
+        titleSettle.cancel()
 
         relayed.letGo()
 
@@ -276,6 +295,7 @@ final class TerminalSession {
     /// Hands the session to the tab's new id, after the tab moved to another workspace.
     /// What it reports from now on carries the new id, and a report of a command that
     /// was entered just before, which waits under the old one, waits under the new one.
+    /// A title that waits to be passed on is passed on with the id the tab has then.
     func move(to newTab: WorkspaceTab.ID) {
         let reportWasDue = afterReturn.isScheduled(tab)
 

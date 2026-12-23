@@ -143,7 +143,8 @@ Zutto/
 ├── Terminal/       terminal sessions (protocol, live, fake), the session of one tab, the shell
 │                   of a tab (the protocol, the one its terminal view runs, the one behind
 │                   the relay, which can lose its view and get a fresh one), the wait for a
-│                   shell's first prompt, the events a terminal reports, the status a
+│                   shell's first prompt, the settle a tab's title is passed on after
+│                   (`TitleSettle`), the events a terminal reports, the status a
 │                   program reports in it and how it is read from SwiftTerm's records and
 │                   from the session side's, what a tab's terminal view is, with what
 │                   it says when it takes the keyboard and whether it takes it as it

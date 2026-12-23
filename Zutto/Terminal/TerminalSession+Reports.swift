@@ -12,6 +12,10 @@ extension TerminalSession {
     /// Has the shell report to this session. Called once, when the session is created.
     func listenToShell() {
         shell.onTitle = { [weak self] title in
+            self?.titleSettle.take(title)
+        }
+
+        titleSettle.onSettled = { [weak self] title in
             self?.titleChanged(title)
         }
 
@@ -45,8 +49,15 @@ extension TerminalSession {
     }
 
     /// A fresh view shows the tab. The settings may have changed since it was made.
+    ///
+    /// The tab may take its title from the paint, and may have had one from its agent
+    /// while it was not connected, so what was passed on last is not gone by any more:
+    /// the title that comes next is passed on whatever it is. One that waits is left
+    /// waiting: it is what the paint says too, which a tab that was attached all along
+    /// does not take.
     private func viewAttached(title: String?, status: ProgramStatus?) {
         terminal?.config = config
+        titleSettle.forgetWhatWasPassedOn()
 
         onEvent(tab, .attached(title: title, status: status))
     }
@@ -55,6 +66,7 @@ extension TerminalSession {
         onEvent(tab, .detached)
     }
 
+    /// A title held for the settle (`TitleSettle`), and is not the one told last.
     private func titleChanged(_ title: String) {
         onEvent(tab, .titleChanged(title))
     }
@@ -66,8 +78,11 @@ extension TerminalSession {
         onEvent(tab, .programStatusChanged(status))
     }
 
+    /// A title the shell set as it ended, as that of its `exit`, is not passed on.
     private func shellExited(code: Int32?) {
         let ranFor = shellStartedAt.map { ContinuousClock.now - $0 }
+
+        titleSettle.cancel()
 
         onEvent(tab, .exited(code: code, ranFor: ranFor))
     }

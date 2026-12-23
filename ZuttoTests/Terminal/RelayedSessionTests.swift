@@ -155,21 +155,23 @@ struct RelayedSessionTests {
         ])
     }
 
+    /// The titles are read where the shell tells them: the session passes on only
+    /// the last of a burst (`TitleSettle`).
     @Test func whatTheAppShowsComesInTheOrderItWasShown() async {
         let session = TerminalSession(tab: tabID(1, 1), config: Self.relayed, session: SessionClient.inApp())
-        var events: [TerminalEvent] = []
+        var titles: [String] = []
 
-        session.onEvent = { _, event in
-            events.append(event)
+        session.shell.onTitle = { title in
+            titles.append(title)
         }
 
         for number in 1...50 {
             session.shell.show("\u{1B}]2;title \(number)\u{07}")
         }
 
-        await waitUntil(timeout: .seconds(60)) { events.count == 50 }
+        await waitUntil(timeout: .seconds(60)) { titles.count == 50 }
 
-        #expect(events == (1...50).map { .titleChanged("title \($0)") })
+        #expect(titles == (1...50).map { "title \($0)" })
     }
 
     @Test func nothingIsReportedOnceTheSessionEnded() async throws {
