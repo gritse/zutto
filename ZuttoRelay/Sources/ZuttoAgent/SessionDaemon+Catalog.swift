@@ -54,7 +54,14 @@ extension SessionDaemon {
         log: SessionLog
     ) async -> CatalogStart {
         // `open` names the catalog in it.
-        let hello = CatalogReply.hello(build: build, pid: getpid(), executable: executable ?? program.executable, order: order, catalog: "")
+        let hello = CatalogReply.hello(
+            build: build,
+            pid: getpid(),
+            executable: executable ?? program.executable,
+            order: order,
+            catalog: "",
+            version: AgentProgram.version
+        )
 
         let socket = AgentSocket.path(besideDaemon: path)
         // The shells are told the folder of `zutto`, the app's tool, when it is there.

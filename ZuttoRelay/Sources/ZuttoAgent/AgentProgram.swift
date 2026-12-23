@@ -70,10 +70,15 @@ public enum AgentProgram {
     /// What `--version` prints: the version and Zutto Agent's build number the
     /// program was built with, or the bundle's.
     static var versionText: String {
-        let version = CompiledNumber.version ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         let number = CompiledNumber.agent ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion").flatMap { Int("\($0)") }
 
         return "\(DaemonProgram.linkName) \(version ?? "unknown"), build \(number.map(String.init) ?? "unknown")\n"
+    }
+
+    /// The release the program is of: the one it was built with, or the bundle's. `nil` for
+    /// one with neither, as Xcode's `zutto-session`.
+    static var version: String? {
+        CompiledNumber.version ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
     }
 
     /// Says how the program is started.

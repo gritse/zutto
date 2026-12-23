@@ -11,7 +11,7 @@ import Foundation
 ///
 /// ```
 /// {"agent":10,"build":"bc945e6c…","catalog":{"min_version":4,"version":4},"catalog_id":"6B1F…","daemon":3,"executable":"/Users/…/Zutto Agent","pid":412}
-/// {"agent":10,"build":"10-1797289471000000","catalog":{…},"catalog_id":"6B1F…","daemon":3,"ends_at_logout":true,"executable":"/usr/local/bin/zutto-session","installed":1797289471000000,"pid":4021}
+/// {"agent":11,"agent_version":"0.1.7","build":"11-1797289471000000","catalog":{…},"catalog_id":"6B1F…","daemon":3,"ends_at_logout":true,"executable":"/usr/local/bin/zutto-session","installed":1797289471000000,"pid":4021}
 /// {"id":2,"revision":13,"status":0}
 /// {"id":3,"message":"no workspace 0C1D…","status":65}
 /// {"id":4,"revision":13,"sessions":[…],"status":0,"workspaces":[…]}
@@ -66,6 +66,10 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
     /// decides who keeps the catalog when two agents meet.
     public var agent: Int?
 
+    /// In the answer to `hello` (0.1.7): the release the agent is of, as `0.1.7`, for the
+    /// person to read. Nothing compares it, and an agent that does not know it leaves it out.
+    public var agentVersion: String?
+
     /// In the answer to `hello`: when the agent's copy was installed, in
     /// microseconds since 1970, which orders two of the same number
     /// (`AgentOrder`).
@@ -112,7 +116,15 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
     /// What `daemon` says in the answer to a `hello` on the agent's socket.
     public static let daemonVersion = 3
 
-    public static func hello(build: ProgramBuild?, pid: pid_t, executable: String, order: AgentOrder?, catalog: String) -> CatalogReply {
+    /// - Parameter version: The release the agent is of (`agentVersion`).
+    public static func hello(
+        build: ProgramBuild?,
+        pid: pid_t,
+        executable: String,
+        order: AgentOrder?,
+        catalog: String,
+        version: String? = nil
+    ) -> CatalogReply {
         var reply = CatalogReply()
 
         reply.daemon = daemonVersion
@@ -120,6 +132,7 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
         reply.pid = pid
         reply.executable = executable
         reply.agent = order?.number
+        reply.agentVersion = version
         reply.installed = order?.installed
         reply.catalog = .current
         reply.catalogID = catalog
@@ -195,6 +208,7 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
         case pid
         case executable
         case agent
+        case agentVersion = "agent_version"
         case installed
         case catalog
         case catalogID = "catalog_id"

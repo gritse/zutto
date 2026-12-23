@@ -134,6 +134,10 @@ struct CatalogRequestExamplesTests {
                 .hello(build: ProgramBuild(text: "7-1765158720123456"), pid: 4021, executable: "/usr/local/bin/zutto-session", order: AgentOrder(number: 7, installed: 1765158720123456), catalog: k)
             )
         ),
+        (
+            #"{"agent":11,"agent_version":"0.1.7","build":"bc94","catalog":{"min_version":4,"version":4},"catalog_id":"\#(k)","daemon":3,"executable":"/usr/local/bin/zutto-session","installed":1765158720123456,"pid":412}"#,
+            .hello(build: ProgramBuild(text: "bc94"), pid: 412, executable: "/usr/local/bin/zutto-session", order: AgentOrder(number: 11, installed: 1765158720123456), catalog: k, version: "0.1.7")
+        ),
         (#"{"id":3,"revision":13,"status":0}"#, .done(id: 3, revision: 13)),
         (#"{"id":4,"message":"ask names no workspace, session or folder","status":64}"#, .refused(id: 4, "ask names no workspace, session or folder")),
         (#"{"id":5,"message":"no workspace \#(w)","status":65}"#, .notApplicable(id: 5, "no workspace \(w)")),

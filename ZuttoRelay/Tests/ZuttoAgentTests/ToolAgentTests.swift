@@ -32,6 +32,7 @@ struct ToolAgentTests {
             agent.note(pid)
 
             #expect(hello.agent == CompiledNumber.agent)
+            #expect(hello.agentVersion == CompiledNumber.version)
             #expect((hello.installed ?? 0) > 0)
             #expect(hello.build == "\(hello.agent ?? 0)-\(hello.installed ?? 0)")
 

@@ -48,6 +48,9 @@ struct CatalogHandoverTests {
             let (again, newHello) = try await copies.subscriber(since: revision)
 
             #expect(newHello?.agent == newerNumber)
+            // The release both are of: a Mac's from its bundle, a Linux program's compiled in.
+            #expect(newHello?.agentVersion?.isEmpty == false)
+            #expect(newHello?.agentVersion == hello?.agentVersion)
             #expect(newHello?.catalogID == hello?.catalogID)
             #expect(again.replies.last?.status == SessionExitStatus.done)
             #expect(copies.holders == [session.holder])
