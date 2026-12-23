@@ -486,6 +486,7 @@ func TestADryRunWritesNothingInAnyAction(t *testing.T) {
 	PlanPromote(w.ctx(), readOnly, "v0.1.4")
 	PlanMakeLatest(w.ctx(), readOnly, "v0.1.2")
 	PlanNotes(w.ctx(), readOnly, "v0.1.3")
+	PlanDeleteTag(w.ctx(), readOnly, "v0.1.4")
 	review, _ := Prepare(w.ctx(), readOnly, "v0.1.3", "v0.1.4")
 	Discard(review)
 

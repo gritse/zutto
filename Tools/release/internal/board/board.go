@@ -24,20 +24,21 @@ const (
 	Promote
 	MakeLatest
 	EditNotes
+	DeleteTag
 )
 
 // Key is the key of an action.
 func (k Kind) Key() string {
-	return [...]string{"n", "u", "w", "p", "l", "e"}[k]
+	return [...]string{"n", "u", "w", "p", "l", "e", "d"}[k]
 }
 
 // Label is the action as the help line says it.
 func (k Kind) Label() string {
-	return [...]string{"new tag", "push tag", "run workflow", "promote", "make latest", "edit notes"}[k]
+	return [...]string{"new tag", "push tag", "run workflow", "promote", "make latest", "edit notes", "delete tag"}[k]
 }
 
 // Kinds is every action, in the order of the help line.
-var Kinds = []Kind{NewTag, PushTag, RunWorkflow, Promote, MakeLatest, EditNotes}
+var Kinds = []Kind{NewTag, PushTag, RunWorkflow, Promote, MakeLatest, EditNotes, DeleteTag}
 
 // KindOfKey is the action of a key.
 func KindOfKey(key string) (Kind, bool) {
@@ -329,6 +330,18 @@ func Check(s ops.Snapshot, r Row, kind Kind) (Action, string) {
 	case EditNotes:
 		if !r.HasRelease {
 			return action, r.Tag + " has no release"
+		}
+	case DeleteTag:
+		if r.HasRelease {
+			return action, r.Tag + " has a release: only a tag without one is deleted"
+		}
+
+		if s.ReleasesErr != "" {
+			return action, "whether " + r.Tag + " has a release is not known: " + s.ReleasesErr
+		}
+
+		if run, ok := github.UnderWayOn(s.Runs, r.Tag); ok {
+			return action, r.Tag + " has a run under way (" + run.State(s.Read) + "), which would publish its release"
 		}
 	}
 

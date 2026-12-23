@@ -41,6 +41,8 @@
 //	l  makes a full release GitHub's latest
 //	e  edits a release's notes in $VISUAL or $EDITOR: the part of its body above the
 //	   line that begins with "Built from", which is also what the appcast shows
+//	d  deletes a tag that has no release, a draft counting as one, and no run under
+//	   way: on origin, then github, then in the checkout
 //
 // The second tab is the appcast, https://gritse.github.io/zutto/appcast.xml, served
 // by GitHub Pages from the gh-pages branch. It has two slots: stable, the entry every

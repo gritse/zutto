@@ -17,6 +17,8 @@ func TestTheArgumentLists(t *testing.T) {
 		URL("/r", "github", true).String():                           "git -C /r remote get-url --push github",
 		MakeTag("/r", "v0.1.4", "0.1.4", "abc").String():             "git -C /r tag -s -m 'Zutto 0.1.4' v0.1.4 abc",
 		PushTag("/r", "origin", "v0.1.4").String():                   "git -C /r push --quiet origin refs/tags/v0.1.4:refs/tags/v0.1.4",
+		DeleteRemoteTag("/r", "origin", "v0.1.4").String():           "git -C /r push --quiet --delete origin refs/tags/v0.1.4",
+		DeleteTag("/r", "v0.1.4").String():                           "git -C /r tag -d v0.1.4",
 		InitCache("/c").String():                                     "git init --quiet --initial-branch=gh-pages /c",
 		FetchPages("/c", "u", "github").String():                     "git -C /c fetch --quiet --no-tags u +refs/heads/gh-pages:refs/remotes/github/gh-pages",
 		Commit("/c", "Roll out Zutto 0.1.3").String():                "git -C /c commit --quiet -S -m 'Roll out Zutto 0.1.3'",
@@ -36,7 +38,7 @@ func TestTheArgumentLists(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		writes bool
-	}{{"tag", MakeTag("/r", "t", "v", "c").Writes}, {"push", PushTag("/r", "o", "t").Writes}, {"commit", Commit("/c", "m").Writes}, {"push pages", PushPages("/c", "u", "x").Writes}} {
+	}{{"tag", MakeTag("/r", "t", "v", "c").Writes}, {"push", PushTag("/r", "o", "t").Writes}, {"delete on a remote", DeleteRemoteTag("/r", "o", "t").Writes}, {"delete", DeleteTag("/r", "t").Writes}, {"commit", Commit("/c", "m").Writes}, {"push pages", PushPages("/c", "u", "x").Writes}} {
 		if !c.writes {
 			t.Errorf("%s is not marked as writing", c.name)
 		}

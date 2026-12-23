@@ -61,6 +61,7 @@ func TestAGitHubRemoteThatIsNotTheRepositoryRefusesPushesAndGh(t *testing.T) {
 			"promote":  func() error { _, _, err := PlanPromote(w.ctx(), w.env, "v0.1.3"); return err },
 			"latest":   func() error { _, _, err := PlanMakeLatest(w.ctx(), w.env, "v0.1.2"); return err },
 			"notes":    func() error { _, _, err := PlanNotes(w.ctx(), w.env, "v0.1.3"); return err },
+			"delete":   func() error { _, _, err := PlanDeleteTag(w.ctx(), w.env, "v0.1.3"); return err },
 			"apply":    func() error { _, err := Prepare(w.ctx(), w.env, "v0.1.2", ""); return err },
 		} {
 			if err := plan(); err == nil || !strings.Contains(err.Error(), "nothing is pushed") {

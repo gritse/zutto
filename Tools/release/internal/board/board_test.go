@@ -102,6 +102,9 @@ func TestWhichActionsEachKindOfRowTakes(t *testing.T) {
 		{"v0.3", RunWorkflow, "v0.3 is not on github: push it first (u)"},
 		{"v0.3", Promote, "v0.3 has no release: start the workflow on it (w)"},
 		{"v0.3", EditNotes, "v0.3 has no release"},
+		{"v0.3", DeleteTag, ""},
+		{"v0.1.3", DeleteTag, "v0.1.3 has a release: only a tag without one is deleted"},
+		{"v0.1.4", DeleteTag, "v0.1.4 is not tagged yet: n makes it"},
 	}
 
 	for _, c := range cases {
@@ -129,6 +132,28 @@ func TestATaggedVersionWithoutARunTakesTheWorkflow(t *testing.T) {
 	s.Runs = append(s.Runs, github.Run{HeadBranch: "v0.1.4", HeadSha: snapshot.Head, Status: "queued"})
 
 	if why := refusal(t, s, "v0.1.4", RunWorkflow); why != "v0.1.4 has a run under way (queued)" {
+		t.Fatal(why)
+	}
+}
+
+func TestATagIsNotDeletedWhileAReleaseMayBeThereOrComing(t *testing.T) {
+	s := snapshot.Tagged()
+
+	if why := refusal(t, s, "v0.1.4", DeleteTag); why != "" {
+		t.Fatal(why)
+	}
+
+	// A run for another commit of the same name publishes the tag's release too.
+	s.Runs = append(s.Runs, github.Run{HeadBranch: "v0.1.4", HeadSha: "another", Status: "queued"})
+
+	if why := refusal(t, s, "v0.1.4", DeleteTag); why != "v0.1.4 has a run under way (queued), which would publish its release" {
+		t.Fatal(why)
+	}
+
+	s = snapshot.Tagged()
+	s.Releases, s.ReleasesErr = nil, "gh cannot list the releases: HTTP 502"
+
+	if why := refusal(t, s, "v0.1.4", DeleteTag); why != "whether v0.1.4 has a release is not known: gh cannot list the releases: HTTP 502" {
 		t.Fatal(why)
 	}
 }

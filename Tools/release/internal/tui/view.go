@@ -382,7 +382,7 @@ func (m Model) reportView() []string {
 
 		style := goodStyle
 
-		if remote.Outcome != ops.HasIt {
+		if !remote.Outcome.Good() {
 			style = failStyle
 		}
 
@@ -562,6 +562,7 @@ func helpView() []string {
 		"             p promote a prerelease to a full release, the latest",
 		"             l make a full release the latest",
 		"             e edit the release's notes in $EDITOR",
+		"             d delete a tag that has no release, on both remotes and here",
 		"Appcast      ↑/↓ slot · enter choose its release · x set it to none · z take the change back",
 		"             a apply: every check, the signed feed and its diff; y publishes, esc discards",
 		"",

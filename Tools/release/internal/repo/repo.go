@@ -72,6 +72,22 @@ func PushTag(dir, remote, tag string) run.Command {
 	return command
 }
 
+// DeleteRemoteTag deletes a tag on a remote.
+func DeleteRemoteTag(dir, remote, tag string) run.Command {
+	command := Git(dir, "push", "--quiet", "--delete", remote, "refs/tags/"+tag)
+	command.Writes = true
+
+	return command
+}
+
+// DeleteTag deletes a tag of the checkout.
+func DeleteTag(dir, tag string) run.Command {
+	command := Git(dir, "tag", "-d", tag)
+	command.Writes = true
+
+	return command
+}
+
 // TagObject is the object a tag of the checkout names.
 func TagObject(dir, tag string) run.Command {
 	return Git(dir, "rev-parse", "--verify", "--quiet", "refs/tags/"+tag)

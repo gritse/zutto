@@ -33,10 +33,17 @@ const (
 	DoesNotHaveIt
 	NotKnown
 	NotTried
+	Gone // a deletion: the remote has it no more
+	StillHasIt
 )
 
 func (o Outcome) String() string {
-	return [...]string{"has it", "does not have it", "could not be asked", "not tried"}[o]
+	return [...]string{"has it", "does not have it", "could not be asked", "not tried", "does not have it any more", "still has it"}[o]
+}
+
+// Good says whether the remote took what was pushed.
+func (o Outcome) Good() bool {
+	return o == HasIt || o == Gone
 }
 
 // RemoteOutcome is one remote's part of a push.

@@ -129,6 +129,18 @@ func RunOf(runs []Run, tag, commit string) (Run, bool) {
 	return found, ok
 }
 
+// UnderWayOn is a run started on a tag's name that has not ended, whatever commit
+// it was started for: such a run publishes the tag's release when it is done.
+func UnderWayOn(runs []Run, tag string) (Run, bool) {
+	for _, r := range runs {
+		if r.HeadBranch == tag && r.UnderWay() {
+			return r, true
+		}
+	}
+
+	return Run{}, false
+}
+
 func gh(arguments ...string) run.Command {
 	return run.Command{Argv: append([]string{"gh"}, arguments...)}
 }

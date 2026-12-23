@@ -629,3 +629,26 @@ func TestLendingTheTerminalRunsTheProgramThroughTheModel(t *testing.T) {
 		t.Fatal("no command to lend the terminal")
 	}
 }
+
+func TestDDeletesATagWithoutAReleaseAfterAYes(t *testing.T) {
+	m, effects := loaded(t, snapshot.Tagged())
+
+	if !strings.Contains(screen(m), "d delete tag") {
+		t.Fatal(screen(m))
+	}
+
+	m = press(m, "d")
+	asked(t, effects, "plan d v0.3")
+	m = step(m, plannedMsg{plan: ops.Plan{Title: "Delete v0.3 from the checkout", Commands: []run.Command{repo.DeleteTag("/r", "v0.3")}}, token: "token"})
+	press(m, "y")
+	asked(t, effects, "plan d v0.3", "do token")
+
+	// One that has a release says why not, and asks for nothing.
+	m, effects = loaded(t, snapshot.Today())
+	m = press(m, "down", "down", "down", "d")
+	asked(t, effects)
+
+	if !strings.Contains(screen(m), "d: v0.1.3 has a release: only a tag without one is deleted") {
+		t.Fatal(screen(m))
+	}
+}

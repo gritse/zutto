@@ -121,6 +121,8 @@ func (e *RealEffects) Plan(action board.Action) tea.Cmd {
 			plan, token, err = ops.PlanMakeLatest(ctx, env, action.Tag)
 		case board.EditNotes:
 			plan, token, err = ops.PlanNotes(ctx, env, action.Tag)
+		case board.DeleteTag:
+			plan, token, err = ops.PlanDeleteTag(ctx, env, action.Tag)
 		}
 
 		return plannedMsg{plan: plan, token: token, err: err}
@@ -136,6 +138,8 @@ func (e *RealEffects) Do(token any) tea.Cmd {
 			return doneMsg{report: ops.DoNewTag(ctx, env, t)}
 		case ops.PushTag:
 			return doneMsg{report: ops.DoPushTag(ctx, env, t)}
+		case ops.DeleteTag:
+			return doneMsg{report: ops.DoDeleteTag(ctx, env, t)}
 		case ops.Single:
 			return doneMsg{report: ops.DoSingle(ctx, env, t)}
 		}

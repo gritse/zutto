@@ -8,11 +8,21 @@ import (
 )
 
 // push is one remote's push, and how to ask the remote whether it has what was
-// pushed when the push says it failed.
+// pushed when the push says it failed. A push that deletes is one whose outcome is
+// Gone.
 type push struct {
 	remote  string
 	command run.Command
+	wanted  Outcome // HasIt, or Gone
 	check   func(ctx context.Context) (Outcome, string)
+}
+
+func (p push) title() string {
+	if p.wanted == Gone {
+		return "Delete from " + p.remote
+	}
+
+	return "Push to " + p.remote
 }
 
 // pushAll pushes to each remote in order and stops at the first that does not take
@@ -30,7 +40,7 @@ func pushAll(ctx context.Context, env Env, pushes []push) ([]RemoteOutcome, erro
 			continue
 		}
 
-		step := env.begin("Push to %s", p.remote)
+		step := env.begin("%s", p.title())
 		result, err := env.run(ctx, p.command)
 
 		if err != nil {
@@ -42,7 +52,7 @@ func pushAll(ctx context.Context, env Env, pushes []push) ([]RemoteOutcome, erro
 
 		if result.OK() {
 			step.done("")
-			outcomes = append(outcomes, RemoteOutcome{Remote: p.remote, Outcome: HasIt})
+			outcomes = append(outcomes, RemoteOutcome{Remote: p.remote, Outcome: p.wanted})
 
 			continue
 		}
@@ -58,17 +68,18 @@ func pushAll(ctx context.Context, env Env, pushes []push) ([]RemoteOutcome, erro
 		}
 
 		switch outcome {
-		case HasIt:
-			step.done("the push said it failed, but " + p.remote + " has it")
-			outcomes = append(outcomes, RemoteOutcome{Remote: p.remote, Outcome: HasIt, Detail: "the push said it failed (" + said + "), but " + p.remote + " has it"})
-		case DoesNotHaveIt:
+		case p.wanted:
+			has := p.remote + " " + p.wanted.String()
+			step.done("the push said it failed, but " + has)
+			outcomes = append(outcomes, RemoteOutcome{Remote: p.remote, Outcome: p.wanted, Detail: "the push said it failed (" + said + "), but " + has})
+		case DoesNotHaveIt, StillHasIt:
 			text := p.remote + " refused the push"
 
 			if said != "" {
 				text += ": " + said
 			}
 
-			outcomes = append(outcomes, RemoteOutcome{Remote: p.remote, Outcome: DoesNotHaveIt, Detail: strings.TrimSpace(said + " " + detail)})
+			outcomes = append(outcomes, RemoteOutcome{Remote: p.remote, Outcome: outcome, Detail: strings.TrimSpace(said + " " + detail)})
 			stopped, stop = true, step.fail(failf("%s", text))
 		default:
 			text := "the push to " + p.remote + " failed (" + said + "), and " + p.remote + " cannot be asked whether it took it"

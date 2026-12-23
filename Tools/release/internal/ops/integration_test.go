@@ -419,6 +419,55 @@ func TestARemoteThatRefusesATagAndTheRemedy(t *testing.T) {
 	}
 }
 
+func TestATagWithoutAReleaseIsDeletedAndMadeAgain(t *testing.T) {
+	w := newWorld(t, "0.1.2")
+	w.tag()
+
+	remove := func() ops.Report {
+		_, d, err := ops.PlanDeleteTag(w.ctx(), w.env, "v0.1.2")
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return ops.DoDeleteTag(w.ctx(), w.env, d)
+	}
+
+	// github refuses: origin's is gone, the checkout keeps its own; d finishes.
+	readOnly(t, w.p.GitHub)
+
+	if report := remove(); outcomes(report) != "origin does not have it any more, github still has it" || report.Done {
+		t.Fatalf("%+v", report)
+	}
+
+	w.git(w.p.Work, "rev-parse", "refs/tags/v0.1.2")
+	writable(w.p.GitHub)
+
+	if report := remove(); !report.Done || outcomes(report) != "github does not have it any more" {
+		t.Fatalf("%+v", report)
+	}
+
+	for _, place := range []string{w.p.Work, w.p.Origin, w.p.GitHub} {
+		if tags := w.git(place, "tag"); strings.Contains(tags, "v0.1.2") {
+			t.Fatal(place, tags)
+		}
+	}
+
+	if _, ok := board.Proposal(ops.Load(w.ctx(), w.env)); !ok {
+		t.Fatal("the version is not offered as a new tag again")
+	}
+
+	if report := w.tag(); !report.Done {
+		t.Fatalf("%+v", report)
+	}
+
+	w.single(ops.PlanRunWorkflow, "v0.1.2")
+
+	if _, _, err := ops.PlanDeleteTag(w.ctx(), w.env, "v0.1.2"); err == nil || !strings.Contains(err.Error(), "v0.1.2 has a release (prerelease)") {
+		t.Fatal(err)
+	}
+}
+
 func TestARemoteThatRefusesGhPagesAndTheRemedy(t *testing.T) {
 	w := newWorld(t, "0.1.2")
 	w.tag()
