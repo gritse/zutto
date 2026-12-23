@@ -206,7 +206,8 @@ Zutto/
 ├── Settings/       the settings window: its part of the window's state (what is changed and
 │                   not written yet, what it is asked to do), action, effect, reducer and handler, what it shows of a setting,
 │                   what a new value changes in the config and whether the config changes
-│                   anything, what there is to choose from (the Mac's fonts and sounds), a
+│                   anything, what there is to choose from (themes, the Mac's fonts and
+│                   sounds), the theme as one or two, a
 │                   side of the window's size, what a number field reads, what the controls bind to, the panes as
 │                   values (a pane, a group, a row, its control, an option of a menu, all
 │                   of them), and the views: the window's tabs, what opens it, a pane, a
