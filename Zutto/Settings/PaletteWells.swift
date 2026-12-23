@@ -8,8 +8,8 @@ import SwiftUI
 /// The 16 ANSI colours: the 8 normal ones above the 8 bright ones. The menu of a well
 /// takes its colour out of the config.
 struct PaletteWells: View {
-    /// Whether the config gives the colour.
-    let isSet: (Int) -> Bool
+    /// Whether the config gives the colour another value than it has without it.
+    let isChanged: (Int) -> Bool
     let color: (Int) -> Binding<CGColor>
     let reset: (Int) -> Void
 
@@ -30,10 +30,10 @@ struct PaletteWells: View {
                                 Button("Reset") {
                                     reset(index)
                                 }
-                                .disabled(!isSet(index))
+                                .disabled(!isChanged(index))
                             }
                             .accessibilityActions {
-                                if isSet(index) {
+                                if isChanged(index) {
                                     Button("Reset") {
                                         reset(index)
                                     }
@@ -47,6 +47,6 @@ struct PaletteWells: View {
 }
 
 #Preview {
-    PaletteWells(isSet: { $0 == 1 }, color: { _ in .constant(ConfigColor.color("#ff0000")) }, reset: { _ in })
+    PaletteWells(isChanged: { $0 == 1 }, color: { _ in .constant(ConfigColor.color("#ff0000")) }, reset: { _ in })
         .padding()
 }

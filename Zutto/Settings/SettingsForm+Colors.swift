@@ -20,18 +20,15 @@ nonisolated extension SettingsForm {
         Self.hex(isDark: isDark) { config.paletteColor(index) }
     }
 
-    /// Where a colour that the config does not give comes from, or `nil` for one it gives.
+    /// Where a colour that the config does not change comes from, or `nil` for one it does.
     func origin(of key: String) -> LocalizedStringResource? {
-        guard !isSet([key]) else {
+        let given = changed(by: [.reset(key: key)])
+
+        guard unreadable([key]) == nil, look(key) == given.look(key) else {
             return nil
         }
 
-        return config.string(key) == nil ? "Default" : "From the theme"
-    }
-
-    /// Whether the config gives this one of the 16 colours.
-    func isPaletteColorSet(_ index: Int) -> Bool {
-        (config.own["palette"] ?? []).contains { ConfigValueKind.paletteEntry($0)?.index == index }
+        return given.config.string(key) == nil ? "Default" : "From the theme"
     }
 
     private static func hex(isDark: Bool, _ color: () -> NSColor) -> String {

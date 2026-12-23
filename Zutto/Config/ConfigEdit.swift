@@ -60,7 +60,8 @@ nonisolated enum ConfigEdit: Equatable, Sendable {
     /// enough.
     func isAboutTheSame(as other: ConfigEdit) -> Bool {
         switch (self, other) {
-        case (.set(let key, _), .set(let otherKey, _)): key == otherKey
+        case (.set(let key, _), .set(let otherKey, _)), (.set(let key, _), .reset(let otherKey)),
+             (.reset(let key), .set(let otherKey, _)), (.reset(let key), .reset(let otherKey)): key == otherKey
         case (.setPaletteColor(let index, _), .setPaletteColor(let otherIndex, _)): index == otherIndex
         default: false
         }

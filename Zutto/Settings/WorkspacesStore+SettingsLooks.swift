@@ -5,7 +5,7 @@
 
 import CoreGraphics
 
-// What the settings window binds to of the fonts, the colours and the sounds.
+// What the settings window binds to of the font, the colours and the sounds.
 // What goes on for a while, as dragging in the panel of colours, is written once the
 // person pauses.
 
@@ -14,12 +14,12 @@ extension WorkspacesStore {
         observed(\.settings.choices, as: \.settingsChoices)
     }
 
-    var settingsFonts: [String] {
+    var settingsFont: String? {
         get {
-            settingsForm.fonts
+            settingsForm.font
         }
         set {
-            send(.settings(.changed(settingsForm.edits(listing: newValue))))
+            send(.settings(.changed(settingsForm.edits(choosing: newValue))))
         }
     }
 

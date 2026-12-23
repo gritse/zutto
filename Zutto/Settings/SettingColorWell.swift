@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// A well for a colour, with where the colour comes from while the config gives none.
+/// A well for a colour, with where the colour comes from while the config does not change it.
 struct SettingColorWell: View {
     /// What VoiceOver calls it: the row's label.
     let label: LocalizedStringResource?

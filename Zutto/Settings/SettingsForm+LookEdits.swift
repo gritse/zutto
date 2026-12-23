@@ -10,26 +10,37 @@ import CoreGraphics
 // shows a theme's colour, or a system colour, never writes it by itself.
 
 nonisolated extension SettingsForm {
-    /// No fonts are as none in the config, but for those of the theme, which would come
-    /// back: an empty value keeps them away.
-    func edits(listing fonts: [String]) -> [ConfigEdit] {
-        guard fonts != self.fonts else {
+    /// A font was chosen, or the one that comes with Zutto with `nil`. It takes the place of
+    /// the first one the config names, and those after it stay. Zutto's own takes them all
+    /// out; an empty line keeps away a theme's, which would count then.
+    func edits(choosing font: String?) -> [ConfigEdit] {
+        guard font != self.font else {
             return []
         }
 
-        return [.setFonts(fonts.isEmpty && !isSet(["font-family"]) ? [""] : fonts)]
+        let isSet = isSet(["font-family"])
+
+        guard let font else {
+            return [isSet ? .reset(key: "font-family") : .setFonts([""])]
+        }
+
+        return [.setFonts([font] + (isSet ? fonts.dropFirst().filter { $0 != font } : []))]
     }
 
     func edits(coloring key: String, with color: CGColor, isDark: Bool) -> [ConfigEdit] {
         let hex = ConfigColor.hex(color)
 
-        return hex == colorHex(key, isDark: isDark) ? [] : [.set(key: key, value: hex)]
+        return hex == colorHex(key, isDark: isDark) ? [] : edits(.set(key: key, value: hex), unless: .reset(key: key)) { $0.look(key) }
     }
 
     func edits(coloringPaletteEntry index: Int, with color: CGColor, isDark: Bool) -> [ConfigEdit] {
         let hex = ConfigColor.hex(color)
 
-        return hex == paletteHex(index, isDark: isDark) ? [] : [.setPaletteColor(index: index, color: hex)]
+        guard hex != paletteHex(index, isDark: isDark) else {
+            return []
+        }
+
+        return edits(.setPaletteColor(index: index, color: hex), unless: .setPaletteColor(index: index, color: nil)) { $0.paletteLook(index) }
     }
 
     /// - Parameters:
@@ -64,6 +75,8 @@ nonisolated extension SettingsForm {
             return []
         }
 
-        return [.set(key: key, value: ConfigNumber.text((share.clamped(to: range) * 100).rounded() / 100))]
+        let value = ConfigNumber.text((share.clamped(to: range) * 100).rounded() / 100)
+
+        return edits(.set(key: key, value: value), unless: .reset(key: key)) { $0.share(key, in: range) }
     }
 }

@@ -23,8 +23,8 @@ nonisolated enum SettingsControl: Sendable {
     /// A well for a colour.
     case color
 
-    /// The fonts, in order.
-    case fonts
+    /// The font, one of those the Mac has or the one that comes with Zutto.
+    case font
 
     /// A well for each of the 16 ANSI colours.
     case palette

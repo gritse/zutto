@@ -214,9 +214,15 @@ final class SettingsStoreTests {
         #expect(try text() == Self.start)
     }
 
-    @Test func fontsAreWritten() throws {
-        store.settingsFonts = ["Menlo", "Monaco"]
+    @Test func fontIsWrittenOverTheFirstOneAndTheOthersStay() throws {
+        try Data((Self.start + "font-family = Menlo\n# if it is missing\nfont-family = Monaco\n").utf8).write(to: config)
+        store.send(.config(.reloadRequested))
+        store.settingsFont = "Courier"
 
-        #expect(try text() == Self.start + "font-family = Menlo\nfont-family = Monaco\n")
+        #expect(try text() == Self.start + "font-family = Courier\n# if it is missing\nfont-family = Monaco\n")
+
+        store.settingsFont = nil
+
+        #expect(try text() == Self.start + "# if it is missing\n")
     }
 }

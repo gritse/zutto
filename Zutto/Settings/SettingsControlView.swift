@@ -35,12 +35,12 @@ struct SettingsControlView: View {
         case .color:
             SettingColorWell(label: row.label, origin: store.settingsForm.origin(of: row.id), color: $store[settingColor: row.id])
 
-        case .fonts:
-            FontListControl(installed: store.settingsChoices.fonts, fonts: $store.settingsFonts)
+        case .font:
+            FontPicker(label: row.label ?? "", installed: store.settingsChoices.fonts, font: $store.settingsFont)
 
         case .palette:
             PaletteWells(
-                isSet: { store.settingsForm.isPaletteColorSet($0) },
+                isChanged: { store.settingsForm.isPaletteColorChanged($0) },
                 color: { $store[settingPaletteColor: $0] },
                 reset: { store.send(.settings(.changed([.setPaletteColor(index: $0, color: nil)]))) }
             )

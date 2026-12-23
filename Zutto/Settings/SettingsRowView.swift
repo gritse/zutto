@@ -15,7 +15,7 @@ struct SettingsRowView: View {
             label: row.label,
             explanation: row.explanation,
             warning: store.settingsForm.warning(row, choices: store.settingsChoices),
-            isSet: store.settingsForm.isSet(row.keys),
+            isChanged: store.settingsForm.isChanged(row),
             reset: { store.send(.settings(.changed(row.keys.map(ConfigEdit.reset)))) }
         ) {
             SettingsControlView(store: store, row: row)

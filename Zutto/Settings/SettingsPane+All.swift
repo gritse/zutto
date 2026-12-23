@@ -44,8 +44,7 @@ nonisolated extension SettingsPane {
 
     static let appearance = SettingsPane(title: "Appearance", symbol: "textformat.size", groups: [
         SettingsGroup(
-            SettingsRow(["font-family"], label: "Fonts:", .fonts,
-                        explanation: "The first one installed is used. With none, it is the JetBrains Mono that comes with Zutto."),
+            SettingsRow(["font-family"], label: "Font:", .font),
             SettingsRow(["font-size"], label: "Size:", .number(in: 1...300, unit: "pt")),
             SettingsRow(["font-thicken"], .toggle("Thicken text"),
                         explanation: "Draws text smoothed, a little bolder.")

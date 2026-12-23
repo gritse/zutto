@@ -68,6 +68,12 @@ nonisolated struct SettingsForm: Equatable, Sendable {
         }
     }
 
+    /// The first of them, or `nil` for the one that comes with Zutto. Those after it are
+    /// used while it is not installed.
+    var font: String? {
+        fonts.first.flatMap { SettingsChoices.has($0, among: [Config.bundledFontFamily]) ? nil : $0 }
+    }
+
     /// The word the config gives for the sound of a reason, or of all of them, or `nil` for
     /// none. `default` for all of them says what no line says.
     func sound(for attention: Attention?) -> String? {
@@ -95,6 +101,13 @@ nonisolated struct SettingsForm: Equatable, Sendable {
         }
 
         switch row.control {
+        case .font:
+            guard let font, !choices.fonts.isEmpty, !SettingsChoices.has(font, among: choices.fonts) else {
+                return nil
+            }
+
+            return "This Mac has no font “\(font)”. The next one the config names counts, or else Zutto’s own."
+
         case .sound(let attention):
             guard let sound = sound(for: attention), case .named(let name) = AttentionSound(sound), sound != AttentionSound.ownWord,
                   !choices.sounds.isEmpty, !SettingsChoices.has(name, among: choices.sounds)
@@ -112,7 +125,7 @@ nonisolated struct SettingsForm: Equatable, Sendable {
 
 private nonisolated extension Config {
     /// The settings as they are once the drafts are written. Only what a control can give
-    /// step by step is a draft: a value, and one of the 16 colours.
+    /// step by step is a draft: a value, one of the 16 colours, and none of either.
     func changed(by drafts: [ConfigEdit]) -> Config {
         guard !drafts.isEmpty else {
             return self
@@ -121,16 +134,37 @@ private nonisolated extension Config {
         var values = values
         var own = own
 
-        for draft in drafts {
-            let line: (key: String, value: String)? = switch draft {
-            case .set(let key, let value): (key, value)
-            case .setPaletteColor(let index, let color?): ("palette", "\(index)=\(color)")
-            default: nil
-            }
+        /// What a theme gives a setting, whose values are before the config's own.
+        func themes(_ key: String) -> [String] {
+            (values[key] ?? []).dropLast(own[key]?.count ?? 0)
+        }
 
-            if let line {
-                values[line.key, default: []].append(line.value)
-                own[line.key, default: []].append(line.value)
+        func add(_ key: String, _ value: String) {
+            values[key, default: []].append(value)
+            own[key, default: []].append(value)
+        }
+
+        for draft in drafts {
+            switch draft {
+            case .set(let key, let value):
+                add(key, value)
+
+            case .setPaletteColor(let index, let color?):
+                add("palette", "\(index)=\(color)")
+
+            case .reset(let key):
+                values[key] = themes(key)
+                own[key] = nil
+
+            case .setPaletteColor(let index, nil):
+                let others = (own["palette"] ?? []).filter { ConfigValueKind.paletteEntry($0)?.index != index }
+
+                values["palette"] = themes("palette") + others
+                own["palette"] = others.isEmpty ? nil : others
+
+            // Not made step by step.
+            case .setFonts, .setKeys:
+                break
             }
         }
 

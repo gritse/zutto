@@ -85,7 +85,7 @@ struct SettingsFormTests {
         #expect(form([:]).edits(turning: "window-save-state", isOn: false, on: "default", off: "never")
             == [.set(key: "window-save-state", value: "never")])
         #expect(form(["window-save-state": ["never"]]).edits(turning: "window-save-state", isOn: true, on: "default", off: "never")
-            == [.set(key: "window-save-state", value: "default")])
+            == [.reset(key: "window-save-state")])
     }
 
     /// A box that is on by a word Zutto writes no more stays as it is.

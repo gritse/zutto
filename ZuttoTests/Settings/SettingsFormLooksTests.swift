@@ -26,6 +26,13 @@ struct SettingsFormLooksTests {
 
     @Test func colourOfTheConfigNeedsNoWord() {
         #expect(form(["background": ["#102030"]]).origin(of: "background") == nil)
+        #expect(form(["background": ["blue"]]).origin(of: "background") == nil)
+    }
+
+    @Test func colourTheConfigGivesAsTheThemeDoesIsTheThemes() {
+        let form = form(["background": ["#102030", "102030"]], own: ["background": ["102030"]])
+
+        #expect(form.origin(of: "background") == "From the theme")
     }
 
     /// A system colour is another one in each appearance.
@@ -53,10 +60,10 @@ struct SettingsFormLooksTests {
         let form = form(["palette": ["3=#111111", "3=#222222"]], own: ["palette": ["3=#222222"]], drafts: [.setPaletteColor(index: 4, color: "#444444")])
 
         #expect(form.paletteHex(3, isDark: true) == "#222222")
-        #expect(form.isPaletteColorSet(3))
+        #expect(form.isPaletteColorChanged(3))
         #expect(form.paletteHex(4, isDark: true) == "#444444")
-        #expect(form.isPaletteColorSet(4))
-        #expect(!form.isPaletteColorSet(5))
+        #expect(form.isPaletteColorChanged(4))
+        #expect(!form.isPaletteColorChanged(5))
         #expect(form.edits(coloringPaletteEntry: 5, with: ConfigColor.color("#555555"), isDark: true) == [.setPaletteColor(index: 5, color: "#555555")])
     }
 
@@ -67,31 +74,41 @@ struct SettingsFormLooksTests {
         #expect(SettingsChoices.names(["Nord", "Solarized", "iTerm Solar"], with: text) == names)
     }
 
-    @Test func fontsAreShownOnceEachFromWhereTheListStarts() {
-        let form = form(["font-family": ["Old", "", "Menlo", "Monaco", "Menlo"]])
-
-        #expect(form.fonts == ["Menlo", "Monaco"])
-        #expect(form.edits(listing: ["Menlo", "Monaco"]).isEmpty)
-        #expect(form.edits(listing: []) == [.setFonts([])])
+    @Test func firstFontOfTheListIsShownFromWhereItStarts() {
+        #expect(form(["font-family": ["Old", "", "Menlo", "Monaco"]]).font == "Menlo")
+        #expect(form([:]).font == nil)
+        #expect(form(["font-family": ["Menlo", ""]]).font == nil)
+        #expect(form(["font-family": ["jetbrainsmono nerd font", "Menlo"]]).font == nil)
     }
 
-    @Test func fontsOfTheThemeAreKeptAwayByAnEmptyLine() {
-        #expect(form(["font-family": ["Menlo"]], own: [:]).edits(listing: []) == [.setFonts([""])])
+    @Test func chosenFontTakesTheFirstOnesPlaceAndLeavesTheOthers() {
+        let form = form(["font-family": ["Menlo", "Monaco", "Courier"]])
+
+        #expect(form.edits(choosing: "Menlo").isEmpty)
+        #expect(form.edits(choosing: "Andale") == [.setFonts(["Andale", "Monaco", "Courier"])])
+        #expect(form.edits(choosing: "Monaco") == [.setFonts(["Monaco", "Courier"])])
+        #expect(form.edits(choosing: nil) == [.reset(key: "font-family")])
+        #expect(self.form([:]).edits(choosing: "Menlo") == [.setFonts(["Menlo"])])
     }
 
-    @Test func fontIsAddedOnceAndMovedWithinTheList() {
-        let list = FontList(fonts: ["Menlo", "Monaco", "Courier"], installed: ["menlo", "Monaco"])
+    /// The config's list replaces a theme's as a whole.
+    @Test func fontOfTheThemeIsShownAndKeptAwayByAnEmptyLine() {
+        let form = form(["font-family": ["Menlo", "Monaco"]], own: [:])
 
-        #expect(list.adding("Monaco") == list.fonts)
-        #expect(list.adding("Andale") == ["Menlo", "Monaco", "Courier", "Andale"])
-        #expect(list.removing("Monaco") == ["Menlo", "Courier"])
-        #expect(list.moving("Monaco", by: -1) == ["Monaco", "Menlo", "Courier"])
-        #expect(list.moving("Monaco", by: 1) == ["Menlo", "Courier", "Monaco"])
-        #expect(list.moving("Menlo", by: -1) == nil)
-        #expect(list.moving("Courier", by: 1) == nil)
-        #expect(list.moving(nil, by: 1) == nil)
-        #expect(!list.isMissing("Menlo") && list.isMissing("Courier"))
-        #expect(!FontList(fonts: ["Menlo"], installed: []).isMissing("Menlo"))
+        #expect(form.font == "Menlo")
+        #expect(form.edits(choosing: "Courier") == [.setFonts(["Courier"])])
+        #expect(form.edits(choosing: nil) == [.setFonts([""])])
+    }
+
+    @Test func fontTheMacDoesNotHaveIsSaid() {
+        let row = SettingsRow(["font-family"], .font)
+        let form = form(["font-family": ["Gone", "Menlo"]])
+
+        #expect(form.font == "Gone")
+        #expect(form.warning(row, choices: SettingsChoices(fonts: ["Menlo"])) != nil)
+        #expect(form.warning(row, choices: SettingsChoices(fonts: ["gone"])) == nil)
+        #expect(form.warning(row, choices: SettingsChoices()) == nil)
+        #expect(self.form([:]).warning(row, choices: SettingsChoices(fonts: ["Menlo"])) == nil)
     }
 
     // MARK: Shares

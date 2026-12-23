@@ -6,8 +6,8 @@
 import SwiftUI
 
 /// What every setting's row has around its control: the label, the explanation, a button
-/// that takes the setting out of the config while it is in it, and a warning while the
-/// config gives it a value Zutto cannot use.
+/// that takes the setting out of the config while it is changed there, and a warning while
+/// the config gives it a value Zutto cannot use.
 struct LabeledSetting<Control: View>: View {
     let label: LocalizedStringResource?
     let explanation: LocalizedStringResource?
@@ -15,8 +15,8 @@ struct LabeledSetting<Control: View>: View {
     /// What is wrong with the value the config gives, or `nil`.
     let warning: LocalizedStringResource?
 
-    /// Whether the config gives the setting.
-    let isSet: Bool
+    /// Whether the config gives the setting another value than it has without it.
+    let isChanged: Bool
 
     let reset: () -> Void
 
@@ -37,7 +37,7 @@ struct LabeledSetting<Control: View>: View {
                     control
                         .environment(\.settingResets, resets)
 
-                    if isSet {
+                    if isChanged {
                         Button("Take Out of the Config", systemImage: "arrow.uturn.backward") {
                             resets += 1
                             reset()
@@ -77,7 +77,7 @@ struct LabeledSetting<Control: View>: View {
 
 #Preview {
     Form {
-        LabeledSetting(label: "Sessions:", explanation: "Zutto Agent holds them.", warning: "The config says “flase”, which Zutto cannot read.", isSet: true, reset: {}) {
+        LabeledSetting(label: "Sessions:", explanation: "Zutto Agent holds them.", warning: "The config says “flase”, which Zutto cannot read.", isChanged: true, reset: {}) {
             Toggle("Keep tabs running", isOn: .constant(true))
         }
     }

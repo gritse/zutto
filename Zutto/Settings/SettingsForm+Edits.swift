@@ -5,17 +5,22 @@
 
 // What a control's new value changes in the config. The value that is shown changes
 // nothing, also one the control would not give itself or that is written in other words,
-// as `13` where the file has `13.0`.
+// as `13` where the file has `13.0`. The one that counts without a line takes the line out
+// (`SettingsForm+Changes.swift`).
 
 nonisolated extension SettingsForm {
     /// A box was ticked or cleared.
     func edits(turning key: String, isOn: Bool, on: String, off: String) -> [ConfigEdit] {
-        isOn == self.isOn(key, off: off) ? [] : [.set(key: key, value: isOn ? on : off)]
+        guard isOn != self.isOn(key, off: off) else {
+            return []
+        }
+
+        return edits(.set(key: key, value: isOn ? on : off), unless: .reset(key: key)) { $0.isOn(key, off: off) }
     }
 
     /// A word was chosen from a menu.
     func edits(choosing word: String, for key: String) -> [ConfigEdit] {
-        word == choice(key) ? [] : [.set(key: key, value: word)]
+        word == choice(key) ? [] : edits(.set(key: key, value: word), unless: .reset(key: key)) { $0.choice(key) }
     }
 
     /// A number was typed or stepped to. It is kept within the range, and whole where the
@@ -33,7 +38,7 @@ nonisolated extension SettingsForm {
             number = number.rounded()
         }
 
-        return number == old ? [] : [.set(key: key, value: ConfigNumber.text(number))]
+        return number == old ? [] : edits(.set(key: key, value: ConfigNumber.text(number)), unless: .reset(key: key)) { $0.number(key) }
     }
 
     /// A side of the window's size was typed. While the config gives no size, there is none
@@ -62,6 +67,12 @@ nonisolated extension SettingsForm {
     func edits(scrollingBy multiplier: ScrollMultiplier) -> [ConfigEdit] {
         let multiplier = ScrollMultiplier(precision: multiplier.precision, discrete: multiplier.discrete)
 
-        return multiplier == scrollMultiplier ? [] : [.set(key: "mouse-scroll-multiplier", value: multiplier.configValue)]
+        guard multiplier != scrollMultiplier else {
+            return []
+        }
+
+        let key = "mouse-scroll-multiplier"
+
+        return edits(.set(key: key, value: multiplier.configValue), unless: .reset(key: key), shows: \.scrollMultiplier)
     }
 }
