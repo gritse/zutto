@@ -32,8 +32,9 @@ actor SessionClientListener {
     private let hello: WireHello
 
     /// Says what the tab has lost when the connection ends without a word, for
-    /// whoever knows more of that end than the bytes say.
-    private let silentEnd: (@Sendable (_ greeted: Bool) async -> SessionLoss)?
+    /// whoever knows more of that end than the bytes say. Asked on the main actor,
+    /// where whoever made the connection keeps what carried it.
+    private let silentEnd: (@MainActor @Sendable (_ greeted: Bool) async -> SessionLoss)?
 
     private let outputs: AsyncStream<RelayOutput>.Continuation
 
@@ -48,7 +49,7 @@ actor SessionClientListener {
         hello: WireHello,
         outputs: AsyncStream<RelayOutput>.Continuation,
         state: SessionConnectionState,
-        silentEnd: (@Sendable (_ greeted: Bool) async -> SessionLoss)? = nil
+        silentEnd: (@MainActor @Sendable (_ greeted: Bool) async -> SessionLoss)? = nil
     ) {
         self.transport = transport
         self.hello = hello

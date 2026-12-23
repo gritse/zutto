@@ -39,7 +39,9 @@ extension RemoteSessionLauncher {
             connections.doubt(machine)
         }
 
-        client.connect(transport, helloTimeout: helloTimeout, timeoutLoss: .noAnswer, helloTimedOut: helloTimedOut) { [weak self] greeted in
+        // On the main actor, as everything else that asks about the shared connection
+        // or puts it in doubt is: the connection itself is read off it.
+        client.connect(transport, helloTimeout: helloTimeout, timeoutLoss: .noAnswer, helloTimedOut: helloTimedOut) { @MainActor [weak self] greeted in
             let ending = await RemoteEnding.of(child, within: Self.endTimeout)
             let loss = RemoteStatus.loss(ofConnect: ending.how, greeted: greeted, said: ending.said, on: kind)
 

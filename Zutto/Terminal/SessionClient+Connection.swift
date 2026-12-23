@@ -31,13 +31,16 @@ extension SessionClient {
     ///     tab has lost, with whether the session had said `hello`. Whoever started
     ///     a program to carry the connection knows more than the bytes say: how
     ///     that program ended. It is not asked when the window had let go. Without
-    ///     it, the end is taken as the end of a session on this Mac.
+    ///     it, the end is taken as the end of a session on this Mac. It is asked on
+    ///     the main actor, though the connection is read off it: what it does about
+    ///     the end, as putting what carried the connection in doubt, it does where
+    ///     everything else that uses the same is.
     func connect(
         _ transport: any WireTransport,
         helloTimeout: Duration? = nil,
         timeoutLoss: SessionLoss = .protocolError,
         helloTimedOut: (@MainActor @Sendable () -> Void)? = nil,
-        silentEnd: (@Sendable (_ greeted: Bool) async -> SessionLoss)? = nil
+        silentEnd: (@MainActor @Sendable (_ greeted: Bool) async -> SessionLoss)? = nil
     ) {
         guard !isClosed, self.transport == nil, state.loss == nil else {
             transport.close()

@@ -5,7 +5,9 @@
 
 /// Stands in for the connections to the machines in tests, in previews and in the app
 /// while it hosts the unit tests: it runs no `ssh`, records what it was asked, and can
-/// be told that a machine is not reached.
+/// be told that a machine is not reached. It stops the program when a connection is
+/// put in doubt off the main actor, which the compiler does not check everywhere: the
+/// live one keeps its connections there, unguarded.
 final class FakeRemoteConnections: RemoteConnecting {
     /// One thing the fake was asked.
     enum Call: Equatable {
@@ -43,6 +45,8 @@ final class FakeRemoteConnections: RemoteConnecting {
     }
 
     func doubt(_ machine: RemoteMachine) {
+        MainActor.preconditionIsolated("A connection is put in doubt on the main actor")
+
         calls.append(.doubt(machine))
     }
 
