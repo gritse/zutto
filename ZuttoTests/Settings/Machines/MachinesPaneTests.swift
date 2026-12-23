@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import SwiftUI
 import Testing
 @testable import Zutto
 @testable import ZuttoRelay
@@ -107,18 +108,19 @@ struct MachinesPaneTests {
     func draggedRowGoesWhereTheListPutsIt(place: Int, target: Int) throws {
         let pane = Self.pane("a", "b", "c")
         let edit = try #require(pane.edit(moving: [place], to: target))
-        var expected = ["a", "b", "c"]
+        var expected = pane.machines
 
-        expected.move(place, to: target)
+        expected.move(fromOffsets: [place], toOffset: target)
 
-        #expect(try edit.machines(from: pane.machines.map(\.machine)).map(\.name) == expected)
+        #expect(try edit.machines(from: pane.machines.map(\.machine)).map(\.name) == expected.map(\.id))
     }
 
     @Test func machineGoesUpAndDownByOneAndNoFurther() {
         let pane = Self.pane("a", "b", "c")
 
-        #expect(pane.edit(moving: "b", by: -1) == .move("b", .before("a")))
-        #expect(pane.edit(moving: "b", by: 1) == .move("b", .after("c")))
+        #expect(pane.edit(moving: "b", by: -1) == .move("b", before: "a"))
+        #expect(pane.edit(moving: "b", by: 1) == .move("b", before: nil))
+        #expect(pane.edit(moving: "a", by: 1) == .move("a", before: "c"))
         #expect(pane.edit(moving: "a", by: -1) == nil)
         #expect(pane.edit(moving: "c", by: 1) == nil)
         #expect(pane.edit(moving: "z", by: 1) == nil)

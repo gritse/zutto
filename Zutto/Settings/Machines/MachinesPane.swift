@@ -14,21 +14,25 @@ nonisolated struct MachinesPane: Equatable, Sendable {
     /// The change that puts the machines at these places before the one at `target`, or
     /// after the last: one is dragged at a time.
     func edit(moving places: IndexSet, to target: Int) -> RemotesEdit? {
-        guard let place = places.first, machines.indices.contains(place), let last = machines.last else {
+        guard let place = places.first, machines.indices.contains(place) else {
             return nil
         }
 
-        return .move(machines[place].id, target < machines.count ? .before(machines[target].id) : .after(last.id))
+        return .move(machines[place].id, before: id(at: target))
     }
 
     /// The change that puts a machine one place up or down, or `nil` at the end.
     func edit(moving id: ListedMachine.ID, by step: Int) -> RemotesEdit? {
-        guard let place = machines.firstIndex(where: { $0.id == id }), machines.indices.contains(place + step) else {
+        guard let place = machines.firstIndex(id: id), machines.indices.contains(place + step) else {
             return nil
         }
 
-        let other = machines[place + step].id
+        // Down is before the machine after the next.
+        return .move(id, before: self.id(at: step < 0 ? place + step : place + step + 1))
+    }
 
-        return .move(id, step < 0 ? .before(other) : .after(other))
+    /// The machine at a place, or `nil` after the last.
+    private func id(at place: Int) -> ListedMachine.ID? {
+        machines.indices.contains(place) ? machines[place].id : nil
     }
 }
