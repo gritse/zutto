@@ -6,7 +6,8 @@
 import SwiftUI
 
 /// What a right-click on a group's header offers: a workspace and a folder in the group,
-/// and for a machine in the list, reaching its agent again and logging in to it.
+/// and for a machine in the list, reaching its agent again, logging in to it and switching
+/// it off.
 struct MachineHeaderMenu: View {
     let section: SidebarSection
 
@@ -40,6 +41,12 @@ struct MachineHeaderMenu: View {
 
             if let reason = section.logInUnavailable {
                 Text(reason)
+            }
+
+            Divider()
+
+            Button("Disable") {
+                send(.disable)
             }
         }
     }

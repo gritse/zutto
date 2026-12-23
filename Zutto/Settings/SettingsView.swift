@@ -26,7 +26,7 @@ struct SettingsView: View {
                 }
             }
         }
-        .modifier(ConfigFailureAlert(title: "There is a problem with the config", failure: $store.settingsFailure))
+        .modifier(ConfigFailureAlert(title: "There is a problem with one of Zutto’s files", failure: $store.settingsFailure))
         .onWindowKeyChange { isKey in
             store.send(.settings(.windowKeyChanged(isKey: isKey)))
         }

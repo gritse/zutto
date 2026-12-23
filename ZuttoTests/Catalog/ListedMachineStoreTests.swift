@@ -160,6 +160,65 @@ struct ListedMachineStoreTests {
         #expect(made.agents.last?.isConnected == true)
     }
 
+    /// Two machines in the list, both connected.
+    private func appearWithTwoReady() async {
+        remotes.list = RemoteMachineList(machines: [M.work, .sample(name: "Other")])
+
+        await appearWithTheMacReady()
+        await waitUntil(timeout: .seconds(30)) { store.state.catalog.machines[.machine("Other")]?.phase == .ready }
+    }
+
+    /// Disable goes through the file: the machine's workspaces leave the window, the one
+    /// before is selected again, and the other machine notices nothing.
+    @Test func aMachineDisabledOnItsHeaderGoesAndTheOtherStaysConnected() async throws {
+        await appearWithTwoReady()
+
+        let first = try #require(made.agents.first)
+        let second = try #require(made.agents.last)
+        let before = store.state.selection
+        let asked = second.sent.count
+        let workspace = try #require(store.state.workspaces.first { $0.machine == M.work.id })
+
+        store.send(.selectWorkspace(workspace.id))
+        store.send(.machine(.machine(M.work.id), .disable))
+
+        #expect(remotes.edits == [.change(M.work.id, MachineChange(isEnabled: false))])
+        #expect(store.state.remotes.machines.map(\.isEnabled) == [false, true])
+        #expect(store.state.sidebarSections.map(\.id) == [.thisMac, .machine("Other")])
+        #expect(store.state.selection == before)
+        #expect(!first.isConnected)
+        #expect(second.isConnected)
+        #expect(second.sent.count == asked)
+        #expect(made.agents.count == 2)
+        #expect(connections.calls.contains(.disconnect(M.work)))
+        #expect(!connections.calls.contains(.disconnect(.sample(name: "Other"))))
+    }
+
+    @Test func aChangeThatIsNotMadeIsSaidAndLeavesTheMachine() async throws {
+        await appearWithTwoReady()
+
+        remotes.editError = .cannotEdit
+        store.send(.machine(.machine(M.work.id), .disable))
+
+        #expect(store.remotesWriteFailure == RemoteMachinesError.cannotEdit.message)
+        #expect(made.agents.allSatisfy { $0.isConnected })
+        #expect(store.state.remotes.offered.count == 2)
+
+        store.remotesWriteFailure = nil
+
+        #expect(store.state.remotes.writeFailure == nil)
+    }
+
+    @Test func machinesPutInAnotherOrderStayConnected() async throws {
+        await appearWithTwoReady()
+        store.send(.remotes(.changed(.move("Other", .before(M.work.id)))))
+
+        #expect(store.state.sidebarSections.map(\.id) == [.thisMac, .machine("Other"), .machine(M.work.id)])
+        #expect(made.agents.count == 2)
+        #expect(made.agents.allSatisfy { $0.isConnected })
+        #expect(!connections.calls.contains { if case .disconnect = $0 { true } else { false } })
+    }
+
     @Test func quittingEndsTheConnectionOfEveryCatalog() async throws {
         await appearWithTheMacReady()
 

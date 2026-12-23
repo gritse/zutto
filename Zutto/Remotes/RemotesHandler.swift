@@ -36,6 +36,9 @@ final class RemotesHandler {
         case .load:
             load()
 
+        case .write(let edit):
+            write(edit)
+
         case .disconnect(let machine):
             connections.disconnect(from: machine)
 
@@ -64,6 +67,19 @@ final class RemotesHandler {
             logger.error("\(error.message, privacy: .public)")
             onAction(.loadFailed(message: error.message))
         }
+    }
+
+    private func write(_ edit: RemotesEdit) {
+        do {
+            try loader.edit(edit)
+        } catch {
+            logger.error("\(error.message, privacy: .public)")
+            onAction(.writeFailed(message: error.message))
+
+            return
+        }
+
+        onAction(.written)
     }
 
     /// What the log says of a machine that was read.

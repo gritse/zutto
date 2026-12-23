@@ -20,6 +20,10 @@ nonisolated enum MachineHeaderAction: Equatable, Sendable {
     /// them for a password, a passphrase or about the machine's key.
     case logIn
 
+    /// The person switched the machine off. Its group goes from the sidebar, and its
+    /// sessions run on. Settings ▸ Machines has it, to be switched on again.
+    case disable
+
     /// The person collapsed the machine's group in the sidebar, which leaves its
     /// header alone in sight, or expanded it again. The keyboard goes back to the
     /// terminal in front.

@@ -8,6 +8,10 @@ nonisolated enum RemotesEffect: Equatable, Sendable {
     /// Read the list of machines. The answer comes back as `loaded` or `loadFailed`.
     case load
 
+    /// Change one machine in the list. The answer comes back as `written` or
+    /// `writeFailed`.
+    case write(RemotesEdit)
+
     /// Enter the line that logs in to this machine in the shell of this tab, which
     /// is on this Mac. `ssh` asks the person there for what it needs, and leaves the
     /// connection behind that the machine's tabs then ride.

@@ -18,6 +18,10 @@ nonisolated struct RemotesState: Equatable, Sendable {
     /// was read. The machines are then those read before.
     var failure: String?
 
+    /// Why the last change of the list was not made, until the person read it. One asked
+    /// for in the settings window is told there (`SettingsState.failure`).
+    var writeFailure: String?
+
     /// The machines a workspace can be made on, and whose workspaces run: all but
     /// those the person switched off. This is the one place that decides what
     /// switching a machine off does.

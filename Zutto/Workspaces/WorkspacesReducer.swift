@@ -452,10 +452,16 @@ private nonisolated func reduce(
     case .updates(let action):
         return updatesReduce(updates: &state.updates, action: action).map(WorkspacesEffect.updates)
 
+    // Said in the window it was asked in.
+    case .remotes(.writeFailed(let message)) where state.frontWindow == .settings:
+        state.settings.failure = message
+
+        return []
+
     case .remotes(let action):
         let changes = remotesReduce(remotes: &state.remotes, action: action)
 
-        return follow(changes, in: &state)
+        return changes.effects.map(WorkspacesEffect.remotes) + follow((changes.gone, changes.back), in: &state)
 
     case .ghosttyImport(let action):
         let result = ghosttyImportReduce(phase: &state.ghosttyImport, action: action)
@@ -933,6 +939,13 @@ private nonisolated func apply(
         }
 
         return added.effects + [.remotes(.logIn(machine, inTab: tab))]
+
+    case .disable:
+        guard let machine = state.remotes.offered.first(where: { $0.id == section.machine }) else {
+            return []
+        }
+
+        return [.remotes(.write(.change(machine.id, MachineChange(isEnabled: false))))]
 
     case .setExpanded(let isExpanded):
         if isExpanded {

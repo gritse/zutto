@@ -18,7 +18,53 @@ struct RemotesReducerTests {
         _ machines: [RemoteMachine],
         into remotes: inout RemotesState
     ) -> (gone: [RemoteMachine], back: [RemoteMachine]) {
-        remotesReduce(remotes: &remotes, action: .loaded(RemoteMachineList(machines: machines)))
+        let changes = remotesReduce(remotes: &remotes, action: .loaded(RemoteMachineList(machines: machines)))
+
+        #expect(changes.effects.isEmpty)
+
+        return (changes.gone, changes.back)
+    }
+
+    // MARK: Changing the list
+
+    /// The machines are those of the file once it is read again, and none before.
+    @Test func changeIsWrittenAndTheListReadAgain() {
+        var remotes = RemotesState(machines: [playground])
+        let edit = RemotesEdit.change("Playground", MachineChange(isEnabled: false))
+
+        #expect(remotesReduce(remotes: &remotes, action: .changed(edit)).effects == [.write(edit)])
+        #expect(remotesReduce(remotes: &remotes, action: .written).effects == [.load])
+        #expect(remotes == RemotesState(machines: [playground]))
+    }
+
+    @Test(arguments: ["", " a", "a\nb", "\u{200B}"])
+    func nameThatWouldNotBeReadAsWrittenIsNotWritten(name: String) {
+        var remotes = RemotesState(machines: [playground])
+
+        for edit in [RemotesEdit.add(.sample(name: name)), .change("Playground", MachineChange(name: name))] {
+            #expect(remotesReduce(remotes: &remotes, action: .changed(edit)).effects.isEmpty)
+        }
+    }
+
+    @Test func changeThatWasNotMadeIsSaidUntilItIsRead() {
+        var remotes = RemotesState(machines: [playground])
+
+        #expect(remotesReduce(remotes: &remotes, action: .writeFailed(message: "read-only")).effects.isEmpty)
+        #expect(remotes == RemotesState(machines: [playground], writeFailure: "read-only"))
+
+        remotesReduce(remotes: &remotes, action: .writeFailureDismissed)
+
+        #expect(remotes == RemotesState(machines: [playground]))
+    }
+
+    /// Another order is no reason to connect to a machine anew.
+    @Test func machinesInAnotherOrderAreNeitherGoneNorBack() {
+        var remotes = RemotesState(machines: [playground, attic, buildBox])
+        let changes = read([buildBox, attic, playground], into: &remotes)
+
+        #expect(changes.gone.isEmpty)
+        #expect(changes.back.isEmpty)
+        #expect(remotes.machines == [buildBox, attic, playground])
     }
 
     // MARK: The state

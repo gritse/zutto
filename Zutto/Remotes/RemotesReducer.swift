@@ -11,8 +11,11 @@
 /// Later the machines read before stay, so that a slip in the file does not pull them
 /// from under the workspaces that run on them.
 ///
-/// - Returns: The machines that stopped being ones a workspace can run on, as they
-///   were, and those that started being so, as they are now. A machine is one while
+/// A change the person made goes to the file, and the machines are those the file has
+/// then: nothing here changes them before it was written and read again.
+///
+/// - Returns: The effects, the machines that stopped being ones a workspace can run on,
+///   as they were, and those that started being so, as they are now. A machine is one while
 ///   the list has it and the person has not switched it off. One whose destination
 ///   changed is in both: the machine as it was is gone, and the one that is reached
 ///   elsewhere is back. What that means for the workspaces is for the window to say.
@@ -20,7 +23,7 @@
 nonisolated func remotesReduce(
     remotes: inout RemotesState,
     action: RemotesAction
-) -> (gone: [RemoteMachine], back: [RemoteMachine]) {
+) -> (effects: [RemotesEffect], gone: [RemoteMachine], back: [RemoteMachine]) {
     switch action {
     case .loaded(let list):
         let before = remotes.offered
@@ -31,11 +34,23 @@ nonisolated func remotesReduce(
 
         let after = remotes.offered
 
-        return (before.filter { !after.contains($0) }, after.filter { !before.contains($0) })
+        return ([], before.filter { !after.contains($0) }, after.filter { !before.contains($0) })
 
     case .loadFailed(let message):
         remotes.failure = message
 
-        return ([], [])
+    case .changed(let edit):
+        return (edit.isValid ? [.write(edit)] : [], [], [])
+
+    case .written:
+        return ([.load], [], [])
+
+    case .writeFailed(let message):
+        remotes.writeFailure = message
+
+    case .writeFailureDismissed:
+        remotes.writeFailure = nil
     }
+
+    return ([], [], [])
 }

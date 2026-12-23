@@ -177,6 +177,19 @@ extension WorkspacesStore {
         }
     }
 
+    /// Why a change of the list of machines was not made, while the window says so.
+    /// Clearing it puts the failure away.
+    var remotesWriteFailure: String? {
+        get {
+            observed(\.remotes.writeFailure, as: \.remotesWriteFailure)
+        }
+        set {
+            if newValue == nil {
+                send(.remotes(.writeFailureDismissed))
+            }
+        }
+    }
+
     /// Why Zutto's config could not be opened for editing, while the window says so.
     /// Clearing it puts the failure away.
     var configOpenFailure: String? {

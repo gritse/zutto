@@ -178,6 +178,45 @@ struct WorkspacesRemotesTests {
         expect(.machine(section, .logIn), on: &state)
     }
 
+    // MARK: Disable
+
+    @Test func disableOnAMachinesHeaderWritesThatItIsOff() {
+        var state = makeWindowWithARemoteWorkspace()
+
+        expect(
+            .machine(.machine("Playground"), .disable),
+            on: &state,
+            effects: [.remotes(.write(.change("Playground", MachineChange(isEnabled: false))))]
+        )
+    }
+
+    @Test(arguments: [SidebarSection.ID.thisMac, .machine("Build box"), .machine("Cellar")])
+    func disableOnAnyOtherHeaderDoesNothing(section: SidebarSection.ID) {
+        var state = makeWindowWithARemoteWorkspace(machines: [Self.playground, .sample(name: "Build box", isEnabled: false)])
+
+        expect(.machine(section, .disable), on: &state)
+    }
+
+    @Test func changeThatWasNotMadeIsSaidWhereThePersonAsked() {
+        var state = makeWindow()
+
+        expect(.remotes(.writeFailed(message: "No")), on: &state) { $0.remotes.writeFailure = "No" }
+        expect(.remotes(.writeFailureDismissed), on: &state) { $0.remotes.writeFailure = nil }
+
+        state.frontWindow = .settings
+
+        expect(.remotes(.writeFailed(message: "No")), on: &state) { $0.settings.failure = "No" }
+    }
+
+    /// The sidebar follows the list's order, and nothing else happens.
+    @Test func machinesInAnotherOrderTouchNothing() {
+        var state = makeWindowWithARemoteWorkspace()
+
+        expect(list([Self.attic, Self.playground]), on: &state) { $0.remotes.machines = [Self.attic, Self.playground] }
+
+        #expect(state.sidebarSections.map(\.id) == [.thisMac, .machine("Attic"), .machine("Playground")])
+    }
+
     // MARK: Selecting
 
     private func makeWindowWithWorkspaces(on machines: [RemoteMachine.ID?], listed: [RemoteMachine]) -> WorkspacesState {
