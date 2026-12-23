@@ -5,9 +5,9 @@
 
 import Foundation
 
-/// Writes Zutto's config file where it is, which may be a symbolic link, as in a setup
-/// of dotfiles: what is written goes to the file the link points to, and the link
-/// stays. A link to nothing is never replaced by a file.
+/// Writes a file in Zutto's config folder, the config or `remotes.json`, where it is,
+/// which may be a symbolic link, as in a setup of dotfiles: what is written goes to the
+/// file the link points to, and the link stays. A link to nothing is never replaced by a file.
 nonisolated enum ConfigFile {
     /// The file a write goes to: the file itself, or the one its links lead to, as the
     /// system follows them. The file need not be there, but a link must lead to one.
@@ -66,23 +66,33 @@ nonisolated enum ConfigFile {
     /// change nothing write nothing. Where there is no file, the default config is
     /// written with the changes in it.
     static func edit(_ file: URL, _ edits: [ConfigEdit]) throws(ConfigFileError) {
+        try change(file) { edited($0, by: edits) }
+    }
+
+    /// Changes the file, or the file its links lead to: read now and written at once, so
+    /// that what an editor saved a moment ago stays.
+    ///
+    /// - Parameter edited: The bytes the file is to have instead of those it has, which
+    ///   are `nil` when there is no file. With `nil` nothing is written. Asked again when
+    ///   the file changed meanwhile.
+    static func change(_ file: URL, by edited: (Data?) -> Data?) throws(ConfigFileError) {
         for _ in 0..<tries {
             let target = try target(of: file)
             let data = try contents(of: target)
 
-            guard let edited = edited(data, by: edits) else {
+            guard let new = edited(data) else {
                 return
             }
 
             do {
                 if data == nil {
                     try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    try edited.write(to: target, options: .withoutOverwriting)
+                    try new.write(to: target, options: .withoutOverwriting)
 
                     return
                 }
 
-                if try replace(target, having: data, with: edited) {
+                if try replace(target, having: data, with: new) {
                     return
                 }
             } catch {
