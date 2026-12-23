@@ -69,10 +69,6 @@ struct FileConfigLoader: ConfigLoading {
         try ConfigFile.edit(folder.config, edits)
     }
 
-    func themeNames() -> [String] {
-        ConfigThemes(own: folder.themes, bundled: bundledThemes).names
-    }
-
     /// The file of a theme: the person's own, or else the one that comes with the app.
     /// A name with a path in it is looked for in the person's folder only.
     private func themeFile(named name: String) -> URL {

@@ -5,15 +5,13 @@
 
 import Foundation
 
-/// The names the settings window offers for a theme, a font and a sound, as they were
-/// when it came to the front last.
+/// The names the settings window offers for a font and a sound, as they were when it came to the front last.
 nonisolated struct SettingsChoices: Equatable, Sendable {
-    var themes: [String] = []
     var fonts: [String] = []
     var sounds: [String] = []
 
-    /// Whether a name is among those there are. The system finds a font, a sound and a
-    /// theme's file in any letter case.
+    /// Whether a name is among those there are. The system finds a font and a sound
+    /// in any letter case.
     static func has(_ name: String, among names: [String]) -> Bool {
         names.contains { $0.caseInsensitiveCompare(name) == .orderedSame }
     }

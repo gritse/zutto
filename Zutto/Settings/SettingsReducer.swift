@@ -30,7 +30,7 @@ nonisolated func settingsReduce(
     case .windowKeyChanged(isKey: true):
         settings.isWindowInFront = true
 
-        // A theme, a font or a sound may have come or gone since the last time.
+        // A font or a sound may have come or gone since the last time.
         return ([.listChoices], false)
 
     case .choicesListed(let choices):

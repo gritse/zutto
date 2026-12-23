@@ -23,9 +23,6 @@ nonisolated enum SettingsControl: Sendable {
     /// A well for a colour.
     case color
 
-    /// The theme, or the two of them.
-    case theme
-
     /// The fonts, in order.
     case fonts
 

@@ -5,30 +5,11 @@
 
 import CoreGraphics
 
-// What a new theme, font, colour or sound changes in the config, as in
+// What a new font, colour or sound changes in the config, as in
 // `SettingsForm+Edits.swift`: the one that is shown changes nothing. So a well that
 // shows a theme's colour, or a system colour, never writes it by itself.
 
 nonisolated extension SettingsForm {
-    var theme: ThemeChoice {
-        ThemeChoice(config.string("theme"))
-    }
-
-    /// - Parameter isDark: The appearance in use, whose theme stays when there is to be
-    ///   one for both.
-    func edits(choosing theme: ThemeChoice, isDark: Bool) -> [ConfigEdit] {
-        guard theme != self.theme, let value = theme.value(isDark: isDark) else {
-            return []
-        }
-
-        // A comma in a name would end it.
-        if theme.followsAppearance, ThemeChoice(value) != theme {
-            return []
-        }
-
-        return [.set(key: "theme", value: value)]
-    }
-
     /// No fonts are as none in the config, but for those of the theme, which would come
     /// back: an empty value keeps them away.
     func edits(listing fonts: [String]) -> [ConfigEdit] {

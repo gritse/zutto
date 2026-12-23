@@ -35,9 +35,6 @@ struct SettingsControlView: View {
         case .color:
             SettingColorWell(label: row.label, origin: store.settingsForm.origin(of: row.id), color: $store[settingColor: row.id])
 
-        case .theme:
-            ThemeControl(names: store.settingsChoices.themes, theme: $store.settingsTheme)
-
         case .fonts:
             FontListControl(installed: store.settingsChoices.fonts, fonts: $store.settingsFonts)
 

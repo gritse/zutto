@@ -5,22 +5,13 @@
 
 import CoreGraphics
 
-// What the settings window binds to of the theme, the fonts, the colours and the sounds.
-// What goes on for a while, as dragging in the panel of colours or going through the
-// themes with the arrow keys, is written once the person pauses.
+// What the settings window binds to of the fonts, the colours and the sounds.
+// What goes on for a while, as dragging in the panel of colours, is written once the
+// person pauses.
 
 extension WorkspacesStore {
     var settingsChoices: SettingsChoices {
         observed(\.settings.choices, as: \.settingsChoices)
-    }
-
-    var settingsTheme: ThemeChoice {
-        get {
-            settingsForm.theme
-        }
-        set {
-            send(.settings(.adjusted(settingsForm.edits(choosing: newValue, isDark: state.isDark))))
-        }
     }
 
     var settingsFonts: [String] {

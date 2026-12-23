@@ -221,13 +221,6 @@ final class FileConfigLoaderTests {
         #expect(loader.load(isDark: true) == Config(values: ["theme": ["Nowhere"]]))
     }
 
-    @Test func themeNamesAreThePersonsAndTheApps() throws {
-        try write("", to: "themes/Mine")
-
-        #expect(loader.themeNames() == ["Mine"])
-        #expect(try makeLoaderWithBundledThemes().themeNames() == ["Mine", "Bundled Dark"])
-    }
-
     // MARK: Themes that come with the app
 
     /// A loader that also knows a folder of themes that come with the app, holding one

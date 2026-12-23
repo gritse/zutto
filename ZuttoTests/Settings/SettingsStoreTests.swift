@@ -214,11 +214,9 @@ final class SettingsStoreTests {
         #expect(try text() == Self.start)
     }
 
-    @Test func themeAndFontsAreWritten() throws {
-        store.settingsTheme.both = "Nord"
-        store.send(.settings(.pauseEnded))
+    @Test func fontsAreWritten() throws {
         store.settingsFonts = ["Menlo", "Monaco"]
 
-        #expect(try text() == Self.start + "theme = Nord\nfont-family = Menlo\nfont-family = Monaco\n")
+        #expect(try text() == Self.start + "font-family = Menlo\nfont-family = Monaco\n")
     }
 }

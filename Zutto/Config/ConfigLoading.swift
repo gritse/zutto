@@ -22,7 +22,4 @@ protocol ConfigLoading {
     /// Changes settings in the config file in place, all of the changes in one write.
     /// What the file says is read anew, and nothing else in it changes.
     func edit(_ edits: [ConfigEdit]) throws(ConfigFileError)
-
-    /// The names of the themes a `theme` setting can give, the person's own first.
-    func themeNames() -> [String]
 }
