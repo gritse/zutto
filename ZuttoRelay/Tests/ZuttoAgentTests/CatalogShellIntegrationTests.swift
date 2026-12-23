@@ -65,8 +65,9 @@ struct CatalogShellIntegrationTests {
         await served.daemon.end()
     }
 
-    /// The lost sessions an agent starts again by itself at its start get it too, by
-    /// the settings it read from its file, with no Zutto there to tell it.
+    /// The lost sessions an agent starts again by itself get it too, by what a Zutto
+    /// told it last: nothing, with which the setting is on, or `none`, told here as a
+    /// Zutto tells it, on the agent's socket.
     @Test(arguments: [nil, "none"] as [String?])
     func lostSessionsStartedAgainAreHandedTheFolderAsTheSettingsSay(told: String?) async throws {
         let served = try await LostSessionsCatalog.served([.lost, .lost])
