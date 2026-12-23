@@ -41,6 +41,10 @@ struct FileConfigLoader: ConfigLoading {
             let name = ThemeSetting(value: theme).name(isDark: isDark)
 
             themed = Self.read(themeFile(named: name))
+
+            if !name.isEmpty, !ConfigThemes(own: folder.themes, bundled: bundledThemes).contains(name) {
+                Self.logOnce("Ignored a theme that is not there: \(name)")
+            }
         }
 
         if main["font-family"] != nil {
@@ -106,7 +110,7 @@ struct FileConfigLoader: ConfigLoading {
 
     // MARK: The log
 
-    /// Names in the log, once in a run each, what the config gives that is not used,
+    /// Names in the log, once in a run each, what else the config gives that is not used,
     /// and that several `font-family` lines are fallbacks now.
     private static func logWhatWasIgnored(in config: Config, fontFamilies: Int) {
         for line in config.keybindings.unreadable {

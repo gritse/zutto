@@ -25,20 +25,6 @@ struct FontPicker: View {
         [Self.own] + installed.filter { $0 != Config.bundledFontFamily }
     }
 
-    /// The name chosen in the list, which closes with it.
-    private var choice: Binding<String?> {
-        Binding {
-            font ?? Self.own
-        } set: { name in
-            guard let name else {
-                return
-            }
-
-            font = name == Self.own ? nil : name
-            isOpen = false
-        }
-    }
-
     var body: some View {
         Button {
             isOpen = true
@@ -59,7 +45,10 @@ struct FontPicker: View {
         .accessibilityLabel(Text(label))
         .accessibilityValue(font ?? Self.own)
         .popover(isPresented: $isOpen, arrowEdge: .trailing) {
-            NameList(names: names, choice: choice)
+            NameList(names: names, chosen: font ?? Self.own) { name in
+                font = name == Self.own ? nil : name
+                isOpen = false
+            }
         }
     }
 }
