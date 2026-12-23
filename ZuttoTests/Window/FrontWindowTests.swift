@@ -122,6 +122,29 @@ struct FrontWindowTests {
         about.removeChildWindow(popover)
     }
 
+    /// macOS brings back a window that was in the Dock there, and says nothing of it then.
+    @Test(arguments: [false, true])
+    func windowSaysWhetherItIsInTheDockAsSoonAsItIsThere(isInTheDock: Bool) {
+        final class Window: NSWindow {
+            var isInTheDock = false
+            override var isMiniaturized: Bool { isInTheDock }
+        }
+
+        let window = Window(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: .titled, backing: .buffered, defer: true)
+        let watch = WindowKeyWatchView()
+        var state = WorkspacesState()
+
+        window.isReleasedWhenClosed = false
+        window.isInTheDock = isInTheDock
+        watch.keyChanged = { workspacesReduce(state: &state, action: .windowKeyChanged(isKey: $0)) }
+        watch.minimized = { workspacesReduce(state: &state, action: .windowMinimized($0)) }
+        window.contentView?.addSubview(watch)
+
+        #expect(state.isWindowMinimized == isInTheDock)
+        #expect(state.frontWindow == (isInTheDock ? nil : .own))
+        #expect(AppCommand.closeTab.isEnabled(in: state) == !isInTheDock)
+    }
+
     @Test func watchTellsOfTheOtherWindowsAlone() {
         let about = makeWindow()
         let update = makeWindow()

@@ -52,6 +52,9 @@ final class WindowKeyWatchView: NSView {
         tell(NSWindow.didDeminiaturizeNotification) { $0.minimized(false) }
 
         keyChanged(window.isKeyWindow)
+
+        // macOS may bring it back into the Dock at launch.
+        minimized(window.isMiniaturized)
     }
 
     private func stopWatching() {
