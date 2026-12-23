@@ -15,6 +15,22 @@ nonisolated struct JSONPlaces {
 
     let bytes: [UInt8]
 
+    /// The mark some editors put at the start of a file in UTF-8. The decoder reads past it.
+    static let byteOrderMark: [UInt8] = [0xEF, 0xBB, 0xBF]
+
+    /// The bytes that are blanks to JSON.
+    static let blanks: Set<UInt8> = [UInt8(ascii: " "), UInt8(ascii: "\t"), UInt8(ascii: "\n"), UInt8(ascii: "\r")]
+
+    /// Where the text begins: after a byte order mark.
+    var start: Int {
+        bytes.starts(with: Self.byteOrderMark) ? Self.byteOrderMark.count : 0
+    }
+
+    /// Whether there is nothing but blanks.
+    var isBlank: Bool {
+        pastBlanks(from: start) == bytes.count
+    }
+
     /// The first place from `start` on that is no blank.
     func pastBlanks(from start: Int) -> Int {
         var place = start
@@ -67,8 +83,6 @@ nonisolated struct JSONPlaces {
     }
 
     // MARK: What it is made of
-
-    private static let blanks: Set<UInt8> = [UInt8(ascii: " "), UInt8(ascii: "\t"), UInt8(ascii: "\n"), UInt8(ascii: "\r")]
 
     private func byte(at place: Int) -> UInt8? {
         bytes.indices.contains(place) ? bytes[place] : nil

@@ -6,13 +6,6 @@
 import Foundation
 
 nonisolated extension RemoteMachineList {
-    /// The bytes that are blanks to JSON. A file of nothing else lists no machines.
-    private static let blanks: Set<UInt8> = [UInt8(ascii: " "), UInt8(ascii: "\t"), UInt8(ascii: "\n"), UInt8(ascii: "\r")]
-
-    /// The mark some editors put at the start of a file in UTF-8. The decoder reads
-    /// past it, and a file of nothing but the mark and blanks lists no machines either.
-    private static let byteOrderMark: [UInt8] = [0xEF, 0xBB, 0xBF]
-
     /// The machines `remotes.json` holds, and what was left out.
     init(json: Data) throws(RemoteMachinesError) {
         self = try Self.read(json: json).list
@@ -35,9 +28,8 @@ nonisolated extension RemoteMachineList {
         var list = RemoteMachineList()
         var places: [Int] = []
 
-        let content = json.starts(with: byteOrderMark) ? json.dropFirst(byteOrderMark.count) : json
-
-        guard !content.allSatisfy(blanks.contains) else {
+        // A file that says nothing lists no machines.
+        guard !JSONPlaces(bytes: Array(json)).isBlank else {
             return (list, places)
         }
 

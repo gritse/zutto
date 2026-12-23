@@ -19,21 +19,22 @@ nonisolated struct RemoteMachinesText {
         let entries: [ArraySlice<UInt8>?]
     }
 
+    /// The value of `machines`, and the entries in it, those the reader leaves out among
+    /// them.
+    nonisolated struct List {
+        let value: Range<Int>
+        let entries: [Range<Int>]
+    }
+
     let places: JSONPlaces
 
     /// The fields at the top of the file.
     let fields: [JSONPlaces.Field]
 
-    /// The value of `machines`, or `nil` when the file has none.
-    let list: Range<Int>?
-
-    /// The entries of the list, those the reader leaves out among them.
-    let entries: [Range<Int>]
+    /// The list of machines, or `nil` when the file has none.
+    let list: List?
 
     var bytes: [UInt8] { places.bytes }
-
-    /// The mark some editors put at the start of a file in UTF-8.
-    private static let byteOrderMark: [UInt8] = [0xEF, 0xBB, 0xBF]
 
     /// A file's bytes with the change made, or `nil` when it changes nothing.
     ///
@@ -48,51 +49,69 @@ nonisolated struct RemoteMachinesText {
             return nil
         }
 
-        let bytes = Array(data)
-        let mark = bytes.starts(with: byteOrderMark) ? byteOrderMark : []
-        let places = JSONPlaces(bytes: bytes)
+        let places = JSONPlaces(bytes: Array(data))
 
-        // A file that says nothing yet is written whole.
-        if case .add(let machine) = edit, places.pastBlanks(from: mark.count) == bytes.count {
-            return Data(mark + wholeFile(with: machine))
-        }
+        let text = places.isBlank ? nil : try RemoteMachinesText(places)
 
-        let text = try RemoteMachinesText(places, from: mark.count)
+        guard let text, !text.fields.isEmpty else {
+            // A file that says nothing yet is written whole.
+            guard case .add(let machine) = edit else {
+                throw .cannotEdit
+            }
 
-        if case .add(let machine) = edit, text.fields.isEmpty {
-            return Data(mark + wholeFile(with: machine))
+            return Data(places.bytes[..<places.start] + wholeFile(with: machine))
         }
 
         let edited = try text.edited(by: edit, places: before.places, machines: before.list.machines)
 
-        guard edited.isRead(as: machines, from: mark.count) else {
+        guard edited.isRead(as: machines) else {
             throw .cannotEdit
         }
 
         return Data(edited.bytes)
     }
 
-    /// - Parameter start: Where the text begins, after a byte order mark.
-    init(_ places: JSONPlaces, from start: Int) throws(RemoteMachinesError) {
-        guard String(validating: places.bytes, as: UTF8.self) != nil, let fields = places.fields(ofObjectAt: places.pastBlanks(from: start)) else {
+    init(_ places: JSONPlaces) throws(RemoteMachinesError) {
+        let start = places.pastBlanks(from: places.start)
+
+        guard String(validating: places.bytes, as: UTF8.self) != nil, let fields = places.fields(ofObjectAt: start) else {
             throw .cannotEdit
         }
 
         self.places = places
         self.fields = fields
-        list = try places.field(.machines, among: fields)?.value
 
-        guard let list else {
-            entries = []
+        guard let value = try Self.field(.machines, among: fields, in: places)?.value else {
+            list = nil
 
             return
         }
 
-        guard let entries = places.items(ofListAt: list.lowerBound) else {
+        guard let entries = places.items(ofListAt: value.lowerBound) else {
             throw .cannotEdit
         }
 
-        self.entries = entries
+        list = List(value: value, entries: entries)
+    }
+
+    /// The field of this name, or `nil` when there is none. Keys are compared as they are
+    /// written, so one spelled with escapes could be the one looked for and is refused.
+    static func field(
+        _ name: RemoteMachinesField,
+        among fields: [JSONPlaces.Field],
+        in places: JSONPlaces
+    ) throws(RemoteMachinesError) -> JSONPlaces.Field? {
+        guard !fields.contains(where: { places.bytes[$0.key].contains(UInt8(ascii: "\\")) }) else {
+            throw .cannotEdit
+        }
+
+        let found = fields.filter { places.bytes[$0.key].elementsEqual(key(name).utf8) }
+
+        guard found.count <= 1 else {
+            throw .unwritable(reason: String(localized: "It says “\(name.stringValue)” twice in one place. Take one of them out in a text editor, then choose Reload Configuration."))
+        }
+
+        return found.first
     }
 
     /// - Parameters:
@@ -100,7 +119,7 @@ nonisolated struct RemoteMachinesText {
     ///   - machines: The machines as they were read.
     private func edited(by edit: RemotesEdit, places: [Int], machines: [RemoteMachine]) throws(RemoteMachinesError) -> Edited {
         func entry(of id: RemoteMachine.ID) throws(RemoteMachinesError) -> (index: Int, machine: RemoteMachine) {
-            guard let place = machines.firstIndex(where: { $0.id == id }), entries.indices.contains(places[place]) else {
+            guard let place = machines.firstIndex(id: id), let list, list.entries.indices.contains(places[place]) else {
                 throw .cannotEdit
             }
 
@@ -109,7 +128,7 @@ nonisolated struct RemoteMachinesText {
 
         switch edit {
         case .add(let machine):
-            return adding(machine)
+            return try adding(machine)
 
         case .change(let id, let change):
             let entry = try entry(of: id)
@@ -117,10 +136,13 @@ nonisolated struct RemoteMachinesText {
             return try changing(entry.index, from: entry.machine, to: entry.machine.changed(by: change))
 
         case .remove(let id):
-            return removing(try entry(of: id).index)
+            return try removing(try entry(of: id).index)
 
-        case .move(let id, let place):
-            return moving(try entry(of: id).index, to: place.target(at: try entry(of: place.other).index))
+        case .move(let id, before: let target?):
+            return try moving(try entry(of: id).index, before: try entry(of: target).index)
+
+        case .move(let id, before: nil):
+            return try moving(try entry(of: id).index, before: nil)
         }
     }
 }
@@ -128,32 +150,14 @@ nonisolated struct RemoteMachinesText {
 nonisolated extension RemoteMachinesText.Edited {
     /// Whether the file reads as these machines, and every entry but the one the change is
     /// about has the bytes it had.
-    fileprivate func isRead(as machines: [RemoteMachine], from start: Int) -> Bool {
-        guard let read = try? RemoteMachineList.read(json: Data(bytes)).list, read.machines == machines,
-              let text = try? RemoteMachinesText(JSONPlaces(bytes: bytes), from: start), text.entries.count == entries.count else {
+    fileprivate func isRead(as machines: [RemoteMachine]) -> Bool {
+        guard let read = try? RemoteMachineList(json: Data(bytes)), read.machines == machines,
+              let list = try? RemoteMachinesText(JSONPlaces(bytes: bytes)).list, list.entries.count == entries.count else {
             return false
         }
 
-        return zip(text.entries, entries).allSatisfy { place, before in
+        return zip(list.entries, entries).allSatisfy { place, before in
             before.map { $0 == bytes[place] } ?? true
         }
-    }
-}
-
-nonisolated extension JSONPlaces {
-    /// The field of this name, or `nil` when there is none. Keys are compared as they are
-    /// written, so one spelled with escapes could be the one looked for and is refused.
-    func field(_ name: RemoteMachinesField, among fields: [Field]) throws(RemoteMachinesError) -> Field? {
-        guard !fields.contains(where: { bytes[$0.key].contains(UInt8(ascii: "\\")) }) else {
-            throw .cannotEdit
-        }
-
-        let found = fields.filter { bytes[$0.key].elementsEqual("\"\(name.stringValue)\"".utf8) }
-
-        guard found.count <= 1 else {
-            throw .unwritable(reason: String(localized: "It says “\(name.stringValue)” twice in one place. Take one of them out in a text editor, then choose Reload Configuration."))
-        }
-
-        return found.first
     }
 }

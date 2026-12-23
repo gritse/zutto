@@ -393,7 +393,8 @@ private nonisolated func reduce(
         return changes.retried && action.machine == .thisMac ? effects + [.daemon(.prepare)] : effects
 
     // Said where the person asked for it.
-    case .config(.openFailed(let message)) where state.frontWindow == .settings:
+    case .config(.openFailed(let message)) where state.frontWindow == .settings,
+         .remotes(.writeFailed(let message)) where state.frontWindow == .settings:
         state.settings.failure = message
 
         return []
@@ -451,12 +452,6 @@ private nonisolated func reduce(
 
     case .updates(let action):
         return updatesReduce(updates: &state.updates, action: action).map(WorkspacesEffect.updates)
-
-    // Said in the window it was asked in.
-    case .remotes(.writeFailed(let message)) where state.frontWindow == .settings:
-        state.settings.failure = message
-
-        return []
 
     case .remotes(let action):
         let changes = remotesReduce(remotes: &state.remotes, action: action)

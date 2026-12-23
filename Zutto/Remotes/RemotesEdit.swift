@@ -15,29 +15,9 @@ nonisolated enum RemotesEdit: Equatable, Sendable {
 
     case remove(RemoteMachine.ID)
 
-    /// A machine right before or after another: the order of the list is the order the
-    /// machines are shown in.
-    case move(RemoteMachine.ID, Place)
-
-    nonisolated enum Place: Equatable, Sendable {
-        case before(RemoteMachine.ID)
-        case after(RemoteMachine.ID)
-
-        /// The machine it is next to.
-        var other: RemoteMachine.ID {
-            switch self {
-            case .before(let other), .after(let other): other
-            }
-        }
-
-        /// Where that is among things of which the other machine is the one at `index`.
-        func target(at index: Int) -> Int {
-            switch self {
-            case .before: index
-            case .after: index + 1
-            }
-        }
-    }
+    /// A machine right before another, or after all of them: the order of the list is the
+    /// order the machines are shown in.
+    case move(RemoteMachine.ID, before: RemoteMachine.ID?)
 
     /// Whether it gives no machine a name that would not be read back as written.
     var isValid: Bool {
@@ -76,15 +56,24 @@ nonisolated enum RemotesEdit: Equatable, Sendable {
         case .remove(let id):
             machines.remove(at: try Self.index(of: id, in: machines))
 
-        case .move(let id, let place):
-            machines.move(try Self.index(of: id, in: machines), to: place.target(at: try Self.index(of: place.other, in: machines)))
+        case .move(let id, before: let target):
+            _ = try Self.index(of: id, in: machines)
+
+            if let target {
+                _ = try Self.index(of: target, in: machines)
+            }
+
+            // Before itself is where it is.
+            if target != id {
+                machines.move(ids: [id], before: target)
+            }
         }
 
         return machines
     }
 
     private static func index(of id: RemoteMachine.ID, in machines: [RemoteMachine]) throws(RemoteMachinesError) -> Int {
-        guard let index = machines.firstIndex(where: { $0.id == id }) else {
+        guard let index = machines.firstIndex(id: id) else {
             throw .unwritable(reason: String(localized: "It has no machine named “\(id)” any more."))
         }
 
@@ -95,14 +84,5 @@ nonisolated enum RemotesEdit: Equatable, Sendable {
         guard !machines.contains(where: { $0.name == name }) else {
             throw .unwritable(reason: String(localized: "It has a machine named “\(name)” already."))
         }
-    }
-}
-
-nonisolated extension Array {
-    /// Moves an element before the one that is at `target` now, or to the end.
-    mutating func move(_ index: Int, to target: Int) {
-        let element = remove(at: index)
-
-        insert(element, at: target > index ? target - 1 : target)
     }
 }
