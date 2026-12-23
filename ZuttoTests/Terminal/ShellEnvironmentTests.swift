@@ -3,8 +3,11 @@
 //  ZuttoTests
 //
 
+import Foundation
 import Testing
 @testable import Zutto
+@testable import ZuttoRelay
+@testable import ZuttoRelayTestSupport
 
 struct ShellEnvironmentTests {
     private let account = UserAccount(name: "me", home: "/Users/me", shell: "/bin/zsh")
@@ -141,6 +144,54 @@ struct ShellEnvironmentTests {
 
         #expect(variables(from: own, shell: "/opt/homebrew/bin/fish", scripts: scripts) == variables(from: own, shell: "/opt/homebrew/bin/fish"))
         #expect(variables(from: own)["ZDOTDIR"] == "/Users/me/.config/zsh")
+    }
+
+    /// Whether a shell the app starts reads the scripts is decided in one place, from
+    /// the config, from who runs the tab's shell and from the folder: with the setting
+    /// on, the scripts are written and their folder is handed on, and it is the one the
+    /// shell is told to read.
+    @Test func shellOfTheTabsOwnViewHasTheScriptsWrittenAndIsToldToReadThem() throws {
+        let folder = try TemporaryFolder()
+        let bash = "/opt/homebrew/bin/bash"
+
+        let scripts = try #require(ShellEnvironment.scripts(for: bash, config: Config(), onRelay: false, under: folder.url.path))
+
+        #expect(scripts.hasPrefix(folder.url.path + "/"))
+        #expect(FileManager.default.fileExists(atPath: scripts + "/bash/zutto.bash"))
+        #expect(FileManager.default.fileExists(atPath: scripts + "/zsh/.zshenv"))
+        #expect(variables(from: [:], shell: bash, scripts: scripts)["ENV"] == scripts + "/bash/zutto.bash")
+
+        // A program that has no script is started as it is, whatever the setting.
+        #expect(ShellEnvironment.scripts(for: "/opt/homebrew/bin/fish", config: Config(), onRelay: false, under: folder.url.path) == nil)
+    }
+
+    /// `shell-integration = none` writes nothing and adds nothing: the folder stays as
+    /// it was, and the shell's variables are those of a shell started without scripts.
+    @Test func settingThatSaysNoneWritesNoScriptsAndAddsNothing() throws {
+        let folder = try TemporaryFolder()
+        let none = Config(values: ["shell-integration": ["none"]])
+        let own = ["PATH": "/usr/bin:/bin", "ZDOTDIR": "/Users/me/.config/zsh"]
+
+        for shell in ["/bin/zsh", "/opt/homebrew/bin/bash"] {
+            let scripts = ShellEnvironment.scripts(for: shell, config: none, onRelay: false, under: folder.url.path)
+
+            #expect(scripts == nil)
+            #expect(variables(from: own, shell: shell, scripts: scripts) == variables(from: own, shell: shell))
+        }
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.url.path).isEmpty)
+    }
+
+    /// A tab on the relay gets nothing from the app: a session starts its shell, and
+    /// the session's holder has the scripts from its agent. Nor does a shell started
+    /// without a folder to write them to.
+    @Test func tabOnTheRelayAndAShellWithoutAFolderGetNoScriptsFromTheApp() throws {
+        let folder = try TemporaryFolder()
+        let bash = "/opt/homebrew/bin/bash"
+
+        #expect(ShellEnvironment.scripts(for: bash, config: Config(), onRelay: true, under: folder.url.path) == nil)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.url.path).isEmpty)
+        #expect(ShellEnvironment.scripts(for: bash, config: Config(), onRelay: false, under: nil) == nil)
     }
 
     /// A shell on this Mac finds `zutto` last on its search path, and its folder by name.

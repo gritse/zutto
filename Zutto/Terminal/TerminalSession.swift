@@ -239,7 +239,7 @@ final class TerminalSession {
             version: Bundle.main.marketingVersion,
             account: account,
             tools: ToolLink.linkedFolder(),
-            scripts: scriptsFolder(for: shell)
+            scripts: ShellEnvironment.scripts(for: shell, config: config, onRelay: relayed != nil, under: shellScriptsFolder)
         )
 
         shellStartedAt = .now
@@ -251,18 +251,6 @@ final class TerminalSession {
             name: "-" + (shell as NSString).lastPathComponent,
             directory: directory
         )
-    }
-
-    /// The scripts of the shell integration, written for the shell the tab's own view
-    /// is about to run, when the settings ask for them and the shell has one: `nil`
-    /// otherwise, also when they could not be written, and for a shell that a session
-    /// runs, whose holder has its own.
-    private func scriptsFolder(for shell: String) -> String? {
-        guard relayed == nil, config.integratesShells, let shellScriptsFolder else {
-            return nil
-        }
-
-        return ShellIntegration.scripts(forShellAt: shell, under: shellScriptsFolder)
     }
 
     /// Ends the shell and releases the terminal. Nothing is reported from then on, and

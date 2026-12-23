@@ -64,6 +64,27 @@ nonisolated enum ShellEnvironment {
         return variables.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
     }
 
+    /// The scripts of the shell integration for a shell the app is about to start,
+    /// written under `folder`: what `make` is handed as `scripts`. `nil`, with nothing
+    /// written, when the config says `shell-integration = none`, for a tab on the
+    /// relay, whose shell a session starts and whose holder has its own, and without a
+    /// folder; `nil` too for a program that has no script and when they could not be
+    /// written (`ShellIntegration.scripts(forShellAt:under:)`). The shell is then
+    /// started as it is.
+    ///
+    /// - Parameters:
+    ///   - shell: The program that is about to be started.
+    ///   - config: The settings the tab has.
+    ///   - onRelay: Whether a session runs the tab's shell, and not the tab's own view.
+    ///   - folder: Where the app keeps the scripts (`StorageLocations.shellScriptsFolder`).
+    static func scripts(for shell: String, config: Config, onRelay: Bool, under folder: String?) -> String? {
+        guard !onRelay, config.integratesShells, let folder else {
+            return nil
+        }
+
+        return ShellIntegration.scripts(forShellAt: shell, under: folder)
+    }
+
     private static func terminalVariables(version: String) -> [String: String] {
         TerminalVariables.entries(version: version)
     }
