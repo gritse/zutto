@@ -18,9 +18,8 @@ nonisolated enum CatalogAction: Equatable, Sendable {
     /// - Parameters:
     ///   - seed: What the ids the window makes start from, kept from the first time.
     ///   - build: The build whose folder the sessions' sockets are in.
-    ///   - endsAtLogout: Whether the agent said that the sessions on its machine end
-    ///     when the person logs out there.
-    case connected(CatalogMachine, seed: UUID, build: SessionBuild, endsAtLogout: Bool = false)
+    ///   - greeting: What the agent said of itself.
+    case connected(CatalogMachine, seed: UUID, build: SessionBuild, greeting: AgentGreeting = AgentGreeting())
 
     /// The wait before the next try of an agent the window tries again by itself is
     /// over (`CatalogEffect.retryLater`), or this Mac woke from sleep meanwhile.

@@ -3,6 +3,7 @@
 //  Zutto
 //
 
+import os
 import ZuttoRelay
 
 // How the handler keeps a connection: connects, follows it to its end, and connects
@@ -37,7 +38,8 @@ extension CatalogHandler {
                 }
 
                 sentAt = [:]
-                onAction(.connected(machine, seed: seed, build: build, endsAtLogout: connection.greeting.endsAtLogout))
+                logger.notice("The agent on \(self.machine.remoteName ?? "this Mac", privacy: .public) is \(connection.greeting.versionText ?? "of no version it says", privacy: .public)")
+                onAction(.connected(machine, seed: seed, build: build, greeting: connection.greeting))
 
                 let followed = await follow(connection.lines)
 

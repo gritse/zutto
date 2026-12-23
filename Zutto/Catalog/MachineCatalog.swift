@@ -72,9 +72,8 @@ nonisolated struct MachineCatalog: Equatable, Sendable {
     /// The build whose folder the sessions' sockets are in.
     var build: SessionBuild?
 
-    /// Whether the agent said, when it was last connected, that the sessions on its
-    /// machine end when the person logs out there.
-    var endsAtLogout = false
+    /// What the agent said of itself when it was last connected.
+    var greeting = AgentGreeting()
 
     /// The sessions from before an update that were all started again or gone before
     /// the agent told facts of each, as one whose holder was slow to end and whose

@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import os
 import ZuttoRelay
 
 /// Carries out the side effects of mirroring one machine's catalog: it keeps one
@@ -30,6 +31,8 @@ import ZuttoRelay
 /// nothing by itself.
 final class CatalogHandler {
     var onAction: (CatalogAction) -> Void = { _ in }
+
+    let logger = Logger(subsystem: "com.secfolder.Zutto", category: "Catalog")
 
     let agent: any AgentConnecting
     let times: Times

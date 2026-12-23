@@ -36,7 +36,7 @@ nonisolated extension WorkspacesState {
 
             section.status = status(of: machine)
             section.logInUnavailable = logInUnavailable
-            section.endsAtLogout = catalog.machines[.machine(machine.id)]?.endsAtLogout ?? false
+            section.endsAtLogout = catalog.machines[.machine(machine.id)]?.greeting.endsAtLogout ?? false
             sections.append(section)
         }
 

@@ -85,7 +85,7 @@ struct LinuxAgentGreetingTests {
 
         #expect(M.section(state)?.warning == nil)
 
-        workspacesReduce(state: &state, action: .catalog(.connected(M.mac, seed: M.seed, build: .tests, endsAtLogout: true)))
+        workspacesReduce(state: &state, action: .catalog(.connected(M.mac, seed: M.seed, build: .tests, greeting: AgentGreeting(endsAtLogout: true))))
         workspacesReduce(state: &state, action: .catalog(.replied(M.mac, .done(id: 2, revision: 3))))
 
         let warning = M.section(state)?.warning
