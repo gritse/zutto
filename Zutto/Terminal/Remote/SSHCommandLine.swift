@@ -23,7 +23,7 @@ import ZuttoRelay
 /// check:    -S P -O check -- <destination>
 /// ```
 ///
-/// A is the machine's agent as its kind has it run (`SSHCommandLine+Agent.swift`): on
+/// A is the machine's agent as its kind has it run (`AgentCommand`): on
 /// a Mac (`"kind": "mac"`) its link, "$HOME/Library/Application
 /// Support/Zutto[.debug]/bin/zutto-session" as the machine's shell reads it; on Linux
 /// `zutto-session`, through `sh -c`.
@@ -60,10 +60,6 @@ nonisolated struct SSHCommandLine: Equatable, Sendable {
 
     /// What the machine is, which chooses how its agent is run there.
     let kind: RemoteMachineKind
-
-    /// The program that is run on a Linux machine, found there on the `PATH` a
-    /// command run through `ssh` sees, or in `~/.local/bin`. Zutto installs nothing.
-    static let tool = "zutto-session"
 
     /// How many seconds `ssh` has to reach the machine.
     static let connectTimeout = 10

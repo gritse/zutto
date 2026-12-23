@@ -170,7 +170,8 @@ Zutto/
 │                   connection writes to it, where a session runs (this Mac, or a
 │                   machine), Remote/, what reaches
 │                   a session there: `ssh` as a service (protocol, the system's, fake),
-│                   its argument lists and where the socket of a machine's shared
+│                   its argument lists, the words that run a machine's agent there
+│                   (`AgentCommand`) and where the socket of a machine's shared
 │                   connection is, the lines that keep a pasted image there and remove
 │                   it, that connection as a service (protocol, the one over `ssh` with
 │                   its gate for each machine and what keeps images there, fake), what

@@ -9,7 +9,7 @@ import ZuttoRelay
 
 /// The connection to the agent of a machine in the list, through `ssh` and the agent's
 /// program there, which carries the catalog's protocol both ways as a pipe: on a Mac
-/// Zutto Agent's link, on Linux `zutto-session` (`SSHCommandLine+Agent.swift`):
+/// Zutto Agent's link, on Linux `zutto-session` (`AgentCommand`):
 ///
 /// ```
 /// ssh -S <master> … -- <destination> "$HOME/Library/Application Support/Zutto[.debug]/bin/zutto-session" connect

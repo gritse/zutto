@@ -36,14 +36,3 @@ nonisolated struct RemoteMachine: Equatable, Sendable, Identifiable {
         self.kind = kind
     }
 }
-
-/// What a machine in `remotes.json` is, as its `kind` says.
-nonisolated enum RemoteMachineKind: String, Equatable, Sendable {
-    /// A Linux machine: `zutto-session` there, on the `PATH` a command run through
-    /// `ssh` sees, or in `~/.local/bin`, is its agent, started by the connection.
-    /// What a machine without `kind` is.
-    case linux
-
-    /// A Mac with Zutto: its Zutto Agent, reached through its link.
-    case mac
-}

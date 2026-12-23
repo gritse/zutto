@@ -48,10 +48,10 @@ struct SSHCommandLineTests {
         let finding = #"export PATH="$PATH:$HOME/.local/bin"; p=$(command -v zutto-session) || { echo "sh: zutto-session: not found" >&2; exit 127; }; "#
 
         #expect(try commands().connectAgent(of: .release) == riding + [
-            "sh -c '" + finding + SSHCommandLine.runnableCheck + #"; exec env ZUTTO_AGENT_KIND= "$p" connect'"#,
+            "sh -c '" + finding + AgentCommand.runnableCheck + #"; exec env ZUTTO_AGENT_KIND= "$p" connect'"#,
         ])
         #expect(try commands().connectAgent(of: .debug) == riding + [
-            "sh -c '" + finding + SSHCommandLine.runnableCheck + #"; exec env ZUTTO_AGENT_KIND=debug "$p" connect'"#,
+            "sh -c '" + finding + AgentCommand.runnableCheck + #"; exec env ZUTTO_AGENT_KIND=debug "$p" connect'"#,
         ])
     }
 
@@ -61,7 +61,7 @@ struct SSHCommandLineTests {
         let end = #"; exec env ZUTTO_AGENT_KIND=debug "$p" attach '\''"#
 
         #expect(try commands().attach(socket, of: .debug).last?.hasSuffix(end + socket + #"'\'''"#) == true)
-        #expect(try commands().attach(socket, of: .debug).last?.contains(SSHCommandLine.runnableCheck) == true)
+        #expect(try commands().attach(socket, of: .debug).last?.contains(AgentCommand.runnableCheck) == true)
         #expect(try commands().attach(socket, of: .release).last?.contains(#"exec env ZUTTO_AGENT_KIND= "$p" attach "#) == true)
         #expect(try commands().attach("/tmp/it's", of: .release).last?.hasSuffix(#"attach '\''/tmp/it'\''\'\'''\''s'\'''"#) == true)
     }
@@ -76,7 +76,7 @@ struct SSHCommandLineTests {
         let folder = home.url.path + "/.local/bin"
         let program = folder + "/zutto-session"
         let ran = home.url.path + "/ran"
-        let line = SSHCommandLine.linuxLine([DaemonProgram.connectWord], of: .debug)
+        let line = AgentCommand.linuxLine([DaemonProgram.connectWord], of: .debug)
 
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
 
