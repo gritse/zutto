@@ -34,4 +34,16 @@ nonisolated struct ReleasePage: Equatable, Sendable {
     static var ofThisApp: ReleasePage {
         ReleasePage(version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, build: .ofThisApp)
     }
+
+    /// A text with this Zutto's page, should it name it, as a link the person can follow.
+    static func linked(_ text: String) -> AttributedString {
+        var linked = AttributedString(text)
+        let page = ofThisApp.url
+
+        if let range = linked.range(of: page) {
+            linked[range].link = URL(string: page)
+        }
+
+        return linked
+    }
 }

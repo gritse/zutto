@@ -26,6 +26,8 @@ struct RemotesNoticeButton: View {
         .help("Problems in remotes.json")
         .popover(isPresented: $isShowingDetails, arrowEdge: .top) {
             RemotesNoticeView(notice: notice)
+                .frame(width: 360, alignment: .leading)
+                .padding()
         }
     }
 }

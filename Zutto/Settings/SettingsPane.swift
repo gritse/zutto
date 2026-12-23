@@ -15,6 +15,9 @@ nonisolated struct SettingsPane: Identifiable, Sendable {
         /// The keys of every command: `keybind`, one setting of many lines, which is
         /// never taken out as a whole.
         case shortcuts
+
+        /// The machines of `remotes.json`.
+        case machines
     }
 
     let title: LocalizedStringResource

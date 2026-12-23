@@ -925,6 +925,11 @@ private nonisolated func apply(
             return []
         }
 
+        // The tab is in Zutto's own window.
+        if state.frontWindow == .settings {
+            state.settings.windowRequest = .close
+        }
+
         // A tab on this Mac, in a workspace of its own, for `ssh` to ask the person
         // in. The line is entered once its shell shows its first prompt: in the
         // catalog's, once its holder listens and the tab is attached.

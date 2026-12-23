@@ -1,0 +1,58 @@
+//
+//  ListedMachine.swift
+//  Zutto
+//
+
+import Foundation
+
+/// A machine as the Machines pane lists it, in use or switched off.
+nonisolated struct ListedMachine: Identifiable, Equatable, Sendable {
+    let machine: RemoteMachine
+
+    /// Its header as the sidebar has it: how it stands and what is wrong with it, in the
+    /// same words.
+    let header: SidebarSection
+
+    /// Which agent runs there (`AgentGreeting.versionText`), while it is connected to.
+    var version: String?
+
+    var canMoveUp = false
+    var canMoveDown = false
+
+    var id: RemoteMachine.ID { machine.id }
+
+    /// Where it is reached and what it is.
+    var place: String {
+        switch machine.kind {
+        case .mac: String(localized: "\(machine.destination.text) · Mac")
+        case .linux: String(localized: "\(machine.destination.text) · Linux")
+        }
+    }
+
+    /// How it stands with its agent.
+    var standing: String {
+        guard machine.isEnabled else {
+            return String(localized: "Off")
+        }
+
+        return switch header.status {
+        case .ready: String(localized: "Connected")
+        case .connecting: String(localized: "Connecting…")
+        case .reconnecting: String(localized: "Not connected · trying again")
+        case .agentUnreachable: String(localized: "Not connected")
+        }
+    }
+
+    var isConnecting: Bool {
+        machine.isEnabled && header.isConnecting
+    }
+
+    var warning: String? {
+        machine.isEnabled ? header.warning : nil
+    }
+
+    /// Whether trying it again and logging in to it are offered.
+    var offersConnecting: Bool {
+        machine.isEnabled && header.status.isAgentUnreachable
+    }
+}

@@ -32,15 +32,26 @@ nonisolated extension WorkspacesState {
         var sections = [section(.thisMac, among: shown)]
 
         for machine in machinesOffered {
-            var section = section(.machine(machine.id), among: shown)
+            var section = header(of: machine)
 
-            section.status = status(of: machine)
-            section.logInUnavailable = logInUnavailable
-            section.endsAtLogout = catalog.machines[.machine(machine.id)]?.greeting.endsAtLogout ?? false
+            section.items = sidebarItems(of: section.id, among: shown.filter { $0.machine == machine.id })
+            section.takesNewFolders = takesNewFolders(in: section.id)
             sections.append(section)
         }
 
         return sections
+    }
+
+    /// A machine's group without what is in it: how the machine stands, and what is wrong
+    /// with it. The settings window's Machines pane says the same.
+    func header(of machine: RemoteMachine) -> SidebarSection {
+        var section = SidebarSection(id: .machine(machine.id))
+
+        section.status = status(of: machine)
+        section.logInUnavailable = logInUnavailable
+        section.endsAtLogout = catalog.machines[.machine(machine.id)]?.greeting.endsAtLogout ?? false
+
+        return section
     }
 
     /// A group with its workspaces among those shown, in its folders or in none.

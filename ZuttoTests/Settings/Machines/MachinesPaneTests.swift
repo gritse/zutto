@@ -1,0 +1,146 @@
+//
+//  MachinesPaneTests.swift
+//  ZuttoTests
+//
+
+import Foundation
+import Testing
+@testable import Zutto
+@testable import ZuttoRelay
+
+/// What the Machines pane shows of each machine, and what its rows change.
+struct MachinesPaneTests {
+    private typealias M = ListedMachineSamples
+
+    private static let troubles: [CatalogTrouble] = [
+        .notListening("x"), .noAnswer, .unreadable, .refused(status: 64, message: "x"), .connectionEnded, .noReply,
+        .notReached("x"), .notInstalled, .agentNotRunning, .otherVersion, .olderVersion, .linkFailed(status: 1, said: "x"),
+        .programNotFound, .tooOld, .agentNotStarted(said: "x"),
+    ]
+
+    private func listed(_ state: WorkspacesState) throws -> ListedMachine {
+        try #require(state.machinesPane.machines.first { $0.id == M.work.id })
+    }
+
+    // MARK: How a machine stands
+
+    @Test func connectedMachineSaysItsAgentsVersion() throws {
+        var state = M.both()
+
+        state.catalog.machines[M.mac]?.greeting = AgentGreeting(agent: 11, version: "0.1.7")
+
+        #expect(try listed(state).standing == "Connected")
+        #expect(try listed(state).version == "0.1.7 (11)")
+        #expect(try listed(state).warning == nil)
+        #expect(try !listed(state).offersConnecting)
+
+        // What an agent said is not said of one that is not reached.
+        state.catalog.machines[M.mac]?.phase = .connecting
+
+        #expect(try listed(state).standing == "Connecting…")
+        #expect(try listed(state).isConnecting)
+        #expect(try listed(state).version == nil)
+    }
+
+    @Test(arguments: troubles)
+    func machineThatIsNotReachedSaysWhatItsHeaderSays(trouble: CatalogTrouble) throws {
+        var state = M.both()
+
+        for (phase, standing) in [(CatalogPhase.unreachable(trouble), "Not connected"), (.reconnecting(trouble), "Not connected · trying again")] {
+            state.catalog.machines[M.mac]?.phase = phase
+
+            let listed = try listed(state)
+
+            #expect(listed.standing == standing)
+            #expect(listed.warning != nil)
+            #expect(listed.warning == M.section(state)?.warning)
+            #expect(listed.offersConnecting)
+            #expect(listed.version == nil)
+        }
+    }
+
+    @Test func machineWhoseSessionsEndAtLogoutSaysSoWithoutButtons() throws {
+        var state = M.both()
+
+        state.catalog.machines[M.mac]?.greeting = AgentGreeting(endsAtLogout: true)
+
+        #expect(try listed(state).warning == M.section(state)?.warning)
+        #expect(try listed(state).warning != nil)
+        #expect(try !listed(state).offersConnecting)
+    }
+
+    @Test func machineThatIsOffIsListedAndSaysNothingElse() throws {
+        var state = M.both()
+
+        workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: [.sampleMac(isEnabled: false)]))))
+
+        #expect(try listed(state).standing == "Off")
+        #expect(try listed(state).warning == nil)
+        #expect(try listed(state).version == nil)
+        #expect(try !listed(state).isConnecting)
+        #expect(try !listed(state).offersConnecting)
+    }
+
+    @Test func whatIsWrongWithTheFileIsWhatTheSidebarTells() {
+        var state = M.both()
+
+        #expect(state.machinesPane.notice == nil)
+
+        state.remotes.problems = [.duplicateName("Work")]
+
+        #expect(state.machinesPane.notice != nil)
+        #expect(state.machinesPane.notice == state.remotesNotice)
+    }
+
+    // MARK: Another order
+
+    private static func pane(_ names: String...) -> MachinesPane {
+        var state = WorkspacesState()
+
+        state.remotes.machines = names.map { .sample(name: $0, isEnabled: false) }
+
+        return state.machinesPane
+    }
+
+    /// What a list of rows says is dragged is the same move for the file.
+    @Test(arguments: [0, 1, 2], [0, 1, 2, 3])
+    func draggedRowGoesWhereTheListPutsIt(place: Int, target: Int) throws {
+        let pane = Self.pane("a", "b", "c")
+        let edit = try #require(pane.edit(moving: [place], to: target))
+        var expected = ["a", "b", "c"]
+
+        expected.move(place, to: target)
+
+        #expect(try edit.machines(from: pane.machines.map(\.machine)).map(\.name) == expected)
+    }
+
+    @Test func machineGoesUpAndDownByOneAndNoFurther() {
+        let pane = Self.pane("a", "b", "c")
+
+        #expect(pane.edit(moving: "b", by: -1) == .move("b", .before("a")))
+        #expect(pane.edit(moving: "b", by: 1) == .move("b", .after("c")))
+        #expect(pane.edit(moving: "a", by: -1) == nil)
+        #expect(pane.edit(moving: "c", by: 1) == nil)
+        #expect(pane.edit(moving: "z", by: 1) == nil)
+        #expect(pane.machines.map(\.canMoveUp) == [false, true, true])
+        #expect(pane.machines.map(\.canMoveDown) == [true, true, false])
+    }
+
+    // MARK: The window
+
+    /// The login is in a tab of Zutto's own window.
+    @Test func logInFromTheSettingsWindowClosesIt() {
+        var state = M.both()
+
+        workspacesReduce(state: &state, action: .machine(.machine(M.work.id), .logIn))
+        #expect(state.settings.windowRequest == nil)
+
+        state.frontWindow = .settings
+
+        workspacesReduce(state: &state, action: .machine(.machine("gone"), .logIn))
+        #expect(state.settings.windowRequest == nil)
+
+        workspacesReduce(state: &state, action: .machine(.machine(M.work.id), .logIn))
+        #expect(state.settings.windowRequest == .close)
+    }
+}

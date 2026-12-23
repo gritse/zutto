@@ -1,0 +1,81 @@
+//
+//  MachineDraftTests.swift
+//  ZuttoTests
+//
+
+import Testing
+@testable import Zutto
+
+/// The fields of a machine's sheet: what is wrong with them, and what they change.
+struct MachineDraftTests {
+    private static let machines = [RemoteMachine.sample(name: "a", destination: "host"), .sampleMac(name: "b")]
+
+    private func draft(of original: RemoteMachine? = nil, _ change: (inout MachineDraft) -> Void = { _ in }) -> MachineDraft {
+        var draft = MachineDraft(of: original, among: Self.machines)
+
+        change(&draft)
+
+        return draft
+    }
+
+    @Test func emptyFieldsAreIncompleteAndNoProblem() {
+        let draft = draft()
+
+        #expect(draft.nameProblem == nil)
+        #expect(draft.destinationProblem == nil)
+        #expect(!draft.isComplete)
+        #expect(draft.edit == nil)
+    }
+
+    @Test(arguments: [
+        (" ", "shows nothing"),
+        ("\u{200B}", "shows nothing"),
+        ("x\ny", "line break"),
+        ("a", "Another machine is called “a”"),
+        (" b ", "Another machine is called “b”"),
+    ])
+    func nameThatCannotBeIsSaid(name: String, problem: String) {
+        let draft = draft { $0.name = name; $0.destination = "there" }
+
+        #expect(draft.nameProblem?.contains(problem) == true)
+        #expect(!draft.isComplete)
+        #expect(draft.edit == nil)
+    }
+
+    @Test(arguments: [("-oX", "cannot start with “-”"), ("a b", "no blank")])
+    func destinationThatCannotBeIsSaid(destination: String, problem: String) {
+        let draft = draft { $0.name = "c"; $0.destination = destination }
+
+        #expect(draft.destinationProblem?.contains(problem) == true)
+        #expect(!draft.isComplete)
+        #expect(draft.edit == nil)
+    }
+
+    @Test func newMachineIsAddedInUse() {
+        let draft = draft { $0.name = " c "; $0.destination = " me@there "; $0.kind = .mac }
+
+        #expect(draft.isComplete)
+        #expect(!draft.renames)
+        #expect(draft.edit == .add(.sampleMac(name: "c", destination: "me@there")))
+    }
+
+    @Test func savingNamesOnlyWhatIsDifferent() throws {
+        let original = Self.machines[0]
+
+        #expect(draft(of: original).isComplete)
+        #expect(draft(of: original).edit == nil)
+        #expect(draft(of: original) { $0.name = " a " }.edit == nil)
+        #expect(draft(of: original) { $0.name = "c" }.edit == .change("a", MachineChange(name: "c")))
+        #expect(draft(of: original) { $0.kind = .mac }.edit == .change("a", MachineChange(kind: .mac)))
+        #expect(draft(of: original) { $0.destination = "there" }.edit == .change("a", MachineChange(destination: try RemoteDestination("there"))))
+    }
+
+    @Test func otherNameIsToldAsLongAsItIsOne() {
+        let original = Self.machines[0]
+
+        #expect(!draft(of: original).renames)
+        #expect(draft(of: original) { $0.name = "c" }.renames)
+        #expect(!draft(of: original) { $0.name = "" }.renames)
+        #expect(!draft(of: original) { $0.name = "b" }.renames)
+    }
+}

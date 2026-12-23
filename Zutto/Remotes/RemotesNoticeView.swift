@@ -6,7 +6,8 @@
 import SwiftUI
 
 /// What is wrong with `remotes.json`, spelled out: why it could not be read, and what
-/// was left out of it. It is what the notice button's popover shows.
+/// was left out of it. The notice button's popover shows
+/// it, and the settings window's Machines pane.
 struct RemotesNoticeView: View {
     let notice: RemotesNotice
 
@@ -32,8 +33,6 @@ struct RemotesNoticeView: View {
         }
         .textSelection(.enabled)
         .fixedSize(horizontal: false, vertical: true)
-        .frame(width: 360, alignment: .leading)
-        .padding()
     }
 }
 

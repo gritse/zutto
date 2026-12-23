@@ -17,6 +17,7 @@ struct SettingsPaneView: View {
             switch pane.content {
             case .rows(let groups): SettingsRowsView(store: store, groups: groups)
             case .shortcuts: ShortcutsPaneView(store: store)
+            case .machines: MachinesPaneView(store: store)
             }
         }
         .padding(20)

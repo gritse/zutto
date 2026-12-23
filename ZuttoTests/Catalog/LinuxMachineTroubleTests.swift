@@ -73,7 +73,7 @@ struct LinuxMachineTroubleTests {
 
         #expect(CatalogTrouble.programNotFound.reason.contains("zutto-session was not found there, or cannot be run (the build for another kind of processor?)"))
         #expect(CatalogTrouble.programNotFound.reason.contains(page))
-        #expect(CatalogTrouble.programNotFound.reason.contains(#""kind": "mac""#))
+        #expect(CatalogTrouble.programNotFound.reason.contains("choose Mac for it in Settings ▸ Machines"))
         #expect(CatalogTrouble.tooOld.reason.contains("older than this Zutto needs"))
         #expect(CatalogTrouble.tooOld.reason.contains(page))
         #expect(CatalogTrouble.agentNotStarted(said: "no catalog").reason == "it could not be started (no catalog)")
