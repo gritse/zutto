@@ -23,6 +23,16 @@ extension WorkspacesStore {
         }
     }
 
+    /// The theme's setting as the config has it, or `nil` for none.
+    var settingsThemeSetting: String? {
+        get {
+            settingsForm.themeSetting
+        }
+        set {
+            send(.settings(.adjusted(settingsForm.edits(puttingBackTheme: newValue))))
+        }
+    }
+
     var settingsFont: String? {
         get {
             settingsForm.font

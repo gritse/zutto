@@ -237,6 +237,39 @@ final class SettingsStoreTests {
         #expect(try text() == Self.start)
     }
 
+    /// Escape in the list, while the theme that was reached waits to be written, and after.
+    @Test(arguments: ["", "theme = Dracula\n", "theme = light:Day , dark:Night\n# mine\n"], [false, true])
+    func themeIsPutBackToTheLetter(lines: String, isWritten: Bool) throws {
+        let before = Self.start + lines
+
+        try Data(before.utf8).write(to: config)
+        store.send(.config(.reloadRequested))
+
+        let setting = store.settingsThemeSetting
+
+        let reached: WritableKeyPath<ThemeChoice, String?> = store.settingsTheme.followsAppearance ? \.dark : \.both
+
+        store.settingsTheme[keyPath: reached] = "Gruvbox"
+        store.settingsTheme[keyPath: reached] = "Nord"
+
+        if isWritten {
+            store.send(.settings(.pauseEnded))
+            #expect(try text() != before)
+        }
+
+        store.settingsThemeSetting = setting
+        store.send(.settings(.pauseEnded))
+
+        #expect(try text() == before)
+        #expect(store.settingsThemeSetting == setting)
+    }
+
+    @Test func themeThatWasNotChangedIsNotPutBack() {
+        store.settingsThemeSetting = store.settingsThemeSetting
+
+        #expect(store.state.settings.drafts.isEmpty)
+    }
+
     @Test func fontIsWrittenOverTheFirstOneAndTheOthersStay() throws {
         try Data((Self.start + "font-family = Menlo\n# if it is missing\nfont-family = Monaco\n").utf8).write(to: config)
         store.send(.config(.reloadRequested))

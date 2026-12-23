@@ -18,15 +18,19 @@ struct NameList: View {
     /// clicked the name or pressed Return, and did not come to it with the arrow keys.
     let choose: (_ name: String, _ isDone: Bool) -> Void
 
+    /// The person pressed Escape.
+    let cancel: () -> Void
+
     @State private var filter = ""
     @State private var selection: String?
 
     private var found: [String] { SettingsChoices.names(names, with: filter) }
 
-    init(names: [String], chosen: String, choose: @escaping (_ name: String, _ isDone: Bool) -> Void) {
+    init(names: [String], chosen: String, choose: @escaping (_ name: String, _ isDone: Bool) -> Void, cancel: @escaping () -> Void) {
         self.names = names
         self.chosen = chosen
         self.choose = choose
+        self.cancel = cancel
 
         _selection = State(initialValue: chosen)
     }
@@ -74,9 +78,10 @@ struct NameList: View {
         }
         .padding(12)
         .frame(width: 280, height: 360)
+        .onExitCommand(perform: cancel)
     }
 }
 
 #Preview {
-    NameList(names: ["Menlo", "Monaco"], chosen: "Menlo") { _, _ in }
+    NameList(names: ["Menlo", "Monaco"], chosen: "Menlo") { _, _ in } cancel: {}
 }

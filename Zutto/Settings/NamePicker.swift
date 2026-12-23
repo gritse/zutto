@@ -19,10 +19,15 @@ struct NamePicker: View {
 
     let choose: (String) -> Void
 
+    /// Told when the list opens, and when Escape closed it.
+    var opened: () -> Void = {}
+    var cancelled: () -> Void = {}
+
     @State private var isOpen = false
 
     var body: some View {
         Button {
+            opened()
             isOpen = true
         } label: {
             // As wide for every name, so that the list beside it stays where it is.
@@ -44,6 +49,9 @@ struct NamePicker: View {
             NameList(names: names, chosen: chosen) { name, isDone in
                 choose(name)
                 isOpen = staysOpen && !isDone
+            } cancel: {
+                cancelled()
+                isOpen = false
             }
         }
     }

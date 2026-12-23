@@ -11,7 +11,12 @@ import CoreGraphics
 
 nonisolated extension SettingsForm {
     var theme: ThemeChoice {
-        ThemeChoice(config.string("theme"))
+        ThemeChoice(themeSetting)
+    }
+
+    /// The setting as it is written, or `nil` for none.
+    var themeSetting: String? {
+        config.string("theme")
     }
 
     /// Whether the config names a theme for each appearance, and not the same. Then the
@@ -37,6 +42,12 @@ nonisolated extension SettingsForm {
         }
 
         return [.set(key: "theme", value: value)]
+    }
+
+    /// The person went through the themes and wants none of them: the setting is as it was,
+    /// to the letter.
+    func edits(puttingBackTheme setting: String?) -> [ConfigEdit] {
+        setting == themeSetting ? [] : [setting.map { .set(key: "theme", value: $0) } ?? .reset(key: "theme")]
     }
 
     /// A font was chosen, or the one that comes with Zutto with `nil`. It takes the place of
