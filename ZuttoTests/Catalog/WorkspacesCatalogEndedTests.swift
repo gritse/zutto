@@ -160,15 +160,39 @@ struct WorkspacesCatalogEndedTests {
 
         let ready = workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .done(id: 1, revision: 3))))
 
-        #expect(CatalogWindowSamples.sent(ready).contains(.settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true))))
+        #expect(CatalogWindowSamples.sent(ready).contains(.settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, shellIntegration: "detect"))))
 
         let off = Config(values: ["tab-restore-claude-code-session": ["false"]])
         let changed = workspacesReduce(state: &state, action: .config(.loaded(off)))
 
-        #expect(CatalogWindowSamples.sent(changed) == [.settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: false))])
+        #expect(CatalogWindowSamples.sent(changed) == [.settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: false, shellIntegration: "detect"))])
 
         let same = workspacesReduce(state: &state, action: .config(.loaded(off)))
 
         #expect(CatalogWindowSamples.sent(same).isEmpty)
+    }
+
+    /// This Mac's agent starts every shell of this Mac's tabs, so it is told whether
+    /// they read the script that names their tabs, at every connection, as above, and
+    /// when the config changes it, once.
+    @Test func thisMacsAgentIsToldHowItsShellsStart() {
+        var state = CatalogWindowSamples.connected()
+
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .snapshot(CatalogSamples.catalog(revision: 3)))))
+        workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .done(id: 1, revision: 3))))
+
+        let none = Config(values: ["shell-integration": ["none"]])
+        let changed = workspacesReduce(state: &state, action: .config(.loaded(none)))
+
+        #expect(CatalogWindowSamples.sent(changed) == [.settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, shellIntegration: "none"))])
+
+        let same = workspacesReduce(state: &state, action: .config(.loaded(none)))
+
+        #expect(CatalogWindowSamples.sent(same).isEmpty)
+
+        // A value that is neither of the two is no value: the setting is on again.
+        let named = workspacesReduce(state: &state, action: .config(.loaded(Config(values: ["shell-integration": ["zsh"]]))))
+
+        #expect(CatalogWindowSamples.sent(named) == [.settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, shellIntegration: "detect"))])
     }
 }

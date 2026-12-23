@@ -98,7 +98,7 @@ final class GhosttyConfigImporterTests {
     }
 
     @Test func ghosttyConfigWithNothingZuttoHasIsNotOffered() throws {
-        try write("shell-integration = zsh\nfont-size = big", to: ".config/ghostty/config")
+        try write("shell-integration-features = no-cursor\nshell-integration = zsh\nfont-size = big", to: ".config/ghostty/config")
 
         #expect(!importer.isAvailable)
     }
@@ -115,7 +115,7 @@ final class GhosttyConfigImporterTests {
     // MARK: Copying
 
     @Test func copyWritesGhosttysSettingsIntoZuttosConfig() throws {
-        try write("font-size = 15\nkeybind = cmd+shift+n=new_workspace\nshell-integration = zsh\n", to: ".config/ghostty/config")
+        try write("font-size = 15\nkeybind = cmd+shift+n=new_workspace\nshell-integration-features = no-cursor\n", to: ".config/ghostty/config")
 
         try importer.copy()
 
@@ -125,7 +125,7 @@ final class GhosttyConfigImporterTests {
         #expect(config.keybindings[.newWorkspace] == KeyStroke(trigger: "cmd+shift+n"))
 
         // A setting Zutto does not have is left out of the file.
-        #expect(try !read(".config/zutto/config").contains("shell-integration"))
+        #expect(try !read(".config/zutto/config").contains("shell-integration-features"))
     }
 
     @Test func copyReplacesTheDefaultConfigAndKeepsOneReferenceAtItsEnd() throws {

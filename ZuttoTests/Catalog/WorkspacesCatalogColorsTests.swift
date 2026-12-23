@@ -65,6 +65,66 @@ struct WorkspacesCatalogColorsTests {
         ])
     }
 
+    // MARK: How a Linux machine's shells start
+
+    /// The state of `ListedMachineSamples.both()`, the machine in the list being a
+    /// Linux machine there.
+    private static func withALinuxMachine() -> WorkspacesState {
+        var state = ListedMachineSamples.both()
+
+        state.remotes.machines = [RemoteMachine.sample(name: ListedMachineSamples.work.name)]
+
+        return state
+    }
+
+    /// A Linux machine has no Zutto of its own, so this Mac's says whether its shells
+    /// read the script that names their tabs: with the colors when they change, and
+    /// when the config changes the setting. A Mac in the list is told the colors alone.
+    @Test func linuxMachineIsToldHowItsShellsStartWithTheColorsAndAMacIsNot() {
+        var linux = Self.withALinuxMachine()
+
+        expect(.colorsApplied(.lightSample), on: &linux, effects: [
+            .catalog(.send(.thisMac, MachineCatalog.settings(of: linux.config, colors: .lightSample))),
+            .catalog(.send(Self.mac, .settings(id: MachineCatalog.settingsID, CatalogSettings(colors: .lightSample, shellIntegration: "detect")))),
+        ]) {
+            $0.windowColors = .lightSample
+        }
+
+        let none = Config(values: ["shell-integration": ["none"]])
+        let changed = workspacesReduce(state: &linux, action: .config(.loaded(none)))
+
+        #expect(CatalogWindowSamples.sent(changed) == [
+            .settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, colors: .lightSample, shellIntegration: "none")),
+            .settings(id: MachineCatalog.settingsID, CatalogSettings(colors: .lightSample, shellIntegration: "none")),
+        ])
+
+        var mac = ListedMachineSamples.both()
+
+        mac.windowColors = .lightSample
+
+        let unchanged = workspacesReduce(state: &mac, action: .config(.loaded(none)))
+
+        #expect(CatalogWindowSamples.sent(unchanged) == [
+            .settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, colors: .lightSample, shellIntegration: "none")),
+        ])
+    }
+
+    /// A Linux machine whose agent answers is told how its shells start at once, also
+    /// before any colors are known.
+    @Test func linuxMachineIsToldHowItsShellsStartWhenItsAgentAnswers() {
+        var state = CatalogWindowSamples.mirrored()
+
+        state.remotes.machines = [RemoteMachine.sample(name: ListedMachineSamples.work.name)]
+        state.catalog.machines[Self.mac] = MachineCatalog(subscription: 1, asked: 1, seed: ListedMachineSamples.seed, build: .tests)
+        workspacesReduce(state: &state, action: .catalog(.told(Self.mac, .snapshot(CatalogSamples.catalog(revision: 3)))))
+
+        let answered = workspacesReduce(state: &state, action: .catalog(.replied(Self.mac, .done(id: 1, revision: 3))))
+
+        #expect(CatalogWindowSamples.sent(answered).filter { $0.ask == CatalogRequest.settingsWord } == [
+            .settings(id: MachineCatalog.settingsID, CatalogSettings(shellIntegration: "detect")),
+        ])
+    }
+
     /// A Mac in the list is not told its settings, nor colors that are not known yet.
     @Test func macWithoutColorsIsToldNoSettings() {
         var state = CatalogWindowSamples.mirrored()

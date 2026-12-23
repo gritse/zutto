@@ -41,6 +41,8 @@ nonisolated extension ConfigSetting {
                       meaning: "Whether the pane of a split tab under the pointer takes the focus, without a click, while the window has the keyboard. Ghostty's name and default."),
         ConfigSetting(key: "workspace-inherit-working-directory", kind: .bool, defaultValue: "true",
                       meaning: "Whether a new workspace starts in the directory of the selected tab's shell; one made on a machine's header, in that of the tab selected last on that machine. false starts it at home."),
+        ConfigSetting(key: "shell-integration", kind: .choice(["detect", "none"]), defaultValue: "detect",
+                      meaning: "Whether a tab is named after the command that runs in it, and after its folder again at the prompt: detect has zsh, and bash from 4.4, read a small script of Zutto's as they start, which sets the title; none starts every shell as it is. fish, other shells and the bash that comes with macOS get no script. A title your own prompt sets, and a program's own, still win, and so does a name you gave the tab. Counts for shells started afterwards; a tab on a Mac in your list follows that Mac's own config. Ghostty's name, and two of its values."),
         ConfigSetting(key: "remote-image-paste", kind: .bool, defaultValue: "true",
                       meaning: "Whether an image pasted into a tab on another machine is sent there and pasted as its path there: ⌘V with image files or a picture, and ⌃V with one where Claude Code runs. false pastes as in a tab on this Mac."),
         ConfigSetting(key: "clipboard-read", kind: .choice(["ask", "allow", "deny"]), defaultValue: "ask",

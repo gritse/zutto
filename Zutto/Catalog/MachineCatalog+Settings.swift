@@ -9,7 +9,8 @@ import ZuttoRelay
 // asking (`CatalogSettings`): at every connection and when the config changes them.
 // With them go the colors in effect, which the agent hands to the sessions no window
 // shows; a machine in the list is told those alone, at every connection and when they
-// change, as its sessions shown here follow this Mac's colors.
+// change, as its sessions shown here follow this Mac's colors. A Linux machine has no
+// Zutto of its own to say how its shells are started, so it is told that too.
 
 nonisolated extension MachineCatalog {
     /// The id of the `settings` the window tells its agent: below every id the
@@ -20,7 +21,14 @@ nonisolated extension MachineCatalog {
     /// The settings the window tells this Mac's agent, as its config has them, with
     /// the colors in effect once they are known.
     static func settings(of config: Config, colors: WindowColors?) -> CatalogRequest {
-        .settings(id: settingsID, CatalogSettings(resumeClaude: config.restoresClaudeSessions, colors: colors))
+        .settings(id: settingsID, CatalogSettings(resumeClaude: config.restoresClaudeSessions, colors: colors, shellIntegration: config.shellIntegration))
+    }
+
+    /// What a Linux machine is told: the colors in effect once they are known, and
+    /// whether its shells are started with the script that names their tabs, as this
+    /// Mac's config says. A Mac in the list is not told the latter: its own Zutto says.
+    static func settings(ofLinuxMachineWith config: Config, colors: WindowColors?) -> CatalogRequest {
+        .settings(id: settingsID, CatalogSettings(colors: colors, shellIntegration: config.shellIntegration))
     }
 
     /// The colors in effect alone, as a machine in the list is told them: its settings are

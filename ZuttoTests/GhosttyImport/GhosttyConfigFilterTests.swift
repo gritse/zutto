@@ -16,7 +16,7 @@ struct GhosttyConfigFilterTests {
 
         font-size = 14
         font-size = big
-        shell-integration = zsh
+        shell-integration-features = no-cursor
         cursor-style = block
         shell-integration = fish
         keybind = cmd+shift+n=new_workspace
@@ -56,9 +56,10 @@ struct GhosttyConfigFilterTests {
 
         #expect(summary == GhosttyImportSummary(
             copied: 10,
-            unknownKeys: ["shell-integration", "cursor-style"],
+            unknownKeys: ["shell-integration-features", "cursor-style"],
             unusableValues: [
                 "font-size = big",
+                "shell-integration = fish",
                 "keybind = cmd+d=toggle_split_zoom",
                 "palette = 200=#ffffff",
                 "foreground = black",
@@ -91,6 +92,26 @@ struct GhosttyConfigFilterTests {
 
         #expect(lines == ["clipboard-read = allow", "clipboard-write = deny"])
         #expect(summary.unusableValues == ["clipboard-read = maybe"])
+    }
+
+    /// Whether tabs are named after the command that runs is kept as Ghostty has it,
+    /// on or off. Ghostty's other values name the one shell whose way of loading it
+    /// is to use, which Zutto has no use for: they are left out and said, and the
+    /// setting is then on, as when nothing is said.
+    @Test func shellIntegrationIsKeptOnOrOffAndANamedShellLeftOut() {
+        let (lines, summary) = GhosttyConfigFilter.filter([
+            "shell-integration = none",
+            "shell-integration = detect",
+            "shell-integration = zsh",
+            "shell-integration = bash",
+            "shell-integration = fish",
+            "shell-integration-features = no-cursor,sudo",
+        ])
+
+        #expect(lines == ["shell-integration = none", "shell-integration = detect"])
+        #expect(summary.unusableValues == ["shell-integration = zsh", "shell-integration = bash", "shell-integration = fish"])
+        #expect(summary.unknownKeys == ["shell-integration-features"])
+        #expect(Config(values: ["shell-integration": ["zsh"]]).integratesShells)
     }
 
     /// Ghostty's own wish about update checks is kept; its `download`, which installs
@@ -141,7 +162,7 @@ struct GhosttyConfigFilterTests {
         let message = GhosttyImportSummary.sample.message
 
         #expect(message.contains("7"))
-        #expect(message.contains("shell-integration"))
+        #expect(message.contains("shell-integration-features"))
         #expect(message.contains("font-size = big"))
         #expect(message.contains("fontsize"))
     }

@@ -75,6 +75,12 @@ nonisolated extension Config {
         return Self.setting(key).defaultValue == "true"
     }
 
+    /// A setting that is one of a few words, in lower case. It has its default from the
+    /// table of settings when it is not given or cannot be read.
+    func choice(_ key: String) -> String {
+        string(key)?.lowercased() ?? Self.setting(key).defaultValue
+    }
+
     func number(_ key: String) -> CGFloat? {
         guard let text = string(key), let number = Double(text) else {
             return nil

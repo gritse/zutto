@@ -430,12 +430,21 @@ private nonisolated func reduce(
 
     case .config(let action):
         let resumedClaude = state.config.restoresClaudeSessions
+        let shellIntegration = state.config.shellIntegration
         let result = configReduce(config: &state.config, isDark: &state.isDark, openFailure: &state.configOpenFailure, action: action)
         var effects = result.effects.map(WorkspacesEffect.config)
 
-        // This Mac's agent has the setting for what it starts again by itself.
-        if state.config.restoresClaudeSessions != resumedClaude, state.catalog.machines[.thisMac]?.phase == .ready {
+        // This Mac's agent has the settings for what it starts by itself: whether a
+        // session it starts again brings Claude Code back, and how every shell starts.
+        let toldAgent = state.config.restoresClaudeSessions != resumedClaude || state.config.shellIntegration != shellIntegration
+
+        if toldAgent, state.catalog.machines[.thisMac]?.phase == .ready {
             effects.append(.catalog(.send(.thisMac, MachineCatalog.settings(of: state.config, colors: state.windowColors))))
+        }
+
+        // A Linux machine has no Zutto of its own to say how its shells start.
+        if state.config.shellIntegration != shellIntegration {
+            effects += state.tellLinuxMachinesHowShellsStart()
         }
 
         // The layout is saved for as long as the settings say so.
@@ -1390,7 +1399,7 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
         effects += state.askForFirstCatalogWorkspace(on: .thisMac)
         effects += state.offerClaudeImportThroughAgent()
     } else if let machine = changes.turnedReady {
-        effects += state.tellColors(toMachine: machine)
+        effects += state.tellSettings(toMachine: machine)
     }
 
     // Only this Mac's agent is asked for the sessions to import.

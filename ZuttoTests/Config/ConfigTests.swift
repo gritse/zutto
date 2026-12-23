@@ -366,9 +366,27 @@ struct ConfigTests {
     }
 
     @Test func keysZuttoDoesNotHaveAreNamed() {
-        let config = Config(values: ["shell-integration": ["zsh"], "font-size": ["14"], "cursor-style": ["bar"]])
+        let config = Config(values: ["shell-integration-features": ["no-cursor"], "font-size": ["14"], "cursor-style": ["bar"]])
 
-        #expect(config.unknownKeys == ["cursor-style", "shell-integration"])
+        #expect(config.unknownKeys == ["cursor-style", "shell-integration-features"])
+    }
+
+    /// Tabs are named after the command that runs unless the config says `none`: a
+    /// value that is neither of the two, as a shell's name from a Ghostty config, is
+    /// no value, and is named as one that cannot be read.
+    @Test func shellIntegrationIsOnUnlessTheConfigSaysNone() {
+        #expect(Config().integratesShells)
+        #expect(Config().shellIntegration == "detect")
+        #expect(Config(values: ["shell-integration": ["detect"]]).integratesShells)
+        #expect(!Config(values: ["shell-integration": ["none"]]).integratesShells)
+        #expect(Config(values: ["shell-integration": ["None"]]).shellIntegration == "none")
+        #expect(Config(values: ["shell-integration": ["none", "detect"]]).integratesShells)
+
+        let named = Config(values: ["shell-integration": ["zsh"]])
+
+        #expect(named.integratesShells)
+        #expect(named.shellIntegration == "detect")
+        #expect(named.unreadableSettings == ["shell-integration = zsh"])
     }
 
     @Test func fontFamiliesAreFallbacksInOrderAfterTheLastEmptyValue() {

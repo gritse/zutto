@@ -16,6 +16,7 @@ struct ConfigSettingTests {
     /// A setting missing here, with such a default, fails the test.
     private static let readings: [String: (Config) -> String] = [
         "window-save-state": { "\($0.savesWindowState)" },
+        "shell-integration": { $0.shellIntegration },
         "window-width": { "\($0.windowGrid as Any)" },
         "window-height": { "\($0.windowGrid as Any)" },
         "window-show-tab-bar": { "\($0.tabBarVisibility)" },

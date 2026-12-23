@@ -158,6 +158,10 @@ nonisolated extension SettingsPane {
             SettingsRow(["remote-image-paste"], label: "Pasting:", .toggle("Send pasted images to tabs on other machines"),
                         explanation: "The image is copied there and its path pasted.")
         ),
+        SettingsGroup(
+            SettingsRow(["shell-integration"], label: "Tab names:", .toggle("Name a tab after the command that runs in it", on: "detect", off: "none"),
+                        explanation: "In zsh and bash. Counts for tabs opened from now on.")
+        ),
     ])
 
     /// The machines of `remotes.json`, which is a file of its own: none of it is a setting.

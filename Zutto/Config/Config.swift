@@ -62,6 +62,15 @@ nonisolated struct Config: Equatable, Sendable {
     /// then a paste there is what it is on this Mac.
     var sendsPastedImages: Bool { bool("remote-image-paste") }
 
+    /// What `shell-integration` says, in lower case: `detect`, which it is when the
+    /// config says nothing that can be read, or `none`. It is the word an agent is
+    /// told (`CatalogSettings.shellIntegration`).
+    var shellIntegration: String { choice("shell-integration") }
+
+    /// Whether a shell that has one is started with the script that names its tab
+    /// after the command that runs. On unless `shell-integration = none`.
+    var integratesShells: Bool { shellIntegration != "none" }
+
     /// Whether a new tab starts in the directory of the selected tab's shell.
     var newTabsInheritDirectory: Bool { bool("tab-inherit-working-directory") }
 

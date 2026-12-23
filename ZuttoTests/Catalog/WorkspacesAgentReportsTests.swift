@@ -251,7 +251,7 @@ struct WorkspacesAgentReportsTests {
 
         let ready = workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .done(id: 1, revision: 3))))
 
-        #expect(CatalogWindowSamples.sent(ready).first { $0.ask == CatalogRequest.settingsWord }?.settings == CatalogSettings(resumeClaude: false))
+        #expect(CatalogWindowSamples.sent(ready).first { $0.ask == CatalogRequest.settingsWord }?.settings == CatalogSettings(resumeClaude: false, shellIntegration: "detect"))
 
         let effects = workspacesReduce(state: &state, action: .tabs(.tab(tabID(1, 1), .startAgain), in: 1))
 
