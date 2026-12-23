@@ -12,8 +12,8 @@ nonisolated enum RemotesAction: Equatable, Sendable {
     /// The list is there and could not be read.
     case loadFailed(message: String)
 
-    /// The person changed one machine in the list. The window may ask first
-    /// (`RemotesQuestion`).
+    /// The person changed one machine in the settings window's Machines pane, which may ask
+    /// first (`RemotesQuestion`). Disable in the sidebar is `MachineHeaderAction.disable`.
     case changed(RemotesEdit)
 
     /// The person said yes to the question.

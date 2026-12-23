@@ -38,7 +38,7 @@ struct RemotesQuestionTests {
         var state = window()
 
         #expect(workspacesReduce(state: &state, action: .remotes(.changed(edit))).isEmpty)
-        #expect(state.remotes.question == RemotesQuestion(edit: edit, machine: M.work, endsAtLogout: true, isInSettings: false))
+        #expect(state.remotes.question == RemotesQuestion(edit: edit, machine: M.work, endsAtLogout: true, isInSettings: true))
         #expect(workspacesReduce(state: &state, action: .remotes(.changeConfirmed)) == [.remotes(.write(edit))])
         #expect(state.remotes.question == nil)
     }
@@ -154,7 +154,8 @@ struct RemotesQuestionTests {
 
     // MARK: Where it is asked
 
-    @Test func questionIsInTheWindowItWasAskedInAndGoesWithThePane() {
+    /// The pane's changes ask in the settings, and the question goes with the pane.
+    @Test func questionOfThePaneIsInTheSettings() {
         var state = window(front: .settings)
 
         workspacesReduce(state: &state, action: .remotes(.changed(Self.disable)))
@@ -164,22 +165,27 @@ struct RemotesQuestionTests {
 
         workspacesReduce(state: &state, action: .settings(.paneLeft))
         #expect(state.remotes.question == nil)
+    }
 
-        state.frontWindow = .own
-        workspacesReduce(state: &state, action: .remotes(.changed(Self.disable)))
+    /// The settings may be in front on a pane that would not show it.
+    @Test(arguments: [FrontWindow.own, .settings, .other])
+    func questionOfTheHeaderIsInZuttosOwnWindow(front: FrontWindow) {
+        var state = window(front: front)
 
-        #expect(state.settingsRemotesQuestion == nil)
+        workspacesReduce(state: &state, action: .machine(.machine("Work"), .disable))
+
         #expect(state.ownRemotesQuestion != nil)
+        #expect(state.settingsRemotesQuestion == nil)
 
         workspacesReduce(state: &state, action: .settings(.paneLeft))
-        #expect(state.remotes.question != nil)
+        #expect(state.ownRemotesQuestion != nil)
     }
 
     /// Two questions at once would hide one.
     @Test func questionWaitsForWhatElseTheWindowAsks() {
         var state = window()
 
-        workspacesReduce(state: &state, action: .remotes(.changed(Self.disable)))
+        workspacesReduce(state: &state, action: .machine(.machine("Work"), .disable))
         state.closing.confirmation = CloseConfirmation(target: .workspace(1), processNames: ["top"])
 
         #expect(state.ownRemotesQuestion == nil)
@@ -187,6 +193,14 @@ struct RemotesQuestionTests {
         state.closing.confirmation = nil
 
         #expect(state.ownRemotesQuestion != nil)
+    }
+
+    /// What would not be read back as written is not asked about either.
+    @Test func changeThatIsNotValidIsNotAskedAbout() {
+        var state = window()
+
+        #expect(workspacesReduce(state: &state, action: .remotes(.changed(.change("Work", MachineChange(name: " a"))))).isEmpty)
+        #expect(state.remotes.question == nil)
     }
 
     // MARK: What it says

@@ -8,9 +8,17 @@
 // turns out needless costs a click, and sessions that end cost work.
 
 nonisolated extension WorkspacesState {
-    /// Makes a change the person asked for in the window in front, or asks first.
-    mutating func changeMachines(_ edit: RemotesEdit) -> [WorkspacesEffect] {
-        if let question = question(before: edit) {
+    /// Makes a change the person asked for, or asks first. One that would not be read back
+    /// as written is dropped.
+    ///
+    /// - Parameter isInSettings: Whether it was asked for in the settings window's Machines
+    ///   pane, where the question then is, and not in Zutto's own window.
+    mutating func changeMachines(_ edit: RemotesEdit, isInSettings: Bool) -> [WorkspacesEffect] {
+        guard edit.isValid else {
+            return []
+        }
+
+        if let question = question(before: edit, isInSettings: isInSettings) {
             remotes.question = question
 
             return []
@@ -19,7 +27,7 @@ nonisolated extension WorkspacesState {
         return remotesReduce(remotes: &remotes, action: .changed(edit)).effects.map(WorkspacesEffect.remotes)
     }
 
-    private func question(before edit: RemotesEdit) -> RemotesQuestion? {
+    private func question(before edit: RemotesEdit, isInSettings: Bool) -> RemotesQuestion? {
         guard let machine = edit.machine.flatMap(remotes.machine(named:)) else {
             return nil
         }
@@ -30,7 +38,7 @@ nonisolated extension WorkspacesState {
             asks = true
         }
 
-        return asks ? RemotesQuestion(edit: edit, machine: machine, endsAtLogout: header(of: machine).endsAtLogout, isInSettings: frontWindow == .settings) : nil
+        return asks ? RemotesQuestion(edit: edit, machine: machine, endsAtLogout: header(of: machine).endsAtLogout, isInSettings: isInSettings) : nil
     }
 
     /// Whether the sessions of a machine may end with Zutto's connection to it, also while

@@ -464,7 +464,7 @@ private nonisolated func reduce(
         return updatesReduce(updates: &state.updates, action: action).map(WorkspacesEffect.updates)
 
     case .remotes(.changed(let edit)):
-        return state.changeMachines(edit)
+        return state.changeMachines(edit, isInSettings: true)
 
     case .remotes(let action):
         let changes = remotesReduce(remotes: &state.remotes, action: action)
@@ -960,7 +960,8 @@ private nonisolated func apply(
             return []
         }
 
-        return state.changeMachines(.change(machine.id, MachineChange(isEnabled: false)))
+        // The settings window may be in front, on any of its panes.
+        return state.changeMachines(.change(machine.id, MachineChange(isEnabled: false)), isInSettings: false)
 
     case .setExpanded(let isExpanded):
         if isExpanded {
