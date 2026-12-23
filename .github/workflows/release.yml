@@ -304,7 +304,9 @@ jobs:
       SWIFT_VERSION: 6.4.4
       STATIC_SDK_VERSION: 0.1.0
       STATIC_SDK_CHECKSUM: 3360d7f1266fa76c74dd5ab91faab000486d536b3fcebea7166e36580c398e2c
-      # The "Swift 6.x Release Signing Key" (https://www.swift.org/keys/all-keys.asc).
+      # The "Swift 6.x Release Signing Key", which is in .github/swift-release-key.asc
+      # (https://www.swift.org/keys/release-key-swift-6.x.asc), as swift.org does not
+      # always answer with it.
       SWIFT_SIGNING_KEY: 52BB7E3DE28A71BE22EC05FFEF80A866B47A981F
 
     steps:
@@ -336,7 +338,7 @@ jobs:
 
           export GNUPGHOME="$RUNNER_TEMP/gnupg"
           mkdir -m 700 "$GNUPGHOME"
-          curl -fsSL https://www.swift.org/keys/all-keys.asc | gpg --quiet --import
+          gpg --quiet --import .github/swift-release-key.asc
 
           gpg --status-fd 1 --verify "$archive.sig" "$archive" > "$RUNNER_TEMP/signature.txt"
 
