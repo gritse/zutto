@@ -79,6 +79,18 @@ nonisolated extension ShellIntegration {
         }
     }
 
+    /// The scripts' folder for a program that is about to be started, written under
+    /// `folder`, or `nil` when the program is started as it is: it is no shell that
+    /// has a script, it cannot be handed one on this machine (`suits`), or the scripts
+    /// could not be written.
+    public static func scripts(forShellAt executable: String, under folder: String) -> String? {
+        guard let shell = IntegratedShell(executable: executable), suits(shell) else {
+            return nil
+        }
+
+        return write(under: folder)
+    }
+
     /// Writes the scripts where they are not there yet, or say something else, in a
     /// folder of their own under `folder`, the user's alone. A file is replaced whole,
     /// so that a shell that starts meanwhile reads the old one or the new one.

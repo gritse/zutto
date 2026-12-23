@@ -38,6 +38,9 @@ final class TerminalSessions: TerminalSessionManaging {
     /// Attaches a tab of another machine's catalog to its session there.
     private let remote: any RemoteSessionLaunching
 
+    /// Where the scripts of the shell integration are written for the old view's shells.
+    private let shellScriptsFolder: String?
+
     /// The tabs whose next connection is the person's Take Back (`takeBack`).
     private var takingBack: Set<WorkspaceTab.ID> = []
 
@@ -45,9 +48,13 @@ final class TerminalSessions: TerminalSessionManaging {
     ///   - launcher: What starts the session of a tab on the relay on this Mac.
     ///   - remote: What attaches a tab of another machine's catalog to its session.
     ///     Whoever makes this says what: nothing here starts a session by default.
-    init(launcher: any SessionLaunching, remote: any RemoteSessionLaunching) {
+    /// - Parameter shellScriptsFolder: The folder the scripts of the shell integration
+    ///   are written under for the shells the tabs' own views run (the old view), or
+    ///   `nil` for none, as in a test that hands in no folder of its own.
+    init(launcher: any SessionLaunching, remote: any RemoteSessionLaunching, shellScriptsFolder: String? = nil) {
         self.launcher = launcher
         self.remote = remote
+        self.shellScriptsFolder = shellScriptsFolder
     }
 
     func start(_ tab: WorkspaceTab.ID, shell: TabShellKind, config: Config, directory: String?) {
@@ -58,6 +65,8 @@ final class TerminalSessions: TerminalSessionManaging {
         // A tab whose view runs its shell has no session.
         guard shell == .relayed else {
             let session = TerminalSession(tab: tab, config: config)
+
+            session.shellScriptsFolder = shellScriptsFolder
 
             keep(session, for: tab)
             session.start(in: directory)

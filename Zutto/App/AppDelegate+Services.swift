@@ -38,6 +38,12 @@ extension AppDelegate {
         ProcessInfo.processInfo.isRunningTests ? InMemoryLayoutStore() : FileLayoutStore(file: file)
     }
 
+    /// Where the scripts of the shell integration are written for the shells of the old
+    /// view, which the app starts itself. A launch that hosts the unit tests writes none.
+    static func shellScriptsFolder(in locations: StorageLocations) -> String? {
+        ProcessInfo.processInfo.isRunningTests ? nil : locations.shellScriptsFolder.path
+    }
+
     /// What copies the person's Ghostty settings. A launch that hosts the unit tests must
     /// neither ask about them nor copy them.
     static func makeGhosttyImporter(configDirectory: URL) -> any GhosttyConfigImporting {

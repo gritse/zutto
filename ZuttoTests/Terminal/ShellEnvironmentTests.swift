@@ -10,8 +10,13 @@ struct ShellEnvironmentTests {
     private let account = UserAccount(name: "me", home: "/Users/me", shell: "/bin/zsh")
 
     /// The environment a shell gets from an app with `environment`, by name.
-    private func variables(from environment: [String: String], shell: String = "/bin/zsh", tools: String? = nil) -> [String: String] {
-        let entries = ShellEnvironment.make(from: environment, shell: shell, version: "0.3", account: account, tools: tools)
+    private func variables(
+        from environment: [String: String],
+        shell: String = "/bin/zsh",
+        tools: String? = nil,
+        scripts: String? = nil
+    ) -> [String: String] {
+        let entries = ShellEnvironment.make(from: environment, shell: shell, version: "0.3", account: account, tools: tools, scripts: scripts)
         var variables: [String: String] = [:]
 
         for entry in entries {
@@ -113,6 +118,29 @@ struct ShellEnvironmentTests {
 
         #expect(entries == entries.sorted())
         #expect(entries.first == "ALPHA=2")
+    }
+
+    /// The shell of the old view reads the script that names its tab as a session's
+    /// does: zsh is told the scripts' folder as its own, with the person's own kept to
+    /// be put back, beside the tool's folder; a shell without a script, and one
+    /// started without the folder, is started as it is.
+    @Test func shellThatHasAScriptIsToldToReadIt() {
+        let scripts = "/Users/me/Library/Application Support/Zutto/shell-integration/0123"
+        let tools = "/Users/me/Library/Application Support/Zutto/bin"
+        let own = ["PATH": "/usr/bin:/bin", "ZDOTDIR": "/Users/me/.config/zsh", "ZUTTO_ZSH_ZDOTDIR": "/stale"]
+        let zsh = variables(from: own, tools: tools, scripts: scripts)
+
+        #expect(zsh["ZDOTDIR"] == scripts + "/zsh")
+        #expect(zsh["ZUTTO_ZSH_ZDOTDIR"] == "/Users/me/.config/zsh")
+        #expect(zsh["ZUTTO_BIN_DIR"] == tools)
+
+        let bash = variables(from: [:], shell: "/opt/homebrew/bin/bash", scripts: scripts)
+
+        #expect(bash["ENV"] == scripts + "/bash/zutto.bash")
+        #expect(bash["POSIXLY_CORRECT"] == "1")
+
+        #expect(variables(from: own, shell: "/opt/homebrew/bin/fish", scripts: scripts) == variables(from: own, shell: "/opt/homebrew/bin/fish"))
+        #expect(variables(from: own)["ZDOTDIR"] == "/Users/me/.config/zsh")
     }
 
     /// A shell on this Mac finds `zutto` last on its search path, and its folder by name.

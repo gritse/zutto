@@ -22,7 +22,7 @@
 ///
 /// The scripts are compiled in (`zshScript`, `bashScript`) and written out by whoever
 /// starts the shell (`write(under:)`), so that the program stays one file on Linux.
-nonisolated enum ShellIntegration {
+public nonisolated enum ShellIntegration {
     /// The person's own `ZDOTDIR`, kept for the zsh script to put back.
     static let keptZshFolder = "ZUTTO_ZSH_ZDOTDIR"
 
@@ -54,6 +54,17 @@ nonisolated enum ShellIntegration {
     /// Where a system's own zsh startup file is, which zsh reads before ours: the
     /// path zsh is built with, and the one Linux distributions build theirs with.
     static let systemZshFiles = ["/etc/zshenv", "/etc/zsh/zshenv"]
+
+    /// Changes the variables a program is started with so that it reads its script, when
+    /// it is a shell that has one: what whoever starts a shell outside this library
+    /// calls, with the folder `scripts(forShellAt:under:)` handed it.
+    public static func add(_ scripts: String, forShellAt executable: String, to variables: inout [String: String]) {
+        guard let shell = IntegratedShell(executable: executable) else {
+            return
+        }
+
+        add(scripts, for: shell, to: &variables)
+    }
 
     /// Changes the variables a shell is started with so that it reads its script.
     ///

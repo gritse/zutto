@@ -133,16 +133,14 @@ public nonisolated struct HolderShell: Equatable, Sendable {
     func start(on machine: HostMachine, version: String) async -> ShellStart {
         let executable = program ?? Self.shell(on: machine)
         let home = machine.account?.home ?? machine.environment["HOME"] ?? "/"
-        let integrated = IntegratedShell(executable: executable)
-
         async let found = Self.existing(directory)
-        async let written = Self.scripts(under: integration, for: integrated)
+        async let written = Self.scripts(under: integration, for: executable)
 
         var variables = Self.variables(on: machine, shell: executable, version: version, tools: tools)
 
         // Last, so that the shell's script puts back what the shell would have had.
-        if let integrated, let scripts = await written {
-            ShellIntegration.add(scripts, for: integrated, to: &variables)
+        if let scripts = await written {
+            ShellIntegration.add(scripts, forShellAt: executable, to: &variables)
         }
 
         return ShellStart(
@@ -201,13 +199,13 @@ public nonisolated struct HolderShell: Equatable, Sendable {
     /// limit, or `nil` when they could not be, for no folder, for a program that has
     /// none, and for a shell that cannot be handed its script on this machine
     /// (`ShellIntegration.suits`): the shell is then started without them.
-    private static func scripts(under folder: String?, for shell: IntegratedShell?) async -> String? {
-        guard let folder, let shell else {
+    private static func scripts(under folder: String?, for executable: String) async -> String? {
+        guard let folder else {
             return nil
         }
 
         let written = await TimeLimit.result(within: directoryLimit) {
-            ShellIntegration.suits(shell) ? ShellIntegration.write(under: folder) : nil
+            ShellIntegration.scripts(forShellAt: executable, under: folder)
         }
 
         return written ?? nil

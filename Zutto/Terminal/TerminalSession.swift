@@ -70,6 +70,11 @@ final class TerminalSession {
         }
     }
 
+    /// The folder the scripts of the shell integration are written under for a shell
+    /// the tab's own view runs (the old view), or `nil`, with which such a shell is
+    /// started as it is. A session's shell has them from its holder, not from here.
+    var shellScriptsFolder: String?
+
     /// When the shell was started, to tell how long it ran when it ends.
     private(set) var shellStartedAt: ContinuousClock.Instant?
 
@@ -233,7 +238,8 @@ final class TerminalSession {
             shell: shell,
             version: Bundle.main.marketingVersion,
             account: account,
-            tools: ToolLink.linkedFolder()
+            tools: ToolLink.linkedFolder(),
+            scripts: scriptsFolder(for: shell)
         )
 
         shellStartedAt = .now
@@ -245,6 +251,18 @@ final class TerminalSession {
             name: "-" + (shell as NSString).lastPathComponent,
             directory: directory
         )
+    }
+
+    /// The scripts of the shell integration, written for the shell the tab's own view
+    /// is about to run, when the settings ask for them and the shell has one: `nil`
+    /// otherwise, also when they could not be written, and for a shell that a session
+    /// runs, whose holder has its own.
+    private func scriptsFolder(for shell: String) -> String? {
+        guard relayed == nil, config.integratesShells, let shellScriptsFolder else {
+            return nil
+        }
+
+        return ShellIntegration.scripts(forShellAt: shell, under: shellScriptsFolder)
     }
 
     /// Ends the shell and releases the terminal. Nothing is reported from then on, and

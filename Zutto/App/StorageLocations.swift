@@ -52,6 +52,12 @@ nonisolated extension StorageLocations {
 }
 
 nonisolated extension StorageLocations {
+    /// The folder the scripts of the shell integration are written under for the old
+    /// view's shells, beside the layout: a session's shell has them from its agent.
+    var shellScriptsFolder: URL {
+        layoutFile.deletingLastPathComponent().appending(path: "shell-integration")
+    }
+
     /// The one folder `ZUTTO_HOME` named, or `nil` for the person's own places.
     var home: String? {
         self == .standard ? nil : configDirectory.path

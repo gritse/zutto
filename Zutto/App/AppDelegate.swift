@@ -36,7 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store = WorkspacesStore(
             sessions: TerminalSessions(
                 launcher: local.launcher,
-                remote: remote.launcher
+                remote: remote.launcher,
+                shellScriptsFolder: AppDelegate.shellScriptsFolder(in: locations)
             ),
             configLoader: FileConfigLoader(
                 directory: locations.configDirectory,

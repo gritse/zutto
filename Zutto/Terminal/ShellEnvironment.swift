@@ -25,12 +25,17 @@ nonisolated enum ShellEnvironment {
     ///     app's environment lacks them.
     ///   - tools: The folder of the link to `zutto`, the app's tool, when the link is
     ///     there (`ToolLink`): named in `ZUTTO_BIN_DIR` and put last on `PATH`.
+    ///   - scripts: The folder the scripts of the shell integration were written to
+    ///     (`ShellIntegration.scripts(forShellAt:under:)`), or `nil` for a shell that is
+    ///     started as it is. A shell that has a script is told to read it, last, so
+    ///     that the script puts back what the shell would have had.
     static func make(
         from environment: [String: String],
         shell: String,
         version: String,
         account: UserAccount,
-        tools: String?
+        tools: String?,
+        scripts: String? = nil
     ) -> [String] {
         var variables = environment.filter { !isLeftBehind($0.key) }
 
@@ -50,6 +55,10 @@ nonisolated enum ShellEnvironment {
 
         if let tools {
             ToolFolder.add(tools, to: &variables)
+        }
+
+        if let scripts {
+            ShellIntegration.add(scripts, forShellAt: shell, to: &variables)
         }
 
         return variables.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
