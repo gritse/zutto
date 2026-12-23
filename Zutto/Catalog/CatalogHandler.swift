@@ -78,7 +78,7 @@ final class CatalogHandler {
         agent: any AgentConnecting,
         build: SessionBuild,
         times: Times = Times(),
-        timing: any RetryTiming = SystemRetryTiming(),
+        timing: any RetryTiming,
         machine: CatalogMachine = .thisMac
     ) {
         self.agent = agent

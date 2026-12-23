@@ -92,15 +92,14 @@ struct CatalogRetryingTests {
     @Test func aWakeTriesEveryMacAndPingsAConnectionAtOnce() async {
         let timing = FakeRetryTiming()
         let agent = FakeAgentChannel(catalog: CatalogSamples.catalog(revision: 3))
-        let handlers = CatalogHandlers(agent: FakeAgentChannel(), remoteAgent: { _ in agent }, build: .tests, timing: timing)
+        let handlers = CatalogHandlers(agent: FakeAgentChannel(), build: .tests, timing: timing)
         var actions: [CatalogAction] = []
-        let work = RemoteMachine.sampleMac()
 
         handlers.onAction = { actions.append($0) }
-        handlers.execute(.connect(Self.work), machine: work)
+        handlers.execute(.connect(Self.work)) { agent }
         await waitUntil(timeout: .seconds(30)) { agent.isConnected }
 
-        handlers.execute(.retryLater(Self.work, after: .seconds(64)), machine: work)
+        handlers.execute(.retryLater(Self.work, after: .seconds(64))) { agent }
         timing.wake()
 
         #expect(actions.last == .woke(Self.work))
@@ -110,19 +109,19 @@ struct CatalogRetryingTests {
         timing.elapse(.seconds(2))
         await waitUntil(timeout: .seconds(30)) { agent.sent.contains(.ping(id: CatalogHandler.pingID)) }
 
-        handlers.execute(.disconnect(Self.work), machine: work)
+        handlers.execute(.disconnect(Self.work)) { agent }
     }
 
     /// Connecting a machine gives up its wait: a later end is the reducer's anew.
     @Test func connectingGivesUpTheMachinesWait() {
-        let handlers = CatalogHandlers(agent: FakeAgentChannel(), remoteAgent: { _ in FakeAgentChannel() }, build: .tests, timing: FakeRetryTiming())
-        let work = RemoteMachine.sampleMac()
+        let handlers = CatalogHandlers(agent: FakeAgentChannel(), build: .tests, timing: FakeRetryTiming())
+        let agent = FakeAgentChannel()
 
-        handlers.execute(.retryLater(Self.work, after: .seconds(8)), machine: work)
-        handlers.execute(.connect(Self.work), machine: work)
+        handlers.execute(.retryLater(Self.work, after: .seconds(8))) { agent }
+        handlers.execute(.connect(Self.work)) { agent }
 
         #expect(!handlers.retrying.isWaiting(for: Self.work))
 
-        handlers.execute(.disconnect(Self.work), machine: work)
+        handlers.execute(.disconnect(Self.work)) { agent }
     }
 }

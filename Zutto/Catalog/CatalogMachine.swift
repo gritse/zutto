@@ -14,10 +14,10 @@ nonisolated enum CatalogMachine: Hashable, Sendable {
     case thisMac
 
     /// The agent of the machine of this name in the list, reached through `ssh`.
-    case machine(RemoteMachine.ID)
+    case machine(String)
 
     /// The machine a workspace of it has as its machine: `nil` for this Mac.
-    var remoteName: RemoteMachine.ID? {
+    var remoteName: String? {
         switch self {
         case .thisMac: nil
         case .machine(let name): name

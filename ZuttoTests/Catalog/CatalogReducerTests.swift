@@ -238,6 +238,19 @@ struct CatalogReducerTests {
         expect(.retry(.thisMac), on: &catalog)
     }
 
+    /// A session is shown elsewhere when the window that shows it names another id
+    /// than the one the state was made with, whichever app made it.
+    @Test func aWindowOfAnotherIdThanTheStatesShowsASessionElsewhere() {
+        var catalog = CatalogState(machines: Self.following().machines, zutto: "another app")
+        let own = CatalogEvent.status([:], windows: [CatalogSamples.sessionID: "another app"])
+        let other = CatalogEvent.status([:], windows: [CatalogSamples.sessionID: ThisZutto.id])
+
+        #expect(catalog.zutto == "another app")
+        #expect(CatalogState().zutto == ThisZutto.id)
+        #expect(catalogReduce(catalog: &catalog, action: .told(.thisMac, own)).shownElsewhere.isEmpty)
+        #expect(catalogReduce(catalog: &catalog, action: .told(.thisMac, other)).shownElsewhere == [CatalogSamples.sessionID])
+    }
+
     @Test func theCatalogShownHasTheChangesOnTheirWayLaidOverIt() {
         let create = CatalogRequest.create(id: 1, CatalogWorkspace(id: "0C1D2E3F-4A5B-4C6D-8E9F-A0B1C2D3E4F6", number: 4))
         let close = CatalogRequest.close(id: 2, workspace: Self.workspace)

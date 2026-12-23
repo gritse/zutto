@@ -14,6 +14,13 @@ nonisolated enum ThisZutto {
     static let id = UUID().uuidString
 }
 
+nonisolated extension CatalogState {
+    /// The catalogs a window of this run of the app mirrors.
+    init(machines: [CatalogMachine: MachineCatalog] = [:]) {
+        self.init(machines: machines, zutto: ThisZutto.id)
+    }
+}
+
 nonisolated extension WireHello {
     /// What a window of this run of the app says of itself.
     static let thisZutto = current.naming(zutto: ThisZutto.id)

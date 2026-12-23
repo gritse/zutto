@@ -53,6 +53,9 @@ final class WorkspacesStore {
     private let daemon: DaemonHandler
     private let catalogs: CatalogHandlers
 
+    /// Makes the connection to the agent of a machine in the list.
+    private let remoteAgents: (RemoteMachine) -> any AgentConnecting
+
     /// The tabs that attach again a moment from now.
     private let reattaching: TabReattaching
     private let imagePaste: ImagePasteHandler
@@ -174,7 +177,8 @@ final class WorkspacesStore {
             foreground: sessions.terminalForeground(in:),
             pasteboard: clipboard
         )
-        catalogs = CatalogHandlers(agent: agent, remoteAgent: remoteAgents, build: .ofThisApp, timing: retryTiming, times: catalogTimes)
+        catalogs = CatalogHandlers(agent: agent, build: .ofThisApp, timing: retryTiming, times: catalogTimes)
+        self.remoteAgents = remoteAgents
         reattaching = TabReattaching(timing: retryTiming, wait: reattachWait)
 
         self.claudeSessions = ClaudeSessionTracker(
@@ -505,7 +509,11 @@ final class WorkspacesStore {
             daemon.execute(effect)
 
         case .catalog(let effect):
-            catalogs.execute(effect, machine: effect.machine.remoteName.flatMap(state.remotes.machine(named:)))
+            // The machine as the list has it now: one it does not have is connected to
+            // no more.
+            catalogs.execute(effect) {
+                effect.machine.remoteName.flatMap(state.remotes.machine(named:)).map(remoteAgents)
+            }
 
         case .imagePaste(let effect):
             imagePaste.execute(effect)

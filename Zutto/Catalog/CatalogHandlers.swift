@@ -6,18 +6,18 @@
 import ZuttoRelay
 
 /// The handlers of every catalog the window mirrors (`CatalogHandler`): this Mac's,
-/// made at once, and one for each Mac in the list, made with a connection to its
-/// agent the first time an effect is for it, and dropped when its connection is
-/// ended, with the one driver of what is tried again later (`CatalogRetrying`). What
-/// they report comes through one closure.
+/// made at once where the app has an agent beside it, and one for each machine in the
+/// list, made with a connection to its agent the first time an effect is for it, and
+/// dropped when its connection is ended, with the one driver of what is tried again
+/// later (`CatalogRetrying`). What they report comes through one closure.
 final class CatalogHandlers {
     var onAction: (CatalogAction) -> Void = { _ in }
 
-    /// This Mac's handler.
-    let thisMac: CatalogHandler
-
-    /// Makes the connection to a machine's agent, through `ssh`.
-    private let remoteAgent: (RemoteMachine) -> any AgentConnecting
+    /// This Mac's handler, or `nil` in an app that has no agent beside it. Such an
+    /// app keeps no catalog of this Mac in its state, so nothing is for one; an
+    /// effect that were is dropped, a wait (`retryLater`) once it is over, as what
+    /// it then brings is.
+    let thisMac: CatalogHandler?
 
     private let build: SessionBuild
     private let remoteTimes: CatalogHandler.Times
@@ -27,30 +27,27 @@ final class CatalogHandlers {
 
     private let timing: any RetryTiming
 
-    /// The handler of each Mac whose catalog is connected to, by its name.
-    private var macs: [RemoteMachine.ID: CatalogHandler] = [:]
+    /// The handler of each machine whose catalog is connected to, by its name.
+    private var macs: [String: CatalogHandler] = [:]
 
     /// - Parameters:
-    ///   - agent: The connection to this Mac's agent.
-    ///   - remoteAgent: Makes the connection to a machine's agent.
+    ///   - agent: The connection to this Mac's agent, or `nil` where there is none.
     ///   - timing: What the retries wait on, and what says this Mac woke.
     init(
-        agent: any AgentConnecting,
-        remoteAgent: @escaping (RemoteMachine) -> any AgentConnecting,
+        agent: (any AgentConnecting)?,
         build: SessionBuild,
         timing: any RetryTiming,
         times: CatalogHandler.Times = CatalogHandler.Times(),
         remoteTimes: CatalogHandler.Times = .remoteMachine
     ) {
-        thisMac = CatalogHandler(agent: agent, build: build, times: times, timing: timing)
+        thisMac = agent.map { CatalogHandler(agent: $0, build: build, times: times, timing: timing) }
         retrying = CatalogRetrying(timing: timing)
         self.timing = timing
-        self.remoteAgent = remoteAgent
         self.build = build
         self.remoteTimes = remoteTimes
 
         // A handler's task may outlive the store's: what it reports then goes nowhere.
-        thisMac.onAction = { [weak self] action in
+        thisMac?.onAction = { [weak self] action in
             self?.onAction(action)
         }
 
@@ -78,10 +75,11 @@ final class CatalogHandlers {
 
     /// Carries out an effect for its machine's catalog.
     ///
-    /// - Parameter machine: The Mac in the list the effect is for, as the list has
-    ///   it now, or `nil` for this Mac and for a Mac the list does not have: no
-    ///   connection is made to it.
-    func execute(_ effect: CatalogEffect, machine: RemoteMachine?) {
+    /// - Parameter agent: Makes the connection to the agent of the machine in the list
+    ///   the effect is for, as the list has it now, or returns `nil` for a machine the
+    ///   list does not have: no connection is made to it. It is asked only when the
+    ///   machine has no handler yet and the effect needs one, and never for this Mac.
+    func execute(_ effect: CatalogEffect, agent: () -> (any AgentConnecting)?) {
         switch effect {
         case .retryLater(let machine, let wait):
             retrying.retry(machine, after: wait)
@@ -97,7 +95,7 @@ final class CatalogHandlers {
         }
 
         guard case .machine(let name) = effect.machine else {
-            thisMac.execute(effect)
+            thisMac?.execute(effect)
 
             return
         }
@@ -108,24 +106,24 @@ final class CatalogHandlers {
             return
         }
 
-        handler(of: name, listed: machine)?.execute(effect)
+        handler(of: name, agent: agent)?.execute(effect)
     }
 
     /// Whether a machine's catalog has a handler: it was connected to and not ended.
-    func isKept(_ name: RemoteMachine.ID) -> Bool {
+    func isKept(_ name: String) -> Bool {
         macs[name] != nil
     }
 
-    private func handler(of name: RemoteMachine.ID, listed: RemoteMachine?) -> CatalogHandler? {
+    private func handler(of name: String, agent: () -> (any AgentConnecting)?) -> CatalogHandler? {
         if let known = macs[name] {
             return known
         }
 
-        guard let listed, listed.id == name else {
+        guard let agent = agent() else {
             return nil
         }
 
-        let handler = CatalogHandler(agent: remoteAgent(listed), build: build, times: remoteTimes, timing: timing, machine: .machine(name))
+        let handler = CatalogHandler(agent: agent, build: build, times: remoteTimes, timing: timing, machine: .machine(name))
 
         handler.onAction = { [weak self] action in
             self?.onAction(action)

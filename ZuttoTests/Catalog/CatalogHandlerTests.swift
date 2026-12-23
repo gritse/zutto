@@ -25,7 +25,7 @@ struct CatalogHandlerTests {
 
         init(_ agent: FakeAgentChannel, times: CatalogHandler.Times = CatalogHandlerTests.times) {
             self.agent = agent
-            handler = CatalogHandler(agent: agent, build: .tests, times: times)
+            handler = CatalogHandler(agent: agent, build: .tests, times: times, timing: SystemRetryTiming())
             handler.onAction = { [unowned self] in actions.append($0) }
         }
 
