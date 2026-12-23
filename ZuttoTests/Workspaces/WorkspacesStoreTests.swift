@@ -1352,6 +1352,27 @@ struct WorkspacesStoreTests {
         #expect(sessions.cleared == [tabID(1, 1)])
     }
 
+    /// The menu finds none of them by Option alone.
+    @Test func keysOfACommandDoWhatItsMenuItemDoes() {
+        store.appear()
+        store.send(.config(.loaded(Config(values: ["keybind": ["alt+left=toggle_sidebar", "ctrl+up=close_tab:other", "alt+right=esc:f", "cmd+j=new_tab"]]))))
+
+        #expect(store.perform(KeyStroke(.leftArrow, modifiers: .option)))
+        #expect(store.state.isSidebarHidden)
+
+        // There is no other tab: the command would do nothing, and the keys are its own still.
+        let before = store.state
+
+        #expect(!store.enabledCommands.contains(.closeOtherTabs))
+        #expect(store.perform(KeyStroke(.upArrow, modifiers: .control)))
+
+        // Text, keys that nothing has, and keys with Command, which the menu finds.
+        #expect(!store.perform(KeyStroke(.rightArrow, modifiers: .option)))
+        #expect(!store.perform(KeyStroke(.downArrow, modifiers: .option)))
+        #expect(!store.perform(KeyStroke(.character("j"), modifiers: .command)))
+        #expect(store.state == before)
+    }
+
     @Test func focusingTheTerminalFocusesTheSelectedTabsSession() {
         store.appear()
         store.perform(.newTab)

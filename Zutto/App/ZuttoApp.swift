@@ -14,8 +14,6 @@ struct ZuttoApp: App {
         if CommandLine.arguments.dropFirst().first == "daemon" {
             exit(EXIT_SUCCESS)
         }
-
-        TerminalKeyMonitor.install()
     }
 
     var body: some Scene {

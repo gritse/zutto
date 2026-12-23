@@ -98,6 +98,14 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
         resolvesLinksAgainstShellDirectory = true
     }
 
+    override func contextMenuKeyDown(_ event: NSEvent) {
+        guard !takesContextMenuKey(event) else {
+            return
+        }
+
+        super.contextMenuKeyDown(event)
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
 

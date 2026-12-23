@@ -10,66 +10,86 @@ import SwiftTerm
 enum TerminalKeyMonitor {
     /// Starts looking. Call once at launch.
     ///
-    /// It does six things. A key typed in a tab that waits for its machine is refused
-    /// with a beep. A key that types something is reported. A key that the
-    /// config binds to text types that text into the shell, and the terminal never sees
-    /// the key. Return is reported, because a command may have been entered. ⌃V in a tab on
-    /// another machine, with an image on the pasteboard, is the window's
-    /// (`ImagePasteTrigger`). And it
-    /// makes `macos-option-as-alt` work per Option key: SwiftTerm has one switch for
-    /// both Option keys and its key handling cannot be overridden, so the switch is set
-    /// as each key press arrives.
-    static func install() {
+    /// - Parameter perform: Does what the command on the keys does, and says whether the
+    ///   keys are a command's (`WorkspacesStore.perform(_:)`).
+    static func install(perform: @escaping (KeyStroke) -> Bool) {
         _ = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard let terminal = event.window?.firstResponder as? any TabTerminal, let config = terminal.config else {
-                return event
-            }
+            handle(event, perform: perform)
+        }
+    }
 
-            // A key with Command is a menu command, not something typed.
-            let isTyped = !event.modifierFlags.contains(.command)
+    /// It does seven things. Keys that the config gives to a command, without Command
+    /// among them, do what it says: they win over the terminal, as in Ghostty, and AppKit
+    /// finds no menu item by Option alone. A key typed in a tab that waits for its machine
+    /// is refused with a beep. A key that types something is reported. A key that the
+    /// config binds to text types that text into the shell, and the terminal never sees
+    /// the key. Return is reported, because a command may have been entered. ⌃V in a tab
+    /// on another machine, with an image on the pasteboard, is the window's
+    /// (`ImagePasteTrigger`). And it makes `macos-option-as-alt` work per Option key:
+    /// SwiftTerm has one switch for both Option keys and its key handling cannot be
+    /// overridden, so the switch is set as each key press arrives.
+    ///
+    /// - Returns: The press, for the terminal, or `nil` when it is dealt with.
+    static func handle(_ event: NSEvent, perform: (KeyStroke) -> Bool) -> NSEvent? {
+        let stroke = KeyStroke(event: event)
 
-            // A tab that waits for its machine takes no key: the person hears so.
-            if isTyped, terminal.refusesTyping {
-                NSSound.beep()
+        if let stroke, takesCommandKeys(event.window), perform(stroke) {
+            return nil
+        }
 
-                return nil
-            }
+        guard let terminal = event.window?.firstResponder as? any TabTerminal, let config = terminal.config else {
+            return event
+        }
 
-            if isTyped {
-                terminal.keyPressed()
-            }
+        // A key with Command is a menu command, not something typed.
+        let isTyped = !event.modifierFlags.contains(.command)
 
-            let stroke = KeyStroke(event: event)
+        // A tab that waits for its machine takes no key: the person hears so.
+        if isTyped, terminal.refusesTyping {
+            NSSound.beep()
 
-            if let stroke, let text = config.keybindings.text(for: stroke) {
-                terminal.send(txt: text)
+            return nil
+        }
 
-                // Bound text can enter a command by itself, as `text:cd ~/src\r` does.
-                if text.contains(where: \.isNewline) {
-                    terminal.returnPressed()
-                }
+        if isTyped {
+            terminal.keyPressed()
+        }
 
-                return nil
-            }
+        if let stroke, let text = config.keybindings.text(for: stroke) {
+            terminal.send(txt: text)
 
-            // ⌃V with an image on this Mac's pasteboard, in a tab on another machine,
-            // is the window's to decide: it sends the image there where Claude Code
-            // runs, which reads the clipboard of its own machine, and hands the key to
-            // any other program.
-            if Self.isControlV(event), terminal.sendPastedImages(from: .general, for: .controlV) {
-                return nil
-            }
-
-            if stroke?.key == .enter {
+            // Bound text can enter a command by itself, as `text:cd ~/src\r` does.
+            if text.contains(where: \.isNewline) {
                 terminal.returnPressed()
             }
 
-            let optionKeysDown = event.modifierFlags.rawValue & config.optionAsAltKeys
-
-            terminal.optionAsMetaKey = optionKeysDown != 0
-
-            return event
+            return nil
         }
+
+        // ⌃V with an image on this Mac's pasteboard, in a tab on another machine,
+        // is the window's to decide: it sends the image there where Claude Code
+        // runs, which reads the clipboard of its own machine, and hands the key to
+        // any other program.
+        if Self.isControlV(event), terminal.sendPastedImages(from: .general, for: .controlV) {
+            return nil
+        }
+
+        if stroke?.key == .enter {
+            terminal.returnPressed()
+        }
+
+        let optionKeysDown = event.modifierFlags.rawValue & config.optionAsAltKeys
+
+        // Option types nothing with Return, so it is Alt there whatever the config says.
+        terminal.optionAsMetaKey = optionKeysDown != 0 || stroke?.key == .enter
+
+        return event
+    }
+
+    /// Whether keys without Command are a command's in this window: in Zutto's own, but not
+    /// while text is edited there, as in the find bar, where Option types characters.
+    private static func takesCommandKeys(_ window: NSWindow?) -> Bool {
+        window?.delegate is WindowCloseGuard && !(window?.firstResponder is NSText)
     }
 
     /// The key code of V where a US keyboard has it (`kVK_ANSI_V`). ⌃V is that key,

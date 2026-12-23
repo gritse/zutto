@@ -59,6 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         super.init()
 
+        TerminalKeyMonitor.install { [store] in store.perform($0) }
+
         // The tests' host listens to no other program, and writes nothing into
         // Application Support.
         if !ProcessInfo.processInfo.isRunningTests {

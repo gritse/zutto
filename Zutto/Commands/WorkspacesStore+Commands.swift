@@ -45,4 +45,19 @@ extension WorkspacesStore {
 
         send(action)
     }
+
+    /// Does what the command on these keys says, as its menu item does. Keys with Command
+    /// are the menu's own to find.
+    ///
+    /// - Returns: Whether the keys are a command's, also of one that would do nothing now:
+    ///   they are not typed into the shell then either.
+    func perform(_ stroke: KeyStroke) -> Bool {
+        guard !stroke.isTyping, !stroke.modifiers.contains(.command), let command = state.config.keybindings.command(on: stroke) else {
+            return false
+        }
+
+        perform(command)
+
+        return true
+    }
 }
