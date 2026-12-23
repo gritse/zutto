@@ -9,8 +9,9 @@ import Testing
 @testable import ZuttoRelayTestSupport
 
 /// The colors in effect, told to the agents for the tabs no view shows
-/// (`WorkspacesState+CatalogColors`): this Mac's agent with its settings, a Mac's in the
-/// list them alone, at every connection and whenever they change.
+/// (`WorkspacesState+CatalogColors`): this Mac's agent with its settings, a machine's in
+/// the list them alone, at every connection and whenever they change. A Linux machine
+/// is also told how its shells start, when it connects and when that setting changes.
 @MainActor
 struct WorkspacesCatalogColorsTests {
     private static let mac = ListedMachineSamples.mac
@@ -77,26 +78,51 @@ struct WorkspacesCatalogColorsTests {
         return state
     }
 
-    /// A Linux machine has no Zutto of its own, so this Mac's says whether its shells
-    /// read the script that names their tabs: with the colors when they change, and
-    /// when the config changes the setting. A Mac in the list is told the colors alone.
-    @Test func linuxMachineIsToldHowItsShellsStartWithTheColorsAndAMacIsNot() {
+    /// Whichever Zutto told a Linux machine last how its shells start wins there, so
+    /// this Mac says it only when it has something to say: a change of the colors
+    /// alone, as the appearance going from light to dark and back, tells the machine
+    /// the colors and nothing else, and what another Mac chose there stays.
+    @Test func changeOfTheColorsAloneDoesNotTellALinuxMachineHowItsShellsStart() {
         var linux = Self.withALinuxMachine()
 
         expect(.colorsApplied(.lightSample), on: &linux, effects: [
             .catalog(.send(.thisMac, MachineCatalog.settings(of: linux.config, colors: .lightSample))),
-            .catalog(.send(Self.mac, .settings(id: MachineCatalog.settingsID, CatalogSettings(colors: .lightSample, shellIntegration: "detect")))),
+            .catalog(.send(Self.mac, .settings(id: MachineCatalog.settingsID, CatalogSettings(colors: .lightSample)))),
         ]) {
             $0.windowColors = .lightSample
         }
+
+        expect(.colorsApplied(.sample), on: &linux, effects: [
+            .catalog(.send(.thisMac, MachineCatalog.settings(of: linux.config, colors: .sample))),
+            .catalog(.send(Self.mac, .settings(id: MachineCatalog.settingsID, CatalogSettings(colors: .sample)))),
+        ]) {
+            $0.windowColors = .sample
+        }
+    }
+
+    /// A Linux machine has no Zutto of its own, so this Mac's says whether its shells
+    /// read the script that names their tabs when the config changes that setting,
+    /// and says that alone. A Mac in the list is told nothing then: its own Zutto says.
+    @Test func linuxMachineIsToldHowItsShellsStartWhenTheConfigChangesItAndAMacIsNot() {
+        var linux = Self.withALinuxMachine()
+
+        linux.windowColors = .lightSample
 
         let none = Config(values: ["shell-integration": ["none"]])
         let changed = workspacesReduce(state: &linux, action: .config(.loaded(none)))
 
         #expect(CatalogWindowSamples.sent(changed) == [
             .settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, colors: .lightSample, shellIntegration: "none")),
-            .settings(id: MachineCatalog.settingsID, CatalogSettings(colors: .lightSample, shellIntegration: "none")),
+            .settings(id: MachineCatalog.settingsID, CatalogSettings(shellIntegration: "none")),
         ])
+
+        // A change of the config that is not about the setting says nothing of it.
+        let other = Config(values: ["shell-integration": ["none"], "font-size": ["15"]])
+        let unrelated = workspacesReduce(state: &linux, action: .config(.loaded(other)))
+
+        let saidAgain = CatalogWindowSamples.sent(unrelated).filter { $0.settings?.shellIntegration != nil }
+
+        #expect(saidAgain.isEmpty)
 
         var mac = ListedMachineSamples.both()
 
@@ -109,8 +135,8 @@ struct WorkspacesCatalogColorsTests {
         ])
     }
 
-    /// A Linux machine whose agent answers is told how its shells start at once, also
-    /// before any colors are known.
+    /// A Linux machine whose agent answers from now on, as it does when it connects,
+    /// is told how its shells start at once, also before any colors are known.
     @Test func linuxMachineIsToldHowItsShellsStartWhenItsAgentAnswers() {
         var state = CatalogWindowSamples.mirrored()
 
