@@ -18,7 +18,7 @@ struct ListedMachineRow: View {
             Toggle("Use \(listed.machine.name)", isOn: $isOn)
                 .toggleStyle(.checkbox)
                 .labelsHidden()
-                .help("Off: Zutto does not connect to it, and its group leaves the sidebar. Its sessions keep running.")
+                .help(listed.checkboxHelp)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {

@@ -18,6 +18,9 @@ nonisolated struct RemotesState: Equatable, Sendable {
     /// was read. The machines are then those read before.
     var failure: String?
 
+    /// The question before a change that takes something away, until it is answered.
+    var question: RemotesQuestion?
+
     /// Why the last change of the list was not made, until the person read it. One asked
     /// for in the settings window is told there (`SettingsState.failure`).
     var writeFailure: String?

@@ -47,6 +47,19 @@ nonisolated struct ListedMachine: Identifiable, Equatable, Sendable {
         machine.isEnabled && header.isConnecting
     }
 
+    /// What becomes of its sessions without Zutto, or `nil` for one that is off, of which
+    /// that is not known.
+    var sessionsWithoutZutto: String? {
+        machine.isEnabled ? header.sessionsWithoutZutto : nil
+    }
+
+    /// What its checkbox does.
+    var checkboxHelp: String {
+        let off = String(localized: "Off: Zutto does not connect to it, and its group leaves the sidebar.")
+
+        return [off, sessionsWithoutZutto].compactMap(\.self).joined(separator: " ")
+    }
+
     var warning: String? {
         machine.isEnabled ? header.warning : nil
     }

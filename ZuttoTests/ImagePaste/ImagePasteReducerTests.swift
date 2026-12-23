@@ -208,6 +208,11 @@ struct ImagePasteReducerTests {
 
         #expect(state.imagePasteTarget(of: Self.tab) == .machine(machine))
 
+        // After Reconnect.
+        state.catalog.machines[.machine(name)] = MachineCatalog(phase: .connecting)
+
+        #expect(state.imagePasteTarget(of: Self.tab) == .machine(machine))
+
         state.catalog.machines[.machine(name)] = MachineCatalog(phase: .unreachable(.notReached("no route to host")))
 
         #expect(state.imagePasteTarget(of: Self.tab) == .notReached(name))

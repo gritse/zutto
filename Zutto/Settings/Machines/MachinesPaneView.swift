@@ -14,6 +14,10 @@ struct MachinesPaneView: View {
     /// The machine whose sheet is up, or a new one.
     @State private var draft: MachineDraft?
 
+    /// What the last sheet was sent with: it comes back when the person says no to the
+    /// question about its change.
+    @State private var sent: (edit: RemotesEdit, draft: MachineDraft)?
+
     /// The machine added last, to be scrolled to once it is in the list.
     @State private var added: RemoteMachine.ID?
 
@@ -69,8 +73,18 @@ struct MachinesPaneView: View {
             }
         }
         .sheet(item: $draft) { draft in
-            MachineSheet(draft: draft, change: change)
+            MachineSheet(draft: draft, sessionsWithoutZutto: pane.machines[id: draft.original?.id ?? ""]?.sessionsWithoutZutto) { edit, draft in
+                sent = edit.map { ($0, draft) }
+                change(edit)
+            }
         }
+        .modifier(RemotesQuestionAlert(question: $store.settingsRemotesQuestion) {
+            store.send(.remotes(.changeConfirmed))
+        } decline: { question in
+            if let sent, sent.edit == question.edit {
+                draft = sent.draft
+            }
+        })
     }
 
     private func apply(_ action: ListedMachineAction, to machine: RemoteMachine, in pane: MachinesPane) {

@@ -10,10 +10,12 @@ import SwiftUI
 struct MachineSheet: View {
     @State var draft: MachineDraft
 
-    /// Takes the change to the list, or `nil` when there is none.
-    let change: (RemotesEdit?) -> Void
+    /// What becomes of the machine's sessions without Zutto, when that is known.
+    let sessionsWithoutZutto: String?
 
-    @State private var isRemoving = false
+    /// Takes the change to the list, or `nil` when there is none, and the fields as they
+    /// are.
+    let change: (RemotesEdit?, MachineDraft) -> Void
 
     /// Whether the change was sent: the buttons still work while the sheet goes away.
     @State private var isFinished = false
@@ -33,7 +35,7 @@ struct MachineSheet: View {
                     prompt: "build-server",
                     text: $draft.name,
                     explanation: draft.renames
-                        ? "Zutto knows a machine by its name. Under a new name its group starts anew in the sidebar: nothing selected, nothing collapsed. Its sessions keep running."
+                        ? "Zutto knows a machine by its name. Under a new name its group starts anew in the sidebar: nothing selected, nothing collapsed. \(sessionsWithoutZutto ?? "")"
                         : "What the sidebar calls its group.",
                     problem: draft.nameProblem
                 )
@@ -67,9 +69,9 @@ struct MachineSheet: View {
             .formStyle(.columns)
 
             HStack {
-                if draft.original != nil {
+                if let original = draft.original {
                     Button("Remove…") {
-                        isRemoving = true
+                        finish(with: .remove(original.id))
                     }
                 }
 
@@ -90,9 +92,6 @@ struct MachineSheet: View {
         .padding(20)
         .frame(width: 520)
         .onAppear { isTypingName = true }
-        .modifier(RemoveMachineAlert(name: draft.original?.name ?? "", isPresented: $isRemoving) {
-            finish(with: draft.original.map { .remove($0.id) })
-        })
     }
 
     private var title: LocalizedStringKey {
@@ -106,14 +105,14 @@ struct MachineSheet: View {
 
         isFinished = true
         dismiss()
-        change(edit)
+        change(edit, draft)
     }
 }
 
 #Preview("New") {
-    MachineSheet(draft: MachineDraft(among: []), change: { _ in })
+    MachineSheet(draft: MachineDraft(among: []), sessionsWithoutZutto: nil, change: { _, _ in })
 }
 
 #Preview("Edit") {
-    MachineSheet(draft: MachineDraft(of: .sampleMac(), among: [.sampleMac()]), change: { _ in })
+    MachineSheet(draft: MachineDraft(of: .sampleMac(), among: [.sampleMac()]), sessionsWithoutZutto: "Its sessions keep running.", change: { _, _ in })
 }

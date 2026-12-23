@@ -6,7 +6,9 @@
 nonisolated extension WorkspacesState {
     /// Where the images pasted into the tab go: its machine, while the machine is
     /// reached (a machine's own standing, `MachineCatalog.isMachineReached`) and the tab
-    /// shows its session; nowhere for a tab on this Mac.
+    /// shows its session; nowhere for a tab on this Mac. A tab that shows its session while
+    /// its machine's agent is connected to anew has the shared connection: Reconnect leaves
+    /// it.
     func imagePasteTarget(of id: WorkspaceTab.ID) -> ImagePasteTarget {
         guard let workspace = workspaces[id: id.workspace], let tab = workspace.tabs[id: id] else {
             return .none
@@ -21,9 +23,9 @@ nonisolated extension WorkspacesState {
             return workspace.machine.map(ImagePasteTarget.notReached) ?? .none
 
         case .machine(let machine)?:
-            let isReached = catalog.machines[.machine(machine.name)]?.isMachineReached == true
+            let known = catalog.machines[.machine(machine.name)]
 
-            guard isReached, tab.relay?.phase == .attached else {
+            guard known?.isMachineReached == true || known?.phase == .connecting, tab.relay?.phase == .attached else {
                 return .notReached(machine.name)
             }
 

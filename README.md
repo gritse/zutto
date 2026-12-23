@@ -185,7 +185,7 @@ ssh <destination> 'command -v zutto-session'    # from your Mac: Zutto will find
 
 This is optional, and yours to set up: Zutto never does it for you.
 
-Some systems end what a login started when you log out: systemd does with `KillUserProcesses=yes` in `/etc/systemd/logind.conf`. The agent was started by Zutto's `ssh` login, so its sessions would end with it, and the machine's header warns of that. Running the agent as a systemd user service, kept by lingering, keeps them, and also starts it at boot, so that the tabs and Claude Code are back before any Zutto connects. Put this in `~/.config/systemd/user/zutto-agent.service`:
+Some systems end what a login started when you log out: systemd does with `KillUserProcesses=yes` in `/etc/systemd/logind.conf`. The agent was started by Zutto's `ssh` login, so its sessions would end with it, and the machine's header warns of that. Zutto also asks before it switches off, changes or removes such a machine, as its own connection may be the last login there. Running the agent as a systemd user service, kept by lingering, keeps them, and also starts it at boot, so that the tabs and Claude Code are back before any Zutto connects. Put this in `~/.config/systemd/user/zutto-agent.service`:
 
 ```ini
 [Unit]

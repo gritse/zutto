@@ -42,6 +42,18 @@ nonisolated func remotesReduce(
     case .changed(let edit):
         return (edit.isValid ? [.write(edit)] : [], [], [])
 
+    case .changeConfirmed:
+        guard let question = remotes.question else {
+            return ([], [], [])
+        }
+
+        remotes.question = nil
+
+        return ([.write(question.edit)], [], [])
+
+    case .changeDeclined:
+        remotes.question = nil
+
     case .written:
         return ([.load], [], [])
 

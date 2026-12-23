@@ -79,6 +79,7 @@ struct WindowView: View {
             )
         )
         .modifier(ConfigFailureAlert(failure: $store.configOpenFailure))
+        .modifier(RemotesQuestionAlert(question: $store.ownRemotesQuestion) { store.send(.remotes(.changeConfirmed)) })
         .modifier(ConfigFailureAlert(title: "remotes.json was not changed", failure: $store.remotesWriteFailure))
         .modifier(AgentUpdateAlert(notice: $store.agentUpdateNotice, version: Bundle.main.marketingVersion, releasePage: ReleasePage.ofThisApp.url))
         .sheet(item: $store.clipboardSheet) { item in

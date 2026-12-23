@@ -177,6 +177,19 @@ extension WorkspacesStore {
         }
     }
 
+    /// The question before a change of the list of machines, asked in this window.
+    /// Dismissing it changes nothing.
+    var ownRemotesQuestion: RemotesQuestion? {
+        get {
+            observed(\.ownRemotesQuestion, as: \.ownRemotesQuestion)
+        }
+        set {
+            if newValue == nil {
+                send(.remotes(.changeDeclined))
+            }
+        }
+    }
+
     /// Why a change of the list of machines was not made, while the window says so.
     /// Clearing it puts the failure away.
     var remotesWriteFailure: String? {

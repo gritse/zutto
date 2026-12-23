@@ -12,8 +12,15 @@ nonisolated enum RemotesAction: Equatable, Sendable {
     /// The list is there and could not be read.
     case loadFailed(message: String)
 
-    /// The person changed one machine in the list.
+    /// The person changed one machine in the list. The window may ask first
+    /// (`RemotesQuestion`).
     case changed(RemotesEdit)
+
+    /// The person said yes to the question.
+    case changeConfirmed
+
+    /// The person said no, and nothing is changed.
+    case changeDeclined
 
     /// The change is in the file, which is read again.
     case written

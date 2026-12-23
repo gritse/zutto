@@ -1,0 +1,187 @@
+//
+//  RemotesQuestionTests.swift
+//  ZuttoTests
+//
+
+import Testing
+@testable import Zutto
+@testable import ZuttoRelay
+
+/// The question before a change of the list of machines that ends a machine's sessions, or
+/// takes its entry out: which changes ask, where, what it says, and what answers it.
+struct RemotesQuestionTests {
+    private typealias M = ListedMachineSamples
+
+    private static let disable = RemotesEdit.change("Work", MachineChange(isEnabled: false))
+    private static let rename = RemotesEdit.change("Work", MachineChange(name: "Other"))
+    private static let ending: [RemotesEdit] = [
+        disable, rename, .remove("Work"),
+        .change("Work", MachineChange(destination: RemoteMachine.sample().destination)),
+        .change("Work", MachineChange(kind: .linux)),
+    ]
+
+    /// A window with a machine that is connected.
+    private func window(endsAtLogout: Bool = true, phase: CatalogPhase = .ready, front: FrontWindow = .own) -> WorkspacesState {
+        var state = M.both()
+
+        state.catalog.machines[M.mac]?.greeting = AgentGreeting(endsAtLogout: endsAtLogout)
+        state.catalog.machines[M.mac]?.phase = phase
+        state.frontWindow = front
+
+        return state
+    }
+
+    // MARK: When it asks
+
+    @Test(arguments: ending)
+    func changeThatEndsTheSessionsAsksFirst(edit: RemotesEdit) {
+        var state = window()
+
+        #expect(workspacesReduce(state: &state, action: .remotes(.changed(edit))).isEmpty)
+        #expect(state.remotes.question == RemotesQuestion(edit: edit, machine: M.work, endsAtLogout: true, isInSettings: false))
+        #expect(workspacesReduce(state: &state, action: .remotes(.changeConfirmed)) == [.remotes(.write(edit))])
+        #expect(state.remotes.question == nil)
+    }
+
+    @Test func disableOnTheHeaderAsksToo() {
+        var state = window()
+
+        #expect(workspacesReduce(state: &state, action: .machine(.machine("Work"), .disable)).isEmpty)
+        #expect(state.remotes.question?.edit == Self.disable)
+    }
+
+    /// Only Remove asks for a machine whose sessions run on, or that is not connected.
+    @Test(arguments: [(false, CatalogPhase.ready), (true, .connecting), (true, .unreachable(.noReply))])
+    func otherMachinesAreChangedWithoutAQuestion(endsAtLogout: Bool, phase: CatalogPhase) {
+        for edit in Self.ending {
+            var state = window(endsAtLogout: endsAtLogout, phase: phase)
+            let effects = workspacesReduce(state: &state, action: .remotes(.changed(edit)))
+
+            if case .remove = edit {
+                #expect(effects.isEmpty)
+                #expect(state.remotes.question != nil)
+            } else {
+                #expect(effects == [.remotes(.write(edit))])
+                #expect(state.remotes.question == nil)
+            }
+        }
+    }
+
+    @Test func changeThatEndsNoConnectionDoesNotAsk() {
+        for edit in [RemotesEdit.add(.sample()), .move("Work", before: nil), .change("Work", MachineChange(isEnabled: true))] {
+            var state = window()
+
+            #expect(workspacesReduce(state: &state, action: .remotes(.changed(edit))) == [.remotes(.write(edit))])
+        }
+    }
+
+    // MARK: The answer
+
+    @Test func noChangesNothing() {
+        var state = window()
+
+        workspacesReduce(state: &state, action: .remotes(.changed(Self.disable)))
+
+        #expect(workspacesReduce(state: &state, action: .remotes(.changeDeclined)).isEmpty)
+        #expect(state.remotes.question == nil)
+        #expect(state.remotes.machines == [M.work])
+        #expect(workspacesReduce(state: &state, action: .remotes(.changeConfirmed)).isEmpty)
+    }
+
+    @Test func questionGoesWithItsMachine() {
+        for machines in [[], [RemoteMachine.sampleMac(destination: "elsewhere")]] {
+            var state = window()
+
+            workspacesReduce(state: &state, action: .remotes(.changed(Self.disable)))
+            workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: [M.work]))))
+            #expect(state.remotes.question != nil)
+
+            workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: machines))))
+            #expect(state.remotes.question == nil)
+        }
+    }
+
+    /// Asked while nothing was known of the sessions, it would say too little.
+    @Test func questionThatDoesNotSayThatTheSessionsEndIsTakenBack() {
+        var state = window(endsAtLogout: false, phase: .connecting)
+
+        workspacesReduce(state: &state, action: .remotes(.changed(.remove("Work"))))
+        #expect(state.remotes.question?.endsAtLogout == false)
+
+        workspacesReduce(state: &state, action: .catalog(.connected(M.mac, seed: M.seed, build: .tests, greeting: AgentGreeting(endsAtLogout: true))))
+        workspacesReduce(state: &state, action: .catalog(.replied(M.mac, .done(id: 2, revision: 3))))
+
+        #expect(state.catalog.machines[M.mac]?.phase == .ready)
+        #expect(state.remotes.question == nil)
+    }
+
+    // MARK: Where it is asked
+
+    @Test func questionIsInTheWindowItWasAskedInAndGoesWithThePane() {
+        var state = window(front: .settings)
+
+        workspacesReduce(state: &state, action: .remotes(.changed(Self.disable)))
+
+        #expect(state.settingsRemotesQuestion != nil)
+        #expect(state.ownRemotesQuestion == nil)
+
+        workspacesReduce(state: &state, action: .settings(.paneLeft))
+        #expect(state.remotes.question == nil)
+
+        state.frontWindow = .own
+        workspacesReduce(state: &state, action: .remotes(.changed(Self.disable)))
+
+        #expect(state.settingsRemotesQuestion == nil)
+        #expect(state.ownRemotesQuestion != nil)
+
+        workspacesReduce(state: &state, action: .settings(.paneLeft))
+        #expect(state.remotes.question != nil)
+    }
+
+    /// Two questions at once would hide one.
+    @Test func questionWaitsForWhatElseTheWindowAsks() {
+        var state = window()
+
+        workspacesReduce(state: &state, action: .remotes(.changed(Self.disable)))
+        state.closing.confirmation = CloseConfirmation(target: .workspace(1), processNames: ["top"])
+
+        #expect(state.ownRemotesQuestion == nil)
+
+        state.closing.confirmation = nil
+
+        #expect(state.ownRemotesQuestion != nil)
+    }
+
+    // MARK: What it says
+
+    private func question(_ edit: RemotesEdit, endsAtLogout: Bool, isEnabled: Bool = true) -> RemotesQuestion {
+        RemotesQuestion(edit: edit, machine: .sampleMac(isEnabled: isEnabled), endsAtLogout: endsAtLogout, isInSettings: false)
+    }
+
+    @Test func questionSaysWhatBecomesOfTheSessions() {
+        #expect(question(Self.disable, endsAtLogout: true).title == "Disable “Work”?")
+        #expect(question(Self.disable, endsAtLogout: true).confirmTitle == "Disable")
+        #expect(question(Self.rename, endsAtLogout: true).confirmTitle == "Save")
+        #expect(question(.remove("Work"), endsAtLogout: false).confirmTitle == "Remove")
+
+        for edit in Self.ending {
+            #expect(question(edit, endsAtLogout: true).message.contains("Its sessions will end"))
+            #expect(!question(edit, endsAtLogout: true).message.contains("keep running"))
+        }
+
+        #expect(question(.remove("Work"), endsAtLogout: false).message.contains("Its sessions keep running."))
+
+        // Of one that is off it is not known.
+        #expect(question(.remove("Work"), endsAtLogout: false, isEnabled: false).message
+            == "Its entry is taken out of remotes.json, with everything written in it.")
+    }
+
+    @Test func rowSaysWhatBecomesOfTheSessions() throws {
+        let ends = try #require(window().machinesPane.machines.first)
+        let stay = try #require(window(endsAtLogout: false).machinesPane.machines.first)
+
+        #expect(ends.checkboxHelp.contains("Its sessions end if"))
+        #expect(stay.checkboxHelp.contains("Its sessions keep running."))
+        #expect(!ends.checkboxHelp.contains("keep running"))
+    }
+}

@@ -374,6 +374,7 @@ private nonisolated func reduce(
         let changes = catalogReduce(catalog: &state.catalog, action: action)
 
         state.noteAgentUpdate(after: action)
+        state.withdrawOutdatedRemotesQuestion()
         var effects = state.letRestartedSessionsBack(on: action.machine, before: before) + follow(changes, in: &state) + state.followEndingEverything(after: action)
 
         // The last of this Mac's sessions from before an update was started again, or
@@ -409,6 +410,11 @@ private nonisolated func reduce(
 
         if case .windowKeyChanged(isKey: true) = action {
             state.frontWindow = .settings
+        }
+
+        // A question nobody answered goes with the pane it was asked in.
+        if action == .paneLeft || action == .windowClosed, state.remotes.question?.isInSettings == true {
+            state.remotes.question = nil
         }
 
         if action == .windowClosed, state.frontWindow == .settings {
@@ -457,8 +463,13 @@ private nonisolated func reduce(
     case .updates(let action):
         return updatesReduce(updates: &state.updates, action: action).map(WorkspacesEffect.updates)
 
+    case .remotes(.changed(let edit)):
+        return state.changeMachines(edit)
+
     case .remotes(let action):
         let changes = remotesReduce(remotes: &state.remotes, action: action)
+
+        state.withdrawOutdatedRemotesQuestion()
 
         return changes.effects.map(WorkspacesEffect.remotes) + follow((changes.gone, changes.back), in: &state)
 
@@ -949,7 +960,7 @@ private nonisolated func apply(
             return []
         }
 
-        return [.remotes(.write(.change(machine.id, MachineChange(isEnabled: false))))]
+        return state.changeMachines(.change(machine.id, MachineChange(isEnabled: false)))
 
     case .setExpanded(let isExpanded):
         if isExpanded {

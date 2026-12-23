@@ -66,6 +66,13 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
         return String(localized: "Sessions on \(name) end when your last login there ends, Zutto's own connection included. Zutto's README says how to keep them, in “Keeping sessions after logout, and starting at boot”.")
     }
 
+    /// What becomes of the machine's sessions once Zutto is not connected to it.
+    var sessionsWithoutZutto: String {
+        endsAtLogout
+            ? String(localized: "Its sessions end if Zutto’s connection is your last login there.")
+            : String(localized: "Its sessions keep running.")
+    }
+
     /// Whether the header says that the machine's agent is being connected to.
     var isConnecting: Bool {
         status == .connecting
