@@ -12,7 +12,8 @@ import ZuttoProtocol
 ///
 /// Nothing here makes a view or decides when one shows a session: an app makes its
 /// view when it has somewhere to show it, and hands it to the shell then
-/// (`SessionShell.attach`), before the view was laid out: see `onResize`.
+/// (`SessionShell.attach`), before the view was laid out: see `onResize`. An app that
+/// lays its view out first has two things to see to itself: see `terminalSize`.
 public protocol SessionTerminal: TerminalView {
     /// Receives what the view sends to the shell: what is typed and pasted, what the
     /// mouse does in a program that reads it, and the terminal's answers to questions
@@ -53,8 +54,22 @@ public protocol SessionTerminal: TerminalView {
 // terminal answers programs from it.
 
 extension SessionTerminal {
-    /// The size the view's terminal has now, in cells and in the pixels of a cell.
-    var terminalSize: TerminalSize {
+    /// The size the view's terminal has now, in cells and in the pixels of a cell: what
+    /// the shell tells the session of the view it has.
+    ///
+    /// An app reads it for a view the shell does not have yet. A fresh view may be
+    /// laid out before it is handed to the shell, on two conditions, which are the
+    /// app's to keep:
+    ///
+    /// - The session is told the view's size first (`ShellRelaying.resize(to:)`), and
+    ///   only then is the view attached. The paint then comes in that size, and a
+    ///   program draws once, not once for the grid of the session's last window and
+    ///   again for this one's.
+    /// - After the paint the view is given the grid of its own bounds again when the
+    ///   paint ended in another: a window elsewhere may have told its size in between,
+    ///   and a view that was laid out keeps the grid it was painted with and says
+    ///   nothing (`onResize`).
+    public var terminalSize: TerminalSize {
         // SwiftTerm's view does not say how large its cells are, except as the terminal
         // delegate it also is, to a terminal that asks. It answers the same whichever
         // terminal asks (`MacTerminalView.swift` 4926 at `6d86d9f`, and the view for iOS

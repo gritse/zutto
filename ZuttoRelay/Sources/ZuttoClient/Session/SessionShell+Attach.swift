@@ -29,7 +29,9 @@ extension SessionShell {
     ///
     /// - Parameter fresh: A view that is styled already, was fed nothing, and was not
     ///   laid out: it takes its own size once it is put on screen, after the paint
-    ///   gave it the session's (`SessionTerminal.onResize`).
+    ///   gave it the session's (`SessionTerminal.onResize`). One that was laid out
+    ///   is the app's to see to, before this and after the paint
+    ///   (`SessionTerminal.terminalSize`).
     public func attach(_ fresh: View) {
         guard isReporting else {
             return
