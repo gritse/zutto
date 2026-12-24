@@ -127,6 +127,19 @@ struct MachinesPaneTests {
         #expect(state.machinesPane.notice == state.remotesNotice)
     }
 
+    @Test func iconIsSpokenWithHowTheMachineStands() throws {
+        var state = M.both()
+
+        #expect(try listed(state).spokenIcon == "Mac, connected")
+
+        state.catalog.machines[M.mac]?.phase = .reconnecting(.noReply)
+        #expect(try listed(state).spokenIcon == "Mac, not connected, trying again")
+
+        let linux = ListedMachine(machine: .sample(isEnabled: false), header: SidebarSection(id: .machine("Playground")))
+
+        #expect(linux.spokenIcon == "Linux, off")
+    }
+
     @Test(arguments: [
         (RemotesNotice(ignored: ["a"]), "remotes.json has 1 problem"),
         (RemotesNotice(ignored: ["a", "b", "c"]), "remotes.json has 3 problems"),

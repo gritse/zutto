@@ -20,6 +20,9 @@ struct MachinesGroup: View {
 
     let send: (ListedMachineAction, ListedMachine) -> Void
 
+    /// The machine one of whose buttons has the keyboard.
+    @FocusState private var focused: ListedMachine.ID?
+
     /// With half a row to see that there are more.
     private static let rowsInSight = 6.5
 
@@ -49,6 +52,7 @@ struct MachinesGroup: View {
                         ListedMachineRow(listed: listed) { action in
                             send(action, listed)
                         }
+                        .focused($focused, equals: listed.id)
                         .overlay(alignment: .bottom) {
                             if listed.id != machines.last?.id {
                                 Divider()
@@ -68,6 +72,13 @@ struct MachinesGroup: View {
                     case .before(let target): move(moved, target)
                     case .end: move(moved, nil)
                     }
+                }
+            }
+            // The keys go through every row, and then on, also through those out of sight.
+            .focusSection()
+            .onChange(of: focused) { _, focused in
+                if let focused {
+                    reader.scrollTo(focused)
                 }
             }
             .onChange(of: machines.last?.id) { _, last in

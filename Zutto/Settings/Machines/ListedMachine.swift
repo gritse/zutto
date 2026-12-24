@@ -69,6 +69,13 @@ nonisolated struct ListedMachine: Identifiable, Equatable, Sendable {
         }
     }
 
+    /// What VoiceOver says of its icon: what it runs, and how it stands.
+    var spokenIcon: String {
+        let kind = machine.kind == .mac ? String(localized: "Mac") : String(localized: "Linux")
+
+        return "\(kind), \(standing.lowercased().replacing(" · ", with: ", "))"
+    }
+
     /// Which agent runs there, in words, or `nil` while that is not known.
     private var agent: String? {
         version.map { String(localized: "Agent \($0)") }

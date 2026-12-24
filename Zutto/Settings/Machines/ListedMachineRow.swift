@@ -26,17 +26,15 @@ struct ListedMachineRow: View {
 
     var body: some View {
         HStack(spacing: Self.spacing) {
-            HStack(spacing: Self.spacing) {
-                MachineIcon(kind: listed.machine.kind, dot: listed.dot)
-                    .help(listed.standing)
-                    .accessibilityElement()
-                    .accessibilityAddTraits(.isImage)
-                    .accessibilityLabel(listed.machine.kind == .mac ? "Mac" : "Linux")
-                    .accessibilityValue(listed.standing)
+            MachineIcon(kind: listed.machine.kind, dot: listed.dot)
+                .opacity(listed.machine.isEnabled ? 1 : 0.5)
+                .help(listed.standing)
+                .onTapGesture(count: 2, perform: showDetails)
+                .accessibilityElement()
+                .accessibilityAddTraits(.isStaticText)
+                .accessibilityLabel(listed.spokenIcon)
 
-                lines
-            }
-            .opacity(listed.machine.isEnabled ? 1 : 0.5)
+            lines
 
             Spacer(minLength: 0)
 
@@ -47,9 +45,7 @@ struct ListedMachineRow: View {
                 .controlSize(.small)
             }
 
-            Button {
-                send(.showDetails)
-            } label: {
+            Button(action: showDetails) {
                 Image(systemName: "info.circle")
                     .font(.system(size: Self.infoSize))
                     .foregroundStyle(.secondary)
@@ -57,38 +53,52 @@ struct ListedMachineRow: View {
                     .frame(width: Self.infoSize)
                     // A click beside the circle counts too.
                     .padding(6)
-                    .contentShape(.rect)
+                    .contentShape(.interaction, .rect)
                     .padding(-6)
+                    .contentShape(.focusEffect, .circle.inset(by: -2))
             }
             .buttonStyle(.plain)
             .help("Details")
             .accessibilityLabel("Details of \(listed.machine.name)")
+            .accessibilitySortPriority(-1)
         }
         .padding(.horizontal, Self.inset)
         .frame(height: Self.height)
-        .contentShape(.rect)
-        .onTapGesture(count: 2) {
-            send(.showDetails)
+        // A double click opens the details everywhere but on the buttons, which take each click
+        // themselves: so it is not the row's, but that of what is behind it and of each text.
+        .background {
+            Color.clear
+                .contentShape(.rect)
+                .onTapGesture(count: 2, perform: showDetails)
         }
         .contextMenu {
             ListedMachineMenu(listed: listed, send: send)
         }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func showDetails() {
+        send(.showDetails)
     }
 
     /// The name, and under it where the machine is reached and what there is to say in short.
     /// The destination gives way when it is tight.
     private var lines: some View {
         VStack(alignment: .leading, spacing: 1) {
+            // Grey for one that is off, which is still to be read.
             Text(listed.machine.name)
+                .foregroundStyle(listed.machine.isEnabled ? .primary : .secondary)
                 .lineLimit(1)
                 .frame(height: 16)
                 .help(listed.machine.name)
+                .onTapGesture(count: 2, perform: showDetails)
                 .accessibilityActions { moves }
 
             HStack(spacing: 0) {
                 Text(listed.machine.destination.text)
                     .lineLimit(1)
                     .help(listed.machine.destination.text)
+                    .onTapGesture(count: 2, perform: showDetails)
 
                 if let aside = listed.aside {
                     Text(" · ")
@@ -109,6 +119,7 @@ struct ListedMachineRow: View {
         switch aside {
         case .words(let words):
             Text(words)
+                .onTapGesture(count: 2, perform: showDetails)
 
         case .problem(let remark):
             ShortTextButton(text: remark.text) { close in
