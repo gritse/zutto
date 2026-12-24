@@ -1,0 +1,130 @@
+# Runs a release's failed jobs again when GitHub had no Mac for the app's job, so that
+# nobody has to sit and wait for one.
+#
+# GitHub cancels a job that no runner took within 15 minutes, and the Macs of the image
+# release.yml needs (xcode-27) are short at times: v0.1.7 got one at its fifth attempt.
+#
+# It starts by itself when a release is started (release.yml), and one job then watches
+# that run to its end. It watches rather than start anew at each end, as GitHub starts no
+# workflow for what a workflow did with its own token, a retry among that. When an
+# attempt ends with every job that did not succeed never taken by a runner, it does what
+# "Re-run failed jobs" does, which keeps the jobs that are done. It leaves alone a
+# release that failed for any other reason or that a person cancelled, and stops
+# retrying after RETRY_HOURS.
+#
+# GitHub starts it from the default branch alone, whatever the release's tag has. To
+# watch a run by hand, as after one was run again once this had stopped:
+#   gh workflow run retry-release.yml -f run=<the run's id> -R gritse/zutto
+#
+# It checks out nothing, runs nothing of the release's, and has none of its secrets.
+
+name: Retry a release
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [requested]
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The id of the Release run to watch
+        required: true
+
+concurrency:
+  group: retry-release-${{ github.event.workflow_run.id || inputs.run }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  watch:
+    name: Watch the release
+    runs-on: ubuntu-latest
+    # The hours of retrying, the last wait for a Mac and the build after it.
+    timeout-minutes: 300
+
+    permissions:
+      actions: write
+      checks: read
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Retry while GitHub has no Mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id || inputs.run }}
+          RETRY_HOURS: 3
+          LOOK_SECONDS: 30
+        run: |
+          if ! [[ $RUN =~ ^[0-9]+$ ]]; then
+            echo "::error::'$RUN' is not the id of a run"
+            exit 1
+          fi
+
+          api="repos/$GITHUB_REPOSITORY"
+          last_retry=$((SECONDS + RETRY_HOURS * 3600))
+          retried=0
+
+          echo "Watching https://github.com/$GITHUB_REPOSITORY/actions/runs/$RUN"
+
+          while true; do
+            # An answer that did not come is asked for again at the next look.
+            state=$(gh api "$api/actions/runs/$RUN" --jq '"\(.path) \(.run_attempt) \(.status) \(.conclusion)"') || state=""
+            read -r path attempt status conclusion <<< "$state"
+
+            if [ -n "$path" ] && [ "$path" != .github/workflows/release.yml ]; then
+              echo "::error::Run $RUN is not a release's"
+              exit 1
+            fi
+
+            # A retry takes a moment to show as a new attempt.
+            if [ "$status" != completed ] || [ "$attempt" = "$retried" ]; then
+              sleep "$LOOK_SECONDS"
+              continue
+            fi
+
+            if [ "$conclusion" = success ]; then
+              echo "::notice::The release succeeded at attempt $attempt"
+              exit 0
+            fi
+
+            unfinished=$(gh api "$api/actions/runs/$RUN/attempts/$attempt/jobs" \
+              --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.id) \(.name)"') || {
+              sleep "$LOOK_SECONDS"
+              continue
+            }
+
+            # Every job that did not succeed has to be one that no runner took.
+            other=""
+
+            while read -r job name; do
+              if [ -z "$job" ]; then
+                continue
+              fi
+
+              why=$(gh api "$api/check-runs/$job/annotations" --jq '.[].message') || why="GitHub did not say why"
+
+              if [[ $why != *"not acquired by Runner"* ]]; then
+                other="$name: ${why:-no reason given}"
+                break
+              fi
+            done <<< "$unfinished"
+
+            if [ -z "$unfinished" ] || [ -n "$other" ]; then
+              echo "Attempt $attempt ended as $conclusion, and not for want of a runner. $other"
+              echo "::notice::The release is left as it ended at attempt $attempt"
+              exit 0
+            fi
+
+            if [ "$SECONDS" -ge "$last_retry" ]; then
+              echo "::error::No runner took the release in $RETRY_HOURS hours, the last time at attempt $attempt"
+              exit 1
+            fi
+
+            echo "$(date -u +%H:%M) Attempt $attempt: no runner took '${unfinished#* }', running the failed jobs again"
+            gh run rerun "$RUN" --failed --repo "$GITHUB_REPOSITORY"
+            retried=$attempt
+          done
