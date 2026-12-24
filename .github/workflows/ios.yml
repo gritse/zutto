@@ -1,0 +1,98 @@
+# Checks Zutto's app for iOS with ZuttoMobile/check.sh, which a person runs the same
+# way on a Mac.
+#
+# At each push to main, on ubuntu-latest: the part that needs no Xcode
+# (check.sh --text), the app's rules as text and the project's file, with what
+# build.sh reads of it.
+#
+# Only when started by hand (Actions → iOS → Run workflow, on any branch), a second job:
+# the app's tests in a Simulator and a compile for an iPhone. It asks for the image with
+# Xcode 27, by the label release.yml's Mac job asks for too, and that label is not
+# always answered: a job may wait and be cancelled with no runner having taken it. So
+# nothing at a push depends on it. A release is signed on a runner of that label, with
+# the secrets of the `release` environment; this job has no environment and no secret,
+# signs with no identity, and refuses a runner that is not GitHub's own.
+#
+# Nothing waits for either job: no branch, and not release.yml.
+
+name: iOS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The Xcode a release is built with (release.yml).
+  XCODE_APP: /Applications/Xcode_27.2.app
+
+jobs:
+  text:
+    name: The rules and the project's file
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check what needs no Xcode
+        run: ZuttoMobile/check.sh --text
+
+  xcode:
+    name: The tests and a compile for an iPhone
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: xcode-27
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Refuse a runner that is not GitHub's own
+        run: |
+          if [ "$RUNNER_ENVIRONMENT" != github-hosted ]; then
+            echo "::error::This job is for GitHub's own runners, and this one is '$RUNNER_ENVIRONMENT'"
+            exit 1
+          fi
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+          xcrun simctl list devices available
+
+      # Where this Xcode has no iPhone Simulator of iOS 27 or later, the tests are left
+      # out and the run says so with a warning: it is then no proof that they pass.
+      - name: Check the app
+        run: ZuttoMobile/check.sh --simulator-if-any
+
+      # The logs of both builds, when one of them failed: the script shows only the
+      # errors and the end of the one that did.
+      - name: Keep the logs of a check that failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: logs
+          path: .build/ZuttoMobile/*.log
+          if-no-files-found: ignore
+          retention-days: 7
