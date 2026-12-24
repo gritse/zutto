@@ -1,0 +1,36 @@
+//
+//  LinkBack.swift
+//  Zutto
+//
+
+internal import NIOCore
+internal import NIOSSH
+
+/// Stands behind the SSH handler, where that says how the login went and what it could
+/// not read or do. The SSH handler closes nothing for an error of its own, so this
+/// does: after one, the connection is not usable.
+final class LinkBack: ChannelInboundHandler {
+    typealias InboundIn = Any
+
+    private let attempt: LoginAttempt
+    private let fate: LinkFate
+
+    init(attempt: LoginAttempt, fate: LinkFate) {
+        self.attempt = attempt
+        self.fate = fate
+    }
+
+    func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
+        if event is UserAuthSuccessEvent {
+            attempt.succeed()
+        }
+
+        context.fireUserInboundEventTriggered(event)
+    }
+
+    func errorCaught(context: ChannelHandlerContext, error: any Error) {
+        fate.failed(error)
+        attempt.fail(attempt.trouble(of: error))
+        context.close(promise: nil)
+    }
+}
