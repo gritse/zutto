@@ -240,6 +240,82 @@ struct CatalogStatusAndFactsTests {
         await served.daemon.end()
     }
 
+    /// A holder that says its shell may be in another folder, as a shell with Zutto's
+    /// script does at each prompt, has that session looked at right then, not at the
+    /// next look: the folder is told in a `facts` event for that session alone, and
+    /// kept without a revision. A look that finds nothing new tells nothing, and a
+    /// word about a socket that is no session's is dropped.
+    @Test func sessionIsLookedAtAtOnceWhenItsShellSaysItMayBeElsewhere() async throws {
+        let served = try await served(facts: CatalogFacts(directory: "/Users/me", executable: "/bin/zsh", pid: 4321, atPrompt: true))
+        let watcher = served.keeper.reports.factsWatcher
+        let other = UUID().uuidString
+
+        _ = await served.peer.ask(.create(id: 3, session: other, in: Self.workspace))
+
+        let otherSocket = try #require(served.daemon.kept.session(other)?.socket)
+
+        served.daemon.fakeHolding?.running[otherSocket] = HolderProcess(pid: 4322, socket: otherSocket, started: 1, executable: "/t/Zutto Agent")
+
+        // One look, as the first subscriber comes, and no other for the test's time.
+        watcher.every = .seconds(600)
+
+        await subscribe(served.peer)
+
+        await waitUntil { served.peer.events.contains { $0.facts?[served.session]?.directory == "/Users/me" } }
+
+        let looks = watcher.lookCount
+        let revision = served.daemon.kept.revision
+        let told = served.peer.events.filter { $0.facts != nil }.count
+
+        served.keeper.reports.lookAtHolder = { _ in CatalogFacts(directory: "/private/tmp", executable: "/bin/zsh", pid: 4321, atPrompt: true) }
+        served.daemon.fakeHolding?.whenHeard?(served.socket, .directoryReported)
+
+        await waitUntil { served.peer.events.contains { $0.facts?[served.session]?.directory == "/private/tmp" } }
+
+        let facts = served.peer.events.compactMap(\.facts)
+
+        #expect(facts.count == told + 1)
+        #expect(facts.last.map { Array($0.keys) } == [served.session])
+        #expect(facts.last?[served.session]?.directory == "/private/tmp")
+        #expect(watcher.lookCount == looks)
+        #expect(served.daemon.kept.session(served.session)?.directory == "/private/tmp")
+        #expect(served.daemon.kept.session(other)?.directory == "/Users/me")
+        #expect(served.daemon.kept.revision == revision)
+
+        // Nothing new, and a socket that is no session's.
+        served.daemon.fakeHolding?.whenHeard?(served.socket, .directoryReported)
+        served.daemon.fakeHolding?.whenHeard?(served.socket + "-gone", .directoryReported)
+
+        try await Task.sleep(for: .milliseconds(150))
+
+        #expect(served.peer.events.compactMap(\.facts).count == told + 1)
+
+        await served.daemon.end()
+    }
+
+    /// While nobody subscribes nothing is looked at, whatever a holder says: there is
+    /// nobody to tell.
+    @Test func shellThatSaysItMayBeElsewhereIsNotLookedAtWhileNobodySubscribes() async throws {
+        let served = try await served()
+        let looked = Collected<Int32>()
+
+        served.keeper.reports.lookAtHolder = { holder in
+            looked.add(holder.pid)
+
+            return CatalogFacts(directory: "/private/tmp", executable: "/bin/zsh", pid: 4321, atPrompt: true)
+        }
+
+        served.daemon.fakeHolding?.whenHeard?(served.socket, .directoryReported)
+
+        try await Task.sleep(for: .milliseconds(150))
+
+        #expect(looked.all.isEmpty)
+        #expect(served.keeper.reports.facts.isEmpty)
+        #expect(served.daemon.kept.session(served.session)?.directory == nil)
+
+        await served.daemon.end()
+    }
+
     /// The directory a shell is in is kept without a revision, and written a while
     /// later: a new shell of the session starts there.
     @Test func directoryIsKeptWithoutARevision() async throws {

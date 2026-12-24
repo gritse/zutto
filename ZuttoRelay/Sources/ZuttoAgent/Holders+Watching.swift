@@ -140,7 +140,7 @@ extension Holders {
             statusWatches[holder.socket] = nil
             awaitingFirstReport.remove(holder.socket)
 
-        case .title, .window, .shellEnded:
+        case .title, .window, .shellEnded, .directoryReported:
             break
         }
 

@@ -11,7 +11,8 @@ import ZuttoRelay
 // a snapshot, and told in `status` events, the changes of a moment gathered in one, a
 // title alone after a longer while;
 // and the end of a shell, which closes its session once its holder ended too, as a
-// window closes its tab when its shell exits.
+// window closes its tab when its shell exits. When a holder says that its shell may
+// be in another folder, that session is looked at right then (`CatalogKeeper+Facts.swift`).
 //
 // A holder that ended reported nothing any more, and shows no window, which is told at
 // once, as it is when its session's end is committed; a watch that was lost while its
@@ -72,6 +73,9 @@ extension CatalogKeeper {
 
         case .shellEnded:
             closeIfItsShellEnded(session)
+
+        case .directoryReported:
+            lookAtSession(session)
 
         case .over:
             if holding.holder(at: socket) == nil, reports.statuses[session.id] != nil {

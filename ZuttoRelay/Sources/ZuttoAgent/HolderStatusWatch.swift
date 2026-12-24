@@ -8,7 +8,8 @@ import ZuttoRelay
 /// Hears what a holder tells a watcher (`WireFeature.watch`): what the program in its
 /// session reported of itself (OSC 7501, any program that speaks it), the title, and
 /// the end of its shell, first as they are and then each change, until the holder
-/// ends. A watcher is no window: the holder's window, if one is there, goes on.
+/// ends; and each time its shell said that it may be in another folder. A watcher is
+/// no window: the holder's window, if one is there, goes on.
 ///
 /// Only a holder whose command line says it takes watchers is dialled
 /// (`HolderProcess.isWatchable`): an older one took any connection as a window that
@@ -30,6 +31,10 @@ final class HolderStatusWatch {
         /// The shell ended: by itself, with an exit status, or not (`normally`
         /// false), killed by a signal or never started.
         case shellEnded(normally: Bool)
+
+        /// The shell said that it may be in another folder now, as its script does
+        /// at each prompt: not which. A holder from before that never tells it.
+        case directoryReported
 
         /// The holder ended, or let go of the watcher: nothing more is heard.
         case over
@@ -117,6 +122,9 @@ final class HolderStatusWatch {
 
                     case .output(.shellFailedToStart):
                         heard(.shellEnded(normally: false))
+
+                    case .output(.directoryReported):
+                        heard(.directoryReported)
 
                     case .closed:
                         return

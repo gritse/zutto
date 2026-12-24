@@ -124,6 +124,59 @@ struct HolderWatchingTests {
         }
     }
 
+    /// The way of the signal a shell's script sends at a prompt, with a real holder:
+    /// the shell prints it, here `cat` what was typed into it, the holder's headless
+    /// terminal hears it, the holder tells the agent, its watcher, and the agent
+    /// looks at that session right then and tells what it found. No look of the
+    /// watch that looks now and then is in it: that one is far off here, and the
+    /// session came after its first.
+    @Test func signalAShellPrintsHasItsSessionLookedAtAtOnce() async throws {
+        let folder = try TemporaryFolder.short()
+
+        try await SessionSandbox.run { sandbox in
+            let daemon = try ServedCatalog(in: folder, holders: HolderReconcilingTests.holders)
+            let keeper = daemon.catalog.keeper
+            let peer = try await daemon.peer()
+            let session = UUID().uuidString
+
+            keeper.reports.factsWatcher.every = .seconds(600)
+            keeper.reports.lookAtHolder = { _ in CatalogFacts(directory: "/Users/me/work", executable: "/bin/cat", pid: 4321, atPrompt: false) }
+
+            _ = await peer.ask(.subscribe(id: 1, since: 0))
+            _ = await peer.ask(.create(id: 2, CatalogWorkspace(id: "0C1D2E3F-0000-4000-8000-000000000001", number: 1)))
+
+            #expect(await peer.ask(.create(id: 3, session: session, in: "0C1D2E3F-0000-4000-8000-000000000001"))?.status == SessionExitStatus.done)
+
+            let socket = try #require(daemon.kept.session(session)?.socket)
+
+            sandbox.sockets.append(socket)
+
+            await waitUntil(timeout: .seconds(20)) { daemon.holders?.statusWatches[socket] != nil }
+
+            let window = HolderWindow(transport: try sandbox.transport(to: socket), hello: .current)
+
+            window.resize(to: .sample)
+
+            await waitUntil(timeout: .seconds(20)) { (window.processes?.shell ?? 0) > 0 }
+
+            let looks = keeper.reports.factsWatcher.lookCount
+
+            #expect(!peer.events.contains { $0.facts?[session] != nil })
+
+            window.write((PromptSignal.bytes + [0x0A])[...])
+
+            await waitUntil(timeout: .seconds(20)) { peer.events.contains { $0.facts?[session] != nil } }
+
+            #expect(peer.events.compactMap { $0.facts?[session]?.directory } == ["/Users/me/work"])
+            #expect(keeper.reports.factsWatcher.lookCount == looks)
+            #expect(window.loss == nil)
+
+            window.close()
+            _ = await peer.ask(.close(id: 9, session: session))
+            await daemon.end()
+        }
+    }
+
     /// A holder whose command line does not say it takes watchers, as one of an
     /// agent before them, is adopted and not dialled: its window stays, and its
     /// session has no status, which is no fault.

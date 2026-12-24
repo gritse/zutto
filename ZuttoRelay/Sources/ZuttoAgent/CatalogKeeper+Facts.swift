@@ -12,6 +12,12 @@ import ZuttoRelay
 // forgotten when the last subscriber goes.
 // The directory is kept in the catalog too, without a revision, for where a new
 // shell of the session starts.
+//
+// Every session is looked at now and then (`SessionFactsWatcher`), and one session
+// right when its holder says that its shell may be in another folder, as a shell
+// with Zutto's script does at each prompt: a tab then follows `cd` at once, and not
+// up to a look later. What the shell said is never where it is: that is asked of
+// the system, here as at every other look.
 
 extension CatalogKeeper {
     /// Looks at what runs in every session once, and tells what changed.
@@ -23,27 +29,46 @@ extension CatalogKeeper {
         var changed: [String: CatalogFacts] = [:]
 
         for session in catalog.sessions {
-            var now = CatalogLimits.kept(holding.holder(at: session.socket).flatMap(reports.lookAtHolder) ?? CatalogFacts())
-
-            if holding.isOutdated(at: session.socket) {
-                now.outdated = true
-            }
-
-            if let directory = now.directory {
-                keep(directory: directory, session: session.id)
-            }
-
-            guard reports.facts[session.id, default: CatalogFacts()] != now else {
-                continue
-            }
-
-            reports.facts[session.id] = now
-            changed[session.id] = now
+            changed[session.id] = look(at: session)
         }
 
         if !changed.isEmpty {
             tellEverySubscriber(.facts(changed))
         }
+    }
+
+    /// Looks at what runs in one session right now, and tells what changed: its
+    /// holder said that its shell may be in another folder. Only while anyone
+    /// subscribes, as every look; the holder says so at most a few times a second.
+    func lookAtSession(_ session: CatalogSession) {
+        guard !isClosed, reports.factsWatcher.isWatching, let now = look(at: session) else {
+            return
+        }
+
+        tellEverySubscriber(.facts([session.id: now]))
+    }
+
+    /// Looks at what runs in a session, and keeps what was found.
+    ///
+    /// - Returns: What runs in it now, when that is other than what was kept.
+    private func look(at session: CatalogSession) -> CatalogFacts? {
+        var now = CatalogLimits.kept(holding.holder(at: session.socket).flatMap(reports.lookAtHolder) ?? CatalogFacts())
+
+        if holding.isOutdated(at: session.socket) {
+            now.outdated = true
+        }
+
+        if let directory = now.directory {
+            keep(directory: directory, session: session.id)
+        }
+
+        guard reports.facts[session.id, default: CatalogFacts()] != now else {
+            return nil
+        }
+
+        reports.facts[session.id] = now
+
+        return now
     }
 
     /// Looks while anyone subscribes; what was found is forgotten when nobody does.

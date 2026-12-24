@@ -102,6 +102,69 @@ struct WorkspacesAgentReportsTests {
         #expect(state.workspaces[0].tabs[0].title == nil)
     }
 
+    /// A tab that is told its shell's new folder while a command's title is still up
+    /// goes from the command's name to the new folder when the title is taken down,
+    /// without the folder from before in between: a tab the window is attached to,
+    /// whose titles its own session tells, and one it is not, whose titles its agent
+    /// tells. The test tells the folder first itself. That the two come in this order
+    /// after a prompt is the session side's to keep, and is tested there, as far as it
+    /// can be: the relay tells that the shell may be elsewhere before the title that
+    /// came with it (`TerminalRelayTests`), and the holder its watchers before the
+    /// title (`SessionServerWatchersTests`); that the agent's answer is in before the
+    /// window passes the title on is a matter of time, which no test here holds.
+    @Test(arguments: [true, false])
+    func tabToldItsNewFolderBeforeItsTitleGoesShowsTheCommandAndThenTheNewFolder(isAttached: Bool) {
+        var catalog = CatalogSamples.catalog(revision: 3)
+
+        // A tab without a name of its own, which would be what it is called.
+        catalog.sessions[0].name = nil
+
+        var state = CatalogWindowSamples.mirrored(catalog)
+        let tab = state.workspaces[0].tabs[0].id
+        let command = "cd /private/tmp && make"
+
+        func label() -> String {
+            state.workspaces[0].label(of: tab, isNumbered: false)
+        }
+
+        func tell(directory: String) {
+            let facts = CatalogEvent.facts([Self.session: CatalogFacts(directory: directory, executable: "/bin/zsh", pid: 7, atPrompt: true)])
+
+            workspacesReduce(state: &state, action: .catalog(.told(.thisMac, facts)))
+        }
+
+        func tell(title: String) {
+            if isAttached {
+                workspacesReduce(state: &state, action: .tabs(.terminal(tab, .titleChanged(title)), in: tab.workspace))
+            } else {
+                workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .status([:], titles: [Self.session: title]))))
+            }
+        }
+
+        if isAttached {
+            workspacesReduce(state: &state, action: .tabs(.terminal(tab, .attached(title: nil, status: nil)), in: tab.workspace))
+        }
+
+        tell(directory: "/Users/me/work")
+
+        let before = label()
+
+        #expect(before.hasSuffix("work"))
+
+        tell(title: command)
+
+        #expect(label() == command)
+
+        tell(directory: "/private/tmp")
+
+        #expect(label() == command)
+
+        tell(title: "")
+
+        #expect(label() == "/private/tmp")
+        #expect(label() != before)
+    }
+
     /// A new tab starts where the agent says the selected tab's shell is, whatever
     /// the window's own session says.
     @Test func newTabStartsWhereTheAgentSaysTheShellIs() throws {
