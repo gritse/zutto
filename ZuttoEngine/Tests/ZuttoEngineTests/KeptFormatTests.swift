@@ -1,0 +1,162 @@
+//
+//  KeptFormatTests.swift
+//  ZuttoEngineTests
+//
+
+import Foundation
+import Testing
+@testable import ZuttoEngine
+import ZuttoSSH
+
+/// The formats of what is kept, against the golden files: what was written once is
+/// read, and written again byte for byte.
+struct KeptFormatTests {
+    private func bytes(_ text: String) -> Data {
+        Data(text.utf8)
+    }
+
+    @Test func theMachinesFileIsReadAndWrittenAsTheGoldenOne() throws {
+        guard case .found(let file) = KeptFormat.reading(Golden.machines, as: MachinesFile.self) else {
+            Issue.record("the golden file is not read")
+
+            return
+        }
+
+        #expect(file.format == 1)
+        #expect(file.records == Golden.records)
+        #expect(try KeptFormat.bytes(of: MachinesFile(Golden.records)) == Golden.machines)
+    }
+
+    @Test func theKnownHostsFileIsReadAndWrittenAsTheGoldenOne() throws {
+        guard case .found(let file) = KeptFormat.reading(Golden.knownHosts, as: KnownHostsFile.self) else {
+            Issue.record("the golden file is not read")
+
+            return
+        }
+
+        #expect(file.format == 1)
+        #expect(file.known == Golden.hosts)
+        #expect(try KeptFormat.bytes(of: KnownHostsFile(Golden.hosts)) == Golden.knownHosts)
+    }
+
+    @Test func theKeyIsReadAndWrittenAsTheGoldenOne() async throws {
+        guard case .found(let key) = KeptFormat.reading(Golden.phoneKey, as: KeptKey.self) else {
+            Issue.record("the golden key is not read")
+
+            return
+        }
+
+        let signer = try #require(await MemoryKeys().signer(of: key.kind, key: key.key))
+
+        #expect(key.format == 1)
+        #expect(key.kind == .software)
+        #expect(key.public == Golden.keyLine)
+        #expect(Golden.keyLine.hasPrefix(signer.publicKey + " "))
+        #expect(try KeptFormat.bytes(of: key) == Golden.phoneKey)
+    }
+
+    @Test func aKeyOfTheSecureEnclaveIsWrittenWithItsKind() throws {
+        let key = KeptKey(kind: .secureEnclave, key: Data([1, 2, 3]), public: "ecdsa-sha2-nistp256 AAAA Zutto on iPhone, 2026-12-24")
+        let written = String(decoding: try KeptFormat.bytes(of: key), as: UTF8.self)
+
+        #expect(written == #"{"format":1,"key":"AQID","kind":"secure-enclave","public":"ecdsa-sha2-nistp256 AAAA Zutto on iPhone, 2026-12-24"}"# + "\n")
+        #expect(KeptFormat.reading(Data(written.utf8), as: KeptKey.self) == .found(key))
+    }
+
+    @Test func theInstallationsIdIsReadAndWrittenAsTheGoldenOne() throws {
+        #expect(KeptFormat.reading(Golden.installation, as: KeptInstallation.self) == .found(KeptInstallation(id: Golden.installationID)))
+        #expect(try KeptFormat.bytes(of: KeptInstallation(id: Golden.installationID)) == Golden.installation)
+    }
+
+    @Test func anEmptyListIsWrittenWithItsFormat() throws {
+        #expect(try KeptFormat.bytes(of: MachinesFile([])) == bytes(#"{"format":1,"machines":[]}"# + "\n"))
+        #expect(try KeptFormat.bytes(of: KnownHostsFile([])) == bytes(#"{"format":1,"hosts":[]}"# + "\n"))
+    }
+
+    @Test func aFieldThatIsNotKnownIsSkipped() {
+        let file = bytes(#"{"format":1,"later":{"a":1},"machines":[{"host":"h","id":"5B1D2C3E-4F5A-4B6C-8D7E-9F0A1B2C3D4E","kind":"mac","name":"n","port":22,"user":"u","colour":"red"}]}"#)
+
+        guard case .found(let read) = KeptFormat.reading(file, as: MachinesFile.self) else {
+            Issue.record("a file with a field more is not read")
+
+            return
+        }
+
+        #expect(read.records?.map(\.name) == ["n"])
+    }
+
+    @Test(arguments: [
+        #"{"format":2,"machines":[]}"#,
+        #"{"format":2,"machines":"another shape"}"#,
+        #"{"format":17}"#,
+    ])
+    func whatANewerAppWroteIsToldFromWhatIsBroken(text: String) {
+        #expect(KeptFormat.reading(bytes(text), as: MachinesFile.self) == .unreadable(isFromANewerApp: true))
+    }
+
+    @Test(arguments: [
+        "",
+        "not JSON",
+        "[]",
+        "{}",
+        #"{"machines":[]}"#,
+        #"{"format":0,"machines":[]}"#,
+        #"{"format":-1,"machines":[]}"#,
+        #"{"format":"1","machines":[]}"#,
+        #"{"format":1}"#,
+        #"{"format":1,"machines":{}}"#,
+        #"{"format":1,"machines":[{"id":"5B1D2C3E-4F5A-4B6C-8D7E-9F0A1B2C3D4E"}]}"#,
+        #"{"format":1,"machines":[]"#,
+    ])
+    func whatIsBrokenIsNotRead(text: String) {
+        #expect(KeptFormat.reading(bytes(text), as: MachinesFile.self) == .unreadable(isFromANewerApp: false))
+    }
+
+    @Test(arguments: [
+        #"{"host":"h","id":"no id","kind":"linux","name":"n","port":22,"user":"u"}"#,
+        #"{"host":"h","id":"5B1D2C3E-4F5A-4B6C-8D7E-9F0A1B2C3D4E","kind":"windows","name":"n","port":22,"user":"u"}"#,
+        #"{"host":"h","id":"5B1D2C3E-4F5A-4B6C-8D7E-9F0A1B2C3D4E","kind":"linux","name":"n","port":0,"user":"u"}"#,
+        #"{"host":"h","id":"5B1D2C3E-4F5A-4B6C-8D7E-9F0A1B2C3D4E","kind":"linux","name":"n","port":70000,"user":"u"}"#,
+    ])
+    func aMachineThisAppDoesNotWriteMakesItsFileUnread(entry: String) {
+        let good = #"{"host":"h","id":"0E9D8C7B-6A5F-4E3D-9C2B-1A0F9E8D7C6B","kind":"linux","name":"n","port":22,"user":"u"}"#
+
+        for entries in [entry, good + "," + entry] {
+            guard case .found(let file) = KeptFormat.reading(bytes(#"{"format":1,"machines":["# + entries + "]}"), as: MachinesFile.self) else {
+                Issue.record("the file is not read at all")
+
+                return
+            }
+
+            #expect(file.records == nil)
+        }
+    }
+
+    @Test func anIdThatIsThereTwiceMakesItsFileUnread() {
+        let entry = #"{"host":"h","id":"5B1D2C3E-4F5A-4B6C-8D7E-9F0A1B2C3D4E","kind":"linux","name":"n","port":22,"user":"u"}"#
+
+        guard case .found(let file) = KeptFormat.reading(bytes(#"{"format":1,"machines":["# + entry + "," + entry + "]}"), as: MachinesFile.self) else {
+            Issue.record("the file is not read at all")
+
+            return
+        }
+
+        #expect(file.records == nil)
+    }
+
+    @Test(arguments: [
+        #"[{"host":"h","key":"no key","port":22}]"#,
+        #"[{"host":"h","key":"ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAgQC7","port":22}]"#,
+        #"[{"host":"h","key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILvsbI8wVdYlJ61B/r+UMP0QGzUz6A948qMiQ0NN7frv a comment","port":22}]"#,
+        #"[{"host":"h","key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILvsbI8wVdYlJ61B/r+UMP0QGzUz6A948qMiQ0NN7frv","port":22},{"host":"H","key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILvsbI8wVdYlJ61B/r+UMP0QGzUz6A948qMiQ0NN7frv","port":22}]"#,
+    ])
+    func aHostKeyThisAppDoesNotWriteMakesItsFileUnread(hosts: String) {
+        guard case .found(let file) = KeptFormat.reading(bytes(#"{"format":1,"hosts":"# + hosts + "}"), as: KnownHostsFile.self) else {
+            Issue.record("the file is not read at all")
+
+            return
+        }
+
+        #expect(file.known == nil)
+    }
+}

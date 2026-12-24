@@ -74,5 +74,22 @@ let package = Package(
             dependencies: ["ZuttoEngine"],
             swiftSettings: settings
         ),
+
+        // The golden files are copied as they are: a kept file is compared byte by byte.
+        .testTarget(
+            name: "ZuttoEngineTests",
+            dependencies: [
+                "ZuttoEngine",
+                .product(name: "ZuttoSSH", package: "ZuttoSSH"),
+            ],
+            resources: [.copy("Golden")],
+            swiftSettings: settings
+        ),
+
+        .testTarget(
+            name: "ZuttoTerminalTests",
+            dependencies: ["ZuttoTerminal", "ZuttoEngine"],
+            swiftSettings: settings
+        ),
     ]
 )

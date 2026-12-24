@@ -1,0 +1,1 @@
+{"format":1,"machines":[{"host":"workshop.example","id":"5B1D2C3E-4F5A-4B6C-8D7E-9F0A1B2C3D4E","kind":"linux","name":"Workshop","port":22,"user":"me"},{"host":"fd00::2","id":"0E9D8C7B-6A5F-4E3D-9C2B-1A0F9E8D7C6B","kind":"mac","name":"Żółw’s Mac 🐢","port":2222,"user":"zoë"}]}
