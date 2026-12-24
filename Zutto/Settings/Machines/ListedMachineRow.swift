@@ -21,19 +21,22 @@ struct ListedMachineRow: View {
                 .help(listed.checkboxHelp)
 
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(listed.machine.name)
-                            .accessibilityActions { moves }
+                // The button is in the middle of the two lines beside it.
+                HStack {
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(listed.machine.name)
+                                .accessibilityActions { moves }
 
-                        Text(listed.place)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
+                            Text(listed.place)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Spacer()
+
+                        standing
                     }
-
-                    Spacer()
-
-                    standing
 
                     Button("Edit…") {
                         send(.edit)
@@ -59,13 +62,15 @@ struct ListedMachineRow: View {
             }
         }
         .padding(.vertical, 4)
-        // Else the line under a row begins at its last text.
+        // Else the line under a row begins at its last text, and stays short of the row's end
+        // once the list's scroller has gone.
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+        .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
     }
 
     private var standing: some View {
         VStack(alignment: .trailing, spacing: 2) {
-            HStack(spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
                 if listed.isConnecting {
                     ProgressView()
                         .controlSize(.mini)
@@ -127,10 +132,22 @@ struct ListedMachineRow: View {
         )
 
         ListedMachineRow(
+            listed: ListedMachine(machine: .sample(name: "Attic", isEnabled: false), header: SidebarSection(id: .machine("Attic"))),
+            isOn: .constant(false),
+            send: { _ in }
+        )
+
+        ListedMachineRow(
+            listed: ListedMachine(machine: .sample(name: "Build box"), header: SidebarSection(id: .machine("Build box"), status: .connecting)),
+            isOn: .constant(true),
+            send: { _ in }
+        )
+
+        ListedMachineRow(
             listed: ListedMachine(machine: .sample(), header: SidebarSection(id: .machine("Playground"), status: .agentUnreachable(.tooOld))),
             isOn: .constant(true),
             send: { _ in }
         )
     }
-    .frame(width: 640, height: 240)
+    .frame(width: 640, height: 320)
 }
