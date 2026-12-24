@@ -1344,10 +1344,10 @@ private nonisolated func addWorkspaceOnThisMac(
 
 /// Adds the workspace the person asked for without naming a machine, on the machine
 /// of the selected workspace, or on this Mac without a selection. A catalog's is asked
-/// of its agent, and none is made where `canAddWorkspace` says no. With
-/// `workspace-inherit-working-directory` on, its shell starts in the directory of the
-/// selected tab, as a new tab's does (`TabsAction.newTab`); otherwise, or without a
-/// tab, in the home folder there.
+/// of its agent, in the folder the selected workspace is in, its last, and none is made
+/// where `canAddWorkspace` says no. With `workspace-inherit-working-directory` on, its
+/// shell starts in the directory of the selected tab, as a new tab's does
+/// (`TabsAction.newTab`); otherwise, or without a tab, in the home folder there.
 private nonisolated func addWorkspaceWhereSelected(in state: inout WorkspacesState) -> [WorkspacesEffect] {
     guard let workspace = state.selectedWorkspace else {
         return addWorkspaceOnThisMac(in: &state)
@@ -1357,7 +1357,11 @@ private nonisolated func addWorkspaceWhereSelected(in state: inout WorkspacesSta
 
     // A catalog's agent says where each of its shells is, on this Mac or another.
     if let machine = state.catalogMachine(of: workspace) {
-        return state.askForCatalogWorkspace(on: machine, directory: selected.flatMap { workspace.tabs[id: $0]?.directory })
+        return state.askForCatalogWorkspace(
+            on: machine,
+            directory: selected.flatMap { workspace.tabs[id: $0]?.directory },
+            inFolder: workspace.folder
+        )
     }
 
     // Every machine's workspace is its catalog's.

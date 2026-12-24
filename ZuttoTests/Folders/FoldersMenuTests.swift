@@ -143,6 +143,60 @@ struct FoldersMenuTests {
         #expect(section.folders.map(\.canChange) == [false, false])
     }
 
+    // MARK: New Workspace, which names no folder
+
+    /// ⌘N in a workspace of a folder makes one in that folder, its last.
+    @Test func newWorkspaceFromAWorkspaceInAFolderIsInThatFolder() {
+        var state = S.foldersWindow()
+
+        workspacesReduce(state: &state, action: .selectWorkspace(3))
+
+        let sent = S.sent(workspacesReduce(state: &state, action: .addWorkspace))
+
+        #expect(sent.count == 2)
+        #expect(sent.first?.folder == S.infraID)
+        #expect(state.selectedWorkspace?.folder == S.infraID)
+        #expect(state.sidebarSections.first?.folders.first?.workspaces.last?.id == state.selection)
+    }
+
+    @Test func newWorkspaceFromALooseWorkspaceIsLoose() {
+        var state = S.foldersWindow()
+        let sent = S.sent(workspacesReduce(state: &state, action: .addWorkspace))
+
+        #expect(sent.count == 2)
+        #expect(sent.first?.folder == nil)
+        #expect(state.selectedWorkspace?.folder == nil)
+    }
+
+    @Test func newWorkspaceFromAFolderOfAMacIsInThatMacsFolder() throws {
+        var state = S.foldersOnBoth()
+        let inFolder = try #require(state.workspaces.first { $0.machine == L.work.id && $0.folder == S.infraID })
+
+        workspacesReduce(state: &state, action: .selectWorkspace(inFolder.id))
+
+        let effects = workspacesReduce(state: &state, action: .addWorkspace)
+        let sent = S.sent(effects, to: L.mac)
+
+        #expect(sent.count == 2)
+        #expect(sent.first?.folder == S.infraID)
+        #expect(S.sent(effects, to: .thisMac).isEmpty)
+        #expect(state.selectedWorkspace?.machine == L.work.id)
+        #expect(state.selectedWorkspace?.folder == S.infraID)
+    }
+
+    /// The header's New Workspace names the machine, and makes one at its top level.
+    @Test func newWorkspaceOnTheHeaderIsLooseWhateverIsSelected() {
+        var state = S.foldersWindow()
+
+        workspacesReduce(state: &state, action: .selectWorkspace(3))
+
+        let sent = S.sent(workspacesReduce(state: &state, action: .machine(.thisMac, .newWorkspace)))
+
+        #expect(sent.count == 2)
+        #expect(sent.first?.folder == nil)
+        #expect(state.selectedWorkspace?.folder == nil)
+    }
+
     // MARK: Rename…
 
     @Test func renameIsAskedCutAndTrimmed() {

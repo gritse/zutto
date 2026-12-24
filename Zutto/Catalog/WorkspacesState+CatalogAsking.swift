@@ -25,7 +25,7 @@ nonisolated extension WorkspacesState {
     ///   - line: A line entered in the tab once its holder listens and it is
     ///     attached, or `nil`.
     ///   - folder: The folder of the catalog it is made in, its last (New Workspace in
-    ///     Folder), or `nil` for the top level.
+    ///     Folder, and ⌘N in a workspace of a folder), or `nil` for the top level.
     mutating func askForCatalogWorkspace(
         on machine: CatalogMachine,
         directory: String? = nil,
