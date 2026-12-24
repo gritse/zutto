@@ -95,6 +95,31 @@ struct MachineDraftTests {
         #expect(draft { $0.name = "e"; $0.destination = "there" }.isEnabled)
     }
 
+    /// Switched off in the sidebar while the sheet is up: the checkbox shows it, ticking it
+    /// again is a change, and what was typed stays.
+    @Test func checkboxFollowsWhatIsSwitchedElsewhere() {
+        var draft = draft(of: Self.machines[0]) { $0.name = "c" }
+
+        draft.follow(isEnabled: false)
+        #expect(!draft.isEnabled)
+        #expect(draft.edit == .change("a", MachineChange(name: "c")))
+
+        draft.isEnabled = true
+        #expect(draft.edit == .change("a", MachineChange(name: "c", isEnabled: true)))
+    }
+
+    @Test func checkboxKeepsWhatThePersonSaidWhileNothingChangesElsewhere() {
+        var draft = draft(of: Self.machines[0]) { $0.isEnabled = false }
+
+        draft.follow(isEnabled: true)
+        #expect(!draft.isEnabled)
+    }
+
+    @Test func sheetIsCalledAsItsMachineWas() {
+        #expect(draft { $0.name = "c" }.title == "New Machine")
+        #expect(draft(of: Self.machines[0]) { $0.name = "c" }.title == "a")
+    }
+
     @Test func otherNameIsToldAsLongAsItIsOne() {
         let original = Self.machines[0]
 

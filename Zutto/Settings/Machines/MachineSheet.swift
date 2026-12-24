@@ -10,7 +10,7 @@ import SwiftUI
 struct MachineSheet: View {
     @State var draft: MachineDraft
 
-    /// The machine as the list has it now, or `nil` for a new one.
+    /// The machine as the list has it now, or `nil` for a new one and one that left it.
     let listed: ListedMachine?
 
     /// Takes the change to the list, or `nil` when there is none, and the fields as they
@@ -104,6 +104,11 @@ struct MachineSheet: View {
         .padding(20)
         .frame(width: 520)
         .onAppear { isTypingName = true }
+        .onChange(of: listed?.machine.isEnabled, initial: true) { _, isEnabled in
+            if let isEnabled {
+                draft.follow(isEnabled: isEnabled)
+            }
+        }
     }
 
     @ViewBuilder private var title: some View {
@@ -113,7 +118,7 @@ struct MachineSheet: View {
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(listed.machine.name)
+                    Text(draft.title)
                         .font(.headline)
 
                     Text(listed.standingWithAgent)
@@ -123,8 +128,10 @@ struct MachineSheet: View {
                 .lineLimit(1)
             }
         } else {
-            Text("New Machine")
+            // A new one, or one that left the list while its sheet is up.
+            Text(draft.title)
                 .font(.headline)
+                .lineLimit(1)
         }
     }
 

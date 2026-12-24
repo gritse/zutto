@@ -9,8 +9,9 @@ import Foundation
 /// checked as the file is when it is read, so that nothing is written that would be left
 /// out of the list.
 nonisolated struct MachineDraft: Identifiable, Equatable, Sendable {
-    /// The machine as it was when the sheet came up, or `nil` for a new one.
-    let original: RemoteMachine?
+    /// The machine as it was when the sheet came up, but for `follow(isEnabled:)`, or `nil`
+    /// for a new one.
+    private(set) var original: RemoteMachine?
 
     /// The names the other machines have.
     let taken: [RemoteMachine.ID]
@@ -32,6 +33,22 @@ nonisolated struct MachineDraft: Identifiable, Equatable, Sendable {
         destination = original?.destination.text ?? ""
         kind = original?.kind ?? .linux
         isEnabled = original?.isEnabled ?? true
+    }
+
+    /// What the sheet is called.
+    var title: String {
+        original?.name ?? String(localized: "New Machine")
+    }
+
+    /// Takes over that the machine was switched on or off elsewhere while the sheet is up,
+    /// so that the checkbox shows it, and Save goes by it.
+    mutating func follow(isEnabled: Bool) {
+        guard let original, original.isEnabled != isEnabled else {
+            return
+        }
+
+        self.original = original.changed(by: MachineChange(isEnabled: isEnabled))
+        self.isEnabled = isEnabled
     }
 
     /// The name as it is kept.
