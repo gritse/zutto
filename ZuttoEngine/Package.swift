@@ -91,5 +91,15 @@ let package = Package(
             dependencies: ["ZuttoTerminal", "ZuttoEngine"],
             swiftSettings: settings
         ),
+
+        // The engine's public interface against an `sshd` of the test's own, on a Mac.
+        .testTarget(
+            name: "ZuttoEngineLiveTests",
+            dependencies: [
+                "ZuttoEngine",
+                .product(name: "ZuttoSSH", package: "ZuttoSSH"),
+            ],
+            swiftSettings: settings
+        ),
     ]
 )

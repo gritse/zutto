@@ -1,0 +1,147 @@
+//
+//  TestSSHD.swift
+//  ZuttoEngineLiveTests
+//
+
+#if os(macOS)
+import Foundation
+import Synchronization
+
+/// An `sshd` of the test's own on a free port of 127.0.0.1, started by
+/// `Tools/test-sshd.sh`: the Mac's `/usr/sbin/sshd` as the current user, with files of
+/// its own in a temporary folder, and nothing of the system's `sshd` or of `~/.ssh`.
+///
+/// The script holds a pipe from the test: when the test lets go of it, also by
+/// crashing, the script ends `sshd` and every process it started, and removes the
+/// folder, with what a test keeps in it (`kept`).
+nonisolated final class TestSSHD: Sendable {
+    let port: Int
+
+    /// The host key's fingerprint, as `ssh-keygen -l` prints it.
+    let fingerprint: String
+
+    private let folder: URL
+    private let runner = Process()
+    private let hold = Pipe()
+    private let ended = DispatchSemaphore(value: 0)
+    private let isStopped = Mutex(false)
+
+    init() throws {
+        folder = FileManager.default.temporaryDirectory.appending(path: "zutto-engine-sshd-\(UUID().uuidString.prefix(8))")
+        port = try Self.freePort()
+
+        let said = Pipe()
+        let script = URL(filePath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appending(path: "Tools/test-sshd.sh")
+
+        runner.executableURL = URL(filePath: "/bin/sh")
+        runner.arguments = [script.path, folder.path, "\(port)"]
+        runner.standardInput = hold
+        runner.standardOutput = said
+        runner.standardError = FileHandle.nullDevice
+        runner.terminationHandler = { [ended] _ in
+            ended.signal()
+        }
+
+        try runner.run()
+
+        // The script says one line when `sshd` listens, and ends without one otherwise.
+        let line = String(decoding: said.fileHandleForReading.availableData, as: UTF8.self)
+        let words = line.split(whereSeparator: \.isWhitespace)
+
+        guard words.count == 3, words[0] == "listening", words[1] == "\(port)" else {
+            try? hold.fileHandleForWriting.close()
+
+            throw Failure(what: "sshd did not listen on port \(port): \(line)")
+        }
+
+        fingerprint = String(words[2])
+    }
+
+    deinit {
+        stop()
+    }
+
+    /// A folder for what a test keeps, inside the server's own, so that it goes with
+    /// it also when the test does not end as it should.
+    var kept: URL {
+        folder.appending(path: "kept", directoryHint: .isDirectory)
+    }
+
+    /// The user a test logs in as: the one `sshd` runs as.
+    var user: String {
+        NSUserName()
+    }
+
+    /// Lets these keys log in, and no others: the lines of `authorized_keys`.
+    func authorize(_ lines: [String]) throws {
+        try lines.map { $0 + "\n" }.joined().write(to: folder.appending(path: "authorized_keys"), atomically: false, encoding: .utf8)
+    }
+
+    /// What `sshd` and the processes of its connections logged so far.
+    var log: String {
+        (try? String(contentsOf: folder.appending(path: "sshd.log"), encoding: .utf8)) ?? ""
+    }
+
+    /// Ends `sshd` and everything it started, and removes its folder.
+    func stop() {
+        guard !isStopped.withLock({ stopped in
+            defer { stopped = true }
+
+            return stopped
+        }) else {
+            return
+        }
+
+        try? hold.fileHandleForWriting.close()
+
+        if ended.wait(timeout: .now() + 10) == .timedOut {
+            runner.terminate()
+        }
+    }
+
+    /// A port of 127.0.0.1 nobody listens on now: the system chooses it for a socket
+    /// that is closed again at once.
+    static func freePort() throws -> Int {
+        let descriptor = socket(AF_INET, SOCK_STREAM, 0)
+
+        guard descriptor >= 0 else {
+            throw Failure(what: "no socket: \(String(cString: strerror(errno)))")
+        }
+
+        defer { close(descriptor) }
+
+        var address = sockaddr_in()
+
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+
+        let isBound = withUnsafeMutablePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { address in
+                bind(descriptor, address, length) == 0 && getsockname(descriptor, address, &length) == 0
+            }
+        }
+
+        guard isBound else {
+            throw Failure(what: "no free port: \(String(cString: strerror(errno)))")
+        }
+
+        return Int(UInt16(bigEndian: address.sin_port))
+    }
+
+    struct Failure: Error, CustomStringConvertible {
+        let what: String
+
+        var description: String {
+            what
+        }
+    }
+}
+#endif
